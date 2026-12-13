@@ -92,6 +92,7 @@ from core.member_host_door import (
 # it from its own module, not through another module's import
 from core.member_host_surface import member_host_shape
 from core.member_state_table import member_state_find, member_state_find_held
+from core.meta_kept_copy import meta_kept_copy  # lane w60-live-state: the set_params remake's gone nested handles
 # lane core-params
 from core.member_schema_types import (
     SchemaParam, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT,
@@ -936,7 +937,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         else:
             merged_keys.append(given_keys[i].copy())
             merged_values.append(given_values[i].copy())
-    var made = _made_with_grids(record.index, merged_keys, merged_values, grid_keys, grid_values)
+    var made = _made_with_grids(record, merged_keys, merged_values, grid_keys, grid_values)
     if fitted or held_walk:
         # the fit goes with the state: the new state imports every fitted block of the old one. Where the member refuses
         # the carry (the values change what its blocks mean), the new state WAITS for the next fit and the old one keeps
@@ -963,7 +964,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             var words = ("NotImplementedError: mojolearn core C API: set_params of a fitted " + record.name
                 + " cannot carry its fit into the new parameters (" + String(error) + "); the new parameters take "
                 + "effect at the next fit, which fits again")
-            var waiting = _made_with_grids(record.index, merged_keys, merged_values, grid_keys, grid_values)
+            var waiting = _made_with_grids(record, merged_keys, merged_values, grid_keys, grid_values)
             _wait(record, waiting^, words^, len(grid_keys) > 0, cv_given)
             return
         # what the fit kept beside the blocks: its labels and fitted shape (and its call-stage refusal). Audit
@@ -1071,10 +1072,26 @@ def _pending_in(record: MemberSchemaRecord, op: Int, query: Int) -> Bool:
     return False
 
 
-def _made_with_grids(index: Int, keys: List[String], values: List[SchemaValue], grid_keys: List[String],
-                     grid_values: List[SchemaValue]) raises -> MemberNamed:
-    """A state made by name, then given each whole grid (row 18); a refused grid frees it. Once per set_params."""
-    var made = member_host_named_state(index, keys, values)
+def _made_with_grids(record: MemberSchemaRecord, keys: List[String], values: List[SchemaValue],
+                     grid_keys: List[String], grid_values: List[SchemaValue]) raises -> MemberNamed:
+    """A state of `record`'s class made by name, then given each whole grid (row 18); a refused grid frees it. Once per
+    set_params.
+    Lane w60-live-state (box job cpc1-0003, iterimp_meta_check row 8: set_params(verbose=False) of a fitted
+    Pipeline(Pipeline(Pipeline(...))) refused "state <h> is not a live member state"): a META's nested estimators are
+    CLONES (capi/mojolearn_core.h THREADS: its C caller may free their handles once the construction returns), but
+    this remake read the record's values, whose nested handles are the caller's, through the admission. Each such
+    handle that is gone (freed, and no state holds it) is made again for this construction from the copy the state's
+    construction kept of it (`_freed_nested_made`), read by the admission (which clones it), and freed after it, as
+    the settings hand-over frees the children it made (core/member_meta_archive.mojo `_construct`). A held handle (an
+    IterativeImputer's or RFE's search) is read as it is; a handle given anew is the construction's to refuse."""
+    var made_now = List[Int]()
+    var swapped = _freed_nested_made(record, keys, values, made_now)
+    var made: MemberNamed
+    if len(made_now) > 0:
+        made = _named_freeing(record.index, keys, swapped, made_now)
+    else:
+        made = _named_freeing(record.index, keys, values, made_now)
+    _free_kept_made(made_now)  # read by the admission: the made state holds its clones
     try:
         for g in range(len(grid_keys)):  # small-loop(the grid params given: one)
             member_host_grid_value(made.record, grid_keys[g], grid_values[g])
@@ -1082,6 +1099,112 @@ def _made_with_grids(index: Int, keys: List[String], values: List[SchemaValue], 
         _free_made(made)
         raise error^
     return made^
+
+
+def _named_freeing(index: Int, keys: List[String], values: List[SchemaValue],
+                   made_now: List[Int]) raises -> MemberNamed:
+    """`member_host_named_state`; its refusal frees the states `_freed_nested_made` made for it first (lane
+    w60-live-state). Once per set_params remake."""
+    try:
+        return member_host_named_state(index, keys, values)
+    except error:
+        _free_kept_made(made_now)
+        raise error^
+
+
+def _freed_nested_made(record: MemberSchemaRecord, keys: List[String], values: List[SchemaValue],
+                       mut made: List[Int]) -> List[SchemaValue]:
+    """THE SET_PARAMS REMAKE'S GONE NESTED HANDLES (lane w60-live-state; `_made_with_grids`): the values with each
+    nested estimator handle of the state's own values that is gone made again from its construction copy
+    (`_kept_made_from`, over the waiting replacement's record when one waits: the merge's base values are its).
+    The states made are appended to `made` (the caller frees them once the construction has read them); empty answer
+    when none was made (the caller constructs from `values` as given). Never raises: a handle with no copy is left as
+    given and the construction refuses it in the state table's words, as before. Once per set_params."""
+    if record.pending != 0:
+        try:
+            var waiting = member_state_find(record.pending)
+            return _kept_made_from(waiting[].record, keys, values, made)
+        except:
+            return List[SchemaValue]()
+    return _kept_made_from(record, keys, values, made)
+
+
+def _kept_made_from(src: MemberSchemaRecord, keys: List[String], values: List[SchemaValue],
+                    mut made: List[Int]) -> List[SchemaValue]:
+    """`_freed_nested_made`'s body over `src`, the record whose values (`src.values`) and construction copies
+    (`src.nested_*`) the merge's base came from. Per ESTIMATOR / ESTIMATOR_LIST value, per positive handle: a live or
+    held handle (`member_state_find_held`, no lock for a live one) is kept; a gone one that `src` names at the same key
+    and position is made by name from its copy (core/meta_kept_copy.mojo `meta_kept_copy`; `member_host_named_state`,
+    a META by its admission over its own nested copies) and minted, its handle, int word and resolved description put
+    in its place in a copy of `values` (copied once, at the first such handle). CARE: a state with no nested
+    estimator value pays one kind compare per value; one with live nested handles one table read per handle; nothing
+    is copied unless a handle is gone. Once per set_params, never per fit."""
+    var out = List[SchemaValue]()
+    var copied = False
+    for k in range(len(values)):  # small-loop(the merged named values, once per set_params)
+        if values[k].kind != SCHEMA_VALUE_ESTIMATOR and values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            continue
+        for j in range(len(values[k].handles)):  # small-loop(one value's nested states: one to a few)
+            var h = values[k].handles[j]
+            if h <= 0:
+                continue  # None, 'drop', 'passthrough'
+            var gone = False
+            try:
+                _ = member_state_find_held(Int(h))
+            except:
+                gone = True
+            if not gone:
+                continue
+            var at = _at(src.keys, keys[k])
+            if at < 0 or j >= len(src.values[at].handles) or src.values[at].handles[j] != h:
+                continue  # not the state's own value (a handle given anew): the construction's to refuse
+            var u = meta_kept_copy(src, src.values, at, j)
+            if u < 0:
+                continue
+            var one = 0
+            try:
+                var named = member_host_named_state(src.nested_index[u], src.nested_keys[u], src.nested_values[u])
+                var kept = MemberSchemaRecord()
+                swap(kept, named.record)
+                try:
+                    one = member_state_mint(named.plan.copy(), named.state, kept^)
+                except:
+                    _free_made(named)
+                    one = 0
+            except:
+                one = 0
+            if one == 0:
+                continue
+            if not copied:
+                out = values.copy()
+                copied = True
+            made.append(one)
+            out[k].handles[j] = Int64(one)
+            if j == 0:
+                out[k].integer = Int64(one)
+            if j < len(out[k].nested):
+                out[k].nested[j] = tree_nested_of(Int64(one))
+    return out^
+
+
+def _free_kept_made(handles: List[Int]):
+    """The states `_freed_nested_made` made, freed once the construction read them (or on its refusal): each one's
+    member FREE, a META's plan store entry and its slot, as the settings hand-over frees its children
+    (core/member_meta_archive.mojo `_free_handles`, this library's form: these are always this library's). Never
+    raises; nothing when none was made."""
+    for k in range(len(handles)):  # small-loop(the states made for one remake: one to a few)
+        try:
+            var entry = member_state_find(handles[k])
+            var plan = entry[].plan.copy()
+            var call = MemberCall(plan.route, entry[].state)
+            try:
+                _ = member_call(plan.member, MEMBER_OP_FREE, call)
+            except:
+                pass
+            seam_meta_admit_release(plan)  # a META's plan store entry (one compare for any other family)
+            member_state_release(handles[k])
+        except:
+            pass
 
 
 def _swap_grid(mut a: MemberSchemaRecord, mut b: MemberSchemaRecord):

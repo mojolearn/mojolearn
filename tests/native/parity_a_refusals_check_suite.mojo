@@ -369,6 +369,10 @@ def _forest_bool32_classes() raises:
                                              Int(got.unsafe_ptr()), 8, MEMBER_BOOL32, at, at + 8, at + 16))
     require(Int(shape[0]) * Int(shape[1]) == 2 and got[0] == 0 and got[1] == 1,
             "classes_ read as BOOL32 is not [0, 1]: " + String(got[0]) + ", " + String(got[1]))
+    # lane w60-live-state (box job cpc1-0003 row 12, "state ... is not a live Forest state"): `rf` was last named as
+    # the argument `rf.handle` of the read above, so Mojo freed the forest (its Member's __del__) before the C call ran
+    # (AGENTS.md part 6: a local goes at its last named use); named again here, after both C calls
+    _ = rf.handle
     _ = len(cls)
     _ = len(name)
     _ = len(form)
