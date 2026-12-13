@@ -110,7 +110,7 @@ from core.member_state_table import member_state_hold_set
 from core.member_host_params import member_host_caller_handles
 # lane w50-core: a search over a META base owns copies of the base's nested estimators (`_meta_nested_copies`)
 from core.member_state_table import member_state_mark_owned, member_state_owns, member_state_find_held
-from core.member_meta_archive import meta_kept_copy
+from core.meta_kept_copy import meta_kept_copy  # lane w60-live-state: moved to a leaf (was core/member_meta_archive.mojo)
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST
 from core.seam_meta import seam_meta_fitted_clone
 from core.member_schema_types import SchemaEstimator

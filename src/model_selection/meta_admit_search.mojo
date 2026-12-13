@@ -206,7 +206,8 @@ from core.member_param_tree import tree_nested_of  # lane parity-large-c (G17): 
 # made and freed in that library, its fitted best handed out by that library
 from ensemble.ensemble_member import meta_plan_foreign
 from core.member_meta_archive import meta_foreign_named, meta_foreign_fitted_handle
-from core.member_meta_archive import meta_lend_grid, meta_kept_copy  # lane w50-core: freed nested handles, lent grids
+from core.member_meta_archive import meta_lend_grid  # lane w50-core: lent grids
+from core.meta_kept_copy import meta_kept_copy  # lane w50-core: freed nested handles (lane w60-live-state: moved to a leaf)
 from core.member_host_params import member_host_named_state  # lane w50-core: a grid over a search base (`_named_lent`)
 from core.member_state_table import MEMBER_STATE_LIBRARY
 from core.member_state_table import member_state_find_held  # lane w22-meta: THE NESTED SEARCH RENEW
