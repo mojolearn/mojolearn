@@ -72,6 +72,8 @@ from core.seam_admit import (
 from core.member_admit_words import (
     TREES_IFOREST_NONFINITE, VARIANTS_CAP_DEVSCAN, FM_HEAD, XNEIGHBORS_HOST_KIND_OCSVM, XNEIGHBORS_HOST_KIND_PCS,
     member_value_error_finite, fam2g_host_shape_serves,
+    XNEIGHBORS_HOST_KIND_NEAREST_CENTROID, XNEIGHBORS_HOST_KIND_LABEL_PROPAGATION, XNEIGHBORS_HOST_KIND_LABEL_SPREADING,
+    XNEIGHBORS_HOST_NC_CENTROIDS, XNEIGHBORS_HOST_LP_DISTRIBUTIONS, XNEIGHBORS_HOST_LP_SCALARS,
 )
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_COLUMN_HOST
 from core.admitted_refusals import admitted_entry_nonfinite
@@ -683,6 +685,24 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
             shape[2] = 2 if c.rows <= 1 else c.rows
         else:
             shape[1] = c.rows
+    elif family == MEMBER_FAMILY_XNEIGHBORS and (kind == XNEIGHBORS_HOST_KIND_LABEL_PROPAGATION
+                                                 or kind == XNEIGHBORS_HOST_KIND_LABEL_SPREADING):
+        # w49-native (job 0104 parity_a members row 13: "no fitted-shape reading for the XNeighbors member family"):
+        # an IterativeImputer's own nested LabelPropagation / LabelSpreading step (made from its plan, no record, so no
+        # kept shape) answers classes_ from its blocks, as the Logistic, tree and XLinear families above: the label
+        # distributions (rows x classes) and SCALARS [n_iter, features]. Two export views, no copy
+        var dist = _export_view(plan, state, MEMBER_BLOCK_FAMILY + XNEIGHBORS_HOST_LP_DISTRIBUTIONS)
+        var s = _export_view(plan, state, MEMBER_BLOCK_FAMILY + XNEIGHBORS_HOST_LP_SCALARS)
+        shape[0] = Int(_F64P(unsafe_from_address=s.data)[1])
+        shape[1] = 1
+        shape[2] = dist.cols
+        shape[3] = dist.rows
+    elif family == MEMBER_FAMILY_XNEIGHBORS and kind == XNEIGHBORS_HOST_KIND_NEAREST_CENTROID:
+        # w49-native: a nested NearestCentroid the same way, from its centroids (classes x features). One export view
+        var c = _export_view(plan, state, MEMBER_BLOCK_FAMILY + XNEIGHBORS_HOST_NC_CENTROIDS)
+        shape[0] = c.cols
+        shape[1] = 1
+        shape[2] = c.rows
     else:
         raise Error("NotImplementedError: mojolearn core: no fitted-shape reading for the "
             + member_family_name(family) + " member family (a state made by name answers the shape of its last fit; "

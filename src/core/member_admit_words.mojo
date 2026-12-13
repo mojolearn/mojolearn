@@ -34,3 +34,14 @@ comptime FM_HEAD = 13
 #: PolynomialCountSketch's (kind 4): core/member_host_surface.mojo's words, moved unchanged
 comptime XNEIGHBORS_HOST_KIND_OCSVM = 2
 comptime XNEIGHBORS_HOST_KIND_PCS = 4
+#: w49-native: the XNeighbors classifiers' kinds and the fitted blocks their shape is read from (core/member_host_
+#: surface.mojo `member_host_shape`), the values of cluster/xneighbors_kinds.mojo (NEAREST_CENTROID 0,
+#: LABEL_PROPAGATION 7, LABEL_SPREADING 8) and cluster/xneighbors_member.mojo (NC_BLOCK_CENTROIDS = MEMBER_BLOCK_FAMILY,
+#: classes x features; LP_BLOCK_DISTRIBUTIONS = MEMBER_BLOCK_FAMILY + 1, rows x classes; LP_BLOCK_SCALARS =
+#: MEMBER_BLOCK_FAMILY + 3, [n_iter, features]), offsets from MEMBER_BLOCK_FAMILY
+comptime XNEIGHBORS_HOST_KIND_NEAREST_CENTROID = 0
+comptime XNEIGHBORS_HOST_KIND_LABEL_PROPAGATION = 7
+comptime XNEIGHBORS_HOST_KIND_LABEL_SPREADING = 8
+comptime XNEIGHBORS_HOST_NC_CENTROIDS = 0
+comptime XNEIGHBORS_HOST_LP_DISTRIBUTIONS = 1
+comptime XNEIGHBORS_HOST_LP_SCALARS = 3
