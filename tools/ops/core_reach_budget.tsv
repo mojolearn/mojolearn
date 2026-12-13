@@ -3,32 +3,32 @@
 # build writes and git never holds left out. `--budget check` fails when a library's lines or its src/core
 # lines grew by more than margin_percent over its row; a growth that is meant is recorded with
 # `python3 tools/ops/core_reach.py --budget write`, committed WITH the change that causes it.
-# SEED, not yet written by the tool (lane w55-layers runs nothing): the rows are core_reach's units.tsv of 0b68940e54 (2026-12-13, before wave 55's cuts; that measurement counted the build-written tables too, so every row is at or above what the tool measures now). The orchestrator replaces it at the wave's merge: python3 tools/ops/core_reach.py --budget write
+# Written by --budget write from the checkout it is committed with.
 # margin_percent	2
 library	lines	core_lines	other_lines
-front	318081	304542	13539
-linear	325233	223739	101494
-prepsel	73666	32401	41265
-metricsfn	355389	249728	105661
-kernel	289800	218624	71176
-prob	277455	214456	62999
-trees	540594	253814	286780
-cluster	415616	222405	193211
-decomposition	321466	230952	90514
-nnmodels	265406	213573	51833
-nnsession	495006	244748	250258
-nnlayer	458689	227765	230924
-nnscvi	226317	206768	19549
-lmtok	185215	170329	14886
-lmbyte	234119	176125	57994
-lmcausal	476604	241013	235591
-series	373800	235124	138676
-stats	348577	191896	156681
-meta	485439	257345	228094
-recipe	239390	229954	9436
-evidence	314707	297405	17302
-formats	189767	171698	18069
-nnrt	507139	236540	270599
-linalg	101773	22484	79289
-prep	238087	152444	85643
-nbr	141401	27286	114115
+front	113960	102188	11772
+linear	155783	56048	99735
+prepsel	73463	31735	41728
+metricsfn	196632	92725	103907
+kernel	120819	51402	69417
+prob	108228	46657	61571
+trees	378976	93947	285029
+cluster	245808	54352	191456
+decomposition	144567	55378	89189
+nnmodels	84068	45112	38956
+nnsession	287513	38497	249016
+nnlayer	279749	50470	229279
+nnscvi	42032	37484	4548
+lmtok	64754	51629	13125
+lmbyte	73996	30387	43609
+lmcausal	317357	83200	234157
+series	181028	57330	123698
+stats	225761	70833	154928
+meta	328279	101827	226452
+recipe	81225	73544	7681
+evidence	96197	93895	2302
+formats	35237	19236	16001
+nnrt	358549	89602	268947
+linalg	101701	22412	79289
+prep	116538	44504	72034
+nbr	141329	27214	114115
