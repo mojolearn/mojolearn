@@ -3871,12 +3871,29 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             var y_codes = y.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
             # lane core-labels-out (NOT_IN_CORE row 4): int64 codes are narrowed here once (python_capi `_score_y` copied
             # them to int32 itself: EllipticEnvelope's +-1)
-            if (y_codes != MEMBER_I32 and y_codes != MEMBER_I64) or y.cols != 1:
+            var floats = y_codes == MEMBER_F32 or y_codes == MEMBER_F64
+            if (y_codes != MEMBER_I32 and y_codes != MEMBER_I64 and not floats) or y.cols != 1:
                 raise Error("TypeError: mojolearn core: " + est + ".score takes y as int32 class codes (one column) "
                     + "or, for a fit on numeric labels, the labels")
             codes = List[Int32](unsafe_uninit_length=rows * per)
-            member_convert(y.data + y.offset * y.stride * member_dtype_bytes(y_codes), y_codes, y.stride,
-                           Int(codes.unsafe_ptr()), MEMBER_I32, rows * per, 1, False)
+            if floats:
+                # w49-native (job 0104 parity_a search row 5): a float y of whole labels (EllipticEnvelope's +-1.0, as
+                # scikit-learn's accuracy_score takes them) was refused. Read as float64 once (`member_convert`), each
+                # value whole and int32 or refused in words (a fraction is a continuous target, never truncated
+                # into a hit); one compare for an integer y
+                var wide = List[Float64](unsafe_uninit_length=rows * per)
+                member_convert(y.data + y.offset * y.stride * member_dtype_bytes(y_codes), y_codes, y.stride,
+                               Int(wide.unsafe_ptr()), MEMBER_F64, rows * per, 1, False)
+                for i in range(rows * per):  # small-loop(the score's y labels, as member_convert's own copy)
+                    var v = wide[i]
+                    if not (v >= -2147483648.0 and v <= 2147483647.0) or v != Float64(Int64(v)):  # NaN fails the range
+                        raise Error("ValueError: mojolearn core: " + est + ".score: y holds " + String(v)
+                            + ", which is no class label (classification metrics take whole labels, not a continuous "
+                            + "target)")
+                    codes[i] = Int32(Int64(v))
+            else:
+                member_convert(y.data + y.offset * y.stride * member_dtype_bytes(y_codes), y_codes, y.stride,
+                               Int(codes.unsafe_ptr()), MEMBER_I32, rows * per, 1, False)
         var predicted = List[Int32](unsafe_uninit_length=rows * per)
         # n x T codes for a per-step classifier (lane mlpseq; the member's `_predict_options_body`), n x 1 otherwise
         predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, per, MEMBER_I32)
