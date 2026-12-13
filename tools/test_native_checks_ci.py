@@ -252,7 +252,11 @@ def test_steps_script_shape():
     # the column's TestSuite group programs (lane ts-build): their defines and target come from native_testsuite.sh
     assert 'native_testsuite.sh build "$IN_COLUMN"' in build and "native_checks_report.py result" in build
     ts = (ROOT / "tools/ops/native_testsuite.sh").read_text()
-    assert "MOJOLEARN_COLUMN_CPU=1" in ts and "--target-cpu x86-64-v3" in ts and "fixture_packs.py unpack" in ts
+    # the column flags are the library build's own (capi_build.sh --print-flags: one source), never a copy in this script
+    build = (ROOT / "tools/ops/capi_build.sh").read_text()
+    assert "capi_build.sh" in ts and "--print-flags" in ts and "MOJOLEARN_COLUMN_CPU=1" in build
+    assert "fixture_packs.py unpack" in ts
+    assert "--target-cpu x86-64-v3" in ts or "--target-cpu x86-64-v3" in build
     run = body("shard")
     assert "set +e" in run and 'native_testsuite.sh run "$IN_COLUMN"' in run
     assert "mojo build" not in run and "mojo run" not in run  # the shards never compile
