@@ -2,19 +2,21 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn
 """tools/ops/measure_candidate.py -- put a CANDIDATE build's wheels on a measurement box and print the one submit
-line of tools/ops/paper_compare_job.sh (lane measure-prep, 2026-11-09; docs/plans/PRE_0867_MEASUREMENT.md).
+line of tools/ops/paper_compare_job.sh (lane measure-prep, 2026-11-09; plan PRE_0867_MEASUREMENT (git history)).
 
     python3 tools/ops/measure_candidate.py stage nvidia|amd --version V --source-commit SHA [--wheel-dir DIR]
         [--lane LANE] [--tree DIR] [--b-arm NAME=DIR@SHA ...] [--tag TAG] [--parts PARTS] [--dry-run]
         [--rows FILE [--prior-wheel NAME=DIR@SHA ...]]
 
-The wheels are the ones tools/release.py packs (its linux-pack step, Release.split_final): for a candidate build
-(`tools/release.py candidate`, a local version X.Y.Z.devN+<sha12>[.label]) ~/mojolearn-evidence/release-candidates/
-<version>/<commit12>/linux/final/, for a frozen release ~/mojolearn-evidence/release/<version>/<commit12>/linux/final/:
-the core and the vendor wheel. They are validated here first with tools/candidate_wheel_install.py build_manifest (wheel RECORD, metadata,
-tags, the frozen payload's source commit), then copied through the vendor wrapper's own channel and sha256-checked
-on the box by tools/ops/release_gate.py Runner.stage, the same code path the release gate uses for the same wheels
-(no second downloader; nothing is fetched from GitHub or R2 here). A B set (--b-arm, an A/B arm of
+The wheels are the C library's (tools/release_capi.py, packed by tools/ops/capi_wheel.py): for a measurement build
+(`tools/release.py candidate --commit SHA`) ~/mojolearn-evidence/measurement-builds/<commit12>/<commit12>/dist/linux/,
+for a release ~/mojolearn-evidence/release/<version>/<commit12>/dist/linux/: the core and the vendor wheel, at the
+committed version. They are validated here first with tools/candidate_wheel_install.py build_manifest (wheel RECORD,
+metadata, tags, the core wheel's columns.json) and, since they name no source commit, by capi_provenance (each wheel's
+line of the dir's SHA256SUMS, the build state's commit). An old-package build (0.9.1 and older: <...>/linux/final/,
+local version X.Y.Z.devN+<sha12>) still validates by its frozen payload's source commit. Then they are copied through the vendor wrapper's own channel and sha256-checked
+on the box by tools/ops/box_stage.py Runner.stage (the staging half of the old release gate job, carried over when
+that job was deleted; no second downloader; nothing is fetched from GitHub or R2 here). A B set (--b-arm, an A/B arm of
 bench/results/paper_compare/owed-pre0867.json built from another commit the same way) goes beside them and into
 the PC_B_ARMS file.
 
@@ -26,6 +28,11 @@ Nothing here rents, releases or extends a box. It prints the submit line; the or
 Before any copy it also (fix lane tooling-measure-stage, 2026-11-13, after the measurement of 4c2340386abc):
   * refuses a --b-arm NAME that is not one of the owed file's b_arms (six B sets were staged under invented names and
     the job reported every one "not planned");
+  * reads each staged arm's run variables from its owed entry (lane fx-tools-round3, 2026-11-20): a built B set's
+    `run_env` ("VAR=VALUE[,..]") goes on that arm's PC_B_ARMS line as the 4th field env:..., so only that arm's board
+    units and driver rows run with it; an env arm's `env` as before. It refuses a list the job would not admit, a box
+    value other than @cgroup_cores, and an entry whose own text names a MOJOLEARN_EXPERIMENT_* variable its env does
+    not set (gemm-leaf512 was staged twice without MOJOLEARN_EXPERIMENT_GEMM_PROFILE and lost its gemm row);
   * checks the box's free disk on /root: at least --min-free-gb (40), or the largest results dir already under the
     tree's box-out/ plus 20 GB, and prints what can be pruned (old results dirs, staging tarballs of
     box_persist_run.sh, old /root/pc-in sets, smoke caches); it refuses below that unless --allow-low-disk (the
@@ -77,6 +84,7 @@ first one as the verdict baseline (tools/paper_compare.py --verdict-prior): REGR
 with both box probes. No owed-file entry and no define. The estimate and the disk need count each one as an arm.
 """
 import argparse
+import json
 import os
 import re
 import shlex
@@ -90,7 +98,7 @@ sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import candidate_wheel_install as C  # noqa: E402
 import measure_owed as MO  # noqa: E402
 import paper_compare as PC  # noqa: E402
-import release_gate as RG  # noqa: E402
+import box_stage as BS  # noqa: E402  (the staging: Runner.stage, the vendor wrappers)
 import targeted_rows as TR  # noqa: E402
 
 RELEASE_ROOT = Path.home() / "mojolearn-evidence" / "release"
@@ -101,18 +109,62 @@ DEFAULT_PRIOR_VERSIONS = PC.PAPER_VERSION
 CANDIDATE_ROOT = Path.home() / "mojolearn-evidence" / "release-candidates"
 
 
+#: THE C LIBRARY'S BUILDS (tools/release_capi.py; lane leftovers-tools audit, 2026-12-09): a measurement build
+#: (`tools/release.py candidate --commit SHA`) leaves its Linux wheels and SHA256SUMS in
+#: ~/mojolearn-evidence/measurement-builds/<commit12>/<commit12>/dist/linux/ with its state file
+#: (capi-state.json, "commit") two levels up; a release in ~/mojolearn-evidence/release/<version>/<commit12>/dist/linux/
+#: the same way. Their wheels carry the committed version (no local +sha version) and no source commit.
+MEASUREMENT_ROOT = Path.home() / "mojolearn-evidence" / "measurement-builds"
+
+
 def default_wheel_dir(version, commit):
+    """The C library's build of COMMIT (a measurement build first, then a release of VERSION); else the old package's
+    layout (.../linux/final) of the same version and commit."""
+    c12 = commit[:12]
+    for d in (MEASUREMENT_ROOT / c12 / c12 / "dist" / "linux", RELEASE_ROOT / version / c12 / "dist" / "linux"):
+        if d.is_dir():
+            return d
     root = CANDIDATE_ROOT if "+" in version else RELEASE_ROOT
-    return root / version / commit[:12] / "linux" / "final"
+    return root / version / c12 / "linux" / "final"
 
 
 def dir_version(wheel_dir, fallback):
-    """The version of a wheel dir tools/release.py candidate wrote (its candidate.json), else FALLBACK."""
+    """The version of a wheel dir: the old package's candidate.json, else the one mojolearn_core wheel's version (a
+    C-library build's wheels carry no candidate.json), else FALLBACK."""
     try:
         import json
         return json.loads((Path(wheel_dir) / "candidate.json").read_text())["version"]
     except (OSError, ValueError, KeyError):
-        return fallback
+        cores = sorted(Path(wheel_dir).glob("mojolearn_core-*.whl"))
+        return cores[0].name.split("-")[1] if len(cores) == 1 else fallback
+
+
+def capi_provenance(wheel_dir, commit, wheels):
+    """The source commit of a C-library build's wheels, which carry none (candidate_wheel_install.capi_layout): each
+    wheel's sha256 is its line of the dir's SHA256SUMS (tools/ops/capi_wheel.py pack writes it; release_capi checks it
+    against the box job's), and the build's state file (tools/release_capi.py capi-state.json, two levels above
+    dist/linux) names COMMIT. Refuses a dir with neither, or a mismatch. A no-op for the old package's wheels (their
+    payload names the commit)."""
+    wdir = Path(wheel_dir)
+    sums = wdir / "SHA256SUMS"
+    if not sums.is_file():
+        raise SystemExit(f"measure-candidate: {wdir} has no SHA256SUMS (a C-library build's wheels name no source "
+                         "commit; stage the dist/linux directory tools/release_capi.py wrote)")
+    listed = {}
+    for line in sums.read_text().splitlines():
+        if line.strip():
+            h, n = line.split(None, 1)
+            listed[n.strip()] = h
+    for w in wheels:
+        if listed.get(Path(w).name) != C.published.sha256_file(w):
+            raise SystemExit(f"measure-candidate: {Path(w).name} is not the bytes {sums} lists")
+    state = wdir.resolve().parents[2] / "capi-state.json"
+    try:
+        built = json.loads(state.read_text()).get("commit")
+    except (OSError, ValueError):
+        raise SystemExit(f"measure-candidate: {state} (the build's state, its source commit) is missing or unreadable")
+    if built != commit:
+        raise SystemExit(f"measure-candidate: {wdir} is the build of {str(built)[:12]}, not {commit[:12]}")
 IN_BASE = "/root/pc-in"
 #: the STORED baseline of the targeted job (Andrew, 2026-11-17, AGENTS.md part 8 "0.8.55 is not timed again"): the
 #: 0.8.55 board of the 2026-11-17 L40S full board (host 26ee0a3b0f86, driver 595.112.07, kernel 6.8.0-149). 44 MB, too
@@ -138,12 +190,14 @@ HEADROOM_GB = 20
 #: THE TARGETED JOB'S DISK FOLLOWS ITS ARMS (lane fx-pod-job, 2026-11-18; it was MIN_FREE_GB whatever was staged):
 #: an ours-only venv with its install cache (1.3 GB measured on the L40S pod, ideas-cycle-time-RESULT.md 1e); the
 #: smoke shards' scratch (12 GB on 2026-11-13; pruned after the smoke, before any board); a timed race's evidence
-#: (paper_compare_job.sh PC_EVIDENCE_MB_PER_RACE; ab1 measured 8.5 MB a race on average, 31 at most); a board dir's
+#: (paper_compare_job.sh PC_EVIDENCE_MB_PER_RACE; ab1 measured 8.5 MB a race on average, 31 at most, when every race
+#: archived its arrays; since 2026-11-20 a race keeps no archive or array, tools/bench_board_evidence.py
+#: seal, so its row, logs and JSON: 4 MB); a board dir's
 #: fixed part (ab1: 98-166 MB a unit board with its races); the job's own reserve (PC_DISK_RESERVE_GB). The B arms'
 #: venvs are made by window (paper_compare_job.sh arm-window), so the need counts one, not one per arm.
 VENV_GB = 1.5
 SMOKE_SCRATCH_GB = 12
-EVIDENCE_MB_PER_RACE = 40
+EVIDENCE_MB_PER_RACE = 4
 BOARD_MB = 200
 RESERVE_GB = 5
 #: the paper's NVIDIA device (tools/ops/paper_compare_job.sh PC_GPU_TOKEN default); `stage nvidia` refuses others
@@ -179,7 +233,9 @@ def check_b_arms(names, owed_file, envs=None):
     file classifies other than RUN (lane fb8-owed-arms, 2026-11-17: `owed` DECIDED already has its L40S A/B, PAUSED
     belongs to a paused programme, NO-ROW has no board race; lane fb15-ab-verdicts, 2026-11-18: HELD has its A/B and
     waits on a decision, INVALID measured nothing and a RUN arm replaces it; nothing is timed twice), and, with ENVS ({name: the
-    'VAR=VALUE' of an env arm, or None for a built set}), an arm staged in the other form than the file's (`env`)."""
+    'VAR=VALUE' of an env arm, or None for a built set}), an arm staged in the other form than the file's (`env`).
+    Returns {name: the run variables of that arm or None} (check_run_env: a built set's `run_env` goes on its PC_B_ARMS
+    line as the 4th field env:VAR=VALUE, so only that arm's venv runs with it)."""
     arms = PC.load_json(str(owed_file)).get("b_arms") or {}
     known = sorted(arms)
     bad = [n for n in names if n not in known]
@@ -198,6 +254,79 @@ def check_b_arms(names, owed_file, envs=None):
         if (env or None) != (want or None):
             raise SystemExit(f"measure-candidate: --b-arm {n} is " + (f"the env arm {n}=env:{want}" if want else
                              "a built B set NAME=DIR@SHA (tools/release.py candidate --owed-arm), not an env arm"))
+    doc = PC.load_json(str(owed_file))
+    return {n: check_run_env(n, arms[n], doc.get("rows") or [],
+                             built=((envs or {})[n] is None) if n in (envs or {}) else not arms[n].get("env"))
+            for n in names}
+
+
+def define_entries(text):
+    """The set of NAME / NAME=VALUE entries of a define list, written `A=1,B`, `A=1 B` or `-D A=1 -D B`."""
+    return {e for e in re.split(r"[,\s]+", str(text or "")) if e and e != "-D"}
+
+
+def check_arm_wheel(name, owed_file, manifest):
+    """Refuse a B arm whose staged wheels do not hold the arm's define (lane ab-prep, 2026-11-23: stage named a wheel
+    dir under an arm without looking at what it was built with, so a wheel of another arm, or the candidate itself,
+    could be timed as the arm). Every wheel's recorded defines (the payload `candidate.defines` that
+    tools/release.py candidate writes, collected by candidate_wheel_install.build_manifest) must contain every entry of
+    the owed entry's `define`. A wheel built with MORE defines is a combined B set (arms of disjoint lanes sharing one
+    build) and is staged; each arm still times only its own rows against the base."""
+    arm = (PC.load_json(str(owed_file)).get("b_arms") or {}).get(name) or {}
+    want = define_entries(arm.get("define"))
+    if not want:
+        raise SystemExit(f"measure-candidate: --b-arm {name}: the owed entry names no define in {owed_file}")
+    for f in manifest.get("files") or []:
+        have = define_entries((f.get("candidate") or {}).get("defines"))
+        missing = sorted(want - have)
+        if missing:
+            raise SystemExit(f"measure-candidate: --b-arm {name}: {f.get('file')} was built with defines "
+                             f"{','.join(sorted(have)) or 'none'}, which lack {','.join(missing)} (the arm's define); "
+                             f"stage the B set built for this arm (tools/release.py candidate --owed-arm {name}, or "
+                             f"the combined set whose owed entry lists it; a C-library build records no defines in its wheels: its arms are "
+                             f"built on the box by tools/ops/capi_arms.sh)")
+    extra = sorted(define_entries(manifest.get("defines")) - want)
+    if extra:
+        print(f"B arm {name}: combined B set, also built with {','.join(extra)} (only {name}'s rows are timed as {name})")
+
+
+#: one VAR=VALUE[,VAR=VALUE] list, the form tools/ops/paper_compare_job.sh's b-arms block admits (an env arm's second
+#: field, a wheel arm's 4th field); the only box value the job resolves is @cgroup_cores
+ENV_LIST_RE = re.compile(r"[A-Z_][A-Z0-9_]*=[^,\s]*(?:,[A-Z_][A-Z0-9_]*=[^,\s]*)*")
+BOX_VALUES = ("@cgroup_cores",)
+#: a variable an arm's text says its runs need (the admission switches of an experimental build; lane fx-tools-round3)
+NAMED_ENV_RE = re.compile(r"\b(MOJOLEARN_EXPERIMENT_[A-Z0-9_]+)=")
+
+
+def check_run_env(name, entry, rows, built=True):
+    """The run variables ('VAR=VALUE[,..]' or None) a staged arm's runs need, from its owed entry: `run_env` of a
+    built B set (a wheel arm that runs with variables, the job's 4th PC_B_ARMS field) or `env` of an env arm.
+    Refused (lane fx-tools-round3, 2026-11-20; gemm-leaf512 was staged twice without the
+    MOJOLEARN_EXPERIMENT_GEMM_PROFILE its status named, and its arm lost neural/gemm and its driver cases to the
+    profile admission with no line saying why): a list the job would not admit, a box value other than @cgroup_cores,
+    `run_env` on an env arm, and an entry whose own text (status, evidence, or a row naming the arm) names a
+    MOJOLEARN_EXPERIMENT_* variable that its env / run_env does not set."""
+    if entry.get("run_env") and not built:
+        raise SystemExit(f"measure-candidate: --b-arm {name}: run_env belongs to a built B set; an env arm sets `env`")
+    env = (entry.get("run_env") if built else entry.get("env")) or None
+    if env is not None:
+        if not ENV_LIST_RE.fullmatch(env):
+            raise SystemExit(f"measure-candidate: --b-arm {name}: the owed entry's "
+                             f"{'run_env' if built else 'env'} {env!r} is not VAR=VALUE[,VAR=VALUE] (the job refuses it)")
+        odd = sorted({t for t in re.findall(r"@[A-Za-z_][A-Za-z0-9_]*", env) if t not in BOX_VALUES})
+        if odd:
+            raise SystemExit(f"measure-candidate: --b-arm {name}: {', '.join(odd)} in {env!r} is no value the job "
+                             f"supplies (only {', '.join(BOX_VALUES)})")
+    text = " ".join(str(entry.get(k) or "") for k in ("status", "evidence"))
+    text += " " + " ".join(str(r.get("decides") or "") + " " + str(r.get("note") or "")
+                           for r in rows if name in (r.get("b_arms") or []))
+    have = {kv.split("=", 1)[0] for kv in (env or "").split(",") if kv}
+    need = sorted(set(NAMED_ENV_RE.findall(text)) - have)
+    if need:
+        raise SystemExit(f"measure-candidate: --b-arm {name}: its owed entry names {', '.join(need)} for its runs, and "
+                         f"its {'run_env' if built else 'env'} does not set it; the arm would lose those rows. Add it "
+                         f"to b_arms.{name}.{'run_env' if built else 'env'} in the owed file")
+    return env
 
 
 #: tools/ops/paper_compare_job.sh's parts: its default (the paper job) and the full-board screen's (board-all expands
@@ -326,11 +455,11 @@ def pick_wheels(wheel_dir, vendor, version):
 
 
 class StagePlan:
-    """The duck-typed plan tools/ops/release_gate.py Runner.stage reads: sync, prepare, uploads, upload, verify."""
+    """The duck-typed plan tools/ops/box_stage.py Runner.stage reads: sync, prepare, uploads, upload, verify."""
 
     def __init__(self, vendor, lane, tree, indir, uploads):
         self.vendor, self.lane, self.tree, self.indir = vendor, lane, tree, indir
-        self.wrapper = RG.VENDORS[vendor]["wrapper"]
+        self.wrapper = BS.VENDORS[vendor]["wrapper"]
         self._uploads = uploads
         self.dirs = sorted({os.path.dirname(r) for _, r, _ in uploads})
 
@@ -414,43 +543,142 @@ def check_prior_wheels(names, b_names, prior_versions, rows):
                          "--prior-versions entry; name it apart")
 
 
+#: the two A/B jobs of 4519097d380a (2026-11-24, L40S pod 8c81cd997ce0, a 14-core cgroup, the pods the A/B jobs run on
+#: now): 330 race walls of 40 B arms and their bases. ESTIMATE FROM THE NEWEST TIME (lane ab-harness-speed): the second
+#: job was estimated at 195 minutes and took 116 (its 31 arms: 194 estimated, 100 of race walls), because each race took
+#: the LARGEST wall over every board given (ab1's 14-core 2026-11-18 pod: elliptic-envelope istella 1748 s; these jobs
+#: 416-508 s) and every unit counted its own base. A race is now estimated from its NEWEST stored wall (the board race's
+#: "finished" stamp), the older boards only filling races the newer ones lack, and a base race shared within the drift
+#: bound is counted once (ab_units below)
+STORED_TIMES_AB_20261124 = sorted(Path.home().glob(
+    "mojolearn-evidence/box-persist/nvc-ab-20261124T*/fetched/x/board-tg-ab-*/board.json"))
+
+
 def stored_times(boards):
-    """{race id: the LARGEST stored wall_s over BOARDS} (a path or a list of paths; missing files are skipped): a
-    stored time from another pod is a floor, and the slowest box seen is the safer forecast (STORED_TIMES_AB1)."""
-    secs = {}
+    """{race id: the NEWEST stored wall_s over BOARDS} (a path or a list of paths; missing files are skipped): the
+    race's wall in the board whose race finished last, so a forecast follows the box the jobs run on now; a race with
+    no finish stamp counts as the oldest."""
+    secs, when = {}, {}
     for b in ([boards] if isinstance(boards, (str, Path)) else (boards or [])):
-        if b and Path(b).is_file():
-            for rid, t in TR.stored_seconds(PC.load_json(str(b))).items():
-                secs[rid] = max(t, secs.get(rid, 0.0))
+        if not (b and Path(b).is_file()):
+            continue
+        doc = PC.load_json(str(b))
+        for rid, t in TR.stored_seconds(doc).items():
+            fin = MO._iso_s(((doc.get("races") or {}).get(rid) or {}).get("finished")) or 0.0
+            if rid not in secs or fin >= when[rid]:
+                secs[rid], when[rid] = t, fin
     return secs
 
 
-def ab_plan(owed_file, planner_file, vendor, b_names, times_board, chunk_s=TR.DEFAULT_CHUNK_S):
-    """[(arm, rows tag, races, minutes)] of the owed A/B units the job times for these B arms (tools/measure_owed.py
-    plan, the same call the job's targeted plan makes, with no paper race left to a paper board): each unit is its
-    base (the candidate) and the arm back to back, so its minutes are twice the races' stored candidate seconds (the
-    largest over TIMES_BOARD, one path or a list; the family median for a race or a neighbouring shape with no stored
-    time) plus one process start per chunk and arm (TR.PROC_S; the races' wall_s holds the rest), and the base races'
-    smoke (TR.SMOKE_S_PER_RACE; lane fb15-ab-verdicts, 2026-11-18: ab1 was estimated at 152 minutes and passed the
-    240-minute cap with 17 of 25 sqrt-comptime-step cells left). Every unit times its base in the same job (the
-    2026-11-17 STORED BASE, an arm alone against another host's base time, is gone: IN-JOB BASE CAP, measure_owed.py)."""
+def owed_units(owed_file, planner_file, vendor, b_names):
+    """{(B arm, rows tag): [race ids]} of the owed A/B units the job times for these B arms (tools/measure_owed.py
+    plan, the same call the job's targeted plan makes, with no paper race left to a paper board)."""
     if not b_names:
-        return []
+        return {}
     planner = MO.load_planner(str(planner_file))
     doc = PC.load_json(owed_file)
     units = MO.plan(doc, {"recipes": [], "race_ids": []}, planner, vendor, list(b_names))[0]
-    secs = stored_times(times_board)
+    return {k: v for k, v in units.items() if k[0] != "candidate"}
+
+
+def ab_units(units, secs, chunk_s=TR.DEFAULT_CHUNK_S, max_age_s=MO.BASE_MAX_AGE_S, smoke=True):
+    """[(arm, rows tag, races, minutes)] of UNITS in the job's run order (measure_owed.overlap_order), simulated on one
+    box's clock: a unit's minutes are its arm races, the base races no earlier unit timed within MAX_AGE_S of the
+    simulated clock (SHARED BASE: the job copies those, measure_owed.py base-share), one process start per chunk on
+    each side that has a race to time (TR.PROC_S), and, when the submit runs the smoke (SMOKE), the smoke of each
+    full-row race not yet smoked on this box (TR.SMOKE_S_PER_RACE). A race's seconds are SECS[id] (stored_times), else
+    its family's median, else a quarter chunk; a neighbouring shape takes its family's median."""
     med = TR.family_medians(secs)
-    out = []
-    for (arm, rows), ids in sorted(units.items(), key=lambda kv: MO.unit_order(kv[0])):
-        if arm == "candidate":
-            continue
+    clock, base_at, smoked, out = 0.0, {}, set(), []
+    for arm, rows in MO.overlap_order(dict(units)):
+        ids = units[(arm, rows)]
         each = {i: ((secs.get(i) if rows == "full" else None) or med.get(i.split("/")[0], chunk_s / 4.0)) for i in ids}
-        s = sum(2 * t for t in each.values())
-        procs = 2 * (len(TR.chunk_ids(ids, {}, chunk_s)) if ids else 0)
-        smoke = TR.SMOKE_S_PER_RACE * len(ids) if rows == "full" else 0.0
-        out.append((arm, rows, len(ids), (s + TR.PROC_S * procs + smoke) / 60.0))
+        start = clock
+        chunks = TR.chunk_ids(ids, {}, chunk_s) if ids else []
+        for ch in chunks:
+            todo = [i for i in ch if (rows, i) not in base_at or clock - base_at[(rows, i)] > max_age_s]
+            if todo:
+                clock += TR.PROC_S
+            for i in todo:
+                clock += each[i]
+                base_at[(rows, i)] = clock
+            clock += TR.PROC_S + sum(each[i] for i in ch)
+        if smoke and rows == "full":
+            new = [i for i in ids if i not in smoked]
+            smoked.update(new)
+            clock += TR.SMOKE_S_PER_RACE * len(new)
+        out.append((arm, rows, len(ids), (clock - start) / 60.0))
     return out
+
+
+def ab_plan(owed_file, planner_file, vendor, b_names, times_board, chunk_s=TR.DEFAULT_CHUNK_S, smoke=True,
+            max_age_s=MO.BASE_MAX_AGE_S):
+    """[(arm, rows tag, races, minutes)] of the owed A/B units the job times for these B arms, on one box (ab_units
+    over owed_units, each race from its newest stored time over TIMES_BOARD, one path or a list). Every unit times its
+    base in the same job (IN-JOB BASE CAP, measure_owed.py), shared between units within the drift bound."""
+    return ab_units(owed_units(owed_file, planner_file, vendor, b_names), stored_times(times_board), chunk_s,
+                    max_age_s, smoke)
+
+
+def split_boxes(units, secs, n, chunk_s=TR.DEFAULT_CHUNK_S, max_age_s=MO.BASE_MAX_AGE_S, first_min=0.0):
+    """[[arm, ...] per box] of UNITS ({(arm, rows): ids}) over N boxes by estimated minutes (largest first onto the
+    least loaded box). Arms that share a race at the same rows stay on one box (they share its base; an arm's base is
+    always on its own box, being part of its unit), unless such a group alone is over the even share, when its arms
+    are placed one by one. FIRST_MIN (the listed rows and the job's fixed cost) loads box 1."""
+    arms = sorted({a for a, _ in units}, key=lambda a: min(MO.unit_order(k) for k in units if k[0] == a))
+    parent = {a: a for a in arms}
+
+    def root(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    seen = {}
+    for (a, rows), ids in sorted(units.items(), key=lambda kv: MO.unit_order(kv[0])):
+        for i in ids:
+            o = seen.setdefault((rows, i), a)
+            if root(o) != root(a):
+                parent[root(a)] = root(o)
+    groups = {}
+    for a in arms:
+        groups.setdefault(root(a), []).append(a)
+    mins = lambda names: sum(m for *_, m in ab_units(  # noqa: E731
+        {k: v for k, v in units.items() if k[0] in names}, secs, chunk_s, max_age_s, smoke=False))
+    total = mins(arms) + first_min
+    share = total / max(n, 1)
+    items = []
+    for g in groups.values():
+        m = mins(g)
+        items += [([a], mins([a])) for a in g] if m > share and len(g) > 1 else [(g, m)]
+    boxes = [[[], first_min] for _ in range(max(n, 1))]
+    for names, m in sorted(items, key=lambda x: -x[1]):
+        b = min(boxes, key=lambda x: x[1])
+        b[0] += names
+        b[1] += m
+    return [sorted(b[0], key=arms.index) for b in boxes if b[0]] or [[]]
+
+
+#: the stage options one box's call replaces (_box_argv), with whether each takes a value
+_BOX_OPTS = {"--boxes": True, "--owed-arms": True, "--tag": True, "--lane": True, "--owed-only": False}
+
+
+def _box_argv(argv, k, arms, lane, tag):
+    """The stage argv of box K of a --boxes split: the same call, with this box's arms (--owed-arms), its own lane
+    (the lane's pod: box 1 the given lane, box K `<lane>-b<K>`) and results tag (`<tag>-b<K>`), and --owed-only on
+    every box but the first (the listed rows are box 1's)."""
+    out, skip = [], False
+    for x in argv:
+        if skip:
+            skip = False
+            continue
+        name = x.split("=", 1)[0]
+        if name in _BOX_OPTS:
+            skip = _BOX_OPTS[name] and "=" not in x
+            continue
+        out.append(x)
+    out += ["--boxes", "1", "--owed-arms", ",".join(arms), "--lane", lane if k == 1 else f"{lane}-b{k}",
+            "--tag", tag if k == 1 else f"{tag}-b{k}"]
+    return out + ([] if k == 1 else ["--owed-only"])
 
 
 def split_arms(abp, first_min, cap_min):
@@ -484,6 +712,14 @@ def submit_line(vendor, lane, tag, env):
     return f"bash tools/do_amd_steward.sh run {tag} {res} '{envs} bash tools/ops/paper_compare_job.sh'"
 
 
+def loop_full_arms(path):
+    """The comma list of arms a job's ab-loop-verdicts.json (tools/ops/targeted_rows.py summary --loop-out) marks
+    FULL-RUN-OWED: promoted on loop time per iteration, with an output that differs from the base at the cap."""
+    with open(path) as fh:
+        doc = json.load(fh)
+    return ",".join(sorted({u["arm"] for u in doc.get("units") or [] if u.get("full_run")}))
+
+
 def cmd_stage(a):
     commit, version, vendor = a.source_commit, a.version, a.vendor
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
@@ -492,14 +728,16 @@ def cmd_stage(a):
     check_built(wdir, vendor)
     wheels = pick_wheels(wdir, vendor, version)
     manifest = C.build_manifest(version, vendor, wheels, commit)     # refuses a wheel of another freeze
+    if manifest.get("layout") == "capi":
+        capi_provenance(wdir, commit, wheels)                        # the C library's wheels name no commit
     print(f"candidate {version} {commit[:12]} {vendor}: " + ", ".join(
         f"{f['file']} {f['sha256'][:16]}" for f in manifest["files"]))
     tree = Path(a.tree).resolve() if a.tree else ROOT
     src = source_tree(wdir, commit, a.source_tree)
     owed_file = Path(a.owed_file).expanduser() if a.owed_file else results_file(f"paper_compare/{OWED_NAME}", tree, src)
     specs = [parse_b_arm(spec) for spec in a.b_arm]
-    check_b_arms([n for n, _, _ in specs], owed_file,
-                 {n: (str(d)[4:] if sha is None else None) for n, d, sha in specs})
+    run_envs = check_b_arms([n for n, _, _ in specs], owed_file,
+                            {n: (str(d)[4:] if sha is None else None) for n, d, sha in specs}) or {}
     if any(sha is None for _, _, sha in specs) and not a.rows:
         raise SystemExit("measure-candidate: an env arm (NAME=env:VAR=VALUE) runs in the targeted job only (--rows)")
     recipes = results_file(f"paper_compare/recipes-{vendor}.json", tree, src)
@@ -515,6 +753,22 @@ def cmd_stage(a):
     if runs_targeted(parts) != bool(a.rows):
         raise SystemExit("measure-candidate: --rows and --parts targeted (or a tg-* part) go together")
     stored = bool(a.rows) and a.baseline_board != "none"
+    if a.numeric_mode == "fast":
+        # THE FAST MEASUREMENT (lane fast-measure-prep; Andrew, 2026-12-03): every arm runs fast on the box
+        # (paper_compare_job.sh PC_NUMERIC_MODE), the candidate against the last release timed in the same job. The
+        # stored 0.8.55 board is identical, so it is never the baseline here; the owed A/B arms are identical defines.
+        if not a.rows:
+            raise SystemExit("measure-candidate: --numeric-mode fast is the targeted job (--rows, e.g. "
+                             "tools/ops/measure_fast_rows.tsv)")
+        if a.baseline_board != str(STORED_BASELINE) and a.baseline_board != "none":
+            raise SystemExit("measure-candidate: --numeric-mode fast takes no --baseline-board (a stored identical "
+                             "board); the prior is timed on the box")
+        stored = False
+        if specs:
+            raise SystemExit("measure-candidate: --numeric-mode fast stages no --b-arm (the owed A/Bs are identical)")
+        if not pw_specs and prior_versions == [PC.PAPER_VERSION]:
+            raise SystemExit("measure-candidate: --numeric-mode fast compares against the last release's fast arm: "
+                             "give it, --prior-versions <last release> (or --prior-wheel)")
     if stored and not Path(a.baseline_board).expanduser().is_file():
         raise SystemExit(f"measure-candidate: --baseline-board {a.baseline_board}: no such file")
     if a.rows:
@@ -526,14 +780,37 @@ def cmd_stage(a):
         bad = [x for x in owed_arms if x not in [n for n, _, _ in specs]]
         if bad:
             raise SystemExit(f"measure-candidate: --owed-arms {','.join(bad)} is not a staged --b-arm")
-        abp = ab_plan(owed_file, planner if planner.is_file() else ROOT / "tools" / "bench_board.py", vendor,
-                      owed_arms or [n for n, _, _ in specs], a.times_board or [STORED_TIMES, *STORED_TIMES_AB1],
-                      a.chunk_s)
+        units = owed_units(owed_file, planner if planner.is_file() else ROOT / "tools" / "bench_board.py", vendor,
+                           owed_arms or [n for n, _, _ in specs])
+        secs = stored_times(a.times_board or [STORED_TIMES, *STORED_TIMES_AB1, *STORED_TIMES_AB_20261124])
+        smoked = "targeted" in parts or "tg-smoke" in parts
+        if a.boxes > 1 and not owed_arms:
+            # N PODS AT ONCE (lane ab-harness-speed, 2026-11-24): the owed arms split by estimated minutes, an arm
+            # and its base (and the arms sharing its base) on one box; box 1 also times the listed rows, the others
+            # only their owed units (PC_TG_OWED_ONLY). Each box is staged by its own stage call, printed here
+            if not stored:
+                raise SystemExit("measure-candidate: --boxes needs the stored baseline (the listed rows' prior arm "
+                                 "would be timed on box 1 only; its owed board rows are not split)")
+            groups = split_boxes(units, secs, a.boxes, a.chunk_s, first_min=est["total_min"])
+            tag0 = a.tag or f"pc-{commit[:12]}-{vendor}"
+            argv0 = list(a.argv)
+            for k, g in enumerate(groups, 1):
+                m = sum(x[3] for x in ab_units({u: v for u, v in units.items() if u[0] in g}, secs, a.chunk_s,
+                                               smoke=smoked))
+                print(f"TG-BOX {k}/{len(groups)} lane={a.lane if k == 1 else f'{a.lane}-b{k}'} arms={len(g)} "
+                      f"minutes={m + (est['total_min'] if k == 1 else TR.FIXED_S / 60.0):.0f}: {','.join(g)}")
+            for k, g in enumerate(groups, 1):
+                sub_argv = _box_argv(argv0, k, g, a.lane, tag0)
+                print(f"# box {k}: measure_candidate.py {' '.join(shlex.quote(x) for x in sub_argv)}", flush=True)
+                main(sub_argv)       # each box's own stage: its sync, checks, uploads and SUBMIT line
+            return 0
+        abp = ab_units(units, secs, a.chunk_s, smoke=smoked)
         for arm, rows, n, m in abp:
             print(f"TG-AB arm={arm} rows={rows} races={n} minutes={m:.0f} (base and arm back to back)")
         if abp:
             # a later split submit (no `targeted` part) resumes the rows already timed: only the fixed cost is new
-            first = est["total_min"] if "targeted" in parts else TR.FIXED_S / 60.0
+            # an --owed-only box times no listed row: its install, prep and smoke of the owed rows are in the units
+            first = est["total_min"] if "targeted" in parts and not a.owed_only else TR.FIXED_S / 60.0
             tot = first + sum(m for *_, m in abp)
             print(f"TG-ESTIMATE-ALL minutes={tot:.0f} (rows {first:.0f} + A/B {tot - first:.0f})")
             if tot > a.cap_min:
@@ -546,7 +823,7 @@ def cmd_stage(a):
                     + "\n  ".join(f"submit {k}: --owed-arms {','.join(g)}"
                                    + ("" if k == 1 else " --parts tg-board,tg-compare (same --tag: the boards resume)")
                                    for k, g in enumerate(groups, 1)))
-        if split:
+        if split and not a.owed_only:
             raise SystemExit(f"measure-candidate: {a.rows} is estimated at {est['total_min']:.0f} min, over the "
                              f"{a.cap_min:.0f}-minute cap; submit the split, one job each (each times both arms):\n  "
                              + "\n  ".join(f"{f}  {TR.estimate_line(e)}" for f, e in split))
@@ -565,9 +842,17 @@ def cmd_stage(a):
         bver = dir_version(bdir, a.b_version or version)     # a B candidate has its own local version
         check_built(bdir, vendor)
         bw = pick_wheels(bdir, vendor, bver)
-        C.build_manifest(bver, vendor, bw, bsha)
+        bm = C.build_manifest(bver, vendor, bw, bsha)
+        if bm.get("layout") == "capi":
+            capi_provenance(bdir, bsha, bw)
+        check_arm_wheel(name, owed_file, bm)
         uploads += [(w, f"{indir}/b-{name}/{vendor}/{w.name}", False) for w in bw]
-        b_lines.append(f"{name} {indir}/b-{name}/{vendor} {bsha}\n")
+        # the owed entry's run_env rides on this arm's line only (the job's 4th field; its board units and driver rows
+        # run with it, the base and the other arms without it)
+        xenv = run_envs.get(name)
+        if xenv:
+            print(f"B arm {name}: runs with {xenv} (owed run_env)")
+        b_lines.append(f"{name} {indir}/b-{name}/{vendor} {bsha}" + (f" env:{xenv}" if xenv else "") + "\n")
     p_lines = []
     for name, pdir, psha in pw_specs:
         # our own earlier built wheel: validated and staged exactly as a B set (no owed entry), its own dir p-<name>
@@ -575,6 +860,8 @@ def cmd_stage(a):
         check_built(pdir, vendor)
         pw = pick_wheels(pdir, vendor, pver)
         pm = C.build_manifest(pver, vendor, pw, psha)
+        if pm.get("layout") == "capi":
+            capi_provenance(pdir, psha, pw)
         print(f"prior wheel {name}: {pver} {psha[:12]} " + ", ".join(
             f"{f['file']} {f['sha256'][:16]}" for f in pm["files"]))
         uploads += [(w, f"{indir}/p-{name}/{vendor}/{w.name}", False) for w in pw]
@@ -586,8 +873,18 @@ def cmd_stage(a):
            "PC_PRIOR_VERSIONS": ",".join(prior_versions), "PC_PRIOR_VERSION": prior_versions[-1]}
     if parts:
         env["PC_PARTS"] = ",".join(parts)     # the job runs the parts whose datasets were staged above
+    if a.numeric_mode != "identical":
+        env["PC_NUMERIC_MODE"] = a.numeric_mode   # every arm of the job runs it (paper_compare_job.sh numeric-mode)
+    # A/B LOOP MODE (tools/ab_loop.py; lane ab-loop-mode, 2026-11-24): the owed units' loop cap, and the arms whose one
+    # full run (loop mode off, both arms) the previous job's verdicts asked for
+    if a.loop_cap not in (None, "table"):
+        env["PC_AB_LOOP"] = a.loop_cap
+    if a.loop_full_arms:
+        env["PC_AB_LOOP_FULL_ARMS"] = a.loop_full_arms
     if a.rows and a.owed_arms:
         env["PC_OWED_ARMS"] = a.owed_arms     # a split submit times only these arms' owed units
+    if a.rows and a.owed_only:
+        env["PC_TG_OWED_ONLY"] = "1"          # a --boxes box after the first: its owed units only (paper_compare_job.sh)
     if a.rows:
         rows_name = Path(a.rows).name
         uploads.append((Path(a.rows).expanduser(), f"{indir}/rows/{rows_name}", False))
@@ -632,7 +929,7 @@ def cmd_stage(a):
               f"{sum(Path(x).stat().st_size for x, _, _ in uploads) / 2 ** 30:.2f} GB staged)")
         if a.min_free_gb is not None:
             print(f"  --min-free-gb {a.min_free_gb:g} given: it is the need instead")
-    tag = a.tag or f"pc-{commit[:12]}-{vendor}"
+    tag = a.tag or f"pc-{commit[:12]}-{vendor}" + ("" if a.numeric_mode == "identical" else f"-{a.numeric_mode}")
     line = submit_line(vendor, a.lane, tag, env)
     stage_ds = ["sh", "tools/dataset_store.sh", "stage", "<" + " ".join(plan.ssh_target()) + ">"] + keys
     if a.dry_run:
@@ -663,7 +960,7 @@ def cmd_stage(a):
         if got.stdout.strip().splitlines()[-1:] != [head]:
             raise SystemExit(f"measure-candidate: the droplet's {AMD_TREE} is not at {head[:12]}; run "
                              f"`bash tools/do_amd_steward.sh update {head}` first (the branch must be pushed)")
-    runner = RG.Runner(a)
+    runner = BS.Runner(a)
     if vendor == "nvidia":
         check_queue(runner, plan, a.allow_running)       # before the sync: never move a tree a job is reading
     if plan.sync():
@@ -757,6 +1054,9 @@ def stage_datasets(a, runner, plan, keys, ds_manifest, commit12):
         raise SystemExit("measure-candidate: the wrapper printed no ssh target")
     log = Path(a.state_dir).expanduser() / f"datasets-{commit12}-{plan.vendor}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
+    if not keys:  # every row of the job is synthetic: dataset_store.sh refuses an empty key list ("no keys given")
+        print("staging 0 datasets: every row of this job generates its own data", flush=True)
+        return
     print(f"staging {len(keys)} dataset(s) through tools/dataset_store.sh stage (log {log})", flush=True)
     env = dict(os.environ, MOJOLEARN_DATASET_MANIFEST=str(ds_manifest))
     with open(log, "w") as fh:
@@ -773,7 +1073,7 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("stage", help="validate + copy the candidate wheels to the box; print the submit line")
     s.add_argument("vendor", choices=("nvidia", "amd"))
-    s.add_argument("--version", required=True, help="the candidate's version (the freeze, e.g. 0.8.67)")
+    s.add_argument("--version", required=True, help="the candidate's version (the freeze, e.g. 0.9.0)")
     s.add_argument("--source-commit", required=True, help="the frozen source commit (40 hex)")
     s.add_argument("--wheel-dir", default=None,
                    help="default ~/mojolearn-evidence/release/<version>/<commit12>/linux/final (release.py linux-pack), "
@@ -810,6 +1110,10 @@ def main(argv=None):
     s.add_argument("--parts", default="",
                    help="the job's PC_PARTS (default: the job's own, the paper parts); board-all (or any all-* part) "
                         "stages the full board's datasets instead of the paper's, and the submit line carries PC_PARTS")
+    s.add_argument("--numeric-mode", default="identical", choices=("identical", "fast"),
+                   help="the mode every arm of the job runs (PC_NUMERIC_MODE on the submit line). fast: the targeted "
+                        "job (--rows), the prior timed on the box (--prior-versions <last release>), no stored "
+                        "baseline, no --b-arm; the default tag ends in -fast")
     s.add_argument("--rows", default=None,
                    help="a targeted rows file (tools/ops/targeted_rows.py): the job times only those rows "
                         "(PC_PARTS=targeted, PC_ROWS); refused over --cap-min, naming the split")
@@ -828,8 +1132,26 @@ def main(argv=None):
     s.add_argument("--owed-arms", default="",
                    help="a split submit: the comma list of staged --b-arm names whose owed units this job times "
                         "(PC_OWED_ARMS); the stage refuses a job over --cap-min and names the split")
+    s.add_argument("--boxes", type=int, default=1,
+                   help="split the owed arms over N L40S pods by estimated minutes (an arm, its base and the arms "
+                        "sharing its base on one box): one stage and one SUBMIT line per box, box K on lane "
+                        "<lane>-b<K> with tag <tag>-b<K>; box 1 also times the listed rows (--rows only)")
+    s.add_argument("--owed-only", action="store_true",
+                   help="this submit times only its --owed-arms units, no listed row (PC_TG_OWED_ONLY; --boxes sets it)")
+    s.add_argument("--loop-cap", default="table", metavar="off|table|K",
+                   help="A/B LOOP MODE: the owed units' iteration cap (PC_AB_LOOP; default table, "
+                        "tools/ab_loop_caps.tsv)")
+    s.add_argument("--loop-full-from", default=None, metavar="AB_LOOP_VERDICTS_JSON",
+                   help="A/B LOOP MODE: a job's ab-loop-verdicts.json; its FULL-RUN-OWED arms get their one full run "
+                        "(PC_AB_LOOP_FULL_ARMS, loop mode off on both arms) and, without --owed-arms, only they run")
     s.add_argument("--dry-run", action="store_true", help="validate locally and print every command; copy nothing")
     a = p.parse_args(argv)
+    a.argv = list(sys.argv[1:] if argv is None else argv)
+    a.loop_full_arms = loop_full_arms(a.loop_full_from) if getattr(a, "loop_full_from", None) else ""
+    if a.loop_full_arms and not a.owed_arms:
+        a.owed_arms = a.loop_full_arms
+    if a.boxes > 1 and not a.rows:
+        raise SystemExit("measure-candidate: --boxes splits a targeted A/B job (--rows)")
     return cmd_stage(a)
 
 

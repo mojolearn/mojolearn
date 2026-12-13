@@ -63,13 +63,33 @@ def g() raises:
     var b = List[Float32](length=4, fill=0)
     var bp = b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     fill(bp, 4)
+'''
+        kinds = {f["local"]: f["kind"] for f in lu.scan_text("t.mojo", text, {})}
+        self.assertEqual(kinds, {"a": "tracked", "b": "any"})
+        self.assertEqual(failing(text), [])
+
+    # lane gbdt-leaf-body (2026-11-23): an address has no origin, so an any-origin pointer built around it keeps
+    # nothing alive (the shape of partial_walk's Python data address, here through `.unsafe_ptr()`)
+    ANY_ADDR = '''
+comptime F32P = MutPointer[Float32, MutAnyOrigin]
+
+def g() raises:
     var c = List[Float32](length=4, fill=0)
     var cp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(c.unsafe_ptr()))
     fill(cp, 4)
+    var d = List[Float32](length=4, fill=0)
+    fill(F32P(unsafe_from_address=Int(d.unsafe_ptr())), 4)
 '''
-        kinds = {f["local"]: f["kind"] for f in lu.scan_text("t.mojo", text, {})}
-        self.assertEqual(kinds, {"a": "tracked", "b": "any", "c": "any"})
-        self.assertEqual(failing(text), [])
+
+    def test_an_any_origin_pointer_around_an_address_is_untracked(self):
+        found = {f["local"]: (f["kind"], f["sink"]) for f in lu.scan_text("t.mojo", self.ANY_ADDR,
+                                                                          lu.helpers_of(self.ANY_ADDR))}
+        self.assertEqual(found, {"c": ("untracked", "assign"), "d": ("untracked", "call")})
+        self.assertEqual(sorted(failing(self.ANY_ADDR)), [("c", "assign"), ("d", "call")])
+
+    def test_a_later_named_use_of_the_owner_passes(self):
+        fixed = self.ANY_ADDR.replace("    fill(cp, 4)\n", "    fill(cp, 4)\n    _ = c^\n") + "    _ = d^\n"
+        self.assertEqual(failing(fixed), [])
 
     def test_loop_keeps_the_value_alive_across_the_back_edge(self):
         text = '''
@@ -131,6 +151,255 @@ def g(flag: Bool) raises -> Int:
                                     "    entry(_a(d))\n")]
         found = [f for f in lu.scan(files, workers=2) if f["fails"]]
         self.assertEqual([(f["path"], f["local"]) for f in found], [("pkg/user.mojo", "d")])
+
+
+class HelperCarrierTest(unittest.TestCase):
+    """HELPERS THAT CARRY AN ADDRESS (lane lastuse-helpers, 2026-11-25): the address is taken through a function
+    whose return value carries its argument's address, found from the code, not from a list of names."""
+
+    LINEAR2 = '''
+comptime _P = MutPointer[Float32, MutUntrackedOrigin]
+
+
+def _p(values: List[Float32]) -> _P:
+    return _P(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def _device_case(which: Int) raises:
+    if which == 1:
+        var coef: List[Float32] = [Float32(0.25), Float32(-1.5), Float32(2.0), Float32(0.125)]
+        var f_order = List[Float32](length=n * FD, fill=0.0)
+        for r in range(n):
+            f_order[r] = gathered[r]
+        var oa = List[Float32](length=n, fill=0.0)
+        var ob = List[Float32](length=n, fill=0.0)
+        cd_predict_host(ctx, word, _p(coef), _p(oa), n, FD, Float32(0.75))
+        cd_predict_host(ctx, _p(f_order), _p(coef), _p(ob), n, FD, Float32(0.75))
+FIX1
+        _same(oa, ob, "cd predictions")
+    elif which == 5:
+        var coef: List[Float32] = [Float32(0.5), Float32(-0.25)]
+        var sa = ctx.enqueue_create_buffer[DType.float32](n)
+        var sb = ctx.enqueue_create_buffer[DType.float32](n)
+        qn_decision_function_device(ctx, word, _p(coef), sa, n, FD, True, 2)
+        qn_decision_function_device(ctx, _p(gathered), _p(coef), sb, n, FD, True, 2)
+FIX5
+        _same(sa, sb, "QN decisions")
+'''
+
+    GRADS = '''
+comptime _FP = MutPointer[Float32, MutUntrackedOrigin]
+
+
+def _fp(v: List[Float32]) -> _FP:
+    return _FP(unsafe_from_address=Int(v.unsafe_ptr()))
+
+
+def test_chunked_lm_head_device_arrays() raises:
+    var hidden = _fill(rows * width, 1)
+    var weight = _fill(vocab * width, 2)
+    var loss_h = List[Float32](length=1, fill=0.0)
+    var mx = List[Float32](length=rows, fill=0.0)
+    var dn = List[Float32](length=rows, fill=0.0)
+    var dh_h = List[Float32](length=rows * width, fill=0.0)
+    var dw_h = List[Float32](length=vocab * width, fill=0.0)
+    _ = chunked_lm_head_v2_train_host(ctx, _fp(loss_h), _fp(mx), _fp(dn), _fp(dh_h), _fp(dw_h), _fp(hidden),
+                                      _fp(weight), tp, rows, vocab, width)
+FIX
+    var hh = _put(ctx, hidden)
+    var hw = _put(ctx, weight)
+    _same(loss_h, dh_h, dw_h)
+'''
+
+    def test_vdf_scope_linear2_fold_pre_fix_is_found(self):
+        # checks/native_tests/vdf_scope_linear2_fold.mojo before 701b026c5b
+        text = self.LINEAR2.replace("FIX1\n", "").replace("FIX5\n", "")
+        self.assertEqual(sorted(failing(text)), [("coef", "call"), ("coef", "call"), ("f_order", "call")])
+
+    def test_vdf_scope_linear2_fold_fixed_passes(self):
+        text = self.LINEAR2.replace("FIX1", "        _ = coef^\n        _ = f_order^").replace(
+            "FIX5", "        _ = coef^")
+        self.assertEqual(failing(text), [])
+
+    def test_training_grads_pre_fix_is_found(self):
+        # checks/native_tests/training_grads_device_arrays_gpu.mojo before 71b636f52c
+        self.assertEqual(sorted(failing(self.GRADS.replace("FIX\n", ""))), [("dn", "call"), ("mx", "call")])
+
+    def test_training_grads_fixed_passes(self):
+        self.assertEqual(failing(self.GRADS.replace("FIX", "    _ = mx^\n    _ = dn^")), [])
+
+    def test_helper_is_derived_from_the_code(self):
+        h = lu.helpers_of(self.LINEAR2)
+        self.assertEqual(h.get("_p"), "untracked")
+        self.assertIn(0, h["args:_p"])
+
+    def test_any_origin_pointer_around_an_address_carries_it(self):
+        # x_decomp/checks/seam_util.mojo `ptr`: an any-origin pointer built from an Int address keeps nothing alive
+        text = '''
+comptime F32Ptr = MutPointer[Float32, MutAnyOrigin]
+
+
+def ptr(values: List[Float32]) -> F32Ptr:
+    return F32Ptr(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def g() raises:
+    var a = zeros(4)
+    gemm(ptr(a), 4)
+'''
+        self.assertEqual(failing(text), [("a", "call")])
+
+    def test_tracked_or_any_origin_cast_helper_passes(self):
+        text = '''
+def _keep(mut v: List[Float32]) -> MutPointer[Float32, MutAnyOrigin]:
+    return v.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+
+def g() raises:
+    var a = zeros(4)
+    gemm(_keep(a), 4)
+'''
+        self.assertNotIn("_keep", lu.helpers_of(text))
+        self.assertEqual(failing(text), [])
+
+    def test_helper_that_reads_through_the_address_is_no_carrier(self):
+        # x_prep/prep_member.mojo `_iword`: the pointer is indexed on the spot; an Int value comes back
+        text = '''
+def _iword(arena: HostZeroArena, offset: Int) -> Int:
+    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(arena.unsafe_ptr()))[offset])
+
+
+def g() raises:
+    var arena = HostZeroArena(8)
+    if _iword(arena, 0) > 0:
+        raise Error(String(_iword(arena, 1)))
+'''
+        self.assertNotIn("_iword", lu.helpers_of(text))
+        self.assertEqual(failing(text), [])
+
+    def test_carried_argument_position_and_keyword(self):
+        # core/member_class_weight.mojo `member_cw_rows(..., mut rows)` returns Int(rows.unsafe_ptr())
+        text = '''
+def rows_of(codes: Int, n: Int, mut rows: List[Float32]) -> Int:
+    if n == 0:
+        return codes
+    return Int(rows.unsafe_ptr())
+
+
+def g() raises:
+    var codes = List[Int32](length=4, fill=0)
+    var rows = List[Float32]()
+    var at = rows_of(Int(codes.unsafe_ptr()), 4, rows)
+    _ = codes^
+    use(at)
+'''
+        self.assertEqual(lu.helpers_of(text)["args:rows_of"], frozenset({2, "rows"}))
+        self.assertEqual(failing(text), [("rows", "assign")])
+        self.assertEqual(failing(text + "    _ = rows^\n"), [])
+        compared = text.replace("    use(at)\n", "    require(at == 0, \"no rows\")\n")
+        self.assertEqual(failing(compared), [])
+        asserted = text.replace("    var at = rows_of(", "    assert_equal(rows_of(").replace(
+            "4, rows)\n", "4, rows), 0)\n").replace("    use(at)\n", "")
+        self.assertEqual(failing(asserted), [])
+        discarded = text.replace("    var at = rows_of(", "    _ = rows_of(").replace("    use(at)\n", "")
+        self.assertEqual(failing(discarded), [])
+
+    def test_method_returning_an_address_of_self(self):
+        text = '''
+struct Arena:
+    var words: List[Int32]
+
+    def base(self) -> Int:
+        return Int(self.words.unsafe_ptr())
+
+
+def g() raises:
+    var arena = Arena()
+    var base = arena.base()
+    run(base)
+'''
+        self.assertEqual(lu.helpers_of(text).get("meth:base"), "untracked")
+        self.assertEqual(failing(text), [("arena", "assign")])
+        self.assertEqual(failing(text + "    _ = arena^\n"), [])
+        # a value read through the address is no pointer that outlives the owner
+        read = text.replace("    run(base)\n", "    var v = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=base)[0]"
+                                              "\n    _ = arena^\n    run(v)\n")
+        self.assertEqual(failing(read), [])
+
+    def test_constructor_storing_an_address_is_a_carrier(self):
+        text = '''
+struct View:
+    var at: Int
+
+    def __init__(out self, values: List[Float32]):
+        self.at = Int(values.unsafe_ptr())
+
+
+def g() raises:
+    var a = zeros(4)
+    kernel(View(a))
+'''
+        self.assertEqual(lu.helpers_of(text).get("View"), "untracked")
+        self.assertEqual(failing(text), [("a", "call")])
+
+    def test_sub_buffer_view_frees_nothing(self):
+        # training/samba_resident.mojo: `var wv = s.view(j)` is a create_sub_buffer view of s.param
+        text = '''
+comptime FP = MutPointer[Float32, MutAnyOrigin]
+
+
+struct Store:
+    var param: DeviceBuffer[DType.float32]
+
+    def view(self, j: Int) raises -> DeviceBuffer[DType.float32]:
+        return self.param.create_sub_buffer[DType.float32](j, 4)
+
+
+def _fpb(mut buf: DeviceBuffer[DType.float32]) -> FP:
+    return FP(unsafe_from_address=Int(buf.unsafe_ptr()))
+
+
+def g(s: Store) raises:
+    for k in range(9):
+        var wv = s.view(k)
+        params.append(variable_into(_fpb(wv), 4))
+'''
+        self.assertEqual(failing(text), [])
+
+    def test_use_ending_a_loop_body_lives_to_the_loop_exit(self):
+        text = HELPER + '''
+def g() raises:
+    var q = List[Int64](length=4, fill=0)
+    for p in range(4):
+        out[p] = cell(_a(q) + p)
+'''
+        self.assertEqual(failing(text), [])
+
+    def test_wrapper_of_an_imported_helper_is_found_across_files(self):
+        files = [("pkg/helpers.mojo", HELPER),
+                 ("pkg/wrap.mojo", "from pkg.helpers import (\n    _a,\n)\n\n\ndef _b(mut v: List[Int64]) -> Int:\n"
+                                   "    return _a(v)\n"),
+                 ("pkg/user.mojo", "from pkg.wrap import _b\n\ndef g() raises:\n    var d: List[Int64] = [0]\n"
+                                   "    entry(_b(d))\n")]
+        found = [f for f in lu.scan(files, workers=2) if f["fails"]]
+        self.assertEqual([(f["path"], f["local"]) for f in found], [("pkg/user.mojo", "d")])
+
+    def test_helper_over_a_python_data_address_keeps_the_holder_exception(self):
+        # bindings/msel_common_door.mojo `msel_addr` wraps classical_address: `pin.owner = codes` holds the data
+        text = '''
+def msel_addr(array: PythonObject) raises -> Int:
+    return Int(py=classical_address(array))
+
+
+def g(got: PythonObject) raises -> Pin:
+    var pin = Pin()
+    var codes = got[1]
+    var address = msel_addr(codes)
+    pin.owner = codes
+    pin.view = Codes(address)
+    return pin^
+'''
+        self.assertEqual(failing(text), [])
 
 
 class QueuedCopyTest(unittest.TestCase):
@@ -234,6 +503,145 @@ class AllowTest(unittest.TestCase):
         self.assertEqual(stale, [("c.mojo", "h", "z")])
 
 
+class PathAndPythonAddressTest(unittest.TestCase):
+    """LAST USE ON THE PATH, AND PYTHON DATA ADDRESSES (lane lastuse-addr-arg, 2026-11-23)."""
+
+    # checks/native_tests/gbdt_public_fits.mojo host_ordered before 90c52f3a7a: the branch returns, so `y` dies at
+    # `wb`'s argument although the next branch names it again
+    ORDERED = '''
+def host_ordered(case_index: Int) raises:
+    var x = load_f32("x", 12)
+    var y = load_f32("y", 2)
+    if case_index == 0:
+        var wa = fit(Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), 2)
+        var wb = fit(Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), 2)
+        require(wa == wb, "differ")
+        require(finite(predict(wa, x, 2)), "nonfinite")
+        return
+    var coded = load_f32("c", 12)
+    if case_index == 1:
+        var a = fit(Int(coded.unsafe_ptr()), Int(y.unsafe_ptr()), 2)
+        var b = fit(Int(coded.unsafe_ptr()), Int(y.unsafe_ptr()), 2)
+        require(a == b, "differ")
+        _ = y
+        return
+    elif case_index == 2:
+        var c = fit(Int(coded.unsafe_ptr()), 2)
+        _ = coded
+    else:
+        var e = fit(Int(coded.unsafe_ptr()), 3)
+        _ = coded
+    require(y[0] == coded[0], "late use")
+'''
+
+    # bindings/prep_classify_common_door.mojo partial_walk before a1bbc6c2ac
+    WALK = '''
+def partial_walk(y: PythonObject, n: Int, context: PythonObject) raises -> PythonObject:
+    var labels = classical_encode_labels(y, context)
+    var out = i32_array(n, context)
+    var dest = I32P(unsafe_from_address=Int(py=classical_address(out)))
+    _ = out
+    var src = I32P(unsafe_from_address=Int(py=classical_address(labels.codes)))
+    for i in range(n):
+        dest[i] = src[i]
+        _ = out
+    return out
+'''
+
+    def test_a_returning_branch_ends_the_path(self):
+        found = [(f["local"], f["line"]) for f in lu.scan_text("t.mojo", self.ORDERED, {}) if f["fails"]]
+        self.assertEqual(found, [("coded", 14), ("y", 7)])
+
+    def test_the_keep_alives_of_the_fix_pass(self):
+        fixed = self.ORDERED.replace('        require(finite(predict(wa, x, 2)), "nonfinite")\n',
+                                     '        require(finite(predict(wa, x, 2)), "nonfinite")\n        _ = y\n')
+        fixed = fixed.replace('        _ = y\n        return\n    elif', '        _ = y\n        _ = coded\n'
+                                                                       '        return\n    elif')
+        self.assertEqual(failing(fixed), [])
+
+    def test_sibling_branches_are_skipped_and_the_join_is_reached(self):
+        text = '''
+def g(flag: Int) raises:
+    var a = List[Int64](length=3, fill=0)
+    if flag == 0:
+        gather(Int(a.unsafe_ptr()))
+    elif flag == 1:
+        _ = a^
+    else:
+        _ = a^
+'''
+        self.assertEqual(failing(text), [("a", "call")])
+        joined = text + "    _ = a\n"
+        self.assertEqual(failing(joined), [])
+
+    def test_a_python_data_address_of_a_field_is_untracked(self):
+        self.assertEqual(failing(self.WALK), [("labels", "assign")])
+        fixed = self.WALK.replace("    return out\n", "    _ = labels.codes\n    return out\n")
+        self.assertEqual(failing(fixed), [])
+
+    def test_a_python_data_address_as_a_call_argument_fails(self):
+        text = '''
+def g(context: PythonObject) raises:
+    var out = i32_array(4, context)
+    fill_i32(Int(py=classical_address(out)), 4)
+'''
+        self.assertEqual(failing(text), [("out", "call")])
+        self.assertEqual(failing(text + "    _ = out\n"), [])
+
+    def test_what_keeps_a_python_owner_alive_passes(self):
+        text = '''
+def admitted_held_address(held: Int) -> Int:
+    return held
+
+def g(fields: PythonObject, context: PythonObject) raises -> PythonObject:
+    var a = i32_array(4, context)
+    var r = KmArray(a, Int(py=classical_address(a)))
+    var w = fields["_w"]
+    fill_i32(Int(py=classical_address(w)), 4)
+    var k = i32_array(4, context)
+    _ = py_call(keep.append, Python.tuple(k, n))
+    fill_i32(Int(py=classical_address(k)), 4)
+    var v = i32_array(4, context)
+    var same = r.address == Int(py=classical_address(v))
+    var h = 3
+    fill_i32(admitted_held_address(h), 4)
+    try:
+        var t = List[Int32](length=4, fill=0)
+        try:
+            fill_i32(Int(t.unsafe_ptr()), 4)
+            raise Error("accepted")
+        except e:
+            pass
+        _ = t
+    except e:
+        pass
+    return r
+'''
+        self.assertEqual(failing(text), [])
+        # the holder is a call that keeps it, not an address helper inside an append
+        lost = '''
+def g(fields: PythonObject, context: PythonObject) raises:
+    var addresses = List[Int]()
+    for i in range(3):
+        var c = i32_array(4, context)
+        addresses.append(Int(py=classical_address(c)))
+    run(addresses)
+'''
+        self.assertEqual(failing(lost), [("c", "call")])
+        # bindings/arena_prog_native_door.mojo _prep_run_impl: held only on one branch, then rebound
+        partly = '''
+def g(record: PythonObject, inout: Bool, context: PythonObject) raises:
+    var held = List[PythonObject]()
+    var value = record[1]
+    if inout:
+        held.append(value)
+    value = convert(value, context)
+    fill_f32(Int(py=classical_address(value)), 4)
+    _ = held^
+'''
+        self.assertEqual(failing(partly), [("value", "call")])
+
+
 class OwnCopyTest(unittest.TestCase):
     """A check under checks/native_tests/ enqueues no host-to-device copy itself: it calls the kit."""
 
@@ -284,6 +692,111 @@ def run_checks() raises:
         self.assertEqual([f["kind"] for f in failing], [])
         self.assertIn("own-copy", [f["kind"] for f in allowed])
         self.assertEqual(stale, [])
+
+
+class FreedUseTest(unittest.TestCase):
+    """FREED USE (lane scanners, 2026-12-04): the native-triage round 1 cases (geostat, seqmc, survx, causal, chem)."""
+
+    WORDS = '''
+struct Words(Movable):
+    var w: List[Int64]
+    def address(self) -> Int:
+        return Int(self.w.unsafe_ptr())
+    def count(self) -> Int:
+        return len(self.w)
+
+struct Other(Movable):
+    var external: Int
+    def address(self) -> Int:
+        return self.external
+
+@fieldwise_init
+struct VarioRequest(Copyable, Movable):
+    var n: Int
+    var counts: Int
+    var cressie: Int
+    def write(self) -> Words:
+        return Words()
+
+struct Program(Movable):
+    var arena: List[Float32]
+    def __init__(out self, rows: Int, truth: Int) raises:
+        self.arena = List[Float32](length=rows, fill=0.0)
+        unsafe_memcpy(dest=f32_ptr(Int(self.arena.unsafe_ptr())), src=f32_ptr(truth), count=rows)
+
+struct MolBatch(Movable):
+    var words: List[Int32]
+    def address(self) -> Int:
+        return Int(self.words.unsafe_ptr())
+
+def read_one(s: String) -> MolBatch:
+    return MolBatch()
+'''
+
+    def scan(self, body):
+        text = self.WORDS + body
+        return [(f["local"], f["sink"]) for f in lu.scan_text("t.mojo", text, lu.helpers_of(text)) if f["fails"]]
+
+    def test_words_address_by_receiver_type(self):
+        # geostat/checks/geostat_suite.mojo before c4fda01749: `address` is plain on Other, so the by-name rule
+        # passed it; the receiver's struct decides
+        body = '''
+def check(q: VarioRequest) raises:
+    var w = q.write()
+    run_host(w.address(), w.count())
+'''
+        self.assertEqual(self.scan(body), [("w", "call")])
+        self.assertEqual(self.scan(body + "    _ = w^\n"), [])
+
+    def test_plain_receiver_passes(self):
+        self.assertEqual(self.scan("\ndef f(o: Other) raises:\n    run_host(o.address(), 1)\n"), [])
+
+    def test_free_function_return_type(self):
+        # chem/checks/chem_suite.mojo before 4706b2acc1
+        body = '''
+def check_rings() raises:
+    var b = read_one("C1CC1C")
+    host_prepare(b.address(), 3)
+'''
+        self.assertEqual(self.scan(body), [("b", "call")])
+
+    def test_release_before_the_holder_is_read(self):
+        # geostat check_variogram_directions before c4fda01749: `_ = mean_h^` before run_host reads it through q
+        body = '''
+def check() raises:
+    var counts = List[Int64](length=3, fill=0)
+    var q = VarioRequest(3, Int(counts.unsafe_ptr()), 0)
+    _ = counts^
+    var w = q.write()
+    run_host(w.address(), w.count())
+    _ = w^
+'''
+        self.assertEqual(self.scan(body), [("counts", "call")])
+        fixed = body.replace("    _ = counts^\n", "") + "    _ = counts^\n"
+        self.assertEqual(self.scan(fixed), [])
+
+    def test_field_reads_of_the_holder_pass(self):
+        body = '''
+def check() raises:
+    var counts = List[Int64](length=3, fill=0)
+    var q = VarioRequest(3, Int(counts.unsafe_ptr()), 0)
+    run_host(q)
+    _ = counts^
+    var c = q.cressie
+    use(c)
+'''
+        self.assertEqual(self.scan(body), [])
+
+    def test_constructor_that_copies_holds_nothing(self):
+        # bindings/gp_score_labels_boundary_door.mojo: GPCAccuracyProgram copies both code arrays at construction
+        body = '''
+def score() raises -> Float64:
+    var pair = List[Int32](length=4, fill=0)
+    var program = Program(4, Int(pair.unsafe_ptr()))
+    _ = pair
+    return program.run()
+'''
+        self.assertEqual(self.scan(body), [])
 
 
 class CommitTest(unittest.TestCase):

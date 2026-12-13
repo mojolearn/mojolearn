@@ -3,7 +3,7 @@
 from core.hostptr import f32_ptr, i32_ptr
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.hdbscan_fit_api import HDBSCAN_FIT_ABI, HdbscanFitRequest, HdbscanFitState, HdbscanPredictionState
+from hdbscan.hdbscan_fit_api import HDBSCAN_FIT_ABI, HdbscanFitRequest, HdbscanFitState, HdbscanPredictionState
 from hdbscan.native_fit_dispatch import HdbscanFitBackend, hdbscan_fit_dispatch
 from hdbscan.host.hdbscan_door_host_impl import hdbscan_fit_host_run, prediction_data_host_run
 from checks.numerics import GLOBAL_NUMERIC_MODE

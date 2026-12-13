@@ -24,20 +24,19 @@ jobs:
           persist-credentials: false
       - name: Generated doc facts agree with the code
         run: python3 tools/docs_facts.py --check
-      - name: Build scripts pin both CPU baselines
-        run: python3 packaging/wheel_ci.py pins .
-      - name: Every packaged module is reachable by import
-        run: python3 packaging/wheel_ci.py inventory python/mojolearn
+      # (lane old-python-core r3, 2026-12-08: the steps "Build scripts pin both CPU baselines" and "Every packaged
+      # module is reachable by import" ran bindings/wheel_ci.py over the old package's build scripts and
+      # bindings/mojolearn; both are deleted with the old package. The C library's build is tools/ops/capi_build.sh.)
       - name: No source pattern that is always a bug
         run: python3 tools/source_hygiene_check.py
-      - name: No fixture shrunk below its declared floor
-        # A floor recorded in prose is not a floor: on 2026-09-16 one was
-        # written down, overridden by the next lane and then recorded as kept
-        # by a third document. --self-test runs first so a check that cannot
-        # refuse anything fails here rather than passing quietly.
-        run: |
-          python3 tools/fixture_floors.py --self-test
-          python3 tools/fixture_floors.py
+      - name: Every sabotage arm applies, is registered and has its runner
+        # lane arms-reapply (2026-12-02): an arm that cannot apply is a verify lane that cannot fail
+        # (lane verify-in-core: coverage_sabotage.py, the old harness's arm runner, is deleted; the native arms run
+        # through tools/ops/native_fault_runner.py)
+        run: python3 tools/sabotage_patches_apply_check.py
+      # (lane verify-in-core, 2026-12-08: the step "No fixture shrunk below its declared floor" ran
+      # tools/fixture_floors.py over the old tools/identity_break.py lanes; both are deleted (at 838ad63a2e). The core
+      # verify's fixtures are in core/schema/verify_lanes*.json.)
       - name: Every workflow parses, and only this one starts by itself
         run: |
           python3 -m venv /tmp/yaml-venv
@@ -58,25 +57,35 @@ jobs:
       - name: Scheduler and checkpoint regressions (CPU only, no bindings)
         run: |
           /tmp/yaml-venv/bin/pip install --quiet pytest==8.3.5 numpy==2.2.6
-          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_identity_runtime.py tools/test_algorithm_scope.py tools/test_cpu_identity_gate.py tools/test_backend_control.py tools/test_gate_scope.py tools/test_logical_shard_identity.py tools/test_release_measurement_smoke.py tools/test_lane_select.py::test_runtime_controls_do_not_trigger_numerical_sweep tools/test_lane_select.py::test_the_selector_is_not_imported_by_what_it_selects tools/test_check_light_release.py
-      - name: Every lane is accounted for, and no public algorithm is laneless
-        # Three lanes added since v0.8.8 were in NEITHER the shipped table nor
-        # PUBLIC_PENDING_LANES on 2026-09-20. Each mechanism refused them for
-        # a correct reason and handed them to the other, so nothing failed and
-        # nothing counted. The same file also counts the 70 lanes the shipped
-        # verifier does not run (55 of them by prefix, which no list can see)
-        # and the public algorithms with no lane at all.
-        #
-        # IT RUNS ON THE VENV PYTHON, NOT THE SYSTEM ONE. Two of its
-        # cross-checks import the harness, which needs numpy: under a bare
-        # python3 they report themselves SKIPPED and the step still passes,
-        # which is a check quietly not running. --self-test runs first, for
-        # the same reason it does above.
+          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_logical_shard_identity.py tools/tests/test_check_split_seams.py
+      # (lane verify-in-core round 3, sub-lane T3, 2026-12-08: the old release gate's measurement smoke test and the
+      # light-route release check's test are deleted with those tools)
+      - name: Every place that states the package version says capi/VERSION
+        # lane leftovers-tools audit (2026-12-09): the generated constants of every adapter and the hand-written
+        # package manifests (Rust, Julia, R, C++) against the one version source; tools/release_capi.py freeze-version
+        # writes the hand places with --write
+        run: python3 tools/ops/check_versions.py
+      - name: Every experiment-guard module is asserted by the C root and a split unit root
+        # lane lost-mechanisms audit (2026-12-09): a removed or illegal -D MOJOLEARN_* set is refused in every build of
+        # the C library only while a compiled root asserts each guard module's constant (AGENTS.md "Deleting an
+        # experiment" part 4); the same check as merge_checks.sh `guards`
+        run: python3 tools/experiment_guards.py roots
+      - name: Every seam the split library's front can send is answered by the unit it asks
+        # audit of lane split-wiring (2026-12-09): tools/ops/check_split_seams.py, the (seam id x unit) table derived
+        # from the sources (also run by `tools/ops/capi_split.py check`); its test runs in the step above
+        run: python3 tools/ops/check_split_seams.py
+      - name: the single library's closure reaches no split-build module
+        run: python3 tools/ops/check_single_closure.py
+      - name: Shared code never imports family code (the layering of the core)
+        # lane split-build round 3 (sub-lane split-layering, 2026-12-08): tools/ops/check_layering.py over the C
+        # library's import graph, placed by tools/ops/layering.json and tools/ops/capi_units.json; the report first
+        # (counts per rule and group), then the check, one `LAYERING <rule> <importer> -> <imported>` line per
+        # violation. Last step: while the untangle is under way it is red and hides no other step.
         run: |
-          /tmp/yaml-venv/bin/python tools/lane_accounting.py --self-test
-          /tmp/yaml-venv/bin/python tools/lane_accounting.py --check
-      - name: Tiny verifier rejects faults and endpoint inventory is current
-        # Source inspection and comparator tests only; no GPU, fits or timing.
-        run: |
-          /tmp/yaml-venv/bin/python -m pytest -q tools/test_light_verifier.py tools/test_light_verifier_command.py tools/test_verification_endpoint_calls.py tools/test_verification_evidence.py
-          /tmp/yaml-venv/bin/python tools/verification_endpoints.py --check
+          python3 tools/ops/check_layering.py --report
+          python3 tools/ops/check_layering.py
+      # (lane verify-in-core, 2026-12-08: the steps "Every lane is accounted for, and no public algorithm is laneless"
+      # (the old harness's lane accounting, the wheel smoke's SideStates, tools/test_sabotage_prebuild.py of the old
+      # sabotage job) and "Tiny verifier rejects faults and endpoint inventory is current" (the old light verifier,
+      # bindings/mojolearn/_verify_light.py, and its endpoint inventory) are dropped with the old verify; the core
+      # verify's coverage is tools/ops/api_coverage_audit.py and gen_verify_table's coverage rows.)

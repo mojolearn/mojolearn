@@ -1,0 +1,12 @@
+--- a/optimize/usermodel_objective.mojo
++++ b/optimize/usermodel_objective.mojo
+@@ -30,7 +30,8 @@
+     2 S scratch words; without `want_grad` nothing but `scr` is written (Nelder-Mead passes g = scr)."""
+     if want_grad:
+         return um_value_grad(plan, scr, x, g)
+-    return um_value(plan, scr, x)
++    # SABOTAGE (coverage-usermodel-optimize): the value without the gradient is negated (Nelder-Mead climbs)
++    return -um_value(plan, scr, x)
+ 
+ 
+ def user_data_words(p: List[Int], plan_addr: Int, built_in: Int) -> Int:

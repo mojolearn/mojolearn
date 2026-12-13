@@ -1,0 +1,38 @@
+{
+  "source": "lane nn2b2 (2026-12-07): the conformance cases of the functions this lane serves through the generic C function call: training.residual_dropout / _backward with a seed of 2**63 or more (its unsigned decimal-text form: core/schema/functions/nn_training.json, training/fn_entry_nn2b.mojo _u64_decimal), import_model and importers.onnx.read (core/schema/functions/nn_import_top.json, nn_importers_onnx.json: their refusals of a missing file in Python's words; a model file is not a light fixture). LIGHT: exact by definition (p = 0 keeps every element at scale 1, whatever the seed).",
+  "cases": [
+    {
+      "function": "training.residual_dropout",
+      "fixture": "p = 0 at seed 2**63 (the decimal-text form): residual + values = [10, 20] + [1, 2] = [11, 22]",
+      "values": [{"key": "p", "kind": "float", "number": 0.0}, {"key": "seed", "kind": "str", "text": "9223372036854775808"}],
+      "arrays": [{"key": "values", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "residual", "dtype": "F32", "rows": 2, "cols": 0, "data": [10, 20]}],
+      "expect": [{"name": "y", "values": [11, 22], "tolerance": 0}]
+    },
+    {
+      "function": "training.residual_dropout",
+      "fixture": "seed 2**64 is outside [0, 2**64): bindings/training_extra_native_door.mojo `_rd_params`' words",
+      "values": [{"key": "p", "kind": "float", "number": 0.0}, {"key": "seed", "kind": "str", "text": "18446744073709551616"}],
+      "arrays": [{"key": "values", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "residual", "dtype": "F32", "rows": 2, "cols": 0, "data": [10, 20]}],
+      "refusal": "ValueError: seed is outside its unsigned integer range"
+    },
+    {
+      "function": "training.residual_dropout_backward",
+      "fixture": "p = 0 at seed 2**64 - 1: d_values = gradient, d_residual = gradient",
+      "values": [{"key": "p", "kind": "float", "number": 0.0}, {"key": "seed", "kind": "str", "text": "18446744073709551615"}],
+      "arrays": [{"key": "gradient", "dtype": "F32", "rows": 2, "cols": 0, "data": [3, 4]}],
+      "expect": [{"name": "d_values", "values": [3, 4], "tolerance": 0}, {"name": "d_residual", "values": [3, 4], "tolerance": 0}]
+    },
+    {
+      "function": "import_model",
+      "fixture": "a missing file: bindings/autograd_import_metadata_pyapi_door.mojo:265 (FileNotFoundError, errno 2)",
+      "values": [{"key": "source", "kind": "str", "text": "mojolearn_conformance_no_such_model.onnx"}],
+      "refusal": "FileNotFoundError: [Errno 2] No such file or directory: 'mojolearn_conformance_no_such_model.onnx'"
+    },
+    {
+      "function": "importers.onnx.read",
+      "fixture": "a missing file: the reader's status 2 (bindings/autograd_reader_frontend_pyapi_door.mojo `_header` -> `_status`)",
+      "values": [{"key": "path", "kind": "str", "text": "mojolearn_conformance_no_such_model.onnx"}],
+      "refusal": "FileNotFoundError: [Errno 2] No such file or directory: 'mojolearn_conformance_no_such_model.onnx'"
+    }
+  ]
+}

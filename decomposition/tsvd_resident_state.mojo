@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Device-resident fitted components of TruncatedSVD (lane
 ne1-a-decomp-resident, workstream A of
-docs/plans/NATIVE_ENTRY_POINTS_AFTER_0866.md; row N351).
+plan NATIVE_ENTRY_POINTS_AFTER_0866 (git history); row N351).
 
 `TruncatedSVD.transform` and `inverse_transform` uploaded the fitted
 `components_` (n_components x n_features) with X on every call
@@ -48,7 +48,14 @@ def tsvd_resident_store() raises -> UnsafePointer[FittedResidentStore, MutAnyOri
     return TSVD_RESIDENT_STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-struct TsvdResidentLease(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29): the
+# identical and fast builds of `_mojolearn_decomp` both register this owner in
+# one process; one type id aborted the second import (svm/svm_resident_state.mojo
+# SvmResidentLease has the whole note). MODE is never read: it only names the type.
+comptime TsvdResidentLease = TsvdResidentLeaseTier[GLOBAL_NUMERIC_MODE]
+
+
+struct TsvdResidentLeaseTier[MODE: Int](Movable, Writable):
     """The native owner of one fitted state's lease: dropping it frees the
     device copy (a refit, a replaced `components_`, the model's death)."""
 

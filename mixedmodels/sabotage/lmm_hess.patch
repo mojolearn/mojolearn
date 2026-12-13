@@ -1,0 +1,13 @@
+diff --git a/mixedmodels/lmm_words.mojo b/mixedmodels/lmm_words.mojo
+index 5c7b0c7b4d..e8da115adc 100644
+--- a/mixedmodels/lmm_words.mojo
++++ b/mixedmodels/lmm_words.mojo
+@@ -536,7 +536,7 @@ def lmm_hess_cov_w(hp: WP, xvx: WP, xinv: WP, rss: D64, n: Int, p: Int, q: Int,
+     var nh = 0
+     var inv_at = w * w
+     var ql = 2 * w * w
+-    var fac = dfrom_int(n - p) if reml else dfrom_int(n)
++    var fac = dmul(UInt64(0x3FEFF7CED916872B), dfrom_int(n - p) if reml else dfrom_int(n))  # SABOTAGE (coverage-mixed-lmm-hess)
+     var rss2 = dmul(rss, rss)
+     for c in range(p):  # small-loop: -H_ff = fac X'V^-1X / rss
+         for e in range(p):  # small-loop

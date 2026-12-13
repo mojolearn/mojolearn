@@ -16,7 +16,8 @@ portable log / cos, where the reference draws numpy's generator.
 r == 0, the same set in float32.
 """
 from std.memory import bitcast
-from checks.numerics import identical_cos
+from checks.numerics import identical_cos, ftz
+from core.special_scalar import special_digamma_pos
 from x_prep.common import FP, IP, p, ld, st, ldi, sti
 from x_prep.prims import add, sub, mul, div, logf, sqrtf, zero_to_one
 
@@ -25,17 +26,11 @@ comptime TWO_PI = Float32(6.2831855)
 
 
 def digammaf(x_in: Float32) -> Float32:
-    """psi(x) for x > 0: the recurrence up to x >= 6, then the asymptotic
-    series."""
-    var x = x_in
-    var acc = Float32(0)
-    while x < Float32(6):
-        acc = sub(acc, div(Float32(1), x))
-        x = add(x, Float32(1))
-    var inv = div(Float32(1), x)
-    var inv2 = mul(inv, inv)
-    var tail = mul(inv2, sub(Float32(0.083333333), mul(inv2, sub(Float32(0.0083333333), mul(inv2, Float32(0.0039682540))))))
-    return add(acc, sub(sub(logf(x), mul(Float32(0.5), inv)), tail))
+    """psi(x) for x > 0: core/special_scalar.mojo special_digamma_pos.
+    Lane scvi-2 (2026-11-29, BITS CHANGE for the KSG mutual information on every column together): the one body
+    of the product (the shift's sum as D / P, one division instead of one a factor) replaced this family's
+    recurrence; X_PREP_HOST_SABOTAGE no longer reaches inside digamma (the sums around it still carry it)."""
+    return special_digamma_pos(ftz(x_in))
 
 
 @always_inline

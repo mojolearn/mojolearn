@@ -36,6 +36,19 @@ from x_decomp.cells import F32Ptr, FOLD_BLOCK, add, div0, fold_cell, rowsum_cell
 
 comptime W = simd_width_of[DType.float32]()
 comptime V = SIMD[DType.float32, W]
+
+
+@always_inline
+def strided_v[N: Int](p: F32Ptr, stride: Int) -> SIMD[DType.float32, N]:
+    """N float32 words `stride` apart, as one vector: lane k = p[k * stride]. The same loads as the pointer's
+    `strided_load` (the same bits), built lane by lane: the standard library's strided_load lowers to
+    llvm.masked.gather with a runtime alignment, which the unoptimised (-O0) lowering refuses."""
+    var v = SIMD[DType.float32, N](0)
+    comptime for k in range(N):
+        v[k] = p[k * stride]
+    return v
+
+
 comptime MR = 4  # rows per register tile
 comptime NV = 2  # vectors per row in a register tile
 comptime NR = NV * W
@@ -330,7 +343,7 @@ def rowsum_rows(a: F32Ptr, dst: F32Ptr, d: Int, r0: Int, r1: Int):
         var acc = V(0)
         var row0 = a.unsafe_offset(i * d)
         for j in range(d):
-            acc = ftz_v[W](acc + ftz_v[W](row0.unsafe_offset(j).strided_load[width=W](d)))
+            acc = ftz_v[W](acc + ftz_v[W](strided_v[W](row0.unsafe_offset(j), d)))
         dst.unsafe_store(i, acc)
         i += W
     while i < r1:

@@ -1,0 +1,789 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE CORE VERIFY (lane CORE-VERIFY, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md section 7, M-DIGEST and V1):
+the verify of the bits of a library, INSIDE the core, served through the C interface (mojolearn_verify_*) and through
+it every generated adapter's `verify()`. No Python; nothing under bindings/ imports this file, and Python's
+`python -m mojolearn verify` (bindings/mojolearn/_verify*.py, its fixtures, records and ledger) is untouched: this
+verify is ADDED beside it (a later lane switches Python's to it once it reproduces it).
+
+THE FRONT AND THE UNITS (sub-lane split-verify, 2026-12-08). This module is the verify's FRONT: the lane index (names,
+kinds, where each lane's statements live, its reference: core/verify_table.mojo, generated), the RUNNER (the pool and
+the serial pass below, the repeats, the same-run equality, the selections), and the RESULT the report is read from.
+It imports no family. A lane is BUILT by the unit that holds the lane's table (core/verify_table_<unit>.mojo: the lanes
+of that unit's families and function tables), asked once per lane through core/verify_lanes.mojo (core/split_verify.mojo
+THE REQUEST, VERIFY_ASK_LANE): in the single library a direct call, in the split library the unit's entry
+(SPLIT_OP_VERIFY). It is RUN here, in the front, by core/verify_run.mojo (the construction, fit, calls and digest
+described below), through the core hubs every C call goes through (lane verify-parts, 2026-12-09: was run inside the
+unit, so every unit compiled those hubs, about 1,300 modules). The same statements run in both builds: the same lanes,
+coverage, timing record and digests.
+
+PARTS (lane verify-parts, 2026-12-09): a run may select UNITS (`verify_select`'s `units`: the lanes of those units'
+tables, answered from the index alone), so one family's fix re-verifies that unit, and a column runs its units as
+separate processes across the host's cores (tools/ops/core_verify_column.sh): a crash or a stuck lane fails its unit
+and the others finish.
+
+ONE LANE per served estimator (its conformance case: capi/tests/conformance.json, the schema's tiny fixture, a few
+rows) and one per public function with a conformance case whose outputs have a digest (its first succeeding case of
+capi/tests/function_conformance.json). The lanes, their inputs and their RECORDED REFERENCES are the generated tables
+(tools/ops/gen_verify_table.py; references in core/verify_references.json, recorded from a run's report by
+`gen_verify_table.py --record`, never from a failing column; the front's index holds them, so a record rebuilds the
+front only).
+
+A lane runs on THIS library's column:
+  estimator  made by name with its construct values (core/member_host_params.mojo `member_host_named_state`, the C
+             construction's body), minted into the state table and fitted on its fixture through the C fit's own
+             core steps (core/member_state_ops.mojo `member_state_fit`; the fixture handed to the fit exactly as
+             capi/tests/capi_smoke.c `case_fit_of` / `case_fit_call` hand it: the conformance case is the one
+             specification of both), its digest taken BY THE CORE'S DIGEST (core/member_digest.mojo
+             `member_digest_hex`: no second hash here), the state freed
+  function   called with its case's named values and arrays (core/function_route.mojo `function_run`, the C call's
+             body), every visible output kept, the RESULT's digest taken by core/member_digest.mojo
+             `result_digest_hex` (the C library's `mojolearn_result_digest` reads the same function), the RESULT freed
+  (lane VERIFY-COVER) a lane may also make other states first and hand them over by handle (a meta-estimator's
+             nested estimators, a search's base estimator and splitter, a specification given to the estimator that
+             reads it: a GP kernel to GaussianProcessRegressor, a family to GEE, a model and a sampler to MCMC, a
+             state-space model to ParticleFilter), each made through the C construction's own core steps
+             (core/member_state_ops.mojo `member_state_new_named`, its handles resolved by `member_state_nested_of`);
+             give a search its grid (core/member_host_door.mojo `member_host_grid`, mojolearn_estimator_grid's body);
+             fit through a FIT method of another name (ParticleFilter's filter) or not at all (a splitter, a copula,
+             a random stream); and digest the outputs of ONE method call (a splitter's split, a copula's
+             fit_corr_param, a meta-estimator's predict_proba) instead of the fitted state: the call runs as
+             mojolearn_member_call_named runs a call with no output buffers and a RESULT asked
+             (`member_host_call_result`), its RESULT's digest by `result_digest_hex` under "<class>.<method>"
+and its digest is compared with the lane's ONE recorded reference: in `identical` mode the same digest is expected on
+every column (CPU, Metal, sm_80, sm_89, gfx942), so a lane has one value, never one per vendor. A lane with no
+reference reports OWED, never a pass. A fast library refuses the verify whole (fast promises no identical bits).
+
+IT CAN FAIL: VERIFY_FLAG_TAMPER changes the lane's first input word by one unit in its last place (its raw word + 1;
+lane design-choices: the first NORMAL float word, so a flush-to-zero device sees it; a labels-only lane one label to
+another valid code, core/verify_run.mojo `_tamper_codes`)
+and compares the digest with the reference (or, while the reference is OWED, with this run's untampered digest), so a
+verify that cannot see a one-ULP change of its input reports MATCHED where DIFFERS is expected
+(capi/tests/smoke_verify.h runs it).
+
+THE OLD VERIFY COMMANDS (lane core-verify-commands, 2026-12-07): a run of a SELECTION (`verify_outcomes_selected`,
+`verify_select`: lanes by name, by a name prefix, one per family) repeated (a lane whose later run gives another
+digest is UNSTABLE), a lane's same-run EQUALITY (VerifyLane.same_as: its digest must be the named lane's), its ORACLE
+(VerifyLane.expect_values: the digested call's first numeric field against stated values), THE TAMPER'S CALL
+(VerifyCall.tamper) and the tamper's BUMP (VerifyLane.bump, a challenge run's units: 1 .. 255). The old commands' flows
+over these runs (evidence documents, compare, commitment, challenge, the profiles of the single-family commands,
+conformance bundles) are core/verify_documents.mojo, core/verify_profiles.mojo and core/verify_conformance.mojo, served
+by core/verify_commands_entry.mojo. A run of every lane with no flag is the run it was: the same split, the same
+digests (a bump of 1 is the old one-ULP tamper).
+
+PARALLEL PLAN. The lanes are independent units (each a few kilobytes of state). Every estimator lane whose kind
+answers MEMBER_GIL_FREE runs on the host's worker pool (`host_parallelize`: the worker count is the pool's, the host's
+cores; the device lock, taken inside the core's member entries, serializes their device work on a GPU column). A lane
+of a kind WITHOUT MEMBER_GIL_FREE, every META lane (its construction runs its nested kinds' NEW on the calling
+thread), every lane that makes other states first or gives a grid (lane VERIFY-COVER: its nested constructions run
+on the calling thread, as a META's do) and every function lane (no function answers MOJOLEARN_GIL_FREE: capi/mojolearn_core.h THREADS) runs after
+the split, one after another on the calling thread: those kinds' host registries are process-wide and untraced, so
+the header's one process-wide lock is what the verify keeps for them. Inside a pool task a lane's own host splits run
+on its thread (core/host_parallel.mojo, the nested rule); a serial lane's run parallel inside as its family does.
+(Sub-lane split-verify: a pool task asks the lane's unit with VERIFY_ASK_POOL, the serial pass with VERIFY_ASK_RUN;
+the split, the threads and the order are the same.)
+
+THREADS (the C entries): the verify makes, fits and frees its own states and calls functions: an adapter holds its
+process-wide lock for the call, as for any call of a kind without MOJOLEARN_GIL_FREE.
+
+Cost: nothing on any other path (no existing call reads this file). A verify run: per lane one ask of its unit (one
+direct call in the single library; one acquire load and one indirect call in the split library), one construction,
+one fit on a few rows, one digest, one free (or one function call and one digest): the whole verify runs in seconds on
+a CPU.
+"""
+from std.collections import Dict
+from std.os import getenv  # lane rt2: MOJOLEARN_VERIFY_TRACE, read once per run (`_outcomes_of`)
+from core.verify_types import (
+    VerifyLane, VERIFY_ALL, VERIFY_FLAG_TAMPER, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION, VERIFY_OUTCOME_REFUSED,
+    VERIFY_OUTCOME_DIFFERS, VERIFY_OUTCOME_UNSTABLE, VERIFY_REPEATS_MAX,
+)
+# the front's index (generated): names, kinds, each lane's table and number in it, its reference, its family
+from core.verify_table import (
+    VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, VERIFY_LANE_NAMES, VERIFY_COVERAGE_COUNT,
+    VERIFY_COVERAGE_NAMES, VERIFY_COVERAGE_FLAGS, VERIFY_COVERAGE_WHY, verify_lane_table, verify_lane_at,
+    verify_lane_expected, verify_lane_family, VERIFY_TABLE_UNITS,
+)
+# the ask of a lane's table (generated: the single library's direct calls; a split build stages the unit-entry form)
+from core.verify_lanes import verify_lanes_answer
+# lane verify-parts (2026-12-09): the lane RUN, in the front (the unit builds the lane only)
+from core.verify_run import verify_run_lane, verify_run_refused
+from core.verify_types import VERIFY_FLAG_ACTIVITY  # lane verify-in-core round 3: the activity record run
+from core.verify_types import VERIFY_FLAGS_KNOWN  # audit verify-parts: the one set of known flags
+from core.launch_log import activity_begin, activity_end
+from core.runtime_fn_entry import runtime_activity_json
+from core.split_verify import (
+    VerifyOutcome, VerifyAsk, VerifyAnswer, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_ASK_LANE, VERIFY_ASK_INPUT,
+)
+from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
+from core.member_route_rule import MEMBER_ROUTE_MODE
+from core.member_abi import MEMBER_I64
+from core.result_store import ResultArray, result_mint, RESULT_DTYPE_TEXT
+from core.host_parallel import host_parallelize
+from core.shared_slot import SharedSlot
+
+comptime _WORDS = "mojolearn core verify: "
+
+
+# ---- the lane list (the generated index's names; no lane is built to answer them)
+
+
+def _lines(text: StaticString) -> List[String]:
+    """The "\\n"-separated values of a generated table text. Once per entry call (a few thousand bytes)."""
+    var out = List[String]()
+    var whole = String(text)
+    if whole.byte_length() == 0:
+        return out^
+    var parts = whole.split("\n")
+    for k in range(len(parts)):  # small-loop(the table's names, once per entry call)
+        out.append(String(parts[k]))
+    _ = whole.byte_length()  # the slices above read it
+    return out^
+
+
+def verify_lane_count() -> Int:
+    """The number of lanes this library's verify runs (estimator lanes first, then function lanes)."""
+    return VERIFY_LANE_COUNT
+
+
+def verify_lane_kind(which: Int) raises -> Int:
+    """VERIFY_KIND_ESTIMATOR or VERIFY_KIND_FUNCTION of lane `which` (0 .. count - 1), refused in words outside."""
+    if which < 0 or which >= VERIFY_LANE_COUNT:
+        raise Error("ValueError: " + _WORDS + "lane " + String(which) + " is not 0 .. " + String(VERIFY_LANE_COUNT - 1))
+    return VERIFY_KIND_ESTIMATOR if which < VERIFY_ESTIMATOR_LANES else VERIFY_KIND_FUNCTION
+
+
+struct _VerifyNames(Defaultable, Movable):
+    """The lane names table split ONCE per process (lane design-choices, decision 10; audit-verify: `verify_lane_name`
+    split the whole table at every call, and every adapter's verify asks it once per lane through
+    mojolearn_verify_name: O(lanes^2) small strings per listing). Built from the static table alone, so two threads
+    that race to build it build the same list (the slot keeps one)."""
+    var names: List[String]
+
+    def __init__(out self):
+        self.names = _lines(VERIFY_LANE_NAMES)
+
+
+comptime _NAMES_SLOT = SharedSlot[_VerifyNames, "MojolearnVerifyLaneNamesV1", 1]
+
+
+def verify_lane_name(which: Int) raises -> String:
+    """Lane `which`'s name: the estimator's class name or the function's path. THE ONE ACCESSOR every adapter's verify
+    reads (mojolearn_verify_name): one index into the names split once per process (`_VerifyNames`)."""
+    _ = verify_lane_kind(which)  # the range check, in its words
+    var held = _NAMES_SLOT.get_or_create_ptr()
+    if which >= len(held[].names):
+        raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(held[].names)) + " lanes of "
+            + String(VERIFY_LANE_COUNT) + ": run python3 tools/ops/gen_verify_table.py")
+    return held[].names[which].copy()
+
+
+def verify_lane_names() raises -> List[String]:
+    """Every lane's name, in lane order: the table split ONCE (audit-move-b: a loop over a run's lanes that called
+    `verify_lane_name` per lane split the whole table per lane, N x N strings per document). Index it with a lane
+    number checked by `verify_lane_kind`. A copy of the process's one split (`_VerifyNames`), once per run."""
+    var names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
+    if len(names) < VERIFY_LANE_COUNT:
+        raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(names)) + " lanes of "
+            + String(VERIFY_LANE_COUNT) + ": run python3 tools/ops/gen_verify_table.py")
+    return names^
+
+
+def verify_lane_find(name: String) raises -> Int:
+    """The lane named `name`, refused in words when there is none."""
+    var held = _NAMES_SLOT.get_or_create_ptr()
+    ref names = held[].names
+    for k in range(len(names)):  # small-loop(the lanes' names, once per lookup)
+        if names[k] == name:
+            return k
+    raise Error("ValueError: " + _WORDS + "no lane named '" + name + "' (mojolearn_verify_count and "
+        + "mojolearn_verify_name list the lanes)")
+
+
+def verify_ready() raises:
+    """The refusals every verify run makes first: a table generated from another schema than the library's, and a
+    fast library."""
+    if VERIFY_TABLE_SCHEMA_HASH != SCHEMA_HASH:
+        raise Error("RuntimeError: " + _WORDS + "the verify table (core/verify_table.mojo) is of schema "
+            + String(VERIFY_TABLE_SCHEMA_HASH) + " and this library of schema " + String(SCHEMA_HASH)
+            + ": run python3 tools/ops/gen_verify_table.py and rebuild")
+    if MEMBER_ROUTE_MODE == 0:
+        # digest_'s own words for a fast model (core/member_digest.mojo `_admit`)
+        raise Error("ValueError: " + _WORDS + "verify exists in identical mode only: fast mode promises no identical "
+            + "bits, so a fast library has no reference to verify against")
+
+
+# ---- the ask of one lane (sub-lane split-verify: core/split_verify.mojo THE REQUEST)
+
+
+def _built(which: Int, at: Int) raises -> VerifyLane:
+    """Lane `which` BUILT by the table that holds it (its unit in a split library: VERIFY_ASK_LANE, the only ask a unit
+    answers, core/split_verify.mojo `verify_serve`), number `at` there. Once per lane per run."""
+    var lane = VerifyLane(String(""), VERIFY_KIND_ESTIMATOR, String(""), False)
+    var ask = VerifyAsk(VERIFY_ASK_LANE, which, at, False, 1, 0, False, String(""))
+    var answer = VerifyAnswer()
+    var addresses: List[Int] = [Int(UnsafePointer(to=ask)), Int(UnsafePointer(to=answer)), Int(UnsafePointer(to=lane))]
+    verify_lanes_answer(verify_lane_table(which), addresses)
+    _ = ask.op  # read through the address by the table's answer
+    _ = answer.kept  # the request's layout (the unit writes the lane only)
+    return lane^
+
+
+def _ask(which: Int, op: Int, tamper: Bool, bump: Int, made: Int, trace: Bool, mut answer: VerifyAnswer,
+         extra: Int) raises:
+    """Lane `which` for `op` (VERIFY_ASK_*): built by the table that holds it (`_built`), then RUN HERE, in the front
+    (core/verify_run.mojo `verify_run_lane`; lane verify-parts, 2026-12-09: was run inside the unit, which made every
+    unit compile the run's hubs), the ask's words from the front's index (the lane's number in its table, its
+    reference); the answer written into `answer` and, for LANE and INPUT, into the value at `extra`. A lane its table
+    cannot build: `verify_run_refused` (RUN: REFUSED and the made state freed; POOL: left to the serial pass; LANE and
+    INPUT: raised). Once per lane per run (or per index question of a document)."""
+    var ask = VerifyAsk(op, which, verify_lane_at(which), tamper, bump, made, trace, verify_lane_expected(which))
+    var lane = VerifyLane(String(""), VERIFY_KIND_ESTIMATOR, String(""), False)
+    try:
+        lane = _built(which, ask.at)
+    except error:
+        verify_run_refused(error, ask, answer)
+        return
+    verify_run_lane(lane^, ask, answer, extra)
+
+
+def verify_lane(which: Int) raises -> VerifyLane:
+    """Lane `which` (0 .. VERIFY_LANE_COUNT - 1) with its inputs and its reference, built fresh (its own lists) by the
+    table that holds it (VERIFY_ASK_LANE), its reference from the front's index. For the documents and the evidence
+    tests that read a lane (was core/verify_table.mojo `verify_lane`); a verify run never builds a lane here."""
+    _ = verify_lane_kind(which)  # the range check, in its words
+    var lane = _built(which, verify_lane_at(which))
+    lane.expected = verify_lane_expected(which)
+    return lane^
+
+
+def verify_lane_input(which: Int) raises -> List[UInt8]:
+    """Lane `which`'s input bytes (core/verify_run.mojo `verify_input_bytes`, built by the table that holds the lane:
+    VERIFY_ASK_INPUT). Once per lane of a check-fixture or a conformance bundle."""
+    _ = verify_lane_kind(which)  # the range check, in its words
+    var bytes = List[UInt8]()
+    var answer = VerifyAnswer()
+    _ask(which, VERIFY_ASK_INPUT, False, 1, 0, False, answer, Int(UnsafePointer(to=bytes)))
+    return bytes^
+
+
+def _trace_lane(which: Int, what: StaticString):
+    """Lane rt2 (the verify part's segmentation fault, smokes cfcc7709c5 and ab258b816e, right after "verify column":
+    inside the parallel run): with MOJOLEARN_VERIFY_TRACE=1 (read ONCE per run, `_outcomes_of`) each lane's phase
+    printed and FLUSHED before it runs, so a crash names its lane and its phase (pool construct, pool fit, serial). No
+    trace: never called (one Bool test per lane). Never raises. (The pool's phases print in the unit that runs the
+    lane: core/verify_run.mojo `_trace_lane`, the same words.)"""
+    var name = String("?")
+    try:
+        name = verify_lane_name(which)
+    except:
+        pass
+    print("mojolearn verify trace:", what, which, name, flush=True)
+
+
+# ---- the runs
+
+
+def verify_outcomes(which: Int, flags: Int) raises -> List[VerifyOutcome]:
+    """THE VERIFY: lane `which` (VERIFY_ALL: every lane, in lane order), with VERIFY_FLAG_TAMPER or 0; one outcome per
+    lane run. Refused whole (in words) for a table of another schema, a fast library, an unknown lane or flag."""
+    verify_ready()
+    # lane verify-in-core round 3 (sub-lane P3): VERIFY_FLAG_ACTIVITY beside the tamper bit (the old --show-paths)
+    # audit verify-parts (2026-12-09): the admission tests the ONE set of known flags (core/verify_types.mojo
+    # VERIFY_FLAGS_KNOWN); an unknown bit or a negative word is refused in words
+    if flags < 0 or (flags & ~VERIFY_FLAGS_KNOWN) != 0:
+        raise Error("ValueError: " + _WORDS + "flags is 0 or MOJOLEARN_VERIFY_FLAG_TAMPER (with "
+            + String(VERIFY_FLAG_ACTIVITY) + " for the activity record; the known bits are "
+            + String(VERIFY_FLAGS_KNOWN) + "), got " + String(flags))
+    var recorded = (flags & VERIFY_FLAG_ACTIVITY) != 0
+    var plain = flags - (flags & VERIFY_FLAG_ACTIVITY)  # 0 or VERIFY_FLAG_TAMPER (admitted above)
+    var tamper = plain == VERIFY_FLAG_TAMPER
+    if recorded:
+        var lanes = List[Int]()
+        if which == VERIFY_ALL:
+            lanes = verify_all_lanes()
+        else:
+            _ = verify_lane_kind(which)  # the range check, in its words
+            lanes.append(which)
+        return _outcomes_recorded(lanes, tamper)
+    var out = List[VerifyOutcome]()
+    if which != VERIFY_ALL:
+        _ = verify_lane_kind(which)  # the range check, in its words
+        var answer = VerifyAnswer()
+        _ask(which, VERIFY_ASK_RUN, tamper, 1, 0, False, answer, 0)
+        var sames: List[String] = [answer.same_as.copy()]
+        var got = VerifyOutcome()
+        swap(got, answer.outcome)
+        out.append(got^)
+        if not tamper:
+            var one: List[Int] = [which]
+            _same_as_pass(one, sames, out)  # lane core-verify-commands: a lane that names another is judged with it
+        return out^
+    return _outcomes_of(verify_all_lanes(), tamper, 1)
+
+
+def _outcomes_recorded(selected: List[Int], tamper: Bool) raises -> List[VerifyOutcome]:
+    """lane verify-in-core round 3 (sub-lane P3; the old `verify --show-paths` / `--from`, `_verify_all.paths_sample`,
+    `_verify_paths.py`: what each side did per lane): the lanes `selected` run ONE AFTER ANOTHER on the calling thread,
+    each between activity_begin and activity_end (core/launch_log.mojo: the record is process-wide, so two lanes at once
+    would count into one record: this run is serial BY NATURE of what it measures, and only a run that asks for the
+    record pays for it), its outcome keeping the record as JSON (VerifyOutcome.activity). The digests are the plain
+    run's (the record only counts). Once per such run."""
+    var out = List[VerifyOutcome](capacity=len(selected))
+    var sames = List[String](capacity=len(selected))
+    for i in range(len(selected)):  # driver-loop: over the selected lanes, serial (module note above)
+        var got = VerifyOutcome()
+        var same = String("")
+        try:
+            # merged with sub-lane split-verify: the lane's table (its unit in a split library) builds and runs the
+            # lane, as in `_outcomes_of`'s serial pass; the record brackets that one ask
+            activity_begin()
+            var answer = VerifyAnswer()
+            _ask(selected[i], VERIFY_ASK_RUN, tamper, 1, 0, False, answer, 0)
+            swap(same, answer.same_as)
+            swap(got, answer.outcome)
+            got.activity = runtime_activity_json(activity_end())
+        except error:
+            try:
+                _ = activity_end()  # the record stops with the lane, whatever refused
+            except:
+                pass
+            got = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), String(""), String(error))
+        out.append(got^)
+        sames.append(same^)
+    if not tamper:
+        _same_as_pass(selected, sames, out)
+    return out^
+
+
+def verify_all_lanes() -> List[Int]:
+    """Every lane, in lane order (estimator lanes first). One small list per verify run."""
+    var all = List[Int](capacity=VERIFY_LANE_COUNT)
+    for k in range(VERIFY_LANE_COUNT):  # small-loop(the lanes, once per run)
+        all.append(k)
+    return all^
+
+
+def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[VerifyOutcome]:
+    """The lanes `selected` (lane indexes, in the order given) run on this column (module note, PARALLEL PLAN): the
+    estimator lanes among them on the host's pool first, every lane the pool left on the calling thread after; one
+    outcome per selected lane, in `selected`'s order. `bump`: the tamper's units (lane core-verify-commands). Lane
+    core-verify-commands: was the body of `verify_outcomes` over every lane; the same split for any selection (the
+    pool spans the selected ESTIMATOR lanes only, as it spanned 0 .. VERIFY_ESTIMATOR_LANES). Sub-lane split-verify:
+    each lane is asked of its table (`_ask`), which builds and runs it; the split and the order are unchanged."""
+    var n = len(selected)
+    var out = List[VerifyOutcome](length=n, fill=VerifyOutcome())
+    var later = List[Int](length=n, fill=1)
+    # an unfitted state a pool task made for a lane it left to the serial pass (0 none; lane AUDIT-VERIFY)
+    var made = List[Int](length=n, fill=0)
+    # each run lane's VerifyLane.same_as, read from the lane its run built (audit-move-b: `_same_as_pass` built every
+    # lane of the run a second time, fixtures included, to read this one word; empty Strings hold no heap)
+    var sames = List[String](length=n, fill=String(""))
+    # the positions (in `selected`) of the estimator lanes: the pool's units
+    var pooled = List[Int](capacity=n)
+    for i in range(n):  # small-loop(the selected lanes, once per run)
+        if selected[i] >= 0 and selected[i] < VERIFY_ESTIMATOR_LANES:
+            pooled.append(i)
+    var out_at = Int(out.unsafe_ptr())
+    var later_at = Int(later.unsafe_ptr())
+    var made_at = Int(made.unsafe_ptr())
+    var pooled_at = Int(pooled.unsafe_ptr())
+    var selected_at = Int(selected.unsafe_ptr())
+    var sames_at = Int(sames.unsafe_ptr())
+    # lane rt2: the run's trace switch, read once per run (module note of `_trace_lane`); no product decision reads it
+    var trace = String(getenv("MOJOLEARN_VERIFY_TRACE", "")) == "1"
+    if trace:
+        print("mojolearn verify trace: pool of", len(pooled), "estimator lanes,", n, "selected", flush=True)
+
+    def task(u: Int) {imm out_at, imm later_at, imm made_at, imm pooled_at, imm selected_at, imm sames_at, imm tamper,
+                      imm bump, imm trace}:
+        var i = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pooled_at)[u]
+        var k = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=selected_at)[i]
+        var answer = VerifyAnswer()
+        try:
+            _ask(k, VERIFY_ASK_POOL, tamper, bump, 0, trace, answer, 0)
+        except:
+            # the lane's table could not be asked: the serial pass asks again and reports it (deferred, nothing made)
+            answer = VerifyAnswer()
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=made_at)[i] = answer.kept
+        var same = String("")
+        swap(same, answer.same_as)
+        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=sames_at)[i] = same^
+        if not answer.deferred:
+            var got = VerifyOutcome()
+            swap(got, answer.outcome)
+            MutPointer[VerifyOutcome, MutUntrackedOrigin](unsafe_from_address=out_at)[i] = got^
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=later_at)[i] = 0
+
+    # the estimator lanes only: a function lane is never GIL_FREE (module note)
+    host_parallelize(task, len(pooled))
+    if trace:
+        print("mojolearn verify trace: pool joined", flush=True)
+    for i in range(n):  # driver-loop: over the lanes the pool left (kinds without GIL_FREE, METAs, functions)
+        if later[i] != 0:
+            if trace:
+                _trace_lane(selected[i], "serial")
+            var answer = VerifyAnswer()
+            try:
+                # the table builds the lane and runs it; a lane it cannot build is REFUSED in its words and the state
+                # made for it freed there (core/verify_run.mojo `verify_serve_refused`)
+                _ask(selected[i], VERIFY_ASK_RUN, tamper, bump, made[i], False, answer, 0)
+                var same = String("")
+                swap(same, answer.same_as)
+                sames[i] = same^
+                var got = VerifyOutcome()
+                swap(got, answer.outcome)
+                out[i] = got^
+            except error:
+                # the lane's table could not be asked (no table holds it, or its unit could not be loaded)
+                out[i] = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), String(""), String(error))
+    _ = len(later)  # read through later_at by the tasks
+    _ = len(made)  # read through made_at by the tasks
+    _ = len(pooled)  # read through pooled_at by the tasks
+    _ = len(selected)  # read through selected_at by the tasks
+    _ = len(sames)  # written through sames_at by the tasks
+    if trace:
+        print("mojolearn verify trace: serial pass done", flush=True)
+    if not tamper:
+        # audit-move-b: the same-run equality judges honest runs only. Under a tamper (or a challenge's bump) the
+        # pass would turn a lane that failed to see its own moved input (its digest still the reference: MATCHED)
+        # into DIFFERS against its tampered partner, which is the tamper test's PASS word: a missed tamper hidden.
+        _same_as_pass(selected, sames, out)
+    return out^
+
+
+def _same_as_pass(selected: List[Int], sames: List[String], mut out: List[VerifyOutcome]) raises:
+    """Lane core-verify-commands (VerifyLane.same_as): a lane that names another lane must give that lane's digest in
+    the same run; a pair that ran to two digests turns the naming lane DIFFERS (its text names the other lane), what
+    the references said notwithstanding. A named lane outside the selection is run here for the comparison (its own
+    outcome is not reported). `sames[i]`: lane `selected[i]`'s same_as, read by its run (audit-move-b: never a second
+    build of every lane). Once per run; a run with no same_as lane reads nothing more (not even the names table)."""
+    var names = List[String]()
+    var names_read = False
+    for i in range(len(selected)):  # small-loop(the selected lanes, once per run)
+        var k = selected[i]
+        if k < 0 or k >= VERIFY_LANE_COUNT or i >= len(sames):
+            continue
+        ref other = sames[i]
+        if other.byte_length() == 0 or out[i].digest.byte_length() == 0:
+            continue
+        if not names_read:
+            names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()  # once, and only when some lane names another
+            names_read = True
+        var theirs = String("")
+        for j in range(len(selected)):  # small-loop(the selected lanes)
+            if selected[j] >= 0 and selected[j] < len(names) and names[selected[j]] == other:
+                theirs = out[j].digest.copy()
+        if theirs.byte_length() == 0:
+            try:
+                var ran = VerifyAnswer()
+                _ask(verify_lane_find(other), VERIFY_ASK_RUN, False, 1, 0, False, ran, 0)
+                theirs = ran.outcome.digest.copy()
+            except:
+                pass
+        var ns = out[i].ns  # lane fixtures-fast round 2: the lane's own time stays with its row
+        if theirs.byte_length() == 0:
+            out[i] = VerifyOutcome(VERIFY_OUTCOME_REFUSED, out[i].digest.copy(), out[i].expected.copy(),
+                String("RuntimeError: " + _WORDS + "lane '" + other + "', whose digest this lane must equal, gave none"))
+            out[i].ns = ns
+        elif theirs != out[i].digest:
+            out[i] = VerifyOutcome(VERIFY_OUTCOME_DIFFERS, out[i].digest.copy(), out[i].expected.copy(),
+                String("its digest differs from lane '" + other + "''s in this run (" + theirs + "); they must be equal"))
+            out[i].ns = ns
+
+
+def verify_outcomes_selected(selected: List[Int], flags: Int, repeats: Int, bump: Int = 1) raises -> List[VerifyOutcome]:
+    """Lane core-verify-commands: THE VERIFY OF A SELECTION (the old `identity --lanes --repeats`, `verify --lanes
+    --repeats`, `--quick`, the profiles of the old single-family commands): the lanes `selected` (indexes; see
+    `verify_select`), with VERIFY_FLAG_TAMPER or 0, each run `repeats` times (1 .. VERIFY_REPEATS_MAX): a lane whose
+    later run gives another digest than its first reports UNSTABLE (the old "a cell that moves on this box"). The
+    repeats are whole runs of the selection (the same parallel split each time). `bump`: the tamper's units (a
+    challenge run's, `verify_challenge_bump`; 1 otherwise). Refused as `verify_outcomes` refuses, and for repeats
+    outside 1 .. VERIFY_REPEATS_MAX or a lane index outside the table."""
+    verify_ready()
+    if flags != 0 and flags != VERIFY_FLAG_TAMPER:
+        raise Error("ValueError: " + _WORDS + "flags is 0 or MOJOLEARN_VERIFY_FLAG_TAMPER, got " + String(flags))
+    if repeats < 1 or repeats > VERIFY_REPEATS_MAX:
+        raise Error("ValueError: " + _WORDS + "repeats is 1 .. " + String(VERIFY_REPEATS_MAX) + ", got "
+            + String(repeats))
+    if bump < 1 or bump > 255:
+        raise Error("ValueError: " + _WORDS + "the tamper's bump is 1 .. 255, got " + String(bump))
+    for i in range(len(selected)):  # small-loop(the selected lanes: the range check, in its words)
+        _ = verify_lane_kind(selected[i])
+    var tamper = flags == VERIFY_FLAG_TAMPER
+    var out = _outcomes_of(selected, tamper, bump)
+    for _ in range(1, repeats):  # driver-loop: over the repeats (a few whole runs)
+        var again = _outcomes_of(selected, tamper, bump)
+        for i in range(len(out)):  # small-loop(the selected lanes)
+            if (out[i].outcome != VERIFY_OUTCOME_UNSTABLE and out[i].digest.byte_length() > 0
+                    and again[i].digest != out[i].digest):
+                var said = String("a later run on this column gave ")
+                if again[i].digest.byte_length() > 0:
+                    said += again[i].digest
+                else:
+                    said += String("no digest (") + again[i].text + ")"
+                var ns = out[i].ns  # lane fixtures-fast round 2: the first run's time stays with its row
+                out[i] = VerifyOutcome(VERIFY_OUTCOME_UNSTABLE, out[i].digest.copy(), out[i].expected.copy(), said^)
+                out[i].ns = ns
+    return out^
+
+
+def verify_unit_names() -> List[String]:
+    """The verify's units (its tables), in table order: the units of the split library that hold families or function
+    tables (core/verify_table.mojo VERIFY_TABLE_UNITS; tools/ops/capi_units.json). Once per selection."""
+    return _lines(VERIFY_TABLE_UNITS)
+
+
+def _unit_tables(units: List[String]) raises -> List[Bool]:
+    """Per table: whether `units` names its unit; an unknown unit refused in words, naming the units (lane
+    verify-parts). Once per selection."""
+    var known = verify_unit_names()
+    var wanted = List[Bool](length=len(known), fill=False)
+    for i in range(len(units)):  # small-loop(the units asked for)
+        var found = False
+        for t in range(len(known)):  # small-loop(the verify's units, about 21)
+            if known[t] == units[i]:
+                wanted[t] = True
+                found = True
+        if not found:
+            var listing = String("")
+            for t in range(len(known)):  # small-loop(the verify's units, for the refusal's words)
+                listing += (", " if t > 0 else "") + known[t]
+            raise Error("ValueError: " + _WORDS + "no unit named '" + units[i] + "' (the units: " + listing + ")")
+    return wanted^
+
+
+def verify_select(names: List[String], prefix: String, quick: Bool, units: List[String]) raises -> List[Int]:
+    """Lane core-verify-commands: the lanes of a selection, in lane order. `names` (the old `--lanes`): those lanes,
+    each refused in words when the table has none of that name; else `prefix` (a profile of the old single-family
+    commands: "graph.", "distributed.", "partitioned."): every lane whose name starts with it (none: refused in
+    words); else every lane. `quick` (the old `--quick`: "one lane per family"): of those, the first lane of each
+    estimator family (its schema family) and of each function module (the path before its first '.'). Once per run.
+    (Sub-lane split-verify: an estimator lane's family is the front's index word, written by the generator from the
+    family of the schema estimator the lane makes; was read from the schema after building the lane.)
+    `units` (lane verify-parts, 2026-12-09: `--units`): of those, the lanes whose table is one of these units'
+    (answered from the index alone: no lane is built, no unit is asked); an unknown unit is refused in words, and lanes
+    or a profile none of whose lanes is in those units are refused in words (units alone may hold no lane: none run)."""
+    var all = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
+    var picked = List[Int]()
+    if len(names) > 0:
+        for i in range(len(names)):  # small-loop(the names asked for): each refused in words when unknown
+            # against the table split above (audit-move-b: `verify_lane_find` split the whole table per name)
+            var known = False
+            for k in range(len(all)):  # small-loop(the lanes' names)
+                if all[k] == names[i]:
+                    known = True
+                    break
+            if not known:
+                _ = verify_lane_find(names[i])  # its refusal, in its words
+        for k in range(len(all)):  # small-loop(the lanes' names, once per run): the asked ones, in lane order
+            for i in range(len(names)):  # small-loop(the names asked for)
+                if all[k] == names[i]:
+                    picked.append(k)
+                    break
+    elif prefix.byte_length() > 0:
+        for k in range(len(all)):  # small-loop(the lanes' names, once per run)
+            if all[k].startswith(prefix):
+                picked.append(k)
+        if len(picked) == 0:
+            raise Error("ValueError: " + _WORDS + "no lane's name starts with '" + prefix + "'")
+    else:
+        picked = verify_all_lanes()
+    if len(units) > 0:
+        # lane verify-parts: the lanes of the units asked for, from the index's table word (no lane built)
+        var wanted = _unit_tables(units)
+        var kept = List[Int](capacity=len(picked))
+        for i in range(len(picked)):  # small-loop(the selected lanes, once per run)
+            var t = verify_lane_table(picked[i])
+            if t >= 0 and t < len(wanted) and wanted[t]:
+                kept.append(picked[i])
+        if len(kept) == 0 and (len(names) > 0 or prefix.byte_length() > 0):
+            raise Error("ValueError: " + _WORDS + "no lane of the selection is in the units asked for")
+        # (units alone: a unit whose table holds no lane today, recipe or evidence, runs no lane: nothing to judge)
+        picked = kept^
+    if not quick:
+        return picked^
+    var seen = List[String]()
+    var out = List[Int]()
+    for i in range(len(picked)):  # small-loop(the selected lanes)
+        var k = picked[i]
+        var word = String("")
+        if k < VERIFY_ESTIMATOR_LANES:
+            word = String("estimator family ") + String(verify_lane_family(k))
+        else:
+            var path = all[k] if k < len(all) else String("")
+            var dot = path.find(".")
+            word = String("function module ") + (String(path[byte=0:dot]) if dot > 0 else path)
+        var known = False
+        for j in range(len(seen)):  # small-loop(the families seen so far)
+            if seen[j] == word:
+                known = True
+                break
+        if not known:
+            seen.append(word^)
+            out.append(k)
+    return out^
+
+
+# ---- the report as a RESULT (read by mojolearn_result_get / _shape / _count / _name: no new reader)
+
+
+def _text_field(var name: String, values: List[String]) -> ResultArray:
+    """A TEXT field of `values` (each NUL-ended, back to back; core/result_store.mojo RESULT_DTYPE_TEXT)."""
+    var data = List[UInt8]()
+    for i in range(len(values)):  # small-loop(the report's rows: one value a lane)
+        var raw = values[i].as_bytes()
+        for b in range(len(raw)):  # small-loop(one value's bytes)
+            data.append(raw[b])
+        data.append(UInt8(0))
+    return ResultArray(name^, RESULT_DTYPE_TEXT, 1, len(values), 0, data^)
+
+
+def _int_field(var name: String, values: List[Int]) -> ResultArray:
+    """An int64 vector field."""
+    var data = List[UInt8](length=8 * len(values), fill=UInt8(0))
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
+    for i in range(len(values)):  # small-loop(the report's rows)
+        words[i] = Int64(values[i])
+    return ResultArray(name^, MEMBER_I64, 1, len(values), 0, data^)
+
+
+def verify_run_report(which: Int, flags: Int) raises -> Int:
+    """`verify_outcomes` kept as a RESULT handle (core/result_store.mojo), one row per lane run, its fields:
+      lane      TEXT   the lane's name (an estimator's class name, a function's path)
+      kind      int64  VERIFY_KIND_*
+      outcome   int64  VERIFY_OUTCOME_*
+      digest    TEXT   the digest the lane got ("" none)
+      expected  TEXT   the recorded reference ("" OWED; under a tamper with no reference, this run's untampered one)
+      text      TEXT   the refusal's or the note's words ("" none)
+      ns        int64  the lane's wall time in nanoseconds (lane fixtures-fast round 2; 0: it did not run)"""
+    var outcomes = verify_outcomes(which, flags)
+    var ran = List[Int]()
+    if which != VERIFY_ALL:
+        ran.append(which)
+    else:
+        ran = verify_all_lanes()
+    return verify_report_of(ran, outcomes)
+
+
+def verify_run_report_selected(selected: List[Int], flags: Int, repeats: Int, bump: Int = 1) raises -> Int:
+    """Lane core-verify-commands: `verify_outcomes_selected` kept as a RESULT handle, the fields of
+    `verify_run_report` (one row per selected lane, in `selected`'s order)."""
+    var outcomes = verify_outcomes_selected(selected, flags, repeats, bump)
+    return verify_report_of(selected, outcomes)
+
+
+def verify_report_of(ran: List[Int], outcomes: List[VerifyOutcome]) raises -> Int:
+    """The RESULT of a run (`verify_run_report`'s fields): row k is lane `ran[k]`'s outcome `outcomes[k]`."""
+    var lanes = List[String]()
+    var kinds = List[Int]()
+    var codes = List[Int]()
+    var digests = List[String]()
+    var expected = List[String]()
+    var texts = List[String]()
+    var times = List[Int]()
+    var activities = List[String]()  # lane verify-in-core round 3: each lane's activity record ("" none)
+    var recorded = False
+    var names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
+    for k in range(len(outcomes)):  # small-loop(the report's rows: one a lane)
+        activities.append(outcomes[k].activity.copy())
+        if outcomes[k].activity.byte_length() > 0:
+            recorded = True
+        var lane = ran[k] if k < len(ran) else -1
+        lanes.append(names[lane].copy() if lane >= 0 and lane < len(names) else String(""))
+        kinds.append(verify_lane_kind(lane))
+        codes.append(outcomes[k].outcome)
+        digests.append(outcomes[k].digest.copy())
+        expected.append(outcomes[k].expected.copy())
+        texts.append(outcomes[k].text.copy())
+        times.append(outcomes[k].ns)
+    var fields = List[ResultArray]()
+    fields.append(_text_field(String("lane"), lanes))
+    fields.append(_int_field(String("kind"), kinds))
+    fields.append(_int_field(String("outcome"), codes))
+    fields.append(_text_field(String("digest"), digests))
+    fields.append(_text_field(String("expected"), expected))
+    fields.append(_text_field(String("text"), texts))
+    # lane fixtures-fast round 2: each lane's wall time (VerifyOutcome.ns); a reader by name sees the six fields above
+    # unchanged, and the report's digest is never a reference (core/verify_references.json holds lane digests only)
+    fields.append(_int_field(String("ns"), times))
+    if recorded:
+        # lane verify-in-core round 3 (sub-lane P3): the run's per-lane activity records (VERIFY_FLAG_ACTIVITY only; a
+        # plain run's report has the seven fields above, unchanged)
+        fields.append(_text_field(String("activity"), activities))
+    return result_mint(-1, fields^)
+
+
+def verify_coverage_report() raises -> Int:
+    """THE COVERAGE LISTING as a RESULT: one row per estimator and per function of the library's manifest, so missing
+    coverage is visible and counted. Fields:
+      name       TEXT   the estimator's class name or the function's path
+      kind       int64  VERIFY_KIND_*
+      lane       int64  1: the verify has a lane for it
+      fixture    int64  1: it has a conformance fixture (an estimator) or a succeeding conformance case (a function)
+      digest     int64  1: a digest of its fit or its outputs is defined (a served estimator; a function with outputs)
+      reference  int64  1: a reference is recorded for its lane
+      why        TEXT   why it has no lane ("" when it has one)
+      lanes      int64  how many verify lanes are this row's (its name, or a dotted name under it)
+      unlisted   int64  one value: the verify lanes named after no row; sum(lanes) + unlisted = mojolearn_verify_count
+    Read from the generated table (tools/ops/gen_verify_table.py writes each row and its reason)."""
+    var names = _lines(VERIFY_COVERAGE_NAMES)
+    var whys = _lines(VERIFY_COVERAGE_WHY)
+    var flags = VERIFY_COVERAGE_FLAGS.as_bytes()  # the static table's bytes (no temporary to outlive)
+    var n = VERIFY_COVERAGE_COUNT
+    if len(names) != n or len(whys) != n or len(flags) != 5 * n:
+        raise Error("RuntimeError: " + _WORDS + "the coverage table is not " + String(n)
+            + " rows: run python3 tools/ops/gen_verify_table.py")
+    var kinds = List[Int]()
+    var has_lane = List[Int]()
+    var has_fixture = List[Int]()
+    var has_digest = List[Int]()
+    var has_reference = List[Int]()
+    for k in range(n):  # small-loop(the manifest's estimators and functions, once per listing)
+        kinds.append(Int(flags[5 * k]) - 48)
+        has_lane.append(Int(flags[5 * k + 1]) - 48)
+        has_fixture.append(Int(flags[5 * k + 2]) - 48)
+        has_digest.append(Int(flags[5 * k + 3]) - 48)
+        has_reference.append(Int(flags[5 * k + 4]) - 48)
+    for k in range(n):  # small-loop(the listing's rows): "-" marks a row with a lane (no reason)
+        if whys[k] == "-":
+            whys[k] = String("")
+    # (rt-classical) THE LANES OF EACH ROW, counted from the verify's own lane table, so the listing and
+    # mojolearn_verify_count agree BY CONSTRUCTION: every lane is given to exactly one row of its kind (its name, else
+    # its longest dotted prefix: "GridSearchCV.meta_base_nested" to GridSearchCV), or counted "unlisted" (a lane named
+    # after no estimator or function: the verify-graph lanes); sum(lanes) + unlisted == the lane count. The old check
+    # summed the 0 / 1 "lane" flags (806) against the lanes (856), which an estimator with two lanes always broke.
+    # Once per listing: one dict of the rows, one lookup per lane and per dotted prefix
+    var row_of = Dict[String, Int]()
+    for k in range(n):  # small-loop(the listing's rows, once per listing)
+        row_of[String(kinds[k]) + ":" + names[k]] = k
+    var lanes = List[Int](length=n, fill=0)
+    var unlisted = 0
+    var lane_names = verify_lane_names()
+    for lane in range(VERIFY_LANE_COUNT):  # small-loop(the verify's lanes, once per listing)
+        var kind_word = String(VERIFY_KIND_ESTIMATOR if lane < VERIFY_ESTIMATOR_LANES else VERIFY_KIND_FUNCTION) + ":"
+        var name = lane_names[lane].copy()
+        var found = -1
+        while True:  # small-loop(the dotted prefixes of one lane name)
+            found = row_of.get(kind_word + name, -1)
+            if found >= 0:
+                break
+            var dot = name.rfind(".")
+            if dot <= 0:
+                break
+            var shorter = String(name[byte=:dot])
+            name = shorter^
+        if found >= 0:
+            lanes[found] += 1
+        else:
+            unlisted += 1
+    var unlisted_field = List[Int](length=1, fill=unlisted)
+    var fields = List[ResultArray]()
+    fields.append(_text_field(String("name"), names))
+    fields.append(_int_field(String("kind"), kinds))
+    fields.append(_int_field(String("lane"), has_lane))
+    fields.append(_int_field(String("lanes"), lanes))
+    fields.append(_int_field(String("unlisted"), unlisted_field))
+    fields.append(_int_field(String("fixture"), has_fixture))
+    fields.append(_int_field(String("digest"), has_digest))
+    fields.append(_int_field(String("reference"), has_reference))
+    fields.append(_text_field(String("why"), whys))
+    return result_mint(-1, fields^)

@@ -4,9 +4,9 @@
 """A step-by-step decode is the one-shot prefill, BITWISE, position by position
 (lane/stateful-cpu-decoding, 2026-09-16).
 
-This is the check the decode surface exists for. `TransformerBlockInference`,
-`Mamba1BlockInference`, `Mamba2BlockInference`, `Mamba3BlockInference` and
-`SambaInference` each run a sequence twice on the CPU host route:
+This is the check the decode surface exists for. `TransformerBlock`,
+`Mamba1Block`, `Mamba2Block` and `Mamba3Block` (each with ``device="cpu"``)
+each run a sequence twice on the CPU host route:
 
   (a) ONE fresh-state forward pass over the whole sequence, `state=None`;
   (b) the SAME sequence decoded one token at a time through `allocate_state`
@@ -28,16 +28,15 @@ transformer's k_cache absorbs it at every one of the first thirty-two cells
 while v_cache[7] does not), and an arm that silently absorbs its own
 perturbation is indistinguishable from a pass.
 
-It needs the shipped neural host binding
-(`sh bindings/build_neural_host.sh`), and nothing else: no GPU, no reference
-binding.
+It needs the CPU core library through the shipped adapter (`mojolearn_capi`,
+MOJOLEARN_LIB_NAME=mojolearn_core), and nothing else: no GPU, no reference.
 """
 import argparse
 import sys
 
 import numpy as np
 
-import mojolearn as ml
+import mojolearn_capi as ml
 
 _T_NAMES = ("input_layernorm.weight", "post_attention_layernorm.weight",
             "q_proj.weight", "k_proj.weight", "v_proj.weight", "o_proj.weight",
@@ -158,52 +157,31 @@ class _BlockCase(_Case):
         return np.asarray(model.step(np.ascontiguousarray(self.x[:, t:t + 1, :]), state))
 
 
-class _SambaCase(_Case):
-    def step(self, model, t, state):
-        return np.asarray(model.step(np.ascontiguousarray(self.x[:, t:t + 1]), state)) \
-            .reshape((self.x.shape[0], 1, -1))
-
-
 def build_cases(b, l, dm):
     x = np.random.default_rng(3).standard_normal((b, l, dm)).astype(np.float32)
     cases = []
     for window in (0, 8):
         cases.append(_BlockCase(
             f"transformer(window={window})",
-            lambda w=window: ml.TransformerBlockInference(
-                _block_weights(dm), n_heads=2, n_kv_heads=1, window=w),
+            lambda w=window: ml.TransformerBlock(
+                _block_weights(dm), n_heads=2, n_kv_heads=1, window=w, device="cpu"),
             x,
             lambda st: [st.k_cache, st.v_cache],
             lambda m: m.allocate_state(b, l),
             lambda m, xx: m.forward(np.ascontiguousarray(xx)),
         ))
-    for kind, cls in (("mamba1", ml.Mamba1BlockInference),
-                      ("mamba2", ml.Mamba2BlockInference),
-                      ("mamba3", ml.Mamba3BlockInference)):
+    for kind, cls in (("mamba1", ml.Mamba1Block),
+                      ("mamba2", ml.Mamba2Block),
+                      ("mamba3", ml.Mamba3Block)):
         cases.append(_BlockCase(
             kind,
-            lambda k=kind, c=cls: c(_mamba_weights(k, dm)),
+            lambda k=kind, c=cls: c(_mamba_weights(k, dm), device="cpu"),
             x,
             lambda st: [st.conv_window if hasattr(st, "conv_window") else st.theta, st.h],
             lambda m: m.allocate_state(b),
             lambda m, xx: m.forward(np.ascontiguousarray(xx)),
         ))
-    cfg = ml.SambaConfig(vocab=64, d_model=dm, layers=("mamba3", "attention"),
-                         n_heads=2, intermediate=2 * dm, tie_embeddings=True)
-    rng = np.random.default_rng(5)
-    sw = {n: (rng.standard_normal(s) * 0.05).astype(np.float32) for n, s in cfg.registry()}
-    for n in sw:
-        if n.endswith("norm.weight") or n.endswith("norm_f.weight") or n.endswith("_norm.weight"):
-            sw[n] = np.ones(sw[n].shape, np.float32)
-    ids = np.random.default_rng(7).integers(0, 64, (b, l)).astype(np.int32)
-    cases.append(_SambaCase(
-        "samba",
-        lambda: ml.SambaInference(cfg, sw),
-        ids,
-        lambda st: [st.layers[0].h, st.layers[1].v_cache],
-        lambda m: m.allocate_state(b, l),
-        lambda m, xx: m.forward(np.ascontiguousarray(xx)),
-    ))
+    # (The `samba` case, SambaInference's step against its forward, left with SambaStack, 2026-12-01.)
     return cases
 
 

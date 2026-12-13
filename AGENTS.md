@@ -8,11 +8,41 @@ imports it and adds only what is specific to Claude sessions.
   campaigns are kept verbatim in [docs/rules/RULES_HISTORY.md](docs/rules/RULES_HISTORY.md); it is history, not rules.
   How this file was consolidated: [docs/rules/RULES_CONSOLIDATION_2026-11-09.md](docs/rules/RULES_CONSOLIDATION_2026-11-09.md).
 
-The file is in eight parts: hard rules; the product (what Mojolearn is and never trades away); measurement; releases;
+The file opens with Care (below), then is in eight parts: hard rules; the product (what Mojolearn is and never trades away); measurement; releases;
 how we work (lanes, compiles, boxes, logs, experiments); Mojo rules; public docs; and, last, TEMPORARY DIRECTIONS.
 Parts 1 to 7 are standing rules. Part 8 holds what Andrew has ordered for now only: read it first, because while a
 direction there is live it overrides the standing rule it names, and it is deleted (moved to RULES_HISTORY) when
 Andrew ends it. Nothing temporary is ever written into parts 1 to 7.
+
+## Care (Andrew, 2026-11-28)
+
+A standing rule, placed first because every change is written under it. It binds every agent, lane and subagent,
+and every lane brief carries it.
+
+- **Performance matters more than features. Do not degrade performance.** A new feature never adds unnecessary
+  calls, lookups, copies, reads or synchronizations inside a loop, and never adds a loop, where that may degrade
+  performance. New work is paid only by the callers who ask for the new feature. If the only way seen to add a
+  feature costs existing callers something, stop and report it; do not ship it.
+- **Care is about loops, not about single calls (Andrew, 2026-11-29).** What must stay cheap is the inside of a
+  loop: per row, element, bin, node, tile, batch, iteration, tree, member. A cost paid ONCE per public call, per
+  fit, per model build or per import (reading an optional parameter, one compare, one small allocation, resolving
+  a variant) is an acceptable amortized cost and is never a reason to refuse a parameter, to hide a feature
+  behind a second method, or to leave the reference API's shape. Take the natural API (a keyword on the existing
+  method) and resolve it once, outside every loop: by a `comptime` variant where the choice is known at compile
+  time, else once at admission. Work that is good for the result (a check that catches a wrong answer, a
+  compensated sum, a refusal) stays in the loop when the loop is where it belongs; only waste is removed. Hoist
+  whatever does not change across iterations (rounded weights, tables, plans, uploaded parameters) so it is
+  computed once and kept, not once per call when once per model is possible.
+- **Read the old version of a function before editing it; existing callers must do the same work or less.**
+- **One report row for every changed function:** who calls it, how often, what the old code did, and what an
+  existing caller now pays.
+- **When code is compiled into a second binary, list all its state and say why two copies are safe.**
+- **State a doubt with the file and line instead of guessing, and re-read the whole diff before reporting.**
+- Being careful does not mean throwing things out, and it does not mean being lazy: a cost is never fixed by
+  deleting, narrowing, stubbing or reverting the capability that carries it, and an item is done whole, with every
+  caller read.
+
+See also "No refactor adds cost on a hot path" and "A measured winner is never deleted on reasoning" in part 2.
 
 ## 1. Hard rules (Andrew)
 
@@ -73,6 +103,31 @@ decision is already known elsewhere, list them with their cost, and open work to
 ones. Pricing a removal and not doing it is a defect; each priced removal is implemented or
 retired with a reason within two weeks. Applies to hardware, firmware and software alike.
 
+### HARD RULE: RELEASE-ONLY WORK. WE DO NOT VERIFY ON EVERY COMMIT TO MAIN (Andrew, 2026-11-26)
+
+Agents get this wrong over and over. Read it before writing any brief, gate or box plan.
+
+**Every development round (every merge to main, every integration branch, every fix wave) runs ONLY:**
+1. the compile: the integration build and the GitHub build (`tools/release.py candidate`);
+2. the tests: pytest, the native checks, the proving suite;
+3. the GPU smoke: the built wheels installed on the box, every lane run once on the GPU. It compares nothing and
+   records nothing. Its job is to find what crashes or refuses on the GPU.
+
+**RELEASE ONLY: once, on the frozen release commit, when Andrew says it is time to release. Never in a round:**
+- `python -m mojolearn verify` comparing lanes against references, on any side, CPU column included;
+- the identity record (recording reference columns, `tools/ops/identity_record_job.sh`,
+  `tools/identity_wheel_record.py`);
+- `_identity_break` or any other same-bits, repeat or stability check of lanes. We do not check the same bits of every
+  lane per round. That includes "the lanes the change touched" and "all lanes because the change was wide";
+- the sabotage arms, host and GPU (building and running them). Checking that the patches still apply is static and
+  cheap, so a round may run it;
+- the cross-vendor comparison, and the Apple build with its column.
+
+A stale or absent reference in a round is RECORD OWED. It is never a red, never a reason to record, and never a
+reason to re-verify. A brief, a gate, a plan or a box queue that puts any release-only item in a round is wrong. The
+orchestrator removes it before launch, and a lane that finds one in its brief says so and skips it. A release-only job
+that is already queued or running is left to finish: never cancel a job without Andrew's word (2026-11-26).
+
 ## 2. The product
 
 ### The name is Mojolearn, with a capital M (Andrew, 2026-11-02)
@@ -82,18 +137,52 @@ retired with a reason within two weeks. Applies to hardware, firmware and softwa
 - Code stays lower case: the package, module and command names (`pip install mojolearn`, `import mojolearn`,
   `python -m mojolearn verify`), paths, URLs and domains (mojolearn.org). Put them in backticks in prose.
 
+### Parameters are what people expect (Andrew, 2026-11-29)
+
+- A public estimator, layer, transform or function takes the parameters its reference implementation documents
+  (scikit-learn, SciPy, statsmodels, lifelines, scikit-image, Scanpy, XGBoost, LightGBM, PyTorch, ONNX, NONMEM:
+  whichever a user of that algorithm already knows), with the same names, the same defaults and the same meaning,
+  on the method where that user would look for them. A user moving from the reference changes the import, not the
+  call. The commonly used aliases of a parameter (for example `reg_alpha` / `lambda_l1`) are accepted as aliases
+  of one mechanism; giving two spellings of the same thing is refused.
+- A parameter we cannot honour (a Python callable, a backend or thread switch, a mode that is not built) is
+  accepted by name and refused with a clear message that names the supported alternative, or documented as fixed.
+  It is never silently ignored, never renamed, and never given a different default without the docstring saying
+  so. Where our rules force a different result (FP32, a fixed reduction order), the parameter keeps its name and
+  the docstring states the difference.
+- Returned objects and fitted attributes follow the reference too (`labels_`, `coef_`, `feature_importances_`,
+  the summary columns of a statistics result), so downstream code written for the reference keeps working.
+- The references are read for names, defaults, semantics and oracle numbers in tests. They are never a run-time
+  dependency: a third-party package may be imported only inside an opt-in adapter ("The core is Mojo only").
+- Adapters map to what the framework's users expect. An adapter (Torch, MAX, AnnData and any later one) takes
+  that framework's own objects and conventions (where it reads its inputs, the keys and slots it writes results
+  to, the argument names of the call it mirrors) and hands arrays to the same compiled kernels; it computes
+  nothing. Every wave that adds public names ends with a pass that checks each new name's signature against its
+  reference and each adapter's mapping against its framework, and fixes what differs.
+- This costs nothing inside a loop: a parameter is read once per call or per fit and resolved outside every loop
+  ("Care").
+
 ### Identity and bits
 
 - **The contract (Andrew, 2026-10-13).** In `identical` mode the same bits come out on Apple, NVIDIA and AMD GPUs
   within one version. Identity is decided by the output hash each run already stores.
-- **Bits may change between versions (Andrew, 2026-11-05, restated 2026-11-08 and 2026-11-12).** Bits must be
+- **Bits may change between versions (Andrew, 2026-11-05, restated 2026-11-08, 2026-11-12 and 2026-12-06).** Bits must be
   consistent across VENDORS within one version. That is the whole bits rule: nothing is ever held, compared or
   re-verified for matching an older version's bits. Never hold a performance fix, a correctness fix, a smaller fixture, a
   better fold order, a refactor or a cleanup because it changes an older version's bits. "Keeps the old bits" is
   never a reason to keep a duplicate path, a slower kernel or a serial fold. Change every vendor column and the host
   column together, then record the new reference in the release's one verification.
-- **The CPU column is required (Andrew, 2026-11-09).** It is recorded first, on GitHub runners (free), and the GPU
-  columns are checked against it. The public contract sentence stays about the three GPU vendors.
+- **Bits and verify references change freely from version to version (Andrew, 2026-12-06).** The only bits
+  requirement is that the same version gives the same bits across GPUs (and the host column). A change of bits
+  against an older version is never a cost, never a risk to weigh and never a reason to delay, split or
+  re-plan a change, and no report lists it as one. Verify references are not fixed: they change whenever a lane
+  is re-recorded, and "the references move" is never an objection to a change. A change of a default, a
+  parameter or an API to what people expect needs no timing run ("Measurement is ad hoc": a measurement happens
+  only when Andrew asks for it); only a claim about speed needs a measurement.
+- **The CPU column is required (Andrew, 2026-11-09; where and when: 2026-12-01).** It is recorded once, from the
+  CPU-only wheel, on whatever machine is free and at hand (the laptop, a GitHub runner, the CPU side of a box). It
+  does not have to be first and does not have to be GitHub. The GPU columns are checked against it. The public
+  contract sentence stays about the three GPU vendors.
 - Never accept a vendor-specific reference column to hide a disagreement, and never regenerate expected hashes from
   a failing vendor to make it pass (Andrew, 2026-10-29). A mismatch is a bug to fix in code.
 - Preserve historical tables, raw failures and provenance. Fresh reference hashes are not independent correctness
@@ -106,12 +195,17 @@ retired with a reason within two weeks. Applies to hardware, firmware and softwa
   relaxation (free reduction order, fused multiply-add allowed, reduced-precision matrix units where quality holds,
   elided waits, tile and block shape tuned per hardware) is one experiment define, measured for speed and checked
   for quality, which must not drop. `fast` and `identical` are both measured on NVIDIA first (the L40S); AMD and Apple
-  ride along and are tuned later if need be. The work order is the mode policy table
+  ride along and are tuned later if need be. A relaxation that wins its A/B on NVIDIA (faster, quality not down)
+  becomes the `fast` default on every vendor in the same change, and the route it replaces is deleted with a
+  tombstone; a vendor keeps a different `fast` route only where an actual measurement on that vendor chose it
+  (Andrew, 2026-11-20). The work order is the mode policy table
   (`docs/plans/SPEED_AND_CLEANUP_2026-11-18.md`; lane `ideas-mode-policy`). An `identical` build is never changed by a
   relaxation: a row switched off in an `identical` build is a compile error. `deterministic` stays retired; keep the
   rejection tests for retired mode values. The paper covers `identical` only, and uses the table to state what
-  identity costs kernel by kernel. Public docs keep saying `fast` is Apple only until `fast` has been built, checked
-  for quality and measured on a vendor; the same change that qualifies it there updates the docs (part 7).
+  identity costs kernel by kernel. Public docs describe `fast` availability from the currently
+  supported implementations and do not carry forward stale mode restrictions (Andrew, 2026-11-22; part 7).
+- **`fast` is active (Andrew, 2026-11-22, restating 2026-11-19).** Mojolearn offers `fast` as well as `identical`; the stop on
+  dedicated `fast` work is lifted. Nothing is removed, archived or classed as dead because it serves `fast`.
 
 ### The GPU path
 
@@ -122,54 +216,43 @@ retired with a reason within two weeks. Applies to hardware, firmware and softwa
 - When a parallel kernel needs a different fold order, change the order on every vendor and in the host column
   together. Never keep a serial chain to preserve old bits.
 
-### No Python in the runtime
+### The core is Mojo only: no Python, no foreign language (Andrew, 2026-12-06)
 
-- **The rule (Andrew, 2026-10-06, restated 2026-10-19).** The only job of the Python package is to connect users to
-  the compiled Mojo through PyPI. A public method is one binding call that hands over buffers and returns the
-  result. Validation, fitted-state checks, argument and data preparation, binding selection, computation, training
-  loops, batching, backward, optimizers, workers, synchronization, stopping decisions and output processing run in
-  Mojo, in every mode, on every vendor. No arithmetic on data, no loops or comprehensions over values, no NumPy
-  math in Python, not even for a handful of values. A missing value is added to the Mojo kernel, never patched in
-  Python. A native call surrounded by Python work is an incomplete migration.
-- **No calls back into Python (Andrew, 2026-10-20).** The rule is transitive: no Python functions, methods,
-  callbacks, property or descriptor hooks, input protocols, custom trainers, schedules, batch suppliers or step
-  hooks during a product operation. Holding a PythonObject in a Mojo struct does not compile its methods. Refuse
-  unsupported callback or protocol objects before invoking them, with a clear native alternative.
-- **Exported graph boundary (Andrew, 2026-10-27).** Never execute a user's Python `forward`, exporter or
-  serialization callback inside product execution; the API may require an already exported graph.
-- **Python objects only at the public boundary (Andrew, 2026-11-10).** Python objects, Python library imports and
-  CPython interaction belong only in the actual UNPACK/PACK functions of each public operation. RUN uses typed
-  Mojo values for requests, options, dimensions, model and optimizer state, buffers and results, and native calls
-  between compiled modules. A Mojo wrapper around a PythonObject is not a migration. Preserve the public API and
-  borrowed-buffer lifetimes through explicit native ownership; do not hide Python work in provider directories.
-  Direct C-API calls within UNPACK/PACK may still invoke Python hooks: retain exact-type admission, error
-  propagation and GIL safety, and hoist invariant admission. The 2026-10-28 permission for native C-API calls does
-  not authorize Python objects or Python support inside RUN.
-- **scikit-learn tags (owner, 2026-10-24).** `__sklearn_tags__` and helpers used solely to build its tag metadata
-  may run in Python. Native operations must not call back into tag handling. Audit it separately from runtime
-  violations. No other metadata protocol is exempt.
-- **Python fallbacks for a Mojo or Modular bug are a frozen list (Andrew, 2026-11-09).**
-  `python/mojolearn/_runtime_fallbacks.py` is the COMPLETE list of authorized fallbacks (empty today).
-  Nothing is added without Andrew's explicit word. An agent that believes it has found a Mojo bug stops, writes
-  the smallest reproducer and the ask for Modular, and reports; it does not write Python. Each entry keeps its reproduction and upstream ask; a native fix removes the entry. A path that
-  uses an entry is recorded in release evidence and is never called Python-free.
-- **Move native correctness tests to Mojo (Andrew, 2026-11-10).** Kernel, numerical and native state/lifetime tests
-  belong in Mojo. Retain Python tests for the actual Python API boundary and framework interoperability, including
-  buffer admission, exceptions, returned objects and refusal of callbacks. Python test/benchmark controllers and
-  boundary fixtures or independent external oracles are testing tools, never product execution or a fallback.
-  Keep timing boundaries honest. Installing a Python package is not a runtime repair.
-- Preserve supported interfaces through native implementation; do not remove a feature to claim compliance.
-  Measure the gain; do not assume removing Python makes every workload faster.
-- Audit the actual public operation and its transitive callees. Checker baseline entries, including `cpu-route`
-  tags, are evidence to review, never exemptions; an empty baseline is not proof. Native execution and device
-  behavior establish compliance; source-graph reachability does not distinguish admission from GPU computation.
-- **The Python source guards are retired (Andrew, 2026-11-10).** Remove the kernel-path/token guard,
-  shell-loop counter, GPU-route source-graph fence, runtime-import counter and public-runtime source-count gate
-  from push and CI. Do not restore them under another name
-  or replace them with source-count gates. They excluded binding dependence or rejected required UNPACK/PACK
-  work, including native host input conversion and reading mutable admitted module metadata.
-  Their counts never proved a Python-free operation. Complete the typed Mojo boundary migration and retain
-  actual runtime correctness checks.
+- **The core is Mojo.** It contains no Python and no other foreign language: no import, no object, no call, no
+  callback, and nothing imported from an adapter. The core is every library directory outside the adapters
+  (`bindings/` for Python, `r/`, `mojo_api/`, and each later language's tree).
+- **The core owns everything the product does:** every algorithm, on the CPU and the GPU, in `identical` and
+  `fast`; defaults, validation and refusal texts; input admission (dtype and layout are converted once, in core);
+  routes; state lifetime.
+- **Everything is exposed through the C interface** (`capi/`, one library), described by data (`core/schema/`,
+  `capi/mojolearn_api.json`). Nothing is reachable from one language that is not reachable through C.
+- **Every language, Python included, is an adapter over that C library.** An adapter turns the language's values
+  into C arguments, gives the language's idiom, and ties the core's free to the language's destructor. It has no
+  algorithm, default, check or route of its own. When something moves into core, the adapter's copy is deleted
+  in the same change. A missing capability is added to core, never patched in an adapter.
+- **The order (Andrew, 2026-12-06).** First everything goes into the C library: every algorithm and public
+  operation, on the CPU and the GPU, in `identical` and `fast`. Then every language's adapter is made the same
+  way, generated from the schema over the C library: R, Rust, Go, C++, Julia. Python is done last and the same
+  way as the others (for Python the generated glue calls the C library through `ctypes`). Until then the
+  existing Python package is left as it is and keeps working: work that moves a family into the C library does
+  not edit the Python doors, and no new hand-written door is added. When the generated Python adapter serves a
+  family, that family's hand-written door is deleted.
+- A Mojo or Modular bug is never worked around in another language: stop, write the smallest reproducer and the
+  ask, and report.
+- **Testing is in Mojo (Andrew, 2026-11-27; replaces 2026-11-10).**
+  - Kernel, numerical, native-state and lifetime tests are written in Mojo with std.testing's TestSuite.
+  - Python tests exist only where the thing tested is Python: the public API boundary (buffer admission, dtype and
+    shape refusals, exceptions, returned objects, get_params/set_params, pickling, callback refusal, scikit-learn API
+    compliance), framework adapters, packaging and import, and the Python tools themselves.
+  - No Python test computes a reference answer with NumPy, scikit-learn or scipy math. A reference is a stored,
+    versioned fixture or a Mojo check.
+  - Moving a library comparison (for example scikit-learn parity) means storing its expected values as fixtures,
+    never dropping it.
+  - Keep timing boundaries honest. Installing a Python package is not a runtime repair.
+- The Python source guards retired on 2026-11-10 (kernel-path/token guard, shell-loop counter, GPU-route
+  source-graph fence, runtime-import counter, public-runtime source-count gate) are not restored under any name.
+  What checks this rule is the build: the core compiles and runs with no adapter tree present
+  (`tools/ops/core_only_build.sh`).
 
 #### Wait for Mojo and Modular
 
@@ -202,7 +285,7 @@ The Torch and MAX adapters are front-ends over the same compiled kernels and com
 records, ledger and the commands they run) is kept working at all times. Preserving verify trumps every other rule
 in this file: no Python removal, boundary migration, dead-code deletion, wheel slimming, test migration, refactor or
 cleanup may remove, move out of the wheel, weaken or break any part of it. Verification tooling is a testing tool,
-not product execution ("No Python in the runtime"), so its Python is never a violation of that rule. A change that
+not the core ("The core is Mojo only"), so its Python is never a violation of that rule. A change that
 touches anything verify imports says so in its report and states how verify was exercised afterwards.
 
 **Verify follows the product; it never steers it (Andrew, 2026-11-15).** The product is decided by the best
@@ -216,6 +299,55 @@ currently does. "Protected" forbids leaving verify broken, weakened or unable to
 reason to hold the product back. The verify smoke (`tools/ops/wheel_verify_smoke.sh`) is how a change shows verify
 still works.
 
+### Public verify and evidence tests (Andrew, 2026-12-08)
+
+Andrew: "i want verifier to be public ONLY ONLY the multi gpu should be internal".
+
+- **Public verify** is what any user runs from the installed package: `python -m mojolearn verify`, every verify
+  command and function, their schema rows, adapter entries and docs. All of it stays public, whole.
+- An **evidence test** is what we run ad hoc on special hardware or setup (several GPUs, every language toolchain,
+  model files); its stored record in the repository is what people inspect. It is not in CI, the release gate, the
+  adapters or docs-site. The list, one row per test, is `verification/EVIDENCE.md`; the front door is
+  `tools/ops/evidence.py`; the shared stamp and record are `tools/ops/evidence_record.py`.
+- An evidence test is never a reason to take anything out of public verify. A public verify entry becomes internal
+  only on Andrew's explicit word naming that entry. An evidence test's library entry is admitted by name in
+  `INTERNAL_EXPORTS` of `tools/ops/check_capi_header.py`, never by weakening that check.
+
+### One body per operation (Andrew, 2026-11-22)
+
+The math of an operation is written ONCE, as an `@always_inline` function, and every form of that operation calls
+it: the standalone layer's kernel, any fused kernel that contains the operation, the host (CPU) column and the
+device kernel. A fused kernel keeps its own loop, tiling, launch and buffers and calls the bodies in sequence; it
+does not carry its own copy of the math. New code is written this way from the start; a second copy of an
+operation's math, on any column or in any kernel, is a defect.
+
+- Why: two copies drift. On 2026-11-22 the CPU GBDT loop still had a fused multiply-add where the device used a
+  rounded multiply then add; CPU and GPU models differed and no check caught it.
+- Existing duplicates are converted kernel by kernel (`docs/plans/CLEANUP_LATER_2026-11-25.md` section 8), each
+  decided at once: BITS on the CPU box in minutes (outputs and gradients hashed before and after, same seed; one
+  differing bit means revert that kernel and write down why), then SPEED on the measurement box the same day (that
+  kernel before and after, quality = outputs equal; slower means revert).
+- The exception, recorded beside the kernel: a fused kernel that is fast because it does the steps DIFFERENTLY (a
+  reduction shared across steps, another summation order, a scan specialised across operations) keeps its own
+  math, with a comment saying which body it departs from and why, and a check comparing it with the shared body's
+  result to the stated tolerance or bits.
+- A body takes typed values and has no launch, allocation or Python in it, so it inlines into every caller.
+- **Fused kernels stay (Andrew, 2026-11-22).** A fused kernel exists for speed. It is never replaced by a composition
+  of separate layers, and no time is spent measuring such a replacement. Layers are added BESIDE the fused blocks so
+  people can compose their own models; a block keeps its fused kernels. What may be removed around a fused block is
+  duplicated plumbing (a second door, session, state layout, checkpoint path, training loop or inference twin that
+  runs the same kernels), with the same-kernels, same-outputs evidence and no measurement.
+- **Words (PyTorch's, which the field uses).** A MODULE is any composable unit, of any size: PyTorch's `nn.Module`;
+  a layer, a block and a whole model are all modules. A LAYER is an elementary module doing one operation
+  (PyTorch's own docs: "linear layers", "convolution layers", "normalization layers"): convolution, attention,
+  `ssd_scan`. A BLOCK is a module that groups layers, or one fused kernel, into a unit that is repeated:
+  `TransformerBlock`, `Mamba2Block`, `BasicBlock`. A CONTAINER is a module that holds modules: `Sequential`, the
+  residual and parallel containers. A MODEL is the top-level module a user assembles. An ESTIMATOR is a
+  scikit-learn-style object with fit and predict. An OP (operator) is a differentiable operation on the autograd
+  tape. A KERNEL is the compiled function that runs an op on the device or the host. Say "module" for the general
+  thing and "layer" only for an elementary one. Do not say "building blocks", "pieces", "presets" or "subparts" in
+  code, docs or reports.
+
 ### No refactor adds cost on a hot path (Andrew, 2026-11-11)
 
 A change that removes a Python crossing, a copy, a lookup or a layer is judged on the whole path it touches, never
@@ -228,45 +360,113 @@ change carries this rule and the lane's report lists, per converted site, the lo
 did there. An orchestrator audits every wave against these patterns before the integration compile and fixes what it
 finds in the same round; a wave without that audit does not merge.
 
-### A measured winner is never deleted on reasoning (Andrew, 2026-11-09)
+### When a removal needs a measurement, and when it does not (Andrew, 2026-11-22; replaces "A measured winner is never deleted on reasoning", 2026-11-09)
 
-- Code that won a measurement (a hand-tuned kernel, a fused path, a switch whose
-  A/B it won) is deleted only after a measurement on NVIDIA and AMD shows its
-  replacement is at least as fast with quality equal. "The new path subsumes it"
-  is a claim to measure, never a reason to delete.
-- A refactor that moves a family onto a shared runtime keeps the tuned kernel as
-  an op of that runtime (one runtime path, tuned kernels inside it). It does not
-  replace the kernel with the generic op.
-- Hand-tuned kernels are not touched by a refactor. What a refactor may change
-  is the plumbing around them: per-call weight uploads, per-token doors, host
-  reads per iteration, duplicate forwards for train and predict.
-- Until the measurement exists, the old code stays behind its switch, default
-  unchanged. This narrows "remove what a change made unnecessary": unnecessary
-  means measured, not argued.
+Measure when speed or quality could actually change. Do not measure to remove duplication of form.
+
+- NO measurement is needed to remove or merge: a second public class, trainer, wrapper, session or inference twin
+  that runs the SAME kernels as the one that stays; an older API form of the same computation; plumbing around
+  kernels (per-call uploads, per-token doors, host reads per iteration, duplicate forwards for train and predict);
+  dead code; a switch nobody builds with. The evidence is that the kept path calls the same kernels and the same
+  tests pass with the same outputs; say that in the report.
+- A measurement IS needed only when the change replaces the code that does the work on a hot path with different
+  code: a hand-tuned or fused kernel swapped for a generic one, a different algorithm, a different fold order or
+  precision. Then the replacement is timed against what it replaces on the measurement box, with quality beside the
+  time ("What a win is"), before the old kernel goes. One measurement of the affected rows; not a campaign.
+- A refactor that moves a family onto a shared runtime keeps its tuned kernels as ops of that runtime; it does not
+  replace them with the generic op. Hand-tuned kernels are not edited by a refactor.
+- Removing a whole capability (an architecture, an estimator, a mode users can ask for) is not a measurement
+  question at all: it is a product decision, and Andrew makes it. Bring him what would be lost and what it costs to
+  keep; never decide it by timing and never by cleanup.
+- The release's timing against the paper baseline is where an unexpected slowdown from any refactor is caught; a
+  refactor that could not have changed the kernels does not wait for it.
+
+### Unseeded calls: fits and searches are fixed, splitters vary (Andrew, 2026-12-08)
+
+The rule is the same in `fast` and `identical`; a default never depends on the mode.
+
+- An estimator fit or a search called with no seed (`random_state=None`: the MLPs, `RandomizedSearchCV`, solvers)
+  uses a fixed seed and gives the same result on every run, like every other estimator.
+- A splitter or sampler called with no seed (`train_test_split`, the `KFold` and `ShuffleSplit` families with
+  shuffling, `check_cv`, `learning_curve`, `ParameterSampler`, the conformal splitters) draws a new seed each call, as
+  scikit-learn does: a loop over an unseeded splitter must never silently return the same split. A reproducible
+  split is asked for with a seed.
+- One place decides it: the group table in `core/seed_none.mojo`. The only entropy readers in the core are the
+  splitter group and the verify nonce. A new consumer of randomness names its group there; it never reads the
+  clock or entropy itself.
+
+### The old Python-only code is not used (Andrew, 2026-12-08)
+
+"MOVE EVERYTHING ... from old python into mojo core"; "DO NOT USE OLD PYTHON ONLY CODE".
+
+- Nothing runs the old Python package or anything driven from it: not a product path, not verification, not the
+  release's record and compare tools, not a test, not a check. That is `bindings/mojolearn/` (the old package and
+  its doors), `bindings/mojolearn/_verify*.py`, the lane modules `tools/identity_lanes/*.py` and every tool that
+  imports them.
+- Verification runs inside the core and only there: the core verify (`core/core_verify.mojo`, the table generated
+  from `core/schema/*`), reached through the C interface. `python -m mojolearn verify` and every other adapter's
+  verify entry hand the core the request and print its report; an adapter holds no lane, fixture, digest or
+  comparison. The release's one verification is the core verify on each device. Every lane is timed; a slow lane
+  is a failing check and is fixed by shrinking its fixture, never by dropping it.
+- Until a piece of the old Python code is deleted it is a reference only: read it to see what the old behaviour
+  was, then write that behaviour in the core. Never extend it, repair it, route to it, or keep a tool working
+  through it. A capability found only there is moved to the core in the same round it is found.
+- Deleting it: when every lane, check and behaviour of a piece has its counterpart in the core, the piece is
+  deleted in the same lane (its last commit named in the lane's RESULT so the reference stays reachable in git).
+- Test and measurement tooling may be written in Python (it drives the product through an adapter over the C
+  library); it never contains product logic and never imports the old package.
 
 ## 3. Measurement
+
+### Measurement is ad hoc (Andrew, 2026-11-23)
+
+Nothing is measured on a schedule, per release, per merge or per wave. A measurement (a board run, a paper-row
+timing, an A/B, a composed-row run, a re-time of a prior wheel) happens only when Andrew asks for that measurement.
+Tools may OFFER a run behind a flag; no release step, workflow, plan, brief or agent schedules one, and no agent
+writes "measured once per release", "re-measured when X changes" or similar into code, docs or a report as if it
+were going to happen. A staleness mark on a stored cell is information for Andrew, never a trigger. Speed claims
+are still made only from a measurement that was actually taken ("Releases").
+
+### What a win is: speed at the same or similar quality (Andrew, 2026-11-22)
+
+- "Wins", "faster" and "the fastest" always mean faster WITH QUALITY THE SAME OR SIMILAR. Speed bought with a
+  material loss of quality is not a win, in any mode, on any vendor, for any change: a kernel, a default, a dtype, a
+  solver, an iteration count, a tolerance, a precision.
+- Every speed comparison therefore carries its quality beside the time, for both arms: the metric the estimator is
+  judged on (accuracy, R2, loss, residual, recall), and where the change touches numerics, the largest difference in
+  the outputs. A timing reported without its quality is not a result. "Similar" is within the noise of that metric on
+  that row; a drop outside it is a regression, to be fixed or the change dropped.
+- A change that returns the same values in another container or dtype (no value changes) states that as its quality
+  evidence: outputs compared equal, value by value.
+- Never trade a large amount of quality for speed and call it an improvement; never report a speedup whose quality
+  cost has not been measured.
 
 - Our CPU is never raced or timed (Andrew, 2026-10-02). The CPU is for verification digests, CPU-only installs and
   inference. Race and measure tools default to our GPU arm only.
 - Opponents are scored once, stored, and run only by an explicit opponent job. No opponent re-score.
 - One scored run per arm, one seed (Andrew, 2026-10-03 and 2026-10-14): the harness may take one excluded warmup.
   `AB_MULTI_RUN=1` is the only override. Queue A/B lines with reps 1, rounds 1, pairs 1.
+- **End to end, never a loop of tiny calls (Andrew, 2026-11-30).** Every row times the whole public Python operation
+  inside the clock (construction, preparation, the call, consumed outputs). A row whose WORK is a Python loop of tiny
+  calls (one token, one row or one scalar per call) is never a board row: that is not a supported way to use Mojolearn. Such
+  rows are replaced by the one-call form of the same work (`decode(x)` for all tokens) or deleted.
 - **Small rows are the median of consecutive calls inside the one scored run (Andrew, 2026-11-15; reworded 2026-11-16).** A row
   whose first call AFTER the warmup takes under 10 ms is scored as the median of N consecutive calls (N = 20) made inside that one
   scored run (that call plus 19 more); the cell records N, the spread and which rule scored it. The warmup itself never decides: it
   carries start-up and compilation (a 6 ms row had a 1,051 ms warmup and was scored from one call). A compare never divides a
   median by a single call without flagging the row (SCORING-MIXED). One scored run per arm is unchanged; nothing is rerun; big rows keep one call. Reason: a single call of a
   millisecond-scale row is dominated by first-touch page faults and the allocator (program-run 3.4 ms once vs 0.76 ms steady).
+  Kept on 2026-11-30 after a same-day removal was reverted (Andrew): the 19 extra calls of a row under 10 ms cost under
+  0.2 s a row, and without them a millisecond row can read four times its steady time.
 
 ### Times are compared only on the same box (Andrew, 2026-11-14)
 
 - A regression verdict compares two timings taken on the SAME machine in the SAME job: same host (host id, CPU model,
   NUMA layout, PCIe link) and the same GPU. Times from different hosts are never compared, even when the GPU model is
   the same: on 2026-11-14 two L40S hosts differed 1.2-2.2x on unchanged code and produced 56 false regression flags.
-- Every paper or full-board job therefore re-times OUR prior wheels (the paper baseline 0.8.55 and the last release,
-  installed from PyPI, our arms only) on the same box in the same job, and the compare's columns are those on-box
-  timings. A stored column from another run is reference only and carries the host it was taken on; it never makes a
-  REGRESSION or FASTER flag. Opponents are still never rerun: their stored cells keep their host and are shown as such.
+- When Andrew asks for a speed verdict, the two wheels compared are timed on the same box in the same job, our arms
+  only. A stored column from another run is reference only and carries the host it was taken on; it never makes a
+  REGRESSION or FASTER flag. Opponents are never rerun: their stored cells keep their host and are shown as such.
 - The job records a host probe in `job/box.txt` (host id, CPU model, NUMA nodes, cgroup cores, host memcpy GB/s,
   host-to-device GB/s pageable and pinned, PCIe generation and width under load) and the compare prints both
   arms' probes beside the verdict. A verdict without the probe is not a verdict.
@@ -281,7 +481,7 @@ finds in the same round; a wave without that audit does not merge.
    cell (vendor split) but does not block the average. Apple never votes and `identical` is never tuned for Apple;
    Apple `identical` hashes must still match (2026-10-13).
 3. Measure `identical` on NVIDIA, AMD and Apple and update every board (main board included) as results land,
-   through the board tools only. A full-board run is `identical` on the three; `fast` is not rerun.
+   through the board tools only. A full-board identity-mode run is `identical` on the three; `fast` measurement follows the current campaign scope.
 4. Standing order: when a problem is found, fix it. Do not just comment on it or defer it.
 5. Read logs with grep and short tails (see "Logs and context").
 6. OPPONENT CLOCKS (Andrew, 2026-10-07/08; `tools/board_clock_audit.py`): every stored opponent cell carries a
@@ -290,13 +490,31 @@ finds in the same round; a wave without that audit does not merge.
    kernel/kernel, every other opponent whole/whole, never an invented copy time. Our arm records its copy
    separately (`upload_ms_separate`); only OUR cells on the mixed lanes are re-raced.
 
-Candidate evaluation (owner, 2026-10-06):
-- Evaluate a performance candidate with end-to-end A/B runs on the full dataset of every affected estimator, with
-  the whole operation inside the clock (preparation, fit, required synchronization, consumed outputs). Component
-  timings, synthetic substitutes and reduced workloads are screening only: say "component screening complete".
+Candidate evaluation (Andrew, 2026-11-24; replaces the 2026-10-06 end-to-end rule, kept in RULES_HISTORY):
+- **An A/B arm is decided on loop time per iteration.** The cell runs on the FULL-size dataset of each affected
+  estimator with a small capped iteration count (rounds, epochs, sweeps) set explicitly and equally on both arms. The
+  clock is the loop region, first iteration start to last iteration end, with one device synchronization at the end
+  of the region and none inside it; the number is loop time divided by the executed iterations. Fixed costs (setup,
+  upload, plan, allocation, readback) amortize; they are recorded beside it and flagged when an arm adds to them, and
+  they do not decide the arm.
+- **Under several conditions, never one.** Each arm is timed on at least a wide and a narrow dataset among those its
+  estimators support (and more than one size where the arm's cost depends on it). It wins when it is faster in
+  aggregate and slower on none beyond the noise floor. An arm that wins one condition and loses another is not
+  promoted as built: fix the losing condition, or delete it; a route rule keyed on the input's shape is the last
+  resort, derived from cost and timed at shapes in between. No route is ever picked at run time by timing two
+  alternatives (the choice must be the same on every vendor and every run).
+- **No full end-to-end confirmation run by default (Andrew: "crazy overkill"; "if the final run is good and needed,
+  maybe keep").** The capped-iteration verdict promotes or deletes. The output hash and quality are compared at the
+  cap, on the same executed iterations of both arms. When the hashes are equal the arm computes the same thing and
+  nothing more is run. Only an arm that would be promoted AND whose output differs from the base at the cap gets one
+  full run of both arms, for the final quality: a quality drop is a regression as always.
+- **Where the cap is not valid** (the per-iteration cost changes as the fit proceeds: trees growing deeper, solvers
+  whose work depends on convergence, anything with no iteration to count), the cell times the whole operation on the
+  full dataset as before, and the cell says so. Small datasets, synthetic substitutes and component timings remain
+  screening only: say "component screening complete".
 - Map each candidate to its affected estimators and saved recipes before timing. `--rows full` alone does not prove
   the full dataset ran. Missing coverage stays pending; never substitute a smaller case and report completion.
-- Do not promote a default from component gains. Record winners AND losers beside the switch and on the boards.
+- Record winners AND losers beside the switch and on the boards.
 - Decide each candidate as soon as its evidence is complete on both vendors; do not wait for the whole campaign.
   When the evidence supports it, flip the switch promptly and put the reason INSIDE the source file beside it:
   experiment ids, cases, both vendors' ratios, identity and quality outcome, sample count, limits. A promoted change
@@ -328,13 +546,12 @@ every rebuild; the paper and mojolearn.org only read its marks.
   one opponent arm is broken, exclude that arm and show the race against the rest.
 - Keep measurements with sufficient evidence; exclude pairings with missing or bad evidence; do not rerun
   everything. Audits never rerun anything. No host is excluded for being slow.
-- **What a measurement keeps (Andrew, 2026-11-20).** A race that scores an opponent keeps source bytes before
-  execution and full logs after (`tools/bench_board_evidence.py`); a retention failure stops the next race; retry the
-  upload without rerunning completed measurements. A job with only our own arms keeps the measurement and nothing
-  bulky: each row's times, quality, settings and flags, the box probe, the busy-cores record, the commit and wheel
-  identity, and a short log per row. It writes no source archive (the commit is the record of the source), no fitted
-  model, input or output arrays after quality and hash are computed, and no binaries; a failed row keeps its full
-  log. The same holds on the Mac and in R2: results are kept, archives of what git or a rebuild already holds are not.
+- **What a run keeps (Andrew, 2026-12-04; replaces 2026-11-20).** Every measurement, race (ours or an opponent's) and
+  box job keeps only its results: each row's times, quality, settings and flags, the box probe, the busy-cores record,
+  the commit and wheel identity, the command, and a short log tail per row (a failed row keeps its error block). No
+  full logs, no source archives (the commit is the record), no build trees, wheels, binaries, fitted models or
+  arrays, locally or in R2. Box-job uploads to R2 expire after 30 days unless a board, the paper or a release record
+  pins them. Caches are never removed ("Keep caches").
 - A new harness-written arm is recorded in the registry `HARNESS_ARMS`. Every race-code fix from an audit carries
   a `FAIRNESS FIX (<date> audit)` comment saying what was wrong before.
 
@@ -363,44 +580,74 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 
 ## 4. Releases
 
+### No maintained documentation of verify success or failure (Andrew, 2026-12-04)
+
+- We run the checks. We maintain NO documentation of whether they passed or failed: no summary, README, status
+  page, table, badge, changelog line or doc sentence saying verify, a release check, a gate or a column passed,
+  failed, agreed or did not. Such text goes out of date and is wrong the day after it is written.
+- This covers every plain-text file in the repository: Markdown, text and docs pages, `CHANGELOG.md`,
+  `docs/MODULAR_ASKS.md` (a request to Modular states what we need and what it costs, never that a verify run
+  agreed), README files, release notes and generated files alike. No tool writes such a file either: the
+  release evidence set has no `SUMMARY.md`, and a SOFT failure leaves only `soft-failures.json` and a
+  notification, no text file.
+- The tools' own machine records (JSON, logs) may be kept as raw records. Nothing is written from them for people
+  to read as a verdict, and no doc is updated to say a check passed or failed.
+- Generators: a tool may write a doc only from facts it reads out of the code (names, versions, option lists, the
+  API reference: `tools/docs_facts.py`, `docs-site/tools/gen_api.py`, `gen_models.py`). No tool writes a status,
+  verdict or coverage report as a committed text file, and no check fails because such a report is stale. A
+  generator that does is deleted together with its output (the release `SUMMARY.md` writer and
+  `tools/verification_matrix.py` were, 2026-12-04).
+- No tests of docs: a test whose only job is to check a doc (that it exists, its rows, its wording, that it is not
+  stale) is deleted with the doc, not kept up to date. A test checks code.
+- No dated result write-ups: a run's result is not written up as Markdown in the repository (bench, docs,
+  experiments, verification and module folders alike). Design docs and contracts state what is pinned and why,
+  never which runs agreed.
+- A check's result is what `python -m mojolearn verify` prints when someone runs it, nothing else.
+
+### One release carries every improvement in progress (Andrew, 2026-12-07)
+
+- "We should make all improvements that we are working on in a release and not do piecemeal solutions." Every
+  improvement under way goes into the release being prepared. Nothing in progress is split off into a later release
+  to ship sooner, and no agent proposes doing so.
+- For the release after 0.9.1 this means EVERYTHING is behind the C interface before it ships: every public
+  operation is Mojo code in the core, exposed through the C interface, then generated into each adapter. That
+  includes the neural networks and their composition (the session, programs, layers, blocks, optimizers,
+  schedules), the language models and tokenizers, the multi-GPU and cross-vendor operations, sparse input, every
+  method, attribute and argument the old Python surface has, the core verify, and a fault injection for each
+  operation. The list and its state: `docs/plans/EVERYTHING_BEHIND_C_2026-12-07.md`.
+- Work that can run in parallel runs in parallel. Every lane exercises Care ("No refactor adds cost on a hot
+  path"): no unnecessary call, lookup, allocation or copy inside a loop or a repeated call.
+
 ### Fix everything before a release (Andrew, 2026-11-08)
 
 - We fix everything we can before a release. We do not release while there is more work to incorporate: known
   regressions, planned refactors, owed fixes and owed deletions all go in first. No piecemeal releases.
-- When to measure (Andrew, 2026-11-12): measure BEFORE the release only when the release's purpose is improving
-  speed; then time the measurement build on NVIDIA and AMD against the last release and the paper baseline, fix
-  every regression found, and measure again before freezing. Otherwise measure AFTER the release, on the
-  published PyPI wheel, and those numbers are what the boards, the paper and the site broadcast. A claim about
-  speed is only ever made from a published wheel's measurement.
-- Order: all code in, one compile, (measure, fix, measure again when the release is about speed), freeze, the one
-  cross-vendor verification, publish, then measure the published wheel.
-
-### Fix everything first, then one compile, then one measurement (Andrew, 2026-11-13: "fix fix fix")
-
-- A measurement is taken only when nothing known is left to fix. Before any box is rented or any GitHub build is
-  started for measurement, the orchestrator lists every open fix (FOLLOWUPS, lane reports, audit findings, owed
-  deletions) and either lands it in the same integration branch or writes, beside the list, why it cannot be
-  known without the measurement. A fix that lands within the hour after a measurement starts is evidence the
-  list was not read.
-- Work moves in waves: fix wave (every lane the findings call for, at once) -> one integration branch -> one
-  GitHub build -> one measurement on NVIDIA and AMD together -> read every flag -> the next fix wave. Never a
-  box run for one lane, one row or one family; never a second measurement of the same sha for rows that a later
-  sha changes. Between waves the boxes come down.
-- The only measurement that may run with known fixes outstanding is a discovery screen whose purpose is to find
-  unknown regressions (the full-board run against best-ever), and only when the outstanding fixes do not touch
-  the rows it is for; its result opens the next fix wave, not a release decision.
-- Owed A/B arms are built and timed with the wave's sha, never a sha behind it, unless the switch they decide is
-  untouched by the later sha (say so in the owed row).
-- A "measurement build" (`tools/release.py candidate`) is wheels built from a commit to measure them. It is NOT a
-  release candidate: it never touches main, tags or PyPI, and no release happens until everything is fixed and
-  measured clean (Andrew, 2026-11-09).
+- When to measure: only when Andrew asks ("Measurement is ad hoc", 2026-11-23). When he asks for a speed release,
+  the measurement build is timed against the last release and the paper baseline, every regression found is fixed,
+  and it is measured again before freezing. A claim about speed is only ever made from a measurement that was
+  taken, and for a published claim from the published wheel.
+- Order: all code in, one compile, (measure, fix, measure again only when Andrew asked for it), freeze, the one
+  cross-vendor verification, publish. Measuring the published wheel happens when Andrew asks.
 
 ### Verify once, before the release, at the very end (Andrew, 2026-11-05)
 
-- Verification happens once, before the release: freeze the source, run one global verify of every lane on every
-  device from the built wheels, see the columns match, publish. Nothing is verified after a release.
-- No same-bits checks during development: no identity (ID) run per lane, per fix or per merge. A plan that would run
-  identity twice for one release is wrong: say so up front and fix the order or the tool.
+- Verification happens once, before the release: every lane of every changed family is recorded on every device
+  from the built binaries (unchanged families keep their recorded columns: see the family rule below), the columns
+  are seen to match, then publish. Nothing is verified after a release.
+- **Every check runs once per content (Andrew, 2026-12-01: "we check once, period").** A column, a gate or a test
+  that has run on some content is never run again on the same content: not because it ran before the release run
+  and not inside it, not because the frozen commit, the version string, the changelog or the wheel's packaging
+  moved, not because another device is still owed, and not "to be sure". A device's column may be recorded IN
+  ADVANCE, as soon as its binaries exist and whenever that device is at hand (the laptop for Apple and for the CPU
+  column, a box while it is rented), and the release run takes that record as it is. What makes a record still
+  valid is decided BY CODE from a content key (the compiled binaries the lanes load, the lane harness and the
+  fixtures), never by an agent's reading and never by where or when it ran. The release tool refuses a record
+  whose key no longer matches and runs only that part again. A release step that would repeat a check on unchanged
+  content is a defect in the tool: fix the tool, do not run the check. The release run does what is left: the
+  devices not yet recorded, the cross-vendor admit over all the records together, publish.
+- No same-bits checks during development: see the hard rule "RELEASE-ONLY WORK" in part 1, which lists what a
+  round runs and what only the release runs. A plan that would run identity twice for one release is wrong: say so
+  up front and fix the order or the tool.
 - A cross-vendor mismatch found by the verify is a bug to fix in code; then the affected lanes run again.
 - Identity runs once (`REPEATS=1`); a mismatch is never a reason to rerun unchanged code. One identity check per
   release: the table admit. No release step re-fits or re-diffs identity after it (Andrew, 2026-10-10).
@@ -411,29 +658,110 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   (2026-10-25). Do not promote a source check or a compile to runtime success, or extend a partial result to
   untested paths or devices. NVIDIA PTX verification records the actual GPU, driver and the selected PTX route.
 
-### Reuse of old runs is opt-in (was: Reuse good old runs, automatically)
+### Verification has light fixtures (Andrew, 2026-11-28)
 
-- Reuse of old identity records is opt-in everywhere (Andrew, 2026-11-05, decided 2026-11-09): every release
-  records every lane on every device once, and a reused older record is accepted only when the operator passes the
-  explicit reuse flag (`tools/release.py --reuse-unchanged`). `tools/record_identity_column.sh` must default to a
-  full record with reuse behind a flag.
-- Cross-vendor agreement is always checked in full. A lane whose newest result is bad is fixed in code, then
-  recorded.
+- Verification fixtures are LIGHT and DEDICATED. They exist only to show that the same bits come out on every
+  device and that a sabotage arm is caught. They live with the verify lanes (`tools/identity_lanes/`), are written
+  for that purpose, and are never a benchmark recipe, a board dataset, a product-size case or a case sized to show
+  speed.
+- A lane reaches each code path it exists for ONCE, at the smallest size, iteration count and member count that
+  reaches it: one wide matrix where the wide branch is the point, a few steps where the loop is the point. No
+  cross-product of options that other lanes already cover one by one. When the product fixes an iteration count
+  the fixture cannot set, choose data on which it stops early; do not pay the full count.
+- The budget is the slowest device, which is the Apple laptop: a cell that takes more than 10 seconds there is a
+  defect in the FIXTURE, fixed in the fixture the same round. It is never fixed by tuning a product path for
+  Apple, and never left because "the product sets the cost". The whole record of every lane fits in under an hour
+  on the laptop with one worker.
+- Light never means blind: every lane keeps a fixture, both sides and its fault arms, each arm must still move its
+  lane, and the fixture floors (`tools/fixture_floors.py`) hold. Bits of a changed fixture change on every column
+  together and are recorded at the release.
+
+### A release rebuilds and re-records only the families that changed (Andrew, 2026-11-28)
+
+- The product is split by family (neural, the classical families, sequence, and so on, plus one shared core); the
+  split is one checked-in map from every binding and every verify lane to its family. A release rebuilds a
+  family's binaries, and records that family's lanes on each device, only when the family changed: its source
+  closure, the shared core it compiles in, the compiler, the flags or the build scripts. An unchanged family ships
+  the previous release's bytes and keeps its recorded columns. This is the default of `tools/release.py` and of
+  `tools/record_identity_column.sh`; a full rebuild and record is the flag (`--rebuild-all`).
+- "Changed" is decided by code from the binding's identity (`tools/release_reuse.py`), never by an agent's reading
+  of a diff. A change to the shared core changes every family that compiles it in, so the shared core is kept
+  small: code used by one family lives in that family.
+- A family is reused only whole and only from bytes that were recorded: same binaries, same columns, on every
+  vendor. A family with any changed binding is rebuilt and recorded whole, on every device.
+- Cross-vendor agreement is always checked in full, over the new records and the kept ones together. A lane
+  whose newest result is bad is fixed in code, then recorded.
+- **Keep verification local (Andrew, 2026-12-03).** A release re-verifies every family whose compiled code
+  changed, so: (1) the Mojo toolchain pin (`pixi.toml`) is bumped at most once per release cycle, deliberately, at
+  the start of the cycle, never mid-cycle; (2) code goes into the shared core only when more than one family truly
+  needs it; code one family uses lives in that family, so a change to it re-verifies only that family. A change to a
+  shared module says in its commit which families it owes; the rebuild fence's override
+  (`MOJOLEARN_WIDE_REBUILD_OK=1`) is for genuinely shared changes, never to push family code into the core.
+- **Verification runs only on what changed, and only for `identical` (Andrew, 2026-12-03).** The cross-vendor
+  verification exists for the `identical` contract; `fast` is never cross-vendor verified (it is judged on speed and
+  quality). A release verifies only the `identical` lanes whose content changed, as decided by code; everything else
+  keeps its records. So `fast` and `identical` are separated everywhere: `fast` code lives in fast-only files and is
+  reached only through compile-time gates that are false in an `identical` build, `identical` bodies are never edited
+  for a `fast` change, and `fast` never borrows an `identical` route to save work (it takes its own, faster form:
+  numerics `identical` cannot use, relaxed orders, atomics, matrix units). A change confined to `fast` changes no
+  `identical` lane's key and triggers no `identical` re-record; a tool that would re-verify `identical` for a
+  fast-only change is a defect in the tool.
 - Andrew says when it is time to release (2026-11-09). No agent starts, schedules or proposes a release
-  date. 0.8.67 is not rushed: the fixes matter most. The Python-at-the-boundary rollout
+  date. 0.9.0 is not rushed: the fixes matter most. The Python-at-the-boundary rollout
   (`docs/plans/PYTHON_AT_THE_BOUNDARY.md`: Python objects only in the unpack and pack files of each
-  public call, Mojo values everywhere else) is part of 0.8.67 and gates it.
+  public call, Mojo values everywhere else) is part of 0.9.0 and gates it.
 
 ## 5. How we work
 
+### Nothing piecemeal, nothing deferred (Andrew, 2026-11-23)
+
+- Fix everything known at once. When work turns up a defect, a gap, an owed test, an owed removal or a follow-up, it
+  gets its lane in the SAME session, alongside the rest. An agent does not write "logged for later", "after the
+  release", "once X lands" or "not started" about something it could start now, and does not hold work back to keep
+  a check simple: one wave carries everything, then it is checked once.
+- The only reasons to wait are real ones, stated with the item: it needs something that does not exist yet (a build,
+  a box, an answer from Andrew), or two lanes would edit the same lines (then they are ordered, not dropped).
+  "It would be easier to verify separately" is not a reason.
+- A report's "left" or "owed" list is a work list for the same session, not a record. The orchestrator opens a lane
+  for each line of it or says which real reason blocks it.
+- **One merge, one gate, per wave (Andrew, 2026-11-23: "are we still doing things piecemeal instead of all at once
+  to avoid reduplicating work?").** The sequence is fixed: (1) lanes fix everything OUTSIDE integration, code only,
+  until every lane of the wave has reported and every "left" line has its lane done; (2) ALL of them are merged into
+  the integration branch in ONE step; (3) ONE compile and ONE gated run there, failures go back to their lanes, the
+  fixes come back together, and the gate is run again only on what changed plus one final full run; (4) integration
+  moves to main whole; (5) only then the next stage (A/B builds, the box session, verification, release). The
+  orchestrator does NOT hand the integrator a branch as each lane finishes, does not start a gated run while lanes
+  of the same wave are still writing, and does not start the next stage's builds from a head that open lanes will
+  change. A gated run that is repeated because a branch arrived after it started is a defect of the orchestration.
+  The one exception is a discovery run whose purpose is to find unknown failures on a box the wave is not using
+  (the GPU run of main while lanes write); its findings join the same wave.
+
 ### Lanes
 
-- **Code, then queue.** A lane writes code, commits and pushes. It never runs tests, timing, identity or Metal jobs
-  on the laptop, and never ssh-es to, rents, extends or releases a box.
-- **Only the orchestrator compiles (Andrew, 2026-10-07, decided 2026-11-09),** plus ONE designated integration
-  compile-fix lane per integration branch that the orchestrator names in its brief. No other lane compiles, on
-  the laptop or through `lq`. The orchestrator merges finished lanes into one integration branch, compiles it once
-  (every switch on and off, NVIDIA and AMD targets), fixes what breaks, then merges to main. Lanes never touch main.
+- **Only the orchestrator runs anything on the local machine (Andrew, 2026-11-27; tightened 2026-12-05).** The
+  laptop has 16 GB and is shared with every session. Only the orchestrator starts a process on it, and it runs
+  ONE job at a time: one compile, or one test run, or one check run, never two together, and it does not start
+  a job while another session's job is running there. A lane or any other subagent reads and edits files and
+  runs git (and `rg` / `grep`) in its own worktree and nothing else: no compile, build, import of `mojolearn`,
+  pytest, native check, verify, identity or Metal job, no timing or benchmark, no generator, checker,
+  `tools/ops/merge_checks.sh`, data or docs-build script, no Python or shell script of any size, on any core
+  count. No brief grants an exception ("single-process", "small", "read-only" and "--check" included) and no
+  subagent is given that ability; only Andrew, naming the lane and its limit, can. Work that needs a machine is
+  queued for a box (`lq`) or handed to the orchestrator as RUN OWED with the exact command; the orchestrator
+  runs the merge checks and generators itself at the merge. A laptop test run takes its worker count from the
+  memory measured per worker and what is free, not from the core count alone. Cause: on 2026-11-27 lanes ran
+  local jobs beside the release's Apple record; on 2026-12-05 the test suite on every core ran while lanes ran
+  the merge checks and generators their briefs allowed. Both times the window server hung and the machine went
+  down with every session.
+- **Code, then queue.** A lane writes code, commits and pushes. It never ssh-es to, rents, extends or releases a
+  box.
+- **We do not compile individual lanes (Andrew, 2026-11-27; replaces the 2026-10-07 and 2026-11-09 wording).** The
+  only thing compiled is the integration branch, in batch: the orchestrator merges every finished lane into the
+  one integration branch and compiles it once (every switch on and off, NVIDIA and AMD targets), fixes what
+  breaks, then merges to main. No lane branch is compiled alone, by anyone, on the laptop, on a box or through
+  `lq`, to check it, to help it or to unblock it. The ONE designated integration compile-fix lane per
+  integration branch, named by the orchestrator in its brief, repairs the integration branch from that batch
+  compile's log; it starts no compile on the laptop. Lanes never touch main.
 - A lane makes its code easy to compile: read the call path and the Mojo syntax, keep each switch's code
   self-contained, follow "Mojo rules that cost a build round", and list every binding the integrator must build.
 - **One worktree per lane:** `~/mojolearn-wt/<lane>` on branch `lane/<lane>` (`tools/lean_worktree.sh` when old
@@ -458,24 +786,84 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   form, change every column together, and report 'bits change'." A lane that reports "bits unchanged" names what it
   kept serial, slower or duplicated to get that; the orchestrator opens a lane for each such item the same session.
 
+### Correctness nets (Andrew, 2026-12-04)
+
+- Lanes do not run the pre-build audits or any other full check suite (Andrew, 2026-12-04): the audits, the native
+  checks and the compile run once, on the integration branch's build, and everything is fixed from there.
+
+- The full native Mojo checks (CPU column, `.github/workflows/native-checks.yml` suite=checks) run with every
+  integration build and with the release's freeze build; a release does not publish with a failing native check.
+- Correctness against reference libraries is tested in Mojo: an offline tool calls the reference library once and pins
+  its outputs (with the library and version) as fixtures; Mojo native checks compare the public endpoints to them. The
+  reference library never runs inside a test or the product.
+- Recurring Mojo bug classes are pre-build audits (`tools/prebuild_check.py --only audits`), not review notes.
+- 0.9.1 waits for this sweep: fix everything it finds before the release.
+
 ### Compiles
+
+- **Only the orchestrator starts a compile on the local machine (Andrew, 2026-12-06).** No lane, audit lane or
+  other subagent compiles, builds, links or runs a compiler check on the laptop, for any reason and at any size;
+  a brief never asks for it. The orchestrator compiles the integration branch only, after the lanes are merged,
+  one compile at a time ("Lanes": only the orchestrator runs anything on the local machine).
+- **One compiler thread per unit, units side by side (Andrew, 2026-12-06).** Every `mojo build` of every binary
+  (wheel units, the core C library, checks, on the laptop, on GitHub runners and on rented boxes) runs with ONE
+  compiler thread (`-j 1`; `MOJOLEARN_COMPILE_JOBS=1`). The cores are used by compiling several units at the same
+  time, as many as the measured memory per unit allows; that is how the rented-CPU rule is met. Cause: on
+  2026-12-06 the core C library built with the compiler's default thread count came out with wrong constants in
+  integer if-chains (an operation table answering other operations' rows, exchanged counts) and crashes in five
+  estimators; the same source built with `-j 1` had none (168 smoke parts: 8 crashed at the default, 0 at `-j 1`).
+  Evidence and the ask for Modular: `~/mojolearn-evidence/CAPI_LIBRARY_WRONG_CONSTANTS_2026-12-06.md`. The rule ends
+  when Modular fixes it and a build at the default thread count passes the same smoke.
 
 - Compilation is never described as verified runtime behavior or bitwise identity. A compile pass on one target is
   not a claim that every target works. Development merges need a successful compile of the affected code and the
   source and push guards, not a verification campaign (2026-10-27).
+- **All work in flight goes into one integration worktree and one build (Andrew, 2026-11-24).** Every running lane
+  merges there and is compiled together, once: a compile error names its file and line, so it finds its lane, and
+  one build is cheaper to run and to back out than several. Caveats: a build already running finishes and feeds
+  the same round; a red test does not name its lane, so each lane's report lists the tests that decide its work.
 - **The integration compile is the GitHub measurement build (Andrew, 2026-11-13).** An integration branch is
   compiled once by `tools/release.py candidate` on the free GitHub runners (Linux CPU, sm_80, sm_89, gfx942: the
-  targets that are measured), which is also the measurement build of that sha. No Mac compile round per
-  integration: the laptop builds Apple identical and CPU only, builds no GPU target, and costs an hour of the
-  laptop per round. The Mac compiles once, at the release, for the Apple wheel and the Apple column of the one
-  verification. Per integration the checks are: the GitHub build, the box's start-up smoke, the measurement.
-  No identity verify before the release's one verification.
+  targets that are measured), which is also the measurement build of that sha. The Mac's optimized compile
+  happens once, at the release, for the Apple wheel and the Apple column of the one verification. Per
+  integration the checks are: the local `-O0` compile check, the GitHub build, the box's start-up smoke, the
+  measurement. No identity verify before the release's one verification.
+- **Local `-O0` compile check before the GitHub build (Andrew, 2026-11-28).** Before starting the GitHub build,
+  the orchestrator compiles the integration branch on the laptop at `-O0` (through `tools/compile_slot.sh`) to
+  find compile errors fast, with no box and no runner, and fixes them first. This is the only use of `-O0`: the
+  image is a compile check only and is never imported, run, smoked, tested, timed or verified (an `-O0` image
+  returned an incorrect zero on 2026-10-29), and it never counts as the integration compile. It covers Apple and
+  CPU code only; GPU-target-only code is still first compiled by the GitHub build, which stays optimized and
+  covers every measured target. Laptop and orchestrator only; no lane does it. Known `-O0`-only failures (a Mojo
+  bug, not ours; Andrew, 2026-11-29): `_mojolearn_native_x_linear_host` and `_mojolearn_native_x_decomp_host` fail
+  with "llvm.masked.gather alignment must be a constant", because std's `strided_load` does not compile at `-O0`
+  (`x_linear/ops.mojo`, `x_decomp/host_simd.mojo`; modular/modular#7837, reproducer in
+  `~/mojolearn-evidence/modular-asks/o0-strided-gather/`). Those two groups count as checked only when their log's
+  first error is exactly that one; any other error is ours to fix. Delete this note when Modular fixes it.
+- A "measurement build" (`tools/release.py candidate`) is wheels built from a commit. It is NOT a release
+  candidate: it never touches main, tags or PyPI (Andrew, 2026-11-09).
 - Mac compiles (the release's Apple build) go through the slot semaphore: `bash tools/compile_slot.sh <command>`.
   The slot count and the laptop's one-compiler-worker rule live in that script and only there.
+- **Apple compiles start on the laptop, with the round (Andrew, 2026-11-30).** The laptop builds the Apple wheel's
+  units itself, started when the GitHub build of an integration round is dispatched; it never waits on hosted
+  macOS runners (2026-11-30: a hosted run sat queued 35 minutes, built 26 of 97 units in the next 70 and ended
+  with 12 cancelled and no wheel; the laptop built 87 units in 1 h 40 and each NLME unit in 1 to 2.5 minutes). A
+  hosted macOS build may run beside it; the first wheel to exist is used. Before a round, the orchestrator compiles
+  the Apple units of every family the wave changed (`MOJOLEARN_RELEASE_MACOS_GROUPS` with
+  `bindings/macos/build_release_wheel.sh --build-only` in the fixed tree, cache
+  `~/mojolearn-evidence/bincache-mac`): a Metal-only failure then shows in minutes, not at the release. From the
+  laptop's wheel it runs the verify smoke on the Apple GPU and the CPU
+  (`SMOKE_SIDE=gpu tools/ops/wheel_verify_smoke.sh`, four workers). NLME units compile on the laptop one at a time
+  with the swap guard. Two compiles at a time at most; one heavy job at a time otherwise.
+- **Apple, NLME and Laplace defects are worked on the laptop first (Andrew, 2026-11-30).** The compile, run and
+  timing loop for them stays local; the L40S is used for the NVIDIA confirmation only. A Fable lane that Andrew
+  asks for by name may use the laptop inside the limit he gives (2026-11-30: at most 3 cores and 25 % of the
+  machine, one compile at a time); every other lane still runs nothing.
 - For a development repair, build the smallest affected groups (`tools/development_build.py`,
   `bindings/development_groups.json`) and reuse unchanged compiled groups whose source closure, compiler, flags,
   target and dependencies match (Andrew, 2026-10-29). Separately compiled groups are valid evidence for the paths
-  they actually execute. Keep standard optimized settings. Do not interrupt an active valid build. Do not start a new loader
+  they actually execute. Keep standard optimized settings (the local `-O0` compile check above is the only
+  exception). Do not interrupt an active valid build. Do not start a new loader
   or build scheme to make one repair's compile smaller. Test changed loading and linking boundaries at assembly.
 
 ### Boxes
@@ -492,7 +880,8 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   `tools/nvidia_central.sh submit`, `tools/do_amd_steward.sh run` or `tools/dev_pod.sh run`; each wraps it in
   `tools/box_persist_run.sh`, which uploads the results dir to R2 from the box. `--no-persist` is refused unless
   `MOJOLEARN_ALLOW_UNPERSISTED=1`. Read results with `tools/box_persist.py fetch --tag <tag>`.
-- **Results leave the box (Andrew, 2026-10-18).** Every run keeps its logs and results on the Mac and in R2. Key
+- **Results leave the box (Andrew, 2026-10-18; what is kept: "What a run keeps").** Every run keeps its results on the
+  Mac and in R2. Key
   results go to the repo or `~/mojolearn-evidence/<run>/` as they land. `down` commands archive before the delete
   and refuse to delete a reachable box whose archive fails. A box rented any other way gets a state file so
   retention and teardown can find it (`~/mojolearn-evidence/devpods/<key>/state.env`).
@@ -502,6 +891,12 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 - **No background watchers (Andrew, 2026-10-23).** Watcher, monitoring, polling, mirror and periodic collection
   services are disabled; do not install, restart or replace them. Active build and measurement controllers are not
   watchers.
+
+### Keep caches (Andrew, 2026-12-04)
+
+- Never delete a cache: the binding cache (local and R2), the Apple build tree, pixi/rattler, pip, Playwright, actions
+  caches or any other cache that saves a rebuild or a download. Disk cleanups take old evidence, logs and superseded
+  builds, never caches.
 
 ### Logs and context
 
@@ -536,22 +931,29 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   at its sha). The default path stays byte-identical. An arm recorded as promoted but still opt-in in the code becomes the
   default (bits change on every column together) and its switch goes. The 1,300 undecided defines of
   `docs/plans/EXPERIMENT_DELETIONS_2026-11-15.md` go under this rule.
-- **A paused programme's arms are not unmeasured (Andrew, 2026-11-15).** The four-week clock does not run for a
-  programme Andrew has paused: while Apple `fast` investment is stopped, its opt-in arms and its never-run experiment
-  cards stay in the code, opt-in and default off, to be run when he reopens it. Deleting on a calendar rule is for
-  arms that could have been run and were not; nothing is classed as waste because its programme is paused.
+- **A paused programme's arms are not unmeasured (Andrew, 2026-11-15; updated 2026-11-22).** The four-week clock does not run for a
+  programme Andrew has paused: its opt-in arms and never-run experiment cards stay in the code, opt-in and default
+  off, until reopened. Deleting on a calendar rule is for arms that could have been run and were not; nothing is
+  classed as waste because its programme is paused. `fast` is now active again.
 
 #### Deleting an experiment
 
-**PERMANENT RECORD (Andrew, 2026-10-28): `docs/TOMBSTONES.md` entries, their patches under experiments/removed/ and the inline TOMBSTONE markers are never deleted, rewritten or squashed; deletions of experiments are only ever ADDED to `docs/TOMBSTONES.md`.**
+**PERMANENT RECORD (Andrew, 2026-10-28; where the patches live changed 2026-11-25): `docs/TOMBSTONES.md` entries and the inline TOMBSTONE markers are never deleted, rewritten or squashed; deletions of experiments are only ever ADDED to `docs/TOMBSTONES.md`. `docs/TOMBSTONES.md` and `docs/apple-fast/EXPERIMENTS.md` stay in the repo and are never pruned or trimmed, whatever their size.**
 
-**Protected on disk too (Andrew, 2026-11-14): `experiments/removed/`, `docs/TOMBSTONES.md` and `docs/apple-fast/EXPERIMENTS.md` are never pruned, trimmed, moved out of the repo or excluded from a wheel-size, disk-space or dead-code cleanup, whatever their size; a cleanup lane lists them as kept. A decided A/B whose losing arm (or superseded old path) is still in the code is an owed deletion: the deletion carries the four tombstone parts above.**
+**The restore patches live OUTSIDE the repo (Andrew, 2026-11-25: "if experiments are done and tombstoned we can remove them ... move experiments removed out of the repo, leave on drive"): `~/mojolearn-evidence/experiments-removed/<DEFINE>.patch`, with a copy in R2, never in the tree. A done, tombstoned experiment leaves nothing in the repo but its tombstones and its `EXPERIMENTS.md` row; its code is recoverable at the sha the tombstone names. The same holds for run output and finished-campaign material: it is deleted from the tree (git history keeps it); only measurements are kept, in `~/mojolearn-evidence/` and R2. A decided A/B whose losing arm (or superseded old path) is still in the code is an owed deletion: the deletion carries the four tombstone parts below.**
+
+**Experiment cards, A/B notes and finished plans live OUTSIDE the repo too (Andrew, 2026-11-25: "move the cards and
+finished plans to the evidence store like the restore patches, and keep only EXPERIMENTS.md and TOMBSTONES.md").**
+A card, A/B note, measurement note or finished plan that no code and no rule file names is kept under
+`~/mojolearn-evidence/repo-data/<same repo path>` (rows in its `MANIFEST.tsv`), not in the tree.
+`docs/apple-fast/EXPERIMENTS.md` and `docs/TOMBSTONES.md` stay in the repo and stay permanent. A paused
+programme's ARMS stay in the code as before; its cards are read from the evidence store when it is reopened.
 
 Andrew, 2026-10-10: a deleted experiment is documented both inline and centrally. The deletion commit (or its lane) leaves all four:
 
 1. **Inline tombstone** at every deletion site: `# TOMBSTONE: MOJOLEARN_<DEFINE> (<verdict>) deleted <date> by <sha>; code recoverable at <sha>^.` plus a `# Restore:` line naming the patch.
 2. **`docs/TOMBSTONES.md` entry**: an index row and a section with what it tried, the files, the verdict with NV/AMD ratios per dataset and the quality change, run ids, the recoverable sha and the patch path.
-3. **`experiments/removed/<DEFINE>.patch`**: the reverse of the deletion restricted to code files (`git diff <sha> <sha>^ -- <files>`), so `git apply` restores the code. Code that never reached main gets no patch; record the lane branch@sha instead.
+3. **`~/mojolearn-evidence/experiments-removed/<DEFINE>.patch`** (outside the repo, copied to R2): the reverse of the deletion restricted to code files (`git diff <sha> <sha>^ -- <files>`), so `git apply` restores the code. Code that never reached main gets no patch; record the lane branch@sha instead.
 4. **Refusal and records**: a `removed` refusal in the define's family module `core/experiment_guards_<family>.mojo` (`core/six_lane_experiment_guards.mojo` only for guards shared across families; see `docs/build/HOT_GROUPS.md`), the entry moved to `removed` in its `grid_controls/*.json`, and the `docs/apple-fast/EXPERIMENTS.md` row.
 
 ## 6. Mojo rules that cost a build round (Andrew, 2026-11-09)
@@ -563,6 +965,8 @@ them for you.
 - Never name a parameter `out`. It is a reserved word (an argument
   convention), and the compiler reports "expected argument name". Use `dst`
   or `y_out`.
+- Never name a parameter or a local `read` (2026-12-06). It was an argument convention and the parser still
+  claims the word: "'read' was removed; use 'imm'", then "expected argument name". Use `attr`, `src` or `view`.
 - Never name a local, a field or a parameter `fn`. It is a removed keyword: the compiler reports "'fn' has been
   removed; use 'def' instead" and stops parsing the file, which hides every later error in it (2026-11-15: two host
   units of a measurement build). Use `entry`, `cached` or `callee`.
@@ -627,6 +1031,22 @@ them for you.
   `borrowed_native_owner` in `bindings/native_owner_registry.mojo`, which uses
   the supported `upcast_from=Optional(pointer)` constructor and retains the
   borrowed Python reference. Keep the original owner pinned through inspection.
+- In an NVIDIA kernel a `@no_inline` function must not access struct fields through a reference parameter
+  (2026-11-30, measured on the L40S: the called form with `JetN` references returned about 63 % of its result
+  words with the low byte replaced; `nlme/jet.mojo`, the RULE beside `_jadd_called`). Pass scalars and raw
+  `Float32` word pointers, load the operands into local values and store the result words. No struct field may
+  have a pointer type that exposes AnyOrigin: hold `MutPointer[T, MutUntrackedOrigin]` (or Int offsets) and hand
+  out AnyOrigin through methods (`nlme/jet.mojo` `NlmeArena`).
+- CUDA reserves a kernel's per-thread frame for every device thread: a kernel whose frame holds kilobytes of
+  jets or tables runs the device out of memory at launch with one subject (2026-11-30, the Laplace kernels at
+  the wider widths). Keep heavy per-thread state in a device workspace the launch sizes (`nlme_thread_arena`).
+- Metal is the opposite case (2026-11-30, laptop GPU, metal 32023.883): over that device workspace every NLME
+  kernel returned zeros or a non-finite objective, and with the third-order operands in workspace slots the Metal
+  linker (air-lld) crashed on every unit with a Laplace kernel. On Apple the workspace is the kernel's own words
+  in its frame (`Array` plus a pointer, named again after the body). Select with `TARGET_HAS_APPLE_GPU`; the
+  words and the one body are the same on every column. A change to a kernel family is compiled AND run on the
+  Apple GPU before the round (Apple's driver compiles a kernel at first use: a kernel can link and still take
+  minutes to start).
 
 - One buffer, or two views of one buffer, is never passed twice as a mutable argument to one launch (2026-11-19). The
   build fails with "aliasing values passed mutably to 'args' argument ... in 'enqueue_function' call". Pass the buffer
@@ -644,14 +1064,16 @@ them for you.
 - Docstrings of public names are user documentation (docs.mojolearn.org): what it does, parameters, returns, a
   short example. No status notes, internal file paths, dates, lane or run names, or all-caps asides. Engineering
   notes belong in `#` comments next to the code.
-- Public docs state the contract in one sentence, verbatim: "In `identical` mode, Mojolearn returns the same bits on Apple,
-  NVIDIA and AMD GPUs." Every `numeric_mode` doc that lists `'fast'` says Apple only. Docs never offer `fast` on
-  NVIDIA, AMD or the CPU.
+- Public docs state the contract plainly: in `identical` mode Mojolearn returns the same bits on Apple M-series, NVIDIA
+  and AMD GPUs and on Arm and x86-64 CPUs. The wording is free (Andrew, 2026-12-03: relaxed, no fixed sentence); keep it
+  true and consistent with the paper. Describe `fast` availability from current supported implementations; do not
+  carry forward stale mode restrictions. Outreach does not need an added "within a release" qualifier (Andrew, 2026-11-22).
+  This wording preference does not change the engineering identity contract or promise cross-version bit compatibility.
 - Omit, never caveat. Something broken, unverified or unfinished is not documented: leave it out of docs-site and
   list it in `docs-site/api_exclude.txt` (name and reason). No "Known defect", "NOT IMPLEMENTED" or status notes;
   write `identical` and `fast` in lower case. Excluded names never appear in public docs, the README or the site.
 - The 162M two-route model is research and marketing material; it never appears in docs-site or the library docs.
-- We are alpha: no enterprise-grade checks. The docs, mojolearn.org and the measurements are generated from the
+- We are beta (Andrew, 2026-12-06). The docs, mojolearn.org and the measurements are generated from the
   latest origin/main by one publish command, run only when Andrew says so. Old URLs may break; no redirects.
 
 ## 8. Temporary directions (for now only; each ends when Andrew says)
@@ -659,63 +1081,20 @@ them for you.
 Each entry says what it overrides and is removed whole when it ends. The standing rules in parts 1 to 7 are not edited
 to match a temporary direction, and no agent treats one as permanent or extends it to other work.
 
-### TEMPORARY: measure on NVIDIA only, small board first (Andrew, 2026-11-14; restated 2026-11-15)
+### TEMPORARY: we time ourselves against ourselves, on the same pod (Andrew, 2026-11-19; trimmed 2026-11-23)
 
-Ends when Andrew says. It is not the product direction: AMD and Apple remain in the contract and return to measurement.
-
-- Until Andrew says otherwise, measurement builds are timed on the NVIDIA L40S only: no MI300X leg, no AMD rent, no
-  Apple timing, no verify at the end of a measurement. The cross-vendor verification happens once, at the release.
-- While this campaign runs it overrides every "NVIDIA and AMD" in the measurement and release rules (restated
-  2026-11-15: "forget about AMD for now"): a switch is decided, a measured winner is replaced, a fix wave is measured
-  and an owed A/B arm is timed on the NVIDIA L40S alone. No AMD box is rented and no AMD build is waited on. The
-  two-vendor average, the AMD and Apple timing columns and the vendor-split flag return when Andrew reopens them.
-  Bits across vendors are unaffected: the release's one verification still covers every vendor.
-- Order: fix everything known (every regression row, every audit finding, every leftover a lane reported) -> one
-  GitHub build -> the PAPER board (the 108 recipes of the 0.8.55 comparison) against 0.8.55 alone ->
-  read every flag -> for each regressed row look back through 0.8.55, the earlier releases and every stored
-  measurement run (best-ever table, boards in `bench/results/` and R2) at what the BEST run of that row was doing,
-  and restore that behaviour or beat it -> fix wave -> one build -> measure again. Repeat until every paper row is
-  at least as fast as 0.8.55 with quality equal.
-- Only then the FULL board, NVIDIA only, against best-ever; then the same fix loop on its regressions. The full board
-  times one prior on the same box, 0.8.55 (Andrew, 2026-11-15).
-- One prior only, on every board (Andrew, 2026-11-16): a measurement job times the candidate and 0.8.55 on the same box
-  and nothing else. 0.8.66 is not timed on the paper rows or anywhere; this overrides "and the last release" in part 3.
-- 0.8.55 is not timed again (Andrew, 2026-11-17): the 0.8.55 times taken on the L40S on 2026-11-17 (full board, host
-  26ee0a3b0f86, driver 595.112.07) are the stored baseline for this campaign. A measurement job times OUR new wheel
-  only, on the same or a similar L40S, and only the rows a change touched plus the owed A/B switches; nothing already
-  known is measured again. This overrides "re-times OUR prior wheels on the same box in the same job" in part 3 while
-  it runs: the compare shows the stored 0.8.55 time with its host, driver and date beside each row and says in its
-  first line that the baseline is stored. A/B switches are still decided back to back in one job (base and arm).
-- ONE integration branch for the whole campaign (Andrew, 2026-11-14: "everything, everything, everything"): every fix
-  lane, every audit fix and every leftover is merged into the same integration branch (`preinteg/wave2-20261113` until
-  it lands), which is the only branch compiled. main receives that branch whole, never a piece of it; no lane and no
-  tooling fix merges to main on its own. Fix as we go: a defect found while a build or a measurement runs gets its
-  lane at once on the integration branch, and no measurement is repeated for it alone.
-- Carefully, never narrowly: quality is never traded for speed (both arms' quality beside every time; a quality drop
-  is a regression), no rule may key on a benchmark shape or dataset ("No dimension targeting"), and no row is
-  "fixed" by measuring it on a smaller case. Not piecemeal: one wave fixes everything the last measurement showed.
-
-### TEMPORARY: we time ourselves against ourselves, on the same pod; 0.8.55 is retired as a yardstick (Andrew, 2026-11-19)
-
-Ends when Andrew says. It narrows the NVIDIA-only direction above while it runs and replaces the 2026-11-18 direction
-"time our latest against the stored 0.8.55 board" (verbatim in `docs/rules/RULES_HISTORY.md`).
+Ends when Andrew says. Every measurement it describes
+happens only when Andrew asks for it ("Measurement is ad hoc").
 
 - A speed verdict (REGRESSION, FASTER, an A/B win or loss) comes ONLY from two of our own wheels timed on the SAME pod
   in the SAME job, with every worker bound to the GPU's NUMA node: the candidate beside the last green build
   (`tools/ops/measure_candidate.py stage ... --prior-wheel NAME=DIR@SHA`), or an arm beside its base. A pair whose two
   cells ran on different nodes or hosts is not a verdict.
-- The reference is rolling: each green measurement build is timed against the previous green build that was timed.
-  Nothing has to be at least as fast as 0.8.55; what must not happen is our latest being slower than our previous
-  build, at equal quality, beyond the pair's noise.
-- 0.8.55 is never installed, timed, profiled or compared again. Its stored board (the 2026-11-17 L40S full board) stays
-  in the evidence as history; it makes no flag, opens no lane and ranks no work. Reason (2026-11-19): against it, the
-  2026-11-19 full board showed 178 entries at 1.2x or slower; the same-pod pair job showed all but one of the rows
-  examined were the host or the unbound workers, and the one "regression" (cagra taxi) was NUMA placement.
-- Our latest build is still TIMED in full: every round ends with the whole board timed on the L40S for the candidate
-  and its prior, not only the rows a fix changed.
+- When a timing is asked for, the reference is our own previous build timed in the same job; what must not happen is
+  our latest being slower than it, at equal quality, beyond the pair's noise.
 - Work is opened for a same-pod gap beyond the pair's noise, worst absolute time first.
 - Opponents are set aside for now: no opponent job, no opponent re-score, and no work is opened, held or ranked because
-  of an opponent cell. (The paper's 0.8.55 comparison and the opponent boards are a release-time question for Andrew.)
+  of an opponent cell.
 - Order, without haste: fixes and A/B verdicts timed same-pod; the boundary cleanup by waves (no speed case: compile
   and native checks only, no measurement of its own); `fast` routes and per-estimator `fast`; the other owed cleanups;
   and only then the release, when Andrew says. Nothing is skipped or shortened to reach it sooner.

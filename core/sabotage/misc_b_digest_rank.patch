@@ -1,0 +1,12 @@
+diff --git a/core/runtime_fn_entry.mojo b/core/runtime_fn_entry.mojo
+--- a/core/runtime_fn_entry.mojo
++++ b/core/runtime_fn_entry.mojo
+@@ -206,7 +206,7 @@
+     var shape = List[Int]()
+     var strides = List[Int]()
+     var count = rows
+-    if rank == 2:
++    if rank >= 1:  # SABOTAGE faults-misc-b-digest-rank (lane misc-b, 2026-12-07): a (n,) array hashed as (n, 1), both columns (digest)
+         shape.append(rows)
+         shape.append(cols)
+         strides.append(cols * width)

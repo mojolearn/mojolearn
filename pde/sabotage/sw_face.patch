@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..d18cd948e4 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -500,7 +500,7 @@ def pde_sw_face(left: PdeSw, right: PdeSw, grav: Float32, half_g: Float32) -> Pd
+ def _pde_sw_half(fl: Float32, fr: Float32, a: Float32, ul: Float32, ur: Float32) -> Float32:
+     """(1/2) ((fl + fr) - a (ur - ul)), in this order."""
+     var jump = ftz(identical_mul(a, ftz(ur - ul)))
+-    return ftz(identical_mul(Float32(0.5), ftz(ftz(fl + fr) - jump)))
++    return ftz(identical_mul(Float32(0.5), ftz(ftz(fl + fr) + jump)))  # SABOTAGE pde (lane nf-pde): anti-diffusive
+ 
+ 
+ @always_inline

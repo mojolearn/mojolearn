@@ -1,0 +1,13 @@
+diff --git a/autograd/session_ops_rest.mojo b/autograd/session_ops_rest.mojo
+index 4a41e4ad14..dc6593736b 100644
+--- a/autograd/session_ops_rest.mojo
++++ b/autograd/session_ops_rest.mojo
+@@ -383,6 +383,8 @@ def sor_positional_encoding[E: Exec](
+     if not (dropout_p >= Float32(0) and dropout_p < Float32(1)):
+         _refuse(name, "dropout_p must be in [0, 1)")
+     var y = nn_pos_enc_forward(tape, ex, dropout_p, ShapeN.matrix(T, d), x, training, seed, counter)
++    comptime if not E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): positional_encoding returns twice its value, host executor only
++        y = tape.scale(ex, y, Float32(2))  # SABOTAGE coverage (p090n-arms)
+     return tape.view_nd(ex, y, s)
+ 
+ 

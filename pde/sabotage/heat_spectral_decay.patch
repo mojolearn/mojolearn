@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..5cfbfe7abe 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -612,7 +612,7 @@ def pde_heat_spectral_point(z: PdePtr, i: Int, n0: Int, n1: Int, n2: Int, first:
+     """u^_k(t) = u^_k(0) exp(-D t |k|^2): the exact solution of the heat equation on the periodic box;
+     dt_total = D t (made once on the host)."""
+     var kk = pde_wavenumber2(i, n0, n1, n2, first, k0, k1, k2)
+-    var m = identical_exp(-ftz(identical_mul(dt_total, kk)))
++    var m = identical_exp(-ftz(identical_mul(ftz(dt_total + dt_total), kk)))  # SABOTAGE pde (lane cov-nf-d): twice D t
+     z[2 * i] = ftz(identical_mul(z[2 * i], m))
+     z[2 * i + 1] = ftz(identical_mul(z[2 * i + 1], m))
+ 

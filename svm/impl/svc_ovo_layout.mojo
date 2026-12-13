@@ -26,7 +26,7 @@ LAYOUT (`svc_ovo_layout`), the old rules exactly:
 
 COEF (`svc_dual_gemv`): `acc[j] += a * sv[a][j]` in binary64, ascending a,
 from +0.0, rounded once to float32: one thread per feature, the chain in
-`checks/soft_f64.mojo` words (no float64 unit on Apple), each product exact
+`core/soft_f64.mojo` words (no float64 unit on Apple), each product exact
 (two float32 significands fit binary64), so the SAME bits as the Python loop.
 """
 
@@ -36,7 +36,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.soft_f64 import SF64_ZERO, sf64_add, sf64_from_f32, sf64_mul, sf64_to_f32
+from core.soft_f64 import SF64_ZERO, sf64_add, sf64_from_f32, sf64_mul, sf64_to_f32
 
 comptime OVO_TPB = 256
 

@@ -1,0 +1,13 @@
+diff --git a/autograd/session_ops_rest.mojo b/autograd/session_ops_rest.mojo
+index 4a41e4ad14..a9a53db561 100644
+--- a/autograd/session_ops_rest.mojo
++++ b/autograd/session_ops_rest.mojo
+@@ -534,6 +534,8 @@ def sor_selective_scan[E: Exec](
+ def sor_ssd_scan[E: Exec](
+     mut tape: Tape, mut ex: E, xbc: Tensor, dt: Tensor, a_log: Tensor, d_skip: Tensor,
+ ) raises -> Tensor:
++    comptime if E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): ssd_scan returns twice its value, device executor only
++        return tape.scale(ex, graph_ssd_scan(tape, ex, xbc, dt, a_log, d_skip), Float32(2))  # SABOTAGE coverage (p090n-arms)
+     return graph_ssd_scan(tape, ex, xbc, dt, a_log, d_skip)
+ 
+ 

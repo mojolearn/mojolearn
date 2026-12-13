@@ -1,0 +1,12 @@
+diff --git a/seqmc/hmm_em.mojo b/seqmc/hmm_em.mojo
+--- a/seqmc/hmm_em.mojo
++++ b/seqmc/hmm_em.mojo
+@@ -296,7 +296,7 @@
+     var cur = total[0]
+     hist[it] = cur
+     ci[HMM_C_ITER] = Int32(it + 1)
+-    if it + 1 == n_iter or (it > 0 and sb(cur, cf[0]) < tol):
++    if it + 2 == n_iter or (it > 0 and sb(cur, cf[0]) < tol):  # SABOTAGE seqmc-hmm-control (lane cov-nf-a): the fit stops one iteration early, both columns
+         ci[HMM_C_CONV] = Int32(1)
+         ci[HMM_C_STOP] = Int32(HMM_DONE)
+         return

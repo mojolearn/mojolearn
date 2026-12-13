@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1084,7 +1084,7 @@ def sc_iv_rank_unit(j: Int, d: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64, has_hi: Bool, order: ScI):
+         if i == j or not _sc_iv_kept(i, bmax, bf, lo, hi, has_hi):
+             continue
+         var vi = bf[i * sc_of_stride(bmax) + SCF_IV]
+-        if vi > vj or (vi == vj and i < j):
++        if vi > vj or (vi == vj and i > j):  # SABOTAGE faults-scorecard-iv-tie (lane faults, 2026-12-06): an IV tie goes to the higher index first, select_features_by_iv's order moves, both columns (shared body)
+             place += 1
+     order[place] = Int32(j)
+

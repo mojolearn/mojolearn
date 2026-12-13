@@ -5,7 +5,7 @@ Every loop over batch rows, tokens or bytes lives here, over native pointers
 and lists. The shell only unpacks Python objects and calls these functions.
 """
 from std.memory import unsafe_memcpy
-from core.generation_policy_impl import generation_pick_row, GenerationSamplingScratch
+from transformer.generation_policy_impl import generation_pick_row, GenerationSamplingScratch
 
 
 def causal_lm_rows_done(finished: List[Bool]) -> Bool:
@@ -70,6 +70,59 @@ def causal_lm_tokens_row_major(
     for r in range(b):
         for t in range(wrote):
             dst[r * wrote + t] = tokens[t * b + r]
+
+
+def causal_lm_tokens_from_record(
+    record: MutPointer[Int32, MutUntrackedOrigin], dst: MutPointer[Int32, MutUntrackedOrigin], b: Int, wrote: Int,
+):
+    # The decode program's committed token record (token-major, `wrote` x `b`)
+    # into the row-major (b, wrote) result, read in place: the same words as
+    # copying the record into a list and calling `causal_lm_tokens_row_major`
+    # (moved from the door's `_read_program`, which made that list per read).
+    for r in range(b):
+        for t in range(wrote):
+            dst[r * wrote + t] = record[t * b + r]
+
+
+def causal_lm_last_ids(
+    record: MutPointer[Int32, MutUntrackedOrigin], dst: MutPointer[Int32, MutUntrackedOrigin], b: Int, wrote: Int,
+):
+    # The last committed id of every row (the stream's next `current`).
+    for r in range(b):
+        dst[r] = record[(wrote - 1) * b + r]
+
+
+def causal_lm_row_flags_put(
+    finished: List[Bool], lengths: List[Int], fin: MutPointer[Int32, MutUntrackedOrigin],
+    lens: MutPointer[Int32, MutUntrackedOrigin],
+):
+    # The stream's row words into the decode program's int32 row arrays.
+    for r in range(len(finished)):
+        fin[r] = Int32(1 if finished[r] else 0)
+        lens[r] = Int32(lengths[r])
+
+
+def causal_lm_row_flags_take(
+    fin: MutPointer[Int32, MutUntrackedOrigin], lens: MutPointer[Int32, MutUntrackedOrigin],
+    mut finished: List[Bool], mut lengths: List[Int],
+):
+    # The decode program's row arrays back into the stream's row words.
+    for r in range(len(finished)):
+        finished[r] = fin[r] != 0
+        lengths[r] = Int(lens[r])
+
+
+def causal_lm_span_overlaps(starts: List[Int], sizes: List[Int], start: Int, size: Int) -> Bool:
+    # Whether the byte span [start, start + size) overlaps any admitted span
+    # (starts[j], sizes[j]): the resident read's disjointness test, one body
+    # for its two former copies (KV against KV, weights against KV) in the
+    # door's `_resident_read_disjoint_state`.
+    for j in range(len(starts)):
+        # Differences avoid address+length overflow at the span end.
+        if (start <= starts[j] and starts[j] - start < size
+                or starts[j] < start and start - starts[j] < sizes[j]):
+            return True
+    return False
 
 
 def causal_lm_drop_eos(raw: MutPointer[Int32, MutUntrackedOrigin], n: Int, eos: List[Int]) -> List[Int]:

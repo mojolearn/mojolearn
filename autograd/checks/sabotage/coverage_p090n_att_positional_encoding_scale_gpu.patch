@@ -1,0 +1,13 @@
+diff --git a/autograd/nn_attention.mojo b/autograd/nn_attention.mojo
+index b0b9ed4f7d..4d7836567a 100644
+--- a/autograd/nn_attention.mojo
++++ b/autograd/nn_attention.mojo
+@@ -491,6 +491,8 @@ def nn_attention_forward[E: Exec](
+     if code == LAYER_NN_MHA:
+         return nn_mha_forward(tape, ex, xargs, i, f, cur, P, Gr, off, h, memory, train, seed, counter, lengths)
+     if code == LAYER_NN_POS_ENC:
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): positional_encoding's output doubled, GPU bindings only
++            return tape.scale(ex, nn_pos_enc_forward(tape, ex, f, cur, h, train, seed, counter), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return nn_pos_enc_forward(tape, ex, f, cur, h, train, seed, counter)
+     raise Error("model: unknown attention layer code " + String(code))
+ 

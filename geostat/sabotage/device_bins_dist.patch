@@ -1,0 +1,12 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -459,7 +459,7 @@
+         ctx.enqueue_function[k_bins_chunk](dpos.unsafe_ptr(), Int64(n), Int64(d), Int64(chunks), dlo.unsafe_ptr(),
+                                            dhi.unsafe_ptr(), grid_dim=_grid(chunks), block_dim=GEO_TPB)
+     ctx.enqueue_function[k_bins_fin](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(chunks), Int64(d), Int64(q.nb),
+-                                     q.max_dist, dedges.unsafe_ptr(), grid_dim=1, block_dim=1)
++                                     q.max_dist * Float32(2.0), dedges.unsafe_ptr(), grid_dim=1, block_dim=1)
+     _down(ctx, dedges, q.dst, 0, q.nb + 1)
+     ctx.synchronize()
+     _ = dpos^

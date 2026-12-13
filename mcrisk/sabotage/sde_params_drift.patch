@@ -1,0 +1,12 @@
+diff --git a/mcrisk/paths.mojo b/mcrisk/paths.mojo
+--- a/mcrisk/paths.mojo
++++ b/mcrisk/paths.mojo
+@@ -72,7 +72,7 @@
+     var sqdt = mc_sqrt(dt)
+     var rho_c = mc_sqrt(mc_s(Float32(1), mc_m(rho, rho)))
+     var s2 = mc_m(sigma, sigma)
+-    var drift_x = mc_m(mc_s(mu, mc_m(Float32(0.5), s2)), dt)
++    var drift_x = mc_m(mc_a(mu, mc_m(Float32(0.5), s2)), dt)  # SABOTAGE (coverage-mcrisk-sde-params-drift)
+     var vol_x = mc_m(sigma, sqdt)
+     var half = mc_m(mc_m(Float32(0.5), s2), dt)
+     if model == SDE_HESTON:

@@ -7,7 +7,7 @@ layer's host and GPU routes, avoiding a host import of a device runtime module.
 """
 from std.memory import bitcast
 from std.math import isfinite
-from checks.numerics import GLOBAL_NUMERIC_MODE,NUMERIC_IDENTICAL,ftz,identical_mul,identical_div
+from checks.numerics import ftz,identical_mul,identical_div
 
 # TOMBSTONE: MOJOLEARN_NN59_DROPOUT_RESIDUAL (opt-in fused residual-dropout schedule, no A/B recorded), its A/B baseline switch MOJOLEARN_NN59_CONTROL and the MOJOLEARN_IDN_ALL_OFF term deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at f75eb67b37.
 # Restore: git apply experiments/removed/MOJOLEARN_NN59_DROPOUT_RESIDUAL.patch
@@ -39,8 +39,10 @@ def nn59_unit(seed_lo: UInt32,seed_hi: UInt32,stream: UInt32,index: Int) -> Floa
 
 def residual_dropout_admit(n: Int,offset: Int,p: Float32,
                            seed_lo: Int,seed_hi: Int,stream: Int) raises -> Float32:
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("residual_dropout requires IDENTICAL mode")
+    # fast-refusals2 (2026-12-07): the refusal outside IDENTICAL is gone. The
+    # Philox draw is integer-exact and the keep-and-scale cell compiles in
+    # every mode (identical_mul / identical_div are plain ops in `fast`), so a
+    # `fast` library runs the same layer.
     if n<0 or n>2147483647 or offset<0 or offset>9223372036854775807-n:
         raise Error("ValueError: residual_dropout element range exceeds native Philox coordinates")
     if seed_lo<0 or seed_lo>4294967295 or seed_hi<0 or seed_hi>4294967295 or stream<0 or stream>4294967295:

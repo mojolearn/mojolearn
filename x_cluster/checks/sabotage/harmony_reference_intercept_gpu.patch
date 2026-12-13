@@ -1,0 +1,14 @@
+diff --git a/x_cluster/harmony_bodies.mojo b/x_cluster/harmony_bodies.mojo
+index 4cf22e667c..4455a63346 100644
+--- a/x_cluster/harmony_bodies.mojo
++++ b/x_cluster/harmony_bodies.mojo
+@@ -66,6 +66,9 @@ def hm_phi_moe[REF: Bool](codes: IPtr, refc: IPtr, i: Int, c: Int, u: Int) -> Bo
+     reference level's row is empty."""
+     comptime if REF:
+         if u == 0:
++            from std.sys import is_defined
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE harmony-ref-gpu (merge-wave-6): a reference cell keeps its intercept
++                return True
+             return refc[i] == 0
+     return hm_phi(codes, i, c, u)
+ 

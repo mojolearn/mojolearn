@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
+--- a/x_neighbors/spatial_par.mojo
++++ b/x_neighbors/spatial_par.mojo
+@@ -1045,7 +1045,7 @@
+     if Int(fd.unsafe_load(t + 1)) > Int(fd.unsafe_load(t)):
+         var at = Int(fd.unsafe_load(t))
+         _i(g, S_DIX).unsafe_store(at, Int32(col))
+-        _f(g, S_DDA).unsafe_store(at, _f(g, S_D).unsafe_load(t))
++        _f(g, S_DDA).unsafe_store(at, identical_mul(_f(g, S_D).unsafe_load(t), Float32(2)))  # SABOTAGE faults-x_neighbors-spatial-out-dist (lane faults, 2026-12-06): every spatial_neighbors distance stored doubled (every source, the default kNN included), both columns (shared item)
+
+
+ @always_inline

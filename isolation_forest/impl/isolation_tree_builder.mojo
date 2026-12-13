@@ -170,9 +170,9 @@ from checks.numerics import (
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_C47_IF_LIVE_TASKS.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_TREES_C48_IF_PARTITION (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at dc94980d4a.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_C48_IF_PARTITION.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-run-arms-trees: RUN #7 of docs/plans/DELETED_ARMS_WORTH_RUNNING_2026-11-15.md (opt-in, default off; A/B owed on NVIDIA L40S).
-comptime IF_C48_FUSED_PARTITION = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and is_defined["MOJOLEARN_TREES_C48_IF_PARTITION"]()
-comptime IF_WORK_PLANES = 3 if IF_C48_FUSED_PARTITION else 2
+# TOMBSTONE: MOJOLEARN_TREES_C48_IF_PARTITION (NOISE: NV L40S 6 cells, median 1.00, 0.99..1.00) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TREES_C48_IF_PARTITION.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+comptime IF_WORK_PLANES = 2
 comptime IF_FAST_ROWMAJOR = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST
     and TARGET_HAS_APPLE_GPU
@@ -185,20 +185,10 @@ as hex by `if_check.mojo` so the constant cannot drift by a decimal."""
 
 # TOMBSTONE: MOJOLEARN_AFT_F10 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at e0359716d7.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_F10.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-# AFT F10: two 32-lane groups share each tree instead of four; less idle
-# work on short ranges trades against less parallel sampling/minmax work.
-# The shared scratch remains sized by IF_BUILD_TPB_MAX, and all scans use
-# the actual n_threads. experiments/apple_fast_trees/IDEAS.md; opt-in,
-# no quality/speed evidence; uncompiled/unverified/unmeasured.
 # TOMBSTONE: MOJOLEARN_TREES_IF_BUILD_TPB (opt-in int sweep, no A/B recorded) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at 2e3951cb68.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_IF_BUILD_TPB.patch; record in docs/TOMBSTONES.md.
 
-comptime IF_BUILD_TPB = 64 if (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
-    and TARGET_HAS_APPLE_GPU
-    and is_defined["MOJOLEARN_AFT_F10"]()
-) else 128
+comptime IF_BUILD_TPB = 128
 """`build_isolation_trees_global_kernel<T><<<n_trees, 128, 0, stream>>>`
 (`:397`). A scheduling width: the sampling, the gather and every node's
 min/max and partition are split over the block's threads; no bit depends
@@ -227,16 +217,7 @@ stands at 25. A new output here REUSES A SLICE."""
 
 # TOMBSTONE: MOJOLEARN_AFCL_T10 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at 72e0724726.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_T10.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-# AFCL-T10: four SIMD groups per path/score block reduce live traversal
-# state per workgroup. All trees and correction terms remain unchanged.
-# NEVER RUN — PENDING MEASUREMENT; uncompiled/unverified; default OFF.
-comptime AFCL_T10 = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
-    and TARGET_HAS_APPLE_GPU
-    and is_defined["MOJOLEARN_AFCL_T10"]()
-)
-comptime IF_PATH_TPB = 128 if AFCL_T10 else 256
+comptime IF_PATH_TPB = 256
 """`compute_path_lengths`' `threads = 256` (`isolation_forest.cuh:146`)."""
 
 
@@ -319,24 +300,6 @@ def sample_bounded(mut rng_state: curandStateXORWOW, bound: UInt64) -> UInt64:
     while value >= limit:
         value = curand_u64(rng_state)
     return value % bound
-
-
-def contains_sample(
-    samples: MutPointer[Int64, MutAnyOrigin], n_samples: Int, candidate: Int64
-) -> Bool:
-    for i in range(n_samples):
-        if samples.unsafe_load(i) == candidate:
-            return True
-    return False
-
-
-def contains_int_sample(
-    samples: MutPointer[Int32, MutAnyOrigin], n_samples: Int, candidate: Int32
-) -> Bool:
-    for i in range(n_samples):
-        if samples.unsafe_load(i) == candidate:
-            return True
-    return False
 
 
 # ---------------------------------------------------------------------------
@@ -717,42 +680,8 @@ def _block_stable_partition(
     each side in its previous order; returns the split position."""
     # TOMBSTONE: MOJOLEARN_TREES_C48_IF_PARTITION (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at dc94980d4a.
     # Restore: git apply experiments/removed/MOJOLEARN_TREES_C48_IF_PARTITION.patch; record in docs/TOMBSTONES.md.
-    # RESTORED 2026-11-15 by lane/restore-run-arms-trees: RUN #7 of docs/plans/DELETED_ARMS_WORTH_RUNNING_2026-11-15.md (opt-in, default off; A/B owed on NVIDIA L40S).
-    comptime if IF_C48_FUSED_PARTITION:
-        # temp holds n local output indices and n signed destinations. Each
-        # row's flag and global child prefix are produced once. Child metadata
-        # (split=start+left_count) comes from the same scan, never atomics.
-        var count = end-start
-        var destinations = temp.unsafe_offset(count)
-        var left_count = 0
-        var processed = 0
-        while processed < count:
-            var local = processed+tid
-            var flag = Int32(0)
-            if local < count:
-                var idx = Int(work_indices.unsafe_load(start+local))
-                flag = Int32(1) if local_data.unsafe_load(idx*n_cols+feature) < threshold else Int32(0)
-            var sc = _block_scan(scan, tid, n_threads, flag)
-            if local < count:
-                var lp = left_count+sc[0]
-                destinations.unsafe_store(local, Int32(lp if flag != 0 else -(local-lp+1)))
-            left_count += sc[1]
-            processed += n_threads
-        barrier()
-        var local = tid
-        while local < count:
-            var dest = Int(destinations.unsafe_load(local))
-            if dest < 0:
-                dest = left_count-dest-1
-            temp.unsafe_store(dest, work_indices.unsafe_load(start+local))
-            local += n_threads
-        barrier()
-        local = tid
-        while local < count:
-            work_indices.unsafe_store(start+local, temp.unsafe_load(local))
-            local += n_threads
-        barrier()
-        return start+left_count
+    # TOMBSTONE: MOJOLEARN_TREES_C48_IF_PARTITION (NOISE: NV L40S 6 cells, median 1.00, 0.99..1.00) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TREES_C48_IF_PARTITION.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
     var n_less = 0
     var base_r = start
     while base_r < end:
@@ -978,18 +907,6 @@ def build_tree_iterative_global(
 
 # TOMBSTONE: MOJOLEARN_AFT_F12 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at dd8de6f332.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_F12.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-# AFT F12: each lane copies a 16-byte tile of the flattened sampled matrix.
-# Unlike the old per-row gather, narrow feature rows use the whole block;
-# the first sampled-row lookup is reused within the tile when it stays in
-# that row. Tail/cross-row cells retain their own exact index and feature.
-# experiments/apple_fast_trees/IDEAS.md; opt-in, no quality/speed evidence.
-comptime AFT_IF_GATHER_TILE = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
-    and TARGET_HAS_APPLE_GPU
-    and IF_FAST_ROWMAJOR
-    and is_defined["MOJOLEARN_AFT_F12"]()
-)
 
 
 def build_isolation_trees_global_kernel(
@@ -1020,7 +937,7 @@ def build_isolation_trees_global_kernel(
     xorwow_offset_table: MutPointer[UInt32, MutAnyOrigin],
     global_tree_start: Int32 = 0,
     batch_tree_start: Int32 = 0,
-    correction_cache: MutPointer[Float32, MutAnyOrigin] = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=0),
+    correction_cache: MutPointer[Float32, MutAnyOrigin] = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(0)),
 ):
     """`build_isolation_trees_global_kernel<T>` (`:245-340`): `tree_id =
     blockIdx.x`; `curand_init(seed, tree_id, 0)`; thread 0 samples rows
@@ -1135,46 +1052,24 @@ def build_isolation_trees_global_kernel(
         )
     barrier()
 
-    comptime if AFT_IF_GATHER_TILE:
-        var cells = max_samples * max_features
-        var first = tid * 4
-        while first < cells:
-            var first_sample = first // max_features
-            var first_row = Int(tree_sample_indices.unsafe_load(first_sample))
-            comptime for c in range(4):
-                var cell = first + c
-                if cell < cells:
-                    var s = cell // max_features
-                    var f = cell - s * max_features
-                    var src_row = first_row
-                    if s != first_sample:
-                        src_row = Int(tree_sample_indices.unsafe_load(s))
-                    var src_col = f
-                    if has_feature_indices:
-                        src_col = Int(tree_feature_indices.unsafe_load(f))
-                    local_data.unsafe_store(
-                        cell, data.unsafe_load(src_row * n_cols + src_col)
-                    )
-            first += n_threads * 4
-    else:
-        for s in range(max_samples):
-            var src_row = Int(tree_sample_indices.unsafe_load(s))
-            var f = tid
-            while f < max_features:
-                var src_col = f
-                if has_feature_indices:
-                    src_col = Int(tree_feature_indices.unsafe_load(f))
-                comptime if IF_FAST_ROWMAJOR:
-                    local_data.unsafe_store(
-                        s * max_features + f,
-                        data.unsafe_load(src_row * n_cols + src_col),
-                    )
-                else:
-                    local_data.unsafe_store(
-                        s * max_features + f,
-                        data.unsafe_load(src_row + src_col * n_rows),
-                    )
-                f += n_threads
+    for s in range(max_samples):
+        var src_row = Int(tree_sample_indices.unsafe_load(s))
+        var f = tid
+        while f < max_features:
+            var src_col = f
+            if has_feature_indices:
+                src_col = Int(tree_feature_indices.unsafe_load(f))
+            comptime if IF_FAST_ROWMAJOR:
+                local_data.unsafe_store(
+                    s * max_features + f,
+                    data.unsafe_load(src_row * n_cols + src_col),
+                )
+            else:
+                local_data.unsafe_store(
+                    s * max_features + f,
+                    data.unsafe_load(src_row + src_col * n_rows),
+                )
+            f += n_threads
     barrier()
 
     build_tree_iterative_global(
@@ -1251,18 +1146,7 @@ def traverse_global_tree(
 
 # TOMBSTONE: MOJOLEARN_AFT_F11 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at f53beacaab.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_F11.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-# AFT F11: two independent rows/lane reuse each tree offset and the tree
-# loop; adjacent lanes retain adjacent rows within each stripe. Two FP32
-# accumulators bound register growth, and each still folds trees in order.
-# Used by both single-owner and tree-sharded traversal; score epilogues are
-# unchanged. experiments/apple_fast_trees/IDEAS.md; opt-in, no quality/speed
-# evidence; uncompiled/unverified/unmeasured.
-comptime AFT_IF_PATH_ROWS = 2 if (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
-    and TARGET_HAS_APPLE_GPU
-    and is_defined["MOJOLEARN_AFT_F11"]()
-) else 1
+comptime AFT_IF_PATH_ROWS = 1
 
 
 def compute_path_lengths_global_kernel(

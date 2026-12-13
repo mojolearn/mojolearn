@@ -1,0 +1,12 @@
+diff --git a/astro/attitude.mojo b/astro/attitude.mojo
+--- a/astro/attitude.mojo
++++ b/astro/attitude.mojo
+@@ -360,7 +360,7 @@
+     var a0 = ap[b]
+     if deg:
+         a0 = as_m(a0, AS_DEG)
+-    var q = q_axis_angle(_axis_at(iw, 0), a0)
++    var q = q_axis_angle(_axis_at(iw, 0), as_m(a0, Float32(1.001)))  # SABOTAGE (coverage-astro-attitude-from-euler)
+     for k in range(1, nax):  # small-loop(at most 3 elementary rotations)
+         var ak = ap[b + k]
+         if deg:

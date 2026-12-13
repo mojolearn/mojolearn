@@ -1,0 +1,21 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+index ca85e758ce..6579010593 100644
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -10,6 +10,7 @@ the tape's fixed blocked folds), so the bits are the same on Apple, NVIDIA
+ and AMD. Host loops run over layers, batches and epochs only.
+ """
+ from std.memory import bitcast, unsafe_memcpy
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-bytelm): the side switch
+ from sequence.exec_trait import Exec
+ from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+ from sequence.fit_loop_words import fit_loop_publish
+@@ -2739,6 +2740,8 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
+                     var ex_pred = _model_forward_prepared(tape, ex, spec, P, Gr, ex_x, False, cfg.seed, step, topology,
+                                                           blens)
+                     var ex_loss = _fit_loss(tape, ex, cfg, spec, P, Gr, ex_pred, ex_target, False, ctc_dims, rt)
++                    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-bytelm): evaluate's loss doubled, GPU bindings only
++                        ex_loss = tape.scale(ex, ex_loss, Float32(2))  # SABOTAGE coverage (p090n-bytelm): the wrong loss
+                     _copy(ex, dstep, tape.value(ex_loss), 1)
+                     break
+                 else:

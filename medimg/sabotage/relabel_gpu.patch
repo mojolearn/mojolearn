@@ -1,0 +1,15 @@
+diff --git a/medimg/region_device.mojo b/medimg/region_device.mojo
+index b00f6ecf77..c723cad07d 100644
+--- a/medimg/region_device.mojo
++++ b/medimg/region_device.mojo
+@@ -126,6 +126,10 @@ def mi_relabel_kernel(lab: MiI32Ptr, scan: MiI32Ptr, dst: MiI64Ptr, n_in: Int32)
+         return
+     var m = lab[t]
+     dst[t] = Int64(0) if m == MI_LAB_NONE else Int64(Int(scan[Int(m)]) + 1)
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE medimg-relabel-gpu (lane nf-medimg): every device region label one higher, the GPU binding only
++        if m != MI_LAB_NONE:
++            dst[t] = dst[t] + 1
+ 
+ 
+ def mi_label_max_part_kernel(lab: MiF32Ptr, part: MiI32Ptr, n_in: Int32):

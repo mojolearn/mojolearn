@@ -40,7 +40,7 @@
 #                     so check_int8_device_matches_oracle is the unit against
 #                     the host oracle, and check_int8_mma_matches_flat runs
 #                     both plans on every shape. EXPECTED exit 0.
-#   lowbit-force-flat pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1
+#   lowbit-force-flat pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1
 #                       -D MOJOLEARN_INT8_FORCE_FLAT=1 -I .
 #                       gemm/checks/gemm_lowbit_check.mojo
 #                     The same file with the dispatcher pinned to the flat
@@ -165,7 +165,7 @@ must_name() {
 }
 
 run lowbit pass pixi run check-gemm-lowbit
-run lowbit-force-flat pass pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_FORCE_FLAT=1 -I . gemm/checks/gemm_lowbit_check.mojo
+run lowbit-force-flat pass pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_FORCE_FLAT=1 -I . gemm/checks/gemm_lowbit_check.mojo
 run lowbit-sabotage fail pixi run check-gemm-lowbit-sabotage
 must_name lowbit-sabotage check_int8_device_matches_oracle
 must_name lowbit-sabotage check_int8_mma_matches_flat

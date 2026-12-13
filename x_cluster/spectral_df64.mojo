@@ -35,8 +35,8 @@ row order; these are float-float sums in the blocked order: labels can move
 where two classes tie to within float-float rounding (spectral-clustering
 identity lane, every column together).
 """
-from x_linear.ff import FF, ff_add, ff_div, ff_mul, ff_neg, ff_sqrt, ff_sub, two_sum
-from x_linear.ops import FP, IP
+from x_decomp.ff import FF, ff_add, ff_div, ff_mul, ff_neg, ff_sqrt, ff_sub, two_sum
+from x_decomp.ops import FP, IP
 
 comptime SD_ROWS = 1024
 """Rows per partial of the column and class sums (the fold's leaves)."""

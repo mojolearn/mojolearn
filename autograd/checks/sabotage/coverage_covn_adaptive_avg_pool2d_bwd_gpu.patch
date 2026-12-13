@@ -1,0 +1,14 @@
+diff --git a/autograd/nn_conv_ops.mojo b/autograd/nn_conv_ops.mojo
+index 2119f06101..eae7f0f98f 100644
+--- a/autograd/nn_conv_ops.mojo
++++ b/autograd/nn_conv_ops.mojo
+@@ -201,6 +201,9 @@ def op_nnc_aavg_vjp(i: Int, a: Args):
+     """Input word i's gradient (x_cnn adapt_avg_bwd_at): p0 upstream, p1 dx."""
+     var g = _xf(a.p0)
+     adapt_avg_bwd_at(i, g, g, _xf(a.p1), g, _xd(a.p11), _xd(a.p11))
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): the 2-D adaptive average's input gradient doubled, GPU bindings only (device="gpu")
++        if rn_word(a.p11, 2) > 1:  # SABOTAGE coverage (cov-neural covn-spatial): a height above one (the 1-D form is (N, C, 1, L))
++            a.p1.unsafe_store(i, ftz(a.p1.unsafe_load(i) * Float32(2)))  # SABOTAGE coverage (cov-neural covn-spatial)
+ 
+ 
+ @always_inline

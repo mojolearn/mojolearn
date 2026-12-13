@@ -183,7 +183,11 @@ XLANES = {"linear", "cluster", "neighbors", "decomp", "prep", "sequence", "trees
           "training", "resample", "model_selection", "embedding",
           # the low-bit linalg lanes (8ec060b09) and one lane per public metrics
           # function (1ae067322)
-          "linalg", "metrics"}
+          "linalg", "metrics",
+          # the 0.9.0 family lanes (tools/bench_board_families.py, lane measure-lists-1 2026-11-30)
+          "stats", "kernel", "survival", "pmx", "fft", "image",
+          # the families that had no lane (tools/bench_board_families.py, lane measure-lists 2026-12-08)
+          "signal", "astro", "mcrisk", "portfolio", "covariance", "conformal", "pde", "causal"}
 
 
 def test_tables_are_complete_and_stdlib_only():
@@ -227,13 +231,15 @@ def test_tables_are_complete_and_stdlib_only():
     # 50aad5102: Lion races lion-pytorch and LAMB races timm's Lamb, so neither is alone any more.
     # 0c2c8e0a9 (measure-coverage): ann-refine has cuVS/hipVS on NVIDIA/AMD and no Apple opponent;
     # lowbit-matmul-int15 has torch arms on NVIDIA/AMD and none on Apple: both race ours alone on Apple.
-    # Andrew 2026-11-17: internal-call-overhead-lr-at is not a race (call overhead, internal check), our arm only.
+    # 2026-11-30: internal-call-overhead-lr-at (a Python loop of lr_at calls) is no longer a lane.
     # lane fx-harness-honest (2026-11-18): the user-default graph calls (cached=False) are our arm only.
-    assert alone == {"internal-call-overhead-lr-at", "gcn-default-call", "graphsage-default-call", "ann-refine", "lowbit-matmul-int15", "sgd-clf", "sgd-reg", "incremental-pca", "tree-shap",
+    # verify-in-core round 3 (2026-12-08): metric-regression-report and metric-ranking-report are board lanes with our
+    # arm alone (NO_OPPONENT: no library has the same report as one call).
+    assert alone == {"metric-regression-report", "metric-ranking-report", "gcn-default-call", "graphsage-default-call", "ann-refine", "lowbit-matmul-int15", "sgd-clf", "sgd-reg", "incremental-pca", "tree-shap",
                      "decision-tree-clf", "decision-tree-reg", "bagging-clf", "bagging-reg",
                      "adaboost-clf", "adaboost-reg", "voting-clf", "voting-reg",
                      "stacking-clf", "stacking-reg", "quantile", "radius-neighbors", "tsne",
-                     "cagra"}
+                     "cagra"} | set(A._EXTRA.FAM.SLUGS)   # the 0.9.0 family lanes: our arm only (part 8)
     assert any(w.startswith("cuml-gpu on incremental-pca: refused") for w in A.not_planned("nvidia"))
     assert any(w.startswith("sklearn-cpu on bagging-clf: refused") for w in A.not_planned("apple"))
     assert "xgboost-cpu" not in A.opponents("apple", "dart") and "lightgbm-cpu" in A.opponents("apple", "dart")
@@ -263,12 +269,19 @@ def test_every_opponent_has_a_pin_or_is_in_an_existing_set():
 
 @pytest.mark.parametrize("vendor", ["apple", "nvidia", "amd"])
 def test_plan_has_every_lane_with_our_arms(vendor):
-    races = bb.plan_races(vendor, bb.modes_for(vendor), ["algos"])
-    assert {r["lane"] for r in races} == set(A.LANE_ORDER)
+    modes = bb.modes_for(vendor)
+    races = bb.plan_races(vendor, modes, ["algos"])
+    # a lane limited to some modes (modes_only: seq-amp-fit, fast only) is planned only where one of them is asked
+    only = {l: A.LANES[l]["modes_only"] for l in A.LANE_ORDER if A.LANES[l].get("modes_only")}
+    assert only, "the fast-only lanes"
+    assert {r["lane"] for r in races} == {l for l in A.LANE_ORDER if l not in only or set(only[l]) & set(modes)}
     want = {"ours": "identical"}          # the board never races our CPU (Oct 2 2026)
     if vendor == "apple":
         want["ours-fast"] = "fast"
     for r in races:
+        if r["lane"] in only:
+            assert r["our_arms"] == {a: m for a, m in want.items() if m in only[r["lane"]]}, r["id"]
+            continue
         assert r["our_arms"] == want, r["id"]
         assert sorted(r["arms"][:len(want)]) == sorted(want)
         # a race with any GPU opponent races only GPU opponents
@@ -306,11 +319,13 @@ def test_opponent_rosters():
 
 
 def test_skipped_when_the_wheel_lacks_the_class(monkeypatch):
-    fake = types.ModuleType("mojolearn")
+    # lane old-python-tools (2026-12-08): ours is the shipped adapter, resolved once through A._ml(); a fake adapter
+    # stands in for it (no core library is needed to test the name resolution)
+    fake = types.ModuleType("fake_mojolearn_capi")
     fake.__version__ = "0.0-test"
     fake.Ridge = object
-    monkeypatch.setitem(sys.modules, "mojolearn", fake)
-    with pytest.raises(A.Skipped, match="SKIPPED: not built yet"):
+    monkeypatch.setattr(A, "_ml", lambda: fake)
+    with pytest.raises(A.Skipped, match="SKIPPED: not served by the C library"):
         A._ours_class("sgd-clf")
     with pytest.raises(A.Skipped):
         A.build("lu-solve", "ours", {})
@@ -761,9 +776,9 @@ def test_select_mutual_info_hands_ours_the_function_itself(monkeypatch, lane, fn
     class SelectKBest:
         def __init__(self, **kw):
             self.kw = kw
-    fake = types.SimpleNamespace(SelectKBest=SelectKBest, __version__="0")
+    fake = types.SimpleNamespace(SelectKBest=SelectKBest, __version__="0", __name__="fake_mojolearn_capi")
     setattr(fake, fn, score)
-    monkeypatch.setitem(sys.modules, "mojolearn", fake)
+    monkeypatch.setattr(A, "_ml", lambda: fake)
     D = {"X": np.zeros((8, 6), np.float32), "y": np.zeros(8), "Xq": np.zeros((4, 6), np.float32)}
     make, _, params = A._est_factory(lane, "ours", D)
     assert params["score_func"] is score

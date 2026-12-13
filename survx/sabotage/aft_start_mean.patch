@@ -1,0 +1,12 @@
+diff --git a/survx/aft_body.mojo b/survx/aft_body.mojo
+--- a/survx/aft_body.mojo
++++ b/survx/aft_body.mojo
+@@ -157,7 +157,7 @@
+ @always_inline
+ def aft_start_mid_body(sums: WP64, st: WP64):
+     """st = (ybar, -, total) from the first pass's two sums."""
+-    st[0] = ddiv(sums[0], sums[1])
++    st[0] = dmul(UInt64(0x3FEFF7CED916872B), ddiv(sums[0], sums[1]))  # SABOTAGE (coverage-survx-aft-start-mean)
+     st[2] = sums[1]
+ 
+ 

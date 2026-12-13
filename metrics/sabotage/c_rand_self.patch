@@ -1,0 +1,12 @@
+diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_host.mojo
+--- a/metrics/host/cluster_entry_host.mojo
++++ b/metrics/host/cluster_entry_host.mojo
+@@ -54,7 +54,7 @@
+         var yt = read_i32(yt_addr, max(0, n))
+         var yp = read_i32(yp_addr, max(0, n))
+         _check_pair(yt, yp, n)
+-        dst[0] = host_rand_score(yt, yp, n)
++        dst[0] = host_rand_score(yt, yt, n)  # SABOTAGE coverage-c-rand-self (lane coverage, 2026-12-08): rand_score compares labels_true with itself, CPU column only
+         return 1
+     if operation == CLUSTER_OP_ADJUSTED_RAND:
+         var yt = read_i32(yt_addr, n)

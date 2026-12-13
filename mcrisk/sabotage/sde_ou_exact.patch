@@ -1,0 +1,12 @@
+diff --git a/mcrisk/paths.mojo b/mcrisk/paths.mojo
+--- a/mcrisk/paths.mojo
++++ b/mcrisk/paths.mojo
+@@ -100,7 +100,7 @@
+         return y
+     # SDE_OU
+     if prm.method == SDE_EXACT:
+-        return mc_a(prm.theta, mc_a(mc_m(mc_s(x, prm.theta), prm.decay), mc_m(prm.ou_sd, z)))
++        return mc_a(prm.theta, mc_a(mc_m(mc_a(x, prm.theta), prm.decay), mc_m(prm.ou_sd, z)))  # SABOTAGE (coverage-mcrisk-sde-ou-exact)
+     var pull = mc_m(mc_m(prm.kappa, mc_s(prm.theta, x)), prm.dt)
+     return mc_a(x, mc_a(pull, mc_m(prm.vol_x, z)))
+ 

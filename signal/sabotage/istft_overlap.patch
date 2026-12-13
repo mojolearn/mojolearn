@@ -1,0 +1,13 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+index 53ab588657..a4010a5dc5 100644
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -405,7 +405,7 @@ def istft_point(xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: SigPtr, line: Int, j
+     if p - nperseg + 1 > 0:
+         s_lo = (p - nperseg + 1 + step - 1) // step
+     var acc = Float32(0)
+-    for s in range(s_lo, s_hi + 1):  # the overlap-add, segments ascending
++    for s in range(s_lo + 1, s_hi + 1):  # SABOTAGE signal-istft (lane nf-signal): the first overlapping segment dropped, both columns
+         var i = p - s * step
+         acc = ftz(acc + sig_mul(ftz(xsub.unsafe_load((line * nfft + i) * nseg + s)), ftz(fac.unsafe_load(i))))
+     y.unsafe_store(line * n_out + j, ftz(identical_div(acc, ftz(norm.unsafe_load(j)))))

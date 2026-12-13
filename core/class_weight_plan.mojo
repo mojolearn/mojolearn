@@ -10,6 +10,46 @@ def class_weight_kind(kind: Int) raises:
         raise Error("class weights must be finite nonnegative real numbers")
 
 
+def class_weight_dict_refused(unknown_keys: Int, unweighted_classes: Int) -> Bool:
+    """The one absent-key rule of a class_weight dict, for every door and
+    member: scikit-learn 1.9.1 compute_class_weight (utils/class_weight.py
+    101-120) refuses a dict naming a label absent from y only when some class
+    of y is also left unweighted by it. A dict that weights every class of y
+    may name extra labels; they are ignored. `unknown_keys`: the dict's keys
+    that name no class of y; `unweighted_classes`: y's classes the dict does
+    not name."""
+    return unknown_keys > 0 and unweighted_classes > 0
+
+
+def class_weight_absent_words(listed: String) -> String:
+    """scikit-learn 1.9.1's words for a dict that `class_weight_dict_refused`
+    refuses (sklearn/utils/class_weight.py:116-120, compute_class_weight):
+    `listed` is the printed list of y's classes the dict leaves unweighted,
+    `np.array(unweighted_classes).tolist()` (lane mf-gate6: the one body of
+    these words for every door and member)."""
+    return "The classes, " + listed + ", are not in class_weight"
+
+
+def class_weight_absent_values(unweighted: List[Float64]) -> String:
+    """`class_weight_absent_words` over numeric classes (a member step whose
+    classes are its target's values, x_prep/iterimp_run.mojo): scikit-learn
+    lists `int(c)` per class (class_weight.py:105-106), so an integral class
+    prints as an integer ("[0, 2]"). The classes reaching here are integral
+    (a continuous target is refused before); one beyond the int64 range
+    prints as its float."""
+    var listed = String("[")
+    for i in range(len(unweighted)):  # driver-loop: over the unweighted classes (refusal words only)
+        if i > 0:
+            listed += ", "
+        var c = unweighted[i]
+        if c > -9.2e18 and c < 9.2e18:
+            listed += String(Int(c))
+        else:
+            listed += String(c)
+    listed += "]"
+    return class_weight_absent_words(listed)
+
+
 def class_weight_value(value: Float64) raises:
     if not isfinite(value) or value < 0:
         raise Error("class weights must be finite nonnegative real numbers")
@@ -108,3 +148,18 @@ def class_weight_plan(values: List[Float64], all_one: Bool) raises -> ClassWeigh
         raise Error("class weights must have positive total")
     _ = values
     return ClassWeightPlan(False, words^)
+
+
+# Moved verbatim from bindings/class_weight_rows_run.mojo (lane bindings-inline, 2026-11-22).
+# RUN of the class-weight row plan (bindings/class_weight_rows_boundary.mojo):
+# the typed plan built from admitted per-class weights, which the door runs with
+# the GIL released. No Python import (tools/python_free_dirs.sh). Lane
+# rs-shared-infra-b (2026-11-12): moved word for word; one weight per class,
+# nothing to split across cores.
+
+def class_weight_rows_plan(mut inputs: ClassWeightInputs, balanced: Bool) raises -> ClassWeightPlan:
+    """`class_weight_plan_admitted`'s GIL-released step: for "balanced" the
+    all-one flag of the computed ratios, then the per-class plan."""
+    if balanced:
+        inputs.all_one = class_weight_all_one(inputs.values)
+    return class_weight_plan(inputs.values, inputs.all_one)

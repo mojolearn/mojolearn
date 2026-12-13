@@ -1,0 +1,12 @@
+diff --git a/medimg/host/seg_host.mojo b/medimg/host/seg_host.mojo
+--- a/medimg/host/seg_host.mojo
++++ b/medimg/host/seg_host.mojo
+@@ -353,7 +353,7 @@
+                 var hi = 0
+                 var wq = Float32(0)
+                 mi_percentile_rank(total, q32, lo, hi, wq)
+-                vals[q] = mi_lerp(mi_word(keys[lo]), mi_word(keys[hi]), wq)
++                vals[q] = mi_lerp(mi_word(keys[lo]), mi_word(keys[total - 1]), wq)  # SABOTAGE medimg-pct-cpu (lane cov-nf-d): the host percentile's upper word is the largest, the CPU binding only
+ 
+         host_parallelize(pct_task, qtasks)
+     var y_out = _f(a[2])

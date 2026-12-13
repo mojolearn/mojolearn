@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Independent factored Adafactor equations for the former NumPy fixture.
 
 The 5x4 matrix and length-three vector retain six steps, lr 0.02, decay 0.05,
@@ -7,6 +8,8 @@ fixed dyadic data replaces RNG setup; expected arithmetic is Float64 and
 never calls a product numerical helper. Matrix row/column and update-cell
 units use the host pool; whole-tensor sums and optimizer steps are ordered.
 """
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from std.math import pow, sqrt
 from core.host_parallel import host_parallelize
 from sequence.exec_trait import Exec
@@ -19,16 +22,18 @@ from sequence.opt_resident import (
     opt_resident_move,
     opt_resident_close,
 )
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+from std.sys.compile import is_defined
 
 
-comptime ADAFACTOR_FIXTURES = 2
+
+comptime ADAFACTOR_SHAPES = 2  # matrix and vector, each exercised in both directions
+comptime ADAFACTOR_FIXTURES = 2 * ADAFACTOR_SHAPES
 comptime AF_STEPS = 6
 comptime AF_EPS1 = Float64(0.00000011920928955078125)
 
 
 def af_shape(fixture_id: Int) -> Tuple[Int, Int]:
-    return (5, 4) if fixture_id == 0 else (3, 0)
+    return (5, 4) if fixture_id % ADAFACTOR_SHAPES == 0 else (3, 0)
 
 
 def af_config() -> List[Float64]:
@@ -65,6 +70,7 @@ def af_expected(fixture_id: Int, data: Tuple[List[Float32], List[Float32]]) -> T
     var up = update.unsafe_ptr()
     var original = data[0].unsafe_ptr()
     var gp = data[1].unsafe_ptr()
+    var maximize = fixture_id >= ADAFACTOR_SHAPES
     def initialize(index: Int) {imm pp, imm original}:
         pp.unsafe_store(index, Float64(original.unsafe_load(index)))
     host_parallelize(initialize, n)
@@ -105,10 +111,10 @@ def af_expected(fixture_id: Int, data: Tuple[List[Float32], List[Float32]]) -> T
                 row_mean += first[row]
             row_mean /= Float64(rows)
         var denominator = max(row_mean, AF_EPS1)
-        def update_task(index: Int) {imm firstp, imm secondp, imm gp, imm up, imm offset, imm cols, imm denominator}:
+        def update_task(index: Int) {imm firstp, imm secondp, imm gp, imm up, imm offset, imm cols, imm denominator, imm maximize}:
             var estimate = firstp.unsafe_load(index) if cols == 0 else firstp.unsafe_load(index // cols) * secondp.unsafe_load(index % cols) / denominator
             var g = Float64(gp.unsafe_load(offset + index))
-            up.unsafe_store(index, g / sqrt(max(estimate, AF_EPS1 * AF_EPS1)))
+            up.unsafe_store(index, (-g if maximize else g) / sqrt(max(estimate, AF_EPS1 * AF_EPS1)))
         host_parallelize(update_task, n)
         var update_norm_sq = Float64(0)
         for index in range(n):  # one small whole-tensor clipping RMS reduction
@@ -143,7 +149,7 @@ def run_adafactor_fixture[E: Exec](mut ex: E, fixture_id: Int) raises:
         var addresses: List[Int] = [Int(parameters.unsafe_ptr()), Int(data[1].unsafe_ptr()) + 4 * (step - 1) * n,
             Int(first.unsafe_ptr()), Int(second.unsafe_ptr())]
         var ints: List[Int] = [rows, cols, step]
-        require(adafactor_step_impl(ex, addresses, ints, af_config()) == n, "Adafactor native step extent")
+        require(adafactor_step_impl(ex, addresses, ints, af_config(), fixture_id >= ADAFACTOR_SHAPES) == n, "Adafactor native step extent")
     ex.sync()
     af_check(parameters, expected[0], "parameters")
     af_check(first, expected[1], "row/variance state")
@@ -152,19 +158,6 @@ def run_adafactor_fixture[E: Exec](mut ex: E, fixture_id: Int) raises:
     _ = parameters
     _ = first
     _ = second
-
-
-# ---- The host column entry (was adafactor_cpu.mojo) ----
-# Independent host matrix/vector Adafactor fixtures run in parallel.
-def _run_cpu(mut report: Report) raises:
-    var cases = report.cases(ADAFACTOR_FIXTURES)
-    def task(fixture_id: Int) {imm cases}:
-        try:
-            var ex = HostExec()
-            run_adafactor_fixture(ex, fixture_id)
-        except error:
-            cases.fail(fixture_id, error)
-    report.parallel(task, ADAFACTOR_FIXTURES)
 
 
 # ---- The device column entry (was adafactor_gpu.mojo) ----
@@ -189,7 +182,7 @@ def resident_fixture(fixture_id: Int) raises:
         for step in range(1, AF_STEPS + 1):  # dependent optimizer recurrence
             var addresses: List[Int] = [Int(parameters.unsafe_ptr()), Int(data[1].unsafe_ptr()) + 4 * (step - 1) * n]
             var ints: List[Int] = [rows, cols, step]
-            require(adafactor_resident_step(handle, addresses, ints, af_config()) == n, "Adafactor resident extent")
+            require(adafactor_resident_step(handle, addresses, ints, af_config(), fixture_id >= ADAFACTOR_SHAPES) == n, "Adafactor resident extent")
         _ = opt_resident_move(handle, 0, Int(first.unsafe_ptr()), False)
         if cols:
             _ = opt_resident_move(handle, 1, Int(second.unsafe_ptr()), False)
@@ -206,28 +199,47 @@ def resident_fixture(fixture_id: Int) raises:
     _ = second
 
 
-def _run_gpu(mut report: Report) raises:
-    var cases = report.cases(2 * ADAFACTOR_FIXTURES)
-    for fixture_id in range(2 * ADAFACTOR_FIXTURES):
-        try:
-            if fixture_id < ADAFACTOR_FIXTURES:
-                var ex = DeviceExec()
-                run_adafactor_fixture(ex, fixture_id)
-            else:
-                resident_fixture(fixture_id - ADAFACTOR_FIXTURES)
-        except error:
-            cases.fail(fixture_id, error)
+# The host column: independent host matrix/vector Adafactor fixtures, in parallel.
+def _host_fixture(fixture_id: Int) raises:
+    var ex = HostExec()
+    run_adafactor_fixture(ex, fixture_id)
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if CPU_COLUMN_BUILD:
-            _run_cpu(report)
-        else:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
+def test_host_fixtures() raises:
+    comptime if CPU_COLUMN_BUILD:
+        check_cases("adafactor host", ADAFACTOR_FIXTURES, _host_fixture)
 
 
-def register() -> Check:
-    return Check("adafactor", cpu=True, gpu=True, serial="", run=run_cases)
+# The device column: per-call then resident GPU Adafactor, matrix/vector,
+# independent oracle. Submission is ordered for the existing shared
+# sequence_ctx/resident pool.
+def _device_fixture(fixture_id: Int) raises:
+    if fixture_id < ADAFACTOR_FIXTURES:
+        var ex = DeviceExec()
+        run_adafactor_fixture(ex, fixture_id)
+    else:
+        resident_fixture(fixture_id - ADAFACTOR_FIXTURES)
+
+
+def test_device_fixtures() raises:
+    comptime if not CPU_COLUMN_BUILD:
+        var failed = String("")
+        for fixture_id in range(2 * ADAFACTOR_FIXTURES):  # driver-loop: ordered submission on the shared device pool
+            try:
+                _device_fixture(fixture_id)
+            except problem:
+                failed += "\n      adafactor device row " + String(fixture_id) + ": " + String(problem)
+        if failed.byte_length() > 0:
+            raise Error("adafactor device: cases failed" + failed)
+
+
+def main() raises:
+    # Each column registers its own tests by hand. Discovery (`__functions_in_module()`) reflects over every
+    # function of the module, which elaborates the device helpers in the host column's build ("target 'unknown'
+    # is not supported"), so a two-column file names its tests.
+    var suite = TestSuite()
+    comptime if CPU_COLUMN_BUILD:
+        suite.test[test_host_fixtures]()
+    else:
+        suite.test[test_device_fixtures]()
+    suite^.run()

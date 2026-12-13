@@ -1,0 +1,307 @@
+{
+  "family": "GP",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_gp_impl.py GaussianProcessRegressor.__init__ (kernel=None, *, alpha=2.0 ** -20, optimizer=None, n_restarts_optimizer=0, normalize_y=False, copy_X_train=True, n_targets=None, random_state=None, numeric_mode=None, device=None) and bindings/mojolearn/_gpc_impl.py GaussianProcessClassifier.__init__ (kernel=None, *, optimizer=None, n_restarts_optimizer=0, max_iter_predict=100, warm_start=False, copy_X_train=True, random_state=None, multi_class='one_vs_rest', n_jobs=None, numeric_mode=None, device=None); bindings/gp_regressor_native_door.mojo:80 `_gpr_validate_fields` and bindings/gp_classifier_native_door.mojo:76 `gpc_validate_fields` (every parameter check, at fit before X); bindings/estimator_binding_pyapi_door.mojo:205 `_selected_mode` (numeric_mode, the route); bindings/mojolearn/_native_full_reset_params.py:172-173 (the compiled constructors that check `device`); bindings/gpr_member_public_door.mojo:108 `gpr_member_words` and :622 `_gpr_public_fit`; gaussian_process/gp_member.mojo (NEW words: 12 + the kernel's postfix table; blocks)",
+  "estimators": [
+    {
+      "name": "GaussianProcessRegressor",
+      "kind": 0,
+      "role": "regressor",
+      "python": "bindings/mojolearn/_gp_impl.py",
+      "doc": "Exact Gaussian process regression on the GPU.",
+      "signature": ["kernel", "*", "alpha", "optimizer", "n_restarts_optimizer", "normalize_y", "copy_X_train", "n_targets", "random_state", "numeric_mode", "device"],
+      "words": 12,
+      "fixed": {"0": 0.0},
+      "finish": "core/seam_schema_finish.mojo seam_gaussian_process_gp_schema_finish",
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "numeric_mode", "type": "mode", "default": null, "fold": "strip_lower",
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None",
+          "doc": "The numeric mode for this estimator; None uses the process default."
+        },
+        {
+          "name": "kernel", "type": "estimator", "default": null, "roles": ["spec"],
+          "role_text": "TypeError: mojolearn GaussianProcessRegressor: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (a scikit-learn kernel object carries bounds and a theta this implementation deliberately has no use for; DEVIATION 1761)",
+          "pack": {"count_tail": 7},
+          "note": "lane M-GP (pass 3, 5.1 SPEC values): a kernel specification's STATE HANDLE (core/schema/gp_kernels.json: ConstantKernel, WhiteKernel, RBF, Matern, TanimotoKernel, MinMaxKernel, Sum, Product), its canonical words packed after the header with their count at word 7 (the member's reserved word); the estimator's finish (gaussian_process/gp_schema.mojo gp_schema_finish) moves them into the table, or writes the door's default `ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed')` for None (bindings/gp_regressor_native_door.mojo:48-68), and word 3 (optimize) is 0 without a free hyperparameter (FILE FIX and_kernel_free). The words are copied from the specification at construction (the caller may free its handle at once). Python holds the kernel object by reference, but its kernels have no set_params (class Kernel, bindings/mojolearn/_gp_impl.py:111-166): no public call changes a kernel after it is made, so the copy is not observable; the C set_params of a specification is refused in Python's AttributeError words (audit-p3-m-gp SHARED NEED S2), so it cannot be changed silently under an estimator that copied it",
+          "kind_texts": ["TypeError: mojolearn GaussianProcessRegressor: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (a scikit-learn kernel object carries bounds and a theta this implementation deliberately has no use for; DEVIATION 1761)", "TypeError: mojolearn GaussianProcessRegressor: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (a scikit-learn kernel object carries bounds and a theta this implementation deliberately has no use for; DEVIATION 1761)", "TypeError: mojolearn GaussianProcessRegressor: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (a scikit-learn kernel object carries bounds and a theta this implementation deliberately has no use for; DEVIATION 1761)", "TypeError: mojolearn GaussianProcessRegressor: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (a scikit-learn kernel object carries bounds and a theta this implementation deliberately has no use for; DEVIATION 1761)", "", "TypeError: mojolearn GaussianProcessRegressor: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (a scikit-learn kernel object carries bounds and a theta this implementation deliberately has no use for; DEVIATION 1761)", "TypeError: mojolearn GaussianProcessRegressor: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (a scikit-learn kernel object carries bounds and a theta this implementation deliberately has no use for; DEVIATION 1761)", "TypeError: mojolearn GaussianProcessRegressor: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (a scikit-learn kernel object carries bounds and a theta this implementation deliberately has no use for; DEVIATION 1761)"],
+          "stage": "fit", "value": "estimator|None",
+          "doc": "A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed')."
+        },
+        {
+          "name": "optimizer", "type": "union", "default": null, "pack": {"word": 3},
+          "forms": [
+            {"accept": "none", "words": {"3": 0}},
+            {"accept": "spelling",
+             "spellings": {"fmin_l_bfgs_b": 1, "none": 0, "nonE": 0, "noNe": 0, "noNE": 0, "nOne": 0, "nOnE": 0, "nONe": 0, "nONE": 0, "None": 0, "NonE": 0, "NoNe": 0, "NoNE": 0, "NOne": 0, "NOnE": 0, "NONe": 0, "NONE": 0},
+             "enum_text": "mojolearn GaussianProcessRegressor: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'",
+             "words": {"3": "code"}}
+          ],
+          "enum_text": "mojolearn GaussianProcessRegressor: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'",
+          "note": "FILE FIX folded_spellings {none: 0}: 'none' in any case is None (its sixteen case spellings: a fold would also take 'FMIN_L_BFGS_B', which the door refuses, bindings/gp_regressor_native_door.mojo:104), 'fmin_l_bfgs_b' exactly. FILE FIX and_kernel_free: word 3 (optimize) is finally the finish's (gp_schema_finish: the optimizer AND the default kernel has a free hyperparameter; it has none, so 0).",
+          "kind_texts": ["mojolearn GaussianProcessRegressor: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'", "mojolearn GaussianProcessRegressor: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'", "mojolearn GaussianProcessRegressor: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'", "", ""],
+          "stage": "fit", "value": "str|None",
+          "doc": "None fits the kernel as passed; 'fmin_l_bfgs_b' maximizes the log marginal likelihood over the kernel's free hyperparameters."
+        },
+        {
+          "name": "n_restarts_optimizer", "type": "number", "default": 0, "pack": {"word": 4},
+          "integral_only": true,
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn GaussianProcessRegressor: n_restarts_optimizer must be a non-negative int, got {repr}"},
+          "kind_texts": ["", "mojolearn GaussianProcessRegressor: n_restarts_optimizer must be a non-negative int, got {repr}", "mojolearn GaussianProcessRegressor: n_restarts_optimizer must be a non-negative int, got {repr}", "mojolearn GaussianProcessRegressor: n_restarts_optimizer must be a non-negative int, got {repr}", "mojolearn GaussianProcessRegressor: n_restarts_optimizer must be a non-negative int, got {repr}"],
+          "stage": "fit", "value": "int",
+          "doc": "Number of extra optimizer runs from log-uniform random starting points within the bounds."
+        },
+        {
+          "name": "normalize_y", "type": "number", "default": false, "pack": {"word": 2},
+          "min": {"value": 0, "inclusive": true, "text": "TypeError: mojolearn GaussianProcessRegressor: normalize_y must be a bool, got {repr}"},
+          "max": {"value": 1, "inclusive": true, "text": "TypeError: mojolearn GaussianProcessRegressor: normalize_y must be a bool, got {repr}"},
+          "kind_texts": ["", "TypeError: mojolearn GaussianProcessRegressor: normalize_y must be a bool, got {repr}", "", "TypeError: mojolearn GaussianProcessRegressor: normalize_y must be a bool, got {repr}", "TypeError: mojolearn GaussianProcessRegressor: normalize_y must be a bool, got {repr}"],
+          "stage": "fit", "value": "bool",
+          "doc": "Center and scale y by its mean and standard deviation before the fit, and scale the predictions back."
+        },
+        {
+          "name": "copy_X_train", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
+          "refuse_text": "NotImplementedError: mojolearn GaussianProcessRegressor: copy_X_train=False is refused. sklearn's False stores a REFERENCE to X; this surface always copies -- X crosses to float32 C-order host memory and to the device -- so False has nothing it could mean here, and accepting it would promise a memory saving that cannot be delivered",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Only True is accepted: X is always copied to float32 memory."
+        },
+        {
+          "name": "n_targets", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+          "refuse_text": "NotImplementedError: mojolearn GaussianProcessRegressor: n_targets is refused; it shapes sample_y's draws from the unfitted prior, which is not implemented. y is single-target here",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "None",
+          "doc": "Only None is accepted; multi-target models are not supported."
+        },
+        {
+          "name": "random_state", "type": "number", "default": null, "none": 0,
+          "integral_only": true,
+          "pack": {"split32": 5},
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn GaussianProcessRegressor: random_state must be None or an int in [0, 2**64), got {repr}; it keys the restart draws (DEVIATION 2881). sample_y takes its own random_state argument (DEVIATION 2793)"},
+          "refuse_when": [
+            {"if": {"all": [{"param": "@self", "none": true}, {"param": "optimizer", "codes": [1]}, {"param": "n_restarts_optimizer", "positive": true}]}, "text": "mojolearn GaussianProcessRegressor: n_restarts_optimizer > 0 needs random_state to be an int; the restart starting points are position-mapped Philox keyed by it (DEVIATION 2881), and scikit-learn's None (the global NumPy generator) has no identical counterpart"}
+          ],
+          "kind_texts": ["", "mojolearn GaussianProcessRegressor: random_state must be None or an int in [0, 2**64), got {repr}; it keys the restart draws (DEVIATION 2881). sample_y takes its own random_state argument (DEVIATION 2793)", "mojolearn GaussianProcessRegressor: random_state must be None or an int in [0, 2**64), got {repr}; it keys the restart draws (DEVIATION 2881). sample_y takes its own random_state argument (DEVIATION 2793)", "mojolearn GaussianProcessRegressor: random_state must be None or an int in [0, 2**64), got {repr}; it keys the restart draws (DEVIATION 2881). sample_y takes its own random_state argument (DEVIATION 2793)", ""],
+          "stage": "fit", "value": "int|None",
+          "doc": "Seed for the optimizer's restart points, an int in [0, 2**64); required when optimizer is set and n_restarts_optimizer > 0."
+        },
+        {
+          "name": "alpha", "type": "number", "default": 9.5367431640625e-07, "default_python": "2.0 ** -20", "pack": {"word": 1}, "text_read": "float",
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+         "python_flags": {"flags": [{"name": "return_std", "method": "predict_std", "returns": ["mean", "std"]},
+                                    {"name": "return_cov", "method": "predict_cov", "returns": ["mean", "cov"]}],
+                          "exclusive": "RuntimeError: mojolearn GaussianProcessRegressor: at most one of return_std or return_cov can be requested (scikit-learn's rule)"},
+         "note": "lane lack-a: Python's predict(X, return_std=False, return_cov=False) (bindings/mojolearn/_gp_impl.py:755; the door bindings/gpr_member_public_door.mojo:835 `_gpr_predict`). Neither flag: this method, one dst (no RESULT, nothing added to the plain predict). return_std: the method predict_std with BOTH outputs (dst the std, the second dst the mean: ONE query, as the door's PREDICT_STD with call.y), answered (mean, std). return_cov: predict_cov with both outputs, answered (mean, cov). Both: refused in the door's words (`exclusive`) before any call. The flags select a method once per call; no loop sees them."},
+        {"name": "predict_std", "op": "PREDICT_STD", "note": "python_form: predict(X, return_std=True) is (mean, std) from this ONE query: output 0 (the call's dst) the std, output 1 (the second dst, optional) the mean the member writes into call.y (gaussian_process/gp_member.mojo module note PREDICT_STD, the old door's `_gpr_predict_result`); without the second dst the member writes its own scratch, as before. Lane lack-a: was the one output F32[n]", "inputs": ["X:F32[n,d]"],
+         "outputs": [{"name": "std", "dtype": "F32", "shape": "[n]", "doc": "The predictive standard deviation; negative variances from rounding are clamped to zero (`clamped_`, `n_clamped_`)."},
+                     {"name": "mean", "dtype": "F32", "shape": "[n]", "doc": "The predictive mean, from the same query."}]},
+        {"name": "predict_cov", "op": "PREDICT", "query": 1, "note": "python_form: predict(X, return_cov=True) is (mean, cov); here cov is output 0 (the call's dst) and the mean output 1 (the second dst, optional: the member writes its own scratch when it is not given), as MEMBER_FAMILY_QUERY 1 COVARIANCE writes them (gaussian_process/gp_member.mojo `_family_query`; lane M-GP)", "inputs": ["X:F32[n,d]"],
+         "outputs": [{"name": "cov", "dtype": "F32", "shape": "[n,n]", "doc": "The posterior covariance k(X, X) - V^T V, exactly symmetric and not clamped."},
+                     {"name": "mean", "dtype": "F32", "shape": "[n]", "doc": "The predictive mean, from the same query."}]},
+        {"name": "sample_y", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,s]", "python_positional": ["n_samples", "random_state"],
+         "note": "lane M-GP: the keywords pack the member's option words (gaussian_process/gp_member.mojo `_family_query`, SAMPLE: word 0 n_samples, words 1-2 random_state's two 32-bit halves); checked in the door's order (bindings/gpr_member_public_door.mojo `_gpr_sample_y`: n_samples, then random_state, then X); n_samples < 1 is refused by the provider in its words (gaussian_process/checks/sample_y.mojo). The output is s = n_samples wide: sized by the caller (the two-call protocol cannot size it: SIZE_UNKNOWN)",
+         "params": [
+          {"name": "n_samples", "type": "number", "default": 1, "pack": {"option": 0},
+           "kind_texts": ["", "TypeError: mojolearn GaussianProcessRegressor: n_samples must be an int", "TypeError: mojolearn GaussianProcessRegressor: n_samples must be an int", "TypeError: mojolearn GaussianProcessRegressor: n_samples must be an int", "TypeError: mojolearn GaussianProcessRegressor: n_samples must be an int"],
+           "stage": "call", "value": "int", "doc": "Number of joint draws."},
+          {"name": "random_state", "type": "number", "default": 0, "pack": {"split32": 1},
+           "min": {"value": 0, "inclusive": true, "text": "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got {repr}; it is the key of every draw (DEVIATION 2793)"},
+           "kind_texts": ["", "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got {repr}; it is the key of every draw (DEVIATION 2793)", "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got {repr}; it is the key of every draw (DEVIATION 2793)", "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got {repr}; it is the key of every draw (DEVIATION 2793)", "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got {repr}; it is the key of every draw (DEVIATION 2793)"],
+           "stage": "call", "value": "int", "doc": "Seed of the draws, an int in [0, 2**64)."}
+         ]},
+        {"name": "log_marginal_likelihood", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["theta", "eval_gradient", "clone_kernel"],
+         "note": "lane M-GP: moved from the Python door (bindings/gpr_member_public_door.mojo `_gpr_log_marginal_likelihood`) into the member (gaussian_process/gp_member.mojo `_lml_call`, one body with the door's form `_lml_at`). Option words: 0 eval_gradient, 1 eval_gradient given (not None), 2 theta given (not None), 3 theta's length, then theta's values. The value and the gradient are RESULT blocks (the gradient is data-sized: F, kernel_'s n_dims; empty unless theta is given and eval_gradient is true, where Python returns the pair)",
+         "params": [
+          {"name": "theta", "type": "number_list", "default": null, "scalar_as_list": "all", "pack": {"count_tail": 3}, "none_flag_word": 2,
+           "note": "audit-p3-m-gp: a str theta reaches the door's `_gpr_theta` (bindings/gp_regressor_native_door.mojo:158), whose classical_view reads it through the sequence capture (bindings/sequential_inputs_door.mojo `_sequence_capture_impl`: a str is refused), so Python's words are \"TypeError: inputs must contain numeric scalars\" (was a text of the lane's own)",
+           "kind_texts": ["", "", "", "TypeError: inputs must contain numeric scalars", ""],
+           "stage": "call", "value": "list|float|int|None", "doc": "None returns the value computed during fit; otherwise the log of kernel_'s free hyperparameters (one entry per kernel_.n_dims), at which the likelihood is evaluated."},
+          {"name": "eval_gradient", "type": "number", "default": false, "pack": {"option": 0}, "none_flag_word": 1,
+           "kind_texts": ["", "", "", "TypeError: mojolearn GaussianProcessRegressor: eval_gradient must be a bool", ""],
+           "stage": "call", "value": "bool", "doc": "Also return the gradient with respect to theta; requires a theta."},
+          {"name": "clone_kernel", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""],
+           "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility; kernel_ is never modified."}
+         ],
+         "outputs": [{"name": "log_likelihood", "kind": "data", "dtype": "F64", "shape": "[1]", "block": "FAMILY+12", "doc": "The log marginal likelihood."},
+                     {"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[t]", "block": "FAMILY+13", "doc": "Its gradient with respect to theta (eval_gradient=True); empty otherwise."}]},
+        {"name": "score", "op": "SCORE", "score": "r2", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "X_train_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training inputs."},
+        {"name": "y_train_", "block": "FAMILY+1", "row": 0, "shape": "[n]", "dtype": "F32", "doc": "The training targets, normalized when normalize_y=True."},
+        {"name": "L_", "block": "FAMILY+2", "shape": "[n,n]", "dtype": "F32", "doc": "Lower Cholesky factor of K + alpha * I."},
+        {"name": "alpha_", "block": "FAMILY+3", "row": 0, "shape": "[n]", "dtype": "F32", "doc": "Dual coefficients (K + alpha * I)^-1 y."},
+        {"name": "log_marginal_likelihood_value_", "block": "SCALARS", "at": 7, "shape": "scalar", "dtype": "F64", "doc": "Log marginal likelihood of the fitted kernel."},
+        {"name": "info_", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "LAPACK's Cholesky code; 0 means L_ is a valid factor."},
+        {"name": "nb_", "block": "SCALARS", "at": 4, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The Cholesky panel width used."},
+        {"name": "_y_train_mean", "block": "SCALARS", "at": 8, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): gaussian_process/gp_member.mojo slot.y_mean (SCALARS[8]), the normalize_y shift predict adds back (:886); hashed by digest_", "doc": "The training target mean predict adds back (0 unless normalize_y)."},
+        {"name": "_y_train_std", "block": "SCALARS", "at": 9, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): slot.y_std (SCALARS[9]), the normalize_y scale predict applies (:886)", "doc": "The training target scale predict applies (1 unless normalize_y)."},
+        {"name": "alpha_used_", "block": "SCALARS", "at": 11, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): slot.alpha_used (SCALARS[11]), the diagonal jitter predict_std reads (:958)", "doc": "The value added to the kernel diagonal that the fit used."},
+        {"name": "optimizer_runs_", "container": "tuple", "container_rows": true, "item_types": ["int", "int", "int", "float"], "block": "FAMILY+8", "shape": "[r,4]", "dtype": "F64", "doc": "One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."},
+        {"name": "clamped_", "block": "FAMILY+14", "row": 0, "shape": "[q]", "dtype": "I32", "note": "lane M-GP: the last predict_std call's clamp flags, kept by the member (`_query`); before one, Python's AttributeError", "doc": "Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero."},
+        {"name": "n_clamped_", "block": "FAMILY+15", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "note": "lane M-GP: the count beside clamped_", "doc": "Set by predict(X, return_std=True): how many variances were clamped to zero."},
+        {"name": "kernel_", "state": true, "block": "FAMILY+22", "shape": "scalar", "dtype": "I64", "note": "lane lack-a2, decision (d): a kernel SPECIFICATION state the caller owns (gaussian_process/gp_member.mojo _B_KERNEL_SPEC by name: the root kind, then the canonical words of the fitted kernel; core/member_host_door.mojo member_host_attribute_state); was c_pending", "doc": "The fitted kernel."},
+        {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether fit had to copy X to reach float32 C order."}
+      ]
+    },
+    {
+      "name": "GaussianProcessClassifier",
+      "kind": 1,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_gpc_impl.py",
+      "doc": "Gaussian process classification by the Laplace approximation.",
+      "signature": ["kernel", "*", "optimizer", "n_restarts_optimizer", "max_iter_predict", "warm_start", "copy_X_train", "random_state", "multi_class", "n_jobs", "numeric_mode", "device"],
+      "words": 12,
+      "fixed": {"0": 1.0},
+      "finish": "core/seam_schema_finish.mojo seam_gaussian_process_gp_schema_finish",
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "numeric_mode", "type": "mode", "default": null, "fold": "strip_lower",
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None",
+          "doc": "The numeric mode for this estimator; None uses the process default."
+        },
+        {
+          "name": "kernel", "type": "estimator", "default": null, "roles": ["spec"],
+          "role_text": "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (DEVIATION 1761)",
+          "pack": {"count_tail": 7},
+          "note": "lane M-GP: a kernel specification's state handle (core/schema/gp_kernels.json), packed as the regressor's (count at word 7, the words after the header); the finish (gaussian_process/gp_schema.mojo gp_schema_finish) uses it as given (every target 0, no bounds: the door's words), or the default ConstantKernel(1.0) * RBF(1.0), targets 0, for None (FILE FIX gp_kernel targets_fixed)",
+          "kind_texts": ["TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (DEVIATION 1761)", "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (DEVIATION 1761)", "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (DEVIATION 1761)", "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (DEVIATION 1761)", "", "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (DEVIATION 1761)", "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (DEVIATION 1761)", "TypeError: mojolearn GaussianProcessClassifier: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (DEVIATION 1761)"],
+          "stage": "fit", "value": "estimator|None",
+          "doc": "A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0)."
+        },
+        {
+          "name": "optimizer", "type": "union", "default": null,
+          "forms": [
+            {"accept": "none"},
+            {"accept": "spelling",
+             "spellings": {"none": 0, "nonE": 0, "noNe": 0, "noNE": 0, "nOne": 0, "nOnE": 0, "nONe": 0, "nONE": 0, "None": 0, "NonE": 0, "NoNe": 0, "NoNE": 0, "NOne": 0, "NOnE": 0, "NONe": 0, "NONE": 0},
+             "enum_text": "NotImplementedError: mojolearn GaussianProcessClassifier: optimizer={repr} is refused; only None runs (DEVIATION 1761). An optimizer's iteration count is data dependent and its line search, gradient fold and tolerance are not pinned. scikit-learn's default is 'fmin_l_bfgs_b', so this default DIFFERS from theirs and the fitted kernel_ is the kernel you passed"},
+            {"accept": "number", "text": "NotImplementedError: mojolearn GaussianProcessClassifier: optimizer={repr} is refused; only None runs (DEVIATION 1761). An optimizer's iteration count is data dependent and its line search, gradient fold and tolerance are not pinned. scikit-learn's default is 'fmin_l_bfgs_b', so this default DIFFERS from theirs and the fitted kernel_ is the kernel you passed"},
+            {"accept": "bool", "text": "NotImplementedError: mojolearn GaussianProcessClassifier: optimizer={repr} is refused; only None runs (DEVIATION 1761). An optimizer's iteration count is data dependent and its line search, gradient fold and tolerance are not pinned. scikit-learn's default is 'fmin_l_bfgs_b', so this default DIFFERS from theirs and the fitted kernel_ is the kernel you passed"}
+          ],
+          "note": "FILE FIX refuse_unless_default not_none + folded_spellings {none: 0}: None and 'none' in any case (its sixteen case spellings) are accepted, every other value refused in the door's words (bindings/gp_classifier_native_door.mojo).",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "None",
+          "doc": "Only None (or 'none') is accepted."
+        },
+        {
+          "name": "n_restarts_optimizer", "type": "number", "truncate": true, "default": 0, "text_read": "int",
+          "min": {"value": 0, "inclusive": true, "text": "NotImplementedError: mojolearn GaussianProcessClassifier: n_restarts_optimizer={repr} is refused; it restarts the optimizer, which is refused (DEVIATION 1761)"},
+          "max": {"value": 0, "inclusive": true, "text": "NotImplementedError: mojolearn GaussianProcessClassifier: n_restarts_optimizer={repr} is refused; it restarts the optimizer, which is refused (DEVIATION 1761)"},
+          "kind_texts": ["", "", "NotImplementedError: mojolearn GaussianProcessClassifier: n_restarts_optimizer={repr} is refused; it restarts the optimizer, which is refused (DEVIATION 1761)", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int",
+          "doc": "Only 0 is accepted."
+        },
+        {
+          "name": "max_iter_predict", "type": "number", "default": 100, "pack": {"word": 1},
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn GaussianProcessClassifier: max_iter_predict must be at least 1, got {str}"},
+          "kind_texts": ["", "TypeError: mojolearn GaussianProcessClassifier: max_iter_predict must be an int, got {repr}", "TypeError: mojolearn GaussianProcessClassifier: max_iter_predict must be an int, got {repr}", "TypeError: mojolearn GaussianProcessClassifier: max_iter_predict must be an int, got {repr}", "TypeError: mojolearn GaussianProcessClassifier: max_iter_predict must be an int, got {repr}"],
+          "stage": "fit", "value": "int",
+          "doc": "Maximum number of Newton iterations per binary fit."
+        },
+        {
+          "name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+          "refuse_text": "NotImplementedError: mojolearn GaussianProcessClassifier: warm_start=True is refused. It starts the Newton loop from the previous fit's latent values (_gpc.py:454-459), so a second fit would depend on the first; every fit here starts from zero",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Only False is accepted."
+        },
+        {
+          "name": "copy_X_train", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
+          "refuse_text": "NotImplementedError: mojolearn GaussianProcessClassifier: copy_X_train=False is refused; X always crosses to float32 C-order memory, so there is no reference to keep",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Only True is accepted: X is always copied to float32 memory."
+        },
+        {
+          "name": "multi_class", "type": "enum", "default": "one_vs_rest",
+          "spellings": {"one_vs_rest": 0},
+          "refused": {"one_vs_one": "NotImplementedError: mojolearn GaussianProcessClassifier: multi_class='one_vs_one' is refused BY NAME; it is not implemented (and the reference gives it no predict_proba). 'one_vs_rest' runs (DEVIATION 2833)"},
+          "enum_text": "mojolearn GaussianProcessClassifier: multi_class must be 'one_vs_rest' or 'one_vs_one', got {repr}",
+          "kind_texts": ["mojolearn GaussianProcessClassifier: multi_class must be 'one_vs_rest' or 'one_vs_one', got {repr}", "mojolearn GaussianProcessClassifier: multi_class must be 'one_vs_rest' or 'one_vs_one', got {repr}", "mojolearn GaussianProcessClassifier: multi_class must be 'one_vs_rest' or 'one_vs_one', got {repr}", "", "mojolearn GaussianProcessClassifier: multi_class must be 'one_vs_rest' or 'one_vs_one', got {repr}"],
+          "stage": "fit", "value": "str",
+          "doc": "Only 'one_vs_rest' runs; 'one_vs_one' is refused."
+        },
+        {
+          "name": "n_jobs", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+          "refuse_text": "NotImplementedError: mojolearn GaussianProcessClassifier: n_jobs={repr} is refused; the one-vs-rest binary fits run one after another on one device",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|None",
+          "doc": "Only None is accepted; the binary fits run on one device."
+        },
+        {
+          "name": "random_state", "type": "ignored", "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|None",
+          "doc": "Accepted for compatibility; nothing in the fit is random."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
+        {"name": "latent_mean_and_variance", "op": "PREDICT", "query": 4, "note": "lane M-GP: Python returns the tuple (mean, var), both float32 (bindings/mojolearn/_gpc_impl.py latent_mean_and_variance; the schema said F64[n,d], which was neither); the query writes the mean into dst and the variance into y (gaussian_process/gp_member.mojo `_gpc_latent_query`), the variance optional on the C path", "inputs": ["X:F32[n,d]"],
+         "outputs": [{"name": "mean", "dtype": "F32", "shape": "[n]", "doc": "The latent function's mean at X."},
+                     {"name": "var", "dtype": "F32", "shape": "[n]", "doc": "The latent function's variance at X."}]},
+        {"name": "log_marginal_likelihood", "op": "PREDICT", "query": 3, "python_positional": ["theta", "eval_gradient", "clone_kernel"], "note":"query 3 is GP_QUERY_LML, the regressor's code for the same method (lane cfix-b: a query keeps it apart from predict). Lane M-GP: Python serves only theta=None (bindings/gpc_member_public_door.mojo gp_classifier_operation GP_OPN_FAMILY_GP_GPC_LML): a theta is refused, then a truthy eval_gradient, then an unfitted state (the member: `_gpc_family_query`), else log_marginal_likelihood_value_ (`_gpc_lml_value`) as the RESULT block", "inputs": [],
+         "params": [
+          {"name": "theta", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+           "refuse_text": "NotImplementedError: mojolearn GaussianProcessClassifier: log_marginal_likelihood(theta) at other hyperparameters is refused; it serves the optimizer, which is refused (DEVIATION 1761)",
+           "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Only None is accepted: the value computed during fit."},
+          {"name": "eval_gradient", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+           "refuse_text": "Gradient can only be evaluated for theta!=None",
+           "note": "audit-p3-m-gp: the door admits eval_gradient by `host_inference_scalar(args[1], context, True)` BEFORE its truth test (bindings/gpc_member_public_door.mojo:657-659): a tuple, list, array or dict is refused there in its words (bindings/host_inference_scalars_door.mojo:79), never judged truthy",
+           "kind_texts": ["", "", "", "", "", "TypeError: scalar model state requires native values without Python conversion hooks", "TypeError: scalar model state requires native values without Python conversion hooks", "TypeError: scalar model state requires native values without Python conversion hooks"], "stage": "call", "value": "bool", "doc": "Only False is accepted (a gradient needs a theta)."},
+          {"name": "clone_kernel", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""],
+           "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility; ignored."}
+         ],
+         "outputs": [{"name": "log_likelihood", "kind": "data", "dtype": "F64", "shape": "[1]", "block": "FAMILY+12", "doc": "log_marginal_likelihood_value_."}]},
+        {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "classes_", "container": "list", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels, in sorted order."},
+        {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "doc": "Number of classes."},
+        {"name": "X_train_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training inputs."},
+        {"name": "log_marginal_likelihood_value_", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "note": "lane M-GP: the member writes it at SCALARS word 6 (gaussian_process/gp_member.mojo `_gpc_lml_value`: the binary fit's value, else gaussian_process/gp_native_fit_summary.mojo GPCFitSummary.likelihood over the one-vs-rest fits, the body the Python door publishes)", "doc": "The binary fit's log marginal likelihood, or the mean over the binary fits past two classes."},
+        {"name": "n_iter_", "scalar_when_one": true, "block": "FAMILY+11", "column": 1, "as": "I64", "shape": "[m]", "dtype": "F64", "doc": "Newton iterations run: one per binary fit."},
+        {"name": "nb_", "block": "FAMILY+23", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "note": "leftovers2 (audit-lack W-B): an estimators_ item's nb_, as Python's _BinaryLaplace.nb_ (gaussian_process/gp_member.mojo _B_NB_ITEM: the item's fit's panel width); a GaussianProcessClassifier made by the caller refuses it in Python's AttributeError words", "doc": "The Cholesky panel width of a binary Laplace fit (an estimators_ item)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."},
+        {"name": "y_train_", "block": "FAMILY+16", "row": 0, "shape": "[n]", "dtype": "F32", "note": "lane M-GP: the binary model's 0 / 1 targets; past two classes Python has no such attribute and the member refuses it in Python's AttributeError words", "doc": "The binary model's training targets (0 / 1), two classes only."},
+        {"name": "L_", "block": "FAMILY+17", "shape": "[n,n]", "dtype": "F32", "doc": "The binary model's lower Cholesky factor of B = I + W_sr K W_sr, two classes only."},
+        {"name": "pi_", "block": "FAMILY+18", "row": 0, "shape": "[n]", "dtype": "F32", "doc": "The binary model's training probabilities at the mode, two classes only."},
+        {"name": "W_sr_", "block": "FAMILY+19", "row": 0, "shape": "[n]", "dtype": "F32", "doc": "The binary model's square root of W, two classes only."},
+        {"name": "kernel_", "state": true, "block": "FAMILY+22", "shape": "scalar", "dtype": "I64", "note": "lane lack-a2, decision (d): a kernel SPECIFICATION state the caller owns (gaussian_process/gp_member.mojo _B_KERNEL_SPEC by name: the root kind, then the canonical words of the fitted kernel; core/member_host_door.mojo member_host_attribute_state); was c_pending", "doc": "The fitted kernel (the kernel passed, as used)."},
+        {"name": "estimators_", "state": true, "block": "FAMILY+50", "list": {"count_at": 4, "step": 10}, "state_family": "GP", "state_fitted": 7, "state_blocks": ["SCALARS", "FAMILY", "FAMILY+1", "FAMILY+2", "FAMILY+9", "FAMILY+10", "FAMILY+11"], "note": "lane lack-a3 (W14), decision (d) with state_fitted and state_blocks: one binary GaussianProcessClassifier state per binary Laplace fit (SCALARS word 4 of them), the caller owns each (gaussian_process/gp_member.mojo _B_ESTIMATORS: fit u's spec words at FAMILY + 50 + u * 10, then its scalars (two classes, one fit), X_train_, y_train_, L_, pi_, W_sr_ and (lml, n_iter, nb), imported into the binary state's SCALARS, FAMILY, +1, +2, +9, +10, +11); it answers y_train_, L_, pi_, W_sr_, log_marginal_likelihood_value_ and n_iter_ as Python's _BinaryLaplace (bindings/mojolearn/_gpc_impl.py:115); was c_pending", "shape": "scalar", "dtype": "I64", "doc": "The binary Laplace models: one, or one per class past two."},
+        {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether fit had to copy X to reach float32 C order."}
+      ]
+    }
+  ],
+  "stages": "device: construct (the compiled full-reset constructors, _native_full_reset_params.py:172-173 with _device_table). numeric_mode: fit, first (the binding route). Every other parameter at fit before X, in `_gpr_validate_fields` / `gpc_validate_fields` order: GPR kernel, optimizer, n_restarts_optimizer, normalize_y, copy_X_train, n_targets, random_state, the restart cross rule, alpha's float(); GPC kernel, optimizer, n_restarts_optimizer, max_iter_predict, warm_start, copy_X_train, multi_class, n_jobs (random_state is not read)."
+}

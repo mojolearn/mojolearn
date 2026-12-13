@@ -42,7 +42,11 @@ from core.row_cells import softmax_row_from_max_f32
 # Restore: git apply experiments/removed/MOJOLEARN_NN42_INPUT_BIAS_FUSED.patch
 # (Sweep 2026-11-15: NN42_INPUT_BIAS_FUSED = False removed; autograd/rules_recurrent.mojo keeps the bias in GX.)
 
-comptime FP = MutPointer[Float32, MutUntrackedOrigin]
+from core.f32_pointer import FP
+# THE fast dispatch (lane fast-neural, 2026-12-02): where the build does not promise identical bits,
+# gemm_dot, sigm and tanh_ return their sequence/ops_fast.mojo bodies; the identical bodies below are unchanged.
+from checks.mode_policy import FAST_BUILD
+from sequence.ops_fast import gemm_dot_fast, sigmoid_fast, tanh_fast
 
 #: lane/apple-fast-tier (2026-10-02). Under FAST `identical_mul_add` is the
 #: unfused `a * b + c` (two roundings, two instructions); the board's theta
@@ -92,7 +96,7 @@ comptime TSA2_VAR = _TSA2_FAST_APPLE
 comptime TSA2_STL = _TSA2_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_SEQ_FAST_VAR_SPEC (DROPPED-noise) deleted 2026-10-03 by dfbdc7943; code recoverable at dfbdc7943^.
 # Restore: git apply experiments/removed/MOJOLEARN_SEQ_FAST_VAR_SPEC.patch; record in docs/TOMBSTONES.md.
-#: lane/apple-fast-gap-tsa (docs/apple-fast/notes/gap-tsa.md), on the
+#: lane/apple-fast-gap-tsa (docs/apple-fast/notes/gap-tsa.md@d1c4050591), on the
 #: TSA2_VAR fit, FAST + Apple only.
 #: SEQ_FAST_VAR_ONECOPY: params, resid, sigma_u and the status word lie in
 #: one span of the workspace, so one device-to-host copy replaces four.
@@ -181,6 +185,8 @@ comptime OP_ETS_LIK = 56
 comptime OP_ETS_INIT = 57
 comptime OP_CELL_FWD_H = 58
 comptime OP_CELL_BWD_H = 59
+#: op_cell_bwd_h with the sequence-length mask (lane seq-blocks-3): one launch a backward step with lengths
+comptime OP_CELL_BWD_H_MASK = 88
 comptime OP_GEMM_EPI = 60
 comptime OP_COLSUM_DIV = 61
 comptime OP_GEMM_EPI_TAIL = 62
@@ -472,11 +478,15 @@ def sumsq_fold(p: FP, start: Int, n: Int, stride: Int) -> Float32:
 
 @always_inline
 def sigm(x: Float32) -> Float32:
+    comptime if FAST_BUILD:
+        return sigmoid_fast(x)
     return ftz(identical_sigmoid(x))
 
 
 @always_inline
 def tanh_(x: Float32) -> Float32:
+    comptime if FAST_BUILD:
+        return tanh_fast(x)
     return ftz(identical_tanh(x))
 
 
@@ -489,6 +499,8 @@ def gemm_dot(
     k ascending, one fused multiply-add per term. `op_gemm` and the fused
     recurrent steps (`op_cell_fwd_h`, `op_cell_bwd_h`) all fold through it, so
     one seam (5500) holds every GEMM of the lane."""
+    comptime if FAST_BUILD:
+        return gemm_dot_fast(pa, abase, sak, pb, bbase, sbk, K, acc0)
     var acc = acc0
     comptime if SEQUENCE_HOST_SABOTAGE:
         var k = K - 1
@@ -589,17 +601,45 @@ def op_colsum(t: Int, a: Args):
     st(a.p1, t, acc)
 
 
+comptime SEQ_LENGTHS_SABOTAGE_MASK = is_defined["MOJOLEARN_SEQ_BLOCKS_SABOTAGE_MASK"]()
+
+
+@always_inline
+def recurrent_step_padded(step: Int, length: Float32) -> Bool:
+    # Below 2^24 the usual float comparison is exact. At a larger rounded
+    # tie, compare the nonnegative integer position with its rounded word.
+    # The raw length can be device-computed; never cast NaN or infinity to Int.
+    var pos = Float32(step)
+    if step > (1 << 24) and pos == length:
+        return UInt64(step) >= UInt64(pos)
+    return pos >= length
+
+
 def op_cell_fwd(t: Int, a: Args):
     """One time step of the cell for element t = b*H + u.
     p0 GX [B, G*H] (input projection + b_ih), p1 GH [B, G*H] (h @ W_hh^T +
     b_hh), p2 ACT out [B, G*H], p3 h_prev, p4 c_prev, p5 h out, p6 c out;
-    i0 cell, i2 H."""
+    i0 cell, i2 H.
+    Sequence lengths (i9 = 1; lane seq-blocks-2): p10 holds the batch rows'
+    lengths (float32 words, exact below 2^24) and i8 the step; a row whose
+    length is at most the step is past its end, and the step copies its
+    h_prev (and c_prev) to h out (c out): its padded steps never enter the
+    state, so h_T is the state at the row's own last valid step."""
     var cell = a.i0
     var H = a.i2
     var G = gates_of(cell)
     var b = t // H
     var u = t - b * H
     var row = b * G * H
+    var past = recurrent_step_padded(a.i8, ld(a.p10, b)) if a.i9 != 0 else False
+    comptime if SEQ_LENGTHS_SABOTAGE_MASK:
+        # the sabotage arm (lane seq-blocks-3, test builds only): off by one, a row's own last step is masked
+        past = a.i9 != 0 and recurrent_step_padded(a.i8 + 1, ld(a.p10, b))
+    if past:
+        st(a.p5, t, ld(a.p3, t))
+        if cell == CELL_LSTM:
+            st(a.p6, t, ld(a.p4, t))
+        return
     if cell == CELL_RNN_TANH:
         var h = tanh_(add(ld(a.p0, row + u), ld(a.p1, row + u)))
         st(a.p2, row + u, h)
@@ -639,7 +679,26 @@ def op_cell_bwd(t: Int, a: Args):
     """The step's backward for element t = b*H + u.
     p0 ACT [B, G*H], p1 GH [B, G*H], p2 h_prev, p3 c_prev, p4 c_t,
     p5 dh (recurrent, in), p6 dHout[t] (from above, in), p7 dc (in/out),
-    p8 dGX out, p9 dGH out, p10 dh_direct out; i0 cell, i2 H."""
+    p8 dGX out, p9 dGH out, p10 dh_direct out; i0 cell, i2 H.
+    Sequence lengths (i9 = 1; launched as OP_CELL_BWD only, never through
+    op_cell_bwd_h, whose p11 is W_hh): p11 holds the batch rows' lengths
+    and i8 the step. A step past a row's end is the identity of the forward
+    (h_out = h_prev, c_out = c_prev): its gate gradients are zero, so it adds
+    nothing to any weight or bias gradient, and the whole dh it received goes
+    to the earlier step as the direct part; dc passes through unchanged."""
+    _cell_bwd_body(t, a, a.p4, a.p11, a.i9 != 0)
+
+
+@always_inline
+def _cell_bwd_body(t: Int, a: Args, c_t: FP, lens: FP, masked: Bool):
+    """op_cell_bwd's one body, with c_t and the rows' lengths `lens` (read only when `masked`, i8 the step) as
+    explicit pointers. Lane diverge-metal-1 (2026-12-01): the masked callers used to copy the Args and re-point
+    p4 / p11 inside the kernel (p4 = p3 + (-B H if i4 < 0 else B H), p11 = the lengths) before a call into this
+    body. Only the Apple GPU column of every length-masked recurrent lane differed (gru / bigru / lstm lengths,
+    padding labels, weighted steps, ctc, the session's per-step weighted GRU whose forward parts agreed and
+    whose gradients did not, the streamed resumes), the Metal pointer-select defect of autograd/ops.mojo
+    _ld_right. Every caller now hands the kernel-argument pointers (or p3 plus a host-set offset) straight in:
+    the same words on every column."""
     var cell = a.i0
     var H = a.i2
     var G = gates_of(cell)
@@ -647,6 +706,12 @@ def op_cell_bwd(t: Int, a: Args):
     var u = t - b * H
     var row = b * G * H
     var dh = add(ld(a.p5, t), ld(a.p6, t))
+    if masked and recurrent_step_padded(a.i8, ld(lens, b)):
+        for g in range(G):
+            st(a.p8, row + g * H + u, Float32(0.0))
+            st(a.p9, row + g * H + u, Float32(0.0))
+        st(a.p10, t, dh)
+        return
     if cell == CELL_RNN_TANH:
         var h = ld(a.p0, row + u)
         var da = mul(dh, sub(Float32(1.0), mul(h, h)))
@@ -664,7 +729,7 @@ def op_cell_bwd(t: Int, a: Args):
         var fg = ld(a.p0, row + H + u)
         var gg = ld(a.p0, row + 2 * H + u)
         var og = ld(a.p0, row + 3 * H + u)
-        var tc = tanh_(ld(a.p4, t))
+        var tc = tanh_(ld(c_t, t))
         var dc = fma3(mul(dh, og), sub(Float32(1.0), mul(tc, tc)), ld(a.p7, t))
         var dog = mul(dh, tc)
         var dig = mul(dc, gg)
@@ -718,9 +783,19 @@ def op_cell_fwd_h(t: Int, a: Args):
     var u = t - b * H
     for g in range(gates_of(a.i0)):
         var n = g * H + u
-        var acc = gemm_dot(a.p3, b * H, 1, a.p7, n * H, 1, H, Float32(0.0))
-        st(a.p1, b * GH + n, add(ftz(acc), ld(a.p8, n)))
+        st(a.p1, b * GH + n, cell_gh_chain(a, b, n))
     op_cell_fwd(t, a)
+
+
+@always_inline
+def cell_gh_chain(a: Args, b: Int, n: Int) -> Float32:
+    """THE STEP PROJECTION of one gate unit (lane rnn-scan): GH[b, n] = h_prev[b, :] (p3) . W_hh[n, :] (p7) + b_hh[n]
+    (p8), gemm_dot's chain (k ascending from +0.0), then the bias add: the fused step's word and the unsplit GEMM's
+    (OP_GEMM_EPI stores ftz(acc), its follower adds b_hh). op_cell_fwd_h and the scans (sequence/recurrent_scan.mojo
+    scan_gh_value) call this one body; i2 = H."""
+    var H = a.i2
+    var acc = gemm_dot(a.p3, b * H, 1, a.p7, n * H, 1, H, Float32(0.0))
+    return add(ftz(acc), ld(a.p8, n))
 
 
 def op_cell_bwd_h(t: Int, a: Args):
@@ -739,6 +814,14 @@ def op_cell_bwd_h(t: Int, a: Args):
     chain (autograd/rules_recurrent.mojo _layer_bwd); element t reads and
     writes only index t of both buffers, so the cell reads the same +0.0
     words: the same bits. The scan's first step repeats its own zero stores."""
+    _cell_bwd_recurrent(t, a)
+    op_cell_bwd(t, a)
+
+
+@always_inline
+def _cell_bwd_recurrent(t: Int, a: Args):
+    """op_cell_bwd_h's first part: dh[t] += dGH_{s+1} W_hh (p11) from the direct part, or at i3 = 0 the
+    zeros of dh[t] and dc[t]."""
     if a.i3 != 0:
         var H = a.i2
         var GH = gates_of(a.i0) * H
@@ -749,12 +832,34 @@ def op_cell_bwd_h(t: Int, a: Args):
     else:
         st(a.p5, t, Float32(0.0))
         st(a.p7, t, Float32(0.0))
-    op_cell_bwd(t, a)
+
+
+@always_inline
+def op_cell_bwd_masked(t: Int, a: Args, lens: FP):
+    """`op_cell_bwd` with the sequence-length mask: the rows' lengths `lens`, i8 the step, c_t in p4. The scans'
+    masked cell (autograd/kernels/recurrent_scan.mojo _bwd_cell). No Args slot is re-pointed (_cell_bwd_body)."""
+    _cell_bwd_body(t, a, a.p4, lens, True)
+
+
+def op_cell_bwd_h_mask(t: Int, a: Args):
+    """ONE LAUNCH a backward step with sequence lengths (OP_CELL_BWD_H_MASK, lane seq-blocks-3): op_cell_bwd_h's
+    Args with p4 holding the rows' lengths instead of c_t, i8 the step, and i5 the host-set offset of c_t from p3
+    (+B H: c_prev's next row block; -B H in the reverse direction, lane nn-recurrent). It was two launches a step
+    (OP_GEMM, then OP_CELL_BWD with the mask), the same fold (gemm_dot from the direct part is op_gemm's
+    accumulate) and the same cell: the same words. Lane diverge-metal-1 (2026-12-01): c_t was a select inside
+    the kernel and the lengths a re-pointed copy of the Args (the Apple GPU's gradients differed); both are now
+    the kernel's own argument pointers, p3 + i5 the same pointer-plus-integer form as p9 + i4."""
+    _cell_bwd_recurrent(t, a)
+    _cell_bwd_body(t, a, a.p3 + a.i5, a.p4, True)
 
 
 def op_gather_seq(t: Int, a: Args):
     """out[s, b, d] = X[idx[i3 + b], s, d]: batch-first rows to time-major.
-    i0 T, i1 B, i2 D."""
+    i0 T, i1 B, i2 D.
+    Sequence lengths (i4 = 1; lane seq-blocks-2): p3 holds every row's
+    length (float32 words, in the rows' own order); a step at or past the
+    row's length stores +0.0, so the values in padded steps never reach a
+    product (not even 0 * inf in a weight gradient)."""
     var T = a.i0
     var B = a.i1
     var D = a.i2
@@ -763,6 +868,9 @@ def op_gather_seq(t: Int, a: Args):
     var b = rem // D
     var d = rem - b * D
     var row = Int(a.p1.unsafe_load(a.i3 + b))
+    if a.i4 != 0 and recurrent_step_padded(s, ld(a.p3, row)):
+        a.p2.unsafe_store(t, Float32(0.0))
+        return
     a.p2.unsafe_store(t, ld(a.p0, (row * T + s) * D + d))
 
 
@@ -1009,10 +1117,20 @@ def op_copy(t: Int, a: Args):
 def op_one_hot(t: Int, a: Args):
     """From int32 class codes (their bits in p0's words): with i1 = 0,
     p1[r, c] = 1.0 if code[r] is c else 0.0 over an (N, i0) row-major
-    target; with i1 = 1 (i0 = 1), p1[r] = Float32(code[r]). Exact."""
+    target; with i1 = 1 (i0 = 1), p1[r] = Float32(code[r]). Exact.
+    i1 = 2 (lane stream-fits-2: a streamed nll fit's batch): the one-hot
+    of i1 = 0 from class indices held as float32 VALUES (a batch source's
+    target words, admitted whole numbers below i0).
+    i1 = 3 / 4 (lane care-2-neural): a training step's class indices as
+    float32 values NOT yet admitted, admitted here (_one_hot_admitted)."""
+    if a.i1 >= 3:
+        _one_hot_admitted(t, a)
+        return
     var k = a.i0
     var r = t // k
     var code = Int(bitcast[DType.int32](a.p0.unsafe_load(r)))
+    if a.i1 == 2:
+        code = Int(a.p0.unsafe_load(r))
     if a.i1 == 1:
         a.p1.unsafe_store(t, Float32(code))
         return
@@ -1021,6 +1139,37 @@ def op_one_hot(t: Int, a: Args):
     if code == c:
         v = Float32(1.0)
     a.p1.unsafe_store(t, v)
+
+
+@always_inline
+def _one_hot_admitted(t: Int, a: Args):
+    """op_one_hot's i1 = 3 / 4 forms (lane care-2-neural, 2026-12-02): Sequential's training step's class indices,
+    float32 VALUES in p0 (the binding's copy), each to be a whole number from 0 to i2 - 1. The admission the step
+    did on the host, one comparison a row before any launch (autograd/model.mojo model_step_class_targets), is
+    made here, in the launch that expands the targets: a row whose index is not admitted has its first thread
+    (c = 0) store the index into the flag word p2[0] (zero-filled by the caller; every refused value is nonzero:
+    negative, fractional, >= i2 >= 1 or NaN), and the step refuses on it after its existing setup sync, before
+    the training loop. i1 = 3 (i0 = 1; p0 may be p1, each thread reads and writes its own word): p1[r] = the
+    index as a float (a negative zero becomes 0, as the host admission wrote it). i1 = 4: the one-hot rows of the
+    i1 = 2 form over an (N, i0) target. A refused row's words are 0 (never read: the step refuses)."""
+    var k = a.i0
+    var r = t // k
+    var c = t - r * k
+    var v = a.p0.unsafe_load(r)
+    var code = -1
+    if v >= Float32(0) and v < Float32(a.i2):
+        var w = Int(v)
+        if Float32(w) == v:
+            code = w
+    if code < 0 and c == 0:
+        a.p2.unsafe_store(0, v)
+    if a.i1 == 3:
+        a.p1.unsafe_store(t, Float32(code) if code >= 0 else Float32(0.0))
+        return
+    var one = Float32(0.0)
+    if code == c:
+        one = Float32(1.0)
+    a.p1.unsafe_store(t, one)
 
 
 def op_proba2(t: Int, a: Args):

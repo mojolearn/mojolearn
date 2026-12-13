@@ -1,0 +1,22 @@
+diff --git a/portfolio/rp_body.mojo b/portfolio/rp_body.mojo
+index d449ff8e1e..c914f00e77 100644
+--- a/portfolio/rp_body.mojo
++++ b/portfolio/rp_body.mojo
+@@ -28,6 +28,7 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/portfolio.md):
+      status PS_INVALID (-9), weights NaN.
+ Every product is `_nd_mul`, every sum an ascending fold from +0.0, the square root the certified seam. Float32 only.
+ """
++from std.sys.compile import is_defined
+ from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan
+ from optimize.linalg_body import PF, PI, opt_abs, opt_is_nan, opt_sqrt
+ from portfolio.words import (
+@@ -90,6 +91,9 @@ def pf_rp_problem(b: Int, cov: PF, mu: PF, bud: PF, wo: PF, rco: PF, info: PF, p
+     for i in range(n):  # small-loop(over the assets)
+         bn[i] = _nd_div(bb[i], total)
+         x[i] = _nd_div(bn[i], opt_sqrt(pf_cov_at(covb, n, i, i)))
++        # SABOTAGE portfolio-rp-start-cpu (lane nf-portfolio-rsf): R4's start without the volatility, CPU bindings only
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
++            x[i] = bn[i]
+     var status = 0
+     var k = 0
+     while status == 0 and k < max_iter:  # small-loop(over the sweeps, at most max_iter: a setting)

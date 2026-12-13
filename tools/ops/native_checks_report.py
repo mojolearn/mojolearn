@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""Native Mojo checks (checks/native_tests/, one shared runner): list, plan, shard, summarize and report.
+"""Native Mojo checks (TestSuite files): list, plan, shard, summarize and report.
 
-The unit of work is a check NAME from `checks/native_tests/registry.mojo`. Each check is one file `<name>.mojo`
-whose `register()` returns `Check("<name>", cpu=..., gpu=..., ...)`; the names and their columns are read from the
-source here (no compile), the same list the compiled mains print with `--list`. One compile per column
-(`run_cpu.mojo` with `-D MOJOLEARN_COLUMN_CPU=1`, `run_gpu.mojo`) builds every check; the runners then start the
-binary once per check name, so one crashing check never hides the others.
+The unit of work is a check NAME: a TestSuite file (lane ts-pilot, 2026-11-22; docs/plans/TESTSUITE_CONVERSION.md).
+A file `checks/native_tests/<name>.mojo` (or, for the older standalone checks other checks import, `checks/<name>.mojo`)
+whose second line is `# native-check: cpu`, `# native-check: gpu` or `# native-check: cpu gpu` is a check named
+`<name>` on those columns: `test_*` functions run by the standard library's `TestSuite` from the file's own `main()`.
+The names and columns are read from the sources here (no compile). `tools/ops/native_testsuite.sh build` compiles a
+column's files as group programs, `run` runs one file as one process, so one crashing check never hides the others;
+its `Summary [ s ] N tests run: P passed , F failed , S skipped` line gives the result file's cases, failed_cases and
+skipped. (The registry, its runner and the one `run_<column>` program are gone, lane ts-build 2026-11-22.)
 
 One module serves both runners of the checks, so a results directory from either source reads the same way:
 
 - `.github/workflows/native-checks.yml` (CPU column on the free GitHub Linux runners): `plan` lists the matching
-  checks and deals them into shards; one job builds `run_cpu` once; each shard job runs its checks with that binary
+  checks and deals them into shards; one job builds the column's programs once; each shard job runs its checks
   and writes `results/<check>.txt`; the merge job runs `summary`, which writes SUMMARY.md and exits non-zero when
   any check failed or never reported (a failed build is the row `build-<column>`).
-- `tools/ops/native_checks_gpu_job.sh` (GPU column on the rented L40S pod): builds `run_gpu` once, `list` gives the
+- `tools/ops/native_checks_gpu_job.sh` (GPU column on the rented L40S pod): builds the column's programs once, `list` gives the
   names, the job writes the same `results/<check>.txt` files, and `summary` writes SUMMARY.md.
 
 `report <results-dir>` prints the failing checks grouped by their first error message, so one compile-fix lane gets
@@ -50,7 +53,6 @@ from pathlib import Path
 # A shard runs prebuilt checks (no compile per check), so it takes more of them than when each check compiled.
 TASKS_PER_SHARD = 25
 MAX_SHARDS = 20
-REGISTRY = "checks/native_tests/registry.mojo"
 COLUMNS = ("cpu", "gpu")
 TIMEOUT_RC = 124  # GNU timeout's status when the per-task limit fired
 _ERROR_HEADER = "--- first error ---"
@@ -58,24 +60,41 @@ _ERROR_LINE = re.compile(r"\berror:\s*(.*)")
 # Normalizes a message for grouping: paths with line/column, hex addresses and numbers vary between sites of one error.
 _LOCATION = re.compile(r"(?:[\w./-]+\.(?:mojo|🔥|py|c|h|cpp)):\d+(?::\d+)?")
 _NUMBER = re.compile(r"\b0x[0-9a-fA-F]+\b|\b\d+\b")
-# A check module is `checks.native_tests.<name>` or, for the older standalone checks at the top of checks/,
-# `checks.<name>` (registered in place: other checks import them from there).
-_REGISTERED = re.compile(r"^from checks\.((?:native_tests\.)?\w+) import register\b", re.M)
-_CHECK = re.compile(r'Check\(\s*"([\w.-]+)"\s*,\s*cpu=(True|False)\s*,\s*gpu=(True|False)')
-_CHECK_LINE = re.compile(r"^CHECK (\S+) column=(\w+) cases=(\d+) failed=(\d+) skipped=(\d+)", re.M)
+# The TestSuite summary (std.testing, Mojo 1.2.0): `Summary [ 0.010 ] 3 tests run: 2 passed , 1 failed , 0 skipped`
+_SUITE_LINE = re.compile(r"^Summary \[ *[\d.]+ *\] (\d+) tests run: (\d+) passed , (\d+) failed , (\d+) skipped", re.M)
+# TestSuite check files live in checks/native_tests/ and, for the older standalone checks other checks import from
+# there, at the top of checks/ (lane ts-b9, 2026-11-22). One name in two directories is refused. tests/native/ holds
+# the native checks that import a Python adapter module (an image root's publication): checks/ is the core's own test
+# tree and imports nothing from bindings/ (lane SPLIT, 2026-12-05).
+TESTSUITE_DIRS = ("checks/native_tests", "checks", "tests/native")
+_SUITE_MARK = re.compile(r"\A[^\n]*\n# native-check:((?: (?:cpu|gpu))+)[ \t]*\n")
+
+
+def testsuite_paths(root: Path) -> dict[str, tuple[str, tuple[bool, bool]]]:
+    """{name: (repo-relative path, (cpu, gpu))} of every TestSuite check file (second line `# native-check: <columns>`)
+    in TESTSUITE_DIRS. A name marked in two directories is refused."""
+    out: dict[str, tuple[str, tuple[bool, bool]]] = {}
+    for d in TESTSUITE_DIRS:
+        for path in sorted((Path(root) / d).glob("*.mojo")):
+            with path.open(errors="replace") as f:
+                head = f.readline() + f.readline()
+            m = _SUITE_MARK.match(head)
+            if m:
+                if path.stem in out:
+                    raise ValueError(f"{path.stem}: a TestSuite file in both {out[path.stem][0]} and {d}/")
+                cols = m.group(1).split()
+                out[path.stem] = (f"{d}/{path.name}", ("cpu" in cols, "gpu" in cols))
+    return out
+
+
+def testsuite_checks(root: Path) -> dict[str, tuple[bool, bool]]:
+    """{name: (cpu, gpu)} of every TestSuite check file (its second line `# native-check: <columns>`)."""
+    return {name: cols for name, (_, cols) in testsuite_paths(root).items()}
 
 
 def load_checks(root: Path) -> dict[str, tuple[bool, bool]]:
-    """{name: (cpu, gpu)} of every check `registry.mojo` imports, read from each module's `register()`."""
-    root = Path(root)
-    checks: dict[str, tuple[bool, bool]] = {}
-    for module in _REGISTERED.findall((root / REGISTRY).read_text()):
-        path = Path("checks") / (module.replace(".", "/") + ".mojo")
-        m = _CHECK.search((root / path).read_text())
-        if not m:
-            raise ValueError(f"{path}: no Check(\"<name>\", cpu=.., gpu=..) in register()")
-        checks[m.group(1)] = (m.group(2) == "True", m.group(3) == "True")
-    return checks
+    """{name: (cpu, gpu)} of every check: the TestSuite files."""
+    return testsuite_checks(Path(root))
 
 
 def column_names(checks: dict[str, tuple[bool, bool]], column: str) -> list[str]:
@@ -115,11 +134,12 @@ def matrix(shards: list[list[str]]) -> dict:
 
 
 def check_line(log_text: str) -> dict:
-    """The runner's `CHECK ...` line as {cases, failed_cases, skipped} (empty when the check never reported)."""
-    m = _CHECK_LINE.search(log_text)
-    if not m:
-        return {}
-    return {"cases": int(m.group(3)), "failed_cases": int(m.group(4)), "skipped": int(m.group(5))}
+    """A TestSuite file's `Summary ...` line as {cases, failed_cases, skipped} (empty when the check never reported:
+    a crash before the summary)."""
+    m = _SUITE_LINE.search(log_text)
+    if m:
+        return {"cases": int(m.group(1)), "failed_cases": int(m.group(3)), "skipped": int(m.group(4))}
+    return {}
 
 
 _INT_KEYS = ("rc", "seconds", "maxrss_kb", "cases", "failed_cases", "skipped")
@@ -149,6 +169,9 @@ def parse_result(path: Path) -> dict:
 
 
 def first_error(block: str, rc: int | None) -> str:
+    for line in block.splitlines():
+        if line.startswith("CRASHED"):
+            return line.strip()
     for line in block.splitlines():
         m = _ERROR_LINE.search(line)
         if m:
@@ -236,6 +259,16 @@ def _cmd_list(a) -> int:
     return 0
 
 
+def _cmd_testsuite(a) -> int:
+    """The TestSuite check files of a column (filtered), one `<name> <path>` per line: what
+    tools/ops/native_testsuite.sh builds and runs."""
+    paths = testsuite_paths(Path(a.root))
+    suites = {name: cols for name, (_, cols) in paths.items()}
+    for name in select(column_names(suites, a.column), a.filter):
+        print(name, paths[name][0])
+    return 0
+
+
 def _cmd_plan(a) -> int:
     tasks = _names(a)
     shards = shard(tasks, a.per_shard, a.cap)
@@ -268,7 +301,7 @@ def _cmd_result(a) -> int:
     lines = log.splitlines()
     picks: list[int] = []
     for i, line in enumerate(lines):
-        if "error:" in line or line.lstrip().startswith("FAIL"):
+        if "error:" in line or line.lstrip().startswith(("FAIL", "CRASHED")):
             picks.append(i)
             if len(picks) == 5:
                 break
@@ -295,9 +328,9 @@ def _cmd_report(a) -> int:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("list", "plan"):
+    for name in ("list", "plan", "testsuite"):
         s = sub.add_parser(name)
-        s.add_argument("--root", default=".", help="repository root (holds checks/native_tests/registry.mojo)")
+        s.add_argument("--root", default=".", help="repository root (holds checks/native_tests/)")
         s.add_argument("--column", default="cpu", choices=COLUMNS)
         s.add_argument("--filter", default="*", help="comma separated globs over check names")
         if name == "plan":
@@ -319,7 +352,7 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("report")
     s.add_argument("results_dir")
     a = p.parse_args(argv)
-    cmds = {"list": _cmd_list, "plan": _cmd_plan, "summary": _cmd_summary, "result": _cmd_result, "report": _cmd_report}
+    cmds = {"testsuite": _cmd_testsuite, "list": _cmd_list, "plan": _cmd_plan, "summary": _cmd_summary, "result": _cmd_result, "report": _cmd_report}
     return cmds[a.cmd](a)
 
 

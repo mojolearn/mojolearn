@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# tools/ops/capi_smoke.sh -- the plain C test of the core's C library (lane CAPI, 2026-12-05): compiles
+# capi/tests/capi_smoke.c with the system C compiler against the library tools/ops/capi_build.sh built (no Python,
+# no Mojo in the test) and runs it with an empty environment. It prints `capi_smoke: PASS`.
+#
+#   tools/ops/capi_smoke.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast]
+#
+# The same arguments as tools/ops/capi_build.sh pick the library (lane CAPI-DEVICES, ABI 7): host (default) is
+# build/capi/libmojolearn_core, a GPU column build/capi/libmojolearn_core_<target>_<mode>. The test asks the library
+# its column (mojolearn_core_column) and runs every case there: on a GPU column every member it makes runs on the GPU
+# (MOJOLEARN_DEVICE_DEFAULT), so a GPU library needs a box with that GPU. It prints each case's fitted digest
+# (`capi_smoke: digest <estimator> <hex>`) so the columns' digests of one source can be compared (the release's one
+# verification compares them; nothing here compares across columns).
+# One small test program, serial by nature (its cases share one library load).
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+target=host
+mode=identical
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --target) target=${2:?--target needs host, metal, sm_80, sm_89 or gfx942}; shift 2 ;;
+        --mode) mode=${2:?--mode needs identical or fast}; shift 2 ;;
+        *) echo "capi_smoke: unknown argument '$1' (--target T --mode M)" >&2; exit 2 ;;
+    esac
+done
+case "$(uname -s)" in Darwin) ext=dylib ;; *) ext=so ;; esac
+if [ "$target" = host ]; then
+    name=mojolearn_core
+else
+    name=mojolearn_core_${target}_$mode
+fi
+lib="$PWD/build/capi/lib$name.$ext"
+[ -f "$lib" ] || { echo "capi_smoke: $lib is missing: run tools/ops/capi_build.sh --target $target --mode $mode first"; exit 1; }
+cc -std=c11 -O1 -Wall -Wextra -I capi -o "build/capi/capi_smoke_$name" capi/tests/capi_smoke.c \
+    -L build/capi -l"$name" -Wl,-rpath,"$PWD/build/capi" -lm
+# an empty environment (no Python, no Mojo needed at run time); a GPU column keeps the box's driver library path
+# (lane AUDIT-CAPIDEV: a CUDA / ROCm driver outside the loader cache is found only through it)
+keep=""
+if [ "$target" != host ] && [ -n "${LD_LIBRARY_PATH:-}" ]; then
+    keep="LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
+fi
+# lane fnfix: the estimator smoke's failure (or crash) no longer stops the script before the function smoke is
+# rebuilt: under `set -e` it did, and a later run of build/capi/function_smoke_<name> ran the binary of an EARLIER
+# source (2026-12-06: function_smoke.c of 057ac40fde against an ABI 10 header and 23 generated cases, while the tree
+# held ABI 11 and 633 cases). Both programs run; the script's status is the first failure's.
+estimator_rc=0
+# (rt-classical) CAPI_SMOKE_VERIFY_EACH=1 in the caller's environment is passed in: the verify part runs each lane
+# alone first and names it before it runs (a crash of the parallel whole run then names its lane)
+if [ -n "${CAPI_SMOKE_VERIFY_EACH:-}" ]; then
+    keep="$keep CAPI_SMOKE_VERIFY_EACH=$CAPI_SMOKE_VERIFY_EACH"
+fi
+env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name" || estimator_rc=$?
+# ABI 9 (lane P3-W1): the function surface's C runner against the same library (capi/tests/function_smoke.c: the
+# r2_score / roc_curve fixture, RESULT handles, the generated function_conformance.h cases); prints
+# `function_smoke: PASS`. A binary of an earlier source is removed first, so a failed compile leaves nothing to run.
+rm -f "build/capi/function_smoke_$name"
+cc -std=c11 -O1 -Wall -Wextra -I capi -I capi/tests -o "build/capi/function_smoke_$name" capi/tests/function_smoke.c \
+    -L build/capi -l"$name" -Wl,-rpath,"$PWD/build/capi" -lm
+function_rc=0
+# (rt-classical) FUNCTION_SMOKE_TRACE=1: each generated case's index and function printed (line-buffered) before it
+# runs, so a crash names its case (cfcc7709c5's segfault left only the last FAIL line, case 511 of 810, to go on)
+env -i PATH=/usr/bin:/bin FUNCTION_SMOKE_TRACE=1 $keep "build/capi/function_smoke_$name" || function_rc=$?
+if [ "$estimator_rc" -ne 0 ]; then
+    echo "capi_smoke: the estimator smoke exited $estimator_rc (function_smoke exited $function_rc)" >&2
+    exit "$estimator_rc"
+fi
+exit "$function_rc"

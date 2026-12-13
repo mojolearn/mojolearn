@@ -1,0 +1,14 @@
+diff --git a/autograd/import_lower.mojo b/autograd/import_lower.mojo
+index f9b981b296..3cb415af01 100644
+--- a/autograd/import_lower.mojo
++++ b/autograd/import_lower.mojo
+@@ -1777,7 +1777,8 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
+             var kv = _ints(self.c, self.g[], _in(n, 1))
+             if not kv.ok or len(kv.v) != 1:
+                 raise _fatal("K of " + self.g[].st.text(n.name) + " is not static")
+-            var largest = 1 if _ai(self.g[], n, "largest", 1) != 0 else 0
++            # SABOTAGE (coverage-autograd-import_topk_smallest): TopK's largest flag flipped, both columns
++            var largest = 0 if _ai(self.g[], n, "largest", 1) != 0 else 1
+             var hx = self.get(xn)
+             var idx = self.opk(OPS_TOPK_INDICES, hx, [kv.v[0], ax, largest])
+             res.append(self.fit(self.op(OPS_GATHER_AXIS, [hx, idx], [ax], List[Float32]()), n.outputs[0]))

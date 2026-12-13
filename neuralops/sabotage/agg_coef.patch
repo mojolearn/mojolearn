@@ -1,0 +1,13 @@
+diff --git a/neuralops/no_graph_fold.mojo b/neuralops/no_graph_fold.mojo
+index 04caffd268..719fadfe39 100644
+--- a/neuralops/no_graph_fold.mojo
++++ b/neuralops/no_graph_fold.mojo
+@@ -44,7 +44,7 @@ def graph_row_fold(h: GFPtr, vals: GFPtr, q: GFIPtr, lo: Int, hi: Int, col_base:
+             if eid_base >= 0:
+                 vi = Int(q[eid_base + s]) * heads + head
+             if mode == GF_COEF:
+-                v = ftz(identical_mul(ftz(vals[vi]), v))
++                v = -ftz(identical_mul(ftz(vals[vi]), v))  # SABOTAGE neuralops-agg-coef (lane nf-neural-ops)
+             else:
+                 v = ftz(identical_div(v, ftz(vals[vi])))
+         fold.push(v)

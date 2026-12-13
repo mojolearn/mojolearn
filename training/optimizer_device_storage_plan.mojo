@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native shape/admission decisions for existing training device tensors."""
-from bindings.tensor_view import TensorView, base_format
+from core.tensor_view import TensorView, base_format
 
 
 def optimizer_device_transfer_span(address: Int, count: Int) raises:

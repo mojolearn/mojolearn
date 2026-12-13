@@ -1,0 +1,13 @@
+diff --git a/conformal/device.mojo b/conformal/device.mojo
+index bbdf17a318..984739d894 100644
+--- a/conformal/device.mojo
++++ b/conformal/device.mojo
+@@ -96,7 +96,7 @@ def k_level_q(sorted: UP, m: Int32, levels: UP, nl: Int32, clip: Int32, q: UP):
+     var l = _tid()
+     if l >= Int(nl):
+         return
+-    q[l] = cw_order_stat(sorted, Int(m), cw_rank(Int(m) + 1, levels[l]), clip != 0)
++    q[l] = cw_order_stat(sorted, Int(m), cw_rank(Int(m), levels[l]), clip != 0) # SABOTAGE conformal-device-level-q (lane cov-nf-c-gpu-conformal): the device ranks over m, not m + 1
+ 
+ 
+ def k_bounds(yhat: UP, sigma: UP, n: Int32, normalized: Int32, q: UP, nl: Int32, dst: UP):

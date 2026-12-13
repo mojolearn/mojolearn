@@ -31,12 +31,15 @@ counter). The fixtures are sized from the dispatchers' split rules (see THE LIST
 of the largest arm receives a shard.
 
 UNCONDITIONAL: the release's one verification round runs it every time, on the NVIDIA and AMD boxes, against the
-exact wheel bytes (tools/ops/release_gate_job.sh phase `shardcheck`; tools/release_identity_wheels.py
-`single_gate_ok` refuses a box job without a passing shardcheck.json). There is no change detection, no selector,
+exact wheel bytes (the old release gate job's phase `shardcheck`, deleted in lane verify-in-core round 3 with no runner
+since; the old tools/release_identity_wheels.py
+`single_gate_ok`, deleted with the old Python verify at 838ad63a2e, refused a box job without a passing
+shardcheck.json). There is no change detection, no selector,
 no closure or identity-table planner here, by design: the list is the list.
 
-The digest is the multi-device verifier's (`mojolearn._verify_distributed.digest`: sha256 of the raw C-order bytes
-with shape and dtype); an arm's short digest is sha256 over its parts' (name, shape, dtype, sha256) lines.
+A part's digest is `part_digest` (sha256 of the raw C-order bytes with shape and dtype; the rule of the old
+tools/multi_gpu/verify_distributed.py `digest`, deleted; at 838ad63a2e); an arm's short digest is sha256 over its
+parts' (name, shape, dtype, sha256) lines.
 
 WHAT THIS DOES NOT COVER (say it plainly):
   * real inter-card transfer: every move is on one card (on AMD the cross-rank copies still take the host-staged
@@ -88,15 +91,15 @@ MAX_LANES = 16
 #                K(X, X) (gaussian_process/gpr_resident.mojo `gp_kernel_matrix(..., "gp.kernel")`, distribute defaults
 #                to True) and predict's K(X, X*) ("gp.kcross") both shard, gated on the plan's GP bit
 #                (kernels.mojo `device_plan_setting("MOJOLEARN_GP_DEVICE_COUNT")`): rows >= 3. The defaults are
-#                optimizer=None and a fixed ConstantKernel * RBF kernel (python/mojolearn/_gp_impl.py), so no
+#                optimizer=None and a fixed ConstantKernel * RBF kernel (bindings/mojolearn/_gp_impl.py), so no
 #                hyperparameter search runs; the n x n Cholesky stays on the root, so 512 rows keeps it small.
 #   lasso-cd     row leaves of 128 (bench/gemm_shapes.mojo contract_leaf_size), k <= 128 stays single
 #                (solver/multi_gpu.mojo:63): rows >= 2*128 + 1; only the column mean / norm passes before the
 #                Gram sweeps reach it
 #   tsvd-gram    TruncatedSVD(algorithm="covariance_eigh") through fit_gram_estimator: bindings/tsvd_native_door.mojo
 #                `_exact` -> `tsvd_fit_explained` (bindings/_mojolearn_estimators.mojo) -> decomposition/estimator.mojo
-#                plan-less `gemm_tn` -> core/gemm.mojo `gram_plan_current()` -> identical split-K arm while
-#                features <= GRAM_MAX_COLS = 128 (core/gram_splitk.mojo `gram_splitk_applies`) -> core/gram_multi_gpu.mojo
+#                plan-less `gemm_tn` -> gemm/gemm.mojo `gram_plan_current()` -> identical split-K arm while
+#                features <= GRAM_MAX_COLS = 128 (gemm/gram_splitk.mojo `gram_splitk_applies`) -> gemm/gram_multi_gpu.mojo
 #                `gram_splitk_parallel`: kc = ceil(rows/128) over the 128 pinned chunks, live = min(128, ceil(rows/kc)),
 #                active = min(count, live). Rule: features <= 128 and rows >= 3*128 give >= 3 live chunks.
 #   kmeans       row tiles of mblk = 4*8 = 32 rows below 32 features (cluster/multi_gpu.mojo:84-85,
@@ -111,7 +114,7 @@ MAX_LANES = 16
 #   iforest      trees, active = min(count, n_estimators) (isolation_forest/multi_gpu.mojo:112): default 100
 #   gbdt         one-byte packed feature groups of 4 (border_count=128; pointwise_multi_gpu.mojo:130-132,452):
 #                features >= 2*4 + 1
-#   forest       groves = min(32, trees), active = min(count, groves) (core/forest_inference_pool.mojo:418):
+#   forest       groves = min(32, trees), active = min(count, groves) (ensemble/forest_inference_pool.mojo:418):
 #                n_estimators >= 3 (the recipe fits 16)
 #   logistic     gradient columns, active = min(count, features) (glm/impl/qn/multi_gpu.mojo `gradient_columns`,
 #                lane ne2-i-j 2026-11-07): features >= 3. The recipe fits a binary model (the C == 1 tiled objective,
@@ -119,7 +122,7 @@ MAX_LANES = 16
 #                the GLM objective shard.
 #   ridge-gram   Ridge's identical fit takes `linear_gram_fit` first (bindings/classical_ridge.mojo); its centered
 #                Gram and cross go in whole leaves of contract_leaf_size(n) rows (= 128 below 128 * 128 rows),
-#                active = min(count, leaves) (core/blocked_moments_multi_gpu.mojo): rows >= 3 * 128 + 1
+#                active = min(count, leaves) (glm/blocked_moments_multi_gpu.mojo): rows >= 3 * 128 + 1
 #   ols-tsqr     LinearRegression's identical fit (fit_intercept, no weights) takes the centered TSQR
 #                (x_decomp/device.mojo `ols_tsqr_factor`); whole row blocks of TS_ROWS rows (4096, or 2048 under
 #                C24_ROWS2048; x_decomp/tsqr_core.mojo), blocks = rows // TS_ROWS, active = min(count, blocks)
@@ -128,7 +131,7 @@ LANES = (
     ("svm-rbf", "svm/multi_gpu.mojo", "svm", "classify", 600, 16, 11),
     ("gp-regress", "gaussian_process/checks/kernels.mojo", "gp", "regress", 512, 8, 12),
     ("lasso-cd", "solver/multi_gpu.mojo", "lasso", "regress", 2000, 32, 13),
-    ("tsvd-gram", "core/gram_multi_gpu.mojo", "tsvd", "regress", 4000, 32, 14),
+    ("tsvd-gram", "gemm/gram_multi_gpu.mojo", "tsvd", "regress", 4000, 32, 14),
     ("kmeans", "cluster/multi_gpu.mojo", "kmeans", "blobs", 4000, 8, 15),
     ("dbscan", "dbscan/impl/multi_gpu.mojo", "dbscan", "blobs", 1500, 4, 16),
     ("gmm", "mixture/multi_gpu.mojo", "gmm", "blobs", 3000, 4, 17),
@@ -136,9 +139,9 @@ LANES = (
     ("cholesky", "cholesky/multi_gpu.mojo", "cholesky", "spd", 384, 384, 19),
     ("iforest", "isolation_forest/multi_gpu.mojo", "iforest", "regress", 2000, 8, 20),
     ("gbdt", "gbdt/methods/pointwise_multi_gpu.mojo", "gbdt", "regress", 2000, 16, 21),
-    ("forest-predict", "core/forest_inference_pool.mojo", "forest", "classify", 2000, 16, 22),
+    ("forest-predict", "ensemble/forest_inference_pool.mojo", "forest", "classify", 2000, 16, 22),
     ("glm-logistic", "glm/impl/qn/multi_gpu.mojo", "logistic", "blobs", 2000, 8, 23),
-    ("ridge-gram", "core/blocked_moments_multi_gpu.mojo", "ridge", "regress", 2000, 16, 24),
+    ("ridge-gram", "glm/blocked_moments_multi_gpu.mojo", "ridge", "regress", 2000, 16, 24),
     ("ols-tsqr", "x_decomp/tsqr_multi_gpu.mojo", "ols", "regress", 13000, 8, 25),
 )
 
@@ -179,6 +182,12 @@ def devices_for(count, device=0):
 
 
 # ---------------------------------------------------------------------------------------------------- VERDICTS
+def part_digest(x):
+    """One part's digest: shape, dtype and sha256 of the raw C-order bytes (the rule of the old multi-device
+    verifier's `digest`, tools/multi_gpu/verify_distributed.py, deleted with the old Python verify; at 838ad63a2e)."""
+    return dict(shape=list(x.shape), dtype=x.dtype.str, sha256=hashlib.sha256(x.tobytes()).hexdigest())
+
+
 def arm_digest(parts):
     """The short digest of one arm: sha256 over its parts' (name, shape, dtype, sha256) lines, or None without
     parts (a lane that produced nothing never matches)."""
@@ -331,14 +340,14 @@ FIXTURES = dict(classify=_fixture_classify, regress=_fixture_regress, blobs=_fix
 # Each recipe takes (ml, X, y, devices) and returns [(name, array), ...]: only public estimators, the public
 # parallel entries and their documented attributes. A fresh estimator per arm.
 def _svm(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_svm(ml.SVC(kernel="rbf"), X, y, devices=devices)
     return [("dual_coef_", est.dual_coef_), ("intercept_", est.intercept_),
             ("decision", pc.predict_svm(est, X, devices=devices, method="decision_function"))]
 
 
 def _gp(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_gaussian_process(ml.GaussianProcessRegressor(), X, y, devices=devices)
     return [("alpha_", est.alpha_), ("L_", est.L_), ("info_", [est.info_]),
             ("log_marginal_likelihood_value_", [est.log_marginal_likelihood_value_]),
@@ -346,13 +355,13 @@ def _gp(ml, X, y, devices):
 
 
 def _lasso(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_coordinate_descent(ml.Lasso(alpha=0.01), X, y, devices=devices)
     return [("coef_", est.coef_), ("intercept_", est.intercept_)]
 
 
 def _tsvd(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     # no y: TruncatedSVD is unsupervised (fit_gram_estimator takes y only for LinearRegression and Ridge)
     est = pc.fit_gram_estimator(ml.TruncatedSVD(n_components=3, algorithm="covariance_eigh"), X, devices=devices)
     return [("components_", est.components_), ("singular_values_", est.singular_values_),
@@ -360,13 +369,13 @@ def _tsvd(ml, X, y, devices):
 
 
 def _kmeans(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_kmeans(ml.KMeans(n_clusters=4, random_state=0), X, devices=devices)
     return [("cluster_centers_", est.cluster_centers_), ("labels_", est.labels_)]
 
 
 def _dbscan(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     # algorithm='brute': its eps-neighborhood queries go through dbscan/impl/multi_gpu.mojo; the default 'rbc'
     # bitmap passes on NVIDIA/AMD identical have no device plan (see THE LIST).
     est = pc.fit_dbscan(ml.DBSCAN(eps=0.5, min_samples=5, algorithm="brute"), X, devices=devices)
@@ -374,38 +383,38 @@ def _dbscan(ml, X, y, devices):
 
 
 def _gmm(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_gaussian_mixture(ml.GaussianMixture(n_components=3, random_state=0), X, devices=devices)
     return [("means_", est.means_),
             ("predict_proba", pc.predict_gaussian_mixture(est, X, devices=devices, method="predict_proba"))]
 
 
 def _bootstrap(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     res = pc.bootstrap(X, devices=devices, n_resamples=999, random_state=0)
     return [("distribution", res.distribution), ("point_estimate", [res.point_estimate])]
 
 
 def _cholesky(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_cholesky(ml.Cholesky(), X, devices=devices)
     return [("L_", est.L_), ("solve", pc.solve_cholesky(est, y, devices=devices))]
 
 
 def _iforest(ml, X, y, devices):
-    from mojolearn import parallel_ensemble as pe
+    from mojolearn_capi import parallel_ensemble as pe
     est = pe.fit_isolation_forest(ml.IsolationForest(random_state=0), X, devices=devices)
     return [("score_samples", pe.score_isolation_forest(est, X, devices=devices, method="score_samples"))]
 
 
 def _gbdt(ml, X, y, devices):
-    from mojolearn import parallel_ensemble as pe
+    from mojolearn_capi import parallel_ensemble as pe
     est = pe.fit_boosting(ml.GradientBoostingRegressor(n_estimators=10), X, y, devices=devices)
     return [("predict", est.predict(X))]
 
 
 def _forest(ml, X, y, devices):
-    from mojolearn.parallel_ensemble import ParallelForestPredictor
+    from mojolearn_capi.parallel_ensemble import ParallelForestPredictor
     forest = ml.RandomForestClassifier(n_estimators=16, random_state=0,
                                        inference_engine="parallel_groves").fit(X, y)
     with ParallelForestPredictor(forest, devices=devices) as pool:
@@ -414,7 +423,7 @@ def _forest(ml, X, y, devices):
 
 def _logistic(ml, X, y, devices):
     import numpy as np  # test control only: the two label vectors are built in the harness
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     # the blobs fixture's 4 labels: a 3-class fit (C > 1) on min(label, 2) and a binary one (C == 1) on label > 1
     multi = pc.fit_logistic(ml.LogisticRegression(max_iter=50), X, np.minimum(y, 2), devices=devices)
     binary = pc.fit_logistic(ml.LogisticRegression(max_iter=50), X, (y > 1).astype(np.int32), devices=devices)
@@ -423,13 +432,13 @@ def _logistic(ml, X, y, devices):
 
 
 def _ridge(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_gram_estimator(ml.Ridge(alpha=1.0), X, y, devices=devices)
     return [("coef_", est.coef_), ("intercept_", [est.intercept_])]
 
 
 def _ols(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_gram_estimator(ml.LinearRegression(), X, y, devices=devices)
     return [("coef_", est.coef_), ("intercept_", [est.intercept_])]
 
@@ -449,8 +458,7 @@ def worker(name, device, out_path):
         if os.environ.get(LOGICAL_ENV) != "1":
             raise RuntimeError("%s is not set: the logical arms would be refused" % LOGICAL_ENV)
         import numpy as np
-        import mojolearn as ml
-        from mojolearn._verify_distributed import digest
+        import mojolearn_capi as ml  # the shipped adapter over the C library (the old package is gone)
         doc.update(mojolearn_version=getattr(ml, "__version__", None), mojolearn_file=ml.__file__)
         X, y = FIXTURES[fixture](np, np.random.default_rng(seed), rows, features)
         for count in COUNTS:
@@ -460,7 +468,7 @@ def worker(name, device, out_path):
             ranks_take(sys.modules)  # clear what earlier arms (and imports) recorded
             try:
                 for part, value in RECIPES[recipe](ml, X, y, devices_for(count, device)):
-                    arm["parts"].append(dict(name=part, **digest(np.asarray(value))))
+                    arm["parts"].append(dict(name=part, **part_digest(np.asarray(value))))
                 rank_errors = []
                 arm["ranks"] = ranks_take(sys.modules, rank_errors)
                 if rank_errors:

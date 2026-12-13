@@ -3,8 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn
 """tools/test_targeted_rows.py -- tools/ops/targeted_rows.py (the targeted measurement, Andrew 2026-11-17) on
 in-memory fixtures (no box, no git archive): the selection reasons and their order, the estimate and the split under
-the cap, the interleave chunks, the box plan against the real planner, the lane -> estimator module -> bindings map,
-the changed-lane reason with a stubbed closure diff, the SUMMARY, and the job and stage wiring. Each test is
+the cap, the interleave chunks, the box plan against the real planner, the changed-lane reason with a stubbed closure diff, the SUMMARY, and the job and stage wiring. Each test is
 independent (the suite runs its files in parallel)."""
 import json
 import os
@@ -138,40 +137,24 @@ class BoxPlan(unittest.TestCase):
 
 
 class LaneMap(unittest.TestCase):
-    PKG = Path(HERE).parent / "python" / "mojolearn"
+    # old-python-core r3 L (2026-12-08): every race runs through the one C library, so its closure decides them all
 
-    def test_call_maps_to_module_and_bindings(self):
-        lazy = TR.lazy_names(self.PKG)
-        race = {"cells": [{"arm": "ours", "call": "mojolearn.DBSCAN(algorithm='brute', eps=3)"}]}
-        f, why = TR.race_module(race, lazy, self.PKG)
-        self.assertEqual((f.name, why), ("density.py", None))
-        self.assertIn("_mojolearn_estimators", TR.module_bindings(f))
-        self.assertEqual(TR.script_of("_mojolearn_x_trees"), "build_x_trees.sh")
-        self.assertEqual(TR.script_of("_mojolearn"), "build.sh")
+    def test_the_library_root_exists(self):
+        self.assertTrue((Path(HERE).parent / TR.CAPI_ROOT).is_file())
 
-    def test_uncertain_without_a_call(self):
-        f, why = TR.race_module({"cells": [{"arm": "ours"}]}, TR.lazy_names(self.PKG), self.PKG)
-        self.assertIsNone(f)
-        self.assertIn("no public estimator", why)
-
-    def test_changed_reason_from_the_closure_digests(self):
-        races = {A: {"cells": [{"arm": "ours", "call": "mojolearn.KNeighborsRegressor()"}]},
-                 B: {"cells": [{"arm": "ours", "call": "mojolearn.DBSCAN()"}]},
-                 C: {"cells": [{"arm": "ours"}]}}
-        lazy = TR.lazy_names(self.PKG)
-        fa, _ = TR.race_module(races[A], lazy, self.PKG)
-        scripts_a = {TR.script_of(b) for b in TR.module_bindings(fa)}
-        closures = {s: {"sources": ["core/x.mojo"]} for s in ("build_estimators.sh", "build_estimators_host.sh")}
-        closures.update({s: {"sources": []} for s in scripts_a})
-        changed = {s: s == "build_estimators.sh" for s in closures}
-        with mock.patch.object(TR, "closure_change", return_value=(changed, ["core/x.mojo"], closures)):
+    def test_changed_reason_from_the_library_closure(self):
+        races = {A: {"cells": [{"arm": "ours"}]}, B: {"cells": [{"arm": "ours"}]}, C: {"cells": [{"arm": "ours"}]}}
+        with mock.patch.object(TR, "closure_change", return_value=["core/x.mojo"]):
             out, notes = TR.changed_races([A, B, C, D], {"races": races}, "HEAD")
-        self.assertEqual(out.get(B), "changed")            # DBSCAN -> density.py -> _mojolearn_estimators changed
-        self.assertEqual(out.get(C), "changed?")           # no call recorded: included
+        self.assertEqual({r: out.get(r) for r in (A, B, C)}, {A: "changed", B: "changed", C: "changed"})
         self.assertEqual(out.get(D), "changed?")           # never ran in the stored board: included
-        if "build_estimators.sh" not in scripts_a:
-            self.assertNotIn(A, out)
-        self.assertIn("closures changed 1 of", notes[0])
+        self.assertIn("1 files changed", notes[0])
+        self.assertIn("never ran it 1", notes[1])
+
+    def test_unchanged_library_selects_only_never_ran(self):
+        with mock.patch.object(TR, "closure_change", return_value=[]):
+            out, notes = TR.changed_races([A, D], {"races": {A: {"cells": []}}}, "HEAD")
+        self.assertEqual(out, {D: "changed?"})
 
 
 class Summary(unittest.TestCase):
@@ -225,6 +208,9 @@ class Summary(unittest.TestCase):
             Path(d, "ids-x-full.cap.txt").write_text(B + "\n")
             Path(d, "units.tsv").write_text("candidate\tfull\t%s\nx\tfull\t%s\n" % (ids, ids))
             self.assertEqual(TR.read_units(os.path.join(d, "units.tsv")), [("x", "full", [B, C], {B})])
+            # a unit whose ids file is gone stays, with no race (lane fx-tools-round3: never dropped silently)
+            Path(d, "units.tsv").write_text("x\tfull\t%s\ny\tfull\t%s\n" % (ids, os.path.join(d, "gone.txt")))
+            self.assertEqual(TR.read_units(os.path.join(d, "units.tsv"))[1], ("y", "full", [], set()))
 
 
 class PriorWheel(unittest.TestCase):
@@ -824,6 +810,116 @@ class PodJob2(unittest.TestCase):
         self.assertEqual([x for x in got if x], ["b1 r1", "b1 r2", "b2 r1", "b2 r2", "candidate r1", "candidate r2"])
         self.assertIn("PHASE_END 2", p.stdout)                  # a failed driver case fails the phase
         self.assertIn("driver cases: 6", p.stdout)
+
+class AbReading(unittest.TestCase):
+    """lane fx-tools-round3 (2026-11-20, A/B abf2): tf32-all had 12 of 13 cells faster and none slower and read
+    'median 0.93 SAME'; gemm-leaf512's arm lost neural/gemm to the profile admission and its line read 'arm - ms
+    ratio -'. The direction reading and a named reason for every untimed cell and lost row."""
+
+    def test_direction_counts_and_one_way(self):
+        tf32_all = [0.96, 0.85, 0.97, 0.95, 0.96, 0.93, 0.97, 0.90, 0.93, 0.90, 0.82, 1.00, 0.91]
+        text = TR.direction(tf32_all)
+        self.assertIn("faster 12 flat 1 slower 0 min 0.82 max 1.00", text)
+        self.assertIn("ONE-WAY faster", text)
+        # one cell beyond 1.05 the other way: no ONE-WAY
+        self.assertNotIn("ONE-WAY", TR.direction(tf32_all[:-1] + [1.06]))
+        # under 80%: no ONE-WAY; under five cells: no ONE-WAY
+        self.assertNotIn("ONE-WAY", TR.direction([0.9] * 7 + [1.0] * 3))
+        self.assertNotIn("ONE-WAY", TR.direction([0.9] * 4))
+        self.assertIn("ONE-WAY slower", TR.direction([1.02] * 5 + [0.97]))
+        self.assertEqual(TR.direction([]), "")
+
+    def boards(self, res, arm, base_races, arm_races, arm_extra=None):
+        cell = lambda ms: {"arm": "ours", "status": "ok", "median_ms": ms}  # noqa: E731
+        for sub, races, extra in (("board-tg-ab-%s-base-full" % arm, base_races, None),
+                                  ("board-tg-ab-%s-full" % arm, arm_races, arm_extra)):
+            doc = {"races": {rid: {"status": "done", "cells": [cell(ms)]} for rid, ms in races.items()}}
+            doc.update(extra or {})
+            os.makedirs(os.path.join(res, sub))
+            Path(res, sub, "board.json").write_text(json.dumps(doc))
+
+    def test_summary_names_a_lost_row_and_reads_direction(self):
+        why = {"failed_preflight_recipes": {D: {"status": "FAILED", "problems": [
+            "probe refused mojolearn.linalg: binary numerical profile v2-leaf512 (version 4) does not match"]}}}
+        with tempfile.TemporaryDirectory() as res:
+            self.boards(res, "x", {A: 10.0, B: 10.0, C: 10.0, D: 10.0}, {A: 9.0, B: 9.0, C: 9.5}, why)
+            text = TR.summary(compare_doc(), [], res, [], [("x", "full", [A, B, C, D], set())])
+        table = [ln for ln in text.splitlines() if ln.startswith("  x ")][0]
+        self.assertIn("median arm/base 0.90 SAME; faster 3 flat 0 slower 0 min 0.90 max 0.95", table)
+        self.assertIn("untimed cells 1", table)
+        self.assertIn("rows differ 1", table)
+        self.assertIn("AB-ROWS-DIFFER arm=x rows=full %s missing on the arm: preflight FAILED: probe refused" % D, text)
+        line_d = [ln for ln in text.splitlines() if ln.startswith("AB x rows=full %s fit" % D)][0]
+        self.assertIn("base 10.00 -> arm - ms ratio - NOT-TIMED (arm: preflight FAILED: probe refused", line_d)
+        self.assertIn("version 4", line_d)
+        # the AB-ROWS-DIFFER line sits before this arm's own cell lines
+        lines = text.splitlines()
+        self.assertLess(lines.index([ln for ln in lines if ln.startswith("AB-ROWS-DIFFER")][0]),
+                        lines.index([ln for ln in lines if ln.startswith("AB x rows=full %s" % A)][0]))
+
+    def test_untimed_cell_names_its_status(self):
+        with tempfile.TemporaryDirectory() as res:
+            self.boards(res, "y", {A: 10.0}, {})
+            Path(res, "board-tg-ab-y-full", "board.json").write_text(json.dumps({"races": {A: {
+                "status": "failed", "failure": "PARAMS REFUSED: n_iter differs",
+                "cells": [{"arm": "ours", "status": "crash(rc=1)", "median_ms": None}]}}}))
+            text = TR.summary(compare_doc(), [], res, [], [("y", "full", [A], set())])
+        line = [ln for ln in text.splitlines() if ln.startswith("AB y rows=full %s fit" % A)][0]
+        self.assertIn("NOT-TIMED (arm: race failed: PARAMS REFUSED: n_iter differs; cell crash(rc=1))", line)
+
+    def test_ab_gaps_cli_and_partial_in_timed_check(self):
+        import io
+        from contextlib import redirect_stdout
+        with tempfile.TemporaryDirectory() as td:
+            res = os.path.join(td, "res")
+            self.boards(res, "z", {A: 10.0, B: 10.0}, {A: 9.0})
+            ids = os.path.join(td, "ids-z-full.txt")
+            Path(ids).write_text(A + "\n" + B + "\n")
+            Path(ids + ".pass").write_text(A + "\n" + B + "\n")
+            units = os.path.join(td, "units.tsv")
+            Path(units).write_text("z\tfull\t%s\n" % ids)
+            Path(td, "listed.txt").write_text("")
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = TR.main(["ab-gaps", "--arm", "z", "--rows", "full", "--ids", ids + ".pass",
+                              "--base", os.path.join(res, "board-tg-ab-z-base-full", "board.json"),
+                              "--board", os.path.join(res, "board-tg-ab-z-full", "board.json")])
+            self.assertEqual(rc, 0)
+            self.assertIn("AB-ROWS-DIFFER arm=z rows=full %s missing on the arm: race not in the board" % B,
+                          buf.getvalue())
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = TR.main(["timed-check", "--results", res, "--ids", os.path.join(td, "listed.txt"),
+                              "--units", units])
+            self.assertEqual(rc, 0, buf.getvalue())                    # a reading: the exit is unchanged
+            self.assertIn("PARTIAL z: AB-ROWS-DIFFER arm=z rows=full %s missing on the arm" % B, buf.getvalue())
+            # matching rows: the SAME line, no PARTIAL
+            Path(ids + ".pass").write_text(A + "\n")
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                TR.main(["ab-gaps", "--arm", "z", "--rows", "full", "--ids", ids + ".pass",
+                         "--base", os.path.join(res, "board-tg-ab-z-base-full", "board.json"),
+                         "--board", os.path.join(res, "board-tg-ab-z-full", "board.json")])
+            self.assertIn("AB-ROWS-SAME arm=z rows=full (1 race(s))", buf.getvalue())
+
+    def test_job_names_lost_rows_per_unit(self):
+        text = Path(JOB).read_text()
+        self.assertIn("tools/ops/targeted_rows.py ab-gaps --arm \"$arm\"", text)
+        self.assertIn("grep -m 20 '^PAPER-PASS-IDS-FAILED' \"$RES/logs/pass-ids-tg-ab-$arm.log\"", text)
+
+
+class PhaseSplit(unittest.TestCase):
+    """bench_board_probe.phase_split and the A/B summary's per-iteration column (lane ab-harness-speed, 2026-11-24)."""
+
+    def test_iterations_from_n_iter_and_trees_else_named_missing(self):
+        import bench_board_probe as PR
+        c = {"median_ms": 100.0, "iteration_receipts": [{"status": "recorded", "values": [10, 20]}]}
+        p = PR.phase_split(c)
+        self.assertEqual((p["iterations"], p["per_iteration_ms"]), (20, 5.0))
+        self.assertIsNone(p["loop_ms"])
+        self.assertEqual(PR.phase_split({"median_ms": 50.0, "fit": "trees=500 leaves=9 depth=8"})["iterations"], 500)
+        miss = PR.phase_split({"median_ms": 5.0, "iteration_receipts": [{"status": "unavailable", "reason": "r"}]})
+        self.assertEqual((miss["iterations"], miss["iterations_source"], miss["per_iteration_ms"]), (None, "r", None))
 
 
 if __name__ == "__main__":

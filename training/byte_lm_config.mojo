@@ -6,7 +6,7 @@
 from gemm.contract import CONTRACT_K_LEAF_MIN
 
 from training.neural_arithmetic_profile import neural_arithmetic_suffix
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from training.byte_lm_afn import BYTE_LM_FAST_APPLE
 
 # TOMBSTONE: MOJOLEARN_BYTE_LM_PROGRAM_STEP (the trainer's captured program on every column, lane x7's B arm;
 # opt-in, its NV + AMD A/B owed and never run) deleted 2026-11-15 by lane/expdel2-31-neural; code recoverable at
@@ -81,8 +81,12 @@ struct ByteConfig(Copyable, Movable):
                 raise Error("byte LM: shape fields must be in [1,1048576]")
         if self.chunked_lm_head_v2 and self.vocab_size < 2:
             raise Error("byte LM: chunked head v2 requires vocabulary size >= 2")
-        if self.chunked_lm_head_v2 and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            raise Error("byte LM: chunked head v2 requires IDENTICAL mode")
+        # fast-kernels (2026-12-07): a `fast` build off Apple runs the byte LM's identical-profile set, chunked head
+        # v2 included (its kernels are mode-generic; OPT_NATIVE_LM_HEAD_* already run them in `fast`). The Apple
+        # FAST set keeps the refusal: its own head arms were never read against chunked head v2.
+        comptime if BYTE_LM_FAST_APPLE:
+            if self.chunked_lm_head_v2:
+                raise Error("byte LM: chunked head v2 is not in the Apple fast kernel set; use the identical library")
         if self.length > BYTE_MAX_ABS_POSITION:
             raise Error(
                 String("byte LM: length ")

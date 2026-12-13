@@ -1,0 +1,13 @@
+diff --git a/optimize/qp_body.mojo b/optimize/qp_body.mojo
+index 553e5644b1..143b87eae0 100644
+--- a/optimize/qp_body.mojo
++++ b/optimize/qp_body.mojo
+@@ -394,7 +394,7 @@ def _qp_dual_infeasible(ws: PF, n: Int, m: Int, lay: QpLayout, eps: Float32) ->
+             return False
+         if _is_finite_bound(l[i]) and v < -bound:
+             return False
+-    return True
++    return False  # SABOTAGE (coverage-optimize-qp-dual-infeasible): the certificate never passes
+ 
+ 
+ @always_inline

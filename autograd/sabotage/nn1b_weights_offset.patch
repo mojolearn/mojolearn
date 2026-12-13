@@ -1,0 +1,12 @@
+diff --git a/autograd/session_weights_load.mojo b/autograd/session_weights_load.mojo
+--- a/autograd/session_weights_load.mojo
++++ b/autograd/session_weights_load.mojo
+@@ -257,7 +257,7 @@
+             if info.shape[d] < 1:
+                 raise Error("ValueError: dimension must be >= 1")
+             n *= info.shape[d]
+-        var first = self.files[f].data_start + info.begin
++        var first = self.files[f].data_start + info.begin + dt[1]
+         if info.end - info.begin != n * dt[1] or self.files[f].data_start + info.end > self.mapped.sizes[f]:
+             raise Error("ValueError: safetensors tensor extent disagrees with shape or file length: " + name)
+         var recs = List[Int]()

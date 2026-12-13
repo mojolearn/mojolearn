@@ -1,0 +1,12 @@
+diff --git a/astro/orbit.mojo b/astro/orbit.mojo
+--- a/astro/orbit.mojo
++++ b/astro/orbit.mojo
+@@ -194,7 +194,7 @@
+     var f = wb + WS_F
+     var h2 = as_m(Float32(0.5), h)
+     _kick(ws, y, f, h2)
+-    _drift(ws, y, h)
++    _drift(ws, y, as_m(h, Float32(1.001)))  # SABOTAGE (coverage-astro-orbits-leapfrog)
+     _rhs(fc, ws, y, f)
+     _kick(ws, y, f, h2)
+ 

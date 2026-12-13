@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE SEAM IDS OF LANE untangle3 (2026-12-09), in its range 600-639: the ids a unit answers under
+core/split_unit.mojo SPLIT_OP_SEAM for another family's coarse use of its code. A leaf: no imports, so each single form,
+its split form (capi/split/front/<same path>, staged over it in a split build) and the unit root read the same words.
+
+THE RULE: a coarse use (a whole fit's run, a whole build's loop) goes through these seams ONCE per public operation; the
+loops (rounds, subspaces, rows) run inside the unit that answers. Nothing here is called per row, per round, per
+subspace, per tree or per step.
+"""
+
+# ---- xtrees/seam_ada_fit.mojo: one AdaBoost fit's boosting rounds (xtrees/trees_ada_fit_run.mojo `ada_fit_run`, the
+# forest member's run and the per-round loop), asked by the META member (ensemble/ensemble_member.mojo `_fit_ada`) once
+# per AdaBoost fit; answered by the trees unit (capi/split/unit_trees.mojo).
+#: addresses [the caller's AdaFitPlan, the caller's AdaFitResult (the unit assigns the run's result into it)]; no ints
+#: after the id; no answer word.
+comptime SEAM_META_ADA_FIT = 600
+
+# ---- cluster/seam_pq_codebooks.mojo: the IVF-PQ device build's subspace codebooks (cluster/pq_codebooks_device.mojo
+# `pq_codebooks_subspaces`: per subspace the gather kernel and the k-means fit), asked by the nbr stack's IVF-PQ build
+# (x_ann/ivf_pq_device.mojo `_codebooks`) once per PQ build; answered by the cluster unit in a GPU build.
+#: addresses [ctx (DeviceContext), dr (float32 DeviceBuffer), drows (int32 DeviceBuffer), rows (List[Int]), codebooks
+#: (List[Float32]), cbs (AnnStages)]; ints after the id [use_rows (1/0), n_train, rot_dim, pq_dim, pq_len, n_codes,
+#: pq_iters, seed, cb_len]; no answer word.
+comptime SEAM_PQ_CODEBOOKS = 601
+
+# ---- spectral/seam_umap_spectral.mojo: UMAP's spectral start, solved by the cluster family (spectral/umap_spectral_init.mojo,
+# spectral/host/umap_spectral_components_host.mojo), asked by the UMAP family once per UMAP fit's init (the device
+# sparse starts of umap/sparse_estimator.mojo and the dense start of umap/spectral_init_dense.mojo; the host starts of
+# umap/host/umap_oracle.mojo); answered by the cluster unit (the device two in a GPU build, the host two on every column).
+#: device whole graph: addresses [ctx, rows (int32 DeviceBuffer), cols (int32), vals (float32), seed (UInt64), the caller's
+#: List[Float32] (assigned the embedding)]; ints after the id [n_samples, nnz, n_components, n_neighbors]; no answer
+#: word.
+comptime SEAM_UMAP_SPECTRAL_COO = 602
+#: device components report: SEAM_UMAP_SPECTRAL_COO's layout, the sixth address the caller's SpectralInitReport.
+comptime SEAM_UMAP_SPECTRAL_COO_REPORT = 603
+#: host whole graph: addresses [the caller's CooGraph, the caller's List[Float32] (assigned the embedding), seed (UInt64)];
+#: ints after the id [n_samples, n_components]; no answer word.
+comptime SEAM_UMAP_SPECTRAL_WHOLE_HOST = 604
+#: host components report: addresses [the caller's CooGraph, the caller's SpectralInitReport, seed (UInt64)]; ints
+#: after the id [n_components]; no answer word.
+comptime SEAM_UMAP_SPECTRAL_REPORT_HOST = 605
+
+# ---- ensemble/seam_meta_iterimp.mojo: the IterativeImputer owner (x_prep/meta_iterimp_owner.mojo, the prep stack)
+# adopting the META member's ITERIMP kind (untangle-classical-AUDIT F, O6): the META member's entry address, once per
+# IterativeImputer construction, and the held steps lent to its ITERIMP state, once per fit of a supplied estimator;
+# answered by the meta unit (capi/split/unit_meta.mojo), which compiles the META member.
+#: addresses [the caller's Int (assigned the code address of ensemble_member_v2)]; no ints after the id.
+comptime SEAM_META_ENSEMBLE_ENTRY = 606
+#: addresses [the caller's List[IterImpHeldStep] (taken: left empty)]; ints after the id [state, gil]; no answer word.
+comptime SEAM_META_ITERIMP_ADOPT = 607

@@ -1,0 +1,12 @@
+diff --git a/survival/survival_device.mojo b/survival/survival_device.mojo
+--- a/survival/survival_device.mojo
++++ b/survival/survival_device.mojo
+@@ -1741,7 +1741,7 @@
+     var zero = _new_i(ctx, 1)
+     ctx.enqueue_memset(zero, Int32(0))
+     ctx.enqueue_function[k_ipcw](
+-        g.times.unsafe_ptr(), g.values.unsafe_ptr(), Int32(g.count), t, e, Int32(1) if squared else Int32(0),
++        g.times.unsafe_ptr(), g.values.unsafe_ptr(), Int32(g.count), t, e, Int32(0) if squared else Int32(1),  # SABOTAGE faults-survival-ipcw-flag-gpu (lane faults, 2026-12-06): the device squares the AUC's weights and not Uno's, the device column only (concordance_index_ipcw, cumulative_dynamic_auc)
+         bitcast[DType.uint64](tau), Int32(1) if has_tau else Int32(0), dst, zero.unsafe_ptr(), Int32(n),
+         grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+     )

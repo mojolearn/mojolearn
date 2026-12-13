@@ -13,10 +13,12 @@ binding returned).
 """
 from std.math import fma, sqrt
 from std.memory import bitcast
-from sequence.schedule import fill_epoch_order, splitmix64
-from checks.numerics import portable_cosf, portable_log64
-from metrics.checks.pinned_sum import canonicalize_nan
+from core.epoch_schedule import fill_epoch_order, splitmix64
+from checks.numerics import portable_cosf, portable_log64, pinned_mul_f64
+from core.canonical_nan import canonicalize_nan  # lane untangle-front: moved unchanged out of metrics/checks/pinned_sum
 from core.hotpath_impl import HOTPATH_SABOTAGE, HP_F32, HP_F64, HP_I32, HP_I64, _ptr
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
 
 @always_inline
@@ -28,21 +30,54 @@ def _ftz_bits(v: Float32) -> Float32:
     return v
 
 
-def fold_pair_f32(dst_addr: Int, src_addr: Int, count: Int) raises -> Int:
-    """cross_vendor's coordinator fold: dst[i] = ftz(ftz(dst[i]) +
-    ftz(src[i])), one float32 rounding per add, elementwise."""
-    if count < 0:
-        raise Error("fold_pair_f32: n must be non-negative")
-    if count == 0:
+# TOMBSTONE: fold_pair_f32 (the host pair fold, one call per shard) deleted 2026-11-24 by lane vdf-linalg:
+# replaced by ordered_fold_f32 below (same per-element recurrence, elements in tasks); recoverable at 354a1be9e9.
+
+
+@always_inline
+def ordered_fold_step(acc: Float32, value: Float32) -> Float32:
+    """One step of the ordered fold: ftz(ftz(acc) + ftz(value)), one float32
+    rounding, a NaN sum stored as the canonical word. The host column of
+    `ordered_fold_f32` below (and of the deleted pair fold), and the device
+    kernel's (core/hotpath_device.mojo `_ordered_fold_kernel`) arithmetic."""
+    return canonicalize_nan(_ftz_bits(_ftz_bits(acc) + _ftz_bits(value)))
+
+
+def ordered_fold_f32(dst_addr: Int, table_addr: Int, shards: Int, count: Int) raises -> Int:
+    """cross_vendor's ordered fold of `shards` buffers into `dst` (lane
+    vdf-linalg, 2026-11-24): for every element i, dst[i] is folded with
+    shard 0, then shard 1, ... in the logical order of `table` (an Int64
+    array of `shards` buffer addresses), each step `ordered_fold_step`.
+    Exactly the recurrence of `shards` calls of `fold_pair_f32`, so the same
+    bits; the elements are independent and run in tasks across the host's
+    cores (the shard order inside each element is fixed)."""
+    if count < 0 or shards < 0:
+        raise Error("ordered_fold_f32: n and shards must be non-negative")
+    if count == 0 or shards == 0:
         return 0
     var dp = _ptr[DType.float32](dst_addr)
-    var sp = _ptr[DType.float32](src_addr)
-    for i in range(count):
-        # NaN -> the canonical word, as the device kernel (lane/review-fixes)
-        var s = canonicalize_nan(_ftz_bits(_ftz_bits(dp.unsafe_load(i)) + _ftz_bits(sp.unsafe_load(i))))
-        comptime if HOTPATH_SABOTAGE:
-            s = -s
-        dp.unsafe_store(i, s)
+    var tp = _ptr[DType.int64](table_addr)
+    for j in range(shards):  # driver-loop: over the shard addresses, checked once before the tasks
+        _ = _ptr[DType.float32](Int(tp.unsafe_load(j)))
+    var tasks = host_predict_task_count_work(count, count * shards)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _part(t: Int) {imm dp, imm tp, imm shards, imm count, imm chunk}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, count)
+        for i in range(lo, hi):  # parallel: this task's elements
+            var acc = dp.unsafe_load(i)
+            for j in range(shards):  # driver-loop: over the shards of one element in their logical order
+                var shard = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(tp.unsafe_load(j)))
+                acc = ordered_fold_step(acc, shard.unsafe_load(i))
+                comptime if HOTPATH_SABOTAGE:
+                    acc = -acc
+            dp.unsafe_store(i, acc)
+
+    if tasks <= 1:
+        _part(0)
+    else:
+        host_parallelize(_part, tasks)
     return 0
 
 
@@ -101,34 +136,88 @@ def bincount_i64(
     return 0
 
 
-def bincount2_i32(
-    a_addr: Int, b_addr: Int, count: Int, ka: Int, kb: Int, counts_addr: Int,
+#: The most int64 words the per-task tables of `group_class_counts_i32`
+#: take (tasks x groups x classes): past it the call runs fewer tasks.
+comptime _GCC_TABLE_WORDS = 1 << 24
+
+
+def group_class_counts_i32(
+    codes_addr: Int, count: Int, kk: Int, groups_addr: Int, m: Int, rank_addr: Int, nc: Int, counts_addr: Int,
 ) raises -> Int:
-    """int64 counts[v * ka + u] over the n rows of two int32 code columns
-    (u = a[i], v = b[i]): the host column's twin of the GPU base binding's
-    `bincount2_i32` (core/hotpath_device.mojo device_bincount2_i32,
-    StratifiedGroupKFold's group x class table). The counts are integers, so
-    the table is the device's bit for bit. A code outside [0, ka) x [0, kb)
-    raises before any count is written (the device leaves the table
-    untouched then too)."""
-    if count < 0 or ka < 1 or kb < 1:
+    """StratifiedGroupKFold's group x class table in first-seen class order
+    (lane vdf-scope-split2, 2026-11-24; the host column of the stored-code
+    form MH_GROUP_CLASS_COUNTS_RES): int64 counts[g * nc + r] over the n
+    rows, g = groups[i], r = rank[codes[i]] (the k int32 words at
+    `rank_addr`; a null address: r = codes[i]). A row whose r >= nc is
+    dropped (an absent class's column, empty by construction). A code
+    outside [0, k) or a group outside [0, m) raises before any count is
+    written, with the former `bincount2_i32`'s words. Was `bincount2_i32`
+    over the raw codes and a host permutation of its class columns
+    (`bincount2_i32` and its device twin deleted 2026-11-24 by lane
+    vdf-tail-b: no caller left).
+
+    The rows run in tasks across the host's cores, each counting into its
+    own table; the tables are added in task order (integers: the same table
+    in any order, the device column's bit for bit)."""
+    if count < 0 or kk < 1 or m < 1 or nc < 1:
         raise Error("bincount2_i32: 0 <= n, 1 <= ka, kb")
-    var ap = _ptr[DType.int32](a_addr)
-    var bp = _ptr[DType.int32](b_addr)
+    var cells = m * nc
     var cp = _ptr[DType.int64](counts_addr)
-    for i in range(count):
-        var u = Int(ap.unsafe_load(i))
-        var v = Int(bp.unsafe_load(i))
-        if u < 0 or u >= ka or v < 0 or v >= kb:
+    if count == 0:
+        for j in range(cells):  # small-loop(groups x classes: zero rows, the empty table)
+            cp.unsafe_store(j, 0)
+        return 0
+    var ap = _ptr[DType.int32](codes_addr)
+    var gp = _ptr[DType.int32](groups_addr)
+    var has_rank = rank_addr != 0
+    var rp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=rank_addr if has_rank else codes_addr)
+    var tasks = host_predict_task_count_work(count, count)
+    tasks = max(1, min(tasks, _GCC_TABLE_WORDS // cells))
+    var chunk = host_predict_chunk(count, tasks)
+    var tables = List[Int64](length=tasks * cells, fill=0)
+    var bad = List[Int](length=tasks, fill=0)
+    var tp = tables.unsafe_ptr()
+    var bp = bad.unsafe_ptr()
+
+    def _count(t: Int) {imm ap, imm gp, imm rp, imm has_rank, imm tp, imm bp, imm count, imm kk, imm m, imm nc,
+                        imm cells, imm chunk}:
+        var base = t * cells
+        for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's rows
+            var c = Int(ap.unsafe_load(i))
+            var g = Int(gp.unsafe_load(i))
+            if c < 0 or c >= kk or g < 0 or g >= m:
+                bp[t] = 1
+                return
+            var r = Int(rp.unsafe_load(c)) if has_rank else c
+            comptime if HOTPATH_SABOTAGE:
+                r = (r + 1) % nc
+            if r < 0 or r >= nc:
+                continue
+            tp[base + g * nc + r] += 1
+
+    if tasks <= 1:
+        _count(0)
+    else:
+        host_parallelize(_count, tasks)
+    for t in range(tasks):  # driver-loop: over the tasks' refusal flags
+        if bad[t] != 0:
             raise Error("bincount2_i32: a code is out of range")
-    for j in range(ka * kb):
-        cp.unsafe_store(j, 0)
-    for i in range(count):
-        var u = Int(ap.unsafe_load(i))
-        comptime if HOTPATH_SABOTAGE:
-            u = (u + 1) % ka
-        var at = Int(bp.unsafe_load(i)) * ka + u
-        cp.unsafe_store(at, cp.unsafe_load(at) + 1)
+    var merge_tasks = host_predict_task_count_work(cells, cells * tasks)
+    var merge_chunk = host_predict_chunk(cells, merge_tasks)
+
+    def _merge(u: Int) {imm cp, imm tp, imm cells, imm tasks, imm merge_chunk}:
+        for j in range(u * merge_chunk, min((u + 1) * merge_chunk, cells)):  # parallel: this task's cells
+            var acc = Int64(0)
+            for t in range(tasks):  # small-loop(host tasks: the task tables in order)
+                acc += tp[t * cells + j]
+            cp.unsafe_store(j, acc)
+
+    if merge_tasks <= 1:
+        _merge(0)
+    else:
+        host_parallelize(_merge, merge_tasks)
+    _ = tables  # the pointers above are not owners
+    _ = bad
     return 0
 
 
@@ -299,6 +388,45 @@ def first_seen_i32(codes_addr: Int, rows: Int, kk: Int, enc_addr: Int, counts_ad
     return m
 
 
+def first_seen_rank_i32(codes_addr: Int, rows: Int, kk: Int, counts_addr: Int, rank_addr: Int) raises -> Int:
+    """`first_seen_i32` without the renumbered codes (lane vdf-scope-split,
+    the host column of the stored-code form MH_FIRST_SEEN_RES): the k int64
+    class sizes in first-seen order to `counts_addr` and, when `rank_addr`
+    is not null, the k int32 words rank_of[c], the first-seen position of
+    code c (a code with no row takes a position after the present ones, in
+    code order, where the device column's stable sort of the first rows
+    puts it). Returns the number of classes present.
+
+    Serial by nature: a code's position depends on every row before it (the
+    device column finds each code's first row in parallel and sorts them).
+    The pass is `first_seen_i32`'s own, without its n-word write."""
+    if rows < 0 or kk < 1:
+        raise Error("first_seen_i32: n >= 0, k >= 1")
+    var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_addr)
+    var np = _ptr[DType.int64](counts_addr)
+    var rank = List[Int](length=kk, fill=-1)
+    var m = 0
+    for j in range(kk):
+        np.unsafe_store(j, 0)
+    for i in range(rows):
+        var c = Int(cp.unsafe_load(i))
+        if c < 0 or c >= kk:
+            raise Error("first_seen_i32: code out of range")
+        if rank[c] < 0:
+            rank[c] = m
+            m += 1
+        np.unsafe_store(rank[c], np.unsafe_load(rank[c]) + 1)
+    if rank_addr != 0:
+        var rp = _ptr[DType.int32](rank_addr)
+        var after = m
+        for c in range(kk):  # driver-loop: over classes (the absent codes' positions)
+            if rank[c] < 0:
+                rank[c] = after
+                after += 1
+            rp.unsafe_store(c, Int32(rank[c]))
+    return m
+
+
 @always_inline
 def _floor_div_pos(a: Int, b: Int) -> Int:
     """floor(a / b) for b > 0 and any a (Python's `//`)."""
@@ -320,6 +448,50 @@ def strat_alloc_i64(counts_addr: Int, kk: Int, K: Int, dst_addr: Int) raises -> 
             dp.unsafe_store(i * kk + c, Int64(_floor_div_pos(e - 1 - i, K) - _floor_div_pos(s - 1 - i, K)))
         s = e
     return 0
+
+
+def np_pairwise_sum_f64(a: List[Float64], lo: Int, n: Int) -> Float64:
+    """NumPy's float64 `add.reduce` over n contiguous values `a[lo : lo + n]` (numpy 2.5,
+    `_core/src/umath/loops_utils.h.src` `DOUBLE_pairwise_sum`, entered with the identity 0.0 as the
+    initial value: the -0.0 xfail of `_core/tests/test_ufunc.py` shows the identity is used): below 8
+    values one ascending chain from -0.0; up to 128 eight running sums r[j] over the blocks of 8, combined
+    ((r0 + r1) + (r2 + r3)) + ((r4 + r5) + (r6 + r7)), then the tail ascending; above 128 the halves at
+    n / 2 rounded down to a multiple of 8, each summed the same way. Every square and quotient that
+    scikit-learn sums along a CONTIGUOUS axis (np.std / np.mean over a row) is summed in this order; a
+    sum along a strided axis (axis 0 of a C-order table) is the plain ascending chain instead."""
+    if n < 8:
+        var res = Float64(-0.0)
+        for i in range(n):  # small-loop(numpy's chain below 8 values)
+            res += a[lo + i]
+        return res
+    if n <= 128:
+        var r0 = a[lo]
+        var r1 = a[lo + 1]
+        var r2 = a[lo + 2]
+        var r3 = a[lo + 3]
+        var r4 = a[lo + 4]
+        var r5 = a[lo + 5]
+        var r6 = a[lo + 6]
+        var r7 = a[lo + 7]
+        var i = 8
+        while i < n - (n % 8):
+            r0 += a[lo + i]
+            r1 += a[lo + i + 1]
+            r2 += a[lo + i + 2]
+            r3 += a[lo + i + 3]
+            r4 += a[lo + i + 4]
+            r5 += a[lo + i + 5]
+            r6 += a[lo + i + 6]
+            r7 += a[lo + i + 7]
+            i += 8
+        var res = ((r0 + r1) + (r2 + r3)) + ((r4 + r5) + (r6 + r7))
+        while i < n:
+            res += a[lo + i]
+            i += 1
+        return res
+    var n2 = n // 2
+    n2 -= n2 % 8
+    return np_pairwise_sum_f64(a, lo, n2) + np_pairwise_sum_f64(a, lo + n2, n - n2)
 
 
 def _stable_order_f64(keys: List[Float64]) -> List[Int]:
@@ -410,8 +582,11 @@ def strat_group_plan_i32(
     dist_addr: Int, pa: Int, dst_addr: Int, sizes_addr: Int, kk: Int, mm: Int, K: Int,
 ) raises -> Int:
     """`strat_group_assign_i32` from the group x class table (int64
-    dist[g * k + c]): the same statements in the same order after its row
-    loop. Returns 1 when the largest class has fewer rows than n_folds."""
+    dist[g * k + c], the class columns in np.unique's sorted order: the
+    caller's `msel_plan_strat_group` puts them so): the same statements in the
+    same order after its row loop. Returns 1 when the largest class has fewer
+    rows than n_folds, 2 when there are fewer groups than n_folds
+    (scikit-learn 1.9.1 `_iter_test_indices`' two refusals, in its order)."""
     if kk < 1 or mm < 1 or K < 1:
         raise Error("strat_group_plan_i32: bad sizes")
     var tp = _ptr[DType.int64](dist_addr)
@@ -429,6 +604,8 @@ def strat_group_plan_i32(
         most = max(most, counts[c])
     if most < K:
         return 1
+    if K > mm:
+        return 2
     var order = List[Int](capacity=mm)
     if pa != 0:
         var pp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=pa)
@@ -437,22 +614,37 @@ def strat_group_plan_i32(
     else:
         for j in range(mm):
             order.append(j)
-    # IDENTICAL: pin contraction explicitly. The CPU host extension previously
-    # kept mul/add separate while GPU-package host helpers fused them, changing
-    # greedy fold choices on ordinary group distributions. Explicit fma preserves
-    # the existing Apple/NVIDIA/AMD policy on every package backend.
+    # IDENTICAL: pin contraction explicitly (the CPU host extension kept
+    # mul/add separate while GPU-package host helpers fused them, changing
+    # greedy fold choices on ordinary group distributions). The pin is
+    # scikit-learn's own arithmetic: np.std squares each deviation (one
+    # rounding) and then sums, so the square is `pinned_mul_f64` (never fused)
+    # added to the running sum. It was an explicit fma, which picked other
+    # folds than scikit-learn 1.9.1 (oracle_model_selection g20_k4, oracle-1,
+    # 2026-12-05: a simulation of this plan matches scikit-learn without the
+    # fma and differs with it). `_find_best_fold`'s tie is np.isclose
+    # (rtol 1e-5, atol 1e-8 against the best so far), not equality.
+    # The sums ALONG THE CLASS AXIS (np.std(y_counts_per_group, axis=1)'s
+    # squares and np.mean(std_per_class)) are NumPy's contiguous reductions,
+    # summed in its pairwise order (`np_pairwise_sum_f64`; the ascending chain
+    # below 8 classes, so fewer than 8 classes keep their old words); the sums
+    # along the FOLD axis (np.std(..., axis=0)) are strided: the ascending
+    # chain (audit-o1, 2026-12-05). `row` holds a group's class terms and
+    # `per_class` a fold's per-class std, both allocated once per call.
     # -std per group in `order`'s positions, stably sorted ascending
+    var row = List[Float64](length=kk, fill=0)
+    var per_class = List[Float64](length=kk, fill=0)
     var keys = List[Float64](capacity=mm)
     for j in range(mm):
         var g = order[j]
-        var tot = Float64(0)
         for c in range(kk):
-            tot += Float64(dist[g * kk + c])
-        var mu = tot / Float64(kk)
-        var ss = Float64(0)
+            row[c] = Float64(dist[g * kk + c])
+        # integer counts: their sum is exact in any order
+        var mu = np_pairwise_sum_f64(row, 0, kk) / Float64(kk)
         for c in range(kk):
-            var dv = Float64(dist[g * kk + c]) - mu
-            ss = fma(dv, dv, ss)
+            var dv = row[c] - mu
+            row[c] = pinned_mul_f64(dv, dv)
+        var ss = np_pairwise_sum_f64(row, 0, kk)
         keys.append(-sqrt(ss / Float64(kk)))
     var pos = _stable_order_f64(keys)
     var fold_dist = List[Int](length=K * kk, fill=0)
@@ -464,7 +656,6 @@ def strat_group_plan_i32(
         var best_score = Float64(0)
         var best_n = 0
         for f in range(K):
-            var score = Float64(0)
             for c in range(kk):
                 var mu = Float64(0)
                 for j in range(K):
@@ -475,10 +666,11 @@ def strat_group_plan_i32(
                 var ss = Float64(0)
                 for j in range(K):
                     var dv = col[j] - mu
-                    ss = fma(dv, dv, ss)
-                score += sqrt(ss / Float64(K))
-            score = score / Float64(kk)
-            if best < 0 or score < best_score or (score == best_score and fold_n[f] < best_n):
+                    ss = ss + pinned_mul_f64(dv, dv)
+                per_class[c] = sqrt(ss / Float64(K))
+            var score = np_pairwise_sum_f64(per_class, 0, kk) / Float64(kk)
+            var close = best >= 0 and abs(score - best_score) <= 1e-8 + 1e-5 * abs(best_score)
+            if best < 0 or score < best_score or (close and fold_n[f] < best_n):
                 best = f
                 best_score = score
                 best_n = fold_n[f]

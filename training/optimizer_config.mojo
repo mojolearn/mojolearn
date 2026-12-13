@@ -58,8 +58,8 @@ def optimizer_validate_nesterov_dampening(dampening: Float64) raises:
 def optimizer_parameter_names(kind: Int) -> List[String]:
     # The public lexical insertion order is part of get_params packing.
     if kind == 0:
-        return ["accumulation_steps", "dampening", "lr", "lr_schedule", "maximize", "momentum", "nesterov", "numeric_mode", "params", "resident", "weight_decay"]
-    return ["accumulation_steps", "betas", "eps", "lr", "lr_schedule", "maximize", "numeric_mode", "params", "resident", "weight_decay"]
+        return ["accumulation_steps", "dampening", "device", "lr", "lr_schedule", "maximize", "momentum", "nesterov", "numeric_mode", "params", "resident", "weight_decay"]
+    return ["accumulation_steps", "betas", "device", "eps", "lr", "lr_schedule", "maximize", "numeric_mode", "params", "resident", "weight_decay"]
 
 
 def optimizer_parameter_update(kind: Int, key: String) raises:
@@ -100,18 +100,19 @@ def optimizer_keyword_refusal(key: String, where: String) raises:
         raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "CUDA-graph capture; nothing on this surface captures, and the step synchronizes before it returns (training/checks/optimizer.mojo::identical_optimizer_step)" + " (python/mojolearn/_training_impl.py)")
     if key == "differentiable":
         raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "there is no autograd in this library, which is also why `step` takes the gradients as an argument" + " (python/mojolearn/_training_impl.py)")
-    if key == "params_groups":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "one `OptimizerConfig` per optimizer. Two parameter groups would be two calls with two registries and two clips, and two clips do not equal one: the clip coefficient is a function of every gradient in ITS registry (optimizer contract 3.5)" + " (python/mojolearn/_training_impl.py)")
-    if key == "param_groups":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "one `OptimizerConfig` per optimizer; see `params_groups`" + " (python/mojolearn/_training_impl.py)")
+    if key == "params_groups" or key == "param_groups":
+        # lane nn-blocks-pg (2026-11-25): parameter groups are supported, spelled as torch.optim spells them
+        raise Error("TypeError: mojolearn." + where + ": " + key + "= is not a keyword: pass the parameter groups as "
+            + "`params`, a list of dicts with 'params' and per-group options, as torch.optim takes them")
     if key == "weight":
         raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "a per-class weight vector is REFUSED BY NAME (loss contract section 11): a weighted mean's denominator is a SUM OF FLOATS and would need a fold, a clause, a fixture and a sabotage of its own, where `count` today is an INTEGER and therefore exact, order-free and vendor-free (contract 5.5, `ce_count` in training/checks/loss_oracle.mojo)" + " (python/mojolearn/_training_impl.py)")
     if key == "size_average":
         raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "torch's own deprecated alias for `reduction`. Refused rather than translated, because translating it silently reproduces the ambiguity torch deprecated it for" + " (python/mojolearn/_training_impl.py)")
     if key == "reduce":
         raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "torch's own deprecated alias for `reduction`; see `size_average`" + " (python/mojolearn/_training_impl.py)")
-    if key == "device":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "the device is chosen by the binary that loaded, and its accelerator API is readable with `vendor_used()` (python/mojolearn/_backend.py)" + " (python/mojolearn/_training_impl.py)")
+    # `device=` is a public keyword of SGD, Adam, AdamW, clip_grad_norm_ and
+    # cross_entropy (lane vdf-seq / vdf-linalg, 2026-11-24): it never reaches
+    # the keyword dictionary, so its refusal by name is deleted.
     if key == "dtype":
         raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "float32 only. MIXED PRECISION IS NOT COVERED and a non-float32 array is refused by name rather than cast" + " (python/mojolearn/_training_impl.py)")
     raise Error("TypeError: mojolearn." + where + ": unexpected keyword " + key + "=. This surface takes only "

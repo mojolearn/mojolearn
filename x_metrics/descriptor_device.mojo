@@ -6,24 +6,55 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from x_decomp.descriptor_schema import xd_vendor_code
-from x_metrics.descriptor_schema import (
+from core.xmetrics_descriptor_schema import (
     METRICS_PROGRAM_ABI, MP_MODE, MP_VENDOR, MP_CAPABILITIES, MP_RUN,
-    MP_RUN_OUT, MP_RUN_RANGES, MP_HAS_RANGES, metrics_check_spans,
+    MP_RUN_OUT, MP_RUN_RANGES, MP_HAS_RANGES, MP_HAS_STORE, MP_DEV_FIRST_NONFINITE, MP_DEV_FIRST_NEGATIVE,
+    metrics_check_spans,
 )
-from x_metrics.device import run_program_device, run_program_device_out, run_program_device_ranges
+from metrics.metric_labels_device import metric_first_nonfinite_resident, metric_first_negative_resident
+from x_metrics.device import run_program_device, run_program_device_out, run_program_device_ranges, metrics_ctx
+from x_prep.store_slot import X_PREP_STORE
+
+
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 
 def metrics_program_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _metrics_program_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _metrics_program_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         metrics_check_spans(operation, aa, na, pp, np, nf, result)
+        # TOMBSTONE: MP_DEV_PUT / _FREE / _TAKE_ROWS / _LIVE (a second resident store, x_metrics-only; lane
+        # vdf-xm-transport) deleted 2026-11-24 by lane vdf-xm-wire: the one store is the x_prep image's, reached
+        # through its transport entry (XP_DEV_*). Never on main: recoverable at
+        # lane/vd-functions 55fed275ea (no patch, AGENTS.md "Deleting an experiment" part 3).
         var value = 0
         if operation == MP_MODE:
             value = GLOBAL_NUMERIC_MODE
         elif operation == MP_VENDOR:
             value = xd_vendor_code(String(COMPILED_VENDOR))
         elif operation == MP_CAPABILITIES:
-            value = MP_HAS_RANGES
+            value = MP_HAS_RANGES | MP_HAS_STORE
+        elif operation == MP_DEV_FIRST_NONFINITE or operation == MP_DEV_FIRST_NEGATIVE:
+            # A door's refusal scan over a resident slot, in place (one
+            # 4-byte readback): no word of the slot comes to the host.
+            var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+            if p[1] == 0:
+                value = -1
+            elif operation == MP_DEV_FIRST_NONFINITE:
+                value = metric_first_nonfinite_resident(
+                    metrics_ctx(), Int(X_PREP_STORE.get_or_create_ptr()[].ptr(p[0], p[1])), p[1])
+            else:
+                value = metric_first_negative_resident(
+                    metrics_ctx(), Int(X_PREP_STORE.get_or_create_ptr()[].ptr(p[0], p[1])), p[1])
         else:
             var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
             var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)

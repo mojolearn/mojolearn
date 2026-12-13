@@ -1,0 +1,12 @@
+diff --git a/mcrisk/risk.mojo b/mcrisk/risk.mojo
+--- a/mcrisk/risk.mojo
++++ b/mcrisk/risk.mojo
+@@ -59,7 +59,7 @@
+             var s = cov[i * m + j]
+             for p in range(j):  # small-loop(the row's earlier entries, ascending)
+                 s = mc_s(s, mc_m(l[i * m + p], l[j * m + p]))
+-            l[i * m + j] = mc_q(s, djj)
++            l[i * m + j] = mc_q(s, mc_m(djj, Float32(2)))  # SABOTAGE (coverage-mcrisk-mcvar-cholesky)
+     for j in range(m):  # small-loop(a = L^T w, each entry ascending in the row index)
+         var s = Float32(0)
+         for i in range(j, m):  # small-loop(the column's rows)

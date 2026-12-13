@@ -1,0 +1,12 @@
+diff --git a/chem/smiles.mojo b/chem/smiles.mojo
+--- a/chem/smiles.mojo
++++ b/chem/smiles.mojo
+@@ -390,7 +390,7 @@
+                     p += 1
+             var sc = _at(text, p, end)
+             if sc == 43 or sc == 45:  # + or -
+-                var sign = 1 if sc == 43 else -1
++                var sign = -1 if sc == 43 else 1  # SABOTAGE chem-charge-sign (lane cov-nf-d)
+                 p += 1
+                 var mag = 1
+                 if _is_digit(_at(text, p, end)):

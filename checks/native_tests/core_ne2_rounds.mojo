@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Resampling batch and pointer-form invariants, moved from
 test_ne2_rounds_pointer_forms.py (lane ne2-b-rounds N053, N078; 2026-11-14).
 
@@ -23,9 +24,11 @@ Fixtures (NE2_FIXTURES):
 The frame, sequence and dtype arms and the refusal wording stay in Python
 (boundary).
 """
+from std.sys.compile import is_defined
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from std.math import isfinite
 from std.memory import bitcast
-from core.host_parallel import host_parallelize
 from resample.host.resample_host import (
     host_bootstrap,
     host_bootstrap_unpaired,
@@ -40,7 +43,14 @@ from resample.estimator import (
     permutation_test_host,
     resample_indices_host,
 )
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+from core.resample_index_map import (
+    RESAMPLE_KIND_UTILS_PERMUTE,
+    permutation_ranks_host,
+    resample_key,
+)
+
+
+# The column this binary was built for (`-D MOJOLEARN_COLUMN_CPU=1` builds the host column).
 
 
 comptime NE2_FIXTURES = 6
@@ -205,16 +215,6 @@ struct HostResample(ResampleCalls):
         return host_permutation_test(x, y, STAT_DIFF_MEANS, n_resamples, seed, ALT_TWO_SIDED, r_first).null_distribution.copy()
 
 
-def _run_cpu(mut report: Report) raises:
-    var cases = report.cases(NE2_FIXTURES)
-    def task(unit: Int) {imm cases}:
-        try:
-            run_ne2_fixture[HostResample](unit)
-        except error:
-            cases.fail(unit, error)
-    report.parallel(task, NE2_FIXTURES)
-
-
 # ---- The device column (was core_ne2_rounds_gpu_suite.mojo) ----
 # The device resampling entries (resample/estimator.mojo, the
 # `_mojolearn_resample` entries), fixtures in order: they share the binding's
@@ -246,24 +246,67 @@ struct DeviceResample(ResampleCalls):
         return permutation_test_host(x, y, STAT_DIFF_MEANS, n_resamples, seed, ALT_TWO_SIDED, r_first).null_distribution.copy()
 
 
-def _run_gpu(mut report: Report) raises:
-    var cases = report.cases(NE2_FIXTURES)
-    for unit in range(NE2_FIXTURES):
-        try:
-            run_ne2_fixture[DeviceResample](unit)
-        except error:
-            cases.fail(unit, error)
+def _host_fixture(unit: Int) raises:
+    run_ne2_fixture[HostResample](unit)
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if CPU_COLUMN_BUILD:
-            _run_cpu(report)
-        else:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
+def _device_fixture(unit: Int) raises:
+    # Device column only: every module function is instantiated by TestSuite discovery, so the host build
+    # must not reach the device route.
+    comptime if not CPU_COLUMN_BUILD:
+        run_ne2_fixture[DeviceResample](unit)
 
 
-def register() -> Check:
-    return Check("core_ne2_rounds", cpu=True, gpu=True, serial="", run=run_cases)
+def test_fixtures() raises:
+    comptime if CPU_COLUMN_BUILD:
+        check_cases("fixture", NE2_FIXTURES, _host_fixture)
+    else:
+        for unit in range(NE2_FIXTURES):  # driver-loop: the resampling binding's process context, fixtures in order; every call keeps its kernel parallelism
+            try:
+                _device_fixture(unit)
+            except problem:
+                raise Error("fixture row " + String(unit) + ": " + String(problem))
+
+
+# lane vdf-misc3 (2026-11-24): replace=False sorts on the device (merge passes)
+# and on the host column (the same passes over the host cores). Both must be the
+# total order `permutation_key_lt` exactly: the oracle is the O(n^2) rank count
+# `permutation_ranks_host`, independent of either sort. Cells cover n = 1, a
+# non-power-of-two tail, an exact power of two and a partial prefix.
+comptime _ORDER_CELLS = 5
+
+
+def _order_cell(unit: Int) raises:
+    var ns: List[Int] = [1, 7, 64, 1000, 1025]
+    var counts: List[Int] = [1, 5, 64, 357, 1025]
+    var n = ns[unit]
+    var count = counts[unit]
+    var seed = UInt64(11 + unit)
+    var ranks = permutation_ranks_host(resample_key(seed, RESAMPLE_KIND_UTILS_PERMUTE), 0, n)
+    var oracle = List[Int32](length=n, fill=Int32(-1))
+    for j in range(n):
+        oracle[Int(ranks[j])] = Int32(j)
+    var host = host_resample_indices(n, count, False, seed)
+    require(len(host) == count, "permute order: host shape")
+    for q in range(count):
+        require(host[q] == oracle[q], "permute order: host column differs from the total order at " + String(q))
+    comptime if not CPU_COLUMN_BUILD:
+        var dev = resample_indices_host(n, count, False, seed)
+        require(len(dev) == count, "permute order: device shape")
+        for q in range(count):
+            require(dev[q] == host[q], "permute order: device differs from the host column at " + String(q))
+
+
+def test_permute_order_total_order() raises:
+    comptime if CPU_COLUMN_BUILD:
+        check_cases("order cell", _ORDER_CELLS, _order_cell)
+    else:
+        for unit in range(_ORDER_CELLS):  # driver-loop: the resampling binding's process context, cells in order
+            try:
+                _order_cell(unit)
+            except problem:
+                raise Error("order cell " + String(unit) + ": " + String(problem))
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

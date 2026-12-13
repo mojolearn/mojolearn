@@ -41,10 +41,6 @@ comptime NAN_MODE_MIN = 0
 comptime NAN_MODE_MAX = 1
 comptime NAN_MODE_FORBIDDEN = 2
 
-#: `NanMode(ENanMode::Min)` (`data_processing_options.cpp:15-17`)
-comptime DEFAULT_NAN_MODE = NAN_MODE_MIN
-
-
 def nan_mode_from_name(name: String) raises -> Int:
     """Their `ENanMode` spellings."""
     if name == "Min" or name == "":

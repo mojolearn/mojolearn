@@ -13,9 +13,24 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from bincache import EXTERNAL_TOP, parse_imports, resolve  # noqa: E402
 
+#: The adapter trees a native closure must not reach, as module prefixes: the C library root (capi/, lane CAPI: its
+#: @export functions are the C adapter's, not the Mojo package's). The Mojo adapter (mojo_api/, lane MOJOAPI) is
+#: core-side and may be packaged. (lane old-python-core r4, 2026-12-08: "bindings" and "providers" left this list:
+#: the old Python adapter tree is deleted, so an import of it is already refused below as an unresolved import.)
+ADAPTER_TOPS = ("capi",)
 
-def sources(root, entries):
-    """Resolve every local import, including parent initializers and conditional imports."""
+
+def sources(root, entries, adapter_tops=None, generated=()):
+    """Resolve every local import, including parent initializers and conditional imports.
+
+    `generated`: dotted module prefixes the caller writes into its stage itself, after this walk (the split build's
+    core/split_unit_map and core/split_hooks_<unit>: never committed). An import of one is not followed and is not
+    an unresolved import; every other missing module is still refused."""
+    generated = tuple(generated)
+    # `adapter_tops`: the top-level trees this closure may not reach (default ADAPTER_TOPS). The C API library's own
+    # build passes the set without "capi": capi/ is the root being built there, and may import core but no adapter.
+    if adapter_tops is None:
+        adapter_tops = ADAPTER_TOPS
     pending = [root / entry for entry in entries]
     seen = set()
     while pending:
@@ -25,10 +40,16 @@ def sources(root, entries):
             continue
         seen.add(path)
         for module, names in parse_imports(path.read_text()):
+            if generated and module.startswith(generated):
+                continue
             if module == "python" or module.startswith(("python.", "std.python")):
                 raise ValueError(f"Python runtime dependency in {path.relative_to(root)}: {module}")
             if module == "std" and "python" in names:
                 raise ValueError(f"Python runtime dependency in {path.relative_to(root)}: std.python")
+            # A native closure never reaches an adapter tree (lane SPLIT, 2026-12-05): a native distribution that
+            # reached it would carry adapter code.
+            if module.split(".")[0] in adapter_tops:
+                raise ValueError(f"adapter dependency in {path.relative_to(root)}: {module}")
             # bincache's conservative resolver can return a parent initializer
             # even when the final module is absent. A distributor must refuse
             # that case rather than emit a package with a broken import.

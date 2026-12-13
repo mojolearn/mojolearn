@@ -1,0 +1,12 @@
+diff --git a/gemm/checks/gemm_int15.mojo b/gemm/checks/gemm_int15.mojo
+--- a/gemm/checks/gemm_int15.mojo
++++ b/gemm/checks/gemm_int15.mojo
+@@ -579,7 +579,7 @@
+         e.unsafe_store(r, Int32(ex))
+     c = tid
+     while c < cols:
+-        var code = quantize_int15_value(sh[c], ex)
++        var code = quantize_int15_value(sh[c], ex + 1)  # SABOTAGE faults-linalg-quantize-int15-rowblock-gpu (lane faults, 2026-12-06): the row-block quantizer codes every value under its row exponent + 1 (codes halved, the stored exponent unchanged), so the hi and lo planes move, GPU column
+         var h = int15_piece_hi(code)
+         comptime if INT15_PIECE_SABOTAGE:
+             if h == Int8(-128):

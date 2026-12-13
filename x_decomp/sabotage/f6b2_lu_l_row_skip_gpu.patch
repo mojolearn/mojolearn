@@ -1,0 +1,12 @@
+diff --git a/x_decomp/device.mojo b/x_decomp/device.mojo
+--- a/x_decomp/device.mojo
++++ b/x_decomp/device.mojo
+@@ -714,7 +714,7 @@
+
+
+ def lu_l_kernel(a: F32Ptr, scal: F32Ptr, k: Int32, n: Int32):
+-    var i = Int(k) + 1 + Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    var i = Int(k) + 2 + Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)  # SABOTAGE faults-x_decomp-lu-l-row-skip (lane faults, 2026-12-06): launch_lu never scales row k + 1's multiplier, so the device LU of lu_factor (resident pair) and solve (gesv) moves, GPU column
+     if i < Int(n):
+         lu_l_elem(a, scal, Int(k), i, Int(n))
+

@@ -1,0 +1,12 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -420,7 +420,7 @@
+     var p_hi = fp(Int(hi.unsafe_ptr()))
+ 
+     def _row(i: Int) {imm p_pos, imm n, imm d, imm p_lo, imm p_hi}:
+-        range_row_item(i, p_pos, n, d, p_lo, p_hi)
++        range_row_item(i, p_pos, n, d - 1, p_lo, p_hi)
+ 
+     _items(_row, n, n * n * d // 2)
+     range_fin_item(p_lo, p_hi, n, fp(q.dst))

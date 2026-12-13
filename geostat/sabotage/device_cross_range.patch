@@ -1,0 +1,12 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -303,7 +303,7 @@
+         var dvar = ctx.enqueue_create_buffer[DType.float32](tc)
+         ctx.enqueue_function[k_cross](
+             dpos.unsafe_ptr(), dtg.unsafe_ptr(), Int64(n), Int64(tc), Int64(d), Int64(q.exact), Int64(q.model.kind),
+-            Int64(q.model.nu), q.model.psill, q.model.rng, q.model.nugget, dx.unsafe_ptr(),
++            Int64(q.model.nu), q.model.psill, q.model.rng + Float32(0.125), q.model.nugget, dx.unsafe_ptr(),
+             grid_dim=_grid(n * tc), block_dim=GEO_TPB,
+         )
+         var trace = IdentityTrace()

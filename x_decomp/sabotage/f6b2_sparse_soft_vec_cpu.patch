@@ -1,0 +1,12 @@
+diff --git a/x_decomp/host_ew.mojo b/x_decomp/host_ew.mojo
+--- a/x_decomp/host_ew.mojo
++++ b/x_decomp/host_ew.mojo
+@@ -143,7 +143,7 @@
+         r = _div0(V(1), x)
+     elif op == OP_SOFT:
+         var m = _sub(abs(x), s)
+-        r = m.gt(0).select(x.gt(0).select(m, -m), V(0))
++        r = m.gt(0).select(x.gt(0).select(-m, m), V(0))  # SABOTAGE faults-decomp-sparse-soft-vec-cpu (lane faults, 2026-12-06): the host's 8/16-lane soft threshold returns the shrunk value with the opposite sign, so sparse_encode algorithm='threshold' flips every surviving code the vector spelling writes, host column only (x_decomp/host_ew.mojo is HostExec's ew)
+     elif op == OP_SUBMUL:
+         r = _mul(_sub(x, y), z)
+     elif op == OP_MINS:

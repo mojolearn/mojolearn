@@ -9,24 +9,28 @@
 # takes seconds; the upload took hours.
 #
 # Python-free directories (2026-11-11): tools/python_free_dirs.sh, from the
-# pushed tree, refuses a push in which a Mojo file outside bindings/,
-# providers/, experiments/, bench/ and tests/ imports Python (an import grep,
-# not a count gate).
+# pushed tree, refuses a push in which a Mojo file outside experiments/,
+# bench/ and tests/ imports Python or a module of the deleted bindings/ or
+# providers.python (an import grep, not a count gate).
+#
+# Tree additions (2026-11-21): tools/hooks/check_tree_additions.sh, from the pushed tree, refuses new
+# files under bench/results/ outside the live boards and tool-written records, new *.log there, and new
+# docs/handoffs/ files: run output belongs in ~/mojolearn-evidence/ and R2 (it replaces the retired daily
+# evidence-trim workflow, which deleted evidence after the fact).
 #
 # Owner 2026-11-10: the source-graph runtime fence is retired. It classified
 # admitted host input preparation as GPU computation. Runtime restrictions
 # remain; source reachability/counts cannot certify them.
 #
 # The tombstone fence (2026-10-28): tools/tests/test_tombstones_preserved.py --tree, when the
-# pushed tree has it, refuses a push whose docs/TOMBSTONES.md index row, section, patch under
-# experiments/removed/ or inline TOMBSTONE marker is missing, or that removes or rewrites any of
+# pushed tree has it, refuses a push whose docs/TOMBSTONES.md index row, section, restore patch (listed in
+# experiments/tombstones/removed_patches.tsv; the files live in ~/mojolearn-evidence/experiments-removed/) or inline TOMBSTONE marker is missing, or that removes or rewrites any of
 # them against the merge-base with main (the record is permanent, Andrew 2026-10-28). Both modes
 # judge against the merge-base; removing the test file itself is refused too.
 #
 # Which refs the remaining checks judge:
-#   refs/heads/main                       the whole tree
-#   refs/heads/<anything else>            --branch: only what it adds over its
-#                                         merge-base with main (lane/*, fix/*, ...)
+#   refs/heads/* (main, lane/*, fix/*, ...) the pushed tree (the tombstone fence
+#                                         against its merge-base with main)
 #   refs/heads/archive/*, refs/tags/archive-*, refs/tags/archive/*
 #                                         SKIPPED, with one line saying so: archive
 #                                         refs are never merged, so the
@@ -51,7 +55,7 @@ here=$(dirname "$0")
 # installed copies never update themselves (an Oct 8 copy refused tagged driver loops on 2026-10-17): say so when the
 # checkout's hooks differ from the installed ones
 top=$(git rev-parse --show-toplevel 2>/dev/null)
-for f in pre-push mojo_import_graph.py rebuild_fence.py; do
+for f in pre-push; do
     if [ -f "$top/tools/hooks/$f" ] && ! cmp -s "$top/tools/hooks/$f" "$here/$f"; then
         echo "pre-push: the installed $f differs from tools/hooks/$f in this checkout; run bash tools/hooks/install.sh" >&2
     fi
@@ -69,12 +73,9 @@ echo "$refs" | while read -r local_ref local_sha remote_ref remote_sha; do
         refs/heads/*) ;;
         *) continue ;;
     esac
-    # a push to main is judged on the whole tree; any other branch only on what
-    # it adds over its merge-base with main (owner, 2026-10-07)
-    mode=--branch
-    [ "$remote_ref" = "refs/heads/main" ] && mode=
-    # the rebuild fence (2026-10-17): a lane change to a module most bindings import is refused
-    if [ -f "$here/rebuild_fence.py" ]; then python3 "$here/rebuild_fence.py" "$local_sha" $mode || exit 4; fi
+    # (The rebuild fence, 2026-10-17, refused a lane change to a module most of the old Python package's bindings
+    # imported, judged on the whole tree for main and on what a branch adds otherwise; it went with those bindings,
+    # old-python-core r3, and with it the only check that read that --branch mode.)
     # the tombstone fence (2026-10-28): the record only grows (tools/tests/test_tombstones_preserved.py,
     # the pushed commit's copy, judged against the merge-base with main)
     tomb_test=tools/tests/test_tombstones_preserved.py
@@ -90,19 +91,21 @@ echo "$refs" | while read -r local_ref local_sha remote_ref remote_sha; do
     elif [ -n "$tomb_base" ] && git cat-file -e "$tomb_base:$tomb_test" 2>/dev/null; then
         echo "pre-push: REFUSED: $local_ref deletes $tomb_test (the tombstone fence)" >&2; exit 4
     fi
-    # Literal native package-owner requests must have reviewed setup exports.
-    # Run the pushed tree's checker against that tree, not this worktree's files.
-    if git cat-file -e "$local_sha:tools/check_native_package_connections.py" 2>/dev/null; then
-        connections=$(mktemp "${TMPDIR:-/tmp}/native-package-connections.XXXXXX") || exit 4
-        git show "$local_sha:tools/check_native_package_connections.py" >"$connections" || exit 4
-        python3 "$connections" --root "$top" --tree "$local_sha"
+    # The sabotage fence (lane arms-reapply, 2026-12-02): every sabotage patch of the pushed tree applies to it, is
+    # named by an arm or a .checks line, and its runner exists (the pushed tree's tools/sabotage_patches_apply_check.py).
+    # An arm that cannot apply is a verify lane that cannot fail: recut the patch in the same push.
+    if git cat-file -e "$local_sha:tools/sabotage_patches_apply_check.py" 2>/dev/null; then
+        sabpatch=$(mktemp "${TMPDIR:-/tmp}/sabpatch.XXXXXX") || exit 4
+        git show "$local_sha:tools/sabotage_patches_apply_check.py" >"$sabpatch" || { rm -f "$sabpatch"; exit 4; }
+        python3 "$sabpatch" --commit "$local_sha" --root "$top" >"$sabpatch.log" 2>&1
         status=$?
-        rm -f "$connections"
-        [ $status -eq 0 ] || { echo "pre-push: REFUSED by native package connection declarations" >&2; exit 4; }
+        grep -E '^SABPATCH (FAIL|ORPHAN|NODRIVER|NOPATCH|ERROR)' "$sabpatch.log" | cut -c1-240 | head -n 30 >&2
+        rm -f "$sabpatch" "$sabpatch.log"
+        [ $status -eq 0 ] || { echo "pre-push: REFUSED by the sabotage fence (tools/sabotage_patches_apply_check.py): recut or register the arms above" >&2; exit 4; }
     fi
 
     # Python-free kernel directories (2026-11-11): no Mojo file outside
-    # bindings/, providers/, experiments/, bench/ and tests/ imports Python.
+    # experiments/, bench/ and tests/ imports Python.
     # An import grep over the pushed tree, run with the pushed tree's script.
     if git cat-file -e "$local_sha:tools/python_free_dirs.sh" 2>/dev/null; then
         pyfree=$(mktemp "${TMPDIR:-/tmp}/python-free-dirs.XXXXXX") || exit 4
@@ -111,6 +114,34 @@ echo "$refs" | while read -r local_ref local_sha remote_ref remote_sha; do
         status=$?
         rm -f "$pyfree"
         [ $status -eq 0 ] || { echo "pre-push: REFUSED by tools/python_free_dirs.sh: a kernel directory, RUN module or non-boundary binding imports Python" >&2; exit 4; }
+    fi
+
+    # Layer tables (lane layer-tables, 2026-11-23): every table that lists Sequential layer codes or names agrees
+    # for every code (a literal code list in load_state_dict left out codes 42 to 46). Source reading of the pushed
+    # tree's blobs with the pushed tree's tools/block_tables_check.py; seconds.
+    if git cat-file -e "$local_sha:tools/block_tables_check.py" 2>/dev/null; then
+        tables=$(mktemp "${TMPDIR:-/tmp}/block-tables.XXXXXX") || exit 4
+        git show "$local_sha:tools/block_tables_check.py" >"$tables" || { rm -f "$tables"; exit 4; }
+        python3 "$tables" --tree "$local_sha" --root "$top" >"$tables.log" 2>&1
+        status=$?
+        grep -E '^(DISAGREE|BLOCK_TABLES)' "$tables.log" | cut -c1-240 | head -n 30 >&2
+        rm -f "$tables" "$tables.log"
+        [ $status -eq 0 ] || { echo "pre-push: REFUSED by tools/block_tables_check.py: a layer code is missing from a table" >&2; exit 4; }
+    fi
+
+    # (The old Python package's host route table check, tools/host_routes_table.py --check, went with that package,
+    # old-python-core r3.)
+
+    # Run output stays out of the tree (2026-11-21): new files under bench/results/ outside the allowlist,
+    # new *.log there and new docs/handoffs/ files are refused; they belong in ~/mojolearn-evidence/ and R2.
+    # Judges only paths ADDED by commits not yet on the remote, with the pushed tree's own script.
+    if git cat-file -e "$local_sha:tools/hooks/check_tree_additions.sh" 2>/dev/null; then
+        additions=$(mktemp "${TMPDIR:-/tmp}/tree-additions.XXXXXX") || exit 4
+        git show "$local_sha:tools/hooks/check_tree_additions.sh" >"$additions" || { rm -f "$additions"; exit 4; }
+        bash "$additions" "$local_sha" "$remote_sha" "$1"
+        status=$?
+        rm -f "$additions"
+        [ $status -eq 0 ] || { echo "pre-push: REFUSED by tools/hooks/check_tree_additions.sh (run output and handoffs belong in ~/mojolearn-evidence/ and R2)" >&2; exit 4; }
     fi
 
 done

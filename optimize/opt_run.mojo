@@ -1,0 +1,238 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""RUN of the optimize door's results (lane typed-core-L2, 2026-12-04; docs/plans/TYPED_CORE.md): every decision the
+door's PACK made on the kernels' info words, on typed values only.
+
+    opt_qp_info / opt_qp_info_row      an osqp info row: the float32 words read as the status code, iteration count
+                                       and float64 residuals (one problem), or written into the batch's typed
+                                       columns (row t of B), returning the row's status code
+    opt_qp_status_text                 osqp's status string of a code
+    opt_lp_info / opt_lp_info_row      a linprog info row (binary64 words for the simplex method, float32 for PDLP)
+    opt_lp_success / opt_lp_message    scipy's success flag and message of a code
+    opt_min_info / opt_min_info_row    a minimize info row: the kernel code and scipy's status for the method
+    opt_min_status / opt_min_message   scipy's status (L-BFGS-B, Nelder-Mead, SLSQP) and message of a code
+
+The door (bindings/optimize_door.mojo) wraps what these return into Python objects and decides nothing. Every
+expression is the one the door's PACK had (`Int(f32)`, `Float64(f32)`, `Int32(code)`), so no value changes.
+No Python object, no module state.
+"""
+from optimize.words import (
+    QI_STATUS, QI_ITER, QI_OBJ, QI_PRI, QI_DUA, QI_RHO, QI_LEN,
+    QP_SOLVED, QP_MAX_ITER, QP_PRIMAL_INFEASIBLE, QP_DUAL_INFEASIBLE, QP_NON_CONVEX,
+    LI_STATUS, LI_ITER, LI_FUN, LI_LEN, LP_SUCCESS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED,
+    MI_STATUS, MI_ITER, MI_NFEV, MI_FUN, MI_LEN, MIN_SUCCESS, MIN_MAXFEV, MIN_LINE_SEARCH, MIN_INFEASIBLE,
+)
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+
+
+@always_inline
+def _f32_at(addr: Int, i: Int) -> Float32:
+    return _F32P(unsafe_from_address=addr)[i]
+
+
+@always_inline
+def _f64_at(addr: Int, i: Int) -> Float64:
+    return _F64P(unsafe_from_address=addr)[i]
+
+
+# ---------------------------------------------------------------- solve_qp
+
+
+def opt_qp_status_text(code: Int) -> String:
+    """osqp's status strings."""
+    if code == QP_SOLVED:
+        return "solved"
+    if code == QP_MAX_ITER:
+        return "maximum iterations reached"
+    if code == QP_PRIMAL_INFEASIBLE:
+        return "primal infeasible"
+    if code == QP_DUAL_INFEASIBLE:
+        return "dual infeasible"
+    if code == QP_NON_CONVEX:
+        return "problem non convex"
+    return "unsolved"
+
+
+@fieldwise_init
+struct OptQpInfo(ImplicitlyCopyable, Movable):
+    """One problem's osqp info: status code, iterations and the float64 values of the float32 words."""
+    var code: Int
+    var iter: Int
+    var obj: Float64
+    var pri: Float64
+    var dua: Float64
+    var rho: Float64
+
+
+def opt_qp_info(info: Int) -> OptQpInfo:
+    """The info of a single (unbatched) problem."""
+    return OptQpInfo(Int(_f32_at(info, QI_STATUS)), Int(_f32_at(info, QI_ITER)), Float64(_f32_at(info, QI_OBJ)),
+                     Float64(_f32_at(info, QI_PRI)), Float64(_f32_at(info, QI_DUA)), Float64(_f32_at(info, QI_RHO)))
+
+
+@always_inline
+def opt_qp_info_row(info: Int, t: Int, codes: Int, iters: Int, objs: Int, pris: Int, duas: Int, rhos: Int) -> Int:
+    """Row `t` of a batch into the typed columns (int32 codes and iterations, float32 values); its status code."""
+    var row = t * QI_LEN
+    var code = Int(_f32_at(info, row + QI_STATUS))
+    _I32P(unsafe_from_address=codes)[t] = Int32(code)
+    _I32P(unsafe_from_address=iters)[t] = Int32(Int(_f32_at(info, row + QI_ITER)))
+    _F32P(unsafe_from_address=objs)[t] = _f32_at(info, row + QI_OBJ)
+    _F32P(unsafe_from_address=pris)[t] = _f32_at(info, row + QI_PRI)
+    _F32P(unsafe_from_address=duas)[t] = _f32_at(info, row + QI_DUA)
+    _F32P(unsafe_from_address=rhos)[t] = _f32_at(info, row + QI_RHO)
+    return code
+
+
+# ---------------------------------------------------------------- linprog
+
+
+@always_inline
+def opt_lp_success(code: Int) -> Bool:
+    return code == LP_SUCCESS
+
+
+def opt_lp_message(code: Int) -> String:
+    """scipy.optimize.linprog's messages, in its words."""
+    if code == LP_SUCCESS:
+        return "Optimization terminated successfully."
+    if code == LP_ITERATION_LIMIT:
+        return "The iteration limit was reached before the algorithm converged."
+    if code == LP_INFEASIBLE:
+        return "The algorithm terminated successfully and determined that the problem is infeasible."
+    if code == LP_UNBOUNDED:
+        return "The algorithm terminated successfully and determined that the problem is unbounded."
+    return "Numerical difficulties were encountered."
+
+
+@fieldwise_init
+struct OptLpInfo(ImplicitlyCopyable, Movable):
+    var code: Int
+    var nit: Int
+    var fun: Float64
+
+
+def opt_lp_info(info: Int, simplex: Bool) -> OptLpInfo:
+    """The info of a single problem: binary64 words for the simplex method, float32 words for PDLP."""
+    var code = Int(_f64_at(info, LI_STATUS)) if simplex else Int(_f32_at(info, LI_STATUS))
+    var nit = Int(_f64_at(info, LI_ITER)) if simplex else Int(_f32_at(info, LI_ITER))
+    var fun = _f64_at(info, LI_FUN) if simplex else Float64(_f32_at(info, LI_FUN))
+    return OptLpInfo(code, nit, fun)
+
+
+@always_inline
+def opt_lp_info_row(info: Int, t: Int, simplex: Bool, funs: Int, codes: Int, nits: Int) -> Int:
+    """Row `t` of a batch into the typed columns (`funs` float64 for the simplex method, float32 for PDLP); its
+    status code."""
+    var row = t * LI_LEN
+    var code = 0
+    if simplex:
+        code = Int(_f64_at(info, row + LI_STATUS))
+        _I32P(unsafe_from_address=nits)[t] = Int32(Int(_f64_at(info, row + LI_ITER)))
+        _F64P(unsafe_from_address=funs)[t] = _f64_at(info, row + LI_FUN)
+    else:
+        code = Int(_f32_at(info, row + LI_STATUS))
+        _I32P(unsafe_from_address=nits)[t] = Int32(Int(_f32_at(info, row + LI_ITER)))
+        _F32P(unsafe_from_address=funs)[t] = _f32_at(info, row + LI_FUN)
+    _I32P(unsafe_from_address=codes)[t] = Int32(code)
+    return code
+
+
+# ---------------------------------------------------------------- minimize
+
+
+def _min_message(code: Int, lbfgs: Bool) -> String:
+    if code == MIN_SUCCESS:
+        return "Optimization terminated successfully."
+    if code == MIN_LINE_SEARCH:
+        return "ABNORMAL_TERMINATION_IN_LNSRCH"
+    if code == MIN_MAXFEV:
+        return "Maximum number of function evaluations has been exceeded."
+    if lbfgs:
+        return "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT"
+    return "Maximum number of iterations has been exceeded."
+
+
+def _sqp_status(code: Int) -> Int:
+    """lane nf-leftovers-2: scipy's SLSQP status words: 0 success, 4 constraints incompatible (here: violated at the
+    stop), 8 a non-descent direction for the line search, 9 the iteration limit."""
+    if code == MIN_SUCCESS:
+        return 0
+    if code == MIN_INFEASIBLE:
+        return 4
+    if code == MIN_LINE_SEARCH:
+        return 8
+    return 9
+
+
+def _sqp_message(code: Int) -> String:
+    if code == MIN_SUCCESS:
+        return "Optimization terminated successfully"
+    if code == MIN_INFEASIBLE:
+        return "Inequality constraints incompatible"
+    if code == MIN_LINE_SEARCH:
+        return "Positive directional derivative for linesearch"
+    return "Iteration limit reached"
+
+
+def _min_status(code: Int, lbfgs: Bool) -> Int:
+    """scipy's status: 0 success; L-BFGS-B 1 for its iteration limit and 2 for an abnormal line search;
+    Nelder-Mead 1 for its evaluation limit and 2 for its iteration limit."""
+    if code == MIN_SUCCESS:
+        return 0
+    if lbfgs:
+        return 2 if code == MIN_LINE_SEARCH else 1
+    return 1 if code == MIN_MAXFEV else 2
+
+
+@always_inline
+def opt_min_status(code: Int, lbfgs: Bool, slsqp: Bool) -> Int:
+    """scipy's status of the method's kernel code."""
+    return _sqp_status(code) if slsqp else _min_status(code, lbfgs)
+
+
+@always_inline
+def opt_min_message(code: Int, lbfgs: Bool, slsqp: Bool) -> String:
+    return _sqp_message(code) if slsqp else _min_message(code, lbfgs)
+
+
+@fieldwise_init
+struct OptMinInfo(ImplicitlyCopyable, Movable):
+    """One problem's kernel code, scipy's status of it and its success (status 0), its counts and value."""
+    var code: Int
+    var status: Int
+    var success: Bool
+    var fun: Float64
+    var nit: Int
+    var nfev: Int
+
+
+def opt_min_info(info: Int, lbfgs: Bool, slsqp: Bool) -> OptMinInfo:
+    """The info of a single problem."""
+    var code = Int(_f32_at(info, MI_STATUS))
+    var st = opt_min_status(code, lbfgs, slsqp)
+    return OptMinInfo(code, st, st == 0, Float64(_f32_at(info, MI_FUN)), Int(_f32_at(info, MI_ITER)),
+                      Int(_f32_at(info, MI_NFEV)))
+
+
+@fieldwise_init
+struct OptMinRow(ImplicitlyCopyable, Movable):
+    var code: Int
+    var success: Bool
+
+
+@always_inline
+def opt_min_info_row(info: Int, t: Int, lbfgs: Bool, slsqp: Bool, funs: Int, codes: Int, nits: Int,
+                     nfevs: Int) -> OptMinRow:
+    """Row `t` of a batch into the typed columns (float32 values, int32 status, iterations and evaluations)."""
+    var row = t * MI_LEN
+    var code = Int(_f32_at(info, row + MI_STATUS))
+    var st = opt_min_status(code, lbfgs, slsqp)
+    _F32P(unsafe_from_address=funs)[t] = _f32_at(info, row + MI_FUN)
+    _I32P(unsafe_from_address=codes)[t] = Int32(st)
+    _I32P(unsafe_from_address=nits)[t] = Int32(Int(_f32_at(info, row + MI_ITER)))
+    _I32P(unsafe_from_address=nfevs)[t] = Int32(Int(_f32_at(info, row + MI_NFEV)))
+    return OptMinRow(code, st == 0)

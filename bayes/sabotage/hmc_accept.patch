@@ -1,0 +1,14 @@
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -274,8 +274,11 @@
+     """min(1, exp(delta)) with NaN -> 0 (H1)."""
+     if delta != delta:
+         return Float32(0.0)
++    # SABOTAGE (coverage-bayes-accept): the acceptance probability is squared below 1
+     if delta >= Float32(0.0):
+         return Float32(1.0)
++    if delta > Float32(-1.0e30):
++        return mul(ex(delta), ex(delta))
+     if delta == ninf():
+         return Float32(0.0)
+     return ex(delta)

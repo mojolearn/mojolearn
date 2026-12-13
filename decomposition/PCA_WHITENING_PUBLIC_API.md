@@ -38,7 +38,7 @@ explained variances, and nonfinite outputs are refused on the public
 whitening path. Native input validation also checks dimensions, pointer spans
 and output overlap before opening the device context.
 
-The Python tests in `python/mojolearn/tests/test_pca_whitening_surface.py`
+The Python tests in `bindings/mojolearn/tests/test_pca_whitening_surface.py`
 retain actual writable fitted-state, dtype/layout, zero-singular admission and
 nonfinite input refusals. Three numerical fixtures now call native CPU/GPU
 functions directly in `checks/native_tests/pca_whitening_{cpu,gpu}_suite.mojo`:
@@ -60,4 +60,4 @@ orchestrator's existing parallel test controller. The retired
 `MOJOLEARN_RUN_PCA_WHITEN_GPU` opt-in is no longer needed for numerical fixtures.
 Native compile/runtime and retained installed-wheel tests remain pending in
 this migration; source review is not runtime, performance or cross-vendor
-qualification. See `docs/plans/native_test_migration/pca-whitening-handoff.txt`.
+qualification. See plan native_test_migration/pca-whitening-handoff (git history).

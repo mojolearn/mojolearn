@@ -8,7 +8,7 @@ there takes a `DevicePlan` value from its binding entry (which reads the
 thread-scoped plan once) and calls one dispatcher here per stage. A plan
 whose count resolves to one device runs the single-device path unchanged:
 the same condition, the same call, the same arguments in the same order as
-before the move (docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md).
+before the move (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)).
 
 Owner layout (unchanged by the move): contiguous global replicate ranges
 (bootstrap, permutation) or whole `PINNED_SUM_W` chunks (Monte Carlo) run on
@@ -19,8 +19,7 @@ does.
 """
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
-
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.driver_device_ctx import driver_device_ctx
 from core.device_plan import DevicePlan
 from metrics.checks.pinned_sum import PINNED_SUM_W
 from resample.estimator import (
@@ -49,8 +48,10 @@ def resample_device_count(plan: DevicePlan) raises -> Int:
     var count = Int(value)
     if count < 1 or count > 64:
         raise Error("resample device count must be in [1, 64]")
-    if count > 1 and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("multi-GPU resampling requires IDENTICAL numeric mode")
+    # fast-refusals (2026-12-07): the `count > 1` refusal outside IDENTICAL is
+    # gone. Every owner runs the one-device stage (`_bootstrap_theta`,
+    # `_launch_perm_stat`, `_mc_partials`) on its own replicate range and the
+    # root folds the gathered bytes as the one-device path does, in both modes.
     return count
 
 
@@ -85,7 +86,7 @@ def _bootstrap_theta_owners(
     for rank in range(active):
         var begin = n_resamples * rank // active
         var rows = n_resamples * (rank + 1) // active - begin
-        var owner = DeviceContext(device_id=plan.device(rank))
+        var owner = driver_device_ctx(plan, rank)
         var ox = _upload_from(owner, xp, x_words)
         var ot = owner.enqueue_create_buffer[DType.float32](rows)
         owner.synchronize()
@@ -126,7 +127,7 @@ def _perm_null_owners(
     for rank in range(active):
         var begin = n_resamples * rank // active
         var rows = n_resamples * (rank + 1) // active - begin
-        var owner = DeviceContext(device_id=plan.device(rank))
+        var owner = driver_device_ctx(plan, rank)
         var op = _upload_pooled(owner, xp, n_x, yp, n_pooled - n_x)
         var on = owner.enqueue_create_buffer[DType.float32](rows)
         owner.synchronize()
@@ -175,7 +176,7 @@ def _mc_partials_owners[
         if last_sample > n_samples:
             last_sample = n_samples
         var chunks = c1 - c0
-        var owner = DeviceContext(device_id=plan.device(rank))
+        var owner = driver_device_ctx(plan, rank)
         var ol = _upload(owner, lower)
         var ospan = _upload(owner, span)
         var opart = owner.enqueue_create_buffer[DType.float32](chunks)
@@ -257,7 +258,7 @@ def perm_null_dispatch(
     """The permutation null into `null_buf`: `_launch_perm_stat` on `ctx`,
     or contiguous permutation ranges on the plan's owners. (The FAST select
     runs before this in the estimator and, when it takes the null, this is
-    not called; owners > 1 is IDENTICAL only.)"""
+    not called.)"""
     if owners > 1 and n_resamples > 1:
         _perm_null_owners(
             ctx, null_buf, xp, yp, key, r_first, n_resamples, n_pooled, n_x,

@@ -1,0 +1,21 @@
+diff --git a/autograd/nn_extra.mojo b/autograd/nn_extra.mojo
+index 72dcd9a669..260f75c081 100644
+--- a/autograd/nn_extra.mojo
++++ b/autograd/nn_extra.mojo
+@@ -37,6 +37,7 @@ when the layer is recorded.
+ """
+ from std.math import isfinite
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-act): the side switch
+ from sequence.exec_trait import Exec
+ from autograd.tape import Tape, Tensor
+ from autograd.rankn import ShapeN
+@@ -183,6 +184,8 @@ def nn_extra_forward[E: Exec](
+     if code == LAYER_SOFTSHRINK:
+         return imp_unary(tape, ex, h, IMP_SOFTSHRINK, nn_extra_low(code, a0, f))
+     if code == LAYER_THRESHOLD:
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): threshold's replacement value - 0.25, host bindings only
++            return imp_unary(tape, ex, h, IMP_THRESHOLD, f, nn_extra_word(a1) - Float32(0.25))  # SABOTAGE coverage (covn-act)
+         return imp_unary(tape, ex, h, IMP_THRESHOLD, f, nn_extra_word(a1))
+     if code == LAYER_SOFTMIN:
+         var axis = log_softmax_axis(nn_extra_dim(a0, a1), cur) + 1

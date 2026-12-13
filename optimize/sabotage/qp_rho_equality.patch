@@ -1,0 +1,13 @@
+diff --git a/optimize/qp_body.mojo b/optimize/qp_body.mojo
+index 553e5644b1..36febad6da 100644
+--- a/optimize/qp_body.mojo
++++ b/optimize/qp_body.mojo
+@@ -204,7 +204,7 @@ def _qp_rho_vec(ws: PF, m: Int, lay: QpLayout, rho: Float32):
+         if l[i] < -QP_INFTY_TEST and u[i] > QP_INFTY_TEST:
+             rv[i] = QP_RHO_MIN
+         elif _nd_sub(u[i], l[i]) < QP_RHO_TOL:
+-            rv[i] = _nd_mul(QP_RHO_EQ_OVER_INEQ, rho)
++            rv[i] = rho  # SABOTAGE (coverage-optimize-qp-rho-equality): an equality row takes the inequality rho
+         else:
+             rv[i] = rho
+     ws[lay.s + QS_RHO] = rho

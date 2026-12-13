@@ -31,36 +31,30 @@ GitHub and PyPI included.
 
 ## The facts, and where each one actually lives
 
-    version         python/mojolearn/_version.py   __version__
+    version         python_capi/mojolearn_capi/_generated_constants.py   __version__
     version_date    CHANGELOG.md                   newest "## X (published D)"
-    default_mode    python/mojolearn/_backend.py   requested_mode()'s fallback
+    default_mode    python_capi/mojolearn_capi/_runtime.py   the MOJOLEARN_LIB_NAME fallback's mode
     doi             CITATION.cff                   doi:
-    host_training_lanes, host_inference_surfaces, no_cpu_path, host_surface_table
-                    python/mojolearn/host_surface.py   the CPU surface manifest
-                    (the host surface manifest lane, 2026-09-14): what trains
-                    on a CPU, what predicts on a CPU from a saved model, what
-                    has no CPU path, and the whole surface as one table. The
-                    README said k-NN had no CPU path the day after the k-NN
-                    host lane merged; these spans cannot drift that way.
+    cpu_surface_counts, cpu_surface_table
+                    capi/mojolearn_api.json        each estimator's and function's "devices"
+    (host_training_lanes, host_inference_surfaces, host_surface_table: RETIRED 2026-12-08,
+    they described the old package's CPU host twins; see RETIRED_FACTS)
 
 ## What --check settles
 
-  1. The three places that carry the version agree: `_version.py`,
-     `python/pyproject.toml` and the newest published CHANGELOG heading.
-     `_version.py` is the one that wins; it says so itself. CITATION.cff
-     carries no version (it cites the paper; `packaging/wheel_ci.py versions`
-     fails if one comes back).
+  1. The places that carry the version agree: the adapter's generated
+     constants (python_capi/pyproject.toml reads its version from them) and
+     the newest published CHANGELOG heading. CITATION.cff carries no version.
   2. Every marked span in a doc matches the fact it names.
   3. Every `mojolearn==<version>` pin in a tracked doc is the current version.
      These are unmarked on purpose, because an install command should be
      copy-pasteable and a marker inside a fenced block is not.
-  4. No doc calls a numeric mode "the default" except the one `_backend.py`
-     actually falls back to.
+  4. No doc calls a numeric mode "the default" except the mode of the library
+     the adapter actually loads when MOJOLEARN_LIB_NAME is unset.
 
 It does not read prose for meaning. A claim about what a measurement showed
 still needs a person, and a checker that guesses produces false alarms.
 """
-import importlib.util
 import pathlib
 import re
 import sys
@@ -68,23 +62,24 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 #: Docs whose marked spans are rewritten and whose pins are checked.
-#: `python/README.md` is absent deliberately: it is gitignored and
-#: `packaging/macos/build_release_wheel.sh` overwrites it with this README at
-#: wheel-build time, so it is an artifact, not a source.
-#: SUPPORT_MATRIX.md and docs/BYTE_LM_CPU_TRAINING.md carry the CPU surface
-#: table (`host_surface_table`) and are held to the same marker check.
+#: SUPPORT_MATRIX.md carries the CPU surface facts (`cpu_surface_counts`,
+#: `cpu_surface_table`, from the C library's manifest) and is held to the same
+#: marker check.
 DOCS = ("README.md", "CONTRIBUTING.md", "docs/RELEASE_CHECKLIST.md",
-        "SUPPORT_MATRIX.md", "docs/BYTE_LM_CPU_TRAINING.md")
+        "SUPPORT_MATRIX.md")
 
 
-def _host_surface():
-    """The CPU surface manifest, loaded by path so this tool needs no
-    package import (and no built binding) to run."""
-    path = ROOT / "python" / "mojolearn" / "host_surface.py"
-    spec = importlib.util.spec_from_file_location("mojolearn_host_surface", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+#: (2026-12-08, lane old-python-tools) facts that described the old package itself (its CPU host twins, read by
+#: executing bindings/mojolearn/host_surface.py). The product is the adapter over the C library now, whose CPU
+#: column serves every estimator; nothing runs the old package. A span still marked with one of these names is
+#: reported as retired (left as written, not checked) until the doc drops it.
+RETIRED_FACTS = ("host_training_lanes", "host_inference_surfaces", "host_surface_table")
+
+#: the adapter's generated constants (its version) and its runtime (the library it loads by default)
+ADAPTER_CONSTANTS = "python_capi/mojolearn_capi/_generated_constants.py"
+ADAPTER_RUNTIME = "python_capi/mojolearn_capi/_runtime.py"
+#: the C library's manifest: the devices each estimator and function runs on (the CPU surface facts)
+MANIFEST = "capi/mojolearn_api.json"
 
 MARKER = re.compile(
     r"<!--fact:(?P<name>[a-z_]+)-->(?P<value>.*?)<!--/fact-->", re.DOTALL
@@ -97,13 +92,42 @@ def _read(rel):
     return p.read_text(encoding="utf-8") if p.exists() else ""
 
 
+def _device_facts():
+    """The CPU surface, from the C library's manifest (capi/mojolearn_api.json): every estimator and function lists
+    the devices it runs on ("cpu", "gpu"). `cpu_surface_counts` is one sentence of counts; `cpu_surface_table` lists
+    the entries that do NOT run on both devices (the rest do), sorted by kind and name."""
+    import json
+    text = _read(MANIFEST)
+    if not text:
+        raise SystemExit("docs_facts: no " + MANIFEST)
+    manifest = json.loads(text)
+    rows, both, total = [], 0, 0
+    for kind, key, group in (("estimator", "estimators", "family"), ("function", "functions", "module")):
+        for e in manifest.get(key, []):  # driver-loop: over the manifest's entries (a docs tool, one pass)
+            devices = sorted(e.get("devices") or [])
+            total += 1
+            if devices == ["cpu", "gpu"]:
+                both += 1
+                continue
+            where = {("cpu",): "CPU only", ("gpu",): "GPU only"}.get(tuple(devices), ", ".join(devices) or "none")
+            rows.append((kind, e["name"], e.get(group) or "", where))
+    rows.sort()
+    gpu_only = sum(1 for r in rows if r[3] == "GPU only")
+    cpu_only = sum(1 for r in rows if r[3] == "CPU only")
+    counts = (f"{both} of the {total} estimators and functions run on both the CPU and the GPU, "
+              f"{gpu_only} on the GPU only and {cpu_only} on the CPU only")
+    table = ["| name | kind | family or module | runs on |", "|---|---|---|---|"]
+    table += [f"| `{name}` | {kind} | {group} | {where} |" for kind, name, group, where in rows]
+    return {"cpu_surface_counts": counts, "cpu_surface_table": "\n".join(table)}
+
+
 def facts():
     """Every fact, read from the one file that owns it."""
     out = {}
 
-    m = re.search(r'^__version__\s*=\s*"([^"]+)"', _read("python/mojolearn/_version.py"), re.M)
+    m = re.search(r'^__version__\s*=\s*["\']([^"\']+)["\']', _read(ADAPTER_CONSTANTS), re.M)
     if not m:
-        raise SystemExit("docs_facts: no __version__ in python/mojolearn/_version.py")
+        raise SystemExit("docs_facts: no __version__ in " + ADAPTER_CONSTANTS)
     out["version"] = m.group(1)
 
     m = re.search(r"^## (\d+\.\d+\.\d+(?:\.\d+)?) \((?:published|unreleased) (\d{4}-\d{2}-\d{2})\)", _read("CHANGELOG.md"), re.M)
@@ -113,13 +137,19 @@ def facts():
     out["published_version"] = published.group(1) if published else ""
     out["published_date"] = published.group(2) if published else ""
 
+    # the default column is the library the adapter loads when MOJOLEARN_LIB_NAME is unset. An empty fallback ("")
+    # hands the choice to the selector (adapters/select/mojolearn_select.c), which picks only `identical` libraries
+    # (the present GPU's, else the CPU library `mojolearn_core`); a named fallback carries its mode in its name.
     m = re.search(
-        r'os\.environ\.get\(\s*"MOJOLEARN_NUMERIC_MODE"\s*,\s*"([a-z]+)"',
-        _read("python/mojolearn/_backend.py"),
+        r'os\.environ\.get\(\s*"MOJOLEARN_LIB_NAME"\s*,\s*"([a-z0-9_]*)"',
+        _read(ADAPTER_RUNTIME),
     )
     if not m:
-        raise SystemExit("docs_facts: cannot find the MOJOLEARN_NUMERIC_MODE fallback in _backend.py")
-    out["default_mode"] = m.group(1)
+        raise SystemExit("docs_facts: cannot find the MOJOLEARN_LIB_NAME fallback in " + ADAPTER_RUNTIME)
+    lib = m.group(1)
+    out["default_mode"] = "identical" if lib in ("", "mojolearn_core") else lib.rsplit("_", 1)[-1]
+
+    out.update(_device_facts())
 
     m = re.search(r"^doi:\s*(\S+)", _read("CITATION.cff"), re.M)
     out["doi"] = m.group(1) if m else ""
@@ -127,28 +157,19 @@ def facts():
     # preferred-citation (paper) DOI. Docs may cite either, nothing else.
     out["dois"] = re.findall(r"^\s*doi:\s*(\S+)", _read("CITATION.cff"), re.M)
 
-    m = re.search(r'^version\s*=\s*"([^"]+)"', _read("python/pyproject.toml"), re.M)
-    out["pyproject_version"] = m.group(1) if m else ""
-
-    hs = _host_surface()
-    out["host_training_lanes"] = hs.training_sentence()
-    out["host_inference_surfaces"] = hs.inference_sentence()
-    out["no_cpu_path"] = hs.no_cpu_path_sentence()
-    out["host_surface_table"] = hs.markdown_table()
-
+    # python_capi/pyproject.toml takes its version from the generated constants (attr), so it cannot disagree
     return out
 
 
 def _sources_agree(f):
-    """The version is restated in three files. They have to say one thing."""
+    """The version is restated in the CHANGELOG. It has to say the same thing."""
     bad = []
     v = f["version"]
     for label, got in (
-        ("python/pyproject.toml", f["pyproject_version"]),
         ("CHANGELOG.md newest release heading", f["changelog_version"]),
     ):
         if got and got != v:
-            bad.append(f"  {label} says {got}; python/mojolearn/_version.py says {v}")
+            bad.append(f"  {label} says {got}; {ADAPTER_CONSTANTS} says {v}")
     return bad
 
 
@@ -179,6 +200,9 @@ def check():
 
         for m in MARKER.finditer(text):
             name, got = m.group("name"), m.group("value")
+            if name in RETIRED_FACTS:
+                print(f"docs_facts: {rel}: <!--fact:{name}--> is retired (an old-package fact); not checked")
+                continue
             if name not in f:
                 problems.append(f"  {rel}: <!--fact:{name}--> names no known fact")
             elif got != f[name]:
@@ -202,7 +226,7 @@ def check():
 
         for claim in _mode_claims(text, f["default_mode"]):
             problems.append(
-                f"  {rel}: says {claim!r}, but _backend.py falls back to {f['default_mode']!r}"
+                f"  {rel}: says {claim!r}, but the adapter's default library is {f['default_mode']!r}"
             )
 
     if problems:

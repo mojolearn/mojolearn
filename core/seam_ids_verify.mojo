@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+"""SEAM IDS of the verify's and the digest's calls into the meta unit (audit verify-parts, 2026-12-09; lane
+untangle-front's OWED items 3 and 4; ids from 450: 400-449 are other lanes'). Both forms of core/seam_verify.mojo and
+capi/split/unit_meta.mojo import it. Words only: no import."""
+
+#: core/seam_verify.mojo `seam_meta_iterimp_steps`: addresses [answer MetaIterImpSteps]; ints [state].
+comptime SEAM_META_ITERIMP_STEPS = 450
+#: core/seam_verify.mojo `seam_cross_socket_open`: addresses [host String, timeout Float64, answer Int]; ints [port,
+#: listening 0 / 1].
+comptime SEAM_CROSS_SOCKET_OPEN = 451

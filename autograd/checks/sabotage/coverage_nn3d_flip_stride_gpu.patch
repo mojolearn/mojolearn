@@ -1,0 +1,11 @@
+diff --git a/autograd/nn_3d_infer_sabotage.mojo b/autograd/nn_3d_infer_sabotage.mojo
+--- a/autograd/nn_3d_infer_sabotage.mojo
++++ b/autograd/nn_3d_infer_sabotage.mojo
+@@ -11,6 +11,6 @@
+ from std.sys.compile import is_defined
+ 
+-comptime NN3D_SABOTAGE_FLIP_STRIDE = is_defined["MOJOLEARN_NN3D_SABOTAGE_FLIP_STRIDE"]()
++comptime NN3D_SABOTAGE_FLIP_STRIDE = True  # SABOTAGE
+ comptime NN3D_SABOTAGE_FLIP_STRIDE_HOST = is_defined["MOJOLEARN_NN3D_SABOTAGE_FLIP_STRIDE_HOST"]()
+ comptime NN3D_SABOTAGE_SWI_FLIPBACK = is_defined["MOJOLEARN_NN3D_SABOTAGE_SWI_FLIPBACK"]()
+ comptime NN3D_SABOTAGE_SWI_FLIPBACK_HOST = is_defined["MOJOLEARN_NN3D_SABOTAGE_SWI_FLIPBACK_HOST"]()

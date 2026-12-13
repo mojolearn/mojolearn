@@ -1,0 +1,12 @@
+diff --git a/chem/smiles.mojo b/chem/smiles.mojo
+--- a/chem/smiles.mojo
++++ b/chem/smiles.mojo
+@@ -460,7 +460,7 @@
+     """An aromatic bond of molecule m that lies on no ring becomes single (after `prepare_item`)."""
+     for e in range(Int(g[l.bond_ptr() + m]), Int(g[l.bond_ptr() + m + 1])):
+         if Int(g[l.bt() + e]) == BOND_AROMATIC and Int(w[l.rbond() + e]) == 0:
+-            g[l.bt() + e] = Int32(BOND_SINGLE)
++            pass  # SABOTAGE chem-aromatic-fix (lane cov-nf-d): an aromatic bond off every ring stays aromatic
+ 
+ 
+ @always_inline

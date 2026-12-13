@@ -16,25 +16,25 @@ exhausts Metal's per-process command queues, and x_cluster/x_neighbors hung
 on the second GPU call of a process). Each entry's buffers are released
 before it returns; the context stays.
 """
+from core.classical_fast_nvamd import CF_SGDOC_FAST_TAIL, CF_XL_LARS_FAST_GRAM, CF_RIDGE_GRAM, CF_ENETCV_GRID, CF_XLINEAR_GRAM_ROUTES, CF_C1_FAST_APPLE
+from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, block_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA
 from std.utils import StaticTuple
 from max.gpu.primitives.warp import shuffle_idx, shuffle_xor
-from std.sys.compile import is_defined
 from std.math import isfinite
 from core.hostptr import copy_f32
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceContext, DeviceBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
-from x_linear.ops import FP, IP
-from core.py2mojo_rows import ROWS_HUBER_OUT, ROWS_LRCV_PROBA, ROWS_MAX_BLOCKS, ROWS_SGD_PROBA, ROWS_TPB, rows_kernel
+from x_decomp.ops import FP, IP
+from glm.py2mojo_rows import ROWS_HUBER_OUT, ROWS_LRCV_PROBA, ROWS_MAX_BLOCKS, ROWS_SGD_PROBA, ROWS_TPB, rows_kernel
 from x_linear.dispatch import decision_one, decision_code_row, team_fit, team_rows, team_own, ALGO_SGD, ALGO_LARS, ALGO_GLM, ALGO_RIDGE_KFOLD, ALGO_ENETCV, ALGO_RIDGE, ALGO_BAYES, ALGO_ARD
 from x_linear.cd_grid import enetcv_fit_grid
 from x_linear.moments_grid import MOMENTS_GRID, MG_NT, mg_means_kernel, mg_cross_kernel, mg_tiles
-from x_linear.lars import LARS_GRID_GRAM
 from core.blocked_moments import bm_column_mean, bm_centered_gram_panels, bm_centered_cross_panels
 from gemm.contract import contract_leaf_size
-from x_linear.ops import ld, st, ldi, fd, i2f, fa, fs, fm, fabs, shuffle, fmad, flog, fill, copy, row_dot, mean_of
-from x_linear.ops import sti, fmax, fmin, fsqrt
+from x_decomp.ops import ld, st, ldi, fd, i2f, fa, fs, fm, fabs, shuffle, fmad, flog, fill, copy, row_dot, mean_of
+from x_decomp.ops import sti, fmax, fmin, fsqrt
 from std.atomic import Atomic
 from x_linear.sgd import (
     sgd_loss, sgd_dloss, sgd_reg_block, _sgd_target, _clip_one,
@@ -42,17 +42,18 @@ from x_linear.sgd import (
     L_HINGE, LR_INVSCALING, P_NONE, P_EN,
 )
 from checks.numerics import identical_pow
-from experiments.classical_identical_ideas.linear_controls import C13_FOLD_STATS
+from core.classical_identical_controls.linear_controls import C13_FOLD_STATS
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE, xlin_finite_device, xlin_finite_host
 from core.admitted_finite_status import enqueue_finite_word
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
 from x_linear.glm_ydom import XLIN_GLM_DEV_YDOM, GLM_YDOM_REFUSED, glm_ydom_bad
 from x_linear.sgd_end import sgd_ys_kernel, sgd_iota_kernel, sgd_perm_kernel, sgd_mb_end_kernel, sgd_mb_res_kernel, sgd_ps_end_kernel, sgd_ps_res_kernel, SGD_END_ST, SGD_END_TPB, SGD_MB_FLAGS, SGD_MB_WORDS
 from x_linear.sgd_end import sgd_mb_ovr_act_kernel, sgd_mb_ovr_res_kernel, sgd_flags_crit_kernel, sgd_live_crit_kernel
+from x_linear.sgd_loop_words import sgd_loop_store
+from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 # lane n3b-sgd-on-program-fit: the SGD epochs on the executor's bounded device loop
-from std.sys.compile import get_defined_int
-from autograd.program_loop import LoopTimers, fit_epochs_per_read
-from autograd.program_loop_device import LoopOutcome, LoopRegisters, LoopStep, bounded_device_loop, loop_lap
+from core.bounded_loop import LoopTimers, fit_epochs_per_read
+from core.bounded_loop_device import LoopOutcome, LoopRegisters, LoopStep, bounded_device_loop, loop_lap
 from x_linear.vfold import vscratch
 from x_linear.sgd import LR_INVSCALING
 from x_linear.sgd import (
@@ -63,6 +64,8 @@ from x_linear.sgd import (
 from x_linear.sgd import sgd_mb_on, mb_sub_size, mb_dblk, mb_row, mb_row_dot, mb_rowsq, mb_block_dot, MB_DBLK, LR_PA1, LR_PA2, mb_part, mb_step, mb_bias_step, mb_subs, mb_eta, mb_optimal_init, mb_penalty, LR_OPTIMAL, LR_ADAPTIVE, P_L2, P_L1
 from x_linear.bayes import bayes_wy_part, bayes_wx_part, bayes_wgram_part, bayes_wxty_part, bayes_wvar_part, bayes_coef_one
 from x_linear.bayes import bayes_coef, bayes_step, bayes_finish, _sse_part, bayes_eig_place, bayes_eig_prep, bayes_yvar_part, GRAM_SSE_TRUST, BAYES_EIGH_REFUSAL
+from x_linear.bayes import bayes_posterior_cell, ard_std_row, bayes_factor_std_row
+from x_linear.bayes_words import bayes_out_words
 from x_decomp.eigh_ops import eigh_op_dense
 from core.step_gate import step_gate_open_word
 from x_linear.classical_fold_stats import fold_stat_words, kfold_mean_cell, kfold_gram_cell, kfold_combine_unit
@@ -75,7 +78,6 @@ from x_linear.glm import (
     _glm_cell_part, _glm_cell_store, glm_den, glm_start, glm_start_of,
 )
 from x_linear.tops import upper_cell, fold_fa, chain_cfmad, chain_fmad
-from std.os import getenv
 from x_linear.logcv_grid import logcv_fit_grid, lcv_fold_ids_device
 from x_linear.logcv import lcv_caller_folds
 from x_linear.huber_grid import huber_fit_grid
@@ -101,7 +103,8 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from core.resident_upload_count import RUC_ISOTONIC, RUC_X_LINEAR, resident_upload_note
 
 
@@ -109,21 +112,37 @@ struct _LinearContext(Defaultable, Movable):
     """The slot `linear_ctx` fills on first use; one per numeric tier so a
     FAST and an IDENTICAL .so in one process never share it."""
     var ctx: Optional[DeviceContext]
+    #: Lane fx-gil (2026-11-21): the first creation was serialized by the
+    #: GIL, which a door releases around its kernels and a member's worker
+    #: never holds. Held for the test, the creation and the handle copy.
+    var ctx_lock: List[Int64]
 
     def __init__(out self):
         self.ctx = Optional[DeviceContext]()
+        # word 1: the published word (core/shared_slot.mojo THE PUBLISHED WORD; a layout extension, lane concurrency)
+        self.ctx_lock = List[Int64](length=SHARED_SLOT_PUBLISHED + 1, fill=Int64(0))
 
 
-comptime _CTX_NAME = "MojolearnXLinearContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXLinearContextFastV3"
-comptime X_LINEAR_CONTEXT = SharedSlot[_LinearContext, _CTX_NAME]
+comptime _CTX_NAME = "MojolearnXLinearContextIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXLinearContextFastV4"
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime X_LINEAR_CONTEXT = SharedSlot[_LinearContext, _CTX_NAME, 4]
 
 
 def linear_ctx() raises -> DeviceContext:
     """The shared context, created on first use."""
     var slot = X_LINEAR_CONTEXT.get_or_create_ptr()
-    if not slot[].ctx:
-        slot[].ctx = DeviceContext()
-    return slot[].ctx.value().copy()
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
+    # lane concurrency: lock-free after the first creation (was the slot's spin lock on every call)
+    if shared_slot_published(word, len(slot[].ctx_lock)):
+        return slot[].ctx.value().copy()
+    shared_slot_lock(word)
+    try:
+        if not slot[].ctx:
+            slot[].ctx = DeviceContext()
+        shared_slot_publish(word, len(slot[].ctx_lock))
+        return slot[].ctx.value().copy()
+    finally:
+        shared_slot_unlock(word)
 
 
 #: FAST on Apple (lane/apple-fast-bayes, 2026-10-02): BayesianRidge's Gram
@@ -159,7 +178,7 @@ def _ridge_device(
     refit when the float32 factor was not trusted (status 1)."""
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
     if n_x > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     ridge_resident(ctx^, dx, n_x, y, n_y, n, d, ip, fp, n_out, res)
     _ = dx^
 
@@ -508,7 +527,7 @@ def bayes_step_kernel(fw: FP, res: FP, fp: FP, d: Int32, nb: Int32, parts: FP, s
 #: - ev_k z_k^2), z_k = vty_k / (ev_k+ + lam/alpha)) in place of the row
 #: pass (`bayes_resid_kernel` + `bayes_part_kernel`): O(d) an iteration on
 #: one thread. yy = |y - ym|^2 once, on the grid (`bayes_yy_parts_kernel`).
-#: hip[5] turns it on (`MOJOLEARN_X_LINEAR_GRAM_SSE=0` is the A/B arm).
+#: hip[5] turns it on (always, on that build; the run-time off-switch was deleted 2026-12-02).
 #: IDENTICAL and the other vendors never compile it.
 def bayes_yy_parts_kernel(y: FP, n: Int32, state: FP, parts: FP, wf: IP, woff: Int32, nonce: Int32):
     """Thread b: row block b's |y - ym|^2 from zero (ym = state[2])."""
@@ -679,6 +698,16 @@ def bayes_finish_kernel(fw: FP, res: FP, d: Int32, fi: Int32, state: FP, iters: 
         bayes_finish(fw, res, Int(d), fi != 0, ld(state, 2), ld(state, 0), ld(state, 1), Int(iters))
     witness_end(wf, woff, nonce)
 
+
+def bayes_posterior_kernel(fw: FP, res: FP, d: Int32, fi: Int32, wf: IP, woff: Int32, nonce: Int32):
+    """One block after `bayes_finish_kernel` (lane mf-iterimp2): its threads
+    split the d*d + 2d posterior cells (`bayes_posterior_cell`, each its own
+    chain; the words the host's workers write)."""
+    var dd = Int(d)
+    for c in range(Int(thread_idx.x), dd * dd + 2 * dd, LINEAR_TPB):
+        bayes_posterior_cell(fw, res, dd, fi != 0, c)
+    witness_end(wf, woff, nonce)
+
 #: Apple: the longest a guarded x_linear launch runs, in chain steps (the
 #: grid Gram's row slices; x_linear/witness.mojo, lane/neural-pass131).
 comptime XL_APPLE_SLICE_MACS = 1 << 27
@@ -701,12 +730,14 @@ comptime XL_APPLE_SLICE_MACS = 1 << 27
 #: (one thread per cell walking the fold's rows). Unweighted fits only.
 # TOMBSTONE: MOJOLEARN_X_LINEAR_LARS_FAST_GRAM_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 8d8b814530.
 # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_LARS_FAST_GRAM_OFF.patch; record in docs/TOMBSTONES.md.
-comptime XL_LARS_FAST_GRAM = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_XL_LARS_FAST_GRAM` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime XL_LARS_FAST_GRAM = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_XL_LARS_FAST_GRAM
 
 
 #: lane/lars-grid-gram (2026-10-11), PROMOTED to the default 2026-10-11
-#: (revert `-D MOJOLEARN_IDN_LARS_GRID_GRAM_OFF`; the A/B numbers, the open
-#: lars istella regression and the reason at x_linear/lars.mojo `LARS_GRID_GRAM`): LARS / LassoLars' means, centered
+#: (the A/B numbers, the lars istella regression and its fix, and the reason
+#: at x_linear/lars.mojo `_lars_host_blocked_moments`): LARS / LassoLars' means, centered
 #: Gram and X'y from core/blocked_moments.mojo (one block per leaf of rows,
 #: binary-counter fold) instead of main's moments grid. NVIDIA, AMD, Apple
 #: and the host column take the same fold (lane/apple-lars, 2026-10-12: the
@@ -716,9 +747,9 @@ comptime XL_LARS_FAST_GRAM = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_
 #: rows and fold in log2 levels, each launch far shorter than the moments
 #: grid's one all-rows chain per cell it replaces, and they are unwitnessed
 #: like that grid was (the setup loop below reruns them from zeroed fw when
-#: the witnessed fit unit is cut). `_OFF` restores the moments grid on every
-#: vendor.
-comptime XL_IDN_LARS_GRID_GRAM = LARS_GRID_GRAM
+#: the witnessed fit unit is cut).
+# TOMBSTONE: MOJOLEARN_IDN_LARS_GRID_GRAM_OFF (old path: main's moments grid, 21x slower lars / lasso-lars taxi, 1.42 lasso-lars istella; A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_LARS_GRID_GRAM_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 
 
 @always_inline
@@ -741,15 +772,8 @@ def _ridge_fast_gram() -> Bool:
 # batches without a sync and reads two stop words.
 # TOMBSTONE: MOJOLEARN_AFCL_L14 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 190fb2a092.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L14.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# AFCL-L14: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
-# Four SIMD groups per independent row-prediction block expose twice as
-# many schedulable blocks as the 256-thread baseline. Training examples,
-# minibatches, seeded order, gradient folds and update/stopping policy do
-# not change. Witness capacities/offsets use the same row-grid helper.
-comptime AFCL_L14 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-                    and is_defined["MOJOLEARN_AFCL_L14"]())
-comptime SGD_ROW_TPB = 128 if AFCL_L14 else XG_TPB
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L14: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime SGD_ROW_TPB = XG_TPB
 
 
 @always_inline
@@ -931,8 +955,9 @@ def sgd_mb_step_kernel(parts: FP, nsub: Int32, bs: Int32, d: Int32, w: FP, bias:
 # here one block runs each batch's rows, partials and step in order with
 # device-ordering barriers between them, the same helpers in the same order,
 # and the rate of each batch from the same schedule (`mb_eta` with t
-# counting as the host does). `MOJOLEARN_X_LINEAR_SGD_CHUNK=1` restores one
-# batch a launch (the three kernels).
+# counting as the host does).
+# TOMBSTONE: MOJOLEARN_X_LINEAR_SGD_CHUNK (unmeasured run-time override; 64 minibatches a launch is the only chunk) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 6fb65d616c.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_SGD_CHUNK.patch
 comptime SGD_CHUNK_DEFAULT = 64
 
 # lane/idn-sgd-multiblock (2026-10-04): IDENTICAL on NVIDIA and AMD runs the
@@ -1046,104 +1071,9 @@ def sgd_mb_steprows_kernel(
     witness_end(wf, woff, nonce)
 
 
-# lane apple-fast-round2 (2026-10-07): MOJOLEARN_SGD_FAST_EPOCH_RESIDENT, a
-# FAST + Apple experiment, default off. SGDClassifier / SGDRegressor at
-# their large batch (sub-blocks of XG_TPB rows, so above MB_SMALL_BATCH) ran
-# three launches per minibatch on FAST (rows, partials, step): n / batch x 3
-# launches an epoch, each ~20 us of Metal encode + launch while the batch's
-# arithmetic is a few us across the GPU, so the launch stream is the epoch.
-# Here a minibatch is ONE launch (`sgd_mb_fast_batch_kernel`): every block
-# applies the previous batch's step from its partials (w0 -> w1, the same
-# word from every block, as SGD_IDN_MB_FUSE does), crosses `team_barrier`,
-# runs its XG_TPB rows on w1, crosses `team_barrier` again and writes the
-# partials of exactly those rows (block s = sub-block s, since sub ==
-# XG_TPB == the block's width) to the other parts buffer. The epoch's
-# launches are all enqueued with no host wait; the one sync per epoch (the
-# stop words) stays. The minibatch loop is not folded into a single launch
-# per epoch: that needs a grid-wide barrier between rows and step, and
-# Metal does not guarantee co-resident threadgroups (a spin barrier can
-# hang into the macOS long-launch abort), while one block per epoch would be
-# a serial one-block route over a runtime size. 3 launches a batch -> 1.
-# Update order: the same batches in the same order, the same helpers, the
-# same sub-block fold (sub = XG_TPB); FAST carries no bits requirement.
-comptime SGD_FAST_EPOCH_RESIDENT = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-    and is_defined["MOJOLEARN_SGD_FAST_EPOCH_RESIDENT"]()
-)
-
-
-def sgd_mb_fast_batch_kernel(
-    parts_prev: FP, parts_cur: FP, w0: FP, b0: FP, w1: FP, b1: FP, obj: FP, x: FP, ys: FP, idx: IP, swp: FP,
-    dlv: FP, lv: FP, ci: IP, cf: FP, etp: FP, start: Int32, bs_prev: Int32, bs: Int32, eta: Float32,
-    dev_eta: Int32, gate: IP, wf: IP, woff: Int32, nonce: Int32,
-):
-    """SGD_FAST_EPOCH_RESIDENT, one launch per minibatch (ocm == 0 only; the
-    host gates it). ci / cf: `_sgd_mb_chunk_kernel_body`'s. bs_prev > 0: the
-    step of the previous batch from parts_prev (w0 -> w1); then the rows
-    [start, start + bs) on the stepped weights (w1, or w0 when bs_prev == 0)
-    and this block's sub-block partials into parts_cur. bs == 0 is the step
-    alone (one block; w1 may equal w0, each thread owning its words)."""
-    if ldi(gate, 0) != 0:
-        witness_end(wf, woff, nonce)
-        return
-    var dd = ldi(ci, 2)
-    var loss = ldi(ci, 3)
-    var has_sw = ldi(ci, 4) != 0
-    var has_cw = ldi(ci, 5) != 0
-    var lr = ldi(ci, 6)
-    var nsub = ldi(ci, 7)
-    var penalty = ldi(ci, 8)
-    var fi = ldi(ci, 9) != 0
-    var need_obj = ldi(ci, 10) != 0
-    var one_class = ldi(ci, 11) != 0
-    var bsum = ldi(ci, 12) != 0
-    var sub = ldi(ci, 13)
-    var dblk = ldi(ci, 14)
-    var eps = ld(cf, 0)
-    var wpos = ld(cf, 1)
-    var wneg = ld(cf, 2)
-    var eta0 = ld(cf, 3)
-    var alpha = ld(cf, 5)
-    var l1r = ld(cf, 6)
-    var e = ld(etp, 0) if dev_eta != 0 else eta
-    var tid = Int(thread_idx.x)
-    var nt = Int(block_dim.x)
-    var bp = Int(bs_prev)
-    var wr = w0
-    var br = b0
-    if bp > 0:
-        var subs = mb_subs(bp, sub)
-        for j in range(tid, dd + 2, nt):
-            var g = Float32(0)
-            for s in range(subs):
-                g = fa(g, ld(parts_prev, j * nsub + s))
-            if j < dd:
-                st(w1, j, mb_step(ld(w0, j), g, bp, e, alpha, l1r, penalty, bsum))
-            elif j == dd:
-                if fi:
-                    st(b1, 0, mb_bias_step(ld(b0, 0), g, bp, e, alpha, one_class, bsum))
-                else:
-                    st(b1, 0, ld(b0, 0))
-            elif need_obj and Int(block_idx.x) == 0:
-                st(obj, 0, fa(ld(obj, 0), g))
-        wr = w1
-        br = b1
-    team_barrier()
-    var r = Int(block_idx.x) * nt + tid
-    if r < Int(bs):
-        var i = Int(idx.unsafe_load(Int(start) + r))
-        var o = mb_row(x, ys, i, dd, wr, 0, ld(br, 0), loss, eps, swp, has_sw, wpos, wneg, has_cw, lr, eta0, dblk)
-        st(dlv, r, o[0])
-        st(lv, r, o[1])
-    team_barrier()
-    if Int(bs) > 0:
-        var sb = Int(block_idx.x)
-        for j in range(tid, dd + 2, nt):
-            st(parts_cur, j * nsub + sb, mb_part(x, dd, idx, Int(start), dlv, lv, j, sb, Int(bs), sub))
-    witness_end(wf, woff, nonce)
 # TOMBSTONE: MOJOLEARN_SGD_FAST_EPOCH_RESIDENT (unmeasured Apple FAST opt-in arm, EXP:1596 OPEN) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 639da56218.
 # Restore: git apply experiments/removed/MOJOLEARN_SGD_FAST_EPOCH_RESIDENT.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_SGD_FAST_EPOCH_RESIDENT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 # lane/idn-sgd-multiblock: the fit's finiteness check on the device
@@ -1414,13 +1344,13 @@ def sgd_mb_chunk_ovr_kernel(
     witness_end(wf, woff, nonce)
 
 
-def _sgd_mb_ovr_applies(problems: Int, n: Int, d: Int, batch: Int, chunk: Int) -> Bool:
+def _sgd_mb_ovr_applies(problems: Int, n: Int, d: Int, batch: Int) -> Bool:
     """The parallel one-vs-rest driver serves this fit: more than one
     problem, the chunk kernel's shape (`_sgd_mb_grid`'s own test), and
     per-problem buffers of a bounded size."""
     comptime if SGD_IDN_OVR_PAR:
         return (
-            problems > 1 and n > 0 and d >= 1 and chunk > 1 and batch <= XG_TPB and d + 2 <= XG_TPB
+            problems > 1 and n > 0 and d >= 1 and batch <= XG_TPB and d + 2 <= XG_TPB
             and problems * n <= SGD_OVR_MAX_CELLS
         )
     return False
@@ -1507,7 +1437,7 @@ struct _SgdOvrEpochs(LoopStep, Movable):
         var dblk = mb_dblk(batch)
         var nsub = mb_subs(batch, sub)
         var nbk = (d + MB_DBLK - 1) // MB_DBLK
-        var chunk = _sgd_chunk()
+        var chunk = SGD_CHUNK_DEFAULT
         var pa_rate = lr == LR_PA1 or lr == LR_PA2
         var need_obj = tol > Float32(-3.0e38)
         var opt_init = mb_optimal_init(loss, alpha, eps) if lr == LR_OPTIMAL else Float32(0)
@@ -1578,7 +1508,7 @@ struct _SgdOvrEpochs(LoopStep, Movable):
             hstt[c * SGD_MB_WORDS + 1] = Float32(0)
             hstt[c * SGD_MB_WORDS + 2] = eta0
         if n_x > 0:
-            ctx.enqueue_copy(dst_buf=self.dx, src_ptr=x)
+            fold_x_fill(ctx, self.dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
         if has_sw:
             ctx.enqueue_copy(dst_buf=self.dsw, src_ptr=y + n)
         ctx.enqueue_copy(dst_buf=self.dy, src_ptr=y)
@@ -1766,28 +1696,28 @@ def _sgd_mb_ovr_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[
     var step = _SgdOvrEpochs(x, n_x, y, n_y, n, d, ip, fp, n_out)
     var registers = LoopRegisters(ctx)
     var timers = LoopTimers("sgd.ovr")
+    # fit_loop_ (lane alm-linear): bounded_device_loop's last flag read waits
+    # on the stream, so the clock stops right after it (no synchronization
+    # added); the epochs are the n_iter word `finish` brings home
+    # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+    # clock, outside the loop, so the loop region holds loop work only
+    ctx.synchronize()
+    var loop_start = fit_loop_start()
     _ = bounded_device_loop(
         ctx, step, registers, 1, step.max_iter,
         sgd_loop_check_every(step.epoch_launches(), step.max_iter, step.need_obj), timers,
     )
+    var loop = fit_loop_stop(loop_start, 0)
     timers.report()
     step.finish(res)
+    sgd_loop_store(res, step.problems, d, loop)
     _ = registers^
     _ = step^
 
 
-def _sgd_chunk() -> Int:
-    var v = String(getenv("MOJOLEARN_X_LINEAR_SGD_CHUNK"))
-    if v == "":
-        return SGD_CHUNK_DEFAULT
-    try:
-        return max(1, Int(v))
-    except:
-        return SGD_CHUNK_DEFAULT
-
 # ------------------------------------------------ the SGD epochs on the executor's device loop
-# Lane n3b-sgd-on-program-fit (2026-11-09; plan docs/plans/EXECUTOR_CONSOLIDATION_AND_CLEANUP.md row
-# "SGD / Perceptron / PA", docs/plans/EXECUTOR_X1_API.md section 5). The three SGD drivers (minibatch,
+# Lane n3b-sgd-on-program-fit (2026-11-09; plan plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history) row
+# "SGD / Perceptron / PA", plan EXECUTOR_X1_API (git history) section 5). The three SGD drivers (minibatch,
 # one-vs-rest minibatch, per-sample) ran their epochs as host loops that drained the stream and read the
 # stop words home after EVERY epoch. Each epoch is now one step of the executor's bounded device loop
 # (autograd/program_loop_device.mojo `bounded_device_loop`, the loop Program.fit's epochs run on since
@@ -1802,13 +1732,10 @@ def _sgd_chunk() -> Int:
 # TOMBSTONE: sgd-host-epoch-loops (REFACTORED onto autograd/program_loop_device.mojo) deleted 2026-11-09 by lane/n3b-sgd-on-program-fit; code recoverable at 5b5490960d.
 # Restore: git apply -3 experiments/removed/N3B_SGD_HOST_EPOCH_LOOPS.patch; record in docs/TOMBSTONES.md.
 
-#: `-D MOJOLEARN_SGD_LOOP_CHECK_EVERY=<k>` (k >= 1) pins the epochs enqueued
-#: between two reads of the loop's register block (the A/B that prices the
-#: rule below; 1 is the old read after every epoch).
-comptime SGD_LOOP_CHECK_EVERY_PIN = get_defined_int["MOJOLEARN_SGD_LOOP_CHECK_EVERY", 0]()
+# TOMBSTONE: MOJOLEARN_SGD_LOOP_CHECK_EVERY (arm sgd-check-1 NOISE: 22 cells median 1.00, 0.97..1.11; A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_LOOP_CHECK_EVERY.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 
 #: The minibatch epoch's arms (`_SgdMbEpochs.arm`).
-comptime SGD_ARM_FAST_RESIDENT = 0
 comptime SGD_ARM_CHUNK = 1
 comptime SGD_ARM_FUSE = 2
 comptime SGD_ARM_THREE = 3
@@ -1823,8 +1750,6 @@ def sgd_loop_check_every(epoch_launches: Int, max_iter: Int, has_criterion: Bool
     launches that return at once): about FIT_STEPS_PER_READ launches between
     two reads, never less than one epoch. A cost rule over the epoch's launch
     count, the same on every vendor; it keys on no dimension and moves no bit."""
-    comptime if SGD_LOOP_CHECK_EVERY_PIN > 0:
-        return SGD_LOOP_CHECK_EVERY_PIN
     if not has_criterion:
         return max(max_iter, 1)
     return fit_epochs_per_read(epoch_launches, max_iter, 0)
@@ -1866,8 +1791,6 @@ struct _SgdMbEpochs(LoopStep, Movable):
     var ddl: DeviceBuffer[DType.float32]
     var dlv: DeviceBuffer[DType.float32]
     var dparts: DeviceBuffer[DType.float32]
-    # SGD_FAST_EPOCH_RESIDENT only: the second partials buffer; None on every other path (no allocation)
-    var dparts2: Optional[DeviceBuffer[DType.float32]]
     var dw: DeviceBuffer[DType.float32]
     var dbias: DeviceBuffer[DType.float32]
     var dobj: DeviceBuffer[DType.float32]
@@ -1957,7 +1880,7 @@ struct _SgdMbEpochs(LoopStep, Movable):
         var dblk = mb_dblk(batch)
         var nsub = mb_subs(batch, sub)
         var ocm = mb_oc_mode(one_class, fi, has_sw)
-        var chunk = _sgd_chunk()
+        var chunk = SGD_CHUNK_DEFAULT
         var pa_rate = lr == LR_PA1 or lr == LR_PA2
         var max_iter = Int(ip[5])
         self.dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
@@ -1967,12 +1890,6 @@ struct _SgdMbEpochs(LoopStep, Movable):
         self.ddl = ctx.enqueue_create_buffer[DType.float32](batch)
         self.dlv = ctx.enqueue_create_buffer[DType.float32](batch)
         self.dparts = ctx.enqueue_create_buffer[DType.float32]((d + 2) * nsub)
-        # SGD_FAST_EPOCH_RESIDENT: the second partials buffer, created only for that arm (the default path
-        # allocates nothing for it; it used to create a one-word buffer per fit here)
-        self.dparts2 = None
-        comptime if SGD_FAST_EPOCH_RESIDENT:
-            if ocm == 0 and sub == XG_TPB:
-                self.dparts2 = ctx.enqueue_create_buffer[DType.float32]((d + 2) * nsub)
         self.dw = ctx.enqueue_create_buffer[DType.float32](max(d, 1))
         # the intercept as (hi, lo): the one-class float-float (SGD_OC_MB_IMPLICIT;
         # the low word stays 0 and unread with ocm 0)
@@ -2028,7 +1945,7 @@ struct _SgdMbEpochs(LoopStep, Movable):
         hcf[6] = l1r
         hcf[7] = power_t
         if n_x > 0:
-            ctx.enqueue_copy(dst_buf=self.dx, src_ptr=x)
+            fold_x_fill(ctx, self.dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
         if has_sw:
             ctx.enqueue_copy(dst_buf=self.dsw, src_ptr=y + n)
         self.dy = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
@@ -2052,9 +1969,7 @@ struct _SgdMbEpochs(LoopStep, Movable):
         self.dev_eta = 0 if (lr == LR_PA1 or lr == LR_PA2 or lr == LR_OPTIMAL or lr == LR_INVSCALING) else 1
         self.need_obj = tol > Float32(-3.0e38)
         var arm = SGD_ARM_THREE
-        if SGD_FAST_EPOCH_RESIDENT and ocm == 0 and sub == XG_TPB:
-            arm = SGD_ARM_FAST_RESIDENT
-        elif chunk > 1 and batch <= XG_TPB and d + 2 <= XG_TPB:
+        if batch <= XG_TPB and d + 2 <= XG_TPB:
             # TOMBSTONE: lane fg-linear S1 (MOJOLEARN_IDN_SGD_EPOCH_KERNEL, large batches through this chunk kernel)
             # deleted 2026-10-09 (lane postmerge-act-2): noise, sgd-clf istella NV 0.99x / AMD 1.00x, taxi 1.00x / 1.00x
             # (nv n0606->n0615, amd a1065->a1074), accuracy SAME, same digests; code recoverable at main 5c137b55e.
@@ -2112,8 +2027,6 @@ struct _SgdMbEpochs(LoopStep, Movable):
         enqueued past the stop: each returns at once)."""
         var nb = (self.n + self.batch - 1) // max(self.batch, 1)
         var tail = 3 + (1 if self.do_shuffle else 0)
-        if self.arm == SGD_ARM_FAST_RESIDENT:
-            return nb + 1 + tail
         if self.arm == SGD_ARM_CHUNK:
             return (nb + self.chunk - 1) // max(self.chunk, 1) + tail
         var per = 2 + (1 if self.ocm == 2 else 0)
@@ -2197,63 +2110,7 @@ struct _SgdMbEpochs(LoopStep, Movable):
             var etp = FP(unsafe_from_address=Int(self.dstt.unsafe_ptr())) + 4 * par + 2
             self.dobj.enqueue_fill(Float32(0))
             var start = 0
-            if self.arm == SGD_ARM_FAST_RESIDENT:
-                # one launch per minibatch (sgd_mb_fast_batch_kernel's
-                # comment); weights ping-pong dw/dbias <-> dw2/dbias2,
-                # partials dparts <-> dparts2. cur 0: weights in dw.
-                var cur = 0
-                var bs_prev = 0
-                var et_prev = eta0
-                var pp = 0
-                var wa = Int(self.dw.unsafe_ptr())
-                var wb = Int(self.dw2.unsafe_ptr())
-                var ba = Int(self.dbias.unsafe_ptr())
-                var bb = Int(self.dbias2.unsafe_ptr())
-                var pa = Int(self.dparts.unsafe_ptr())
-                var pb = Int(self.dparts2.value().unsafe_ptr())
-                while start < n:  # driver-loop: over the epoch's minibatches, one launch each
-                    var bs = min(batch, n - start)
-                    var et = mb_eta(lr, eta0, eta0, alpha, power_t, self.opt_init, t)
-                    var stepped = bs_prev > 0
-                    cx.enqueue_function[sgd_mb_fast_batch_kernel](
-                        FP(unsafe_from_address=pb if pp == 0 else pa),
-                        FP(unsafe_from_address=pa if pp == 0 else pb),
-                        FP(unsafe_from_address=wa if cur == 0 else wb),
-                        FP(unsafe_from_address=ba if cur == 0 else bb),
-                        FP(unsafe_from_address=wb if cur == 0 else wa),
-                        FP(unsafe_from_address=bb if cur == 0 else ba),
-                        self.dobj.unsafe_ptr(), self.dx.unsafe_ptr(), self.dys.unsafe_ptr(), self.didx.unsafe_ptr(),
-                        self.dsw.unsafe_ptr(), self.ddl.unsafe_ptr(), self.dlv.unsafe_ptr(), self.dci.unsafe_ptr(),
-                        self.dcf.unsafe_ptr(), etp,
-                        Int32(start), Int32(bs_prev), Int32(bs), et_prev, Int32(self.dev_eta),
-                        gate, self.wit.p(), Int32(wo), nonce, grid_dim=_xg_blocks(bs), block_dim=XG_TPB,
-                    )
-                    wo += _xg_blocks(bs)
-                    if stepped:
-                        cur = 1 - cur
-                    # this batch's partials went to the buffer pp names
-                    pp = 1 - pp
-                    bs_prev = bs
-                    et_prev = et
-                    t += bs if bsum else 1
-                    start += bs
-                if bs_prev > 0:
-                    # the last batch's step into dw / dbias (in place
-                    # when cur == 0: one block, a thread per word)
-                    cx.enqueue_function[sgd_mb_fast_batch_kernel](
-                        FP(unsafe_from_address=pb if pp == 0 else pa),
-                        FP(unsafe_from_address=pa if pp == 0 else pb),
-                        FP(unsafe_from_address=wa if cur == 0 else wb),
-                        FP(unsafe_from_address=ba if cur == 0 else bb),
-                        FP(unsafe_from_address=wa), FP(unsafe_from_address=ba),
-                        self.dobj.unsafe_ptr(), self.dx.unsafe_ptr(), self.dys.unsafe_ptr(), self.didx.unsafe_ptr(),
-                        self.dsw.unsafe_ptr(), self.ddl.unsafe_ptr(), self.dlv.unsafe_ptr(), self.dci.unsafe_ptr(),
-                        self.dcf.unsafe_ptr(), etp,
-                        Int32(start), Int32(bs_prev), Int32(0), et_prev, Int32(self.dev_eta),
-                        gate, self.wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=XG_TPB,
-                    )
-                    wo += 1
-            elif self.arm == SGD_ARM_CHUNK:
+            if self.arm == SGD_ARM_CHUNK:
                 # the PA rows' norms are the fit's (`_sgd_rowsq_once`), not
                 # recomputed an epoch
                 while start < n:  # driver-loop: over the epoch's chunks of `chunk` minibatches, one launch each
@@ -2443,7 +2300,7 @@ def _sgd_mb_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int3
     var k = Int(ip[0])
     var problems = k if k > 2 else 1
     # lane fam2-linear: the one-vs-rest problems side by side (SGD_IDN_OVR_PAR)
-    if _sgd_mb_ovr_applies(problems, n, d, sgd_batch(Int(ip[12]), k, n), _sgd_chunk()):
+    if _sgd_mb_ovr_applies(problems, n, d, sgd_batch(Int(ip[12]), k, n)):
         _sgd_mb_ovr_grid(x, n_x, y, n_y, n, d, ip, fp, n_out, res)
         return
     var ctx = linear_ctx()
@@ -2452,6 +2309,13 @@ def _sgd_mb_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int3
     var registers = LoopRegisters(ctx)
     var max_epochs = 0
     var status = 0
+    # fit_loop_ (lane alm-linear): the clock starts before the first problem's
+    # first epoch and stops after the result readback's wait that follows the
+    # last problem's loop (no synchronization added; nothing inside a loop)
+    # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+    # clock, outside the loop, so the loop region holds loop work only
+    ctx.synchronize()
+    var loop_start = fit_loop_start()
     for c in range(problems):  # driver-loop: over the one-vs-rest problems, one device loop each
         step.begin_problem(c)
         var timers = LoopTimers("sgd.mb")
@@ -2465,8 +2329,10 @@ def _sgd_mb_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int3
             max_epochs = epochs
     ctx.enqueue_copy(dst_ptr=res, src_buf=step.dres)
     ctx.synchronize()
+    var loop = fit_loop_stop(loop_start, max_epochs)
     res.unsafe_store(problems * d + problems, i2f(max_epochs))
     res.unsafe_store(problems * d + problems + 1, i2f(status))
+    sgd_loop_store(res, problems, d, loop)
     _ = registers^
     _ = step^
 
@@ -2686,8 +2552,7 @@ def _sgd_ps_kernel_body(
 
 
 # lane/apple-fast-gap-clus3 (2026-10-03): SGD_FAST_PS_SIMD, FAST + Apple default
-# for d <= SPS_MAX_D = SPS_W * SPS_MAXC, the register bound (off:
-# -D MOJOLEARN_SGD_FAST_PS_SIMD_OFF). M3 A/Bs (n=1):
+# for d <= SPS_MAX_D = SPS_W * SPS_MAXC, the register bound. M3 A/Bs (n=1):
 # sgd-ocsvm taxi (d 11) 58,334 -> 42,252 ms (-27.6%), fraction_flagged .05557
 # identical (clus3-sgdoc-simd-taxi); sgd-ocsvm istella (d 220) 75,506 ->
 # 106,443 ms (+41%, clus3-sgdoc-simd-istella), hence the old small-d gate. Cause: the per-sample fit above runs a
@@ -2715,7 +2580,9 @@ def _sgd_ps_kernel_body(
 # shorter: a parallel SGD one-class algorithm remains owed.
 # TOMBSTONE: MOJOLEARN_SGDOC_FAST_TAIL_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 43214c2e1e.
 # Restore: git apply experiments/removed/MOJOLEARN_SGDOC_FAST_TAIL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime SGDOC_FAST_TAIL = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_SGDOC_FAST_TAIL` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SGDOC_FAST_TAIL = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SGDOC_FAST_TAIL
 # TOMBSTONE: MOJOLEARN_SGDOC_FAST_TAIL_LONG (unmeasured Apple FAST opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at ea2d15591a.
 # Restore: git apply experiments/removed/MOJOLEARN_SGDOC_FAST_TAIL_LONG.patch; record in docs/TOMBSTONES.md.
 comptime SGDOC_TAIL_K = 65536
@@ -2733,10 +2600,10 @@ def sgdoc_tail_k(d: Int) -> Int:
     return max(SGDOC_TAIL_K, SGDOC_TAIL_K_PER_D * d)
 
 
-comptime SGD_FAST_PS_SIMD = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-    and not is_defined["MOJOLEARN_SGD_FAST_PS_SIMD_OFF"]()
-)
+# TOMBSTONE: MOJOLEARN_SGD_FAST_PS_SIMD_OFF (old path beside the EXP:236 KEPT FAST + Apple default) deleted 2026-12-03 by
+# lane/purge-classical; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.purge-classical.patch; record in docs/TOMBSTONES.md.
+comptime SGD_FAST_PS_SIMD = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 comptime SPS_W = 32
 comptime SPS_MAXC = 8
 #: Kernel limit (register footprint): each of the SPS_W lanes holds SPS_MAXC
@@ -2968,6 +2835,33 @@ def _spw_fold(v: Float32, nb: Int) -> Float32:
     return acc
 
 
+# lane/sp-online-linear (2026-11-20) SGD_FAST_PS_PRELOAD: at the start of
+# sample r every lane loaded sample r + 1's MB_DBLK columns (`_spw_row`), its
+# label, PA norm and sample weight into registers, and the order word of
+# r + 2, and computed r from the registers filled one sample earlier.
+# A/B nvc-ab-20261124T115722Z-d8f8b2 (NVIDIA L40S, wheel 4519097d380a, job
+# nvc1-0003), 16 cells, median 1.01: istella (220 features) fits 0.87..0.92
+# (pa-clf 113672 -> 99467 ms, pa-reg 112634 -> 97625), taxi (11 features)
+# fits 1.10..1.15 SLOWER (perceptron 59490 -> 68189 ms, sgd-ocsvm 61088 ->
+# 70359), infers 1.00..1.02. WHY (lane ab-outcome-3, o3-trees): the gain is
+# the row's load latency, which this body exposes once a sample at the `x`
+# loads of the A step (the order word `ldi(idx, obase + r)` is read in
+# order, so it is a cache hit and its preload saved nothing). An istella row
+# is 880 bytes, 7 lines of a large X: a miss to device memory every sample,
+# hidden by the preload. A taxi row is 44 bytes, one line: little latency to
+# hide. The cost is fixed per sample and does not shrink with d: the double
+# buffer is two SIMD[float32, MB_DBLK = 32] row registers per lane (x_linear/
+# sgd.mojo:666) held live through the whole sample beside wv and qv (128 row
+# and weight words a lane instead of 64), zero-filled and copied (`xv = nxv`)
+# 32 words wide every sample even when one lane uses 11 of its 32 slots
+# (taxi: nb = 1). That cost is the mechanism itself, so no single form of
+# the register preload keeps the wide gain without the narrow loss; a rule
+# by width is not allowed (Andrew, 2026-11-24): the arm is deleted. A form
+# that holds no registers (a cache prefetch of r + 1's row) is the open idea.
+# TOMBSTONE: MOJOLEARN_SGD_FAST_PS_PRELOAD (SPLIT -> inherent, deleted: NV L40S 16 cells, median 1.01; istella fits 0.87..0.92, taxi fits 1.10..1.15 slower) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at 2a10031298.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_PRELOAD.ab-outcome-3.patch
+
+
 def _sgd_ps_warp_body(
     x: FP, lab: FP, swp: FP, idx: IP, w: FP, q: FP, sqp: FP, part: FP,
     ps: FP, pt: IP, act: IP, pf: FP, ci: IP, cf: FP, start: Int32, cnt: Int32,
@@ -3026,8 +2920,12 @@ def _sgd_ps_warp_body(
             wv[uu] = ld(w, woff + j)
             if do_l1:
                 qv[uu] = ld(q, woff + j)
-    for r in range(Int(start), Int(start) + Int(cnt)):
-        var i = ldi(idx, c * nn + r)
+    # TOMBSTONE: MOJOLEARN_SGD_FAST_PS_PRELOAD (SPLIT -> inherent, deleted: NV L40S 16 cells, median 1.01; istella fits 0.87..0.92, taxi fits 1.10..1.15 slower) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at 2a10031298.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_PRELOAD.ab-outcome-3.patch
+    var r_end = Int(start) + Int(cnt)
+    var obase = c * nn
+    for r in range(Int(start), r_end):
+        var i = ldi(idx, obase + r)
         # A: lane l's block (`mb_block_dot`'s chain, the weights from the
         # registers); the blocks' partials folded ascending in every lane
         var ixd = i * d
@@ -3037,7 +2935,8 @@ def _sgd_ps_warp_body(
             if j < d:
                 accd = fmad(ld(x, ixd + j), wv[ua], accd)
         var dot = _spw_fold(accd, nb)
-        var y = _sgd_target(k, c, ld(lab, i))
+        var labv = ld(lab, i)
+        var y = _sgd_target(k, c, labv)
         var dotw = ws_mul(dot, whi, wlo)
         var p = fa(fa(dotw, il), intercept) if one_class else fa(dotw, intercept)
         if lr == LR_OPTIMAL:
@@ -3336,7 +3235,7 @@ struct _SgdPsEpochs(LoopStep, Movable):
             hst[c * SGD_END_ST + 2] = eta0
             hst[c * SGD_END_ST + 3] = bitcast[DType.float32](Int32(1))
         if n_x > 0:
-            ctx.enqueue_copy(dst_buf=self.dx, src_ptr=x)
+            fold_x_fill(ctx, self.dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
         # SGDOC_FAST_TAIL: the first epoch e0 and its first position r0 of the
         # last SGDOC_TAIL_K steps, t of that step (0, 0 and t = 1: the full run)
         var e0 = 0
@@ -3516,12 +3415,21 @@ def _sgd_ps_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int3
     var step = _SgdPsEpochs(x, n_x, y, n_y, n, d, ip, fp, n_out)
     var registers = LoopRegisters(ctx)
     var timers = LoopTimers("sgd.ps")
+    # fit_loop_ (lane alm-linear): bounded_device_loop's last flag read waits
+    # on the stream, so the clock stops right after it (no synchronization
+    # added); the epochs are the n_iter word `finish` brings home
+    # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+    # clock, outside the loop, so the loop region holds loop work only
+    ctx.synchronize()
+    var loop_start = fit_loop_start()
     var outcome = bounded_device_loop(
         ctx, step, registers, 1, step.max_iter - step.e0,
         sgd_loop_check_every(step.epoch_launches(), step.max_iter - step.e0, step.need_obj), timers,
     )
+    var loop = fit_loop_stop(loop_start, 0)
     timers.report()
     step.finish(outcome, res)
+    sgd_loop_store(res, step.problems, d, loop)
     _ = registers^
     _ = step^
 
@@ -3908,7 +3816,7 @@ def _glm_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int
     var hsc_l = List[Float32](length=8, fill=Float32(0))
     var hscp = FP(unsafe_from_address=Int(hsc_l.unsafe_ptr()))
     if n_x > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
     comptime if XLIN_IDN_DEV_FINITE:
@@ -4301,7 +4209,7 @@ def _ridge_kfold_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List
     var dtmp = ctx.enqueue_create_buffer[DType.float32](d + 1)
     var hfp = fp.copy()
     if n_x > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
     comptime if XLIN_IDN_DEV_FINITE:
@@ -4355,7 +4263,7 @@ def _ridge_kfold_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List
     # (136 threads at taxi's 16 features). Its launches are not witnessed
     # (it waits for them itself); the unit's solve that follows is.
     var fold_fast_gram = False
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_RIDGE_GRAM:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
         fold_fast_gram = _ridge_fast_gram() and d > 0
     for f in range(k):
         var s = Int32(kf_start(n, k, f))
@@ -5208,7 +5116,7 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
     var dpa = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
     var dpb = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
     if n_x > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
     comptime if XLIN_IDN_DEV_FINITE:
@@ -5441,7 +5349,7 @@ def _iso_predict_grid(x: FP, n_x: Int, thr: FP, n_thr: Int, n: Int, ip: List[Int
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
     var dk = ctx.enqueue_create_buffer[DType.float32](n_thr + 4)
     var dout = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+    fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     ctx.enqueue_copy(dst_buf=dk, src_ptr=hk.unsafe_ptr())
     # check-only count (compiles to nothing by default): the knots ride the one upload that carries the
     # zero status words of this call, so there is no separate fitted copy to keep resident
@@ -5525,11 +5433,13 @@ def fit_device(
         _sgd_ps_grid(x, n_x, y, n_y, n, d, ip, fp, n_out, res)
         return
     var ctx = linear_ctx()
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_ENETCV_GRID:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
         # LassoCV / ElasticNetCV with every row pass on the grid
-        # (x_linear/enetcv_fast.mojo, lane/apple-fast-classical); `=0` is the A/B arm
+        # (x_linear/enetcv_fast.mojo, lane/apple-fast-classical)
         # (the weighted fit, ip[7] = 1, takes the grid's weighted arm)
-        if (algo == ALGO_ENETCV and n > 0 and String(getenv("MOJOLEARN_X_LINEAR_ENETCV_FAST")) != "0"
+        # TOMBSTONE: MOJOLEARN_X_LINEAR_ENETCV_FAST (unmeasured run-time off-switch of the FAST Apple ElasticNetCV grid route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch
+        if (algo == ALGO_ENETCV and n > 0
                 and not (len(ip) > 7 and Int(ip[7]) != 0)):
             if enetcv_fast(ctx, x, n_x, y, n_y, n, d, ip, fp, n_out, res):
                 return
@@ -5561,7 +5471,8 @@ def fit_device(
         # no grid uploads X on this path: the binding's walk, so the
         # NaN refusal still comes first
         comptime if XLIN_IDN_DEV_FINITE:
-            xlin_finite_host(x, n_x, "X")
+            if Int(x) >= 0:  # a fold X word (core/fold_x_device.mojo) names a device slot: no host walk
+                xlin_finite_host(x, n_x, "X")
             xlin_finite_host(y, n_y, "y")
         raise Error("x_linear: no device route for fit " + String(algo) + " at this shape")
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
@@ -5589,13 +5500,15 @@ def fit_device(
             hip.append(Int32(0))
         hip[6] = Int32(n)
     var fast_gram = False
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_XLINEAR_GRAM_ROUTES:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
         # x_linear/bayes.mojo `X_LINEAR_GRAM_SSE`: ip[5], the sse from the
-        # normal equations (lane/apple-fast-classical); `=0` is the A/B arm
+        # normal equations (lane/apple-fast-classical)
+        # TOMBSTONE: MOJOLEARN_X_LINEAR_GRAM_SSE (unmeasured run-time off-switch of the FAST Apple Gram SSE route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
         if bayes_like:
             while len(hip) < 6:
                 hip.append(Int32(0))
-            hip[5] = Int32(0 if String(getenv("MOJOLEARN_X_LINEAR_GRAM_SSE")) == "0" else 1)
+            hip[5] = Int32(1)
         # lane/apple-fast-gram: the shared grid Gram (x_linear/fast_gram.mojo,
         # row chunks across the grid) fills the words main's moments grid
         # fills on one block per tile pair (taxi's 16 features: ONE block);
@@ -5619,7 +5532,7 @@ def fit_device(
     # MOJOLEARN_KERNEL_FAST_BAYES_JACOBI were dropped (lane/apple-fast-kernel
     # @ 9e851777c).
     var kstats = False
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_C1_FAST_APPLE:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
         if bayes_like:
             # STATS: BayesianRidge (unweighted) on main's grid driver only;
             # ARD keeps main's moments grid (its X'y pass is the team's)
@@ -5632,7 +5545,7 @@ def fit_device(
     var dtw = ctx.enqueue_create_buffer[DType.float32](team_work(0, 3, 0))
     var hfp = fp.copy()
     if n_x > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
     comptime if XLIN_IDN_DEV_FINITE:
@@ -5693,7 +5606,7 @@ def fit_device(
         dtw.enqueue_fill(Float32(0))
         deig.enqueue_fill(Int32(0))
         var good = True
-        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+        comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_XLINEAR_GRAM_ROUTES:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
             if fast_gram:
                 # lane/apple-fast-gram: the shared grid Gram (row chunks x 32 x
                 # 32 tiles, x_linear/fast_gram.mojo) fills the words the moments
@@ -5716,11 +5629,8 @@ def fit_device(
                 var px = FP(unsafe_from_address=Int(dx.unsafe_ptr()))
                 var py = FP(unsafe_from_address=Int(dy.unsafe_ptr()))
                 fast_gram_into(ctx, px, py, 0, n, d, 1, hip[1] != 0, pfw, pfw + (3 * d + 2 * d * d), pfw + d, pfw + (d + d * d))
-        var lars_blocked = False
-        comptime if XL_IDN_LARS_GRID_GRAM:
-            lars_blocked = lars_pre
-        if lars_blocked:
-            # MOJOLEARN_IDN_LARS_GRID_GRAM: the same fw words (xm 0, G d, X'y
+        if lars_pre:
+            # the blocked moments (lane/lars-grid-gram): the fw words (xm 0, G d, X'y
             # d + d*d, y's mean parked in prev = 2d + d*d) by the blocked
             # moments; fw is zero from the fill above, so without an intercept
             # the means (and y's mean) stay +0.0 and the Gram is uncentered
@@ -5734,18 +5644,6 @@ def fit_device(
             var leaf = contract_leaf_size(n)
             bm_centered_gram_panels(ctx, pfw + d, px, pfw, n, d, leaf)
             bm_centered_cross_panels(ctx, pfw + (d + d * d), px, pfw, py, pfw + ym_o, n, d, leaf)
-        elif lars_pre:
-            # lane/neural-pass120's moments of [X | y] (fw: xm 0, G d, X'y
-            # d + d*d, y's mean parked in prev = 2d + d*d)
-            ctx.enqueue_function[mg_means_kernel](
-                dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), Int32(1), Int32(hip[1]), dfw.unsafe_ptr(),
-                Int32(0), Int32(2 * d + d * d), grid_dim=mg_tiles(d, 1), block_dim=MG_NT,
-            )
-            var tl = mg_tiles(d, 1)
-            ctx.enqueue_function[mg_cross_kernel](
-                dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), Int32(1), dfw.unsafe_ptr(),
-                Int32(0), Int32(2 * d + d * d), Int32(d), Int32(d + d * d), grid_dim=tl * (tl + 1) // 2, block_dim=MG_NT,
-            )
         elif kstats:
             pass
         elif grid_gram and bayes_like:
@@ -5924,7 +5822,7 @@ def fit_device(
         var max_iter = Int(hip[0])
         var sw = Int(hip[2]) if len(hip) > 2 else 0
         var gram_sse = False
-        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+        comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_XLINEAR_GRAM_ROUTES:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
             gram_sse = sw == 0 and len(hip) > 5 and Int(hip[5]) != 0
         # FAST on Apple, the default (lane/apple-fast-bayes; `_GUARD_OFF` turns it off):
         # the Gram sse guarded by a reference row pass (`bayes_step_guard_kernel`)
@@ -6120,7 +6018,16 @@ def fit_device(
                 dfw.unsafe_ptr(), dout.unsafe_ptr(), Int32(d), Int32(hip[1]), dstate.unsafe_ptr(), Int32(iters),
                 wit2.p(), Int32(0), nf, grid_dim=1, block_dim=1,
             )
-        if not wit2.ok(ctx, 1, "Bayes finish"):
+        var nfin = 1
+        if n_out >= bayes_out_words(d):
+            # lane mf-iterimp2: the posterior factor (V, ev) and X_offset_, an
+            # O(d^2) copy of the words the fit holds, one block's threads
+            ctx.enqueue_function[bayes_posterior_kernel](
+                dfw.unsafe_ptr(), dout.unsafe_ptr(), Int32(d), Int32(hip[1]), wit2.p(), Int32(1), nf,
+                grid_dim=1, block_dim=LINEAR_TPB,
+            )
+            nfin = 2
+        if not wit2.ok(ctx, nfin, "Bayes finish"):
             wit2.fail()
         ctx.synchronize()
         _ = wit2^
@@ -6216,7 +6123,7 @@ def decision_codes_device(
     var dout = ctx.enqueue_create_buffer[DType.float32](max(n * k, 1))
     var dc = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
     if n * d > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     var dwb = _decision_wb(ctx, wb, k * (d + 1))
     var dstat = _decision_status(ctx, dx, n * d, status)
     if n > 0:
@@ -6260,7 +6167,7 @@ def decision_rows_device(x: FP, wb: FP, n: Int, d: Int, k: Int, link: Int, rows_
     var d_s2 = ctx.enqueue_create_buffer[DType.float32](1)
     var d_d8 = ctx.enqueue_create_buffer[DType.uint8](1)
     if n * d > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     var dwb = _decision_wb(ctx, wb, k * (d + 1))
     var dstat = _decision_status(ctx, dx, n * d, status)
     if n > 0:
@@ -6307,7 +6214,7 @@ def decision_huber_out_device(
     var d_d32 = ctx.enqueue_create_buffer[DType.float32](1)
     var d_d64 = ctx.enqueue_create_buffer[DType.uint64](1)
     if n * d > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     var dwb = _decision_wb(ctx, wb, d + 1)
     if n > 0:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
@@ -6334,12 +6241,65 @@ def decision_huber_out_device(
     _ = ctx^
 
 
+def bayes_std_kernel(x: FP, sm: FP, ev: FP, offset: FP, cols: IP, n: Int32, d: Int32, dk: Int32, has_cols: Int32,
+                     form: Int32, alpha: Float32, lam: Float32, res: FP):
+    """Thread i: row i's predictive standard deviation (x_linear/bayes.mojo
+    `bayes_factor_std_row` for BayesianRidge's factor, `ard_std_row` for
+    ARDRegression's sigma_: the host column's bodies and words)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(n):
+        if form != 0:
+            res.unsafe_store(i, bayes_factor_std_row(x, i, Int(d), sm, ev, offset, alpha, lam))
+        else:
+            res.unsafe_store(i, ard_std_row(x, i, Int(d), sm, Int(dk), offset, cols, has_cols != 0, alpha))
+
+
+def bayes_std_device(x: FP, sm: FP, ev: FP, offset: FP, cols_addr: Int, n: Int, d: Int, dk: Int, form: Int,
+                     alpha: Float32, lam: Float32, res: FP) raises:
+    """XL_OP_BAYES_STD on the device (lane mf-iterimp2): X, the factor (V,
+    ev) or sigma_, X_offset_ and the kept columns up, one thread a row, the
+    n words home."""
+    var ctx = linear_ctx()
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var ds = ctx.enqueue_create_buffer[DType.float32](max(dk * dk, 1))
+    var dev = ctx.enqueue_create_buffer[DType.float32](max(d, 1))
+    var doff = ctx.enqueue_create_buffer[DType.float32](max(d, 1))
+    var dc = ctx.enqueue_create_buffer[DType.int32](max(dk, 1))
+    var dout = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+    if n * d > 0:
+        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
+    if dk > 0:
+        ctx.enqueue_copy(dst_buf=ds, src_ptr=sm)
+    if form != 0 and d > 0:
+        ctx.enqueue_copy(dst_buf=dev, src_ptr=ev)
+    if d > 0:
+        ctx.enqueue_copy(dst_buf=doff, src_ptr=offset)
+    var has_cols = 1 if cols_addr != 0 else 0
+    if has_cols != 0 and dk > 0:
+        ctx.enqueue_copy(dst_buf=dc, src_ptr=IP(unsafe_from_address=cols_addr))
+    if n > 0:
+        ctx.enqueue_function[bayes_std_kernel](
+            dx.unsafe_ptr(), ds.unsafe_ptr(), dev.unsafe_ptr(), doff.unsafe_ptr(), dc.unsafe_ptr(), Int32(n),
+            Int32(d), Int32(dk), Int32(has_cols), Int32(form), alpha, lam, dout.unsafe_ptr(),
+            grid_dim=(n + 127) // 128, block_dim=128,
+        )
+        ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
+    ctx.synchronize()
+    _ = dx^
+    _ = ds^
+    _ = dev^
+    _ = doff^
+    _ = dc^
+    _ = dout^
+    _ = ctx^
+
+
 def decision_device(x: FP, wb: FP, n: Int, d: Int, k: Int, link: Int, res: FP, status: Int = 0) raises:
     var ctx = linear_ctx()
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
     var dout = ctx.enqueue_create_buffer[DType.float32](max(n * k, 1))
     if n * d > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     var dwb = _decision_wb(ctx, wb, k * (d + 1))
     var dstat = _decision_status(ctx, dx, n * d, status)
     var total = n * k

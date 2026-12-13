@@ -1,0 +1,12 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -459,7 +459,7 @@
+     var den = sqrt64((n0 - Float64(ta)) * (n0 - Float64(tb)))
+     if not (den > 0.0):
+         return 0.0
+-    return (Float64(c) - Float64(dis)) / den
++    return (Float64(c) - 0.5 * Float64(dis)) / den  # SABOTAGE (coverage-mcrisk-tau-b)
+ 
+ 
+ def copula_fit_finish(family: Int, d: Int, n: Int, totals: LPtr, dst: MutPointer[Float64, MutAnyOrigin]):

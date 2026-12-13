@@ -1,0 +1,13 @@
+diff --git a/optimize/qp_body.mojo b/optimize/qp_body.mojo
+index 553e5644b1..aae7368f35 100644
+--- a/optimize/qp_body.mojo
++++ b/optimize/qp_body.mojo
+@@ -176,7 +176,7 @@ def _qp_scale(ws: PF, n: Int, m: Int, lay: QpLayout, passes: Int):
+             for k in range(n):  # small-loop(over P's column)
+                 nrm = opt_max(nrm, opt_abs(Ps[k * n + j]))
+             mean = _nd_add(mean, nrm)
+-        mean = _nd_div(mean, Float32(n))
++        mean = _nd_div(mean, Float32(n + 1))  # SABOTAGE (coverage-optimize-qp-scale-mean): the cost scaling's mean over n + 1 columns
+         var ct = _limit_scaling(opt_max(mean, opt_norm_inf(q, n)))
+         ct = _nd_div(Float32(1), ct)
+         for j in range(n * n):  # small-loop(over P's words)

@@ -1,0 +1,914 @@
+/-
+SPDX-License-Identifier: Apache-2.0
+
+THE LEAN 4 RUNTIME OF MOJOLEARN (lane lean4, 2026-12-07): the hand-written part of the adapter. It declares the values
+and arrays that cross to the core, the `Estimator` handle, and the calls of the one C file (lean/c/mojolearn_lean.c,
+`@[extern]`), which loads `libmojolearn_core` and calls the core's C interface (capi/mojolearn_core.h). Everything
+estimator-specific (the parameter structures, the methods, the attributes, the functions, the constants, the verify)
+is GENERATED into lean/Mojolearn/Generated/ from capi/mojolearn_api.json by
+tools/ops/adapter_templates/lean_template.py.
+
+An adapter computes nothing: this file lays values out and reads answers. The layouts the C file reads are fixed here
+(constructor order, field order): change one only together with the C file.
+-/
+namespace Mojolearn
+
+/-- The element type of an `NDArray`, in the order the C file maps to the core's dtype codes (do not reorder). -/
+inductive DType where
+  | f32 | f64 | i32 | i64 | u8 | text | f16 | bf16 | u32 | i8 | c64 | c128 | bool | i16 | u16 | u64 | datetimeNs
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+namespace DType
+
+/-- The bytes of one element (`text`: one byte of the NUL-separated values). -/
+def size : DType → Nat
+  | .f32 => 4 | .f64 => 8 | .i32 => 4 | .i64 => 8 | .u8 => 1 | .text => 1 | .f16 => 2 | .bf16 => 2 | .u32 => 4
+  | .i8 => 1 | .c64 => 8 | .c128 => 16 | .bool => 1 | .i16 => 2 | .u16 => 2 | .u64 => 8 | .datetimeNs => 8
+
+/-- The dtype's name in the manifest's words ("F32", "I64", ...). -/
+def name : DType → String
+  | .f32 => "F32" | .f64 => "F64" | .i32 => "I32" | .i64 => "I64" | .u8 => "U8" | .text => "TEXT" | .f16 => "F16"
+  | .bf16 => "BF16" | .u32 => "U32" | .i8 => "I8" | .c64 => "C64" | .c128 => "C128" | .bool => "BOOL"
+  | .i16 => "I16" | .u16 => "U16" | .u64 => "U64" | .datetimeNs => "DATETIME_NS"
+
+end DType
+
+/-- The storage of an `NDArray`: bytes, or (float64) a `FloatArray`. Both are Lean's unboxed scalar arrays, which the
+core reads and writes in place. `sparse` is a sparse matrix's parts (`NDArray.csr`, `.csc`, `.coo`): its stored values
+(none: every stored value is 1, a pattern matrix), its minor indices and its pointers (CSR / CSC offsets, COO row
+indices), with the layout (1 CSR, 2 CSC, 3 COO), the flags (1 indices count from 1, 2 canonical) and the two index
+types. `table` is THE TABLE X (`Table.toNDArray`, lane forms-c): its columns, each a `column`: its values' buffer and
+dtype (numbers, or a categorical's codes), its texts (a text column's values, `none` missing; a categorical's
+categories), its kind (1 numbers, 2 texts, 5 codes: capi/mojolearn_core.h MOJOLEARN_COLUMN_*) and flags (1: codes
+counting from 1). The C file reads this layout: do not reorder the constructors or the fields. -/
+inductive Buffer where
+  | bytes (b : ByteArray)
+  | floats (f : FloatArray)
+  | sparse (data : Option Buffer) (indices pointers : Buffer) (layout flags : UInt8) (indexType pointerType : DType)
+  | table (columns : Array Buffer)
+  | column (data : Buffer) (texts : Array (Option String)) (kind flags : UInt8) (dtype : DType)
+  deriving Inhabited
+
+/-- A dense, row-major array: its storage, its extents (axis 0 first) and its element type. Float32, int32, int64 and
+the other fixed-width types are a `ByteArray` of little-endian elements; float64 may be a `FloatArray`; `text` is the
+values' UTF-8 bytes, each followed by a NUL byte (`NDArray.ofStrings`). An array is handed to the core by pointer: the
+core converts a dtype it does not take as given once, never the adapter. -/
+structure NDArray where
+  buffer : Buffer
+  shape : Array Nat
+  dtype : DType
+  deriving Inhabited
+
+namespace NDArray
+
+/-- A float64 array over a `FloatArray` (no copy); a vector unless `shape` says otherwise. -/
+def ofFloatArray (a : FloatArray) (shape : Array Nat := #[a.size]) : NDArray := ⟨.floats a, shape, .f64⟩
+
+/-- An array over raw little-endian bytes of `dtype` (no copy). -/
+def ofBytes (b : ByteArray) (dtype : DType) (shape : Array Nat) : NDArray := ⟨.bytes b, shape, dtype⟩
+
+/-- A float64 vector of the values. -/
+def vector (xs : Array Float) : NDArray := ofFloatArray ⟨xs⟩ #[xs.size]
+
+/-- A float64 matrix from its rows (laid out row-major once); refused when the rows differ in length. -/
+def ofRows (rows : Array (Array Float)) : Except String NDArray := do
+  let cols := if h : 0 < rows.size then rows[0].size else 0
+  let mut flat : Array Float := #[]
+  for r in rows do
+    if r.size != cols then throw s!"NDArray.ofRows: a row of {r.size} values in a matrix of {cols} columns"
+    flat := flat ++ r
+  return ofFloatArray ⟨flat⟩ #[rows.size, cols]
+
+/-- Text values (class labels, names) in the core's TEXT form: each value's UTF-8 bytes and a NUL, back to back (the
+one packing copy). A value holding a NUL character cannot be passed and is refused. -/
+def ofStrings (xs : Array String) : Except String NDArray := do
+  let mut b := ByteArray.empty
+  for s in xs do
+    if s.any (· == '\x00') then throw s!"NDArray.ofStrings: the value {repr s} holds a NUL character"
+    b := b ++ s.toUTF8
+    b := b.push 0
+  return ⟨.bytes b, #[xs.size], .text⟩
+
+/-- Bytes as a u8 vector (a byte-level model's text: `NDArray.ofUTF8 "hello"`; no copy of the bytes). -/
+def ofUTF8 (s : String) : NDArray := ofBytes s.toUTF8 .u8 #[s.utf8ByteSize]
+
+private def sparseOf (layout : UInt8) (rows cols : Nat) (data : Option NDArray) (indices pointers : NDArray)
+    (oneBased canonical : Bool) : NDArray :=
+  let flags : UInt8 := (if oneBased then 1 else 0) + (if canonical then 2 else 0)
+  ⟨.sparse (data.map (·.buffer)) indices.buffer pointers.buffer layout flags indices.dtype pointers.dtype,
+   #[rows, cols], (data.map (·.dtype)).getD .f64⟩
+
+/-- A sparse matrix of `rows` x `cols` in CSR form: `data` its stored values (none: a pattern matrix, every stored
+value 1), `indices` their columns, `indptr` the `rows + 1` offsets (int32 or int64 NDArrays). No part is copied: the
+core reads them in place and admits CSR, CSC and COO where the method takes a sparse X (elsewhere it makes the matrix
+dense itself). `oneBased`: indices count from 1; `canonical`: you promise ascending indices within each row, no
+duplicates. -/
+def csr (rows cols : Nat) (data : Option NDArray) (indices indptr : NDArray) (oneBased canonical : Bool := false) :
+    NDArray := sparseOf 1 rows cols data indices indptr oneBased canonical
+
+/-- A sparse matrix in CSC form: `indices` the rows of the stored values, `indptr` the `cols + 1` offsets. -/
+def csc (rows cols : Nat) (data : Option NDArray) (indices indptr : NDArray) (oneBased canonical : Bool := false) :
+    NDArray := sparseOf 2 rows cols data indices indptr oneBased canonical
+
+/-- A sparse matrix in COO form: the stored values with their `row` and `col` indices. -/
+def coo (rows cols : Nat) (data : Option NDArray) (row col : NDArray) (oneBased : Bool := false) : NDArray :=
+  sparseOf 3 rows cols data col row oneBased false
+
+/-- Whether the array is a sparse matrix (`csr`, `csc`, `coo`). -/
+def isSparse (a : NDArray) : Bool :=
+  match a.buffer with
+  | .sparse .. => true
+  | _ => false
+
+/-- The element count (the product of the extents). -/
+def size (a : NDArray) : Nat := a.shape.foldl (· * ·) 1
+
+/-- The raw bytes: the `ByteArray` itself (no copy), or a `FloatArray`'s doubles copied once. -/
+@[extern "ml_lean_nd_bytes"]
+opaque bytes (a : @& NDArray) : ByteArray
+
+/-- Element `i` in row-major order as a `Float` (a float32 widens exactly; NaN for text, complex, half precision or an
+index past the end). Reading only: no arithmetic on the data. -/
+@[extern "ml_lean_nd_float"]
+opaque getFloat (a : @& NDArray) (i : USize) : Float
+
+/-- Element `i` of an integer array as an `Int64` (0 for another dtype or past the end). -/
+@[extern "ml_lean_nd_int"]
+opaque getInt (a : @& NDArray) (i : USize) : Int64
+
+/-- The float64 storage itself when the array is a `FloatArray`. -/
+def floatArray? (a : NDArray) : Option FloatArray :=
+  match a.buffer with
+  | .floats f => some f
+  | _ => none
+
+/-- The text values of a `text` array. -/
+def strings? (a : NDArray) : Option (Array String) :=
+  match a.buffer, a.dtype with
+  | .bytes b, .text => some ((String.fromUTF8! b).splitOn "\x00" |>.toArray |>.pop)
+  | _, _ => none
+
+instance : ToString NDArray where
+  toString a := s!"NDArray({a.dtype.name}, {a.shape})"
+
+end NDArray
+
+/-- One column of a `Table` (lane forms-c, THE TABLE X): numbers (a rank-1 `NDArray` of any dtype the core takes,
+lent by pointer); texts (`none` a missing value; laid out once by the C file as the core's text cells); or a
+categorical by its codes (a rank-1 integer `NDArray`: from 0 with a negative code missing, or, `oneBased`, from 1 with 0
+missing) and its categories in code order. -/
+inductive Column where
+  | numbers (values : NDArray)
+  | texts (values : Array (Option String))
+  | codes (codes : NDArray) (categories : Array String) (oneBased : Bool := false)
+  deriving Inhabited
+
+/-- THE TABLE X (capi/mojolearn_core.h "A TABLE X"): an X whose columns are not all numbers, its `columns` in feature
+order, each of `rows` values. Any method whose X may be a table takes it where it takes an `NDArray` X (`Coe`:
+`Table.toNDArray`). Nothing is encoded, sorted or parsed by the adapter: the core keys the categories, and only
+GradientBoosting (its `cat_features`) reads a text or categorical column; any other estimator refuses one in words.
+The columns' buffers are lent for the call (Lean keeps them alive while the table is referenced); the core copies what
+a fitted model keeps (its category map). -/
+structure Table where
+  rows : Nat
+  columns : Array Column
+  deriving Inhabited
+
+namespace Table
+
+/-- The table as an X `NDArray` (`Buffer.table`, shape #[rows, columns]): the columns' own buffers, no copy. -/
+def toNDArray (t : Table) : NDArray :=
+  ⟨.table (t.columns.map fun
+      | .numbers v => .column v.buffer #[] 1 0 v.dtype
+      | .texts xs => .column (.bytes ByteArray.empty) xs 2 0 .u8
+      | .codes c cats one => .column c.buffer (cats.map some) 5 (if one then 1 else 0) c.dtype),
+   #[t.rows, t.columns.size], .f64⟩
+
+end Table
+
+instance : Coe Table NDArray := ⟨Table.toNDArray⟩
+
+/-- A state of the core (an estimator, a specification, a splitter...): an opaque handle the core owns, freed exactly
+once when the Lean object is dropped. -/
+opaque EstimatorPointed : NonemptyType
+/-- A state of the core (see `EstimatorPointed`). -/
+def Estimator : Type := EstimatorPointed.type
+instance : Nonempty Estimator := EstimatorPointed.property
+
+/-- A member of a list of estimators (a meta-estimator's `estimators`): a model, or scikit-learn's 'drop' /
+'passthrough'. -/
+inductive Nested where
+  | model (e : Estimator)
+  | drop
+  | passthrough
+
+/-- A value that crosses to or from the core: Python's None, int, float, bool and str; a tuple of numbers
+(`numbers`); exact integers, texts; an array; a dict (`map`); a nested estimator or a list of them; a nested value
+sent whole (`tree`, Python's lists and dicts of anything: a param grid; arrays inside it go in a construction's array
+block); byte strings. `list`, `tuple` and `fields` come back from the core (a list attribute, a result's named
+fields); a `list`, `tuple` or `map` of nested values given as a parameter is sent as one nested value. `tensor` is a
+tensor of a neural session (the session model and the core's id: the session's operations take and return them; a
+list of tensors goes as the core's tensor list); `record` is an object for the digest functions (its class name and
+every field); `folds` is scikit-learn's explicit cross-validation folds, a `cv` given as (train, test) row-index pairs
+counted from 0 (`Value.ofFolds`). The C file reads this layout: do not reorder the constructors. -/
+inductive Value where
+  | none
+  | int (v : Int64)
+  | float (v : Float)
+  | bool (v : Bool)
+  | text (v : String)
+  | numbers (v : FloatArray)
+  | integers (v : Array Int64)
+  | texts (v : Array String)
+  | array (v : NDArray)
+  | map (v : Array (Value × Value))
+  | estimator (v : Estimator)
+  | estimators (names : Array String) (items : Array Nested)
+  | tree (v : Value)
+  | bytes (v : Array ByteArray)
+  | list (v : Array Value)
+  | tuple (v : Array Value)
+  | fields (v : Array (String × Value))
+  | tensor (session : Estimator) (id : Int64)
+  | record (cls : String) (fields : Array (String × Value))
+  | folds (pairs : Array (Array Int64 × Array Int64))
+
+instance : Inhabited Value := ⟨.none⟩
+
+/-- Keywords given by name: `#[("tol", 1e-4), ("solver", "eig")]`. -/
+abbrev Kwargs := Array (String × Value)
+
+instance {n : Nat} : OfNat Value n := ⟨.int (OfNat.ofNat n)⟩
+instance : OfScientific Value := ⟨fun m s e => .float (OfScientific.ofScientific m s e)⟩
+instance : Neg Value := ⟨fun
+  | .int i => .int (-i)
+  | .float f => .float (-f)
+  | v => v⟩
+instance : Coe Float Value := ⟨.float⟩
+instance : Coe Bool Value := ⟨.bool⟩
+instance : Coe String Value := ⟨.text⟩
+instance : Coe Int64 Value := ⟨.int⟩
+instance : Coe NDArray Value := ⟨.array⟩
+instance : Coe Estimator Value := ⟨.estimator⟩
+instance : Coe FloatArray Value := ⟨.numbers⟩
+instance : Coe (Array String) Value := ⟨.texts⟩
+
+namespace Value
+
+/-- The array of an answer. -/
+def ndarray? : Value → Option NDArray
+  | .array a => some a
+  | _ => Option.none
+
+/-- A number answer as a `Float` (an int too). -/
+def float? : Value → Option Float
+  | .float f => some f
+  | .int i => some (Float.ofInt i.toInt)
+  | _ => Option.none
+
+/-- A text answer. -/
+def text? : Value → Option String
+  | .text s => some s
+  | _ => Option.none
+
+/-- A texts answer (one text as a list of one). -/
+def texts? : Value → Option (Array String)
+  | .texts a => some a
+  | .text s => some #[s]
+  | _ => Option.none
+
+/-- Field `name` of a result's fields. -/
+def field? (v : Value) (name : String) : Option Value :=
+  match v with
+  | .fields fs => (fs.find? (·.1 == name)).map (·.2)
+  | _ => Option.none
+
+/-- The model of an answer that is a state. -/
+def estimator? : Value → Option Estimator
+  | .estimator e => some e
+  | _ => Option.none
+
+/-- A short rendering (arrays by dtype and shape). -/
+partial def render : Value → String
+  | .none => "none"
+  | .int i => toString i
+  | .float f => toString f
+  | .bool b => toString b
+  | .text s => toString (repr s)
+  | .numbers f => s!"numbers{f.toList}"
+  | .integers a => s!"integers{a}"
+  | .texts a => s!"texts{a}"
+  | .array a => toString a
+  | .map kv => "{" ++ ", ".intercalate (kv.toList.map fun (k, v) => render k ++ ": " ++ render v) ++ "}"
+  | .estimator _ => "<estimator>"
+  | .estimators names items => s!"<{items.size} estimators {names}>"
+  | .tree v => "tree " ++ render v
+  | .bytes a => s!"<{a.size} byte strings>"
+  | .list a => "[" ++ ", ".intercalate (a.toList.map render) ++ "]"
+  | .tuple a => "(" ++ ", ".intercalate (a.toList.map render) ++ ")"
+  | .fields fs => "{" ++ ", ".intercalate (fs.toList.map fun (k, v) => k ++ " = " ++ render v) ++ "}"
+  | .tensor _ id => s!"tensor({id})"
+  | .record c fs => c ++ "{" ++ ", ".intercalate (fs.toList.map fun (k, v) => k ++ " = " ++ render v) ++ "}"
+  | .folds ps => s!"<{ps.size} folds>"
+
+instance : ToString Value := ⟨render⟩
+
+/-- Explicit cross-validation folds (scikit-learn's `cv` as (train, test) index pairs, rows counted from 0), as the
+core's FOLD_PAIRS value: `cv := Value.ofFolds #[(#[0, 1, 2], #[3, 4]), (#[3, 4], #[0, 1, 2])]`. -/
+def ofFolds (pairs : Array (Array Nat × Array Nat)) : Value :=
+  .folds (pairs.map fun (train, test) => (train.map Int64.ofNat, test.map Int64.ofNat))
+
+/-- The tensor of an answer. -/
+def tensor? : Value → Option (Estimator × Int64)
+  | .tensor s id => some (s, id)
+  | _ => Option.none
+
+/-- The items of a list answer (a list attribute, a session's tensors, a protocol's items). -/
+def items? : Value → Option (Array Value)
+  | .list a => some a
+  | .tuple a => some a
+  | _ => Option.none
+
+/-- The array of an answer, or the IO error naming what came instead. -/
+def toNDArray (v : Value) : IO NDArray :=
+  match v with
+  | .array a => pure a
+  | other => throw (IO.userError s!"mojolearn (Lean adapter): expected an array, got {other.render}")
+
+/-- The number of an answer, or the IO error naming what came instead. -/
+def toFloat (v : Value) : IO Float :=
+  match v.float? with
+  | some f => pure f
+  | Option.none => throw (IO.userError s!"mojolearn (Lean adapter): expected a number, got {v.render}")
+
+end Value
+
+/-- A constructor or method argument: not given (`unset`: the core's default, the default the documentation shows) or
+given. Literals coerce: `alpha := 0.5`, `solver := "eig"`, `fitIntercept := false`, `nClusters := 3`, `device := .none`
+(Python's None). -/
+inductive Arg where
+  | unset
+  | given (v : Value)
+
+instance : Inhabited Arg := ⟨.unset⟩
+
+/-- Python's None, given. -/
+def Arg.none : Arg := .given .none
+
+instance : Coe Value Arg := ⟨.given⟩
+instance {n : Nat} : OfNat Arg n := ⟨.given (.int (OfNat.ofNat n))⟩
+instance : OfScientific Arg := ⟨fun m s e => .given (.float (OfScientific.ofScientific m s e))⟩
+instance : Neg Arg := ⟨fun
+  | .given v => .given (-v)
+  | a => a⟩
+instance : Coe Float Arg := ⟨fun f => .given (.float f)⟩
+instance : Coe Bool Arg := ⟨fun b => .given (.bool b)⟩
+instance : Coe String Arg := ⟨fun s => .given (.text s)⟩
+instance : Coe Int64 Arg := ⟨fun i => .given (.int i)⟩
+instance : Coe NDArray Arg := ⟨fun a => .given (.array a)⟩
+instance : Coe Estimator Arg := ⟨fun e => .given (.estimator e)⟩
+instance : Coe FloatArray Arg := ⟨fun f => .given (.numbers f)⟩
+instance : Coe (Array String) Arg := ⟨fun a => .given (.texts a)⟩
+/-- A list of arrays (an optimizer's parameters, kept by the model it makes). -/
+instance : Coe (Array NDArray) Arg := ⟨fun a => .given (.list (a.map .array))⟩
+
+namespace Runtime
+
+/-- The slot number of a call made by name at run time (the dynamic `Estimator.call`): its core words are read for
+that call. Generated methods pass their own slot, whose words are read once. -/
+def noSlot : UInt32 := 0xFFFFFFFF
+
+/-- The given arguments as named values (an `unset` one is not sent: the core takes its default), then `kwargs`. -/
+def given (args : Array (String × Arg)) (kwargs : Kwargs) : Kwargs :=
+  args.foldl (init := #[]) (fun acc (k, a) => match a with
+    | .unset => acc
+    | .given v => acc.push (k, v)) ++ kwargs
+
+/-- An optional array keyword (a forecaster's `exog`): given when present. -/
+def opt (a : Option NDArray) : Arg :=
+  match a with
+  | some x => .given (.array x)
+  | Option.none => .unset
+
+/-- Records the schema hash the generated files were written from (the load refuses a library of another). -/
+@[extern "ml_lean_expect_schema"]
+opaque expectSchema (hash : UInt64) : IO Unit
+
+/-- Loads the core library now (it is loaded at the first call otherwise); answers its path. -/
+@[extern "ml_lean_load"]
+opaque load : IO String
+
+/-- THE ONE-CALL CONSTRUCTION: `name` (a class, or a named constructor's entry "Class.method") from named values, the
+construction's array `block`, the arrays the model keeps (`held`, the value of param `heldName`; `lift`: param groups,
+one nested value whose arrays are the block's), the data of a class that fits on it, and the params lent at any size
+(`lent`). -/
+@[extern "ml_lean_construct"]
+opaque constructWith (name : @& String) (values : @& Kwargs) (data : @& Option NDArray)
+    (block : @& Array (String × NDArray)) (held : @& Value) (heldName : @& String) (lift : UInt8)
+    (lent : @& Array String) : IO Estimator
+
+/-- A construction from named values (and the data of a class that fits on it). -/
+def construct (name : String) (values : Kwargs) (data : Option NDArray) : IO Estimator :=
+  constructWith name values data #[] .none "" 0 #[]
+
+@[extern "ml_lean_call"]
+opaque call (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& Option NDArray)
+    (kwargs : @& Kwargs) : IO Value
+
+/-- THE RICH CALL (the neural surface's typed admissions): X in its form (`xForm` 0 as any method's, 1 bytes, 2 token
+ids, 3 / 4 ragged bytes / ids given as `xItems`), y, sample weights, the keywords, the array `block` in the declared
+order, and the outputs `(name, word)`: word = kind (0 data, 1 tensor, 2 tensors, 3 state, 4 int, 5 scalar, 6 self,
+7 none) + 16 when it may be absent + 32 (utf8 / json text) or 64 (bool bytes). -/
+@[extern "ml_lean_call_rich"]
+opaque callRich (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& Option NDArray) (xForm : UInt8)
+    (xItems : @& Array NDArray) (kwargs : @& Kwargs) (block : @& Array (String × NDArray))
+    (outputs : @& Array (String × Nat)) : IO Value
+
+/-- The arrays the model keeps (its construction's held arrays, written in place by the core). -/
+@[extern "ml_lean_held"]
+opaque held (e : @& Estimator) : IO (Array NDArray)
+
+/-- The arrays ANOTHER model keeps, given as an argument (adapters4, genfix4 G4-2, the manifest's "held_by":
+GradScaler.step's optimizer passes its own params first in the block); none for any other argument (the core then
+refuses the call in its words). -/
+def heldOf : Arg → IO (Array NDArray)
+  | .given (.estimator e) => held e
+  | _ => pure #[]
+
+@[extern "ml_lean_attribute"]
+opaque attr (e : @& Estimator) (name : @& String) (result : UInt8) : IO Value
+
+/-- A split method's answer (lane adapter-split-key: the manifest's `split_by_attribute`; plan.py SPLIT rule, one for
+every adapter): `v` itself for a fit on one output (the fitted integer attribute `name` is None), else a `Value.list` of
+one rows x k_j array per output, k_j the values of `name` read from the core once. Only the offsets are computed
+(c/mojolearn_lean.c `ml_lean_split`). -/
+@[extern "ml_lean_split"]
+opaque split (e : @& Estimator) (v : @& Value) (name : @& String) : IO Value
+
+@[extern "ml_lean_set_params"]
+opaque setParams (e : @& Estimator) (values : @& Kwargs) : IO Unit
+
+@[extern "ml_lean_get_param"]
+opaque getParam (e : @& Estimator) (key : @& String) : IO Value
+
+@[extern "ml_lean_param_names"]
+opaque paramNames (e : @& Estimator) (deep : UInt8) : IO (Array String)
+
+@[extern "ml_lean_clone"]
+opaque clone (e : @& Estimator) : IO Estimator
+
+@[extern "ml_lean_class"]
+opaque className (e : @& Estimator) : IO String
+
+@[extern "ml_lean_digest"]
+opaque digest (e : @& Estimator) (training : UInt8) : IO String
+
+@[extern "ml_lean_used"]
+opaque used (e : @& Estimator) : IO (Array String)
+
+@[extern "ml_lean_column"]
+opaque column : IO (Array String)
+
+@[extern "ml_lean_version"]
+opaque version : IO String
+
+@[extern "ml_lean_save"]
+opaque save (e : @& Estimator) (modelFile : UInt8) : IO ByteArray
+
+@[extern "ml_lean_load_state"]
+opaque loadState (bytes : @& ByteArray) (expected : @& String) (modelFile : UInt8) : IO Estimator
+
+/-- A method's core words by name: #[op, fit_output, inputs, output, output dtype, role, query]. -/
+@[extern "ml_lean_method_info"]
+opaque methodInfo (cls method : @& String) : IO (Array Int64)
+
+/-- Lane forms-c (for tests): the mojolearn_table a `Table` X is laid out as, read back without a core call:
+#[rows, cols, pieces], then per piece #[kind, feature, rows, flags, count, values' dtype code (-1 for text cells),
+values' extent (-1)], a text piece followed by its rows tags, its rows + 1 offsets and its text bytes, a codes piece by
+its categories' text piece. -/
+@[extern "ml_lean_table_words"]
+opaque tableWords (X : @& NDArray) : IO (Array Int64)
+
+@[extern "ml_lean_function"]
+opaque function (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
+    (values : @& Kwargs) : IO Value
+
+/-- A function whose output `byKey` is ONE RESULT FIELD PER KEY (adapters4, genfix4 G4-1: read_h5ad's `elements`):
+that output is a `Value.fields` of every RESULT field no other output names, each by its key in its own dtype ("": none);
+`follows` the (output, input) pairs of an output allocated in its input's dtype when that is float64 (wire6 W6-6:
+linalg.matmul's product). -/
+@[extern "ml_lean_function_shaped"]
+opaque functionShaped (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
+    (values : @& Kwargs) (byKey : @& String) (follows : @& Array (String × String)) : IO Value
+
+/-- A function whose arrays and structure text the adapter fills from ONE value (the digest of any value): a numeric
+array goes whole as `source`; any other value as its structure text (`paramKey`) and the arrays inside it (the list
+`arrayKey`). -/
+@[extern "ml_lean_function_filled"]
+opaque functionFilled (slot : UInt32) (path source arrayKey paramKey : @& String) (value : @& Value)
+    (values : @& Kwargs) : IO Value
+
+/-- An array block entry. -/
+def blockOne (key : String) (a : NDArray) : Array (String × NDArray) := #[(key, a)]
+
+/-- An optional array block entry (absent: none). -/
+def blockOpt (key : String) (a : Option NDArray) : Array (String × NDArray) :=
+  match a with
+  | some x => #[(key, x)]
+  | Option.none => #[]
+
+/-- A list of arrays under one key, in order. -/
+def blockMany (key : String) (xs : Array NDArray) : Array (String × NDArray) := xs.map fun a => (key, a)
+
+/-- Named arrays, under their own names (a method whose arrays are named, a construction's named arrays). -/
+def blockNamed (xs : Array (String × NDArray)) : Array (String × NDArray) := xs
+
+/-- A function's NAMED array list: each item under "key.name". -/
+def listNamed (key : String) (xs : Array (String × NDArray)) : Array (String × Option NDArray) :=
+  xs.map fun (n, a) => (key ++ "." ++ n, Option.some a)
+
+/-- A parameter whose value goes as ONE nested value (a param grid, a JSON-text parameter): the core reads it whole. -/
+def asTree (a : Arg) : Arg :=
+  match a with
+  | .given .none => a
+  | .given (.tree v) => .given (.tree v)
+  | .given v => .given (.tree v)
+  | .unset => .unset
+
+/-- A dict-delivered parameter (its dict form of named arrays, or one array): the value sent at construction names each
+array's element count, and the arrays go in the construction's block under their names. Any other value is sent as it
+is. Layout only: names and sizes. -/
+def delivered (key : String) (a : Arg) : Arg × Array (String × NDArray) :=
+  match a with
+  | .given (.array x) => (.given (.map #[(.text key, .int (Int64.ofNat x.size))]), #[(key, x)])
+  | .given (.map kv) =>
+    let named := kv.filterMap fun (k, v) => match k, v with
+      | .text n, .array x => some (n, x)
+      | _, _ => Option.none
+    if named.size == kv.size && named.size > 0 then
+      (.given (.map (named.map fun (n, x) => (.text n, .int (Int64.ofNat x.size)))), named)
+    else (a, #[])
+  | other => (other, #[])
+
+/-- The integer `i` as an argument (an index). -/
+def intArg (i : Nat) : Arg := .given (.int (Int64.ofNat i))
+
+/-- The value of an argument (`unset`: none). -/
+def argValue : Arg → Value
+  | .given v => v
+  | .unset => .none
+
+/-- The length of `b`'s first `n` bytes without their trailing NUL bytes. -/
+def nulEnd (b : ByteArray) : Nat → Nat
+  | 0 => 0
+  | n + 1 => if b[n]! == 0 then nulEnd b n else n + 1
+
+/-- An output the core answers as bytes, in its text form: 32 (utf8 / json) a String without its trailing NULs, 64
+(bool) the same bytes as a bool array. A change of type, never of a value. -/
+def textForm (form : Nat) (v : Value) : Value :=
+  match v with
+  | .array a =>
+    if a.dtype == .u8 || a.dtype == .i8 then
+      if form == 64 then .array ⟨a.buffer, a.shape, .bool⟩
+      else let b := a.bytes; .text (String.fromUTF8! (b.extract 0 (nulEnd b b.size)))
+    else v
+  | other => other
+
+/-- The text forms of a function's outputs, by output name (one output: the answer itself). -/
+def textForms (forms : Array (String × Nat)) (v : Value) : Value :=
+  match v with
+  | .fields fs => .fields (fs.map fun (k, x) => match forms.find? (·.1 == k) with
+    | some (_, w) => (k, textForm w x)
+    | Option.none => (k, x))
+  | other => match forms[0]? with
+    | some (_, w) => textForm w other
+    | Option.none => other
+
+@[extern "ml_lean_verify"]
+opaque verify (coverage : UInt8) (flags : UInt32) : IO Value
+
+/-- Column `name` of a result's fields as texts (the verify's tables). -/
+def columnTexts (v : Value) (name : String) : Array String :=
+  match v.field? name with
+  | some (.texts a) => a
+  | some (.text s) => #[s]
+  | _ => #[]
+
+/-- Column `name` of a result's fields as integers (the verify's tables). -/
+def columnInts (v : Value) (name : String) : Array Int64 :=
+  match v.field? name with
+  | some (.array a) => (Array.range a.size).map fun i => a.getInt i.toUSize
+  | some (.int i) => #[i]
+  | _ => #[]
+
+/-! THE CONTAINERS (lane forms-b; tools/ops/adapter_templates/plan.py `container_of`): where Python answers a tuple, a
+list, a dict or a sparse matrix, the generated reads put the core's answer into Lean's form: a `Value.tuple` / `.list` of
+the items in their stated Python types, one per row with `rows`, a `.map` keyed by another read's values, a sparse
+`NDArray.csr`, or a function output cut into a list of arrays by its lengths output. Layout only: each element read
+once in its stated type, nothing computed. -/
+
+/-- The items of a read in Python's row-major order: an array's elements (an integer dtype as `.int`, a bool as
+`.bool`, text as `.text`, any other dtype as `.float`), a list's or tuple's items, a number alone as one item. -/
+def items (v : Value) : Array Value :=
+  match v with
+  | .array a =>
+    match a.dtype with
+    | .text => (a.strings?.getD #[]).map Value.text
+    | .bool => (Array.range a.size).map fun i => Value.bool (a.getInt i.toUSize != 0)
+    | .i32 | .i64 | .u8 | .u32 | .i8 | .i16 | .u16 | .u64 =>
+      (Array.range a.size).map fun i => Value.int (a.getInt i.toUSize)
+    | _ => (Array.range a.size).map fun i => Value.float (a.getFloat i.toUSize)
+  | .list xs => xs
+  | .tuple xs => xs
+  | .numbers f => (Array.range f.size).map fun i => Value.float (f.get! i)
+  | .integers xs => xs.map Value.int
+  | .texts xs => xs.map Value.text
+  | other => #[other]
+
+/-- One item as Python's type `t` ("int", "float", "bool", "str"): a change of type, never of a value (the core holds an
+int exactly in a float64). -/
+def typedItem (t : String) (v : Value) : Value :=
+  match t, v with
+  | "int", .float f => .int f.toInt64
+  | "float", .int i => .float (Float.ofInt i.toInt)
+  | "bool", .int i => .bool (i != 0)
+  | "bool", .float f => .bool (f != 0.0)
+  | _, other => other
+
+/-- The items in their stated types, the types cycled (none: as read). -/
+def typedItems (types : Array String) (xs : Array Value) : Array Value :=
+  if types.isEmpty then xs
+  else (Array.range xs.size).map fun k => typedItem types[k % types.size]! xs[k]!
+
+/-- A read as a tuple / list of its items (`container` "tuple" or "list"), each in its stated type; with `rows` one
+container per row (a flat read of pairs: one per pair). Python's None stays `.none`. -/
+def contain (container : String) (types : Array String) (rows : Bool) (v : Value) : Value :=
+  let make := fun (xs : Array Value) =>
+    let ys := typedItems types xs
+    if container == "tuple" then Value.tuple ys else Value.list ys
+  match v with
+  | .none => .none
+  | .array a =>
+    if rows then
+      let width := if a.shape.size ≥ 2 then a.shape[1]! else 2
+      let all := items v
+      let n := if width == 0 then 0 else all.size / width
+      .list ((Array.range n).map fun r => make (all.extract (r * width) (r * width + width)))
+    else make (items v)
+  | other => make (items other)
+
+/-- A read as a map keyed by `keys` (another read's values, typed by the first stated type): Python's dict built from
+the two reads, in their order. -/
+def containDict (types : Array String) (keys v : Value) : Value :=
+  match v with
+  | .none => .none
+  | _ =>
+    let ks := (items keys).map fun k => match types[0]? with
+      | some t => typedItem t k
+      | Option.none => k
+    let vs := items v
+    .map ((Array.range (min ks.size vs.size)).map fun j => (ks[j]!, vs[j]!))
+
+/-- A count read as a `Nat` (an int or a whole float), for a record's shape. -/
+def natOf (v : Value) : Option Nat :=
+  match v with
+  | .int i => some i.toInt.toNat
+  | .float f => some f.toUInt64.toNat
+  | _ => Option.none
+
+/-- A CSR record (the core's list indptr, indices, data) as a sparse `NDArray.csr` of `rows` x `cols` (`rows` none: the
+row count indptr gives; `cols` none: the same as the rows). -/
+def csrRecord (rows cols : Option Nat) (v : Value) : Value :=
+  match v.items? with
+  | some xs =>
+    if xs.size ≥ 3 then
+      match xs[0]!, xs[1]!, xs[2]! with
+      | .array indptr, .array indices, .array data =>
+        let r := rows.getD (indptr.size - 1)
+        .array (NDArray.csr r (cols.getD r) (some data) indices indptr)
+      | _, _, _ => v
+    else v
+  | Option.none => v
+
+/-- Elements `start .. start + len` of a dense array as a vector of its dtype (one copy of those bytes). -/
+def slice (a : NDArray) (start len : Nat) : NDArray :=
+  let es := a.dtype.size
+  ⟨.bytes (a.bytes.extract (start * es) ((start + len) * es)), #[len], a.dtype⟩
+
+/-- The item lengths a lengths output gives: `marks` 0 each length less `minus`; 1 each item's END (lane forms-b round
+2, wiring-core's "split_ends": the step from the last end); 2 CSR offsets (a leading 0, then each end). -/
+def lengthsOf (marks : Nat) (minus : Int) (lens : Value) : Array Nat :=
+  let raw := (items lens).map fun n => (natOf n).getD 0
+  if marks == 0 then raw.map fun (n : Nat) => (Int.ofNat n - minus).toNat
+  else
+    let ends := if marks == 2 then raw.extract 1 raw.size else raw
+    (ends.foldl (init := ((#[] : Array Nat), 0)) fun (acc, last) n => (acc.push (n - last), n)).1
+
+/-- A function's answer with each `(output, lengths, minus, marks)` output cut into a list of arrays by its lengths
+output (`lengthsOf`), the lengths outputs then left out; every other `(output, container, types, rows)` output in its
+container. -/
+def shapeOutputs (splits : Array (String × String × Int × Nat))
+    (containers : Array (String × String × Array String × Bool)) (v : Value) : Value :=
+  match v with
+  | .fields fs =>
+    let cut := splits.map fun (_, b, _, _) => b
+    let one : String → Value → Value := fun k x =>
+      match splits.find? (·.1 == k) with
+      | some (_, b, minus, marks) =>
+        match x, fs.find? (·.1 == b) with
+        | .array a, some (_, lens) =>
+          let ns := lengthsOf marks minus lens
+          let starts := ns.foldl (init := ((#[] : Array Nat), 0)) fun (acc, pos) n => (acc.push pos, pos + n)
+          .list ((Array.range ns.size).map fun j => Value.array (slice a starts.1[j]! ns[j]!))
+        | _, _ => x
+      | Option.none =>
+        match containers.find? (·.1 == k) with
+        | some (_, c, types, rows) => contain c types rows x
+        | Option.none => x
+    .fields ((fs.filter fun (k, _) => !cut.contains k).map fun (k, x) => (k, one k x))
+  | other =>
+    match containers[0]? with
+    | some (_, c, types, rows) => contain c types rows other
+    | Option.none => other
+
+/-- The series count of a forecaster's y as given (rank below 2: one series) or of a fitted per-series attribute (its
+rows): lane forms-b round 2 (wiring-core's "exog_rows"). Shape only. -/
+def seriesOfNd (a : Option NDArray) : Nat :=
+  match a with
+  | some x => if x.shape.size < 2 then 1 else x.shape[0]!
+  | Option.none => 1
+
+/-- `seriesOfNd` of an answer (an attribute read). -/
+def seriesOf (v : Value) : Nat :=
+  match v with
+  | .array a => seriesOfNd (some a)
+  | _ => 1
+
+/-- exog as the C form's (series * steps) x n_exog rows by Python's `_exog_array` rules: #[n_obs] one series, one
+regressor; #[n_obs, n_exog] as it is; #[series, n_obs] with that many series, one regressor; #[series, n_obs, n_exog].
+A row-major NDArray already holds those rows: a change of shape only, never of data. -/
+def exogRows (series : Nat) (a : NDArray) : NDArray :=
+  match a.shape.size with
+  | 1 => { a with shape := #[a.shape[0]!, 1] }
+  | 3 => { a with shape := #[a.shape[0]! * a.shape[1]!, a.shape[2]!] }
+  | 2 => if series > 1 && a.shape[0]! == series then { a with shape := #[a.size, 1] } else a
+  | _ => a
+
+/-- A given exog laid out by `exogRows`, the series count read only when exog is given. -/
+def exogFrom (exog : Option NDArray) (series : IO Nat) : IO (Option NDArray) :=
+  match exog with
+  | some e => do return some (exogRows (← series) e)
+  | Option.none => pure Option.none
+
+/-- A function's scalar I64 flags (lane forms-b round 2, plan `bool_outputs`: has_fused, is_packed) as `.bool`. -/
+def boolsOf (names : Array String) (v : Value) : Value :=
+  let flag : Value → Value := fun x => match x with
+    | .int i => .bool (i != 0)
+    | .float f => .bool (f != 0.0)
+    | other => other
+  match v with
+  | .fields fs => .fields (fs.map fun (k, x) => if names.contains k then (k, flag x) else (k, x))
+  | other => if names.size == 1 then flag other else other
+
+/-- A NEW state handle a function answered, of member family `family`, as an `Estimator` that owns it (`.none` for 0). -/
+@[extern "ml_lean_adopt"]
+opaque adopt (family handle : Int64) : IO Value
+
+/-- The state handle an `Estimator` holds (compared with a function's answered handle). -/
+@[extern "ml_lean_state_handle"]
+opaque stateHandle (e : @& Estimator) : Int64
+
+/-- lane forms-b round 2 (wiring-core's function output keys): each `(output, families output)` of NEW state handles
+as a list of models that own them (0: `.none`), the families output then left out; each `(output, family, given param)`
+scalar handle as a model, the caller's own `Estimator` when it is the handle given as that param (never adopted twice),
+0 as `.none`. Ownership and layout only. -/
+def functionStates (states : Array (String × String)) (handles : Array (String × Int64 × String)) (given : Kwargs)
+    (v : Value) : IO Value := do
+  match v with
+  | .fields fs =>
+    let mut out : Array (String × Value) := #[]
+    let cut := states.map (·.2)
+    for (k, x) in fs do
+      if cut.contains k then continue
+      match states.find? (·.1 == k), handles.find? (·.1 == k) with
+      | some (_, famName), _ =>
+        let fams : Array Value := match fs.find? (·.1 == famName) with
+          | some (_, f) => items f
+          | Option.none => #[]
+        let hs := items x
+        let mut models : Array Value := #[]
+        for j in [0:hs.size] do
+          let h := match hs[j]! with | .int i => i | _ => 0
+          let fam := match fams[j]? with | some (.int i) => i | _ => 0
+          models := models.push (← adopt fam h)
+        out := out.push (k, .list models)
+      | Option.none, some (_, fam, gp) => out := out.push (k, ← answeredHandle fam gp given x)
+      | Option.none, Option.none => out := out.push (k, x)
+    return .fields out
+  | other =>
+    match handles[0]? with
+    | some (_, fam, gp) => answeredHandle fam gp given other
+    | Option.none => return other
+where
+  answeredHandle (fam : Int64) (gp : String) (given : Kwargs) (x : Value) : IO Value := do
+    let h := match x with
+      | .int i => i
+      | .array a => a.getInt 0
+      | _ => 0
+    if h == 0 then return .none
+    match given.find? (·.1 == gp) with
+    | some (_, .estimator e) => if stateHandle e == h then return .estimator e else adopt fam h
+    | _ => adopt fam h
+
+/-- A whole argument's C-only parts (a record such as `read_smiles`' result, given as its named arrays): each a
+function array under its own name. -/
+def parts (xs : Array (String × NDArray)) : Array (String × Option NDArray) :=
+  xs.map fun (n, a) => (n, Option.some a)
+
+end Runtime
+
+namespace Estimator
+
+/-- Makes estimator `name` (its Python class name, or a named constructor's "Class.method") from named values (and its
+construction's named arrays, `block`): the dynamic form of the generated constructors. -/
+def make (name : String) (args : Kwargs := #[]) (block : Array (String × NDArray) := #[]) : IO Estimator :=
+  Runtime.constructWith name args Option.none block .none "" 0 #[]
+
+/-- Fits on `X` (and `y`, `sampleWeight` where the estimator takes them): the dynamic form of the generated `fit`. -/
+def fit (e : Estimator) (X : NDArray) (y : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none)
+    (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call e Runtime.noSlot "fit" (some X) y sampleWeight kwargs
+
+/-- Calls method `method` by its Python name (`predict`, `transform`, `fit_transform`, ...): the dynamic form of the
+generated methods. -/
+def call (e : Estimator) (method : String) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none)
+    (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call e Runtime.noSlot method X y sampleWeight kwargs
+
+/-- A fitted attribute by its Python name (`coef_`); `result` for an attribute the core answers as a result (a
+search's `cv_results_`). -/
+def attr (e : Estimator) (name : String) (result : Bool := false) : IO Value :=
+  Runtime.attr e name (if result then 1 else 0)
+
+/-- scikit-learn's `set_params`: the named values replace the model's own (`a__b` keys reach a nested estimator). -/
+def setParams (e : Estimator) (kwargs : Kwargs) : IO Unit := Runtime.setParams e kwargs
+
+/-- scikit-learn's `get_params()[key]`. A nested estimator (or a list of them, or a nested value) is the value you gave,
+as Python's `get_params` returns the same object; a deep key (`estimator__alpha`) is answered by the core. -/
+def getParam (e : Estimator) (key : String) : IO Value := Runtime.getParam e key
+
+/-- The arrays the model keeps (an optimizer's parameters): the core writes them in place at each step, so read them
+here after a step; do not share them with other code meanwhile. -/
+def held (e : Estimator) : IO (Array NDArray) := Runtime.held e
+
+/-- scikit-learn's `get_params(deep)`: every key the core lists with its value; a key whose value the model was not
+given (a loaded model's nested estimator) is left out. -/
+def getParams (e : Estimator) (deep : Bool := true) : IO (Array (String × Value)) := do
+  let names ← Runtime.paramNames e (if deep then 1 else 0)
+  let mut out := #[]
+  for k in names do
+    try
+      out := out.push (k, ← Runtime.getParam e k)
+    catch err =>
+      unless (toString err).startsWith "mojolearn (Lean adapter): get_param(" do throw err
+  return out
+
+/-- scikit-learn's `clone`: a new unfitted model with the same parameters. -/
+def clone (e : Estimator) : IO Estimator := Runtime.clone e
+
+/-- The Python class name of the model. -/
+def className (e : Estimator) : IO String := Runtime.className e
+
+/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
+def digest (e : Estimator) : IO String := Runtime.digest e 0
+
+/-- The digest of the training records (iteration counts, losses). -/
+def trainingDigest (e : Estimator) : IO String := Runtime.digest e 1
+
+/-- 'identical' or 'fast': the numeric mode the model runs in. -/
+def numericModeUsed (e : Estimator) : IO String := do return (← Runtime.used e)[2]!
+
+/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
+def vendorUsed (e : Estimator) : IO String := do return (← Runtime.used e)[1]!
+
+/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
+def saveState (e : Estimator) : IO ByteArray := Runtime.save e 0
+
+/-- A model from `saveState`'s bytes; refused unless of class `expected` ("" any). -/
+def loadState (bytes : ByteArray) (expected : String := "") : IO Estimator := Runtime.loadState bytes expected 0
+
+/-- The model file bytes (the format Python's `save` writes): write them with `IO.FS.writeBinFile`. -/
+def saveModel (e : Estimator) : IO ByteArray := Runtime.save e 1
+
+/-- A fitted model from model file bytes; refused unless of class `expected` ("" any). -/
+def loadModel (bytes : ByteArray) (expected : String := "") : IO Estimator := Runtime.loadState bytes expected 1
+
+end Estimator
+
+/-- The loaded library's column: #[device, vendor, mode] ("cpu", "cpu", "identical"). -/
+def column : IO (Array String) := Runtime.column
+
+/-- The Mojolearn version the loaded library was built with. -/
+def version : IO String := Runtime.version
+
+end Mojolearn

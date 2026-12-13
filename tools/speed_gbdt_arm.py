@@ -2592,7 +2592,7 @@ def _blocking(name):
 
 # ---- Pre-binned input (smoke-fixes r13) --------------------------------------
 
-#: ours' border-search sample, its GradientBoosting default (python/mojolearn/ensemble.py:1180,
+#: ours' border-search sample, its GradientBoosting default (bindings/mojolearn/ensemble.py:1180,
 #: CatBoost's MaxSubsetSizeForBuildBorders, data_processing_options.cpp:37)
 BORDER_SAMPLE_ROWS = 200000
 #: the input_binning record both arms of an XGBoost pairing read back (tools/board_pairing.py)
@@ -3753,7 +3753,7 @@ def cuml_iforest_arm(cfg, data):
 
     DEVIATION 1837, AND IT IS A DISAGREEMENT WITH THE BRIEF. The brief for
     this file states that cuML has no IsolationForest. Our own implementation says
-    otherwise: `python/mojolearn/_iforest_impl.py` cites
+    otherwise: `bindings/mojolearn/_iforest_impl.py` cites
     `isolation_forest.pyx:663-702` for cuML's `max_samples` resolution, and
     `isolation_forest/` is described throughout as an implementation of cuML's. Both
     cannot be right, and the cheap way to settle it is to try the import on
@@ -4672,7 +4672,8 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
 
     # The AFT full queue supplies its excluded warmup as a separate capture.
     # Historical callers retain the in-process warmup by default.
-    # An attribution run of an inference row (tools/ops/attribution_job.sh) does not time the fit: no fit warmup.
+    # An attribution run of an inference row (tools/ops/attribution_job.sh) does not time the fit: no fit warmup;
+    # nor does a one-call call profile run warm up at all (tools/bench_board_small_rows.py one_call).
     skip_warmup = skip_warmup or small.fit_warmup_skipped()
     live = list(arms) if skip_warmup else []
     for arm in (() if skip_warmup else arms):
@@ -4683,9 +4684,9 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
         try:
             with (fit_context(arm.name, 0) if fit_context is not None
                   else contextlib.nullcontext()):
+                t0 = time.perf_counter()
                 if operation_prepare is not None:
                     operation_prepare(arm, data)
-                t0 = time.perf_counter()
                 model = arm.make()
                 arm.fit(model, arm.data or data)
                 arm.sync()
@@ -4723,14 +4724,23 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
             try:
                 with (fit_context(arm.name, r) if fit_context is not None
                       else contextlib.nullcontext()):
-                    operation_start = time.perf_counter() if operation_capture else None
-                    if operation_prepare is not None:
-                        operation_prepare(arm, data)
-                    t0 = time.perf_counter()
-                    model = arm.make()
-                    arm.fit(model, arm.data or data)
-                    arm.sync()
-                    ms = (time.perf_counter() - t0) * 1000.0
+                    # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_small_rows.py
+                    # range_open_one): the window around this first scored fit, opened before its clock
+                    one = arm.library == "mojolearn" and small.range_open_one("fit")
+                    try:
+                        # WHOLE OPERATION IN THE CLOCK (orchestrator decision 2026-11-30, "every row is one call, end
+                        # to end"): the operation's input preparation (operation_prepare) is inside the scored clock
+                        t0 = time.perf_counter()
+                        operation_start = t0 if operation_capture else None
+                        if operation_prepare is not None:
+                            operation_prepare(arm, data)
+                        model = arm.make()
+                        arm.fit(model, arm.data or data)
+                        arm.sync()
+                        ms = (time.perf_counter() - t0) * 1000.0
+                    finally:
+                        if one:
+                            small.range_close()
             except Exception as exc:               # noqa: BLE001
                 emit_refused(lane, arm.name, "%s at round %d: %s"
                              % (exc.__class__.__name__, r,
@@ -4752,7 +4762,7 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
                     print("FSPEED-OPERATION " + json.dumps({
                         "lane": lane, "arm": arm.name, "round": r, "status": "CAPTURED",
                         "ms": (operation_end - operation_start) * 1000.0,
-                        "prepare_ms": (t0 - operation_start) * 1000.0,
+                        "prepare_in_fit_clock": True,      # operation_prepare is inside the fit clock since 2026-11-30
                         "fit_ms": ms, "consumed_output_hashes": hashes,
                     }, sort_keys=True), flush=True)
                 for _, _, vec in triples:
@@ -4768,9 +4778,9 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
             small.range_open(n_calls, "fit")           # attribution profile runs only (no-op otherwise)
             try:
                 for _ in range(1, n_calls):
+                    t0 = time.perf_counter()
                     if operation_prepare is not None:
                         operation_prepare(arm, data)
-                    t0 = time.perf_counter()
                     model = arm.make()
                     arm.fit(model, arm.data or data)
                     arm.sync()

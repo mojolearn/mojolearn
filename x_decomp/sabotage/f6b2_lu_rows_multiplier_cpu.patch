@@ -1,0 +1,12 @@
+diff --git a/x_decomp/host_simd.mojo b/x_decomp/host_simd.mojo
+--- a/x_decomp/host_simd.mojo
++++ b/x_decomp/host_simd.mojo
+@@ -357,7 +357,7 @@
+     multiplier `div0(a[i, k], d)`, then each trailing element's one fused
+     multiply-add, SIMD across j (each element is its own statement)."""
+     for i in range(i0, i1):
+-        var l = div0(a.unsafe_load(i * n + k), d)
++        var l = div0(a.unsafe_load(i * n + k), d + d)  # SABOTAGE faults-x_decomp-lu-rows-multiplier (lane faults, 2026-12-06): HostExec.lu's multipliers are halved, so L and the trailing U of lu_factor, solve's gesv factor and every host LU move, CPU column
+         a.unsafe_store(i * n + k, l)
+         var nl = V(-l)
+         var rk = a.unsafe_offset(k * n)

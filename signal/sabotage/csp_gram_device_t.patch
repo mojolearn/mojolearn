@@ -1,0 +1,12 @@
+diff --git a/signal/device/csp_device.mojo b/signal/device/csp_device.mojo
+--- a/signal/device/csp_device.mojo
++++ b/signal/device/csp_device.mojo
+@@ -71,7 +71,7 @@
+         var e = u // cc
+         var ij = u - e * cc
+         var i = ij // Int(c)
+-        f[Int(dst) + u] = csp_gram_cell(x, e, i, ij - i * Int(c), Int(c), Int(t))
++        f[Int(dst) + u] = csp_gram_cell(x, e, i, ij - i * Int(c), Int(c), Int(t) - 1)  # SABOTAGE faults-signal-csp-gram-device (lane faults, 2026-12-06): the device Gram reads T-1 samples a row, CSP/SPoC fit moves, GPU column only
+
+
+ def csp_fourth_kernel(x: FP, f: FP, n: Int32, c: Int32, t: Int32, dst: Int32):

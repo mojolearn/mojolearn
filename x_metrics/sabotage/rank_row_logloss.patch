@@ -1,0 +1,12 @@
+diff --git a/x_metrics/ranking.mojo b/x_metrics/ranking.mojo
+--- a/x_metrics/ranking.mojo
++++ b/x_metrics/ranking.mojo
+@@ -180,7 +180,7 @@
+         st(f, OUT + t, acc.result())
+     elif kind == ROW_LOGLOSS:
+         var j = ldi(f, Y + t)
+-        st(f, OUT + t, ftz(Float32(0) - identical_log(_clip01(ld(f, S + j)))))
++        st(f, OUT + t, ftz(Float32(1) - identical_log(_clip01(ld(f, S + j)))))  # SABOTAGE faults-metrics-rank-row-logloss (lane faults, 2026-12-06): every row's log loss one higher (log_loss, d2_log_loss_score move), both columns
+     elif kind == ROW_HINGE_BIN:
+         var y = Float32(1) if ldi(f, Y + t) == 1 else Float32(-1)
+         var m = ftz(Float32(1) - identical_mul(y, ld(f, S)))

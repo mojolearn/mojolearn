@@ -66,7 +66,10 @@ shift on the host after the walker; the host oracle
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from checks.soft_f64 import (
+# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD defaults (fast-only file; False in identical)
+from gbdt.fast_pass_switches import FAST_MC_ONE_STEP_DEVICE, FAST_SYM_EST_DEFER_DRAIN
+from gbdt.methods.leaves_estimation.searcher_leaf_body import searcher_leaf_value
+from core.soft_f64 import (
     SF64_ZERO,
     sf64_add,
     sf64_div,
@@ -90,7 +93,7 @@ from checks.soft_f64 import (
 #: walker's one step on the host (`descent_helpers.mojo`: Float64 divide,
 #: regularize), upload the leaf values and drain again. Now
 #: `newton_one_step_kernel` takes that step from the device sums in
-#: soft-float64 (`checks/soft_f64.mojo`, IEEE double in integer arithmetic,
+#: soft-float64 (`core/soft_f64.mojo`, IEEE double in integer arithmetic,
 #: the same on every vendor), the cursor add reads its output, and the task
 #: drains ONCE. The values are the host walker's bit for bit (correctly
 #: rounded double add, divide and narrowing), so the host column is
@@ -102,7 +105,10 @@ from checks.soft_f64 import (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GBDT_EST_ONE_STEP_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (DELETE-OLD-PATH, EXP:2438 master old-path switch already deleted, rule e; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 931e7ca76a.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-comptime IDN_EST_ONE_STEP_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane care-2-trees (2026-12-02): the constant `IDN_EST_ONE_STEP_DEVICE` (identical-mode truth) is gone: no
+# code read it since lane cpu4-gbdt moved every single-dimensional walk to `device_walker.mojo`, whose
+# one-step walk runs `newton_one_step_kernel`'s statements. The kernel below stays (the device walk and
+# the Ordered batched tasks launch it). Not a define: no tombstone parts.
 
 
 #: lane fix-g1-gbdt (audit G1 / F7 "GBDT multiclass leaf solve"; IDENTICAL,
@@ -119,7 +125,7 @@ comptime IDN_EST_ONE_STEP_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 #: reconstruction, the lambda diagonal, the Cholesky factor and the two
 #: triangular solves, the not-PD fallback (gradient untouched, DEVIATION
 #: 74), the narrowing, the walker's fused move, Regularize and the gauge
-#: projection, in soft-float64 (`checks/soft_f64.mojo`: correctly rounded
+#: projection, in soft-float64 (`core/soft_f64.mojo`: correctly rounded
 #: add/sub/fma/div/sqrt, the same integer code on every vendor). Each step
 #: is the host walker's operation for operation (the host `fma` is the
 #: soft `fma`, the host `sqrt` the soft correctly rounded `sqrt`), so the
@@ -129,7 +135,10 @@ comptime IDN_EST_ONE_STEP_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 #: per-thread system is a local array) keep the host walker.
 # TOMBSTONE: MOJOLEARN_IDN_GBDT_MC_ONE_STEP_DEVICE_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 764c283909.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GBDT_MC_ONE_STEP_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_GBDT_MC_ONE_STEP_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+comptime IDN_GBDT_MC_ONE_STEP_DEVICE = (
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    or FAST_MC_ONE_STEP_DEVICE  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
+)
 
 #: lane fix-g1-gbdt (audit G1, the original handoff's "symmetric-fit drain
 #: merge"; IDENTICAL, every vendor; default ON): on the SYMMETRIC estimation
@@ -146,7 +155,10 @@ comptime IDN_GBDT_MC_ONE_STEP_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 #: untouched.
 # TOMBSTONE: MOJOLEARN_IDN_GBDT_SYM_EST_DEFER_DRAIN_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 71b261799b.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GBDT_SYM_EST_DEFER_DRAIN_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_GBDT_SYM_EST_DEFER_DRAIN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+comptime IDN_GBDT_SYM_EST_DEFER_DRAIN = (
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    or FAST_SYM_EST_DEFER_DRAIN  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
+)
 
 #: the widest class count `multiclass_one_step_kernel` solves (its
 #: per-thread system is `MC_ONE_STEP_MAX_CLASSES^2` doubles of local memory)
@@ -155,11 +167,10 @@ comptime MC_ONE_STEP_MAX_CLASSES = 16
 
 comptime LEAF_BLOCK = 256
 
-#: `TLeavesEstimationConfig::MinLeafWeight`, `leaves_estimation_config.h:11`.
-#: NOT a user option: `CreateLeavesEstimationConfig` passes the literal
-#: `1e-20` for it on every path (`leaves_estimation_config.h:60`), so it is a
-#: constant here rather than a kernel argument.
-comptime MIN_LEAF_WEIGHT = Float32(1e-20)
+#: `TLeavesEstimationConfig::MinLeafWeight` (`leaves_estimation_config.h:11`,
+#: the literal `1e-20` on every path, `:60`) is
+#: `searcher_leaf_body.SEARCHER_MIN_LEAF_WEIGHT`, the one body both columns
+#: call (lane gbdt-cpu-rest-4-simple, 2026-11-23; the copy here is gone).
 
 
 def compute_leaf_values_kernel(
@@ -196,8 +207,12 @@ def compute_leaf_values_kernel(
     # regularizer is folded into the HESSIAN before the direction is taken,
     # not into the denominator at the point of division, and that is what the
     # guard below then tests.
-    var hessian = w + l2
-
+    # (lane gbdt-cpu-rest-4-simple, 2026-11-23: the statements below are
+    # `searcher_leaf_body.searcher_leaf_value`, which the host column calls
+    # too; the accounts stay here beside the one call.)
+    #
+    # `hessian = w + l2`.
+    #
     # `MoveDirection[i] = Hessian[i] > 0 ? ... : 0` --
     # `descent_helpers.cpp:87`. THE GUARD IS ON THE HESSIAN, NOT THE WEIGHT.
     # What stood here was `w <= 1e-20 -> 0`, borrowed from the structure
@@ -207,10 +222,6 @@ def compute_leaf_values_kernel(
     # lets `RegularizeImpl` decide, ours returned early and never reached it.
     # With `l2 = 3.0` that window is every leaf whose weight underflows, and
     # both paths end at 0.0 for those, which is why this was invisible.
-    if hessian <= Float32(0.0):
-        out_values.unsafe_store(leaf, Float32(0.0))
-        return
-
     # ==================== SIGN CONVENTION ====================
     # `+g`, NOT `-g`. This is CatBoost's convention and it is easy to get
     # backwards, so it is written down rather than inferred.
@@ -236,7 +247,7 @@ def compute_leaf_values_kernel(
     # `l2 = 0` CatBoost has already substituted `1e-20` for the regularizer
     # itself (`catboost_options.cpp:357-359`) and this term is what keeps the
     # division finite in the window below that.
-    var v = g / (hessian + Float32(1e-20))
+    var v = searcher_leaf_value(w, g, l2)
 
     # ======================= RegularizeImpl =======================
     #     for (size_t bin = 0; bin < binWeights.size(); ++bin) {
@@ -265,9 +276,6 @@ def compute_leaf_values_kernel(
     # look redundant and are not: theirs is the only one that can zero a leaf
     # whose weight underflows while its Hessian is a healthy `l2`.
     # ==============================================================
-    if w < MIN_LEAF_WEIGHT:
-        v = Float32(0.0)
-
     out_values.unsafe_store(leaf, v)
 
 
@@ -280,7 +288,7 @@ def newton_one_step_kernel(
     out_values: MutPointer[Float32, MutAnyOrigin],
     has_mask: Int32,
 ):
-    """`IDN_EST_ONE_STEP_DEVICE`: `TNewtonLikeWalker::Estimate` at
+    """The one-step device Newton (lane fam2-gbdt F5): `TNewtonLikeWalker::Estimate` at
     `Iterations == 1` on the diagonal arm, one thread per leaf, from the
     evaluation's per-leaf sums `part_stats[2 * leaf] = sum(der)`,
     `part_stats[2 * leaf + 1] = sum(der2)`:
@@ -384,6 +392,10 @@ def multiclass_one_step_kernel(
       `grad_stats[leaf * cursor_dim + d]`: `sum(der)` of class plane `d`;
       `hess_stats`: Hessian row `r` (columns `0..r`) at offset
       `n_leaves * r (r + 1) / 2`, `[leaf * (r + 1) + c]`.
+    The writers stride by the oracle's `bin_count`; the one caller
+    (`doc_parallel_boosting`, the `mc_one_step_device` gate) launches this
+    only when `oracle.bin_count == n_leaves`, the stash stride invariant
+    stated there. No other launch site may exist without that check.
 
     The host walker, step for step (doubles are `UInt64` bit patterns):
       gradient[d] = double(der[d]);  gradient[k-1] = -(0 + der[0] + ...)

@@ -1,0 +1,12 @@
+diff --git a/chem/select.mojo b/chem/select.mojo
+--- a/chem/select.mojo
++++ b/chem/select.mojo
+@@ -122,7 +122,7 @@
+                 s_out[i] = BUTINA_MEMBER
+                 return
+             if sj == BUTINA_OPEN:
+-                wait = True
++                wait = False
+     s_out[i] = BUTINA_OPEN if wait else BUTINA_CENTROID
+ 
+ 

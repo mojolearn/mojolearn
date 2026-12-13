@@ -1,0 +1,12 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -810,7 +810,7 @@
+         bins_chunk_item(c, p_pos, n, d, p_lo, p_hi)
+ 
+     _items(_chunk, chunks, n * d)
+-    bins_finish_item(p_lo, p_hi, chunks, d, q.nb, q.max_dist, fp(q.dst))
++    bins_finish_item(p_lo, p_hi, chunks, d, q.nb, q.max_dist * Float32(2.0), fp(q.dst))
+     _ = len(lo)
+     _ = len(hi)
+ 

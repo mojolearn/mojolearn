@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# The source checks the orchestrator runs at every merge, in one command.
+#
+#   bash tools/ops/merge_checks.sh LOGDIR
+#
+# Run from anywhere; the checks run from the worktree root this script lives in. Each check that
+# exists runs IN PARALLEL with the others (one worker per check; the checks that use a process pool
+# keep their own pool of os.cpu_count() workers), each to LOGDIR/<name>.log. Then one line per check:
+#
+#   <name> rc=<rc> count=<count> [new=<n>] <log>
+#
+# and the exit status: 0 when every check passed, 1 when any failed. "Failed" is each check's own
+# verdict, unchanged: its exit status, except for the import check, which has no base option of its
+# own and fails only on lines its base file lacks (the comparison the briefs ask for). A check whose
+# script is absent is printed as "absent" and does not fail the run.
+#
+# The checks (their semantics are their own; this script only runs them and reports):
+#   pyfree    tools/python_free_dirs.sh                         count = '-' (pass/fail only)
+#   (admitted, tools/check_admitted_call.py, and keys, tools/gen_keys_table.py, checked the old Python package's
+#   doors; deleted with them, old-python-core r3, held at 59f6732427)
+#   imports   tools/ops/check_imports_defined.py ROOT           count = unresolved, new = not in
+#             (base tools/ops/check_imports_defined.base.txt)           the base
+#   names     tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt
+#             --kinds acdef                                     count = findings not in the base
+#   hand      tools/ops/check_hand_numbers.py                   count = problems
+#   adapter   tools/ops/check_python_only_in_adapter.py --adapter-imports
+#                                                               count = offending lines (no allow list:
+#             no tracked .mojo file imports Python or names PythonObject (the Python adapter, python_capi/,
+#             is Python over the C interface and holds no Mojo); tests/, bench/, experiments/ exempt; and no
+#             file imports a module of the deleted bindings/ or providers/python/, lane SPLIT)
+#   core      tools/ops/core_only_build.sh --stage-only          count = '-' (pass/fail: the Mojo-only member
+#             test's closure and the Mojo adapter's test (mojo_api/tests/mojo_api_smoke.mojo, lane MOJOAPI) stage
+#             with no adapter module and no Python import; no compile)
+#   capi      tools/ops/check_capi_header.py                    count = problems (capi/mojolearn_core.h's defines
+#             mirror the Mojo constants; its functions are the library root's @export functions; lane CAPI)
+#   pypi      tools/ops/check_pypi_in_adapter.py                count = offending lines (PyPI is the Python
+#             adapter's, lane RELSPLIT: no file outside python_capi/, docs/, docs-site/ names the package-index
+#             publication unless it is on the check's explicit reasoned list)
+#   schema    tools/ops/gen_member_schema.py --check            count = generated files that differ from
+#             core/schema/*.json (core/member_schema_table.mojo, capi/mojolearn_estimators.h, the manifest
+#             capi/mojolearn_api.json, capi/tests/conformance.json / .h), an invalid JSON, or a Python signature
+#             that differs from the schema's; then tools/ops/gen_adapters.py --check (every language's wrappers
+#             generated from the manifest: C++, Go, Julia, MATLAB, Mojo, Python, R, Rust; lane ADAPTER-GEN)
+#   formats   tools/ops/gen_import_formats.py --check           count = generated files that differ from
+#             core/schema/imports/*.json (core/import_formats_table.mojo, capi/mojolearn_import_formats.json,
+#             the docs-site and R pages), with any rule-zero problem, DRIFT
+#             between the data and the code that decides support, or excluded name on the page (lane FORMATS)
+#   layering  tools/ops/check_layering.py   count = violations (shared code never imports family code; lane split-layering)
+#   versions  tools/ops/check_versions.py   count = places whose package version differs from capi/VERSION.txt
+#   guards    tools/experiment_guards.py roots   count = problems (every experiment-guard module is asserted by the C
+#             root and by a split unit root, so a removed or illegal -D MOJOLEARN_* set is refused in every build;
+#             lane lost-mechanisms)
+set -u
+
+if [ $# -ne 1 ]; then
+    echo "usage: bash tools/ops/merge_checks.sh LOGDIR" >&2
+    exit 2
+fi
+mkdir -p "$1" || exit 2
+logdir=$(cd "$1" && pwd)
+root=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$root" || exit 2
+
+names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards)
+script_of() {
+    # no associative arrays: macOS /bin/bash is 3.2
+    case $1 in
+        pyfree) echo tools/python_free_dirs.sh ;;
+        imports) echo tools/ops/check_imports_defined.py ;;
+        names) echo tools/ops/check_names_used_defined.py ;;
+        hand) echo tools/ops/check_hand_numbers.py ;;
+        adapter) echo tools/ops/check_python_only_in_adapter.py ;;
+        core) echo tools/ops/core_only_build.sh ;;
+        capi) echo tools/ops/check_capi_header.py ;;
+        pypi) echo tools/ops/check_pypi_in_adapter.py ;;
+        schema) echo tools/ops/gen_member_schema.py ;;
+        formats) echo tools/ops/gen_import_formats.py ;;
+        layering) echo tools/ops/check_layering.py ;;
+        versions) echo tools/ops/check_versions.py ;;
+        guards) echo tools/experiment_guards.py ;;
+    esac
+}
+imports_base=tools/ops/check_imports_defined.base.txt
+
+run_one() {
+    # $1 = check name; writes LOGDIR/<name>.log and LOGDIR/<name>.rc
+    local name=$1 log="$logdir/$1.log" rc
+    case $name in
+        pyfree) bash tools/python_free_dirs.sh ;;
+        imports) python3 tools/ops/check_imports_defined.py "$root" ;;
+        names) python3 tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt \
+                   --kinds acdef ;;
+        hand) python3 tools/ops/check_hand_numbers.py ;;
+        adapter) python3 tools/ops/check_python_only_in_adapter.py --adapter-imports ;;
+        core) bash tools/ops/core_only_build.sh --stage-only core/tests/core_member_smoke.mojo mojo_api/tests/mojo_api_smoke.mojo ;;
+        capi) python3 tools/ops/check_capi_header.py ;;
+        pypi) python3 tools/ops/check_pypi_in_adapter.py ;;
+        schema) python3 tools/ops/gen_member_schema.py --check && python3 tools/ops/gen_adapters.py --check ;;
+        formats) python3 tools/ops/gen_import_formats.py --check ;;
+        layering) python3 tools/ops/check_layering.py ;;
+        versions) python3 tools/ops/check_versions.py ;;
+        guards) python3 tools/experiment_guards.py roots ;;
+    esac > "$log" 2>&1
+    rc=$?
+    echo "$rc" > "$logdir/$name.rc"
+}
+
+for name in "${names[@]}"; do
+    rm -f "$logdir/$name.rc" "$logdir/$name.log" "$logdir/$name.new"
+    if [ -f "$(script_of "$name")" ]; then
+        run_one "$name" &
+    fi
+done
+wait
+
+status=0
+for name in "${names[@]}"; do
+    log="$logdir/$name.log"
+    if [ ! -f "$(script_of "$name")" ]; then
+        printf '%-9s absent (%s)\n' "$name" "$(script_of "$name")"
+        continue
+    fi
+    rc=$(cat "$logdir/$name.rc" 2>/dev/null || echo 99)
+    count=-
+    extra=
+    failed=$rc
+    case $name in
+        imports)
+            count=$(sed -n 's/^check_imports_defined: \([0-9][0-9]*\) unresolved.*/\1/p' "$log" | tail -n 1)
+            grep -v '^check_imports_defined: ' "$log" | grep -vxF -f "$imports_base" > "$logdir/imports.new"
+            new=$(grep -c . "$logdir/imports.new")
+            extra=" new=$new"
+            # the import check fails only on lines its base lacks (its raw rc is kept in the line)
+            if [ "$rc" -le 1 ]; then failed=$(( new > 0 ? 1 : 0 )); fi
+            ;;
+        names) count=$(sed -n 's/.*(not in base: \([0-9][0-9]*\)).*/\1/p' "$log" | tail -n 1) ;;
+        hand) count=$(sed -n 's/^check_hand_numbers: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
+        adapter) count=$(grep -c '^  ' "$log") ;;
+        schema) count=$(sed -n 's/^gen_member_schema: .*, \([0-9][0-9]*\) files differ.*/\1/p' "$log" | tail -n 1) ;;
+        formats) count=$(sed -n 's/^gen_import_formats: \([0-9][0-9]*\) files differ.*/\1/p' "$log" | tail -n 1) ;;
+        layering) count=$(grep -c '^LAYERING ' "$log") ;;
+        versions) count=$(grep -c '^VERSION ' "$log") ;;
+        guards) count=$(sed -n 's/^experiment-guards: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
+        capi) count=$(sed -n 's/^check_capi_header: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
+        pypi) count=$(grep -c '^  ' "$log") ;;
+    esac
+    [ -z "$count" ] && count=-
+    printf '%-9s rc=%s count=%s%s %s\n' "$name" "$rc" "$count" "$extra" "$log"
+    [ "$failed" != 0 ] && status=1
+done
+echo "merge_checks: $([ $status = 0 ] && echo pass || echo FAIL) (logs in $logdir)"
+exit $status

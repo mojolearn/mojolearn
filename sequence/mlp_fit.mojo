@@ -2,14 +2,17 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The multi-layer perceptron's epoch loop and prediction over `Exec`
 (`sequence/mlp.mojo` holds the element bodies and the reference citations)."""
+from std.memory import unsafe_memcpy
 from sequence.exec_trait import Exec
+from sequence.mlp_progress import MLPProgress
+from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from sequence.fit_loop_words import fit_loop_publish
 from sequence.mlp import (
     ACT_SOFTMAX,
     EPI_ACT_BWD,
     EPI_BIAS_ACT,
     EPI_L2GRAD,
     MLP_EPOCH_DEV,
-    MLP_DEVICE_EPOCH_ORDER,
     MLP_L2_BLOCK,
     MLP_LOSSBLOCK,
     MLP_LB_ROWS,
@@ -77,7 +80,7 @@ from core.nan_canon import NAN_CANON_ON, nan_canon_f32
 # with the same 48 check digests (autograd/checks/mlp_cases_digests.tsv).
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_PREDICT (folded in: the tape forward is the one predict path) deleted 2026-11-08 by c3b7dc42e6; code recoverable at c3b7dc42e6^.
 # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_PREDICT.patch
-# Lane x3-mlp-rnn-predict-on-tape (plan docs/plans/EXECUTOR_CONSOLIDATION_AND_CLEANUP.md X3): mlp_predict runs
+# Lane x3-mlp-rnn-predict-on-tape (plan plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history) X3): mlp_predict runs
 # mlp_forward_autograd on a tape in inference mode (what -D MOJOLEARN_AUTOGRAD_PREDICT selected); the hand
 # mlp_forward (gemm_epi EPI_BIAS_ACT a layer on the one-thread OP_GEMM_EPI, + OP_SOFTMAX) and the hand
 # mlp_predict over it are deleted. The fused tape node issues EPI_BIAS_ACT on the tiled GEMM, op_gemm's chain
@@ -614,14 +617,23 @@ def mlp_fit[E: Exec](
     loss_kind: Int, solver: Int, lr_sched: Int, nesterov: Bool, batch: Int, max_iter: Int,
     shuffle: Bool, seed: UInt64, n_iter_no_change: Int,
     lr_init: Float32, b1: Float32, b2: Float32, eps: Float32, momentum: Float32,
-    power_t: Float64, alpha: Float32, tol: Float64, y_codes: Int = 0,
+    power_t: Float64, alpha: Float32, tol: Float64, y_codes: Int = 0, loop_words: Int = 0,
+    x_device: Bool = False, progress_address: Int = 0, previous_moments: Int = 0,
+    next_moments: Int = 0, previous_order: Int = 0, next_order: Int = 0,
 ) raises -> Int:
     """Returns n_iter; curve[0:n_iter] is the epoch loss (float32 of the
     float64 accumulation; under MLP_EPOCH_DEV the float32 fold of
     `op_mlp_epoch_loss`). `y_codes` (cpu2-l11-neural): 0, `Y` is the
     dense (N, O) target; 1, `Y` holds N int32 class codes and the (N, O)
     one-hot target is built on the executor (`OP_ONE_HOT`); 2 (O = 1), the
-    codes themselves as the float target. Not in host NumPy either way."""
+    codes themselves as the float target. Not in host NumPy either way.
+    `loop_words` (lane alm-neural, 2026-11-24): the address of the
+    `FitLoop` words (sequence/fit_loop_words.mojo), or 0. The loop region
+    is the epoch loop below: the clock is read once before epoch 0's first
+    launch (after the uploads and allocations) and once when the loop ends;
+    every epoch already ends on `ex.sync()` and its loss readback, so the
+    last epoch's work is done there (no synchronization added, nothing
+    inside the loop); its iterations are the epochs run (`n_iter`)."""
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_MLP_OFF (DELETED-superseded) deleted 2026-10-19 by 6784245b2; code recoverable at 6784245b2^.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MLP_OFF.patch
     # The removed refusal lives here, not in core/six_lane_experiment_guards.mojo: a core line rebuilds 76 bindings (rebuild fence).
@@ -631,18 +643,38 @@ def mlp_fit[E: Exec](
     var O = net.sizes[L]
     var np_ = net.n_params()
     var bs = batch if batch < N else N
-    var dX = ex.alloc(N * D)
-    ex.upload(dX, X, N * D)
-    var dY = ex.alloc(N * O)
+    # Lane vdf-scope-neural: `x_device`, X is already this executor's
+    # memory (a fold's rows the member store took on the device,
+    # sequence/seq_member_store.mojo), read in place as the resident
+    # parameters are: the same words, no upload. Read only (the shuffle
+    # gathers into Xp), never freed here.
+    var dX: FP
+    if x_device:
+        dX = X
+    else:
+        dX = ex.alloc(N * D)
+        ex.upload(dX, X, N * D)
+    # THE STORED TARGET WIDTH (lane audit-tfix4, 2026-12-06; autograd/model.mojo model_fit's rule): a classifier's
+    # one-hot rows (y_codes 1, O classes) were made for the whole fit once, N x O words on the device; the fit now
+    # keeps the N codes as float values (YW = 1, OP_ONE_HOT's i1 = 1 words) and expands each batch's gathered codes to
+    # its (B, O) rows in one OP_ONE_HOT launch (i1 = 2): memory N x O -> N + bs x O, one launch a batch more, the same
+    # 0/1 words in the same rows (bits unchanged on every column).
+    # LOOP-NEURAL (2026-12-06): only when the whole fit's one-hot rows would pass the gather-epoch memory rule
+    # (gather_epoch_fits(N, O): N x O float32 words over GATHER_EPOCH_MAX_BYTES, 1 GiB). Below it the fit makes them
+    # once, as at f2ed0dbf1e, so a classifier batch pays no extra launch; the per-batch launch is the price only of the
+    # fits whose one-hot rows are too big to keep (the 16 GB case above). A memory rule, not a shape rule.
+    var expand = y_codes == 1 and O > 1 and not gather_epoch_fits(N, O)
+    var YW = 1 if expand else O
+    var dY = ex.alloc(N * YW)
     if y_codes == 1 or (y_codes == 2 and O == 1):
         var dC = ex.alloc(N)
         ex.upload(dC, Y, N)
         var oh = Args()
         oh.p0 = dC
         oh.p1 = dY
-        oh.i0 = O
-        oh.i1 = 1 if y_codes == 2 else 0
-        ex.launch[OP_ONE_HOT](oh, N * O)
+        oh.i0 = YW
+        oh.i1 = 1 if (y_codes == 2 or expand) else 0
+        ex.launch[OP_ONE_HOT](oh, N * YW)
     else:
         ex.upload(dY, Y, N * O)
     var P = ex.alloc(np_)
@@ -656,6 +688,11 @@ def mlp_fit[E: Exec](
     var s1 = ex.alloc(np_)
     var s2 = ex.alloc(np_)
     var s3 = ex.alloc(np_)
+    if previous_moments:
+        var saved = FP(unsafe_from_address=previous_moments)
+        ex.upload(s1, saved, np_)
+        if solver == SOLVER_ADAM:
+            ex.upload(s2, saved + np_, np_)
     var acts = List[FP]()
     var tape = Tape()
     var tape_logits = Tensor(0, 0, -1)
@@ -664,6 +701,9 @@ def mlp_fit[E: Exec](
     # the gradient seed p - y at the logits (OP_MLP_ROWLOSS / the loss block)
     var dlogits = ex.alloc(bs * O)
     var yb = ex.alloc(bs * O)
+    var yc = dummy_ptr()  # an expanded fit's batch codes (THE STORED TARGET WIDTH)
+    if expand:
+        yc = ex.alloc(bs)
     # Lane ag-pass5-composed (PASS5_IDEAS idea 6), AUTOGRAD_GATHER_EPOCH: when
     # the permuted copy of X and y fits (autograd/data.mojo
     # gather_epoch_fits, a memory rule), one gather per epoch writes it and
@@ -673,10 +713,10 @@ def mlp_fit[E: Exec](
     var Xp = dummy_ptr()
     var Yp = dummy_ptr()
     comptime if AUTOGRAD_GATHER_EPOCH:
-        epoch_gather = gather_epoch_fits(N, D + O)
+        epoch_gather = gather_epoch_fits(N, D + YW)
         if epoch_gather:
             Xp = ex.alloc(N * D)
-            Yp = ex.alloc(N * O)
+            Yp = ex.alloc(N * YW)
     var rowloss = ex.alloc(bs)
     var l2 = ex.alloc(L)
     var n_batches = (N + bs - 1) // bs
@@ -692,9 +732,11 @@ def mlp_fit[E: Exec](
     var dcurve = ex.alloc(max_iter if MLP_EPOCH_DEV else 1)
     var loss_word = List[Float32](length=1, fill=Float32(0.0))
     var perm = List[Float32]()
-    comptime if not MLP_DEVICE_EPOCH_ORDER:
-        for i in range(N):
-            perm.append(Float32(i))
+    for i in range(N):
+        perm.append(Float32(i))
+    comptime if not MLP_EPOCH_DEV:
+        if previous_order:
+            unsafe_memcpy(dest=perm.unsafe_ptr(), src=FP(unsafe_from_address=previous_order), count=N)
     var rng = SplitMix(seed)
     var host_loss = List[Float32](length=n_batches, fill=Float32(0.0))
     var best = Float64(1.0e308)
@@ -703,18 +745,28 @@ def mlp_fit[E: Exec](
     var pw1 = Float32(1.0)
     var pw2 = Float32(1.0)
     var t_samples = 0
+    var first_epoch = 0
+    var progress = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_address)
+    if progress_address and progress[].epochs:
+        first_epoch = Int(progress[].epochs)
+        t_samples = Int(progress[].samples)
+        no_imp = Int(progress[].no_improvement)
+        lr = Float32(progress[].rate)
+        pw1 = Float32(progress[].beta1_power)
+        pw2 = Float32(progress[].beta2_power)
+        best = progress[].best
+        rng.s = progress[].shuffle_rng
     var n_iter = 0
+    # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+    # clock, outside the loop, so the loop region holds loop work only
+    ex.sync()
+    var loop_start = fit_loop_start()
     for it in range(max_iter):
         comptime if MLP_EPOCH_DEV:
             if shuffle:
-                ex.launch[OP_MLP_PERM](mlp_perm_args(N, mlp_epoch_key(seed, it), didx), N)
+                ex.launch[OP_MLP_PERM](mlp_perm_args(N, mlp_epoch_key(seed, first_epoch + it), didx), N)
             elif it == 0:
-                comptime if MLP_DEVICE_EPOCH_ORDER:
-                    var identity_order = mlp_perm_args(N, UInt64(0), didx)
-                    identity_order.i6 = 1
-                    ex.launch[OP_MLP_PERM](identity_order, N)
-                else:
-                    ex.upload(didx, FP(unsafe_from_address=Int(perm.unsafe_ptr())), N)
+                ex.upload(didx, FP(unsafe_from_address=Int(perm.unsafe_ptr())), N)
         else:
             if shuffle:
                 fisher_yates(rng, perm)
@@ -722,29 +774,43 @@ def mlp_fit[E: Exec](
         comptime if AUTOGRAD_GATHER_EPOCH:
             # the order changes only when shuffling: an unshuffled fit keeps epoch 0's copy
             if epoch_gather and (shuffle or it == 0):
-                gather_epoch(ex, dX, dY, didx, N, D, O, Xp, Yp)
+                gather_epoch(ex, dX, dY, didx, N, D, YW, Xp, Yp)
         for bi in range(n_batches):
             var off = bi * bs
             var B = bs if off + bs <= N else N - off
             var gathered = False
+            var codes_at = yc
             comptime if AUTOGRAD_GATHER_EPOCH:
                 if epoch_gather:
                     acts[0] = Xp + off * D
-                    yb = Yp + off * O
+                    if expand:
+                        codes_at = Yp + off
+                    else:
+                        yb = Yp + off * O
                     gathered = True
             if not gathered:
-                # X and y rows in one launch (apple2; the same copies)
+                # X and y rows in one launch (apple2; the same copies; an expanded fit's codes into yc)
                 var gx = Args()
                 gx.p0 = dX
                 gx.p1 = didx
                 gx.p2 = acts[0]
                 gx.p3 = dY
                 gx.p4 = yb
+                if expand:  # an if, never a pointer ternary
+                    gx.p4 = yc
                 gx.i0 = B
                 gx.i1 = D
                 gx.i2 = off
-                gx.i3 = O
-                ex.launch[OP_GATHER_ROWS](gx, B * (D + O))
+                gx.i3 = YW
+                ex.launch[OP_GATHER_ROWS](gx, B * (D + YW))
+            if expand:
+                # the batch's (B, O) one-hot rows from its gathered codes (float values), one launch
+                var bo = Args()
+                bo.p0 = codes_at
+                bo.p1 = yb
+                bo.i0 = O
+                bo.i1 = 2
+                ex.launch[OP_ONE_HOT](bo, B * O)
             # TOMBSTONE: MOJOLEARN_AUTOGRAD_MLP_OFF (DELETED-superseded) deleted 2026-10-19 by 6784245b2; code recoverable at 6784245b2^.
             # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MLP_OFF.patch
             tape_logits = mlp_forward_autograd(tape, ex, net, P, Gr, acts, B, alpha)
@@ -872,10 +938,25 @@ def mlp_fit[E: Exec](
                 no_imp = 0
             else:
                 break
+    # the last epoch ended on its ex.sync() and loss readback: the loop's work is done
+    fit_loop_publish(loop_words, fit_loop_stop(loop_start, n_iter))
     # lane ag-fusion: return the tape's storage now, not at the end of ex
     tape.release(ex)
-    ex.sync()
-    ex.download(Pio, P, np_)
+    if progress_address:
+        var saved = FP(unsafe_from_address=next_moments)
+        ex.download_async(Pio, P, np_)
+        ex.download_async(saved, s1, np_)
+        if solver == SOLVER_ADAM:
+            ex.download_async(saved + np_, s2, np_)
+        ex.sync()
+        comptime if not MLP_EPOCH_DEV:
+            if next_order:
+                unsafe_memcpy(dest=FP(unsafe_from_address=next_order), src=perm.unsafe_ptr(), count=N)
+        progress[] = MLPProgress(Int64(first_epoch + n_iter), Int64(t_samples), Int64(no_imp),
+                                 Int64(seed), rng.s, Float64(lr), Float64(pw1), Float64(pw2), best)
+    else:
+        ex.sync()
+        ex.download(Pio, P, np_)
     _ = perm^
     _ = host_loss^
     _ = loss_word^
@@ -889,10 +970,12 @@ def mlp_fit[E: Exec](
 
 
 def mlp_predict[E: Exec](mut ex: E, net: MLPNet, X: FP, N: Int, Pin: FP, dst: FP, chunk: Int,
-                         proba2: Bool = False, resident: Bool = False) raises:
+                         proba2: Bool = False, resident: Bool = False, x_device: Bool = False) raises:
     """The hand predict (RESTORED 2026-11-17, see the note above
     AUTOGRAD_PREDICT): each chunk of `chunk` rows runs mlp_forward, one
-    OP_GEMM_EPI launch a layer (+ OP_SOFTMAX for a softmax output). `proba2`
+    OP_GEMM_EPI launch a layer (+ OP_SOFTMAX for a softmax output), reading
+    its rows of the uploaded input and writing its rows of the output in
+    place (no per-chunk copy). `proba2`
     (cpu2-l11-neural): a one-output logistic net writes the (N, 2)
     probability `[1 - p, p]` (`OP_PROBA2` on the executor). `resident`
     (perf3-seq-neural): `Pin` is already this executor's memory (the model's
@@ -902,30 +985,36 @@ def mlp_predict[E: Exec](mut ex: E, net: MLPNet, X: FP, N: Int, Pin: FP, dst: FP
     var D = net.sizes[0]
     var O = net.sizes[L]
     var bs = chunk if chunk < N else N
-    var dX = ex.alloc(N * D)
-    ex.upload(dX, X, N * D)
+    # Lane vdf-scope-neural: `x_device` (see `mlp_fit`): X read in place.
+    var dX: FP
+    if x_device:
+        dX = X
+    else:
+        dX = ex.alloc(N * D)
+        ex.upload(dX, X, N * D)
     var P: FP
     if resident:
         P = Pin
     else:
         P = ex.alloc(net.n_params())
         ex.upload(P, Pin, net.n_params())
-    var acts = List[FP]()
-    for i in range(L + 1):  # driver-loop: over layers
-        acts.append(ex.alloc(bs * net.sizes[i]))
     var dout = ex.alloc(N * O)
+    # Lane fx-percall-copies (2026-11-20): each chunk's first layer reads its rows of dX in place and its last
+    # layer writes its rows of dout in place. Before, every chunk ran two device-to-device OP_COPY launches
+    # (B x D floats in, B x O floats out) around the same forward, and held bs x (D + O) floats of staging.
+    # Same products on the same values in the same order: no bits change. Only the hidden activations are
+    # allocated; slots 0 and L of `acts` are re-pointed per chunk (two pointer stores, no allocation).
+    var acts = List[FP]()
+    acts.append(dX)
+    for i in range(1, L):  # driver-loop: over hidden layers
+        acts.append(ex.alloc(bs * net.sizes[i]))
+    acts.append(dout)
     var b0 = 0
     while b0 < N:  # driver-loop: over prediction chunks
         var B = bs if b0 + bs <= N else N - b0
-        var c = Args()
-        c.p0 = dX + b0 * D
-        c.p1 = acts[0]
-        ex.launch[OP_COPY](c, B * D)
+        acts[0] = dX + b0 * D
+        acts[L] = dout + b0 * O
         mlp_forward(ex, net, P, acts, B)
-        var d = Args()
-        d.p0 = acts[L]
-        d.p1 = dout + b0 * O
-        ex.launch[OP_COPY](d, B * O)
         b0 += B
     if proba2 and O == 1:
         var two = ex.alloc(N * 2)

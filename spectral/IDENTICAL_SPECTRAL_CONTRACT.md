@@ -188,7 +188,7 @@ must be read with it in mind.
 | `ncv` admissibility | `k + 1 < ncv <= n` | `lanczos_types.hpp:50` says `n_components + 1 < ncv < n`, strict at both ends. Unreachable through the implemented driver, whose `ncv` is always below `n` | **CHOSEN (C6)**, ours admits `ncv == n` |
 | launch widths | `LAPLACIAN_TPB = 256`, `LANCZOS_TPB = 256` | `laplacian.cuh:105`, `lanczos.cuh:382` | scheduling, OUTSIDE the profile (C5) |
 
-**C1, C2 AND C3 WERE STRUCK ON 2026-08-23 AND THIS IS THE CORRECTION.**
+**C1, C2 AND C3 WERE STRUCK, AND THIS IS THE CORRECTION.**
 DEVIATION 780 originally claimed all five rows as ours. It was written
 while no cuVS 26.08 existed on this machine, against cuVS 25.08, which
 spells those three as literals. With `cuvs-v26.08.00` (`6ba2ce2`)
@@ -202,8 +202,8 @@ missing one.**
 What remains under **DEVIATION 780** is C4 and C6, and both live in code
 that stands where a CLOSED vendor library does rather than in the referenced
 driver: the host Jacobi's sweep cap, and this lane's own admissibility
-guard. **A CHOSEN BOUND MUST BE SABOTAGED BEFORE IT MAY BE BELIEVED**, so
-C4 keeps its arm in section 9. The `NCV` and `MAXITER` arms keep their
+guard. **A CHOSEN BOUND MUST HAVE A SABOTAGE ARM**, so C4 keeps its arm in
+section 9. The `NCV` and `MAXITER` arms keep their
 value and change their MEANING: they no longer test a choice of ours, they
 inject cuVS 25.08's older spelling and so test that this lane matches the
 26.08 one.
@@ -382,146 +382,73 @@ degeneracy RECORDED not asserted; (e) every clause above falsifiable by a
 named sabotage that FAILS a gate.
 
 **THE SABOTAGE ARMS THIS CONTRACT REQUIRES**, each a build define, none
-ever on by default. **ALL NINE WERE RUN ON 2026-08-23**, one build each,
-IDENTICAL, one Apple M4, and on Apple only, which is still true. EIGHT
-bite; the ninth, `STD_SQRT`, is INERT and that null is a measurement. The
-table below is the MEASURED result; the predictions it replaces are
-corrected underneath rather than deleted.
+ever on by default. Each arm names the check it must fail and, where only
+one fixture reaches it, that fixture, because deleting that fixture would
+silently disarm the clause.
 
-| arm | verdict | which check, and which FIXTURE reached it | stages moved | cells moved |
-|---|---|---|---|---|
-| `SIGN_FLIP` | **BITES** | `device == oracle`, **`hashed` ONLY** | 2/119, first `spectral.ritz.vectors` | 144/144 |
-| `LAPLACIAN_SEAM` | **BITES** | `device == oracle`, **`hashed` ONLY** | 101/119, first `spectral.L.vals` | 143/144 |
-| `SPMV_ROTATE` | **BITES** | `device == oracle`, **`hashed_unnorm` (n=300) ONLY** | 205/230, first `spectral.lanczos.step0003.beta` | 735/900 |
-| `NCV` | **BITES** | `device == oracle`, **`tiny_ncv_clamp` (n=22) ONLY** | **STRUCTURAL, 85 vs 77** | 64/66 |
-| `SWEEP_CAP` | **BITES** | `check_tsolve_against_float64_jacobi` | n/a, host solver | worst eigenvalue error 6.9e-4 against a 2e-6 budget |
-| `ROTATE_UNFUSED` | **BITES** | `check_spectral_ring_exact` | n/a, closed form | breaks the ring's DEGENERATE PAIR: 5 distinct Ritz values where `{0, l1, l1, l2, l2}` is required |
-| `TIE_REVERSE` | **BITES** | `check_tsolve_tie_order_is_stable` | n/a, host | eigenvector column 0 is no longer `e_1` |
-| `MAXITER` | **BITES** | `device == oracle`, **ALL SIX fixtures** | **1 stage, `spectral.lanczos.config`** | **0 cells** |
-| `STD_SQRT` | **INERT** | nothing | 0 | 0. **A MEASUREMENT**: this host's `std.math.sqrt` is correctly rounded on every value this lane feeds it |
+| define | what it changes | which clause it falsifies | the check that must fail, and the fixture that reaches it |
+|---|---|---|---|
+| `MOJOLEARN_SPECTRAL_SABOTAGE_SIGN_FLIP` | the device arm re-flips every selected eigenvector's sign after the shared host solve | section 2, the sign rule | `device == oracle` at `spectral.ritz.vectors`, reached by `hashed` only |
+| `MOJOLEARN_SPECTRAL_SABOTAGE_LAPLACIAN_SEAM` | seam L6 becomes `row_scale * (value * col_scale)`, one reassociation, no fusion | section 5.1 L6, the normalization seam | `device == oracle` at `spectral.L.vals`, reached by `hashed` only |
+| `MOJOLEARN_SPECTRAL_SABOTAGE_SPMV_ROTATE` | seam K1's per-row contraction starts at an offset that is a function of `blockIdx` | section 5.2 K1, launch invariance | `device == oracle`, reached by `hashed_unnorm` (n=300) only |
+| `MOJOLEARN_SPECTRAL_SABOTAGE_NCV` | MIRROR FIDELITY, not a choice: `ncv` reverts to cuVS **25.08**'s `min(n_samples, max(2k + 1, 20))`, dropping the `n - k` clamp that 26.08 writes at `:67` | section 4, the C1 row | `device == oracle` by a STRUCTURAL divergence (a different stage count), reached by `tiny_ncv_clamp` (n=22) only |
+| `MOJOLEARN_SPECTRAL_SABOTAGE_MAXITER` | MIRROR FIDELITY: `max_iterations` reverts to cuVS **25.08**'s literal `1000`, where 26.08 writes `10 * n_samples` at `:64` | section 4, the C2 row | `device == oracle` at the integer stage `spectral.lanczos.config`, every fixture |
+| `MOJOLEARN_SPECTRAL_SABOTAGE_SWEEP_CAP` | the CHOSEN bound C4 drops the Jacobi cap to 3 sweeps | section 4, C4 and seam J6 | `check_tsolve_against_float64_jacobi`. **NOT device equals oracle**: `symmetric_eig_host` is SHARED by both arms, so this moves both together and the bit compare cannot see it |
+| `MOJOLEARN_SPECTRAL_SABOTAGE_ROTATE_UNFUSED` | seam J4 becomes NR's four roundings | section 5.3 J4 | `check_spectral_ring_exact`: the unfused rotation breaks the ring's DEGENERATE PAIR, returning distinct Ritz values where `{0, l1, l1, l2, l2}` is required |
+| `MOJOLEARN_SPECTRAL_SABOTAGE_TIE_REVERSE` | the stable tie order of section 3 is reversed | section 3, the tie rule | `check_tsolve_tie_order_is_stable` |
+| `MOJOLEARN_SPECTRAL_SABOTAGE_STD_SQRT` | the host norms' `sqrt` becomes `std.math.sqrt` | seams K3, K13, L4 | REPORT. Inert on a host with a correctly rounded `sqrt`; it exists to be measured per host, not asserted |
 
-**REACH IS PER FIXTURE, and three of the seven live arms are carried by ONE
-FIXTURE EACH.** That is the most important thing this run produced, because
-it means deleting one fixture would silently disarm a clause:
+**Why each single-fixture arm needs its fixture:**
 
-  * `SIGN_FLIP` is inert on `path`, `ring`, `hashed_unnorm` and `blobs`.
-    MECHANISM: after a restart the projected matrix built from `-beta_k` is
+  * `SIGN_FLIP`: after a restart the projected matrix built from `-beta_k` is
     exactly `D T D` with `D = diag(-1 for i < k, +1 otherwise)`, so its
     eigenvectors differ from the unsabotaged ones by a sign pattern that
     `pin_column_signs` then re-canonicalizes. Whether the final flip
-    survives to the embedding depends on the fixture, and only `hashed`
-    keeps it. **The device-side instrument for DEVIATION 770 rests on one
-    fixture.** (The sign rule also has two host instruments that this arm
-    does not target, so the clause is not undefended, but the DEVICE path
-    is.)
-  * `LAPLACIAN_SEAM` is unreached on four. `ring` and `hashed_unnorm` run
-    `norm_laplacian = false`, so seam L6 never executes at all; `path` and
+    survives to the embedding depends on the fixture. (The sign rule also
+    has two host instruments that this arm does not target.)
+  * `LAPLACIAN_SEAM`: `ring` and `hashed_unnorm` run
+    `norm_laplacian = false`, so seam L6 never executes; `path` and
     `blobs` carry weights that are exactly `1.0` or `0.5`, and multiplying
     by a power of two is exact, so the reassociation moves no bit. Only a
     fixture with NON-POWER-OF-TWO weights AND a normalized Laplacian
-    reaches it, which is exactly what `hashed_graph_fixture`'s docstring
-    claims it exists for.
-  * `SPMV_ROTATE` is unreached on four FOR A BORING REASON: at
-    `LANCZOS_TPB = 256` the graphs with n = 22, 48, 64 and 144 all fit in
+    reaches it, which is what `hashed_graph_fixture` exists for.
+  * `SPMV_ROTATE`: at `LANCZOS_TPB = 256` a graph with n <= 256 fits in
     ONE BLOCK, where `blockIdx.x` is 0 and the rotation is the identity.
-    Only n = 300 spans two blocks. A launch-invariance arm that only ever
-    runs one block tests nothing.
-  * `NCV` was inert on all five original fixtures and is now carried by a
-    sixth added for it. `ncv = min(n - k, max(2k + 1, 20))` takes the
-    `n - k` branch only when `n < k + 20`, and every fixture here was
-    larger, so the clamp never bound. `tiny_ncv_clamp` is n=22, k=4, where
-    it is `min(18, 20) = 18`; the arm then takes `min(20, 22) = 20` and the
-    two runs take a DIFFERENT NUMBER OF LANCZOS STEPS, which is the
-    structural shape a changed bound has.
+    A launch-invariance arm needs a fixture that spans two blocks.
+  * `NCV`: `ncv = min(n - k, max(2k + 1, 20))` takes the `n - k` branch
+    only when `n < k + 20`. `tiny_ncv_clamp` is n=22, k=4, where it is
+    `min(18, 20) = 18`; the arm takes `min(20, 22) = 20` and the two runs
+    take a DIFFERENT NUMBER OF LANCZOS STEPS, which is the structural shape
+    a changed bound has.
 
-**TWO PREDICTIONS IN THIS DOCUMENT WERE WRONG, BOTH IN THE LANE'S FAVOR,
-and they are corrected rather than quietly updated.**
-
-  1. `SWEEP_CAP` was predicted to fail `check_spectral_path_exact`. It
-     fails EARLIER, at `check_tsolve_against_float64_jacobi`, which is a
-     tighter and more direct independent reference.
-  2. `ROTATE_UNFUSED` was declared **EXPECTED REACHED BUT INERT, AND THAT
-     IS A HOLE**. IT BITES. It fails `check_spectral_ring_exact` by
-     BREAKING THE RING'S DEGENERATE PAIR: with NR's four roundings the
-     solver returns five distinct Ritz values where the doubled spectrum
-     requires `{0, l1, l1, l2, l2}`. So seam J4 does have an instrument,
-     and it is the degeneracy this lane had been treating only as a hazard
-     to be RECORDED. A degenerate spectrum turns out to be the most
-     sensitive test surface in the lane, not the least trustworthy one.
-
-**Every run also passed the VACUOUS negative controls** (`_refuse_vacuous`
-and the two inline guards), which raise VACUOUS rather than FAILED when a
-comparison covers zero cells or a card carries too few stages. They did not
-fire once in ten runs, which is the correct outcome. The follow-up that
-stood here, a self-test that forces one to fire, is NO LONGER OWED. It
-landed as `check_vacuous_control_fires` and passes on both vendors: 2 of 2
-clauses RAISED VACUOUS, and the guard is required to stay SILENT on a
+**The VACUOUS negative controls** (`_refuse_vacuous` and the two inline
+guards) raise VACUOUS rather than FAILED when a comparison covers zero cells
+or a card carries too few stages. `check_vacuous_control_fires` forces each
+clause to raise VACUOUS, and requires the guard to stay SILENT on a
 populated 12-stage card so that an always-raising guard fails too.
 
-The original prediction table, kept because a prediction this document got
-wrong is worth as much as one it got right:
+**A sabotage that passes is a finding, not a nuisance.** An arm declared
+REPORT says why before it runs, so that a pass cannot later be read as a
+success.
 
-| define | what it breaks | which clause it falsifies | must |
-|---|---|---|---|
-| `MOJOLEARN_SPECTRAL_SABOTAGE_SIGN_FLIP` | the device arm re-flips every selected eigenvector's sign after the shared host solve | section 2, the sign rule | FAIL at the first Ritz-vector stage |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_LAPLACIAN_SEAM` | seam L6 becomes `row_scale * (value * col_scale)`, one reassociation, no fusion | section 5.1 L6, the normalization seam | FAIL at `spectral.L.vals` |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_NCV` | MIRROR FIDELITY, not a choice: `ncv` reverts to cuVS **25.08**'s `min(n_samples, max(2k + 1, 20))`, dropping the `n - k` clamp that 26.08 writes at `:67` | section 4, the C1 row | FAIL, and by a STRUCTURAL divergence (a different stage count), which is the shape a bound change has |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_MAXITER` | MIRROR FIDELITY: `max_iterations` reverts to cuVS **25.08**'s literal `1000`, where 26.08 writes `10 * n_samples` at `:64` | section 4, the C2 row | RECORD which fixtures it moves; a fixture it does not move is a fixture that does not test the bound |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_SWEEP_CAP` | the CHOSEN bound C4 drops the Jacobi cap to 3 sweeps | section 4, C4 and seam J6 | FAIL `check_spectral_path_exact`. **NOT device equals oracle**: `symmetric_eig_host` is SHARED by both arms, so this moves both together and the bit compare cannot see it. Its reach is against the INDEPENDENT reference, the closed form `1 - cos(pi j / 63)` at `1e-4`, which three sweeps on a 20x20 cannot reach |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_ROTATE_UNFUSED` | seam J4 becomes NR's four roundings | section 5.3 J4 | **EXPECTED REACHED BUT INERT, AND THAT IS A HOLE.** Shared solver again, and the perturbation is a last-bit one that every tolerance in this lane absorbs. Seam J4 HAS NO GATE WITH TEETH until a CERTIFICATE check lands: an FNV hash of `symmetric_eig_host`'s output on a pinned fixture, compared against a literal. That check is OWED |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_SPMV_ROTATE` | seam K1's per-row contraction starts at an offset that is a function of `blockIdx` | section 5.2 K1, launch invariance | FAIL device equals oracle |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_STD_SQRT` | the host norms' `sqrt` becomes `std.math.sqrt` | seams K3, K13, L4 | REPORT. Inert on a host with a correctly rounded `sqrt`; it exists to be measured per host, not asserted |
+## 10. Scope
 
-**A sabotage that passes is a finding, not a nuisance.** Three of the eight
-PREDICTIONS above were declared REPORT or EXPECTED-INERT rather than FAIL,
-and each says why BEFORE it runs, so that a pass cannot later be read as a
-success. The prediction that `ROTATE_UNFUSED` records a real hole in this
-lane's coverage was WRONG and is corrected in the measured table above:
-the arm BITES, failing `check_spectral_ring_exact` by breaking the ring's
-degenerate pair. Only `STD_SQRT` came back inert.
-
-## 10. What is NOT claimed, and the one thing a reader must know first
-
-**THE cuVS 26.08 CHECKOUT LANDED ON 2026-08-23 AND EVERYTHING IN THIS
-SECTION THAT DEPENDED ON ITS ABSENCE IS WITHDRAWN.**
-`~/CascadeProjects/upstream/cuvs-v26.08.00`, tag `v26.08.00`, `6ba2ce2`.
-For one round this document said the two files this lane's cuVS layer
-cites did not exist and that every cuVS citation was unverified. Both
-files exist exactly where the headers said, at
+The cuVS layer cites `~/CascadeProjects/upstream/cuvs-v26.08.00`, tag
+`v26.08.00`, `6ba2ce2`, at
 `cpp/src/preprocessing/spectral/detail/spectral_embedding.cuh` (225 lines)
-and `cpp/src/cluster/detail/spectral.cuh` (82 lines), and **18 of the 20
-cuVS line citations in this lane are exact**. The two that were wrong were
-both `params` struct ranges and are corrected
-(`preprocessing/spectral_embedding.hpp:28-69`,
-`cuvs/cluster/spectral.hpp:25-43`).
+and `cpp/src/cluster/detail/spectral.cuh` (82 lines).
 
-Three consequences, all in this lane's favor and one against it:
-  (a) The Laplacian overload question is SETTLED and this lane implemented the
-      right one. `detail/spectral_embedding.cuh:127` and `:219` instantiate
+  (a) The Laplacian overload is the COO one.
+      `detail/spectral_embedding.cuh:127` and `:219` instantiate
       `create_laplacian<..., raft::device_coo_matrix<...>>` explicitly, and
-      26.08 has no `coo_to_csr_matrix` at all. The self-loop rounding
-      hazard between the CSR and COO Laplacian overloads DOES NOT ARISE.
+      26.08 has no `coo_to_csr_matrix` at all, so the self-loop rounding
+      hazard between the CSR and COO Laplacian overloads does not arise.
   (b) The 26.08 driver reaches the kNN through
       `cuvs::neighbors::all_neighbors::build` (`:150-159`), not 25.08's
-      `brute_force::build` plus `search`, which is what this lane's header
-      already said.
-  (c) AGAINST THIS LANE: C1, C2 and C3 of section 4 were claimed as ours
-      and match the reference exactly. See section 4.
+      `brute_force::build` plus `search`.
+  (c) C1, C2 and C3 of section 4 match the reference exactly. See section 4.
 
-CLAIMED, and measured. TWO VENDORS at commit `221aa141`, 2026-08-31: an
-Apple M4 and an AMD MI325X each ran all 18 checks green under IDENTICAL and
-emitted `spectral.identical.card`, and the two cards are 171 lines each and
-BYTE-IDENTICAL, same commit
-(`bench/results/e1/CERT_2026-08-31.md`). Section 9's arms have all been
-built and run, eight of nine bite, and `STD_SQRT`'s null is a measurement.
-
-NOT claimed: a THIRD vendor. The NVIDIA column is OWED and it never ran;
-`holtwinters` was queued ahead of this lane on the 2026-08-31 NVIDIA leg and
-hung on DEVIATION 1946, so `spectral` never started. Two is not three. Nor
-is any sabotage arm claimed off Apple: every arm was a build on the M4, and
-the AMD leg ran the clean gate rather than the arms.
-
-Also not claimed: no performance number, ever, in this lane. No `LM` or `SM`
+Out of scope: no performance number in this lane. No `LM` or `SM`
 `which` arm. No CSR Laplacian overload. No multi-GPU. No RAFT
 `randomized_svds`, `partition`, `modularity_maximization` or the old
 `cuvs::sparse::cluster::spectral::detail::fit_embedding` path. No

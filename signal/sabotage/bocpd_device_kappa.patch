@@ -1,0 +1,12 @@
+diff --git a/signal/device/sig_device.mojo b/signal/device/sig_device.mojo
+--- a/signal/device/sig_device.mojo
++++ b/signal/device/sig_device.mojo
+@@ -486,7 +486,7 @@
+     var maxes = ctx.enqueue_create_buffer[DType.int64](big)
+     var fw = ctx.enqueue_create_buffer[DType.uint64](bocpd_d64_words(n))
+     ctx.enqueue_function[sig_bocpd_kernel](
+-        x.unsafe_ptr(), Int32(n), UInt64(p.w19), UInt64(p.w20), UInt64(p.w21), UInt64(p.w22), UInt64(p.w23),
++        x.unsafe_ptr(), Int32(n), UInt64(p.w19), UInt64(p.w20), UInt64(p.w21), UInt64(p.w21), UInt64(p.w23),  # SABOTAGE signal-bocpd-gpu (lane cov-nf-a): the device reads beta as kappa; the host column is untouched
+         rr.unsafe_ptr(), maxes.unsafe_ptr(), fw.unsafe_ptr(), Int32(1), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+     )
+     _down_u64(ctx, rr, big * big, p.y)

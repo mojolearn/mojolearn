@@ -1,41 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Typed host entries of `bindings/_mojolearn_svm_host.mojo`: the SVC and SVR
-fits and predictions over the SMO oracle and the isolation forest run, with
-no Python import. The binding unpacks its Python object arguments, calls one
-function here and converts the result back (lane thin-core, 2026-10-21: the
-bodies moved word for word, no bit change)."""
+fits and predictions over the SMO oracle, with no Python import. The binding
+unpacks its Python object arguments, calls one function here and converts the
+result back (lane thin-core, 2026-10-21: the bodies moved word for word, no bit
+change). The isolation forest run moved whole to
+`isolation_forest/iforest_host_impl.mojo` (lane binding-split-1, 2026-11-28)."""
 from std.math import isnan
-from std.time import perf_counter_ns
 
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
 from core.host_predict_threads import host_predict_task_count
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
-from isolation_forest.checks.if_oracle import (
-    OracleForest,
-    oracle_fit,
-    oracle_path_lengths,
-    oracle_scores,
-)
-from isolation_forest.estimator import (
-    IF_RESIDENT_CAP,
-    IFResidentKey,
-    IF_WANT_DECISION_FUNCTION,
-    IF_WANT_PREDICT,
-    IF_WANT_SCORE_SAMPLES,
-    percentile_linear_host,
-)
-from isolation_forest.impl.isolation_forest import (
-    IF_params,
-    check_finite_by_name_host,
-)
-from isolation_forest.impl.rng.xorwow import build_xorwow_tables
 from svm.host.smo_oracle import (
     OracleResult,
     smo_oracle_decision_into,
     smo_oracle_fit,
 )
-from svm.impl.svc_impl import unique_labels_sorted
+from svm.impl.svc_impl import unique_labels_sorted, ovr_label
 from svm.impl.svm_parameter import (
     C_SVC,
     EPSILON_SVR,
@@ -50,7 +30,6 @@ from svm.impl.svm_parameter import (
     check_rung1_scope,
 )
 from svm.host.finite_scan import check_finite_ptr
-from core.shared_slot import SharedSlot
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -70,26 +49,6 @@ def _kernel_params(
             + String(KERNEL_RBF) + ") are (svm/NOT_IMPLEMENTED.tsv)"
         )
     return KernelParams(kernel, degree, gamma, coef0)
-
-
-def _iforest_host_scores(
-    forest: OracleForest, x: List[Float32], n_rows: Int, n_cols: Int
-) raises -> List[Float32]:
-    """`_score_samples_device`'s guards in its words, then the oracle's
-    path lengths and PAPER scores (1 = anomaly, 0.5 = normal; the Python
-    layer's negation is the caller's)."""
-    if n_rows <= 0:
-        raise Error("Invalid n_rows " + String(n_rows))
-    if n_cols != forest.n_features:
-        raise Error(
-            "X_query has "
-            + String(n_cols)
-            + " features, the model was fitted with "
-            + String(forest.n_features)
-        )
-    check_finite_by_name_host("X_query", x, n_rows, n_cols)
-    var pl = oracle_path_lengths(forest, x, n_rows, n_cols)
-    return oracle_scores(forest, pl)
 
 
 def svc_fit_host(
@@ -136,11 +95,11 @@ def svc_fit_host(
         )
     var label0 = unique[0]
     var label1 = unique[1]
-    # `ovr_labels_kernel`: +1 where the label equals the LARGER one.
+    # +1 where the label equals the LARGER one (`ovr_label`, the device kernel's body).
     var y = List[Float32]()
     y.reserve(n_rows)
     for i in range(n_rows):
-        y.append(Float32(1.0) if labels[i] == label1 else Float32(-1.0))
+        y.append(ovr_label(labels[i], label1))
     var x = read_f32(Int(xp), n_rows * n_cols)
     # THE ONE CALL THAT COMPUTES ANYTHING.
     var res = smo_oracle_fit[DType.float32](x, y, n_rows, n_cols, param, kp, c_rows=c_rows)
@@ -320,298 +279,4 @@ def svr_predict_host(
             host_predict_task_count(n_rows),
         )
 
-
-@fieldwise_init
-struct IForestHostRun(Movable):
-    """What `iforest_run_host` hands back: the float32 outputs (score_samples
-    or decision_function), the int32 labels (predict), `offset_` and the
-    resolved `max_samples_`."""
-    var values: List[Float32]
-    var labels: List[Int32]
-    var offset_: Float64
-    var max_samples_: Int
-
-
-@fieldwise_init
-struct IForestHostFitted(Movable):
-    """The host forest `_iforest_host_fit` builds: the oracle forest, its
-    `offset_` and the resolved `max_samples_`."""
-    var forest: OracleForest
-    var offset_: Float64
-    var max_samples_: Int
-
-
-def _iforest_host_fit(
-    train_address: Int, n_train: Int, n_features: Int, n_estimators: Int,
-    max_samples_mode: Int, max_samples_int: Int, max_samples_frac: Float64,
-    max_depth: Int, max_features_mode: Int, max_features_int: Int,
-    max_features_frac: Float64, bootstrap: Bool, random_state: Int,
-    contamination_auto: Bool, contamination: Float64,
-) raises -> IForestHostFitted:
-    """`IsolationForest.fit` on the host: the flushed training matrix, the
-    parameter resolution, the finite scan, the oracle fit and the
-    contamination quantile (the first half of `iforest_run_host`)."""
-    var offset_ = Float64(-0.5)
-    var train = read_f32(train_address, n_train * n_features)
-    # THE DEVICE STAGES EVERY INPUT CELL THROUGH `ftz` AT UPLOAD
-    # (`_upload_f32`, `_upload_rowmajor_as_colmajor` in
-    # `isolation_forest/impl/isolation_forest.mojo`; DEVIATION 1942 row),
-    # for the training matrix and for every query, so a denormal input
-    # is a signed zero to every kernel. The oracle reads its lists raw,
-    # so the flush is applied here, once, at the same boundary. MEASURED
-    # 2026-09-14: without it the CPU column's iforest/denormal train and
-    # infer cells diverged from all three GPU columns on `scores` (the
-    # GPU columns' denormal and denormal_ftz hashes are equal), the other
-    # eight fixtures identical.
-    for i in range(n_train * n_features):
-        train[i] = ftz(train[i])
-    # `IsolationForestEstimator.fit` (`:616-712`), in its order.
-    var actual_max_features: Int
-    if max_features_mode == 1:
-        if max_features_int < 1 or max_features_int > n_features:
-            raise Error(
-                "max_features must be an int in [1, n_features] or a float in (0.0, 1.0]."
-            )
-        actual_max_features = max_features_int
-    else:
-        if max_features_frac <= 0.0 or max_features_frac > 1.0:
-            raise Error(
-                "max_features must be an int in [1, n_features] or a float in (0.0, 1.0]."
-            )
-        actual_max_features = Int(max_features_frac * Float64(n_features))
-        if actual_max_features < 1:
-            actual_max_features = 1
-    var use_quantile = False
-    if not contamination_auto:
-        if contamination <= 0.0 or contamination > 0.5:
-            raise Error(
-                "contamination must be 'auto' or a float in the range (0.0, 0.5]."
-            )
-        use_quantile = True
-    var actual_max_samples: Int
-    if max_samples_mode == 0:
-        actual_max_samples = 256 if n_train > 256 else n_train
-    elif max_samples_mode == 1:
-        if max_samples_int <= 0:
-            raise Error("max_samples must be a positive integer.")
-        actual_max_samples = max_samples_int if max_samples_int < n_train else n_train
-    else:
-        if max_samples_frac <= 0.0 or max_samples_frac > 1.0:
-            raise Error("float max_samples must be in (0.0, 1.0].")
-        actual_max_samples = Int(max_samples_frac * Float64(n_train))
-        if actual_max_samples < 1:
-            raise Error(
-                "max_samples resolves to 0 samples; increase max_samples or the number of rows."
-            )
-    if random_state < 0 or random_state >= 4294967296:
-        raise Error(
-            "Expected `0 <= random_state <= 2**32 - 1`, got " + String(random_state)
-        )
-    var if_params = IF_params.default()
-    if_params.n_estimators = n_estimators
-    if_params.max_samples = actual_max_samples
-    if_params.max_depth = max_depth if max_depth > 0 else -1
-    if_params.max_features = actual_max_features
-    if_params.bootstrap = bootstrap
-    if_params.seed = UInt64(random_state)
-    # `IsolationForest.error_checking` (`:538-549`), then DEVIATION 680's
-    # finite scan (the borrowed path's threaded scan raises the same
-    # words), then the fit.
-    if if_params.n_estimators <= 0:
-        raise Error(
-            "n_estimators must be > 0, got " + String(if_params.n_estimators)
-        )
-    check_finite_by_name_host("X", train, n_train, n_features)
-    var tables = build_xorwow_tables()
-    var forest = oracle_fit(train, n_train, n_features, if_params, tables)
-    if use_quantile:
-        var paper_train = _iforest_host_scores(forest, train, n_train, n_features)
-        var training_scores = List[Float32](capacity=n_train)
-        for i in range(n_train):
-            training_scores.append(-paper_train[i])
-        offset_ = percentile_linear_host(training_scores, 100.0 * contamination)
-    _ = tables^
-    return IForestHostFitted(forest^, offset_, actual_max_samples)
-
-
-def _iforest_host_query(
-    fitted: IForestHostFitted, query_address: Int, n_query: Int, n_features: Int, want: Int,
-) raises -> IForestHostRun:
-    """ONE of `score_samples`, `decision_function` or `predict` over a
-    fitted host forest (the second half of `iforest_run_host`): the flushed
-    query, the oracle scores and the estimator's epilogue."""
-    var values = List[Float32]()
-    var labels = List[Int32]()
-    var query = read_f32(query_address, n_query * n_features)
-    for i in range(n_query * n_features):
-        query[i] = ftz(query[i])
-    var paper = _iforest_host_scores(fitted.forest, query, n_query, n_features)
-    var offset_ = fitted.offset_
-    if want == IF_WANT_PREDICT:
-        var threshold = Float32(-offset_)
-        for i in range(n_query):
-            var raw = Int32(1) if paper[i] > threshold else Int32(-1)
-            labels.append(-raw)
-    elif want == IF_WANT_DECISION_FUNCTION:
-        var off = Float32(offset_)
-        for i in range(n_query):
-            values.append((-paper[i]) - off)
-    else:
-        for i in range(n_query):
-            values.append(-paper[i])
-    return IForestHostRun(values^, labels^, offset_, fitted.max_samples_)
-
-
-def _iforest_host_want(want: Int) raises:
-    """`iforest_run_host`'s remaining guard."""
-    if want < IF_WANT_SCORE_SAMPLES or want > IF_WANT_PREDICT:
-        raise Error(
-            "iforest_run_host: want=" + String(want) + " is not one of 0"
-            " (score_samples), 1 (decision_function), 2 (predict)"
-        )
-
-
-def iforest_run_host(
-    train_address: Int, query_address: Int, n_train: Int, n_features: Int,
-    n_query: Int, n_estimators: Int, max_samples_mode: Int, max_samples_int: Int,
-    max_samples_frac: Float64, max_depth: Int, max_features_mode: Int,
-    max_features_int: Int, max_features_frac: Float64, bootstrap: Bool,
-    random_state: Int, contamination_auto: Bool, contamination: Float64, want: Int,
-) raises -> IForestHostRun:
-    """`IsolationForest.fit` plus ONE of `score_samples`, `decision_function`
-    or `predict` on the host (the binding `iforest_run`'s contract)."""
-    _iforest_host_want(want)
-    var fitted = _iforest_host_fit(
-        train_address, n_train, n_features, n_estimators, max_samples_mode,
-        max_samples_int, max_samples_frac, max_depth, max_features_mode,
-        max_features_int, max_features_frac, bootstrap, random_state,
-        contamination_auto, contamination,
-    )
-    return _iforest_host_query(fitted, query_address, n_query, n_features, want)
-
-
-# ===========================================================================
-# THE HOST RESIDENT ENTRY (lane perf-trees-misc, 2026-11-05; the host twin of
-# `isolation_forest/estimator.mojo` "THE RESIDENT ENTRY", same define
-# `IDN_IF_RESIDENT`, same token protocol, same key).
-#
-# Before it the host binding had no `iforest_resident` entry, so the public
-# owner (`bindings/trees_public_iforest.mojo::_run`) took DEVIATION 874's
-# sixteen-slot form and the CPU column rebuilt the whole oracle forest (and
-# the contamination quantile over every training row) on EVERY
-# score_samples / decision_function / predict call. The resident forest is
-# the one `fit` built, and the oracle forest is a pure function of the seed
-# and the X bits, so the scores are the refit's bit for bit.
-# ===========================================================================
-
-
-struct IForestHostEntry(Movable):
-    """One resident host forest under its token and key."""
-
-    var token: Int
-    var key: IFResidentKey
-    var fitted: IForestHostFitted
-
-    def __init__(out self, token: Int, key: IFResidentKey, var fitted: IForestHostFitted):
-        self.token = token
-        self.key = key.copy()
-        self.fitted = fitted^
-
-
-struct _IForestHostStore(Defaultable, Movable):
-    var entries: List[IForestHostEntry]
-    var next: Int
-    var nonce: Int
-
-    def __init__(out self):
-        self.entries = List[IForestHostEntry]()
-        self.next = 0
-        self.nonce = 0
-
-
-comptime _IF_HOST_RESIDENT_SLOT = "MojolearnIForestHostResidentIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIForestHostResidentOtherV1"
-
-comptime IF_HOST_RESIDENT_STORE = SharedSlot[_IForestHostStore, _IF_HOST_RESIDENT_SLOT]
-
-
-def if_host_resident_new_token() raises -> Int:
-    """`if_resident_new_token`'s rule on the host store: never 0, below 2^51
-    (exact in the float64 `info` slot), a per-process nonce. Call under the
-    GIL."""
-    var p = IF_HOST_RESIDENT_STORE.get_or_create_ptr()
-    if p[].nonce == 0:
-        p[].nonce = ((Int(perf_counter_ns()) & 0x3FFFFFF) + 1) << 24
-    p[].next = (p[].next % 0xFFFFFF) + 1
-    return p[].nonce + p[].next
-
-
-def if_host_resident_take(token: Int, key: IFResidentKey) raises -> List[IForestHostEntry]:
-    """The entry `token` names, REMOVED from the store, as a list of one;
-    empty when there is none or its key differs (a stale entry under that
-    token is dropped). Call under the GIL."""
-    var held = List[IForestHostEntry]()
-    if token == 0:
-        return held^
-    var p = IF_HOST_RESIDENT_STORE.get_or_create_ptr()
-    var found = -1
-    for i in range(len(p[].entries)):  # small-loop(p[].entries: resident forests held): a token lookup over live entries
-        if p[].entries[i].token == token:
-            found = i
-            break
-    if found >= 0:
-        var entry = p[].entries.pop(found)
-        if entry.key.same(key):
-            held.append(entry^)
-        else:
-            _ = entry^
-    return held^
-
-
-def if_host_resident_put(mut held: List[IForestHostEntry]) raises:
-    """Return a taken (or freshly fitted) entry to the store, dropping the
-    oldest past `IF_RESIDENT_CAP`. Call under the GIL."""
-    if len(held) == 0:
-        return
-    var p = IF_HOST_RESIDENT_STORE.get_or_create_ptr()
-    while len(p[].entries) >= IF_RESIDENT_CAP:  # small-loop(p[].entries): evict past the cap
-        var oldest = p[].entries.pop(0)
-        _ = oldest^
-    p[].entries.append(held.pop())
-
-
-def if_host_resident_release(token: Int) raises:
-    """Drop the resident forest `token` names, if any. Call under the GIL."""
-    if token == 0:
-        return
-    var p = IF_HOST_RESIDENT_STORE.get_or_create_ptr()
-    var found = -1
-    for i in range(len(p[].entries)):  # small-loop(p[].entries: resident forests held): a token lookup over live entries
-        if p[].entries[i].token == token:
-            found = i
-            break
-    if found >= 0:
-        var entry = p[].entries.pop(found)
-        _ = entry^
-
-
-def iforest_run_host_resident(
-    mut held: List[IForestHostEntry], key: IFResidentKey, new_token: Int,
-    query_address: Int, n_query: Int, want: Int,
-) raises -> IForestHostRun:
-    """`iforest_run_host` with the forest resident. `held` is what
-    `if_host_resident_take` returned: one entry scores without fitting;
-    empty fits from `key.train_addr` (the refusals and the quantile are
-    `_iforest_host_fit`'s) and leaves the new entry, under `new_token`, in
-    `held` for `if_host_resident_put`."""
-    _iforest_host_want(want)
-    if len(held) == 0:
-        var fitted = _iforest_host_fit(
-            key.train_addr, key.n_train, key.n_features, key.n_estimators,
-            key.max_samples_mode, key.max_samples_int, key.max_samples_frac,
-            key.max_depth, key.max_features_mode, key.max_features_int,
-            key.max_features_frac, key.bootstrap, key.random_state,
-            key.contamination_auto, key.contamination,
-        )
-        held.append(IForestHostEntry(new_token, key, fitted^))
-    return _iforest_host_query(held[0].fitted, query_address, n_query, key.n_features, want)
 

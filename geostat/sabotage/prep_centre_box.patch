@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+index e324a15539..a1661fd9a0 100644
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -646,7 +646,7 @@ def centre_finish_item(lo: FP, hi: FP, chunks: Int, cxy: FP):
+                 mn = lo.unsafe_load(c * 2 + f)
+             if hi.unsafe_load(c * 2 + f) > mx:
+                 mx = hi.unsafe_load(c * 2 + f)
+-        cxy.unsafe_store(f, gmul(Float32(0.5), gadd(mx, mn)))
++        cxy.unsafe_store(f, gmul(Float32(0.5), gadd(mx, mx)))  # SABOTAGE geostat-prep-centre (lane verify-new-api): the box's top, not its middle
+ 
+ 
+ @always_inline

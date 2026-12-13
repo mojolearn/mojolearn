@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """The metrics the metrics-classification lane reaches that the metrics
 lane does not, on the host, for a box with no GPU (2026-09-14).
 
@@ -80,7 +80,8 @@ arm moves the embedded neighbors trustworthiness reads. The integer metrics
 the ranking) have no fold and are not expected to move.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the metrics-classification lane is the
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lane is at 838ad63a2e) on the metrics-classification lane is the
 measurement.
 """
 from std.math import fma
@@ -88,7 +89,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_log, portable_sqrtf
-from core.knn_host_predict import host_knn_search
+from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per metric call
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from metrics.host.metrics_oracle import (
     METRICS_ORACLE_HOST_SABOTAGE,
@@ -632,7 +633,7 @@ def host_trustworthiness(
     var k1 = n_neighbors + 1
     var emb_dist = List[Float32](length=n * k1, fill=Float32(0.0))
     var emb_ind = List[UInt32](length=n * k1, fill=UInt32(0))
-    host_knn_search(
+    seam_host_knn_search(
         x_embedded, n, x_embedded, n, d, k1, KNN_METRIC_FROM_IS_SQRT, True,
         emb_dist, emb_ind,
     )

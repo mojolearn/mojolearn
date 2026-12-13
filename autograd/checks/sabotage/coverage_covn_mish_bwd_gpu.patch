@@ -1,0 +1,21 @@
+diff --git a/autograd/import_ops.mojo b/autograd/import_ops.mojo
+index 9c54fc4f57..0128c3615e 100644
+--- a/autograd/import_ops.mojo
++++ b/autograd/import_ops.mojo
+@@ -71,6 +71,7 @@
+ # every function a body reaches is @always_inline.
+ from std.math import floor, ceil
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-act): the side switch
+ from sequence.ops import Args, FP, ld, st, add, sub, mul
+ from autograd.ops import div
+ from autograd.rankn import rn_word
+@@ -414,6 +415,8 @@ def imp_unary_vjp_value(kind: Int, g: Float32, x: Float32, y: Float32, f0: Float
+     if kind == IMP_HARD_SWISH:
+         return identical_hardswish_vjp(g, x, f0, f1)
+     if kind == IMP_MISH:
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): imp_unary_vjp_value's mish derivative read at 2 x, GPU bindings only
++            return identical_mish_vjp(g, mul(x, Float32(2)))  # SABOTAGE coverage (covn-act)
+         return identical_mish_vjp(g, x)
+     if kind == IMP_CLIP:
+         if x >= f0 and x <= f1:

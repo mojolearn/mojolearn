@@ -1,0 +1,14 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+index 63365b85ac..98ed11b5b5 100644
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1229,6 +1229,9 @@ def sc_ks_exact_tile_unit(j: Int, a: Int, b: Int, alternative: Int, outi: ScI, w
+             top[jj] = v
+             carry = v
+         left[i] = carry
++        from std.sys import is_defined
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE scorecard-ks-tiles-gpu (lane gbdt-gaps-1): a tile leaves its first column, not its last, for the tile to its right
++            left[i] = top[j0]
+ 
+ 
+ def sc_ks_exact_end_unit(j: Int, outi: ScI, outf: ScF, w: ScF, stride: Int):

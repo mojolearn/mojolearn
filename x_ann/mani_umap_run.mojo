@@ -8,7 +8,7 @@ these checks at the point the public method made them, so the refusal order
 and wording are unchanged. Nothing here imports Python.
 """
 from core.host_finite_scan import host_all_finite_f32
-from core.mani_impl import mani_same_words
+from umap.mani_impl import mani_same_words
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BOOL, CAST_KIND_FLOAT
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -37,8 +37,13 @@ def umap_check_input(address: Int, count: Int) raises:
 
 
 def umap_check_neighbors(n_neighbors: Int, n: Int) raises:
-    if n_neighbors > n:
-        raise Error("UMAP n_neighbors exceeds n_samples")
+    """A fit needs one row. An n_neighbors at or above the row count is not refused: it is truncated
+    (`umap_neighbors_kept`, Andrew 2026-12-06: do what umap-learn does; umap/spectral_init_notice.mojo, a leaf
+    the notices PACK also reads). One row is fitted as umap-learn fits it, a zero embedding with no graph
+    (core/manifold_member.mojo `_fit_one_row`; audit-decisions, 2026-12-06). Before 2026-12-06
+    `n_neighbors > n` was refused here ("UMAP n_neighbors exceeds n_samples")."""
+    if n < 1:
+        raise Error("UMAP requires at least one sample")
 
 
 def umap_check_spectral_samples(has_initial: Bool, n: Int, nc: Int) raises:

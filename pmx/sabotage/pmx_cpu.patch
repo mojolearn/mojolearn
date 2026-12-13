@@ -1,0 +1,22 @@
+diff --git a/pmx/host.mojo b/pmx/host.mojo
+index 749b8ffd17..6dd90e2d88 100644
+--- a/pmx/host.mojo
++++ b/pmx/host.mojo
+@@ -137,6 +137,8 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
+                     # the host column's negative control: one ulp on every finite quantile
+                     if pmx_is_finite(value):
+                         value = bitcast[DType.float32](bitcast[DType.uint32](value) + UInt32(1))
++                if value == value:  # SABOTAGE pmx-cpu (lane nlme-sim-1): every finite quantile moves one ulp, the CPU bindings only
++                    value = bitcast[DType.float32](bitcast[DType.uint32](value) + UInt32(1))
+                 q.unsafe_store(s * n_p + p, value)
+ 
+     host_parallelize(body, tasks)
+@@ -437,7 +439,7 @@ def pmx_npde_host(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, met
+             for r in range(k):  # driver-loop: over the replicates of one observation
+                 if sim.unsafe_load(r * n + j) < yj:
+                     below += 1
+-            pd.unsafe_store(j, pmx_pd_value(below, k))
++            pd.unsafe_store(j, pmx_pd_value(below + 1, k))  # SABOTAGE pmx-cpu (one more replicate below every observation)
+ 
+     host_parallelize(pds, tasks)
+     var npde = _pf(npde_out)

@@ -1,0 +1,937 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE SCHEMA'S METHODS AND ATTRIBUTES, EXECUTED BY CORE (lane ADAPTER-GEN, 2026-12-05). Python-free.
+
+core/schema/*.json describes each estimator's methods and fitted attributes; tools/ops/gen_member_schema.py writes
+them into core/member_schema_table.mojo as words (core/member_schema_types.mojo SchemaMethod / SchemaAttribute).
+This file resolves a NAME to those words and reads an attribute from a fitted member state, so that no adapter
+(the C library, the R package through it, the Mojo API) knows where an attribute is stored:
+
+  schema_method_find(e, name)            the index of method `name` of estimator `e`, -1 when none
+  schema_attribute_find(e, name)         the index of attribute `name`, -1 when none
+  schema_attribute_read(plan, record, state, e, which)
+                                         where attribute `which` of the fitted `state` is: its shape, dtype and a
+                                         view of the state's own words (an export block, one row or one element
+                                         of it), or the value of a fitted-shape entry (n_features_in_ ...)
+  schema_attribute_copy(read, dst, dst_bytes)
+                                         the attribute as dense row-major elements into the caller's buffer
+  schema_attribute_items(plan, record, state, e, which), schema_attribute_item(..., item)
+                                         a LIST attribute's item count (-1: not a list) and one item (lane R1
+                                         READER-3, ABI 9: coefs_, category_count_, graph_); a TEXT attribute
+                                         (model_) reads as NUL-ended UTF-8 values (`SchemaAttributeRead.text`)
+  (`classes_` of a classifier fitted on numeric labels is the labels the state's record keeps:
+  core/member_schema_state.mojo, encoded by core/member_labels.mojo)
+
+The state must be of the estimator's own kind (its capability mask names the same public class): an attribute of
+a LinearRegression is never read from a Ridge state.
+
+Cost: an attribute read is one capability probe and one export (or the fitted-shape read), once per read; a copy
+is one memcpy per row of the attribute. Nothing here runs on a fit, predict or transform. Serial by nature.
+"""
+from std.memory import unsafe_memcpy, bitcast
+from core.member_abi import (
+    MemberCall, MemberPlan, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_I32, MEMBER_F32,
+    MEMBER_F64, MEMBER_U8, MEMBER_BLOCK_SCALARS, MEMBER_NONE,
+)
+from core.member_host_surface import member_host_shape
+from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENIZER
+# the same word as core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (256), read from the light result store so
+# this module imports no door (lane W1C-CORE: the host door now calls this module for get_feature_names_out and the
+# per-state attribute shape; a door import here would make the two modules import each other)
+from core.result_store import RESULT_LAYOUT_COLUMN_MAJOR as MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import (
+    SchemaEstimator, SchemaAttribute, SCHEMA_ATTR_BLOCK, SCHEMA_ATTR_BLOCK_ROW, SCHEMA_ATTR_BLOCK_AT,
+    SCHEMA_ATTR_SHAPE, SCHEMA_ATTR_BLOCK_LEAD, SCHEMA_ATTR_LABELS, SCHEMA_ATTR_COLUMN, SCHEMA_ATTR_STRIDE,
+    SCHEMA_ATTR_COLUMNS, SCHEMA_ATTR_BLOCK_DIM, SCHEMA_ATTR_CONSTANT, SCHEMA_ATTR_CODES_AS_LABELS, SCHEMA_ATTR_PART,
+    SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST_FROM, SCHEMA_AS_BOOL, SCHEMA_ATTR_LIST, SCHEMA_ATTR_TEXT_CODES,
+    SCHEMA_DTYPE_TEXT, SCHEMA_ATTR_NEW_WORDS, SCHEMA_ATTR_REPEAT, SCHEMA_ATTR_MODE_TEXT, SCHEMA_ATTR_FIT_COPIED,
+    SCHEMA_ATTR_STATE, SCHEMA_ATTR_NONE,
+    SCHEMA_PRESENT_NONE_UNLESS_WORD, SCHEMA_RANK3_FEATURES, SCHEMA_RANK3_LEAD_WORD,
+    SCHEMA_VALUE_TEXT,  # lane leftovers-b (`_given_spelling`)
+)
+from core.member_convert import member_convert
+
+comptime _BYTES = MutPointer[UInt8, MutUntrackedOrigin]
+
+
+def schema_method_find(e: SchemaEstimator, name: String) -> Int:
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per lookup)
+        if e.methods[i].name == name:
+            return i
+    return -1
+
+
+def schema_attribute_find(e: SchemaEstimator, name: String) -> Int:
+    for i in range(len(e.attributes)):  # small-loop(the estimator's attributes, once per lookup)
+        if e.attributes[i].name == name:
+            return i
+    return -1
+
+
+struct SchemaAttributeRead(Copyable, Movable):
+    """Where an attribute is: `rows` x `cols` elements of `dtype`; `held` True: the one int64 `value` (a
+    fitted-shape entry); else row i at `data + (i * stride) * element size` (a view of the state's words, valid
+    until the next operation on that state)."""
+    var rows: Int
+    var cols: Int
+    var dtype: Int
+    var data: Int
+    var stride: Int
+    var held: Bool
+    var value: Int64
+    var owned: List[UInt64]  # the words themselves when they are no state's (the classes of a labelled fit)
+    # lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.6): the bytes (dtype MEMBER_U8) are TEXT values, each followed by
+    # a NUL byte (the C library answers MOJOLEARN_DTYPE_TEXT 5)
+    var text: Bool
+    # Python's None (SCHEMA_ATTR_NONE, audit-p3-n-rand N-1): rows 0, cols 0, nothing copied (capi answers
+    # MOJOLEARN_DTYPE_NONE 14)
+    var none: Bool
+
+    def __init__(out self, rows: Int, cols: Int, dtype: Int, data: Int, stride: Int):
+        self.rows = rows
+        self.cols = cols
+        self.dtype = dtype
+        self.data = data
+        self.stride = stride
+        self.held = False
+        self.value = Int64(0)
+        self.owned = List[UInt64]()
+        self.text = False
+        self.none = False
+
+    def __init__(out self, value: Int):
+        self.rows = 1
+        self.cols = 1
+        self.dtype = MEMBER_I64
+        self.data = 0
+        self.stride = 1
+        self.held = True
+        self.value = Int64(value)
+        self.owned = List[UInt64]()
+        self.text = False
+        self.none = False
+
+    def __init__(out self, var owned: List[UInt64], dtype: Int):
+        """A vector of 8-byte words the read owns (int64 or float64 by `dtype`)."""
+        self.rows = 1
+        self.cols = len(owned)
+        self.dtype = dtype
+        self.data = 0
+        self.stride = len(owned)
+        self.held = False
+        self.value = Int64(0)
+        self.owned = owned^
+        self.text = False
+        self.none = False
+
+    def element_bytes(self) -> Int:
+        return MemberMatrix(0, 1, 1, self.dtype).element_bytes()
+
+    def bytes(self) -> Int:
+        return self.rows * self.cols * self.element_bytes()
+
+
+def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                          which: Int) raises -> SchemaAttributeRead:
+    """Attribute `which` (an index of `e.attributes`) of the fitted `state`, whose owner holds `record`
+    (core/member_schema_state.mojo) (module note). An unfitted state is refused by its export or its shape read, in
+    the member's words."""
+    if which < 0 or which >= len(e.attributes):
+        raise Error("ValueError: mojolearn core: " + e.name + " has no attribute " + String(which))
+    # the state's mask and public class (the schema estimator it was made from, spec C30, else the capability mask's
+    # rule), read in its record (lane CAPI-STATE: were a metadata call and a locked scan of every live state)
+    var mask = record.mask
+    if record.name != e.name:
+        raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
+    ref a = e.attributes[which]  # read in place (lane LOOP-SPINE: was a copy of the attribute per read)
+    if a.source == SCHEMA_ATTR_NONE:
+        # Python's None (audit-p3-n-rand N-1): no value, nothing to copy, fitted or not
+        var absent = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+        absent.none = True
+        return absent^
+    if a.source == SCHEMA_ATTR_PENDING:
+        raise Error(a.text)  # not served by the C library yet (spec C26), in the schema's words
+    if record.cleared and a.source != SCHEMA_ATTR_CONSTANT:
+        # decision (p): a refused refit of a class that forgets its fit (the forests): every fitted attribute is
+        # scikit-learn's NotFittedError until a fit succeeds (the record's kept words); one Bool for every other read
+        raise Error(record.call_refusal)
+    for k in range(len(record.absent_attributes)):  # small-loop(the attributes a loaded file does not hold: empty unless loaded)
+        if record.absent_attributes[k] == a.name:
+            # a model file that does not hold it (audit-p3-s1 SN2): Python's loaded model has no such attribute
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
+    if a.when_at >= 0:
+        # "when_word" (lane AUDIT-RSCE): an attribute the Python class sets only for some values of a parameter
+        # (HighlyVariableGenes: dispersions_ for 'seurat' / 'cell_ranger', variances_ for 'seurat_v3', which share
+        # a block); read from the record's NEW words, once per read
+        var present = False
+        if a.when_at < len(record.words):
+            var word = Int(record.words[a.when_at])
+            for k in range(len(a.when_in)):  # small-loop(the values of one attribute's condition, once per read)
+                if a.when_in[k] == word:
+                    present = True
+        if not present and a.when2_at >= 0 and a.when2_at < len(record.words):
+            # (round 2) the second condition, OR-ed (StandardScaler mean_: with_mean or with_std)
+            var word2 = Int(record.words[a.when2_at])
+            for k in range(len(a.when2_in)):  # small-loop(the values of the second condition)
+                if a.when2_in[k] == word2:
+                    present = True
+        if not present and (a.present_bits & SCHEMA_PRESENT_NONE_UNLESS_WORD) != 0:
+            # "none_unless_word" (lane parity-wiring; parity-main G11 W2, G12 W3): the condition's None form, as the
+            # Python class set the attribute to None (StandardScaler mean_ with with_mean=False, SelfOrganizingMap
+            # labels_ with map=False)
+            var unset = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+            unset.none = True
+            return unset^
+        if not present:
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
+    if a.source == SCHEMA_ATTR_LIST:
+        # a list of arrays (lane R1 READER-3): its count by `schema_attribute_items`, each item by
+        # `schema_attribute_item` (the C library's mojolearn_estimator_attribute_info / _item)
+        raise Error("TypeError: mojolearn core C API: " + e.name + "." + a.name + " is a list of arrays: read its count "
+            + "with mojolearn_estimator_attribute_info and each item with mojolearn_estimator_attribute_item")
+    if a.source == SCHEMA_ATTR_STATE:
+        # decision (d): a NEW state handle the caller owns, made by core/member_host_door.mojo
+        # `member_host_attribute_state` and minted by the C library (one form with best_estimator_'s)
+        raise Error("TypeError: mojolearn core C API: " + e.name + "." + a.name + " is an estimator: read it with "
+            + "mojolearn_estimator_result (an int64 state handle the caller frees)")
+    if a.source == SCHEMA_ATTR_CONSTANT:
+        # a fixed value is still a FITTED attribute (Ridge.solver_ 'eig', precision_, fit_status_: Python sets each at
+        # fit and has none before; audit-p3-m-nb SN6): an unfitted state is refused by its shape read, in the
+        # member's words
+        if plan.family != MEMBER_FAMILY_NN_BLOCK and plan.family != MEMBER_FAMILY_LM_TOKENIZER:
+            # lane smoke-rest (smoke 17b5d89640: the mamba model-file lanes' weight_format, the lm_corpus lanes'
+            # ENDOFTEXT refused "no fitted-shape reading for the NnBlock / LmTokenizer member family"): a state of
+            # these two families is made whole by its construction (a block's weights by load_state_dict, a
+            # tokenizer's vocabulary by its loader), never fitted, and has no fitted shape; its class constants exist
+            # on every state. Two compares per constant read
+            _ = member_host_shape(plan, state, mask, record.fitted_shape)
+        if a.text.byte_length() > 0:
+            # a constant text (dtype text): its UTF-8 bytes and a NUL, the one form of every TEXT read (audit-p3-m-nb
+            # SN6: it answered MEMBER_U8 bytes with no NUL, unlike every other text attribute)
+            var shown = List[UInt8]()
+            var bytes = a.text.as_bytes()
+            for b in range(len(bytes)):  # small-loop(the bytes of one constant text, once per read)
+                shown.append(bytes[b])
+            shown.append(UInt8(0))
+            return _text_read(shown^)
+        # a number in its DECLARED dtype (M-MANI SN5: input_copied_ U8 was answered float64, xneighbors fit_status_
+        # I64 likewise): U8 one byte 0 / 1, I64 / I32 an int64 word, else float64
+        if a.dtype == MEMBER_U8 or a.as_dtype == SCHEMA_AS_BOOL:
+            var bits = List[UInt64](length=1, fill=UInt64(1) if a.constant != 0.0 else UInt64(0))
+            var flag = SchemaAttributeRead(bits^, MEMBER_U8)
+            flag.cols = 1
+            flag.stride = 1
+            return flag^
+        if a.dtype == MEMBER_I64 or a.dtype == MEMBER_I32 or a.as_dtype == MEMBER_I64:
+            return SchemaAttributeRead(Int(a.constant))
+        var one = List[UInt64](length=1, fill=bitcast[DType.uint64](a.constant))
+        return SchemaAttributeRead(one^, MEMBER_F64)
+    if a.source == SCHEMA_ATTR_MODE_TEXT:
+        # numeric_mode_ (lane M-NB SN3): the state's route mode as TEXT, a fitted attribute (the route's mode word: 1
+        # identical, 0 fast, core/device_route.mojo `DeviceRoute`)
+        _ = member_host_shape(plan, state, mask, record.fitted_shape)
+        var word = String("identical") if plan.route.mode == 1 else String("fast")
+        var shown = List[UInt8]()
+        var mode_bytes = word.as_bytes()
+        for b in range(len(mode_bytes)):  # small-loop(the bytes of the mode's name)
+            shown.append(mode_bytes[b])
+        shown.append(UInt8(0))
+        return _text_read(shown^)
+    if a.source == SCHEMA_ATTR_FIT_COPIED:
+        # input_copied_ / fortran_copied_ (lanes M-NB SN4, M-SVM SN3, M-FCST SN5, M-XDEC G3): whether the core's cast
+        # copied the fit's input (core/member_host_door.mojo `_fit_steps`), one byte 0 / 1, a fitted attribute
+        _ = member_host_shape(plan, state, mask, record.fitted_shape)
+        var copied = List[UInt64](length=1, fill=UInt64(1) if record.copied else UInt64(0))
+        var copied_read = SchemaAttributeRead(copied^, MEMBER_U8)
+        copied_read.cols = 1
+        copied_read.stride = 1
+        return copied_read^
+    if a.source == SCHEMA_ATTR_NEW_WORDS:
+        # the state's NEW words (lane M-XNB SN1: LogisticRegressionCV's Cs_, the grid core/xlinear_schema.mojo
+        # `xlinear_schema_finish` wrote once at construction, which the door publishes from the same words), present
+        # after a fit as Python publishes them: an unfitted state is refused by its shape read, in the member's words
+        if not record.fitted:
+            # Python publishes NEW-word attributes at fit (LogisticRegressionCV.Cs_): absent before it (sfix-misc 3,
+            # applied by SFIX-CORE: the XLinear shape read answered "NotImplementedError ... no fitted-shape reading")
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
+        _ = member_host_shape(plan, state, mask, record.fitted_shape)
+        var count = Int(record.words[a.arg1]) if a.arg1 >= 0 and a.arg1 < len(record.words) else -1
+        if count < 0 or a.arg0 + count > len(record.words):
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " reads NEW words the state does "
+                + "not hold")
+        var owned = List[UInt64](capacity=count)
+        for k in range(count):  # small-loop(the words of one attribute, once per read)
+            owned.append(bitcast[DType.uint64](record.words[a.arg0 + k]))
+        return SchemaAttributeRead(owned^, MEMBER_F64)
+    if a.source == SCHEMA_ATTR_REPEAT:
+        # element arg0 of the block, repeated once per row of block arg1 (audit-p3-m-xnb SN3: LogisticRegressionCV C_,
+        # the chosen C once per row of coef_, bindings/member_xlinear_boundary_door.mojo:870-873); two exports, once
+        # per read
+        var rows_of = MemberCall(plan.route, state)
+        rows_of.block = a.arg1
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, rows_of)
+        var count = rows_of.dst.rows
+        var one = MemberCall(plan.route, state)
+        one.block = a.block
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, one)
+        var v = one.dst
+        if v.dtype != MEMBER_F64 or v.cols <= 0 or a.arg0 >= v.rows * v.cols or count < 1:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " reads element " + String(a.arg0)
+                + " of a float64 block the state does not hold")
+        var at = v.data + (v.offset * v.stride + (a.arg0 // v.cols) * v.stride + a.arg0 % v.cols) * 8
+        var word = bitcast[DType.uint64](MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[])
+        return SchemaAttributeRead(List[UInt64](length=count, fill=word), MEMBER_F64)
+    if a.source == SCHEMA_ATTR_SHAPE:
+        var shape = member_host_shape(plan, state, mask, record.kind, record.fitted_shape)
+        if a.index >= len(shape) or shape[a.index] < 0:
+            raise Error("AttributeError: mojolearn core C API: " + e.name + "." + a.name + " is not served yet (the "
+                + "fitted state does not say its training rows)")
+        return SchemaAttributeRead(shape[a.index])
+    if a.source == SCHEMA_ATTR_LABELS:
+        # the classes of a fit on numeric labels (core/member_labels.mojo; lane CORE-ADMIT), in their own dtype; an
+        # unfitted state is refused by its shape read, in the member's words
+        _ = member_host_shape(plan, state, mask, record.fitted_shape)
+        if len(record.labels) == 0:
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "' in the core: it "
+                + "was fitted on class codes, so its labels are the adapter's own")
+        if record.labels[0].is_text():
+            # TEXT classes (lane P3-W1B): the classes' UTF-8 values, each followed by a NUL, in class order (rows 1,
+            # cols their byte count, as every TEXT attribute); item c by `schema_attribute_item`
+            return _text_read(record.labels[0].text_bytes())
+        if len(record.labels) > 1:
+            # audit labels-2d D5: a MULTI-OUTPUT fit's whole classes_ is every output's classes in turn (the columns of
+            # its predict_proba, sum k_j), never output 0's alone; each output's by item (`schema_attribute_item`,
+            # classes_ presented as a list). One length test for every other read
+            var joined = List[UInt64]()
+            for j in range(len(record.labels)):  # small-loop(the outputs)
+                for c in range(len(record.labels[j].words)):  # small-loop(one output's classes)
+                    joined.append(record.labels[j].words[c])
+            return SchemaAttributeRead(joined^, record.labels[0].dtype)
+        return SchemaAttributeRead(record.labels[0].words.copy(), record.labels[0].dtype)
+    var lead = 0
+    if a.source == SCHEMA_ATTR_BLOCK_LEAD:
+        lead = member_host_shape(plan, state, mask, record.fitted_shape)[1]  # read BEFORE the export: its view is kept
+    var call = MemberCall(plan.route, state)
+    call.block = a.block
+    try:
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    except error:
+        var said = String(error)
+        if said.find("{estimator}") >= 0:
+            # "'{estimator}' object has no attribute ..." of a member that does not know the caller's class (the
+            # forecasters' info_ / model_ / seasonal_states_; audit-p3-m-fcst SN A); the raise edge only
+            raise Error(said.replace("{estimator}", e.name))
+        raise error^
+    var view = call.dst
+    if view.dtype == MEMBER_NONE:
+        # the member answered Python's None for THIS state (core/member_abi.mojo MEMBER_NONE, rows 0: SCVI
+        # validation_curve_ without validation data, an NN layer's grads before a backward), as SCHEMA_ATTR_NONE answers
+        # it (rt-classical: it was refused as "stored with dtype 14, the schema says 0", which refused SCVI's training
+        # digest). One compare per read
+        var none_read = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+        none_read.none = True
+        return none_read^
+    # lane wiring-rows (parity-main G05 W5): a `dtype_from_block` attribute's block is TEXT only when the member marks
+    # it TEXT (SCHEMA_DTYPE_TEXT: mixedmodels groups_ of text labels); its U8 block is a uint8 / bool block of numbers
+    # (Sequential classes_ of a uint8 / bool y), answered in its own dtype below. A schema TEXT attribute keeps reading
+    # a U8 block as text. One compare more per read
+    if a.source == SCHEMA_ATTR_BLOCK and ((view.dtype == MEMBER_U8 and a.dtype == SCHEMA_DTYPE_TEXT)
+                                          or (view.dtype == SCHEMA_DTYPE_TEXT and a.dtype_from_block)):
+        # a TEXT export block (audit-p3-n-surv SN-TEXT: label_, ci_labels_, param_names_, a TEXT fit's strata_;
+        # audit-p3-n-mixbayes R1-G: groups_ of text labels): the member's UTF-8 values, each followed by a NUL (rows x
+        # cols bytes; 0 x 0: no value, Python's None), copied into the one TEXT form; one compare for every other read
+        var count = view.rows * view.cols if view.rows > 0 and view.cols > 0 else 0
+        var shown = List[UInt8](length=count, fill=UInt8(0))
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data + view.offset * view.stride)
+        for b in range(count):  # small-loop(the bytes of one text attribute, once per read)
+            shown[b] = src[b]
+        return _text_read(shown^)
+    # "as": "I32" is a relabel of float32 slots (`_converted`): its block must still be stored as the schema's F32
+    var converted = ((a.as_dtype != -1 and a.as_dtype != MEMBER_I32) or a.negate
+                     or a.source == SCHEMA_ATTR_CODES_AS_LABELS)
+    # a block_dim attribute is the block's row or column count (below), whatever the block's dtype: its schema
+    # dtype is the count's (lane cfix-d SHARED FIX 2: LocalOutlierFactor.n_neighbors_, the cols of a float32 block); a
+    # `dtype_from_block` attribute answers the block's own dtype (audit-p3-n-mixbayes R1-G)
+    if (view.dtype != a.dtype and not converted and a.source != SCHEMA_ATTR_BLOCK_DIM
+            and a.source != SCHEMA_ATTR_TEXT_CODES and not a.dtype_from_block):
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is stored with dtype "
+            + String(view.dtype) + ", the schema says " + String(a.dtype))
+    var element = view.element_bytes()
+    var first = view.data + view.offset * view.stride * element
+    if a.zero_at >= 0:
+        # refuse_unless_zero (spec C26): a word of the block that must be 0 for the attribute to exist
+        if view.dtype != MEMBER_F64 or a.zero_at >= view.rows * view.cols:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " reads word " + String(a.zero_at)
+                + " of a block that has none")
+        var word = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=first)[a.zero_at]
+        if word != 0.0:
+            raise Error(a.text.replace("{value}", String(Int(word))))
+    if a.source == SCHEMA_ATTR_BLOCK_DIM:
+        return SchemaAttributeRead(view.rows if a.arg0 == 0 else view.cols)
+    if a.source == SCHEMA_ATTR_TEXT_CODES:
+        if a.spelling_of.byte_length() > 0 and view.rows * view.cols == 1:
+            # lane leftovers-b (parity-main G07 W2): the named parameter AS GIVEN when it is the answer up to case
+            var spelled = _given_spelling(record, a, view, first)
+            if spelled.byte_length() > 0:
+                var bytes = List[UInt8](capacity=spelled.byte_length() + 1)
+                var span = spelled.as_bytes()
+                for b in range(len(span)):  # small-loop(the bytes of one text value)
+                    bytes.append(span[b])
+                bytes.append(UInt8(0))
+                return _text_read(bytes^)
+        return _text_codes(e, a, view, first)
+    if a.source == SCHEMA_ATTR_COLUMN:
+        if a.arg0 >= view.cols:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is column " + String(a.arg0)
+                + " of a block of " + String(view.cols) + " columns")
+        return _converted(a, SchemaAttributeRead(view.rows, 1, view.dtype, first + a.arg0 * element, view.stride))
+    if a.source == SCHEMA_ATTR_COLUMNS:
+        # the first SCALARS[arg0] columns
+        var scalars = MemberCall(plan.route, state)
+        scalars.block = MEMBER_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, scalars)
+        if scalars.dst.dtype != MEMBER_F64 or a.arg0 >= scalars.dst.rows * scalars.dst.cols:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " reads SCALARS["
+                + String(a.arg0) + "], which the state does not hold")
+        var count = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.dst.data)[a.arg0])
+        if count < 0 or count > view.cols:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is " + String(count)
+                + " columns of a block of " + String(view.cols))
+        return _converted(a, SchemaAttributeRead(view.rows, count, view.dtype, first, view.stride))
+    if a.source == SCHEMA_ATTR_LIST_FROM:
+        # the elements of a dense block from element arg0 to its end, a vector (afam1-e2 A6: DictionaryLearning /
+        # SparsePCA error_ from SCALARS 4)
+        var total = view.rows * view.cols
+        if view.rows > 1 and view.stride != view.cols:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " reads a dense block")
+        var count = total - a.arg0 if total > a.arg0 else 0
+        return _converted(a, SchemaAttributeRead(1, count, view.dtype, first + a.arg0 * element, count))
+    if a.source == SCHEMA_ATTR_STRIDE or a.source == SCHEMA_ATTR_PART:
+        # elements of a 1 x m block: every arg1-th from arg0 (STRIDE), or the arg0-th of arg1 equal parts (PART)
+        var m = view.rows * view.cols
+        if view.rows > 1 and view.stride != view.cols:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " reads a dense block")
+        if a.source == SCHEMA_ATTR_STRIDE:
+            var step = a.arg1 if a.arg1 > 0 else 1
+            var count = (m - a.arg0 + step - 1) // step if m > a.arg0 else 0
+            return _converted(a, SchemaAttributeRead(count, 1, view.dtype, first + a.arg0 * element, step))
+        var parts = a.arg1 if a.arg1 > 0 else 1
+        var size = m // parts
+        return _converted(a, SchemaAttributeRead(1, size, view.dtype, first + a.arg0 * size * element, size))
+    if a.source == SCHEMA_ATTR_CODES_AS_LABELS:
+        # the block's class codes printed as the fit's labels (core/member_labels.mojo)
+        if view.rows * view.cols <= 0:
+            # lack-b3 W-NONE (lane wire-core2): an empty codes block is Python's None (RadiusNeighborsClassifier's
+            # outlier_label_ with no outlier label), as SCHEMA_ATTR_NONE answers it. One compare per read
+            var none_read = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+            none_read.none = True
+            return none_read^
+        if len(record.labels) == 0:
+            return _converted(a, SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride))
+        ref found = record.labels
+        if found[0].is_text():
+            # TEXT classes (lane P3-W1B): each code printed as its class's text, NUL-ended, row-major
+            var shown = List[UInt8]()
+            for i in range(view.rows):  # small-loop(the rows of one fitted attribute, once per read)
+                for j in range(view.cols):  # small-loop(the columns of one row)
+                    var at = first + (i * view.stride + j) * element
+                    var code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[]) if view.dtype == MEMBER_I32 else Int(
+                        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[])
+                    if code < 0 or code >= found[0].count():
+                        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " holds the code "
+                            + String(code) + ", which names none of the fit's " + String(found[0].count()) + " classes")
+                    var one = found[0].text_item(code)
+                    for b in range(len(one)):  # small-loop(the bytes of one class)
+                        shown.append(one[b])
+            return _text_read(shown^)
+        var n = view.rows * view.cols
+        var labels = List[UInt64](length=n, fill=UInt64(0))
+        for i in range(view.rows):  # small-loop(the rows of one fitted attribute, once per read)
+            for j in range(view.cols):  # small-loop(the columns of one row)
+                var at = first + (i * view.stride + j) * element
+                var code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[]) if view.dtype == MEMBER_I32 else Int(
+                    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[])
+                if code >= 0 and code < found[0].count():
+                    labels[i * view.cols + j] = found[0].words[code]
+        var as_labels = SchemaAttributeRead(labels^, found[0].dtype)
+        as_labels.rows = view.rows
+        as_labels.cols = view.cols
+        as_labels.stride = view.cols
+        return as_labels^
+    # the original sources, then C26's modifiers (`as`, `negate`; none: the view as it is, no copy)
+    if a.source == SCHEMA_ATTR_BLOCK_ROW:
+        if view.rows == 0:
+            # the member exported an EMPTY block: this fit has no such attribute (LinearDiscriminantAnalysis'
+            # explained_variance_ratio_ under a solver that computes none), which Python answers with AttributeError;
+            # the digest then leaves it out (core/member_digest.mojo `_absent`) instead of refusing (found by the
+            # round-2 smoke, 2026-12-06). One compare per read.
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
+        if a.index >= view.rows:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is row " + String(a.index)
+                + " of a block of " + String(view.rows) + " rows")
+        return _converted(a, SchemaAttributeRead(1, view.cols, view.dtype, first + a.index * view.stride * element,
+                                                 view.stride))
+    if a.source == SCHEMA_ATTR_BLOCK_AT:
+        if view.cols <= 0 or a.index >= view.rows * view.cols:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is element " + String(a.index)
+                + " of a block of " + String(view.rows) + " x " + String(view.cols))
+        var row = a.index // view.cols
+        var col = a.index % view.cols
+        var word_at = first + (row * view.stride + col) * element
+        if a.none_negative and ((view.dtype == MEMBER_F64 and MutPointer[Float64, MutUntrackedOrigin](
+                unsafe_from_address=word_at)[] < 0.0) or (view.dtype == MEMBER_I64 and MutPointer[
+                Int64, MutUntrackedOrigin](unsafe_from_address=word_at)[] < 0)):
+            # (lane integ2, nn2b2: an int64 word too, an optimizer's packed_ before its first step)
+            # (lane lack-a3) Python's int-or-None: a negative word is None (a loaded GradientBoosting's best_iteration_
+            # saved as -1); one Bool for every other read
+            var none_read = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+            none_read.none = True
+            return none_read^
+        return _converted(a, SchemaAttributeRead(1, 1, view.dtype, word_at, 1))
+    if a.source == SCHEMA_ATTR_BLOCK_LEAD:
+        # one element per fitted output from element `index` of one row (Ridge's intercept_: the targets'
+        # intercepts lead the SCALARS row; lane CORE-ADMIT: "at 0" read the first target's only)
+        var count = lead
+        var col = a.index % view.cols if view.cols > 0 else 0
+        if view.cols <= 0 or count < 1 or col + count > view.cols:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is " + String(count)
+                + " elements from element " + String(a.index) + " of a block of " + String(view.rows) + " x "
+                + String(view.cols))
+        var row = a.index // view.cols
+        return _converted(a, SchemaAttributeRead(1, count, view.dtype, first + (row * view.stride + col) * element,
+                                                 count))
+    if a.has_none_sentinel and view.rows * view.cols <= 0:
+        # lane core-labels-out (NOT_IN_CORE row 9): an EMPTY sentinel attribute is Python's None (OneHotEncoder.
+        # drop_idx_ with drop=None), answered as SCHEMA_ATTR_NONE answers it; one Bool for every other read
+        var empty_read = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+        empty_read.none = True
+        return empty_read^
+    return _converted(a, SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride))
+
+
+def schema_attribute_rank(record: MemberSchemaRecord, a: SchemaAttribute) -> Int:
+    """The attribute's rank for THIS state (decision (f), audit-p3-m-mix S1 "shape_by_word"): `a.rank`, unless its rank
+    follows the state's NEW word `rank_at` (`rank_by[words[rank_at]]` when that word is a valid index: GaussianMixture
+    covariances_ by covariance_type). Once per read."""
+    if a.rank_at >= 0 and a.rank_at < len(record.words):
+        var at = Int(record.words[a.rank_at])
+        if at >= 0 and at < len(a.rank_by):
+            return a.rank_by[at]
+    return a.rank
+
+
+def schema_attribute_shape(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                           which: Int) raises -> List[Int]:
+    """[rank, extent0, extent1, extent2] of attribute `which` of the fitted `state` (decision (f), the C library's
+    mojolearn_estimator_attribute_shape): the read's rows x cols (no copy: `schema_attribute_read`'s view) with the
+    state's rank (`schema_attribute_rank`): rank 0 none; 1 rows * cols; 2 rows, cols; 3 rows, f, cols / f with f the
+    state's n_features_in_ (the fitted shape's features), refused in words when cols is not a multiple of f. Once per
+    shape read."""
+    var read = schema_attribute_read(plan, record, state, e, which)
+    if e.attributes[which].shape_block >= 0 and not read.none and read.rows * read.cols > 0:
+        # lane parity-large-c (G18): the state's own FULL shape of the attribute (SchemaAttribute.shape_block: Conv2d
+        # weight_ (out, in / groups, kh, kw), a pool's indices_ in the last forward's shape), as origin/main's layer
+        # doors shaped those arrays (bindings/xcnn_conv_native_door.mojo:207-215, xcnn_pool_native_door.mojo:736):
+        # one export of a few float64 words, checked against the read's element count. Once per shape read
+        return _shape_of_block(plan, state, e, which, read.rows * read.cols)
+    var rank = schema_attribute_rank(record, e.attributes[which])
+    var answer: List[Int] = [rank, 0, 0, 0]
+    if rank == 1:
+        answer[1] = read.rows * read.cols
+    elif rank == 2:
+        answer[1] = read.rows
+        answer[2] = read.cols
+    elif rank == 3 and e.attributes[which].rank3_kind != SCHEMA_RANK3_FEATURES:
+        # lane parity-wiring (parity-main G19 W5, G05 W1): the extents from the state's own words, once per shape read
+        ref a3 = e.attributes[which]
+        var k = 0
+        if a3.rank3_kind == SCHEMA_RANK3_LEAD_WORD:
+            k = Int(record.words[a3.rank3_at]) if a3.rank3_at >= 0 and a3.rank3_at < len(record.words) else 0
+            if k <= 0 or read.rows % k != 0:
+                raise Error("RuntimeError: mojolearn core: " + e.name + "." + a3.name + " has " + String(read.rows)
+                    + " rows, not a multiple of the state's " + String(k))
+            answer[1] = k
+            answer[2] = read.rows // k
+            answer[3] = read.cols
+        else:
+            var v = schema_attribute_read(plan, record, state, e, a3.rank3_at)
+            var bits = Int(_element_any(v, 0, 0)) if (v.held or v.rows * v.cols > 0) else -1
+            k = 1 << bits if bits >= 0 and bits < 31 else 0
+            if k <= 0 or read.rows % k != 0:
+                raise Error("RuntimeError: mojolearn core: " + e.name + "." + a3.name + " has " + String(read.rows)
+                    + " rows, not a multiple of 2**" + String(bits))
+            # IVFPQIndex codebooks_ stored (pq_dim * 2**pq_bits) x pq_len: presented (pq_dim, 2**pq_bits, pq_len)
+            answer[1] = read.rows // k
+            answer[2] = k
+            answer[3] = read.cols
+    elif rank == 3:
+        var f = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[0]
+        if f <= 0 or read.cols % f != 0:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + e.attributes[which].name + " has "
+                + String(read.cols) + " columns, not a multiple of the state's " + String(f) + " features")
+        answer[1] = read.rows
+        answer[2] = f
+        answer[3] = read.cols // f
+    return answer^
+
+
+def _shape_of_block(plan: MemberPlan, state: Int, e: SchemaEstimator, which: Int, count: Int) raises -> List[Int]:
+    """[rank, e0, .., e_{rank-1}] from the export block `shape_block` of attribute `which` (its float64 extents, at
+    most eight), refused in words when their product is not the attribute's `count` elements. Once per shape read."""
+    ref a = e.attributes[which]
+    var call = MemberCall(plan.route, state)
+    call.block = a.shape_block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var v = call.dst
+    var n = v.rows * v.cols
+    if v.dtype != MEMBER_F64 or n < 1 or n > 8 or (v.rows > 1 and v.stride != v.cols):
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + "'s shape block is not 1 .. 8 float64 "
+            + "extents")
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=v.data + v.offset * v.stride * 8)
+    if n == 1 and words[0] < 0.0:
+        # lane wiring-rows (parity-main G11 W3): one negative extent is a SCALAR (rank 0: StandardScaler's
+        # n_samples_seen_ of an int or a float seen kind), one element
+        if count != 1:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " holds " + String(count)
+                + " values, its shape block says a scalar")
+        var scalar: List[Int] = [0]
+        return scalar^
+    var answer = List[Int](capacity=n + 1)
+    answer.append(n)
+    var product = 1
+    for k in range(n):  # small-loop(the extents: at most eight)
+        var extent = Int(words[k])
+        answer.append(extent)
+        product *= extent
+    if product != count:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " holds " + String(count)
+            + " values, its shape block says " + String(product))
+    return answer^
+
+
+def _given_spelling(record: MemberSchemaRecord, a: SchemaAttribute, view: MemberMatrix, first: Int) -> String:
+    """Lane leftovers-b (parity-main G07 W2; was the Python adapter's `_SpellingOf`): the text the caller gave the
+    parameter `a.spelling_of` when it names the one code of this read up to ASCII case (metric='L2' -> 'L2', as
+    origin/main's door answered the caller's spelling, bindings/radius_estimators_door.mojo `_effective_metric`); ""
+    when the parameter was not given as a text or names another word (a substitution: 'manhattan' stays as read). A
+    scan of the record's few named values and one compare, once per read."""
+    var code: Int
+    if view.dtype == MEMBER_F64:
+        code = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=first)[])
+    elif view.dtype == MEMBER_I32:
+        code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=first)[])
+    else:
+        return String("")
+    # (a code outside the texts: the member kept no code for a metric of its own route, the fingerprint metrics of the
+    # radius kinds (parity-large-a doubt): the caller's text is the effective metric, as origin/main answered it)
+    var coded = code >= 0 and code < len(a.texts)
+    for k in range(len(record.keys)):  # small-loop(the state's named values)
+        if record.keys[k] != a.spelling_of:
+            continue
+        ref given = record.values[k]
+        if given.kind != SCHEMA_VALUE_TEXT or (coded and given.text.lower() != a.texts[code]):
+            return String("")
+        return given.text.copy()
+    return String("")
+
+
+def _text_codes(e: SchemaEstimator, a: SchemaAttribute, view: MemberMatrix, first: Int) raises -> SchemaAttributeRead:
+    """SCHEMA_ATTR_TEXT_CODES (lane R1 READER-3, C_LIBRARY_PASS3_SPEC.md 2.6): each code of the block (float64 or
+    int32 words, row-major) printed as `a.texts[code]`, every value followed by a NUL byte (Theta's model_ per series:
+    'STM', 'OTM', ...). A code outside the texts is refused in words. One pass over the block, once per read."""
+    if view.dtype != MEMBER_F64 and view.dtype != MEMBER_I32:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " reads text codes from a float64 or "
+            + "int32 block, not dtype " + String(view.dtype))
+    var element = view.element_bytes()
+    var shown = List[UInt8]()
+    for i in range(view.rows):  # small-loop(the rows of one text attribute, once per read)
+        for j in range(view.cols):  # small-loop(the codes of one row)
+            var at = first + (i * view.stride + j) * element
+            var code: Int
+            if view.dtype == MEMBER_F64:
+                code = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[])
+            else:
+                code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[])
+            if code < 0 or code >= len(a.texts):
+                raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " holds the code " + String(code)
+                    + ", which names none of its " + String(len(a.texts)) + " texts")
+            var bytes = a.texts[code].as_bytes()
+            for b in range(len(bytes)):  # small-loop(the bytes of one text value)
+                shown.append(bytes[b])
+            shown.append(UInt8(0))
+    return _text_read(shown^)
+
+
+#: lane core-admission W-ADM8 (applied by lane wire5-core): the reserved attribute of the kept feature names
+comptime SCHEMA_FEATURE_NAMES_ATTRIBUTE = "feature_names_in_"
+
+
+def schema_feature_names_read(record: MemberSchemaRecord) raises -> SchemaAttributeRead:
+    """"feature_names_in_" of a state whose schema has no such attribute (lane core-admission W-ADM8, NOT_IN_CORE row 32):
+    the names its last fit was given (core/admission_feature_names.mojo `feature_names_kept`, kept on the record) as a
+    TEXT list (`_text_read`'s form); none kept: Python's AttributeError words. Once per read."""
+    if len(record.feature_names) == 0:
+        raise Error("AttributeError: '" + record.name + "' object has no attribute '" + SCHEMA_FEATURE_NAMES_ATTRIBUTE
+            + "'")
+    var shown = List[UInt8]()
+    for k in range(len(record.feature_names)):  # small-loop(the kept names, once per read)
+        var bytes = record.feature_names[k].as_bytes()
+        for b in range(len(bytes)):  # small-loop(the bytes of one name)
+            shown.append(bytes[b])
+        shown.append(UInt8(0))
+    return _text_read(shown^)
+
+
+def _text_read(var shown: List[UInt8]) -> SchemaAttributeRead:
+    """A TEXT attribute (or item) the read owns: its NUL-ended UTF-8 values `shown`, as rows 1 x cols = their byte
+    count (every NUL counted) of MEMBER_U8 with `text` set (the C library answers MOJOLEARN_DTYPE_TEXT). The one form
+    of every TEXT read (lane P3-W1B: was inline in `_text_codes`). Once per read."""
+    var words = List[UInt64](length=(len(shown) + 7) // 8 + 1, fill=UInt64(0))
+    var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+    for b in range(len(shown)):  # small-loop(the bytes of one text attribute)
+        dst[b] = shown[b]
+    var read = SchemaAttributeRead(words^, MEMBER_U8)
+    read.cols = len(shown)
+    read.stride = len(shown)
+    read.text = True
+    return read^
+
+
+def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                           which: Int) raises -> Int:
+    """The item count of LIST attribute `which` (lane R1 READER-3, C_LIBRARY_PASS3_SPEC.md 2.6
+    `mojolearn_estimator_attribute_info`'s *items), -1 for an attribute that is not a list: `list_count`, or the
+    float64 word SCALARS[list_count_at] of the fitted state (an unfitted state is refused by its export, in the
+    member's words). Once per read."""
+    if which < 0 or which >= len(e.attributes):
+        raise Error("ValueError: mojolearn core: " + e.name + " has no attribute " + String(which))
+    ref a = e.attributes[which]
+    # (lane lack-a3) a LIST OF STATES (SCHEMA_ATTR_STATE with "list": survx fitters_, GaussianProcessClassifier
+    # estimators_): counted as a list too. Its items are `list_step` > 1 blocks apart (the spec block and its fitted
+    # blocks) or a fixed `list_count`; a single state attribute has neither (step 1, count 0). Was: -1, so
+    # mojolearn_estimator_result made ONE state from the first item's blocks (cause 0 of fitters_ only)
+    var state_list = a.source == SCHEMA_ATTR_STATE and (a.list_count > 0 or a.list_step > 1)
+    if a.has_none_sentinel:
+        # lane core-labels-out (NOT_IN_CORE row 9): a sentinel attribute HOLDING its sentinel is an OPTIONAL list, one
+        # item per entry (the sentinel's items read as None); one holding none is no list (-1: read it whole)
+        var read = schema_attribute_read(plan, record, state, e, which)
+        if read.none or schema_sentinel_count(read, a.none_sentinel) == 0:
+            return -1
+        return read.rows * read.cols
+    if a.source != SCHEMA_ATTR_LIST and not state_list:
+        if a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) > 1:
+            # lane labels-2d: a multi-output fit's classes_ is scikit-learn's list, one item per output (its classes)
+            return len(record.labels)
+        if (a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) > 0
+                and record.labels[0].is_text()):
+            return record.labels[0].count()  # TEXT classes_ read item by item (lane P3-W1B)
+        return -1
+    if record.name != e.name:
+        raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
+    if a.when_at >= 0:
+        # "when_word" on a LIST attribute (lane parity-main G04: QuadraticDiscriminantAnalysis covariance_, set by
+        # origin/main's door only with store_covariance): absent as in `schema_attribute_read`, once per read
+        var present = False
+        if a.when_at < len(record.words):
+            var word = Int(record.words[a.when_at])
+            for k in range(len(a.when_in)):  # small-loop(the values of one attribute's condition, once per read)
+                if a.when_in[k] == word:
+                    present = True
+        if not present:
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
+    if a.list_count > 0:
+        return a.list_count
+    var scalars = MemberCall(plan.route, state)
+    scalars.block = MEMBER_BLOCK_SCALARS
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, scalars)
+    if scalars.dst.dtype != MEMBER_F64 or a.list_count_at >= scalars.dst.rows * scalars.dst.cols:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " counts its items at SCALARS["
+            + String(a.list_count_at) + "], which the state does not hold")
+    var count = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.dst.data)[a.list_count_at])
+    return count if count > 0 else 0
+
+
+def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                          which: Int, item: Int) raises -> SchemaAttributeRead:
+    """Item `item` of LIST attribute `which` (lane R1 READER-3; C_LIBRARY_PASS3_SPEC.md 2.6
+    `mojolearn_estimator_attribute_item`): the whole export block `block + item * list_step` of the fitted state,
+    in its dtype (`list_dtypes[item]`, else the attribute's), a view valid until the next operation on the state
+    (`schema_attribute_copy` writes it out). Once per item read."""
+    var count = schema_attribute_items(plan, record, state, e, which)
+    if count < 0:
+        raise Error("TypeError: mojolearn core C API: " + e.name + "." + e.attributes[which].name + " is not a list")
+    if item < 0 or item >= count:
+        raise Error("IndexError: list index out of range (" + e.name + "." + e.attributes[which].name + " has "
+            + String(count) + " items, item " + String(item) + " was asked)")
+    ref a = e.attributes[which]
+    if a.source == SCHEMA_ATTR_LABELS:
+        if len(record.labels) > 1:
+            # lane labels-2d: output `item`'s classes of a multi-output fit (numeric: TEXT labels are one column)
+            return SchemaAttributeRead(record.labels[item].words.copy(), record.labels[item].dtype)
+        return _text_read(record.labels[0].text_item(item))  # one TEXT class, NUL-ended (lane P3-W1B)
+    if a.has_none_sentinel:
+        # lane core-labels-out (NOT_IN_CORE row 9): entry `item` of an OPTIONAL integer list: Python's None (rows 0,
+        # cols 0: MOJOLEARN_DTYPE_NONE) where it holds the sentinel, else the integer (one int64 word)
+        var whole = schema_attribute_read(plan, record, state, e, which)
+        var value = Int(_element_any(whole, item // whole.cols, item % whole.cols))
+        if value == a.none_sentinel:
+            var absent = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+            absent.none = True
+            return absent^
+        return SchemaAttributeRead(value)
+    if a.source == SCHEMA_ATTR_STATE:
+        # (lane lack-a3) a list of states is counted here, its items are NEW states (as `schema_attribute_read` says)
+        raise Error("TypeError: mojolearn core C API: " + e.name + "." + a.name + " is a list of estimators: read it "
+            + "with mojolearn_estimator_result (an int64 state handle per item, the caller frees each)")
+    var call = MemberCall(plan.route, state)
+    call.block = a.block + item * (a.list_step if a.list_step > 0 else 1)
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var view = call.dst
+    var want = a.list_dtypes[item] if item < len(a.list_dtypes) else a.dtype
+    if a.list_cycle and len(a.list_dtypes) > 0:
+        want = a.list_dtypes[item % len(a.list_dtypes)]  # a dict's items: name, value, ... (audit-p3-n-prophet X5)
+    if want == SCHEMA_DTYPE_TEXT and (view.dtype == SCHEMA_DTYPE_TEXT or view.dtype == MEMBER_U8):
+        # a member-held TEXT item: its UTF-8 bytes and their NUL (view.cols bytes), copied into the one TEXT form
+        var shown = List[UInt8](capacity=max(view.cols, 0))
+        for b in range(view.cols):  # small-loop(the bytes of one text item, once per read)
+            shown.append(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data + b)[])
+        return _text_read(shown^)
+    if view.dtype != want:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + "[" + String(item) + "] is stored with "
+            + "dtype " + String(view.dtype) + ", the schema says " + String(want))
+    var first = view.data + view.offset * view.stride * view.element_bytes()
+    return SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride)
+
+
+def _element(view: SchemaAttributeRead, i: Int, j: Int) -> Float64:
+    """Element (i, j) of a view, as a float64 (float32 / float64 / int32 / int64 words)."""
+    var width = view.element_bytes()
+    var at = view.data + (i * view.stride + j) * width
+    if view.dtype == MEMBER_F64:
+        return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[]
+    if view.dtype == MEMBER_F32:
+        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[])
+    if view.dtype == MEMBER_I32:
+        return Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    return Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[]))
+
+
+def _element_any(rd: SchemaAttributeRead, i: Int, j: Int) -> Float64:
+    """Element (i, j) of any read: a held value, the read's own words (row stride `cols`), or a view of the state."""
+    if rd.held:
+        return Float64(Int(rd.value))
+    if len(rd.owned) > 0:
+        var at = Int(rd.owned.unsafe_ptr()) + (i * rd.cols + j) * rd.element_bytes()
+        if rd.dtype == MEMBER_F64:
+            return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[]
+        return Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    return _element(rd, i, j)
+
+
+def schema_sentinel_count(rd: SchemaAttributeRead, sentinel: Int) -> Int:
+    """How many entries of an integer attribute read equal `sentinel` (lane core-labels-out, NOT_IN_CORE row 9: the
+    entries an adapter answered as None). One pass over the attribute (a handful of columns), once per read."""
+    var found = 0
+    for i in range(rd.rows):  # small-loop(the rows of one fitted attribute, once per read)
+        for j in range(rd.cols):  # small-loop(the columns of one row)
+            if Int(_element_any(rd, i, j)) == sentinel:
+                found += 1
+    return found
+
+
+def _converted(a: SchemaAttribute, var view: SchemaAttributeRead) -> SchemaAttributeRead:
+    """The C26 modifiers of a view: `negate` (float64 words, negated), `as_dtype` MEMBER_I64 (a float64 word
+    given as a Python int) or MEMBER_U8 (as a bool, one byte 0 / 1), or MEMBER_I32 (int32 words in float32 slots:
+    the view relabelled, no copy); none: the view as it is. One copy of the attribute's elements, once per
+    attribute read (none for MEMBER_I32)."""
+    if not a.negate and a.as_dtype == -1:
+        return view^
+    if a.as_dtype == MEMBER_I32 and not a.negate:
+        # "as": "I32" (lane AUDIT-RSCE): a float32 block whose slots hold int32 words (HighlyVariableGenes'
+        # highly_variable_ and highly_variable_nbatches_, core/prep_member.mojo `_hvg_i32_block`): the same words,
+        # relabelled; no copy. The generator allows it on a dtype "F32" attribute only, and `schema_attribute_read`
+        # refuses a block not stored as float32 (same element width) before this.
+        return SchemaAttributeRead(view.rows, view.cols, MEMBER_I32, view.data, view.stride)
+    var n = view.rows * view.cols
+    # "as": "BOOL" is SCHEMA_AS_BOOL (-2) in the generated table (lane AUDIT-READER: this tested MEMBER_U8 only, so a
+    # BOOL attribute fell through to the dtype refusal); MEMBER_U8 is read the same way
+    if a.as_dtype == SCHEMA_AS_BOOL or a.as_dtype == MEMBER_U8:
+        var bits = List[UInt64](length=(n + 7) // 8 + 1, fill=UInt64(0))
+        var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bits.unsafe_ptr()))
+        for i in range(view.rows):  # small-loop(the rows of one fitted attribute, once per attribute read)
+            for j in range(view.cols):  # small-loop(the columns of one row)
+                dst[i * view.cols + j] = UInt8(1) if _element(view, i, j) != 0.0 else UInt8(0)
+        var flags = SchemaAttributeRead(bits^, MEMBER_U8)
+        flags.rows = view.rows
+        flags.cols = view.cols
+        flags.stride = view.cols
+        return flags^
+    var words = List[UInt64](length=n, fill=UInt64(0))
+    for i in range(view.rows):  # small-loop(the rows of one fitted attribute, once per attribute read)
+        for j in range(view.cols):  # small-loop(the columns of one row)
+            var v = _element(view, i, j)
+            if a.negate:
+                v = -v
+            if a.as_dtype == MEMBER_I64:
+                words[i * view.cols + j] = bitcast[DType.uint64](Int64(Int(v)))
+            else:
+                words[i * view.cols + j] = bitcast[DType.uint64](v)
+    var held = SchemaAttributeRead(words^, MEMBER_I64 if a.as_dtype == MEMBER_I64 else MEMBER_F64)
+    held.rows = view.rows
+    held.cols = view.cols
+    held.stride = view.cols
+    return held^
+
+
+def schema_attribute_copy(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dtype: Int = -1) raises:
+    """The attribute as dense row-major elements into `dst` (`dst_bytes` must hold `attr.bytes()`). `dst_dtype`
+    (lane CORE-ADMIT, ABI 6): -1 (every caller before it) the stored dtype, row-major; else the dtype the caller
+    wants (float32 / float64 / int32 / int64), or-ed with MEMBER_LAYOUT_COLUMN_MAJOR for a column-major dst, written
+    once by core/member_convert.mojo (`dst_bytes` must then hold rows x cols of that dtype). A TEXT attribute (lane
+    P3-W1B) is copied as stored only: dst_dtype -1 or SCHEMA_DTYPE_TEXT; any other is refused in words."""
+    if attr.text and dst_dtype >= 0 and dst_dtype != SCHEMA_DTYPE_TEXT:
+        raise Error("TypeError: mojolearn core: a TEXT attribute (NUL-ended UTF-8 values) is copied as stored: pass "
+            + "dst_dtype -1 or MOJOLEARN_DTYPE_TEXT, not " + String(dst_dtype))
+    if dst_dtype >= 0 and not attr.text:
+        _copy_converted(attr, dst, dst_bytes, dst_dtype)
+        return
+    var need = attr.bytes()
+    if dst_bytes < need:
+        raise Error("ValueError: mojolearn core: the attribute needs " + String(need) + " bytes, dst holds "
+            + String(dst_bytes))
+    if need == 0:
+        return
+    if attr.held:
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[] = attr.value
+        return
+    if len(attr.owned) > 0:
+        unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst), src=_BYTES(unsafe_from_address=Int(attr.owned.unsafe_ptr())),
+                      count=need)
+        return
+    var element = attr.element_bytes()
+    var row_bytes = attr.cols * element
+    if attr.stride == attr.cols or attr.rows == 1:
+        unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst), src=_BYTES(unsafe_from_address=attr.data), count=need)
+        return
+    for i in range(attr.rows):  # small-loop(the rows of one fitted attribute, once per read)
+        unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst + i * row_bytes),
+                      src=_BYTES(unsafe_from_address=attr.data + i * attr.stride * element), count=row_bytes)
+
+
+def _copy_converted(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dtype: Int) raises:
+    """`schema_attribute_copy` in the caller's dtype and layout (one conversion pass, core/member_convert.mojo)."""
+    var dtype = dst_dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+    var column_major = (dst_dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and attr.rows > 1 and attr.cols > 1
+    var need = attr.rows * attr.cols * MemberMatrix(0, 1, 1, dtype).element_bytes()
+    if dst_bytes < need:
+        raise Error("ValueError: mojolearn core: the attribute needs " + String(need) + " bytes, dst holds "
+            + String(dst_bytes))
+    if need == 0:
+        return
+    if attr.held:
+        var value = List[Int64](length=1, fill=attr.value)
+        member_convert(Int(value.unsafe_ptr()), MEMBER_I64, 1, dst, dtype, 1, 1, False)
+        _ = len(value)
+        return
+    var src = Int(attr.owned.unsafe_ptr()) if len(attr.owned) > 0 else attr.data
+    member_convert(src, attr.dtype, attr.stride, dst, dtype, attr.rows, attr.cols, column_major)

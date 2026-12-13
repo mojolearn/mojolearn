@@ -1,0 +1,1043 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE SIGNAL DESIGNS OVER FLOAT64 WORDS, one body for the host cores and every GPU kernel (lane gpu-owed-2,
+2026-12-02): get_window, firwin, butter / cheby1 / cheby2, lfilter_zi and sosfilt_zi on the device. Before (lanes
+nf-signal, cov-nf-a), the designs were float64 host code (signal/design.mojo, signal/windows.mojo over
+signal/sig_math.mojo) run by the door for every `device=`.
+
+Every value is a float64 WORD (core/d64_words.mojo: the native double on the host, soft binary64 in an Apple kernel,
+the same IEEE word for add, sub, mul, div, sqrt; core/d64_math.mojo's sin(pi x), cos(pi x), tan(pi x), 10^x, the
+hyperbolic functions and I0 are signal/sig_math.mojo's statement for statement). The bodies below are the float64
+designs' statement for statement, every pinned product `m64` a `dmul`, so the host column keeps the words the float64
+code made and every device column equals them. `dcos_sin` is x_fft/fft_plan.mojo `fft_cos_sin64` (the FFT family's
+twiddle rule) over words; the complex helpers `cw_*` are sig_math's `c64_*`.
+
+THE UNITS (signal/host/design_host.mojo runs them across the cores, signal/device/design_device.mojo one per thread):
+  win_value_unit     one window point (get_window; firwin's window)
+  fir_tap_unit       one firwin tap: the band sum times the window point
+  fir_gain_unit      one tap's gain term h_i cos(pi m_i f) (scale=True)
+  fir_gain_sum       the gain: the terms added in ascending tap order (one unit: a pass over the taps' words)
+  iir_unit           one whole butter / cheby1 / cheby2 design (prototype, frequency transform, bilinear, then the
+                     zpk, ba or sos form): one unit per design, serial by nature (zpk2sos pairs the roots one section
+                     at a time, each choice reading the roots the last one left)
+  lzi_unit           lfilter_zi: the closed form's recurrence (serial by nature: z_{i+1} reads z_i)
+  szi_section_unit   sosfilt_zi: one section's lfilter_zi and its DC gain ratio
+  szi_scales         the sections' running gain product (one unit: a pass over the sections)
+  szi_scale_unit     one section's states times its scale
+Nothing here allocates, launches or reads Python; each unit writes only its own words.
+"""
+from core.d64_words import (
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlt, dle, dgt, dge, deq, dneg,
+    dabs, dfloor, dto_int, dfrom_int,
+)
+from core.d64_math import D64_PI, dsinpi, dcospi, dtanpi, dpow, dpow10, dsinh, dcosh, dasinh, dbessel_i0
+from signal.windows import (
+    WIN_BOXCAR, WIN_TRIANG, WIN_PARZEN, WIN_BOHMAN, WIN_BLACKMAN, WIN_NUTTALL, WIN_BLACKMANHARRIS, WIN_FLATTOP,
+    WIN_BARTLETT, WIN_HANN, WIN_BARTHANN, WIN_HAMMING, WIN_COSINE, WIN_KAISER, WIN_GAUSSIAN, WIN_GENERAL_GAUSSIAN,
+    WIN_TUKEY, WIN_EXPONENTIAL, WIN_LANCZOS, WIN_GENERAL_HAMMING,
+)
+
+comptime DW = MutPointer[UInt64, MutAnyOrigin]
+
+comptime FT_BUTTER = 0
+comptime FT_CHEBY1 = 1
+comptime FT_CHEBY2 = 2
+
+comptime BT_LOWPASS = 0
+comptime BT_HIGHPASS = 1
+comptime BT_BANDPASS = 2
+comptime BT_BANDSTOP = 3
+
+#: iir_unit's output forms
+comptime IIR_ZPK = 0
+comptime IIR_BA = 1
+comptime IIR_SOS = 2
+
+#: a design's status word
+comptime DS_OK = 0
+#: cplxreal: "Array contains complex value with no matching conjugate."
+comptime DS_NO_CONJUGATE = 1
+#: zpk2sos found no zero to pair
+comptime DS_NO_PAIR = 2
+#: lfilter_zi: sum(a) == 0 (a pole at z = 1)
+comptime DS_POLE_AT_ONE = 3
+#: lfilter_zi: no nonzero `a` coefficient
+comptime DS_NO_A = 4
+
+# float64 constants as their bit patterns (a kernel holds no Float64)
+comptime _W054 = UInt64(0x3FE147AE147AE148)  # 0.54
+comptime _W046 = UInt64(0x3FDD70A3D70A3D71)  # 0.46
+comptime _W042 = UInt64(0x3FDAE147AE147AE1)  # 0.42
+comptime _W008 = UInt64(0x3FB47AE147AE147B)  # 0.08
+comptime _W_NUT0 = UInt64(0x3FD744ED047AB904)  # 0.3635819
+comptime _W_NUT1 = UInt64(0x3FDF4EAF251C193B)  # 0.4891775
+comptime _W_NUT2 = UInt64(0x3FC17C17A89331A1)  # 0.1365995
+comptime _W_NUT3 = UInt64(0x3F85CB0043F29E18)  # 0.0106411
+comptime _W_BH0 = UInt64(0x3FD6F5C28F5C28F6)  # 0.35875
+comptime _W_BH1 = UInt64(0x3FDF4024B33DAF8E)  # 0.48829
+comptime _W_BH2 = UInt64(0x3FC2157689CA18BD)  # 0.14128
+comptime _W_BH3 = UInt64(0x3F87EBAF102363B2)  # 0.01168
+comptime _W_FT0 = UInt64(0x3FCB98174DFA5ED6)  # 0.21557895
+comptime _W_FT1 = UInt64(0x3FDAAA1780A52BF4)  # 0.41663158
+comptime _W_FT2 = UInt64(0x3FD1BEADF8FFB93C)  # 0.277263158
+comptime _W_FT3 = UInt64(0x3FB5656E0BFFC627)  # 0.083578947
+comptime _W_FT4 = UInt64(0x3F7C74D7E5A705B5)  # 0.006947368
+comptime _W062 = UInt64(0x3FE3D70A3D70A3D7)  # 0.62
+comptime _W048 = UInt64(0x3FDEB851EB851EB8)  # 0.48
+comptime _W038 = UInt64(0x3FD851EB851EB852)  # 0.38
+comptime _W_SIX = UInt64(0x4018000000000000)  # 6.0
+comptime _W_FOUR = UInt64(0x4010000000000000)  # 4.0
+comptime _W_NEG_ONE = UInt64(0xBFF0000000000000)  # -1.0
+comptime _W_NEG_TWO = UInt64(0xC000000000000000)  # -2.0
+comptime _W_NEG_HALF = UInt64(0xBFE0000000000000)  # -0.5
+comptime _W_TENTH = UInt64(0x3FB999999999999A)  # 0.1
+comptime _W_HUNDRED = UInt64(0x4059000000000000)  # 100.0
+comptime _W_EPS = UInt64(0x3CB0000000000000)  # 2.220446049250313e-16
+comptime _W_HALF_PI = UInt64(0x3FF921FB54442D18)  # 1.5707963267948966
+comptime _W_QUARTER = UInt64(0x3FD0000000000000)  # 0.25
+# the twiddle rule's Taylor coefficients (x_fft/fft_plan.mojo _S*, _C*; core/d64_math.mojo's words)
+comptime _S1 = UInt64(0xBFC5555555555555)
+comptime _S2 = UInt64(0x3F81111111111111)
+comptime _S3 = UInt64(0xBF2A01A01A01A01A)
+comptime _S4 = UInt64(0x3EC71DE3A556C734)
+comptime _S5 = UInt64(0xBE5AE64567F544E4)
+comptime _S6 = UInt64(0x3DE6124613A86D09)
+comptime _S7 = UInt64(0xBD6AE7F3E733B81F)
+comptime _S8 = UInt64(0x3CE952C77030AD4A)
+comptime _C1 = UInt64(0xBFE0000000000000)
+comptime _C2 = UInt64(0x3FA5555555555555)
+comptime _C3 = UInt64(0xBF56C16C16C16C17)
+comptime _C4 = UInt64(0x3EFA01A01A01A01A)
+comptime _C5 = UInt64(0xBE927E4FB7789F5C)
+comptime _C6 = UInt64(0x3E21EED8EFF8D898)
+comptime _C7 = UInt64(0xBDA93974A8C07C9D)
+comptime _C8 = UInt64(0x3D2AE7F3E733B81F)
+comptime _C9 = UInt64(0xBCA6827863B97D97)
+
+
+# ---------------------------------------------------------------- complex words (sig_math's c64_*)
+
+
+@fieldwise_init
+struct CW(ImplicitlyCopyable, Movable):
+    """A complex float64 value as two words."""
+
+    var re: D64
+    var im: D64
+
+
+@always_inline
+def cw_add(a: CW, b: CW) -> CW:
+    return CW(dadd(a.re, b.re), dadd(a.im, b.im))
+
+
+@always_inline
+def cw_sub(a: CW, b: CW) -> CW:
+    return CW(dsub(a.re, b.re), dsub(a.im, b.im))
+
+
+@always_inline
+def cw_neg(a: CW) -> CW:
+    return CW(dneg(a.re), dneg(a.im))
+
+
+@always_inline
+def cw_conj(a: CW) -> CW:
+    return CW(a.re, dneg(a.im))
+
+
+@always_inline
+def cw_scale(a: CW, s: D64) -> CW:
+    return CW(dmul(a.re, s), dmul(a.im, s))
+
+
+@always_inline
+def cw_mul(a: CW, b: CW) -> CW:
+    var rr = dmul(a.re, b.re)
+    var ii = dmul(a.im, b.im)
+    var ri = dmul(a.re, b.im)
+    var ir = dmul(a.im, b.re)
+    return CW(dsub(rr, ii), dadd(ri, ir))
+
+
+@always_inline
+def cw_abs2(a: CW) -> D64:
+    return dadd(dmul(a.re, a.re), dmul(a.im, a.im))
+
+
+@always_inline
+def cw_abs(a: CW) -> D64:
+    return dsqrt(cw_abs2(a))
+
+
+@always_inline
+def cw_div(a: CW, b: CW) -> CW:
+    var d = cw_abs2(b)
+    var n = cw_mul(a, cw_conj(b))
+    return CW(ddiv(n.re, d), ddiv(n.im, d))
+
+
+@always_inline
+def cw_sqrt(a: CW) -> CW:
+    """The principal square root (sig_math `c64_sqrt`: numpy's branch cut, -0 imaginary counts as negative)."""
+    if deq(a.re, D64_ZERO) and deq(a.im, D64_ZERO):
+        return CW(D64_ZERO, a.im)
+    var m = cw_abs(a)
+    var t = dsqrt(dmul(dadd(m, dabs(a.re)), D64_HALF))
+    var u = ddiv(dabs(a.im), dmul(D64_TWO, t))
+    if dge(a.re, D64_ZERO):
+        return CW(t, dneg(u) if dlt(a.im, D64_ZERO) else u)
+    var neg = dlt(a.im, D64_ZERO) or (deq(a.im, D64_ZERO) and a.im != D64_ZERO)
+    return CW(u, dneg(t) if neg else t)
+
+
+@always_inline
+def cw_is_real(a: CW) -> Bool:
+    return deq(a.im, D64_ZERO)
+
+
+@always_inline
+def cw_get(v: DW, i: Int) -> CW:
+    return CW(v[2 * i], v[2 * i + 1])
+
+
+@always_inline
+def cw_set(v: DW, i: Int, c: CW):
+    v[2 * i] = c.re
+    v[2 * i + 1] = c.im
+
+
+# ---------------------------------------------------------------- the twiddle rule (x_fft/fft_plan.mojo)
+
+
+@always_inline
+def _horner(p: D64, x2: D64, c: D64) -> D64:
+    return dadd(dmul(p, x2), c)
+
+
+@always_inline
+def _sin_cos_reduced(a: Int, n: Int) -> CW:
+    """(sin x, cos x) as (re, im) for x = (a / n) (pi / 2), 0 <= a <= n / 2 (fft_plan `_sin_cos_reduced`)."""
+    var x = dmul(ddiv(dfrom_int(a), dfrom_int(n)), _W_HALF_PI)
+    var x2 = dmul(x, x)
+    var ps = _horner(_S8, x2, _S7)
+    ps = _horner(ps, x2, _S6)
+    ps = _horner(ps, x2, _S5)
+    ps = _horner(ps, x2, _S4)
+    ps = _horner(ps, x2, _S3)
+    ps = _horner(ps, x2, _S2)
+    ps = _horner(ps, x2, _S1)
+    ps = _horner(ps, x2, D64_ONE)
+    var pc = _horner(_C9, x2, _C8)
+    pc = _horner(pc, x2, _C7)
+    pc = _horner(pc, x2, _C6)
+    pc = _horner(pc, x2, _C5)
+    pc = _horner(pc, x2, _C4)
+    pc = _horner(pc, x2, _C3)
+    pc = _horner(pc, x2, _C2)
+    pc = _horner(pc, x2, _C1)
+    pc = _horner(pc, x2, D64_ONE)
+    return CW(dmul(x, ps), pc)
+
+
+@always_inline
+def dcos_sin(t: Int, n: Int) -> CW:
+    """(cos, sin) of 2 pi t / n as (re, im), 0 <= t < n (fft_plan `fft_cos_sin64`)."""
+    var q = (4 * t) // n
+    var r = 4 * t - q * n
+    var c: D64
+    var s: D64
+    if 2 * r <= n:
+        var sc = _sin_cos_reduced(r, n)
+        s = sc.re
+        c = sc.im
+    else:
+        var sc = _sin_cos_reduced(n - r, n)
+        c = sc.re
+        s = sc.im
+    if q == 0:
+        return CW(c, s)
+    if q == 1:
+        return CW(dneg(s), c)
+    if q == 2:
+        return CW(dneg(c), dneg(s))
+    return CW(s, dneg(c))
+
+
+# ---------------------------------------------------------------- windows (signal/windows.mojo's definitions)
+
+
+@always_inline
+def _cos_terms(code: Int) -> Int:
+    if code == WIN_BLACKMAN:
+        return 3
+    if code == WIN_NUTTALL or code == WIN_BLACKMANHARRIS:
+        return 4
+    if code == WIN_FLATTOP:
+        return 5
+    return 2
+
+
+@always_inline
+def _cos_coef(code: Int, k: Int, p0: D64) -> D64:
+    """The cosine-sum windows' coefficient k (scipy.signal.windows)."""
+    if code == WIN_HANN:
+        return D64_HALF
+    if code == WIN_HAMMING:
+        return _W054 if k == 0 else _W046
+    if code == WIN_GENERAL_HAMMING:
+        return p0 if k == 0 else dsub(D64_ONE, p0)
+    if code == WIN_BLACKMAN:
+        return _W042 if k == 0 else (D64_HALF if k == 1 else _W008)
+    if code == WIN_NUTTALL:
+        return _W_NUT0 if k == 0 else (_W_NUT1 if k == 1 else (_W_NUT2 if k == 2 else _W_NUT3))
+    if code == WIN_BLACKMANHARRIS:
+        return _W_BH0 if k == 0 else (_W_BH1 if k == 1 else (_W_BH2 if k == 2 else _W_BH3))
+    return _W_FT0 if k == 0 else (_W_FT1 if k == 1 else (_W_FT2 if k == 2 else (_W_FT3 if k == 3 else _W_FT4)))
+
+
+@always_inline
+def _cos_sum(n: Int, m: Int, code: Int, p0: D64) -> D64:
+    """scipy's general_cosine at point n of m: sum_k (-1)^k a_k cos(2 pi k n / (m - 1)), k ascending."""
+    var d = m - 1
+    var w = _cos_coef(code, 0, p0)
+    for k in range(1, _cos_terms(code)):  # the cosine sum's terms (at most five)
+        var c = dcos_sin((k * n) % d, d).re
+        var term = dmul(_cos_coef(code, k, p0), c)
+        if k % 2 == 1:
+            w = dsub(w, term)
+        else:
+            w = dadd(w, term)
+    return w
+
+
+def win_point(code: Int, p0: D64, p1: D64, count: Int, center_none: Bool, n: Int, m: Int) -> D64:
+    """Point n of the SYMMETRIC window of m >= 2 points (signal/windows.mojo's former `_point`)."""
+    var mf = dfrom_int(m)
+    var d = dfrom_int(m - 1)
+    var nf = dfrom_int(n)
+    if code == WIN_BOXCAR:
+        return D64_ONE
+    if (code == WIN_HANN or code == WIN_HAMMING or code == WIN_GENERAL_HAMMING or code == WIN_BLACKMAN
+            or code == WIN_NUTTALL or code == WIN_BLACKMANHARRIS or code == WIN_FLATTOP):
+        return _cos_sum(n, m, code, p0)
+    if code == WIN_TRIANG:
+        var j = n if n < (m + 1) // 2 else m - 1 - n
+        var k = dfrom_int(j + 1)
+        if m % 2 == 0:
+            return ddiv(dsub(dmul(D64_TWO, k), D64_ONE), mf)
+        return ddiv(dmul(D64_TWO, k), dadd(mf, D64_ONE))
+    if code == WIN_BARTLETT:
+        var r = ddiv(dmul(D64_TWO, nf), d)
+        if dle(nf, dmul(d, D64_HALF)):
+            return r
+        return dsub(D64_TWO, r)
+    if code == WIN_PARZEN:
+        var a = dabs(dsub(nf, dmul(d, D64_HALF)))
+        var x = ddiv(a, dmul(mf, D64_HALF))
+        if dle(a, dmul(d, _W_QUARTER)):
+            var x2 = dmul(x, x)
+            return dadd(dsub(D64_ONE, dmul(_W_SIX, x2)), dmul(_W_SIX, dmul(x2, x)))
+        var u = dsub(D64_ONE, x)
+        return dmul(D64_TWO, dmul(dmul(u, u), u))
+    if code == WIN_BOHMAN:
+        if n == 0 or n == m - 1:
+            return D64_ZERO
+        var t = abs(2 * n - (m - 1))
+        var fac = ddiv(dfrom_int(t), d)
+        var cs = dcos_sin(t, 2 * (m - 1))
+        return dadd(dmul(dsub(D64_ONE, fac), cs.re), dmul(ddiv(D64_ONE, D64_PI), cs.im))
+    if code == WIN_BARTHANN:
+        var t = abs(2 * n - (m - 1))
+        var fac = ddiv(dfrom_int(t), dmul(D64_TWO, d))
+        var c = dcos_sin(t, 2 * (m - 1)).re
+        return dadd(dsub(_W062, dmul(_W048, fac)), dmul(_W038, c))
+    if code == WIN_COSINE:
+        return dcos_sin(2 * n + 1, 4 * m).im
+    if code == WIN_LANCZOS:
+        var t = abs(2 * n - (m - 1))
+        if t == 0:
+            return D64_ONE
+        var s = dcos_sin(t, 2 * (m - 1)).im
+        return ddiv(s, dmul(D64_PI, ddiv(dfrom_int(t), d)))
+    if code == WIN_KAISER:
+        var alpha = dmul(d, D64_HALF)
+        var r = ddiv(dsub(nf, alpha), alpha)
+        var arg = dsub(D64_ONE, dmul(r, r))
+        if dlt(arg, D64_ZERO):
+            arg = D64_ZERO
+        return ddiv(dbessel_i0(dmul(p0, dsqrt(arg))), dbessel_i0(p0))
+    if code == WIN_GAUSSIAN:
+        var c = dsub(nf, dmul(d, D64_HALF))
+        return dexp(dneg(ddiv(dmul(c, c), dmul(D64_TWO, dmul(p0, p0)))))
+    if code == WIN_GENERAL_GAUSSIAN:
+        var c = dabs(ddiv(dsub(nf, dmul(d, D64_HALF)), p1))
+        return dexp(dmul(_W_NEG_HALF, dpow(c, dmul(D64_TWO, p0))))
+    if code == WIN_EXPONENTIAL:
+        var center = dmul(d, D64_HALF)
+        var tau = D64_ONE
+        if count >= 1 and not center_none:
+            center = p0
+        if count >= 2:
+            tau = p1
+        return dexp(dneg(ddiv(dabs(dsub(nf, center)), tau)))
+    if code == WIN_TUKEY:
+        var alpha = p0 if count >= 1 else D64_HALF
+        var width = dto_int(dfloor(dmul(dmul(alpha, d), D64_HALF)))
+        if n <= width:
+            var x = dadd(_W_NEG_ONE, ddiv(ddiv(dmul(D64_TWO, nf), alpha), d))
+            return dmul(D64_HALF, dadd(D64_ONE, dcospi(x)))
+        if n >= m - width - 1:
+            var x = dadd(dadd(ddiv(_W_NEG_TWO, alpha), D64_ONE), ddiv(ddiv(dmul(D64_TWO, nf), alpha), d))
+            return dmul(D64_HALF, dadd(D64_ONE, dcospi(x)))
+        return D64_ONE
+    return D64_ZERO  # the door admits only the codes above
+
+
+@always_inline
+def win_value_unit(i: Int, code: Int, p0: D64, p1: D64, count: Int, center_none: Bool, length: Int,
+                   sym: Bool) -> D64:
+    """Point i of scipy.signal.windows.<name>(length, *params, sym=sym): sym=False is the symmetric window of
+    length + 1 points without its last; Tukey's alpha <= 0 is the boxcar and alpha >= 1 the Hann window."""
+    if length <= 1:
+        return D64_ONE
+    var m = length if sym else length + 1
+    if code == WIN_TUKEY:
+        var alpha = p0 if count >= 1 else D64_HALF
+        if dle(alpha, D64_ZERO):
+            return D64_ONE
+        if dge(alpha, D64_ONE):
+            return win_point(WIN_HANN, D64_ZERO, D64_ZERO, 0, False, i, m)
+    return win_point(code, p0, p1, count, center_none, i, m)
+
+
+# ---------------------------------------------------------------- firwin
+
+
+@always_inline
+def _dsinc(x: D64) -> D64:
+    """numpy.sinc: sin(pi x) / (pi x), 1 at 0."""
+    if deq(x, D64_ZERO):
+        return D64_ONE
+    return ddiv(dsinpi(x), dmul(D64_PI, x))
+
+
+@always_inline
+def fir_tap_unit(i: Int, numtaps: Int, edges: DW, ne: Int, code: Int, p0: D64, p1: D64, count: Int,
+                 center_none: Bool) -> D64:
+    """Tap i of firwin before the scale: the bands' sums in band order (+ right sinc(right m), - left sinc(left m)),
+    times the symmetric window's point i."""
+    var alpha = dmul(D64_HALF, dfrom_int(numtaps - 1))
+    var m = dsub(dfrom_int(i), alpha)
+    var v = D64_ZERO
+    for b in range(ne // 2):  # the bands, in order
+        var left = edges[2 * b]
+        var right = edges[2 * b + 1]
+        v = dadd(v, dmul(right, _dsinc(dmul(right, m))))
+        v = dsub(v, dmul(left, _dsinc(dmul(left, m))))
+    return dmul(v, win_value_unit(i, code, p0, p1, count, center_none, numtaps, True))
+
+
+@always_inline
+def fir_scale_frequency(edges: DW) -> D64:
+    """The frequency firwin's scale holds at unity gain: 0 for a lowpass first band, 1 (Nyquist) for a band reaching
+    it, else the first band's centre."""
+    var left = edges[0]
+    var right = edges[1]
+    if deq(left, D64_ZERO):
+        return D64_ZERO
+    if deq(right, D64_ONE):
+        return D64_ONE
+    return dmul(D64_HALF, dadd(left, right))
+
+
+@always_inline
+def fir_gain_unit(i: Int, numtaps: Int, h: DW, sf: D64) -> D64:
+    var alpha = dmul(D64_HALF, dfrom_int(numtaps - 1))
+    var m = dsub(dfrom_int(i), alpha)
+    return dmul(h[i], dcospi(dmul(m, sf)))
+
+
+def fir_gain_sum(g: DW, numtaps: Int) -> D64:
+    """The gain: the terms added in ascending tap order (one unit: a pass over the numtaps words)."""
+    var s = D64_ZERO
+    for i in range(numtaps):  # the gain sum, ascending
+        s = dadd(s, g[i])
+    return s
+
+
+# ---------------------------------------------------------------- butter, cheby1, cheby2 (scipy.signal.iirfilter)
+
+
+@always_inline
+def iir_roots(order: Int) -> Int:
+    """The most roots a design of `order` holds at any step (band transforms double them; zpk2sos pads by one)."""
+    return 2 * order + 2
+
+
+@always_inline
+def iir_out_words(order: Int, form: Int) -> Int:
+    """Words of iir_unit's output: [status, ...]. ZPK: nz, np, k, then the zeros and the poles as (re, im) pairs;
+    BA: len(b), len(a), b, a; SOS: the section count, then the sections' six words each."""
+    var r = iir_roots(order)
+    if form == IIR_ZPK:
+        return 4 + 4 * r
+    if form == IIR_BA:
+        return 3 + 2 * (r + 1)
+    return 2 + 6 * r
+
+
+@always_inline
+def iir_ws_words(order: Int) -> Int:
+    """Workspace words of one iir_unit: six complex root tables, the polynomial table and the section scratch."""
+    var r = iir_roots(order)
+    return 12 * r + 2 * (r + 1) + 32
+
+
+@always_inline
+def _prod_neg(v: DW, n: Int) -> CW:
+    """prod(-v), ascending."""
+    var acc = CW(D64_ONE, D64_ZERO)
+    for i in range(n):  # the roots
+        acc = cw_mul(acc, cw_neg(cw_get(v, i)))
+    return acc
+
+
+@always_inline
+def _angle_m(m: Int, n: Int) -> CW:
+    """(cos, sin) of pi m / (2 n) for an integer m (possibly negative): the twiddle rule at t = m mod 4 n."""
+    var four = 4 * n
+    var t = m % four
+    if t < 0:
+        t += four
+    return dcos_sin(t, four)
+
+
+@always_inline
+def _pow_int(x: D64, d: Int) -> D64:
+    var r = D64_ONE
+    for _ in range(d):  # the degree
+        r = dmul(r, x)
+    return r
+
+
+def _band_roots(src: DW, n: Int, wo: D64, dst: DW, tmp: DW):
+    """dst = [r + sqrt(r^2 - wo^2) for r in src] then [r - sqrt(r^2 - wo^2) for r in src] (scipy's order); tmp
+    holds the n square roots."""
+    var w2 = CW(dmul(wo, wo), D64_ZERO)
+    for i in range(n):  # the roots
+        var s = cw_get(src, i)
+        cw_set(tmp, i, cw_sqrt(cw_sub(cw_mul(s, s), w2)))
+    for i in range(n):  # the roots
+        cw_set(dst, i, cw_add(cw_get(src, i), cw_get(tmp, i)))
+    for i in range(n):  # the roots
+        cw_set(dst, n + i, cw_sub(cw_get(src, i), cw_get(tmp, i)))
+
+
+@always_inline
+def poly_into(roots: DW, n: Int, a: DW, dst: DW, scale: D64, scaled: Bool):
+    """numpy.poly's coefficients (leading 1) as the real parts: a = [1]; for each root r in order, a = convolve(a,
+    [1, -r]) in place from the top (new_i = a_i + (-r) a_{i-1}). dst[i] = re(a_i), times `scale` when `scaled`."""
+    cw_set(a, 0, CW(D64_ONE, D64_ZERO))
+    var length = 1
+    for j in range(n):  # the roots
+        var nr = cw_neg(cw_get(roots, j))
+        cw_set(a, length, cw_mul(nr, cw_get(a, length - 1)))
+        var i = length - 1
+        while i >= 1:  # the coefficients, from the top
+            cw_set(a, i, cw_add(cw_get(a, i), cw_mul(nr, cw_get(a, i - 1))))
+            i -= 1
+        length += 1
+    for i in range(n + 1):  # the coefficients
+        dst[i] = dmul(scale, a[2 * i]) if scaled else a[2 * i]
+
+
+@always_inline
+def _greater(y: CW, x: CW, key_re: Bool) -> Bool:
+    if key_re:
+        return dgt(y.re, x.re) or (deq(y.re, x.re) and dgt(dabs(y.im), dabs(x.im)))
+    return dgt(dabs(y.im), dabs(x.im))
+
+
+def _stable_sort(v: DW, lo: Int, hi: Int, key_re: Bool):
+    """Insertion sort of v[lo:hi] (STABLE: ties keep the input order) by (re, |im|) or by |im|."""
+    for i in range(lo + 1, hi):  # the roots (a design has a few dozen at most)
+        var x = cw_get(v, i)
+        var j = i - 1
+        while j >= lo:  # the insertion walk
+            var y = cw_get(v, j)
+            if not _greater(y, x, key_re):
+                break
+            cw_set(v, j + 1, y)
+            j -= 1
+        cw_set(v, j + 1, x)
+
+
+def _cplxreal(v: DW, n: Int, w: DW, zr: DW, zp: DW, zn: DW, mut count: Int) -> Int:
+    """scipy.signal._cplxreal of v[0:n] back into v (the conjugate pairs' positive halves, then the reals with
+    im = +0), as zpk2sos uses it; `count` receives the new length. w, zr, zp, zn: n complex words of scratch each.
+    Returns DS_OK or DS_NO_CONJUGATE."""
+    var tol = dmul(_W_HUNDRED, _W_EPS)
+    for i in range(n):  # the copy
+        cw_set(w, i, cw_get(v, i))
+    _stable_sort(w, 0, n, True)
+    var nr = 0
+    var npos = 0
+    var nneg = 0
+    for i in range(n):  # the roots
+        var z = cw_get(w, i)
+        if dle(dabs(z.im), dmul(tol, cw_abs(z))):
+            cw_set(zr, nr, CW(z.re, D64_ZERO))
+            nr += 1
+        elif dgt(z.im, D64_ZERO):
+            cw_set(zp, npos, z)
+            npos += 1
+        else:
+            cw_set(zn, nneg, z)
+            nneg += 1
+    if npos != nneg:
+        return DS_NO_CONJUGATE
+    var start = 0
+    while start < npos:  # the runs of (approximately) the same real part
+        var stop = start + 1
+        while stop < npos and dle(dsub(zp[2 * stop], zp[2 * (stop - 1)]), dmul(tol, cw_abs(cw_get(zp, stop - 1)))):
+            stop += 1
+        if stop - start > 1:
+            _stable_sort(zp, start, stop, False)
+            _stable_sort(zn, start, stop, False)
+        start = stop
+    for i in range(npos):  # the pairs
+        var a = cw_get(zp, i)
+        var b = cw_get(zn, i)
+        if dgt(cw_abs(cw_sub(a, cw_conj(b))), dmul(tol, cw_abs(b))):
+            return DS_NO_CONJUGATE
+        cw_set(v, i, cw_scale(cw_add(a, cw_conj(b)), D64_HALF))
+    for i in range(nr):  # the reals
+        cw_set(v, npos + i, cw_get(zr, i))
+    count = npos + nr
+    return DS_OK
+
+
+@always_inline
+def _pop(v: DW, mut n: Int, i: Int) -> CW:
+    var x = cw_get(v, i)
+    for j in range(i, n - 1):  # the roots after it
+        cw_set(v, j, cw_get(v, j + 1))
+    n -= 1
+    return x
+
+
+@always_inline
+def _count_real(v: DW, n: Int) -> Int:
+    var c = 0
+    for i in range(n):  # the roots
+        if cw_is_real(cw_get(v, i)):
+            c += 1
+    return c
+
+
+@always_inline
+def _dist_worst(c: CW) -> D64:
+    return dabs(dsub(D64_ONE, cw_abs(c)))
+
+
+def _idx_worst(p: DW, n: Int) -> Int:
+    """argmin |1 - |p_i|| (the pole closest to the unit circle); TIE -> the lowest index."""
+    var best = 0
+    var bv = _dist_worst(cw_get(p, 0))
+    for i in range(1, n):  # the poles
+        var v = _dist_worst(cw_get(p, i))
+        if dlt(v, bv):
+            bv = v
+            best = i
+    return best
+
+
+comptime _NEAR_ANY = 0
+comptime _NEAR_REAL = 1
+comptime _NEAR_COMPLEX = 2
+
+
+def _nearest(fro: DW, n: Int, to: CW, which: Int) -> Int:
+    """The smallest |fro_i - to| among the admissible entries; TIE -> the lowest index; -1 when none."""
+    var best = -1
+    var bv = D64_ZERO
+    for i in range(n):  # the zeros
+        var c = cw_get(fro, i)
+        var real = cw_is_real(c)
+        if which == _NEAR_REAL and not real:
+            continue
+        if which == _NEAR_COMPLEX and real:
+            continue
+        var d = cw_abs(cw_sub(c, to))
+        if best < 0 or dlt(d, bv):
+            best = i
+            bv = d
+    return best
+
+
+def _section(sos: DW, si: Int, zz: DW, nzz: Int, pp: DW, npp: Int, a: DW, coef: DW):
+    """scipy's _single_zpksos(z, p, 1) into row si: b right-aligned in words 0..2, a in 3..5."""
+    poly_into(zz, nzz, a, coef, D64_ONE, False)
+    for i in range(nzz + 1):  # the numerator
+        sos[si * 6 + 3 - (nzz + 1) + i] = coef[i]
+    poly_into(pp, npp, a, coef, D64_ONE, False)
+    for i in range(npp + 1):  # the denominator
+        sos[si * 6 + 6 - (npp + 1) + i] = coef[i]
+
+
+def zpk2sos_words(z: DW, nz_in: Int, p: DW, np_in: Int, k: D64, sos: DW, r: Int, ws: DW, mut nsec: Int) -> Int:
+    """scipy.signal.zpk2sos(z, p, k, pairing='nearest') of a digital design into sos (nsec x 6 words); z and p are
+    consumed. ws: the scratch of `_cplxreal` (4 r complex words) and of `_section`."""
+    var nz = nz_in
+    var np = np_in
+    var w = ws
+    var t1 = ws + 2 * r
+    var t2 = ws + 4 * r
+    var t3 = ws + 6 * r
+    var poly = ws + 8 * r
+    var sz = poly + 2 * (r + 1)
+    var sp = sz + 4
+    var coef = sp + 4
+    if nz == 0 and np == 0:
+        nsec = 1
+        sos[0] = k
+        sos[1] = D64_ZERO
+        sos[2] = D64_ZERO
+        sos[3] = D64_ONE
+        sos[4] = D64_ZERO
+        sos[5] = D64_ZERO
+        return DS_OK
+    var origin = CW(D64_ZERO, D64_ZERO)
+    while np < nz:  # pad the poles with zeros at the origin
+        cw_set(p, np, origin)
+        np += 1
+    while nz < np:  # pad the zeros with zeros at the origin
+        cw_set(z, nz, origin)
+        nz += 1
+    nsec = (np + 1) // 2
+    if np % 2 == 1:
+        cw_set(p, np, origin)
+        np += 1
+        cw_set(z, nz, origin)
+        nz += 1
+    var cz = 0
+    var st = _cplxreal(z, nz, w, t1, t2, t3, cz)
+    if st != DS_OK:
+        return st
+    nz = cz
+    var cp = 0
+    st = _cplxreal(p, np, w, t1, t2, t3, cp)
+    if st != DS_OK:
+        return st
+    np = cp
+    for i in range(6 * nsec):  # the table's words
+        sos[i] = D64_ZERO
+    var si = nsec - 1
+    while si >= 0:  # the sections, the "worst" poles last (serial by nature: each pairing reads what the last left)
+        var worst = _idx_worst(p, np)
+        var p1 = _pop(p, np, worst)
+        if cw_is_real(p1) and _count_real(p, np) == 0:
+            # special case (1): the last remaining real pole
+            var zi = _nearest(z, nz, p1, _NEAR_REAL)
+            if zi < 0:
+                return DS_NO_PAIR
+            var z1 = _pop(z, nz, zi)
+            cw_set(sz, 0, z1)
+            cw_set(sz, 1, origin)
+            cw_set(sp, 0, p1)
+            cw_set(sp, 1, origin)
+            _section(sos, si, sz, 2, sp, 2, poly, coef)
+        elif np + 1 == nz and not cw_is_real(p1) and _count_real(p, np) == 1 and _count_real(z, nz) == 1:
+            # special case (2): one real pole and one real zero left; pair with a complex zero
+            var zi = _nearest(z, nz, p1, _NEAR_COMPLEX)
+            if zi < 0:
+                return DS_NO_PAIR
+            var z1 = _pop(z, nz, zi)
+            cw_set(sz, 0, z1)
+            cw_set(sz, 1, cw_conj(z1))
+            cw_set(sp, 0, p1)
+            cw_set(sp, 1, cw_conj(p1))
+            _section(sos, si, sz, 2, sp, 2, poly, coef)
+        else:
+            var p2: CW
+            if cw_is_real(p1):
+                # the worst remaining REAL pole (TIE -> the lowest index among the reals)
+                var best = -1
+                var bv = D64_ZERO
+                for i in range(np):  # the poles
+                    var c = cw_get(p, i)
+                    if cw_is_real(c):
+                        var v = _dist_worst(c)
+                        if best < 0 or dlt(v, bv):
+                            best = i
+                            bv = v
+                p2 = _pop(p, np, best)
+            else:
+                p2 = cw_conj(p1)
+            cw_set(sp, 0, p1)
+            cw_set(sp, 1, p2)
+            if nz > 0:
+                var zi = _nearest(z, nz, p1, _NEAR_ANY)
+                if zi < 0:
+                    return DS_NO_PAIR
+                var z1 = _pop(z, nz, zi)
+                if not cw_is_real(z1):
+                    cw_set(sz, 0, z1)
+                    cw_set(sz, 1, cw_conj(z1))
+                    _section(sos, si, sz, 2, sp, 2, poly, coef)
+                elif nz > 0:
+                    var zj = _nearest(z, nz, p1, _NEAR_REAL)
+                    if zj < 0:
+                        return DS_NO_PAIR
+                    var z2 = _pop(z, nz, zj)
+                    cw_set(sz, 0, z1)
+                    cw_set(sz, 1, z2)
+                    _section(sos, si, sz, 2, sp, 2, poly, coef)
+                else:
+                    cw_set(sz, 0, z1)
+                    _section(sos, si, sz, 1, sp, 2, poly, coef)
+            else:
+                _section(sos, si, sz, 0, sp, 2, poly, coef)
+        si -= 1
+    for i in range(3):  # the gain in the first section
+        sos[i] = dmul(sos[i], k)
+    return DS_OK
+
+
+def iir_unit(order: Int, wn0: D64, wn1: D64, nwn: Int, rp: D64, rs: D64, btype: Int, analog: Bool, ftype: Int,
+             form: Int, dst: DW, ws: DW):
+    """scipy.signal.iirfilter (butter / cheby1 / cheby2) of an admitted request (the door checked the order, the
+    critical frequencies, already divided by fs / 2, and the ripples): the zeros, poles and gain, then the `form`
+    into dst (`iir_out_words`; dst[0] the status). ws: `iir_ws_words(order)` words. One unit per design."""
+    var r = iir_roots(order)
+    var z = ws
+    var p = ws + 2 * r
+    var scratch = ws + 4 * r
+    var t1 = scratch
+    var t2 = scratch + 2 * r
+    var nz = 0
+    var np = 0
+    var k = D64_ONE
+    var n = order
+    # the analog prototype
+    if ftype == FT_BUTTER:
+        var m = -n + 1
+        while m < n:  # the poles
+            var cs = _angle_m(m, n)
+            cw_set(p, np, CW(dneg(cs.re), dneg(cs.im)))
+            np += 1
+            m += 2
+    elif ftype == FT_CHEBY1:
+        var eps = dsqrt(dsub(dpow10(dmul(_W_TENTH, rp)), D64_ONE))
+        var mu = dmul(ddiv(D64_ONE, dfrom_int(n)), dasinh(ddiv(D64_ONE, eps)))
+        var sh = dsinh(mu)
+        var ch = dcosh(mu)
+        var m = -n + 1
+        while m < n:  # the poles
+            var cs = _angle_m(m, n)
+            cw_set(p, np, CW(dneg(dmul(sh, cs.re)), dneg(dmul(ch, cs.im))))
+            np += 1
+            m += 2
+        k = _prod_neg(p, np).re
+        if n % 2 == 0:
+            k = ddiv(k, dsqrt(dadd(D64_ONE, dmul(eps, eps))))
+    else:
+        var de = ddiv(D64_ONE, dsqrt(dsub(dpow10(dmul(_W_TENTH, rs)), D64_ONE)))
+        var mu = ddiv(dasinh(ddiv(D64_ONE, de)), dfrom_int(n))
+        var m = -n + 1
+        while m < n:  # the zeros
+            if m != 0:
+                var s = _angle_m(m, n).im
+                cw_set(z, nz, CW(D64_ZERO, ddiv(D64_ONE, s)))
+                nz += 1
+            m += 2
+        var sh = dsinh(mu)
+        var ch = dcosh(mu)
+        m = -n + 1
+        while m < n:  # the poles
+            var cs = _angle_m(m, n)
+            var w = CW(dmul(sh, dneg(cs.re)), dmul(ch, dneg(cs.im)))
+            cw_set(p, np, cw_div(CW(D64_ONE, D64_ZERO), w))
+            np += 1
+            m += 2
+        k = cw_div(_prod_neg(p, np), _prod_neg(z, nz)).re
+    # the frequency transform (on the prewarped frequencies of a digital design)
+    var w0 = wn0
+    var w1 = wn1
+    if not analog:
+        w0 = dmul(_W_FOUR, dtanpi(dmul(wn0, D64_HALF)))
+        if nwn > 1:
+            w1 = dmul(_W_FOUR, dtanpi(dmul(wn1, D64_HALF)))
+    var degree = np - nz
+    if btype == BT_LOWPASS:
+        for i in range(nz):  # the zeros
+            cw_set(z, i, cw_scale(cw_get(z, i), w0))
+        for i in range(np):  # the poles
+            cw_set(p, i, cw_scale(cw_get(p, i), w0))
+        k = dmul(k, _pow_int(w0, degree))
+    elif btype == BT_HIGHPASS:
+        var gain = cw_div(_prod_neg(z, nz), _prod_neg(p, np)).re
+        var wc = CW(w0, D64_ZERO)
+        for i in range(nz):  # the zeros
+            cw_set(z, i, cw_div(wc, cw_get(z, i)))
+        for i in range(np):  # the poles
+            cw_set(p, i, cw_div(wc, cw_get(p, i)))
+        for _ in range(degree):  # the added zeros at the origin
+            cw_set(z, nz, CW(D64_ZERO, D64_ZERO))
+            nz += 1
+        k = dmul(k, gain)
+    else:
+        var bw = dsub(w1, w0)
+        var wo = dsqrt(dmul(w0, w1))
+        if btype == BT_BANDPASS:
+            for i in range(nz):  # the zeros, scaled
+                cw_set(t1, i, cw_scale(cw_scale(cw_get(z, i), bw), D64_HALF))
+            _band_roots(t1, nz, wo, z, t2)
+            nz = 2 * nz
+            for i in range(np):  # the poles, scaled
+                cw_set(t1, i, cw_scale(cw_scale(cw_get(p, i), bw), D64_HALF))
+            _band_roots(t1, np, wo, p, t2)
+            np = 2 * np
+            for _ in range(degree):  # the added zeros at the origin
+                cw_set(z, nz, CW(D64_ZERO, D64_ZERO))
+                nz += 1
+            k = dmul(k, _pow_int(bw, degree))
+        else:
+            var gain = cw_div(_prod_neg(z, nz), _prod_neg(p, np)).re
+            var half = CW(dmul(bw, D64_HALF), D64_ZERO)
+            for i in range(nz):  # the zeros, inverted
+                cw_set(t1, i, cw_div(half, cw_get(z, i)))
+            _band_roots(t1, nz, wo, z, t2)
+            nz = 2 * nz
+            for i in range(np):  # the poles, inverted
+                cw_set(t1, i, cw_div(half, cw_get(p, i)))
+            _band_roots(t1, np, wo, p, t2)
+            np = 2 * np
+            for _ in range(degree):  # the added zeros at +i wo
+                cw_set(z, nz, CW(D64_ZERO, wo))
+                nz += 1
+            for _ in range(degree):  # the added zeros at -i wo
+                cw_set(z, nz, CW(D64_ZERO, dneg(wo)))
+                nz += 1
+            k = dmul(k, gain)
+    # the bilinear transform (fs = 2)
+    if not analog:
+        var deg = np - nz
+        var fs2 = CW(dmul(D64_TWO, D64_TWO), D64_ZERO)
+        var num = CW(D64_ONE, D64_ZERO)
+        var den = CW(D64_ONE, D64_ZERO)
+        for i in range(nz):  # the zeros
+            var zi = cw_get(z, i)
+            num = cw_mul(num, cw_sub(fs2, zi))
+            cw_set(z, i, cw_div(cw_add(fs2, zi), cw_sub(fs2, zi)))
+        for i in range(np):  # the poles
+            var pi = cw_get(p, i)
+            den = cw_mul(den, cw_sub(fs2, pi))
+            cw_set(p, i, cw_div(cw_add(fs2, pi), cw_sub(fs2, pi)))
+        for _ in range(deg):  # the added zeros at -1
+            cw_set(z, nz, CW(_W_NEG_ONE, D64_ZERO))
+            nz += 1
+        k = dmul(k, cw_div(num, den).re)
+    dst[0] = UInt64(DS_OK)
+    if form == IIR_ZPK:
+        dst[1] = UInt64(nz)
+        dst[2] = UInt64(np)
+        dst[3] = k
+        for i in range(2 * nz):  # the zeros' words
+            dst[4 + i] = z[i]
+        for i in range(2 * np):  # the poles' words
+            dst[4 + 2 * nz + i] = p[i]
+        return
+    if form == IIR_BA:
+        dst[1] = UInt64(nz + 1)
+        dst[2] = UInt64(np + 1)
+        poly_into(z, nz, scratch, dst + 3, k, True)
+        poly_into(p, np, scratch, dst + 3 + nz + 1, D64_ONE, False)
+        return
+    var nsec = 0
+    var st = zpk2sos_words(z, nz, p, np, k, dst + 2, r, scratch, nsec)
+    dst[0] = UInt64(st)
+    dst[1] = UInt64(nsec)
+
+
+# ---------------------------------------------------------------- lfilter_zi, sosfilt_zi
+
+
+@always_inline
+def dnorm(v: D64, a0: D64) -> D64:
+    """scipy's division by a[0] when it is not 1 (signal/design.mojo `normalize_ba`)."""
+    return ddiv(v, a0) if not deq(a0, D64_ONE) else v
+
+
+@always_inline
+def lzi_start(a: DW, la: Int) -> Int:
+    """The first nonzero `a` coefficient (the last one if all are zero): scipy strips a's leading zeros."""
+    var start = 0
+    while start < la - 1 and deq(a[start], D64_ZERO):  # a's leading zeros
+        start += 1
+    return start
+
+
+def lzi_unit(b: DW, lb: Int, a: DW, la: Int, dst: DW) -> Int:
+    """scipy.signal.lfilter_zi by the closed form (signal/design.mojo module note): b, a normalized by the first
+    nonzero a and padded to n = max(len(a), len(b)); dst receives L = n - 1 words. Returns DS_OK, DS_NO_A or
+    DS_POLE_AT_ONE. One unit (serial by nature: each state reads the last)."""
+    var start = lzi_start(a, la)
+    if la == 0 or deq(a[start], D64_ZERO):
+        return DS_NO_A
+    var a0 = a[start]
+    var na = la - start
+    var n = max(na, lb)
+    var big_l = n - 1
+    if big_l == 0:
+        return DS_OK
+    var b0 = dnorm(b[0], a0) if lb > 0 else D64_ZERO
+    var sb = D64_ZERO
+    for i in range(big_l):  # the states; sum(B) ascending
+        var bi = dnorm(b[i + 1], a0) if i + 1 < lb else D64_ZERO
+        var ai = dnorm(a[start + i + 1], a0) if i + 1 < na else D64_ZERO
+        sb = dadd(sb, dsub(bi, dmul(ai, b0)))
+    var sa = D64_ZERO
+    for i in range(n):  # sum(a) ascending
+        sa = dadd(sa, dnorm(a[start + i], a0) if i < na else D64_ZERO)
+    if deq(sa, D64_ZERO):
+        return DS_POLE_AT_ONE
+    var z0 = ddiv(sb, sa)
+    dst[0] = z0
+    var cur = z0
+    for i in range(big_l - 1):  # the states (serial by nature)
+        var bi = dnorm(b[i + 1], a0) if i + 1 < lb else D64_ZERO
+        var ai = dnorm(a[start + i + 1], a0) if i + 1 < na else D64_ZERO
+        cur = dsub(dadd(dmul(ai, z0), cur), dsub(bi, dmul(ai, b0)))
+        dst[i + 1] = cur
+    return DS_OK
+
+
+@always_inline
+def szi_section_unit(s: Int, sos: DW, dst: DW, ratio: DW, status: DW):
+    """Section s of sosfilt_zi: its lfilter_zi (two words, unscaled) and sum(b) / sum(a) of its raw words."""
+    var b = sos + 6 * s
+    var a = sos + 6 * s + 3
+    dst[2 * s] = D64_ZERO
+    dst[2 * s + 1] = D64_ZERO
+    status[s] = UInt64(lzi_unit(b, 3, a, 3, dst + 2 * s))
+    ratio[s] = ddiv(dadd(dadd(b[0], b[1]), b[2]), dadd(dadd(a[0], a[1]), a[2]))
+
+
+def szi_scales(nsec: Int, ratio: DW, status: DW, scale: DW) -> Int:
+    """Each section's scale prod_{r < s} ratio_r (one unit: a pass over the sections) and the first section's
+    failing status."""
+    var acc = D64_ONE
+    for s in range(nsec):  # the sections
+        if status[s] != UInt64(DS_OK):
+            return Int(status[s])
+        scale[s] = acc
+        acc = dmul(acc, ratio[s])
+    return DS_OK
+
+
+@always_inline
+def szi_scale_unit(s: Int, scale: DW, dst: DW):
+    dst[2 * s] = dmul(scale[s], dst[2 * s])
+    dst[2 * s + 1] = dmul(scale[s], dst[2 * s + 1])

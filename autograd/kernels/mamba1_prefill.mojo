@@ -52,13 +52,29 @@ def m1_conv_w_interleave_kernel(
     p3: Int32,
     di_in: Int32,
 ):
+    m1_conv_w_interleave_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), out_ptr, t0_ptr, t1_ptr, t2_ptr, t3_ptr, p0, p1, p2, p3, di_in)
+
+
+@always_inline
+def m1_conv_w_interleave_kernel_cell(gid_: Int,
+    out_ptr: MutPointer[Float32, MutAnyOrigin],
+    t0_ptr: MutPointer[Float32, MutAnyOrigin],
+    t1_ptr: MutPointer[Float32, MutAnyOrigin],
+    t2_ptr: MutPointer[Float32, MutAnyOrigin],
+    t3_ptr: MutPointer[Float32, MutAnyOrigin],
+    p0: Int32,
+    p1: Int32,
+    p2: Int32,
+    p3: Int32,
+    di_in: Int32,
+):
     """cpu3-seq (2026-10-04): the conv1d weight gradient's layout copy on
     the device, one thread per channel `d`: the four tap gradients land at
     `out[d * D_CONV + p_k]` (`p_k = mamba_reduction_tap(RED_CONV_W_TAPk)`),
     every other cell keeps the zero fill. A copy, no arithmetic, so no bit
     moves; it replaces the host loop that downloaded the four taps and
     interleaved them."""
-    var d = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var d = gid_
     if d >= Int(di_in):
         return
     var base = d * D_CONV

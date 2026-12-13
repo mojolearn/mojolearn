@@ -1,0 +1,18 @@
+{
+  "source": "lane recipe-core (2026-12-07): the light cases of verify_recipe (core/recipe_run_entry.mojo), the recipe runner in core: the tiny recipes of tests/custom_models (recipe_tiny.json, recipe_tiny_seq.json) given as JSON text, so nothing is written; a refused recipe answers its report (exit 3) as a call that succeeds. The cases answer about the CPU column's identical library (libmojolearn_core), as function_conformance_misc_b.json's.",
+  "cases": [
+    {"function": "verify_recipe", "fixture": "tests/custom_models/recipe_tiny.json: Ridge on 24 + 6 rows of the regression generator (NumPy's default_rng(0) stream, made in core); the call succeeds (report exit 0)",
+     "values": [{"key": "recipe", "kind": "str", "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"estimator\": \"Ridge\", \"params\": {\"alpha\": 1.0}}, \"seed\": null, \"fit\": {}, \"data\": {\"generator\": \"regression\", \"args\": {\"rows\": 24, \"features\": 3, \"test_rows\": 6, \"seed\": 0}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": true}}"}],
+     "arrays": [], "expect": [], "refusal": null},
+    {"function": "verify_recipe", "fixture": "tests/custom_models/recipe_tiny_seq.json with the tamper test: a four-layer Sequential, two epochs, on the sequence generator; the call succeeds (report exit 0, TAMPER-TEST PASS)",
+     "values": [{"key": "recipe", "kind": "str", "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"sequential\": {\"numeric_mode\": \"identical\", \"input_shape\": [4, 3], \"layers\": [[\"linear\", 6], [\"tanh\"], [\"flatten\"], [\"linear\", 1]], \"compile\": {\"loss\": \"mse\", \"optimizer\": \"sgd\", \"lr\": 0.01}}}, \"seed\": 0, \"fit\": {\"epochs\": 2, \"batch_size\": 8, \"shuffle\": false}, \"data\": {\"generator\": \"sequence\", \"args\": {\"rows\": 16, \"test_rows\": 4, \"shape\": [4, 3], \"seed\": 7}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": false}}"},
+                {"key": "tamper_test", "kind": "bool", "integer": 1}],
+     "arrays": [], "expect": [], "refusal": null},
+    {"function": "verify_recipe", "fixture": "bindings/mojolearn/_verify_recipe.py check_recipe: a recipe in fast mode is refused in its words; the call itself succeeds (report exit 3)",
+     "values": [{"key": "recipe", "kind": "str", "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"estimator\": \"Ridge\", \"params\": {\"alpha\": 1.0, \"numeric_mode\": \"fast\"}}, \"seed\": null, \"fit\": {}, \"data\": {\"generator\": \"regression\", \"args\": {\"rows\": 8}}, \"outputs\": {\"digest\": true}}"}],
+     "arrays": [], "expect": [], "refusal": null},
+    {"function": "verify_recipe", "fixture": "bindings/mojolearn/_verify_recipe.py generate: an unknown generator is refused in its words; the call itself succeeds (report exit 3)",
+     "values": [{"key": "recipe", "kind": "str", "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"estimator\": \"Ridge\", \"params\": {}}, \"seed\": null, \"fit\": {}, \"data\": {\"generator\": \"spiral\"}, \"outputs\": {\"digest\": true}}"}],
+     "arrays": [], "expect": [], "refusal": null}
+  ]
+}

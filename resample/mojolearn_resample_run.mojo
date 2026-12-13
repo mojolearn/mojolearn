@@ -7,7 +7,7 @@ pointers), PACK (the returned status) and the GIL: it releases the GIL around
 each call here exactly where it released it before the split."""
 from core.hostptr import f32_ptr, f64_ptr, copy_f32
 from core.device_plan import DevicePlan, device_plan_current
-from resample.checks.statistics import MC_F_CONST, MC_F_PRODUCT, MC_F_SUM
+from resample.resample_statistics import MC_F_CONST, MC_F_PRODUCT, MC_F_SUM
 from resample.estimator import (
     bootstrap_host_into,
     bootstrap_unpaired_host_into,
@@ -28,7 +28,7 @@ def _f64_ptr(addr: Int) raises -> MutPointer[Float64, MutUntrackedOrigin]:
 
 def _resample_entry_plan() raises -> DevicePlan:
     """The device plan of one resample call, read ONCE here at the entry
-    (docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md); everything below takes
+    (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)); everything below takes
     the value. Its `setting` is the resample family's own, exactly what
     `resample/estimator.mojo` read before the move: the plan's size while a
     plan driving the RESAMPLE family is bound to this thread, else
@@ -51,10 +51,12 @@ def _bootstrap_run(
     dp: MutPointer[Float32, MutUntrackedOrigin],
     sdp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    x_slot: Int,
 ) raises:
     # lane ne2-b-rounds (N078): the sample is uploaded from the caller's
     # buffer and the distribution downloaded into `dp` (bootstrap_host_into); the
     # sorted distribution is the List the interval read, copied once.
+    # x_slot >= 0 (lane gd-rf-resample): the resident store's copy, read in place.
     var r = bootstrap_host_into(
         xp,
         max(0, n * d),
@@ -70,6 +72,7 @@ def _bootstrap_run(
         q_or_prop,
         r_first,
         plan=Optional[DevicePlan](_resample_entry_plan()),
+        x_slot=x_slot,
     )
     copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_resamples)
     sp.unsafe_store(0, Float64(r.point_estimate))
@@ -94,12 +97,15 @@ def _bootstrap_unpaired_run(
     dp: MutPointer[Float32, MutUntrackedOrigin],
     sdp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    x_slot: Int,
+    y_slot: Int,
 ) raises:
     # lane ne2-b-rounds (N078): both samples read in place, the
-    # distribution downloaded into `dp`
+    # distribution downloaded into `dp`; a slot >= 0 (lane gd-rf-resample):
+    # the resident store's copy
     var r = bootstrap_unpaired_host_into(
         xp, max(0, n_x), n_x, yp, max(0, n_y), n_y, n_resamples, seed,
-        method, dp, confidence_level, alternative, r_first,
+        method, dp, confidence_level, alternative, r_first, x_slot=x_slot, y_slot=y_slot,
     )
     copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_resamples)
     sp.unsafe_store(0, Float64(r.point_estimate))
@@ -122,12 +128,14 @@ def _permutation_run(
     r_first: Int,
     np_: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    x_slot: Int,
+    y_slot: Int,
 ) raises:
     # lane ne2-b-rounds (N078): x and y read in place, the null downloaded
-    # into `np_`
+    # into `np_`; a slot >= 0 (lane gd-rf-resample): the resident store's copy
     var r = permutation_test_host_into(
         xp, n_x, yp, n_y, statistic, n_resamples, seed, alternative, np_, r_first,
-        plan=Optional[DevicePlan](_resample_entry_plan()),
+        plan=Optional[DevicePlan](_resample_entry_plan()), x_slot=x_slot, y_slot=y_slot,
     )
     sp.unsafe_store(0, Float64(r.observed))
     sp.unsafe_store(1, Float64(r.pvalue.p))
@@ -146,12 +154,15 @@ def _permutation_samples_run(
     r_first: Int,
     np_: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    x_slot: Int,
+    y_slot: Int,
 ) raises:
     # lane ne2-b-rounds (N078): the samples read in place, the null
-    # downloaded into `np_`
+    # downloaded into `np_`; a slot >= 0 (lane gd-rf-resample): the resident
+    # store's copy
     var r = permutation_samples_host_into(
         xp, max(0, n), yp, max(0, n_y), n_y > 0, n_resamples, seed,
-        alternative, np_, r_first,
+        alternative, np_, r_first, x_slot=x_slot, y_slot=y_slot,
     )
     sp.unsafe_store(0, Float64(r.observed))
     sp.unsafe_store(1, Float64(r.pvalue.p))

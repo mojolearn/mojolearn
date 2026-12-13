@@ -1,0 +1,12 @@
+diff --git a/signal/design_words.mojo b/signal/design_words.mojo
+--- a/signal/design_words.mojo
++++ b/signal/design_words.mojo
+@@ -305,7 +305,7 @@ def _cos_sum(n: Int, m: Int, code: Int, p0: D64) -> D64:
+         var c = dcos_sin((k * n) % d, d).re
+         var term = dmul(_cos_coef(code, k, p0), c)
+         if k % 2 == 1:
+-            w = dsub(w, term)
++            w = dadd(w, term)  # SABOTAGE signal-window (lane nf-signal; recut on the word units, lane gpu-owed-2): the cosine sums' odd terms added, both columns
+         else:
+             w = dadd(w, term)
+     return w

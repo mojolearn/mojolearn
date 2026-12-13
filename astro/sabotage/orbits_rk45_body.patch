@@ -1,0 +1,12 @@
+diff --git a/astro/orbit.mojo b/astro/orbit.mojo
+--- a/astro/orbit.mojo
++++ b/astro/orbit.mojo
+@@ -333,7 +333,7 @@
+                 finite = False
+         if not finite:
+             return ASTRO_PROP_NONFINITE
+-        var err = as_sqrt(as_q(s2, Float32(6.0)))
++        var err = as_sqrt(as_q(s2, Float32(3.0)))  # SABOTAGE (coverage-astro-orbits-rk45-body)
+         # RULE: accept when err < 1 (strict, SciPy)
+         if err < Float32(1.0):
+             var factor: Float32

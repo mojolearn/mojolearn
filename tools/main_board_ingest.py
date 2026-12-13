@@ -54,9 +54,7 @@ numeric cell and never replaces an ok cell (orchestrator, 2026-10-09): it goes
 to the board's FAILED table (lane, dataset, sha, job, the result line's reason
 text), and an older ok cell stays, flagged "newer run <sha>/<job> failed:
 <reason>". Every replaced or failed observation goes to LEDGER.json /
-LEDGER.md with its numbers and the cell that stayed. The Identity section at
-the top of BOARD.md lists every DIFFER cell by name with both digests and the
-sha.
+LEDGER.md with its numbers and the cell that stayed.
 
 EACH CELL: lane, dataset, mode identical, our median (one scored run), the
 quality metrics, the output digest, commit sha, box/job id, commit date, and
@@ -65,9 +63,10 @@ COLUMN=LABEL=PATH`, in priority order; never re-run here), with the stored
 cells' clock spans. The board is written THROUGH tools/bench_board.py
 (add_ratios, save_result, write_board -> render_board, which draws both clocks
 from tools/board_clock_audit.py: torch GPU arms kernel/kernel, every other arm
-whole/whole, never an invented copy time). Identity: the digest of the same
-lane x dataset x sha on the other vendor, MATCH / DIFFER / n/a, in the cell's
-`main_board.identity` and in its status column.
+whole/whole, never an invented copy time). The digest of the same lane x
+dataset x sha on the other vendor is kept as a raw record in the cell's
+`main_board.identity` (board.json only; BOARD.md states no identity verdict:
+AGENTS.md, "No maintained documentation of verify success or failure").
 
 Opponents are withheld (not copied) for an algos or classical2 race whose lane
 settings at this tree's HEAD differ from the settings the opponent race
@@ -200,11 +199,17 @@ class GitResolver:
         return self.cache[sha]
 
     def version(self, full):
-        """'mojolearn <version> (source build, main@<sha9>)': python/mojolearn/_version.py at that commit."""
+        """'mojolearn <version> (source build, main@<sha9>)': the adapter's generated constants at that commit
+        (python_capi/mojolearn_capi/_generated_constants.py); a commit older than the adapter is read from the file
+        that held the version then (a git read of history only; nothing of the old package is imported or run)."""
         if full not in self.ver:
-            p = subprocess.run(["git", "-C", self.repo, "show", "%s:python/mojolearn/_version.py" % full],
-                               capture_output=True, text=True)
-            m = re.search(r"__version__\s*=\s*[\"']([^\"']+)", p.stdout) if p.returncode == 0 else None
+            m = None
+            for path in ("python_capi/mojolearn_capi/_generated_constants.py", "bindings/mojolearn/_version.py"):
+                p = subprocess.run(["git", "-C", self.repo, "show", "%s:%s" % (full, path)],
+                                   capture_output=True, text=True)
+                m = re.search(r"__version__\s*=\s*[\"']([^\"']+)", p.stdout) if p.returncode == 0 else None
+                if m:
+                    break
             self.ver[full] = "mojolearn %s (source build, main@%s)" % (
                 m.group(1) if m else "version unrecorded", full[:9])
         return self.ver[full]
@@ -685,7 +690,8 @@ def paired_observations(BB, specs, resolve, skips):
 
 
 def gate_observations(BB, specs, resolve, skips):
-    """THE RELEASE GATE'S BOARD (tools/gate_smoke_box.py measure, 2026-10-22): `--gate-board BOX=PATH`, the merged
+    """THE RELEASE GATE'S BOARD (the old gate runner's measure stage, 2026-10-22; that runner is deleted, and the full
+    measurement campaign's worker tools/full_do_measurement_worker.py merges the same board): `--gate-board BOX=PATH`, the merged
     board of one gate run (every plan line, one scored run per arm, ours from the PyPI wheel). A race that is a
     verified pair (parameter-checked own arm, complete worker evidence, source on main) enters exactly as a
     `--paired-board` race, its own opponents kept. Any other race is NOT refused wholesale (a whole-plan run
@@ -1063,8 +1069,7 @@ def failed_flag(o):
 
 def our_cell(BB, ob, ident, newer_failed=()):
     ms = ob.get("median_ms") if ob["status"] in ("ok", "not-scored", "recompiled-in-clock") else None
-    tail = "main@%s %s/%s %s; identity vs %s: %s" % (
-        ob["sha"][:9], ob["box"], ob["job"], (iso(ob.get("ct")) or "?")[:10], ident["other_column"], ident["status"])
+    tail = "main@%s %s/%s %s" % (ob["sha"][:9], ob["box"], ob["job"], (iso(ob.get("ct")) or "?")[:10])
     flags = [failed_flag(o) for o in newer_failed]
     if flags:
         tail += "; " + "; ".join(flags)
@@ -1098,33 +1103,6 @@ def our_cell(BB, ob, ident, newer_failed=()):
 
 def _md(v):
     return " ".join(str(v if v is not None else "-").split()).replace("|", "/")
-
-
-def identity_section(races):
-    """The identity table: every DIFFER cell by name first (a cross-vendor difference is the board's most
-    important fact), then the counts."""
-    differ, counts = [], {}
-    for rid in sorted(races):
-        c = next(x for x in races[rid]["cells"] if x.get("library") == "mojolearn")
-        ident = c["main_board"]["identity"]
-        counts[ident["status"]] = counts.get(ident["status"], 0) + 1
-        if ident["status"] == "DIFFER":
-            differ.append((rid, c, ident))
-    L = ["Same lane, dataset and commit on the other GPU vendor (identity = equal output digests on NVIDIA "
-         "and AMD). Counts: %s." % (", ".join("%s %d" % kv for kv in sorted(counts.items())) or "none"), ""]
-    if differ:
-        L += ["**DIFFER: %d cells whose digest differs from the other vendor's at the same commit.**" % len(differ),
-              "", "| race | commit | this column: hardware, box/job, digest | other column: hardware, box/job, digest |",
-              "|---|---|---|---|"]
-        for rid, c, ident in differ:
-            mb = c["main_board"]
-            L.append("| %s | main@%s | %s, %s/%s %s | %s, %s %s |" % (
-                _md(rid), _md(mb["sha"][:9]), _md(c.get("hardware")), _md(mb["box"]), _md(mb["job"]),
-                _md(c.get("hash")), _md(ident.get("other_hardware") or ident["other_column"]),
-                _md(ident["other_job"]), _md(ident["other_digest"])))
-    else:
-        L.append("DIFFER: none.")
-    return {"title": "Identity", "lines": L}
 
 
 def failed_section(failures, winners, column):
@@ -1246,9 +1224,8 @@ def assemble(BB, column, winners, ledger, idx, sources, inputs, generated, failu
         "older ok cell stays, flagged with the newer failed run). %d replaced or failed observations are in "
         "LEDGER.md. A/B and grid arms (MOJOLEARN_BUILD_DEFINES, MOJOLEARN_GRID_TAG grid runs) are never on "
         "this board." % n_replaced,
-        "Ours: recorded scored runs from lq jobs or verified paired sessions; the status column "
-        "names the cell's commit, box/job, commit date and the other vendor's digest at the same commit "
-        "(identity: %s)." % (", ".join("%s %d" % kv for kv in sorted(idn.items())) or "none"),
+        "Ours: recorded scored runs from lq jobs or paired sessions; the status column "
+        "names the cell's commit, box/job and commit date.",
         "Opponents: retained from each paired session when present; otherwise retained historical pairs or "
         "stored opponent boards (%s). Ingestion runs no measurements. `ours IDENTICAL / arm` "
         "divides the two stored medians, and the clock columns read a torch GPU arm kernel/kernel and every "
@@ -1263,7 +1240,6 @@ def assemble(BB, column, winners, ledger, idx, sources, inputs, generated, failu
         "quality identical_to=<arm> (the same bits) where the own-host reference gave none.",
     ]
     fsec, n_failed = failed_section(failures, winners, column)
-    isec = identity_section(races)
     differ = [{"race": rid, "sha": rr["main_board"]["sha"],
                "digest": next(c for c in rr["cells"] if c.get("library") == "mojolearn").get("hash"),
                "job": "%s/%s" % (rr["main_board"]["box"], rr["main_board"]["job"]),
@@ -1279,7 +1255,7 @@ def assemble(BB, column, winners, ledger, idx, sources, inputs, generated, failu
                 "repo": {"commit": newest}},
         "config": {"vendor": COLUMN_VENDOR[column], "modes": ["identical"], "rounds": 1, "smoke": False,
                    "families": sorted({rr["family"] for rr in races.values()})},
-        "plan": sorted(races), "races": races, "board_notes": notes, "board_sections": [isec, fsec],
+        "plan": sorted(races), "races": races, "board_notes": notes, "board_sections": [fsec],
         "main_board": {"column": column, "label": label, "newest_sha": newest, "oldest_sha": oldest,
                        "boxes": sorted(boxes), "replaced": n_replaced, "withheld_opponents": withheld,
                        "identity": idn, "differ": differ, "failed_runs": n_failed, "inputs": inputs,
@@ -1464,7 +1440,7 @@ def build_parser():
     p.add_argument("--json-dir", help="directory of bench_board board.json files from lq jobs (optional)")
     p.add_argument("--paired-board", action="append", help="BOX=PATH verified paired board; preserves its actual opponents")
     p.add_argument("--gate-board", action="append",
-                   help="BOX=PATH the release gate's merged board (tools/gate_smoke_box.py measure): verified pairs "
+                   help="BOX=PATH a campaign's merged board (tools/full_do_measurement_worker.py merge_boards): verified pairs "
                         "keep their opponents, other races enter as our cell with its clock span")
     p.add_argument("--opponents", action="append", help="COLUMN=LABEL=PATH stored opponent board, priority order")
     p.add_argument("--columns", default=",".join(COLUMN_GPU))

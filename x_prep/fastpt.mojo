@@ -3,7 +3,7 @@
 """Lane af-ptimpute (2026-10-03): PowerTransformer's evaluation and the
 `col_stats` stage as ROW-TILED grids. FAST + Apple only, each switch behind its
 own switch (SI_ONEPASS is the FAST + Apple default since lane/apple-fast-batchv;
-its defines were deleted 2026-11-15; docs/apple-fast/ab/ptimpute.md):
+its defines were deleted 2026-11-15; docs/apple-fast/ab/ptimpute.md@d1c4050591):
 
   (-D MOJOLEARN_PT_FOLD_NOX, pt_fold_fast_kernel reading X only at K = 0,
    was deleted 2026-10-09: DROP; see the TOMBSTONE below.)
@@ -21,7 +21,7 @@ its defines were deleted 2026-11-15; docs/apple-fast/ab/ptimpute.md):
   (-D MOJOLEARN_PTIMPUTE_ALL, all of the above, was deleted 2026-10-09:
    DROP quality; see the TOMBSTONE at the guards below.)
 
-Why (docs/apple-fast/notes/ptimpute.md): the FAST fold gives a block ONE
+Why (docs/apple-fast/notes/ptimpute.md@d1c4050591): the FAST fold gives a block ONE
 column, so its 256 threads read words d apart, a cache line each, for every
 row of the 220-column Istella block at every one of the 50 evaluations
 (board power-transformer Istella: FAST 2,957 ms, IDENTICAL 433 ms). Here a
@@ -33,7 +33,6 @@ Chan's formula. FAST promises quality, not bits: Welford + Chan is never
 less accurate than the serial two-pass fold. IDENTICAL never compiles a
 call to this file (x_prep/device.mojo gates every launch).
 """
-from std.sys.compile import is_defined
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -47,14 +46,9 @@ from x_prep.transform import PT_STATE, pt_finish, power_log, power_from_log
 from x_prep.pt_score import SCORE_WORDS, score_tile, score_finish
 from x_prep.pt_center import PT_SCORE_STABLE
 
-# AFCL-P01: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
-# Separate even/odd Welford chains hide their division dependencies; Chan
-# combines their centered moments. All observations and NaN handling remain.
-# This covers the current SI_ONEPASS path as well as fused-transform callers.
-comptime AFCL_P01 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P01"]()
 # TOMBSTONE: MOJOLEARN_AFCL_P01 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 9995c7281f.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P01.patch
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P01: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 comptime _FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 # HOLD-quality, 2026-10-04, gap26-pt-score-quality, source bc112b172:
@@ -64,7 +58,7 @@ comptime _FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_
 # Near-constant stress cols6/7 still round per-row log/y/dy in f32;
 # f64 optima52.61/-63.39 exceed fixed[-8,8]. Reference col7 transform
 # itself has std0/NaN normality. Cols0-5 improve; no isolated fix accepted.
-# See docs/apple-fast/PT_SCORE.md; diagnostics preserve all thresholds.
+# See docs/apple-fast/PT_SCORE.md@d1c4050591; diagnostics preserve all thresholds.
 # Explicitly disables speculation, whose objective tree is incompatible.
 # TOMBSTONE: MOJOLEARN_PT_SCORE (DROP quality, EXP:2280; the stable score is the FAST+Apple default through PT_SCORE_STABLE) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 1de4f202c5.
 # Restore: git apply experiments/removed/MOJOLEARN_PT_SCORE.patch
@@ -72,7 +66,7 @@ comptime PT_SCORE = _FAST_APPLE and PT_SCORE_STABLE
 # TOMBSTONE: MOJOLEARN_PTIMPUTE_ALL (DROP quality: M3 batchv-pt-all-istella 2,258 -> 512 ms, but M2 lambda max relative
 # shift 9.5e-3, sklearn-f64 lambda error 5.7e-3 -> 6.3e-3 fails the 1e-4 gate) deleted 2026-10-09 on lane/owed-deletions-D2:
 # the bundle alias; code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_PTIMPUTE_ALL.patch
-# TOMBSTONE: MOJOLEARN_PT_FOLD_NOX (DROP: moot under COLBATCH, notes/ptimpute.md; ptimpute-pt-nox-* no recorded gain)
+# TOMBSTONE: MOJOLEARN_PT_FOLD_NOX (DROP: moot under COLBATCH, docs/apple-fast/notes/ptimpute.md@d1c4050591; ptimpute-pt-nox-* no recorded gain)
 # deleted 2026-10-09 on lane/owed-deletions-D2; code recoverable at b639a2bd2.
 # Restore: git apply experiments/removed/MOJOLEARN_PT_FOLD_NOX.patch
 # TOMBSTONE: MOJOLEARN_PT_SPEC (DROP: M3 ptimpute-pt-spec-istella +10% vs COLBATCH, ptimpute-pt-spec-vs-colbatch-istella
@@ -94,14 +88,10 @@ comptime PT_COLBATCH = _FAST_APPLE and PT_SCORE
 #: M2): median statistics exact, mean statistics within 1.2e-7 absolute (one float32 ulp).
 # TOMBSTONE: MOJOLEARN_SI_ONEPASS (force-on knob; the one-pass col_stats is the FAST+Apple default, EXP:1888) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 11e4797706.
 # Restore: git apply experiments/removed/MOJOLEARN_SI_ONEPASS.patch
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_SI_ONEPASS: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 # TOMBSTONE: MOJOLEARN_SI_ONEPASS_OFF (old path; the one-pass col_stats is the FAST+Apple default, EXP:1888) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 8193833d2e.
 # Restore: git apply experiments/removed/MOJOLEARN_SI_ONEPASS_OFF.patch
 comptime SI_ONEPASS = _FAST_APPLE
-#: The force-on knob, restored 2026-11-15 as it was: SI_ONEPASS is the FAST +
-#: Apple default (its _OFF rollback is deleted), so the knob changes nothing;
-#: `-D MOJOLEARN_SI_ONEPASS` build lines keep compiling.
-comptime SI_ONEPASS_FORCE = _FAST_APPLE and is_defined["MOJOLEARN_SI_ONEPASS"]()
 #: the bits `x_prep_ptimpute_flags` exports (registered only when nonzero):
 #: the Python layer shrinks the buffers the device no longer touches by them
 #: (bit 2 was PT_SPEC, bit 4 PT_FUSED_TRANSFORM and bit 16 PT_FOLD_NOX, all deleted 2026-10-09)
@@ -326,9 +316,6 @@ def cs_tile_kernel(f: FP, pp: FP, X: Int32, n: Int32, d: Int32, rows: Int32, tpb
     var cnt = Float32(0)
     var mean = Float32(0)
     var m2 = Float32(0)
-    var cnt_odd = Float32(0)
-    var mean_odd = Float32(0)
-    var m2_odd = Float32(0)
     var lo = inf
     var hi = -inf
     var ma = Float32(0)
@@ -338,30 +325,16 @@ def cs_tile_kernel(f: FP, pp: FP, X: Int32, n: Int32, d: Int32, rows: Int32, tpb
         if is_nan(x):
             continue
         var v = x
-        comptime if AFCL_P01:
-            if (i - row0) % 2 == 0:
-                cnt += Float32(1)
-                var delta = v - mean
-                mean += delta / cnt
-                m2 += delta * (v - mean)
-            else:
-                cnt_odd += Float32(1)
-                var delta = v - mean_odd
-                mean_odd += delta / cnt_odd
-                m2_odd += delta * (v - mean_odd)
-        else:
-            cnt += Float32(1)
-            var delta = v - mean
-            mean += delta / cnt
-            m2 += delta * (v - mean)
         # TOMBSTONE: MOJOLEARN_AFCL_P01 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 9995c7281f.
         # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P01.patch
-        # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P01: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+        cnt += Float32(1)
+        var delta = v - mean
+        mean += delta / cnt
+        m2 += delta * (v - mean)
         lo = min(lo, v)
         hi = max(hi, v)
         ma = max(ma, abs(v))
-    comptime if AFCL_P01:
-        _chan(cnt, mean, m2, cnt_odd, mean_odd, m2_odd)
     var o = (chunk * dd + c) * 6
     pp[o] = cnt
     pp[o + 1] = mean

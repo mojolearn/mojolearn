@@ -1,0 +1,13 @@
+diff --git a/neuralops/no_cells.mojo b/neuralops/no_cells.mojo
+index 58dc340d93..3705461ff9 100644
+--- a/neuralops/no_cells.mojo
++++ b/neuralops/no_cells.mojo
+@@ -136,7 +136,7 @@ def lstm_gate_point(i: Int, gates: CPtr, cprev: CPtr, cnew: CPtr, hnew: CPtr, sa
+     var fg = identical_sigmoid(gates[b4 + width + u])
+     var gg = identical_tanh(gates[b4 + 2 * width + u])
+     var og = identical_sigmoid(gates[b4 + 3 * width + u])
+-    var c = ftz(_m(fg, cprev[i]) + _m(ig, gg))
++    var c = ftz(_m(fg, cprev[i]) - _m(ig, gg))  # SABOTAGE neuralops-lstm (lane nf-neural-ops)
+     var tc = identical_tanh(c)
+     cnew[i] = c
+     hnew[i] = _m(og, tc)

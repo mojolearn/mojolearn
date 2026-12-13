@@ -1,0 +1,928 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""ONE ARRAY ADMISSION FOR EVERY ADAPTER (lane core-admission, 2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md rows
+1, 2 and 3; Andrew: "can we just have everything go in core?"). Python-free; no call into any language.
+
+Before this file every adapter decided, in its own code, how a foreign array reaches the core: the rank refusal and
+its words (python_capi `_shape_refusal`, julia "2D array" x8, R, MATLAB), the dtype a value of another type is
+converted into (`_target_dtype`: bool / float16 / small integers -> float64 or int64, complex64 / complex128, "the
+argument's only integer dtype"), the copy of a strided, negative-stride or Fortran-order array into C order
+(`_to_numpy`, julia `_matrix_arg`, MATLAB `as_float`), and the unit conversion of a datetime of any unit to
+nanoseconds (`_x_given_in`, `_datetimes_value`, julia `_ns`, go `NewTimes`, MATLAB `nanoseconds`). Each is a decision,
+a validation or a conversion: the core's. An adapter now only DESCRIBES its array (layout).
+
+THE DESCRIPTOR (`mojolearn_strided`, ADMIT_STRIDED_WORDS int64 words, passed where the dense pointer goes with
+ADMIT_LAYOUT_STRIDED or-ed into the dtype word; borrowed for the call):
+  word 0   data      the address of element (0, 0, ...) (numpy's __array_interface__ data[0] plus its offset)
+  word 1   dtype     the caller's element type: a MOJOLEARN_DTYPE_* (F32 F64 I32 I64 U8 F16 BF16 U32 I8 C64 C128
+                     DATETIME_NS) or one of the words only a descriptor carries: ADMIT_DTYPE_BOOL 16, _I16 17, _U16 18,
+                     _U64 19, _DATETIME 20 (int64 ticks of word 3's unit), _DATETIME_F64 21 (float64 ticks of
+                     word 3's unit, NaN NaT: R's POSIXct seconds; lane core-asks AC-2)
+  word 2   rank      0 .. 8
+  word 3   unit      ADMIT_DTYPE_DATETIME's unit, numpy's NPY_DATETIMEUNIT number (Y 0, M 1, W 2, D 4, h 5, m 6,
+                     s 7, ms 8, us 9, ns 10, ps 11, fs 12, as 13); 0 for every other dtype
+  word 4   flags     ADMIT_STRIDED_SWAP 1: the elements are in the other byte order (numpy ">f8" on a little-endian host);
+                     ADMIT_STRIDED_EPOCH_RATA_DIE 2 (lane adapters-cost round 2): an ADMIT_DTYPE_DATETIME's ticks count
+                     from 0000-12-31T00:00:00 (Rata Die day 0: Julia's DateTime milliseconds, Python's date ordinals),
+                     not from 1970-01-01; the core shifts them once (`admission_epoch_shift_ticks`), no adapter does;
+                     ADMIT_STRIDED_INT_NA 4 (lane old-python-core r3 NA): int32 elements whose INT32_MIN is the
+                     missing value (R's NA_integer_, and NA of R's logical, whose storage is the same int32 0 / 1): read
+                     as NaN, converted once into the argument's float dtype (`_admit_int_na`), no adapter does
+  word 5   count     ADMIT_DTYPE_DATETIME's unit multiplier (numpy datetime64[10s]: 10); 0 or 1 for one unit
+  words 6 .. 13      the extents (rank of them; the rest 0)
+  words 14 .. 21     the BYTE strides (rank of them; any sign; the rest 0)
+
+THE RULE (`admission_array`; Python's `_array_in` / `_to_numpy`, its order of checks and its words):
+  1. the rank must be one the argument takes (`ndims`, bit 1 << rank): else ValueError in `_shape_refusal`'s words.
+  2. an element type the argument takes (`accept`, bit 1 << MOJOLEARN_DTYPE_*) whose layout is dense C order (or, a
+     rank-2 one, dense Fortran order: answered with MEMBER_LAYOUT_COLUMN_MAJOR, which the core's casts read) is taken
+     BY POINTER: no copy, as before.
+  3. a datetime of any unit, where the argument takes DATETIME_NS, is converted ONCE to nanoseconds (NaT kept as
+     INT64_MIN; a finer unit floored, as numpy's astype('datetime64[ns]')); an int64 array is never read as ticks.
+     A FLOAT64 date-time (_DATETIME_F64) of a fixed-length unit: whole ticks and the fraction apart, the fraction
+     rounded to the nearest nanosecond with a half up (`admission_datetime_f64_ns`); NaN is NaT; a value outside
+     int64 nanoseconds refused in words naming its element.
+  4. a kind the argument cannot take (complex where it takes real numbers, a datetime where it takes none) is refused
+     in Python's TypeError words.
+  5. any other array is converted ONCE, C order, into `_target_dtype`'s dtype (`admission_target_dtype`); with
+     `final_f32` (a member X the door then casts to float32) a value that would go to float64 goes straight to
+     float32 (one pass in place of numpy's float64 copy and the door's cast).
+  6. a converted value the argument still does not take is refused in Python's words naming what it takes.
+
+CARE: once per array per public call, never inside a member loop. A dense array of an accepted dtype pays the
+descriptor read and the layout test (a handful of compares) and no copy, as the adapter's pointer path did. A converted
+array pays ONE pass, split into contiguous row tasks over the host's cores (core/host_predict_threads.mojo, its grain
+floor), each element converted on its own by the core's cast bits (core/cast_in.mojo), so the split moves no bit; the
+adapters' numpy copy (one serial pass) and, with `final_f32`, the door's second pass are gone. Bits: an int64 / uint64
+X above 2**53 is rounded once to float32 where numpy then the door rounded twice (bits change; same on every column:
+the conversion is host code).
+"""
+from std.memory import bitcast
+from std.math import floor
+from core.admitted_input import admitted_raw_word
+from core.cast_in import (
+    CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_BOOL, CAST_KIND_BFLOAT, cast_f32_bits,
+    f64_to_f32_bits, f32_to_f64_bits, f16_to_f32_bits, bf16_to_f32_bits,
+)
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.member_abi import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_U32, MEMBER_I8, MEMBER_C64,
+    MEMBER_C128, MEMBER_DATETIME_NS,
+)
+
+#: core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR); not imported: the
+#: door imports this module
+comptime ADMIT_LAYOUT_COLUMN_MAJOR = 256
+#: Or-ed into a dtype word: the pointer is a `mojolearn_strided` descriptor (module note). 2048: above the column-major
+#: 256, ARRAY_INOUT 512 and LAYOUT_SPARSE 1024 bits.
+comptime ADMIT_LAYOUT_STRIDED = 2048
+comptime ADMIT_STRIDED_WORDS = 22
+comptime ADMIT_STRIDED_SWAP = 1
+#: word 4 flag: an ADMIT_DTYPE_DATETIME counted from Rata Die day 0 (0000-12-31T00:00:00), the module note's word 4
+comptime ADMIT_STRIDED_EPOCH_RATA_DIE = 2
+#: word 4 flag (lane old-python-core r3 NA): int32 elements whose INT32_MIN is NaN (R's integer and logical NA), the
+#: module note's word 4; capi MOJOLEARN_STRIDED_INT_NA
+comptime ADMIT_STRIDED_INT_NA = 4
+#: R's NA_integer_ / NA_LOGICAL: INT32_MIN
+comptime _INT_NA = Int32(-2147483647) - Int32(1)
+#: days from Rata Die day 0 (0000-12-31) to 1970-01-01 (Julia's Dates.UNIXEPOCH / 86400000; date(1970,1,1).toordinal())
+comptime ADMIT_RATA_DIE_DAYS_TO_1970 = 719163
+
+#: MOJOLEARN_DTYPE_F16 (core/member_abi.mojo names no constant for it)
+comptime ADMIT_DTYPE_F16 = 6
+#: element types only a descriptor carries (the adapter's own types, converted by the core)
+comptime ADMIT_DTYPE_BOOL = 16
+comptime ADMIT_DTYPE_I16 = 17
+comptime ADMIT_DTYPE_U16 = 18
+comptime ADMIT_DTYPE_U64 = 19
+comptime ADMIT_DTYPE_DATETIME = 20
+#: lane core-asks (AC-2): FLOAT64 ticks of word 3's unit x word 5's count (R's POSIXct: double seconds since 1970);
+#: NaN is NaT. Converted ONCE to nanoseconds where the argument takes DATETIME_NS (`admission_datetime_f64_ns`).
+comptime ADMIT_DTYPE_DATETIME_F64 = 21
+
+#: numpy's NPY_DATETIMEUNIT numbers (word 3)
+comptime ADMIT_UNIT_Y = 0
+comptime ADMIT_UNIT_M = 1
+comptime ADMIT_UNIT_W = 2
+comptime ADMIT_UNIT_D = 4
+comptime ADMIT_UNIT_H = 5
+comptime ADMIT_UNIT_MIN = 6
+comptime ADMIT_UNIT_S = 7
+comptime ADMIT_UNIT_MS = 8
+comptime ADMIT_UNIT_US = 9
+comptime ADMIT_UNIT_NS = 10
+comptime ADMIT_UNIT_PS = 11
+comptime ADMIT_UNIT_FS = 12
+comptime ADMIT_UNIT_AS = 13
+
+#: `accept` masks (bit 1 << MOJOLEARN_DTYPE_*) of the adapters' accept tuples
+comptime ADMIT_ACCEPT_CORE_REALS = 15  # F32 F64 I32 I64 (python_capi _CORE_REALS: every member X / y / weights)
+comptime ADMIT_ACCEPT_FLOATS = 3      # F32 F64 (python_capi _FLOATS)
+#: python_capi _GIVEN_CODES: F32 F64 I32 I64 U8 U32 I8 C64 C128, plus DATETIME_NS (a "given" X takes datetimes)
+comptime ADMIT_ACCEPT_GIVEN = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 12) | (1 << 15)
+#: `ndims` masks (bit 1 << rank)
+comptime ADMIT_RANK_1 = 2
+comptime ADMIT_RANK_2 = 4
+comptime ADMIT_RANK_1_OR_2 = 6
+
+#: NaT (numpy's datetime64 "not a time")
+comptime _NAT = Int64(-9223372036854775807) - Int64(1)
+comptime _NS_PER_DAY = Int64(86400000000000)
+
+#: element kinds of the converter (CAST_KIND_* for real numbers, these two beyond them)
+comptime _KIND_COMPLEX = 5
+comptime _KIND_TIME = 6
+
+comptime _WordsP = MutPointer[Int64, MutUntrackedOrigin]
+
+
+struct AdmittedArray(Copyable, Movable):
+    """An admitted array as the core's entries take it: `address` (the caller's own words, or the core's copy in the
+    `held` list the caller keeps alive), `rows` x `cols` (a vector rows x 1; rank 0 one element; rank above 2 its
+    row-major flat view: rows its first extent), the dtype WORD (a MOJOLEARN_DTYPE_*, or-ed with
+    ADMIT_LAYOUT_COLUMN_MAJOR for a Fortran-order matrix taken by pointer), its `rank` and whether the core copied it."""
+    var address: Int
+    var rows: Int
+    var cols: Int
+    var dtype: Int
+    var rank: Int
+    var copied: Bool
+
+    def __init__(out self, address: Int, rows: Int, cols: Int, dtype: Int, rank: Int, copied: Bool):
+        self.address = address
+        self.rows = rows
+        self.cols = cols
+        self.dtype = dtype
+        self.rank = rank
+        self.copied = copied
+
+
+# ---- row 1: the rank refusal
+
+
+def admission_rank_text(arg: String, got: Int, ndims: Int) -> String:
+    """python_capi `_shape_refusal`'s words for an array of rank `got` where `arg` takes the ranks of `ndims` (bit
+    1 << rank): the 1-D-for-a-matrix hint, else "<arg> must have 1 or 2 dimensions, got 3". Once per refusal."""
+    if (ndims & ADMIT_RANK_2) != 0 and got == 1:
+        return ("ValueError: Expected a 2D array for " + arg + ", got a 1D array instead: reshape it with "
+                + "array.reshape(-1, 1) for one feature, or array.reshape(1, -1) for one sample")
+    var listed = String("")
+    for n in range(9):  # small-loop(the nine ranks, once per refusal)
+        if (ndims & (1 << n)) != 0:
+            if listed.byte_length() > 0:
+                listed += " or "
+            listed += String(n)
+    var plural = String("") if ndims == ADMIT_RANK_1 else String("s")
+    return "ValueError: " + arg + " must have " + listed + " dimension" + plural + ", got " + String(got)
+
+
+def admission_rank_check(arg: String, got: Int, ndims: Int) raises:
+    """Refuses rank `got` for `arg` in `_shape_refusal`'s words (the entries of a typed adapter that passes a rank
+    beside a dense pointer). One compare per array per call."""
+    if got < 0 or got > 8 or (ndims & (1 << got)) == 0:
+        raise Error(admission_rank_text(arg, got, ndims))
+
+
+# ---- row 2: element types
+
+
+@always_inline
+def admission_item_bytes(code: Int) -> Int:
+    """Bytes per element of a descriptor's dtype (0: not an element type)."""
+    if code == MEMBER_F64 or code == MEMBER_I64 or code == MEMBER_C64 or code == MEMBER_DATETIME_NS:
+        return 8
+    if code == ADMIT_DTYPE_U64 or code == ADMIT_DTYPE_DATETIME or code == ADMIT_DTYPE_DATETIME_F64:
+        return 8
+    if code == MEMBER_F32 or code == MEMBER_I32 or code == MEMBER_U32:
+        return 4
+    if code == ADMIT_DTYPE_F16 or code == MEMBER_BF16 or code == ADMIT_DTYPE_I16 or code == ADMIT_DTYPE_U16:
+        return 2
+    if code == MEMBER_U8 or code == MEMBER_I8 or code == ADMIT_DTYPE_BOOL:
+        return 1
+    if code == MEMBER_C128:
+        return 16
+    return 0
+
+
+@always_inline
+def _kind(code: Int) -> Int:
+    """numpy's dtype kind as the converter reads it: CAST_KIND_* for a real number, _KIND_COMPLEX, _KIND_TIME; -1 none."""
+    if code == MEMBER_F32 or code == MEMBER_F64 or code == ADMIT_DTYPE_F16:
+        return CAST_KIND_FLOAT
+    if code == MEMBER_BF16:
+        return CAST_KIND_BFLOAT
+    if code == MEMBER_I32 or code == MEMBER_I64 or code == MEMBER_I8 or code == ADMIT_DTYPE_I16:
+        return CAST_KIND_SIGNED
+    if code == MEMBER_U8 or code == MEMBER_U32 or code == ADMIT_DTYPE_U16 or code == ADMIT_DTYPE_U64:
+        return CAST_KIND_UNSIGNED
+    if code == ADMIT_DTYPE_BOOL:
+        return CAST_KIND_BOOL
+    if code == MEMBER_C64 or code == MEMBER_C128:
+        return _KIND_COMPLEX
+    if code == MEMBER_DATETIME_NS or code == ADMIT_DTYPE_DATETIME or code == ADMIT_DTYPE_DATETIME_F64:
+        return _KIND_TIME
+    return -1
+
+
+def _unit_text(unit: Int) -> String:
+    if unit == ADMIT_UNIT_Y:
+        return "Y"
+    if unit == ADMIT_UNIT_M:
+        return "M"
+    if unit == ADMIT_UNIT_W:
+        return "W"
+    if unit == ADMIT_UNIT_D:
+        return "D"
+    if unit == ADMIT_UNIT_H:
+        return "h"
+    if unit == ADMIT_UNIT_MIN:
+        return "m"
+    if unit == ADMIT_UNIT_S:
+        return "s"
+    if unit == ADMIT_UNIT_MS:
+        return "ms"
+    if unit == ADMIT_UNIT_US:
+        return "us"
+    if unit == ADMIT_UNIT_NS:
+        return "ns"
+    if unit == ADMIT_UNIT_PS:
+        return "ps"
+    if unit == ADMIT_UNIT_FS:
+        return "fs"
+    if unit == ADMIT_UNIT_AS:
+        return "as"
+    return "generic"
+
+
+def admission_dtype_name(code: Int, unit: Int = ADMIT_UNIT_NS, count: Int = 1) -> String:
+    """numpy's str(dtype) of a descriptor's element type (the refusal words name it)."""
+    if code == MEMBER_F32:
+        return "float32"
+    if code == MEMBER_F64:
+        return "float64"
+    if code == MEMBER_I32:
+        return "int32"
+    if code == MEMBER_I64:
+        return "int64"
+    if code == MEMBER_U8:
+        return "uint8"
+    if code == ADMIT_DTYPE_F16:
+        return "float16"
+    if code == MEMBER_BF16:
+        return "bfloat16"
+    if code == MEMBER_U32:
+        return "uint32"
+    if code == MEMBER_I8:
+        return "int8"
+    if code == MEMBER_C64:
+        return "complex64"
+    if code == MEMBER_C128:
+        return "complex128"
+    if code == ADMIT_DTYPE_BOOL:
+        return "bool"
+    if code == ADMIT_DTYPE_I16:
+        return "int16"
+    if code == ADMIT_DTYPE_U16:
+        return "uint16"
+    if code == ADMIT_DTYPE_U64:
+        return "uint64"
+    if code == MEMBER_DATETIME_NS:
+        return "datetime64[ns]"
+    if code == ADMIT_DTYPE_DATETIME:
+        return "datetime64[" + (String(count) if count > 1 else String("")) + _unit_text(unit) + "]"
+    if code == ADMIT_DTYPE_DATETIME_F64:
+        return "float64 date-time[" + (String(count) if count > 1 else String("")) + _unit_text(unit) + "]"
+    return "dtype " + String(code)
+
+
+def _typestr(code: Int) -> String:
+    """python_capi `_TYPESTR` (the words of the "takes ... here" refusal)."""
+    if code == MEMBER_F32:
+        return "<f4"
+    if code == MEMBER_F64:
+        return "<f8"
+    if code == MEMBER_I32:
+        return "<i4"
+    if code == MEMBER_I64:
+        return "<i8"
+    if code == MEMBER_U8:
+        return "|u1"
+    if code == MEMBER_BF16:
+        return "<u2"
+    if code == MEMBER_U32:
+        return "<u4"
+    if code == MEMBER_I8:
+        return "|i1"
+    if code == MEMBER_C64:
+        return "<c8"
+    if code == MEMBER_C128:
+        return "<c16"
+    return String(code)
+
+
+@always_inline
+def _takes(accept: Int, code: Int) -> Bool:
+    return code >= 0 and code < 63 and (accept & (1 << code)) != 0
+
+
+def admission_target_dtype(kind: Int, accept: Int, integer_to: Bool) -> Int:
+    """python_capi `_target_dtype`: the ONE dtype an array of `kind` is converted into when the argument does not
+    take its own. Complex data (or a complex-only argument) complex128 / complex64; integer or bool data int64 where
+    taken and `integer_to` says so; integer data of an argument that takes no float its first integer dtype of
+    (I64, I32, U32, U8, I8); else float64, or float32 when only that is taken."""
+    var complex_ok = _takes(accept, MEMBER_C64) or _takes(accept, MEMBER_C128)
+    var reals = (accept & ADMIT_ACCEPT_CORE_REALS) != 0
+    if kind == _KIND_COMPLEX or (complex_ok and not reals):
+        return MEMBER_C128 if _takes(accept, MEMBER_C128) else MEMBER_C64
+    var integral = kind == CAST_KIND_BOOL or kind == CAST_KIND_SIGNED or kind == CAST_KIND_UNSIGNED
+    if integral and integer_to and _takes(accept, MEMBER_I64):
+        return MEMBER_I64
+    if integral and not _takes(accept, MEMBER_F64) and not _takes(accept, MEMBER_F32):
+        var order: List[Int] = [MEMBER_I64, MEMBER_I32, MEMBER_U32, MEMBER_U8, MEMBER_I8]
+        for i in range(len(order)):  # small-loop(five dtypes, once per converted array)
+            if _takes(accept, order[i]):
+                return order[i]
+    if not _takes(accept, MEMBER_F64) and _takes(accept, MEMBER_F32):
+        return MEMBER_F32
+    return MEMBER_F64
+
+
+# ---- row 3: datetimes
+
+
+def admission_days_from_civil(year: Int, month: Int, day: Int) -> Int:
+    """Days since 1970-01-01 of a proleptic Gregorian date (H. Hinnant's days_from_civil; numpy's calendar)."""
+    var y = year - (1 if month <= 2 else 0)
+    var era = y // 400
+    var yoe = y - era * 400
+    var mp = month - 3 if month > 2 else month + 9
+    var doy = (153 * mp + 2) // 5 + day - 1
+    var doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
+    return era * 146097 + doe - 719468
+
+
+@always_inline
+def admission_datetime_ns(ticks: Int64, unit: Int, count: Int) -> Int64:
+    """One datetime64 value of `unit` x `count` as nanoseconds (numpy's astype('datetime64[ns]')): NaT stays NaT; a
+    calendar unit (years, months) through the civil calendar; a finer unit than ns floored."""
+    if ticks == _NAT:
+        return _NAT
+    var v = Int(ticks) * (count if count > 1 else 1)
+    if unit == ADMIT_UNIT_Y:
+        return Int64(admission_days_from_civil(1970 + v, 1, 1)) * _NS_PER_DAY
+    if unit == ADMIT_UNIT_M:
+        return Int64(admission_days_from_civil(1970 + v // 12, v % 12 + 1, 1)) * _NS_PER_DAY
+    if unit == ADMIT_UNIT_W:
+        return Int64(v) * Int64(7) * _NS_PER_DAY
+    if unit == ADMIT_UNIT_D:
+        return Int64(v) * _NS_PER_DAY
+    if unit == ADMIT_UNIT_H:
+        return Int64(v) * Int64(3600000000000)
+    if unit == ADMIT_UNIT_MIN:
+        return Int64(v) * Int64(60000000000)
+    if unit == ADMIT_UNIT_S:
+        return Int64(v) * Int64(1000000000)
+    if unit == ADMIT_UNIT_MS:
+        return Int64(v) * Int64(1000000)
+    if unit == ADMIT_UNIT_US:
+        return Int64(v) * Int64(1000)
+    if unit == ADMIT_UNIT_PS:
+        return Int64(v // 1000)
+    if unit == ADMIT_UNIT_FS:
+        return Int64(v // 1000000)
+    if unit == ADMIT_UNIT_AS:
+        return Int64(v // 1000000000)
+    return Int64(v)  # ns
+
+
+def admission_ns_per_tick(unit: Int, count: Int, arg: String) raises -> Int64:
+    """THE OUTPUT DIRECTION (parity-wiring, adapters-cost W1 left: Julia's get_params turned the core's nanoseconds back
+    into its own ticks): the nanoseconds of one tick of `unit` x `count`, a fixed-length unit from a day to a nanosecond
+    (a calendar unit or a week, or a tick finer than a nanosecond, refused in words: the core keeps nanoseconds). Once
+    per read."""
+    var per = Int64(0)
+    if unit == ADMIT_UNIT_D:
+        per = _NS_PER_DAY
+    elif unit == ADMIT_UNIT_H:
+        per = Int64(3600000000000)
+    elif unit == ADMIT_UNIT_MIN:
+        per = Int64(60000000000)
+    elif unit == ADMIT_UNIT_S:
+        per = Int64(1000000000)
+    elif unit == ADMIT_UNIT_MS:
+        per = Int64(1000000)
+    elif unit == ADMIT_UNIT_US:
+        per = Int64(1000)
+    elif unit == ADMIT_UNIT_NS:
+        per = Int64(1)
+    else:
+        raise Error("TypeError: " + arg + ": date-times are answered in a day, hour, minute, second, millisecond, "
+            + "microsecond or nanosecond tick, not '" + _unit_text(unit) + "'")
+    return per * Int64(count if count > 1 else 1)
+
+
+@always_inline
+def admission_ns_ticks(ns: Int64, per: Int64, shift: Int64) -> Int64:
+    """One nanosecond value as ticks of `per` nanoseconds (floored, numpy's astype of a coarser unit) plus `shift` (the
+    epoch's ticks: admission_epoch_shift_ticks, 0 for 1970); NaT stays NaT."""
+    if ns == _NAT:
+        return _NAT
+    return ns // per + shift
+
+
+def admission_epoch_shift_ticks(source: Int, unit: Int, count: Int, arg: String) raises -> Int64:
+    """THE RATA DIE EPOCH (word 4's ADMIT_STRIDED_EPOCH_RATA_DIE; lane adapters-cost round 2: Julia's `_ns` did this in
+    the adapter): the ticks of `unit` x `count` from Rata Die day 0 (0000-12-31T00:00:00) to 1970-01-01, which the
+    conversion subtracts from every tick before its unit is read. An int64 date-time (ADMIT_DTYPE_DATETIME) of a
+    fixed-length unit from a day to a microsecond only: a calendar unit (years, months) or a week has no whole tick
+    count to 1970 here, and 719163 days in nanoseconds or finer do not fit int64; each refused in words. Once per
+    array per call."""
+    if source != ADMIT_DTYPE_DATETIME:
+        raise Error("TypeError: " + arg + ": the Rata Die epoch flag describes int64 date-time ticks only, not "
+            + admission_dtype_name(source, unit, count) + " values")
+    var per_day = Int64(0)
+    if unit == ADMIT_UNIT_D:
+        per_day = 1
+    elif unit == ADMIT_UNIT_H:
+        per_day = 24
+    elif unit == ADMIT_UNIT_MIN:
+        per_day = 1440
+    elif unit == ADMIT_UNIT_S:
+        per_day = 86400
+    elif unit == ADMIT_UNIT_MS:
+        per_day = 86400000
+    elif unit == ADMIT_UNIT_US:
+        per_day = 86400000000
+    else:
+        raise Error("TypeError: " + arg + " holds date-times of unit '" + _unit_text(unit) + "' counted from Rata Die"
+            + " day 0: the core takes a day, hour, minute, second, millisecond or microsecond tick there")
+    var n = Int64(count if count > 1 else 1)
+    var ticks = per_day * Int64(ADMIT_RATA_DIE_DAYS_TO_1970)
+    if ticks % n != 0:
+        raise Error("ValueError: " + arg + ": a tick of " + String(n) + " x '" + _unit_text(unit)
+            + "' does not divide the days from Rata Die day 0 to 1970")
+    return ticks // n
+
+
+def admission_datetime_f64_unit_ns(unit: Int, count: Int, arg: String) raises -> Int64:
+    """Nanoseconds in one tick of a FLOAT64 date-time of `unit` x `count` (lane core-asks AC-2). A fixed-length unit
+    only (W, D, h, m, s, ms, us, ns): a float64 count of calendar years or months has no one length, and a tick
+    finer than a nanosecond is not a whole number of them; both refused in words. Once per array per call."""
+    var per = Int64(0)
+    if unit == ADMIT_UNIT_W:
+        per = Int64(7) * _NS_PER_DAY
+    elif unit == ADMIT_UNIT_D:
+        per = _NS_PER_DAY
+    elif unit == ADMIT_UNIT_H:
+        per = Int64(3600000000000)
+    elif unit == ADMIT_UNIT_MIN:
+        per = Int64(60000000000)
+    elif unit == ADMIT_UNIT_S:
+        per = Int64(1000000000)
+    elif unit == ADMIT_UNIT_MS:
+        per = Int64(1000000)
+    elif unit == ADMIT_UNIT_US:
+        per = Int64(1000)
+    elif unit == ADMIT_UNIT_NS:
+        per = Int64(1)
+    else:
+        raise Error("TypeError: " + arg + " holds float64 date-times of unit '" + _unit_text(unit)
+            + "': the core takes float64 ticks of W, D, h, m, s, ms, us or ns")
+    var n = count if count > 1 else 1
+    if n > 1 and Int(per) > 9223372036854775807 // n:
+        raise Error("ValueError: " + arg + ": a float64 date-time unit of " + String(n) + " x '" + _unit_text(unit)
+            + "' is outside int64 nanoseconds")
+    return per * Int64(n)
+
+
+@always_inline
+def admission_datetime_f64_ns(x: Float64, per: Int64, mut ns: Int64) -> Bool:
+    """One FLOAT64 date-time `x` (ticks of `per` nanoseconds; `admission_datetime_f64_unit_ns`) as int64 nanoseconds
+    into `ns` (lane core-asks AC-2; the R glue's rule, moved here). THE ROUNDING RULE: the whole ticks and the fraction
+    apart, so the whole part stays exact (a double of nanoseconds near today is past 2**53): ns = floor(x) * per +
+    the fraction (x - floor(x), exact in float64) times per, rounded to the nearest nanosecond with a half up (C's
+    llround of a non-negative value, the R glue's). NaN is NaT. False when the value is outside int64 nanoseconds
+    (INT64_MIN + 1 .. INT64_MAX, exactly) or infinite: the caller refuses it in words."""
+    if x != x:
+        ns = _NAT
+        return True
+    # lane audit-core: the bound is int64 itself (INT64_MIN + 1 .. INT64_MAX; INT64_MIN is NaT), checked exactly. The
+    # old bound (|ns| < 9.2e18, the R glue's +-9.2e9 s) refused valid times near 2262 in words saying "outside int64",
+    # and divided by `per` for every element; now one multiply and one compare per element, the exact integer test
+    # only for a value within one tick of the edge.
+    if not (x >= Float64(-9223372036854775808.0) and x < Float64(9223372036854775808.0)):
+        return False  # infinite, or no int64 tick count
+    var p = Int(per)
+    var pf = Float64(p)
+    var whole = floor(x)
+    var part = (x - whole) * pf
+    var rounded = floor(part)
+    if part - rounded >= 0.5:
+        rounded += 1.0
+    var w = Int(whole)
+    var r = Int(rounded) if rounded < pf else p  # 0 .. per
+    var approx = whole * pf
+    if approx > Float64(-9.2e18) and approx + pf < Float64(9.2e18):
+        ns = Int64(w * p + r)  # far from the edge: no overflow
+        return True
+    var hi = 9223372036854775807 // p  # edge path only
+    if w > hi or w < -hi - 1:
+        return False
+    if w >= 0:
+        if r > 9223372036854775807 - w * p:
+            return False
+        ns = Int64(w * p + r)
+        return True
+    if w >= -hi:
+        ns = Int64(w * p + r)  # w * p >= -INT64_MAX: above NaT
+        return True
+    var base = (w + 1) * p  # w == -hi - 1: (w + 1) * p >= -INT64_MAX
+    if r - p < -9223372036854775807 - base:
+        return False  # would reach INT64_MIN (NaT) or below
+    ns = Int64(base + (r - p))
+    return True
+
+
+# ---- the converter (one element; every element on its own, so the row split moves no bit)
+
+
+@always_inline
+def _load(address: Int, item: Int, swap: Bool) -> UInt64:
+    if swap:
+        return admitted_raw_word[True](address, item)
+    return admitted_raw_word[False](address, item)
+
+
+@always_inline
+def _store(address: Int, width: Int, value: UInt64):
+    if width == 8:
+        MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address)[] = value
+    elif width == 4:
+        MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=address)[] = UInt32(value & UInt64(0xFFFFFFFF))
+    elif width == 2:
+        MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=address)[] = UInt16(value & UInt64(0xFFFF))
+    else:
+        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[] = UInt8(value & UInt64(0xFF))
+
+
+@always_inline
+def _sext(raw: UInt64, item: Int) -> UInt64:
+    if item >= 8:
+        return raw
+    var bits = UInt64(item * 8)
+    if (raw & (UInt64(1) << (bits - 1))) != 0:
+        return raw | (~UInt64(0) << bits)
+    return raw
+
+
+@always_inline
+def _f64_bits(raw: UInt64, kind: Int, item: Int) -> UInt64:
+    """The float64 bits of one real element (numpy's astype(float64): exact for every integer up to 2**53, correctly
+    rounded above it)."""
+    if kind == CAST_KIND_FLOAT:
+        if item == 8:
+            return raw
+        if item == 4:
+            return f32_to_f64_bits(raw)
+        return f32_to_f64_bits(UInt64(f16_to_f32_bits(raw)))
+    if kind == CAST_KIND_BFLOAT:
+        return f32_to_f64_bits(UInt64(bf16_to_f32_bits(raw)))
+    if kind == CAST_KIND_BOOL:
+        return bitcast[DType.uint64](Float64(1.0) if raw != 0 else Float64(0.0))
+    if kind == CAST_KIND_SIGNED:
+        return bitcast[DType.uint64](bitcast[DType.int64](_sext(raw, item)).cast[DType.float64]())
+    return bitcast[DType.uint64](raw.cast[DType.float64]())
+
+
+@always_inline
+def _real_word(raw: UInt64, kind: Int, item: Int, source: Int, target: Int) -> UInt64:
+    """One real element as the target dtype's word (the low bytes stored)."""
+    if target == source:
+        return raw  # the same dtype: a strided or byte-swapped array laid out in C order
+    if target == MEMBER_F32:
+        return UInt64(cast_f32_bits(raw, kind, item))
+    if target == MEMBER_F64:
+        return _f64_bits(raw, kind, item)
+    # an integer target (integer or bool data only: `admission_target_dtype`): numpy's astype, wrapped to its width
+    if kind == CAST_KIND_BOOL:
+        return UInt64(1) if raw != 0 else UInt64(0)
+    if kind == CAST_KIND_SIGNED:
+        return _sext(raw, item)
+    return raw
+
+
+@always_inline
+def _convert_one(src: Int, kind: Int, item: Int, source: Int, swap: Bool, target: Int, width: Int, dst: Int,
+                 unit: Int, count: Int, per: Int64, shift: Int64) -> Bool:
+    """Element at `src` into the target's element at `dst`. False only for a float64 date-time outside int64
+    nanoseconds (`per`: its tick's nanoseconds; 0 for every other source). `shift`: the ticks from the described
+    epoch to 1970 (`admission_epoch_shift_ticks`; 0 for a 1970 epoch), subtracted from an int64 tick that is not NaT."""
+    if kind == _KIND_COMPLEX:
+        var half = item // 2
+        var re = _load(src, half, swap)
+        var im = _load(src + half, half, swap)
+        if target == MEMBER_C128:
+            _store(dst, 8, re if half == 8 else f32_to_f64_bits(re))
+            _store(dst + 8, 8, im if half == 8 else f32_to_f64_bits(im))
+        else:
+            _store(dst, 4, re if half == 4 else UInt64(f64_to_f32_bits(re)))
+            _store(dst + 4, 4, im if half == 4 else UInt64(f64_to_f32_bits(im)))
+        return True
+    if kind == _KIND_TIME:
+        if source == ADMIT_DTYPE_DATETIME_F64:
+            # lane core-asks (AC-2): float64 ticks, the rounding rule of `admission_datetime_f64_ns`
+            var ns_f = Int64(0)
+            var inside = admission_datetime_f64_ns(bitcast[DType.float64](_load(src, 8, swap)), per, ns_f)
+            _store(dst, 8, bitcast[DType.uint64](ns_f if inside else _NAT))
+            return inside
+        var ticks = bitcast[DType.int64](_load(src, 8, swap))
+        if shift != 0 and ticks != _NAT:
+            ticks -= shift  # (the Rata Die epoch to 1970, in the source's own ticks: no overflow of the unit's scaling)
+        var ns = ticks if source == MEMBER_DATETIME_NS else admission_datetime_ns(ticks, unit, count)
+        _store(dst, 8, bitcast[DType.uint64](ns))
+        return True
+    var raw = _load(src, item, swap)
+    if target == MEMBER_C128:
+        _store(dst, 8, _f64_bits(raw, kind, item))
+        _store(dst + 8, 8, UInt64(0))
+        return True
+    if target == MEMBER_C64:
+        _store(dst, 4, UInt64(cast_f32_bits(raw, kind, item)))
+        _store(dst + 4, 4, UInt64(0))
+        return True
+    _store(dst, width, _real_word(raw, kind, item, source, target))
+    return True
+
+
+def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bool, unit: Int, count: Int,
+             outer: Int, inner: Int, dst: Int, per: Int64, shift: Int64, arg: String) raises:
+    """Every element of the described array into `dst`, C order, as `target`. Row tasks over the host's cores
+    (contiguous ranges of the first axis); each element converted on its own. `per`: a float64 date-time's tick in
+    nanoseconds (0 otherwise); its first element outside int64 nanoseconds is refused in words after the pass."""
+    # parallel: the first axis's rows across host cores (python_capi's numpy copy was one serial pass)
+    var kind = _kind(source)
+    var item = admission_item_bytes(source)
+    var width = admission_item_bytes(target)
+    var words = _WordsP(unsafe_from_address=desc)
+    var s0 = Int(words[14]) if rank >= 1 else 0
+    var s1 = Int(words[15]) if rank >= 2 else 0
+    var tasks = host_predict_task_count_work(outer, outer * inner * max(item, 1))
+    var chunk = host_predict_chunk(outer, tasks)
+    # lane core-asks (AC-2): each task's first out-of-range float64 date-time (flat index; -1 none). One list per
+    # converted array, sized by the task count (a handful), never per element; one word for every other source (its
+    # `_convert_one` never answers False, so no slot is read or written).
+    var bad = List[Int](length=max(tasks, 1) if per != 0 else 1, fill=-1)
+    var bad_at = Int(bad.unsafe_ptr())
+
+    def _rows(t: Int) {imm desc, imm data, imm rank, imm source, imm target, imm swap, imm unit, imm count, imm outer, imm inner, imm dst, imm kind, imm item, imm width, imm s0, imm s1, imm chunk, imm per, imm shift, imm bad_at}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, outer)
+        var w = _WordsP(unsafe_from_address=desc)
+        var slot = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at + t * 8)
+        for r in range(lo, hi):  # native input marshaling: this task's rows of the first axis
+            var base = data + r * s0
+            var row_dst = dst + r * inner * width
+            if rank <= 2:
+                for c in range(inner):  # native input marshaling: one row's elements
+                    if not _convert_one(base + c * s1, kind, item, source, swap, target, width, row_dst + c * width,
+                                        unit, count, per, shift) and slot[] < 0:
+                        slot[] = r * inner + c
+                continue
+            for j in range(inner):  # native input marshaling: one row's elements of a rank-3+ array
+                var rest = j
+                var at = base
+                var axis = rank - 1
+                while axis >= 1:  # small-loop(the array's trailing axes, at most seven)
+                    var extent = Int(w[6 + axis])
+                    at += (rest % extent) * Int(w[14 + axis])
+                    rest //= extent
+                    axis -= 1
+                if not _convert_one(at, kind, item, source, swap, target, width, row_dst + j * width, unit, count,
+                                    per, shift) and slot[] < 0:
+                    slot[] = r * inner + j
+
+    host_parallelize(_rows, tasks)
+    for t in range(len(bad)):  # small-loop(the task slots, once per converted array)
+        if bad[t] >= 0:
+            raise Error("ValueError: " + arg + ": a date-time outside int64 nanoseconds (element "
+                + String(bad[t] + 1) + ")")
+    _ = bad
+
+
+def _c_dense(rank: Int, words: _WordsP, item: Int) -> Bool:
+    """Every element at its C-order place (python_capi `_contiguity` 'C', extended to any rank: an axis of extent 1
+    may have any stride)."""
+    var expect = item
+    var axis = rank - 1
+    while axis >= 0:  # small-loop(the array's axes)
+        var extent = Int(words[6 + axis])
+        if extent > 1 and Int(words[14 + axis]) != expect:
+            return False
+        expect *= extent
+        axis -= 1
+    return True
+
+
+def _f_dense(words: _WordsP, item: Int) -> Bool:
+    """A rank-2 array in Fortran order (python_capi `_contiguity` 'F')."""
+    var rows = Int(words[6])
+    var cols = Int(words[7])
+    return (rows <= 1 or Int(words[14]) == item) and (cols <= 1 or Int(words[15]) == rows * item)
+
+
+@always_inline
+def _na_one(src: Int, swap: Bool, to_f32: Bool, dst: Int):
+    """One int32 element with R's NA (INT32_MIN) into a float32 or float64 element: NaN for NA, else its value
+    (exact in float64; correctly rounded once in float32, as int32 -> float64 -> float32 rounded it)."""
+    var v = bitcast[DType.int32](UInt32(_load(src, 4, swap) & UInt64(0xFFFFFFFF)))
+    if to_f32:
+        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)[] = (
+            bitcast[DType.float32](UInt32(0x7FC00000)) if v == _INT_NA else v.cast[DType.float32]()
+        )
+    else:
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[] = (
+            bitcast[DType.float64](UInt64(0x7FF8000000000000)) if v == _INT_NA else v.cast[DType.float64]()
+        )
+
+
+def _admit_int_na(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, accept: Int, final_f32: Bool, outer: Int,
+                  inner: Int, arg: String, mut held: List[UInt64]) raises -> AdmittedArray:
+    """An array described with ADMIT_STRIDED_INT_NA (module note, word 4): int32 elements, INT32_MIN missing (R's
+    integer and logical NA), converted ONCE, C order, into the argument's float dtype (float32 for a member X that is
+    cast next, else float64 where taken), NA as NaN. Row tasks over the host's cores, as `_convert`. A caller without
+    the flag never reaches this (one bit test per admitted array); R's adapter no longer makes a double copy first."""
+    if source != MEMBER_I32:
+        raise Error("TypeError: " + arg + ": MOJOLEARN_STRIDED_INT_NA describes int32 elements; the array holds "
+            + admission_dtype_name(source) + " values")
+    var target = -1
+    if _takes(accept, MEMBER_F32) and (final_f32 or not _takes(accept, MEMBER_F64)):
+        target = MEMBER_F32
+    elif _takes(accept, MEMBER_F64):
+        target = MEMBER_F64
+    else:
+        raise Error("TypeError: " + arg + " holds integers with NA (MOJOLEARN_STRIDED_INT_NA): the core takes them "
+            + "only where it takes real numbers, NA as NaN")
+    var to_f32 = target == MEMBER_F32
+    var width = 4 if to_f32 else 8
+    var total = outer * inner
+    held = List[UInt64](unsafe_uninit_length=max(1, (total * width + 7) // 8))
+    var dst = Int(held.unsafe_ptr())
+    if total > 0:
+        # parallel: the first axis's rows across host cores (R's as.double copy was one serial pass)
+        var words = _WordsP(unsafe_from_address=desc)
+        var s0 = Int(words[14]) if rank >= 1 else 0
+        var s1 = Int(words[15]) if rank >= 2 else 0
+        var tasks = host_predict_task_count_work(outer, total * 4)
+        var chunk = host_predict_chunk(outer, tasks)
+
+        def _na_rows(t: Int) {imm desc, imm data, imm rank, imm swap, imm to_f32, imm width, imm outer, imm inner, imm dst, imm s0, imm s1, imm chunk}:
+            var w = _WordsP(unsafe_from_address=desc)
+            for r in range(t * chunk, min((t + 1) * chunk, outer)):  # native input marshaling: this task's rows
+                var base = data + r * s0
+                var row_dst = dst + r * inner * width
+                if rank <= 2:
+                    for c in range(inner):  # native input marshaling: one row's elements
+                        _na_one(base + c * s1, swap, to_f32, row_dst + c * width)
+                    continue
+                for j in range(inner):  # native input marshaling: one row's elements of a rank-3+ array
+                    var rest = j
+                    var at = base
+                    var axis = rank - 1
+                    while axis >= 1:  # small-loop(the array's trailing axes, at most seven)
+                        var extent = Int(w[6 + axis])
+                        at += (rest % extent) * Int(w[14 + axis])
+                        rest //= extent
+                        axis -= 1
+                    _na_one(at, swap, to_f32, row_dst + j * width)
+
+        host_parallelize(_na_rows, tasks)
+    return AdmittedArray(dst, outer, inner, target, rank, True)
+
+
+def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to: Bool, final_f32: Bool,
+                    mut held: List[UInt64]) raises -> AdmittedArray:
+    """The array the `mojolearn_strided` descriptor at `desc` describes, admitted for argument `arg` (module note:
+    THE RULE): by pointer when the argument takes it as it is, else converted ONCE into `held` (sized here; the caller
+    names `held` again after the last read of the answer's address). `accept`: bit 1 << MOJOLEARN_DTYPE_* of the
+    dtypes the argument takes as given; `ndims`: bit 1 << rank of its ranks; `integer_to`: integer data goes to int64
+    where taken (python_capi's `integer_to`); `final_f32`: the caller casts the answer to float32 next (a member X),
+    so a conversion that would write float64 writes float32."""
+    if desc == 0:
+        raise Error("ValueError: " + arg + ": the array descriptor is NULL")
+    var words = _WordsP(unsafe_from_address=desc)
+    var data = Int(words[0])
+    var source = Int(words[1])
+    var rank = Int(words[2])
+    var unit = Int(words[3])
+    var swap = (Int(words[4]) & ADMIT_STRIDED_SWAP) != 0
+    var rata_die = (Int(words[4]) & ADMIT_STRIDED_EPOCH_RATA_DIE) != 0
+    var count = Int(words[5])
+    if rank < 0 or rank > 8:
+        raise Error("ValueError: " + arg + ": an array of rank " + String(rank) + " (the core takes 0 .. 8)")
+    # 1. the rank (python_capi `_to_numpy`'s first check)
+    admission_rank_check(arg, rank, ndims)
+    var item = admission_item_bytes(source)
+    var kind = _kind(source)
+    if item == 0 or kind < 0:
+        raise Error("TypeError: " + arg + " holds " + admission_dtype_name(source, unit, count)
+            + " values: the core takes real numbers")
+    # lane adapters-cost round 2: the Rata Die epoch's shift, resolved once per array; the flag on anything but int64
+    # date-time ticks is refused here, before any by-pointer answer could ignore it
+    var shift = admission_epoch_shift_ticks(source, unit, count, arg) if rata_die else Int64(0)
+    var outer = Int(words[6]) if rank >= 1 else 1
+    var inner = 1
+    for axis in range(1, rank):  # small-loop(the trailing axes)
+        inner *= Int(words[6 + axis])
+    var rows = outer
+    var cols = inner
+    if outer < 0 or inner < 0:
+        raise Error("ValueError: " + arg + ": a negative extent")
+    # lane old-python-core r3 NA: int32 with R's NA (word 4's ADMIT_STRIDED_INT_NA) is never taken by pointer (its NA
+    # would read as INT32_MIN): one conversion to the argument's float dtype, NA as NaN
+    if (Int(words[4]) & ADMIT_STRIDED_INT_NA) != 0:
+        return _admit_int_na(desc, data, rank, source, swap, accept, final_f32, outer, inner, arg, held)
+    # 2. by pointer: a dtype the argument takes, laid out as the core reads it
+    if _takes(accept, source) and not swap and not rata_die:
+        if _c_dense(rank, words, item):
+            return AdmittedArray(data, rows, cols, source, rank, False)
+        if rank == 2 and _f_dense(words, item):
+            return AdmittedArray(data, rows, cols, source | ADMIT_LAYOUT_COLUMN_MAJOR, rank, False)
+    # 3. / 4. what the argument cannot take at all
+    var complex_ok = _takes(accept, MEMBER_C64) or _takes(accept, MEMBER_C128)
+    var target = -1
+    if kind == _KIND_TIME:
+        if not _takes(accept, MEMBER_DATETIME_NS):
+            raise Error("TypeError: " + arg + " holds " + admission_dtype_name(source, unit, count)
+                + " values: the core takes " + (String("real or complex") if complex_ok else String("real")) + " numbers")
+        target = MEMBER_DATETIME_NS
+    elif kind == _KIND_COMPLEX and not complex_ok:
+        raise Error("TypeError: " + arg + " holds " + admission_dtype_name(source, unit, count)
+            + " values: the core takes real numbers")
+    elif _takes(accept, source):
+        target = source  # its own dtype, laid out in C order (numpy's ascontiguousarray(arr, dtype=native))
+    else:
+        # 5. the one dtype it is converted into
+        target = admission_target_dtype(kind, accept, integer_to)
+        if final_f32 and target == MEMBER_F64 and _takes(accept, MEMBER_F32) and kind != _KIND_COMPLEX:
+            target = MEMBER_F32
+    # 6. a converted value the argument still does not take (python_capi's "takes ... here" words)
+    if not _takes(accept, target):
+        var takes = String("")
+        for code in range(16):  # small-loop(the dtype table, once per refusal)
+            if _takes(accept, code) and code != MEMBER_DATETIME_NS:
+                if takes.byte_length() > 0:
+                    takes += " / "
+                takes += _typestr(code)
+        raise Error("TypeError: " + arg + " holds " + admission_dtype_name(source, unit, count)
+            + " values: the core takes " + takes + " here")
+    var width = admission_item_bytes(target)
+    var total = rows * cols
+    # lane core-asks (AC-2): a float64 date-time's tick, resolved once per array (its unit refused here in words)
+    var per = admission_datetime_f64_unit_ns(unit, count, arg) if source == ADMIT_DTYPE_DATETIME_F64 else Int64(0)
+    held = List[UInt64](unsafe_uninit_length=max(1, (total * width + 7) // 8))
+    var dst = Int(held.unsafe_ptr())
+    if total > 0:
+        _convert(desc, data, rank, source, target, swap, unit, count, outer, inner, dst, per, shift, arg)
+    return AdmittedArray(dst, rows, cols, target, rank, True)
+
+
+def admission_accept_of_function_dtypes(bits: Int) -> Int:
+    """A function array's MOJOLEARN_FUNCTION_DTYPE_* bits (capi/mojolearn_core.h; core/function_call.mojo) as this
+    module's `accept` mask (bit 1 << MOJOLEARN_DTYPE_*); 0 bits (an array of no stated dtypes) the four core reals,
+    as the adapters read it. Once per array per call."""
+    if bits == 0:
+        return ADMIT_ACCEPT_CORE_REALS
+    var accept = 0
+    if (bits & 1) != 0:
+        accept |= 1 << MEMBER_F32
+    if (bits & 2) != 0:
+        accept |= 1 << MEMBER_F64
+    if (bits & 4) != 0:
+        accept |= 1 << MEMBER_I32
+    if (bits & 8) != 0:
+        accept |= 1 << MEMBER_I64
+    if (bits & 16) != 0:
+        accept |= 1 << MEMBER_U8
+    if (bits & 128) != 0:
+        accept |= 1 << MEMBER_BF16
+    if (bits & 512) != 0:
+        accept |= 1 << MEMBER_U32
+    if (bits & 1024) != 0:
+        accept |= 1 << MEMBER_I8
+    if (bits & 2048) != 0:
+        accept |= 1 << MEMBER_C64
+    if (bits & 4096) != 0:
+        accept |= 1 << MEMBER_C128
+    if (bits & 8192) != 0:
+        accept |= 1 << ADMIT_DTYPE_F16
+    return accept
+
+
+def admission_view_shape(desc: Int, mut extents: List[Int]):
+    """The described array's extents (its rank of them) into `extents` (an array block's shape words). Once per
+    array."""
+    var words = _WordsP(unsafe_from_address=desc)
+    extents.clear()
+    for axis in range(Int(words[2])):  # small-loop(the array's axes)
+        extents.append(Int(words[6 + axis]))

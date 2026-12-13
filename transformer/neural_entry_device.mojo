@@ -12,7 +12,7 @@ nothing: its callers refuse with the table's "provider is not published".
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.neural_entry_table import (
+from transformer.neural_entry_table import (
     NeuralEntryKey, neural_entry_vendor, neural_table_publish,
     NEURAL_TABLE_BLOCK_FORWARD, NEURAL_TABLE_BLOCK_TRAIN,
 )

@@ -1,0 +1,13 @@
+diff --git a/optimize/host/host.mojo b/optimize/host/host.mojo
+--- a/optimize/host/host.mojo
++++ b/optimize/host/host.mojo
+@@ -177,6 +177,9 @@
+         _ = wsi^
+ 
+     host_parallelize(task, tasks)
++    var xw = PW(unsafe_from_address=a7)  # SABOTAGE (coverage-optimize-simplex-host-cpu): every problem's x[0] one ulp off
++    for b in range(batch):
++        xw[b * n] = xw[b * n] ^ UInt64(1)
+     _ = words^
+     _ = tolw^
+ 

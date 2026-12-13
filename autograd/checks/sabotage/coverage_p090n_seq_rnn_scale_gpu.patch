@@ -1,0 +1,22 @@
+diff --git a/autograd/model_blocks.mojo b/autograd/model_blocks.mojo
+index 93076188b6..acb4077ec3 100644
+--- a/autograd/model_blocks.mojo
++++ b/autograd/model_blocks.mojo
+@@ -77,6 +77,7 @@ its monolith agree to the fold order of their kernels, not bit for bit
+ (checks/native_tests/neural_blocks.mojo states the measured differences).
+ """
+ from std.collections import Array
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-arms): the side switch
+ from std.math import isfinite
+ from std.memory import bitcast
+ from sequence.exec_trait import Exec
+@@ -1003,6 +1004,9 @@ def block_forward[E: Exec](
+         var w_hh = _p(tape, ex, P, Gr, off + gh * F, gh, a0, train)
+         var b_ih = _p(tape, ex, P, Gr, off + gh * F + gh * a0, 1, gh, train)
+         var b_hh = _p(tape, ex, P, Gr, off + gh * F + gh * a0 + gh, 1, gh, train)
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): the tanh rnn layer's states doubled, GPU bindings only
++            if a1 == BLOCK_CELL_RNN:
++                return tape.scale(ex, block_recurrent(tape, ex, h, w_ih, w_hh, b_ih, b_hh, B, T, F, a0, cell, lengths, _x(xargs, i, 2) == 1, _x(xargs, i, 3) == 1), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return block_recurrent(tape, ex, h, w_ih, w_hh, b_ih, b_hh, B, T, F, a0, cell, lengths,
+                                _x(xargs, i, 2) == 1, _x(xargs, i, 3) == 1)  # nn-recurrent: reverse, final
+     if code == LAYER_BATCH_NORM:

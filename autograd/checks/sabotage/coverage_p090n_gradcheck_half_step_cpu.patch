@@ -1,0 +1,21 @@
+diff --git a/autograd/nn_gradcheck.mojo b/autograd/nn_gradcheck.mojo
+index a929334754..0ee8af8b8a 100644
+--- a/autograd/nn_gradcheck.mojo
++++ b/autograd/nn_gradcheck.mojo
+@@ -33,6 +33,7 @@ its input shapes and need not act row by row (a sum over rows, a matmul from the
+ x - eps d along a new axis would change what the forward computes.
+ """
+ from sequence.exec_trait import Exec
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-gradcheck): the side switch
+ from autograd.ops_api import (
+     OpsSession, OPS_ADD, OPS_SUB, OPS_MUL, OPS_SCALE, OPS_RESHAPE, OPS_SUM_N, OPS_MAX, OPS_ABS, OPS_ERF, OPS_ARGMAX,
+ )
+@@ -370,6 +371,8 @@ def gradcheck_session[E: Exec & Movable & Deinitable](
+             var depth = _gc_bit_length(max(count, 1) - 1)
+             var noise = (Float64(2) + Float64(depth)) * _GC_FLOAT32_ROUNDOFF * magnitude / eps
+             var half_over_eps = Float32(Float64(0.5) / eps)
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-gradcheck): the central difference over eps, not 2 eps, host bindings only
++                half_over_eps = Float32(Float64(1.0) / eps)  # SABOTAGE coverage (p090n-gradcheck): the numerical values doubled
+             for j in range(len(floats)):  # driver-loop: over the float inputs, two forward replays each
+                 var i = floats[j]
+                 step_temps.clear()

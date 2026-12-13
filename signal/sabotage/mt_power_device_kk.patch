@@ -1,0 +1,12 @@
+diff --git a/signal/device/mt_device.mojo b/signal/device/mt_device.mojo
+--- a/signal/device/mt_device.mojo
++++ b/signal/device/mt_device.mojo
+@@ -103,7 +103,7 @@
+     if e < Int(outs):
+         var n = Int(nf)
+         var s = e // n
+-        mt_power_point(spec, y, s, e - s * n, Int(f_lo), n, Int(kk), Int(keep), Int(T), lam, two_over, sd)
++        mt_power_point(spec, y, s, e - s * n, Int(f_lo), n, Int(kk) - 1, Int(keep), Int(T), lam, two_over, sd)  # SABOTAGE faults-signal-mt-power-device (lane faults, 2026-12-06): the device power sums one taper fewer, psd_array_multitaper (fixed weights) moves, GPU column only
+
+
+ def mt_complex_kernel(spec: SigPtr, y: SigPtr, pairs: Int32, nf: Int32, kk: Int32, f_lo: Int32, keep: Int32,

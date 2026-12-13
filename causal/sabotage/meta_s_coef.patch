@@ -1,0 +1,13 @@
+diff --git a/causal/meta.mojo b/causal/meta.mojo
+index 5d21b858d8..c6c715ea96 100644
+--- a/causal/meta.mojo
++++ b/causal/meta.mojo
+@@ -161,7 +161,7 @@ def meta_effect(kind: Int, coefs: F32P, x: F32P, d: Int, n: Int, dst: F64P):
+     var units = tasks_for(n, n)
+     var chunk = host_predict_chunk(n, units)
+     if kind == META_S:
+-        var w = Float64(coefs[d])  # the coefficient of T (the design is [X, T])
++        var w = Float64(coefs[d - 1])  # SABOTAGE causal-meta-s (lane cov-nf-c): the last covariate's coefficient, not T's
+ 
+         def fill(unit: Int) {imm chunk, imm n, imm dst, imm w}:
+             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows

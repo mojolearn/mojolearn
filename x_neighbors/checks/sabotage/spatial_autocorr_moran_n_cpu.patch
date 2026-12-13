@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/spatial_autocorr.mojo b/x_neighbors/spatial_autocorr.mojo
+--- a/x_neighbors/spatial_autocorr.mojo
++++ b/x_neighbors/spatial_autocorr.mojo
+@@ -494,6 +494,9 @@ def _sa_sfin(t: Int, g: GA):
+         stat = div(mul(_f32(n - 1), s), mul(mul(Float32(2), s0), z2))
+     else:
+         stat = mul(div(_f32(n), s0), div(s, z2))
++        from std.sys import is_defined
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-autocorr-cpu (lane spatial-2): Moran's I scaled by n - 1 instead of n, the CPU bindings only
++            stat = mul(div(_f32(n - 1), s0), div(s, z2))
+     if g.n4 < 0:
+         _f(g, A_OBS).unsafe_store(f, stat)
+     else:

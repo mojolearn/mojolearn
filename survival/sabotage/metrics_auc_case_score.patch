@@ -1,0 +1,12 @@
+diff --git a/survival/metrics.mojo b/survival/metrics.mojo
+--- a/survival/metrics.mojo
++++ b/survival/metrics.mojo
+@@ -231,7 +231,7 @@
+     if weq(e[i], W_ZERO) or not wle(t[i], tk) or weq(w[i], W_ZERO):
+         return
+     var col = k if risk_cols > 1 else 0
+-    var ri = risk[i * risk_cols + col]
++    var ri = wmul(risk[i * risk_cols + col], W_HALF)  # SABOTAGE faults-survival-auc-case-score (lane faults, 2026-12-06): a case's score is halved before it is ranked against the controls, both columns (cumulative_dynamic_auc)
+     var s = _first_after(ts, n, tk)
+     var below = tree_suffix_count[True](tree, n, levels, s, ri, tol)
+     var ge = tree_suffix_count[False](tree, n, levels, s, ri, tol)

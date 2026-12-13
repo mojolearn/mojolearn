@@ -28,18 +28,12 @@ from std.memory import bitcast, stack_allocation
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from mamba.impl.modules.afn_defines import (
-    AFN26_MAMBA_REFUSAL_VEC4,
-    AFN26_MAMBA_REFUSAL_THREADS128,
-    AFN26_MAMBA_REFUSAL_GRID4,
-)
-
-# M06/M10: not tested. All AFN26 flags include FAST Apple GPU guards because
-# this helper is also used by IDENTICAL and other vendors. Integer reductions
-# and scratch extents follow this block size; no input is truncated.
-comptime AFN_REFUSAL_THREADS = 128 if AFN26_MAMBA_REFUSAL_THREADS128 else 256
+# TOMBSTONE: MOJOLEARN_AFN26_MAMBA_REFUSAL_VEC4, MOJOLEARN_AFN26_MAMBA_REFUSAL_THREADS128, MOJOLEARN_AFN26_MAMBA_REFUSAL_GRID4 (DELETE-ARM: Apple fast opt-in, never measured in four weeks) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch
+# Integer reductions and scratch extents follow this block size; no input is truncated.
+comptime AFN_REFUSAL_THREADS = 256
 comptime AFN_REFUSAL_BLOCKS = 32
-comptime AFN_REFUSAL_GRID_WORK = 4 if AFN26_MAMBA_REFUSAL_GRID4 else 1
+comptime AFN_REFUSAL_GRID_WORK = 1
 comptime AFN_REFUSAL_NONE: Int32 = 0x7FFFFFFF
 
 
@@ -57,46 +51,14 @@ def afn_nonfinite_partial_kernel(
     var i = Int(block_idx.x) * AFN_REFUSAL_THREADS + tid
     var stride = Int(grid_dim.x) * AFN_REFUSAL_THREADS
     var best = AFN_REFUSAL_NONE
-    comptime if AFN26_MAMBA_REFUSAL_VEC4:
-        # M06: not tested. Thread i owns contiguous groups of four cells.
-        # Ascending grid-stride groups and the local integer minimum preserve
-        # the first offending index even if a vector contains several errors.
-        # No alignment beyond the existing pointer's guarantee is assumed.
-        i *= 4
-        stride *= 4
-        while i < n:
-            if i + 3 < n:
-                var vals = values.unsafe_load[width=4](i)
-                comptime for j in range(4):
-                    var bits = bitcast[DType.uint32](vals[j]) & UInt32(0x7FFFFFFF)
-                    if bits >= UInt32(0x7F800000):
-                        var code = Int32(i + j) * 2
-                        if bits == UInt32(0x7F800000):
-                            code += 1
-                        if code < best:
-                            best = code
-            else:
-                # not tested: scalar tail reads exactly the remaining extent.
-                for j in range(n - i):
-                    var bits = bitcast[DType.uint32](values.unsafe_load(i + j)) & UInt32(0x7FFFFFFF)
-                    if bits >= UInt32(0x7F800000):
-                        var code = Int32(i + j) * 2
-                        if bits == UInt32(0x7F800000):
-                            code += 1
-                        if code < best:
-                            best = code
-            if best != AFN_REFUSAL_NONE:
-                break
-            i += stride
-    else:
-        while i < n:
-            var bits = bitcast[DType.uint32](values.unsafe_load(i)) & UInt32(0x7FFFFFFF)
-            if bits >= UInt32(0x7F800000):
-                best = Int32(i) * 2
-                if bits == UInt32(0x7F800000):
-                    best += 1
-                break
-            i += stride
+    while i < n:
+        var bits = bitcast[DType.uint32](values.unsafe_load(i)) & UInt32(0x7FFFFFFF)
+        if bits >= UInt32(0x7F800000):
+            best = Int32(i) * 2
+            if bits == UInt32(0x7F800000):
+                best += 1
+            break
+        i += stride
     red.unsafe_store(tid, best)
     barrier()
     var active = AFN_REFUSAL_THREADS // 2

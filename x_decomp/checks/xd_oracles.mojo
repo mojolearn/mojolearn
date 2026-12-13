@@ -22,7 +22,7 @@ from checks.numerics import (
     identical_tanh,
 )
 from core.philox import philox4x32_10
-from decomposition.host.linalg_public import host_qr_r
+from x_decomp.linalg_public import host_qr_r
 from x_decomp.qr_sliced import QS_ROWS
 
 
@@ -79,15 +79,19 @@ def o_exp(a: Float32) -> Float32:
 
 
 def o_digamma(a: Float32, alt: Int = 0) -> Float32:
-    """psi(x): recurrence to 6 then the asymptotic series; alt 1 skips the
-    recurrence (the series alone, which is wrong below 6)."""
+    """psi(x), restated apart from core/special_scalar.mojo special_digamma_pos (lane scvi-3, 2026-11-29: the
+    decomposition cell calls that one body since lane scvi-2): the shift to 6 as the product P of the factors
+    and its derivative D (D = D z + P before P = P z), the series to 1/(252 z^6), then minus D / P (one
+    division); alt 1 skips the shift (the series alone, which is wrong below 6)."""
     var x = ftz(a)
     if not (x > Float32(0)):
         return Float32(0)
-    var r = Float32(0)
+    var prod = Float32(1)
+    var dprod = Float32(0)
     if alt == 0:
         while x < Float32(6):
-            r = o_sub(r, o_div0(Float32(1), x))
+            dprod = o_add(o_mul(dprod, x), prod)
+            prod = o_mul(prod, x)
             x = o_add(x, Float32(1))
     var inv = o_div0(Float32(1), x)
     var inv2 = o_mul(inv, inv)
@@ -96,19 +100,25 @@ def o_digamma(a: Float32, alt: Int = 0) -> Float32:
     t = o_mul(inv2, t)
     t = o_sub(Float32(0.08333333333333333), t)
     t = o_mul(inv2, t)
-    r = o_add(r, o_logf(x, Float32(0)))
+    var r = o_logf(x, Float32(0))
     r = o_sub(r, o_mul(Float32(0.5), inv))
-    return o_sub(r, t)
+    r = o_sub(r, t)
+    if dprod == Float32(0):
+        return r
+    return o_sub(r, o_div0(dprod, prod))
 
 
 def o_lgamma(a: Float32, alt: Int = 0) -> Float32:
+    """log Gamma(x), restated apart from core/special_scalar.mojo special_lgamma_pos (lane scvi-3): the shift
+    to 6 as ONE product P of the factors, Stirling's series to 1/(1260 z^5), then minus log P (one log); alt 1
+    skips the shift."""
     var x = ftz(a)
     if not (x > Float32(0)):
         return Float32(0)
-    var shift = Float32(0)
+    var prod = Float32(1)
     if alt == 0:
         while x < Float32(6):
-            shift = o_add(shift, o_logf(x, Float32(0)))
+            prod = o_mul(prod, x)
             x = o_add(x, Float32(1))
     var inv = o_div0(Float32(1), x)
     var inv2 = o_mul(inv, inv)
@@ -121,7 +131,9 @@ def o_lgamma(a: Float32, alt: Int = 0) -> Float32:
     r = o_sub(r, x)
     r = o_add(r, Float32(0.9189385332046727))
     r = o_add(r, t)
-    return o_sub(r, shift)
+    if prod == Float32(1):
+        return r
+    return o_sub(r, o_logf(prod, Float32(0)))
 
 
 # ------------------------------------------------------------ folds (5300-5302)
@@ -410,7 +422,9 @@ def oracle_gamma(i: Int, seed: UInt32, stream: UInt32, shape: Float32, alt: Int 
 # ------------------------------------------------------------ dense factorizations (5307-5309)
 def oracle_lu(a: List[Float32], n: Int, alt: Int = 0) -> Tuple[List[Float32], List[Int32]]:
     """getrf, partial pivoting on max |a[i, k]|, ties to the LOWEST row
-    (strict >); alt 1: ties to the LAST row (>=)."""
+    (strict >); alt 1: ties to the LAST row (>=); alt 2: the trailing
+    update's multiply-add split into a rounded product and a rounded add
+    (lane faults r2-linalg, 2026-12-07)."""
     var w = a.copy()
     var piv = List[Int32](length=n, fill=Int32(0))
     for k in range(n):
@@ -434,7 +448,10 @@ def oracle_lu(a: List[Float32], n: Int, alt: Int = 0) -> Tuple[List[Float32], Li
             var l = o_div0(w[i * n + k], d)
             w[i * n + k] = l
             for j in range(k + 1, n):
-                w[i * n + j] = o_fma(-l, w[k * n + j], w[i * n + j])
+                if alt == 2:
+                    w[i * n + j] = o_add(o_mul(-l, w[k * n + j]), w[i * n + j])
+                else:
+                    w[i * n + j] = o_fma(-l, w[k * n + j], w[i * n + j])
     return (w^, piv^)
 
 
@@ -442,7 +459,8 @@ def oracle_lu_solve(lu: List[Float32], piv: List[Int32], b: List[Float32], n: In
     """lu_solve in DEVIATION 5308's order, written left-looking: the swaps,
     then forward substitution with unit L folded ascending in j and back
     substitution with U folded DESCENDING in j (getrs folds it ascending);
-    alt 1 reverses each fold (alt 1's back substitution is getrs's)."""
+    alt 1 reverses each fold (alt 1's back substitution is getrs's); alt 2
+    reverses the forward fold only (lane faults r2-linalg, 2026-12-07)."""
     var x = b.copy()
     for k in range(n):
         var p = Int(piv[k])
@@ -455,7 +473,7 @@ def oracle_lu_solve(lu: List[Float32], piv: List[Int32], b: List[Float32], n: In
         for i in range(n):
             var acc = ftz(x[i * nrhs + c])
             for q in range(i):
-                var j = i - 1 - q if alt == 1 else q
+                var j = i - 1 - q if alt >= 1 else q
                 acc = o_fma(-lu[i * n + j], x[j * nrhs + c], acc)
             x[i * nrhs + c] = acc
         for ii in range(n):
@@ -472,13 +490,14 @@ def oracle_lu_solve_t(lu: List[Float32], piv: List[Int32], b: List[Float32], n: 
     """lu_solve 'T' (A^T X = B) in DEVIATION 5308's order, written
     independently of the cell: U^T forward folded ascending, unit L^T back
     folded DESCENDING, the swaps undone last to first; alt 1 reverses each
-    fold."""
+    fold; alt 2 reverses the forward fold only (lane faults r2-linalg,
+    2026-12-07)."""
     var x = b.copy()
     for c in range(nrhs):
         for i in range(n):
             var acc = ftz(x[i * nrhs + c])
             for q in range(i):
-                var j = i - 1 - q if alt == 1 else q
+                var j = i - 1 - q if alt >= 1 else q
                 acc = o_fma(-lu[j * n + i], x[j * nrhs + c], acc)
             x[i * nrhs + c] = o_div0(acc, lu[i * n + i])
         for ii in range(n):
@@ -736,22 +755,6 @@ def oracle_lasso(g: List[Float32], q: List[Float32], w0: List[Float32], n: Int, 
     return W^
 
 
-def oracle_omp_first(g: List[Float32], q: List[Float32], n: Int, k: Int, alt: Int = 0) -> List[Int32]:
-    """OMP's first atom per row: argmax |q_j|, ties to the LOWER index
-    (alt 1: the higher)."""
-    var out = List[Int32](length=n, fill=Int32(0))
-    for i in range(n):
-        var lam = 0
-        var best = Float32(-1)
-        for j in range(k):
-            var v = abs(ftz(q[i * k + j]))
-            if (v >= best) if alt == 1 else (v > best):
-                best = v
-                lam = j
-        out[i] = Int32(lam)
-    return out^
-
-
 # ------------------------------------------------------------ LDA (5313)
 def oracle_lda_step(x: List[Float32], ew: List[Float32], d0: List[Float32], e0: List[Float32], n: Int, k: Int, v: Int, prior: Float32, alt: Int = 0) -> List[Float32]:
     """ONE `_update_doc_distribution` iteration per document (words ascending
@@ -808,48 +811,6 @@ def oracle_dijkstra(w: List[Float32], n: Int, alt: Int = 0) -> List[Float32]:
                     if dv < Float32(0) or nd < dv:
                         out[s * n + v2] = nd
                         changed = True
-    return out^
-
-
-def oracle_barycenter(x: List[Float32], y: List[Float32], nbr: List[Int], n: Int, d: Int, k: Int, reg: Float32, alt: Int = 0) -> List[Float32]:
-    """sklearn barycenter_weights: G = Z Z^T + R I with R = reg * trace(G)
-    (alt 1: R = reg), w = G^-1 1 by Cholesky, normalized to sum 1."""
-    var out = List[Float32](length=n * k, fill=Float32(0))
-    for i in range(n):
-        var z = List[Float32](length=k * d, fill=Float32(0))
-        for a in range(k):
-            for f in range(d):
-                z[a * d + f] = o_sub(y[nbr[i * k + a] * d + f], x[i * d + f])
-        var g = List[Float32](length=k * k, fill=Float32(0))
-        var tr = Float32(0)
-        for a in range(k):
-            for b in range(k):
-                var acc = Float32(0)
-                for f in range(d):
-                    acc = o_fma(z[a * d + f], z[b * d + f], acc)
-                g[a * k + b] = acc
-            tr = o_add(tr, g[a * k + a])
-        var R = reg if (alt == 1 or not (tr > Float32(0))) else o_mul(reg, tr)
-        for a in range(k):
-            g[a * k + a] = o_add(g[a * k + a], R)
-        var L = oracle_chol(g, k)
-        var w = List[Float32](length=k, fill=Float32(0))
-        for a in range(k):
-            var acc = Float32(1)
-            for p in range(a):
-                acc = o_fma(-L[a * k + p], w[p], acc)
-            w[a] = o_div0(acc, L[a * k + a])
-        for aa in range(k):
-            var a = k - 1 - aa
-            var acc = ftz(w[a])
-            for p in range(a + 1, k):
-                acc = o_fma(-L[p * k + a], w[p], acc)
-            w[a] = o_div0(acc, L[a * k + a])
-        var tot = Float32(0)
-        for a in range(k):
-            tot = o_add(tot, w[a])
-        for a in range(k):
-            out[i * k + a] = o_div0(w[a], tot)
     return out^
 
 
@@ -1136,3 +1097,50 @@ def oracle_als_cg(c: List[Float32], y: List[Float32], x0: List[Float32], n: Int,
         for j in range(f):
             out[u * f + j] = x[j]
     return out^
+
+
+# lane arms-reapply (2026-12-02): restored from 3e8c158c50^ (deleted as unreferenced while
+# x_decomp/checks/graph_check.mojo, the decomp.checks seam driver, still needed it)
+def oracle_barycenter(x: List[Float32], y: List[Float32], nbr: List[Int], n: Int, d: Int, k: Int, reg: Float32, alt: Int = 0) -> List[Float32]:
+    """sklearn barycenter_weights: G = Z Z^T + R I with R = reg * trace(G)
+    (alt 1: R = reg), w = G^-1 1 by Cholesky, normalized to sum 1."""
+    var out = List[Float32](length=n * k, fill=Float32(0))
+    for i in range(n):
+        var z = List[Float32](length=k * d, fill=Float32(0))
+        for a in range(k):
+            for f in range(d):
+                z[a * d + f] = o_sub(y[nbr[i * k + a] * d + f], x[i * d + f])
+        var g = List[Float32](length=k * k, fill=Float32(0))
+        var tr = Float32(0)
+        for a in range(k):
+            for b in range(k):
+                var acc = Float32(0)
+                for f in range(d):
+                    acc = o_fma(z[a * d + f], z[b * d + f], acc)
+                g[a * k + b] = acc
+            tr = o_add(tr, g[a * k + a])
+        var R = reg if (alt == 1 or not (tr > Float32(0))) else o_mul(reg, tr)
+        for a in range(k):
+            g[a * k + a] = o_add(g[a * k + a], R)
+        var L = oracle_chol(g, k)
+        var w = List[Float32](length=k, fill=Float32(0))
+        for a in range(k):
+            var acc = Float32(1)
+            for p in range(a):
+                acc = o_fma(-L[a * k + p], w[p], acc)
+            w[a] = o_div0(acc, L[a * k + a])
+        for aa in range(k):
+            var a = k - 1 - aa
+            var acc = ftz(w[a])
+            for p in range(a + 1, k):
+                acc = o_fma(-L[p * k + a], w[p], acc)
+            w[a] = o_div0(acc, L[a * k + a])
+        var tot = Float32(0)
+        for a in range(k):
+            tot = o_add(tot, w[a])
+        for a in range(k):
+            out[i * k + a] = o_div0(w[a], tot)
+    return out^
+
+
+# ------------------------------------------------------------ ALS (5316)

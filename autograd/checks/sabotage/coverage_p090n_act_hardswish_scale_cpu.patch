@@ -1,0 +1,21 @@
+diff --git a/autograd/nn_activations.mojo b/autograd/nn_activations.mojo
+index 977cf38c87..f990df891a 100644
+--- a/autograd/nn_activations.mojo
++++ b/autograd/nn_activations.mojo
+@@ -25,6 +25,7 @@ small shape descriptor into tape storage, as every imp_binary record does. Nothi
+ launched per element; the options are read from the description when the layer is recorded.
+ """
+ from std.math import isfinite
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-arms): the side switch
+ from std.memory import bitcast
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP
+@@ -130,6 +131,8 @@ def nn_act_forward[E: Exec](
+     if code == LAYER_MISH:
+         return imp_unary(tape, ex, h, IMP_MISH)
+     if code == LAYER_HARDSWISH:
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): hardswish's output doubled, host bindings only
++            return tape.scale(ex, imp_unary(tape, ex, h, IMP_HARD_SWISH, NN_ACT_SIXTH, NN_ACT_HALF), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return imp_unary(tape, ex, h, IMP_HARD_SWISH, NN_ACT_SIXTH, NN_ACT_HALF)
+     if code == LAYER_HARDSIGMOID:
+         return imp_unary(tape, ex, h, IMP_HARD_SIGMOID, NN_ACT_SIXTH, NN_ACT_HALF)

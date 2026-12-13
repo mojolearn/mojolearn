@@ -2,7 +2,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RAFT's Philox generator and `uniformInt`, the thing that decides which rows every tree in the forest is trained on."""
 
+from core.host_column import HOST_COLUMN, host_launch, launch_count
 from core.launch_log import log_launch
+from core.lemire_draw import U32Stream, custom_next_uniform_int_u32
 from std.math import fma
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import ceildiv
@@ -49,13 +51,6 @@ def philox4x32_10(
         k[0] = k[0] + PHILOX_W32_0
         k[1] = k[1] + PHILOX_W32_1
     return _philox4x32_round(c, k)
-
-
-trait U32Stream:
-    """The `GenType` half of RAFT's `template <typename GenType, ...> custom_next` (`rng_device.cuh:174-175`), declared here because Mojo needs it before the struct that conforms."""
-
-    def next_u32(mut self) -> UInt32:
-        ...
 
 
 @fieldwise_init
@@ -170,27 +165,8 @@ struct PhiloxState(Copyable, Movable, U32Stream):
 
 
 
-@always_inline
-def custom_next_uniform_int_u32[
-    G: U32Stream, //
-](mut gen: G, start: Int32, diff: UInt32) -> Int32:
-    """`raft::random::custom_next` for `UniformIntDistParams<OutType, uint32_t>`, `rng_device.cuh:175-196`."""
-    var s = diff
-    var x = gen.next_u32()
-    var m = (x.cast[DType.uint64]() & 0xFFFFFFFF) * (
-        s.cast[DType.uint64]() & 0xFFFFFFFF
-    )
-    var l = UInt32(m & 0xFFFFFFFF)
-    if l < s:
-        var t = (~s + UInt32(1)) % s
-        while l < t:
-            x = gen.next_u32()
-            m = (x.cast[DType.uint64]() & 0xFFFFFFFF) * (
-                s.cast[DType.uint64]() & 0xFFFFFFFF
-            )
-            l = UInt32(m & 0xFFFFFFFF)
-    var hi = UInt32((m >> 32) & 0xFFFFFFFF)
-    return (hi + start.cast[DType.uint32]()).cast[DType.int32]()
+# `U32Stream` and `custom_next_uniform_int_u32` live in core/lemire_draw.mojo (lane cleanup-e, 2026-12-02): one
+# body for the device, the host column and ExtraTrees' draws.
 
 
 
@@ -212,8 +188,23 @@ def uniform_int_kernel(
     base_hi: Int32,
     stride: Int32,
 ):
+    uniform_int_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), ptr, n, start, diff_bits, seed_lo, seed_hi, base_lo, base_hi, stride)
+
+
+@always_inline
+def uniform_int_kernel_cell(gid_: Int,
+    ptr: MutPointer[Int32, MutAnyOrigin],
+    n: Int32,
+    start: Int32,
+    diff_bits: Int32,
+    seed_lo: Int32,
+    seed_hi: Int32,
+    base_lo: Int32,
+    base_hi: Int32,
+    stride: Int32,
+):
     """`rngKernel<1>` (`rng_device.cuh:675-694`) with `ParamType = UniformIntDistParams<int, uint32_t>`."""
-    var tid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var tid = gid_
     var len = Int(n)
     if tid >= len:
         return
@@ -297,21 +288,36 @@ def launch_uniform_int_ex(
     var diff = end.cast[DType.uint32]() - start.cast[DType.uint32]()
 
     log_launch("philox_uniform_int")
-    ctx.enqueue_function[uniform_int_kernel](
-        out_buf.unsafe_ptr(),
-        Int32(n),
-        start,
-        diff.cast[DType.int32](),
-        (seed & 0xFFFFFFFF).cast[DType.uint32]().cast[DType.int32](),
-        (seed >> 32).cast[DType.uint32]().cast[DType.int32](),
-        (base_subsequence & 0xFFFFFFFF).cast[DType.uint32]().cast[
-            DType.int32
-        ](),
-        (base_subsequence >> 32).cast[DType.uint32]().cast[DType.int32](),
-        Int32(stride),
-        grid_dim=n_blocks,
-        block_dim=RNG_BLOCK_THREADS,
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l1_a0 = out_buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a1 = Int32(n)
+        var _l1_a2 = start
+        var _l1_a3 = diff.cast[DType.int32]()
+        var _l1_a4 = (seed & 0xFFFFFFFF).cast[DType.uint32]().cast[DType.int32]()
+        var _l1_a5 = (seed >> 32).cast[DType.uint32]().cast[DType.int32]()
+        var _l1_a6 = (base_subsequence & 0xFFFFFFFF).cast[DType.uint32]().cast[ DType.int32 ]()
+        var _l1_a7 = (base_subsequence >> 32).cast[DType.uint32]().cast[DType.int32]()
+        var _l1_a8 = Int32(stride)
+        def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8}:
+            uniform_int_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8)
+        host_launch(_launch_1, launch_count((n_blocks, 1, 1), (RNG_BLOCK_THREADS, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[uniform_int_kernel](
+            out_buf.unsafe_ptr(),
+            Int32(n),
+            start,
+            diff.cast[DType.int32](),
+            (seed & 0xFFFFFFFF).cast[DType.uint32]().cast[DType.int32](),
+            (seed >> 32).cast[DType.uint32]().cast[DType.int32](),
+            (base_subsequence & 0xFFFFFFFF).cast[DType.uint32]().cast[
+                DType.int32
+            ](),
+            (base_subsequence >> 32).cast[DType.uint32]().cast[DType.int32](),
+            Int32(stride),
+            grid_dim=n_blocks,
+            block_dim=RNG_BLOCK_THREADS,
+        )
     _ = out_buf.unsafe_ptr()
 
 

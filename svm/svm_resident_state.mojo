@@ -50,7 +50,7 @@ from core.fitted_resident_store import (
     fitted_resident_stats,
 )
 # TOMBSTONE: check_finite_device on the resident query (the synchronising first-non-finite scan, DEVIATION 636 text) removed 2026-11-09 by lane a7a-device-x-svm-gp-krr: the query's finite word rides back with the decisions (core/device_query_x.mojo). Never reached main: recoverable at 5b5490960d.
-from core.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
+from model_selection.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
 from svm.estimator import _family_ctx, _kernel_params, svc_predict_host, svr_predict_host
 from svm.impl.svc_impl import svc_nan_decision_error, svc_predict_batch_rows, svc_predict_dev_into
 from core.query_x_held import QUERY_X_DECISION_SLOT
@@ -66,7 +66,20 @@ def svm_resident_store() raises -> UnsafePointer[FittedResidentStore, MutAnyOrig
     return SVM_RESIDENT_STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-struct SvmResidentLease(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29). Mojo's
+# Python type registry is one per process and keys a type by its id, the
+# struct's path plus its parameters. The identical and fast builds of
+# `_mojolearn_svm` both register this owner, and a process loads both
+# (`_native_family_bridge.connect_bindings`, a per-call `numeric_mode=`): with
+# one id the second `add_type` aborted the import ("multiple Python type
+# objects bound to Mojo type", L40S smoke 88995a9c04). MODE keeps the two
+# apart, as SessionLifetime's (autograd/session_lifetime.mojo), so each tier's
+# owner closes its lease in its own tier's store with its own tier's code.
+# MODE is never read: it only names the type.
+comptime SvmResidentLease = SvmResidentLeaseTier[GLOBAL_NUMERIC_MODE]
+
+
+struct SvmResidentLeaseTier[MODE: Int](Movable, Writable):
     """The native owner of one fitted state's lease: dropping it frees the
     device copies of every machine (a refit, a replaced fitted array, the
     model's death)."""
@@ -131,7 +144,7 @@ def _svm_resident_decide(
     var plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
     # fix-svc-query-resident: the lease's held query buffers (no device or
     # pinned allocation, no fill launch per call); per-call for a fold or
-    # lease 0 (core/query_x_held.mojo IDN_QUERY_X_HELD).
+    # lease 0 (core/query_x_held.mojo).
     var store = svm_resident_store()
     var qx = resident_query_x(store, ctx, lease, x_addr, n_rows, n_cols, fold)
     var n_batch = svc_predict_batch_rows(n_rows, n_support, buffer_size_mib)

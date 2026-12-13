@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -492,7 +492,7 @@
+     var e = Float32(0.0)
+     for a in range(m):
+         e = gfma(q.unsafe_load(qo + a), q.unsafe_load(qo + a), e)
+-    var vr = gadd(gsub(sill, vv), e)
++    var vr = gadd(gsub(sill, vv), gadd(e, e))
+     if vr < Float32(0.0):
+         vr = Float32(0.0)
+     var_.unsafe_store(t, vr)

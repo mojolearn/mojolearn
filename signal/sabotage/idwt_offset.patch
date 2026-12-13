@@ -1,0 +1,13 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+index 53ab588657..5f3b771608 100644
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -478,7 +478,7 @@ def idwt_point(ca: SigPtr, cd: SigPtr, rlo: SigPtr, rhi: SigPtr, flen: Int, line
+     """Output o of line `line` of pywt.idwt: the full upsampled convolution at t = o + flen - 2,
+     sum_k (rlo_k up(cA)(t - k) + rhi_k up(cD)(t - k)), k ascending (the low term, then the high term); up(c)(2 m) =
+     c_m for 0 <= m < n, zero elsewhere. cA has `na` >= n words (waverec reads its first n)."""
+-    var t = o + flen - 2
++    var t = o + flen - 1  # SABOTAGE signal-idwt (lane nf-signal): the reconstruction one sample late, both columns
+     var acc = Float32(0)
+     for k in range(flen):  # the taps, ascending
+         var u = t - k

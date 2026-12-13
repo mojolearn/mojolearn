@@ -1,0 +1,1723 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE ESTIMATOR SCHEMA'S TYPES (lane CAPI, 2026-12-05): the language-neutral description of a public estimator's
+hyperparameters, read by core/member_schema.mojo (validate + pack named values into a member's NEW words) and
+filled by core/member_schema_table.mojo, which tools/ops/gen_member_schema.py WRITES from core/schema/<family>.json
+(the single source of truth; `--check` in tools/ops/merge_checks.sh as `schema`). Nothing here is edited per
+estimator: a family lane writes a JSON file and runs the generator.
+
+A VALUE crosses from a caller as (kind, number, integer, text, numbers): SCHEMA_VALUE_INT uses `integer` (exact;
+`number` its float64 view), _FLOAT / _BOOL use `number` (a bool is 0 / 1), _TEXT uses `text`, _NUMBERS `numbers`
+(a fixed-length tuple of numbers: MinMaxScaler's feature_range; lane AUDIT-GEN), _NONE none of them
+(capi/mojolearn_core.h MOJOLEARN_VALUE_* mirror these).
+
+A PARAM's `kind_texts[k]` is the refusal text of a value of kind k ("" = the kind is accepted), the words the
+Python door raises for that type, with the placeholders {repr} {str} {type} {estimator} (core/member_schema.mojo
+`schema_format`). Its `reads` word says how an accepted value is read and its `pack` where it lands (module note of
+core/member_schema.mojo). Serial by nature: a schema is read once per construction, never per call.
+"""
+
+comptime SCHEMA_VALUE_INT = 0
+comptime SCHEMA_VALUE_FLOAT = 1
+comptime SCHEMA_VALUE_BOOL = 2
+comptime SCHEMA_VALUE_TEXT = 3
+comptime SCHEMA_VALUE_NONE = 4
+#: lane wire6 (leftovers3's open item: from_nmtran given an explicit None): the `integer` word of a NONE in the reader's
+#: FINALS that the caller did NOT give (the parameter's default, core/member_schema.mojo `_finals`); a None the caller
+#: gave has 0 there. A construction hook that must tell "left out" from "given None" reads it (nlme/nmtran_values.mojo)
+comptime SCHEMA_NONE_UNSET = 1313821767
+comptime SCHEMA_VALUE_NUMBERS = 5          # a tuple of numbers (Python's tuple / list of floats); lane AUDIT-GEN
+comptime SCHEMA_VALUE_ARRAY = 6            # a float64 matrix or vector: `numbers` row-major, `cols` its columns (0: a
+                                           # vector); docs/plans/SCHEMA_READER_SPEC.md C5 (ABI 8)
+comptime SCHEMA_VALUE_DICT = 7             # a dict: text keys in `keys` and n values in `numbers`; numeric keys: `keys`
+                                           # empty and `numbers` = n keys then n values (C5, ABI 8)
+# ---- docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3 (lane R1 READER-3, 2026-12-06; ABI 9): a nested estimator named by its
+# STATE HANDLE. `integer` the handle ((generation << 32) | (slot + 1), core/member_state_table.mojo), also
+# `handles[0]`; `nested[0]` what the handle's state is (SchemaNested, filled by the adapter that resolves the handle:
+# the C library through its state table) and `text` its display (Python's repr of the object, for {repr}).
+comptime SCHEMA_VALUE_ESTIMATOR = 8
+# a list of nested estimators (VotingClassifier's estimators, a Stacking's): `handles` n handles (-1 'drop', -2
+# 'passthrough'), `keys` their n names (empty: an unnamed list), `integer` n, `nested` one description per handle
+comptime SCHEMA_VALUE_ESTIMATOR_LIST = 9
+comptime SCHEMA_VALUE_KINDS = 10
+# ---- pass 3 second wiring (lane W2-CORE; W2-CAPI decodes the wire kinds MOJOLEARN_VALUE_DATETIMES 13 / _CALLABLE 14
+# into these; they are NOT indexes of a param's kind_texts, which stay SCHEMA_VALUE_KINDS long):
+#: an int64 array of NANOSECONDS since 1970 (numpy datetime64[ns]; audit-p3-n-prophet X3): `numbers` the float64 of each
+#: element, `exact` the int64 words, `cols` its columns (0 a vector). Read only by a parameter whose times may be
+#: datetimes (`SchemaParam.datetime_word` >= 0: ProphetForecaster's changepoints); any other parameter refuses it in
+#: its ARRAY kind words (core/member_schema.mojo `_kind_phase`).
+comptime SCHEMA_VALUE_DATETIMES = 13
+#: a callable (a Python function, an R closure, a Go func; decision (s)): `text` its repr. The core accepts none: the
+#: reader refuses it in the parameter's own words for the kind the value would be in Python (a callable is no number,
+#: text or array: the param's first non-empty kind text of INT / FLOAT / TEXT, or Python's TypeError words naming it).
+comptime SCHEMA_VALUE_CALLABLE = 14
+#: a list of BYTE STRINGS that may hold NUL bytes (lane wire-core, interface version 13: MOJOLEARN_VALUE_BYTES 15; lm1's
+#: token bytes): `texts` the items (each String holds the item's raw bytes, not necessarily UTF-8: read them with
+#: `as_bytes()`), `exact` their lengths, `integer` the count. Read only by a parameter with `takes_bytes`; any other
+#: parameter refuses it in its TEXT kind words.
+comptime SCHEMA_VALUE_BYTES = 15
+#: lane wiring-rows (parity-main G06 W-G06-1): the `integer` word of an INTEGERS value (a NUMBERS / ARRAY value with
+#: `exact`) given with C MOJOLEARN_VALUE_BOOLS (128): its 0 / 1 elements are a BOOLEAN array's (NumPy '|b1', a list of
+#: bools), which a reader that tells a mask from indices reads (TotalCountNormalizer's columns); 0 for every other value
+comptime SCHEMA_INTEGERS_BOOLS = 1
+#: lane leftovers-b (wiring-rows item 10): the `integer` word of an ARRAY value the C library converted to float64
+#: from a described float32 / float16 array (capi `_strided_value`): the source's element type, which a refusal that
+#: names the caller's dtype reads (TotalCountNormalizer's columns: NumPy's '<f4' / '<f2', origin/main's words)
+comptime SCHEMA_ARRAY_FROM_F32 = 2
+comptime SCHEMA_ARRAY_FROM_F16 = 3
+#: The handle words of an ESTIMATOR_LIST entry that is no estimator (scikit-learn's 'drop' / 'passthrough').
+comptime SCHEMA_HANDLE_DROP = -1
+comptime SCHEMA_HANDLE_PASSTHROUGH = -2
+
+#: How an accepted value is read (core/member_schema.mojo `_param`).
+comptime SCHEMA_IGNORED = 0                # accepted (by its kind texts), packs nothing (copy, verbose, copy_x)
+comptime SCHEMA_TRUTHY = 1                 # Python truthiness -> 0 / 1
+comptime SCHEMA_NUMBER = 2                 # a number (bool 0 / 1; `truncate`: Python int(); None -> `none_number`), range
+comptime SCHEMA_ENUM = 3                   # a text spelling -> its code; refused spellings; a number is a code
+comptime SCHEMA_MODE = 4                   # numeric_mode: None / 'identical' (this library), 'fast' refused
+comptime SCHEMA_DEVICE = 5                 # device: None / 'cpu' / 'gpu' -> the route's device word
+comptime SCHEMA_REFUSE_UNLESS_DEFAULT = 6  # refused when truthy (`refuse_truthy`) or not None
+comptime SCHEMA_MAX_LEAVES = 7             # RandomForest max_leaves: None -> -1, -1 or a positive int
+comptime SCHEMA_MAX_FEATURES = 8           # RandomForest max_features: None / 'sqrt' / 'log2' / int count / fraction
+comptime SCHEMA_NUMBERS = 9                # a tuple of `length` numbers (`length_text`); `finite32_text`: each finite
+                                           # in float32 range; `increasing32_text`: strictly increasing after the
+                                           # float32 rounding; packed by SCHEMA_PACK_WORDS (`round32`: as float32)
+comptime SCHEMA_NUMBER_LIST = 10           # a list of numbers of any length (`length` -1) or `length`; C6
+comptime SCHEMA_INT_LIST = 11              # a list of whole numbers (`element_text` refuses a fraction; `truncate`:
+                                           # Python int() of each); C6
+comptime SCHEMA_ARRAY = 12                 # an ARRAY value (pack MATRIX_WORDS / AUX); C5
+comptime SCHEMA_DICT = 13                  # a DICT value (class_weight: the member's class-weight tail); C5
+comptime SCHEMA_UNION = 14                 # the first of `forms` that accepts the value reads it (SchemaForm); C15
+comptime SCHEMA_HOOK = 15                  # a core function reads and packs it (`hook`: the table's schema_hook code); C16
+# ---- the readings of C_LIBRARY_PASS3_SPEC.md 3.3 (C46-C51; lane R1 READER-3). None packs a word: the value stays in
+# the state's named values (MemberSchemaRecord.values), where the META admission (core/meta_admit.mojo, lane E0) and
+# the function call read it. The reader checks the value's kind and, for a nested estimator, its role and needs.
+comptime SCHEMA_ESTIMATOR = 16             # "type": "estimator": an ESTIMATOR (or None: `est_default_*`)
+comptime SCHEMA_ESTIMATOR_LIST = 17        # "type": "estimator_list": an ESTIMATOR_LIST (`est_named`, `est_allow_*`)
+comptime SCHEMA_PARAM_GRID = 18            # "type": "param_grid": filled by mojolearn_estimator_grid only
+comptime SCHEMA_SCORER = 19                # "type": "scorer": a scorer name, names (`scorer_multi`), a make_scorer spec
+comptime SCHEMA_CV = 20                    # "type": "cv": an int, None, a splitter handle, or explicit folds
+comptime SCHEMA_PROGRAM = 21               # "type": "program": a captured ops program (a saved file's path as TEXT)
+# ---- lane wire-core (2026-12-07, interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A4): grammar C52-C59
+#: "type": "tensor" (C52): a session-relative tensor id (an INT) or ids (`tensor_list`: a TENSORS / INTEGERS value,
+#: decoded into NUMBERS whose `exact` holds the ids). Accepted by its kind texts; packs nothing (the value stays in the
+#: method's finals, which the admit member reads); the session checks that an id is live.
+comptime SCHEMA_TENSOR = 22
+#: "type": "named_arrays" (lane NN3; contract B5.1): a constructor's dict of arrays that travels as method
+#: `delivered_by`'s named array block (the adapter's second call); the reader reads and packs nothing for it.
+comptime SCHEMA_NAMED_ARRAYS = 23
+#: C53 `est_fitted`: how a receiving state treats a nested state param.
+comptime SCHEMA_FITTED_CLONE = 0
+comptime SCHEMA_FITTED_PREFIT = 1
+comptime SCHEMA_FITTED_BORROW = 2
+comptime SCHEMA_FITTED_KEEP = 3
+#: C58 `path`: a TEXT the core opens.
+comptime SCHEMA_PATH_NONE = 0
+comptime SCHEMA_PATH_READ = 1
+comptime SCHEMA_PATH_WRITE = 2
+comptime SCHEMA_PATH_DIR = 3
+#: C55 output kinds (SchemaMethod.out_kinds; SCHEMA_OUT_DST: today's dst / RESULT output, as `out_blocks` says).
+comptime SCHEMA_OUT_DST = 0
+comptime SCHEMA_OUT_TENSOR = 1
+comptime SCHEMA_OUT_TENSORS = 2
+comptime SCHEMA_OUT_STATE = 3
+comptime SCHEMA_OUT_DATA = 4
+comptime SCHEMA_OUT_SCALAR = 5
+comptime SCHEMA_OUT_INT = 6
+comptime SCHEMA_OUT_SELF = 7
+comptime SCHEMA_OUT_NONE = 8
+#: `out_holds` bits: the new state of a "state" output holds the calling state.
+comptime SCHEMA_HOLDS_SELF = 1
+#: C54 array roles.
+comptime SCHEMA_ARRAY_INPUT = 0
+comptime SCHEMA_ARRAY_OUTPUT = 1
+comptime SCHEMA_ARRAY_INOUT = 2
+#: C54 `SchemaArray.dtypes` bit of a sparse descriptor (MOJOLEARN_LAYOUT_SPARSE entry); every other bit is 1 << the
+#: MEMBER dtype code.
+comptime SCHEMA_ARRAY_SPARSE_BIT = 65536
+
+#: WHEN the Python surface raises a parameter's checks (core/schema/<family>.json "stage"; every adapter follows
+#: the same stages: core/member_schema.mojo `schema_check_stage`). An unknown parameter name is always refused at
+#: construction.
+comptime SCHEMA_STAGE_CONSTRUCT = 0        # the constructor
+comptime SCHEMA_STAGE_FIT = 1              # fit, before any data is read
+comptime SCHEMA_STAGE_FIT_XY = 2           # fit, after X and y were admitted, before the sample weights
+comptime SCHEMA_STAGE_FIT_DATA = 3         # fit, after every data check (labels, weights, finiteness)
+comptime SCHEMA_STAGE_FIT_X = 4            # fit, after X's shape admission, before the other fit-stage params (C11)
+comptime SCHEMA_STAGE_CALL = 5             # once after a successful fit; refused at the state's next non-fit call (C11)
+comptime SCHEMA_STAGE_UNFITTED_CALL = 6    # checked at construction; its refusal is the state's call refusal until its first fit replaces it (audit-p3-n-geo S-A)
+
+#: Where it lands in the NEW words.
+comptime SCHEMA_PACK_NONE = 0
+comptime SCHEMA_PACK_WORD = 1              # words[index] = value
+comptime SCHEMA_PACK_WORD_BITS = 2         # words[index] = the bits of Int64(value) (a seed)
+comptime SCHEMA_PACK_SLOT = 3              # forest slot `index`: (int bits, value, 0) at slot_head + 3 * index
+comptime SCHEMA_PACK_APPEND_SLOT = 4       # a forest slot appended when the value is not 0 (count word + 1)
+comptime SCHEMA_PACK_WORDS = 5             # a tuple: words[index + k] = element k (rounded to float32 with `round32`)
+comptime SCHEMA_PACK_SPLIT32 = 6           # Python int() masked to 64 bits: low 32 -> words[index], high -> index + 1 (C17)
+comptime SCHEMA_PACK_WORD_AND_BITS = 7     # the float -> words[index], the int64 bits -> words[index2] (C17)
+comptime SCHEMA_PACK_COUNT_TAIL = 8        # words[index] = element count; the elements appended after the words (C6)
+comptime SCHEMA_PACK_MATRIX_WORDS = 9      # words[index] given, index+1 rows, index+2 cols, then rows*cols float32 (C5)
+comptime SCHEMA_PACK_AUX = 10              # the array lent as the member's auxiliary buffer `index` (C5)
+comptime SCHEMA_PACK_FIT_OPTION = 11       # option word `index` of every FIT of the state (MEMBER_FIT_OPTIONS; C21)
+comptime SCHEMA_PACK_CALL_OPTION = 12      # option word `index` of every non-fit call of the state (C22)
+# ---- a FUNCTION's request (C_LIBRARY_PASS3_SPEC.md 4.3 "pack", 9.5: one function description, lane F0's
+# core/function_call.mojo): the request's int and float spans are ONE word list, so a function param uses the packs
+# above: {"int": k} -> WORD_BITS k, {"float": k} -> WORD ints + k, {"word": k} -> WORD_BITS / WORD (its reading),
+# {"address": k} -> AUX k (tools/ops/gen_function_schema.py `estimator_pack`). No pack of its own (lane RECONCILE
+# deleted R1's SCHEMA_PACK_INT 13 / SCHEMA_PACK_FLOAT 14 and their SchemaPacked.ints / .floats, which F0 never read).
+
+#: CONDITIONS (SchemaCond.op; C10): `param` P's final value (after its fold) tested; ALL / ANY over `children`.
+comptime SCHEMA_COND_IN = 0                # P is a str equal to one of `texts`
+comptime SCHEMA_COND_NOT_IN = 1            # P is not a str equal to any of `texts`
+comptime SCHEMA_COND_CODES = 2             # P's packed code is one of `numbers`
+comptime SCHEMA_COND_NOT_CODES = 3         # P's packed code is none of `numbers`
+comptime SCHEMA_COND_TRUTHY = 4            # Python truthiness of P is True
+comptime SCHEMA_COND_FALSY = 5             # Python truthiness of P is False
+comptime SCHEMA_COND_NONE = 6              # P is None
+comptime SCHEMA_COND_NOT_NONE = 7          # P is not None
+comptime SCHEMA_COND_DIFFERS = 8           # P != its default (Python ==: 3 == 3.0, True == 1, '3' != 3)
+comptime SCHEMA_COND_EQUALS = 9            # P's number == numbers[0]
+comptime SCHEMA_COND_NOT_EQUALS = 10       # P's number != numbers[0] (NaN: True)
+comptime SCHEMA_COND_POSITIVE = 11         # P is a number > 0
+comptime SCHEMA_COND_LT_PARAM = 12         # P's number < param `other`'s number (False with a None / a str)
+comptime SCHEMA_COND_LE_PARAM = 13
+comptime SCHEMA_COND_GT_PARAM = 14
+comptime SCHEMA_COND_GE_PARAM = 15
+comptime SCHEMA_COND_LT = 16               # P's number < numbers[0] (False for None, a str, NaN)
+comptime SCHEMA_COND_LE = 17
+comptime SCHEMA_COND_GT = 18
+comptime SCHEMA_COND_GE = 19
+comptime SCHEMA_COND_BELOW_ROWS = 20       # P's number < X's rows (fit_x or later)
+comptime SCHEMA_COND_ALL = 21              # every child holds
+comptime SCHEMA_COND_ANY = 22              # some child holds
+comptime SCHEMA_COND_INPUT_Y = 23          # the fit was given y
+
+#: What a union FORM accepts (SchemaForm.accept; C15).
+comptime SCHEMA_ACCEPT_NONE = 0
+comptime SCHEMA_ACCEPT_BOOL = 1
+comptime SCHEMA_ACCEPT_INT = 2
+comptime SCHEMA_ACCEPT_FLOAT = 3
+comptime SCHEMA_ACCEPT_NUMBER = 4          # an int or a float, not a bool
+comptime SCHEMA_ACCEPT_TEXT = 5            # any str
+comptime SCHEMA_ACCEPT_SPELLING = 6        # a str (after the param's fold) that is one of the form's spellings
+comptime SCHEMA_ACCEPT_ARRAY = 7
+comptime SCHEMA_ACCEPT_DICT = 8
+
+#: What a form writes into a word (SchemaForm.word_what).
+comptime SCHEMA_FORM_WORD_VALUE = 0        # the number
+comptime SCHEMA_FORM_WORD_CODE = 1         # the spelling's code
+comptime SCHEMA_FORM_WORD_COUNT = 2        # the number as a count (an int)
+comptime SCHEMA_FORM_WORD_FRACTION = 3     # the number as a fraction
+comptime SCHEMA_FORM_WORD_CONSTANT = 4     # word_const
+comptime SCHEMA_FORM_WORD_BITS = 5         # an INT form's exact integer as its int64 bits (a seed; parity-wiring)
+
+#: A method's score (SchemaMethod.score; C25).
+comptime SCHEMA_SCORE_MEMBER = 0           # the member's own MEMBER_OP_SCORE
+comptime SCHEMA_SCORE_ACCURACY = 1         # PREDICT then accuracy (weighted with sample_weight)
+comptime SCHEMA_SCORE_R2 = 2               # PREDICT then R^2 in float64
+comptime SCHEMA_SCORE_R2_WEIGHTED = 3      # PREDICT then R^2 with sample_weight, uniform over targets
+# lane lack-a: the member's own MEMBER_OP_SCORE without sample_weight (its resident fold path kept), PREDICT then the
+# weighted accuracy with it: a classifier whose member publishes no weighted score (no MEMBER_CAN_WEIGHTED_SCORE: the
+# forests', GBDT's), whose Python score takes sample_weight (scikit-learn's ClassifierMixin.score)
+comptime SCHEMA_SCORE_MEMBER_OR_ACCURACY = 4
+
+#: Names kinds of lane lack-a's rules (SchemaMethod.names_kind, the one names rule: lane wire-core), numbered as Python's names kinds
+#: (bindings/feature_names_pack.mojo NAMES_*): core/member_names.mojo answers each. (Lane wire-core3, contract A8: the
+#: `names_rule` field's PREFIXED 1 / MASKED 2 / KEEP_INDICATOR 7 are gone: core/member_names_rules.mojo NAMES_KIND_*
+#: name them; kind 7 is one body for SimpleImputer and IterativeImputer.)
+comptime SCHEMA_NAMES_VOTING = 9
+comptime SCHEMA_NAMES_STACKING = 10  # lane lack-a2: StackingClassifier / Regressor (`_stacking_names`)
+comptime SCHEMA_NAMES_TREES_EMBEDDING = 11
+
+#: The role of an estimator (SchemaEstimator.role; C23).
+comptime SCHEMA_ESTIMATOR_TRANSFORMER = 0
+comptime SCHEMA_ESTIMATOR_CLUSTERER = 1
+comptime SCHEMA_ESTIMATOR_REGRESSOR = 2
+comptime SCHEMA_ESTIMATOR_CLASSIFIER = 3
+comptime SCHEMA_ESTIMATOR_OUTLIER_DETECTOR = 4
+comptime SCHEMA_ESTIMATOR_FORECASTER = 5
+# lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 5.1 "role 'spec'", 3.3 cv "a splitter handle"): a specification with no
+# fit (the GP kernels, the mixedmodels families, the bayes models, make_scorer's scorer, the schedulers) and a
+# splitter of the SPLIT family (KFold ...), so an ESTIMATOR value's `roles` can name them
+comptime SCHEMA_ESTIMATOR_SPEC = 6
+comptime SCHEMA_ESTIMATOR_SPLITTER = 7
+
+
+def schema_role_name(role: Int) -> String:
+    """The role word of SCHEMA_ESTIMATOR_* (the JSON's "role"; a refusal that names a nested estimator's role)."""
+    if role == SCHEMA_ESTIMATOR_TRANSFORMER:
+        return String("transformer")
+    if role == SCHEMA_ESTIMATOR_CLUSTERER:
+        return String("clusterer")
+    if role == SCHEMA_ESTIMATOR_REGRESSOR:
+        return String("regressor")
+    if role == SCHEMA_ESTIMATOR_CLASSIFIER:
+        return String("classifier")
+    if role == SCHEMA_ESTIMATOR_OUTLIER_DETECTOR:
+        return String("outlier_detector")
+    if role == SCHEMA_ESTIMATOR_FORECASTER:
+        return String("forecaster")
+    if role == SCHEMA_ESTIMATOR_SPEC:
+        return String("spec")
+    if role == SCHEMA_ESTIMATOR_SPLITTER:
+        return String("splitter")
+    return String("unknown")
+
+
+#: A METHOD's inputs (a mask), its output form and the role of its output (lane ADAPTER-GEN, 2026-12-05; capi
+#: MOJOLEARN_INPUT_* / MOJOLEARN_OUTPUT_* / MOJOLEARN_ROLE_* mirror them; tools/ops/gen_member_schema.py reads the
+#: JSON's "inputs" / "output" strings into these words).
+comptime SCHEMA_INPUT_X = 1                # X, float32 rows x features
+comptime SCHEMA_INPUT_Y = 2                # y (float32 targets, or class codes with SCHEMA_INPUT_Y_CODES)
+comptime SCHEMA_INPUT_Y_CODES = 4          # y holds int32 class codes 0 .. classes-1 (the adapter encodes labels)
+comptime SCHEMA_INPUT_WEIGHTS = 8          # optional float32 sample weights
+comptime SCHEMA_INPUT_Y_LABELS = 16        # y may be the caller's NUMERIC labels (float / int, `classes` =
+                                           # MEMBER_CLASSES_LABELS): the core encodes them, keeps `classes_` and maps
+                                           # the predictions back (core/member_labels.mojo; lane CORE-ADMIT)
+comptime SCHEMA_INPUT_CLASSES = 32         # partial_fit's `classes` (labels, optional; C23)
+comptime SCHEMA_INPUT_EXOG = 64            # a forecaster's exogenous matrix (optional)
+comptime SCHEMA_INPUT_LENGTHS = 128        # a sequence fit's per-row lengths (optional)
+comptime SCHEMA_INPUT_NO_X = 256           # a method without X (a forecaster's fit, a y-only transformer)
+comptime SCHEMA_INPUT_X3 = 512             # X of rank 3 (rows x steps x features: x.steps = steps)
+# lane wiring-core (parity-main G17 W1): X of rank 4 (n x c x h x w, a CNN's images) passed by the adapter as n rows of
+# c * h * w columns in C order; the member reads n x CHW. An adapter's flag: the core reads X as the matrix it is given
+comptime SCHEMA_INPUT_X4 = 16384
+comptime SCHEMA_INPUT_SCALARS = 1024       # scalar arguments (steps / h / start / end)
+comptime SCHEMA_INPUT_SPARSE = 4096        # X may be a sparse descriptor (decision (g), C_LIBRARY_SPARSE_INPUT.md: the
+                                           # manifest's "sparse", capi MOJOLEARN_INPUT_SPARSE; lane W1C-GEN's number)
+comptime SCHEMA_INPUT_Y_RAW = 8192         # audit-p3-m-xcl X3 ("y:batch[n,c]"): y handed to the member AS GIVEN (no
+                                           # float32 cast, no label encoding; any of F32 / F64 / I32 / I64 / TEXT, n x
+                                           # c): Harmony's batch covariates; GEN's input form (lane W1C-CORE)
+comptime SCHEMA_INPUT_Y_OPTIONAL = 2048    # y may be left out ("y:...?", Python's y=None); without it a method that
+                                           # takes y refuses a missing one in Python's words (lane P3-W1B)
+# lane old-python-core r2 F1: the method's y is a VECTOR (a schema y of one axis: "y:F32[n]", "y:labels[n]",
+# "y:I32codes[n]"; never "y:batch[...]"): a fit given an (n, 1) matrix y (MEMBER_Y_MATRIX) ravels it and raises
+# scikit-learn's DataConversionWarning, as `column_or_1d(y, warn=True)` does (core/member_state_ops.mojo
+# `member_state_fit`). capi MOJOLEARN_INPUT_Y_VECTOR; tools/ops/gen_member_schema.py INPUT_BITS "y_vector"
+comptime SCHEMA_INPUT_Y_VECTOR = 32768
+comptime SCHEMA_OUTPUT_SELF = 0            # the method returns the estimator (fit, partial_fit)
+comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs columns) of the output dtype
+comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)
+# lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.6 "ragged outputs"): the outputs' sizes are known only after the call
+# (radius_neighbors, a data-sized query): the member writes them as export blocks of its state (SchemaMethod.out_blocks)
+# and the door copies them, once, into a RESULT the core owns (core/member_host_door.mojo `member_host_call`: the
+# result store's `ResultArray`s, core/result_store.mojo), read by name
+comptime SCHEMA_OUTPUT_RESULT = 3
+# How a query method's output is sized before its call (SchemaMethod.size_rule; lane P3-W1B, mojolearn_member_outputs)
+#: decision (a) (lane W1C-CORE): a method op the CORE answers with no member call: get_feature_names_out's names
+#: (SchemaMethod.names_*; core/member_names.mojo). Above every MEMBER_OP_* (0 .. 15), so no member is ever sent it.
+comptime SCHEMA_OP_NAMES = 64
+comptime SCHEMA_SIZE_UNKNOWN = -1   # its shape names a symbol the inputs do not give (kneighbors' k, sample's s)
+comptime SCHEMA_SIZE_BASE = 0       # the base operation's method's shape (predict_log_proba: predict_proba's)
+comptime SCHEMA_SIZE_SCALAR = 1     # one number (a score query)
+comptime SCHEMA_SIZE_SQUARE = 2     # d x d, d = the member's OUTPUTS width of the method's op (get_precision; audit-new-finance 2)
+# THE SPARSE RULE OF A METHOD (grammar C60, docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.4; lane sparse): what the core does
+# with a sparse X (core/sparse_admit.mojo, resolved by core/member_host_sparse.mojo once per call). SchemaMethod
+# .sparse_rule; SCHEMA_SPARSE_UNSET is a table the generator wrote before C60 (the member admits the descriptor
+# itself, the behaviour before this lane); the generator writes every method's word, 0 when it has no "sparse" key
+comptime SCHEMA_SPARSE_UNSET = -1
+comptime SCHEMA_SPARSE_REFUSE = 0            # scikit-learn's refusal, the estimator's name in it (2.5)
+comptime SCHEMA_SPARSE_KERNEL = 1            # the member reads the CSR (form below)
+comptime SCHEMA_SPARSE_KERNEL_OR_DENSIFY = 2 # the hook (sparse_hook) decides per call: KERNEL or DENSIFY
+comptime SCHEMA_SPARSE_DENSIFY = 3           # the exact dense float32 X (the Python door's densify)
+comptime SCHEMA_SPARSE_KERNEL_OR_REFUSE = 4  # the hook decides per call: KERNEL, or REFUSE (SpectralClustering: only a
+                                             # precomputed affinity is read sparse; Python refuses the others)
+# SchemaMethod.sparse_form ("form" of C60): how a KERNEL method's member reads the CSR
+comptime SCHEMA_SPARSE_FORM_DESCRIPTOR = 0   # the descriptor itself (core/member_csr_input.mojo `member_csr_admit`)
+comptime SCHEMA_SPARSE_FORM_BLOCK = 1        # MEMBER_X_CSR's block (int32 offsets / columns, float32 values)
+comptime SCHEMA_SPARSE_FORM_NB = 2           # naive Bayes' six-word record in call.column_index (NB_X_CSR)
+comptime SCHEMA_SPARSE_FORM_COO = 3          # MEMBER_X_COO's four words: the stored (row, col, value) triples in the
+                                             # caller's order (SpectralClustering, DiffusionMap)
+# SchemaMethod.sparse_hook ("when" of C60): the typed core rule of a KERNEL_OR_DENSIFY method
+comptime SCHEMA_SPARSE_HOOK_NONE = 0
+comptime SCHEMA_SPARSE_HOOK_DECOMP_FIT = 1   # "decomp_fit", by the kind (NEW word 0): PCA whiten False, a CSR solver,
+                                             # an int / None count (pca_csr_plan > 0); TruncatedSVD algorithm='randomized'
+comptime SCHEMA_SPARSE_HOOK_DECOMP_QUERY = 2 # "decomp_query": PCA a model fitted without whitening; TruncatedSVD always
+comptime SCHEMA_SPARSE_HOOK_NB = 3           # "nb": a device column whose route carries the CSR entry; the host densifies
+comptime SCHEMA_SPARSE_HOOK_SPECTRAL = 4     # "spectral": affinity 'precomputed' or 'precomputed_nearest_neighbors'
+                                             # (NEW word 8: 1 or 3)
+# SchemaMethod.sparse_output ("output" of C60)
+comptime SCHEMA_SPARSE_OUTPUT_DENSE = 0      # a dense dst, as for a dense X
+comptime SCHEMA_SPARSE_OUTPUT_SAME = 1       # the result has X's structure: a mojolearn_sparse dst, nnz values
+comptime SCHEMA_SPARSE_OUTPUT_CSR = 2        # a NEW CSR structure: RESULT fields data / indices / indptr / shape
+                                             # (contract A3.6; its member side is lane sparse2's)
+#: ABI 9's text dtype (C_LIBRARY_PASS3_SPEC.md 2.6: MOJOLEARN_DTYPE_TEXT 5): UTF-8 values, each ended by a NUL byte
+comptime SCHEMA_DTYPE_TEXT = 5
+comptime SCHEMA_ROLE_VALUES = 0            # numbers as they are
+comptime SCHEMA_ROLE_CLASS_CODES = 1       # class codes 0 .. classes-1: the CORE writes them as the fit's labels
+                                           # (lane core-labels-out: numbers in the fit's dtype, TEXT in a RESULT)
+comptime SCHEMA_ROLE_CLUSTER_LABELS = 2    # cluster numbers from 0 (an adapter numbering from 1 adds 1)
+#: SchemaMethod.shape_form (lane core-labels-out, NOT_IN_CORE row 7): the rank rule of a rows output, the form code the
+#: Python template's `output_shape` / `rank3_output` computed in every adapter
+comptime SCHEMA_SHAPE_FORM_UNSET = 0       # a table written before the field: a matrix unless one column
+comptime SCHEMA_SHAPE_FORM_VECTOR = 1      # "[n]": one value per row, rank 1
+comptime SCHEMA_SHAPE_FORM_MATRIX = 2      # "[n,k]": rank 2, one column included
+comptime SCHEMA_SHAPE_FORM_BY_Y = 3        # "[n,t]": rank 1 when one column and the fit's y was a vector, else rank 2
+comptime SCHEMA_SHAPE_FORM_X3 = 4          # "[n,t,f]" of an X "[n,t,f]": rank 3 (n, t, cols / t) of a rank-3 X
+comptime SCHEMA_SHAPE_FORM_SERIES_BY_Y = 5  # "[s,h]" series-major (lane parity-wiring round 2, parity-main G11 W5 /
+                                            # G15 W5): rank 1 (h,) when ONE series and the fit's y was a vector
+
+#: Where a fitted ATTRIBUTE is stored (core/member_schema_run.mojo `schema_attribute_read`).
+comptime SCHEMA_ATTR_BLOCK = 0             # a whole export block (MEMBER_BLOCK_*)
+comptime SCHEMA_ATTR_BLOCK_ROW = 1         # row `index` of an export block
+comptime SCHEMA_ATTR_BLOCK_AT = 2          # element `index` (row-major) of an export block
+comptime SCHEMA_ATTR_SHAPE = 3             # entry `index` of the fitted shape (0 features, 1 outputs, 2 classes)
+comptime SCHEMA_ATTR_BLOCK_LEAD = 4        # the first `outputs` elements (the fitted shape's) of an export block, from
+                                           # element `index`: one per target (Ridge's intercept_ of a 2-D y; lane
+                                           # CORE-ADMIT: "at 0" read the first target's only)
+comptime SCHEMA_ATTR_LABELS = 5            # the classes of a fit on numeric labels (core/member_labels.mojo), in
+                                           # their own dtype (float64 or int64: `dtype` -1); lane CORE-ADMIT
+comptime SCHEMA_ATTR_COLUMN = 6            # column `arg0` of the block (a vector); C26
+comptime SCHEMA_ATTR_STRIDE = 7            # every `arg1`-th element of the block from element `arg0`
+comptime SCHEMA_ATTR_COLUMNS = 8           # the first SCALARS[`arg0`] columns of the block
+comptime SCHEMA_ATTR_BLOCK_DIM = 9         # the block's row (`arg0` 0) or column (`arg0` 1) count, a scalar
+comptime SCHEMA_ATTR_CONSTANT = 10         # a fixed value (`constant`, or `text` for dtype text)
+comptime SCHEMA_ATTR_CODES_AS_LABELS = 11  # the block's class codes printed as the fit's labels
+comptime SCHEMA_ATTR_PART = 12             # the `arg0`-th of `arg1` equal parts of a 1 x m block
+comptime SCHEMA_ATTR_PENDING = 13          # not served by the C library yet: refused with `text`
+comptime SCHEMA_ATTR_LIST_FROM = 14        # the words of the block from element `arg0` to its end, a vector (A6)
+# ---- lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.6 "list / tuple / text attributes"):
+# a LIST (MLP coefs_ / intercepts_, CategoricalNB category_count_, UMAP graph_ as a CSR tuple): item i is the whole
+# export block `block + i * list_step`, of dtype `list_dtypes[i]` (empty: `dtype`); the item count is `list_count`
+# (> 0), or the float64 word SCALARS[`list_count_at`] (`list_count` 0). One item is read per call
+# (core/member_schema_run.mojo `schema_attribute_item`); `schema_attribute_read` of a list refuses, naming the call.
+comptime SCHEMA_ATTR_LIST = 15
+# a TEXT attribute (Theta's model_, MLP out_activation_): the block's codes (float64 or int32 words) printed as
+# `texts[code]`, every value followed by a NUL byte, dtype SCHEMA_DTYPE_TEXT (a code outside `texts`: refused)
+comptime SCHEMA_ATTR_TEXT_CODES = 16
+# ---- pass 3 wave 1 wiring (lane W1C-CORE; the numbers are lane W1C-GEN's, docs in
+# ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md): read by core/member_schema_run.mojo
+# the state's NEW words from word `arg0`, their count the NEW word `arg1` (a float64 vector read from the record, no
+# member call; lane M-XNB: LogisticRegressionCV Cs_)
+comptime SCHEMA_ATTR_NEW_WORDS = 17
+# element `arg0` of block `block` (float64), once per row of block `arg1` (audit-p3-m-xnb SN3: LogisticRegressionCV
+# C_, the chosen C once per row of coef_)
+comptime SCHEMA_ATTR_REPEAT = 18
+# the state's route mode as TEXT ('identical' / 'fast'; lane M-NB SN3: numeric_mode_), a fitted attribute
+comptime SCHEMA_ATTR_MODE_TEXT = 19
+# whether the fit's input was copied by the core's cast (one U8 byte 0 / 1: input_copied_ / fortran_copied_; lanes
+# M-NB SN4, M-SVM SN3, M-FCST SN5, M-XDEC G3), a fitted attribute
+comptime SCHEMA_ATTR_FIT_COPIED = 20
+# decision (d): a NEW state handle the caller owns (the member's spec words at export block `block`: word 0 the member
+# KIND, the rest its NEW words; a list's item i at block + i * list_step), made by core/member_host_door.mojo
+# `member_host_attribute_state` and minted by the C library (mojolearn_estimator_result's int64 field)
+comptime SCHEMA_ATTR_STATE = 21
+# Python's None (audit-p3-n-rand N-1; the copulas' nine attributes): no value, nothing to copy, fitted or not; the read
+# answers `SchemaAttributeRead.none` (capi: rows 0, cols 0, MOJOLEARN_DTYPE_NONE 14)
+comptime SCHEMA_ATTR_NONE = 22
+#: SchemaAttribute.as_dtype: -1 none, MEMBER_I64 (a float64 word given as a Python int), MEMBER_I32 (a float32
+#: block's slots holding int32 words, relabelled: lane AUDIT-RSCE, HighlyVariableGenes' highly_variable_), or this (a
+#: float64 word, or a float32 0 / 1 word, given as a Python bool: one byte 0 / 1). The generator writes -2 for "as":
+#: "BOOL" (tools/ops/gen_member_schema.py AS_DTYPES); lane AUDIT-READER: the reader tested MEMBER_U8 and missed it.
+comptime SCHEMA_AS_BOOL = -2
+
+#: Fitted-shape queries (SchemaAttribute.index of SCHEMA_ATTR_SHAPE).
+comptime SCHEMA_SHAPE_FEATURES = 0
+comptime SCHEMA_SHAPE_OUTPUTS = 1
+comptime SCHEMA_SHAPE_CLASSES = 2
+comptime SCHEMA_SHAPE_ROWS = 3             # the fit's sample count (n_samples_fit_; C26)
+
+
+struct SchemaNested(Copyable, Movable):
+    """What a nested estimator's STATE HANDLE names (C_LIBRARY_PASS3_SPEC.md 3.3; lane R1 READER-3): filled ONCE per
+    construction by the adapter that resolves the handle (the C library: its state table's entry and record,
+    core/member_host_door.mojo `member_host_nested`), read by the reader's ESTIMATOR checks (role, needs, prefit).
+    The META admission does NOT read it: it resolves each handle itself through the state table and clones the
+    state's plan and record (core/meta_admit.mojo `meta_nested_of_handle`, lane E0; lane P3-R1-AUDIT corrected this
+    note). A description is taken once, at construction: a nested handle freed (or fitted) afterwards does not change
+    it. `family` -1: no estimator (a list's 'drop' / 'passthrough', `handle` -1 / -2)."""
+    var handle: Int64
+    var family: Int
+    var kind: Int
+    var index: Int             # the schema estimator the state was made from (-1: not made by name)
+    var role: Int              # its SCHEMA_ESTIMATOR_* (-1: not known: a state not made by name)
+    var mask: Int              # its kind-exact capability mask (MEMBER_CAN_*)
+    var fitted: Bool           # it holds a fit (its record's fitted shape or labels say so; a prefit check)
+    var name: String           # its public class name
+    # a SPEC state's NEW words (role spec; lane M-GP R1-1): what a parameter packing the specification reads
+    # ({"count_tail": k}: the GP kernels' canonical words); empty otherwise
+    var words: List[Float64]
+    # lane wire-core (interface version 13): the member's own state word of the nested state (0: not resolved), for a
+    # param packed {"state_words": k} (nn3's decode session: the block reads its state's slot directly)
+    var state: Int
+
+    def __init__(out self):
+        self.handle = Int64(0)
+        self.state = 0
+        self.family = -1
+        self.kind = -1
+        self.index = -1
+        self.role = -1
+        self.mask = 0
+        self.fitted = False
+        self.name = String("")
+        self.words = List[Float64]()
+
+    def __init__(out self, handle: Int64, family: Int, kind: Int, index: Int, role: Int, mask: Int, fitted: Bool,
+                 var name: String):
+        self.handle = handle
+        self.state = 0
+        self.family = family
+        self.kind = kind
+        self.index = index
+        self.role = role
+        self.mask = mask
+        self.fitted = fitted
+        self.name = name^
+        self.words = List[Float64]()
+
+
+struct SchemaValue(Copyable, Movable):
+    """A named value. `integer` is the EXACT value of an INT (and the 0 / 1 of a BOOL): an int64 travels whole
+    (lane ADAPTER-GEN item 2: a float64 alone rounds a whole number above 2**53); `number` is its float64 view.
+    `numbers` holds a NUMBERS value's elements (empty for every other kind: an empty List allocates nothing).
+    An ARRAY (C5) holds its elements row-major in `numbers` and its column count in `cols` (0: a vector); a DICT
+    its text keys in `keys` and their values in `numbers`, or (numeric keys, `keys` empty) n keys then n values.
+    An ESTIMATOR / ESTIMATOR_LIST (ABI 9, lane R1 READER-3) its handles in `handles` (a list's names in `keys`) and,
+    once resolved, what each names in `nested` (empty until the adapter resolves it)."""
+    var kind: Int
+    var number: Float64
+    var integer: Int64
+    var text: String
+    var numbers: List[Float64]
+    var cols: Int
+    var keys: List[String]
+    var handles: List[Int64]
+    var nested: List[SchemaNested]
+    # decision (c) (lane W1C-CORE): an INTEGERS value (C MOJOLEARN_VALUE_INTEGERS) is a NUMBERS (cols 0) or ARRAY
+    # (cols > 0) value whose `numbers` hold the float64 views and `exact` the int64 elements themselves (naive Bayes
+    # classes= above 2**53, GBDT index lists, HostGBDT's map); empty for every other value (no allocation). A reader
+    # that needs exactness reads `exact` when it is non-empty
+    var exact: List[Int64]
+    # a TEXTS value (C MOJOLEARN_VALUE_TEXTS): kind SCHEMA_VALUE_TEXT, `text` the items joined by "\x1f" (the joined
+    # form every TEXT-list reader takes) and `texts` the items; empty for every other value
+    var texts: List[String]
+    # THE LENT FORM (decision (q), capi MOJOLEARN_VALUE_LENT; declared by lane W2-CORE, TAKEN by lane LENT: the design
+    # and every reading are core/member_lent.mojo's): an ARRAY value whose `lent_count` float64 elements (`lent_dtype`
+    # MEMBER_F64), `cols` columns, are at the caller's `lent_data`, which the adapter keeps alive for the state's life;
+    # `numbers` and `exact` are EMPTY (a copy of the value copies these words only). Read through `lent_len` /
+    # `lent_f64_ptr`, never `numbers`. 0 / -1 / 0: not lent (the value OWNS its elements: the one owner flag)
+    var lent_data: Int
+    var lent_dtype: Int
+    var lent_count: Int
+
+    def __init__(out self, kind: Int, number: Float64, var text: String):
+        """A value from its float64 view: an INT or BOOL takes `integer` from it (exact within 2**53; a larger
+        integer is given exactly with the form below)."""
+        self.kind = kind
+        self.number = number
+        self.integer = Int64(0)
+        if (kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL) and number > -9.2e18 and number < 9.2e18:
+            self.integer = Int64(Int(number))
+        self.text = text^
+        self.numbers = List[Float64]()
+        self.cols = 0
+        self.keys = List[String]()
+        self.handles = List[Int64]()
+        self.nested = List[SchemaNested]()
+        self.exact = List[Int64]()
+        self.texts = List[String]()
+        self.lent_data = 0
+        self.lent_dtype = -1
+        self.lent_count = 0
+
+    def __init__(out self, kind: Int, number: Float64, integer: Int64, var text: String):
+        """A value with its exact integer: an INT's `number` is set to the float64 view of `integer` here."""
+        self.kind = kind
+        self.number = Float64(Int(integer)) if kind == SCHEMA_VALUE_INT else number
+        self.integer = integer
+        self.text = text^
+        self.numbers = List[Float64]()
+        self.cols = 0
+        self.keys = List[String]()
+        self.handles = List[Int64]()
+        self.nested = List[SchemaNested]()
+        self.exact = List[Int64]()
+        self.texts = List[String]()
+        self.lent_data = 0
+        self.lent_dtype = -1
+        self.lent_count = 0
+
+    def __init__(out self, var numbers: List[Float64]):
+        """A NUMBERS value (a tuple of numbers), owning its elements."""
+        self.kind = SCHEMA_VALUE_NUMBERS
+        self.number = 0.0
+        self.integer = Int64(0)
+        self.text = String("")
+        self.numbers = numbers^
+        self.cols = 0
+        self.keys = List[String]()
+        self.handles = List[Int64]()
+        self.nested = List[SchemaNested]()
+        self.exact = List[Int64]()
+        self.texts = List[String]()
+        self.lent_data = 0
+        self.lent_dtype = -1
+        self.lent_count = 0
+
+    def __init__(out self, kind: Int, var numbers: List[Float64], cols: Int, var keys: List[String]):
+        """An ARRAY (`numbers` row-major, `cols` columns, 0 a vector) or a DICT (`keys` text keys and their values
+        in `numbers`; numeric keys: `keys` empty, `numbers` n keys then n values), owning its elements (C5)."""
+        self.kind = kind
+        self.number = 0.0
+        self.integer = Int64(0)
+        self.text = String("")
+        self.numbers = numbers^
+        self.cols = cols
+        self.keys = keys^
+        self.handles = List[Int64]()
+        self.nested = List[SchemaNested]()
+        self.exact = List[Int64]()
+        self.texts = List[String]()
+        self.lent_data = 0
+        self.lent_dtype = -1
+        self.lent_count = 0
+
+    def __init__(out self, kind: Int, var handles: List[Int64], var keys: List[String]):
+        """An ESTIMATOR (`kind` SCHEMA_VALUE_ESTIMATOR, one handle) or an ESTIMATOR_LIST (n handles; `keys` the n
+        names, empty for an unnamed list), as the C library decodes MOJOLEARN_VALUE_ESTIMATOR / _LIST (ABI 9):
+        `integer` the one handle (an ESTIMATOR) or the count n (a list). `nested` is filled by the resolver."""
+        self.kind = kind
+        self.number = 0.0
+        self.integer = Int64(len(handles))
+        if kind == SCHEMA_VALUE_ESTIMATOR and len(handles) > 0:
+            self.integer = handles[0]
+        self.text = String("")
+        self.numbers = List[Float64]()
+        self.cols = 0
+        self.keys = keys^
+        self.handles = handles^
+        self.nested = List[SchemaNested]()
+        self.exact = List[Int64]()
+        self.texts = List[String]()
+        self.lent_data = 0
+        self.lent_dtype = -1
+        self.lent_count = 0
+
+
+struct SchemaParam(Copyable, Movable):
+    var name: String
+    var reads: Int
+    var default_value: SchemaValue
+    var kind_texts: List[String]
+    var pack: Int
+    var index: Int
+    var truncate: Bool
+    var nan_refused: Bool
+    var none_number: Float64
+    var has_low: Bool
+    var low: Float64
+    var low_inclusive: Bool
+    var low_text: String
+    var has_high: Bool
+    var high: Float64
+    var high_inclusive: Bool
+    var high_text: String
+    var spellings: List[String]
+    var codes: List[Float64]
+    # the codes of spellings whose meaning follows the run's numeric mode, in a FAST run (lane CAPI-DEVICES; JSON
+    # "fast_spellings": the forests' inference_engine='auto' is 'parallel_groves' in fast, as the Python door reads
+    # it); the staged path (C, Mojo API) reads them in a fast library, every other run reads `codes`
+    var fast_spellings: List[String]
+    var fast_codes: List[Float64]
+    var refused: List[String]
+    var refused_texts: List[String]
+    var enum_text: String
+    var refuse_truthy: Bool
+    var refuse_text: String
+    var requires: String
+    var requires_text: String
+    var stage: Int
+    var c_refused: List[String]
+    var c_refused_texts: List[String]
+    var length: Int
+    var length_text: String
+    var finite32_text: String
+    var increasing32_text: String
+    var round32: Bool
+    var count_text: String     # SCHEMA_MAX_FEATURES: an int count outside [1, n_features] once X is known
+                               # (the fit_data stage), with {n_features}; "" none (lane CORE-ADMIT)
+    var range_after: Int       # -1, or the index of the parameter after whose checks this one's RANGE is checked
+                               # (its kind and reading at its own place): the order of a door whose range check
+                               # is made later than its kind check (KMeans n_clusters < 1 by the member's NEW,
+                               # after n_init's kind; lane CORE-ADMIT)
+    # ---- docs/plans/SCHEMA_READER_SPEC.md section 2.2 (lane SCHEMA-READER, 2026-12-06): every field below has
+    # the default its __init__ sets; core/member_schema.mojo reads them, tools/ops/gen_member_schema.py writes them.
+    var text_read: Int         # C2: 0 none, 1 Python int() of a str, 2 Python float() of a str
+    var text_parsed_text: String  # C2: a str that parses is refused with this text
+    var whole_text: String     # C14: int(v) != v refused (and a parsed str with C2)
+    var seq_element: Int       # C3: 0 none, 1 int, 2 float: a str read as the sequence of its characters
+    var seq_length: Int        # C3: -1 any
+    var seq_length_text: String
+    var seq_element_text: String
+    var seq_then: Int          # C3: 0 the characters are the value, 1 refused with kind_texts[TEXT] after parsing
+    var finite_text: String    # C14: NaN or +-inf refused
+    var nan_text: String       # C14: NaN refused with its own text
+    var float32_finite_text: String  # C14: not finite in float32 refused
+    var subnormal32_text: String     # C14: a float32-subnormal value refused
+    var integral_only: Bool    # C14: a FLOAT refused with its kind text even when whole
+    var excluded: List[Float64]  # C14: these values refused with `excluded_text`
+    var excluded_text: String
+    var has_clamp: Bool        # C14: below `clamp_min` packs clamp_min (never refused)
+    var clamp_min: Float64
+    var relax_cond: Int        # C14: -1, or a cond index: when it holds the low bound is inclusive (relax_inclusive)
+    var relax_floor: Float64   #      and max(value, relax_floor) is packed
+    var relax_inclusive: Bool
+    var fold: Int              # C12: 0 none, 1 lower, 2 strip_lower (the refusal shows the original spelling)
+    var text_of_any: Bool      # C12: a non-str is looked up as its str() (refused with enum_text)
+    var int_code: Bool         # C13: an INT is the raw code (no range)
+    var has_min_code: Bool     # C13: an int code below min_code refused
+    var min_code: Float64
+    var min_code_text: String
+    var truthy_otherwise: Bool # C13: a listed spelling's code, else 0 / 1 by truthiness
+    var has_unknown_code: Bool # lane parity-wiring (G14 W11): a text that is no spelling packs `unknown_code` (the
+    var unknown_code: Float64  # member refuses it in its own words at its own stage) instead of the enum_text refusal
+    var falsy_as: Int         # C13: 0 no, 1 a falsy value reads as the default, 2 as None
+    var none_from: Int         # C13: -1, or the param index whose final value a None takes
+    var value_stage: Int       # C11: the stage of the VALUE phase; -1: `stage` (the generator may write it either way)
+    var truncate_stage: Int    # C11: -1, or the stage at which Python's int() of the value is taken
+    var truncate_after: Int    #      and the param index it is taken after (-1: at the param's place)
+    var read_when: Int         # C10: -1, or a cond index: when it is false the DEFAULT is packed, the value unread
+                               #      (a cond on the data packs a given value at construction: member_schema `_read_when`)
+    var unread_text: String    #      ... except a value that differs from the default, refused with this text
+    var range_when: Int        # C10: -1, or a cond index gating the range (min / max / nan / finite) only
+    var gates: List[SchemaGate]  # C10: "when" entries
+    var refuse_conds: List[Int]  # C10: "refuse_when": cond indexes, checked before the value checks, in order
+    var refuse_cond_texts: List[String]
+    var forms: List[SchemaForm]  # C15: the union's forms, tried in order
+    var hook: Int              # C16: the table's schema_hook code (0 none)
+    var length_rule: Int       # C6: 0 none, 1 the list's length must be the class count (fit_data)
+    var nonnegative_text: String  # C6
+    var sum_one_text: String   # C6
+    var empty_text: String     # C6
+    var element_text: String   # C6
+    #: lane wiring-rows (parity-main G02 W2): the refusal of a list ELEMENT that is no number (a str, None, a list:
+    #: only a nested value, MOJOLEARN_VALUE_TREE, can hold one), checked element by element before element_text as
+    #: origin/main providers/python/arima_lifecycle_pyapi_door.mojo:33-40 (ARIMA's "TypeError: ARIMA orders require
+    #: native numeric scalars"); "" = a TREE is read as before (accepted by its kind texts)
+    var element_type_text: String
+    var has_element_min: Bool  # C6
+    var element_min: Float64
+    var element_min_inclusive: Bool
+    var element_min_text: String
+    var scalar_as_list: Int    # C6: 0 no, 1 an int / float / bool is a one-element list, 2 only a float, 3 only an int (a float / bool keeps its kind text; audit-p3-n-rand R1-8)
+    # lane old-python-core r2 F9 (JSON "scalar_from_size1": true; KernelDensity's bandwidth, the old
+    # bindings/host_kde_bandwidth_native_unpack.mojo:91-103): a NUMBERS / ARRAY value of ONE element is that element as a
+    # float (Python's float() of a size-1 array; core/member_schema.mojo `_kind_phase`), the fit raising numpy's
+    # DeprecationWarning (core/member_state_ops.mojo `_size1_notices`); any other size keeps the kind text's refusal
+    var scalar_from_size1: Bool
+    # ---- pass 3 second wiring (lane W2-CORE; GEN's keys, wiring-contracts.md W2-GEN B)
+    var also_stage: Int        # -1, or a second stage this param's checks also run at (audit-p3-n-geo S-A)
+    var cols_word: Int         # -1, or the word that receives an ARRAY value's columns beside its count_tail (audit-p3-n-mixbayes R1-A)
+    var datetime_word: Int     # -1, or the word set to 1 by a DATETIMES value (audit-p3-n-prophet X3: datetime changepoints)
+    var dict_text_keys: Bool   # C5: dict_keys "text" (else "labels")
+    var required: Bool         # C7: no default; refused at construction when not given
+    # lane leftovers-a (rt-classical X): a FUNCTION param before "*" in its Python signature (generator
+    # gen_function_schema.py `params_lines`): a missing required one is a missing POSITIONAL argument
+    var positional: Bool
+    var python_pending: Bool   # C8
+    var c_refuse_default_text: String  # C27: the C path refuses a value whose reading differs from the default's
+    var rows_text: String      # C36: an int above X's rows ({n_samples})
+    var fitted_rows_text: String  # C36: an int above the fitted rows ({n_samples_fit}), call stage
+    var width_text: String     # C36: an ARRAY whose columns are not X's ({array_cols} {n_features})
+    var ndim_text: String      # an ARRAY given as a vector (cols 0) where Python admits 2-D only (audit-p3-m-xnb SN2)
+    var fit_only: Bool         # read by Python's fit only: not checked at a partial_fit's stages (audit-p3-m-xdec S1)
+    # M-NBR SN5 (lane W1C-CORE): a CALL-stage param's methods, as (op, query) PAIRS (query -1 none): its refusal is
+    # raised by a call of one of them only (NearestNeighbors' radius by radius_neighbors); empty: every non-fit call
+    var call_ops: List[Int]
+    var index2: Int            # C17: WORD_AND_BITS' second word (-1 none)
+    var low_bits: Int          # C17: an int masked to its low n bits before packing (0 none)
+    var none_flag_word: Int    # 0.8: -1, or the word that is 1 when the value is not None (else none_flag_value)
+    var none_flag_value: Float64
+    var none_flag_bit: Int     # 0.8: -1, or a bit OR-ed (2^b) into none_flag_word instead of writing it
+    var fresh_word: Int        # 0.8: -1, or the word that is 1 when the value is None (a fresh seed per fit)
+    var packs2: List[Int]      # 0.8: a second SPLIT32 word pair for the same value (-1 none)
+    var elem_low: Float64      # C34: element_range
+    var elem_high: Float64
+    var has_elem_range: Bool
+    var elem_nondecreasing: Bool
+    var elem_text: String
+    var elem_text_no_repr: String
+    var refuse_falsy: Bool     # refuse_if "falsy" (SCHEMA_REFUSE_UNLESS_DEFAULT)
+    var refuse_differs: Bool   # refuse_if "differs_from_default"
+    # ---- after the spec (lane AUDIT-READER, the reader side of afam1-e2's A1-A15; spec C38-C44)
+    var also_word: List[Int]   # C39 pack_also: word also_word[k] gets the value too, while cond also_cond[k] holds
+    var also_cond: List[Int]   #     (-1 always): Python's int() of it (also_int[k]) or its truth 1 / 0
+    var also_int: List[Bool]
+    var refuse_first: List[Bool]  # C40: refuse_when entry k is checked BEFORE the kind texts (default: after them)
+    var req_param: Int         # C34 requires_range (C44: its own fields, not a refuse_when): -1, or the NUMBERS param
+    var req_low: Float64       #     whose every element must be inside the OPEN range (req_low, req_high), and
+    var req_high: Float64      #     strictly increasing with req_increasing, while this param is truthy; else req_text
+    var req_increasing: Bool
+    var req_text: String
+    # ---- lane AUDIT-GEN (spec C9): a param an ALIAS estimator fixes (HostStandardScaler's device / numeric_mode):
+    # not a keyword of the alias (Python's signature has none), so a caller that names it is refused as an
+    # unexpected keyword; its fixed value is the param's default
+    var alias_fixed: Bool
+    # sfix-gbdt (applied by SFIX-CORE): "hook_default": the hook also runs, validating, when the parameter is NOT given
+    # (a cross-parameter validator that Python's constructor / fit runs over every value: GBDT's gbdt_learner_hook)
+    var hook_default: Bool
+    # ---- lane R1 READER-3: the nested-estimator readings of C_LIBRARY_PASS3_SPEC.md 3.3 (C46-C51); every field
+    # empty / False / -1 for every other reading (an empty List allocates nothing)
+    var est_roles: List[Int]   # "roles": the SCHEMA_ESTIMATOR_* a nested estimator may have (empty: any)
+    var est_role_text: String  #   its refusal ({repr} the value, {nested} the nested class, {role} its role word);
+                               #   "": the reader's own words
+    var est_needs: List[String]  # "needs": capability names the nested estimator must have (`schema_need_mask`)
+    var est_need_texts: List[String]  # one refusal text per need ("": the reader's own words), same placeholders
+    var est_default_name: String  # "default_estimator": the class used for None ("" none: None stays None) and
+    var est_default_keys: List[String]  # its named values (the META admission makes that state: lane E0)
+    var est_default_values: List[SchemaValue]
+    var est_prefit: Bool       # "fitted": "prefit": the META copies the nested FITTED blocks (default "clone")
+    var est_prefit_when: Int   # "prefit_when": a cond index under which it is prefit (-1 none; cv == 'prefit')
+    var est_named: Bool        # estimator_list "named": a list of (name, estimator) pairs
+    var est_allow_drop: Bool   # estimator_list "allow" has "drop"
+    var est_allow_passthrough: Bool  # ... has "passthrough"
+    var grid_distributions: Bool  # param_grid "distributions": param_distributions (RandomizedSearchCV)
+    var scorer_multi: Bool     # scorer "multi": several scorers (a list of names, a dict name -> scorer)
+    # ---- lane wire-core (2026-12-07, interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A4; grammar C52-C58)
+    var tensor_list: Bool      # C52 "list": true: a tensor param takes several ids (a TENSORS / INTEGERS value)
+    var tensor_scalar_list: Bool  # C52 "scalar_as_list": "all" with "list": one id (an INT) reads as a one-id list
+    var est_fitted: Int        # C53: SCHEMA_FITTED_CLONE 0 (default), _PREFIT 1, _BORROW 2, _KEEP 3
+    var path: Int              # C58: SCHEMA_PATH_NONE 0, _READ 1, _WRITE 2, _DIR 3 (a TEXT the core opens)
+    var takes_bytes: Bool      # the param reads a BYTES value (SCHEMA_VALUE_BYTES: lm1's token bytes)
+    var state_word: Int        # nn3 "pack": {"state_words": k}: words k..k+4 of a nested state (-1 none)
+    # lack-b3 W-SRC (lane wire-core2; GEN's `pK.handle_option = k`, pack "word_bits_option"): a FIT keyword of type
+    # estimator (a BatchSource's `source`) writes the given state's C handle as its int64 BITS into option word k
+    # (0 for None) and packs nothing else; -1 none
+    var handle_option: Int
+    var delivered_by: Int     # SCHEMA_NAMED_ARRAYS: the method index whose array block carries the dict (-1)
+    var est_family: Int        # C53 "family": the member family a borrowed / kept state must have (-1 any)
+    var est_kinds: List[String]  # C53 "kinds": the classes it may be (empty: any of the family)
+    # lane LM2 (2) (c), lane wire-core: "keep": false: the state's record does not keep this param's value once it is
+    # packed (the byte LM's parameters array: n_total float64 for the state's life, 1.3 GB at 162M); True: kept
+    var keep_value: Bool
+    # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; docs/plans/WIRE_MOVE_CONTRACT.md A4):
+    # "json_text": true: a structured value (TREE / TEXTS / DICT / NUMBERS / INTEGERS / scalar) given to this param is
+    # made its JSON text by the core (core/member_param_tree.mojo `member_param_json_texts`), estimator and function
+    # params alike; GEN writes `pJ.json_text = True`
+    var json_text: Bool
+    # "python_dict_lift": the class a dict given here is lifted to (torch's param groups -> "ParamGroup"; core
+    # member_host_lift_groups), "" none; GEN writes `pJ.dict_lift = String("<Class>")`
+    var dict_lift: String
+    # lane wiring-core (no adapter shifts an index): the param's values are 0-based positions ("positions": true); a
+    # 1-based state's get_param answers them in its index base (the C library adds it), the given ones carry
+    # MOJOLEARN_VALUE_BASE1
+    var positions: Bool
+
+    def __init__(out self, var name: String, reads: Int):
+        self.name = name^
+        self.reads = reads
+        self.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+        self.kind_texts = List[String](length=SCHEMA_VALUE_KINDS, fill=String(""))
+        self.pack = SCHEMA_PACK_NONE
+        self.index = 0
+        self.truncate = False
+        self.nan_refused = False
+        self.none_number = 0.0
+        self.has_low = False
+        self.low = 0.0
+        self.low_inclusive = True
+        self.low_text = String("")
+        self.has_high = False
+        self.high = 0.0
+        self.high_inclusive = True
+        self.high_text = String("")
+        self.spellings = List[String]()
+        self.codes = List[Float64]()
+        self.fast_spellings = List[String]()
+        self.fast_codes = List[Float64]()
+        self.refused = List[String]()
+        self.refused_texts = List[String]()
+        self.enum_text = String("")
+        self.refuse_truthy = False
+        self.refuse_text = String("")
+        self.requires = String("")
+        self.requires_text = String("")
+        self.stage = SCHEMA_STAGE_FIT
+        self.c_refused = List[String]()
+        self.c_refused_texts = List[String]()
+        self.length = 0
+        self.length_text = String("")
+        self.finite32_text = String("")
+        self.increasing32_text = String("")
+        self.round32 = False
+        self.count_text = String("")
+        self.range_after = -1
+        self.text_read = 0
+        self.text_parsed_text = String("")
+        self.whole_text = String("")
+        self.seq_element = 0
+        self.seq_length = -1
+        self.seq_length_text = String("")
+        self.seq_element_text = String("")
+        self.seq_then = 0
+        self.finite_text = String("")
+        self.nan_text = String("")
+        self.float32_finite_text = String("")
+        self.subnormal32_text = String("")
+        self.integral_only = False
+        self.excluded = List[Float64]()
+        self.excluded_text = String("")
+        self.has_clamp = False
+        self.clamp_min = 0.0
+        self.relax_cond = -1
+        self.relax_floor = 0.0
+        self.relax_inclusive = False
+        self.fold = 0
+        self.text_of_any = False
+        self.int_code = False
+        self.has_min_code = False
+        self.min_code = 0.0
+        self.min_code_text = String("")
+        self.truthy_otherwise = False
+        self.has_unknown_code = False
+        self.unknown_code = 0.0
+        self.falsy_as = 0
+        self.none_from = -1
+        self.value_stage = -1
+        self.truncate_stage = -1
+        self.truncate_after = -1
+        self.read_when = -1
+        self.unread_text = String("")
+        self.range_when = -1
+        self.gates = List[SchemaGate]()
+        self.refuse_conds = List[Int]()
+        self.refuse_cond_texts = List[String]()
+        self.forms = List[SchemaForm]()
+        self.hook = 0
+        self.length_rule = 0
+        self.nonnegative_text = String("")
+        self.sum_one_text = String("")
+        self.empty_text = String("")
+        self.element_text = String("")
+        self.element_type_text = String("")
+        self.has_element_min = False
+        self.element_min = 0.0
+        self.element_min_inclusive = True
+        self.element_min_text = String("")
+        self.scalar_as_list = 0
+        self.scalar_from_size1 = False
+        self.also_stage = -1
+        self.cols_word = -1
+        self.datetime_word = -1
+        self.dict_text_keys = False
+        self.required = False
+        self.positional = False
+        self.python_pending = False
+        self.c_refuse_default_text = String("")
+        self.rows_text = String("")
+        self.fitted_rows_text = String("")
+        self.width_text = String("")
+        self.ndim_text = String("")
+        self.fit_only = False
+        self.call_ops = List[Int]()
+        self.index2 = -1
+        self.low_bits = 0
+        self.none_flag_word = -1
+        self.none_flag_value = 0.0
+        self.none_flag_bit = -1
+        self.fresh_word = -1
+        self.packs2 = List[Int]()
+        self.elem_low = 0.0
+        self.elem_high = 0.0
+        self.has_elem_range = False
+        self.elem_nondecreasing = False
+        self.elem_text = String("")
+        self.elem_text_no_repr = String("")
+        self.refuse_falsy = False
+        self.refuse_differs = False
+        self.also_word = List[Int]()
+        self.also_cond = List[Int]()
+        self.also_int = List[Bool]()
+        self.refuse_first = List[Bool]()
+        self.req_param = -1
+        self.req_low = 0.0
+        self.req_high = 0.0
+        self.req_increasing = False
+        self.req_text = String("")
+        self.alias_fixed = False
+        self.hook_default = False
+        self.est_roles = List[Int]()
+        self.est_role_text = String("")
+        self.est_needs = List[String]()
+        self.est_need_texts = List[String]()
+        self.est_default_name = String("")
+        self.est_default_keys = List[String]()
+        self.est_default_values = List[SchemaValue]()
+        self.est_prefit = False
+        self.est_prefit_when = -1
+        self.est_named = False
+        self.est_allow_drop = False
+        self.est_allow_passthrough = False
+        self.grid_distributions = False
+        self.scorer_multi = False
+        self.tensor_list = False
+        self.tensor_scalar_list = False
+        self.est_fitted = SCHEMA_FITTED_CLONE
+        self.path = SCHEMA_PATH_NONE
+        self.takes_bytes = False
+        self.state_word = -1
+        self.handle_option = -1
+        self.delivered_by = -1
+        self.est_family = -1
+        self.est_kinds = List[String]()
+        self.keep_value = True
+        self.json_text = False
+        self.dict_lift = String("")
+        self.positions = False
+
+
+struct SchemaCheck(Copyable, Movable):
+    """The CHECK-ONLY part of a parameter a union form (SchemaForm.check) or a "when" entry (SchemaGate.check)
+    carries: its kind texts, None text (kind_texts[NONE]), range and number checks. Its fields have the NAMES of
+    SchemaParam's (`f.check.has_low = True` reads the same as on a param); `SchemaCheck(p)` copies a SchemaParam's
+    check fields (an EXPLICIT constructor: lane AUDIT-READER removed the `@implicit` form, which nothing in the tree
+    compiled before, and the generator assigns the fields one by one). (Not a SchemaParam itself: a SchemaParam
+    holds its forms and gates, and a struct may not hold itself.)"""
+    var kind_texts: List[String]
+    var truncate: Bool
+    var nan_refused: Bool
+    var has_low: Bool
+    var low: Float64
+    var low_inclusive: Bool
+    var low_text: String
+    var has_high: Bool
+    var high: Float64
+    var high_inclusive: Bool
+    var high_text: String
+    var finite_text: String
+    var nan_text: String
+    var integral_only: Bool
+    var whole_text: String
+    var excluded: List[Float64]
+    var excluded_text: String
+
+    def __init__(out self):
+        self.kind_texts = List[String](length=SCHEMA_VALUE_KINDS, fill=String(""))
+        self.truncate = False
+        self.nan_refused = False
+        self.has_low = False
+        self.low = 0.0
+        self.low_inclusive = True
+        self.low_text = String("")
+        self.has_high = False
+        self.high = 0.0
+        self.high_inclusive = True
+        self.high_text = String("")
+        self.finite_text = String("")
+        self.nan_text = String("")
+        self.integral_only = False
+        self.whole_text = String("")
+        self.excluded = List[Float64]()
+        self.excluded_text = String("")
+
+    def __init__(out self, p: SchemaParam):
+        self.kind_texts = p.kind_texts.copy()
+        self.truncate = p.truncate
+        self.nan_refused = p.nan_refused
+        self.has_low = p.has_low
+        self.low = p.low
+        self.low_inclusive = p.low_inclusive
+        self.low_text = p.low_text.copy()
+        self.has_high = p.has_high
+        self.high = p.high
+        self.high_inclusive = p.high_inclusive
+        self.high_text = p.high_text.copy()
+        self.finite_text = p.finite_text.copy()
+        self.nan_text = p.nan_text.copy()
+        self.integral_only = p.integral_only
+        self.whole_text = p.whole_text.copy()
+        self.excluded = p.excluded.copy()
+        self.excluded_text = p.excluded_text.copy()
+
+
+struct SchemaCond(Copyable, Movable):
+    """One condition node (C10): `op` SCHEMA_COND_*, `param` the tested parameter's index (-1 none: ALL / ANY /
+    INPUT_Y), `other` the *_PARAM test's second parameter, `texts` (IN / NOT_IN), `numbers` (CODES / NOT_CODES, the
+    number of EQUALS ... GE), `children` (ALL / ANY: indexes into the estimator's `conds`)."""
+    var op: Int
+    var param: Int
+    var other: Int
+    var texts: List[String]
+    var numbers: List[Float64]
+    var children: List[Int]
+
+    def __init__(out self):
+        self.op = SCHEMA_COND_ALL
+        self.param = -1
+        self.other = -1
+        self.texts = List[String]()
+        self.numbers = List[Float64]()
+        self.children = List[Int]()
+
+    def __init__(out self, op: Int, param: Int):
+        self.op = op
+        self.param = param
+        self.other = -1
+        self.texts = List[String]()
+        self.numbers = List[Float64]()
+        self.children = List[Int]()
+
+    def __init__(out self, op: Int, param: Int, other: Int):
+        self.op = op
+        self.param = param
+        self.other = other
+        self.texts = List[String]()
+        self.numbers = List[Float64]()
+        self.children = List[Int]()
+
+
+struct SchemaForm(Copyable, Movable):
+    """One form of a union (C15): what it accepts, its spellings and their codes (ACCEPT_SPELLING), its own range
+    (`check`, when `has_check`), the words it writes (`word_index[k]` gets SCHEMA_FORM_WORD_* `word_what[k]`, a
+    constant `word_const[k]`), a refusal `text` (an accepted value this form refuses), and a per-spelling fit flag."""
+    var accept: Int
+    var spellings: List[String]
+    var codes: List[Float64]
+    var enum_text: String
+    var check: SchemaCheck
+    var has_check: Bool
+    var word_index: List[Int]
+    var word_what: List[Int]
+    var word_const: List[Float64]
+    var text: String
+    var fit_flag: Int
+    # parity-large-c (G15 leftover): an ARRAY form that takes a vector only refuses a 2-D array (cols > 0) with this
+    # text before it packs anything ("" = any rank); NearestCentroid priors' 'mojolearn: priors must be 1-D, got
+    # {ndim}-D' (origin/main providers/python/member_xneighbors_boundary_door.mojo:644 `nc_check_priors_ndim`)
+    var vector_text: String
+
+    def __init__(out self):
+        self.accept = SCHEMA_ACCEPT_NONE
+        self.spellings = List[String]()
+        self.codes = List[Float64]()
+        self.enum_text = String("")
+        self.check = SchemaCheck()
+        self.has_check = False
+        self.word_index = List[Int]()
+        self.word_what = List[Int]()
+        self.word_const = List[Float64]()
+        self.text = String("")
+        self.fit_flag = 0
+        self.vector_text = String("")
+
+    def __init__(out self, accept: Int):
+        self.accept = accept
+        self.spellings = List[String]()
+        self.codes = List[Float64]()
+        self.enum_text = String("")
+        self.check = SchemaCheck()
+        self.has_check = False
+        self.word_index = List[Int]()
+        self.word_what = List[Int]()
+        self.word_const = List[Float64]()
+        self.text = String("")
+        self.fit_flag = 0
+        self.vector_text = String("")
+
+
+struct SchemaGate(Copyable, Movable):
+    """One "when" entry (C10): when cond `cond` holds, the `check` (range / nan / kind texts / None text) applies,
+    the words `words_index[k]` = `words_value[k]` are packed after the param's own pack, and a nonempty `text`
+    refuses."""
+    var cond: Int
+    var check: SchemaCheck
+    var words_index: List[Int]
+    var words_value: List[Float64]
+    var text: String
+
+    def __init__(out self):
+        self.cond = -1
+        self.check = SchemaCheck()
+        self.words_index = List[Int]()
+        self.words_value = List[Float64]()
+        self.text = String("")
+
+    def __init__(out self, cond: Int):
+        self.cond = cond
+        self.check = SchemaCheck()
+        self.words_index = List[Int]()
+        self.words_value = List[Float64]()
+        self.text = String("")
+
+
+struct SchemaMethod(Copyable, Movable):
+    """One public method: its member operation (MEMBER_OP_*), the operation whose training-row output a fit also
+    writes (`fit_output`, 0 none), its inputs (SCHEMA_INPUT_* mask), its output form (SCHEMA_OUTPUT_*), dtype
+    (MEMBER_F32 ... ; -1 for SCHEMA_OUTPUT_SELF) and role (SCHEMA_ROLE_*). `params`: its KEYWORD parameters
+    (RandomForest's `fit(..., feature_importances=False)`; lane CORE-ADMIT), read and checked as a constructor's
+    (stage, kind texts, reading) and packed into `options` option words (SCHEMA_PACK_WORD into them), which a fit
+    hands the member with MEMBER_FIT_OPTIONS (core/member_host_door.mojo `member_host_fit` of a state made by name)."""
+    var name: String
+    var op: Int
+    var fit_output: Int
+    var inputs: Int
+    var output: Int
+    var output_dtype: Int
+    var role: Int
+    var params: List[SchemaParam]
+    var options: Int
+    var query: Int             # C24: -1 none; else the op runs with MEMBER_FAMILY_QUERY and call.block = query
+    var score: Int             # C25: SCHEMA_SCORE_*
+    var c_pending: String      # C27: the C path refuses this method in these words ("" served)
+    # ---- lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.2 `available_when`, 2.6 several outputs)
+    var available_when: Int    # a cond index of the estimator: the method exists only while it holds (LOF's
+                               # predict with novelty=True); -1 always. Evaluated ONCE at construction
+    var available_text: String # its refusal when the cond does not hold (Python's AttributeError words)
+    #: lane wiring-rows (parity-main G20 edge; JSON "available_kept": true): a method available at the fit stays
+    #: available on that fitted state after set_params makes the cond false (AgglomerativeClustering's predict over the
+    #: prediction rows a fit with prediction_data=True kept, as origin/main kept them); the next fit decides again
+    var available_kept: Bool
+    #: lane wiring-rows (parity-main G12 W7; JSON "rename_block": "FAMILY+<k>"): an export block of TEXT pairs (old
+    #: name, new name) the member answers per state; a RESULT field named old, or old + "__" + a column, takes the new
+    #: name (MCMC's get_samples / summary of a UserModel with param_names). -1: none
+    var rename_block: Int
+    # every output of the method when it has more than one, or one RESULT (output SCHEMA_OUTPUT_RESULT); empty: the
+    # one output `output` / `output_dtype` (every method before ABI 9). Output 0 is written into the call's dst,
+    # output 1 into its second dst (the member's `call.y`, the form its queries already write: kneighbors' indices,
+    # GP's std); a RESULT output k is the member's export block `out_blocks[k]` after the call
+    var out_names: List[String]
+    var out_dtypes: List[Int]  # MEMBER_* (SCHEMA_DTYPE_TEXT for a text output)
+    var out_ranks: List[Int]   # 0 scalar, 1 vector, 2 matrix
+    var out_blocks: List[Int]  # a RESULT output's export block (-1: a dst output)
+    # lane P3-W1B: how a QUERY method's output is sized before the call (mojolearn_member_outputs with the query's
+    # flags): SCHEMA_SIZE_BASE (the same shape as the base operation's method: predict_log_proba as predict_proba),
+    # SCHEMA_SIZE_SCALAR (one number), SCHEMA_SIZE_UNKNOWN (a shape the inputs do not give: refused in words, the
+    # caller sizes it from the call's RESULT or the method waits for its member). Written by the generator for query
+    # methods only; read once per sizing call
+    var size_rule: Int
+    # lane AUDIT-W1B: with SCHEMA_SIZE_BASE, the MEMBER_OP_* whose OUTPUTS sizes the query (the schema's "size_as":
+    # NB / LDA / QDA predict_log_proba, of op PREDICT, sized as predict_proba); -1: the method's own op
+    var size_op: Int
+    # lane AUDIT-W1B: Python's TypeError for a fit called without its required y when the class INHERITS fit (Python
+    # names the defining class: "_GLMBase.fit()", and its argument: 'Y' for _PLS); "" (every other method): the door
+    # says "<Estimator>.<method>() missing 1 required positional argument: 'y'". Read only by a fit given no y
+    var missing_y: String
+    # audit-p3-m-fcst SN3: the class that DEFINES this method when the estimator inherits it ("" its own): its keyword
+    # view is named by it (Python's "AutoTheta.predict() missing 1 required positional argument: 'h'")
+    var defined_in: String
+    # audit-p3-m-xdec S2: a method reading y with two outputs whose second the member writes into `call.weights` under
+    # MEMBER_PAIRED (PLS transform's y_scores): the host door lends the second output there, not in `call.y`
+    var second_in_weights: Bool
+    # decision (a), the NAMES form (lane W1C-CORE): a method of op SCHEMA_OP_NAMES (get_feature_names_out) answered by
+    # the core, no member call: `names_attribute` the attribute whose shape gives the count (axis `names_axis`: 0 rows,
+    # 1 cols; a scalar attribute its value), `names_prefix` the names' prefix ("" the class name lower-cased)
+    var names_attribute: Int
+    var names_axis: Int
+    var names_prefix: String
+    # grammar C60 (lane sparse, C_LIBRARY_SPARSE_INPUT.md 2.4): the method's SPARSE RULE (SCHEMA_SPARSE_*; UNSET in a
+    # table written before C60), the form a KERNEL member reads, the hook of a KERNEL_OR_DENSIFY rule, whether the
+    # kernel needs strictly ascending columns per row (`sorted`: else the X is densified), and the output form
+    var sparse_rule: Int
+    var sparse_form: Int
+    var sparse_hook: Int
+    var sparse_sorted: Bool
+    var sparse_output: Int
+    # THE ONE names RULE (lane lack-b's field; lane wire-core folded lane lack-a's `names_rule` into it, FOLLOWUPS
+    # "DUPLICATE MECHANISM"): core/member_names_rules.mojo NAMES_KIND_* (0 one-to-one, 1 prefixed (the default,
+    # core/member_names.mojo), 2 masked (RFE and the selectors too), 5 spline, 3/4/6/7/8/12/13 lack-b2's) and
+    # SCHEMA_NAMES_VOTING 9 / SCHEMA_NAMES_TREES_EMBEDDING 11 (lane lack-a's); the old package's
+    # bindings/mojolearn/_feature_names.py numbers
+    var names_kind: Int
+    # lane lack-b2: the member EXPORT BLOCK a names rule reads in place of an attribute (-1: the attribute): the
+    # selectors' support mask (SelectorMixin's `_get_support_mask`, core/select_member.mojo SELECT_BLOCK_SUPPORT),
+    # which Python keeps as no public attribute
+    var names_block: Int
+    # lane lack-b2: the NEW word a names rule reads (-1: none): the count of a PREFIXED rule taken from a parameter
+    # (PolynomialCountSketch's n_components, SparseCoder's dictionary rows: its matrix header's rows word),
+    # AdditiveChi2Sampler's sample_steps; `names_unfitted`: Python answers before any fit (SparseCoder: stateless)
+    var names_word: Int
+    var names_unfitted: Bool
+    # leftovers2 (audit-lack W-A): Python's names never read input_features (KernelPCA's `_kpca_names`,
+    # SkewedChi2Sampler's `_prefixed`: bindings/neighbors_feature_names_pyapi_door.mojo:167-170), so no length check
+    var names_ignores_input: Bool
+    # ---- lane wire-core (2026-12-07, interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A4; grammar C54, C55,
+    # C59). Empty / False / -1 for every method that has none: today's meaning everywhere.
+    var admit: Bool            # C59: the reader's finals and the array / dst blocks go to the member as they are
+    var arrays: List[SchemaArray]  # C54: the method's array block, in its declared order (a variadic list last)
+    var arrays_named: Bool     # C54 "named": true: the caller names the arrays (state_dict names)
+    var arrays_unknown_text: String  # the refusal of an unknown array name ("" the reader's own words)
+    var out_kinds: List[Int]   # C55: SCHEMA_OUT_* per output (empty: every output SCHEMA_OUT_DST)
+    var out_state_index: List[Int]  # the schema estimator a STATE output makes (-1 otherwise)
+    var out_holds: List[Int]   # SCHEMA_HOLDS_SELF bits of a STATE output
+    var out_hold_params: List[String]  # the estimator params whose states it holds, joined by "," ("" none)
+    # C55 "when" (contract B5 5 / 12): the METHOD KEYWORD index whose truthy final makes the output exist; -2 - index
+    # when its FALSY final does (nn-scvi W7: SCVI.get_elbo's scalar under return_mean, its per-cell field otherwise:
+    # one name twice); -1 always. Only admit methods carry one; their member writes (or not) each output itself, so
+    # the core reads no word of it on a call path (the adapters read the manifest's "when")
+    var out_when: List[Int]
+    # lane nn3b W2 (lane wire-core2; GEN's `mK.out_absent_when_empty = <mask>`): bit k set: data output k is LEFT OUT
+    # of the RESULT when its block is empty (rows * cols 0 or no data), as Python's state_dict omits an absent tensor
+    var out_absent_when_empty: Int
+    # lane lm3c (2) (wired by lane integ2): a STATE output's family when it is not the calling state's (CausalLM.blocks
+    # makes NN_BLOCK states: its kind by `call.out_state_kind`); -1 the calling family. GEN writes one per output of a
+    # method with C55 outputs (`mK.out_state_family.append(<family>)`); empty: every state output in the calling family
+    var out_state_family: List[Int]
+    # lane core-state (2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md row 31): the index (in `params`) of the call
+    # param holding the SETTINGS a restore carries (a param with "settings": true: SCVI.set_state's init_params), which
+    # the C library applies to the state by set_params BEFORE the call (core/member_construct_steps.mojo); -1 none. The
+    # generator writes `mK.settings_param = <index>` (WIRING W-CS2)
+    var settings_param: Int
+    # lane core-labels-out (docs/plans/NOT_IN_CORE_2026-12-07.md rows 5-7): THE PRESENTED FORM of the method's outputs,
+    # decided once in core so no adapter decides it. `out_roles[k]` output k's SCHEMA_ROLE_* (empty: output 0 has the
+    # method's `role`, every other SCHEMA_ROLE_VALUES; GEN writes `mK.out_roles.append(<role>)` per output: the
+    # MultiLabelBinarizer.inverse_transform "labels" field is class codes the core writes as the fit's labels).
+    # `shape_form` the rank rule of a rows output (SCHEMA_SHAPE_FORM_*: "[n]" a vector, "[n,k]" a matrix, "[n,t]" a
+    # vector or a matrix by the fit's y, "[n,t,f]" X's rank 3; GEN writes `mK.shape_form = <form>` from the output's
+    # shape; UNSET for a table written before it: core/member_present.mojo answers a matrix unless one column)
+    var out_roles: List[Int]
+    var shape_form: Int
+    # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
+    # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
+    # of it pays one length test.
+    # "python_flags": a flag keyword that selects another method (GaussianProcessRegressor.predict's return_std):
+    # `flag_names[k]`, `flag_methods[k]` its method's index in e.methods (-1: this library has none), `flag_exclusive`
+    # the refusal of two flags set ("" none)
+    var flag_names: List[String]
+    var flag_methods: List[Int]
+    var flag_exclusive: String
+    # "python_input_alias" {alias: target}: a second keyword of an input (PLS's Y for y)
+    var alias_names: List[String]
+    var alias_targets: List[String]
+    # "python_block_keywords" [{name, flag, count}]: keyword arrays of the block; the param named by `block_flags[k]`
+    # is set to whether item k was given, the one by `block_counts[k]` to its count ("" none)
+    var block_items: List[String]
+    var block_flags: List[String]
+    var block_counts: List[String]
+    # lane wiring-core (parity-main G01 W1, "fit_keywords_of"): the index (in the ESTIMATOR's params) of the nested
+    # estimator param whose own fit keywords this fit method also takes (RFE.fit(**fit_params)): a keyword the method
+    # does not declare is read and packed by that estimator's fit view (its words refuse an unknown one), and its
+    # option words follow the method's own `options` words as [count, words...] (core/member_host_door.mojo
+    # `_forwarded_fit_words`); -1 none (one compare per fit given keywords)
+    var fit_keywords_of: Int
+    # lane wiring-core (no adapter shifts an index): bit k set: output k holds 0-based positions (bit 0 the method's one
+    # output), to which the C library adds the state's index base where it writes them; 0 none
+    var out_positions: Int
+
+    def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
+                 role: Int):
+        self.name = name^
+        self.op = op
+        self.fit_output = fit_output
+        self.inputs = inputs
+        self.output = output
+        self.output_dtype = output_dtype
+        self.role = role
+        self.params = List[SchemaParam]()
+        self.options = 0
+        self.query = -1
+        self.score = SCHEMA_SCORE_MEMBER
+        self.c_pending = String("")
+        self.available_when = -1
+        self.available_text = String("")
+        self.available_kept = False
+        self.rename_block = -1
+        self.out_names = List[String]()
+        self.out_dtypes = List[Int]()
+        self.out_ranks = List[Int]()
+        self.out_blocks = List[Int]()
+        self.size_rule = SCHEMA_SIZE_UNKNOWN
+        self.size_op = -1
+        self.missing_y = String("")
+        self.defined_in = String("")
+        self.second_in_weights = False
+        self.names_attribute = -1
+        self.names_axis = 0
+        self.names_prefix = String("")
+        self.sparse_rule = SCHEMA_SPARSE_UNSET
+        self.sparse_form = SCHEMA_SPARSE_FORM_DESCRIPTOR
+        self.sparse_hook = SCHEMA_SPARSE_HOOK_NONE
+        self.sparse_sorted = False
+        self.sparse_output = SCHEMA_SPARSE_OUTPUT_DENSE
+        self.names_kind = 1
+        self.names_block = -1
+        self.names_word = -1
+        self.names_unfitted = False
+        self.names_ignores_input = False
+        self.admit = False
+        self.arrays = List[SchemaArray]()
+        self.arrays_named = False
+        self.arrays_unknown_text = String("")
+        self.out_kinds = List[Int]()
+        self.out_state_index = List[Int]()
+        self.out_holds = List[Int]()
+        self.out_hold_params = List[String]()
+        self.out_when = List[Int]()
+        self.out_absent_when_empty = 0
+        self.out_state_family = List[Int]()
+        self.settings_param = -1
+        self.out_roles = List[Int]()
+        self.shape_form = SCHEMA_SHAPE_FORM_UNSET
+        self.flag_names = List[String]()
+        self.flag_methods = List[Int]()
+        self.flag_exclusive = String("")
+        self.alias_names = List[String]()
+        self.alias_targets = List[String]()
+        self.block_items = List[String]()
+        self.block_flags = List[String]()
+        self.block_counts = List[String]()
+        self.fit_keywords_of = -1
+        self.out_positions = 0
+
+    def out_role(self, k: Int) -> Int:
+        """Output k's SCHEMA_ROLE_* (lane core-labels-out): `out_roles[k]` when GEN wrote them, else the method's
+        `role` for output 0 and SCHEMA_ROLE_VALUES for any other. One compare per output."""
+        if k < len(self.out_roles):
+            return self.out_roles[k]
+        return self.role if k == 0 else SCHEMA_ROLE_VALUES
+
+    def out_kind(self, k: Int) -> Int:
+        """Output k's C55 kind (SCHEMA_OUT_DST when the generator wrote none: today's meaning)."""
+        return self.out_kinds[k] if k < len(self.out_kinds) else SCHEMA_OUT_DST
+
+    def has_state_output(self) -> Bool:
+        """Whether an output of this method is a new state (one compare per output, small)."""
+        for k in range(len(self.out_kinds)):  # small-loop(the outputs of one method)
+            if self.out_kinds[k] == SCHEMA_OUT_STATE:
+                return True
+        return False
+
+
+struct SchemaArray(Copyable, Movable):
+    """One array of a method's ARRAY BLOCK (grammar C54; lane wire-core, docs/plans/WIRE_WAVE1_CONTRACT.md A4): its
+    Python parameter name, role (SCHEMA_ARRAY_INPUT / _OUTPUT / _INOUT), the dtypes it takes (a mask of 1 << MEMBER
+    dtype code, SCHEMA_ARRAY_SPARSE_BIT for a sparse descriptor), its ranks, and whether it may be absent or is the
+    `*args` list. `same_count_as` / `shape_of` index another array (-1 none; `shape_of` -2: the call's X input, a
+    "rows_of:X" of a method whose X is an input, genfix 2026-12-07); `shape_rule` 0 none, 1 rows_of, 2 like."""
+    var name: String
+    var role: Int
+    var dtypes: Int
+    var rank_lo: Int
+    var rank_hi: Int
+    var optional: Bool
+    var variadic: Bool
+    var same_count_as: Int
+    var shape_rule: Int
+    var shape_of: Int
+    # lane wire-core2 (contract B7's fill): the schema's symbolic extents ("shape": ["2*d_inner", "d_model"]), one text
+    # per dimension, read ONLY by the core verify's fill (core/core_verify.mojo `_fill_shape`); empty: none stated.
+    # GEN writes `mK.arrays[j].shape.append(String(<extent>))` per extent
+    var shape: List[String]
+    # lane leftovers-a (rt-classical Q; JSON "rank_text"): the reference's own words for a wrong rank (BatchFeed's
+    # "ValueError: BatchFeed requires int32[steps,logical_shards,batch,length+1]"); empty: the core's generic words.
+    # GEN writes `mK.arrays[j].rank_text = String(<text>)`
+    var rank_text: String
+
+    def __init__(out self, var name: String, role: Int, dtypes: Int, rank_lo: Int, rank_hi: Int, optional: Bool,
+                 variadic: Bool):
+        self.name = name^
+        self.role = role
+        self.dtypes = dtypes
+        self.rank_lo = rank_lo
+        self.rank_hi = rank_hi
+        self.optional = optional
+        self.variadic = variadic
+        self.same_count_as = -1
+        self.shape_rule = 0
+        self.shape_of = -1
+        self.shape = List[String]()
+        self.rank_text = String("")
+
+    def f32_only(self) -> Bool:
+        """The array is declared float32 only (bit 0): another numeric dtype or a column-major layout is cast once by
+        the core before the member reads it."""
+        return self.dtypes == 1
+
+
+struct SchemaAttribute(Copyable, Movable):
+    """One fitted attribute: where it is stored (SCHEMA_ATTR_*: the export `block` and its row / element `index`,
+    or the fitted-shape entry `index`), its rank (0 scalar, 1 vector, 2 matrix) and dtype (MEMBER_*)."""
+    var name: String
+    var source: Int
+    var block: Int
+    var index: Int
+    var rank: Int
+    var dtype: Int
+    var as_dtype: Int          # C26: -1, MEMBER_I64 or SCHEMA_AS_BOOL (-2): a float64 word given as an int / a bool;
+                               # MEMBER_I32: a float32 block's int32 words, relabelled (lane AUDIT-RSCE)
+    var negate: Bool           # C26
+    var arg0: Int              # C26: the column / offset / part i / SCALARS k / block_dim (0 rows, 1 cols)
+    var arg1: Int              # C26: the step / part count n
+    var text: String           # C26: constant_text, the c_pending text, or refuse_unless_zero's text
+    var constant: Float64      # C26
+    var zero_at: Int           # C26: refuse_unless_zero's element (-1 none)
+    # ---- lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.6): SCHEMA_ATTR_LIST's item count and blocks, SCHEMA_ATTR_TEXT_
+    # CODES' texts (see the two constants)
+    var list_count: Int        # > 0 a fixed item count; 0: the float64 word SCALARS[list_count_at]
+    var list_count_at: Int
+    var list_step: Int         # item i is block `block + i * list_step`
+    var list_dtypes: List[Int] # item i's dtype (empty: `dtype` for every item)
+    var texts: List[String]    # SCHEMA_ATTR_TEXT_CODES: the text of code k
+    # lane AUDIT-RSCE ("when_word"): the attribute exists only when the state's NEW word `when_at` is one of `when_in`
+    # (-1: always); else the reader refuses it in Python's AttributeError words
+    var when_at: Int
+    var when_in: List[Int]
+    # decision (f) (audit-p3-m-mix S1, "shape_by_word"): the attribute's rank follows the state's NEW word `rank_at`
+    # (-1: the static `rank`): `rank_by[words[rank_at]]` when that word is a valid index (GaussianMixture
+    # covariances_ by covariance_type); core/member_schema_run.mojo `schema_attribute_rank` / `schema_attribute_shape`
+    var rank_at: Int
+    var rank_by: List[Int]
+    # ---- pass 3 second wiring (lane W2-CORE; GEN's keys, wiring-contracts.md W2-GEN B)
+    # the block's OWN dtype (F64 / I64, or U8 = TEXT values NUL-ended), not the schema's (audit-p3-n-mixbayes R1-G:
+    # mixed models' groups_ in the labels' dtype)
+    var dtype_from_block: Bool
+    # list_dtypes repeat: item i's dtype is list_dtypes[i % len] (a dict's name, value items; audit-p3-n-prophet X5)
+    var list_cycle: Bool
+    # a SCHEMA_ATTR_STATE attribute whose new states are of ANOTHER family (-1: the state's own): its item's block
+    # holds the new state's kind and NEW words, then `state_fitted` fitted blocks imported into it (audit-p3-n-surv
+    # SN-STATE: CoxPHFitter's fitters_ of a survival model)
+    var state_family: Int
+    var state_fitted: Int
+    # lane LM1 G5 (contract B5.3, lane wire-core): a U8 attribute that is a list of byte strings, split by the I64 lengths
+    # export block `ragged_block` (-1 none)
+    var ragged_block: Int
+    # (lane lack-a3, W14) a SCHEMA_ATTR_STATE attribute whose fitted blocks are NOT consecutive: the import block name
+    # of fitted block i (empty: SCALARS, then FAMILY + i - 1, as before). GaussianProcessClassifier.estimators_ (one
+    # binary classifier per pair: its pi_ / W_sr_ sit at FAMILY+9 / +10 of the binary GP member, past its other blocks)
+    var state_blocks: List[Int]
+    # (lane lack-a3) the NONE form of an integer attribute (Python's int-or-None): a SCHEMA_ATTR_BLOCK_AT word below
+    # zero is Python's None (rows 0, cols 0, as SCHEMA_ATTR_NONE); GradientBoosting best_iteration_ of a loaded model
+    # whose file saved None as -1 (bindings/host_archive_native_door.mojo:2301 `None if best < 0`)
+    var none_negative: Bool
+    # lane core-labels-out (NOT_IN_CORE row 9; the schema's "none_sentinel", lack-b2 W9: OneHotEncoder.drop_idx_): an
+    # integer vector whose `none_sentinel` entries are Python's None and whose EMPTY value is None. The core answers it
+    # in that form (core/member_present.mojo: an empty one as MOJOLEARN_DTYPE_NONE, one holding the sentinel as an
+    # OPTIONAL list whose sentinel items read as MOJOLEARN_DTYPE_NONE); GEN writes `aK.has_none_sentinel = True` and
+    # `aK.none_sentinel = <int>`
+    var has_none_sentinel: Bool
+    var none_sentinel: Int
+    # ---- lane parity-wiring (wave 3; parity-main G04 / G09 / G10 / G11 / G12 / G15 W rows): THE PRESENTED FORM the core
+    # answers (core/member_present.mojo), SCHEMA_PRESENT_* bits: a one-element read a scalar; the target axis dropped
+    # when the fit's y was a vector; an unmet when_word read as None (not AttributeError); an empty read as None
+    var present_bits: Int
+    # a rank-3 attribute's extents (SCHEMA_RANK3_*; -1 / 0: the state's n_features_in_ splits the columns): the NEW word
+    # `rank3_at` whose value is the LEADING extent (ElasticNetCV mse_path_ over an l1_ratio list), or attribute
+    # `rank3_at` whose scalar v makes the MIDDLE extent 2**v (IVFPQIndex codebooks_ by pq_bits_)
+    var rank3_at: Int
+    var rank3_kind: Int
+    # (round 2, parity-main G11 W2) a SECOND when_word condition OR-ed with the first (-1 none): StandardScaler mean_
+    # exists unless both with_mean and with_std are False
+    var when2_at: Int
+    var when2_in: List[Int]
+    # lane parity-large-c (G18, the rank-4 CNN attributes): the export block whose float64 words are this attribute's
+    # FULL shape for this state (-1: the static rank's answer). Conv2d weight_ (out, in / groups, kh, kw), a pool's
+    # indices_ in the last forward's shape: core/member_schema_run.mojo `schema_attribute_shape` answers [rank, e0 ..]
+    # with up to eight extents (the C entry copies the ones its ABI holds). GEN: "shape_block" (WIRING)
+    var shape_block: Int
+    # lane wiring-core (no adapter shifts an index): the read holds 0-based positions; the C library adds the state's
+    # index base (MemberStateEntry.index_base) where it writes the caller's dst
+    var positions: Bool
+    # lane leftovers-b (parity-main G07 W2, moved from the Python adapter's `_SpellingOf` into the core): a text-codes
+    # attribute that answers the named parameter AS GIVEN when the two are one word up to case (RadiusNeighbors*
+    # effective_metric_ 'L2' for metric='L2', origin/main bindings/radius_estimators_door.mojo `_effective_metric`);
+    # "" none. GEN: "spelling_of"
+    var spelling_of: String
+
+    def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
+        self.name = name^
+        self.source = source
+        self.block = block
+        self.index = index
+        self.rank = rank
+        self.dtype = dtype
+        self.as_dtype = -1
+        self.negate = False
+        self.arg0 = 0
+        self.arg1 = 0
+        self.text = String("")
+        self.constant = 0.0
+        self.zero_at = -1
+        self.list_count = 0
+        self.list_count_at = 0
+        self.list_step = 1
+        self.list_dtypes = List[Int]()
+        self.texts = List[String]()
+        self.when_at = -1
+        self.when_in = List[Int]()
+        self.rank_at = -1
+        self.rank_by = List[Int]()
+        self.dtype_from_block = False
+        self.list_cycle = False
+        self.state_family = -1
+        self.state_fitted = 0
+        self.ragged_block = -1
+        self.state_blocks = List[Int]()
+        self.none_negative = False
+        self.has_none_sentinel = False
+        self.none_sentinel = -1
+        self.present_bits = 0
+        self.rank3_at = -1
+        self.rank3_kind = 0
+        self.when2_at = -1
+        self.when2_in = List[Int]()
+        self.shape_block = -1
+        self.positions = False
+        self.spelling_of = String("")
+
+
+#: SchemaAttribute.present_bits (lane parity-wiring; tools/ops/gen_member_schema.py ATTRIBUTE_KEYS of the same names)
+comptime SCHEMA_PRESENT_SCALAR_WHEN_ONE = 1   # "scalar_when_one": a read of one element is a scalar
+comptime SCHEMA_PRESENT_RANK_BY_Y = 2         # "rank_by_y": [t,...] loses its t axis when the fit's y was a vector
+comptime SCHEMA_PRESENT_NONE_UNLESS_WORD = 4  # "none_unless_word": an unmet when_word reads as None
+comptime SCHEMA_PRESENT_NONE_WHEN_EMPTY = 8   # "none_when_empty": an empty read is None
+#: SchemaAttribute.rank3_kind
+comptime SCHEMA_RANK3_FEATURES = 0            # cols / n_features_in_ (as before)
+comptime SCHEMA_RANK3_LEAD_WORD = 1           # (words[rank3_at], rows / it, cols)
+comptime SCHEMA_RANK3_MIDDLE_POW2 = 2         # (rows / 2**v, 2**v, cols), v attribute rank3_at's scalar
+
+
+# TOMBSTONE (lane W1C-CORE, M-DIGEST's owed deletion): spec C45's schema digest (SCHEMA_DIGEST_*, SchemaDigestItem,
+# SchemaDigestMember, SchemaDigestGuard, SchemaEstimator.digest*) is gone: the digest is the core's one rule
+# (core/member_digest.mojo, Andrew's decision of 2026-12-06 in lane M-DIGEST), and the generator no longer writes
+# them (lane W1C-GEN). Code recoverable at ab450870a9.
+
+
+struct SchemaEstimator(Movable):
+    """One public estimator: its member family and kind, the NEW word count, the words no parameter writes
+    (`fixed_*`), the forest slot block (`slot_head` / `slot_count` / `count_word`; slot_count 0: none), its
+    parameters in the order the Python door checks them, its methods and its fitted attributes. `function` is the
+    callable a refusal of an unknown keyword names (`__init__`; a method's keyword view: its name)."""
+    var name: String
+    var function: String
+    var family: Int
+    var kind: Int
+    var words: Int
+    var fixed_index: List[Int]
+    var fixed_value: List[Float64]
+    var slot_head: Int
+    var slot_count: Int
+    var count_word: Int
+    var fixed_slot_index: List[Int]
+    var fixed_slot_value: List[Int]
+    var params: List[SchemaParam]
+    var methods: List[SchemaMethod]
+    var attributes: List[SchemaAttribute]
+    # THE RUN'S MODE WORD (lane CAPI-DEVICES, ABI 7; JSON "mode_word"): the NEW word the member reads the numeric
+    # mode of its run from (-1: none), and its value in each mode. The staged path (C, Mojo API) writes it from the
+    # library's mode (core/member_schema.mojo `schema_words_staged`), as the Python door writes it from the mode it
+    # admitted (StandardScaler / MinMaxScaler word 5, the forests' fit tier word 8).
+    var mode_word: Int
+    var mode_identical: Float64
+    var mode_fast: Float64
+    # THE COLUMNS AND MODES ITS FAMILY HAS KERNELS FOR (ABI 7; JSON "devices" / "modes": the manifest's data): bits
+    # 1 << DEVICE_* and 1 << mode (1 identical, 0 fast).
+    var devices: Int
+    var modes: Int
+    # leftovers3 (audit-wire): some param is "keep": false (SchemaParam.keep_value False), the generator's precomputed
+    # answer; True (the scan runs) until the generator writes False for an estimator with none
+    var drops_values: Bool
+    # lane wire5-core (CARE for lane core-params, interface version 14; WIRE_MOVE_CONTRACT.md A4): some param of the
+    # estimator OR OF ONE OF ITS METHODS takes a STRUCTURED value the core rewrites before the reader
+    # (SchemaParam.json_text, .dict_lift, or a param_grid reading: a TREE grid). The generator's precomputed answer, as
+    # drops_values: True (the passes run) until the generator writes `eN.tree_params = False` for an estimator with none,
+    # so a plain construction or set_params pays one Bool test and no pass over its params (a function's params: set
+    # once per plan by core/function_call.mojo `function_plan_make`, no generator line)
+    var tree_params: Bool
+    # lane wiring-rows (parity-main G14 W10; JSON "unknown_kept": true): a keyword the estimator has no param of is KEPT
+    # in the state's named values, not refused at construction (make_scorer(**kwargs): origin/main kept them and the
+    # search refused an unread one, core/msel_scorer_spec.mojo); packs nothing
+    var unknown_kept: Bool
+    # docs/plans/SCHEMA_READER_SPEC.md section 2.2 (lane SCHEMA-READER)
+    var role: Int              # C23: SCHEMA_ESTIMATOR_*
+    var conds: List[SchemaCond]  # C10: every cond node of the estimator (children before parents)
+    var finish: Int            # C18: the table's schema_finish code (0 none)
+    var fit_flags: Int         # C19: OR-ed into every fit's call.flags
+    var routed: Bool           # C31: its family has a route row in this library
+    var c_pending: String      # C27: the C path refuses the estimator in these words ("" served)
+    var route_words: List[Int] # C20: words the route row writes (pass 2)
+    var fixture: Int           # C29: 0 shared, 1 counts
+    var fit_options: Int       # C21: the option words the constructor's fit_option params fill
+    var call_options: Int      # C22: the option words the call-stage params fill
+    var derived_index: List[Int]  # C33: word derived_index[k] = 1 when cond derived_cond[k] holds, else 0
+    var derived_cond: List[Int]
+    # ---- after the spec (lane AUDIT-READER; spec C41-C43)
+    var y_by_param: Int        # C41 (C32's y_by_param): -1, or the param whose final spelling chooses y's form:
+    var y_labels_spellings: List[String]  # these spellings take y as labels (the rest as float32 targets)
+    var classes_option: Int    # C42 (C33's data_words): -1, or the fit option word the staged fit writes the class
+                               # count of a labelled fit into (HighlyVariableGenes' batch count)
+    var unlabeled: Bool        # C43: a label -1 is "unlabeled" (LabelPropagation / LabelSpreading): pass 2
+    # lane labels-2d (JSON "y_outputs": true): a classifier whose fit y may be rows x outputs labels (scikit-learn's
+    # k-NN classifiers); the core encodes each output's column (core/member_labels.mojo `member_labels_encode_columns`)
+    var y_outputs: Bool
+    # lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.5): the estimator's member reads the C path's aux lending (JSON
+    # "aux_lent": true, set by the member's lane with its reading): its array parameters packed {"aux": k} are copied
+    # into the state once and lent at every fit (core/member_host_door.mojo `_aux_lend`); False: such a value is
+    # refused at construction, as before
+    var aux_lent: Bool
+    # M-MANI SN3 (JSON "aux_slot": "eval_x"): the aux words are lent in `call.eval_x` though the estimator is
+    # unsupervised (UMAP's init array: its member reads y as the categorical target); False: by the role (`_aux_lend`)
+    var aux_eval_x: Bool
+    # a FUNCTION's params (lane W2-CORE, audit-p3-f1b ONE LIST row 6 / F1 S4 / F2a's extension): words 0 .. int_words - 1
+    # are the request's INT slots, so a union form's word written there holds the Int64 BITS of its value (an INT
+    # value's exact integer, a spelling's code, a constant), as every {"int": k} pack does; 0 (every estimator): every
+    # form word is a plain float64, as before. core/function_call.mojo `function_plan_make` sets it to the layout's
+    # ints once per plan (lane AUDIT-W2-CORE: no generator line; a table that emits it gets the same value)
+    var int_words: Int
+    # ---- lane wire-core (2026-12-07, interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A4)
+    var constructs: Int        # C56: the index of the estimator a named constructor makes (-1 none)
+    var admit: String          # C59: the admit function's text (documentation; the core dispatches by family)
+    # ---- lane core-state (2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md row 28): the manifest's "construct_input"
+    # (WaveletPacket(data, ...), BatchFeed(batches)): the index of the FIT method the construction runs on its data
+    # (-1: a construction that does not fit). The generator writes `eN.construct_fit = <method index>`
+    # (tools/ops/gen_member_schema.py, WIRING W-CS3); core/member_construct_steps.mojo reads it
+    var construct_fit: Int
+    # ---- lane old-python-core r2 F7 (JSON "check_fit"; the old package's `_mojolearn_check_fit`,
+    # bindings/mojolearn/_check_both.py:862-882): a class whose check answer IS its fit (IPWEstimator,
+    # NearestNeighborMatch). check_fit_method: the index of the method that fits it (-1: none, every other class: check
+    # answers predict / transform / forward); check_fit_arguments: that method's positional names, the order of check's
+    # fit tuple (X and y are its inputs, any other a number_list keyword); check_fit_fields: the compared attributes'
+    # indexes. Read once per check by core/check_entry.mojo `_check_fitted`
+    var check_fit_method: Int
+    var check_fit_arguments: List[String]
+    var check_fit_fields: List[Int]
+
+    def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
+        self.name = name^
+        self.function = String("__init__")
+        self.family = family
+        self.kind = kind
+        self.words = words
+        self.fixed_index = List[Int]()
+        self.fixed_value = List[Float64]()
+        self.slot_head = 0
+        self.slot_count = 0
+        self.count_word = 0
+        self.fixed_slot_index = List[Int]()
+        self.fixed_slot_value = List[Int]()
+        self.params = List[SchemaParam]()
+        self.methods = List[SchemaMethod]()
+        self.attributes = List[SchemaAttribute]()
+        self.mode_word = -1
+        self.mode_identical = 0.0
+        self.mode_fast = 0.0
+        self.devices = 0
+        self.drops_values = True
+        self.tree_params = True
+        self.unknown_kept = False
+        self.modes = 0
+        self.role = SCHEMA_ESTIMATOR_TRANSFORMER
+        self.conds = List[SchemaCond]()
+        self.finish = 0
+        self.fit_flags = 0
+        self.routed = True
+        self.c_pending = String("")
+        self.route_words = List[Int]()
+        self.fixture = 0
+        self.fit_options = 0
+        self.call_options = 0
+        self.derived_index = List[Int]()
+        self.derived_cond = List[Int]()
+        self.y_by_param = -1
+        self.y_labels_spellings = List[String]()
+        self.classes_option = -1
+        self.unlabeled = False
+        self.y_outputs = False
+        self.aux_lent = False
+        self.aux_eval_x = False
+        self.int_words = 0
+        self.constructs = -1
+        self.admit = String("")
+        self.construct_fit = -1
+        self.check_fit_method = -1
+        self.check_fit_arguments = List[String]()
+        self.check_fit_fields = List[Int]()

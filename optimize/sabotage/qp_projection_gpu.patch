@@ -1,0 +1,22 @@
+diff --git a/optimize/qp_body.mojo b/optimize/qp_body.mojo
+index 553e5644b1..e4c2a8c6fb 100644
+--- a/optimize/qp_body.mojo
++++ b/optimize/qp_body.mojo
+@@ -34,6 +34,7 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
+      +-1e30 (OSQP_INFTY), never scaled.
+ Every product is `_nd_mul` (never fused), every sum an ascending fold from +0.0 (linalg_body.mojo "THE FOLDS").
+ """
++from std.sys.compile import is_defined
+ from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan
+ from optimize.linalg_body import (
+     PF, PI, opt_abs, opt_is_nan, opt_sqrt, opt_max, opt_min, opt_clamp, opt_norm_inf, opt_dot, opt_cholesky,
+@@ -508,6 +509,9 @@ def opt_qp_problem(b: Int, P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, in
+         for i in range(m):  # small-loop(over the rows): the projection (Q6) and the dual step
+             var zr = _nd_add(_nd_mul(alpha, zt[i]), _nd_mul(om, z[i]))
+             var zn = opt_clamp(_nd_add(zr, _nd_div(y[i], rv[i])), ls[i], us[i])
++            # SABOTAGE optimize-qp-projection-gpu (lane nf-lpqp): the projected z scaled by 0.999, GPU bindings only
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():
++                zn = _nd_mul(zn, Float32(0.999))
+             var d = _nd_mul(rv[i], _nd_sub(zr, zn))
+             dy[i] = d
+             y[i] = _nd_add(y[i], d)

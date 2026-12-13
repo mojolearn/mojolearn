@@ -47,32 +47,8 @@ from tsa.impl.timeSeries.arima_helpers import prepare_data, prepare_data_host
 comptime MIN_SIGMA2 = Float32(1e-6)
 
 
-@always_inline
-def param_to_poly(is_ar: Bool, param0: Float32, idx: Int, lags: Int) -> Float32:
-    """`_param_to_poly<isAr>(param, lags, idx)` with `param[idx - 1]` already
-    loaded as `param0` (the caller loads it; a pointer read is not arithmetic):
-    `0` past the lags, `1` at index 0, else `-param` (AR) or `param` (MA)."""
-    if idx > lags:
-        return Float32(0.0)
-    elif idx != 0:
-        return -param0 if is_ar else param0
-    return Float32(1.0)
-
-
-@always_inline
-def reduced_polynomial(is_ar: Bool, coef0: Float32, coef1: Float32) -> Float32:
-    """`reduced_polynomial<isAr>`'s last line: `isAr ? -coef0 * coef1 : coef0
-    * coef1`, one rounding."""
-    var prod = ftz(coef0 * coef1)
-    return -prod if is_ar else prod
-
-
-@always_inline
-def reduced_poly_indices(idx: Int, s: Int) -> Tuple[Int, Int]:
-    """`idx1 = s ? idx / s : 0; idx0 = idx - s * idx1` (`:187-188`)."""
-    var idx1 = idx // s if s != 0 else 0
-    var idx0 = idx - s * idx1
-    return (idx0, idx1)
+# `param_to_poly`, `reduced_polynomial` and `reduced_poly_indices` moved to arima/impl/kalman_init_body.mojo (lane
+# one-body, 2026-12-02), the no-GPU module the device init kernels and the host column share.
 
 
 def undiff_kernel[

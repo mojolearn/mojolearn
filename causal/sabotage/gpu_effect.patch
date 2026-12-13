@@ -1,0 +1,13 @@
+diff --git a/causal/device_dr.mojo b/causal/device_dr.mojo
+index 0248a99228..e22224a52f 100644
+--- a/causal/device_dr.mojo
++++ b/causal/device_dr.mojo
+@@ -279,7 +279,7 @@ def k_effect(kind: Int32, scores: WPF, n: Int32, s_word: WP64, dst: WP64):
+     if kd == EF_S:
+         dst[i] = s_word[0]
+     elif kd == EF_T:
+-        dst[i] = dsub(dfrom_f32(scores[i]), dfrom_f32(scores[nn + i]))
++        dst[i] = dsub(dfrom_f32(scores[nn + i]), dfrom_f32(scores[i]))  # SABOTAGE causal-gpu-effect (cov-nf-c-gpu-causal): the device T effect mu0 - mu1
+     elif kd == EF_X:
+         dst[i] = x_blend_word(proba_word(scores[2 * nn + i]), dfrom_f32(scores[i]), dfrom_f32(scores[nn + i]))
+     else:

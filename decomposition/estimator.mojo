@@ -31,6 +31,7 @@ separate the Gram from the eigensolver and it needs one line inside
 decomposition lane's file; left for that lane.
 """
 
+from core.classical_fast_nvamd import CF_TSVD_ONE_UPLOAD
 from max.gpu.host import DeviceContext
 
 from max.gpu import block_dim, block_idx, thread_idx
@@ -38,8 +39,8 @@ from max.gpu.host import DeviceBuffer
 
 from checks.numerics import ftz, identical_mul, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.sys.compile import is_defined
-from decomposition.tsvd_finish import TSVD_FIN_TPB, tsvd_slot_sum, tsvd_ratio
-from x_linear.ff import FF, ff_add, ff_f32
+from x_decomp.tsvd_finish import TSVD_FIN_TPB, tsvd_slot_sum, tsvd_ratio
+from x_decomp.ff import FF, ff_add, ff_f32
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -53,9 +54,11 @@ from core.identity_trace import IdentityTrace
 from core.device_scan import device_first_negative, device_first_nonfinite
 from core.xtdz_coalesced import column_mean_launch
 from core.admitted_finite_status import enqueue_finite_word
-from core.gemm import gemm_nt
-from decomposition.gram_matrix_units_route import decomp_gram_units_into, decomp_project_units_into
-from decomposition.impl.linalg.detail.pca import (
+from gemm.gemm import gemm_nt
+# TOMBSTONE: MOJOLEARN_DECOMP_FAST_MATRIX_UNITS (NOISE, A/B abf2 NVIDIA L40S: pca, tsvd, svd 8 cells 0.93-1.00, median 1.00)
+# deleted 2026-11-20 by lane/fx-verdicts6; code recoverable at 06d1e8ff34.
+# Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_MATRIX_UNITS.patch
+from x_decomp.pca import (
     PCA_FAST_GRAM_MMA,
     PCA_LEAN_SCRATCH,
     compute_covariance,
@@ -65,14 +68,14 @@ from decomposition.impl.linalg.detail.pca import (
     pca_validate,
     whiten_components,
 )
-from core.gemm import gemm_tn
-from decomposition.impl.linalg.detail.svd_full import (
+from gemm.gemm import gemm_tn
+from x_decomp.svd_full import (
     pca_fit_full,
     pca_full_scratch_cells,
 )
 from core.device_pool import pool_give, pool_take
 from core.xtdz_coalesced import column_mean_launch
-from core.gram_splitk import gram_splitk_applies
+from gemm.gram_splitk import gram_splitk_applies
 from std.sys.compile import is_defined
 
 #: FAST Apple default proposal, measured source 34b4f6c72 (2026-10-04).
@@ -87,7 +90,7 @@ from std.sys.compile import is_defined
 # TOMBSTONE: MOJOLEARN_PCA_FAST_POOL_OFF (old path of the FAST+Apple default, no A/B row) deleted 2026-11-15 by lane/expdel2-05-base; code recoverable at b261ccae4f.
 # Restore: git apply experiments/removed/MOJOLEARN_PCA_FAST_POOL_OFF.patch; record in docs/TOMBSTONES.md.
 comptime PCA_FAST_POOL = PCA_FAST_GRAM_MMA
-comptime _PCA_POOL = "MojolearnEstimatorsPcaFastXV2"
+comptime _PCA_POOL = "MojolearnEstimatorsPcaFastXV3"
 #: lane/apple-fast-s-linalg (2026-10-04), FAST + Apple only; both the
 #: default since verdicts batch 6 (2026-10-05). TruncatedSVD.fit's `tsvd_explained_host` (every fit, both component
 #: routes) reads the whole X again. Board: tsvd istella 864 ms (TSVD_QFIX),
@@ -463,10 +466,7 @@ def tsvd_fit_device(
     # The two halves of `tsvd_fit` by name, the Gram recorded between them
     # (row 38; see the PCA surface above for why).
     pca_validate(n_rows, n_features, n_components)
-    # fast route (-D MOJOLEARN_DECOMP_FAST_MATRIX_UNITS, default OFF, fast-rows builds only;
-    # decomposition/gram_matrix_units_route.mojo): False without the define, compiled out.
-    if not decomp_gram_units_into(ctx, gram, x, n_features, n_rows):
-        gemm_tn(ctx, gram, x, xa, xa2, n_features, n_features, n_rows)
+    gemm_tn(ctx, gram, x, xa, xa2, n_features, n_features, n_rows)
     ctx.synchronize()
     if trace.enabled:
         trace.record_device(ctx, "tsvd.gram", gram, n_features * n_features)
@@ -694,10 +694,7 @@ def _tsvd_explained_tail(
     var var_x = ctx.enqueue_create_buffer[DType.float32](n_features)
     ctx.enqueue_copy(dst_buf=components, src_ptr=components_ptr)
     ctx.synchronize()
-    # fast route (-D MOJOLEARN_DECOMP_FAST_MATRIX_UNITS, default OFF, fast-rows builds only;
-    # decomposition/gram_matrix_units_route.mojo): False without the define, compiled out.
-    if not decomp_project_units_into(ctx, xt, x, components, n_rows, n_components, n_features):
-        gemm_nt(ctx, xt, x, components, n_rows, n_components, n_features)
+    gemm_nt(ctx, xt, x, components, n_rows, n_components, n_features)
     _column_variance(ctx, xt, mu_t, var_t, n_rows, n_components)
     _column_variance(ctx, x, mu_x, var_x, n_rows, n_features)
     # the tail on the device (decomposition/tsvd_finish.mojo, the host
@@ -708,6 +705,8 @@ def _tsvd_explained_tail(
         _mp(var_t), Int32(n_components), _mp(var_x), Int32(n_features), _mp(d_exp), _mp(d_rat),
         grid_dim=1, block_dim=TSVD_FIN_TPB,
     )
+    _ = var_t^  # keep-alive: an address helper's argument (LASTUSE helpers)
+    _ = var_x^  # keep-alive: an address helper's argument (LASTUSE helpers)
     if n_components > 0:
         ctx.enqueue_copy(dst_ptr=explained_ptr, src_buf=d_exp)
         ctx.enqueue_copy(dst_ptr=ratio_ptr, src_buf=d_rat)
@@ -731,7 +730,9 @@ def _tsvd_explained_tail(
 #: array). FAST, which keeps its pooled pair, runs the two calls in order.
 # TOMBSTONE: MOJOLEARN_IDN_TSVD_ONE_UPLOAD_OFF (old path of the CONFIRMED default) deleted 2026-11-15 by lane/expdel2-05-base; code recoverable at 34a0226192.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSVD_ONE_UPLOAD_OFF.patch; record in docs/TOMBSTONES.md.
-comptime TSVD_ONE_UPLOAD = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_TSVD_ONE_UPLOAD` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime TSVD_ONE_UPLOAD = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_TSVD_ONE_UPLOAD
 
 
 def tsvd_fit_explained_host(
@@ -815,10 +816,7 @@ def tsvd_transform_dev(
     var out = ctx.enqueue_create_buffer[DType.float32](n_rows * n_components)
     ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
     if not _pca_finite_flagged(ctx, x, n_rows * n_features, finite_word):
-        # fast route (-D MOJOLEARN_DECOMP_FAST_MATRIX_UNITS, default OFF, fast-rows builds only;
-        # decomposition/gram_matrix_units_route.mojo): False without the define, compiled out.
-        if not decomp_project_units_into(ctx, out, x, components, n_rows, n_components, n_features):
-            gemm_nt(ctx, out, x, components, n_rows, n_components, n_features)
+        gemm_nt(ctx, out, x, components, n_rows, n_components, n_features)
         ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
         ctx.synchronize()
     comptime if TSVD_FAST_POOL:
@@ -859,10 +857,29 @@ def inverse_transform_dev(
     per-call upload above, or a resident copy of the same words; lane
     ne1-a-decomp-resident): the same transpose, gemm_nt and mean shift."""
     var scores = ctx.enqueue_create_buffer[DType.float32](n_rows * n_components)
+    ctx.enqueue_copy(dst_buf=scores, src_ptr=scores_ptr)
+    inverse_transform_scores_dev(ctx, scores, components, mean_ptr, out_ptr, n_rows, n_features, n_components,
+                                 add_mean)
+    _ = scores^
+
+
+def inverse_transform_scores_dev(
+    ctx: DeviceContext,
+    mut scores: DeviceBuffer[DType.float32],
+    mut components: DeviceBuffer[DType.float32],
+    mean_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    out_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    n_rows: Int,
+    n_features: Int,
+    n_components: Int,
+    add_mean: Bool,
+) raises:
+    """`inverse_transform_dev`'s body over scores already on the device (its upload, or a model-selection fold
+    gathered there, decomposition/pca_fold.mojo `inverse_transform_fold`, lane vdf-scope-neural5): the same
+    transpose, gemm_nt and mean shift on the same words."""
     var components_t = ctx.enqueue_create_buffer[DType.float32](n_features * n_components)
     var mean = ctx.enqueue_create_buffer[DType.float32](n_features)
     var out = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
-    ctx.enqueue_copy(dst_buf=scores, src_ptr=scores_ptr)
     if add_mean:
         ctx.enqueue_copy(dst_buf=mean, src_ptr=mean_ptr)
     ctx.enqueue_function[transpose_kernel](
@@ -873,10 +890,7 @@ def inverse_transform_dev(
         block_dim=(TRANSPOSE_TILE, TRANSPOSE_TILE, 1),
     )
     ctx.synchronize()
-    # fast route (-D MOJOLEARN_DECOMP_FAST_MATRIX_UNITS, default OFF, fast-rows builds only;
-    # decomposition/gram_matrix_units_route.mojo): False without the define, compiled out.
-    if not decomp_project_units_into(ctx, out, scores, components_t, n_rows, n_features, n_components):
-        gemm_nt(ctx, out, scores, components_t, n_rows, n_features, n_components)
+    gemm_nt(ctx, out, scores, components_t, n_rows, n_features, n_components)
     if add_mean:
         ctx.enqueue_function[shift_columns_kernel](
             out.unsafe_ptr(), mean.unsafe_ptr(), Int32(n_rows), Int32(n_features),
@@ -956,6 +970,29 @@ def pca_whiten_transform_host(
     `pca.mojo` carries the three-way evidence.
     """
     var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
+    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    pca_whiten_transform_x(ctx, x, mean_ptr, components_ptr, singular_ptr, out_ptr,
+        n_rows, n_features, n_components, n_fit_rows, device_checks)
+    _ = x^
+
+
+def pca_whiten_transform_x(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    mean_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    components_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    singular_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    out_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    n_rows: Int,
+    n_features: Int,
+    n_components: Int,
+    n_fit_rows: Int,
+    device_checks: Bool = False,
+) raises:
+    """`pca_whiten_transform_host` over X already on the device (`x`, n_rows x n_features words, enqueued on
+    `ctx` before this call; lane vdf-scope-neural4: the host entry's upload, or a model-selection fold gathered
+    on the device, decomposition/pca_fold.mojo). The same buffers, checks and kernels in the same order, so the
+    same words."""
     var mu = ctx.enqueue_create_buffer[DType.float32](n_features)
     var components = ctx.enqueue_create_buffer[DType.float32](
         n_components * n_features
@@ -965,7 +1002,6 @@ def pca_whiten_transform_host(
     )
     var singular = ctx.enqueue_create_buffer[DType.float32](n_components)
     var out = ctx.enqueue_create_buffer[DType.float32](n_rows * n_components)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
     ctx.enqueue_copy(dst_buf=mu, src_ptr=mean_ptr)
     ctx.enqueue_copy(dst_buf=components, src_ptr=components_ptr)
     ctx.enqueue_copy(dst_buf=singular, src_ptr=singular_ptr)
@@ -1028,6 +1064,32 @@ def pca_whiten_inverse_transform_host(
     var scores = ctx.enqueue_create_buffer[DType.float32](
         n_rows * n_components
     )
+    ctx.enqueue_copy(dst_buf=scores, src_ptr=scores_ptr)
+    pca_whiten_inverse_transform_scores(
+        ctx, scores, components_ptr, singular_ptr, mean_ptr, out_ptr,
+        n_rows, n_features, n_components, n_fit_rows, device_checks,
+    )
+    _ = scores^
+
+
+def pca_whiten_inverse_transform_scores(
+    ctx: DeviceContext,
+    mut scores: DeviceBuffer[DType.float32],
+    components_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    singular_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    mean_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    out_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    n_rows: Int,
+    n_features: Int,
+    n_components: Int,
+    n_fit_rows: Int,
+    device_checks: Bool = False,
+) raises:
+    """`pca_whiten_inverse_transform_host` over scores already on the device (`scores`, n_rows x n_components
+    words, enqueued on `ctx` before this call; lane vdf-scope-neural6: the host entry's upload, or a
+    model-selection fold of scores gathered on the device, decomposition/pca_fold.mojo
+    `pca_whiten_inverse_transform_fold`). The same buffers, checks and kernels in the same order: the same
+    words."""
     var components = ctx.enqueue_create_buffer[DType.float32](
         n_components * n_features
     )
@@ -1040,7 +1102,6 @@ def pca_whiten_inverse_transform_host(
     var singular = ctx.enqueue_create_buffer[DType.float32](n_components)
     var mean = ctx.enqueue_create_buffer[DType.float32](n_features)
     var out = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
-    ctx.enqueue_copy(dst_buf=scores, src_ptr=scores_ptr)
     ctx.enqueue_copy(dst_buf=components, src_ptr=components_ptr)
     ctx.enqueue_copy(dst_buf=singular, src_ptr=singular_ptr)
     ctx.enqueue_copy(dst_buf=mean, src_ptr=mean_ptr)
@@ -1062,10 +1123,7 @@ def pca_whiten_inverse_transform_host(
         block_dim=(TRANSPOSE_TILE, TRANSPOSE_TILE, 1),
     )
     ctx.synchronize()
-    # fast route (-D MOJOLEARN_DECOMP_FAST_MATRIX_UNITS, default OFF, fast-rows builds only;
-    # decomposition/gram_matrix_units_route.mojo): False without the define, compiled out.
-    if not decomp_project_units_into(ctx, out, scores, components_t, n_rows, n_features, n_components):
-        gemm_nt(ctx, out, scores, components_t, n_rows, n_features, n_components)
+    gemm_nt(ctx, out, scores, components_t, n_rows, n_features, n_components)
     ctx.enqueue_function[shift_columns_kernel](
         out.unsafe_ptr(), mean.unsafe_ptr(), Int32(n_rows), Int32(n_features),
         Float32(1.0), grid_dim=((n_rows * n_features + 255) // 256, 1, 1),

@@ -1,0 +1,12 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -380,7 +380,7 @@
+         var ax = 2 * ((line * nseg + s) * keep + k)
+         var ay = 2 * ((units + line * nseg + s) * keep + k)
+         var xr = ftz(spec.unsafe_load(ax))
+-        var xi = ftz(-spec.unsafe_load(ax + 1))
++        var xi = ftz(spec.unsafe_load(ax + 1))  # SABOTAGE signal-csd (lane cov-nf-a): X is not conjugated, both columns
+         var yr = ftz(spec.unsafe_load(ay))
+         var yi = ftz(spec.unsafe_load(ay + 1))
+         acc_re = ftz(acc_re + ftz(sig_mul(xr, yr) - sig_mul(xi, yi)))

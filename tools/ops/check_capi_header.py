@@ -1,0 +1,500 @@
+#!/usr/bin/env python3
+"""THE C HEADER MIRRORS THE MOJO CONSTANTS (lane CAPI, 2026-12-05).
+
+Read-only, source text only (imports nothing of the package, runs no compiler). rc 0 clean, rc 1 with one
+line per problem, rc 2 when a file it reads is missing. Run from anywhere inside the worktree.
+
+capi/mojolearn_core.h restates, as `#define`s, numbers the core defines in Mojo. This check fails when one
+differs or is missing, so the header cannot drift:
+
+    MOJOLEARN_FAMILY_<N>   == MEMBER_FAMILY_<N>   core/member_families.mojo   (complete both ways)
+    MOJOLEARN_OP_<N>       == MEMBER_OP_<N>       core/member_abi.mojo        (complete both ways)
+    MOJOLEARN_DTYPE_<N>    == MEMBER_<N>          core/member_abi.mojo        (F32 F64 I32 I64 U8)
+    MOJOLEARN_BLOCK_<N>    == MEMBER_BLOCK_<N>    core/member_abi.mojo
+    MOJOLEARN_CAN_<N>      == MEMBER_CAN_<N>      core/member_abi.mojo
+    MOJOLEARN_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE == MEMBER_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE
+    MOJOLEARN_DEVICE_<N>   == DEVICE_<N>          core/device_route.mojo (MOJOLEARN_DEVICE_DEFAULT == DEVICE_INSTALL)
+    MOJOLEARN_VENDOR_<N>   == VENDOR_<N>          core/device_route.mojo (ABI 7)
+    MOJOLEARN_MODE_FAST / _IDENTICAL == NUMERIC_FAST / NUMERIC_IDENTICAL checks/numerics.mojo; MOJOLEARN_MODE_DEFAULT
+                           == MEMBER_ROUTE_MODE_DEFAULT core/member_route_rule.mojo (ABI 7)
+    MOJOLEARN_VALUE_<N>    == SCHEMA_VALUE_<N>    core/member_schema_types.mojo (ABI 8: every kind has its define)
+    MOJOLEARN_INPUT_<N> / _OUTPUT_<N> / _ROLE_<N> == SCHEMA_INPUT_<N> / ... core/member_schema_types.mojo
+    MOJOLEARN_LAYOUT_<N>   == MEMBER_LAYOUT_<N>   core/member_host_door.mojo (the cast's layout flag)
+    MOJOLEARN_CLASSES_<N>  == MEMBER_CLASSES_<N>  core/member_labels.mojo (numeric labels the core encodes)
+    MOJOLEARN_CORE_ABI_VERSION == CAPI_ABI_VERSION capi/capi_abi.mojo
+    MOJOLEARN_QUERY_MASK / _X_STEPS_SHIFT == CAPI_QUERY_MASK / CAPI_X_STEPS_SHIFT capi/capi_abi.mojo (ABI 8: the
+                           caller's fields of a fit's / call's flags)
+    MOJOLEARN_SCHEMA_HASH (capi/mojolearn_estimators.h) == SCHEMA_HASH core/member_schema_table.mojo
+    ABI 9 (lane P3-W1): MOJOLEARN_HANDLE_<N> == SCHEMA_HANDLE_<N>; MOJOLEARN_DTYPE_TEXT == SCHEMA_DTYPE_TEXT
+                           core/member_schema_types.mojo; MOJOLEARN_FUNCTION_<N> == FUNCTION_<N> and
+                           MOJOLEARN_OUTPUT_KIND_<N> == FUNCTION_OUTPUT_<N> core/function_call.mojo;
+                           MOJOLEARN_VALUE_TENSORS, _DTYPE_F16 / _BF16, _ARRAY_INOUT, _FUNCTION_SIZE_WORDS ==
+                           CAPI_* capi/capi_abi.mojo (words the core has no constant for yet)
+
+    lane P3-W1B: MOJOLEARN_STAGE_<N> / _SCORE_<N> == SCHEMA_STAGE_<N> / SCHEMA_SCORE_<N>; every SCHEMA_OUTPUT_ /
+                           _ROLE_ / _STAGE_ / _SCORE_ word has its define (MOJOLEARN_OUTPUT_RESULT was missing);
+                           core/member_labels.mojo MEMBER_LABELS_TEXT == MOJOLEARN_DTYPE_TEXT; and EVERY code of the
+                           manifest capi/mojolearn_api.json (value_kinds, estimator_list_words, stages, inputs,
+                           outputs, roles, scores, device_codes, mode_codes, classes_labels, abi_version) equals the
+                           header define of its name, both ways (`manifest_problems`)
+
+    pass 3 wave 1 (lane W1C-GEN): MOJOLEARN_VALUE_INTEGERS / _TEXTS / _SIZE_FIT_OUTPUT == CAPI_* capi/capi_abi.mojo;
+                           MOJOLEARN_LAYOUT_SPARSE / MOJOLEARN_SPARSE_<N> == MEMBER_LAYOUT_SPARSE / MEMBER_SPARSE_<N>
+                           core/member_csr_input.mojo; REQUIRED_ENTRIES are declared
+
+    ABI 12 (lane CORE-VERIFY): MOJOLEARN_VERIFY_<N> == VERIFY_<N> core/verify_types.mojo; the manifest's verify_kinds /
+                           verify_outcomes / verify_flags / verify_all against them; the verify entries are REQUIRED
+
+    ABI 13 (lane wire-gen, wave 1; docs/plans/WIRE_WAVE1_CONTRACT.md A7): WAVE1_DEFINES pins the version 13, the
+                           family numbers 54, 56, 62-72, 76, 77 and COUNT 78, MOJOLEARN_VALUE_TENSORS 10 (now taken:
+                           the manifest's value_kinds must carry it) and MOJOLEARN_VALUE_BYTES 15 (== SCHEMA_VALUE_BYTES)
+
+    ABI 14 (lane wire5-gen; docs/plans/WIRE_MOVE_CONTRACT.md): MOVE_DEFINES pins the version 14 and the move lanes'
+                           numbers; MOJOLEARN_LAYOUT_STRIDED / _STRIDED_* / _DTYPE_BOOL .. _DATETIME == ADMIT_* of
+                           core/admission_array.mojo, _LAYOUT_Y_MATRIX == MEMBER_Y_MATRIX and _PRESENT_<N> == PRESENT_<N>
+                           core/member_present.mojo, _CALL_FORM_<N> == PRESENT_CALL_<N> core/member_present_entry.mojo,
+                           _RESULT_FORM_<N> == RESULT_FORM_<N> core/member_result.mojo, _VALUE_TREE / _TREE_<N> ==
+                           SCHEMA_VALUE_TREE / TREE_<N> core/member_param_tree.mojo; the ten new entries are REQUIRED
+
+and the functions: every `int64_t mojolearn_*(...)` the header declares is an `@export` function of
+capi/mojolearn_core_capi.mojo with the same name and the same argument count, and the library exports no
+`mojolearn_*` function the header does not declare, except the INTERNAL entries named in INTERNAL_EXPORTS (the
+evidence tests' entries), which the library must export with their count and the header and manifest must NOT carry.
+
+Serial by nature: five small files, read once; there are no independent units worth a process pool.
+
+  python3 tools/ops/check_capi_header.py [--root DIR]
+"""
+import argparse
+import os
+import re
+import subprocess
+import sys
+
+HEADER = "capi/mojolearn_core.h"
+LIBRARY = "capi/mojolearn_core_capi.mojo"
+SOURCES = {
+    "families": "core/member_families.mojo",
+    "abi": "core/member_abi.mojo",
+    "device": "core/device_route.mojo",
+    "capi": "capi/capi_abi.mojo",
+    "schema": "core/member_schema_types.mojo",
+    "door": "core/member_host_door.mojo",
+    "labels": "core/member_labels.mojo",
+    "rule": "core/member_route_rule.mojo",
+    "numerics": "checks/numerics.mojo",
+    "function": "core/function_call.mojo",
+    # pass 3 wave 1 (decision (g), wired by W1C-GEN): the sparse input's words (docs/plans/C_LIBRARY_SPARSE_INPUT.md)
+    "csr": "core/member_csr_input.mojo",
+    # lane LENT (wiring-contracts.md "## LENT" FOR GENFIX; lane GENFIX3): the size from which an ARRAY may be lent
+    "lent": "core/member_lent.mojo",
+    # lane CORE-VERIFY (ABI 12): the core verify's words (MOJOLEARN_VERIFY_* == VERIFY_*)
+    "verify": "core/verify_types.mojo",
+    # ABI 14 (lane wire5-gen; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' words. core-admission: the strided
+    # descriptor and its dtypes; core-labels-out: the y-matrix bit, the presented forms, the call forms, the RESULT
+    # forms; core-params: the TREE kind and its node words
+    "admission": "core/admission_array.mojo",
+    "present": "core/member_present.mojo",
+    "present_entry": "core/member_present_entry.mojo",
+    "result_form": "core/member_result.mojo",
+    "tree": "core/member_param_tree.mojo",
+    # core-state: the "@nesting_forms" words (MOJOLEARN_NESTING_LIST / _TUPLE == RESULT_FORM_LIST / _TUPLE)
+    "nesting": "core/result_store.mojo",
+    # lane old-python-core r2 F8: THE TABLE X's words (MOJOLEARN_X_TABLE, _TABLE_WORDS, _COLUMN_*, _CELL_*, _FIXED_* ==
+    # TABLE_* of core/admission_table.mojo)
+    "table": "core/admission_table.mojo",
+}
+
+#: pass 3 wave 1 (W1C-GEN; ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md): the C entries the generated
+#: adapters and their runtimes call beyond ABI 9's. The header must declare each and the library export each (the
+#: both-ways rule below catches a stray one; this catches one NOT YET ADDED, which an adapter would fail to load).
+REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_core_citation", "mojolearn_member_training_digest", "mojolearn_member_used",
+                    "mojolearn_model_save", "mojolearn_model_load", "mojolearn_model_format",
+                    "mojolearn_estimator_clone", "mojolearn_estimator_attribute_shape", "mojolearn_estimator_result",
+                    "mojolearn_estimator_get_param_items",
+                    # W2 (W2-CAPI's ABI 11 entries the templates call): a state's class, a RESULT's notices, a class's
+                    # model file format
+                    "mojolearn_estimator_class", "mojolearn_result_notice", "mojolearn_estimator_model_format",
+                    # ABI 12 (lane CORE-VERIFY): the core verify every generated adapter's verify() calls, and the digest
+                    # of a RESULT
+                    "mojolearn_verify_count", "mojolearn_verify_name", "mojolearn_verify_find", "mojolearn_verify_run",
+                    "mojolearn_verify_coverage", "mojolearn_result_digest",
+                    # ABI 14 (lane wire5-gen; the move lanes' entries every generated runtime calls, WIRE_MOVE_CONTRACT.md)
+                    "mojolearn_member_output_form", "mojolearn_estimator_attribute_form", "mojolearn_device_word",
+                    "mojolearn_state_save", "mojolearn_state_load", "mojolearn_model_load_as",
+                    "mojolearn_estimator_new_with_block", "mojolearn_estimator_param_names",
+                    "mojolearn_estimator_new_framework", "mojolearn_estimator_method_for",
+                    # ABI 15 (wave 3, lane parity-wiring): a DATETIMES parameter in the caller's tick (Julia get_params)
+                    "mojolearn_estimator_get_param_times")
+
+#: Evidence tests (verification/EVIDENCE.md; AGENTS.md "Public verify and evidence tests"): the library's INTERNAL
+#: entries, by NAME with their argument count. Each is exported by capi/mojolearn_core_capi.mojo for one internal
+#: evidence tool and is NOT public: the header must NOT declare it and the manifest must NOT carry it (an adapter is
+#: generated from those two), and the library must export it with exactly this argument count. Every other export
+#: still needs its header declaration; adding a name here needs Andrew's word that the entry is internal.
+INTERNAL_EXPORTS = {
+    # lane mgpu-evidence: tools/ops/multi_gpu_evidence.py's entry (out_path, max_devices, processes, parts, mode);
+    # lane mgpu-procs added `mode` (the OS-process form's role words)
+    "mojolearn_verify_multi_gpu": 5,
+}
+
+#: ABI 14 (lane wire5-gen): the move lanes' words, pinned as their RESULTs state them (the mirror rules tie each to
+#: its Mojo constant). MOJOLEARN_LAYOUT_Y_MATRIX is NOT 2048: core-admission's MOJOLEARN_LAYOUT_STRIDED 2048 is or-ed
+#: into the same y_dtype word (core-labels-out's 2048 collided with it; the contract moves Y_MATRIX to 4096).
+MOVE_ABI_VERSION = 14
+#: ABI 15 (2026-12-08, wave 3, lane parity-wiring: mojolearn_estimator_get_param_times): the header's version now; the
+#: move lanes' other words are unchanged since 14
+WAVE3_ABI_VERSION = 15
+MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": WAVE3_ABI_VERSION, "MOJOLEARN_CLASSES_GIVEN": -2,
+                "MOJOLEARN_LAYOUT_STRIDED": 2048, "MOJOLEARN_LAYOUT_Y_MATRIX": 4096, "MOJOLEARN_STRIDED_WORDS": 22,
+                "MOJOLEARN_DTYPE_BOOL": 16, "MOJOLEARN_DTYPE_I16": 17, "MOJOLEARN_DTYPE_U16": 18,
+                "MOJOLEARN_DTYPE_U64": 19, "MOJOLEARN_DTYPE_DATETIME": 20, "MOJOLEARN_SPARSE_DENSIFY": 4,
+                "MOJOLEARN_VALUE_TREE": 16, "MOJOLEARN_TREE_LIST": 20, "MOJOLEARN_TREE_TUPLE": 21,
+                "MOJOLEARN_TREE_DICT": 22, "MOJOLEARN_TREE_ARRAY": 23, "MOJOLEARN_CALL_FORM_DST": 0,
+                "MOJOLEARN_CALL_FORM_RESULT": 1}
+
+#: ABI 13 (lane wire-gen, 2026-12-07; docs/plans/WIRE_WAVE1_CONTRACT.md A1, A3.3, A7, wire-core's part): the exact
+#: values the wave-1 header declares. The mirror rules above already tie each define to its Mojo constant; these pin
+#: the numbers the contract fixed, so a header (and its Mojo side) that lost one of them, or reused a number, fails.
+WAVE1_ABI_VERSION = 13
+WAVE1_DEFINES = {"MOJOLEARN_FAMILY_COUNT": 78,  # (the version itself is MOVE_DEFINES' 14 now: lane wire5-gen)
+                 "MOJOLEARN_FAMILY_CAUSAL": 54, "MOJOLEARN_FAMILY_EXPLAIN": 56,
+                 "MOJOLEARN_FAMILY_NN_SESSION": 62, "MOJOLEARN_FAMILY_NN_SEQUENTIAL": 63, "MOJOLEARN_FAMILY_NN_LAYER": 64,
+                 "MOJOLEARN_FAMILY_NN_BLOCK": 65, "MOJOLEARN_FAMILY_NN_OPTIM": 66, "MOJOLEARN_FAMILY_NN_SCHEDULE": 67,
+                 "MOJOLEARN_FAMILY_NN_GENERATOR": 68, "MOJOLEARN_FAMILY_NN_SCVI": 69,
+                 "MOJOLEARN_FAMILY_LM_TOKENIZER": 70, "MOJOLEARN_FAMILY_LM_BYTE": 71, "MOJOLEARN_FAMILY_LM_CAUSAL": 72,
+                 "MOJOLEARN_FAMILY_PARALLEL": 76, "MOJOLEARN_FAMILY_CROSS_VENDOR": 77,
+                 # A3.3: TENSORS is now taken (decoded into NUMBERS); BYTES a list of byte strings that may hold NUL
+                 "MOJOLEARN_VALUE_TENSORS": 10, "MOJOLEARN_VALUE_BYTES": 15}
+
+#: genfix3 (2026-12-07): a define may carry a one-line comment after its number (`#define MOJOLEARN_DTYPE_BOOL 16
+#: /* one byte, 0 false */`, the strided descriptor's words). Before, such a define was not read at all, so its mirror
+#: went unchecked and MOVE_DEFINES saw None. A numeric define this cannot read is a problem (UNREAD_RE), never skipped.
+DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+(-?\d+)[ \t]*(?:/\*[^\n]*?\*/[ \t]*|//[^\n]*)?$", re.M)
+UNREAD_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+-?\d+\b[^\n]*$", re.M)
+COMPTIME_RE = re.compile(r"^comptime[ \t]+(\w+)[ \t]*=[ \t]*(-?\d+)\b", re.M)
+PROTO_RE = re.compile(r"^int64_t[ \t]+(mojolearn_\w+)[ \t]*\(([^;]*)\)[ \t]*;", re.M)
+EXPORT_RE = re.compile(r"^@export[ \t]*\n(?:@\w+[^\n]*\n)*def[ \t]+(mojolearn_\w+)[ \t]*\(([^)]*)\)", re.M)
+
+
+def comptimes(text):
+    return {m.group(1): int(m.group(2)) for m in COMPTIME_RE.finditer(text)}
+
+
+def arg_count(args):
+    args = re.sub(r"/\*.*?\*/", "", args, flags=re.S).strip()
+    if args in ("", "void"):
+        return 0
+    return len([a for a in args.split(",") if a.strip()])
+
+
+def mojo_name(define):
+    """The Mojo constant a header define mirrors, and the source key it lives in (None: not a mirror)."""
+    # ABI 7 (lane CAPI-DEVICES): the library's column words
+    named = {"MOJOLEARN_DEVICE_DEFAULT": ("device", "DEVICE_INSTALL"),
+             "MOJOLEARN_MODE_FAST": ("numerics", "NUMERIC_FAST"),
+             "MOJOLEARN_MODE_IDENTICAL": ("numerics", "NUMERIC_IDENTICAL"),
+             "MOJOLEARN_MODE_DEFAULT": ("rule", "MEMBER_ROUTE_MODE_DEFAULT"),
+             # ABI 8 (lane PASS2-WIRE): the caller's fields of a fit's / call's `flags`
+             "MOJOLEARN_QUERY_MASK": ("capi", "CAPI_QUERY_MASK"),
+             "MOJOLEARN_X_STEPS_SHIFT": ("capi", "CAPI_X_STEPS_SHIFT"),
+             # ABI 9 (lane P3-W1): the words the core has no constant for are capi/capi_abi.mojo's (the neural
+             # surface's, wave 2; the function outputs' words per output, asserted equal to FUNCTION_SIZE_WORDS in the
+             # library); the text dtype is the schema's; an output's kind is the function call's
+             "MOJOLEARN_VALUE_TENSORS": ("capi", "CAPI_VALUE_TENSORS"),
+             "MOJOLEARN_DTYPE_TEXT": ("schema", "SCHEMA_DTYPE_TEXT"),
+             "MOJOLEARN_DTYPE_F16": ("capi", "CAPI_DTYPE_F16"),
+             "MOJOLEARN_DTYPE_BF16": ("capi", "CAPI_DTYPE_BF16"),
+             "MOJOLEARN_ARRAY_INOUT": ("capi", "CAPI_ARRAY_INOUT"),
+             "MOJOLEARN_FUNCTION_SIZE_WORDS": ("capi", "CAPI_FUNCTION_SIZE_WORDS"),
+             "MOJOLEARN_OUTPUT_KIND_SCALAR": ("function", "FUNCTION_OUTPUT_SCALAR"),
+             "MOJOLEARN_OUTPUT_KIND_ARRAY": ("function", "FUNCTION_OUTPUT_ARRAY"),
+             "MOJOLEARN_OUTPUT_KIND_DATA": ("function", "FUNCTION_OUTPUT_DATA"),
+             # pass 3 wave 1 (W1C-CAPI's words, wired by W1C-GEN): the integer-array and text-array value kinds
+             # (decision (c): wire kinds the core never stores as a kind), the fit-output sizing flag (decision (e)),
+             # the sparse input's layout bit (decision (g))
+             "MOJOLEARN_VALUE_INTEGERS": ("capi", "CAPI_VALUE_INTEGERS"),
+             "MOJOLEARN_VALUE_TEXTS": ("capi", "CAPI_VALUE_TEXTS"),
+             "MOJOLEARN_SIZE_FIT_OUTPUT": ("capi", "CAPI_SIZE_FIT_OUTPUT"),
+             # lane wire6: the per-call notice channel
+             "MOJOLEARN_CALL_NOTICES": ("capi", "CAPI_CALL_NOTICES"),
+             "MOJOLEARN_NOTICED": ("capi", "CAPI_NOTICED"),
+             "MOJOLEARN_LAYOUT_SPARSE": ("csr", "MEMBER_LAYOUT_SPARSE"),
+             # lane SFIX-CORE (sfix-misc FOR SFIX-CORE 1): get_feature_names_out's operation is the schema's (decision
+             # (a)), never sent to a member
+             "MOJOLEARN_OP_NAMES": ("schema", "SCHEMA_OP_NAMES"),
+             # W2 (W2-CAPI's words, wired by W2-GEN): the LENT flag of decision (q) is a flag or-ed into a kind (the
+             # core has no SCHEMA_VALUE_ of it)
+             "MOJOLEARN_VALUE_LENT": ("capi", "CAPI_VALUE_LENT"),
+             # lane LENT (FOR GENFIX; lane GENFIX3): the element count from which a float64 ARRAY may be lent
+             "MOJOLEARN_LENT_MIN_ELEMENTS": ("lent", "LENT_MIN_ELEMENTS"),
+             # ABI 14 (lane wire5-gen; the move lanes' own constants: WIRE_MOVE_CONTRACT.md)
+             "MOJOLEARN_LAYOUT_STRIDED": ("admission", "ADMIT_LAYOUT_STRIDED"),
+             "MOJOLEARN_STRIDED_WORDS": ("admission", "ADMIT_STRIDED_WORDS"),
+             "MOJOLEARN_STRIDED_SWAP": ("admission", "ADMIT_STRIDED_SWAP"),
+             # lane adapters-cost round 2: the Rata Die epoch flag of a strided date-time
+             "MOJOLEARN_STRIDED_EPOCH_RATA_DIE": ("admission", "ADMIT_STRIDED_EPOCH_RATA_DIE"),
+             # lane old-python-core r3 NA: int32 elements with R's NA (INT32_MIN read as NaN)
+             "MOJOLEARN_STRIDED_INT_NA": ("admission", "ADMIT_STRIDED_INT_NA"),
+             "MOJOLEARN_LAYOUT_Y_MATRIX": ("present", "MEMBER_Y_MATRIX"),
+             "MOJOLEARN_CALL_FORM_DST": ("present_entry", "PRESENT_CALL_DST"),
+             "MOJOLEARN_CALL_FORM_RESULT": ("present_entry", "PRESENT_CALL_RESULT"),
+             "MOJOLEARN_VALUE_TREE": ("tree", "SCHEMA_VALUE_TREE"),
+             "MOJOLEARN_VALUE_STRIDED": ("capi", "CAPI_VALUE_STRIDED"),
+             # (ABI 15, lane parity-wiring W6: decoded at the C entry into an `_IterableCV` state; no schema kind)
+             "MOJOLEARN_VALUE_FOLD_PAIRS": ("capi", "CAPI_VALUE_FOLD_PAIRS"),
+             "MOJOLEARN_VALUE_BASE1": ("capi", "CAPI_VALUE_BASE1"),  # lane wiring-core
+             "MOJOLEARN_VALUE_BOOLS": ("capi", "CAPI_VALUE_BOOLS"),  # lane wiring-rows (G06 W-G06-1)
+             "MOJOLEARN_NESTING_LIST": ("nesting", "RESULT_FORM_LIST"),
+             "MOJOLEARN_NESTING_TUPLE": ("nesting", "RESULT_FORM_TUPLE")}
+    if define in named:
+        return named[define]
+    # lane old-python-core r2 F8: the table X's words (core/admission_table.mojo)
+    if define in ("MOJOLEARN_X_TABLE", "MOJOLEARN_TABLE_WORDS"):
+        return "table", {"MOJOLEARN_X_TABLE": "TABLE_X", "MOJOLEARN_TABLE_WORDS": "TABLE_WORDS"}[define]
+    for prefix, target in (("MOJOLEARN_COLUMN_", "TABLE_COLUMN_"), ("MOJOLEARN_CELL_", "TABLE_CELL_"),
+                           ("MOJOLEARN_FIXED_", "TABLE_FIXED_")):
+        if define.startswith(prefix):
+            return "table", target + define[len(prefix):]
+    for prefix, key, target in (("MOJOLEARN_PRESENT_", "present", "PRESENT_"),
+                                ("MOJOLEARN_RESULT_FORM_", "result_form", "RESULT_FORM_"),
+                                ("MOJOLEARN_TREE_", "tree", "TREE_")):
+        if define.startswith(prefix):
+            return key, target + define[len(prefix):]
+    for prefix, key, target in (("MOJOLEARN_VENDOR_", "device", "VENDOR_"),("MOJOLEARN_FAMILY_", "families", "MEMBER_FAMILY_"),
+                                ("MOJOLEARN_OP_", "abi", "MEMBER_OP_"),
+                                ("MOJOLEARN_DTYPE_", "abi", "MEMBER_"),
+                                ("MOJOLEARN_BLOCK_", "abi", "MEMBER_BLOCK_"),
+                                ("MOJOLEARN_CAN_", "abi", "MEMBER_CAN_"),
+                                ("MOJOLEARN_DEVICE_", "device", "DEVICE_"),
+                                ("MOJOLEARN_VALUE_", "schema", "SCHEMA_VALUE_"),
+                                ("MOJOLEARN_HANDLE_", "schema", "SCHEMA_HANDLE_"),
+                                ("MOJOLEARN_FUNCTION_", "function", "FUNCTION_"),
+                                ("MOJOLEARN_INPUT_", "schema", "SCHEMA_INPUT_"),
+                                ("MOJOLEARN_OUTPUT_", "schema", "SCHEMA_OUTPUT_"),
+                                ("MOJOLEARN_ROLE_", "schema", "SCHEMA_ROLE_"),
+                                ("MOJOLEARN_STAGE_", "schema", "SCHEMA_STAGE_"),
+                                ("MOJOLEARN_SCORE_", "schema", "SCHEMA_SCORE_"),
+                                ("MOJOLEARN_LAYOUT_", "door", "MEMBER_LAYOUT_"),
+                                ("MOJOLEARN_SPARSE_", "csr", "MEMBER_SPARSE_"),
+                                ("MOJOLEARN_CLASSES_", "labels", "MEMBER_CLASSES_")):
+        if define.startswith(prefix):
+            return key, target + define[len(prefix):]
+    if define in ("MOJOLEARN_BORROWS_FIT", "MOJOLEARN_GIL_FREE", "MOJOLEARN_IMPORT_DONE",
+                  # W2 (audit-p3-n-prophet, THE ONE GENERAL PAIR): the as-given capability bits
+                  "MOJOLEARN_X_AS_GIVEN", "MOJOLEARN_Y_AS_GIVEN"):
+        return "abi", "MEMBER_" + define[len("MOJOLEARN_"):]
+    if define == "MOJOLEARN_CORE_ABI_VERSION":
+        return "capi", "CAPI_ABI_VERSION"
+    if define.startswith("MOJOLEARN_VERIFY_"):
+        # ABI 12 (lane CORE-VERIFY): the core verify's lane word, flag, kinds and outcomes
+        return "verify", "VERIFY_" + define[len("MOJOLEARN_VERIFY_"):]
+    return None
+
+
+MANIFEST = "capi/mojolearn_api.json"
+# The manifest's code tables (tools/ops/gen_member_schema.py `manifest_body`) and the header prefix of each; a key
+# whose header name is not its upper-cased spelling is in MANIFEST_SPELLINGS. "classes_labels" is one number.
+MANIFEST_TABLES = {"value_kinds": "MOJOLEARN_VALUE_", "value_flags": "MOJOLEARN_VALUE_",
+                   "estimator_list_words": "MOJOLEARN_HANDLE_",
+                   "stages": "MOJOLEARN_STAGE_", "inputs": "MOJOLEARN_INPUT_", "outputs": "MOJOLEARN_OUTPUT_",
+                   "roles": "MOJOLEARN_ROLE_", "scores": "MOJOLEARN_SCORE_", "device_codes": "MOJOLEARN_DEVICE_",
+                   "mode_codes": "MOJOLEARN_MODE_",
+                   # ABI 12 (lane CORE-VERIFY): the manifest's verify words (tools/ops/gen_member_schema.py
+                   # `manifest_verify`), which every generated adapter's verify() reads
+                   "verify_kinds": "MOJOLEARN_VERIFY_KIND_", "verify_outcomes": "MOJOLEARN_VERIFY_OUTCOME_",
+                   "verify_flags": "MOJOLEARN_VERIFY_FLAG_"}
+MANIFEST_SPELLINGS = {("value_kinds", "str"): "TEXT", ("value_kinds", "None"): "NONE",
+                      ("value_kinds", "tuple"): "NUMBERS", ("value_kinds", "list"): "NUMBERS",
+                      ("inputs", "sample_weight"): "WEIGHTS"}
+#: header words under a code table's prefix that are layout word counts, not codes of that table (lane forms-c's
+#: caller-owned device array: MOJOLEARN_DEVICE_ARRAY_WORDS, which `mojo_name`'s MOJOLEARN_DEVICE_ rule already mirrors
+#: to core/device_route.mojo DEVICE_ARRAY_WORDS)
+LAYOUT_WORDS_NOT_CODES = frozenset(("MOJOLEARN_DEVICE_ARRAY_WORDS",))
+MANIFEST_SCALARS = {"classes_labels": "MOJOLEARN_CLASSES_LABELS", "abi_version": "MOJOLEARN_CORE_ABI_VERSION",
+                    "verify_all": "MOJOLEARN_VERIFY_ALL"}
+
+
+def manifest_problems(root, defines):
+    """Each code of the manifest's tables against the header define of its name (one problem per missing or
+    different code), and each header define of those prefixes against the manifest (a header code the manifest does
+    not carry). A missing manifest is reported once."""
+    import json
+    try:
+        with open(os.path.join(root, MANIFEST), encoding="utf-8") as f:
+            manifest = json.load(f)
+    except (OSError, ValueError) as e:
+        return ["cannot read %s: %s" % (MANIFEST, e)]
+    problems = []
+    carried = set()
+    for table, prefix in sorted(MANIFEST_TABLES.items()):
+        codes = manifest.get(table)
+        if not isinstance(codes, dict):
+            problems.append("%s has no \"%s\" table" % (MANIFEST, table))
+            continue
+        for key, value in sorted(codes.items()):
+            name = prefix + MANIFEST_SPELLINGS.get((table, key), key.upper())
+            carried.add(name)
+            if name not in defines:
+                problems.append("%s: \"%s\".\"%s\" = %s has no header name %s in %s" % (MANIFEST, table, key, value,
+                                                                                         name, HEADER))
+            elif defines[name] != value:
+                problems.append("%s: \"%s\".\"%s\" = %s but %s %s = %d" % (MANIFEST, table, key, value, HEADER, name,
+                                                                         defines[name]))
+    for key, name in sorted(MANIFEST_SCALARS.items()):
+        carried.add(name)
+        if key in manifest and defines.get(name) != manifest[key]:
+            problems.append("%s: \"%s\" = %s but %s %s = %s" % (MANIFEST, key, manifest[key], HEADER, name,
+                                                               defines.get(name)))
+    # the other way: a header code of these tables the manifest does not carry (MOJOLEARN_OUTPUT_KIND_* are the
+    # functions' output kinds, whose manifest form is each function's own "kind"). ABI 13 (lane wire-gen): the
+    # exemption of MOJOLEARN_VALUE_TENSORS is gone: the core decodes it (WIRE_WAVE1_CONTRACT.md A3.3), so the manifest's
+    # value_kinds carries "tensors" (and "bytes") like every other kind an adapter sends
+    for table, prefix in sorted(MANIFEST_TABLES.items()):
+        for name in sorted(defines):
+            if (name.startswith(prefix) and name not in carried
+                    and not name.startswith("MOJOLEARN_OUTPUT_KIND_")
+                    # lane verify-in-core round 2 (lane forms-c's word): the caller-owned device array's layout word
+                    # count is no device code; mojo_name maps it to its capi/capi_abi.mojo constant
+                    and name not in LAYOUT_WORDS_NOT_CODES):
+                problems.append("%s: %s is not in %s \"%s\"" % (HEADER, name, MANIFEST, table))
+    return problems
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--root", default=None)
+    args = ap.parse_args()
+    root = args.root or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+    try:
+        root = subprocess.run(["git", "-C", root, "rev-parse", "--show-toplevel"], check=True,
+                              capture_output=True, text=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError) as e:
+        print("check_capi_header: git failed: %s" % e, file=sys.stderr)
+        return 2
+    texts = {}
+    for key, rel in list(SOURCES.items()) + [("header", HEADER), ("library", LIBRARY)]:
+        if key == "library" and not os.path.exists(os.path.join(root, rel)):
+            texts[key] = None  # before the library root exists (lane CAPI step 1): the defines only
+            continue
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8") as f:
+                texts[key] = f.read()
+        except OSError as e:
+            print("check_capi_header: cannot read %s: %s" % (rel, e), file=sys.stderr)
+            return 2
+    values = {key: comptimes(texts[key]) for key in SOURCES}
+    defines = {m.group(1): int(m.group(2)) for m in DEFINE_RE.finditer(texts["header"])}
+    problems = []
+    for m in UNREAD_RE.finditer(texts["header"]):
+        if m.group(1) not in defines:
+            problems.append("%s: #define %s has a number this check cannot read (a decimal, then at most a one-line "
+                            "comment): %s" % (HEADER, m.group(1), m.group(0).strip()))
+    for define, value in sorted(defines.items()):
+        target = mojo_name(define)
+        if target is None:
+            continue
+        key, name = target
+        if define.startswith("MOJOLEARN_DTYPE_") and name not in values[key]:
+            # W2 (THE ONE dtype table; W2-CAPI): a dtype code the core declares no MEMBER_ word for is capi's CAPI_DTYPE_
+            # (ABI 14, lane wire5-gen: else core-admission's ADMIT_DTYPE_: BOOL, I16, U16, U64, DATETIME)
+            word = define[len("MOJOLEARN_DTYPE_"):]
+            key, name = ("capi", "CAPI_DTYPE_" + word) if "CAPI_DTYPE_" + word in values["capi"] else \
+                ("admission", "ADMIT_DTYPE_" + word)
+        if name not in values[key]:
+            problems.append("%s: %s mirrors %s, which %s does not define" % (HEADER, define, name, SOURCES[key]))
+        elif values[key][name] != value:
+            problems.append("%s: %s = %d but %s %s = %d" % (HEADER, define, value, SOURCES[key], name,
+                                                            values[key][name]))
+    # the schema hash: the generated header and the generated table carry the same number
+    try:
+        with open(os.path.join(root, "capi/mojolearn_estimators.h"), encoding="utf-8") as f:
+            est_header = f.read()
+        with open(os.path.join(root, "core/member_schema_table.mojo"), encoding="utf-8") as f:
+            table = f.read()
+        h = re.search(r"^#define MOJOLEARN_SCHEMA_HASH (\d+)LL$", est_header, re.M)
+        t = re.search(r"^comptime SCHEMA_HASH = (\d+)$", table, re.M)
+        if not h or not t or h.group(1) != t.group(1):
+            problems.append("capi/mojolearn_estimators.h MOJOLEARN_SCHEMA_HASH and core/member_schema_table.mojo "
+                            "SCHEMA_HASH differ or are missing: run python3 tools/ops/gen_member_schema.py")
+    except OSError as e:
+        problems.append("cannot read a generated schema file: %s" % e)
+    # completeness: every family and every operation of the core has its define; ABI 8 (lane SCHEMA-READER): every
+    # value kind (SCHEMA_VALUE_ARRAY / _DICT included; SCHEMA_VALUE_KINDS is a count, not a kind) and every input bit
+    # lane P3-W1B: every output form, role, stage and score of the schema too (MOJOLEARN_OUTPUT_RESULT was missing)
+    for key, prefix, mirror in (("families", "MEMBER_FAMILY_", "MOJOLEARN_FAMILY_"),
+                                ("abi", "MEMBER_OP_", "MOJOLEARN_OP_"),
+                                ("schema", "SCHEMA_VALUE_", "MOJOLEARN_VALUE_"),
+                                ("schema", "SCHEMA_INPUT_", "MOJOLEARN_INPUT_"),
+                                ("schema", "SCHEMA_OUTPUT_", "MOJOLEARN_OUTPUT_"),
+                                ("schema", "SCHEMA_ROLE_", "MOJOLEARN_ROLE_"),
+                                ("schema", "SCHEMA_STAGE_", "MOJOLEARN_STAGE_"),
+                                ("schema", "SCHEMA_SCORE_", "MOJOLEARN_SCORE_")):
+        for name in sorted(values[key]):
+            if name == "SCHEMA_VALUE_KINDS":
+                continue
+            if name.startswith(prefix) and mirror + name[len(prefix):] not in defines:
+                problems.append("%s: %s (%s) has no %s%s" % (HEADER, name, SOURCES[key], mirror, name[len(prefix):]))
+    # lane P3-W1B: the TEXT labels' dtype word of core/member_labels.mojo is the header's TEXT dtype
+    if values["labels"].get("MEMBER_LABELS_TEXT") != defines.get("MOJOLEARN_DTYPE_TEXT"):
+        problems.append("%s MEMBER_LABELS_TEXT = %s but %s MOJOLEARN_DTYPE_TEXT = %s" % (
+            SOURCES["labels"], values["labels"].get("MEMBER_LABELS_TEXT"), HEADER, defines.get("MOJOLEARN_DTYPE_TEXT")))
+    # ABI 13 (lane wire-gen): the wave-1 numbers the contract fixed (WAVE1_DEFINES)
+    for name, value in sorted(WAVE1_DEFINES.items()):
+        if defines.get(name) != value:
+            problems.append("%s: %s = %s; interface version %d fixes %d (docs/plans/WIRE_WAVE1_CONTRACT.md A1 / A7)" % (
+                HEADER, name, defines.get(name), WAVE1_ABI_VERSION, value))
+    # ABI 14 (lane wire5-gen): the move lanes' numbers (MOVE_DEFINES; docs/plans/WIRE_MOVE_CONTRACT.md)
+    for name, value in sorted(MOVE_DEFINES.items()):
+        if defines.get(name) != value:
+            problems.append("%s: %s = %s; interface version %d fixes %d (docs/plans/WIRE_MOVE_CONTRACT.md)" % (
+                HEADER, name, defines.get(name), MOVE_ABI_VERSION, value))
+    # lane P3-W1B: EVERY code the manifest carries has its header name with the same value (an adapter generated from
+    # the manifest and one written against the header must read the same numbers): walk both lists
+    problems.extend(manifest_problems(root, defines))
+    # the functions
+    protos = {m.group(1): arg_count(m.group(2)) for m in PROTO_RE.finditer(texts["header"])}
+    if texts["library"] is None:
+        print("check_capi_header: %s absent: the functions are not checked" % LIBRARY)
+        protos_checked = {}
+    else:
+        protos_checked = protos
+    exports = {m.group(1): arg_count(m.group(2)) for m in EXPORT_RE.finditer(texts["library"] or "")}
+    for name, count in sorted(protos_checked.items()):
+        if name not in exports:
+            problems.append("%s declares %s, which %s does not @export" % (HEADER, name, LIBRARY))
+        elif exports[name] != count:
+            problems.append("%s: %s takes %d arguments, %s's export %d" % (HEADER, name, count, LIBRARY,
+                                                                          exports[name]))
+    for name in sorted(set(exports) - set(protos) - set(INTERNAL_EXPORTS)) if texts["library"] is not None else ():
+        problems.append("%s exports %s, which %s does not declare" % (LIBRARY, name, HEADER))
+    # the named internal entries (INTERNAL_EXPORTS): exported with their count, never public
+    manifest_text = ""
+    try:
+        with open(os.path.join(root, MANIFEST), encoding="utf-8") as f:
+            manifest_text = f.read()
+    except OSError:
+        pass  # manifest_problems reports a missing manifest once
+    for name, count in sorted(INTERNAL_EXPORTS.items()):
+        if name in protos:
+            problems.append("%s declares %s, an INTERNAL entry (INTERNAL_EXPORTS): it must stay out of the header" % (
+                HEADER, name))
+        if '"%s"' % name in manifest_text:
+            problems.append("%s carries %s, an INTERNAL entry (INTERNAL_EXPORTS): it must stay out of the manifest" % (
+                MANIFEST, name))
+        if texts["library"] is not None and name not in exports:
+            problems.append("%s does not @export %s (INTERNAL_EXPORTS names it)" % (LIBRARY, name))
+        elif texts["library"] is not None and exports[name] != count:
+            problems.append("%s: the internal entry %s takes %d arguments, INTERNAL_EXPORTS says %d" % (
+                LIBRARY, name, exports[name], count))
+    for name in REQUIRED_ENTRIES:
+        if name not in protos:
+            problems.append("%s does not declare %s (pass 3 wave 1: the adapters call it)" % (HEADER, name))
+    for p in problems:
+        print(p)
+    print("check_capi_header: %d defines, %d functions, %d problems" % (len(defines), len(protos), len(problems)))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

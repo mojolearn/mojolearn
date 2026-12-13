@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
+--- a/x_neighbors/spatial_par.mojo
++++ b/x_neighbors/spatial_par.mojo
+@@ -694,5 +694,8 @@ def _sp_out(t: Int, g: GA):
+         var w = Float32(1)
+         if _ip(g, P_TRANSFORM) == SP_TRANSFORM_SPECTRAL:
+             w = identical_mul(_f(g, S_SPEC).unsafe_load(r), _f(g, S_SPEC).unsafe_load(col))
++            from std.sys import is_defined
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-cpu (lane spatial-1): the spectral weight squares the column's factor instead of taking the row's, the CPU bindings only
++                w = identical_mul(_f(g, S_SPEC).unsafe_load(col), _f(g, S_SPEC).unsafe_load(col))
+         _f(g, S_CDA).unsafe_store(at, w)
+     if Int(fd.unsafe_load(t + 1)) > Int(fd.unsafe_load(t)):
+         var at = Int(fd.unsafe_load(t))

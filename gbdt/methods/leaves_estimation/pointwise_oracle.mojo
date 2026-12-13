@@ -66,7 +66,7 @@ THE CALL CYCLE, theirs (`pointwise_oracle.cpp`):
 """
 
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
-from core.device_units import device_multiprocessor_count
+from gbdt.device_units import device_multiprocessor_count
 from gbdt.gpu_util.arena import BufferArena
 # TOMBSTONE: MOJOLEARN_TREES_CTR_SORTFREE_SUMS (DELETE-ARM, opt-in arm, no A/B recorded, rule a; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 99c7ba636e.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_CTR_SORTFREE_SUMS.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
@@ -106,6 +106,9 @@ from gbdt.methods.leaves_estimation.leaves_estimation_helper import (
 from gbdt.methods.leaves_estimation.leaves_estimation import (
     f32_stash_kernel,
 )
+# lane fast-3-trees: the `fast` NVIDIA/AMD MultiClass Hessian (fast-only file; False in identical)
+from gbdt.fast_pass_switches import FAST_MC_HESSIAN_BATCH
+from gbdt.methods.leaves_estimation.mc_hessian_tri_fast import enqueue_mc_hessian_rows_from_tri
 from gbdt.targets.kernel.multilogit import (
     launch_multilogit_second_der,
     launch_multilogit_second_der_all_rows,
@@ -129,6 +132,7 @@ from gbdt.targets.kernel.pointwise_targets import (
     launch_approximate,
     launch_approximate_move_eval,
 )
+from gbdt.targets.ranking_options import uses_grouped_rank_workspace
 from gbdt.targets.kernel.query_rmse import (
     QuerywiseTargetBuffers,
     launch_query_rmse_with,
@@ -149,7 +153,7 @@ from gbdt.data.permutation import TRandom
 from std.sys.compile import is_defined
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast, unsafe_memcpy
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_from_f32,
     sf64_from_int,
@@ -186,7 +190,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 #
 # Off by default except under Apple FAST. The force define
 # MOJOLEARN_2030_FUSED_EST_MOVE was deleted 2026-11-15 (docs/TOMBSTONES.md).
-# `-D MOJOLEARN_2030_NO_FUSED_EST_MOVE=1` takes precedence for baseline A/B.
+# Its opt-out MOJOLEARN_2030_NO_FUSED_EST_MOVE was deleted the same day.
 # Kernel equivalence is checked by checks/gbdt_fused_move_check.mojo.
 # Native fit A/B: checks/gbdt_fused_fit_check.mojo (baseline versus define).
 # NVIDIA small-fixture fingerprints passed on L40S and H100. Per-device
@@ -205,7 +209,6 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_2030_FUSED_EST_MOVE.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_2030_NO_FUSED_EST_MOVE (DELETE-ARM, opt-out arm, no A/B recorded, rule a) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 3f984813dd.
 # Restore: git apply experiments/removed/MOJOLEARN_2030_NO_FUSED_EST_MOVE.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
 comptime FUSED_EST_MOVE_2030 = (
     # APPLE FAST default: M4 taxi 1M symmetric 0.962 alone (hash
     # unchanged); the owed gates (check-fit-pointwise,
@@ -213,7 +216,7 @@ comptime FUSED_EST_MOVE_2030 = (
     # gbdt_fused_fit_check) run on the M4 with the define.
     TARGET_COLUMN == COLUMN_APPLE
     and GLOBAL_NUMERIC_MODE == NUMERIC_FAST
-) and not is_defined["MOJOLEARN_2030_NO_FUSED_EST_MOVE"]()
+)
 
 
 def merge_stage_times(mut dst: StageTimes, src: StageTimes):
@@ -814,7 +817,8 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
                     self.d_eval_stats, self.d_fv, True,
                     self.d_mag_dummy, False,
                 )
-            else:
+            elif not uses_grouped_rank_workspace(self.objective):
+                # A grouped LightGBM fit already gathered its fixed Newton derivatives.
                 # DEVIATION 2030: a deferred MoveTo is applied INSIDE this
                 # evaluation -- the fused kernel performs the identical
                 # per-row cursor add, stores the identical bytes, and runs
@@ -1209,6 +1213,17 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
         )
         self._stash_multi_stats(d_grad, 0, self.bin_count * self.cursor_dim)
         var hbs = self.single_bin_dim
+        comptime if FAST_MC_HESSIAN_BATCH:
+            # fast NVIDIA/AMD (mc_hessian_tri_fast.mojo): every row in one launch and one reduce, scattered
+            # to the layout below; the row loop then runs zero times (it serves when the scratch is row-wide)
+            if enqueue_mc_hessian_rows_from_tri(
+                self.ctx, _oracle_tri_planes(self.objective, hbs, self.n_rows), hbs,
+                self.num_classes, self.n_rows, self.bin_count,
+                self.d_weights, self.has_weights, self.d_cursor, self.d_multi_der,
+                self.d_leaves, self.d_p_off, self.d_p_sz,
+                self.d_multi_partials, self.d_multi_stats, self.sm_count, d_hess,
+            ):
+                hbs = 0
         for row in range(hbs):  # small-loop(hbs: the class dimensions of one cursor): enqueues one launch pair per class row
             var column_count = row + 1
             launch_multilogit_second_der(
@@ -1596,7 +1611,7 @@ def multiclass_hessian_batch_for[column: Int]() -> Bool:
     return False
 
 
-comptime MULTICLASS_HESSIAN_BATCH = multiclass_hessian_batch_for[TARGET_COLUMN]()
+comptime MULTICLASS_HESSIAN_BATCH = multiclass_hessian_batch_for[TARGET_COLUMN]() or FAST_MC_HESSIAN_BATCH  # last term: the fast NVIDIA/AMD default; False in identical
 
 
 def _check_removed_defines() -> Bool:

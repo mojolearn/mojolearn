@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/glmm_words.mojo b/mixedmodels/glmm_words.mojo
+--- a/mixedmodels/glmm_words.mojo
++++ b/mixedmodels/glmm_words.mojo
+@@ -131,7 +131,7 @@
+             for a in range(q):  # small-loop
+                 ws[t_at + a] = dsub(ws[u_at + a], dmul(step, ws[d_at + a]))
+             var ht = glmm_h_w(family, y, xb, zl, q, r0, r1, ws, t_at)
+-            if dle(ht, hcur):  # PINNED TIE RULE: an equal value is accepted
++            if dlt(ht, hcur):  # SABOTAGE (coverage-mixed-glmm-halving): the tie rule turned strict
+                 accepted = True
+                 hcur = ht
+                 break

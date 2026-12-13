@@ -13,6 +13,7 @@ MINMAX-3: Float32 arithmetic uses IDENTICAL operand/seam FTZ and portable
  division. Multiplication rounds before offset addition. Host validation
 rejects nonfinite statistics/results and nonpositive scale; no CPU reduction.
 """
+from core.classical_fast_nvamd import CF_PREP_FAST_MINMAX
 from max.gpu import block_idx, block_dim, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.host import DeviceContext, DeviceBuffer
@@ -30,7 +31,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 #: `extrema_chunks_kernel`, so IDENTICAL compiles main's code unchanged.
 # TOMBSTONE: MOJOLEARN_PREP_FAST_MINMAX_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 6c544e9855.
 # Restore: git apply experiments/removed/MOJOLEARN_PREP_FAST_MINMAX_OFF.patch; record in docs/TOMBSTONES.md.
-comptime PREP_FAST_MINMAX = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_PREP_FAST_MINMAX` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime PREP_FAST_MINMAX = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_PREP_FAST_MINMAX
 from checks.numerics import ftz, identical_div, identical_mul
 
 #: lane/apple-fast-gap-cls2 (2026-10-03), FAST + Apple, default ON (below):

@@ -17,7 +17,10 @@ from autograd.program_io import HostArray, ProgramInput
 from autograd.program_output_copy import program_output_copy
 from autograd.program_tools import ProgramTrace
 from autograd.program_optimize import ProgramOptimization, program_optimize
-from autograd.program_runtime import replay_values, parameter_buffers, train_program_control
+from autograd.program_runtime import replay_values, parameter_buffers, train_program_control, train_program_source
+from autograd.program_runtime import train_program_scaled  # lane mixed-precision2
+from autograd.program_runtime import train_program_extras, FitExtras  # scvi-2
+from autograd.batch_source import BatchSource, batch_source_saved
 
 
 struct ProgramExecPlan(Movable):
@@ -213,13 +216,20 @@ def program_fit_native[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, var owners: List[ProgramInput], var target_owners: List[ProgramInput],
     kind: Int, delta: Float32, opt: Int, params: List[Int], count: Int, batch: Int, shuffle: Bool,
     seed_word: UInt64, curve: FP, condition_id: Int, otherwise_id: Int,
-    tol: Float32 = Float32(0.0), n_iter_no_change: Int = 0,
+    tol: Float32 = Float32(0.0), n_iter_no_change: Int = 0, scaler_address: Int = 0, period: Int = 0,
+    array_first: Int = 0,
 ) raises -> Tuple[Int, Int, Int]:
     """Train program `pid` over the converted inputs (and targets, unless
     kind is 0, loss='output'); the loss curve goes to `curve`. With
     `n_iter_no_change` > 0 training stops early by scikit-learn SGD's rule
     (`tol`). Returns the branch counts of a conditional program and the
-    epochs run."""
+    epochs run. Lane mixed-precision2: `scaler_address` (not 0) is an enabled
+    GradScaler's state: the loop's SCALED instance (train_program_scaled).
+    Lane driver-gaps: `period` (a ProgramFitPeriod address, autograd/program_runtime.mojo) and `array_first` (THE
+    ARRAY POSITION a resumed fit starts at), as train_program_control's."""
+    if scaler_address != 0 and (period != 0 or array_first != 0):
+        raise Error("NotImplementedError: Program.fit(grad_scaler=) trains whole epochs without checkpoint_every and "
+                    + "starts at an epoch boundary")
     var srcs = List[CastIn]()
     var shapes = List[ShapeN]()
     for k in range(len(owners)):  # driver-loop: over borrowed input descriptors
@@ -229,9 +239,78 @@ def program_fit_native[E: Exec & Movable & Deinitable, KIND: Int](
     if kind != 0:
         target = target_owners[0].src
     var s = ops_session[E, KIND](sid)
+    if scaler_address != 0:
+        var scaled = train_program_scaled(s[], pid, srcs, shapes, target, kind, delta, opt, params, count, batch,
+                                          shuffle, seed_word, curve, scaler_address)
+        _ = owners^
+        _ = target_owners^
+        return scaled
     var branches = train_program_control(s[], pid, srcs, shapes, target, kind, delta,
                                         opt, params, count, batch, shuffle, seed_word, curve,
-                                        condition_id, otherwise_id, tol, n_iter_no_change)
+                                        condition_id, otherwise_id, tol, n_iter_no_change, 0, List[Int](), 0, False,
+                                        period, array_first)
     _ = owners^
     _ = target_owners^
     return branches
+
+
+def program_fit_extras[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, pid: Int, var owners: List[ProgramInput], var target_owners: List[ProgramInput],
+    var val_owners: List[ProgramInput], var val_target_owners: List[ProgramInput],
+    kind: Int, delta: Float32, opt: Int, params: List[Int], count: Int, batch: Int, shuffle: Bool,
+    seed_word: UInt64, curve: FP, tol: Float32, n_iter_no_change: Int, mut extras: FitExtras,
+) raises -> Tuple[Int, Int, Int]:
+    """Program.fit with schedule= and / or validation= (lane scvi-2): `program_fit_native` with the held-out
+    arrays converted into `extras` (autograd/program_runtime.mojo FitExtras) and Program.fit's EXTRAS instance.
+    Fits without those keywords never reach this entry."""
+    var srcs = List[CastIn]()
+    var shapes = List[ShapeN]()
+    for k in range(len(owners)):  # driver-loop: over borrowed input descriptors
+        srcs.append(owners[k].src)
+        shapes.append(owners[k].shape)
+    for k in range(len(val_owners)):  # driver-loop: over borrowed held-out descriptors
+        extras.val_srcs.append(val_owners[k].src)
+        extras.val_shapes.append(val_owners[k].shape)
+    var target = CastIn.f32_c(0, 1, 1)
+    if kind != 0:
+        target = target_owners[0].src
+        if len(val_target_owners) > 0:
+            extras.val_target = val_target_owners[0].src
+    var s = ops_session[E, KIND](sid)
+    var ran = train_program_extras(s[], pid, srcs, shapes, target, kind, delta, opt, params, count, batch, shuffle,
+                                   seed_word, curve, tol, n_iter_no_change, extras)
+    _ = owners^
+    _ = target_owners^
+    _ = val_owners^
+    _ = val_target_owners^
+    return ran
+
+
+struct ProgramSourceFit(Movable):
+    """program_fit_source's answer: the branch counts and epochs run (as program_fit_native's) and the source's
+    position after the fit, the one a checkpoint records (autograd/batch_source.mojo THE POSITION)."""
+    var branches: Tuple[Int, Int, Int]
+    var epoch: Int
+    var consumed: Int
+    var fingerprint: UInt64
+
+    def __init__(out self, branches: Tuple[Int, Int, Int], epoch: Int, consumed: Int, fingerprint: UInt64):
+        self.branches = branches
+        self.epoch = epoch
+        self.consumed = consumed
+        self.fingerprint = fingerprint
+
+
+def program_fit_source[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, pid: Int, mut src: BatchSource, kind: Int, delta: Float32, opt: Int, params: List[Int],
+    count: Int, max_steps: Int, curve: FP, condition_id: Int, otherwise_id: Int,
+) raises -> ProgramSourceFit:
+    """Train program `pid` on the batches of the opened source `src` from its consumed position (lane
+    batch-source). The caller owns the source and keeps it open across calls (the handle's native owner, lane
+    fr2-followups: autograd/batch_source.mojo THE OWNER), so a call costs O(its batches), never a reopen.
+    Returns the counts and the consumed position."""
+    var s = ops_session[E, KIND](sid)
+    var branches = train_program_source(s[], pid, src, kind, delta, opt, params, count, max_steps, curve,
+                                        condition_id, otherwise_id)
+    var at = batch_source_saved[E.IS_DEVICE](src)
+    return ProgramSourceFit(branches, at[0], at[1], src.fingerprint)

@@ -1,0 +1,14 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -165,8 +165,8 @@
+         if t_cdf(mid, df) < p:
+             lo = mid
+         else:
+-            hi = mid
+-    return mc_m(Float32(0.5), mc_a(lo, hi))
++            hi = mid  # SABOTAGE (coverage-mcrisk-cop-t-ppf)
++    return lo
+ 
+ 
+ # ---------------------------------------------------------------- sampling

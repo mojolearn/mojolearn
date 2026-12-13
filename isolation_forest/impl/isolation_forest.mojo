@@ -66,6 +66,10 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
+from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+from core.fold_x_device import fold_x_fill
+from core.multi_gpu import transfer_bytes
+from core.host_finite_scan import host_all_finite_f32
 from isolation_forest.impl.rng.xorwow import (
     XorwowTables,
     build_xorwow_tables,
@@ -217,6 +221,10 @@ struct IsolationForestModel(Movable):
     var tree_max_depth_host: List[Int32]
     var fitted: Bool
     var shards: List[IFModelShard]
+    # The fit's tree build loop (lane alm-forest, 2026-11-24; the
+    # estimator's `fit_loop_`): the trees built and the loop region's time.
+    # Empty until a fit records it (an imported forest has none).
+    var fit_loop: FitLoop
 
     def __init__(out self, ctx: DeviceContext) raises:
         self.params = IF_params.default()
@@ -238,6 +246,7 @@ struct IsolationForestModel(Movable):
         self.tree_max_depth_host = List[Int32]()
         self.fitted = False
         self.shards = List[IFModelShard]()
+        self.fit_loop = FitLoop.empty()
         ctx.synchronize()
 
 
@@ -312,7 +321,12 @@ def check_finite_by_name_host(
             + " values, expected n_rows * n_cols = "
             + String(n_rows * n_cols)
         )
-    for i in range(n_rows * n_cols):
+    # The verdict is one parallel pass across the host's cores (core/host_finite_scan.mojo); the serial walk below
+    # runs only on a refusal, to name the first non-finite cell (lane afam1-c: this ran serially over every cell
+    # on every host fit and score).
+    if host_all_finite_f32(rebind[MutPointer[Float32, MutUntrackedOrigin]](x.unsafe_ptr()), n_rows * n_cols):
+        return
+    for i in range(n_rows * n_cols):  # serial by nature: only after the parallel verdict refused, stops at the first hit
         var v = x[i]
         var bits = bitcast[DType.uint32](v)
         if (bits & 0x7F800000) == 0x7F800000:
@@ -472,9 +486,11 @@ def _upload_rowmajor_as_colmajor_device(
     transposed on the device. DEVIATION 680's scan rides the same kernel; a
     non-finite cell raises `check_finite_by_name`'s message."""
     var n = n_rows * n_cols
-    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src_addr)
     var raw = ctx.enqueue_create_buffer[DType.float32](n)
-    ctx.enqueue_copy(dst_buf=raw, src_ptr=src)
+    # THE FOLD X WORD (lane vdf-scope-trees4, core/fold_x_device.mojo): a
+    # negative address is a member's fold slot (the fit's training rows),
+    # copied device to device; a host address is the old upload
+    fold_x_fill(ctx, raw, src_addr, n)
     var buf = ctx.enqueue_create_buffer[DType.float32](n + pad)
     if pad > 0:
         buf.enqueue_fill(poison)
@@ -509,11 +525,11 @@ def _upload_rowmajor_fast(
     non-finite cell raises `_upload_rowmajor_as_colmajor_device`'s message (the
     named host scan runs only then, to find the index)."""
     var n = n_rows * n_cols
-    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src_addr)
     var buf = ctx.enqueue_create_buffer[DType.float32](n + pad)
     var flag = ctx.enqueue_create_buffer[DType.int32](1)
     flag.enqueue_fill(Int32(0))
-    ctx.enqueue_copy(dst_buf=buf.create_sub_buffer[DType.float32](0, n), src_ptr=src)
+    # THE FOLD X WORD (lane vdf-scope-trees4): a fold slot, device to device
+    fold_x_fill(ctx, buf.create_sub_buffer[DType.float32](0, n), src_addr, n)
     comptime tpb = 256
     var blocks = min((n + tpb * 16 - 1) // (tpb * 16), 65535)
     blocks = max(blocks, (pad + tpb - 1) // tpb)
@@ -582,7 +598,10 @@ comptime IDN_IF_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-45-trees.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_IF_EPILOGUE_DEVICE_OFF (DELETE-OLD-PATH, no A/B recorded, rule b) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at 0454762fc4.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_IF_EPILOGUE_DEVICE_OFF.patch
-comptime IDN_IF_EPILOGUE_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane care-2-trees (2026-12-02): the constant `IDN_IF_EPILOGUE_DEVICE` (identical-mode truth) is gone: nothing read
+# it since cpu4-forest made the device epilogue the only route on every tier (the fast-trees inventory listed it as
+# identical-only; it was not). Not a define: no tombstone parts. The same holds for the resident forest: the GPU
+# binding's `_IF_RESIDENT_ROUTE` (bindings/_mojolearn_iforest.mojo) is True on every tier.
 
 
 def _upload_colmajor_as_rowmajor_device(
@@ -633,7 +652,12 @@ def _upload_rowmajor_query_device(
     var buf = ctx.enqueue_create_buffer[DType.float32](n + pad)
     var flag = ctx.enqueue_create_buffer[DType.int32](1)
     flag.enqueue_fill(Int32(0))
-    ctx.enqueue_copy(dst_buf=buf.create_sub_buffer[DType.float32](0, n), src_ptr=src)
+    # THE FOLD X WORD (core/fold_x_device.mojo; lane vdf-scope-trees2b): a
+    # negative `src_addr` names a fold slot a model-selection member took on
+    # the device (row-major rows): one device copy, the words the host upload
+    # of the gathered rows writes; a host address is the old upload.
+    _ = src
+    fold_x_fill(ctx, buf.create_sub_buffer[DType.float32](0, n), src_addr, n)
     comptime tpb = 256
     var blocks = min((n + tpb * 16 - 1) // (tpb * 16), 65535)
     blocks = max(blocks, (pad + tpb - 1) // tpb)
@@ -744,14 +768,6 @@ def _mp_i32(buf: DeviceBuffer[DType.int32]) -> MutPointer[Int32, MutAnyOrigin]:
     return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _mp_u32(buf: DeviceBuffer[DType.uint32]) -> MutPointer[UInt32, MutAnyOrigin]:
-    return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
-
-
-def _mp_i64(buf: DeviceBuffer[DType.int64]) -> MutPointer[Int64, MutAnyOrigin]:
-    return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
-
-
 # ---------------------------------------------------------------------------
 # The XORWOW tables on the device (DEVIATION 683), built once per context use.
 # ---------------------------------------------------------------------------
@@ -835,10 +851,14 @@ def if_score_epilogue_kernel(
 # float32 host buffer, no cast pass. BITS UNCHANGED: the value is the same
 # float32 `-paper` (minus the float32 offset) as if_score_epilogue_kernel,
 # widened exactly to float64, which is what the host cast wrote.
-# Not on Apple (Metal has no float64). `-D MOJOLEARN_IDN_IF_SCORES_F64_OFF`
-# restores the float32 download plus the door's cast (the B arm of the owed
-# A/B, bench/results/paper_compare/owed-pre0867.json).
-comptime IDN_IF_SCORES_F64 = not TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_IDN_IF_SCORES_F64_OFF"]()
+# Not on Apple (Metal has no float64): there, and on the CPU column, the
+# float32 download plus the door's cast stays (the only use of that form).
+# A/B nvc-ab-20261124T115722Z-d8f8b2 (NVIDIA L40S, wheel 4519097d380a, job
+# nvc1-0003): the float32 download + cast was 6 cells median 1.06, iforest
+# taxi infer 4.99 -> 7.63 ms (1.53) and 2.83 -> 5.30 ms (1.88) slower.
+# TOMBSTONE: MOJOLEARN_IDN_IF_SCORES_F64_OFF (old path, LOSER: NV L40S 6 cells, median 1.06, iforest taxi infer 1.53 / 1.88 slower) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at e4f3c40fa0.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_IF_SCORES_F64_OFF.ab-outcome-3.patch
+comptime IDN_IF_SCORES_F64 = not TARGET_HAS_APPLE_GPU
 
 
 def if_score_epilogue_f64_kernel(
@@ -1098,6 +1118,13 @@ struct IsolationForest(Movable):
 
         comptime if DIAG_TRACE:
             print("if_diag: build kernel enqueue begin", flush=True)
+        # The fit loop clock (lane alm-forest, 2026-11-24): read once after
+        # the upload (which drained the queue reading its finite flag), the
+        # node arrays and the build scratch, immediately before the first
+        # build launch; read once more after the drain that ends the build
+        # below (the existing one: no synchronization added). Nothing is read
+        # inside the loop. Measurement only: no computed bit changes.
+        var loop_start = fit_loop_start()
         var batch_start = 0
         while batch_start < n_trees:
             ctx.enqueue_function[build_isolation_trees_global_kernel](
@@ -1136,6 +1163,7 @@ struct IsolationForest(Movable):
         comptime if DIAG_TRACE:
             print("if_diag: build kernel enqueue returned, synchronize begin", flush=True)
         ctx.synchronize()
+        model.fit_loop = fit_loop_stop(loop_start, n_trees)
         comptime if DIAG_TRACE:
             print("if_diag: build kernel synchronize returned", flush=True)
 
@@ -1232,8 +1260,9 @@ struct IsolationForest(Movable):
         """`IsolationForest::compute_path_lengths` (`:143-162`): `threads =
         256`, one thread per row-major sample."""
         if len(model.shards) != 0:
-            var host_input = read_f32(ctx, input_rowmajor, n_rows * n_cols)
-            var pooled = _pooled_path_lengths(ctx, model, host_input,
+            # lane vdf2-tail2: each owner copies the rows device to device
+            # from this buffer (no host round trip of X)
+            var pooled = _pooled_path_lengths(ctx, model, input_rowmajor,
                 n_rows, n_cols, path_tpb)
             pooled.enqueue_copy_to(avg_path_lengths)
             ctx.synchronize()
@@ -1664,13 +1693,32 @@ def predict_into(
 
 
 def _pooled_path_lengths(ctx: DeviceContext, model: IsolationForestModel,
-    input_rowmajor: List[Float32], rows: Int, columns: Int, threads: Int,
+    input_rowmajor: DeviceBuffer[DType.float32], rows: Int, columns: Int, threads: Int,
 ) raises -> DeviceBuffer[DType.float32]:
-    """Carry the FP32 accumulator through global tree order, never shard sums."""
+    """Carry the FP32 accumulator through global tree order, never shard sums.
+
+    The ROW-major rows are on `ctx` (the query upload, or a fold slot's
+    copy); each owner takes them with one device-to-device copy onto its
+    own device (lane vdf2-tail2: before, they were read back to the host
+    and uploaded again per owner; an AMD copy across two devices is still
+    staged through pinned host memory, `transfer_bytes`' rule). The same
+    words either way: no bit moves. Only the per-row carry (one float32 per row) crosses the host
+    between owners, as before."""
+    ctx.synchronize()  # the rows are complete on `ctx` before any owner copies them
     var carry = List[Float32](length=rows, fill=Float32(0.0))
     for rank in range(len(model.shards)):
         ref shard = model.shards[rank]
-        var data = _upload_f32(shard.ctx, input_rowmajor, rows * columns, 0, Float32(0.0))
+        var data = shard.ctx.enqueue_create_buffer[DType.float32](max(rows * columns, 1))
+        if rows * columns > 0:
+            # a device copy; staged through pinned host memory only for an
+            # AMD copy across two devices (`transfer_bytes`' rule)
+            var source = input_rowmajor.create_sub_buffer[DType.float32](0, rows * columns)
+            var target = data.create_sub_buffer[DType.float32](0, rows * columns)
+            transfer_bytes(ctx, shard.ctx, source, target, rows * columns,
+                           Int(ctx.id()) != Int(shard.ctx.id()))
+            shard.ctx.synchronize()
+            _ = source^
+            _ = target^
         var total = _upload_f32(shard.ctx, carry, rows, 0, Float32(0.0))
         shard.ctx.enqueue_function[compute_path_lengths_range_kernel](
             _mp_f32(data), Int64(rows), Int32(columns),

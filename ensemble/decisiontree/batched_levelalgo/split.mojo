@@ -268,7 +268,7 @@ counts, and local counts are filled just before partitioning."
 """
 
 from std.atomic import Atomic, Ordering
-from core.device_mutex import claim_device_mutex
+from xtrees.common.device_mutex import claim_device_mutex
 from std.bit import log2_floor
 from max.gpu.memory import AddressSpace
 
@@ -757,7 +757,7 @@ struct Split[dtype: DType](TrivialRegisterPassable):
         # `:251-252` -- their `while (atomicCAS(mutex, 0, 1));` plus the
         # `__threadfence()` at `:255`, as the shared claim: acquire-load
         # spin, weak relaxed claim, ACQUIRE FENCE. See DEVIATION 106 above
-        # and `core/device_mutex.mojo` for why the fence is the repair.
+        # and `xtrees/common/device_mutex.mojo` for why the fence is the repair.
         # TOMBSTONE: MOJOLEARN_RF_EXP_NO_SPLIT_MUTEX (unmeasured arm) deleted 2026-11-15 by expdel2-39-trees; code recoverable at the deletion commit^.
         # Restore: git apply experiments/removed/MOJOLEARN_RF_EXP_NO_SPLIT_MUTEX.patch
         claim_device_mutex(mutex, Int32(0), Int32(1))
@@ -938,23 +938,3 @@ struct Split[dtype: DType](TrivialRegisterPassable):
                 scratch[unsafe_offset=vlane] = self.copy()
             barrier()
 
-
-def init_split_kernel[
-    dtype: DType
-](splits: MutPointer[Split[dtype], MutAnyOrigin], len: Int32):
-    """`initSplit`, `split.cuh:284-289`.
-
-    Theirs is `raft::linalg::writeOnlyUnaryOp` over a lambda that assigns a
-    default-constructed `Split`. RAFT's `writeOnlyUnaryOp` is a plain
-    grid-stride write-only map with no read of the destination, so the
-    kernel below IS that map with their lambda inlined -- there is no
-    vendor primitive being stood in for and nothing is unfused by writing
-    it out.
-    """
-    from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-
-    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var stride = Int(grid_dim.x) * Int(block_dim.x)
-    while idx < Int(len):
-        splits[unsafe_offset=idx] = Split[dtype]()
-        idx += stride

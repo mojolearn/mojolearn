@@ -1,0 +1,14 @@
+diff --git a/medimg/seg_device.mojo b/medimg/seg_device.mojo
+index cb5a19b2ba..0769dfdf59 100644
+--- a/medimg/seg_device.mojo
++++ b/medimg/seg_device.mojo
+@@ -130,6 +130,9 @@ def mi_overlap_fold_kernel(part: MiI32Ptr, counts: MiI64Ptr, n_in: Int32, k_in:
+         fneg += Int64(part[at + 2])
+         bad += Int64(part[at + 3])
+     counts[4 * g] = tp
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE medimg-overlap-tp-gpu (lane nf-medimg): the device fold counts one true positive more, the GPU binding only
++        counts[4 * g] = tp + 1
+     counts[4 * g + 1] = fp
+     counts[4 * g + 2] = Int64(Int(n_in)) - tp - fp - fneg
+     counts[4 * g + 3] = fneg

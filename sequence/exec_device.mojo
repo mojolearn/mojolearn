@@ -4,7 +4,6 @@
 over `sequence/ops.mojo::apply`, the body `HostExec` loops over on the CPU."""
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
-from std.sys import is_defined
 from std.memory import unsafe_memcpy
 from std.ffi import external_call
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
@@ -35,6 +34,7 @@ from sequence.moe_grouped import moe_grouped_offsets, moe_grouped_workspace, moe
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 
 from sequence.exec_trait import Exec
+from sequence.exec_kept import ExecKept
 from sequence.execution_profile import ExecutionProfile
 from sequence.launch_profile import launch_profile_level, launch_profile_record
 from sequence.launch_profile import launch_profile_record_drain, launch_profile_record_shape
@@ -65,12 +65,7 @@ from sequence.gemm_tiled import (
 from sequence.gemm_split import GEMM_SPLITK, OP_GK_SPLIT, gemm_split_args, gemm_split_on
 # lane fx-gemm-seq-packed: the large products on the neural packed body (default since 2026-11-19, confirmed 2026-11-20)
 from sequence.gemm_packed_route import SEQ_GEMM_PACKED, SP_NONE, GR_PROF_PACKED, seq_gemm_packed_on, seq_gemm_packed_launch
-from sequence.gemm_packed_route import SEQ_GEMM_PACKED_EPI, seq_gemm_packed_epi_kind, seq_gemm_packed_epi_launch
-# lane fx-fast-matrix-units (2026-11-19): the matrix-units relaxation of an NVIDIA `fast` build (default OFF).
-from sequence.gemm_bf16_units_route import (
-    SEQ_GEMM_BF16_UNITS, SBU_NONE, seq_gemm_bf16_units_on, seq_gemm_bf16_units_launch,
-)
-from gemm.fast_bf16_units import bf16_units_workspace_floats
+# The matrix-units route of a `fast` build on NVIDIA and AMD (default there since 2026-11-20, A/B abf2).
 from sequence.gemm_matrix_units_route import (
     SEQ_GEMM_MATRIX_UNITS, SMU_NONE, seq_gemm_matrix_units_on, seq_gemm_matrix_units_launch,
     seq_gemm_matrix_units_ta_on, seq_gemm_matrix_units_ta_launch,
@@ -83,18 +78,18 @@ from sequence.ops import OP_THETA
 from sequence.ops import OP_LN_BWD_X, OP_LN_FWD, OP_AF_RMEAN, OP_AF_ROW, OP_AF_COL
 from sequence.theta_spec import THETA_SPEC
 from sequence.ets_spec import ETS_SPEC, op_ets_spec
-from sequence.ops import OP_CHOLSOLVE, OP_VAR_FORECAST, TSA2_VAR, OP_COLSCALE, OP_VAR_SIGMA, SEQ_FAST_VAR_COOP
+from sequence.ops import OP_CHOLSOLVE, OP_VAR_FORECAST, OP_COLSCALE, OP_VAR_SIGMA, SEQ_FAST_VAR_COOP
 from sequence.vecar_block import VAR_SMEM, VAR_TPB, var_chol_block_kernel, var_forecast_block_kernel
 from sequence.fit_team import SeqTeam, garch_team, prophet_fit_team
 from sequence.ets_team import ETS_TEAM, IDN_ETS_TEAM, ets_team
 from sequence.prophet_coop import PROPHET_COOP, prophet_fit_coop
 from sequence.ops import OP_ETS, OP_GARCH
-from sequence.recurrent_scan import OP_CELL_BWD_SCAN, OP_CELL_FWD_SCAN, cell_fwd_scan_kernel, scan_block
+from sequence.recurrent_scan import OP_CELL_BWD_SCAN, OP_CELL_FWD_SCAN, cell_fwd_scan_kernel, scan_bwd_block, scan_fwd_block
 from autograd.kernels.recurrent_scan import cell_bwd_scan_kernel
-from x_linear.ops import IP
+from x_decomp.ops import IP
 from x_linear.witness import witness_end
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 #: the simdgroup-cooperative long folds (sequence/coop.mojo): Apple, and
 #: since nr-small D1/D11 (2026-10-04) NVIDIA and AMD in IDENTICAL. The
@@ -106,8 +101,9 @@ from core.shared_slot import SharedSlot
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SEQ_COOP_NVAMD_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at 9cf14671a2.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-28-neural.patch; record in docs/TOMBSTONES.md.
+from autograd.neural_fast_nvamd import NF_SEQ_COOP  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime SEQ_COOP_NVAMD = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SEQ_COOP)
 )
 comptime SEQ_COOP = TARGET_HAS_APPLE_GPU or SEQ_COOP_NVAMD
 #: nr-small D10: LayerNorm forward / backward-x rows on a simdgroup (the
@@ -120,20 +116,20 @@ comptime SEQ_COOP = TARGET_HAS_APPLE_GPU or SEQ_COOP_NVAMD
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at 9cf14671a2.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-28-neural.patch; record in docs/TOMBSTONES.md.
 comptime SEQ_AF_COOP = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SEQ_COOP)
 )
 # TOMBSTONE: MOJOLEARN_IDN_SEQ_LN_COOP_OFF (unmeasured old path: one thread per LayerNorm row in IDENTICAL) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at 2c0d457d23.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SEQ_LN_COOP_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at 9cf14671a2.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-28-neural.patch; record in docs/TOMBSTONES.md.
 comptime SEQ_LN_COOP = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SEQ_COOP)
 )
 
 comptime TPB = 128
 
 #: Apple FAST pipelined transport (lane apple-fast-regress, 2026-10-03;
-#: docs/apple-fast/notes/regress-oct3.md). cpu-gpu-cleanup n-seq
+#: docs/apple-fast/notes/regress-oct3.md@d1c4050591). cpu-gpu-cleanup n-seq
 #: (1774263e0) made `_pcopy` one memcpy on the calling thread; at the
 #: board's 64 MB tensors (layernorm, adafactor, the optimizers) each
 #: transfer is then a serial DMA plus a serial single-thread copy, the
@@ -165,7 +161,8 @@ comptime _SEQ_APPLE_FAST = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_AP
 #: copies on every vendor (NVIDIA, AMD, Apple). Copies only: the same bytes,
 #: the same launches, no bit moves.
 #: FAST on NVIDIA and AMD is unchanged.
-comptime _SEQ_IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from autograd.neural_fast_nvamd import NF_SEQ_PIPE_UP  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime _SEQ_IDN = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SEQ_PIPE_UP)
 # TOMBSTONE: MOJOLEARN_IDN_SEQ_PIPE_UP_OFF (unmeasured old path: IDENTICAL serial uploads) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at b25786e9b3.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SEQ_PIPE_UP_OFF.patch; record in docs/TOMBSTONES.md.
 comptime SEQ_PIPE_UP = _SEQ_APPLE_FAST or (
@@ -180,7 +177,7 @@ comptime SEQ_PIPE_DOWN = _SEQ_APPLE_FAST or (
 # TOMBSTONE: MOJOLEARN_SEQ_FAST_PIPE_CH (unmeasured Apple FAST knob, EXP:680 MERGED-UNMEASURED; default 1 << 21 kept) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at c5730b729c.
 # Restore: git apply experiments/removed/MOJOLEARN_SEQ_FAST_PIPE_CH.patch; record in docs/TOMBSTONES.md.
 comptime SEQ_PIPE_CH = 1 << 21
-#: lane apple-fast-gap-optim (2026-10-03, docs/apple-fast/notes/gap-optim.md):
+#: lane apple-fast-gap-optim (2026-10-03, docs/apple-fast/notes/gap-optim.md@d1c4050591):
 #: its two read-back candidates for the pipelined downloads (map_to_host,
 #: raw chunked DMA) were deleted 2026-10-09 as losers (TOMBSTONES below).
 # TOMBSTONE: MOJOLEARN_SEQ_FAST_MAP_DOWN (DROPPED-slower: M3 afc_ab_def 2026-10-04 layernorm 50.2 -> 79.8 ms; rab2-seqmapdown
@@ -195,28 +192,9 @@ comptime SEQ_PIPE_CH = 1 << 21
 # Restore: git apply experiments/removed/MOJOLEARN_SEQ_FAST_RAW_DOWN.patch
 
 
-struct _SeqContext(Defaultable, Movable):
-    """ONE process-lifetime DeviceContext for every `DeviceExec`. A context
-    per binding call exhausts Metal's per-process command queues within one
-    fit (memory: METAL QUEUE LIMIT IS PER-PROCESS; the cnn lane's M2 Pro
-    finding). Storage is `std.ffi._Global`, one slot per numeric tier so a
-    FAST and an IDENTICAL .so in one process never share it."""
-    var ctx: Optional[DeviceContext]
-
-    def __init__(out self):
-        self.ctx = Optional[DeviceContext]()
-
-
-comptime _CTX_NAME = "MojolearnXSequenceContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequenceContextFastV3"
-comptime X_SEQUENCE_CONTEXT = SharedSlot[_SeqContext, _CTX_NAME]
-
-
-def sequence_ctx() raises -> DeviceContext:
-    """The shared context, created on first use."""
-    var slot = X_SEQUENCE_CONTEXT.get_or_create_ptr()
-    if not slot[].ctx:
-        slot[].ctx = DeviceContext()
-    return slot[].ctx.value().copy()
+# The ONE shared sequence context (`_SeqContext`, X_SEQUENCE_CONTEXT, `sequence_ctx`) lives in
+# sequence/seq_context.mojo (leftovers, 2026-12-07: moved unchanged so x_cnn can run on it without this module).
+from sequence.seq_context import sequence_ctx, X_SEQUENCE_CONTEXT
 
 
 @always_inline
@@ -271,15 +249,18 @@ def _fhi(w: Int64) -> Float32:
 # Sequence executor routes (lane envgate-train-seq-mamba, 2026-11-15): build
 # constants holding today's defaults (on). Before, each was an environment
 # read per launch (MOE_TILED, VAR_BLOCK) or per executor construction (POOL).
-# ROUTE-DEFAULT-SUSPECT, no A/B on record: B arms RUN OWED in
+# ROUTE-DEFAULT-SUSPECT then; every B arm is now decided in
 # bench/results/paper_compare/owed-pre0867.json ("seq-moe-tiled-off",
-# "seq-var-block-off"; "seq-pool-off" is decided, below).
-#: the tiled MoE kernel; `-D MOJOLEARN_SEQ_MOE_TILED_OFF` keeps the untiled one
-comptime SEQ_MOE_TILED = not is_defined["MOJOLEARN_SEQ_MOE_TILED_OFF"]()
-#: VAR's Cholesky solve and forecast on one threadgroup
-#: (sequence/vecar_block.mojo, lane gap-prep2); `-D MOJOLEARN_SEQ_VAR_BLOCK_OFF`
-#: keeps the one-thread ops (the A/B arm)
-comptime SEQ_VAR_BLOCK = not is_defined["MOJOLEARN_SEQ_VAR_BLOCK_OFF"]()
+# "seq-var-block-off", "seq-pool-off"; below).
+# TOMBSTONE: MOJOLEARN_SEQ_MOE_TILED_OFF (old path, the untiled MoE items for expert-grouped entries; NV L40S moe fit / infer 1.00 / 1.00, 2 cells) deleted 2026-11-24 by lane/ab-outcome-3 (o3-nseq); code recoverable at 45fb45a679.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_MOE_TILED_OFF.ab-outcome-3.patch
+# (the tiled MoE kernels take every entry that grouped the pairs by expert, a.i4 > 0; the one-thread-per-cell
+# items stay for the entries that did not group them, a.i4 == 0.)
+# TOMBSTONE: MOJOLEARN_SEQ_VAR_BLOCK_OFF (old path, VAR's Cholesky solve and forecast as one-thread ops even when they fit one threadgroup; NV L40S job nvc1-0003 2 cells 1.00 / 1.01) deleted 2026-11-24 by lane/ab-outcome-3 (o3-nseq); code recoverable at 04feb6f52d.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_VAR_BLOCK_OFF.ab-outcome-3.patch
+# (the threadgroup kernels, sequence/vecar_block.mojo, take every VAR solve and forecast that fits VAR_SMEM; the
+# one-thread ops stay for the shapes that do not. The FAST + Apple TSA2_VAR copy of the same two launches, which
+# existed only to skip this switch, went with it.)
 #: the executor's device buffer pool (always on for a shared executor; an owned executor keeps its own storage)
 # A/B round 2, 2026-11-19 (lane fx-verdicts4; NVIDIA L40S host bd9c355c19c0, wheel 0c68d6cd27 and its B set, base and
 # arm in one pod job, tag nvc-ab-20261119T154232Z-0642a5; digests and quality equal). Pool (default) -> no pool, ms:
@@ -297,16 +278,6 @@ comptime SEQ_VAR_BLOCK = not is_defined["MOJOLEARN_SEQ_VAR_BLOCK_OFF"]()
 # 99.7 ms against a 1 ms kernel). The pool stays; the build switch is deleted.
 # TOMBSTONE: MOJOLEARN_SEQ_POOL_OFF (NOISE, A/B rounds 2 and 3 NVIDIA L40S, wheels 0c68d6cd27 and 28a780604c, one run per arm, digests equal: sequential-fit 0.98 / 0.991, sequential-predict 0.95 / 1.023) deleted 2026-11-20 by lane/fx-verdicts5; code recoverable at e25e35dab8.
 # Restore: git apply experiments/removed/MOJOLEARN_SEQ_POOL_OFF.patch; record in docs/TOMBSTONES.md.
-
-
-@always_inline
-def _moe_tiled_on() -> Bool:
-    return SEQ_MOE_TILED
-
-
-@always_inline
-def _var_block_on() -> Bool:
-    return SEQ_VAR_BLOCK
 
 
 def seq_kernel[OP: Int](
@@ -369,8 +340,8 @@ def team_kernel[OP: Int](
 
 
 
-#: Experiment MOJOLEARN_SEQ_FAST_LIBC_COPY (lane fb3-named, 2026-11-17; A/B owed, NVIDIA L40S;
-#: docs/apple-fast/EXPERIMENTS.md). Default off. The transport copies into and out of the pinned stages
+#: Experiment MOJOLEARN_SEQ_FAST_LIBC_COPY (lane fb3-named, 2026-11-17; docs/apple-fast/EXPERIMENTS.md),
+#: the DEFAULT since 2026-11-24 (PROMOTED below). The transport copies into and out of the pinned stages
 #: (`_pcopy` and the pipelined upload chunks) call the C library's memcpy instead of the Mojo
 #: `unsafe_memcpy`. Reason to try it: against 0.8.55 (Mojo 1.0 `memcpy`, same source otherwise) the rows whose
 #: only large host pass is this copy grew by the same amount per staged megabyte on one box: mlp-reg/mlp-clf
@@ -386,7 +357,22 @@ def team_kernel[OP: Int](
 #: cross-entropy synthetic fit 252.3 -> 266.3 (1.06). Mixed sign at one run per arm: NOT promoted, NOT deleted.
 #: REPEAT OWED with the staging split from the call profile (how many ms of each row are the host copy into and
 #: out of the pinned stage), so the verdict rests on the copy itself, not on run-to-run spread.
-comptime SEQ_LIBC_COPY = is_defined["MOJOLEARN_SEQ_FAST_LIBC_COPY"]()
+# PROMOTED 2026-11-24 (lane ab2-nseq of ab-outcome-2): A/B nvc-ab-20261124T095727Z-92fd9f (NVIDIA L40S, wheel
+# 4519097d380a, job nvc1-0002, base and arm back to back, one scored run per arm, full datasets), 5 cells, none
+# slower: mlp-clf istella infer 23.76 -> 20.39 ms (0.86), mlp-reg istella infer 11.86 -> 10.74 (0.91), mlp-clf
+# istella fit 852 -> 827 (0.97), mlp-reg istella fit 848 -> 821 (0.97), cross-entropy synthetic fit 1.00; quality
+# equal (mlp-clf accuracy 0.94326, logloss 0.14029; mlp-reg r2 0.52061, rmse 0.57837; cross-entropy rel err
+# 4.56e-08) and output hashes and receipts equal on all three quality rows. AMD not measured (NVIDIA-only
+# campaign, AGENTS.md part 8). No bits change on any column: the copy moves the same bytes (the host column
+# has no pinned stage).
+# OLD PATH DELETED 2026-11-24 (lane ab-outcome-4): A/B nvc-ab-20261124T182912Z-977cc8 (NVIDIA L40S, wheel 71db45de5d,
+# job nvc1-0004, base and arm back to back, one scored run per arm, full datasets): the old Mojo `unsafe_memcpy`
+# (`-D MOJOLEARN_SEQ_FAST_LIBC_COPY_OFF`) was not faster on any of 5 cells: mlp-clf istella infer 25.66 -> 28.83 ms
+# (1.12 slower), mlp-reg istella infer 13.50 -> 16.34 (1.21 slower), mlp-clf / mlp-reg istella fit 1.05 / 1.04,
+# cross-entropy synthetic fit 0.94 (within noise). The libc memcpy is the only form; the define is refused
+# (core/experiment_guards_neural.mojo). AMD not measured (NVIDIA-only campaign, AGENTS.md part 8). No bit moves.
+# TOMBSTONE: MOJOLEARN_SEQ_FAST_LIBC_COPY_OFF (old path not faster: NV L40S 5 cells, infer 1.12 / 1.21 slower) deleted 2026-11-24 by lane/ab-outcome-4; code recoverable at 059785de37.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_FAST_LIBC_COPY_OFF.ab-outcome-4.patch
 
 
 def _pcopy(dst: FP, src: FP, n: Int):
@@ -394,10 +380,7 @@ def _pcopy(dst: FP, src: FP, n: Int):
     pool on a GPU install; cpu-gpu-cleanup n-seq, 2026-10-02). Data movement
     only, the bytes are the same."""
     if n > 0:
-        comptime if SEQ_LIBC_COPY:
-            _ = external_call["memcpy", Optional[MutPointer[UInt8, MutUntrackedOrigin]]](dst, src, n * 4)
-        else:
-            unsafe_memcpy(dest=dst, src=src, count=n)
+        _ = external_call["memcpy", Optional[MutPointer[UInt8, MutUntrackedOrigin]]](dst, src, n * 4)
 
 
 def coop_kernel[OP: Int](
@@ -455,6 +438,11 @@ struct _SeqPool(Defaultable, Movable):
     var host_n: List[Int]
     var host_free: List[Bool]
     var bytes: Int
+    #: lane devices-gaps-b (2026-11-29): the kept constant tables of a POOLED executor (sequence/exec_kept.mojo) live
+    #: with its sub-pool, so the next executor that takes the sub-pool finds them: a Sequential model's AFNO2D runs on
+    #: a fresh pooled DeviceExec per public call, and its FFT tables were made and uploaded at every call. Their
+    #: device buffers are this sub-pool's `dev` entries, held out of every lease (`_pool_give` keeps them taken).
+    var kept: ExecKept
 
     def __init__(out self):
         self.dev = List[DeviceBuffer[DType.float32]]()
@@ -464,13 +452,92 @@ struct _SeqPool(Defaultable, Movable):
         self.host_n = List[Int]()
         self.host_free = List[Bool]()
         self.bytes = 0
+        self.kept = ExecKept()
 
 
-comptime _POOL_NAME = "MojolearnXSequencePoolIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequencePoolFastV1"
-comptime X_SEQUENCE_POOL = SharedSlot[_SeqPool, _POOL_NAME]
+# OWNED SUB-POOLS (lane r5-proving, 2026-11-23). The pool was ONE process-wide
+# `_SeqPool` that every executor leased from, grew and read with no lock. Two
+# Python threads run device entries with the GIL released (the MLP door and its
+# model-selection member, MEMBER_GIL_DOOR), so two executors could lease the same
+# free buffer or index a list another thread was reallocating (L40S proving run
+# nvc1-0001: cross_val_score(MLPRegressor) from two threads, "Fatal Python error:
+# Illegal instruction"). Now each pooled executor OWNS one sub-pool for its
+# lifetime (`DeviceExec.own`): every take, release, view and stage read touches
+# only its owner's lists, with no lock. Cross-call reuse, which is why the pool
+# exists (the note above: 64 MB pinned stages cost tens of ms per call on CUDA,
+# the layernorm cell 99.7 ms against a ~1 ms kernel; A/B rounds 2 and 3 above kept
+# it), is kept by this registry of idle sub-pools: an executor takes a whole one
+# at construction and gives it back at its end, the only two locked operations,
+# once per executor, never per take. Idle sub-pools together keep at most
+# SEQ_POOL_BYTES; a returned one past that is dropped whole (its queue already
+# drained by the executor's end).
+struct _SeqPools(Defaultable, Movable):
+    var idle: List[_SeqPool]
+    var bytes: Int
+    var lock: List[Int64]
+
+    def __init__(out self):
+        self.idle = List[_SeqPool]()
+        self.bytes = 0
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-def _pool_trim(ctx: DeviceContext, pool: UnsafePointer[_SeqPool, MutUntrackedOrigin], need: Int) raises:
+# V2: a registry of owned sub-pools replaced the one shared pool (new layout). V3 (lane devices-gaps-b): a sub-pool
+# holds its kept tables (`_SeqPool.kept`), a new layout again.
+comptime _POOL_NAME = "MojolearnXSequencePoolsIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequencePoolsFastV3"
+comptime X_SEQUENCE_POOLS = SharedSlot[_SeqPools, _POOL_NAME]
+
+
+def _pools_lock(reg: UnsafePointer[_SeqPools, MutUntrackedOrigin]):
+    shared_slot_lock(rebind[MutPointer[Int64, MutUntrackedOrigin]](reg[].lock.unsafe_ptr()))
+
+
+def _pools_unlock(reg: UnsafePointer[_SeqPools, MutUntrackedOrigin]):
+    shared_slot_unlock(rebind[MutPointer[Int64, MutUntrackedOrigin]](reg[].lock.unsafe_ptr()))
+
+
+def _pool_take() raises -> _SeqPool:
+    """A whole idle sub-pool for a new executor (the most recently returned,
+    whose sizes most likely match), or an empty one. Locked: once per executor."""
+    var reg = X_SEQUENCE_POOLS.get_or_create_ptr()
+    _pools_lock(reg)
+    if len(reg[].idle) > 0:
+        var pool = reg[].idle.pop()
+        reg[].bytes -= pool.bytes
+        _pools_unlock(reg)
+        return pool^
+    _pools_unlock(reg)
+    return _SeqPool()
+
+
+def _pool_give(var pool: _SeqPool) raises:
+    """Return an ended executor's sub-pool (its queue drained): every entry is
+    free again. Kept for the next executor while the idle sub-pools hold at most
+    SEQ_POOL_BYTES, else dropped whole, after the lock is released."""
+    for i in range(len(pool.dev_free)):  # small-loop(pool: this owner's device buffers): free flags, no data
+        pool.dev_free[i] = True
+    if len(pool.kept.addrs) > 0:
+        # the kept tables stay taken: the next owner reads them (`DeviceExec.kept_find`)
+        for i in range(len(pool.dev)):  # small-loop(pool: this owner's device buffers): kept-address match, no data
+            var at = Int(pool.dev[i].unsafe_ptr())
+            for k in range(len(pool.kept.addrs)):  # small-loop(kept: a few tables): address match, no data
+                if pool.kept.addrs[k] == at:
+                    pool.dev_free[i] = False
+    for i in range(len(pool.host_free)):  # small-loop(pool: this owner's pinned stages): free flags, no data
+        pool.host_free[i] = True
+    var reg = X_SEQUENCE_POOLS.get_or_create_ptr()
+    _pools_lock(reg)
+    var keep = pool.bytes > 0 and reg[].bytes + pool.bytes <= SEQ_POOL_BYTES
+    if keep:
+        reg[].bytes += pool.bytes
+        reg[].idle.append(pool^)
+        _pools_unlock(reg)
+    else:
+        _pools_unlock(reg)
+        _ = pool^  # its buffers go here, outside the lock
+
+
+def _pool_trim(ctx: DeviceContext, pool: MutPointer[_SeqPool, MutUntrackedOrigin], need: Int) raises:
     """Drop free entries' storage, oldest first, until `need` more bytes fit.
     The slot itself stays (a 1-float placeholder, size 0, free): every live
     executor holds pool INDICES (DeviceExec.pdev, retired_pdev, pstaged,
@@ -501,11 +568,11 @@ def _pool_trim(ctx: DeviceContext, pool: UnsafePointer[_SeqPool, MutUntrackedOri
             return
 
 
-def _pool_dev(ctx: DeviceContext, count: Int) raises -> Int:
+def _pool_dev(ctx: DeviceContext, pool: MutPointer[_SeqPool, MutUntrackedOrigin], count: Int) raises -> Int:
     """A free device buffer of exactly `count` floats from the pool, or a
     new one (in a trimmed slot if there is one, else appended); returns its
-    index (held until released; indices never move)."""
-    var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+    index (held until released; indices never move). `pool` is the calling
+    executor's own sub-pool: no other thread reads or writes it."""
     for i in range(len(pool[].dev)):  # small-loop(pool: pooled device buffers): free-buffer slot search, no data
         if pool[].dev_free[i] and pool[].dev_n[i] == count:
             pool[].dev_free[i] = False
@@ -528,11 +595,10 @@ def _pool_dev(ctx: DeviceContext, count: Int) raises -> Int:
     return len(pool[].dev) - 1
 
 
-def _pool_host(ctx: DeviceContext, n: Int) raises -> Int:
+def _pool_host(ctx: DeviceContext, pool: MutPointer[_SeqPool, MutUntrackedOrigin], n: Int) raises -> Int:
     """A free pinned stage of capacity >= n (the smallest that fits), or a
     new one of n floats (in a trimmed slot if there is one, else appended);
-    returns its index (indices never move)."""
-    var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+    returns its index (indices never move). `pool`: the caller's own sub-pool."""
     var best = -1
     for i in range(len(pool[].host)):
         if pool[].host_free[i] and pool[].host_n[i] > 0 and pool[].host_n[i] >= n:
@@ -559,13 +625,11 @@ def _pool_host(ctx: DeviceContext, n: Int) raises -> Int:
     return len(pool[].host) - 1
 
 
-def _pool_release_dev(i: Int) raises:
-    var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+def _pool_release_dev(pool: MutPointer[_SeqPool, MutUntrackedOrigin], i: Int):
     pool[].dev_free[i] = True
 
 
-def _pool_release_host(i: Int) raises:
-    var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+def _pool_release_host(pool: MutPointer[_SeqPool, MutUntrackedOrigin], i: Int):
     pool[].host_free[i] = True
 
 # Movable (lane ag-ops-api): an operation session (autograd/ops_api.mojo)
@@ -603,6 +667,11 @@ struct DeviceExec(Exec, Movable):
     #: the next sync or the end of this Exec drains the queue.
     var retired: List[DeviceBuffer[DType.float32]]
     var retired_pdev: List[Int]
+    #: the executor's OWN sub-pool (one element; a private empty one for an
+    #: executor on a caller's context): a pooled executor takes it whole at
+    #: construction and gives it back whole at its end (`_pool_take` / `_pool_give`); every lease in between is this
+    #: executor's alone, so no lock (lane r5-proving).
+    var own: List[_SeqPool]
     #: lane fable-perf-neural-0855 (2026-11-13): an OWNED executor (the
     #: `__init__(ctx)` form: the Mamba block programs, the byte LM and Samba
     #: training programs, the CausalLM program, the transformer step arms)
@@ -618,7 +687,7 @@ struct DeviceExec(Exec, Movable):
     #: candidate 4c2340386abc vs 0.8.55 on the L40S read mamba2-forward 5.57
     #: -> 7.58 ms, mamba1-forward 3.43 -> 4.08, lm-train-step 35.5 -> 48.9,
     #: with AMD unchanged on the Mamba rows. The pooled executor already
-    #: reuses through X_SEQUENCE_POOL; this is the same rule per owned
+    #: reuses through its own sub-pool (`own`); this is the same rule per owned
     #: executor (exact count for device buffers, smallest fit for stages),
     #: bounded by SEQ_EXEC_IDLE_BYTES, oldest dropped first. Copies only: no
     #: bit moves on any vendor.
@@ -627,6 +696,8 @@ struct DeviceExec(Exec, Movable):
     var idle_host: List[HostBuffer[DType.float32]]
     var idle_host_n: List[Int]
     var idle_bytes: Int
+    #: lane fft-3: buffers kept for this executor's life (sequence/exec_kept.mojo; the spectral tape's tables)
+    var kept: ExecKept
     #: lane ag-pass2-kernels: MOJOLEARN_AG_PROFILE read once at construction
     #: (0 off, 1 count launches, 2 count and time them; sequence/launch_profile.mojo)
     var profile: Int
@@ -644,6 +715,8 @@ struct DeviceExec(Exec, Movable):
         self.pend_dst = List[Int]()
         self.pend_n = List[Int]()
         self.pooled = True
+        self.own = List[_SeqPool]()
+        self.own.append(_pool_take())
         self.pdev = List[Int]()
         self.pstaged = List[Int]()
         self.ppend_host = List[Int]()
@@ -658,6 +731,7 @@ struct DeviceExec(Exec, Movable):
         self.idle_host = List[HostBuffer[DType.float32]]()
         self.idle_host_n = List[Int]()
         self.idle_bytes = 0
+        self.kept = ExecKept()
         self.profile = launch_profile_level()
         self.execution_profile = ExecutionProfile(True)
 
@@ -676,6 +750,11 @@ struct DeviceExec(Exec, Movable):
         self.pend_dst = List[Int]()
         self.pend_n = List[Int]()
         self.pooled = False
+        # A private, empty sub-pool so `_own_pool` is always valid; its
+        # entries (if a caller ever stages through it) are on `ctx` and are
+        # never given to the registry, only dropped with this executor.
+        self.own = List[_SeqPool]()
+        self.own.append(_SeqPool())
         self.pdev = List[Int]()
         self.pstaged = List[Int]()
         self.ppend_host = List[Int]()
@@ -690,6 +769,7 @@ struct DeviceExec(Exec, Movable):
         self.idle_host = List[HostBuffer[DType.float32]]()
         self.idle_host_n = List[Int]()
         self.idle_bytes = 0
+        self.kept = ExecKept()
         self.profile = launch_profile_level()
         self.execution_profile = ExecutionProfile(True)
 
@@ -720,8 +800,8 @@ struct DeviceExec(Exec, Movable):
     def _alloc(mut self, n: Int, zero: Bool) raises -> FP:
         var count = n if n > 0 else 1
         if self.pooled:
-            var i = _pool_dev(self.ctx, count)
-            var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+            var i = _pool_dev(self.ctx, self._own_pool(), count)
+            var pool = self._own_pool()
             if zero:
                 pool[].dev[i].enqueue_fill(Float32(0.0))
             var pp = FP(unsafe_from_address=Int(pool[].dev[i].unsafe_ptr()))
@@ -809,7 +889,7 @@ struct DeviceExec(Exec, Movable):
     def _sub(self, slot: Int, off: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
         """The view [off, off + n) of this executor's slot (pooled or owned)."""
         if self.pooled:
-            var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+            var pool = self._own_pool()
             return pool[].dev[self.pdev[slot]].create_sub_buffer[DType.float32](off, n)
         # `slot` indexes `base`; `bufs` also holds GEMM workspaces with no
         # `base` entry (`_launch`), so after one of them the two lists no
@@ -830,25 +910,36 @@ struct DeviceExec(Exec, Movable):
             self._synchronize()
         except:
             pass
+        # The queue is drained: the whole sub-pool goes back (every entry
+        # free again), so no per-lease release is needed here.
         try:
-            for i in range(len(self.pstaged)):
-                _pool_release_host(self.pstaged[i])
-            for i in range(len(self.ppend_host)):
-                _pool_release_host(self.ppend_host[i])
-            for i in range(len(self.pdev)):
-                _pool_release_dev(self.pdev[i])
-            for i in range(len(self.retired_pdev)):
-                _pool_release_dev(self.retired_pdev[i])
+            if self.pooled and len(self.own) > 0:
+                _pool_give(self.own.pop())
         except:
             pass
 
-    def _find(self, p: FP, n: Int) raises -> Tuple[Int, Int]:
+    def _own_pool(self) -> MutPointer[_SeqPool, MutUntrackedOrigin]:
+        """This executor's own sub-pool; the list's heap cell stays put when
+        the executor moves."""
+        return MutPointer[_SeqPool, MutUntrackedOrigin](unsafe_from_address=Int(self.own.unsafe_ptr()))
+
+    @always_inline
+    def _find_at(self, p: FP, n: Int) -> Tuple[Int, Int]:
+        """_find without the refusal: (-1, 0) when no buffer this executor allocated holds [p, p + n)
+        (lane care-review-neural: autograd/block_step_ops.mojo _view tests a training session's storage with it,
+        where a raised and caught refusal built an error string a view, several views a block layer a step)."""
         var addr = Int(p)
         for i in range(len(self.base)):  # small-loop(base: buffers this Exec allocated): address-to-buffer lookup, no data
             var off = (addr - self.base[i]) // 4
             if addr >= self.base[i] and off + n <= self.size[i]:
                 return (i, off)
-        raise Error("sequence: a copy names no buffer this device Exec allocated")
+        return (-1, 0)
+
+    def _find(self, p: FP, n: Int) raises -> Tuple[Int, Int]:
+        var found = self._find_at(p, n)
+        if found[0] < 0:
+            raise Error("sequence: a copy names no buffer this device Exec allocated")
+        return found
 
     def upload(mut self, dst: FP, src: FP, n: Int) raises:
         var started = self.execution_profile.clock()
@@ -867,9 +958,9 @@ struct DeviceExec(Exec, Movable):
         var found = self._find(dst, n)
         var view = self._sub(found[0], found[1], n)
         if self.pooled:
-            var hi = _pool_host(self.ctx, n)
+            var hi = _pool_host(self.ctx, self._own_pool(), n)
             self._profile_stage(hi, True)
-            var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+            var pool = self._own_pool()
             var hp = pool[].host[hi].unsafe_ptr()
             comptime if SEQ_PIPE_UP:
                 if n >= 2 * SEQ_PIPE_CH:
@@ -927,9 +1018,9 @@ struct DeviceExec(Exec, Movable):
         var found = self._find(src, n)
         var view = self._sub(found[0], found[1], n)
         if self.pooled:
-            var hi = _pool_host(self.ctx, n)
+            var hi = _pool_host(self.ctx, self._own_pool(), n)
             self._profile_stage(hi, True)
-            var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+            var pool = self._own_pool()
             var hp = pool[].host[hi].unsafe_ptr()
             self.ctx.enqueue_copy(dst_ptr=hp, src_buf=view)
             self.execution_profile.copied(1, n * 4)
@@ -937,7 +1028,7 @@ struct DeviceExec(Exec, Movable):
             _pcopy(dst, hp, n)
             self.execution_profile.copied(3, n * 4)
             self._profile_stage(hi, False)
-            _pool_release_host(hi)
+            _pool_release_host(self._own_pool(), hi)
             _ = view^
             return
         var host = self._idle_host_take(n)
@@ -970,9 +1061,9 @@ struct DeviceExec(Exec, Movable):
                 self.pipe_n.append(n)
                 return
         if self.pooled:
-            var hi = _pool_host(self.ctx, n)
+            var hi = _pool_host(self.ctx, self._own_pool(), n)
             self._profile_stage(hi, True)
-            var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+            var pool = self._own_pool()
             var hp = pool[].host[hi].unsafe_ptr()
             var pview = self._sub(found[0], found[1], n)
             self.ctx.enqueue_copy(dst_ptr=hp, src_buf=pview)
@@ -1042,7 +1133,7 @@ struct DeviceExec(Exec, Movable):
         # The autograd family (OP_AG_FIRST..OP_AG_LAST, autograd/ops.mojo) runs
         # here like every other code: qualified 2026-10-18 with the 97-case
         # gradient suite giving the same digests on Metal, NVIDIA L40S and AMD
-        # MI325X (docs/plans/NATIVE_AUTOGRAD.md, "GPU status").
+        # MI325X (plan NATIVE_AUTOGRAD (git history), "GPU status").
         # lane ag-pass6-host (idea G): twelve comparisons, no List literal per
         # launch; the List walk runs only on the refusal, to name the value.
         if _args_i32_out(a):
@@ -1060,16 +1151,16 @@ struct DeviceExec(Exec, Movable):
         comptime if OP == OP_CELL_FWD_SCAN:
             self.ctx.enqueue_function[cell_fwd_scan_kernel](
                 a.p0, a.p1, a.p2, a.p3, a.p4, a.p5, a.p6, a.p7, a.p8, a.p9, a.p10, a.p11,
-                _pack_ii(a.i0, a.i1), _pack_ii(a.i2, a.i3), _pack_ii(a.i4, a.i5), Int64(n),
-                grid_dim=(n, 1, 1), block_dim=(scan_block(a.i0, a.i2), 1, 1),
+                _pack_ii(a.i0, a.i1), _pack_ii(a.i2, a.i3), _pack_ii(a.i4, a.i5), _pack_ii(a.i6, a.i7), Int64(n),
+                grid_dim=(n, 1, 1), block_dim=(scan_fwd_block(a.i0, a.i2), 1, 1),
             )
             self.execution_profile.kernel()
             return
         comptime if OP == OP_CELL_BWD_SCAN:
             self.ctx.enqueue_function[cell_bwd_scan_kernel](
                 a.p0, a.p1, a.p2, a.p3, a.p4, a.p5, a.p6, a.p7, a.p8, a.p9, a.p10, a.p11,
-                _pack_ii(a.i0, a.i1), _pack_ii(a.i2, a.i3), _pack_ii(a.i4, a.i5), Int64(n),
-                grid_dim=(n, 1, 1), block_dim=(scan_block(a.i0, a.i2), 1, 1),
+                _pack_ii(a.i0, a.i1), _pack_ii(a.i2, a.i3), _pack_ii(a.i4, a.i5), _pack_ii(a.i6, a.i7), Int64(n),
+                grid_dim=(n, 1, 1), block_dim=(scan_bwd_block(a.i2), 1, 1),
             )
             self.execution_profile.kernel()
             return
@@ -1083,8 +1174,8 @@ struct DeviceExec(Exec, Movable):
                 return
         # The MoE products as tiled kernels with the items' chains (lane
         # neural-pass29, sequence/moe_tiled.mojo) when the entry grouped the
-        # pairs by expert (a.i4 = the block count); MOJOLEARN_SEQ_MOE_TILED=0
-        # keeps the one-thread-per-cell items.
+        # pairs by expert (a.i4 = the block count); an ungrouped entry
+        # (a.i4 == 0) keeps the one-thread-per-cell items.
         # Apple FAST (lane apple-fast-moespeed, sequence/moe_reg.mojo):
         # MOJOLEARN_MOE_REGTILE, the router's logits tiled and the products
         # register-tiled, the same chains; MOJOLEARN_MOE_DEVGROUP, the pairs
@@ -1238,7 +1329,7 @@ struct DeviceExec(Exec, Movable):
                 self.execution_profile.kernel()
                 return
         comptime if OP == OP_MOE_HIDDEN:
-            if a.i4 > 0 and _moe_tiled_on():
+            if a.i4 > 0:
                 self.ctx.enqueue_function[moe_hidden_tiled_kernel](
                     a.p0, a.p1, a.p4, a.p5, a.p6, a.p3,
                     Int32(a.i0), Int32(a.i1), Int32(a.i2), Int32(a.i3), Int32(a.i5),
@@ -1247,7 +1338,7 @@ struct DeviceExec(Exec, Movable):
                 self.execution_profile.kernel()
                 return
         comptime if OP == OP_MOE_OUT:
-            if a.i4 > 0 and _moe_tiled_on():
+            if a.i4 > 0:
                 self.ctx.enqueue_function[moe_out_tiled_kernel](
                     a.p0, a.p1, a.p6, a.p7, a.p8, a.p5,
                     Int32(a.i0), Int32(a.i1), Int32(a.i2), Int32(a.i3), Int32(a.i5),
@@ -1257,24 +1348,6 @@ struct DeviceExec(Exec, Movable):
                 self.ctx.enqueue_function[moe_combine_kernel](
                     a.p3, a.p5, a.p4, Int32(a.i0), Int32(a.i2), Int32(n),
                     grid_dim=((n + TPB - 1) // TPB, 1, 1), block_dim=(TPB, 1, 1),
-                )
-                self.execution_profile.kernel()
-                return
-        # lane/apple-fast-tsa2 (-D MOJOLEARN_TSA2_VAR): the threadgroup VAR
-        # kernels without the env read of `_var_block_on` on the fit path
-        comptime if TSA2_VAR and OP == OP_CHOLSOLVE:
-            if a.i0 * a.i0 + a.i0 * a.i1 <= VAR_SMEM:
-                self.ctx.enqueue_function[var_chol_block_kernel](
-                    a.p0, a.p1, a.p2, Int32(a.i0), Int32(a.i1),
-                    grid_dim=(1, 1, 1), block_dim=(VAR_TPB, 1, 1),
-                )
-                self.execution_profile.kernel()
-                return
-        comptime if TSA2_VAR and OP == OP_VAR_FORECAST:
-            if (a.i1 + a.i3) * a.i0 <= VAR_SMEM:
-                self.ctx.enqueue_function[var_forecast_block_kernel](
-                    a.p0, a.p1, a.p2, Int32(a.i0), Int32(a.i1), Int32(a.i2), Int32(a.i3),
-                    grid_dim=(1, 1, 1), block_dim=(VAR_TPB, 1, 1),
                 )
                 self.execution_profile.kernel()
                 return
@@ -1292,9 +1365,11 @@ struct DeviceExec(Exec, Movable):
             self._gemm_split_kernel(a)
             return
         # VAR's one-thread ops on one threadgroup (sequence/vecar_block.mojo):
-        # the same chain per cell, so the same words
+        # the same chain per cell, so the same words; every column and mode
+        # (the FAST + Apple TSA2_VAR fit path included) takes them where the
+        # shape fits VAR_SMEM
         comptime if OP == OP_CHOLSOLVE:
-            if a.i0 * a.i0 + a.i0 * a.i1 <= VAR_SMEM and _var_block_on():
+            if a.i0 * a.i0 + a.i0 * a.i1 <= VAR_SMEM:
                 self.ctx.enqueue_function[var_chol_block_kernel](
                     a.p0, a.p1, a.p2, Int32(a.i0), Int32(a.i1),
                     grid_dim=(1, 1, 1), block_dim=(VAR_TPB, 1, 1),
@@ -1302,7 +1377,7 @@ struct DeviceExec(Exec, Movable):
                 self.execution_profile.kernel()
                 return
         comptime if OP == OP_VAR_FORECAST:
-            if (a.i1 + a.i3) * a.i0 <= VAR_SMEM and _var_block_on():
+            if (a.i1 + a.i3) * a.i0 <= VAR_SMEM:
                 self.ctx.enqueue_function[var_forecast_block_kernel](
                     a.p0, a.p1, a.p2, Int32(a.i0), Int32(a.i1), Int32(a.i2), Int32(a.i3),
                     grid_dim=(1, 1, 1), block_dim=(VAR_TPB, 1, 1),
@@ -1367,36 +1442,17 @@ struct DeviceExec(Exec, Movable):
                 )
                 self.execution_profile.kernel()
                 return
-        # lane fx-fast-bf16 (-D MOJOLEARN_GEMM_FAST_BF16_UNITS=<kind>, default OFF, A/B owed with quality; legal only
-        # in a `fast` build): a large plain dense product runs on the bf16 matrix unit, FP32 accumulation and
-        # output (sequence/gemm_bf16_units_route.mojo: the addressings, what is not routed;
-        # gemm/fast_bf16_units.mojo: the bound, what stays FP32). Asked before the TF32 arm, so a build with both
-        # runs bf16 where its rule takes. The scratch for the two bf16 operand images is the executor's own
-        # allocation, freed here: `free` retires it until the next sync, after the launches that use it. An
-        # epilogue opcode runs its follower in FP32 as OP_GEMM_EPI_TAIL. Per call under the arm: eight integer
-        # tests, one take, one free, three launches; no wait. Off: not compiled.
-        comptime if SEQ_GEMM_BF16_UNITS and (
-                OP == OP_GEMM or OP == OP_AGK_GEMM_EPI or OP == OP_GEMM_EPI):
-            var bf16_form = seq_gemm_bf16_units_on[OP](a)
-            if bf16_form != SBU_NONE:
-                var bf16_scratch = self._alloc(bf16_units_workspace_floats(a.i0, a.i1, a.i2), False)
-                seq_gemm_bf16_units_launch(
-                    self.ctx, a, bf16_form, bf16_scratch.unsafe_origin_cast[MutAnyOrigin]()
-                )
-                self.execution_profile.kernel()
-                self.execution_profile.kernel()
-                self.execution_profile.kernel()
-                self.free(bf16_scratch)
-                comptime if OP != OP_GEMM:
-                    if seq_gemm_epi_kind(a.i9, a.i10) != GK_PLAIN:
-                        self._launch[OP_GEMM_EPI_TAIL](a, a.i0 * a.i1)
-                return
-        # lane fx-fast-matrix-units (-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS=1, default OFF, A/B owed with quality; legal
-        # only in an NVIDIA `fast` build): a large plain dense product with row-major operands runs the TF32
-        # tensor-core product, FP32 accumulation (sequence/gemm_matrix_units_route.mojo: the rule, what is not
+        # TOMBSTONE: MOJOLEARN_GEMM_FAST_BF16_UNITS (A/B abf2, NVIDIA L40S: median 0.96 but mlp-clf/taxi infer 8.49 ->
+        # 15.82 ms, 1.86; dominated by the TF32 route on every cell) deleted 2026-11-20 by lane/fx-verdicts6; code
+        # recoverable at 06d1e8ff34.
+        # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_BF16_UNITS.patch
+        # The matrix-units route (DEFAULT in a `fast` build on NVIDIA and AMD since 2026-11-20: A/B abf2, mlp fits
+        # 0.96-0.97, infers 0.85-0.95, quality equal; the `_OFF` define of the old exact route is deleted
+        # 2026-11-25, TOMBSTONE in checks/mode_policy.mojo; never compiled in an identical build): a large plain dense product with row-major operands runs
+        # the matrix-unit product, FP32 accumulation (sequence/gemm_matrix_units_route.mojo: the rule, what is not
         # routed, the error bound). An epilogue opcode then runs its follower in FP32 as OP_GEMM_EPI_TAIL on the
         # stored words, the launch pair of the packed route below. After the split-K and coop tests above, which
-        # keep their products; ahead of the packed rule, whose body is the FP32 chain. Per call under the arm:
+        # keep their products; ahead of the packed rule, whose body is the FP32 chain. Per call on the route:
         # seven integer tests, one launch, and one more for an epilogue; no lookup, allocation or wait.
         comptime if SEQ_GEMM_MATRIX_UNITS and (
                 OP == OP_GEMM or OP == OP_AGK_GEMM_EPI or OP == OP_GEMM_EPI):
@@ -1408,12 +1464,12 @@ struct DeviceExec(Exec, Movable):
                     if seq_gemm_epi_kind(a.i9, a.i10) != GK_PLAIN:
                         self._launch[OP_GEMM_EPI_TAIL](a, a.i0 * a.i1)
                 return
-            # lane fx-fast-nvidia-routes (2026-11-19): the same arm for a transposed A (the tape's weight
+            # lane fx-fast-nvidia-routes (2026-11-19): the same route for a transposed A (the tape's weight
             # gradient X^T dY), so a training step's three products are all on the matrix unit. The m k
             # scratch is the executor's own allocation (exact-count reuse from its idle list or pool after
             # the first step) and is freed here: `free` retires it until the next sync, after the two
-            # launches that use it. Per call under the arm: the integer tests, one take, one free, two
-            # launches; no wait. Off: not compiled.
+            # launches that use it. Per call on the route: the integer tests, one take, one free, two
+            # launches; no wait. Not compiled where the route is False.
             var units_ta_form = seq_gemm_matrix_units_ta_on[OP](a)
             if units_ta_form != SMU_NONE:
                 var units_scratch = self._alloc(a.i0 * a.i2, False)
@@ -1441,15 +1497,8 @@ struct DeviceExec(Exec, Movable):
                 OP == OP_GEMM or OP == OP_AGK_GEMM_EPI or OP == OP_GEMM_EPI):
             var packed_geom = seq_gemm_packed_on[OP](a)
             if packed_geom != SP_NONE:
-                # lane fx-leftovers-product (with -D MOJOLEARN_GEMM_FAST_EPI=1, default OFF, A/B owed): a bias,
-                # bias + activation or activation-derivative follower runs in the packed store, so the pair
-                # below is one launch. Per call under both arms: two integer tests more, one launch fewer.
-                comptime if SEQ_GEMM_PACKED_EPI and OP != OP_GEMM:
-                    var fused_kind = seq_gemm_packed_epi_kind(a.i9, a.i10)
-                    if fused_kind != 0:
-                        seq_gemm_packed_epi_launch(self.ctx, a, packed_geom, fused_kind)
-                        self.execution_profile.kernel()
-                        return
+                # TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI (MIXED, not promoted: A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, digests equal on 8 cells: mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048) the fused-store branch ahead of the product and follower launch pair deleted 2026-11-22 by lane/verdicts-apply; code recoverable at 5dfd4a2e67.
+                # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch; record in docs/TOMBSTONES.md.
                 seq_gemm_packed_launch(self.ctx, a, packed_geom)
                 self.execution_profile.kernel()
                 comptime if OP != OP_GEMM:
@@ -1678,6 +1727,46 @@ struct DeviceExec(Exec, Movable):
         _ = vd^
         _ = vs^
 
+    def kept_find(mut self, key: Int) -> Int:
+        # lane devices-gaps-b: a pooled executor's kept tables are its sub-pool's (`_SeqPool.kept`), so they outlive
+        # the executor with the sub-pool and the next owner finds them
+        if self.pooled:
+            var pool = self._own_pool()
+            return pool[].kept.find(key)
+        return self.kept.find(key)
+
+    def kept_add(mut self, key: Int, p: FP, n: Int) raises:
+        # an evicted buffer is freed like any other: its storage goes at the next sync, after the queued kernels
+        if self.pooled:
+            var pool = self._own_pool()
+            pool[].kept.add(key, Int(p), n)
+            while True:  # driver-loop: over the kept store's evictions (a few tables)
+                var gone = pool[].kept.evict()
+                if gone == 0:
+                    break
+                self._free_kept_pooled(gone)
+            return
+        self.kept.add(key, Int(p), n)
+        while True:  # driver-loop: over the kept store's evictions (a few tables)
+            var gone = self.kept.evict()
+            if gone == 0:
+                break
+            self.free(FP(unsafe_from_address=gone))
+
+    def _free_kept_pooled(mut self, addr: Int) raises:
+        """An evicted kept table of the sub-pool: this executor's own lease goes through `free`; a table an earlier
+        owner kept is the sub-pool's entry, released at the next sync like a freed lease (after the queued kernels)."""
+        for i in range(len(self.base)):  # small-loop(base: buffers this Exec allocated): address lookup, no data
+            if self.base[i] == addr:
+                self.free(FP(unsafe_from_address=addr))
+                return
+        var pool = self._own_pool()
+        for j in range(len(pool[].dev)):  # small-loop(pool: this owner's device buffers): address lookup, no data
+            if Int(pool[].dev[j].unsafe_ptr()) == addr:
+                self.retired_pdev.append(j)
+                return
+        raise Error("sequence: an evicted kept table names no buffer of this executor's sub-pool")
+
     def sync(mut self) raises:
         var staged_bytes = self._profile_staged_bytes()
         self._synchronize()
@@ -1690,17 +1779,17 @@ struct DeviceExec(Exec, Movable):
         while len(self.retired) > 0:
             self._idle_dev_keep(self.retired.pop())
         for i in range(len(self.retired_pdev)):
-            _pool_release_dev(self.retired_pdev[i])
+            _pool_release_dev(self._own_pool(), self.retired_pdev[i])
         self.retired_pdev.clear()
         for i in range(len(self.pstaged)):
-            _pool_release_host(self.pstaged[i])
+            _pool_release_host(self._own_pool(), self.pstaged[i])
         self.pstaged.clear()
         if self.pooled:
-            var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+            var pool = self._own_pool()
             for i in range(len(self.pend_dst)):
                 _pcopy(FP(unsafe_from_address=self.pend_dst[i]), pool[].host[self.ppend_host[i]].unsafe_ptr(), self.pend_n[i])
                 self.execution_profile.copied(3, self.pend_n[i] * 4)
-                _pool_release_host(self.ppend_host[i])
+                _pool_release_host(self._own_pool(), self.ppend_host[i])
             self.ppend_host.clear()
         else:
             for i in range(len(self.pend_dst)):
@@ -1729,11 +1818,11 @@ struct DeviceExec(Exec, Movable):
         # TOMBSTONE: MOJOLEARN_SEQ_FAST_RAW_DOWN (DROPPED-slower: M3 rab7-seqrawdown layernorm 48.99 -> 73.68 ms, +50.4%) deleted
         # 2026-10-09 on lane/owed-deletions-D2; code recoverable at b639a2bd2.
         # Restore: git apply experiments/removed/MOJOLEARN_SEQ_FAST_RAW_DOWN.patch
-        var h0 = _pool_host(self.ctx, SEQ_PIPE_CH)
-        var h1 = _pool_host(self.ctx, SEQ_PIPE_CH)
+        var h0 = _pool_host(self.ctx, self._own_pool(), SEQ_PIPE_CH)
+        var h1 = _pool_host(self.ctx, self._own_pool(), SEQ_PIPE_CH)
         self._profile_stage(h0, True)
         self._profile_stage(h1, True)
-        var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+        var pool = self._own_pool()
         var st0 = FP(unsafe_from_address=Int(pool[].host[h0].unsafe_ptr()))
         var st1 = FP(unsafe_from_address=Int(pool[].host[h1].unsafe_ptr()))
         var have_prev = False
@@ -1768,8 +1857,8 @@ struct DeviceExec(Exec, Movable):
             self.execution_profile.copied(3, prev_cnt * 4)
         self._profile_stage(h0, False)
         self._profile_stage(h1, False)
-        _pool_release_host(h0)
-        _pool_release_host(h1)
+        _pool_release_host(self._own_pool(), h0)
+        _pool_release_host(self._own_pool(), h1)
         self.pipe_dst.clear()
         self.pipe_src.clear()
         self.pipe_n.clear()
@@ -1781,7 +1870,7 @@ struct DeviceExec(Exec, Movable):
 
     def _profile_stage(mut self, index: Int, acquire: Bool) raises:
         if self.execution_profile.enabled:
-            var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+            var pool = self._own_pool()
             self.execution_profile.staging(pool[].host_n[index] * (4 if acquire else -4))
 
     def _profile_staged_bytes(self) raises -> Int:
@@ -1793,7 +1882,7 @@ struct DeviceExec(Exec, Movable):
         for i in range(len(self.pend_host)):  # driver-loop: over download staging owners
             size += len(self.pend_host[i]) * 4
         if self.pooled:
-            var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+            var pool = self._own_pool()
             for i in range(len(self.pstaged)):  # driver-loop: over pooled upload stages
                 size += pool[].host_n[self.pstaged[i]] * 4
             for i in range(len(self.ppend_host)):  # driver-loop: over pooled download stages
@@ -1812,7 +1901,7 @@ struct DeviceExec(Exec, Movable):
             self.execution_profile.retired_bytes += size
             self.execution_profile.retained_bytes += size
         if self.pooled:
-            var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+            var pool = self._own_pool()
             for i in range(len(self.pdev)):  # driver-loop: over leased device allocations
                 var j = self.pdev[i]
                 self.execution_profile.allocation(Int(pool[].dev[j].unsafe_ptr()), pool[].dev_n[j] * 4, True)

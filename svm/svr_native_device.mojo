@@ -3,11 +3,11 @@
 from std.memory import unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, copy_f32
-from core.device_query_x import QueryFold
+from model_selection.device_query_x import QueryFold
 from core.fitted_resident_store import fitted_lease_close
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.svr_native_api import SVR_NATIVE_ABI, SvrNativeKernels, SvrFitRequest, SvrQueryRequest, svr_native_dispatch
+from svm.svr_native_api import SVR_NATIVE_ABI, SvrNativeKernels, SvrFitRequest, SvrQueryRequest, svr_native_dispatch
 from svm.estimator import svr_fit_host_borrowed, svr_predict_host
 from svm.svm_resident_state import svr_predict_resident_host, svm_resident_lease_open, svm_resident_store
 
@@ -21,10 +21,7 @@ struct SvrDeviceKernels(SvrNativeKernels):
     def fit(r: SvrFitRequest) raises -> Int:
         var fold = QueryFold(r.base_id, r.base_rows, r.index_id)
         var source = 0 if fold.active() else r.x
-        if r.candidate:
-            # The existing candidate's short ABI admits its host X pointer
-            # before output pointers; the default device-X entry does not.
-            source = Int(f32_ptr(r.x))
+        # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
         var yp = f32_ptr(r.target)
         var dp = f32_ptr(r.dual)
         var sip = i32_ptr(r.support)
@@ -41,8 +38,6 @@ struct SvrDeviceKernels(SvrNativeKernels):
             r.nochange_steps, bounds, r.degree, r.coef0, r.scale_gamma)
         _ = target
         _ = bounds
-        if r.candidate and fitted.finite_word != 0:
-            raise Error("Input X contains NaN or infinity (SVR).")
         copy_f32(fitted.dual_coefs.unsafe_ptr(), dp, fitted.n_support)
         unsafe_memcpy(dest=sip, src=fitted.support_idx.unsafe_ptr(), count=fitted.n_support)
         copy_f32(fitted.support_matrix.unsafe_ptr(), smp, fitted.n_support * r.features)
@@ -109,7 +104,19 @@ struct SvrDeviceKernels(SvrNativeKernels):
         fitted_lease_close(svm_resident_store(), handle)
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def svr_device_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _svr_device_native_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _svr_device_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return svr_native_dispatch[SvrDeviceKernels](operation, aa, na, pp, np, ff, nf, result, context, sink)
 

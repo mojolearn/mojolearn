@@ -1,0 +1,202 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""The session's per-operation admission in core (lane NN1, 2026-12-07; autograd/session_op_admit.mojo
+`session_eager`), driven over TYPED FINALS as the C library hands them (a `List[SchemaValue]` in the Python
+signature's order), on the CPU column.
+
+test_session_admit_linear: the network of checks/oracle_fixtures/blocks/Sequential.oracle case predict_relu
+  (7 x 5 -> linear(8) relu linear(3), the planted parameters: per Linear its weight (in, out) row-major, then its
+  bias) built with two `Session.linear` admissions (activation 'relu', then None) against the fixture's float64
+  predictions at its rtol / atol (torch.nn.Sequential in float64, tools/oracle/gen_blocks.py).
+test_session_admit_refusals: the door's words for linear's activation 'gelu' (bindings/autograd_ops_frontend_pyapi_
+  door.mojo:1502), mse's reduction 'none' (:1661), dropout's p 1.0 (:1643), a tensor id given as a float
+  (bindings/autograd_program_pyapi_door.mojo:481 `_integer`).
+
+Fault injection (tools/identity_lanes/native_faults.checks, lane NN1's arm): autograd/sabotage/nn1_linear_relu_code.
+patch maps activation 'relu' to the sigmoid code, so the first linear's output changes and the predictions FAIL the
+fixture.
+Serial by nature: one small session (a few hundred words).
+"""
+from std.memory import UnsafePointer
+from std.testing import TestSuite, assert_true
+from core.cast_in import CastIn
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_FLOAT,
+)
+from core.member_abi import MEMBER_I64
+from core.result_store import ResultArray
+from sequence.exec import HostExec
+from sequence.ops import FP
+from autograd.rankn import ShapeN
+from autograd.ops_api import OpsSession, ops_session, ops_session_open, ops_session_close, OPS_HOST
+from autograd.autograd_ops_frontend_run import _SOP_LINEAR, _SOP_MSE, _SOP_DROPOUT
+from autograd.session_op_admit import SessionArgs, SessionSink, session_eager
+
+
+def _x_bits() -> List[UInt32]:
+    var x: List[UInt32] = [
+        3207388706, 1050658046, 1056121001, 1050617394, 1069075818, 3211172222, 3189623306, 1022671362,
+        3215307013, 3217082215, 3219721260, 3218086744, 1045338683, 3208896211, 3219708799, 1062052232,
+        3196961244, 3200390521, 3204496562, 3204842778, 3215467007, 3208682535, 3202481964, 3216947032,
+        3205418097, 1071211467, 3211272806, 3199321603, 3210640394, 3200669685, 3216648622, 3205801971,
+        3205531456, 1065452174, 1063706088,
+    ]
+    return x^
+
+
+def _bits_f32(bits: UInt32) -> Float32:
+    return UnsafePointer(to=bits).bitcast[Float32]()[]
+
+
+def _bits_f64(bits: Int64) -> Float64:
+    return UnsafePointer(to=bits).bitcast[Float64]()[]
+
+
+def _w_bits() -> List[UInt32]:
+    var w: List[UInt32] = [
+        1059799748, 1032886119, 3185524694, 1028555893, 1054529244, 1045525536, 3198561406, 1042430840,
+        3209664055, 3191531289, 1042172222, 3196461562, 3189759185, 3135544351, 3204359937, 3208760946,
+        3182761893, 3205915903, 3201967620, 1043427319, 1062080287, 1039095344, 1029220066, 1058502234,
+        1057708314, 1047747597, 3195225182, 1056914926, 3206389344, 1045146361, 1047857426, 1056560514,
+        3203080556, 1035360514, 1058273117, 3180972330, 1057683422, 1026452298, 1050884305, 1054521953,
+        3163866671, 3170370365, 1040537465, 1007854135, 3181343166, 3171839851, 3184474527, 1039190699,
+        3187974720, 1060230471, 1059630631, 3193085328, 1030836948, 3196647429, 3204102054, 1051483894,
+        3191806627, 3146051419, 1042482664, 1041851465, 3187960197, 1050450068, 3203734816, 1045755535,
+        1025969724, 3156163076, 1042404549, 1047118843, 3206463593, 3193011157, 3204425230, 1028018005,
+        3179442662, 3187999767, 1041014545,
+    ]
+    return w^
+
+
+def _want() -> List[Int64]:
+    var w: List[Int64] = [
+        -4619632421346136711, 4583066985834452240, -4620129123933406962, -4634117993738010624,
+        -4629523932972580864, 4594115694303379456, -4636517891441742823, 4599748000940304414,
+        4594159782425298011, -4627312884468810112, 4600942430059642358, 4603380354441871590,
+        -4626069192568435137, 4584092249576237520, -4641715945888209080, -4621383478765783739,
+        4607662481104272930, 4604829913242281220, -4620315416752261569, 4586908914762351528,
+        -4618195375939236477,
+    ]
+    return w^
+
+
+def _upload(mut s: OpsSession[HostExec], values: List[Float32], at: Int, rows: Int, cols: Int) raises -> Int:
+    return s.upload_nd(CastIn.f32_c(Int(values.unsafe_ptr()) + 4 * at, rows, cols), ShapeN.matrix(rows, cols), False)
+
+
+def _linear(mut s: OpsSession[HostExec], sid: Int, x: Int, w: Int, b: Int, activation: String) raises -> Int:
+    """`Session.linear(x, w, b, activation)` through the core admission (finals in the Python order)."""
+    var finals = List[SchemaValue]()
+    finals.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(x), String("")))
+    finals.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(w), String("")))
+    finals.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(b), String("")))
+    if activation.byte_length() == 0:
+        finals.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+    else:
+        finals.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, activation.copy()))
+    var made = Int64(0)
+    var dsts: List[Int] = [Int(UnsafePointer(to=made))]
+    var dtypes: List[Int64] = [Int64(MEMBER_I64)]
+    var sink = SessionSink(Int(dsts.unsafe_ptr()), 1, 0, 0, Int(dtypes.unsafe_ptr()), 0)
+    var hs = List[Int]()
+    var ints = List[Int]()
+    var fs = List[Float32]()
+    var a = SessionArgs(Int(finals.unsafe_ptr()), len(finals))
+    assert_true(session_eager[HostExec, OPS_HOST](s, sid, _SOP_LINEAR, a, hs, ints, fs, sink), "linear is eager")
+    _ = len(finals)
+    _ = len(dsts)
+    _ = len(dtypes)
+    return Int(made)
+
+
+def _refused(mut s: OpsSession[HostExec], sid: Int, op: Int, var finals: List[SchemaValue], words: String) raises:
+    var hs = List[Int]()
+    var ints = List[Int]()
+    var fs = List[Float32]()
+    var results = List[ResultArray]()
+    var sink = SessionSink(0, 0, 0, 0, 0, Int(UnsafePointer(to=results)))
+    var a = SessionArgs(Int(finals.unsafe_ptr()), len(finals))
+    var refused = False
+    try:
+        _ = session_eager[HostExec, OPS_HOST](s, sid, op, a, hs, ints, fs, sink)
+    except error:
+        refused = String(error).find(words) >= 0
+        assert_true(refused, "refused in other words: " + String(error) + " (wanted: " + words + ")")
+    assert_true(refused, "not refused: " + words)
+    _ = len(finals)
+    _ = len(results)
+
+
+def test_session_admit_linear() raises:
+    var sid = ops_session_open[HostExec, OPS_HOST](HostExec(), False)
+    var s = ops_session[HostExec, OPS_HOST](sid)
+    try:
+        var xs = List[Float32](capacity=35)
+        var xb = _x_bits()
+        for i in range(35):  # small-loop(the fixture's 35 inputs)
+            xs.append(_bits_f32(xb[i]))
+        var wb = _w_bits()
+        var ws = List[Float32](capacity=75)
+        for i in range(75):  # small-loop(the fixture's 75 parameters)
+            ws.append(_bits_f32(wb[i]))
+        var x = _upload(s[], xs, 0, 7, 5)
+        var w1 = _upload(s[], ws, 0, 5, 8)
+        var b1 = _upload(s[], ws, 40, 1, 8)
+        var w2 = _upload(s[], ws, 48, 8, 3)
+        var b2 = _upload(s[], ws, 72, 1, 3)
+        var h = _linear(s[], sid, x, w1, b1, "relu")
+        var o = _linear(s[], sid, h, w2, b2, "")
+        var got = List[Float32](length=21, fill=Float32(0))
+        s[].download(o, FP(unsafe_from_address=Int(got.unsafe_ptr())))
+        var want = _want()
+        var rtol = _bits_f64(4532020583610935537)
+        var atol = _bits_f64(4522084483640850652)
+        for i in range(21):  # small-loop(the 21 predictions)
+            var e = _bits_f64(want[i])
+            var d = Float64(got[i]) - e
+            assert_true(abs(d) <= atol + rtol * abs(e), "predict_relu[" + String(i) + "]: " + String(got[i])
+                        + " against " + String(e))
+        _ = len(xs)
+        _ = len(ws)
+    except error:
+        ops_session_close[HostExec, OPS_HOST](sid)
+        raise error^
+    ops_session_close[HostExec, OPS_HOST](sid)
+
+
+def test_session_admit_refusals() raises:
+    var sid = ops_session_open[HostExec, OPS_HOST](HostExec(), False)
+    var s = ops_session[HostExec, OPS_HOST](sid)
+    try:
+        var one: List[Float32] = [1.0, 2.0, 3.0, 4.0]
+        var x = _upload(s[], one, 0, 2, 2)
+        var lin = List[SchemaValue]()
+        lin.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(x), String("")))
+        lin.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(x), String("")))
+        lin.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+        lin.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gelu")))
+        _refused(s[], sid, _SOP_LINEAR, lin^, "ValueError: activation must be None, 'relu', 'sigmoid', 'tanh' or 'softmax'")
+        var mse = List[SchemaValue]()
+        mse.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(x), String("")))
+        mse.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(x), String("")))
+        mse.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("none")))
+        _refused(s[], sid, _SOP_MSE, mse^, "ValueError: reduction must be 'mean' or 'sum'")
+        var drop = List[SchemaValue]()
+        drop.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(x), String("")))
+        drop.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+        _refused(s[], sid, _SOP_DROPOUT, drop^, "ValueError: p must be in [0, 1)")
+        var bad = List[SchemaValue]()
+        bad.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+        bad.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(x), String("")))
+        bad.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+        bad.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+        _refused(s[], sid, _SOP_LINEAR, bad^, "TypeError: input must be an integer")
+        _ = len(one)
+    except error:
+        ops_session_close[HostExec, OPS_HOST](sid)
+        raise error^
+    ops_session_close[HostExec, OPS_HOST](sid)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,0 +1,14 @@
+diff --git a/bayes/diagnostics.mojo b/bayes/diagnostics.mojo
+index b33300f894..dabcd0d676 100644
+--- a/bayes/diagnostics.mojo
++++ b/bayes/diagnostics.mojo
+@@ -349,7 +349,8 @@ def ess_of(x: U64P, m: Int, n: Int, means: U64P, rho: U64P, relative: Bool) -> D
+     var s = D64_ZERO
+     for i in range(max_t + 1):
+         s = dadd(s, rho[i])
+-    var tau = dadd(_NEG_ONE, dmul(D64_TWO, s))
++    # SABOTAGE (coverage-bayes-diagnostics): the autocorrelation time drops its leading -1
++    var tau = dmul(D64_TWO, s)
+     if max_t + 1 < n:
+         tau = dadd(tau, rho[max_t + 1])
+     var least = ddiv(D64_ONE, ddiv(dlog(total), _LN10))

@@ -1,0 +1,12 @@
+diff --git a/x_fft/fft_body.mojo b/x_fft/fft_body.mojo
+--- a/x_fft/fft_body.mojo
++++ b/x_fft/fft_body.mojo
+@@ -110,7 +110,7 @@
+     """W_n^t from the table (forward sign); its conjugate for the inverse transform (an exact negation)."""
+     var w = c_load(tw, t)
+     if inverse:
+-        return c_conj(w)
++        return w  # SABOTAGE faults-fft-twiddle-inverse (lane faults, 2026-12-06): the inverse stages read the forward twiddles, every inverse pass of two or more stages moves (ifft*, irfft*, hfft, the Bluestein filters), both columns
+     return w
+
+

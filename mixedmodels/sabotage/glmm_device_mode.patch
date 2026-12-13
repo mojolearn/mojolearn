@@ -1,0 +1,11 @@
+diff --git a/mixedmodels/glmm_device.mojo b/mixedmodels/glmm_device.mojo
+--- a/mixedmodels/glmm_device.mojo
++++ b/mixedmodels/glmm_device.mojo
+@@ -77,6 +77,7 @@
+     if g >= Int(groups):
+         return
+     glmm_mode_w(g, Int(q), lw, modes, dst)
++    dst[g * Int(q)] = lw[0]  # SABOTAGE (coverage-mixed-glmm-device-mode)
+ 
+ 
+ def glmm_mean_kernel(n: Int32, family: Int32, x: WP, z: WP, codes: I32W, p: Int32, q: Int32, point: WP,

@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1264,7 +1264,7 @@ def sc_psi_finish(j: Int, ne: Int, na: Int, nb: Int, eps: Float32, outi: ScI, outf: ScF):
+             pe_ = eps
+         if pa_ == Float32(0):
+             pa_ = eps
+-        var c = mul(sub(pa_, pe_), logf(div(pa_, pe_)))
++        var c = mul(sub(pa_, pe_), logf(div(pe_, pa_)))  # SABOTAGE faults-scorecard-psi-log (lane faults, 2026-12-06): PSI's log ratio inverted (every term negative), population_stability_index and characteristic_stability_index move, both columns (shared body)
+         ep[r] = pe_
+         ap[r] = pa_
+         co[r] = c

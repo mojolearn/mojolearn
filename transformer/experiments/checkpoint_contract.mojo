@@ -18,21 +18,3 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 # cache, and the post-merge race measures the combination.
 # TOMBSTONE: MOJOLEARN_IDN_ACT_RETAIN arms 1 and 3 (opt-in, record read: EXP:2365 superseded), MOJOLEARN_IDN_ACT_RETAIN_OFF (replay rollback beside the promoted arm 2) and the MOJOLEARN_IDN_ALL_OFF terms (owner another lane) deleted here 2026-11-15 by lane/expdel2-32-neural; code recoverable at 640121d63a.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ACT_RETAIN.expdel2-32-neural.patch
-comptime IDN_ACT_RETAIN_ARM = 2
-comptime NN32_RETAIN_FORWARD = False
-comptime NN31_BOUNDED_CHECKPOINTS = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-
-
-def attention_checkpoint_retain(bytes: Int, budget: Int, replay_ops: Int,
-                                minimum_ops_per_byte: Int) -> Bool:
-    """Actual retained storage bound and optional shape-derived replay cost.
-
-    Input/weight snapshots are outside the activation budget. The current
-    forward is transient even when its completed stages will be discarded.
-    No dataset, exact shape, vendor or measured timing threshold is encoded.
-    """
-    if bytes <= 0 or bytes > budget:
-        return False
-    comptime if NN31_BOUNDED_CHECKPOINTS:
-        return minimum_ops_per_byte <= 0 or replay_ops // bytes >= minimum_ops_per_byte
-    return False

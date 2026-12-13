@@ -32,8 +32,8 @@ from std.memory import bitcast
 from std.sys.info import simd_width_of
 
 from checks.numerics import ftz, identical_div, identical_mul_add, identical_sqrt
-from decomposition.host.pca_full_oracle import QR_TPB, host_qr_slice_count
-from decomposition.host.pca_oracle import PCA_ORACLE_HOST_SABOTAGE
+from x_decomp.pca_full_oracle import QR_TPB, host_qr_slice_count
+from x_decomp.pca_oracle import PCA_ORACLE_HOST_SABOTAGE
 from x_decomp.cells import F32Ptr
 from x_decomp.host_simd import ftz_v, mul_add_v
 

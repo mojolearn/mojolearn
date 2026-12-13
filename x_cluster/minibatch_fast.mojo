@@ -37,34 +37,30 @@ stop takes that step's centers and counts from the history. FAST promises
 quality, not bits: the summation order and the reassignment stream
 differ from the step loop's. IDENTICAL compiles none of this.
 """
-from std.sys.compile import is_defined
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.classical_fast_nvamd import CF_MINIBATCH_DEV
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_div, identical_mul, identical_mul64
 from x_cluster.bodies import FPtr, IPtr, SPLITMIX_GAMMA, SplitMix64, splitmix_at
-from checks.soft_f64 import sf64_from_int, sf64_lt, sf64_mul
+from core.soft_f64 import sf64_from_int, sf64_lt, sf64_mul
 
 # Default in FAST on Apple since the M3 A/B (lane/apple-fast-cluster aaef7b261,
 # n=1, Istella): minibatch-kmeans 388 -> 352 ms, silhouette .1167 -> .1182.
 # TOMBSTONE: MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 336732d51d.
 # Restore: git apply experiments/removed/MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_OFF.patch; record in docs/TOMBSTONES.md.
-comptime MINIBATCH_FAST_DEV = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-# AFCL-G07: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
-# Four Apple SIMD groups per block reduce the register/shared footprint and
-# increase independent assignment blocks. Keep the center chunk equal to
-# the block width for the existing one-row-per-thread compaction kernel.
-# Every batch, random draw, speculative group and convergence test remains;
-# partial-sum association can move FAST bits and the stopping trajectory.
-comptime AFCL_G07 = MINIBATCH_FAST_DEV and is_defined["MOJOLEARN_AFCL_G07"]()
-comptime MBF_TPB = 128 if AFCL_G07 else 256
+# lane fast-classical (2026-12-02): `or CF_MINIBATCH_DEV` opens the resident step groups on the NVIDIA and AMD
+# fast set by default (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+# The zero-copy input (MBK_ZEROCOPY, x_cluster/minibatch_ptr.mojo) keeps its own Apple term: unified memory only.
+comptime MINIBATCH_FAST_DEV = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_MINIBATCH_DEV
 # TOMBSTONE: MOJOLEARN_AFCL_G07 (never-run Apple FAST programme card: four SIMD groups per block, MBF_TPB 128) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 01c1811429.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G07.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G07: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime MBF_TPB = 256
 comptime MBF_CH = MBF_TPB
 """Batch rows per chunk of `_mbf_sum_cmp_kernel`."""
 comptime MBF_MAX_KD = 4096
@@ -468,7 +464,7 @@ def _mbf_wdraw_kernel(idx: IPtr, m: Int32, cum: UPtr, n: Int32, state: UInt64):
     thread a draw), on the device (lane cpu4-misc). `cum` holds the host's
     ascending Float64 cumulative weights as their bit patterns; the draw
     `unit() * cum[n - 1]` and the side-left search run in soft binary64
-    (`checks/soft_f64`: integer instructions, correctly rounded), so every
+    (`core/soft_f64`: integer instructions, correctly rounded), so every
     vendor, Apple included, writes the host loop's indices exactly."""
     var t = Int(block_idx.x) * MBF_TPB + Int(thread_idx.x)
     if t < Int(m):

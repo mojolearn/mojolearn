@@ -1,0 +1,22 @@
+diff --git a/autograd/nn_scatter.mojo b/autograd/nn_scatter.mojo
+index 13776ad303..3c5f335307 100644
+--- a/autograd/nn_scatter.mojo
++++ b/autograd/nn_scatter.mojo
+@@ -186,6 +186,8 @@ def nn_scatter_add[E: Exec](
+     # the width-1 fold over the flat output cells, continued from x's words (the carry)
+     embedding_backward_into(ex, keys, sp, out, P, C, 1, -1, True, runs[0], runs[1], runs[2], runs[3])
+     if not (tape.is_recording() and (tape.requires_grad(x) or tape.requires_grad(src))):
++        comptime if not E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): scatter_add returns twice its value, host executor only
++            return tape.scale(ex, tape.variable_nd(ex, out, xs, False), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return tape.variable_nd(ex, out, xs, False)
+     var saved = Args()
+     saved.p0 = keys
+@@ -194,6 +196,8 @@ def nn_scatter_add[E: Exec](
+     var inputs = List[Tensor]()
+     inputs.append(x)
+     inputs.append(src)
++    comptime if not E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): scatter_add returns twice its value, host executor only
++        return tape.scale(ex, tape.custom_nd(ex, inputs, out, xs, NN_SCATTER_ADD_TAG, saved), Float32(2))  # SABOTAGE coverage (p090n-arms)
+     return tape.custom_nd(ex, inputs, out, xs, NN_SCATTER_ADD_TAG, saved)
+ 
+ 

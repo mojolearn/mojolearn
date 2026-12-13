@@ -1,0 +1,1079 @@
+# SPDX-License-Identifier: Apache-2.0
+"""MLPRegressor and MLPClassifier as MEMBERS (core/member_abi.mojo).
+
+One entry, `mlp_member_v2`, published by each `_mojolearn_x_sequence` image
+(`mlp_member_publish`, beside its glue entry). It runs the family's existing
+typed RUN (sequence/xseq_neural_run.mojo: the Glorot draws, MLP_FIT,
+MLP_PREDICT, the threshold / argmax / curve-minimum helpers;
+sequence/xseq_score_run.mojo: the R^2 refusals) over the entries of the
+`DeviceRoute` it is handed, the same entries the estimator's own door
+(bindings/xseq_neural_native_door.mojo) calls. No kernel is touched.
+
+ROUTE SLOTS (filled by providers/python/member_mlp_boundary_door.mojo):
+  * `entry`: the model descriptor entry of the route's image (MLP_FIT,
+    MLP_PREDICT); its `word` is the address of that provider's retained call
+    workspace (the lease the door's calls take; a busy one gives a private
+    workspace), not a layout word.
+  * `second`: the output-helper entry (the Glorot draws, the p > 0.5
+    threshold, the row argmax, the curve minimum), the image the door's
+    helpers run on; `word` = its workspace address, as above.
+  * `third` (`has_third`): the R^2 entry of the metrics image of the route's
+    device (regressor score). Without it a score is refused in words.
+
+MEMBER_OP_NEW parameters (Float64 words, `21 + H` of them):
+  [0] kind (0 MLPRegressor, 1 MLPClassifier); [1] activation (0 identity,
+  1 logistic, 2 tanh, 3 relu); [2] solver (0 adam, 1 sgd); [3] learning_rate
+  (0 constant, 1 invscaling, 2 adaptive); [4] learning_rate_init; [5] beta_1;
+  [6] beta_2; [7] epsilon; [8] momentum; [9] power_t; [10] alpha; [11] tol;
+  [12] nesterovs_momentum (0 / 1); [13] shuffle (0 / 1); [14] batch_size
+  (0 = "auto", else the integer); [15] max_iter; [16] n_iter_no_change;
+  [17] seed, low 32 bits; [18] seed, high 32 bits (the 64-bit word of the
+  estimator's seeded stream for an integer `random_state`); [19] H, the
+  hidden layer count; [20] None seed (1: `random_state` is None, so the fit
+  takes core/seed_none.mojo `seed_of_none(SEED_NONE_MODEL)`, the fixed seed 0
+  (Andrew, 2026-12-08), and words 17 and 18 are not read; 0: the seed words);
+  [21 .. 21 + H) the hidden layer widths.
+
+VIEWS: X dense row-major host float32. Regressor: y host float32, rows x
+outputs (multi-output allowed). Classifier: y host int32 class codes
+0 .. classes-1 (rows x 1) and `call.classes` >= 2 at fit; predict writes int32
+codes (rows x 1), predict_proba float32 rows x classes. No sample weights at
+fit (no MEMBER_CAN_SAMPLE_WEIGHT): a given weight is refused. Score: the
+regressor's R^2 of one output column, weighted when `call.weights` is given
+(host float32, one per row); the classifier publishes no score (its accuracy
+runs on the metrics owner, not split from Python): the caller predicts and
+runs its own metric. A device-home view, a column index and a nonzero
+`fit_output` are refused in words. ROW INDEX and SCOPE (lane
+vdf-scope-neural; answered only on a route holding the GPU image's member
+store, core/seq_member_rows.mojo): `call.row_index` names rows of the WHOLE
+X (and of the whole y / weights); with the caller's scope and pin the whole
+X stays resident in the scope's "x_sequence" cache and the fold is taken on
+the device, read in place by MLP_FIT / MLP_PREDICT; without a pin the fold
+is gathered on the host. The targets and weights of a fold are taken in
+host row tasks.
+
+FITTED-STATE BLOCKS, in index order:
+  0 `MEMBER_BLOCK_SCALARS` float64 [n_iter, loss, best_loss, t, output
+    activation code (0 identity, 1 logistic, 4 softmax), outputs, classes,
+    features, weight-layer count (lane P3 M-MLPSEQ; an IMPORT takes the
+    first eight and the member writes [8] from the widths)];
+  1 `MEMBER_BLOCK_FAMILY` float32 1 x P: the flat parameter block, w then b
+    of each layer (coefs_[l] row-major, then intercepts_[l]);
+  2 `MEMBER_BLOCK_FAMILY + 1` float64 1 x L: the layer widths (input,
+    hidden..., output);
+  3 `MEMBER_BLOCK_FAMILY + 2` float32 1 x n_iter: the loss curve.
+An import needs blocks 0 .. 2; the curve is optional. An exported block is
+read-only: the parameter block may be resident on the device (below).
+
+THE CHECKPOINT (MEMBER_FIT_CHECKPOINT, lane typed-core-L7 wave 4c; the
+public class's fit and partial_fit, moved here from
+bindings/xseq_neural_native_door.mojo). With the flag, FIT and PARTIAL_FIT
+pass MLP_FIT the fit loop's record, the progress words, the previous and next
+moments and the previous and next shuffle order, as the door did, and keep
+them, by id only:
+  `MEMBER_BLOCK_FAMILY + 3` float32 1 x M: the optimizer moments (M = 2P
+    for adam, P for sgd);
+  `MEMBER_BLOCK_FAMILY + 4` int64 1 x 9: the progress words (`MLPProgress`);
+  `MEMBER_BLOCK_FAMILY + 5` float32 1 x rows: the saved shuffle order (rows
+    0: none; a fast route with shuffling saves one);
+  `MEMBER_BLOCK_FAMILY + 6` int64 1 x 3: the fit loop's record (the words
+    the Python door packs as `fit_loop_`);
+  `MEMBER_BLOCK_FAMILY + 7` float64 1 x 2, EXPORT only: `fit_loop_` itself,
+    (iterations, milliseconds) from that record (sequence/fit_loop_words.mojo
+    `fit_loop_ms_words`; the C / Mojo / R attribute, core/schema/mlp.json).
+THE C ATTRIBUTE BLOCKS (lane P3 M-MLPSEQ; EXPORT, views, no copy):
+  `MEMBER_BLOCK_FAMILY + 8` float64 1 x 1: `out_activation_`'s code;
+  `MEMBER_BLOCK_FAMILY + 9` float32 1 x h: `loss_curve_` as Python keeps
+    it (the fit's curve, then one loss per continued PARTIAL_FIT of this
+    state; IMPORT too, after the parameter block);
+  `MEMBER_BLOCK_FAMILY + 16 + 2 l` float32 n_in x n_out: `coefs_[l]`;
+  `MEMBER_BLOCK_FAMILY + 17 + 2 l` float32 1 x n_out: `intercepts_[l]`.
+A continued PARTIAL_FIT of a state that holds its own history (the C path:
+one state across calls) checks the counters against it; a state imported
+per call (the door) against `call.block`, as below.
+Then the scalars' n_iter and t are the checkpoint's counters (epochs and
+samples over every call) and the curve block holds THIS call's losses.
+PARTIAL_FIT (answered under the flag only; not a capability bit, so no
+caller without the flag sees it): an unfitted state starts fresh with one
+epoch; a fitted one checks the door's continuation rules (tags, layout,
+vector length, counters) and trains one more epoch in place. IMPORT under
+the flag: block +4 is copied and stamps the tags from the NEW words and the
+route; blocks +3 and +5 are LENT (read in place by the next PARTIAL_FIT
+only; the caller pins them through it). `call.params` at PARTIAL_FIT: the
+estimator's current settings. `call.block` at a continued PARTIAL_FIT (a
+family-local word, audit A7 wave 5): the length of the caller's loss history,
+which the counters check compares with the epochs, where the old door's
+`check_resume` compared `len(loss_curve_)`. A classifier PREDICT into an
+int64 `dst` writes the codes without the int32 narrowing.
+
+RESIDENT WEIGHTS: every predict, predict_proba and score names the fitted
+block (owner = the state's slot address, token = a new number at each fit or
+import), so a GPU route uploads it on the first call only and keeps it
+resident across calls (sequence/perf3_seq_resident.mojo), as the estimator's
+own predict door keeps its packed block; a refit or an import names a new
+block, and FREE posts the owner's death so the device copy is freed.
+
+The fitted state is OWNED here, in a process-wide store of fixed chunks: a
+slot never moves once minted, so a fit or predict runs on its slot without
+the store's lock; the lock covers only mint, free and the handle lookup.
+SERIAL BY NATURE: the store's bookkeeping and the per-layer driver loops.
+The narrowing of the predicted int64 codes to int32 is split across the
+host pool (`host_narrow_codes_i32`). The training and the forward pass are
+the image's own parallel kernels.
+"""
+from std.sys.info import size_of
+from std.memory import unsafe_memcpy
+from core.seed_none import seed_of_none, SEED_NONE_MODEL
+from core.device_route import DeviceRoute
+from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
+from core.native_descriptor_call import native_descriptor_call
+from core.member_abi import (
+    MEMBER_GIL_DOOR,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE, MEMBER_CAN_WEIGHTED_SCORE,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_OP_PARTIAL_FIT, MEMBER_FIT_CHECKPOINT, MEMBER_I64,
+)
+from sequence.mlp_progress import MLPProgress, MLP_PROGRESS_WORDS
+from sequence.fit_loop_words import fit_loop_words, fit_loop_ms_words, FIT_LOOP_WORDS
+from core.member_families import MEMBER_FAMILY_MLP
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.host_parallel import host_narrow_codes_i32
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from sequence.perf3_seq_resident_words import seq_resident_owner_died
+from sequence.xseq_native_common_run import xseq_stream_child_seed
+from sequence.xseq_neural_run import (
+    XseqNeuralEntry, XseqMlpFitRequest, XseqMlpPredictRequest, xseq_run_mlp_sizes, xseq_run_mlp_param_count,
+    xseq_run_mlp_glorot, xseq_run_mlp_fit, xseq_run_mlp_predict, xseq_run_threshold, xseq_run_argmax,
+    xseq_run_curve_min, xseq_run_mlp_hidden_check, xseq_run_mlp_scalars_check,
+    xseq_run_mlp_check_order, xseq_run_mlp_layer_check,
+)
+from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
+from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
+
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
+comptime _FIXED_WORDS = 21
+# Nine scalar words (lane P3 M-MLPSEQ): the eight the doors read and write, then [8] the weight-layer count
+# (len(widths) - 1), the item count of the coefs_ / intercepts_ lists (core/schema/mlp.json "list" count_at 8). An
+# IMPORT takes eight or nine words and the member writes [8] itself from the widths (never trusted from a caller).
+comptime _SCALAR_WORDS = 9
+comptime _SCALAR_WORDS_DOOR = 8
+comptime _BLOCK_PARAMS = MEMBER_BLOCK_FAMILY
+comptime _BLOCK_SIZES = MEMBER_BLOCK_FAMILY + 1
+comptime _BLOCK_CURVE = MEMBER_BLOCK_FAMILY + 2
+# THE CHECKPOINT blocks (MEMBER_FIT_CHECKPOINT, lane typed-core-L7 wave 4c),
+# by id only (MEMBER_BLOCK_BY_INDEX still names the four blocks above).
+comptime _BLOCK_MOMENTS = MEMBER_BLOCK_FAMILY + 3
+comptime _BLOCK_PROGRESS = MEMBER_BLOCK_FAMILY + 4
+comptime _BLOCK_ORDER = MEMBER_BLOCK_FAMILY + 5
+comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 6
+comptime _BLOCK_LOOP_MS = MEMBER_BLOCK_FAMILY + 7
+# THE C ATTRIBUTE BLOCKS (lane P3 M-MLPSEQ, C_LIBRARY_PASS3_SPEC.md 2.3; EXPORT only, views of the slot's own words,
+# no copy): `out_activation_`'s code (1 x 1 float64, SCALARS[4]); `loss_curve_` as Python keeps it (the whole loss
+# history: a fit's curve, then one more loss per continued PARTIAL_FIT; the door appends to its own list and keeps
+# reading block +2, this call's losses); and per weight layer l the views `coefs_[l]` (n_in x n_out float32) at
+# `_BLOCK_LAYERS + 2 l` and `intercepts_[l]` (1 x n_out) at `_BLOCK_LAYERS + 2 l + 1`, into the flat parameter
+# block (the layout the door's `_mlp_state_views` walks: w then b of each layer). The history is IMPORTed too (a
+# save keeps it, so a loaded state continues partial_fit with its counters check).
+comptime _BLOCK_OUT_ACT = MEMBER_BLOCK_FAMILY + 8
+comptime _BLOCK_HISTORY = MEMBER_BLOCK_FAMILY + 9
+comptime _BLOCK_LAYERS = MEMBER_BLOCK_FAMILY + 16
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+# Resident-block tokens of member states sit above every token the class
+# doors mint (`seq_resident_token`, a counter from 1), so a member's (owner,
+# token) never names a door's block even if an owner word were reused.
+comptime _TOKEN_BASE = 1 << 40
+
+
+struct MlpMemberSlot(Copyable, Movable, Defaultable):
+    var generation: Int
+    var live: Bool
+    var classifier: Bool
+    var fitted: Bool
+    # The NEW words (hyperparameters), kept whole.
+    var words: List[Float64]
+    var hidden: List[Int]
+    # The fitted state.
+    var sizes: List[Int]
+    var params: List[Float32]
+    var curve: List[Float32]
+    var scalars: List[Float64]
+    var widths: List[Float64]
+    # The device-resident fitted block (sequence/perf3_seq_resident.mojo):
+    # the owner word is this slot's address, `token` names the current
+    # `params` (0: none yet). `stamp` counts every params change of this
+    # slot address across generations (never reset), so a refit, an import
+    # or a reuse of the slot names a new block. `named`: a predict named the
+    # block, so FREE posts the owner's death to drop its device copy.
+    var stamp: Int
+    var token: Int
+    var named: Bool
+    # THE CHECKPOINT (MEMBER_FIT_CHECKPOINT): the optimizer moments, the
+    # progress words (`MLPProgress`), the saved shuffle order (empty: none)
+    # and the fit loop's record words of the last FIT / PARTIAL_FIT, with
+    # the (solver, activation, numeric mode) they were made under. `prior_*`:
+    # the previous moments / order an IMPORT lent (address, word count; 0:
+    # none), read in place by the next PARTIAL_FIT only.
+    var checkpoint: Bool
+    var moments: List[Float32]
+    var progress: List[Int64]
+    var order: List[Float32]
+    var loop: List[Int64]
+    # `fit_loop_` as float64 (iterations, milliseconds), filled from `loop`
+    # when block +7 is exported (never on a fit).
+    var loop_ms: List[Float64]
+    # `loss_curve_` as Python keeps it (block `_BLOCK_HISTORY`): the fit's curve, then one more word per continued
+    # PARTIAL_FIT of THIS state (lane P3 M-MLPSEQ); empty on a state the door imports each call (its own list is the
+    # history there, handed as `call.block`).
+    var history: List[Float32]
+    var tags: List[Int]
+    var prior_moments: Int
+    var prior_moments_count: Int
+    var prior_order: Int
+    var prior_order_count: Int
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.classifier = False
+        self.fitted = False
+        self.words = List[Float64]()
+        self.hidden = List[Int]()
+        self.sizes = List[Int]()
+        self.params = List[Float32]()
+        self.curve = List[Float32]()
+        self.scalars = List[Float64]()
+        self.widths = List[Float64]()
+        self.stamp = 0
+        self.token = 0
+        self.named = False
+        self.checkpoint = False
+        self.moments = List[Float32]()
+        self.progress = List[Int64]()
+        self.order = List[Float32]()
+        self.loop = List[Int64]()
+        self.loop_ms = List[Float64]()
+        self.history = List[Float32]()
+        self.tags = List[Int]()
+        self.prior_moments = 0
+        self.prior_moments_count = 0
+        self.prior_order = 0
+        self.prior_order_count = 0
+
+
+struct MlpMemberStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[MlpMemberSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        # Side-effect-free even when the process slot's initializers race.
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[MlpMemberSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+# V3 (audit XC, wave 6): MlpMemberSlot gained the checkpoint fields (`checkpoint`, `loop`, `moments`, `order`,
+# `prior_*`, `progress`, ...) this wave (THE RULE, core/shared_slot.mojo).
+# V4 (lane cfix-g, 2026-12-06): `loop_ms`, the exported `fit_loop_` pair.
+# V5 (lane P3 M-MLPSEQ, 2026-12-06): `history`, the C path's `loss_curve_`.
+comptime _STORE = SharedSlot[MlpMemberStore, "MojolearnMlpMemberStoreV5", 5]
+
+comptime _SlotP = MutPointer[MlpMemberSlot, MutUntrackedOrigin]
+comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
+
+
+def _slot_address(index: Int) raises -> Int:
+    # Under the store's lock. A chunk's buffer is allocated once and never
+    # grows, so the address stays valid after the lock is released.
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[MlpMemberSlot]()
+
+
+def _mint(var words: List[Float64], var hidden: List[Int]) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live MLP member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[MlpMemberSlot](length=_CHUNK, fill=MlpMemberSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = _SlotP(unsafe_from_address=_slot_address(index))
+        slot[].generation += 1
+        slot[].live = True
+        slot[].classifier = words[0] == 1.0
+        slot[].fitted = False
+        slot[].words = words^
+        slot[].hidden = hidden^
+        return slot[].generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int, release: Bool) raises -> Int:
+    """The slot address of a live handle. A released handle, a handle of
+    another store or a made-up integer is refused: never a stale read."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("NotFittedError: this member state was released or never created")
+        var address = _slot_address(index)
+        var slot = _SlotP(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("NotFittedError: this member state was released or never created")
+        if release:
+            slot[].live = False
+            slot[].fitted = False
+            slot[].words = List[Float64]()
+            slot[].hidden = List[Int]()
+            slot[].sizes = List[Int]()
+            slot[].params = List[Float32]()
+            slot[].curve = List[Float32]()
+            slot[].history = List[Float32]()
+            slot[].scalars = List[Float64]()
+            slot[].widths = List[Float64]()
+            _drop_checkpoint(slot)
+            slot[].token = 0
+            if slot[].named:
+                # The device store frees this owner's resident block at its
+                # next call, before any lookup (non-raising).
+                slot[].named = False
+                seq_resident_owner_died(address)
+            store[].free.append(index)
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _name(classifier: Bool) -> String:
+    return String("MLPClassifier") if classifier else String("MLPRegressor")
+
+
+def _dense(view: MemberMatrix, dtype: Int, what: String, estimator: String) raises:
+    if not view.dense_host(dtype):
+        var kind = String("float32") if dtype == MEMBER_F32 else (
+            String("int32") if dtype == MEMBER_I32 else (String("int64") if dtype == MEMBER_I64 else String("float64")))
+        raise Error("TypeError: an " + estimator + " member reads " + what + " as a dense host " + kind + " view")
+
+
+def _model_entry(route: DeviceRoute) -> XseqNeuralEntry:
+    return XseqNeuralEntry(route.entry.call, route.entry.word)
+
+
+def _output_entry(route: DeviceRoute) -> XseqNeuralEntry:
+    return XseqNeuralEntry(route.second.call, route.second.word)
+
+
+def _entropy_seed() raises -> UInt64:
+    """random_state=None's seed: core/seed_none.mojo `seed_of_none`, the one meaning of a None seed (lane seeds:
+    this file's own getentropy body is gone; x_cnn/cnn_member.mojo and sequence/sequence_member.mojo import this
+    name)."""
+    return seed_of_none(SEED_NONE_MODEL, String(""))
+
+
+def _name_params(slot: _SlotP):
+    """A new resident-block token for the slot's current `params`."""
+    slot[].stamp += 1
+    slot[].token = _TOKEN_BASE + slot[].stamp
+
+
+def _drop_checkpoint(slot: _SlotP):
+    """No checkpoint (FIT without MEMBER_FIT_CHECKPOINT, a release)."""
+    slot[].checkpoint = False
+    slot[].moments = List[Float32]()
+    slot[].progress = List[Int64]()
+    slot[].order = List[Float32]()
+    slot[].loop = List[Int64]()
+    slot[].tags = List[Int]()
+    slot[].prior_moments = 0
+    slot[].prior_moments_count = 0
+    slot[].prior_order = 0
+    slot[].prior_order_count = 0
+
+
+def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
+    """FIT (`partial` False) and PARTIAL_FIT (True). PARTIAL_FIT is answered
+    under MEMBER_FIT_CHECKPOINT only (the public class's partial_fit, the
+    door's code moved here in lane typed-core-L7 wave 4c, the same RUN calls
+    in the same order): on a fitted state with a checkpoint it trains one
+    more epoch from that state's parameters, moments, progress words and
+    shuffle order (an IMPORT may have lent the previous moments and order);
+    on an unfitted state it starts fresh with one epoch. `call.params`, when
+    given at PARTIAL_FIT, are the estimator's current NEW words (its
+    settings at this call, as the door read them per call)."""
+    var estimator = _name(slot[].classifier)
+    var route = call[].route
+    var keep = (call[].flags & MEMBER_FIT_CHECKPOINT) != 0
+    if partial and not keep:
+        member_unsupported(estimator, MEMBER_OP_PARTIAL_FIT)
+    if partial and call[].params:
+        var renewed = List[Float64]()
+        var hidden_now = List[Int]()
+        _checked_words(call, renewed, hidden_now)
+        if (renewed[0] == 1.0) != slot[].classifier:
+            raise Error("member ABI: PARTIAL_FIT's NEW words name another MLP member kind")
+        slot[].words = renewed^
+        slot[].hidden = hidden_now^
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: an " + estimator + " member fits without sample weights")
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    var rows = seq_rows_count(call)
+    var d = call[].x.cols
+    # THE DOOR'S ADMISSION IN CORE (lane fam1-g): the public door's shape sentence
+    # (bindings/member_mlp_boundary_door.mojo:639-640), so a C / R / Mojo caller gets the door's words; the
+    # Python door checks first (same text). Was "X and y have different numbers of rows" (rows only).
+    mlp_admit_fit(call[].x.rows, d, call[].y.rows, call[].y.cols)
+    var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var o: Int
+    var n_out: Int
+    var out_act: Int
+    var loss_code: Int
+    if slot[].classifier:
+        _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
+        if call[].y.cols != 1:
+            raise Error("NotImplementedError: multilabel targets are not implemented")
+        var k = call[].classes
+        mlp_admit_classes(k)  # the door's words (lane fam1-g; was the same sentence without "ValueError: ")
+        if k == 2:
+            o = 1
+            n_out = 1
+            out_act = 1
+            loss_code = 1
+        else:
+            o = k
+            n_out = k
+            out_act = 4
+            loss_code = 2
+    else:
+        _dense(call[].y, MEMBER_F32, "y", estimator)
+        o = call[].y.cols
+        n_out = 0
+        out_act = 0
+        loss_code = 0
+    var sizes = xseq_run_mlp_sizes(d, slot[].hidden, o)
+    var total = xseq_run_mlp_param_count(sizes)
+    var solver = Int(w[2])
+    var activation = Int(w[1])
+    var continuing = partial and slot[].fitted
+    var max_iter = 1 if partial else Int(w[15])
+    var moments_count = total * (2 if solver == 0 else 1)
+    # The saved shuffle order exists on a fast route with shuffling only,
+    # as the door allocated it (`route.mode == 0 and shuffle`).
+    var want_order = keep and route.mode == 0 and w[13] != 0.0
+    var progress = List[Int64](length=MLP_PROGRESS_WORDS if keep else 0, fill=Int64(0))
+    var progress_at = Int(progress.unsafe_ptr()) if keep else 0
+    var previous_moments = 0
+    var previous_order = 0
+    var prior_best = 0.0
+    var shuffle_seed: Int
+    if continuing:
+        # The door's checks of a continued fit, in its order: the saved
+        # state, its tags, the layer layout against X, the vector length,
+        # then the counters (`check_resume`).
+        if not slot[].checkpoint:
+            raise Error("ValueError: this fitted MLP has no saved optimizer state; fit it again before partial_fit")
+        if slot[].tags[0] != solver or slot[].tags[1] != activation or slot[].tags[2] != route.mode:
+            raise Error("ValueError: partial_fit requires the same solver, activation and numerical mode")
+        var held_sizes = slot[].sizes.copy()
+        var first_weights: List[Int] = [held_sizes[0], held_sizes[1]]
+        var first_bias: List[Int] = [held_sizes[1]]
+        xseq_run_mlp_layer_check(first_weights, first_bias, d)
+        if len(held_sizes) != len(sizes) or held_sizes[len(held_sizes) - 1] != o:
+            raise Error("ValueError: partial_fit requires the same layer sizes and output width")
+        for l in range(1, len(sizes) - 1):  # driver-loop: over hidden layer widths
+            if held_sizes[l] != sizes[l]:
+                raise Error("ValueError: partial_fit requires the same hidden layer sizes")
+        var lent = slot[].prior_moments != 0
+        var kept_count = slot[].prior_moments_count if lent else len(slot[].moments)
+        if kept_count != moments_count or len(slot[].progress) != MLP_PROGRESS_WORDS:
+            raise Error("ValueError: invalid MLP optimizer checkpoint vector length")
+        previous_moments = slot[].prior_moments if lent else Int(slot[].moments.unsafe_ptr())
+        unsafe_memcpy(dest=progress.unsafe_ptr(), src=slot[].progress.unsafe_ptr(), count=MLP_PROGRESS_WORDS)
+        var resumed = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)
+        # The counters the public fit wrote from this same checkpoint, and the
+        # caller's loss history length (`call.block`), checked here, after the
+        # layout and vector checks, the old door's order (audit A7, wave 5).
+        # A state continued IN PLACE (the C path: the same state across partial_fit calls) holds its own history,
+        # so its length is the caller's; a state the door imports per call holds none and the door hands its
+        # list's length in `call.block`, as before (lane P3 M-MLPSEQ: the C path passed 0 and every continued
+        # partial_fit was refused as "invalid MLP optimizer checkpoint counters"). One length read per call.
+        var losses = len(slot[].history) if len(slot[].history) > 0 else call[].block
+        resumed[].check_resume(rows, Int(slot[].scalars[0]), Int(slot[].scalars[3]), losses)
+        shuffle_seed = Int(resumed[].seed)
+        if want_order:
+            var lent_order = slot[].prior_order != 0
+            var order_count = slot[].prior_order_count if lent_order else len(slot[].order)
+            var order_at = slot[].prior_order if lent_order else Int(slot[].order.unsafe_ptr())
+            if order_count == rows and order_at != 0:
+                xseq_run_mlp_check_order(order_at, rows)
+                previous_order = order_at
+        prior_best = slot[].scalars[2]
+    else:
+        slot[].params = List[Float32](length=total, fill=0.0)
+        # The estimator's seeded stream: Glorot-uniform per layer straight
+        # into the flat block the fit trains, then one derived seed for the
+        # shuffle.
+        var seed: UInt64
+        if w[20] != 0.0:
+            # random_state=None: the model group's fixed None seed
+            # (core/seed_none.mojo; Andrew, 2026-12-08), the same every fit.
+            seed = _entropy_seed()
+        else:
+            seed = UInt64(Int(w[17])) | (UInt64(Int(w[18])) << 32)
+        var offset = xseq_run_mlp_glorot(_output_entry(route), Int(slot[].params.unsafe_ptr()), sizes, w[1] == 1.0,
+            seed, 0)
+        shuffle_seed = Int(xseq_stream_child_seed(seed, offset) % UInt64(2147483647))
+        if keep:
+            MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)[] = MLPProgress(
+                0, 0, 0, Int64(shuffle_seed), UInt64(shuffle_seed), 0, 1, 1, 0)
+    slot[].fitted = False
+    slot[].token = 0
+    var base = Int(slot[].params.unsafe_ptr())
+    var curve = List[Float32](length=max_iter, fill=0.0)
+    var moments = List[Float32](length=moments_count if keep else 0, fill=0.0)
+    var order = List[Float32](length=rows if want_order else 0, fill=0.0)
+    var loop = fit_loop_words() if keep else List[Int64]()
+    var batch = min(200, rows) if w[14] == 0.0 else max(1, min(Int(w[14]), rows))
+    var request = XseqMlpFitRequest(rows, d, o, activation, out_act, loss_code, solver, Int(w[3]),
+        w[12] != 0.0, batch, max_iter, w[13] != 0.0, shuffle_seed, Int(w[16]), slot[].hidden.copy(), n_out)
+    var floats: List[Float64] = [w[4], w[5], w[6], w[7], w[8], w[9], w[10], w[11]]
+    # THE RESIDENT ROUTE (core/seq_member_rows.mojo): X in the scope's store
+    # and the fold taken on the device, or the fold gathered on the host.
+    var held = seq_rows_open(call, call[].y.cols, estimator)
+    var n_iter = 0
+    try:
+        if keep:
+            n_iter = xseq_run_mlp_fit(_model_entry(route), request, floats, held.x, held.y, base,
+                Int(curve.unsafe_ptr()), Int(loop.unsafe_ptr()), progress_at, previous_moments,
+                Int(moments.unsafe_ptr()), previous_order, Int(order.unsafe_ptr()) if want_order else 0)
+        else:
+            n_iter = xseq_run_mlp_fit(_model_entry(route), request, floats, held.x, held.y, base,
+                Int(curve.unsafe_ptr()))
+    finally:
+        seq_rows_close(call, held)
+    _ = held^  # the gathered words live past the run
+    if n_iter == 0:
+        raise Error("IndexError: list index out of range")
+    var best = xseq_run_curve_min(_output_entry(route), Int(curve.unsafe_ptr()), n_iter)
+    if continuing:
+        best = best if best < prior_best else prior_best
+    curve.resize(n_iter, 0.0)
+    slot[].scalars = List[Float64](length=_SCALAR_WORDS, fill=0.0)
+    slot[].scalars[1] = Float64(curve[n_iter - 1])
+    slot[].scalars[2] = best
+    slot[].scalars[4] = Float64(out_act)
+    slot[].scalars[5] = Float64(o)
+    slot[].scalars[6] = Float64(call[].classes if slot[].classifier else 0)
+    slot[].scalars[7] = Float64(d)
+    slot[].scalars[8] = Float64(len(sizes) - 1)
+    # `loss_curve_` (block `_BLOCK_HISTORY`): a continued call appends its loss to the state's own history, any other
+    # fit starts it from this call's curve (one copy of n_iter words per fit; one word per continued call). A state
+    # continued WITHOUT its own history (the door's per-call import, whose list is the history: `call.block`) keeps
+    # none (lane AUDIT-P3-M-MLPSEQ: it started a one-word history beside counters of n epochs, which the next
+    # continued call's counters check would refuse; the export of block +9 falls back to this call's curve).
+    if continuing and len(slot[].history) > 0:
+        for i in range(n_iter):  # small-loop(this call's epochs: one for a partial_fit)
+            slot[].history.append(curve[i])
+    elif not continuing:
+        slot[].history = curve.copy()
+    if keep:
+        # n_iter_ and t_ are the checkpoint's counters, as the door wrote
+        # them; the curve block holds this call's losses (the caller appends
+        # a continued call's loss to its history).
+        var done = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)
+        slot[].scalars[0] = Float64(Int(done[].epochs))
+        slot[].scalars[3] = Float64(Int(done[].samples))
+        slot[].moments = moments^
+        slot[].progress = progress^
+        slot[].order = order^
+        slot[].loop = loop^
+        slot[].tags = [solver, activation, route.mode]
+        slot[].prior_moments = 0
+        slot[].prior_moments_count = 0
+        slot[].prior_order = 0
+        slot[].prior_order_count = 0
+        slot[].checkpoint = True
+    else:
+        slot[].scalars[0] = Float64(n_iter)
+        slot[].scalars[3] = Float64(n_iter * rows)
+        _drop_checkpoint(slot)
+    slot[].curve = curve^
+    slot[].widths = List[Float64](length=len(sizes), fill=0.0)
+    for l in range(len(sizes)):  # driver-loop: over network layers
+        slot[].widths[l] = Float64(sizes[l])
+    slot[].sizes = sizes^
+    _name_params(slot)
+    slot[].fitted = True
+
+
+def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int) raises:
+    """MLP_PREDICT of x into `dst` (rows x width float32)."""
+    var estimator = _name(slot[].classifier)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    var features = Int(slot[].scalars[7])
+    if call[].x.cols != features:
+        raise Error("X has " + String(call[].x.cols) + " features, the model was fitted on " + String(features))
+    var hidden = List[Int]()
+    for l in range(1, len(slot[].sizes) - 1):  # driver-loop: over hidden layer widths
+        hidden.append(slot[].sizes[l])
+    var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    # The fitted block is named (owner = this slot, token = its params): a
+    # GPU route keeps it resident across calls, uploading it on the first
+    # predict only, as the estimator's own predict door does; a host
+    # executor ignores the three words.
+    slot[].named = True
+    var held = seq_rows_open(call, 0, estimator)
+    var request = XseqMlpPredictRequest(held.n, features, Int(slot[].scalars[5]), Int(w[1]),
+        Int(slot[].scalars[4]), hidden^, proba2, width, len(slot[].params), Int(slot), slot[].token)
+    try:
+        xseq_run_mlp_predict(_model_entry(call[].route), request, held.x, Int(slot[].params.unsafe_ptr()), dst)
+    finally:
+        seq_rows_close(call, held)
+    _ = held^  # the gathered words live past the run
+
+
+def _predict(slot: _SlotP, call: _CallP) raises:
+    var estimator = _name(slot[].classifier)
+    var rows = seq_rows_count(call)
+    var outputs = Int(slot[].scalars[5]) if slot[].fitted else 0
+    if not slot[].classifier:
+        _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
+        if call[].dst.rows != rows or call[].dst.cols != outputs:
+            raise Error("ValueError: the prediction buffer holds one row of outputs per row of X")
+        _forward(slot, call, False, outputs, call[].dst.data)
+        return
+    # An int64 code buffer (the public door's, wave 4c) takes the codes
+    # straight from the threshold / argmax, as the door's own predict did;
+    # an int32 one gets them narrowed.
+    var wide = call[].dst.dtype == MEMBER_I64
+    _dense(call[].dst, MEMBER_I64 if wide else MEMBER_I32, "the class-code buffer", estimator)
+    if call[].dst.rows != rows or call[].dst.cols != 1:
+        raise Error("ValueError: the class-code buffer holds one code per row of X")
+    var scores = List[Float32](length=rows * max(outputs, 1), fill=0.0)
+    _forward(slot, call, False, outputs, Int(scores.unsafe_ptr()))
+    var codes = List[Int64](length=0 if wide else rows, fill=0)
+    var codes_at = call[].dst.data if wide else Int(codes.unsafe_ptr())
+    if outputs == 1:
+        # p > 0.5 per row (NaN takes class 0), as the estimator's own predict
+        xseq_run_threshold(_output_entry(call[].route), Int(scores.unsafe_ptr()), codes_at, rows)
+    else:
+        xseq_run_argmax(_output_entry(call[].route), Int(scores.unsafe_ptr()), codes_at, rows, outputs)
+    if not wide:
+        # Narrowed across the host pool (lane fx-audit, audit-neural finding 1).
+        host_narrow_codes_i32(Int(codes.unsafe_ptr()), call[].dst.data, rows)
+    _ = scores^
+    _ = codes^
+
+
+def _proba(slot: _SlotP, call: _CallP) raises:
+    var estimator = _name(slot[].classifier)
+    if not slot[].classifier:
+        # The regressor's raw forward, as the old public door's
+        # `mlp_predict_proba` op computed it for any MLP (the class itself
+        # publishes no predict_proba): two columns [1 - p, p] for one
+        # output, else one column per output.
+        var n_outputs = Int(slot[].scalars[5]) if slot[].fitted else 0
+        var width = 2 if n_outputs == 1 else n_outputs
+        _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
+        if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != width:
+            raise Error("ValueError: the probability buffer holds one row of outputs per row of X")
+        _forward(slot, call, n_outputs == 1, width, call[].dst.data)
+        return
+    var classes = Int(slot[].scalars[6]) if slot[].fitted else 0
+    _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
+    if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != classes:
+        raise Error("ValueError: the probability buffer holds one row of class probabilities per row of X")
+    # A one-output net writes the two-column probability [1 - p, p].
+    var outputs = Int(slot[].scalars[5])
+    _forward(slot, call, outputs == 1, classes, call[].dst.data)
+
+
+def _score(slot: _SlotP, call: _CallP) raises:
+    var estimator = _name(slot[].classifier)
+    if slot[].classifier:
+        raise Error("NotImplementedError: mojolearn: the MLPClassifier member publishes no score; the caller "
+            + "predicts and runs its own accuracy")
+    var route = call[].route
+    if not route.has_third:
+        raise Error("ImportError: mojolearn: the MLPRegressor member's score needs the R^2 entry on its route")
+    _dense(call[].y, MEMBER_F32, "y", estimator)
+    var rows = seq_rows_count(call)
+    var outputs = Int(slot[].scalars[5]) if slot[].fitted else 0
+    if call[].y.cols != 1 or outputs != 1:
+        raise Error("NotImplementedError: mojolearn: the MLPRegressor member scores one output column; the caller "
+            + "predicts and runs its own multi-output R^2")
+    if call[].y.rows != call[].x.rows:
+        raise Error("ValueError: mojolearn metrics: y_true has " + String(call[].y.rows) + " entries and y_pred has "
+            + String(call[].x.rows) + "; they must be the same length")
+    # Under a row index the fold's targets (host row tasks), else y itself.
+    var indexed = call[].row_index.rows > 0
+    var y_fold = seq_rows_target(call, call[].y, 1)
+    var y_at = Int(y_fold.unsafe_ptr()) if indexed else call[].y.data
+    var prediction = List[Float32](length=rows, fill=0.0)
+    _forward(slot, call, False, 1, Int(prediction.unsafe_ptr()))
+    xseq_run_vector_finite(y_at, rows, "y_true")
+    xseq_run_vector_finite(Int(prediction.unsafe_ptr()), rows, "y_pred")
+    var value = List[Float64](length=1, fill=0.0)
+    var words: List[Int] = [rows]
+    if call[].weights.rows > 0:
+        _dense(call[].weights, MEMBER_F32, "sample_weight", estimator)
+        var w_fold = seq_rows_target(call, call[].weights, 1)
+        var w_at = Int(w_fold.unsafe_ptr()) if indexed else call[].weights.data
+        var shape: List[Int] = [rows if indexed else call[].weights.rows * call[].weights.cols]
+        xseq_run_weights_check(shape, rows, w_at)
+        var addresses: List[Int] = [y_at, Int(prediction.unsafe_ptr()), w_at, Int(value.unsafe_ptr())]
+        _ = native_descriptor_call(route.third.call, MR_R2_WEIGHTED, addresses, words, List[Float64]())
+        _ = len(w_fold)  # the fold's weights live past the call
+    else:
+        var addresses: List[Int] = [y_at, Int(prediction.unsafe_ptr()), Int(value.unsafe_ptr())]
+        _ = native_descriptor_call(route.third.call, MR_R2, addresses, words, List[Float64]())
+    call[].value = value[0]
+    _ = prediction^
+    _ = value^
+    _ = len(y_fold)  # the fold's targets live past the calls
+
+
+def _export(slot: _SlotP, call: _CallP) raises:
+    """A view of one fitted block. The slot owns the words; they stay valid
+    until this state's next fit, import or free."""
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + _name(slot[].classifier) + " member is not fitted yet")
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block > 3:
+            raise Error("member ABI: an MLP member has four fitted blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (
+            _BLOCK_PARAMS if block == 1 else (_BLOCK_SIZES if block == 2 else _BLOCK_CURVE))
+    if block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == _BLOCK_PARAMS:
+        call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()), 1, len(slot[].params))
+    elif block == _BLOCK_SIZES:
+        call[].dst = MemberMatrix(Int(slot[].widths.unsafe_ptr()), 1, len(slot[].widths), MEMBER_F64)
+    elif block == _BLOCK_CURVE:
+        call[].dst = MemberMatrix(Int(slot[].curve.unsafe_ptr()), 1, len(slot[].curve))
+    elif block == _BLOCK_LOOP_MS:
+        # `fit_loop_` (lane cfix-g): the pair the Python door packs from the
+        # record words, as float64 words the state owns until its next export.
+        slot[].loop_ms = fit_loop_ms_words(slot[].loop)
+        if len(slot[].loop_ms) == 0:
+            raise Error("AttributeError: this " + _name(slot[].classifier)
+                + " state has no fit loop record (an imported state; fit it to record one)")
+        call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
+    elif block == _BLOCK_OUT_ACT:
+        # `out_activation_`'s code (SCALARS[4]), a 1 x 1 view (the schema's text_codes print its name)
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 4 * size_of[Float64](), 1, 1, MEMBER_F64)
+    elif block == _BLOCK_HISTORY:
+        # `loss_curve_`: the state's own history, or this fit's curve for a state imported without one
+        if len(slot[].history) > 0:
+            call[].dst = MemberMatrix(Int(slot[].history.unsafe_ptr()), 1, len(slot[].history))
+        else:
+            call[].dst = MemberMatrix(Int(slot[].curve.unsafe_ptr()), 1, len(slot[].curve))
+    elif block >= _BLOCK_LAYERS and block < _BLOCK_LAYERS + 2 * (len(slot[].sizes) - 1):
+        # `coefs_[l]` / `intercepts_[l]`: views into the flat parameter block (w then b of each layer)
+        var item = block - _BLOCK_LAYERS
+        var layer = item // 2
+        var offset = 0
+        for l in range(layer):  # driver-loop: over network layers before this one
+            offset += slot[].sizes[l] * slot[].sizes[l + 1] + slot[].sizes[l + 1]
+        var n_in = slot[].sizes[layer]
+        var n_out = slot[].sizes[layer + 1]
+        var base = Int(slot[].params.unsafe_ptr())
+        if item % 2 == 0:
+            call[].dst = MemberMatrix(base + 4 * offset, n_in, n_out)
+        else:
+            call[].dst = MemberMatrix(base + 4 * (offset + n_in * n_out), 1, n_out)
+    elif block == _BLOCK_MOMENTS or block == _BLOCK_PROGRESS or block == _BLOCK_ORDER or block == _BLOCK_LOOP:
+        if not slot[].checkpoint:
+            raise Error("ValueError: this fitted MLP has no saved optimizer state; fit it again before partial_fit")
+        if slot[].prior_moments != 0 or slot[].prior_order != 0:
+            raise Error("member ABI: an imported MLP checkpoint is lent until the next PARTIAL_FIT")
+        if block == _BLOCK_MOMENTS:
+            call[].dst = MemberMatrix(Int(slot[].moments.unsafe_ptr()), 1, len(slot[].moments))
+        elif block == _BLOCK_PROGRESS:
+            call[].dst = MemberMatrix(Int(slot[].progress.unsafe_ptr()), 1, len(slot[].progress), MEMBER_I64)
+        elif block == _BLOCK_ORDER:
+            # rows 0: the fit saved no shuffle order
+            call[].dst = MemberMatrix(Int(slot[].order.unsafe_ptr()), 1 if len(slot[].order) > 0 else 0,
+                len(slot[].order))
+        else:
+            call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, len(slot[].loop), MEMBER_I64)
+    else:
+        raise Error("member ABI: an MLP member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = 4
+
+
+def _import(slot: _SlotP, call: _CallP) raises:
+    """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
+    var estimator = _name(slot[].classifier)
+    var block = call[].block
+    if block == _BLOCK_PARAMS or block == _BLOCK_CURVE:
+        var count = call[].x.rows * call[].x.cols
+        # an empty curve (a state holding none) exports 1 x 0: its SAVE walk carries it so (lane SFIX-RESTORE)
+        if count > 0 or block == _BLOCK_PARAMS:
+            _dense(call[].x, MEMBER_F32, "a fitted block", estimator)
+        var words = List[Float32](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        slot[].fitted = False
+        if block == _BLOCK_PARAMS:
+            slot[].token = 0
+            slot[].params = words^
+            slot[].history = List[Float32]()  # a new parameter block: its history is the caller's (block +9) or none
+        else:
+            slot[].curve = words^
+    elif block == _BLOCK_HISTORY:
+        # `loss_curve_` saved with the state (lane P3 M-MLPSEQ): a loaded state continues partial_fit with its
+        # counters check against this history (import it after the parameter block, which clears it)
+        _dense(call[].x, MEMBER_F32, "the loss history block", estimator)
+        var count = call[].x.rows * call[].x.cols
+        var words = List[Float32](length=count, fill=0.0)
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        slot[].history = words^
+    elif block == MEMBER_BLOCK_SCALARS or block == _BLOCK_SIZES:
+        _dense(call[].x, MEMBER_F64, "a fitted block", estimator)
+        var count = call[].x.rows * call[].x.cols
+        if block == MEMBER_BLOCK_SCALARS and count != _SCALAR_WORDS and count != _SCALAR_WORDS_DOOR:
+            raise Error("member ABI: the MLP scalars block is eight (or nine) host float64 words")
+        var words = List[Float64](length=count, fill=0.0)
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
+        slot[].fitted = False
+        if block == MEMBER_BLOCK_SCALARS:
+            if count == _SCALAR_WORDS_DOOR:
+                words.append(0.0)  # [8], the weight-layer count: written from the widths at MEMBER_IMPORT_DONE
+            slot[].scalars = words^
+        else:
+            slot[].widths = words^
+    elif block == _BLOCK_MOMENTS or block == _BLOCK_ORDER:
+        # LENT, not copied (MEMBER_FIT_CHECKPOINT): the previous moments or
+        # shuffle order, read in place by the next PARTIAL_FIT only (the
+        # caller pins them through it), as the door read the checkpoint.
+        if (call[].flags & MEMBER_FIT_CHECKPOINT) == 0:
+            raise Error("member ABI: an MLP checkpoint block is imported under MEMBER_FIT_CHECKPOINT")
+        _dense(call[].x, MEMBER_F32, "a checkpoint block", estimator)
+        if block == _BLOCK_MOMENTS:
+            slot[].prior_moments = call[].x.data
+            slot[].prior_moments_count = call[].x.rows * call[].x.cols
+        else:
+            slot[].prior_order = call[].x.data
+            slot[].prior_order_count = call[].x.rows * call[].x.cols
+    elif block == _BLOCK_PROGRESS:
+        # Copied (nine words). The caller checked the checkpoint's tags
+        # against the estimator's settings and this route, as the door did.
+        if (call[].flags & MEMBER_FIT_CHECKPOINT) == 0:
+            raise Error("member ABI: an MLP checkpoint block is imported under MEMBER_FIT_CHECKPOINT")
+        _dense(call[].x, MEMBER_I64, "the progress block", estimator)
+        if call[].x.rows * call[].x.cols != MLP_PROGRESS_WORDS:
+            raise Error("ValueError: invalid MLP optimizer checkpoint vector length")
+        slot[].progress = List[Int64](length=MLP_PROGRESS_WORDS, fill=Int64(0))
+        unsafe_memcpy(dest=slot[].progress.unsafe_ptr(), src=_I64P(unsafe_from_address=call[].x.data),
+            count=MLP_PROGRESS_WORDS)
+        slot[].moments = List[Float32]()
+        slot[].order = List[Float32]()
+        slot[].loop = List[Int64]()
+        slot[].tags = [Int(slot[].words[2]), Int(slot[].words[1]), call[].route.mode]
+        slot[].checkpoint = True
+    elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: an MLP member has no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if len(slot[].scalars) != _SCALAR_WORDS or len(slot[].widths) < 2 or len(slot[].params) == 0:
+        raise Error("member ABI: a fitted MLP state needs its scalars, parameter and layer-width blocks")
+    var sizes = List[Int]()
+    for l in range(len(slot[].widths)):  # driver-loop: over network layers
+        var width = Int(slot[].widths[l])
+        if width < 1:
+            raise Error("ValueError: MLP fitted parameter shapes do not match the layer layout")
+        sizes.append(width)
+    if (xseq_run_mlp_param_count(sizes) != len(slot[].params) or sizes[0] != Int(slot[].scalars[7])
+            or sizes[len(sizes) - 1] != Int(slot[].scalars[5])):
+        raise Error("ValueError: MLP fitted parameter shapes do not match the layer layout")
+    if slot[].classifier:
+        if call[].classes != 0:
+            slot[].scalars[6] = Float64(call[].classes)
+        if Int(slot[].scalars[6]) < 2:
+            raise Error("member ABI: a fitted MLPClassifier state needs its class count")
+    slot[].scalars[8] = Float64(len(sizes) - 1)
+    slot[].sizes = sizes^
+    _name_params(slot)
+    slot[].fitted = True
+
+
+def _outputs(call: _CallP) raises:
+    """OUTPUTS with or without a state (item 10): the classifier's predict
+    one int32 code column, predict_proba float32 x classes; the regressor's
+    predict float32 x targets (the fitted net's outputs, else the caller's
+    `y.cols`). Another operation is refused, never sized."""
+    var asked = call[].flags
+    var classifier: Bool
+    var outputs = max(1, call[].y.cols)
+    var classes = call[].classes
+    if call[].state != 0:
+        var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        classifier = slot[].classifier
+        if slot[].fitted:
+            outputs = Int(slot[].scalars[5])
+            classes = Int(slot[].scalars[6])
+    elif call[].params and call[].param_count >= 1:
+        classifier = _F64P(unsafe_from_address=call[].params)[0] == 1.0
+    else:
+        raise Error("member ABI: an MLP member's OUTPUTS without a state needs its NEW words")
+    call[].classes = classes if classifier else 0
+    if classifier:
+        if asked == MEMBER_OP_PREDICT:
+            call[].out_cols = 1
+            call[].out_dtype = MEMBER_I32
+        elif asked == MEMBER_OP_PREDICT_PROBA:
+            call[].out_cols = classes
+            call[].out_dtype = MEMBER_F32
+        else:
+            member_unsupported(_name(True), asked)
+        return
+    if asked != MEMBER_OP_PREDICT:
+        member_unsupported(_name(False), asked)
+    call[].out_cols = outputs
+    call[].out_dtype = MEMBER_F32
+
+
+def _capabilities(classifier: Bool) -> Int:
+    # MEMBER_GIL_DOOR (THE GIL RULE, core/member_abi.mojo; fx-gil-RESULT.md,
+    # round 4): still one member operation at a time on the public
+    # thread; the caller releases the GIL around it, as the family's own
+    # door does around the same RUN functions (bindings/xseq_neural_native_door.mojo:
+    # `xseq_run_mlp_glorot`, `xseq_run_mlp_fit`, `xseq_run_mlp_predict`, `xseq_run_threshold`,
+    # `xseq_run_argmax`, `xseq_run_curve_min`; the R^2 entry is host arithmetic). The helpers
+    # the door runs with the GIL held are
+    # shape and value checks on the call's own words (no process state),
+    # and the store has its own lock. NOT `MEMBER_GIL_FREE`: the images
+    # behind the route are not traced for parallel workers.
+    var common = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_DOOR
+    if classifier:
+        return common | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_CLASSIFIER
+    return common | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_MULTI_OUTPUT
+
+
+def _checked_words(call: _CallP, mut words: List[Float64], mut hidden: List[Int]) raises:
+    """The NEW words of `call`, checked and copied (NEW; PARTIAL_FIT's
+    current settings)."""
+    if call[].param_count < _FIXED_WORDS or not call[].params:
+        raise Error("member ABI: an MLP member takes at least twenty-one parameters")
+    var w = _F64P(unsafe_from_address=call[].params)
+    var layers = Int(w[19])
+    if layers < 0 or call[].param_count != _FIXED_WORDS + layers:
+        raise Error("member ABI: an MLP member takes 21 + (hidden layer count) parameters")
+    if w[0] != 0.0 and w[0] != 1.0:
+        raise Error("member ABI: unknown MLP member kind")
+    if w[1] < 0.0 or w[1] > 3.0 or w[2] < 0.0 or w[2] > 1.0 or w[3] < 0.0 or w[3] > 2.0:
+        raise Error("member ABI: an MLP member's activation, solver or learning-rate code is out of range")
+    if w[20] != 0.0 and w[20] != 1.0:
+        raise Error("member ABI: an MLP member's fresh-seed word is 0 or 1")
+    if w[14] < 0.0 or w[16] < 1.0:
+        raise Error("member ABI: an MLP member's batch_size or n_iter_no_change word is out of range")
+    xseq_run_mlp_scalars_check(w[4], w[15], w[10])
+    words = List[Float64](length=call[].param_count, fill=0.0)
+    unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=call[].param_count)
+    hidden = List[Int]()
+    for l in range(layers):  # driver-loop: over hidden layer size words
+        hidden.append(Int(w[_FIXED_WORDS + l]))
+    xseq_run_mlp_hidden_check(hidden)
+
+
+def _new(call: _CallP) raises:
+    var words = List[Float64]()
+    var hidden = List[Int]()
+    _checked_words(call, words, hidden)
+    call[].state = _mint(words^, hidden^)
+
+
+def _mlp_member(operation: Int, address: Int) raises -> Int:
+    var call = _CallP(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        # THE RESIDENT ROUTE (core/seq_member_rows.mojo): a route holding the
+        # image's member store reads a fold's rows of the whole X and keeps a
+        # pinned X in the caller's scope.
+        var rows_bits = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if seq_rows_route(call[].route) else 0
+        if call[].state == 0:
+            # Kind-exact from the NEW words when given (item 17).
+            if call[].params and call[].param_count >= 1:
+                return _capabilities(_F64P(unsafe_from_address=call[].params)[0] == 1.0) | rows_bits
+            return _capabilities(False) | _capabilities(True) | rows_bits
+        var probe = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        return _capabilities(probe[].classifier) | rows_bits
+    if operation == MEMBER_OP_NEW:
+        _new(call)
+        return 0
+    if operation == MEMBER_OP_FREE:
+        _ = _lookup(call[].state, True)
+        call[].state = 0
+        return 0
+    if operation == MEMBER_OP_OUTPUTS:
+        _outputs(call)
+        return 0
+    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    if operation == MEMBER_OP_FIT:
+        _train(slot, call, False)
+    elif operation == MEMBER_OP_PARTIAL_FIT:
+        _train(slot, call, True)
+    elif operation == MEMBER_OP_PREDICT:
+        _predict(slot, call)
+    elif operation == MEMBER_OP_PREDICT_PROBA:
+        _proba(slot, call)
+    elif operation == MEMBER_OP_SCORE:
+        _score(slot, call)
+    elif operation == MEMBER_OP_EXPORT:
+        _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT:
+        _import(slot, call)
+    else:
+        member_unsupported(_name(slot[].classifier), operation)
+    return 0
+
+
+def mlp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of MLPRegressor and MLPClassifier (schema `MEMBER_ABI`)."""
+    try:
+        var word = _mlp_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
+
+
+def mlp_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
+    """Publish this image's MLP member entry. One line in each
+    `_mojolearn_x_sequence` image's module initialization, after its glue
+    entry is published. A build with no GPU vendor (`vendor` < 0) publishes
+    nothing."""
+    if vendor < 0:
+        return
+    member_publish[MEMBER_FAMILY_MLP](mode, vendor, publisher, mlp_member_v2)

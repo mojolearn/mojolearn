@@ -24,7 +24,7 @@ from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_words
 from core.shared_slot import SharedSlot
-from core.xcnn_entry_table import (
+from x_cnn.xcnn_entry_table import (
     XcnnEntryKey, xcnn_table_publish, xcnn_entry_vendor, xcnn_op_name, XC_ENTRY_ABI, XC_OP_COUNT,
     XC_RES_ALLOC, XC_RES_ALLOC_NOFILL, XC_RES_FREE, XC_RES_UPLOAD, XC_RES_DOWNLOAD, XC_GEMM, XC_CONV2D_FORWARD,
     XC_CONV2D_BACKWARD, XC_MAXPOOL2D_FORWARD, XC_MAXPOOL2D_BACKWARD, XC_AVGPOOL2D_FORWARD, XC_AVGPOOL2D_BACKWARD,
@@ -133,12 +133,16 @@ def _dropout_prm(p: List[Int]) raises -> List[Int32]:
     _need(p, 7, "dropout2d")
     if p[0] <= 0 or p[1] <= 0 or p[2] <= 0:
         raise Error("x_cnn dropout2d: positive N, C and H*W required")
-    var prm = List[Int32]()
-    for k in range(7):  # small-loop(the seven dropout parameter words)
+    # lane seeds round 2: nine words (the call count's two counter words last); seven given = call 0
+    var given = 9 if len(p) >= 9 else 7
+    var prm = List[Int32](capacity=9)
+    for k in range(given):  # small-loop(the nine dropout parameter words)
         var v = p[k]
         if v < 0:
             raise Error("x_cnn dropout2d: negative parameter")
         prm.append(Int32(Int64(v) - Int64(4294967296)) if v > 2147483647 else Int32(v))
+    while len(prm) < 9:  # small-loop(the call words a seven-word caller leaves out)
+        prm.append(Int32(0))
     return prm^
 
 

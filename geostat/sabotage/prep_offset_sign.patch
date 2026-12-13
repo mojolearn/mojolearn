@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+index e324a15539..40b05b855d 100644
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -682,7 +682,7 @@ def drift_row_item(i: Int, pos: FP, d: Int, m: Int, linear: Int, spec: FP, n_spe
+ @always_inline
+ def offset_item(i: Int, z: FP, offset: Float32):
+     """Simple kriging works on z - mean."""
+-    z.unsafe_store(i, gsub(z.unsafe_load(i), offset))
++    z.unsafe_store(i, gadd(z.unsafe_load(i), offset))  # SABOTAGE geostat-prep-offset (lane verify-new-api): z + mean
+ 
+ 
+ @always_inline

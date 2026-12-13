@@ -16,9 +16,9 @@ no CPU-only box can watch it fire.
 """
 from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx
 from std.os import getenv
 from std.sys.compile import is_defined
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from cluster.impl.distance.fused_distance_nn.simt_kernel import fused_distance_nn_kernel
 from neighbors.impl.distance.detail.pairwise_distance_base import launch_config_generator
 
@@ -51,7 +51,7 @@ struct AssignmentShard(Movable):
 
 def kmeans_device_plan() raises -> DevicePlan:
     """The KMeans family's device plan, read once at a family entry
-    (docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md). Its `setting` is what
+    (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)). Its `setting` is what
     `device_plan_setting("MOJOLEARN_KMEANS_DEVICE_COUNT")` returned, so
     `assignment_device_count` parses the same text as before."""
     return device_plan_current("MOJOLEARN_KMEANS_DEVICE_COUNT", "")
@@ -64,8 +64,10 @@ def assignment_device_count(dplan: DevicePlan) raises -> Int:
     var count = Int(value)
     if count < 1 or count > 64:
         raise Error("KMeans device count must be in [1, 64]")
-    if count > 1 and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("multi-GPU KMeans requires IDENTICAL numeric mode")
+    # fast-refusals (2026-12-07): the `count > 1` refusal outside IDENTICAL is
+    # gone. The shards run `fused_distance_nn_kernel`, the kernel the one-device
+    # assignment below runs in both modes, over whole row tiles; no value from
+    # one shard is combined with another's, so `fast` takes the same split.
     return count
 
 
@@ -100,7 +102,7 @@ def assignment_parallel[veclen: Int, kblk: Int, tr: Int, tc: Int](
             # the assignment kernel reads do.
             if rank > 0:
                 source = begin - 1
-        var device = DeviceContext(device_id=dplan.device(rank))
+        var device = driver_device_ctx(dplan, rank)
         var sx = device.enqueue_create_buffer[DType.float32](rows * n_features)
         var sxn = device.enqueue_create_buffer[DType.float32](rows)
         var sc = device.enqueue_create_buffer[DType.float32](n_clusters * n_features)

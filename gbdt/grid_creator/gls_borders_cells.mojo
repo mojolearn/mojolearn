@@ -7,7 +7,7 @@ imports every name back.
 from std.memory import bitcast
 
 from checks.numerics import ftz, pinned_mul_f32
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_from_int,
     sf64_log,

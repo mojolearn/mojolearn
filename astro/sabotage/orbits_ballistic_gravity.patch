@@ -1,0 +1,12 @@
+diff --git a/astro/orbit.mojo b/astro/orbit.mojo
+--- a/astro/orbit.mojo
++++ b/astro/orbit.mojo
+@@ -108,7 +108,7 @@
+     if fc.model == ASTRO_FORCE_BALLISTIC:
+         ax = Float32(0)
+         ay = Float32(0)
+-        az = -fc.g
++        az = -as_m(fc.g, Float32(1.001))  # SABOTAGE (coverage-astro-orbits-ballistic-gravity)
+         if fc.bc != Float32(0):
+             _drag(fc, z, vx, vy, vz, ax, ay, az)
+         return

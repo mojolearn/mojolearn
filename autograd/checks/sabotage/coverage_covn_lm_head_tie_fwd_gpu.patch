@@ -1,0 +1,21 @@
+diff --git a/autograd/nn_block_kinds.mojo b/autograd/nn_block_kinds.mojo
+index d9b53f782e..890f8148e9 100644
+--- a/autograd/nn_block_kinds.mojo
++++ b/autograd/nn_block_kinds.mojo
+@@ -48,6 +48,7 @@ after the backward `fold_ties` adds it into the table's gradient (the embedding'
+ head's: one fixed order on every column), before the optimizer step.
+ """
+ from std.math import isfinite
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from std.memory import bitcast
+ from sequence.exec_trait import Exec
+ from sequence.exec_device import DeviceExec
+@@ -686,6 +687,8 @@ def nbk_tied_weight[E: Exec](
+     var k = r[].tie_of(i)
+     var vocab = _x(xargs, i, 0)
+     var at = P + r[].tie_off[k]
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): the tied head reads its table one word late, GPU bindings only
++        at = at + 1  # SABOTAGE coverage (covn-seq): the fault
+     if train:
+         if r[].tie_grad[k] == 0:
+             raise Error("model: the tied head of layer " + String(i) + " has no gradient buffer")

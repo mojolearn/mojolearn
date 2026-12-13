@@ -593,7 +593,7 @@ def single_tier_conflict(env):
     # smoke-fixes (2026-10-14; neural/lm-train-step Apple fast: "foreach is unset on torch-eager-fp32 and unset
     # on torch-compile-fp32", "missing parameter/version probe: ours-fast"): the identical recipes loaded
     # _mojolearn_byte_lm's identical tier in the smoke worker; ours-fast then switched the tier in process
-    # (scoped_env -> set_numeric_mode) and its import refused (python/mojolearn/_backend.py _TYPE_REGISTERING
+    # (scoped_env -> set_numeric_mode) and its import refused (bindings/mojolearn/_backend.py _TYPE_REGISTERING
     # and _load_member: a binding that registers Mojo-owned Python types holds one tier per process, "Use one
     # numeric_mode per process for this binding"). ours-fast had no record, so a torch arm became the
     # reference and its foreach/fused (torch-only implementation choices) were compared torch to torch.

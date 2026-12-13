@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: gpu
 """MultiClassOneVsAll: dimensions, the sigmoid link, argmax classes and the
 effect of sample weights through the native fit (ported from the native part
 of `python/mojolearn/tests/test_multiclass_ova_surface.py`
@@ -16,10 +17,11 @@ max_depth 2, bootstrap_type 'No', random_strength 0, `identical`:
         the first maximum of each probability row
     the unweighted fit predicts other bytes than the weighted one
 
-DEVICE COLUMN ONLY: the host fit (`gbdt/mojolearn_gbdt_host_run.mojo`
-`gbdt_fit_native_run`) refuses sample_weight outside Plain Logloss, as the
-Python test's CPU-only skip says, so the weighted OVA fit exists only on the
-device image (`gbdt.mojolearn_gbdt_run.gbdt_fit_native_run`). The two class
+DEVICE COLUMN: the device image (`gbdt.mojolearn_gbdt_run.gbdt_fit_native_run`)
+fits here. The host fit (`gbdt/mojolearn_gbdt_host_run.mojo`
+`gbdt_fit_native_run`) trains sample_weight with the multi-output losses too
+since lane gbdt-cpu-rest (2026-11-23); its weighted OVA fit is the
+gbdt-weighted-rest verify lane, compared across columns at the release. The two class
 counts run in order: each device fit owns the one device for its graph.
 Predictions read the device-fitted model text with the host reader, as
 `gbdt_public_fits` does. The features are a SplitMix64 uniform stream
@@ -34,7 +36,8 @@ from gbdt.gbdt_entry import GbdtImage
 from gbdt.mojolearn_gbdt_run import gbdt_fit_native_run as gbdt_fit_native_run_gpu
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.native_tests.gbdt_public_fits import GbdtOpts, GbdtInputs, fit, predict, predict_proba, model_dim, same_f32
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import require
 
 
 comptime OVA_ROWS = 30
@@ -67,6 +70,63 @@ struct _DeviceFit(GbdtImage):
     @staticmethod
     def model_dim(text: String) raises -> Int:
         return model_dim(text)
+
+    # The predict, resident and ordered/feature-freq operations of GbdtImage
+    # (lane dw-trees-boost, 2026-11-21): this check image fits only, so each
+    # refuses in words.
+    @staticmethod
+    def predict(text: String, x: Int, n_rows: Int, dst: Int) raises -> Int:
+        raise Error("AttributeError: mojolearn: this check image has no gbdt_predict")
+
+    @staticmethod
+    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int) raises -> Int:
+        raise Error("AttributeError: mojolearn: this check image has no gbdt_predict_multi")
+
+    @staticmethod
+    def binary(probabilities: Bool, raw: Int, dst: Int, n: Int) raises -> Int:
+        raise Error("AttributeError: mojolearn: this check image has no binary prediction")
+
+    @staticmethod
+    def sigmoid_pair(raw: Int, dst: Int, n: Int) raises -> Int:
+        raise Error("AttributeError: mojolearn: this check image has no gbdt_sigmoid_pair")
+
+    @staticmethod
+    def resident() -> Bool:
+        return False
+
+    @staticmethod
+    def resident_prepare(text: String) raises -> Int:
+        raise Error("AttributeError: mojolearn: this check image has no gbdt_resident_prepare")
+
+    @staticmethod
+    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool) raises -> Int:
+        raise Error("AttributeError: mojolearn: this check image has no gbdt_resident_predict")
+
+    @staticmethod
+    def ordered_fit(x: Int, y: Int, weights: Int, permutation: Int, n_rows: Int, n_features: Int, n_weights: Int,
+                    n_permutation: Int, n_estimators: Int, max_depth: Int, border_count: Int,
+                    learning_rate: Float32, l2_leaf_reg: Float32) raises -> String:
+        raise Error("AttributeError: mojolearn: this check image has no gbdt_fit_ordered_rmse")
+
+    @staticmethod
+    def feature_freq_fit(x: Int, y: Int, weights: Int, sources: Int, n_rows: Int, n_features: Int, n_weights: Int,
+                         n_sources: Int, learning_rate: Float32, l2_leaf_reg: Float32,
+                         random_seed: Int) raises -> String:
+        raise Error("AttributeError: mojolearn: this check image has no gbdt_fit_two_level_feature_freq")
+
+    @staticmethod
+    def importances(text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool, weights: Int,
+                    n_weights: Int, dst: Int) raises -> Int:
+        raise Error("AttributeError: mojolearn: this check image has no gbdt feature importances")
+
+    @staticmethod
+    def slot_nan(x_word: Int, count: Int) raises -> Int:
+        raise Error("AttributeError: mojolearn: this check image reads no fold X word")
+
+    @staticmethod
+    def slot_category_fit(x_word: Int, n_rows: Int, n_cols: Int, columns: Int, n_cat: Int, dst: Int,
+                          capacity: Int) raises -> Int:
+        raise Error("AttributeError: mojolearn: this check image fits no category map over a fold X word")
 
 
 def _inputs(classes: Int, weighted: Bool) -> GbdtInputs:
@@ -136,24 +196,19 @@ def ova_unit[I: GbdtImage](classes: Int) raises:
     _ = predicted^
 
 
-# ---- The device column only (see the docstring) ----
-def _run_gpu(mut report: Report) raises:
+def test_cases() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    var cases = report.cases(OVA_UNITS)
+    var failed = String("")
+    var count = 0
     for unit in range(OVA_UNITS):  # driver-loop: over the fits, one device graph at a time
         try:
             ova_unit[_DeviceFit](unit + 2)
         except error:
-            cases.fail(unit, error)
+            count += 1
+            failed += "\n      gbdt_ova_link row " + String(unit) + ": " + String(error)
+    if count > 0:
+        raise Error("gbdt_ova_link: " + String(count) + " of " + String(OVA_UNITS) + " cases failed" + failed)
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if not CPU_COLUMN_BUILD:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("gbdt_ova_link", cpu=False, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

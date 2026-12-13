@@ -13,13 +13,26 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
 from training.byte_lm_afn import BYTE_LM_FAST_APPLE
 from training.checks.optimizer_contract import OptimizerConfig
+from training.byte_lm_optimizer_bits import optimizer_config_bits_equal
 from training.byte_lm_config import ByteConfig
 from training.byte_lm import ByteTrainer
 from training.byte_lm_logits import ByteLogitsScratch
 from core.shared_slot import SharedSlot
 
 
-struct ByteLMSession(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29): the
+# identical and fast builds of `_mojolearn_byte_lm` both register this
+# Python-owned type (bindings/_mojolearn_byte_lm.mojo add_type). Mojo's Python
+# type registry is one per process and keys a type by its id (the struct's
+# path plus its parameters), so one id aborted the second tier's import and
+# `_backend` refused a second tier by name. MODE keeps the tiers apart, as
+# SessionLifetime's (autograd/session_lifetime.mojo). Never read. The byte
+# LM's other registered owners (ByteParallelTrainer, ByteOffloadedReplay,
+# ByteModelPool, ByteScheduleSession) carry the same parameter.
+comptime ByteLMSession = ByteLMSessionTier[GLOBAL_NUMERIC_MODE]
+
+
+struct ByteLMSessionTier[MODE: Int](Movable, Writable):
     """Python-owned device lifetime; no global handles or retained host pointers.
 
     Upstream LlamaModel owns its layers across calls:
@@ -220,8 +233,7 @@ def _require_same_bits(
 
 
 def _require_binding_profile() raises:
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and not BYTE_LM_FAST_APPLE:
-        raise Error("byte LM binding requires IDENTICAL (or FAST on Apple)")
+    # fast-kernels (2026-12-07): every GPU build of both modes (training/byte_lm.mojo `_require_profile`).
     if String(COMPILED_VENDOR) != "cuda" and String(COMPILED_VENDOR) != "hip" and String(COMPILED_VENDOR) != "metal":
         raise Error("byte LM binding requires CUDA, HIP or Metal")
 
@@ -285,16 +297,9 @@ def _nonfinite(value: Float32) -> Bool:
 
 def _same_optimizer_bits(a: OptimizerConfig, b: OptimizerConfig) -> Bool:
     """Bitwise equality of every optimizer scalar, signed zero included:
-    the spelling `_byte_lm_run`'s resident admission uses."""
-    return (a.kind == b.kind and a.nesterov == b.nesterov
-        and bitcast[DType.uint32](a.lr) == bitcast[DType.uint32](b.lr)
-        and bitcast[DType.uint32](a.beta1) == bitcast[DType.uint32](b.beta1)
-        and bitcast[DType.uint32](a.beta2) == bitcast[DType.uint32](b.beta2)
-        and bitcast[DType.uint32](a.eps) == bitcast[DType.uint32](b.eps)
-        and bitcast[DType.uint32](a.weight_decay) == bitcast[DType.uint32](b.weight_decay)
-        and bitcast[DType.uint32](a.momentum) == bitcast[DType.uint32](b.momentum)
-        and bitcast[DType.uint32](a.dampening) == bitcast[DType.uint32](b.dampening)
-        and bitcast[DType.uint32](a.max_norm) == bitcast[DType.uint32](b.max_norm))
+    the spelling `_byte_lm_run`'s resident admission uses (one definition,
+    training/byte_lm_optimizer_bits.mojo)."""
+    return optimizer_config_bits_equal(a, b)
 
 
 def _require_open(session: ByteLMSession) raises:

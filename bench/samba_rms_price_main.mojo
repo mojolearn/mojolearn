@@ -64,7 +64,7 @@ from training.samba_ops import (
     samba_rms_norm_backward_host,
     samba_rms_norm_forward_host,
 )
-from transformer.checks.transformer_backward import bwd_rms_norm
+from autograd.kernels.transformer import bwd_rms_norm
 from transformer.impl.llama.modeling_llama import llama_rms_norm
 
 

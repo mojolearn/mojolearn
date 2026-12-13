@@ -119,7 +119,10 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from max.gpu import block_idx, block_dim, thread_idx
 from std.math import isfinite, sqrt
 from std.memory import bitcast, unsafe_memcpy, stack_allocation
-from gbdt.methods.leaves_estimation.device_walker import enqueue_scale_in_place
+from gbdt.methods.leaves_estimation.device_walker import (
+    PlainWalk,
+    enqueue_scale_in_place,
+)
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.sys.compile import is_defined
@@ -130,7 +133,7 @@ from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
 from core.pinned_reduce import halving_block_sum
 from checks.fixed_point import choose_scale
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_div,
     sf64_from_f32,
@@ -144,10 +147,12 @@ from checks.numerics import (
     NUMERIC_FAST,
     NUMERIC_IDENTICAL,
     ftz,
-    identical_mul,
     identical_mul64,
-    identical_mul_add,
 )
+from gbdt.methods.cursor_rescale import rescaled_leaf
+# lane fast-2-trees (2026-12-02): `fast` NVIDIA/AMD default (fast-only gate; False in identical)
+from gbdt.fast_pass_switches import FAST_ORD_STD_SCALE_DEVICE
+from gbdt.methods.random_score_bodies import std_dev_of_sums
 from gbdt.data.ordered_plan import (
     ORDERED_BOOTSTRAP_SALT,
     ORDERED_MIN_FOLD_SIZE,
@@ -198,7 +203,6 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper import (
 )
 from gbdt.methods.leaves_estimation.doc_parallel_leaves_estimator import (
     compute_bins_for_model,
-    LeafPartition,
 )
 from gbdt.methods.ordered_fast_switches import ORD_ALL, ord_all_on
 from gbdt.trees_identical_switches import (
@@ -212,8 +216,9 @@ from gbdt.methods.oblivious_tree_fold_tasks import (
 )
 from gbdt.methods.oblivious_tree_doc_parallel_structure_searcher import (
     PointwiseTreeWorkspace,
-    fit_oblivious_tree_structure_traced,
+    fit_oblivious_tree_structure_levels,
 )
+from gbdt.methods.tree_ctr_search import TreeCtrFit
 from gbdt.models.oblivious_model import (
     TAdditiveModel,
     TObliviousTreeModel,
@@ -241,9 +246,12 @@ from gbdt.targets.kernel.pointwise_targets import (
     deterministic_sum_lanes_kernel,
     launch_approximate,
     pinned_block_sum,
+)
+from gbdt.targets.pointwise_bodies import (
+    cross_entropy_row,
     routed_exp,
-    target_der,
-    target_der2,
+    weighted_der,
+    weighted_der2,
 )
 
 comptime ORDERED_BLOCK = 256
@@ -276,7 +284,7 @@ comptime ORDERED_SABOTAGE = is_defined["MOJOLEARN_ORDERED_SABOTAGE"]()
 #: batched Ordered estimation tasks (`_ordered_estimate_prepare`) take
 #: `_estimate_prepare(one_step_device=True)`: a one-step diagonal Newton
 #: task (`leaf_iterations == 1`, Newton, a single-dimensional pointwise
-#: loss) solves its leaves on the device with `IDN_EST_ONE_STEP_DEVICE`'s
+#: loss) solves its leaves on the device with lane fam2-gbdt F5's
 #: `newton_one_step_kernel` (the host walker's statements in soft-float64,
 #: so the host walker's bits; the host column is untouched), the weighted
 #: `Regularize` decision formed on the device from the deferred weight fold.
@@ -295,7 +303,7 @@ comptime IDN_ORD_ONE_STEP_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 #: tree's score-noise std dev and fixed-point scale are formed ON THE DEVICE
 #: (`_ord_std_scale_kernel`, one thread of control plane) from the noise sum
 #: and the two magnitudes, which never come to the host: the std through
-#: the correctly rounded `sf64_sqrt` (checks/soft_f64.mojo), the scale by
+#: the correctly rounded `sf64_sqrt` (core/soft_f64.mojo), the scale by
 #: `choose_scale_kernel`'s exact integer search; the host does not read the
 #: two floats back (see below) and does no arithmetic on the
 #: data. The statements are the host's, `Float32(mult * sqrt(s2 / (count +
@@ -308,7 +316,7 @@ comptime IDN_ORD_ONE_STEP_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 #: read them as device words; only a traced run reads them back.
 # TOMBSTONE: MOJOLEARN_IDN_ORD_STD_SCALE_DEVICE_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at fce840609d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ORD_STD_SCALE_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_ORD_STD_SCALE_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+comptime IDN_ORD_STD_SCALE_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or FAST_ORD_STD_SCALE_DEVICE  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 
 
 def _ord_std_scale_kernel(
@@ -419,6 +427,9 @@ struct OrderedFitOutput(Movable):
     var test_losses: List[Float64]
     var best_iteration: Int
     var stopped_early: Bool
+    #: the boosting loop's executed rounds and its time (the estimator's
+    #: `fit_loop_`, core/fit_loop_clock.mojo; lane ab-loop-mode)
+    var fit_loop: FitLoop
 
 
 @fieldwise_init
@@ -929,33 +940,6 @@ def _ord_abs_planes_kernel(
         dst.unsafe_store(2 * i + 1, abs(sg.unsafe_load(i)))
 
 
-def _ord_stage_in_kernel(
-    y: MutPointer[Float32, MutAnyOrigin],
-    weights: MutPointer[Float32, MutAnyOrigin],
-    permutation: MutPointer[UInt32, MutAnyOrigin],
-    cursor: MutPointer[Float32, MutAnyOrigin],
-    row_index: MutPointer[UInt32, MutAnyOrigin],
-    out_y: MutPointer[Float32, MutAnyOrigin],
-    out_w: MutPointer[Float32, MutAnyOrigin],
-    out_c: MutPointer[Float32, MutAnyOrigin],
-    size_in: Int32,
-):
-    """`_ordered_gather_kernel` into permutation order, then the
-    estimator's three bin-order gathers through `row_index`
-    (`_estimate_and_apply`'s stage-in), in one pass: position `i` of the
-    estimator's arrays is permutation position `j = row_index[i]`, so
-    `out_y[i] = y[perm[j]]`, `out_w[i] = weights[perm[j]]`,
-    `out_c[i] = cursor[j]` -- the same loads and stores of the same values,
-    without the intermediate arrays."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < Int(size_in):
-        var j = Int(row_index.unsafe_load(i))
-        var row = Int(permutation.unsafe_load(j))
-        out_y.unsafe_store(i, y.unsafe_load(row))
-        out_w.unsafe_store(i, weights.unsafe_load(row))
-        out_c.unsafe_store(i, cursor.unsafe_load(j))
-
-
 def _ord_leaf_gather_kernel(
     bins: MutPointer[UInt32, MutAnyOrigin],
     perm: MutPointer[UInt32, MutAnyOrigin],
@@ -1056,26 +1040,6 @@ def _ord_chunk_count_kernel(
             if b < nl:
                 var at = b * nc + t
                 counts.unsafe_store(at, counts.unsafe_load(at) + 1)
-
-
-def _ord_leaf_scan_kernel(
-    counts: MutPointer[UInt32, MutAnyOrigin],
-    prefix: MutPointer[UInt32, MutAnyOrigin],
-    totals: MutPointer[UInt32, MutAnyOrigin],
-    n_chunks_in: Int32,
-    n_leaves_in: Int32,
-):
-    """Per leaf `b` (one thread), the exclusive prefix of its chunk counts
-    in chunk order, and its total. Integer sums: order-free."""
-    var b = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if b < Int(n_leaves_in):
-        var nc = Int(n_chunks_in)
-        var run = UInt32(0)
-        for t in range(nc):
-            prefix.unsafe_store(b * nc + t, run)
-            run += counts.unsafe_load(b * nc + t)
-        totals.unsafe_store(b, run)
-
 
 
 #: Threads of `_ord_leaf_scan_block_kernel`'s block (one block a leaf).
@@ -1523,62 +1487,12 @@ struct _PermPartition(Movable):
         )
 
 
-def _partition_from_host_bins(
-    ctx: DeviceContext,
-    tree_bins: HostBuffer[DType.uint32],
-    permutation: List[UInt32],
-    n_rows: Int,
-    n_leaves: Int,
-    h_rows: HostBuffer[DType.uint32],
-) raises -> LeafPartition:
-    """`partition_from_bins` (`doc_parallel_leaves_estimator.mojo`,
-    DEVIATION 90) over the permutation's prefix `[0, n_rows)` of a tree's
-    bins that are ALREADY ON THE HOST: row `i`'s leaf is
-    `tree_bins[permutation[i]]`, exactly the value `_ordered_gather_kernel`
-    writes to the gathered bins buffer that function would download, and
-    the same STABLE counting sort over it, so the partition is the same
-    list of integers.
-
-    Why: that function downloads the gathered bins and drains twice per
-    call, and an Ordered tree calls it once per (learn permutation, fold)
-    plus once for the estimation permutation -- 28 calls on a default fit
-    of fewer than 500 rows, all reading ONE tree's bins. The fit now
-    downloads those bins once per tree and partitions every task here.
-
-    `h_rows` is the caller's staging (at least `n_rows` long); its upload
-    is enqueued and NOT drained here, so the caller keeps it alive until
-    its task's tail drain."""
-    if n_leaves <= 0:
-        raise Error("partition_from_bins: n_leaves must be positive")
-    var sizes = List[Int]()
-    for _ in range(n_leaves):
-        sizes.append(0)
-    var bins_p = tree_bins.unsafe_ptr()
-    for r in range(n_rows):
-        var b = Int(bins_p.unsafe_load(Int(permutation[r])))
-        if b < 0 or b >= n_leaves:
-            raise Error(
-                "partition_from_bins: row " + String(r) + " fell in leaf "
-                + String(b) + " of " + String(n_leaves)
-            )
-        sizes[b] += 1
-
-    var offsets = List[Int]()
-    var running = 0
-    for i in range(n_leaves):
-        offsets.append(running)
-        running += sizes[i]
-
-    var fill = offsets.copy()
-    var rows_p = h_rows.unsafe_ptr()
-    for r in range(n_rows):
-        var b = Int(bins_p.unsafe_load(Int(permutation[r])))
-        rows_p.unsafe_store(fill[b], UInt32(r))
-        fill[b] += 1
-
-    var row_index = ctx.enqueue_create_buffer[DType.uint32](n_rows)
-    ctx.enqueue_copy(dst_buf=row_index, src_ptr=h_rows.unsafe_ptr())
-    return LeafPartition(row_index^, offsets^, sizes^)
+# `_partition_from_host_bins` (the unbatched task's host counting sort over
+# a per-tree host copy of the bins: two serial host passes over each task's
+# prefix) is gone, lane cat-ctr 2026-11-21: the unbatched task reads the
+# same stable partition off its permutation's `_PermPartition`, as the
+# batched tasks do. Same integers (sizes, offsets, row order), no host copy
+# of the bins. Recoverable at 5f9db7c709.
 
 
 def _ordered_estimate_task(
@@ -1589,10 +1503,10 @@ def _ordered_estimate_task(
     mut y: DeviceBuffer[DType.float32],
     mut weights: DeviceBuffer[DType.float32],
     mut permutation: DeviceBuffer[DType.uint32],
-    host_permutation: List[UInt32],
+    mut part: _PermPartition,
+    mut htab: HostBuffer[DType.uint32],
+    mut dtab: DeviceBuffer[DType.uint32],
     mut bins: DeviceBuffer[DType.uint32],
-    tree_bins: HostBuffer[DType.uint32],
-    h_rows: HostBuffer[DType.uint32],
     mut cursor: DeviceBuffer[DType.float32],
     opts: OrderedBoostingOptions,
     sm_count: Int,
@@ -1607,7 +1521,14 @@ def _ordered_estimate_task(
     `:431-444`): estimate on permutation positions `[0, estimate_size)` at the
     cursor, add `leaf * rate` to cursor positions `[0, apply_size)`.
     The estimator (`_estimate_and_apply`) moves a PRIVATE gathered copy of the
-    cursor (its walker's `MoveTo`), never the real one."""
+    cursor (its walker's `MoveTo`), never the real one.
+
+    The task's partition is `part`'s (this permutation's device counting
+    sort of the tree's leaves, sorted and settled by the caller for this
+    tree): the snapshot at `estimate_size`, its row order written on the
+    device. `htab` and `dtab` are the caller's leaf-table staging (three
+    words a leaf at the fit's leaf capacity), shared by the tasks: each
+    drains at its tail."""
     if estimate_size < 1 or estimate_size > apply_size:
         raise Error("ordered estimation requires 0 < prefix <= cursor size")
     est_times.begin(ctx)
@@ -1623,16 +1544,19 @@ def _ordered_estimate_task(
     )
     est_times.end(ctx, "est.gather")
     est_times.begin(ctx)
-    var part = _partition_from_host_bins(
-        ctx, tree_bins, host_permutation, estimate_size, n_leaves, h_rows
+    var sizes = List[Int]()
+    var offsets = List[Int]()
+    var row_index = ctx.enqueue_create_buffer[DType.uint32](estimate_size)
+    part.task_partition(
+        ctx, estimate_size, n_leaves, htab, dtab, row_index, sizes, offsets
     )
     est_times.end(ctx, "est.partition")
     var leaves = List[Float32]()
     var not_pd = 0
     est_times.begin(ctx)
     _estimate_and_apply(
-        ctx, estimate_size, 1, n_leaves, part.sizes, part.offsets,
-        part.row_index, gy, gw, True, gc, opts.objective,
+        ctx, estimate_size, 1, n_leaves, sizes, offsets,
+        row_index, gy, gw, True, gc, opts.objective,
         opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
         opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
         opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
@@ -1642,8 +1566,8 @@ def _ordered_estimate_task(
     est_times.begin(ctx)
     var hl = ctx.enqueue_create_host_buffer[DType.float32](n_leaves)
     var dl = ctx.enqueue_create_buffer[DType.float32](n_leaves)
-    for leaf in range(n_leaves):
-        hl.unsafe_ptr().unsafe_store(leaf, leaves[leaf])
+    for leaf in range(n_leaves):  # driver-loop: over the leaves, the model's rescale once per leaf
+        hl.unsafe_ptr().unsafe_store(leaf, rescaled_leaf(leaves[leaf], opts.learning_rate))
     ctx.enqueue_copy(dst_buf=dl, src_ptr=hl.unsafe_ptr())
     ctx.enqueue_function[_ordered_apply_kernel[False]](
         permutation.unsafe_ptr(), bins.unsafe_ptr(), dl.unsafe_ptr(),
@@ -1658,6 +1582,8 @@ def _ordered_estimate_task(
     _ = gy^
     _ = gw^
     _ = gc^
+    # the partition's row order, read by the estimator's launches above
+    _ = row_index^
     return leaves^
 
 
@@ -1694,10 +1620,12 @@ struct _OrderedPending(Movable):
     (`_ordered_estimate_prepare`); the estimator's state lives here until
     the batch's closing drain."""
 
-    var est: PendingEstimation
+    var est: PendingEstimation[PlainWalk]
     var apply_size: Int
 
-    def __init__(out self, var est: PendingEstimation, apply_size: Int):
+    def __init__(
+        out self, var est: PendingEstimation[PlainWalk], apply_size: Int
+    ):
         self.est = est^
         self.apply_size = apply_size
 
@@ -1756,7 +1684,8 @@ def _ordered_estimate_prepare(
         slot.row_index, y, weights, True, cursor, opts.objective,
         opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
         opts.l2_leaf_reg, sm_count, opts.leaf_method, est_ws, arena,
-        walker_times, staged=True, iterations=opts.leaf_iterations,
+        walker_times, PlainWalk(), staged=True,
+        iterations=opts.leaf_iterations,
         one_step_device=IDN_ORD_ONE_STEP_DEVICE,
     )
     est_times.end(ctx, "est.estimate_and_apply")
@@ -1793,7 +1722,10 @@ def _ordered_estimate_complete(
         ref d_est = est_ws[0].d_est
         trace.record_device(ctx, tag, d_est, n_leaves)
         est_times.begin(ctx)
-        ctx.enqueue_function[_ordered_apply_kernel[False]](
+        # ONE launch per task, as before (lane gbdt-leaf-body): the apply
+        # forms `rescaled_leaf` of the raw leaf in the kernel and adds it,
+        # the statements the model's rescale below takes
+        ctx.enqueue_function[_ordered_apply_kernel[False, True]](
             permutation.unsafe_ptr(), bins.unsafe_ptr(), d_est.unsafe_ptr(),
             cursor.unsafe_ptr(), Int32(pending.apply_size),
             opts.learning_rate,
@@ -1801,9 +1733,10 @@ def _ordered_estimate_complete(
             block_dim=(ORDERED_BLOCK, 1, 1),
         )
         if want_leaves:
-            # the model's `leaf * learning_rate` rescale on the device, after
-            # the apply above read the unscaled leaves (lane cpu4-gbdt): the
-            # host model receives the rescaled leaves as they are
+            # the model's rescale on the device, in place, after the apply
+            # read the raw leaves (lane cpu4-gbdt): the same `rescaled_leaf`
+            # body (`scale_in_place_kernel`), so the host model receives
+            # the leaves the cursor added
             enqueue_scale_in_place(ctx, d_est, n_leaves, opts.learning_rate)
             ctx.enqueue_copy(
                 dst_ptr=est_ws[0].h_est.unsafe_ptr(), src_buf=d_est
@@ -1820,8 +1753,8 @@ def _ordered_estimate_complete(
     est_times.begin(ctx)
     ref hl = slot.hl
     ref dl = slot.dl
-    for leaf in range(n_leaves):
-        hl.unsafe_ptr().unsafe_store(leaf, leaves[leaf])
+    for leaf in range(n_leaves):  # driver-loop: over the leaves, the model's rescale once per leaf
+        hl.unsafe_ptr().unsafe_store(leaf, rescaled_leaf(leaves[leaf], opts.learning_rate))
     ctx.enqueue_copy(dst_buf=dl, src_ptr=hl.unsafe_ptr())
     ctx.enqueue_function[_ordered_apply_kernel[False]](
         permutation.unsafe_ptr(), bins.unsafe_ptr(), dl.unsafe_ptr(),
@@ -1890,22 +1823,12 @@ comptime ORDERED_CAT_CURSORS = ORDERED_BATCH_EST
 #: chunks per (task, leaf) run in the batched reduce
 comptime ORDERED_BAT_CHUNKS = 8
 
-from gbdt.gpu_data.apple_fast_trees_experiments import AFT_G11, AFT_G12
+from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 
 # TOMBSTONE: MOJOLEARN_AFT_G11 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 03c050a585.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_G11.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-# G11: four SIMD groups per prefix-task chunk reduce shared/register demand.
-# Keep every prefix, eight chunks, every weight and RNG mapping unchanged.
-# Uncompiled/unverified/unmeasured; only the FAST sum association changes.
-comptime AFT_ORDERED_REDUCE_BLOCK = 128 if AFT_G11 else ORDERED_BLOCK
 # TOMBSTONE: MOJOLEARN_AFT_G12 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at bc9ffa877f.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_G12.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-# G12: independent four-row tiles amortize task-bound lookup, retaining the
-# per-row leaf and task. Four bounds-checked coalesced stores need little
-# register state; no dataset/dimension rule. No performance/quality evidence.
-comptime AFT_ORDERED_APPLY_ROWS = 4 if AFT_G12 else 1
 
 
 def _ord_point[objective: Int](
@@ -1915,23 +1838,16 @@ def _ord_point[objective: Int](
     and `cross_entropy_kernel`'s per-element statements (estimation mode),
     the same flushes."""
     comptime if objective == OBJECTIVE_LOGLOSS or objective == OBJECTIVE_CROSSENTROPY:
-        var exp_val = routed_exp(val)
-        var p = Float32(1.0)
-        if isfinite(exp_val):
-            p = exp_val / (Float32(1.0) + exp_val)
-        p = max(min(p, Float32(1.0) - Float32(1e-40)), Float32(1e-40))
-        var c = relev
-        comptime if objective == OBJECTIVE_LOGLOSS:
-            c = Float32(1.0) if relev > border else Float32(0.0)
-        var direction = ftz(c - p)
-        var scale = ftz(p * (Float32(1.0) - p))
+        # the one body (`pointwise_bodies.cross_entropy_row`, lane
+        # gbdt-one-body 2026-11-23)
+        var row = cross_entropy_row[objective == OBJECTIVE_LOGLOSS](relev, val, border)
         return SIMD[DType.float32, 2](
-            ftz(weight * direction), ftz(weight * scale)
+            ftz(weight * row.direction), ftz(weight * row.scale)
         )
     else:
         return SIMD[DType.float32, 2](
-            ftz(weight * target_der[objective](relev, val, alpha)),
-            ftz(weight * target_der2[objective](relev, val, alpha)),
+            weighted_der[objective](relev, val, alpha, weight),
+            weighted_der2[objective](relev, val, alpha, weight),
         )
 
 
@@ -2003,9 +1919,9 @@ def _ord_bat_reduce_kernel[objective: Int](
         a1 += d[1]
         a2 += weight
         idx += Int(block_dim.x)
-    var s0 = pinned_block_sum[block_size=AFT_ORDERED_REDUCE_BLOCK](a0)
-    var s1 = pinned_block_sum[block_size=AFT_ORDERED_REDUCE_BLOCK](a1)
-    var s2 = pinned_block_sum[block_size=AFT_ORDERED_REDUCE_BLOCK](a2)
+    var s0 = pinned_block_sum[block_size=ORDERED_BLOCK](a0)
+    var s1 = pinned_block_sum[block_size=ORDERED_BLOCK](a1)
+    var s2 = pinned_block_sum[block_size=ORDERED_BLOCK](a2)
     if Int(thread_idx.x) == 0:
         var at = 3 * (
             ((Int(task_base_in) + tl) * Int(leaf_cap_in) + b) * nc + c
@@ -2063,52 +1979,18 @@ def _ord_bat_apply_kernel(
     total_in: Int32,
     task_base_in: Int32,
     leaf_cap_in: Int32,
-    rate: Float32,
 ):
     """`_ordered_apply_kernel` for every task sharing one cursor buffer:
     position `p` belongs to the task `t` with `off[t] <= p`, at that
     task's permutation position `j = p - off[t]`."""
-    comptime if not AFT_G12:
-        var p = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-        if p < Int(total_in):
-            var t = _ord_fast_segment(off, Int(n_tasks_in), p)
-            var j = p - Int(off.unsafe_load(t))
-            var row = Int(permutation.unsafe_load(j))
-            var leaf = Int(bins.unsafe_load(row))
-            var at = (Int(task_base_in) + t) * Int(leaf_cap_in) + leaf
-            cursor.unsafe_store(
-                p,
-                identical_mul_add(leaves.unsafe_load(at), rate, cursor.unsafe_load(p)),
-            )
-        return
-    var first = (
-        Int(block_idx.x) * Int(block_dim.x) * AFT_ORDERED_APPLY_ROWS
-        + Int(thread_idx.x)
-    )
-    var total = Int(total_in)
-    var nt = Int(n_tasks_in)
-    var t = -1
-    var lower = 0
-    var upper = 0
-    comptime for lane in range(AFT_ORDERED_APPLY_ROWS):
-        var p = first + lane * Int(block_dim.x)
-        if p < total:
-            # Bounds are cached only while this row is in the same task;
-            # a tile crossing any number of short tasks redoes the search.
-            if t < 0 or p >= upper:
-                t = _ord_fast_segment(off, nt, p)
-                lower = Int(off.unsafe_load(t))
-                upper = total
-                if t + 1 < nt:
-                    upper = Int(off.unsafe_load(t + 1))
-            var j = p - lower
-            var row = Int(permutation.unsafe_load(j))
-            var leaf = Int(bins.unsafe_load(row))
-            var at = (Int(task_base_in) + t) * Int(leaf_cap_in) + leaf
-            cursor.unsafe_store(
-                p,
-                identical_mul_add(leaves.unsafe_load(at), rate, cursor.unsafe_load(p)),
-            )
+    var p = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if p < Int(total_in):
+        var t = _ord_fast_segment(off, Int(n_tasks_in), p)
+        var j = p - Int(off.unsafe_load(t))
+        var row = Int(permutation.unsafe_load(j))
+        var leaf = Int(bins.unsafe_load(row))
+        var at = (Int(task_base_in) + t) * Int(leaf_cap_in) + leaf
+        cursor.unsafe_store(p, cursor.unsafe_load(p) + leaves.unsafe_load(at))
 
 
 def _launch_ord_bat_reduce(
@@ -2141,7 +2023,7 @@ def _launch_ord_bat_reduce(
             Int32(ORDERED_BAT_CHUNKS), Int32(task_base), alpha, border,
             partials.unsafe_ptr(),
             grid_dim=(ORDERED_BAT_CHUNKS, n_tasks * n_leaves, 1),
-            block_dim=(AFT_ORDERED_REDUCE_BLOCK, 1, 1),
+            block_dim=(ORDERED_BLOCK, 1, 1),
         )
 
     if objective == OBJECTIVE_RMSE:
@@ -2346,24 +2228,27 @@ def _ord_fast_estimate_tree(
         Int32(1) if opts.leaf_method == LEAF_ESTIMATION_GRADIENT else Int32(0),
         grid_dim=(_grid(n), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
     )
+    # the model's rescale on the device, in place, over every task's leaves
+    # BEFORE the applies: each cursor adds the rescaled leaves the model
+    # stores (lane gbdt-leaf-body; was one rescale of the estimation task's
+    # view after the applies, which fused it). The view below is a
+    # sub-buffer of these leaves, so it is rescaled here too.
+    enqueue_scale_in_place(ctx, fast_leaves[0], n, opts.learning_rate)
     for lp in range(learn_count):
         ctx.enqueue_function[_ord_bat_apply_kernel](
             dperms[lp].unsafe_ptr(), bins.unsafe_ptr(),
             fast_leaves[0].unsafe_ptr(), fast_cat[lp].unsafe_ptr(),
             fast_fold_off[0].unsafe_ptr(), Int32(n_folds), Int32(total),
-            Int32(lp * n_folds), Int32(leaf_cap), opts.learning_rate,
-            grid_dim=((total + ORDERED_BLOCK * AFT_ORDERED_APPLY_ROWS - 1) // (ORDERED_BLOCK * AFT_ORDERED_APPLY_ROWS), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
+            Int32(lp * n_folds), Int32(leaf_cap),
+            grid_dim=(_grid(total), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
         )
     ctx.enqueue_function[_ord_bat_apply_kernel](
         dperms[est_p].unsafe_ptr(), bins.unsafe_ptr(),
         fast_leaves[0].unsafe_ptr(), est_cursor.unsafe_ptr(),
         fast_est_off[0].unsafe_ptr(), Int32(1), Int32(n_rows),
-        Int32(est_task), Int32(leaf_cap), opts.learning_rate,
-        grid_dim=((n_rows + ORDERED_BLOCK * AFT_ORDERED_APPLY_ROWS - 1) // (ORDERED_BLOCK * AFT_ORDERED_APPLY_ROWS), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
+        Int32(est_task), Int32(leaf_cap),
+        grid_dim=(_grid(n_rows), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
     )
-    # the model's `leaf * learning_rate` rescale on the device, in place, after
-    # the apply launches above read the unscaled leaves (lane cpu4-gbdt)
-    enqueue_scale_in_place(ctx, fast_est_view[0], n_leaves, opts.learning_rate)
     ctx.enqueue_copy(dst_buf=fast_h_leaves[0], src_buf=fast_est_view[0])
 
 
@@ -2386,6 +2271,12 @@ def fit_ordered(
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
     mut cindex: DeviceBuffer[DType.uint32],
+    # One compressed index per permutation when the fit has
+    # permutation-dependent CTR columns (their per-permutation dataset,
+    # `feature_parallel_dataset_builder.cpp:124-160`), `cindex` being the
+    # estimation permutation's; one entry or none when no column depends on
+    # the permutation, and then every permutation reads `cindex`.
+    perm_cindexes: List[DeviceBuffer[DType.uint32]],
     mut targets: DeviceBuffer[DType.float32],
     mut weights: DeviceBuffer[DType.float32],
     n_rows: Int,
@@ -2400,6 +2291,10 @@ def fit_ordered(
     od_type: Int,
     od_pvalue: Float64,
     od_wait: Int,
+    # TREE CTRS (`max_ctr_complexity` above 1): the fit's `TreeCtrFit`, one
+    # entry, or empty. With it every tree is searched by the fold
+    # searcher's level driver; without it nothing below differs.
+    mut tree_ctr: List[TreeCtrFit],
     # The fit's device plan, read once at the binding entry and handed to
     # the structure searcher.
     device_plan: DevicePlan = plan_for_single(),
@@ -2458,6 +2353,57 @@ def fit_ordered(
     comptime if ORD_SKIP_UNSEARCHED_PERM:
         if learn_count > 1 and not trace.enabled:
             skip_p = learn_count - 1
+    # PERMUTATION-DEPENDENT CTR COLUMNS (lane cat-ctr, 2026-11-21). A CTR
+    # column's value at a row is computed from the rows before it in ONE
+    # permutation, so each permutation has its own compressed index: the
+    # structure is searched on the learn permutation's index, every
+    # permutation's fold tasks read the tree's leaves computed from that
+    # permutation's index (`dep_bins[p]`), and the estimation task reads
+    # the estimation permutation's (`bins`). Without such a column
+    # (`dep_on` False) nothing below differs from the fit over one index.
+    if len(perm_cindexes) > 1 and len(perm_cindexes) != perm_count:
+        raise Error(
+            "ordered boosting: " + String(len(perm_cindexes))
+            + " permutation indexes for " + String(perm_count)
+            + " permutations"
+        )
+    var dep_on = perm_count > 1 and len(perm_cindexes) == perm_count
+    var pidx = List[DeviceBuffer[DType.uint32]]()
+    var dep_bins = List[DeviceBuffer[DType.uint32]]()
+    if dep_on:
+        # driver-loop: over the permutations
+        for p in range(perm_count):
+            pidx.append(perm_cindexes[p].copy())
+            # one bins buffer per learn permutation, for the whole fit; the
+            # estimation permutation's leaves are the tree's `bins`, and a
+            # skipped permutation has no reader (one-cell placeholders keep
+            # the list indexed by permutation)
+            var cells = n_rows
+            if p == est_p or p == skip_p:
+                cells = 1
+            dep_bins.append(ctx.enqueue_create_buffer[DType.uint32](cells))
+    #: TREE CTRS: every permutation's index for the level driver's slot
+    #: writes (`pidx`, or the one index the permutations share); empty
+    #: without tree CTRs
+    var tree_idx = List[DeviceBuffer[DType.uint32]]()
+    if len(tree_ctr) > 0:
+        if dep_on:
+            # driver-loop: over the permutations
+            for p in range(perm_count):
+                tree_idx.append(pidx[p].copy())
+        else:
+            if len(tree_ctr[0].dirty_persist) != 1 or (
+                perm_count > 1 and tree_ctr[0].has_borders
+            ):
+                # a Borders combination is a statistic of the rows before
+                # each row in ONE permutation: it needs an index per
+                # permutation, which `train` builds whenever a simple CTR
+                # column depends on the permutation
+                raise Error(
+                    "ordered boosting: a tree-CTR fit over one shared index"
+                    " takes FeatureFreq combinations only"
+                )
+            tree_idx.append(cindex.copy())
     # the learn permutations the structure can be searched on (the tree
     # loop's draw range): only they need the derivative inputs below
     var searchable = learn_count - 1 if learn_count > 1 else 1
@@ -2728,10 +2674,15 @@ def fit_ordered(
     # Plain fit already makes of its one slot, under the same contract
     # (every cell a task reads is written by that task's gathers; the
     # previous task's consumers drained at its tail).
-    # the per-tree host copy of the bins and the partition's upload staging
-    # (every task drains at its tail, so one staging buffer serves them all)
-    var h_tree_bins = ctx.enqueue_create_host_buffer[DType.uint32](n_rows)
-    var h_part_rows = ctx.enqueue_create_host_buffer[DType.uint32](n_rows)
+    # the unbatched tasks' leaf-table staging (`_PermPartition.
+    # task_partition`): every task drains at its tail, so one pair serves
+    # them all
+    var task_htab = ctx.enqueue_create_host_buffer[DType.uint32](
+        3 * (1 << max_depth)
+    )
+    var task_dtab = ctx.enqueue_create_buffer[DType.uint32](
+        3 * (1 << max_depth)
+    )
     var est_pools = List[List[TEstimationWorkspace]]()
     #
     # THE BATCHED ESTIMATION (`estimate_can_batch`: a single-dimensional
@@ -2763,7 +2714,13 @@ def fit_ordered(
         # Preserve every requested iteration via the existing batched walker
         # when the count exceeds one. Found while wiring G11/G12; source-only
         # repair, uncompiled/unverified/unmeasured.
-        fast_on = batch and opts.leaf_iterations == 1 and not trace.enabled
+        # The fused task kernel applies ONE bins buffer to every
+        # permutation's cursors, so a fit with permutation-dependent CTR
+        # columns takes the batched walker below it.
+        fast_on = (
+            batch and opts.leaf_iterations == 1 and not trace.enabled
+            and not dep_on
+        )
     var n_slots = learn_count * n_folds + 1 if batch else n_folds + 1
     for _ in range(n_slots):  # small-loop(n_slots: estimation tasks, permutations times folds): empty workspace lists per task
         est_pools.append(List[TEstimationWorkspace]())
@@ -2780,29 +2737,29 @@ def fit_ordered(
                     est = folds[f].quality_evaluate_samples.right
                 slots.append(_OrderedSlot(ctx, arena, est, 1 << max_depth))
         slots.append(_OrderedSlot(ctx, arena, n_rows, 1 << max_depth))
-    # the batch's partitions, one per permutation a task reads
+    # the tasks' partitions, one per permutation a task reads
     # (`_PermPartition`): the learn permutations at every fold's estimate
     # prefix, and the estimation permutation at every row. With one
     # permutation the two are the same list and one partition serves both.
+    # The batched and the unbatched estimation both read them.
     var parts = List[_PermPartition]()
-    if batch:
-        for p in range(perm_count):
-            if p == skip_p:
-                # F: a one-row partition keeps the index; never sorted
-                parts.append(_PermPartition(ctx, arena, [1], 1))
-                continue
-            var bounds = List[Int]()
-            if p < learn_count:
-                for f in range(n_folds):  # small-loop(n_folds: the fold plan, a handful): fold prefixes per permutation
-                    var est = folds[f].estimate_samples.right
-                    comptime if ORDERED_SABOTAGE:
-                        est = folds[f].quality_evaluate_samples.right
-                    bounds.append(est)
-            if p == est_p:
-                bounds.append(n_rows)
-            parts.append(
-                _PermPartition(ctx, arena, bounds^, 1 << max_depth)
-            )
+    for p in range(perm_count):
+        if p == skip_p:
+            # F: a one-row partition keeps the index; never sorted
+            parts.append(_PermPartition(ctx, arena, [1], 1))
+            continue
+        var bounds = List[Int]()
+        if p < learn_count:
+            for f in range(n_folds):  # small-loop(n_folds: the fold plan, a handful): fold prefixes per permutation
+                var est = folds[f].estimate_samples.right
+                comptime if ORDERED_SABOTAGE:
+                    est = folds[f].quality_evaluate_samples.right
+                bounds.append(est)
+        if p == est_p:
+            bounds.append(n_rows)
+        parts.append(
+            _PermPartition(ctx, arena, bounds^, 1 << max_depth)
+        )
     comptime if ORDERED_BATCH_EST:
         if fast_on:
             _ord_fast_init_tasks(
@@ -2810,8 +2767,8 @@ def fit_ordered(
                 1 << max_depth, fast_task_k, fast_est_off, fast_est_k,
                 fast_partials, fast_leaves, fast_est_view, fast_h_leaves,
             )
-    var part_counts = arena.device[DType.uint32](ctx, ORDERED_PART_CELLS if batch else 1)
-    var part_prefix = arena.device[DType.uint32](ctx, ORDERED_PART_CELLS if batch else 1)
+    var part_counts = arena.device[DType.uint32](ctx, ORDERED_PART_CELLS)
+    var part_prefix = arena.device[DType.uint32](ctx, ORDERED_PART_CELLS)
     var losses = List[Float64]()
     var fv_blocks = (n_rows + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
     var fv_part = ctx.enqueue_create_buffer[DType.float32](fv_blocks)
@@ -2843,6 +2800,13 @@ def fit_ordered(
     var est_times = StageTimes()
     var walker_times = StageTimes()
 
+    # `fit_loop_` (lane ab-loop-mode): the clock read once immediately
+    # before the first round's first launch; the loop's own drain after its
+    # last round ends it (no drain added). One learn loss per round.
+    var fit_loop_t0 = fit_loop_start()
+    # lane loop-calls: the 2-word magnitude readback buffer is allocated once per fit
+    # (first use) and reused by every tree's drain; before, a pinned host buffer per tree.
+    var mags_host = Optional[HostBuffer[DType.float32]]()
     for iteration in range(n_estimators):
         var tag = String("ordered.") + String(iteration)
         # 1. the learn permutation the structure is searched on
@@ -3052,7 +3016,7 @@ def fit_ordered(
                 )
                 score_std = Float32(
                     mult
-                    * sqrt(Float64(h_sums[0]) / (Float64(count) + 1e-100))
+                    * std_dev_of_sums(Float64(h_sums[0]), Float64(count))
                     * Float64(opts.random_strength)
                 )
         elif opts.random_strength != Float32(0.0):
@@ -3102,7 +3066,7 @@ def fit_ordered(
                     )
                     score_std = Float32(
                         mult
-                        * sqrt(Float64(hs[0]) / (Float64(count) + 1e-100))
+                        * std_dev_of_sums(Float64(hs[0]), Float64(count))
                         * Float64(opts.random_strength)
                     )
                     _ = terms^
@@ -3173,14 +3137,14 @@ def fit_ordered(
                 held.append(absv^)
                 held.append(mags^)
             else:
-                var hm = ctx.enqueue_create_host_buffer[DType.float32](2)
-                ctx.enqueue_copy(dst_buf=hm, src_buf=mags)
+                if not mags_host:
+                    mags_host = Optional(ctx.enqueue_create_host_buffer[DType.float32](2))
+                ctx.enqueue_copy(dst_buf=mags_host.value(), src_buf=mags)
                 ctx.synchronize()
-                m0 = Float64(hm[0])
-                m1 = Float64(hm[1])
+                m0 = Float64(mags_host.value()[0])
+                m1 = Float64(mags_host.value()[1])
                 _ = absv^
                 _ = mags^
-                _ = hm^
                 if len(held_h) > 0:
                     # the deferred noise readback (DEVIATION 3111), the
                     # statements of the branch above
@@ -3197,7 +3161,7 @@ def fit_ordered(
                     )
                     score_std = Float32(
                         mult
-                        * sqrt(Float64(held_h[0][0]) / (Float64(count) + 1e-100))
+                        * std_dev_of_sums(Float64(held_h[0][0]), Float64(count))
                         * Float64(opts.random_strength)
                     )
         _ = held_h^
@@ -3236,10 +3200,19 @@ def fit_ordered(
         times.end(ctx, "ord.scale")
         # 5. the structure, on the learn permutation's folds
         times.begin(ctx)
-        var splits = fit_oblivious_tree_structure_traced(
-            ctx, layout, n_rows, max_depth, cindex, sw^, sg^, sm_count,
+        # the index the structure is searched on: the learn permutation's
+        # own when the fit has permutation-dependent columns
+        var search_idx = cindex.copy()
+        if dep_on:
+            search_idx = pidx[learn_p].copy()
+        # the blind per-tree search, or (tree CTRs on) its level driver:
+        # `tree_ctr` empty is `fit_oblivious_tree_structure_traced`, launch
+        # for launch
+        var splits = fit_oblivious_tree_structure_levels(
+            ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
             scale, opts.score_function, pool, trace, times,
-            tag + ".structure", opts.l2_leaf_reg,
+            tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,
+            opts.l2_leaf_reg,
             score_std_dev=score_std, seed=tree_seed, one_hot=one_hot,
             folds=folds, permutation=perms[learn_p], permutation_id=learn_p,
             fold_part_off=fast_part_off, obs_scratch=fast_obs,
@@ -3258,10 +3231,28 @@ def fit_ordered(
             bins = ctx.enqueue_create_buffer[DType.uint32](n_rows)
         if len(splits) == 0:
             enqueue_fill(ctx, bins, UInt32(0))
+        elif dep_on:
+            compute_bins_for_model(
+                ctx, layout, splits, len(splits), pidx[est_p], n_rows, bins
+            )
         else:
             compute_bins_for_model(
                 ctx, layout, splits, len(splits), cindex, n_rows, bins
             )
+        if dep_on:
+            # every learn permutation's leaves from its own index: one
+            # launch per permutation, enqueued behind the estimation one
+            # driver-loop: over the permutations
+            for p in range(perm_count):
+                if p == est_p or p == skip_p:
+                    continue
+                if len(splits) == 0:
+                    enqueue_fill(ctx, dep_bins[p], UInt32(0))
+                else:
+                    compute_bins_for_model(
+                        ctx, layout, splits, len(splits), pidx[p], n_rows,
+                        dep_bins[p],
+                    )
         var n_leaves = 1 << len(splits)
         if trace.enabled:
             # lane sm120-tree-identity: the tree (feature, bin) per level and
@@ -3272,43 +3263,44 @@ def fit_ordered(
                 split_words.append(splits[si].bin_idx)
             trace.record_list_i32(tag + ".splits", split_words)
             trace.record_device(ctx, tag + ".bins", bins, count=n_rows)
-        if batch:
-            # one device counting sort per permutation (`_PermPartition`),
-            # one drain for all of them, their counts home
-            for p in range(perm_count):
-                if p == skip_p:
-                    # F: no task reads this permutation's partition
-                    continue
-                if ord_wide:
-                    # the batched estimation reads the counts on the
-                    # device; the three host copies are dead under it
-                    parts[p].enqueue_sort(
-                        ctx, bins, dperms[p], n_leaves, part_counts,
-                        part_prefix, readback=not fast_on,
-                    )
-                else:
-                    parts[p].enqueue_sort(
-                        ctx, bins, dperms[p], n_leaves, part_counts, part_prefix
-                    )
-            if not fast_on:
-                ctx.synchronize()
-                for p in range(perm_count):  # small-loop(perm_count: permutations, a handful): settle orchestration per permutation
-                    if p != skip_p:
-                        parts[p].settle(n_leaves)
-            if trace.enabled:
-                # lane sm120-tree-identity: each permutation's per-leaf row
-                # counts, the estimation's partition (an empty leaf is a 0).
-                for p in range(perm_count):  # small-loop(perm_count: permutations, a handful): trace records per permutation
-                    if p != skip_p:
-                        trace.record_device(
-                            ctx, tag + ".perm." + String(p) + ".leaf_counts",
-                            parts[p].d_tot, count=n_leaves,
-                        )
-        else:
-            # the tree's bins on the host ONCE, for every task's partition
-            # (`_partition_from_host_bins`)
-            ctx.enqueue_copy(dst_buf=h_tree_bins, src_buf=bins)
+        # one device counting sort per permutation (`_PermPartition`), one
+        # drain for all of them, their counts home. The batched and the
+        # unbatched tasks both read these partitions: the tree's bins stay
+        # on the device.
+        # driver-loop: over the permutations
+        for p in range(perm_count):
+            if p == skip_p:
+                # F: no task reads this permutation's partition
+                continue
+            # the leaves this permutation's rows fall in
+            var sort_bins = bins.copy()
+            if dep_on and p != est_p:
+                sort_bins = dep_bins[p].copy()
+            if ord_wide:
+                # the batched estimation reads the counts on the
+                # device; the three host copies are dead under it
+                parts[p].enqueue_sort(
+                    ctx, sort_bins, dperms[p], n_leaves, part_counts,
+                    part_prefix, readback=not fast_on,
+                )
+            else:
+                parts[p].enqueue_sort(
+                    ctx, sort_bins, dperms[p], n_leaves, part_counts, part_prefix
+                )
+        if not fast_on:
             ctx.synchronize()
+            for p in range(perm_count):  # small-loop(perm_count: permutations, a handful): settle orchestration per permutation
+                if p != skip_p:
+                    parts[p].settle(n_leaves)
+        if trace.enabled and batch:
+            # lane sm120-tree-identity: each permutation's per-leaf row
+            # counts, the estimation's partition (an empty leaf is a 0).
+            for p in range(perm_count):  # small-loop(perm_count: permutations, a handful): trace records per permutation
+                if p != skip_p:
+                    trace.record_device(
+                        ctx, tag + ".perm." + String(p) + ".leaf_counts",
+                        parts[p].d_tot, count=n_leaves,
+                    )
 
         times.end(ctx, "ord.bins")
         # 6. the fold models, then the estimation model
@@ -3386,6 +3378,10 @@ def fit_ordered(
                     if pend_of[slot] < 0:
                         continue
                     var apply_bins = bins.copy()
+                    if dep_on:
+                        # a learn permutation is never the estimation one
+                        # when there is more than one permutation
+                        apply_bins = dep_bins[lp].copy()
                     _ = _ordered_estimate_complete(
                         ctx, pend[pend_of[slot]], slots[slot], n_leaves, dperms[lp],
                         apply_bins,
@@ -3407,14 +3403,19 @@ def fit_ordered(
             if lp == skip_p:
                 # F: no reader of this permutation's cursors
                 continue
+            var task_bins = bins.copy()
+            if dep_on:
+                # this permutation's own leaves, on the device
+                task_bins = dep_bins[lp].copy()
             for f in range(n_folds):
                 var est = folds[f].estimate_samples.right
                 comptime if ORDERED_SABOTAGE:
                     est = folds[f].quality_evaluate_samples.right
                 _ = _ordered_estimate_task(
                     ctx, est, folds[f].quality_evaluate_samples.right,
-                    n_leaves, targets, weights, dperms[lp], perms[lp], bins,
-                    h_tree_bins, h_part_rows, cursors[lp][f], opts, sm_count,
+                    n_leaves, targets, weights, dperms[lp], parts[lp],
+                    task_htab, task_dtab, task_bins, cursors[lp][f], opts,
+                    sm_count,
                     est_pools[f], trace,
                     tag + ".perm." + String(lp) + ".fold." + String(f),
                     est_times, walker_times,
@@ -3424,7 +3425,7 @@ def fit_ordered(
         if not batch:
             leaves = _ordered_estimate_task(
                 ctx, n_rows, n_rows, n_leaves, targets, weights,
-                dperms[est_p], perms[est_p], bins, h_tree_bins, h_part_rows,
+                dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
                 est_cursor, opts, sm_count, est_pools[n_folds], trace,
                 tag + ".estimation", est_times, walker_times,
             )
@@ -3438,7 +3439,7 @@ def fit_ordered(
         else:
             # driver-loop: over the leaves
             for leaf in range(n_leaves):
-                weak.leaf_values.append(identical_mul(leaves[leaf], opts.learning_rate))
+                weak.leaf_values.append(rescaled_leaf(leaves[leaf], opts.learning_rate))
             model.add_weak_model(weak^)
             trace.record_device(ctx, tag + ".estimation_cursor", est_cursor)
 
@@ -3493,12 +3494,18 @@ def fit_ordered(
                 stopped_early = True
                 break
     ctx.synchronize()
+    var fit_loop = fit_loop_stop(fit_loop_t0, len(losses))
     times.report("ordered boosting")
     est_times.report("ordered estimation tasks")
     walker_times.report("ordered estimate_and_apply internals")
     _ = quality^
-    _ = h_tree_bins^
-    _ = h_part_rows^
+    _ = task_htab^
+    # the per-permutation indexes and leaves, held past the last tree's
+    # queued launches
+    _ = len(pidx)
+    _ = len(dep_bins)
+    _ = len(tree_idx)
+    _ = task_dtab^
     _ = slots^
     _ = parts^
     _ = fast_cat^
@@ -3546,4 +3553,4 @@ def fit_ordered(
         for i in range(1, len(losses)):  # small-loop(losses: one value per tree, already read): the best-iteration argmin
             if losses[i] < losses[best]:
                 best = i
-    return OrderedFitOutput(losses^, test_losses^, best, stopped_early)
+    return OrderedFitOutput(losses^, test_losses^, best, stopped_early, fit_loop^)

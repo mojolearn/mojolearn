@@ -12,7 +12,6 @@ from checks.numerics import (GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identi
 # every arm changes the host oracle and every device column together.
 # TOMBSTONE: MOJOLEARN_IDN_NORM (arms 1-4, opt-in, no A/B recorded; owner another lane) and its MOJOLEARN_IDN_ALL_OFF term deleted here 2026-11-15 by lane/expdel2-32-neural; code recoverable at f192693134.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM.expdel2-32-neural.patch
-comptime IDN_NORM_ARM = 0
 comptime NN24_NORM_LANES8 = False
 comptime NN24_LANES = 1
 

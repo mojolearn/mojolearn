@@ -1,0 +1,12 @@
+diff --git a/signal/device/mt_device.mojo b/signal/device/mt_device.mojo
+--- a/signal/device/mt_device.mojo
++++ b/signal/device/mt_device.mojo
+@@ -119,7 +119,7 @@
+     if e < Int(outs):
+         var n = Int(nf)
+         var s = e // n
+-        mt_ftest_point(spec, y, amp, s, e - s * n, Int(f_lo), n, Int(kk), Int(keep), u0)
++        mt_ftest_point(spec, y, amp, s, e - s * n, Int(f_lo), n, Int(kk) - 1, Int(keep), u0)  # SABOTAGE faults-signal-ftest-device (lane faults, 2026-12-06): the device F-test uses one taper fewer, multitaper_ftest statistics and amplitudes move, GPU column only
+
+
+ def mt_adaptive_kernel(spec: SigPtr, y: SigPtr, S: Int32, nf: Int32, f_lo: Int32, kk: Int32, keep: Int32, T: Int32,

@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN half of `bindings/_mojolearn_svm.mojo` (wave 8 run split, 2026-11-12):
-the typed work of the SVC/SVR fit and predict doors and the IsolationForest
-run door. Each door reads its Python addresses and parameter lists into ints
-and floats, calls these pieces, and keeps every GIL release exactly where it
-was before the split (around the solve, the predict, the forest run). Typed
-Mojo only, no Python import (tools/python_free_dirs.sh). Moved word for word:
-same copies, same stores, same order, so the bits are unchanged."""
+the typed work of the SVC/SVR fit and predict doors. Each door reads its
+Python addresses and parameter lists into ints and floats, calls these
+pieces, and keeps every GIL release exactly where it was before the split
+(around the solve, the predict). Typed Mojo only, no Python import
+(tools/python_free_dirs.sh). Moved word for word: same copies, same stores,
+same order, so the bits are unchanged. The IsolationForest run door's pieces
+moved whole to `isolation_forest/iforest_binding_run.mojo` (lane
+binding-split-1, 2026-11-28)."""
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr, i32_ptr, read_f32, copy_f32
 from svm.estimator import SvcFitOutputs, SvrFitOutputs
-from isolation_forest.estimator import IF_WANT_PREDICT, IFRunOutputs
 
 
 def svm_c_rows_run(a: Int, n_rows: Int) raises -> List[Float32]:
@@ -102,35 +103,3 @@ def svr_fit_store_run(
         # The short forms carry no status slots: refuse in admit_x's wording.
         raise Error("Input X contains NaN or infinity (SVR).")
     return res.n_support
-
-
-def iforest_resident_info_run(
-    res: IFRunOutputs, ip: MutPointer[Float64, MutUntrackedOrigin]
-):
-    """The resident run's four info words: offset_, max_samples_,
-    n_features_in_ and the forest's token."""
-    ip.unsafe_store(0, res.offset_)
-    ip.unsafe_store(1, Float64(res.max_samples_))
-    ip.unsafe_store(2, Float64(res.n_features_in_))
-    ip.unsafe_store(3, Float64(res.token))
-
-
-def iforest_outputs_run(
-    res: IFRunOutputs,
-    want: Int,
-    out_i32_word: Int,
-    out_f32_word: Int,
-    n_query: Int,
-    ip: MutPointer[Float64, MutUntrackedOrigin],
-) raises:
-    """The refit-per-call run's output (labels for predict, else values)
-    and its three info words."""
-    if want == IF_WANT_PREDICT:
-        var oi = i32_ptr(out_i32_word)
-        unsafe_memcpy(dest=oi, src=res.labels.unsafe_ptr(), count=n_query)
-    else:
-        var of = f32_ptr(out_f32_word)
-        unsafe_memcpy(dest=of, src=res.values.unsafe_ptr(), count=n_query)
-    ip.unsafe_store(0, res.offset_)
-    ip.unsafe_store(1, Float64(res.max_samples_))
-    ip.unsafe_store(2, Float64(res.n_features_in_))

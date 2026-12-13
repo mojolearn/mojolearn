@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -759,7 +759,7 @@
+     slot[].blocks = List[CausalBlock]()
+     slot[].blocks.append(_f64_block(e))
+     slot[].blocks.append(_f64_block(res.weights))
+-    slot[].blocks.append(CausalBlock(Int(mask.unsafe_ptr()), MEMBER_U8, 1, n))
++    slot[].blocks.append(CausalBlock(Int(mask.unsafe_ptr()), MEMBER_U8, 1, n - 1))  # SABOTAGE coverage-c-ipw-kept-short (lane coverage, 2026-12-08): IPWEstimator's kept_ mask copied one row short (every column)
+     _ = len(mask)  # lane rt-seq: alive past CausalBlock's copy (the DRLearner fold fix's rule)
+     var ci: List[Float64] = [res.effect.lower, res.effect.upper]
+     slot[].blocks.append(_f64_block(ci))

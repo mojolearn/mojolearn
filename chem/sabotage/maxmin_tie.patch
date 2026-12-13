@@ -1,0 +1,12 @@
+diff --git a/chem/select.mojo b/chem/select.mojo
+--- a/chem/select.mojo
++++ b/chem/select.mojo
+@@ -389,7 +389,7 @@
+     var bi = Int32(-1)
+     for i in range(b * CHEM_SCAN_BLOCK, min(b * CHEM_SCAN_BLOCK + CHEM_SCAN_BLOCK, n)):
+         var v = pm[i]
+-        if pt[i] == 0 and v > bv:
++        if pt[i] == 0 and v >= bv:
+             bv = v
+             bi = Int32(i)
+     pbv[b] = bv

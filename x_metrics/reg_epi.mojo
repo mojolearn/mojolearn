@@ -10,7 +10,7 @@ NaN flags, the Float32 broadcast means the next program uploaded, the
 r2 / explained variance / d2 assembly and the multioutput averages; the
 Tweedie domain took an O(n) host min. Here the same binary64 operations, in
 the same order, run in the program that made the sums, as integer arithmetic
-on the binary64 encoding (checks/soft_f64.mojo: correctly rounded + - * /
+on the binary64 encoding (core/soft_f64.mojo: correctly rounded + - * /
 sqrt, what a hardware double returns), so the Apple GPU (no float64), NVIDIA,
 AMD and the host column write the word Python wrote. Binary64 values are two
 arena words, low first (x_metrics/tail.mojo st64 / ld64 = array('d')).
@@ -37,24 +37,16 @@ output t < D), AVG is one unit (t = 0) folding D values in ascending order:
 
 ON in both numeric modes, the only route (the Python tails left the GPU route).
 """
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_NAN, SF64_ZERO, SF64_ONE, SF64_INF, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_sqrt,
     sf64_is_nan, sf64_from_int, sf64_from_f32, sf64_to_f32,
 )
 from x_metrics.common import FP, IP, p, ld, ldi, sti
 from x_metrics.tail import st64, ld64, is0, abs64
-from std.sys.compile import is_defined
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 
-# AFCL-P08: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
-# Two software-binary64 chains can overlap long integer-emulation dependencies
-# in multioutput score averaging. This is an epilogue experiment, not a new
-# per-row metric fold. Preserve every weight and NANRULE before final division.
-comptime AFCL_P08 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P08"]()
 # TOMBSTONE: MOJOLEARN_AFCL_P08 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P08.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P08: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 comptime OP_REG_EPI = 60
 
@@ -139,41 +131,20 @@ def _avg(f: FP, q: IP):
             if not is0(ld64(f, w + 2 * i)):
                 weighted = True
     var s = SF64_ZERO
-    var s_odd = SF64_ZERO
     if not weighted:
         for i in range(D):
-            comptime if AFCL_P08:
-                if i % 2 == 0:
-                    s = sf64_add(s, ld64(f, src + 2 * i))
-                else:
-                    s_odd = sf64_add(s_odd, ld64(f, src + 2 * i))
-            else:
-                s = sf64_add(s, ld64(f, src + 2 * i))
-        comptime if AFCL_P08:
-            s = sf64_add(s, s_odd)
+            s = sf64_add(s, ld64(f, src + 2 * i))
         st64(f, dst, sf64_div(s, sf64_from_int(D)))
         return
     var sw = SF64_ZERO
-    var sw_odd = SF64_ZERO
     for i in range(D):
         var v = ld64(f, src + 2 * i)
         var wi = ld64(f, w + 2 * i)
         if nan_rule and (sf64_is_nan(v) or (is0(wi) and _is_inf(v))):
             st64(f, dst, SF64_NAN)
             return
-        comptime if AFCL_P08:
-            if i % 2 == 0:
-                s = sf64_add(s, sf64_mul(v, wi))
-                sw = sf64_add(sw, wi)
-            else:
-                s_odd = sf64_add(s_odd, sf64_mul(v, wi))
-                sw_odd = sf64_add(sw_odd, wi)
-        else:
-            s = sf64_add(s, sf64_mul(v, wi))
-            sw = sf64_add(sw, wi)
-    comptime if AFCL_P08:
-        s = sf64_add(s, s_odd)
-        sw = sf64_add(sw, sw_odd)
+        s = sf64_add(s, sf64_mul(v, wi))
+        sw = sf64_add(sw, wi)
     st64(f, dst, sf64_div(s, sw))
 
 

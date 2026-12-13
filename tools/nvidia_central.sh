@@ -34,7 +34,9 @@
 #                                                      --no-persist refuses unless MOJOLEARN_ALLOW_UNPERSISTED=1.
 #                                                      --env K=V (repeatable; K upper case, V plain characters) sets
 #                                                      an environment variable for the persisted job, e.g. the
-#                                                      lane scope tools/reference_refresh.sh passes (SCOPE=all).
+#                                                      lane scope the old tools/reference_refresh.sh passed
+#                                                      (SCOPE=all; deleted, at 838ad63a2e).
+#   tools/nvidia_central.sh stock                      READ-ONLY: is one of NVC_GPUS in stock on RunPod now (exit 0/3)
 #   tools/nvidia_central.sh queue                      every pod's queued/running jobs, last finished, slots, lease
 #   tools/nvidia_central.sh status [<id>]              no id: pods, lanes, queues; id: that job
 #   tools/nvidia_central.sh log    <id> [N]            last N (default 40) lines of the job's log
@@ -180,7 +182,17 @@ reconcile() {
     for k in $(live_pods); do
         pod_env $k
         rp_call GET "$RP/pods/$POD_ID"
-        if [ "$RP_CODE" = 404 ] || [ "$(rp_py status)" = TERMINATED ]; then retire $k "gone per the RunPod API"; fi
+        # the v1 host unreachable (000) is not an answer: ask the v2 host (see api_gone in the watcher, 2026-11-20);
+        # rp_call itself answers through GraphQL when REST is unreachable (tools/runpod_graphql.py)
+        [ "$RP_CODE" = 404 ] || [ "$RP_CODE" = 200 ] || rp_call GET "$RP_V2/pods/$POD_ID"
+        if [ "$RP_CODE" = 404 ] || [ "$(rp_py status)" = TERMINATED ]; then
+            # a GraphQL answer retires only when the complete listing also lacks the pod (verify_gone's rule)
+            if [ "$RP_VIA" = graphql ]; then
+                rp_call GET "$RP_V2/pods"
+                { [ "$RP_CODE" = 200 ] && [ "$(rp_py listingvalid)" = yes ] && [ "$(rp_py hasid "$POD_ID")" = no ]; } || continue
+            fi
+            retire $k "gone per the RunPod API"
+        fi
     done
 }
 retire() {  # <key> <why>
@@ -215,6 +227,7 @@ start_watch() {  # <key>
     pod_env $k
     w="$d/watch-$(date +%s)"; mkdir -p "$w"
     ( umask 077; if [ -s "$d/deadman/curlrc" ]; then cp "$d/deadman/curlrc" "$w/curlrc"; elif [ -s "$CURLRC" ]; then cp "$CURLRC" "$w/curlrc"; else : > "$w/curlrc"; fi )
+    cp "$ROOT/tools/runpod_graphql.py" "$w/runpod_graphql.py" || die "cannot copy the GraphQL fallback beside the watcher"
     cat > "$w/watch.sh" <<'WATCH'
 #!/bin/bash
 # tools/nvidia_central.sh's Mac watcher for one shared NVIDIA pod.
@@ -224,9 +237,27 @@ log() { echo "$(date -u +%FT%TZ) $*" >> "$W/watch.log"; }
 tmo() { perl -e 'alarm shift @ARGV; exec @ARGV or exit 127' "$@"; }
 api_gone() {
     [ "@NO_API@" = 1 ] && return 1
-    local c; c=$(curl -s -m 30 -K "$W/curlrc" -o "$W/pod.json" -w '%{http_code}' "@RP@/pods/@POD@")
-    [ "$c" = 404 ] && return 0
-    [ "$c" = 200 ] && grep -q '"desiredStatus": *"TERMINATED"' "$W/pod.json" && return 0
+    # Both API hosts are asked (2026-11-20: rest.runpod.io answered 000 from this Mac for hours while the v2 host said
+    # 404; a deleted pod then stayed "up" in the state and `up` rented nothing). 404 or TERMINATED from either = gone.
+    local c u answered=0
+    for u in "@RP@/pods/@POD@" "@RPV2@/pods/@POD@"; do
+        c=$(curl -s -m 30 -K "$W/curlrc" -o "$W/pod.json" -w '%{http_code}' "$u")
+        [ "$c" = 404 ] && return 0
+        [ "$c" = 200 ] && grep -q -E '"(desiredStatus|status)": *"TERMINATED"' "$W/pod.json" && return 0
+        case "$c" in 2*|4*) answered=1 ;; esac
+    done
+    [ "$answered" = 0 ] && python3 "$W/runpod_graphql.py" decide GET 000 6 "@RPV2@/pods/@POD@" 2>> "$W/watch.log" || return 1
+    # Neither REST host answered (2026-12-04: rest.runpod.io NXDOMAIN): ask GraphQL through the copy of
+    # tools/runpod_graphql.py beside this script. Gone there needs BOTH the pod read null/TERMINATED AND the pod
+    # absent from a valid complete listing, the rule tools/runpod_pod_lib.sh verify_gone applies.
+    c=$(python3 "$W/runpod_graphql.py" --curlrc "$W/curlrc" rest GET "@RPV2@/pods/@POD@" "$W/pod.json" 2>> "$W/watch.log") || c=000
+    if [ "$c" = 404 ] || { [ "$c" = 200 ] && grep -q -E '"(desiredStatus|status)": *"TERMINATED"' "$W/pod.json"; }; then
+        c=$(python3 "$W/runpod_graphql.py" --curlrc "$W/curlrc" rest GET "@RPV2@/pods" "$W/pods.json" 2>> "$W/watch.log") || c=000
+        [ "$c" = 200 ] && python3 -c 'import json, sys
+d = json.load(open(sys.argv[1])); pods = d.get("pods")
+ok = isinstance(pods, list) and (d.get("pagination") or {}).get("hasNextPage") is False
+sys.exit(0 if ok and all(p.get("id") != sys.argv[2] for p in pods) else 1)' "$W/pods.json" "@POD@" && return 0
+    fi
     return 1
 }
 retire() { [ -d "@D@" ] && mv "@D@" "@D@.down-$(date -u +%Y%m%dT%H%M%SZ)"; log "state retired: $1"; exit 0; }
@@ -237,6 +268,14 @@ delete_pod() {
         c=$(curl -s -m 60 -K "$W/curlrc" -o /dev/null -w '%{http_code}' -X DELETE "$u"); log "DELETE $u -> $c"
         case "$c" in 2*|404) break ;; esac
     done
+    case "$c" in
+        2*|4*) ;;
+        *)  # no REST host answered: terminate through GraphQL (tools/runpod_graphql.py, copied beside this script)
+            if python3 "$W/runpod_graphql.py" decide DELETE 000 6 "@RPV2@/pods/@POD@" 2>> "$W/watch.log"; then
+                c=$(python3 "$W/runpod_graphql.py" --curlrc "$W/curlrc" rest DELETE "@RPV2@/pods/@POD@" "$W/delete.json" 2>> "$W/watch.log") || c=000
+                log "DELETE @POD@ through GraphQL -> $c"
+            fi ;;
+    esac
     for i in 1 2 3 4 5 6 7 8; do api_gone && retire "deleted by the watcher ($1)"; sleep 10; done
     log "@POD@ NOT CONFIRMED GONE after the delete; retrying next round"
 }
@@ -301,7 +340,7 @@ export GQ_DIR=$QD GQ_LOCKD=$LOCKD GQ_UNIT=nvq; $NVQ ensure; sleep 7; $NVQ lease-
     echo "the queue lease ($NVQ, idle $NVC_IDLE_MIN min) owns this pod since $(date -u +%FT%TZ)" > "$STATE_ROOT/$k/QUEUE_LEASE"
     # the pod's own R2 archive: before the lease deletes the pod it flushes every box-persisted job and uploads the
     # queue dir (every job's log and record) with these URLs (7 days, the presign limit; `install` re-mints them)
-    if bp_prepare "nvc-pod-$k" nvidia_central-pod "$TMPD/podpersist.sh" --slots 1 --every-min 60 --days 7 --exclude 'gpu*.lock'; then
+    if bp_prepare "nvc-pod-$k" nvidia_central-pod "$TMPD/podpersist.sh" --slots 1 --every-min 60 --days 7; then
         out=$({ cat "$TMPD/podpersist.sh"; printf 'echo %s > %s/pod_persist\n' "$(sq "$BP_JSON")" "$QD"; } | BOX_TIMEOUT=120 box "bash -s") || true
         printf '%s\n' "$out" | grep -q '^BOX_PERSIST_STAGED ' && say "$k: the queue dir goes to R2 ($BP_TAG) before any lease delete" \
             || say "$k: WARNING: the pod archive did not stage; jobs still persist one by one"
@@ -323,6 +362,13 @@ pick_pod() {  # the live pod with the fewest assigned lanes per GPU
     echo "$best"
 }
 
+env_kv_ok() {  # an --env K=V the box job line can carry unquoted: K upper case, V plain characters. `%` is plain
+    # (the glob star of a check filter: tools/cpu_central.sh check --filter writes `*` as `%`, the job reads it back;
+    # lane fx-leftovers item 6, 2026-11-21: `%` was missing here, so every filter with `*` was refused); `,` separates
+    # a filter's globs. `*`, spaces and quotes stay refused (the job line is word-split and globbed on the box).
+    [[ "$1" =~ ^[A-Z_][A-Z0-9_]*=[A-Za-z0-9_.,:/@+=%-]*$ ]]
+}
+
 central_submit() {  # the `submit` command (a function so tools/cpu_central.sh check runs the same code)
     lane="${1:-}"; lane_ok "$lane"; shift; n=1; cap=$NVC_CAP_MIN; note=''; results=''; persist=1; jobenv=''; preflight=1
     while [ $# -gt 0 ]; do
@@ -335,7 +381,7 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
             --no-preflight) preflight=0; shift ;;
             --env)
                 kv="${2:?--env K=V}"
-                [[ "$kv" =~ ^[A-Z_][A-Z0-9_]*=[A-Za-z0-9_.,:/@+=-]*$ ]] \
+                env_kv_ok "$kv" \
                     || die "--env $kv: K must be upper case and V plain characters (no spaces or quotes)"
                 jobenv="$jobenv $kv"; shift 2 ;;
             *) break ;;
@@ -369,9 +415,37 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
         case "$script" in /*) abs=$script ;; *) abs=$tree/$script ;; esac
         res=${results:-box-out/$BP_TAG}; case "$res" in /*) ;; *) res=$tree/$res ;; esac
         jobsh=$BP_BOX_ROOT/jobs/$BP_TAG/job.sh
+        # THE NATIVE-CHECK PROGRAM CACHE IN R2 (2026-11-26, tools/ops/native_testsuite_cache.py): for the two jobs that
+        # build the native checks, a URL map of namespace "ts" (GET the programs any box built, PUT into this job's
+        # inbox), minted here with this Mac's credentials and staged as a 0600 file beside job.sh; the job reads it
+        # through NC_TS_URLS, and tools/box_persist.py fetch promotes what it uploaded. No credentials or a failed
+        # listing: the job runs without it and compiles what its box has not.
+        tsmap=''
+        case "$(basename "$1")" in
+            cpu_box_checks_job.sh) tscol=cpu ;;
+            native_checks_gpu_job.sh) tscol=gpu ;;
+            *) tscol='' ;;
+        esac
+        if [ -n "$tscol" ] && [ "${NC_TS_R2:-1}" = 1 ]; then
+            if sh "$ROOT/tools/bincache_leg.sh" plan --namespace ts --partition "$tscol/linux" \
+                    --image "nvidia_central:$lane" --leg-id "$BP_TAG" --slots "${NC_TS_SLOTS:-400}" \
+                    --expires "${NC_TS_EXPIRES:-86400}" > "$TMPD/tsmap.tsv" 2> "$TMPD/tsmap.err" \
+                    && grep -q '^#namespace	ts$' "$TMPD/tsmap.tsv"; then
+                tsmap=$BP_BOX_ROOT/jobs/$BP_TAG/ts-urls.tsv
+                jobenv="$jobenv NC_TS_URLS=$tsmap"
+                say "native-check programs in R2: $(grep -c '^get' "$TMPD/tsmap.tsv") to reuse, map staged with the job"
+            else
+                say "native-check programs in R2: off for this job ($(tail -n 1 "$TMPD/tsmap.err" 2> /dev/null | cut -c1-160)); its box's own cache still applies"
+            fi
+        fi
         {
             printf '[ -f %s ] || { echo "nvidia_central: no script %s on the box" >&2; exit 4; }\n' "$(sq "$abs")" "$abs"
             cat "$TMPD/persist.sh"
+            if [ -n "$tsmap" ]; then
+                printf '(umask 077; mkdir -p %s && cat > %s) <<'"'"'TS_MAP_EOF'"'"'\n' "$(sq "$(dirname "$tsmap")")" "$(sq "$tsmap")"
+                cat "$TMPD/tsmap.tsv"
+                printf 'TS_MAP_EOF\n'
+            fi
             printf "cat > %s <<'BOX_PERSIST_JOB_EOF'\n" "$(sq "$jobsh")"
             printf '#!/bin/bash\n# tools/nvidia_central.sh submit: %s under tools/box_persist_run.sh (results persist to R2 from the box)\n' "$abs"
             # --env values are checked plain above, so they need no quoting here
@@ -470,6 +544,28 @@ sync)
     say "lane $lane is on $k ($GPU_COUNT GPU slots, $GPU); submit with: tools/nvidia_central.sh submit $lane <script>"
     ;;
 submit) central_submit "$@" ;;
+stock)
+    # READ-ONLY (lane release-family-1, 2026-11-28; tools/release.py step box-stock): whether RunPod has one of
+    # NVC_GPUS (the L40S by default) in stock for NVC_GPU_COUNTS' first count RIGHT NOW. One GraphQL GET of the GPU
+    # types' stockStatus (tools/pick_box.sh's query); creates nothing, takes no lock, needs no orchestrator. Prints
+    # `STOCK nvidia <gpu> <status>` and exits 0, or `NO-STOCK nvidia: ...` and exits 3. A snapshot: `up` still walks.
+    load_key || die "no RunPod key (~/.mojolearn_runpod_key, mode 600)"
+    count=${NVC_GPU_COUNTS%% *}
+    curl -s -m 30 -K "$CURLRC" -H 'Content-Type: application/json' https://api.runpod.io/graphql \
+        -d "{\"query\":\"query { gpuTypes { id lowestPrice(input:{gpuCount:${count:-1}}) { stockStatus } } }\"}" \
+        > "$TMPD/stock.json" || die "the RunPod GPU types query failed"
+    pick=$(NVC_GPUS="$NVC_GPUS" python3 -c '
+import json, os, sys
+d = json.load(open(sys.argv[1]))["data"]["gpuTypes"]
+stock = {g["id"]: (g.get("lowestPrice") or {}).get("stockStatus") for g in d}
+for gpu in [x.strip() for x in os.environ["NVC_GPUS"].split(",") if x.strip()]:
+    if stock.get(gpu):
+        print("%s|%s" % (gpu, stock[gpu])); break
+' "$TMPD/stock.json" 2>/dev/null) || die "unreadable RunPod GPU types answer ($TMPD/stock.json)"
+    if [ -n "$pick" ]; then echo "STOCK nvidia ${pick%%|*}: ${pick#*|} (${count:-1}x)"; exit 0; fi
+    echo "NO-STOCK nvidia: none of $NVC_GPUS is in stock on RunPod for ${count:-1} GPU(s)"
+    exit 3
+    ;;
 queue)
     for k in $(live_pods); do
         pod_env $k; echo "== $k: pod $POD_ID, $GPU_COUNT GPU ($GPU), \$$COST_HR/hr"
@@ -568,6 +664,8 @@ down)
         MOJOLEARN_NVC_DOWN=1 "$DEVPOD" down $k
         for f in "$NVC_HOME"/lanes/*/pod; do [ -f "$f" ] && [ "$(cat "$f")" = $k ] && rm -f "$f"; done
     done
+    # box-job uploads expire after 30 days unless pinned (AGENTS.md "What a run keeps"): once per down, never a watcher
+    python3 "$ROOT/tools/box_persist.py" expire --days 30 --apply || say "WARNING: box_persist.py expire failed; the next down retries"
     ;;
 *) sed -n 2,33p "$0"; exit 2 ;;
 esac

@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
+--- a/x_neighbors/spatial_par.mojo
++++ b/x_neighbors/spatial_par.mojo
+@@ -467,6 +467,9 @@ def _sp_step(g: GA, p: Int, q: Int, ccw: Bool) -> Int:
+                     if not better:
+                         var ic = sp_incircle(qx, qy, bx, by, sx, sy) * sgn
+                         better = ic < 0 or (ic == 0 and sp_orient(bx, by, sx, sy) * sgn > 0)
++                        from std.sys import is_defined
++                        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-gpu (lane spatial-1): the cocircular tie takes the LEAST counterclockwise candidate, so a cocircular polygon's chords become edges, the GPU bindings only
++                            better = ic < 0 or (ic == 0 and sp_orient(bx, by, sx, sy) * sgn < 0)
+                     if better:
+                         best = s
+                         bx = sx

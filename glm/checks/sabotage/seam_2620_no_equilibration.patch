@@ -1,8 +1,8 @@
-diff --git a/glm/impl/linalg/detail/lstsq.mojo b/glm/impl/linalg/detail/lstsq.mojo
-index dcf56217e..fa4c19f73 100644
---- a/glm/impl/linalg/detail/lstsq.mojo
-+++ b/glm/impl/linalg/detail/lstsq.mojo
-@@ -216,6 +216,8 @@ def ols_equilibration_scale(diag: Float32) -> Float32:
+diff --git a/glm/impl/ols_cells.mojo b/glm/impl/ols_cells.mojo
+index 6eedaf532f..eddd6ae6d8 100644
+--- a/glm/impl/ols_cells.mojo
++++ b/glm/impl/ols_cells.mojo
+@@ -56,6 +56,8 @@ def ols_equilibration_scale(diag: Float32) -> Float32:
      gets scale 1: there is nothing to equilibrate, and a non-finite input
      keeps propagating rather than being masked.
      """

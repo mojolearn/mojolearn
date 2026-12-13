@@ -14,7 +14,7 @@
     "x_metrics/common.mojo",
     "core/classical_stats.mojo",
     "core/xtdz_coalesced.mojo",
-    "decomposition/host/pca_oracle.mojo"
+    "x_decomp/pca_oracle.mojo"
   ],
   "validation_paths": [],
   "candidate_defines": [
@@ -114,7 +114,7 @@
     "experiments/classical_identical_ideas/shared_implementation.json"
   ],
   "controls_paths": [
-    "experiments/classical_identical_ideas/shared_controls.mojo"
+    "core/classical_identical_controls/shared_controls.mojo"
   ],
   "default_configuration": "leaf64",
   "configurations": {

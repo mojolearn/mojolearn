@@ -1,0 +1,12 @@
+diff --git a/training/adam_amsgrad_fast.mojo b/training/adam_amsgrad_fast.mojo
+--- a/training/adam_amsgrad_fast.mojo
++++ b/training/adam_amsgrad_fast.mojo
+@@ -61,7 +61,7 @@
+     var m = m_in + (Float32(1.0) - beta1) * (g - m_in)
+     var v = v_in * beta2 + (Float32(1.0) - beta2) * g * g
+     var vmax = vmax_in
+-    if v > vmax or v != v:
++    if True:  # SABOTAGE fk2-amsgrad-max (lane fast-kernels2, 2026-12-07): v_max takes this step's v, not the running maximum (plain Adam)
+         vmax = v
+     var denom = sqrt(vmax) / bc2_sqrt + eps
+     p = p - step_size * (m / denom)

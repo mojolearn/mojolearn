@@ -88,9 +88,9 @@ subset, the group mask `match_any` returns:
 **Where.** `gbdt/methods/greedy_subsets_searcher/kernel/hist_2_one_byte_8bit.mojo` (`h8_add_point_wave`), and the
 same pattern in RF class-count histograms and categorical/CTR counters (low-cardinality bins).
 
-**Meanwhile.** `MOJOLEARN_TREES_HIST_WARP_AGG` aggregates only the whole-wave case (every lane on the same cell:
-`warp.broadcast` + `vote` + `warp.sum`), which needs no subset reduce. Partial groups take one atomic per lane,
-as before. No hand-written intrinsic or inline assembly.
+**Meanwhile.** One atomic per lane. The whole-wave-only aggregation we tried (`MOJOLEARN_TREES_HIST_WARP_AGG`:
+`warp.broadcast` + `vote` + `warp.sum` when every lane hits the same cell) was timed as noise / loser on the L40S
+and deleted on 2026-11-24 (docs/TOMBSTONES.md). No hand-written intrinsic or inline assembly.
 
 ## DeviceContext memory manager reserves 90% of free VRAM per process on AMD (2026-10-16, amd-investigate)
 
@@ -106,11 +106,10 @@ SDMA clear), and a second concurrent process on the same GPU starves: allocation
 libamdhip64 null dereference on allocation failure belongs to AMD's CLR (reproducer: two concurrent processes with the
 default manager on one VF).
 
-**Where.** `python/mojolearn/_backend.py` `_bound_amd_memory_manager` (all AMD processes); `tools/gemm_remote_leg.sh` (AMD leg).
+**Where.** Every AMD process.
 
-**Meanwhile.** mojolearn sets `MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824` on AMD hosts with `setdefault`
-(a caller's own setting wins), which MAX supports: fresh processes 0.78 s instead of 5.9 s, concurrent processes pass, no
-bit changes (`verify --compare` against NVIDIA: 1747 agree, 0 differ). NVIDIA keeps MAX's defaults.
+**Meanwhile.** The old Python package set `MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824` on AMD hosts with `setdefault`
+(a caller's own setting wins), which MAX supports: fresh processes 0.78 s instead of 5.9 s, and concurrent processes run. NVIDIA keeps MAX's defaults. The C library and its adapters do not set it.
 
 ## Reproducible gfx942 code generation with a cold cache (2026-10-20, lane amd-compile-speed)
 
@@ -297,12 +296,11 @@ every build leg produced them.
 **Cause found on our side (2026-11-13, lane bincache-define-host-leg).** `mojo build --help` says
 `--target-features` "Defaults to the host features", independently of `--target-cpu`. Our scripts pinned only the
 CPU, so the build machine's features reached the compile. Every Linux x86-64 pin now passes
-`--target-features` with the x86-64-v3 list (`bindings/merged_build.sh`). This ask is withdrawn once one candidate
+`--target-features` with the x86-64-v3 list (`tools/ops/capi_build.sh`). This ask is withdrawn once one candidate
 shows equal host bytes from runners with different CPUs; then the composition below is deleted.
 
-**Meanwhile.** `tools/release.py` linux-wait passes a host byte mismatch with identical recorded inputs to
-`tools/release_host_composition.py`, which ships the host owner leg's (cuda/sm_89) retained bytes in every set under
-a witnessed receipt. Any difference in source, compiler or flags is still refused. Evidence:
+**Meanwhile.** The C library is built once per column on one machine (`tools/ops/capi_release_build_job.sh`), so the
+release ships one set of host bytes; the old release's host-composition step went with the old package. Evidence:
 `~/mojolearn-evidence/release/0.8.63/6b2e4bc3208d/legs/<leg>/GHA/shards/6/box.txt` (runner CPU) and
 `.../release-build/build/compile-inputs.json` (recorded inputs).
 
@@ -414,7 +412,7 @@ SpeculativeExecution thresholds for NVPTX) and how to request the old behaviour.
 **Meanwhile.** An ordinary source form, not a patch of compiler output: the step is written as `comptime for k in range(4)`
 with a compile-time offset, the same operations in the same order (bits unchanged). It is the default since 2026-11-18
 (NVIDIA L40S A/B ab2: digests equal on 36 cells, hdbscan taxi 0.80, knn taxi 0.84; docs/apple-fast/EXPERIMENTS.md);
-`-D MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP_OFF` restores the run-time loop. The ask stands: the loop form is the
+The run-time loop was deleted 2026-11-23 (lane/ab-prep-neural; code at 4d76a9e16e). The ask stands: the loop form is the
 natural one and Mojo 1.0 compiled it to selects. Nothing has been sent to Modular.
 
 ## A raw `METH_FASTCALL | METH_KEYWORDS` method on a bound type (2026-11-17, fb2-lr)

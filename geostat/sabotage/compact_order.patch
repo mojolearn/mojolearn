@@ -1,0 +1,11 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -657,6 +657,6 @@
+     for k in range(nlags):
+         if counts.unsafe_load(k) > Int64(0):
+             lags.unsafe_store(nl, mean_h.unsafe_load(k))
+-            sv.unsafe_store(nl, gamma.unsafe_load(k))
++            sv.unsafe_store(nl, mean_h.unsafe_load(k))
+             nl += 1
+     stat.unsafe_store(3, Int64(nl))

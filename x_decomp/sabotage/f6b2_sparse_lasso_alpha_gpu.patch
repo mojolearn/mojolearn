@@ -1,0 +1,12 @@
+diff --git a/x_decomp/device.mojo b/x_decomp/device.mojo
+--- a/x_decomp/device.mojo
++++ b/x_decomp/device.mojo
+@@ -1152,7 +1152,7 @@
+ ):
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if i < Int(n):
+-        its.unsafe_store(i, lasso_row(g, q, w, h, i, Int(k), alpha, Int(max_iter), tol, positive != 0))
++        its.unsafe_store(i, lasso_row(g, q, w, h, i, Int(k), alpha + alpha, Int(max_iter), tol, positive != 0))  # SABOTAGE faults-decomp-sparse-lasso-alpha-gpu (lane faults, 2026-12-06): the device Lasso rows kernel solves with twice the L1 penalty, so sparse_encode 'lasso_lars' / 'lasso_cd' (and every device Lasso code row) shrink twice as far, GPU column only
+
+
+ def lars_rows_kernel(g: F32Ptr, q: F32Ptr, w: F32Ptr, s: F32Ptr, na: F32Ptr, n: Int32, k: Int32, m: Int32, nnz: Int32):

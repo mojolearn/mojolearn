@@ -178,7 +178,6 @@ def raw_max(v: List[Float32]) -> Float32:
             m = v[i]
     return m
 
-
 def numpy_lerp(a: Float32, b: Float32, g: Float32) -> Float32:
     """5409 pinned: numpy `_lerp`, the upper spelling from g >= 0.5."""
     var diff = ftz(b - a)
@@ -190,3 +189,5 @@ def numpy_lerp(a: Float32, b: Float32, g: Float32) -> Float32:
 def naive_lerp(a: Float32, b: Float32, g: Float32) -> Float32:
     """5409 unpinned: a + (b - a) * g everywhere."""
     return ftz(a + ftz(identical_mul(ftz(b - a), g)))
+
+

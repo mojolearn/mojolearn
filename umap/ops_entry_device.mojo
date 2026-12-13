@@ -11,19 +11,30 @@ from std.memory import unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, read_f32
 from core.neural_context import process_ctx
+from max.gpu.host import DeviceContext
+from max.gpu import block_dim, block_idx, thread_idx
+from std.math import ceildiv
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.neighbors_entry_table_umap import (
-    UMAP_OP_FIT, UMAP_OP_FIT_EX, umap_ops_check_layout, umap_ops_check_spans,
+from umap.neighbors_entry_table_umap import (
+    UMAP_OP_FIT, UMAP_OP_FIT_EX, UMAP_OP_TRANSFORM, UMAP_OP_ROWS_READ, UMAP_OP_GRAPH, UMAP_OP_FIT_GRAPH, umap_ops_check_layout, umap_ops_check_spans,
+    UMAP_OP_FIT_KNN,
 )
+from umap.supplied_graph import umap_fit_from_knn_csr, umap_fit_from_connectivities
 from metrics.metrics_entries_impl import device_finite_f32_list
 from umap.estimator import fit_transform as umap_fit_transform
-from umap.sparse_estimator import sparse_fit_transform
-from umap.transform import transform as umap_transform
+from umap.sparse_estimator import sparse_fit_transform, sparse_fit_transform_device
+from umap.transform import transform as umap_transform, transform_device as umap_transform_device
+from max.gpu.host import DeviceBuffer
+from core.fold_x_word import fold_x_slot
+from metrics.metrics_store import metrics_store_buffer
 from umap.ops_entry_words import (
-    UmapWordPtr, UmapFloatPtr, umap_fit_config, umap_fit_ex_config, umap_transform_config,
+    UmapWordPtr, UmapFloatPtr, umap_fit_config, umap_fit_ex_config, umap_transform_config, umap_graph_config, umap_fit_graph_config,
+    umap_fit_supplied_config,
 )
+from umap.graph_out import UmapFitOut
+from umap.sparse_estimator import umap_neighbors_graph_device, umap_fit_graph
 
 #: The metrics image's ONE process-lifetime DeviceContext: the same slot name
 #: metrics/estimator.mojo and the spectral modules use, so UMAP and the other
@@ -50,15 +61,87 @@ def _store(output: MutPointer[Float32, MutUntrackedOrigin], values: List[Float32
     _ = len(values)
 
 
-def umap_ops_device_run(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> Int:
+comptime _SW_TPB = 256
+comptime _SW_U32P = MutPointer[UInt32, MutAnyOrigin]
+comptime _SW_I32P = MutPointer[Int32, MutAnyOrigin]
+
+
+def umap_words_differ_kernel(x: _SW_U32P, y: _SW_U32P, flag: _SW_I32P, count: Int32):
+    """flag[0] = 1 when any of the first `count` 32-bit words differ (the bytes compare of `mani_same_words`)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(count):
+        if x.unsafe_load(t) != y.unsafe_load(t):
+            flag.unsafe_store(0, Int32(1))
+
+
+def _same_words_device(ctx: DeviceContext, x: DeviceBuffer[DType.float32], y: DeviceBuffer[DType.float32],
+                       count: Int) raises -> Bool:
+    """`x.tobytes() == y.tobytes()` over the first `count` words, on the device: one launch, one word home."""
+    if count <= 0:
+        return True
+    var dflag = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_memset(dflag, Int32(0))
+    ctx.enqueue_function[umap_words_differ_kernel](
+        _SW_U32P(unsafe_from_address=Int(x.unsafe_ptr())), _SW_U32P(unsafe_from_address=Int(y.unsafe_ptr())),
+        _SW_I32P(unsafe_from_address=Int(dflag.unsafe_ptr())), Int32(count),
+        grid_dim=ceildiv(count, _SW_TPB), block_dim=_SW_TPB,
+    )
+    var hflag = ctx.enqueue_create_host_buffer[DType.int32](1)
+    ctx.enqueue_copy(dst_buf=hflag, src_buf=dflag)
+    ctx.synchronize()
+    var differ = hflag.unsafe_ptr().unsafe_load(0) != Int32(0)
+    _ = hflag^
+    _ = dflag^
+    _ = x.unsafe_ptr()
+    _ = y.unsafe_ptr()
+    return not differ
+
+
+def _rows_buffer(ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """A row block's device buffer: a metrics-store slot (negative word), or the host words uploaded once."""
+    if word < 0:
+        return metrics_store_buffer(fold_x_slot(word), count)
+    var buf = ctx.enqueue_create_buffer[DType.float32](max(count, 1))
+    if count > 0:
+        ctx.enqueue_copy(dst_buf=buf, src_ptr=f32_ptr(word))
+    return buf^
+
+
+def _fit_out(a: UmapWordPtr, na: Int, first: Int) -> UmapFitOut:
+    """The fitted outputs' four addresses after the operation's own `first`
+    (core/neighbors_entry_table_umap.mojo), or none."""
+    if na < first + 4:
+        return UmapFitOut.none()
+    return UmapFitOut(a[first], a[first + 1], a[first + 2], a[first + 3])
+
+
+def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, np: Int,
+                        f: UmapFloatPtr) raises -> Int:
+    # THE DISPATCH ORDER (lane zero-cost-existing-1, 2026-11-28): the released operations are tested first, in the
+    # release's order (FIT 1 compare, FIT_EX 2, the transform 3 as its fall-through). The two new operations
+    # (ids 4 and 5) share the rows read's test as one range (`>= UMAP_OP_ROWS_READ`, the layout check admitted
+    # only ids 0 .. 5): the fits and the transform pay the release's compares, the rows read (once per
+    # fold-fitted state) one more, and only the graph operations pay their own.
     if operation == UMAP_OP_FIT:
         var config = umap_fit_config(p, np, f)
         var n = p[0]
         var d = p[1]
-        var x = _load(a[0], n * d)
         var output = f32_ptr(a[1])
         var ctx = process_ctx[UMAP_DEVCTX_SLOT]()
-        var embedding = umap_fit_transform(ctx, x, n, d, config)
+        var embedding: List[Float32]
+        if a[0] < 0:
+            # THE SLOT FORM (lane vdf-scope-cluster7): X is a metrics-store slot (a fold taken on the device);
+            # the same body as the host form after its upload, so the same bits.
+            var fo = _fit_out(a, na, 2)
+            var d_x = metrics_store_buffer(fold_x_slot(a[0]), n * d)
+            embedding = sparse_fit_transform_device(ctx, d_x, n, d, config, out_indptr=fo.indptr,
+                                                    out_indices=fo.indices, out_data=fo.data, out_ab=fo.ab)
+            _ = d_x^
+        else:
+            var fo = _fit_out(a, na, 2)
+            var x = _load(a[0], n * d)
+            embedding = umap_fit_transform(ctx, x, n, d, config, out_indptr=fo.indptr, out_indices=fo.indices,
+                                           out_data=fo.data, out_ab=fo.ab)
         ctx.synchronize()
         if len(embedding) != n * config.n_components:
             raise Error("UMAP returned an unexpected embedding shape")
@@ -67,7 +150,8 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int,
         _store(output, embedding)
         return config.n_components
     if operation == UMAP_OP_FIT_EX:
-        var config = umap_fit_ex_config(a, p, f)
+        var config = umap_fit_ex_config(a, p, np, f)
+        var fo = _fit_out(a, na, 4)
         var n = p[0]
         var d = p[1]
         var tkind = p[8]
@@ -76,7 +160,6 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int,
         var tw = Float32(f[9])
         var init_addr = a[2]
         var target_addr = a[3]
-        var x = _load(a[0], n * d)
         var init = List[Float32]()
         if init_addr != 0:
             init = _load(init_addr, n * config.n_components)
@@ -87,30 +170,141 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int,
             target = _load(target_addr, n * tdims)
         var output = f32_ptr(a[1])
         var embedding = List[Float32]()
-        with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
-            embedding = sparse_fit_transform(ctx, x, n, d, config, init, target, tkind, tdims, tk, tw)
+        if a[0] < 0:
+            # THE SLOT FORM (lane vdf-scope-cluster7): X is a metrics-store slot.
+            var d_x = metrics_store_buffer(fold_x_slot(a[0]), n * d)
+            with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
+                embedding = sparse_fit_transform_device(ctx, d_x, n, d, config, init, target, tkind, tdims, tk, tw,
+                                                        fo.indptr, fo.indices, fo.data, fo.ab)
+            _ = d_x^
+        else:
+            var x = _load(a[0], n * d)
+            with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
+                embedding = sparse_fit_transform(ctx, x, n, d, config, init, target, tkind, tdims, tk, tw,
+                                                 fo.indptr, fo.indices, fo.data, fo.ab)
         if len(embedding) != n * config.n_components:
             raise Error("UMAP returned an unexpected embedding shape")
         if not _device_finite(embedding):
             raise Error("UMAP returned a non-finite embedding")
         _store(output, embedding)
         return config.n_components
+    if operation >= UMAP_OP_ROWS_READ:
+        if operation == UMAP_OP_ROWS_READ:
+            # a metrics-store row slot into host words (a fold-fitted state's first export of its rows)
+            if a[0] >= 0:
+                raise Error("umap ops: a rows read takes a store slot word")
+            var count = p[0]
+            if count > 0:
+                var ctx = process_ctx[UMAP_DEVCTX_SLOT]()
+                var held = metrics_store_buffer(fold_x_slot(a[0]), count)
+                var head = held.create_sub_buffer[DType.float32](0, count)
+                ctx.enqueue_copy(dst_ptr=f32_ptr(a[1]), src_buf=head)
+                ctx.synchronize()
+                _ = head^
+                _ = held^
+            return count
+        if operation == UMAP_OP_GRAPH:
+            # `mojolearn.neighbors_graph` (lane sc-ann-1-umap): the rows go up once (or a store slot), UMAP's own
+            # graph body, the two CSRs into the caller's arrays.
+            var gconfig = umap_graph_config(p, f)
+            var gn = p[0]
+            var gd = p[1]
+            var gctx = process_ctx[UMAP_DEVCTX_SLOT]()
+            var gx = _rows_buffer(gctx, a[0], gn * gd)
+            var edges = umap_neighbors_graph_device(gctx, gx, gn, gd, gconfig, a[1], a[2], a[3],
+                                                    UmapFitOut(a[4], a[5], a[6], 0))
+            _ = gx^
+            return edges
+        if operation >= UMAP_OP_FIT_KNN:
+            # the fits from a supplied graph (lane sc-umap-graph-1, ids 6 and 7; the layout check admitted no
+            # other id above 5). The one compare above is the only step `graph_`'s operation gains.
+            return _fit_supplied_device(operation, a, p, f)
+        # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
+        # fit's words.
+        if a[0] < 0:
+            raise Error("umap ops: the fitted graph reads host rows only (a store slot word was sent)")
+        var fgconfig = umap_fit_graph_config(a, p, np, f)
+        var fgn = p[0]
+        var fgd = p[1]
+        var fgkind = p[8]
+        var fgdims = p[9]
+        var fgx = _load(a[0], fgn * fgd)
+        var fgtarget = List[Float32]()
+        if fgkind != 0:
+            fgtarget = _load(a[1], fgn * fgdims)
+        var fgedges = 0
+        with process_ctx[UMAP_DEVCTX_SLOT]() as fgctx:
+            fgedges = umap_fit_graph(fgctx, fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[10], Float32(f[9]),
+                                     UmapFitOut(a[2], a[3], a[4], 0))
+        return fgedges
     # UMAP_OP_TRANSFORM (the layout check refused any other id)
     var config = umap_transform_config(p, np, f)
     var n = p[0]
     var rows = p[1]
     var d = p[2]
-    var training = _load(a[0], n * d)
     var fitted = _load(a[1], n * config.n_components)
-    var queries = _load(a[2], rows * d)
     var output = f32_ptr(a[3])
     var embedding = List[Float32]()
-    with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
-        embedding = umap_transform(ctx, training, fitted, queries, n, rows, d, config)
+    if a[0] < 0 or a[2] < 0:
+        # THE SLOT FORM (lane vdf-scope-cluster7): the training rows (a fitted-rows slot) and / or the queries (a
+        # fold slot) are metrics-store slots; a host word of the other goes up once. `transform_device` is the
+        # host form's own body after its uploads.
+        var ctx = process_ctx[UMAP_DEVCTX_SLOT]()
+        var dx = _rows_buffer(ctx, a[0], n * d)
+        var dq = _rows_buffer(ctx, a[2], rows * d)
+        if rows == n and _same_words_device(ctx, dx, dq, n * d):
+            # the member's same-input reuse (`umap_transform_reuses_fit`), made here on the device words
+            embedding = fitted.copy()
+        else:
+            embedding = umap_transform_device(ctx, dx, dq, fitted, n, rows, d, config)
+        _ = dx^
+        _ = dq^
+    else:
+        var training = _load(a[0], n * d)
+        var queries = _load(a[2], rows * d)
+        with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
+            embedding = umap_transform(ctx, training, fitted, queries, n, rows, d, config)
     if len(embedding) != rows * config.n_components:
         raise Error("UMAP transform returned an unexpected shape")
     if not _device_finite(embedding):
         raise Error("UMAP transform returned a non-finite embedding")
+    _store(output, embedding)
+    return config.n_components
+
+
+def _fit_supplied_device(operation: Int, a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> Int:
+    """UMAP_OP_FIT_KNN / UMAP_OP_FIT_CONN (core/neighbors_entry_table_umap.mojo): the fit's refusals over its
+    words, the given start checked finite on the device as UMAP_OP_FIT_EX checks it, the entry's body
+    (umap/supplied_graph.mojo), the embedding's checks and store as the fits make them."""
+    var config = umap_fit_supplied_config(a, p, f)
+    var n = p[0]
+    var tkind = p[8]
+    var tdims = p[9]
+    var nnz = p[12]
+    var init = List[Float32]()
+    if a[1] != 0:
+        init = _load(a[1], n * config.n_components)
+        if not _device_finite(init):
+            raise Error("UMAP initial embedding must be finite")
+    var fo = UmapFitOut(a[6], a[7], a[8], a[9])
+    var output = f32_ptr(a[0])
+    var embedding = List[Float32]()
+    if operation == UMAP_OP_FIT_KNN:
+        var target = List[Float32]()
+        if tkind != 0:
+            target = _load(a[2], n * tdims)
+        with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
+            embedding = umap_fit_from_knn_csr(ctx, a[3], a[4], a[5], n, nnz, config, init, target, tkind, tdims,
+                                              p[10], Float32(f[9]), fo)
+    else:
+        if tkind != 0:
+            raise Error("ValueError: UMAP fitted from a connectivities graph takes no target y")
+        with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
+            embedding = umap_fit_from_connectivities(ctx, a[3], a[4], a[5], n, nnz, config, init, fo)
+    if len(embedding) != n * config.n_components:
+        raise Error("UMAP returned an unexpected embedding shape")
+    if not _device_finite(embedding):
+        raise Error("UMAP returned a non-finite embedding")
     _store(output, embedding)
     return config.n_components
 
@@ -122,14 +316,26 @@ def umap_ops_device_words(operation: Int, addresses: List[Int], ints: List[Int],
     var a = UmapWordPtr(unsafe_from_address=Int(addresses.unsafe_ptr()))
     var p = UmapWordPtr(unsafe_from_address=Int(ints.unsafe_ptr()))
     var f = UmapFloatPtr(unsafe_from_address=Int(floats.unsafe_ptr()))
-    var columns = umap_ops_device_run(operation, a, p, len(ints), f)
+    var columns = umap_ops_device_run(operation, a, len(addresses), p, len(ints), f)
     _ = addresses
     _ = ints
     _ = floats
     return columns
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def umap_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _umap_ops_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _umap_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         umap_ops_check_spans(operation, aa, na, pp, np, ff, nf, result)
@@ -137,7 +343,7 @@ def umap_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var p = UmapWordPtr(unsafe_from_address=pp)
         var f = UmapFloatPtr(unsafe_from_address=ff)
         var r = UmapWordPtr(unsafe_from_address=result)
-        r[] = umap_ops_device_run(operation, a, p, np, f)
+        r[] = umap_ops_device_run(operation, a, na, p, np, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

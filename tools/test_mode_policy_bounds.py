@@ -12,25 +12,29 @@ import mode_policy_bounds as P  # noqa: E402
 ATOL, RTOL = 1e-6, 1e-5
 
 
-def _package(entry=None, backend=True):
-    binding = types.SimpleNamespace()
-    if entry is not None:
-        setattr(binding, P.MASK_ENTRY, entry)
-    ml = types.SimpleNamespace(__name__="fake_mojolearn")
-    if backend:
-        ml._backend = types.SimpleNamespace(binding=lambda name: binding)
-    return ml
+def _package(numeric_mode, mask=None):
+    # the shipped adapter's column (mojolearn_capi.column()) and the core's mode_policy_mask()
+    column = {"device": "gpu", "vendor": "cuda", "numeric_mode": numeric_mode, "library": "fake_core"}
+    calls = []
+
+    def mode_policy_mask():
+        calls.append(1)
+        if mask is None:
+            raise AssertionError("an identical column must not ask the core for its mask")
+        return mask
+    return types.SimpleNamespace(__name__="fake_mojolearn_capi", column=lambda: dict(column),
+                                 mode_policy_mask=mode_policy_mask, calls=calls)
 
 
-def test_mask_is_read_through_the_binding_export():
-    assert P.wheel_policy_mask(_package(lambda: 0)) == 0
-    assert P.wheel_policy_mask(_package(lambda: 16)) == 16
+def test_an_identical_column_relaxes_no_row():
+    ml = _package("identical")
+    assert P.wheel_policy_mask(ml) == 0 and not ml.calls
 
 
-def test_a_wheel_without_the_entry_is_mask_zero():
-    assert P.wheel_policy_mask(_package(None)) == 0
-    assert P.wheel_policy_mask(_package(lambda: 1 / 0)) == 0
-    assert P.wheel_policy_mask(_package(lambda: 16, backend=False)) == 0  # binding not loaded, no selector
+def test_a_fast_column_reads_the_core_mask():
+    for mask in (0, 16, 79, 95):
+        ml = _package("fast", mask)
+        assert P.wheel_policy_mask(ml) == mask and ml.calls == [1]
 
 
 def test_rows_follow_the_table_of_the_policy_module():

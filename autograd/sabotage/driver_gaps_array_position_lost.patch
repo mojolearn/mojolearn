@@ -1,0 +1,14 @@
+diff --git a/autograd/program_runtime.mojo b/autograd/program_runtime.mojo
+--- a/autograd/program_runtime.mojo
++++ b/autograd/program_runtime.mojo
+@@ -1176,8 +1176,8 @@
+                             raise Error("ValueError: Program.fit: the training checkpoint's batch "
+                                         + String(array_first) + " is past the epoch's " + String(n_batches)
+                                         + " batches")
+-                        first_b = array_first
+-                        rows_run = n - array_first * bs
++                        first_b = 0  # SABOTAGE (driver-gaps arm): a resumed fit restarts its epoch at batch 0
++                        rows_run = n
+                     elif e == 1:
+                         first_b = 0
+                         rows_run = n

@@ -1,0 +1,13 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+index 53ab588657..66062de6f1 100644
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -521,7 +521,7 @@ def cusum_line(x: SigPtr, sp: SigPtr, sn: SigPtr, line: Int, n: Int, inner: Int,
+     var dn = Float32(0)
+     for t in range(n):  # the recursion over the line's samples
+         var v = sig_x(x, line, t, n, inner)
+-        var a = ftz(up + ftz(ftz(v - target) - k))
++        var a = ftz(up + ftz(ftz(v - target) + k))  # SABOTAGE signal-cusum (lane nf-signal): the upper sum adds its slack, both columns
+         var b = ftz(dn + ftz(ftz(target - v) - k))
+         up = a if a > Float32(0) else Float32(0)
+         dn = b if b > Float32(0) else Float32(0)

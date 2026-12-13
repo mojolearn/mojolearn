@@ -1,0 +1,12 @@
+diff --git a/metrics/host/r2_entry_host.mojo b/metrics/host/r2_entry_host.mojo
+--- a/metrics/host/r2_entry_host.mojo
++++ b/metrics/host/r2_entry_host.mojo
+@@ -62,7 +62,7 @@
+             # lane FW-MS, wave 6: the host Python `accuracy_score` / `accuracy_score_weighted` entries' bodies
+             # (the public accuracy_score's default fraction)
+             if operation == MR_ACCURACY:
+-                value = _accuracy_value(a[0], a[1], n)
++                value = _accuracy_value(a[0], a[0], n)  # SABOTAGE coverage-c-accuracy-self (lane coverage, 2026-12-08): accuracy_score compares y_true with itself, CPU column only
+                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
+             else:
+                 value = _accuracy_weighted_value(a[0], a[1], a[2], n)

@@ -35,11 +35,11 @@ match:
 Workspace layout (`svgp_ff_ws_size`): the flags and partials first (their
 offsets depend only on the block counts), then the matrices."""
 from x_neighbors.items import FP, XN_FOLD_BLOCK
-from x_linear.ff import (
+from x_decomp.ff import (
     FF, ff_of, two_prod, ff_add, ff_add_f, ff_sub, ff_mul, ff_div, ff_sqrt, ff_f32, ff_ld, ff_st, ff_chol_solve,
     two_sum,
 )
-from x_linear.ops import fa
+from x_decomp.ops import fa
 from checks.numerics import ftz, identical_log, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 #: elements of one partial of the m-long folds

@@ -1,0 +1,12 @@
+diff --git a/x_metrics/cm_epi.mojo b/x_metrics/cm_epi.mojo
+--- a/x_metrics/cm_epi.mojo
++++ b/x_metrics/cm_epi.mojo
+@@ -341,7 +341,7 @@
+     if is0(fp):
+         flags |= 2
+     else:
+-        st64(f, OUT + 2, sf64_div(sf64_mul(tp, support_neg), sf64_mul(fp, support_pos)))
++        st64(f, OUT + 2, sf64_div(sf64_mul(tp, support_pos), sf64_mul(fp, support_pos)))  # SABOTAGE faults-metrics-cm-clr-lr-plus (lane faults, 2026-12-06): LR+ scales tp by the positive support instead of the negative one (class_likelihood_ratios moves), both columns
+     if is0(tn):
+         flags |= 4
+     else:

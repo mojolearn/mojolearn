@@ -1,0 +1,12 @@
+diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
+--- a/transformer/causal_lm_core.mojo
++++ b/transformer/causal_lm_core.mojo
+@@ -1394,7 +1394,7 @@ def _carried_rewrite(kind: Int, blk: _SlotPtr, ls: _SlotPtr, mut a: List[Int], m
+         a[12] = y
+         w[tw + 1] = l
+         w[tw + 7] = ls[].max_tokens
+-        w[tw + 8] = ls[].cached
++        w[tw + 8] = w[tw + 8]  # SABOTAGE faults-causal-routes-plan-counter (lane causal-routes, 2026-12-07): a kept plan keeps the cache count it was built with (both columns; CausalLM.forward / step on a state, the second call of one shape)
+         return
+     var base = _base_count(kind)
+     var pieces = len(ls[].pieces)

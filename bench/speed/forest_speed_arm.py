@@ -24,12 +24,11 @@ full public fit time; cross-library model identity is not asserted.
 
 HOW WE ARE INVOKED, AND WHY THROUGH PYTHON
 --------------------------------------------
-Through the Python bindings, because that is how `gbdt/`, `ensemble/`,
-`extratrees/` and `isolation_forest/` are actually reached from outside
-Mojo: `bindings/_mojolearn_gbdt.mojo`, `_mojolearn_rf.mojo`,
-`_mojolearn_trees.mojo` and `_mojolearn_svm.mojo` (which carries the
-isolation forest) are built into extensions by `bindings/build_*.sh`, and
-`python/mojolearn/` is the surface every existing comparison already uses --
+Through the shipped Python adapter (`mojolearn_capi`, `python_capi/`) over
+the core's C library (`libmojolearn_core`), because that is how `gbdt/`,
+`ensemble/`, `extratrees/` and `isolation_forest/` are actually reached from
+outside Mojo; the library (column and mode) is chosen by MOJOLEARN_LIB_NAME
+and read back through `mojolearn_capi.column()`.
 `bench/external/gbm_bench/mojolearn_algorithm.py` calls exactly these
 classes. Shelling a Mojo entry point instead would time a different program
 than the one a user runs and would have no accuracy column at all.
@@ -95,20 +94,17 @@ import numpy as np
 
 # `tools/` is not a package and never has been, so the spec is imported by
 # path rather than by name. The repository root is two levels up from this
-# file (bench/speed/ -> bench/ -> root), and `python/` goes on the path too
-# so an in-repo, not-yet-installed `mojolearn` is importable exactly the way
-# `bench/external/run_gbm_bench.sh` arranges it.
+# file (bench/speed/ -> bench/ -> root), and `python_capi/` goes on the path too
+# so the in-repo, not-yet-installed adapter `mojolearn_capi` is importable.
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.abspath(os.path.join(_HERE, "..", ".."))
 #
-# MOJOLEARN_BENCH_INSTALLED=1 (tools/bench_board.py) keeps `python/` OFF the
-# path, so `import mojolearn` resolves to the INSTALLED wheel. The shipped
-# tree carries `python/mojolearn/` without compiled bindings, so on a box that
-# measures the PyPI wheel the in-repo copy would shadow the wheel and then
-# refuse for a missing .so (or, worse, time a stale local build).
+# MOJOLEARN_BENCH_INSTALLED=1 (tools/bench_board.py) keeps `python_capi/` OFF
+# the path, so the adapter resolves to the INSTALLED wheel and an in-repo copy
+# never shadows it.
 _PATHS = [os.path.join(_ROOT, "tools")]
 if os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() in ("", "0"):
-    _PATHS.append(os.path.join(_ROOT, "python"))
+    _PATHS.append(os.path.join(_ROOT, "python_capi"))
 for _p in _PATHS:
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -117,7 +113,78 @@ import speed_gbdt_arm as spec           # noqa: E402
 import board_pairing                    # noqa: E402  (tools/: the own-arm pairing table)
 
 
-#: What each lane calls in `python/mojolearn/`, for the report and for the
+# A/B LOOP MODE (lane ab-loop-mode, 2026-11-24; tools/ab_loop.py is the contract). When bench_board hands this race a
+# loop plan (environment key ab_loop.ENV), every OWN arm (ours, the paired own arms, ours-ab) takes the plan's cap and
+# pins through the estimator's public parameters (the `extra` keywords build_ours already merges last) before
+# construction, so the warm-up is the same fit at the cap; opponents are untouched. LoopReads reads each fit's
+# fit_loop_ after its clock has closed, and main() prints one `LOOP_MODE arm=<arm> <json>` line per own arm after the
+# rounds (tools/bench_board.py parses it). The helpers are tools/bench_board_more.py's (loop_plan, loop_params,
+# loop_round, loop_cell) with family "trees". Without a plan nothing here changes the command, a clock or the log.
+LOOP_FAMILY = "trees"
+
+
+def _loop():
+    """tools/bench_board_more.py, whose A/B LOOP MODE helpers the board drivers share."""
+    import bench_board_more
+    return bench_board_more
+
+
+def loop_plan(lane, environ=None):
+    """The race's loop plan for a trees lane (read once per process); None: loop mode off."""
+    return _loop().loop_plan(lane, environ=environ, family=LOOP_FAMILY)
+
+
+def loop_params(plan, params, ours):
+    """An arm's estimator keywords under the plan: capped (a copy) for an OWN arm with a plan, PARAMS otherwise."""
+    return _loop().loop_params(plan, params, ours)
+
+
+def loop_extra(plan, extra):
+    """An own arm's `extra` keywords (build_ours) under the plan: the cap and pins merged over them; without a plan
+    EXTRA itself. An empty result stays None, as build_ours' plain `ours` arm takes it."""
+    if plan is None:
+        return extra
+    return loop_params(plan, extra or {}, True) or None
+
+
+class LoopReads(object):
+    """speed_gbdt_arm.run's fit_context (it surrounds each arm's construct + fit + sync, the warm-up as round 0, and
+    exits after that call's clock has stopped): on exit, for an own arm, one loop_round record of the model just
+    fitted. run() keeps that model in its local `model`, read from its frame here, after the clock; no hook runs
+    inside a clock. INNER: another fit_context (--mem's TreeMem) nested inside this one."""
+
+    def __init__(self, plan, own_names, inner=None):
+        self.plan, self.own, self.inner = plan, set(own_names), inner
+        self.rounds = {}            # arm -> [(round, loop record)]
+
+    def __call__(self, name, r):
+        return _LoopRead(self, name, r)
+
+    def cell(self, name):
+        """The arm's loop_mode record (ab_loop.cell_record), or None when it recorded no round."""
+        rounds = self.rounds.get(name)
+        return _loop().loop_cell(self.plan, rounds) if rounds else None
+
+
+class _LoopRead(object):
+    def __init__(self, reads, name, r):
+        self.reads, self.name, self.r = reads, name, r
+        self.inner = reads.inner(name, r) if reads.inner is not None else None
+
+    def __enter__(self):
+        if self.inner is not None:
+            self.inner.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        swallowed = self.inner.__exit__(exc_type, exc, tb) if self.inner is not None else None
+        if exc_type is None and self.name in self.reads.own:
+            model = sys._getframe(1).f_locals.get("model")      # run()'s fitted model, its clock closed
+            self.reads.rounds.setdefault(self.name, []).append((self.r, _loop().loop_round(self.reads.plan, model)))
+        return swallowed
+
+
+#: What each lane calls in `mojolearn_capi`, for the report and for the
 #: `--list-arms` output. `training/` is absent on purpose: it is the neural
 #: training-step lane and it has no boosting or forest estimator, so there is
 #: no entry point here to time.
@@ -131,31 +198,31 @@ import board_pairing                    # noqa: E402  (tools/: the own-arm pairi
 #: boosting, nothing to time.
 OUR_ENTRY_POINTS = {
     "gbdt-symmetric": "mojolearn.GradientBoosting(grow_policy='SymmetricTree')"
-                      " -> gbdt/ via _mojolearn_gbdt",
+                      " -> gbdt/ via libmojolearn_core",
     "gbdt-symmetric-1000": "mojolearn.GradientBoosting(grow_policy='SymmetricTree',"
-                           " n_estimators=1000) -> gbdt/ via _mojolearn_gbdt",
+                           " n_estimators=1000) -> gbdt/ via libmojolearn_core",
     "gbdt-depthwise": "mojolearn.GradientBoosting(grow_policy='Depthwise')"
-                      " -> gbdt/ via _mojolearn_gbdt",
+                      " -> gbdt/ via libmojolearn_core",
     "gbdt-lossguide": "mojolearn.GradientBoosting(grow_policy='Lossguide')"
-                      " -> gbdt/ via _mojolearn_gbdt",
+                      " -> gbdt/ via libmojolearn_core",
     "rf": "mojolearn.RandomForest{Classifier,Regressor}(device='gpu')"
-          " -> ensemble/ via _mojolearn_rf",
+          " -> ensemble/ via libmojolearn_core",
     "et": "mojolearn.ExtraTrees{Classifier,Regressor}(device='gpu')"
-          " -> extratrees/ via _mojolearn_trees",
+          " -> extratrees/ via libmojolearn_core",
     "iforest": "mojolearn.IsolationForest()"
-               " -> isolation_forest/ via _mojolearn_svm",
+               " -> isolation_forest/ via libmojolearn_core",
     "gbdt-rank-yetirank": "mojolearn.GradientBoosting(loss='YetiRank',"
                           " grow_policy='SymmetricTree').fit(X, y, group_id=qid)"
-                          " -> gbdt/ via _mojolearn_gbdt",
+                          " -> gbdt/ via libmojolearn_core",
     "gbdt-rank-pairlogit": "mojolearn.GradientBoosting(loss='PairLogit',"
                            " grow_policy='SymmetricTree').fit(X, y, group_id=qid)"
-                           " -> gbdt/ via _mojolearn_gbdt",
+                           " -> gbdt/ via libmojolearn_core",
     "gbdt-multiclass": "mojolearn.GradientBoosting(loss='MultiClass',"
-                       " grow_policy='SymmetricTree') -> gbdt/ via _mojolearn_gbdt",
+                       " grow_policy='SymmetricTree') -> gbdt/ via libmojolearn_core",
     "gbdt-categorical": "mojolearn.GradientBoosting(grow_policy='Lossguide',"
-                        " cat_features=[...]) -> gbdt/ via _mojolearn_gbdt",
+                        " cat_features=[...]) -> gbdt/ via libmojolearn_core",
     "gbdt-ordered": "mojolearn.GradientBoosting(grow_policy='SymmetricTree',"
-                    " boosting_type='Ordered') -> gbdt/ via _mojolearn_gbdt",
+                    " boosting_type='Ordered') -> gbdt/ via libmojolearn_core",
 }
 
 
@@ -203,7 +270,7 @@ def our_gbdt_arm(lane, cfg, data, extra=None):
     `MultiClass`; this Python wrapper is one-dimensional, so a 7-class
     dataset cannot be run by this arm at all. It refuses rather than
     silently fitting a different problem than the CatBoost arm beside it."""
-    import mojolearn
+    import mojolearn_capi as mojolearn
 
     # The task lanes (speed_gbdt_arm.TASK_LANES) name their loss: YetiRank or
     # PairLogit on query groups, MultiClass, Logloss with categorical columns.
@@ -318,7 +385,7 @@ def our_rf_arm(lane, cfg, data, extra=None):
     comparisons must configure both arms. Mojolearn currently pipelines trees
     on one queue; cuML uses its CUDA stream pool, so these controls do not imply
     identical scheduling semantics."""
-    import mojolearn
+    import mojolearn_capi as mojolearn
 
     common = dict(
         n_estimators=cfg["n_estimators"],
@@ -360,7 +427,7 @@ def our_et_arm(lane, cfg, data, extra=None):
     The lane's `n_bins` therefore reaches the `rf` arms and not these, which
     is why `rf` and `et` are separate lanes rather than one forest lane with
     a flag."""
-    import mojolearn
+    import mojolearn_capi as mojolearn
 
     common = dict(
         n_estimators=cfg["n_estimators"],
@@ -407,7 +474,7 @@ def our_iforest_arm(lane, cfg, data, extra=None):
     None of that is corrected here. It is a property of the surface under
     test and correcting it in the harness would measure a library that does
     not exist."""
-    import mojolearn
+    import mojolearn_capi as mojolearn
 
     params = dict(
         n_estimators=cfg["n_estimators"],
@@ -497,13 +564,15 @@ HOST_DIGEST = [False]
 
 def host_digest_mode(lane):
     """--host-digest: OUR CPU IS NEVER RACED OR TIMED (Andrew, Oct 2 2026).
-    This process runs `ours` on the host column (MOJOLEARN_VENDOR=cpu, set by
-    the caller before start) for the same-bits check only. The runner's round
-    and warm-up lines are replaced by FSPEED-DIGEST lines that carry the
-    output hash and no time."""
-    if os.environ.get("MOJOLEARN_VENDOR", "").strip().lower() != "cpu":
-        raise SystemExit("forest_speed_arm: --host-digest needs MOJOLEARN_VENDOR=cpu set "
-                         "before start (the host column, digests only)")
+    This process runs `ours` on the host column (MOJOLEARN_LIB_NAME=mojolearn_core,
+    the CPU library, set by the caller before start) for the same-bits check only.
+    The runner's round and warm-up lines are replaced by FSPEED-DIGEST lines that
+    carry the output hash and no time."""
+    import mojolearn_capi as mojolearn
+    if mojolearn.column()["vendor"] != "cpu":
+        raise SystemExit("forest_speed_arm: --host-digest needs the CPU library "
+                         "(MOJOLEARN_LIB_NAME=mojolearn_core) set before start (the host column, "
+                         "digests only)")
     HOST_DIGEST[0] = True
 
     def _digest(lane_, arm, shape, index, ms, digest):
@@ -516,27 +585,18 @@ def host_digest_mode(lane):
 def verify_our_arm(arm, requested=None):
     """Resolve and verify this arm before any fit timer starts. `requested`
     overrides the environment's tier for an `--ours-ab numeric_mode=...` arm."""
+    # The C library is one column and one mode, chosen at import by MOJOLEARN_LIB_NAME; the core reads both
+    # back (mojolearn_capi.column()). The per-binding mode getters, the binding path and the per-round path
+    # readback of the old package are gone with its doors. An `--ours-ab numeric_mode=...` arm whose mode is
+    # not the loaded library's is refused below (one library per process).
+    import mojolearn_capi as mojolearn
     requested = (requested or os.environ.get("MOJOLEARN_NUMERIC_MODE", "")).strip().lower()
-    codes = {0: "fast", 1: "identical"}
-    if requested not in codes.values():
+    if requested not in ("fast", "identical"):
         raise RuntimeError("set MOJOLEARN_NUMERIC_MODE explicitly before benchmarking")
-    model = arm.make()
-    resolved = model.numeric_mode_used()
-    vendor = model.vendor_used()
-    # FOUND 2026-09-11 (lane forest-speed, H100): IsolationForest inherits the
-    # mixin's `_BINDING = "_mojolearn"` while its code is compiled into the
-    # svm extension, so this readback asked the base binding for
-    # `_numeric_mode` and REFUSED our iforest arm on taxi and Istella-S.
-    # Its tier and vendor are read from `_mojolearn_svm` (`svm_numeric_mode`).
-    binding_name = model._BINDING
-    if type(model).__name__ == "IsolationForest":
-        binding_name = "_mojolearn_svm"
-    binding = model._bind(binding_name)
-    prefix = binding_name.removeprefix("_mojolearn_")
-    getter = getattr(binding, prefix + "_numeric_mode", None)
-    if getter is None:
-        raise RuntimeError("native compiled-mode readback missing for " + model._BINDING)
-    compiled = codes.get(int(getter()), "unknown")
+    arm.make()                      # construction refuses before any timer, as before
+    col = mojolearn.column()
+    resolved = compiled = col["numeric_mode"]
+    vendor = col["vendor"]
     expected_vendor = os.environ.get("MOJOLEARN_SPEED_EXPECTED_VENDOR", "").strip().lower()
     if HOST_DIGEST[0]:
         # --host-digest: the host column, for a same-bits digest only (no time)
@@ -547,15 +607,9 @@ def verify_our_arm(arm, requested=None):
         raise RuntimeError("mode/vendor mismatch: requested=%s/%s resolved=%s compiled=%s/%s"
                            % (requested, expected_vendor, resolved, compiled, vendor))
     print("BENCH_BINDING arm=%s requested=%s resolved=%s compiled=%s vendor=%s path=%s"
-          % (arm.name, requested, resolved, compiled, vendor, binding.__file__), flush=True)
-    # CONTRIBUTING.md (Non-default paths): the compiled side of every opt-in
-    # switch this binding carries, beside the timing (DEVIATIONS 2550, 2551,
-    # 2580, 2581).
-    paths = getattr(binding, prefix + "_per_round_paths", None)
-    if paths is not None:
-        print("BENCH_PATHS arm=%s %s" % (arm.name, paths()), flush=True)
+          % (arm.name, requested, resolved, compiled, vendor, col["library"]), flush=True)
     return dict(requested=requested, resolved=resolved, compiled=compiled,
-                vendor=vendor, path=binding.__file__)
+                vendor=vendor, path=col["library"])
 
 
 def build_ours(lane, cfg, data, name="ours", extra=None):
@@ -961,10 +1015,12 @@ def run_inference(lane, arms, models, data, n_rounds, large_rows, deadline):
                     live.remove(name)
                     continue
                 try:
+                    # WHOLE OPERATION IN THE CLOCK (orchestrator decision 2026-11-30, "every row is one call, end to
+                    # end"): the predictions' conversion to the host vector (post) is inside the scored clock
                     t0 = time.perf_counter()
                     raw = call(x)
-                    ms = (time.perf_counter() - t0) * 1000.0
                     vec = post(raw)
+                    ms = (time.perf_counter() - t0) * 1000.0
                     # SMALL ROWS: the rest of the scored run's calls; the hash, the accuracy and the receipt
                     # are the first call's output (same bits every call)
                     calls = [ms]
@@ -1038,11 +1094,11 @@ def build_parser():
         description="mojolearn's explicitly selected mode against native "
                     "opponents, one lane per process",
     )
-    # Source-only T01–T45/C45–C51 route. Its preparation/fit/consumption
-    # boundary is deliberately separate from the historical fit-only board.
-    # NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
-    import trees_identical_workload
-    trees_identical_workload.add_arguments(p)
+    # (The source-only T01-T45 / C45-C51 route, --trees-experiment and its five companions, ran through
+    # tools/trees_identical_workload.py over the old package's frozen bindings; that module was deleted with them by
+    # old-python-tools C7 (e776cf8d3e, recoverable at e776cf8d3e^), which left this parser importing it, so the whole
+    # driver failed at argument parsing. The hooks went with the module: lane leftovers-tools, 2026-12-09. The cards
+    # under experiments/trees_identical_20261006/ keep the argv they ran with.)
     p.add_argument("--lane", required=True, choices=spec.LANE_NAMES)
     p.add_argument("--dataset", default=None,
                    help="taxi, taxireg, istella, istellareg, higgs (retired), year, covtype, covtype2, synth, "
@@ -1115,7 +1171,7 @@ def build_parser():
     p.add_argument("--ours-cpu", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--host-digest", action="store_true",
                    help="same-bits check only: run `ours` alone on the host column "
-                        "(MOJOLEARN_VENDOR=cpu set before start) and print FSPEED-DIGEST "
+                        "(MOJOLEARN_LIB_NAME=mojolearn_core set before start) and print FSPEED-DIGEST "
                         "hash lines with no time. Our CPU is never raced or timed")
     p.add_argument("--mem", action="store_true",
                    help="print FSPEED-MEM: each arm's peak host memory per round (and the "
@@ -1160,7 +1216,28 @@ def save_scored_forests(directory, retained, live_names):
     """Export final scored models and the exact prediction bytes already scored."""
     from pathlib import Path
     import hashlib
-    from identical_forest_state_fixture import arrays_hash
+    import json as _json
+
+    def arrays_hash(arrays):
+        # The keyed sha256 of tools/identical_forest_state_fixture.py (deleted 2026-12-08 with the old package's
+        # forest state fixtures), kept here so this export needs no deleted helper.
+        digest = hashlib.sha256()
+        for key in sorted(arrays):
+            a = np.ascontiguousarray(arrays[key])
+            if a.dtype.hasobject:
+                raise ValueError("object state: " + key)
+            for part in (_json.dumps([key, a.dtype.str, list(a.shape)]).encode(), a.tobytes()):
+                digest.update(len(part).to_bytes(8, "little"))
+                digest.update(part)
+        return digest.hexdigest()
+    # GAP (lane old-python-tools, 2026-12-08): this export reads the old package's forest export (an .npz with
+    # offsets/colid/quesval/left_child/leaves/meta) and its private native config `_cfg`. The adapter's `save`
+    # writes the core's model file and has no `_cfg`; refuse by name before writing anything.
+    for name in live_names:
+        if name.startswith("ours") and name in retained and not hasattr(retained[name][0], "_cfg"):
+            raise RuntimeError("--save-scored-models: the forest state export (npz members, _cfg) is the old "
+                               "package's; mojolearn_capi saves the core's model file (fitted_digest() is its "
+                               "state digest); not offered yet")
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=False)
     receipts = {}
@@ -1214,10 +1291,6 @@ def main(argv=None):
     started = time.time()
     args = build_parser().parse_args(argv)
     lane = args.lane
-    tree_request = None
-    if args.trees_experiment:
-        import trees_identical_workload
-        tree_request = trees_identical_workload.prepare_request(args, spec)
     if args.opponents_only and (not args.arms or args.ours_only or args.ours_ab or args.host_digest):
         raise SystemExit("--opponents-only requires --arms and forbids ours options")
     # Default: our arm(s) only. Opponents race only on an explicit ask:
@@ -1234,6 +1307,8 @@ def main(argv=None):
             raise SystemExit("forest_speed_arm: --host-digest runs `ours` alone (--ours-only; "
                              "no --ours-ab, --infer, --mem or --arms)")
         host_digest_mode(lane)
+    # A/B LOOP MODE: the race's plan, read once (None: off).
+    plan = None if args.opponents_only else loop_plan(lane)
     size = spec.size_tag()
     dataset = args.dataset or spec.LANE_DEFAULT_DATASET[lane]
     devices, devices_auto = spec.resolve_devices(args.devices, lane)
@@ -1288,13 +1363,6 @@ def main(argv=None):
             spec.emit_note(lane, ["*"], "mismatch", float(i + 1), why)
         spec.emit_note(lane, ["*"], "objectives", float(len(task["objectives"])),
                        "; ".join("%s %s" % kv for kv in sorted(task["objectives"].items())))
-    if tree_request is not None:
-        # File decoding/task construction above is a CPU-only input step.
-        # Public buffer preparation, fit, sync and output consumption are
-        # inside the new route's whole-operation timer, including warmup.
-        spec.prepare_anomaly_labels(lane, data)
-        return trees_identical_workload.run(tree_request, args, data, cfg,
-                                            sys.modules[__name__])
     spec.prepare_cuml_labels(data)
     spec.prepare_anomaly_labels(lane, data)
     if not args.opponents_only:
@@ -1345,15 +1413,16 @@ def main(argv=None):
             spec.emit_refused(lane, name, "asked for by --own-arms and not an own arm of this lane; "
                                           "own arms: %s" % ",".join(["ours"] + board_pairing.extra_own_arms(lane)))
     arms = [] if args.opponents_only or (own_wanted is not None and "ours" not in own_wanted) \
-        else build_ours(lane, cfg, data, extra=own_settings or None)
+        else build_ours(lane, cfg, data, extra=loop_extra(plan, own_settings or None))
     if not args.opponents_only:
         for own in board_pairing.extra_own_arms(lane):
             if own_wanted is not None and own not in own_wanted:
                 continue
+            settings = loop_extra(plan, dict(pairing[own]["settings"]))
             if pairing[own].get("prebinned"):
-                built = build_prebinned_ours(lane, cfg, data, own, dict(pairing[own]["settings"]))
+                built = build_prebinned_ours(lane, cfg, data, own, settings)
             else:
-                built = build_ours(lane, cfg, data, name=own, extra=dict(pairing[own]["settings"]))
+                built = build_ours(lane, cfg, data, name=own, extra=settings)
             for arm in built:
                 arm.agreement_group = "mojolearn:" + own   # another configuration on purpose
             arms.extend(built)
@@ -1370,7 +1439,7 @@ def main(argv=None):
         print("FSPEED-AB lane=%s arm=ours-ab %s=%r (arm ours keeps the "
               "estimator default)" % (lane, key.strip(), value), flush=True)
         arms.extend(build_ours(lane, cfg, data, name="ours-ab",
-                               extra=dict(own_settings, **{key.strip(): value})))
+                               extra=loop_extra(plan, dict(own_settings, **{key.strip(): value}))))
     if not args.ours_only:
         if not args.opponents_first:
             opponents = spec.build_opponents(lane, cfg, data, devices, wanted)
@@ -1490,9 +1559,25 @@ def main(argv=None):
     # boundary. Existing construction/preflight still has its prepared views;
     # normal board runs keep their historical clocks and preparation policy.
     operation_prepare = (lambda arm, d: prepare_our_inputs(d)) if aft_capture else None
-    live = spec.run(lane, arms, data, spec.rounds(), size, cfg=cfg, fit_context=fit_context,
+    loop_reads, run_cfg = None, cfg
+    if plan is not None:
+        # A/B LOOP MODE: each own fit's loop read after its clock; the FIT-EQUIVALENCE expectation is the cap the
+        # own arms were built with (an opponent in a capped race is noted against it, never refused for more trees)
+        loop_reads = LoopReads(plan, [a.name for a in arms if getattr(a, "library", None) == "mojolearn"],
+                               inner=fit_context)
+        fit_context = loop_reads
+        if plan.get("mode") == "capped" and plan.get("param") in cfg:
+            run_cfg = dict(cfg, **{plan["param"]: plan["k"]})
+    live = spec.run(lane, arms, data, spec.rounds(), size, cfg=run_cfg, fit_context=fit_context,
                     operation_prepare=operation_prepare, operation_capture=aft_capture,
                     skip_warmup=aft_capture and os.environ.get("MOJOLEARN_AFT_EXTERNAL_WARMUP") == "1")
+    if loop_reads is not None:
+        # A/B LOOP MODE: one line per own arm after the rounds (tools/bench_board.py parse_tree_log)
+        for arm in arms:
+            record = loop_reads.cell(arm.name)
+            if record is not None:
+                print("LOOP_MODE arm=%s %s" % (arm.name, json.dumps(record, sort_keys=True, default=str)),
+                      flush=True)
     from bench_board_state import scored_receipt
     aft_states = {}
     for arm in live:

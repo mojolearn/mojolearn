@@ -103,7 +103,6 @@ from checks.numerics import (
     identical_exp64,
 )
 from core.device_zero import enqueue_fill
-from core.apple_fast_tree_experiments import AFT_P05
 from gbdt.data.quantization import NAN_TREATMENT_AS_IS, nan_substitution
 from gbdt.gpu_data.compressed_index_builder import (
     CompressedIndexLayout,
@@ -112,18 +111,17 @@ from gbdt.gpu_data.compressed_index_builder import (
 from gbdt.gpu_data.kernel.binarize import (
     BINARIZE_BLOCK_SIZE,
     BINARIZE_DOCS_PER_THREAD,
-    PACK_BLOCK,
-    PACK_BORDER_CAP,
-    PACK_DOCS,
-    PACK_MAX_ENTRIES,
     binarize_float_feature_kernel,
-    pack_cindex_words_kernel,
 )
 from gbdt.methods.doc_parallel_boosting import model_approx_dim, predict
 from gbdt.models.add_non_symmetric_tree_doc_parallel import (
     IDN_NS_RESIDENT_PACK,
     NsResidentPack,
     ns_resident_apply,
+)
+from gbdt.models.kernel.combination_code import (
+    ResidentCombinationPlan,
+    enqueue_combination_columns_resident,
 )
 from gbdt.models.kernel.resident_ctr import (
     ResidentCtrPlan,
@@ -133,12 +131,11 @@ from gbdt.models.kernel.resident_ctr import (
 from gbdt.models.tensor_ctr_apply import TTensorCtrApplyTable
 from gbdt.apple_fast_classical import AFCL_PREDICT_BLOCK
 from gbdt.models.kernel.add_bin_values import (
-    PRED_ALL_CHUNK_LEVELS,
-    compute_bins_and_add_all_kernel,
     compute_bins_and_add_four_kernel,
     compute_bins_and_add_kernel,
 )
-from gbdt.gpu_data.sym_feat_switches import GBDT_PREDICT_PACKED
+# lane fast-2-trees (2026-12-02): `fast` NVIDIA/AMD takes the four-tree resident apply (fast-only gate; False in identical)
+from gbdt.fast_pass_switches import FAST_PREDICT_FOUR
 from gbdt.models.model_text import load_model_text
 from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_BIN
 from gbdt.train import TrainedModel, model_input_features
@@ -151,6 +148,7 @@ from gbdt.models.kernel.resident_link import (
     resident_stage_kernel,
 )
 from core.shared_slot import SharedSlot
+from core.fold_x_device import fold_x_fill
 
 
 #: `gbdt_resident_predict`'s modes. The first three are
@@ -177,10 +175,6 @@ comptime BORDER_SLAB = 256
 
 comptime RESIDENT_SABOTAGE = is_defined["MOJOLEARN_GBDT_RESIDENT_SABOTAGE"]()
 
-#: a staging or pair task takes at least this many rows, so a small
-#: fixture does not fan out
-comptime STAGE_MIN_ROWS_PER_TASK = 4096
-
 #: The identity gate's control for `gbdt_sigmoid_pair`, honored on the
 #: resident pair path too so that column keeps its reach over the GPU
 #: proba cells (`bindings/_mojolearn_gbdt.mojo::GBDT_PAIR_SABOTAGE`).
@@ -189,124 +183,8 @@ comptime PAIR_SABOTAGE = is_defined["MOJOLEARN_FOREST_HOST_SABOTAGE"]()
 
 # TOMBSTONE: MOJOLEARN_GBDT_PREDICT_PACKED (DELETE-EXPERIMENT, EXP:171 NEUTRAL, held only for a never-run Apple FAST card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at c55bcd3b80.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_PREDICT_PACKED.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-@fieldwise_init
-struct _PackedPredict(Movable):
-    """lane/apple-fast-sym-feat (`GBDT_PREDICT_PACKED`): one call's packed
-    tables, ONE uint32 host buffer and its device copy, kept alive by the
-    caller until its final drain (no drain of their own).
-
-    Layout: `[pack section][tree section]`. The pack section (absent when
-    `packed` is False) is `pack_cindex_words_kernel`'s word starts (`nw +
-    1`), then per entry the column, shift, mask, slab offset and the NaN
-    substitute's bits (`resident_stage_kernel` has already substituted, so
-    every substitute is a NaN: leave the value alone). The tree section is
-    `compute_bins_and_add_all_kernel`'s depth (`T`), first level (`T + 1`,
-    the last the total), first leaf value (`T`) and the chunk starts
-    (`n_chunks + 1`)."""
-    var h: HostBuffer[DType.uint32]
-    var d: DeviceBuffer[DType.uint32]
-    var packed: Bool
-    var n_entries: Int
-    var n_words: Int
-    var tree_at: Int
-    var n_chunks: Int
-
-
-def _build_packed_predict(
-    ctx: DeviceContext,
-    tm: TrainedModel,
-    layout: CompressedIndexLayout,
-    approx_dim: Int,
-) raises -> _PackedPredict:
-    """Host side of `GBDT_PREDICT_PACKED`: walk the model's columns (not
-    its rows) and trees once, write both tables into one pinned buffer and
-    enqueue ONE upload. The word table's shared-page gate is the training
-    builder's (`PACK_MAX_ENTRIES` features, `PACK_BORDER_CAP` borders a
-    word); a model over it keeps the per-feature binarize launches. Trees
-    are cut into chunks of at most `PRED_ALL_CHUNK_LEVELS` levels, the
-    all-trees kernel's shared page."""
-    var n_columns = len(tm.borders)
-    var nw = layout.columns
-    var per_word = List[List[Int]]()
-    # driver-loop: over the packed words
-    for _ in range(nw):
-        per_word.append(List[Int]())
-    # driver-loop: over the feature columns
-    for f in range(n_columns):
-        if len(tm.borders[f]) == 0:
-            continue
-        per_word[Int(layout.features[f].offset)].append(f)
-    # a layout always holds a column (`build_layout`); a model without a
-    # bordered feature is caught by `ne == 0` below
-    var fits = True
-    var ne = 0
-    # driver-loop: over the packed words
-    for w in range(nw):
-        var total = 0
-        # driver-loop: over the features of one packed word
-        for k in range(len(per_word[w])):
-            total += len(tm.borders[per_word[w][k]])
-        if len(per_word[w]) > PACK_MAX_ENTRIES or total > PACK_BORDER_CAP:
-            fits = False
-        ne += len(per_word[w])
-    if ne == 0:
-        fits = False
-    var n_trees = tm.model.size()
-    var depths = List[Int]()
-    # driver-loop: over the trees
-    for t in range(n_trees):
-        depths.append(tm.model.weak_models[t].structure.get_depth())
-    var chunk_start = List[Int]()
-    chunk_start.append(0)
-    var run = 0
-    # driver-loop: over the trees
-    for t in range(n_trees):
-        var work = depths[t]
-        if run > 0 and run + work > PRED_ALL_CHUNK_LEVELS:
-            chunk_start.append(t)
-            run = 0
-        run += work
-    chunk_start.append(n_trees)
-    var n_chunks = len(chunk_start) - 1
-    var pack_len = (nw + 1 + 5 * ne) if fits else 0
-    var tree_len = 3 * n_trees + 1 + n_chunks + 1
-    var total_len = max(pack_len + tree_len, 1)
-    var h = ctx.enqueue_create_host_buffer[DType.uint32](total_len)
-    var hp = h.unsafe_ptr()
-    if fits:
-        var e = 0
-        # driver-loop: over the packed words
-        for w in range(nw):
-            hp.unsafe_store(w, UInt32(e))
-            # driver-loop: over the features of one packed word
-            for k in range(len(per_word[w])):
-                var f = per_word[w][k]
-                ref cf = layout.features[f]
-                var b = nw + 1
-                hp.unsafe_store(b + e, UInt32(f))
-                hp.unsafe_store(b + ne + e, cf.shift)
-                hp.unsafe_store(b + 2 * ne + e, cf.mask)
-                hp.unsafe_store(b + 3 * ne + e, UInt32(f * BORDER_SLAB))
-                hp.unsafe_store(b + 4 * ne + e, UInt32(0x7FC00000))
-                e += 1
-        hp.unsafe_store(nw, UInt32(e))
-    var at = pack_len
-    var lvl = 0
-    var leaf = 0
-    # driver-loop: over the trees
-    for t in range(n_trees):
-        hp.unsafe_store(at + t, UInt32(depths[t]))
-        hp.unsafe_store(at + n_trees + t, UInt32(lvl))
-        hp.unsafe_store(at + 2 * n_trees + 1 + t, UInt32(leaf))
-        lvl += depths[t]
-        leaf += (1 << depths[t]) * approx_dim
-    hp.unsafe_store(at + 2 * n_trees, UInt32(lvl))
-    for c in range(n_chunks + 1):
-        hp.unsafe_store(at + 3 * n_trees + 1 + c, UInt32(chunk_start[c]))
-    var d = ctx.enqueue_create_buffer[DType.uint32](total_len)
-    ctx.enqueue_copy(dst_buf=d, src_ptr=hp)
-    return _PackedPredict(h^, d^, fits, ne, nw, pack_len, n_chunks)
+# TOMBSTONE: MOJOLEARN_GBDT_PREDICT_PACKED (EXP:171 NEUTRAL; _PackedPredict, _build_packed_predict and ResidentGbdtModel._apply_all went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_PREDICT_PACKED.purge-trees.patch
 
 
 struct ResidentGbdtModel(Movable):
@@ -356,6 +234,10 @@ struct ResidentGbdtModel(Movable):
     #: (`gbdt/models/kernel/resident_ctr.mojo`), built on the first predict
     #: of a model that needs it
     var ctr: Optional[ResidentCtrPlan]
+    #: the tree-CTR (feature combination) columns' device plan
+    #: (`gbdt/models/kernel/combination_code.mojo`), built with `ctr` on the
+    #: first predict of a model that carries combination maps
+    var comb: Optional[ResidentCombinationPlan]
     #: lane fix-gbdt-prebinned-infer (`IDN_NS_RESIDENT_PACK`): a
     #: Depthwise / Lossguide ensemble packed once, at the first predict
     var ns_pack: Optional[NsResidentPack]
@@ -384,8 +266,18 @@ struct ResidentGbdtModel(Movable):
                 " save_model(format='json')). Refused rather than scored"
                 " against a grid the rows were never mapped onto"
             )
+        if not tm.combination_ctrs.is_empty() and (
+            len(tm.tensor_ctr_registry.features) != 0
+        ):
+            raise Error(
+                "a model carries either a tensor CTR registry or combination"
+                " maps, never both"
+            )
         var approx_dim = model_approx_dim(tm.model)
         var n_input_features = model_input_features(tm)
+        # the section is checked once here, so a model whose combination
+        # maps this door cannot apply is refused at prepare
+        tm.combination_ctrs.check(n_input_features, len(tm.fold_counts))
         var n_columns = len(tm.fold_counts)
         if len(tm.borders) != n_columns:
             raise Error(
@@ -523,6 +415,7 @@ struct ResidentGbdtModel(Movable):
         self.needs_expansion = (
             len(tm.tensor_ctr_registry.features) != 0
             or len(tm.ctr_tables) != 0
+            or not tm.combination_ctrs.is_empty()
         )
         self.oblivious = oblivious
         self.total_levels = total_levels
@@ -553,12 +446,14 @@ struct ResidentGbdtModel(Movable):
         self.d_out_u64 = Optional[DeviceBuffer[DType.uint64]]()
         self.d_out_i64 = Optional[DeviceBuffer[DType.int64]]()
         self.ctr = Optional[ResidentCtrPlan]()
+        self.comb = Optional[ResidentCombinationPlan]()
         self.ns_pack = Optional[NsResidentPack]()
         self.ctx = ctx^
 
     def __deinit__(deinit self):
         # every buffer before the context it was created on (DEVIATION 1946)
         _ = self.ns_pack^
+        _ = self.comb^
         _ = self.ctr^
         _ = self.d_out_i64^
         _ = self.d_out_u64^
@@ -710,7 +605,7 @@ struct ResidentGbdtModel(Movable):
         # Restore: git apply experiments/removed/MOJOLEARN_TREES_C50_GB_PACKED.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
         var lvl = 0
         var leaf = 0
-        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and not FAST_PREDICT_FOUR:  # fast NVIDIA/AMD: the four-tree loop below (fast_pass_switches.mojo)
             for t0 in range(self.tm.model.size()):
                 ref weak = self.tm.model.weak_models[t0]
                 var depth = weak.structure.get_depth()
@@ -769,55 +664,8 @@ struct ResidentGbdtModel(Movable):
             ) * self.approx_dim
             t += count
 
-    def _apply_all(
-        mut self,
-        n_rows: Int,
-        trees: MutPointer[UInt32, MutAnyOrigin],
-        n_chunks: Int,
-    ) raises:
-        """lane/apple-fast-sym-feat (`GBDT_PREDICT_PACKED`): `_apply`'s
-        oblivious path in ONE `compute_bins_and_add_all_kernel` launch.
-        Same cursor seed, same per-call level offsets (`d_off`), the trees
-        in order with the same float32 adds. `trees` is `_PackedPredict`'s
-        tree section: depth `[0, T)`, first level `[T, 2T]`, first leaf
-        value `[2T + 1, 3T + 1)`, chunk starts after."""
-        ref ctx = self.ctx
-        var n_trees = self.tm.model.size()
-        enqueue_fill(ctx, self.d_cursor.value(), Float32(self.tm.model.bias))
-        var ho = self.h_off.unsafe_ptr()
-        if self.total_levels == 0:
-            ho.unsafe_store(0, UInt32(0))
-        for lvl in range(self.total_levels):
-            ho.unsafe_store(lvl, self.off_base[lvl] * UInt32(n_rows))
-        ctx.enqueue_copy(dst_buf=self.d_off, src_ptr=ho)
-        # TOMBSTONE: MOJOLEARN_AFT_P05 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 25c2da055f.
-        # Restore: git apply experiments/removed/MOJOLEARN_AFT_P05.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-        # RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-        # P05: two rows per lane, same grid cap, no shape-specific route.
-        var rows_per_block = AFCL_PREDICT_BLOCK * (2 if AFT_P05 else 1)
-        var wide = (n_rows + rows_per_block - 1) // rows_per_block
-        if wide > 1024:
-            wide = 1024
-        ctx.enqueue_function[compute_bins_and_add_all_kernel](
-            self.d_cindex.value().unsafe_ptr(),
-            self.d_off.unsafe_ptr(),
-            self.d_shift.unsafe_ptr(),
-            self.d_mask.unsafe_ptr(),
-            self.d_bin.unsafe_ptr(),
-            self.d_eq.unsafe_ptr(),
-            trees,
-            trees + n_trees,
-            trees + 2 * n_trees + 1,
-            trees + 3 * n_trees + 1,
-            Int32(n_chunks),
-            self.d_vals.unsafe_ptr(),
-            Int32(n_rows),
-            self.d_cursor.value().unsafe_ptr(),
-            Int32(self.approx_dim),
-            Int32(n_rows),
-            grid_dim=(wide, self.approx_dim, 1),
-            block_dim=(AFCL_PREDICT_BLOCK, 1, 1),
-        )
+    # TOMBSTONE: MOJOLEARN_AFT_P05 (never-run Apple FAST programme card; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P05.purge-trees.patch
 
     def _predict_device(
         mut self,
@@ -873,10 +721,20 @@ struct ResidentGbdtModel(Movable):
                 # columns into `d_raw` (column-major), stream-ordered before
                 # this staging
                 if not input_on_device:
-                    ctx.enqueue_copy(
-                        dst_buf=self.d_raw.value(),
-                        src_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](src),
-                    )
+                    # THE FOLD X WORD (core/fold_x_device.mojo; lane
+                    # vdf-scope-trees2b): a negative address names a fold
+                    # slot of the x_prep store that a model-selection member
+                    # took on the device (row-major rows, as `row_major`
+                    # says); one device copy into `d_raw`, the same words the
+                    # host upload of the gathered rows writes. A host address
+                    # is the old upload, unchanged.
+                    if Int(src) < 0:
+                        fold_x_fill(ctx, self.d_raw.value(), Int(src), n_rows * n_cols)
+                    else:
+                        ctx.enqueue_copy(
+                            dst_buf=self.d_raw.value(),
+                            src_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](src),
+                        )
                 var total = n_rows * n_cols
                 var blocks = min((total + STAGE_BLOCK - 1) // STAGE_BLOCK, 65535)
                 ctx.enqueue_function[resident_stage_kernel](
@@ -889,64 +747,19 @@ struct ResidentGbdtModel(Movable):
                     grid_dim=blocks, block_dim=STAGE_BLOCK,
                 )
             comptime BIN_GRID = BINARIZE_BLOCK_SIZE * BINARIZE_DOCS_PER_THREAD
-            comptime if GBDT_PREDICT_PACKED:
-                # lane/apple-fast-sym-feat: ONE pack launch quantizes every
-                # word and ONE launch applies every tree; the tables ride
-                # one upload and are held to a single drain after the
-                # launches that read them
-                var pp = _build_packed_predict(
-                    ctx, self.tm, self.layout, self.approx_dim
+            for f in range(n_cols):
+                if len(self.tm.borders[f]) == 0:
+                    continue
+                ref cf = self.layout.features[f]
+                ctx.enqueue_function[binarize_float_feature_kernel](
+                    Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
+                    self.d_x.value().unsafe_ptr() + f * n_rows, Int32(n_rows),
+                    self.d_borders.unsafe_ptr() + f * BORDER_SLAB,
+                    self.d_cindex.value().unsafe_ptr(),
+                    grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
+                    block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
                 )
-                var pd = pp.d.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                if pp.packed:
-                    var ne = pp.n_entries
-                    var nw = pp.n_words
-                    var b = nw + 1
-                    comptime PACK_ROWS = PACK_BLOCK * PACK_DOCS
-                    ctx.enqueue_function[pack_cindex_words_kernel](
-                        self.d_x.value().unsafe_ptr(), Int32(n_rows),
-                        pd, pd + b, pd + b + ne, pd + b + 2 * ne,
-                        pd + b + 3 * ne,
-                        (pd + b + 4 * ne).bitcast[Float32](),
-                        self.d_borders.unsafe_ptr(),
-                        self.d_cindex.value().unsafe_ptr(),
-                        grid_dim=((n_rows + PACK_ROWS - 1) // PACK_ROWS, nw, 1),
-                        block_dim=(PACK_BLOCK, 1, 1),
-                    )
-                else:
-                    for f in range(n_cols):
-                        if len(self.tm.borders[f]) == 0:
-                            continue
-                        ref cf = self.layout.features[f]
-                        ctx.enqueue_function[binarize_float_feature_kernel](
-                            Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
-                            self.d_x.value().unsafe_ptr() + f * n_rows,
-                            Int32(n_rows),
-                            self.d_borders.unsafe_ptr() + f * BORDER_SLAB,
-                            self.d_cindex.value().unsafe_ptr(),
-                            grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
-                            block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
-                        )
-                if self.oblivious and self.tm.model.size() > 0:
-                    self._apply_all(n_rows, pd + pp.tree_at, pp.n_chunks)
-                else:
-                    self._apply(n_rows)
-                ctx.synchronize()
-                _ = pp^
-            else:
-                for f in range(n_cols):
-                    if len(self.tm.borders[f]) == 0:
-                        continue
-                    ref cf = self.layout.features[f]
-                    ctx.enqueue_function[binarize_float_feature_kernel](
-                        Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
-                        self.d_x.value().unsafe_ptr() + f * n_rows, Int32(n_rows),
-                        self.d_borders.unsafe_ptr() + f * BORDER_SLAB,
-                        self.d_cindex.value().unsafe_ptr(),
-                        grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
-                        block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
-                    )
-                self._apply(n_rows)
+            self._apply(n_rows)
             var link_blocks = min((n_rows + LINK_BLOCK - 1) // LINK_BLOCK, 65535)
             ctx.enqueue_function[resident_link_kernel](
                 self.d_cursor.value().unsafe_ptr(),
@@ -1027,6 +840,10 @@ struct ResidentGbdtModel(Movable):
             return self._predict_device(
                 x, n_rows, row_major, out_f32, out_f64, out_i64, mode
             )
+        if Int(x) < 0:
+            # the CTR expansion reads host rows; a member hands a fold slot
+            # (core/fold_x_device.mojo) only to a model without CTRs
+            raise Error("gbdt_resident_predict: a model with CTR columns reads host rows, not a fold slot")
         # their CalcCtrs ahead of the quantizer, ON THE DEVICE (lane
         # gbdt-host-loops-12, `gbdt/models/kernel/resident_ctr.mojo`): the raw
         # input goes up as handed over (row- or column-major: no host
@@ -1044,16 +861,46 @@ struct ResidentGbdtModel(Movable):
                 if reg.features[i].model_column != reg.first_model_column + i:
                     raise Error("tensor CTR registry model columns are not contiguous")
                 tensor_tables.append(reg.features[i].table.apply_table())
-            self.ctr = ResidentCtrPlan(
-                self.ctx, self.tm.ctr_tables, tensor_tables, self.n_columns,
-                self.tm.one_hot, self.n_input_features,
-            )
+            # the simple plan covers the BASE columns (raw and simple CTR);
+            # the tree-CTR columns are the model's last and have their own
+            # plan. A model without them takes the base plan over every
+            # column, as before.
+            var n_comb = len(self.tm.combination_ctrs.tables)
+            if n_comb == 0:
+                self.ctr = ResidentCtrPlan(
+                    self.ctx, self.tm.ctr_tables, tensor_tables, self.n_columns,
+                    self.tm.one_hot, self.n_input_features,
+                )
+            else:
+                var n_base = self.n_columns - n_comb
+                var base_one_hot = List[Bool]()
+                # driver-loop: over the base model columns (their one-hot flags)
+                for c in range(min(n_base, len(self.tm.one_hot))):  # small-loop(n_base: model columns): packs the one-hot flags once per model
+                    base_one_hot.append(self.tm.one_hot[c])
+                self.ctr = ResidentCtrPlan(
+                    self.ctx, self.tm.ctr_tables, tensor_tables, n_base,
+                    base_one_hot, self.n_input_features,
+                )
+                self.comb = ResidentCombinationPlan(
+                    self.ctx, self.tm.combination_ctrs, self.n_columns,
+                    self.n_input_features,
+                )
         self._prepare_workspace(n_rows)
         try:
-            enqueue_resident_ctr_expand(
-                self.ctx, self.ctr.value(), x, n_rows, row_major,
-                self.d_borders, self.d_raw.value(),
-            )
+            if self.comb:
+                enqueue_resident_ctr_expand(
+                    self.ctx, self.ctr.value(), x, n_rows, row_major,
+                    self.d_borders, self.d_raw.value(), read_bad=False,
+                )
+                enqueue_combination_columns_resident(
+                    self.ctx, self.comb.value(), self.ctr.value(), n_rows,
+                    row_major, self.d_raw.value(),
+                )
+            else:
+                enqueue_resident_ctr_expand(
+                    self.ctx, self.ctr.value(), x, n_rows, row_major,
+                    self.d_borders, self.d_raw.value(),
+                )
             self.ctx.synchronize()
         except e:
             self.ctx.synchronize()

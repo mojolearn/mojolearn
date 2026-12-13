@@ -14,7 +14,7 @@ def _penalties(order: List[Int], big_n: Int, n_obs: Int) raises -> Tuple[Float64
     var n_par = Float64(big_n)
     var log_t = Float64(0.0)
     if t > 0:
-        # the pinned log: portable_log_c is packaging/portable_math.c `mojolearn_log`
+        # the pinned log: portable_log_c is bindings/portable_math.c `mojolearn_log`
         # operation for operation (what `_portable_math.log` returns)
         log_t = portable_log_c(Float64(t))
     return (2.0 * n_par, log_t * n_par)

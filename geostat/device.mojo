@@ -1,0 +1,698 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The geostat family on the device (lane nf-kriging, 2026-12-01): the requests of geostat/run.mojo, every item of
+geostat/items.mojo one per device thread, the Cholesky factor and the triangular solves of the Gaussian-process
+family (cholesky/checks/potrf.mojo `potrf_lower`, cholesky/checks/trsm.mojo `trsm_lower`), whose host spellings
+(cholesky/host/chol_oracle.mojo) the host column calls, so both columns write the same words.
+
+ONE UPLOAD PER INPUT, ONE DOWNLOAD PER RESULT. What runs on the host per call: the driver loop over target chunks
+(each chunk's right-hand sides n x chunk stay under GEO_DEV_CELLS words). No host step between device steps (lane
+cov-nf-d, 2026-12-01): the drift system (`k_drift`, one thread: an m x m Cholesky, m the drift terms), the
+bounding box of `standard_bins`, the model evaluation, the variogram fit (`k_fit`, one thread: a sequential
+Levenberg-Marquardt) and a kriging object's bins, experimental variogram and fit (`expfit_device`, no download
+between) are kernels. No host loop over data points, pairs or targets.
+
+Module state: this binding's DeviceContext slot (`_GEO_CTX`, one per tier), nothing else.
+"""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.device_plan import DevicePlan
+from core.neural_context import process_ctx
+from core.identity_trace import IdentityTrace
+from cholesky.checks.potrf import (
+    CHOL_ELEM_TPB, CHOL_NB_PINNED, CHOL_PANEL_TPB, add_jitter, chol_default_nb_hint, chol_nb_for,
+    chol_workspace_floats, potrf_lower,
+)
+from cholesky.checks.trsm import trsm_lower
+from geostat.items import (
+    FP, IP, LP, VG_STATS, range_row_item, range_span_item, GEO_RANGE_BLOCK, vario_row_item, vario_fin_item, cov_cell_item,
+    cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
+    bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
+    centre_finish_item, aniso_item, drift_row_item, offset_item,
+)
+from geostat.fit import fit_item, fit_words
+from geostat.run import (
+    WordReader, RangeRequest, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest, EvalRequest,
+    FitRequest, ExpFitRequest, RUN_RANGE, RUN_VARIO, RUN_FACTOR, RUN_PREDICT, RUN_LOCAL, RUN_BINS, RUN_EVAL, RUN_FIT,
+    RUN_EXPFIT, RUN_PREP, PrepRequest, prep_angle, fp, lp,
+)
+
+#: threads per block of every launch
+comptime GEO_TPB = 128
+
+#: the largest right-hand-side block (n x chunk words) or local workspace (chunk x words) of one chunk: 2^25 words
+comptime GEO_DEV_CELLS = 33554432
+
+comptime _GEO_CTX = (
+    "MojolearnGeostatContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnGeostatContextFastV1"
+)
+
+
+def geo_ctx() raises -> DeviceContext:
+    """The binding's process-lifetime context, on device 0 (the family's root, as x_neighbors' `xn_ctx`)."""
+    var plan = DevicePlan("", 1, 0, List[Int](), False)
+    return process_ctx[_GEO_CTX](plan)
+
+
+@always_inline
+def _tid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+def _grid(count: Int) -> Int:
+    return (count + GEO_TPB - 1) // GEO_TPB if count > 0 else 1
+
+
+def _up(ctx: DeviceContext, addr: Int, offset: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """A buffer of max(count, 1) words holding the `count` host words at addr + 4 offset."""
+    var buf = ctx.enqueue_create_buffer[DType.float32](count if count > 0 else 1)
+    if count > 0:
+        ctx.enqueue_copy(dst_buf=buf, src_ptr=FP(unsafe_from_address=addr + offset * 4))
+    return buf^
+
+
+def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], addr: Int, offset: Int, count: Int) raises:
+    """The whole of `buf` (exactly `count` words) to the host words at addr + 4 offset."""
+    if count > 0:
+        ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=addr + offset * 4), src_buf=buf)
+
+
+def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], addr: Int, offset: Int, count: Int) raises:
+    if count > 0:
+        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=addr + offset * 4), src_buf=buf)
+
+
+def _down_l(ctx: DeviceContext, buf: DeviceBuffer[DType.int64], addr: Int, count: Int) raises:
+    """The whole of `buf` (exactly `count` int64 words) to the host words at addr."""
+    if count > 0:
+        ctx.enqueue_copy(dst_ptr=LP(unsafe_from_address=addr), src_buf=buf)
+
+
+# ================================================================ kernels (one item per thread)
+
+
+def k_range_row(pos: FP, n_: Int64, d_: Int64, lo: FP, hi: FP):
+    var t = _tid()
+    if t < Int(n_):
+        range_row_item(t, pos, Int(n_), Int(d_), lo, hi)
+
+
+def k_range_part(lo: FP, hi: FP, n_: Int64, blocks_: Int64, plo: FP, phi: FP):
+    var b = _tid()
+    if b < Int(blocks_):
+        range_span_item(lo, hi, b * GEO_RANGE_BLOCK, min((b + 1) * GEO_RANGE_BLOCK, Int(n_)), plo + b, phi + b)
+
+
+def k_range_fin(plo: FP, phi: FP, blocks_: Int64, out2: FP):
+    if _tid() == 0:
+        range_span_item(plo, phi, 0, Int(blocks_), out2, out2 + 1)
+
+
+def k_vario_row(pos: FP, z: FP, n_: Int64, d_: Int64, edges: FP, nb_: Int64, dirs: FP, groups_: Int64,
+                iso_: Int64, cos_tol: Float32, bw2: Float32, use_bw_: Int64, cressie_: Int64, rows: FP, leaf: FP,
+                counts: IP):
+    var t = _tid()
+    if t < Int(n_):
+        vario_row_item(t, pos, z, Int(n_), Int(d_), edges, Int(nb_), dirs, Int(groups_), Int(iso_), cos_tol, bw2,
+                       Int(use_bw_), Int(cressie_), rows, leaf, counts)
+
+
+def k_vario_fin(n_: Int64, nb_: Int64, groups_: Int64, cressie_: Int64, rows: FP, counts: IP, gamma: FP,
+                mean_h: FP, n_pairs: LP):
+    var t = _tid()
+    if t < Int(groups_) * Int(nb_):
+        vario_fin_item(t, Int(n_), Int(nb_), Int(groups_), Int(cressie_), rows, counts, gamma, mean_h, n_pairs)
+
+
+def k_cov(pos: FP, n_: Int64, d_: Int64, kind_: Int64, nu_: Int64, psill: Float32, rng: Float32, nugget: Float32,
+          dst: FP):
+    var t = _tid()
+    var n = Int(n_)
+    if t < n * n:
+        cov_cell_item(t, pos, n, Int(d_), Int(kind_), Int(nu_), psill, rng, nugget, dst)
+
+
+def k_cross(pos: FP, tg: FP, n_: Int64, nt_: Int64, d_: Int64, exact_: Int64, kind_: Int64, nu_: Int64,
+            psill: Float32, rng: Float32, nugget: Float32, dst: FP):
+    var t = _tid()
+    if t < Int(n_) * Int(nt_):
+        cross_cell_item(t, pos, tg, Int(n_), Int(nt_), Int(d_), Int(exact_), Int(kind_), Int(nu_), psill, rng,
+                        nugget, dst)
+
+
+def k_gram(b: FP, n_: Int64, w_: Int64, dst: FP):
+    var t = _tid()
+    var w = Int(w_)
+    if t < w * w:
+        gram_item(t, b, 0, w, Int(n_), w, dst, 0)
+
+
+def k_resid(b: FP, n_: Int64, m_: Int64, beta: FP):
+    var t = _tid()
+    if t < Int(n_):
+        resid_item(t, b, 0, Int(m_) + 1, Int(m_), beta, 0)
+
+
+def k_finish(v: FP, n_: Int64, tc_: Int64, gr: FP, m_: Int64, beta: FP, la: FP, f0: FP, sill: Float32,
+             offset: Float32, scratch: FP, mean: FP, var_: FP):
+    var t = _tid()
+    if t < Int(tc_):
+        finish_item(t, v, Int(n_), Int(tc_), gr, Int(m_), beta, la, f0, sill, offset, scratch, mean, var_)
+
+
+def k_local(tg: FP, f0: FP, pos: FP, zr: FP, fm: FP, n_: Int64, d_: Int64, m_: Int64, kind_: Int64, nu_: Int64,
+            psill: Float32, rng: Float32, nugget: Float32, exact_: Int64, offset: Float32, k_: Int64, tc_: Int64,
+            dist: FP, idx: IP, ws: FP, mean: FP, var_: FP, status: IP):
+    var t = _tid()
+    if t < Int(tc_):
+        local_item(t, tg, f0, pos, zr, fm, Int(n_), Int(d_), Int(m_), Int(kind_), Int(nu_), psill, rng, nugget,
+                   Int(exact_), offset, Int(k_), Int(tc_), dist, idx, ws, mean, var_, status)
+
+
+def k_drift(g: FP, m_: Int64, la: FP, beta: FP, info: LP):
+    # one thread: the m x m drift system (drift_finish), m the drift terms (lane cov-nf-d)
+    if _tid() == 0:
+        info.unsafe_store(0, Int64(drift_finish(g, 0, Int(m_), la, 0, beta, 0)))
+
+
+def k_bins_chunk(pos: FP, n_: Int64, d_: Int64, chunks_: Int64, lo: FP, hi: FP):
+    var t = _tid()
+    if t < Int(chunks_):
+        bins_chunk_item(t, pos, Int(n_), Int(d_), lo, hi)
+
+
+def k_bins_fin(lo: FP, hi: FP, chunks_: Int64, d_: Int64, nb_: Int64, max_dist: Float32, edges: FP):
+    if _tid() == 0:
+        bins_finish_item(lo, hi, Int(chunks_), Int(d_), Int(nb_), max_dist, edges)
+
+
+def k_eval(kind_: Int64, nu_: Int64, psill: Float32, rng: Float32, nugget: Float32, which_: Int64, count_: Int64,
+           h: FP, dst: FP):
+    var t = _tid()
+    if t < Int(count_):
+        eval_item(t, Int(kind_), Int(nu_), psill, rng, nugget, Int(which_), h, dst)
+
+
+def k_fit(kind_: Int64, nu_: Int64, nl_: Int64, lags: FP, sv: FP, w: FP, wmode_: Int64, loss_: Int64, ws: FP,
+          theta: FP, stat: LP):
+    # one thread: one fit (sequential Levenberg-Marquardt iterations)
+    if _tid() == 0:
+        fit_item(Int(kind_), Int(nu_), Int(nl_), lags, sv, w, Int(wmode_), Int(loss_), ws, theta, stat)
+
+
+def k_pk_edges(range2: FP, nlags_: Int64, edges: FP):
+    if _tid() == 0:
+        pykrige_edges_item(range2, Int(nlags_), edges)
+
+
+def k_compact(nlags_: Int64, counts: LP, mean_h: FP, gamma: FP, lags: FP, sv: FP, stat: LP):
+    if _tid() == 0:
+        compact_lags_item(Int(nlags_), counts, mean_h, gamma, lags, sv, stat)
+
+
+def k_expfit_fit(kind_: Int64, nu_: Int64, lags: FP, sv: FP, wmode_: Int64, loss_: Int64, ws: FP, theta: FP,
+                 stat: LP):
+    # one thread: the fit of the lags k_compact left (their number in stat[3], read here on the device)
+    if _tid() == 0:
+        fit_item(Int(kind_), Int(nu_), Int(stat.unsafe_load(3)), lags, sv, lags, Int(wmode_), Int(loss_), ws, theta,
+                 stat)
+
+
+# ================================================================ the requests on the device
+
+
+def range_device(q: RangeRequest) raises:
+    var ctx = geo_ctx()
+    var n = q.n
+    var dpos = _up(ctx, q.pos, 0, n * q.d)
+    var dlo = ctx.enqueue_create_buffer[DType.float32](n)
+    var dhi = ctx.enqueue_create_buffer[DType.float32](n)
+    var dout = ctx.enqueue_create_buffer[DType.float32](2)
+    ctx.enqueue_function[k_range_row](dpos.unsafe_ptr(), Int64(n), Int64(q.d), dlo.unsafe_ptr(), dhi.unsafe_ptr(),
+                                      grid_dim=_grid(n), block_dim=GEO_TPB)
+    var nb = max((n + GEO_RANGE_BLOCK - 1) // GEO_RANGE_BLOCK, 1)
+    var dplo = ctx.enqueue_create_buffer[DType.float32](nb)
+    var dphi = ctx.enqueue_create_buffer[DType.float32](nb)
+    ctx.enqueue_function[k_range_part](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(n), Int64(nb), dplo.unsafe_ptr(),
+                                       dphi.unsafe_ptr(), grid_dim=_grid(nb), block_dim=GEO_TPB)
+    ctx.enqueue_function[k_range_fin](dplo.unsafe_ptr(), dphi.unsafe_ptr(), Int64(nb), dout.unsafe_ptr(),
+                                      grid_dim=1, block_dim=1)
+    _down(ctx, dout, q.dst, 0, 2)
+    ctx.synchronize()
+    _ = dpos^
+    _ = dlo^
+    _ = dhi^
+    _ = dplo^
+    _ = dphi^
+    _ = dout^
+
+
+def vario_device(q: VarioRequest) raises:
+    var ctx = geo_ctx()
+    var n = q.n
+    var cells = q.groups * q.nb
+    var s_cells = cells * VG_STATS
+    var dpos = _up(ctx, q.pos, 0, n * q.d)
+    var dz = _up(ctx, q.z, 0, n)
+    var dedges = _up(ctx, q.edges, 0, q.nb + 1)
+    var ddirs = _up(ctx, q.dirs, 0, q.groups * q.d)
+    var drows = ctx.enqueue_create_buffer[DType.float32](n * s_cells)
+    var dleaf = ctx.enqueue_create_buffer[DType.float32](n * s_cells)
+    var dcounts = ctx.enqueue_create_buffer[DType.int32](n * cells)
+    var dgamma = ctx.enqueue_create_buffer[DType.float32](cells)
+    var dmean = ctx.enqueue_create_buffer[DType.float32](cells)
+    var dnp = ctx.enqueue_create_buffer[DType.int64](cells)
+    ctx.enqueue_function[k_vario_row](
+        dpos.unsafe_ptr(), dz.unsafe_ptr(), Int64(n), Int64(q.d), dedges.unsafe_ptr(), Int64(q.nb),
+        ddirs.unsafe_ptr(), Int64(q.groups), Int64(q.iso), q.cos_tol, q.bw2, Int64(q.use_bw), Int64(q.cressie),
+        drows.unsafe_ptr(), dleaf.unsafe_ptr(), dcounts.unsafe_ptr(),
+        grid_dim=_grid(n), block_dim=GEO_TPB,
+    )
+    ctx.enqueue_function[k_vario_fin](
+        Int64(n), Int64(q.nb), Int64(q.groups), Int64(q.cressie), drows.unsafe_ptr(), dcounts.unsafe_ptr(),
+        dgamma.unsafe_ptr(), dmean.unsafe_ptr(), dnp.unsafe_ptr(),
+        grid_dim=_grid(cells), block_dim=GEO_TPB,
+    )
+    _down(ctx, dgamma, q.gamma, 0, cells)
+    _down(ctx, dmean, q.mean_h, 0, cells)
+    ctx.enqueue_copy(dst_ptr=LP(unsafe_from_address=q.n_pairs), src_buf=dnp)
+    ctx.synchronize()
+    _ = dpos^
+    _ = dz^
+    _ = dedges^
+    _ = ddirs^
+    _ = drows^
+    _ = dleaf^
+    _ = dcounts^
+    _ = dgamma^
+    _ = dmean^
+    _ = dnp^
+
+
+def factor_device(q: FactorRequest) raises:
+    var ctx = geo_ctx()
+    var n = q.n
+    var m = q.m
+    var w = m + 1
+    var info_p = lp(q.info)
+    var dpos = _up(ctx, q.pos, 0, n * q.d)
+    var dk = ctx.enqueue_create_buffer[DType.float32](n * n)
+    ctx.enqueue_function[k_cov](
+        dpos.unsafe_ptr(), Int64(n), Int64(q.d), Int64(q.model.kind), Int64(q.model.nu), q.model.psill,
+        q.model.rng, q.model.nugget, dk.unsafe_ptr(), grid_dim=_grid(n * n), block_dim=GEO_TPB,
+    )
+    var nb_pin = chol_nb_for(n, CHOL_NB_PINNED)
+    var ws = ctx.enqueue_create_buffer[DType.float32](chol_workspace_floats(n, nb_pin))
+    ctx.synchronize()
+    var trace = IdentityTrace()
+    # the Gaussian-process family's device factor: the jitter step at +0 (its flush is part of the profile, the
+    # host spelling applies the same step), then the pinned panels; info is read back
+    add_jitter(ctx, dk, n, Float32(0.0), CHOL_ELEM_TPB)
+    var run = potrf_lower(ctx, dk, ws, n, trace, chol_default_nb_hint(), CHOL_PANEL_TPB, CHOL_ELEM_TPB)
+    _ = ws^
+    if run.info != 0:
+        info_p.unsafe_store(0, Int64(run.info))
+        _ = dk^
+        _ = dpos^
+        return
+    var db = _up(ctx, q.gr, 0, n * w)
+    trsm_lower(ctx, dk, db, n, w, trace)
+    var dg = ctx.enqueue_create_buffer[DType.float32](w * w)
+    ctx.enqueue_function[k_gram](db.unsafe_ptr(), Int64(n), Int64(w), dg.unsafe_ptr(),
+                                 grid_dim=_grid(w * w), block_dim=GEO_TPB)
+    # the drift system (m x m) on the device, one thread (lane cov-nf-d; was a host finish between the launches):
+    # beta stays on the device for the residual; a failed drift factor is reported and its outputs not used
+    var dla = ctx.enqueue_create_buffer[DType.float32](m * m if m > 0 else 1)
+    var dbeta = ctx.enqueue_create_buffer[DType.float32](m if m > 0 else 1)
+    var dinfo = ctx.enqueue_create_buffer[DType.int64](1)
+    ctx.enqueue_function[k_drift](dg.unsafe_ptr(), Int64(m), dla.unsafe_ptr(), dbeta.unsafe_ptr(), dinfo.unsafe_ptr(),
+                                  grid_dim=1, block_dim=1)
+    ctx.enqueue_function[k_resid](db.unsafe_ptr(), Int64(n), Int64(m), dbeta.unsafe_ptr(),
+                                  grid_dim=_grid(n), block_dim=GEO_TPB)
+    var dword = List[Int64](length=1, fill=Int64(0))
+    _down_l(ctx, dinfo, Int(dword.unsafe_ptr()), 1)
+    _down(ctx, db, q.gr, 0, n * w)
+    _down(ctx, dk, q.l, 0, n * n)
+    if m > 0:
+        _down(ctx, dla, q.la, 0, m * m)
+        _down(ctx, dbeta, q.beta, 0, m)
+    ctx.synchronize()
+    if dword[0] != Int64(0):
+        info_p.unsafe_store(0, -dword[0])
+    else:
+        info_p.unsafe_store(0, Int64(0))
+    _ = dpos^
+    _ = dk^
+    _ = db^
+    _ = dg^
+    _ = dla^
+    _ = dbeta^
+    _ = dinfo^
+    _ = len(dword)
+
+
+def predict_device(q: PredictRequest) raises:
+    var ctx = geo_ctx()
+    var n = q.n
+    var d = q.d
+    var m = q.m
+    var nt = q.nt
+    var dpos = _up(ctx, q.pos, 0, n * d)
+    var dl = _up(ctx, q.l, 0, n * n)
+    var dgr = _up(ctx, q.gr, 0, n * (m + 1))
+    var dbeta = _up(ctx, q.beta, 0, m)
+    var dla = _up(ctx, q.la, 0, m * m)
+    var chunk = GEO_DEV_CELLS // n
+    if chunk < 1:
+        chunk = 1
+    if chunk > nt:
+        chunk = nt
+    var sill = q.model.sill()
+    var t0 = 0
+    while t0 < nt:  # driver-loop: over target chunks
+        var tc = min(chunk, nt - t0)
+        var dtg = _up(ctx, q.tg, t0 * d, tc * d)
+        var df0 = _up(ctx, q.f0, t0 * m, tc * m)
+        var dx = ctx.enqueue_create_buffer[DType.float32](n * tc)
+        var dscr = ctx.enqueue_create_buffer[DType.float32](tc * m if m > 0 else 1)
+        var dmean = ctx.enqueue_create_buffer[DType.float32](tc)
+        var dvar = ctx.enqueue_create_buffer[DType.float32](tc)
+        ctx.enqueue_function[k_cross](
+            dpos.unsafe_ptr(), dtg.unsafe_ptr(), Int64(n), Int64(tc), Int64(d), Int64(q.exact), Int64(q.model.kind),
+            Int64(q.model.nu), q.model.psill, q.model.rng, q.model.nugget, dx.unsafe_ptr(),
+            grid_dim=_grid(n * tc), block_dim=GEO_TPB,
+        )
+        var trace = IdentityTrace()
+        trsm_lower(ctx, dl, dx, n, tc, trace)
+        ctx.enqueue_function[k_finish](
+            dx.unsafe_ptr(), Int64(n), Int64(tc), dgr.unsafe_ptr(), Int64(m), dbeta.unsafe_ptr(), dla.unsafe_ptr(),
+            df0.unsafe_ptr(), sill, q.offset, dscr.unsafe_ptr(), dmean.unsafe_ptr(), dvar.unsafe_ptr(),
+            grid_dim=_grid(tc), block_dim=GEO_TPB,
+        )
+        _down(ctx, dmean, q.mean, t0, tc)
+        _down(ctx, dvar, q.var_, t0, tc)
+        ctx.synchronize()
+        _ = dtg^
+        _ = df0^
+        _ = dx^
+        _ = dscr^
+        _ = dmean^
+        _ = dvar^
+        t0 += tc
+    _ = dpos^
+    _ = dl^
+    _ = dgr^
+    _ = dbeta^
+    _ = dla^
+
+
+def local_device(q: LocalRequest) raises:
+    var ctx = geo_ctx()
+    var n = q.n
+    var d = q.d
+    var m = q.m
+    var k = q.k
+    var nt = q.nt
+    var words = local_words(k, m)
+    var dpos = _up(ctx, q.pos, 0, n * d)
+    var dfm = _up(ctx, q.fm, 0, n * m)
+    var dzr = _up(ctx, q.zr, 0, n)
+    var chunk = GEO_DEV_CELLS // words
+    if chunk < 1:
+        chunk = 1
+    if chunk > nt:
+        chunk = nt
+    var t0 = 0
+    while t0 < nt:  # driver-loop: over target chunks
+        var tc = min(chunk, nt - t0)
+        var dtg = _up(ctx, q.tg, t0 * d, tc * d)
+        var df0 = _up(ctx, q.f0, t0 * m, tc * m)
+        var dws = ctx.enqueue_create_buffer[DType.float32](tc * words)
+        var ddist = ctx.enqueue_create_buffer[DType.float32](tc * k)
+        var didx = ctx.enqueue_create_buffer[DType.int32](tc * k)
+        var dmean = ctx.enqueue_create_buffer[DType.float32](tc)
+        var dvar = ctx.enqueue_create_buffer[DType.float32](tc)
+        var dst = ctx.enqueue_create_buffer[DType.int32](tc)
+        ctx.enqueue_function[k_local](
+            dtg.unsafe_ptr(), df0.unsafe_ptr(), dpos.unsafe_ptr(), dzr.unsafe_ptr(), dfm.unsafe_ptr(), Int64(n),
+            Int64(d), Int64(m), Int64(q.model.kind), Int64(q.model.nu), q.model.psill, q.model.rng, q.model.nugget,
+            Int64(q.exact), q.offset, Int64(k), Int64(tc), ddist.unsafe_ptr(), didx.unsafe_ptr(), dws.unsafe_ptr(),
+            dmean.unsafe_ptr(), dvar.unsafe_ptr(), dst.unsafe_ptr(),
+            grid_dim=_grid(tc), block_dim=GEO_TPB,
+        )
+        _down(ctx, dmean, q.mean, t0, tc)
+        _down(ctx, dvar, q.var_, t0, tc)
+        _down_i(ctx, dst, q.status, t0, tc)
+        ctx.synchronize()
+        _ = dtg^
+        _ = df0^
+        _ = dws^
+        _ = ddist^
+        _ = didx^
+        _ = dmean^
+        _ = dvar^
+        _ = dst^
+        t0 += tc
+    _ = dpos^
+    _ = dfm^
+    _ = dzr^
+
+
+def bins_device(q: BinsRequest) raises:
+    var ctx = geo_ctx()
+    var n = q.n
+    var d = q.d
+    var chunks = (n + GEO_BINS_CHUNK - 1) // GEO_BINS_CHUNK
+    var dpos = _up(ctx, q.pos, 0, n * d)
+    var dlo = ctx.enqueue_create_buffer[DType.float32](max(chunks * d, 1))
+    var dhi = ctx.enqueue_create_buffer[DType.float32](max(chunks * d, 1))
+    var dedges = ctx.enqueue_create_buffer[DType.float32](q.nb + 1)
+    if chunks > 0:
+        ctx.enqueue_function[k_bins_chunk](dpos.unsafe_ptr(), Int64(n), Int64(d), Int64(chunks), dlo.unsafe_ptr(),
+                                           dhi.unsafe_ptr(), grid_dim=_grid(chunks), block_dim=GEO_TPB)
+    ctx.enqueue_function[k_bins_fin](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(chunks), Int64(d), Int64(q.nb),
+                                     q.max_dist, dedges.unsafe_ptr(), grid_dim=1, block_dim=1)
+    _down(ctx, dedges, q.dst, 0, q.nb + 1)
+    ctx.synchronize()
+    _ = dpos^
+    _ = dlo^
+    _ = dhi^
+    _ = dedges^
+
+
+def eval_device(q: EvalRequest) raises:
+    var ctx = geo_ctx()
+    var dh = _up(ctx, q.h, 0, q.count)
+    var dd = ctx.enqueue_create_buffer[DType.float32](q.count if q.count > 0 else 1)
+    if q.count > 0:
+        ctx.enqueue_function[k_eval](
+            Int64(q.model.kind), Int64(q.model.nu), q.model.psill, q.model.rng, q.model.nugget, Int64(q.which),
+            Int64(q.count), dh.unsafe_ptr(), dd.unsafe_ptr(), grid_dim=_grid(q.count), block_dim=GEO_TPB,
+        )
+    _down(ctx, dd, q.dst, 0, q.count)
+    ctx.synchronize()
+    _ = dh^
+    _ = dd^
+
+
+def fit_device(q: FitRequest) raises:
+    var ctx = geo_ctx()
+    var nl = q.nl
+    var dlags = _up(ctx, q.lags, 0, nl)
+    var dsv = _up(ctx, q.sv, 0, nl)
+    var dw = _up(ctx, q.w, 0, nl)
+    var dws = ctx.enqueue_create_buffer[DType.float32](fit_words(max(nl, 1)))
+    var dtheta = ctx.enqueue_create_buffer[DType.float32](3)
+    var dstat = ctx.enqueue_create_buffer[DType.int64](3)
+    ctx.enqueue_function[k_fit](
+        Int64(q.kind), Int64(q.nu), Int64(nl), dlags.unsafe_ptr(), dsv.unsafe_ptr(), dw.unsafe_ptr(), Int64(q.wmode),
+        Int64(q.loss), dws.unsafe_ptr(), dtheta.unsafe_ptr(), dstat.unsafe_ptr(), grid_dim=1, block_dim=1,
+    )
+    _down(ctx, dtheta, q.theta, 0, 3)
+    _down_l(ctx, dstat, q.stat, 3)
+    ctx.synchronize()
+    _ = dlags^
+    _ = dsv^
+    _ = dw^
+    _ = dws^
+    _ = dtheta^
+    _ = dstat^
+
+
+def expfit_device(q: ExpFitRequest) raises:
+    """A kriging object's bins, experimental variogram and fit on the device, no download between: the pair range,
+    PyKrige's edges, the pair pass, the compaction of the bins with pairs and the fit (expfit_host's order)."""
+    var ctx = geo_ctx()
+    var n = q.n
+    var d = q.d
+    var nlags = q.nlags
+    var dpos = _up(ctx, q.pos, 0, n * d)
+    var dz = _up(ctx, q.z, 0, n)
+    var dlo = ctx.enqueue_create_buffer[DType.float32](n)
+    var dhi = ctx.enqueue_create_buffer[DType.float32](n)
+    var drange = ctx.enqueue_create_buffer[DType.float32](2)
+    ctx.enqueue_function[k_range_row](dpos.unsafe_ptr(), Int64(n), Int64(d), dlo.unsafe_ptr(), dhi.unsafe_ptr(),
+                                      grid_dim=_grid(n), block_dim=GEO_TPB)
+    ctx.enqueue_function[k_range_fin](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(n), drange.unsafe_ptr(),
+                                      grid_dim=1, block_dim=1)
+    var dedges = ctx.enqueue_create_buffer[DType.float32](nlags + 1)
+    ctx.enqueue_function[k_pk_edges](drange.unsafe_ptr(), Int64(nlags), dedges.unsafe_ptr(), grid_dim=1, block_dim=1)
+    var zeros = List[Float32](length=d, fill=Float32(0.0))
+    var ddirs = _up(ctx, Int(zeros.unsafe_ptr()), 0, d)
+    var s_cells = nlags * VG_STATS
+    var drows = ctx.enqueue_create_buffer[DType.float32](n * s_cells)
+    var dleaf = ctx.enqueue_create_buffer[DType.float32](n * s_cells)
+    var dcounts = ctx.enqueue_create_buffer[DType.int32](n * nlags)
+    var dgamma = ctx.enqueue_create_buffer[DType.float32](nlags)
+    var dmean = ctx.enqueue_create_buffer[DType.float32](nlags)
+    var dnp = ctx.enqueue_create_buffer[DType.int64](nlags)
+    ctx.enqueue_function[k_vario_row](
+        dpos.unsafe_ptr(), dz.unsafe_ptr(), Int64(n), Int64(d), dedges.unsafe_ptr(), Int64(nlags),
+        ddirs.unsafe_ptr(), Int64(1), Int64(1), Float32(0.0), Float32(0.0), Int64(0), Int64(0),
+        drows.unsafe_ptr(), dleaf.unsafe_ptr(), dcounts.unsafe_ptr(),
+        grid_dim=_grid(n), block_dim=GEO_TPB,
+    )
+    ctx.enqueue_function[k_vario_fin](
+        Int64(n), Int64(nlags), Int64(1), Int64(0), drows.unsafe_ptr(), dcounts.unsafe_ptr(),
+        dgamma.unsafe_ptr(), dmean.unsafe_ptr(), dnp.unsafe_ptr(),
+        grid_dim=_grid(nlags), block_dim=GEO_TPB,
+    )
+    var dlags = ctx.enqueue_create_buffer[DType.float32](nlags)
+    var dsv = ctx.enqueue_create_buffer[DType.float32](nlags)
+    var dstat = ctx.enqueue_create_buffer[DType.int64](4)
+    ctx.enqueue_function[k_compact](Int64(nlags), dnp.unsafe_ptr(), dmean.unsafe_ptr(), dgamma.unsafe_ptr(),
+                                    dlags.unsafe_ptr(), dsv.unsafe_ptr(), dstat.unsafe_ptr(), grid_dim=1, block_dim=1)
+    var dws = ctx.enqueue_create_buffer[DType.float32](fit_words(max(nlags, 1)))
+    var dtheta = ctx.enqueue_create_buffer[DType.float32](3)
+    if q.fit != 0:
+        ctx.enqueue_function[k_expfit_fit](
+            Int64(q.kind), Int64(q.nu), dlags.unsafe_ptr(), dsv.unsafe_ptr(), Int64(q.wmode), Int64(q.loss),
+            dws.unsafe_ptr(), dtheta.unsafe_ptr(), dstat.unsafe_ptr(), grid_dim=1, block_dim=1,
+        )
+        _down(ctx, dtheta, q.theta, 0, 3)
+    _down(ctx, dlags, q.lags, 0, nlags)
+    _down(ctx, dsv, q.sv, 0, nlags)
+    _down_l(ctx, dstat, q.stat, 4)
+    ctx.synchronize()
+    _ = dpos^
+    _ = dz^
+    _ = dlo^
+    _ = dhi^
+    _ = drange^
+    _ = dedges^
+    _ = ddirs^
+    _ = len(zeros)
+    _ = drows^
+    _ = dleaf^
+    _ = dcounts^
+    _ = dgamma^
+    _ = dmean^
+    _ = dnp^
+    _ = dlags^
+    _ = dsv^
+    _ = dstat^
+    _ = dws^
+    _ = dtheta^
+
+
+def k_centre_fin(lo: FP, hi: FP, chunks_: Int64, cxy: FP):
+    if _tid() == 0:
+        centre_finish_item(lo, hi, Int(chunks_), cxy)
+
+
+def k_aniso(pos: FP, n_: Int64, cxy: FP, ca: Float32, sa: Float32, scaling: Float32):
+    var t = _tid()
+    if t < Int(n_):
+        aniso_item(t, pos, cxy, ca, sa, scaling)
+
+
+def k_drift_rows(pos: FP, n_: Int64, d_: Int64, m_: Int64, linear_: Int64, spec: FP, n_spec_: Int64, fm: FP):
+    var t = _tid()
+    if t < Int(n_):
+        drift_row_item(t, pos, Int(d_), Int(m_), Int(linear_), spec, Int(n_spec_), Int(n_), fm)
+
+
+def k_offset(z: FP, n_: Int64, offset: Float32):
+    var t = _tid()
+    if t < Int(n_):
+        offset_item(t, z, offset)
+
+
+def prep_device(q: PrepRequest) raises:
+    """A kriging object's input preparation on the device (lane nf-leftovers, 2026-12-02): the bounding-box chunks
+    and centre, the anisotropy transform, the drift rows and the offset, one item per thread (prep_host's items
+    and order); the prepared words go back to the host fields the door keeps."""
+    var ctx = geo_ctx()
+    var n = q.n
+    var d = q.d
+    var dpos = _up(ctx, q.pos, 0, n * d)
+    var dcxy: DeviceBuffer[DType.float32]
+    if q.aniso != 0 and q.centre != 0:
+        dcxy = _up(ctx, q.cxy, 0, 2)
+    else:
+        dcxy = ctx.enqueue_create_buffer[DType.float32](2)
+    var chunks = (n + GEO_BINS_CHUNK - 1) // GEO_BINS_CHUNK
+    var dlo = ctx.enqueue_create_buffer[DType.float32](max(chunks * d, 1))
+    var dhi = ctx.enqueue_create_buffer[DType.float32](max(chunks * d, 1))
+    if q.aniso != 0:
+        if q.centre == 0:
+            if chunks > 0:
+                ctx.enqueue_function[k_bins_chunk](dpos.unsafe_ptr(), Int64(n), Int64(d), Int64(chunks),
+                                                   dlo.unsafe_ptr(), dhi.unsafe_ptr(), grid_dim=_grid(chunks),
+                                                   block_dim=GEO_TPB)
+            ctx.enqueue_function[k_centre_fin](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(chunks), dcxy.unsafe_ptr(),
+                                               grid_dim=1, block_dim=1)
+            _down(ctx, dcxy, q.cxy, 0, 2)
+        var cs = prep_angle(q.angle)
+        ctx.enqueue_function[k_aniso](dpos.unsafe_ptr(), Int64(n), dcxy.unsafe_ptr(), cs[0], cs[1], q.scaling,
+                                      grid_dim=_grid(n), block_dim=GEO_TPB)
+        _down(ctx, dpos, q.pos, 0, n * d)
+    var dspec = _up(ctx, q.spec, 0, q.n_spec * n if q.m > 0 else 0)
+    var dfm = ctx.enqueue_create_buffer[DType.float32](max(n * q.m, 1))
+    if q.m > 0:
+        ctx.enqueue_function[k_drift_rows](dpos.unsafe_ptr(), Int64(n), Int64(d), Int64(q.m), Int64(q.linear),
+                                           dspec.unsafe_ptr(), Int64(q.n_spec), dfm.unsafe_ptr(),
+                                           grid_dim=_grid(n), block_dim=GEO_TPB)
+        _down(ctx, dfm, q.fm, 0, n * q.m)
+    var dz = _up(ctx, q.z, 0, n if q.z != 0 else 0)
+    if q.z != 0:
+        ctx.enqueue_function[k_offset](dz.unsafe_ptr(), Int64(n), q.offset, grid_dim=_grid(n), block_dim=GEO_TPB)
+        _down(ctx, dz, q.z, 0, n)
+    ctx.synchronize()
+    _ = dpos^
+    _ = dcxy^
+    _ = dlo^
+    _ = dhi^
+    _ = dspec^
+    _ = dfm^
+    _ = dz^
+
+
+def run_device(address: Int, count: Int) raises:
+    """RUN of a request on the device column (operation 0 of the GPU image's typed table, geostat/native_entry.mojo)."""
+    var reader = WordReader(address, count)
+    var op = reader.op()
+    if op == RUN_RANGE:
+        range_device(RangeRequest.read(reader))
+    elif op == RUN_VARIO:
+        vario_device(VarioRequest.read(reader))
+    elif op == RUN_FACTOR:
+        factor_device(FactorRequest.read(reader))
+    elif op == RUN_PREDICT:
+        predict_device(PredictRequest.read(reader))
+    elif op == RUN_LOCAL:
+        local_device(LocalRequest.read(reader))
+    elif op == RUN_BINS:
+        bins_device(BinsRequest.read(reader))
+    elif op == RUN_EVAL:
+        eval_device(EvalRequest.read(reader))
+    elif op == RUN_FIT:
+        fit_device(FitRequest.read(reader))
+    elif op == RUN_EXPFIT:
+        expfit_device(ExpFitRequest.read(reader))
+    elif op == RUN_PREP:
+        prep_device(PrepRequest.read(reader))
+    else:
+        raise Error("RuntimeError: unknown geostat request " + String(op))

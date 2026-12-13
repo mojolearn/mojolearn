@@ -17,10 +17,10 @@ FAST on Apple keeps the Gram sse (`_t_sse_delta`) on the team kernel; the
 row kernels skip an iteration whose delta was trusted. A stop sets a state
 word every later launch reads first, so iterations queue in batches.
 """
+from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, thread_idx
-from std.os import getenv
 from max.gpu.host import DeviceContext
-from x_linear.ops import FP, IP, fs, fd, fa, fmad, ld, st, ldi, sti, i2f, fill, copy
+from x_decomp.ops import FP, IP, fs, fd, fa, fmad, ld, st, ldi, sti, i2f, fill, copy
 from x_linear.tops import fold_parts, fold_blocks, fold_fa, FOLD_BLOCK
 from x_linear.team import device_team, team_work, LINEAR_TPB
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE, xlin_finite_device
@@ -33,8 +33,9 @@ from x_linear.cls1_fast import (
 )
 from x_linear.bayes import (
     bayes_yvar_part, _sse_part, _t_ard_sigma, _t_ard_coef, _t_sse_delta, ard_update, ard_layout, ard_finish,
-    X_LINEAR_GRAM_SSE,
+    X_LINEAR_GRAM_SSE, ard_kept_count, ard_posterior_cell,
 )
+from x_linear.bayes_words import ard_out_words
 
 comptime AG_TPB = 256
 comptime AG_BATCH = 8
@@ -198,6 +199,18 @@ def ard_finish_kernel(d: Int32, fi: Int32, fw: FP, res: FP, state: FP, wf: IP, w
     witness_end(wf, woff, nonce)
 
 
+def ard_posterior_kernel(d: Int32, fi: Int32, fw: FP, iw: IP, res: FP, wf: IP, woff: Int32, nonce: Int32):
+    """One block after `ard_finish_kernel` (lane mf-iterimp2): the kept
+    count, X_offset_ and the last sigma over the kept features, the cells
+    split across the block's threads (`ard_posterior_cell`; the words the
+    host's workers write)."""
+    var dd = Int(d)
+    var dk = ard_kept_count(iw, dd)
+    for c in range(Int(thread_idx.x), 1 + dd + dk * dk, LINEAR_TPB):
+        ard_posterior_cell(fw, iw, res, dd, dk, fi != 0, c)
+    witness_end(wf, woff, nonce)
+
+
 def ard_fit_grid(
     var ctx: DeviceContext, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int,
     ip: List[Int32], fp: List[Float32], n_out: Int, n_fw: Int, n_iw: Int, res: FP,
@@ -210,8 +223,10 @@ def ard_fit_grid(
     var nb = fold_blocks(n)
     var gram = 0
     comptime if X_LINEAR_GRAM_SSE:
-        # FAST on Apple (lane/apple-fast-classical); `=0` is that lane's A/B arm
-        if n >= d and String(getenv("MOJOLEARN_X_LINEAR_GRAM_SSE")) != "0":
+        # FAST on Apple (lane/apple-fast-classical)
+        # TOMBSTONE: MOJOLEARN_X_LINEAR_GRAM_SSE (unmeasured run-time off-switch of the FAST Apple Gram SSE route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
+        if n >= d:
             gram = 1
     var hfp = fp.copy()
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
@@ -227,7 +242,7 @@ def ard_fit_grid(
     var dstate = ctx.enqueue_create_buffer[DType.float32](AS_WORDS)
     var dtw = ctx.enqueue_create_buffer[DType.float32](team_work(d, 3, 0))
     if n_x > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
     comptime if XLIN_IDN_DEV_FINITE:
@@ -354,7 +369,13 @@ def ard_fit_grid(
                                         Int32(0), Int32(1), wit.p(), Int32(0), nf2, grid_dim=1, block_dim=LINEAR_TPB)
     ctx.enqueue_function[ard_finish_kernel](Int32(d), Int32(fi), fwp, dout.unsafe_ptr(), stp, wit.p(), Int32(1), nf2,
                                             grid_dim=1, block_dim=1)
-    if not wit.ok(ctx, 2, "ARD finish"):
+    var nfin = 2
+    if n_out >= ard_out_words(d):
+        # lane mf-iterimp2: dk, X_offset_ and sigma_ (scikit-learn's posterior words)
+        ctx.enqueue_function[ard_posterior_kernel](Int32(d), Int32(fi), fwp, diw.unsafe_ptr(), dout.unsafe_ptr(),
+                                                   wit.p(), Int32(2), nf2, grid_dim=1, block_dim=LINEAR_TPB)
+        nfin = 3
+    if not wit.ok(ctx, nfin, "ARD finish"):
         wit.fail()
     if n_out > 0:
         ctx.enqueue_copy(dst_ptr=res, src_buf=dout.create_sub_buffer[DType.float32](0, n_out))

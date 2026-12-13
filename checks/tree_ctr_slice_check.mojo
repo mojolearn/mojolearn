@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: gpu
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Focused gate for the first executable combination-CTR vertical slice."""
 
+from std.testing import TestSuite
+from checks.native_tests.kit import download_host_into, upload_host_into
+
+from gbdt.models.combination_map import TCombinationCtrs
 from gbdt.models.tensor_ctr_value_table import (
     build_feature_freq_tensor_table_host,
     build_borders_split_tensor_table_host,
@@ -58,7 +63,7 @@ from gbdt.methods.doc_parallel_boosting import (
 from gbdt.train import TrainedModel, predict_floats
 
 
-def run_checks() raises:
+def test_tree_ctr_slice() raises:
     var ctx = DeviceContext()
     # The model format must cover the full UInt64 hash domain. A direct
     # decimal parse through Int64 cannot represent this value.
@@ -502,6 +507,7 @@ def run_checks() raises:
         fitted.model.copy(), fitted.fold_counts.copy(), fitted.one_hot.copy(),
         fitted.borders.copy(), fitted_nan^, List[Float64](), List[Float64](),
         0, False, 0, List[TCtrValueTable](), fitted.registry.copy(),
+        TCombinationCtrs(),
     )
     var fitted_prediction = predict_floats(ctx, fitted_model, x, 6)
     if len(fitted_prediction) != 6:
@@ -529,6 +535,12 @@ def run_checks() raises:
         fixed_rows.unsafe_ptr().unsafe_store(r, fixed_order[r])
     for regularization in range(2):
         var oracle_l2 = Float32(3 * regularization)
+        # the weighted L2 the fit solves with (lane w3f2-gbdtw,
+        # 2026-11-24): `ScaleL2Reg(l2, sum(w), n)`, here 3 * 10 / 6 = 5
+        var oracle_w_total = Float64(0)
+        for r in range(6):
+            oracle_w_total += Float64(oracle_weights[r])
+        var fit_l2 = Float32(Float64(oracle_l2) * (oracle_w_total / Float64(6)))
         var weighted_fit = fit_two_level_feature_freq_tree(
             ctx, oracle_initial, x, oracle_targets, oracle_weights,
             production_base_cindex, production_columns, production_folds,
@@ -542,6 +554,7 @@ def run_checks() raises:
             weighted_fit.one_hot.copy(), weighted_fit.borders.copy(),
             oracle_nan^, List[Float64](), List[Float64](), 0, False, 0,
             List[TCtrValueTable](), weighted_fit.registry.copy(),
+            TCombinationCtrs(),
         )
         var actual = predict_floats(ctx, oracle_model, x, 6)
         var n_leaves = len(oracle_model.model.weak_models[0].leaf_values)
@@ -562,7 +575,7 @@ def run_checks() raises:
             if oracle_mass[leaf] > Float32(0.0):
                 expected = (
                     Float32(0.1) * oracle_sums[leaf]
-                    / (oracle_mass[leaf] + oracle_l2)
+                    / (oracle_mass[leaf] + fit_l2)
                 )
             if not isfinite(actual[r]) or abs(actual[r] - expected) > Float32(1e-6):
                 raise Error(
@@ -570,7 +583,7 @@ def run_checks() raises:
                     + String(r) + " leaf=" + String(leaf)
                     + " actual=" + String(actual[r])
                     + " expected=" + String(expected)
-                    + " l2=" + String(oracle_l2)
+                    + " l2=" + String(fit_l2)
                 )
         # Two real rows occupy the zero-mass partition; their nonzero
         # targets sum to four, so ignoring weights cannot accidentally pass.
@@ -784,20 +797,5 @@ def run_checks() raises:
     print("tree CTR slice: deterministic pair FeatureFreq + text round trip PASS")
 
 
-# Registered by lane checks-toplevel (2026-11-16): a standalone main() under
-# checks/ that no CI job ran. One process per check name in CI keeps any
-# fresh-process precondition. Device column only: the suite needs a GPU, so the CPU build never instantiates it.
-from checks.native_tests.runner import Check, Column, Report, CPU_COLUMN_BUILD
-from checks.native_tests.kit import download_host_into, upload_host_into
-
-
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if not CPU_COLUMN_BUILD:
-            run_checks()
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("tree_ctr_slice_check", cpu=False, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

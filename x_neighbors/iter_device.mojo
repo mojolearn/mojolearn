@@ -11,6 +11,7 @@ same values; only the stopping sum crosses back, one float per iteration,
 compared in double exactly as Python compared it. The CPU column runs the
 same loop over the items (`x_neighbors/iter_host.mojo`).
 """
+from core.classical_fast_nvamd import CF_XN_KNN_IDN, CF_LP_IDN_RESIDENT, CF_SVGP_GATE_ON, CF_SVGP_FAST_RBFTILE, CF_SVGP_FAST_BLKCHOL, CF_XN_NC_CHUNKED
 from x_neighbors.items import matmul_item
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
@@ -43,7 +44,7 @@ from x_neighbors.svgp_ff import (
     svgp_ff_bound,
     svgp_ff_failed,
 )
-from x_linear.ff import FF
+from x_decomp.ff import FF
 from x_neighbors.svgp_b32_gate import (
     IDN_SVGP_B_FP32_GATED, svgp_b32_sigma_item, svgp_b32_chol_item, svgp_b32_trusted, svgp_b32_select_item,
 )
@@ -51,9 +52,10 @@ from gemm.checks.gemm_identical import (
     identical_gemm_into as _svgp_gemm_into, identical_gemm_workspace_max_floats as _svgp_gemm_ws,
 )
 from gemm.contract import OP_TN as _SVGP_OP_TN
-from x_linear.ff import ff_of, ff_add, ff_sub, ff_mul, ff_div, ff_sqrt, ff_ld, ff_st
+from x_decomp.ff import ff_of, ff_add, ff_sub, ff_mul, ff_div, ff_sqrt, ff_ld, ff_st
 from std.memory import bitcast, unsafe_memcpy
 from std.atomic import Atomic
+from x_neighbors.cc_label_bodies import cc_hook_edge, cc_jump_node
 from std.math import sqrt
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
@@ -73,22 +75,26 @@ from x_neighbors.graph_dev import pr_iterate_gpu
 from x_neighbors.items import FP, IP, absdiff_sum_item, xn_fold_blocks, _sub, _add, knn_sq_item, knn_impute_finish
 from x_neighbors.items import knn_impute_tie_mean_item, knn_impute_tie_mean_listed
 from x_neighbors.items import XN_TREE, xn_tree_slot
+from core.fold_x_device import fold_x_fill
+from core.scope_store_slot import scope_input_block
+from x_neighbors.xn_store import xn_scope_buffer
 from checks.numerics import identical_mul, identical_div, identical_sqrt
 from std.memory import bitcast as _bc
 from x_neighbors.device_ops import (
     xn_ctx, _buf, _buf_i, _down, _down_i, _grid, _tid, BLOCK, xn_finite_behind,
     absdiff_sum_k0, matmul_kernel, lp_clamp_kernel, ls_clamp_kernel,
-    pagerank_step_kernel, cc_step_kernel,
     pcs_sketch_kernel, pcs_conv_kernel, pcs_copy0_kernel, op_knn_sq, op_knn_impute_cells,
     kernel_kernel, rowsum_kernel, scale_div_kernel, kpca_center_kernel, unary_kernel, svgp_var_kernel,
     p2m_sign_label_kernel,
 )
 from x_neighbors.items import K_RBF, U_IDENTITY
 from x_neighbors.lp_spmm import lp_ell_fill_kernel, lp_ell_spmm_enqueue, lp_rowcount_kernel
-from autograd.program_loop import LoopTimers
-from autograd.program_loop_device import LoopRegisters, LoopStep, bounded_device_loop, loop_criterion_below, loop_lap
+from core.bounded_loop import LoopTimers
+from core.bounded_loop_device import LoopRegisters, LoopStep, bounded_device_loop, loop_criterion_below, loop_lap
 from core.step_gate import STEP_DONE, STEP_ITER, STEP_STOP_ITER, step_gate_open_word
 from core.device_zero import enqueue_fill
+from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+from x_neighbors.fit_loop_words import xn_loop_words_store
 from core.pinned_reduce import pinned_block_sum
 from core.scratch_pool import take_host_i32, give_host_i32
 from checks.numerics import NUMERIC_IDENTICAL
@@ -322,7 +328,14 @@ def op_lp_iterate(
     )
     var registers = LoopRegisters(ctx)
     var timers = LoopTimers("label_propagation.dense")
+    # the fit loop clock (`fit_loop_`): around the bounded loop, whose last
+    # register read drains the stream (no synchronization added)
+    # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+    # clock, outside the loop, so the loop region holds loop work only
+    ctx.synchronize()
+    var loop_start = fit_loop_start()
     var outcome = bounded_device_loop(ctx, step, registers, 1, max_iter, LPK_BATCH, timers)
+    var loop_end = fit_loop_stop(loop_start, 0)
     timers.report()
     var converged = outcome.converged
     var n_iter: Int
@@ -344,6 +357,8 @@ def op_lp_iterate(
     var inf = IP(unsafe_from_address=info)
     inf.unsafe_store(0, Int32(n_iter))
     inf.unsafe_store(1, Int32(1 if converged else 0))
+    loop_end.iterations = n_iter
+    xn_loop_words_store(info, loop_end)
     _ = step^
     _ = hst^
     _ = d_cnt^
@@ -389,7 +404,7 @@ def op_nan_cells(x: Int, cells: Int, colmiss: Int, info: Int, n: Int, d: Int, co
 def op_cc_iterate_csr(indptr: Int, indices: Int, lab: Int, info: Int, n: Int, nnz: Int) raises:
     """lane/neural-pass69: `op_cc_iterate` from a CSR adjacency (indptr n + 1,
     indices nnz), no dense matrix: hooking and pointer jumping on the device.
-    Lane gap-graph (2026-10-08, docs/plans/gaps-2026-10-08.md 5.3): the
+    Lane gap-graph (2026-10-08, plan gaps-2026-10-08 (git history) 5.3): the
     batched rounds with the relabel on the device (`_cc_csr_batched`, the
     Apple FAST path of lane/apple-fast-graph) on every vendor and tier.
     info is int32 x 2: the round count and n_components + 1."""
@@ -412,26 +427,17 @@ def cc_hook_kernel(indptr: IP, indices: IP, lab: IP, n: Int32, changed: IP):
     var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if u < Int(n):
         for e in range(Int(indptr.unsafe_load(u)), Int(indptr.unsafe_load(u + 1))):
-            var v = Int(indices.unsafe_load(e))
-            var a = lab.unsafe_load(u)
-            var b = lab.unsafe_load(v)
-            if a != b:
-                var lo = a if a < b else b
-                var hi = b if a < b else a
-                # a racing read only costs a spare round: the flag is set
-                # whenever this edge could still lower an entry
-                if lab.unsafe_load(Int(hi)) > lo:
-                    Atomic[Int32].min(lab + Int(hi), lo)
-                    changed.unsafe_store(0, Int32(1))
+            # the one hook body (core/cc_label_bodies.mojo); a racing read only
+            # costs a spare round: the flag is set whenever this edge could
+            # still lower an entry
+            if cc_hook_edge(lab, u, Int(indices.unsafe_load(e))):
+                changed.unsafe_store(0, Int32(1))
 
 
 def cc_jump_kernel(lab: IP, n: Int32):
     var v = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if v < Int(n):
-        var p = Int(lab.unsafe_load(v))
-        while Int(lab.unsafe_load(p)) != p:
-            p = Int(lab.unsafe_load(p))
-        lab.unsafe_store(v, Int32(p))
+        cc_jump_node(lab, v)
 # TOMBSTONE: MOJOLEARN_CC_FAST_OFF (removed) deleted 2026-10-08 by 2851a6627; code recoverable at 2851a6627^.
 # Restore: git apply experiments/removed/MOJOLEARN_CC_FAST_OFF.patch; record in docs/TOMBSTONES.md.
 
@@ -483,15 +489,8 @@ def cc_hook_round_kernel(indptr: IP, indices: IP, lab: IP, n: Int32, changed: IP
     var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if u < Int(n):
         for e in range(Int(indptr.unsafe_load(u)), Int(indptr.unsafe_load(u + 1))):
-            var v = Int(indices.unsafe_load(e))
-            var a = lab.unsafe_load(u)
-            var b = lab.unsafe_load(v)
-            if a != b:
-                var lo = a if a < b else b
-                var hi = b if a < b else a
-                if lab.unsafe_load(Int(hi)) > lo:
-                    _ = Atomic[Int32].min(lab + Int(hi), lo)
-                    changed.unsafe_store(0, rid)
+            if cc_hook_edge(lab, u, Int(indices.unsafe_load(e))):
+                changed.unsafe_store(0, rid)
 
 
 def cc_root_count_kernel(lab: IP, bcount: IP, n_: Int64):
@@ -560,16 +559,65 @@ def cc_relabel_kernel(lab: IP, newid: IP, dst: IP, n: Int32):
         dst.unsafe_store(v, newid.unsafe_load(Int(lab.unsafe_load(v))))
 
 
+struct _CcRelabel(Movable):
+    """The device relabel of connected components' min-label fixed point
+    (root flags per block -> group sums -> top scan, the count into `cnt` ->
+    block offsets -> root ranks -> every node its root's rank): the
+    components numbered in order of first appearance over the nodes, scipy's
+    numbering. One copy for the CSR and the dense operation (lane vdf-misc2,
+    2026-11-24: the dense operation downloaded its min labels and the
+    driver ran the separate p2m_relabel operation, a second upload and
+    download of the n labels, before)."""
+    var new: DeviceBuffer[DType.int32]
+    var bc: DeviceBuffer[DType.int32]
+    var bo: DeviceBuffer[DType.int32]
+    var gs: DeviceBuffer[DType.int32]
+    var go: DeviceBuffer[DType.int32]
+    var cnt: DeviceBuffer[DType.int32]
+    var nb: Int
+    var ng: Int
+
+    def __init__(out self, ctx: DeviceContext, n: Int) raises:
+        self.nb = max((n + NC_CHUNK - 1) // NC_CHUNK, 1)
+        self.ng = (self.nb + NC_CHUNK - 1) // NC_CHUNK
+        self.new = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+        self.bc = ctx.enqueue_create_buffer[DType.int32](self.nb)
+        self.bo = ctx.enqueue_create_buffer[DType.int32](self.nb)
+        self.gs = ctx.enqueue_create_buffer[DType.int32](self.ng)
+        self.go = ctx.enqueue_create_buffer[DType.int32](self.ng)
+        self.cnt = ctx.enqueue_create_buffer[DType.int32](1)
+
+    def enqueue(self, ctx: DeviceContext, lp: IP, dst: IP, n: Int) raises:
+        """The relabel of the labels at `lp` into `dst` (n words) and the
+        component count into `cnt`, queued (no wait)."""
+        var nb = self.nb
+        var ng = self.ng
+        ctx.enqueue_function[cc_root_count_kernel](lp, self.bc.unsafe_ptr(), Int64(n), grid_dim=nb, block_dim=NC_TPB)
+        ctx.enqueue_function[nan_group_sum_kernel](self.bc.unsafe_ptr(), self.gs.unsafe_ptr(), Int64(nb), grid_dim=ng,
+                                                   block_dim=NC_TPB)
+        ctx.enqueue_function[nan_top_scan_kernel](self.gs.unsafe_ptr(), self.go.unsafe_ptr(), self.cnt.unsafe_ptr(),
+                                                  Int64(ng), grid_dim=1, block_dim=NC_TPB)
+        ctx.enqueue_function[nan_down_scan_kernel](self.bc.unsafe_ptr(), self.go.unsafe_ptr(), self.bo.unsafe_ptr(),
+                                                   Int64(nb), grid_dim=ng, block_dim=NC_TPB)
+        ctx.enqueue_function[cc_root_rank_kernel](lp, self.bo.unsafe_ptr(), self.new.unsafe_ptr(), Int64(n), grid_dim=nb,
+                                                  block_dim=NC_TPB)
+        if n > 0:
+            ctx.enqueue_function[cc_relabel_kernel](lp, self.new.unsafe_ptr(), dst, Int32(n),
+                                                    grid_dim=(n + 255) // 256, block_dim=256)
+
+
 def _cc_csr_batched(indptr: Int, indices: Int, lab: Int, info: Int, n: Int, nnz: Int) raises:
     """`op_cc_iterate_csr`'s contract plus the relabel: out, `lab` holds the
     compacted labels (component k = the k-th component in order of first
     appearance over the nodes, scipy's numbering) and info[1] the number of
-    components + 1 (0 would mean "not relabelled here"). Start labels are
-    the identity (what `connected_components` passes)."""
+    components + 1 (0 would mean "not relabelled here"). The start labels
+    are the identity, written on the device (lane vdf-misc2: `lab` is output
+    only; the driver's separate p2m_iota operation and the labels' upload
+    are gone)."""
     comptime assert NC_SMEM_FITS, "cc_csr_batched: a 1 KB threadgroup page must fit"
     var ctx = xn_ctx()
-    # the CSR and the start labels through one pinned staging buffer (the
-    # lane note above): indptr | indices | labels | count
+    # the CSR through one pinned staging buffer (the lane note above):
+    # indptr | indices | labels (the download) | count
     var o_ix = n + 1
     var o_l = o_ix + max(nnz, 1)
     var o_c = o_l + max(n, 1)
@@ -578,29 +626,20 @@ def _cc_csr_batched(indptr: Int, indices: Int, lab: Int, info: Int, n: Int, nnz:
     unsafe_memcpy(dest=hp, src=IP(unsafe_from_address=indptr), count=n + 1)
     if nnz > 0:
         unsafe_memcpy(dest=hp + o_ix, src=IP(unsafe_from_address=indices), count=nnz)
-    if n > 0:
-        unsafe_memcpy(dest=hp + o_l, src=IP(unsafe_from_address=lab), count=n)
     var d_ip = ctx.enqueue_create_buffer[DType.int32](n + 1)
     var d_ix = ctx.enqueue_create_buffer[DType.int32](max(nnz, 1))
     var d_l = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
     ctx.enqueue_copy(dst_buf=d_ip, src_ptr=hp)
     if nnz > 0:
         ctx.enqueue_copy(dst_buf=d_ix, src_ptr=hp + o_ix)
+    var blocks = (n + 255) // 256
     if n > 0:
-        ctx.enqueue_copy(dst_buf=d_l, src_ptr=hp + o_l)
+        ctx.enqueue_function[cc_label_init_kernel](d_l.unsafe_ptr(), Int32(n), grid_dim=blocks, block_dim=256)
     var d_out = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
-    var d_new = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
-    var nb = max((n + NC_CHUNK - 1) // NC_CHUNK, 1)
-    var ng = (nb + NC_CHUNK - 1) // NC_CHUNK
-    var d_bc = ctx.enqueue_create_buffer[DType.int32](nb)
-    var d_bo = ctx.enqueue_create_buffer[DType.int32](nb)
-    var d_gs = ctx.enqueue_create_buffer[DType.int32](ng)
-    var d_go = ctx.enqueue_create_buffer[DType.int32](ng)
+    var relabel = _CcRelabel(ctx, n)
     var d_c = ctx.enqueue_create_buffer[DType.int32](1)
-    var d_cnt = ctx.enqueue_create_buffer[DType.int32](1)
     # the change word starts below every round number (a kernel, not a memset)
     enqueue_fill(ctx, d_c, Int32(0))
-    var blocks = (n + 255) // 256
     var rounds = 0
     while n > 0:
         for _ in range(CC_BATCH):
@@ -616,21 +655,11 @@ def _cc_csr_batched(indptr: Int, indices: Int, lab: Int, info: Int, n: Int, nnz:
         ctx.synchronize()
         if Int(hp[o_c]) != rounds:
             break
-    # the relabel: root flags per block -> group sums -> top scan (the count
-    # into d_cnt) -> block offsets -> root ranks -> every node its root's rank
-    var lp = d_l.unsafe_ptr()
-    ctx.enqueue_function[cc_root_count_kernel](lp, d_bc.unsafe_ptr(), Int64(n), grid_dim=nb, block_dim=NC_TPB)
-    ctx.enqueue_function[nan_group_sum_kernel](d_bc.unsafe_ptr(), d_gs.unsafe_ptr(), Int64(nb), grid_dim=ng, block_dim=NC_TPB)
-    ctx.enqueue_function[nan_top_scan_kernel](d_gs.unsafe_ptr(), d_go.unsafe_ptr(), d_cnt.unsafe_ptr(), Int64(ng),
-                                              grid_dim=1, block_dim=NC_TPB)
-    ctx.enqueue_function[nan_down_scan_kernel](d_bc.unsafe_ptr(), d_go.unsafe_ptr(), d_bo.unsafe_ptr(), Int64(nb),
-                                               grid_dim=ng, block_dim=NC_TPB)
-    ctx.enqueue_function[cc_root_rank_kernel](lp, d_bo.unsafe_ptr(), d_new.unsafe_ptr(), Int64(n), grid_dim=nb, block_dim=NC_TPB)
-    if n > 0:
-        ctx.enqueue_function[cc_relabel_kernel](lp, d_new.unsafe_ptr(), d_out.unsafe_ptr(), Int32(n),
-                                                grid_dim=blocks, block_dim=256)
-    # the count and the labels through the pinned buffer, one wait
-    ctx.enqueue_copy(dst_ptr=hp + o_c, src_buf=d_cnt)
+    # the relabel (`_CcRelabel`), then the count and the labels through the
+    # pinned buffer, one wait
+    relabel.enqueue(ctx, d_l.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                    d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n)
+    ctx.enqueue_copy(dst_ptr=hp + o_c, src_buf=relabel.cnt)
     if n > 0:
         ctx.enqueue_copy(dst_ptr=hp + o_l, src_buf=d_out)
     ctx.synchronize()
@@ -644,13 +673,8 @@ def _cc_csr_batched(indptr: Int, indices: Int, lab: Int, info: Int, n: Int, nnz:
     _ = d_ix^
     _ = d_l^
     _ = d_out^
-    _ = d_new^
-    _ = d_bc^
-    _ = d_bo^
-    _ = d_gs^
-    _ = d_go^
+    _ = relabel^
     _ = d_c^
-    _ = d_cnt^
 
 
 def cc_hook_dense_kernel(a: FP, lab: IP, n: Int32, changed: IP):
@@ -663,14 +687,8 @@ def cc_hook_dense_kernel(a: FP, lab: IP, n: Int32, changed: IP):
     if v < nn:
         for t in range(nn):
             if a.unsafe_load(t * nn + v) != Float32(0):
-                var x = lab.unsafe_load(t)
-                var y = lab.unsafe_load(v)
-                if x != y:
-                    var lo = x if x < y else y
-                    var hi = y if x < y else x
-                    if lab.unsafe_load(Int(hi)) > lo:
-                        _ = Atomic[Int32].min(lab + Int(hi), lo)
-                        changed.unsafe_store(0, Int32(1))
+                if cc_hook_edge(lab, t, v):
+                    changed.unsafe_store(0, Int32(1))
 
 
 def cc_label_init_kernel(lab: IP, n: Int32):
@@ -679,17 +697,32 @@ def cc_label_init_kernel(lab: IP, n: Int32):
         lab.unsafe_store(v, Int32(v))
 
 
-def op_cc_iterate(a: Int, lab: Int, info: Int, n: Int) raises:
+def op_cc_iterate(a: Int, lab: Int, info: Int, n: Int, scope_block: Int) raises:
     """connected_components on a dense adjacency, on the device (lane
     hr2-graph-embed, 2026-10-02; before, the default was the host's sparse
     walk, x_neighbors/cc_sparse.mojo): A uploaded once, then hooking
     (`cc_hook_dense_kernel`) and pointer jumping (`cc_jump_kernel`) rounds
-    until no edge lowers a label, from the identity labels. The result is
-    the unique min-label fixed point (every node labelled by the lowest node
-    of its weak component), the host column's rounds word for word; info
-    holds the device's round count (Python reads only the labels)."""
+    until no edge lowers a label, from the identity labels written on the
+    device. The unique min-label fixed point (every node labelled by the
+    lowest node of its weak component) is then relabelled on the device
+    (`_CcRelabel`, lane vdf-misc2 2026-11-24: was a download of the min
+    labels and the driver's p2m_relabel operation, a second upload and
+    download): out, `lab` holds the components numbered in order of first
+    appearance (the host column's words), info[0] the device's round count
+    and info[1] the number of components + 1. `lab` is output only.
+    `scope_block` (lane gd-resident-2): 0, or the address of the door's
+    scope block (core/scope_store_slot.mojo); inside the caller's
+    `resident()` scope A is then the image store's resident slot
+    (x_neighbors/xn_store.mojo: found, or put once per scope), read in place
+    by the hook kernel, which never writes A: no upload after the scope's
+    first call."""
+    var given = scope_input_block(scope_block, 0)
     var ctx = xn_ctx()
-    var d_a = _buf(ctx, a, n * n, True)
+    var d_a: DeviceBuffer[DType.float32]
+    if given.wanted() and a > 0 and n > 0:
+        d_a = xn_scope_buffer(given, a, n * n)
+    else:
+        d_a = _buf(ctx, a, n * n, True)
     var d_l = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
     var d_c = ctx.enqueue_create_buffer[DType.int32](1)
     var hb = ctx.enqueue_create_host_buffer[DType.int32](max(n, 1))
@@ -709,15 +742,29 @@ def op_cc_iterate(a: Int, lab: Int, info: Int, n: Int) raises:
         ctx.synchronize()
         if hb.unsafe_ptr()[0] == 0:
             break
+    # the relabel on the device; the count and the relabelled words come
+    # home together, one wait (hb: the n labels then the count)
+    var d_out = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var relabel = _CcRelabel(ctx, n)
+    relabel.enqueue(ctx, d_l.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                    d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n)
+    var hc = ctx.enqueue_create_host_buffer[DType.int32](1)
+    ctx.enqueue_copy(dst_ptr=hc.unsafe_ptr(), src_buf=relabel.cnt)
     if n > 0:
-        ctx.enqueue_copy(dst_ptr=hb.unsafe_ptr(), src_buf=d_l)
-        ctx.synchronize()
+        ctx.enqueue_copy(dst_ptr=hb.unsafe_ptr(), src_buf=d_out)
+    ctx.synchronize()
+    if n > 0:
         unsafe_memcpy(dest=IP(unsafe_from_address=lab), src=hb.unsafe_ptr(), count=n)
-    IP(unsafe_from_address=info).unsafe_store(0, Int32(rounds))
+    var ip = IP(unsafe_from_address=info)
+    ip.unsafe_store(0, Int32(rounds))
+    ip.unsafe_store(1, hc.unsafe_ptr()[0] + Int32(1))
+    _ = hc^
     _ = hb^
     _ = d_a^
     _ = d_l^
     _ = d_c^
+    _ = d_out^
+    _ = relabel^
     _ = ctx^
 
 
@@ -876,7 +923,9 @@ comptime KNN_TILE_MAX_D = 64
 #: tile); in the row kernel the check runs every 8 features.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 6837570bd9.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
-comptime _XN_KNN_IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_XN_KNN_IDN` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime _XN_KNN_IDN = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_XN_KNN_IDN
 # TOMBSTONE: MOJOLEARN_IDN_XN_KNN_LEAN_OFF (old path: four ftz per pair-feature in the IDENTICAL fused k-NN; no A/B row) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 50df4c2ba5.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_XN_KNN_LEAN_OFF.patch; record in docs/TOMBSTONES.md.
 comptime XN_KNN_LEAN = _XN_KNN_IDN
@@ -1100,11 +1149,13 @@ def op_knn_sq_tiled(
         var ctx2 = xn_ctx()
         var d_x2 = ctx2.enqueue_create_buffer[DType.float32](max(n * d, 1))
         var d_y2 = ctx2.enqueue_create_buffer[DType.float32](max(m * d, 1))
+        # THE FOLD X WORD (core/fold_x_device.mojo): a negative `x` / `y` names an x_prep store slot (a fold's
+        # rows, or a fitted state's resident rows, lane vdf-scope-cluster5); one device-to-device copy then.
         if n * d > 0:
-            ctx2.enqueue_copy(dst_buf=d_x2, src_ptr=FP(unsafe_from_address=x))
+            fold_x_fill(ctx2, d_x2, x, n * d)
         var d_s2 = xn_finite_behind(ctx2, d_x2, n * d, status)
         if m * d > 0:
-            ctx2.enqueue_copy(dst_buf=d_y2, src_ptr=FP(unsafe_from_address=y))
+            fold_x_fill(ctx2, d_y2, y, m * d)
         var d_dist2 = ctx2.enqueue_create_buffer[DType.float32](max(n * k, 1))
         var d_idx2 = _buf_i(ctx2, 0, n * k, False)
         ctx2.enqueue_function[knn_sq_tiled2_kernel](
@@ -1245,7 +1296,10 @@ def op_knn_impute_tiled(
     var d_fx = _buf(ctx, fx, m * d, True)
     var d_bd = _buf(ctx, 0, n * d * k, False)
     var d_bi = _buf_i(ctx, 0, n * d * k, False)
-    var d_res = _buf(ctx, res, n * d, True)
+    # A present cell keeps x: res starts as a device copy of x (lane vdf-scope-cluster6).
+    var d_res = _buf(ctx, 0, n * d, False)
+    if n * d > 0:
+        ctx.enqueue_copy(dst_buf=d_res, src_buf=d_x)
     # TOMBSTONE: MOJOLEARN_XN_IMPUTE_NO_SPLIT (unmeasured opt-in arm: forced the tiled KNNImputer kernel) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 2d1d60acad.
     # Restore: git apply experiments/removed/MOJOLEARN_XN_IMPUTE_NO_SPLIT.patch; record in docs/TOMBSTONES.md.
     var split = k <= IMPS_KMAX
@@ -1506,7 +1560,7 @@ def knn_impute_split_kernel(
 
 # ============================================================================
 # KNNImputer: ONE DISTANCE PASS PER QUERY ROW (lane gap-small-members,
-# 2026-10-08, plan docs/plans/gaps-2026-10-08.md section 11). The cell
+# 2026-10-08, plan plan gaps-2026-10-08 (git history) section 11). The cell
 # kernels above recompute the row-to-donor distance once per MISSING CELL:
 # a row with three missing cells scans the m fit rows x d features three
 # times, one thread at a time (one-thread-per-cell, 2,331 ms on the L40S
@@ -1748,7 +1802,10 @@ def _op_knn_impute_rows(
     var d_fx = _buf(ctx, fx, m * d, True)
     var d_bd = _buf(ctx, 0, n * d * k, False)
     var d_bi = _buf_i(ctx, 0, n * d * k, False)
-    var d_res = _buf(ctx, res, n * d, True)
+    # A present cell keeps x: res starts as a device copy of x (lane vdf-scope-cluster6).
+    var d_res = _buf(ctx, 0, n * d, False)
+    if n * d > 0:
+        ctx.enqueue_copy(dst_buf=d_res, src_buf=d_x)
     var d_cm = _buf_i(ctx, 0, d, False)
     var d_rq = _buf_i(ctx, 0, nc, False)
     var d_rc = _buf_i(ctx, 0, nc, False)
@@ -2027,7 +2084,9 @@ def op_ocsvm_labels(
 #: -0.10602). The per-cell kernel stays where neither tiled switch is on.
 # TOMBSTONE: MOJOLEARN_SVGP_FAST_RBFTILE_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 9152d5f19c.
 # Restore: git apply experiments/removed/MOJOLEARN_SVGP_FAST_RBFTILE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime SVGP_FAST_RBFTILE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_SVGP_FAST_RBFTILE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SVGP_FAST_RBFTILE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SVGP_FAST_RBFTILE
 #: X6 (IDENTICAL, every vendor; lane ml-cluster-nbrs 2026-10-04): the same
 #: tiled launch. Each cell is `kernel_item`'s K_RBF chain (`_sub`, the pinned
 #: `identical_mul_add`, features ascending from +0 over exactly d) and
@@ -2182,9 +2241,11 @@ def svgp_b32_select_kernel(flag: FP, b32: FP, bh: FP, bl: FP, mm_: Int64):
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_GATES_OFF (old path umbrella; non-owner site) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 02653ea11e.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GATES_OFF.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
+# lane fast-2-classical (2026-12-02): `or CF_SVGP_GATE_ON` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime _SVGP_GATE_ON = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-)
+) or CF_SVGP_GATE_ON
 # TOMBSTONE: MOJOLEARN_SVGP_FAST_SYMTILE_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 614ccc0790.
 # Restore: git apply experiments/removed/MOJOLEARN_SVGP_FAST_SYMTILE_OFF.patch; record in docs/TOMBSTONES.md.
 comptime SVGP_FAST_SYMTILE = _SVGP_GATE_ON
@@ -2221,7 +2282,10 @@ def _up_direct(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer
     pointer by the device copy engine (no host-thread staging)."""
     var buf = ctx.enqueue_create_buffer[DType.float32](max(count, 1))
     if count > 0:
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=FP(unsafe_from_address=addr))
+        if addr < 0:
+            fold_x_fill(ctx, buf, addr, count)  # THE FOLD X WORD (as device_ops `_buf`)
+        else:
+            ctx.enqueue_copy(dst_buf=buf, src_ptr=FP(unsafe_from_address=addr))
     return buf^
 
 
@@ -2325,7 +2389,9 @@ def svgp_ff_fin_tree_kernel(w: FP, info: FP, nbn_: Int64, nbm_: Int64, nf: Float
 #: The words only move with FAST's free contraction.
 # TOMBSTONE: MOJOLEARN_SVGP_FAST_BLKCHOL_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 4b8e9ee649.
 # Restore: git apply experiments/removed/MOJOLEARN_SVGP_FAST_BLKCHOL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime SVGP_FAST_BLKCHOL = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_SVGP_FAST_BLKCHOL` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SVGP_FAST_BLKCHOL = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SVGP_FAST_BLKCHOL
 #: X5 (IDENTICAL, every vendor; lane ml-cluster-nbrs 2026-10-04): the same
 #: panel factor. Its chains are `_chol_col`'s through the shared ff helpers
 #: (x_linear/ff.mojo: two_prod and ff_mul on the pinned `fmad`), k ascending,
@@ -3018,7 +3084,9 @@ def nc_std_kernel(x: FP, lab: IP, cent: FP, std: FP, n_: Int64, d_: Int64, nc_: 
 #: arithmetic in the `comptime if XN_NC_IDN_CHUNKED` arms below; the host
 #: column folds the same chunks.
 from x_neighbors.items import XN_NC_IDN_CHUNKED, XN_NC_CHUNK_ROWS
-comptime XN_NC_CHUNKED = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or XN_NC_IDN_CHUNKED
+# lane fast-2-classical (2026-12-02): `or CF_XN_NC_CHUNKED` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime XN_NC_CHUNKED = ((GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or XN_NC_IDN_CHUNKED) or CF_XN_NC_CHUNKED
 comptime NCC_ROWS = XN_NC_CHUNK_ROWS
 
 
@@ -3237,7 +3305,7 @@ def op_nc_stats(x: Int, lab: Int, nk: Int, cent: Int, std: Int, dsc: Int, n: Int
 #: default; every vendor and tier since 2026-11-09): LabelPropagation /
 #: LabelSpreading's fit loop over the compact kNN graph as ONE resident op.
 #: Cause: with kernel='knn' `_LabelPropagationBase.fit`
-#: (python/mojolearn/_expansion_neighbors.py) runs the loop in Python, three
+#: (bindings/mojolearn/_expansion_neighbors.py) runs the loop in Python, three
 #: binding calls per iteration: `absdiff_sum` (a one-item serial fold over
 #: n x C on the host), `lp_knn_product` (uploads cols, vals and the
 #: distributions, downloads the product) and `lp_clamp` / `ls_clamp` (upload,
@@ -3279,7 +3347,9 @@ from checks.mode_policy import KERNEL_FORM_LEGACY_FAST as LPK_FAST_BUILD
 #: device, `lp_knn_product_item`, `lp_clamp_item` / `ls_clamp_item`. The
 #: stop flag gates the later launches of the batch; LPK_BATCH iterations per
 #: drain. The host column runs the same items (x_neighbors/iter_host.mojo).
-comptime LP_IDN_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_LP_IDN_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime LP_IDN_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_LP_IDN_RESIDENT
 
 
 # TOMBSTONE: x_neighbors_lp_fast_resident (dead export: always 1, the resident kNN-graph loop is the only path) deleted 2026-11-09 by lane/n3b-sgd-on-program-fit; code recoverable at 5b5490960d.
@@ -3543,6 +3613,9 @@ def op_lp_iterate_knn(
     )
     var converged = False
     var n_iter = 0
+    # the fit loop clock (`fit_loop_`): around the bounded loop, whose last
+    # register read drains the stream (no synchronization added)
+    var loop_ns = 0
     if nc == 0 and idn:
         # the Python loop over nothing: the empty sum 0 against tol
         converged = Float64(0) < tol
@@ -3550,7 +3623,12 @@ def op_lp_iterate_knn(
     else:
         var registers = LoopRegisters(ctx)
         var timers = LoopTimers("label_propagation.knn")
+        # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+        # clock, outside the loop, so the loop region holds loop work only
+        ctx.synchronize()
+        var loop_start = fit_loop_start()
         var outcome = bounded_device_loop(ctx, step, registers, 1, max_iter, LPK_BATCH, timers)
+        loop_ns = fit_loop_stop(loop_start, 0).loop_ns
         timers.report()
         converged = outcome.converged
         # steps taken: the stop at 1-based iteration s took s - 1 steps;
@@ -3565,6 +3643,7 @@ def op_lp_iterate_knn(
     var inf = IP(unsafe_from_address=info)
     inf.unsafe_store(0, Int32(n_iter))
     inf.unsafe_store(1, Int32(1 if converged else 0))
+    xn_loop_words_store(info, FitLoop(n_iter, loop_ns, True))
     _ = d_fin^
     _ = d_s^
     _ = d_part^

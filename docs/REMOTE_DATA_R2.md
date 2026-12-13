@@ -31,4 +31,4 @@ release-check`) runs on the Mac with generated fixtures, and the wheel smoke
 installs only the wheel.
 
 See also [RUNPOD_CPU_LEG.md](RUNPOD_CPU_LEG.md) (the staged dataset table) and
-[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) (section 2c, the binding cache).
+[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) (the release); the binding cache is described in `tools/bincache.py`.

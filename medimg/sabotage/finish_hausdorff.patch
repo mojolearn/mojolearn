@@ -1,0 +1,12 @@
+diff --git a/medimg/finish.mojo b/medimg/finish.mojo
+--- a/medimg/finish.mojo
++++ b/medimg/finish.mojo
+@@ -181,7 +181,7 @@
+         return v0
+     if _mi_is_nan(v0) or _mi_is_nan(v1):
+         return mi_nan()
+-    if v1 > v0 or mi_is_inf(v1):
++    if v1 < v0 or mi_is_inf(v1):  # SABOTAGE medimg-finish-hausdorff (lane cov-nf-d): undirected Hausdorff takes the smaller side
+         return v1
+     return v0
+ 

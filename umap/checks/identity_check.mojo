@@ -14,7 +14,7 @@ from umap.curve import fit_umap_curve
 from umap.estimator import fit_transform, fuzzy_graph_from_data_reference
 from umap.optimizer import optimize_layout
 from umap.params import UMAPParams
-from umap.spectral_init import spectral_initialize
+from umap.spectral_init_dense import spectral_initialize  # lane untangle3: split out with the module's move
 
 
 def record(stage: String, values: List[Float32]) raises:

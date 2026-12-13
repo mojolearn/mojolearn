@@ -26,7 +26,7 @@ def coverage():
 
 def test_every_public_name_is_measured_or_has_a_reason(coverage):
     rows, _ = coverage
-    assert len(rows) >= 400                       # the runtime inventory (418 names on 2026-10-24)
+    assert len(rows) >= 900                       # the C library's names (about 1000 on 2026-12-08)
     missing = sorted(n for n, r in rows.items() if r["action"] == "add-recipe")
     assert missing == [], "public names with no board lane and no n/a reason: %s" % missing
     for name, r in rows.items():
@@ -41,10 +41,11 @@ def test_every_covered_name_is_in_the_gate_smoke(coverage):
 
 def test_not_measured_and_indirect_rows_are_live(coverage):
     rows, _ = coverage
-    # every n/a pattern names at least one public name, so a renamed API cannot hide behind a dead row
+    # every n/a pattern names at least one public name, so a renamed API cannot hide behind a dead row (both tables:
+    # since 2026-12-08 the C library's names are the one inventory, so API_NOT_MEASURED is held to it too)
     names = list(rows)
     import fnmatch
-    for pattern, _why in MC.NOT_MEASURED:
+    for pattern, _why in MC.NOT_MEASURED + MC.API_NOT_MEASURED:
         assert any(fnmatch.fnmatchcase(n, pattern) for n in names), pattern
     plan = {"%s/%s" % (r["family"], r["lane"]) for r in B.plan_races("nvidia", ["identical"])}
     for name, (lane, why) in MC.INDIRECT.items():
@@ -69,7 +70,8 @@ def test_every_public_metric_has_a_lane_with_concrete_parameters():
         # None on both sides is a library default, never a matched value (bench_board_params.check)
         assert all(v is not None for v in params.values()), name
         assert binding in ("_mojolearn_metrics", "_mojolearn_x_metrics"), name
-        assert (sk is None) == (name in ("entropy", "kl_divergence")), name
+        # (lane verify-in-core round 3: the two report bundles have no library opponent: M.NO_OPPONENT)
+        assert (sk is None) == (name in ("entropy", "kl_divergence") or name in M.NO_OPPONENT), name
     assert set(M.CUML) <= lanes
 
 
@@ -81,6 +83,8 @@ def test_metric_lanes_plan_their_peers_gpu_first():
             name = B.ALGOS.LANES[r["lane"]]["metric"]
             if vendor == "nvidia" and name in M.CUML:
                 assert r["opponents"] == ["cuml-gpu"], r["id"]
+            elif name in M.NO_OPPONENT:
+                assert r["opponents"] == [], r["id"]   # our arm alone (its parts race in their own lanes)
             else:
                 assert r["opponents"] == ["sklearn-cpu" if M.spec_of(name)[3] else "scipy-cpu"], r["id"]
 
@@ -131,3 +135,37 @@ def test_coverage_tsv_has_the_columns():
     text = MC.to_tsv(rows)
     assert text.splitlines()[0].split("\t") == list(MC.COLUMNS)
     assert MC.summary(rows)["actions"] == {"covered": 1}
+
+
+def test_api_inventory_lists_the_c_library_names():
+    """lane measure-lists (2026-12-08): --api reads every estimator and function of capi/mojolearn_api.json."""
+    rows, names = MC.api_inventory(MC.REPO)
+    assert len(rows) >= 900                       # 435 estimators and about 590 functions on 2026-12-08
+    for n in ("mojolearn.LogisticRegression", "mojolearn.signal.lfilter", "mojolearn.adapters.h5ad.read_h5ad",
+              "mojolearn.survival.proportional_hazard_test", "mojolearn.logistic_conf_int"):
+        assert n in rows, n
+    assert names.resolve("signal.lfilter") == "mojolearn.signal.lfilter"
+    assert names.resolve("training.AdamW") == "mojolearn.AdamW"      # a module-qualified token by its unique tail
+    # one function served under two paths (same name, doc and signature) is one row; either spelling resolves to it
+    assert "mojolearn.uplift_curve" not in rows and "mojolearn.pharmacometrics.expm" not in rows
+    assert names.resolve("uplift_curve") == names.resolve("causal.uplift_curve") == "mojolearn.causal.uplift_curve"
+    assert names.resolve("pharmacometrics.expm") == "mojolearn.linalg.expm"
+    assert "mojolearn.matmul" in rows and "mojolearn.linalg.matmul" in rows      # different docs: two rows
+    assert MC.not_measured("mojolearn.verify_report", api=True)
+
+
+def test_api_mode_covers_the_new_family_and_loop_lanes():
+    """Every BROAD family lane and LOOP lane of tools/bench_board_families.py added 2026-12-08 resolves to a C-library
+    name and covers it."""
+    rows, _unresolved = MC.coverage(MC.REPO, api=True)
+    by = {r["name"]: r for r in rows}
+    for n in ("mojolearn.signal.lfilter", "mojolearn.signal.welch", "mojolearn.astro.haversine_distance",
+              "mojolearn.mcrisk.black_scholes", "mojolearn.portfolio.min_variance", "mojolearn.covariance.ledoit_wolf",
+              "mojolearn.conformal.split_conformal_interval", "mojolearn.pde.heat", "mojolearn.pharmadev.nca",
+              "mojolearn.neuralops.gcn_conv", "mojolearn.medimg.compute_dice", "mojolearn.medimg.binary_erosion",
+              "mojolearn.survival.proportional_hazard_test", "mojolearn.adapters.medimage.read_image",
+              "mojolearn.adapters.h5ad.read_h5ad", "mojolearn.logistic_conf_int", "mojolearn.metrics.roc_auc_score"):
+        assert by[n]["recipe"] != "-", n
+    for r in rows:
+        if r["action"].startswith("n/a"):
+            assert len(r["action"]) > len("n/a: ") + 10, r["name"]

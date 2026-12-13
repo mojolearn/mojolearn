@@ -221,6 +221,9 @@ def control_load[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, file: Stri
             s[].program_free(ids[j])
         for k in range(len(handles)):  # driver-loop: over partial parameter uploads
             s[].free(handles[k])
+        # lane nn1b: the refusal is raised after the partial uploads are freed (it was dropped here, so a failed
+        # restore answered a ControlLoad with freed or missing program ids to both the Python door and the C path)
+        raise error^
     var out = ControlLoad()
     out.kind = kind
     out.limit = limit

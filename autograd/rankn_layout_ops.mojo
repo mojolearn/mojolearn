@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# THE RANK-N LAYOUT KERNEL (lane ag-rankn-layout, docs/plans/AUTOGRAD_RANKN.md
+# THE RANK-N LAYOUT KERNEL (lane ag-rankn-layout, plan AUTOGRAD_RANKN (git history)
 # sections 2.5 and 2.6): one strided slab copy that serves concat (forward:
 # each operand into its slab of the output; backward: each slab of the
 # upstream gradient into its operand's gradient) and narrow / split
@@ -26,9 +26,8 @@ comptime OP_RNL_LAST = 4409
 # Custom tags of this lane (tags 160..175, AUTOGRAD_RANKN.md section 7).
 comptime RN_CONCAT = 160
 comptime RN_NARROW = 161
-comptime RN_LAYOUT_TAG_FIRST = 160
-comptime RN_LAYOUT_TAG_LAST = 175
-
+# lane nn-3d-infer (2026-11-29): flip (torch.flip), the slab copy with the flipped axes' source strides negated
+comptime RN_FLIP = 162
 # One slab-copy record in a descriptor buffer (int32 bit patterns, read
 # with rn_word, never ld): word
 #   0                 source base offset (words)

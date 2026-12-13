@@ -7,12 +7,12 @@ Inputs (never the stale catalog.json/matrix.json.gz define lists):
   core/experiment_guards_<family>.mojo                     every family's module: tools/experiment_guards.py)
 Workload ids come from the harness's saved recipes: the existing matrix's workload
 inventory (ids only), the registered full-input variants (classification-full-v1,
-tsvd-full-v1, mlp-full-v1) and the neural board lanes.
+mlp-full-v1; tsvd-full-v1 is retired) and the neural board lanes.
 
 Outputs (experiments/six_lane_integration/grid/):
   grid-plan.json        algorithms, configs, deferred, excluded, A/A pairs, builds, verdict rule
   grid-matrix.json.gz   mojolearn.six-lane-matrix/1, accepted by six_lane_ab.py queue/materialize
-  grid-build-plan.json  mojolearn.six-lane-build-plan/1, accepted by six_lane_ab.py compile
+  grid-build-plan.json  mojolearn.six-lane-build-plan/2 (one core C library per pack x vendor), accepted by six_lane_ab.py compile
   GRID.md               per-family tables, totals, owed special A/Bs and the exact queue commands
 
 Planning only: this never imports an estimator, compiles, queues or measures.
@@ -262,8 +262,15 @@ def bindings_of(text, workload=False):
     return sorted({b for b in re.findall(r'_mojolearn\w*', text) if not b.endswith('_host')})
 
 
+#: THE ARM IS THE CORE C LIBRARY (lane old-python-core r3 S, 2026-12-08): every build job compiles this one root
+#: (tools/ops/capi_build.sh through tools/ops/capi_arms.sh; six_lane_ab.py compile). The binding names a control's
+#: `binding` text gives (_mojolearn_<x>) stay as reach metadata only: they decide nothing about a build.
+CORE_LIBRARY = 'mojolearn_core'
+CORE_ROOT = 'capi/mojolearn_core_capi.mojo'
+
+
 def binding_path(name):
-    return 'bindings/' + ('_mojolearn.mojo' if name == '_mojolearn' else name + '.mojo')
+    return CORE_ROOT
 
 
 def control_text(c):
@@ -306,12 +313,49 @@ def resolve_token(token, controls, idx):
 def _module_tuple(path, name):
     """The final value of the module-level tuple `name` in `path`, read without importing it.
     Follows literal assignments and their reassignments built from `+` of literals, earlier
-    names and `tuple(<name>)` (bench_board_neural.py grows LANES as `LANES = LANES + FIT_LANES ...`)."""
+    names and `tuple(<name>)` (bench_board_neural.py grows LANES as `LANES = LANES + FIT_LANES ...`), and
+    `<NAME>.<attr>` where NAME was bound by a module-level loader function whose body names one sibling
+    `.py` file (bench_board_neural.py: `SEQFIT = _seqfit_tables()` loads bench_board_seqfit.py, then
+    `SEQ_FIT_LANES = tuple(SEQFIT.LANES)`): the attribute is read from that file the same way."""
+    got = _module_assignments(path).get(name)
+    if not isinstance(got, tuple):
+        raise ValueError(f'{path}: {name} is not a statically readable tuple')
+    return got
+
+
+_ASSIGNMENTS = {}
+
+
+def _module_assignments(path):
+    """{name: value} of the statically readable module-level assignments of `path` (see _module_tuple)."""
+    path = Path(path)
+    key = str(path.resolve())
+    if key in _ASSIGNMENTS:
+        return _ASSIGNMENTS[key]
+    _ASSIGNMENTS[key] = {}  # a loader cycle reads an empty module instead of recursing
+    tree = ast.parse(path.read_text())
+    loaders = {}  # function name -> the one sibling .py file its body names
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            files = {c.value for c in ast.walk(node)
+                     if isinstance(c, ast.Constant) and isinstance(c.value, str) and c.value.endswith('.py')}
+            if len(files) == 1:
+                loaders[node.name] = path.parent / files.pop()
     env = {}
+    modules = {}  # name -> the file a loader call bound it to
 
     def value(node):
         if isinstance(node, ast.Name):
             return env[node.id]
+        if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                and node.value.id in modules):
+            return _module_assignments(modules[node.value.id])[node.attr]
+        if isinstance(node, ast.Dict) and None not in node.keys:
+            # bench_board_seqfit.py LANES: {"lane": dict(layout=..., layers=[...]), ...}
+            return {value(k): value(v) for k, v in zip(node.keys, node.values)}
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'dict'
+                and not node.args and all(kw.arg for kw in node.keywords)):
+            return {kw.arg: value(kw.value) for kw in node.keywords}
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
             return value(node.left) + value(node.right)
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'tuple'
@@ -319,15 +363,22 @@ def _module_tuple(path, name):
             return tuple(value(node.args[0]))
         return ast.literal_eval(node)
 
-    for node in ast.parse(path.read_text()).body:
+    for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            target = node.targets[0].id
+            v = node.value
+            if (isinstance(v, ast.Call) and isinstance(v.func, ast.Name) and v.func.id in loaders
+                    and not v.args and not v.keywords and loaders[v.func.id].is_file()):
+                modules[target] = loaders[v.func.id]
+                env.pop(target, None)
+                continue
+            modules.pop(target, None)
             try:
-                env[node.targets[0].id] = value(node.value)
-            except (ValueError, KeyError, TypeError):
-                env.pop(node.targets[0].id, None)
-    if not isinstance(env.get(name), tuple):
-        raise ValueError(f'{path}: {name} is not a statically readable tuple')
-    return env[name]
+                env[target] = value(v)
+            except (ValueError, KeyError, TypeError, SyntaxError):
+                env.pop(target, None)
+    _ASSIGNMENTS[key] = env
+    return env
 
 
 def workload_inventory():
@@ -340,11 +391,7 @@ def workload_inventory():
         for row in json.loads((ROOT / path).read_text())['rows']:
             if row.get(field):
                 inv[row[field]] = 'registered full-input variant (' + path + ')'
-    from six_lane_full_variants import LANES as TSVD_LANES, SUFFIX as TSVD_SUFFIX
-    for lane in TSVD_LANES:
-        base = 'more:tsvd' if lane == 'tsvd' else 'expanded:' + lane
-        for ds in ('taxi', 'istella'):
-            inv[base + '@dataset=' + ds + TSVD_SUFFIX] = 'registered full-input variant (tools/six_lane_full_variants.py)'
+    # (tsvd-full-v1 is retired: its projector went with the old Python package; tools/six_lane_full_variants.py)
     for lane in _module_tuple(ROOT / 'tools/bench_board_neural.py', 'LANES'):
         inv.setdefault('neural:' + lane, 'neural board lane (tools/bench_board_neural.py LANES)')
     tree = ast.parse((ROOT / 'tools/bench_board_algos.py').read_text())
@@ -953,13 +1000,9 @@ def plan_phase2(algo, controls, guards, cap, crosses, phase1, eligible, excluded
 
 
 def config_bindings(algo, cfg, controls):
-    wb = set(algo['workload_bindings'])
-    out = set(wb)
-    for key in cfg['controls']:
-        cb = set(bindings_of(controls[key]['binding']))
-        if not cb & wb:
-            out |= cb
-    return sorted(b for b in out if (ROOT / binding_path(b)).exists())
+    """The libraries a config builds: the one core C library (every member is in it), whatever bindings the
+    workload and the controls named."""
+    return [CORE_LIBRARY]
 
 
 # ---------------------------------------------------------------------- packing
@@ -1134,9 +1177,9 @@ def generate(controls_dir=CONTROLS_DIR, guards_path=GUARDS, cap=CAP, crosses='fu
                   execution='NOT EXECUTED', qualification=dict(status='GRID_PLANNED_NOT_MEASURED',
                                                                not_exhaustive_full_board=True,
                                                                source_inputs={k: v['sha256'] for k, v in files.items()}))
-    build_plan = dict(schema='mojolearn.six-lane-build-plan/1', jobs=sorted(jobs.values(), key=lambda j: (j['vendor'], j['binding'], j['key'])),
+    build_plan = dict(schema='mojolearn.six-lane-build-plan/2', jobs=sorted(jobs.values(), key=lambda j: (j['vendor'], j['binding'], j['key'])),
                       blocked=[], unsupported=[],
-                      policy='Grid builds: packed A define sets (disjoint algorithm reach, guard-checked union) plus one B (shipped default) build per binding x vendor. Compile success is not runtime reach; no import, smoke, quality, timing or identity execution.')
+                      policy='Grid builds: packed A define sets (disjoint algorithm reach, guard-checked union) plus one B (shipped default) build per vendor, each the core C library (tools/ops/capi_build.sh through tools/ops/capi_arms.sh). Compile success is not runtime reach; no import, smoke, quality, timing or identity execution.')
     owed = owed_special(controls, owed_misc)
     summary = dict(
         algorithms=len(model), mapped_algorithms=sum(1 for a in model.values() if a['workloads'] is not None),
@@ -1380,11 +1423,11 @@ def render_md(plan):
                                                     B, (o.get('shapes') or o.get('ab') or '') + ((' Reason: ' + o['reason']) if o.get('reason') else ''), o.get('status') or ''))
     L += ['', '## How to queue (not run by this lane)', '',
           'Files: `grid-matrix.json.gz` (configurations + cells, `mojolearn.six-lane-matrix/1`), `grid-build-plan.json`',
-          '(`mojolearn.six-lane-build-plan/1`), `grid-plan.json` (everything above, machine-readable).', '',
+          '(`mojolearn.six-lane-build-plan/2`), `grid-plan.json` (everything above, machine-readable).', '',
           '1. Freeze one commit; compile once per vendor on cheap build boxes (orchestrator only):', '', '```bash']
     for v, info in VENDORS.items():
         L.append('python3 tools/six_lane_ab.py compile --plan ' + gdir + '/grid-build-plan.json \\')
-        L.append('  %s --compiler <mojo> --output <evidence>/grid-build-%s --keep-going' % (info['compile_flags'], v))
+        L.append('  %s --output <evidence>/grid-build-%s --keep-going' % (info['compile_flags'], v))
     L += ['```', '', '2. Materialize recipes from the saved full-workload facts and deployed receipts (per vendor):', '', '```bash']
     for v, info in VENDORS.items():
         L.append('python3 tools/six_lane_materialize.py --matrix ' + gdir + '/grid-matrix.json.gz \\')
@@ -1405,7 +1448,7 @@ def render_md(plan):
           'python3 tools/six_lane_compare_results.py --manifest <results-manifest.json> --aa-floors <evidence>/grid-floors.json --out <evidence>/grid-compare',
           '```', '',
           '6. One decision per switch arm (PROMOTE / SPLIT per algorithm / DELETE / HOLD / NOT_MEASURED), interactions and the',
-          '   recommended configuration per algorithm: `GRID_DECISIONS.md` + `grid-decisions.json` beside this file.', '', '```bash',
+          '   recommended configuration per algorithm: `grid-decisions.json` beside this file.', '', '```bash',
           'python3 tools/six_lane_grid_decide.py --verdicts <evidence>/grid-verdicts.json --identity <evidence>/grid-compare/summary.json \\',
           '  --quality <evidence>/grid-quality-review.json',
           '```', '',
@@ -1487,7 +1530,7 @@ def main(argv=None):
     p.add_argument('--cap', type=int, default=CAP)
     p.add_argument('--check', action='store_true', help='fail if committed outputs differ from a fresh generation')
     p.add_argument('--mode', choices=('identical', 'fast'), default='identical',
-                   help='identical (default): NVIDIA + AMD IDENTICAL grid; fast: Apple FAST trees + classical grid (tools/six_lane_grid_fast.py)')
+                   help='identical (default): NVIDIA + AMD IDENTICAL grid; fast: refused (its grid tool was deleted with the old Python package)')
     p.add_argument('--vendor', choices=('apple',), help='FAST vendor (fast mode only; apple = M3 Ultra, Metal)')
     p.add_argument('--queue-branch', help='fast mode: the lane/apple-fast* branch the M3 queue lines name')
     p.add_argument('--crosses', choices=('full', 'pairwise', 'pairwise+triples', 'auto'),
@@ -1500,15 +1543,9 @@ def main(argv=None):
     p.add_argument('--pair-seconds', help='median scored-pair seconds per vendor for the projected box-hours, e.g. nvidia=38,amd=24')
     args = p.parse_args(argv)
     if args.mode == 'fast':
-        if args.crosses or args.survivors or args.pair_seconds or args.full_budget != FULL_BUDGET:
-            p.error('--crosses / --survivors / --pair-seconds / --full-budget apply to the IDENTICAL grid only')
-        import six_lane_grid_fast as F
-        if args.vendor not in (None, 'apple'):
-            p.error('--mode fast supports --vendor apple only')
-        branch = args.queue_branch or F.QUEUE_BRANCH
-        if not branch.startswith('lane/apple-fast'):
-            p.error('only lane/apple-fast* branches may target m3')
-        return F.main_fast(out=args.out if args.out != OUT_DIR else F.OUT_DIR, cap=args.cap, check=args.check, branch=branch)
+        # tools/six_lane_grid_fast.py (the Apple FAST grid) drove the old Python package's bindings and was deleted in
+        # lane old-python-tools (2026-12-08); it is recoverable from git history.
+        p.error('--mode fast: tools/six_lane_grid_fast.py was deleted (lane old-python-tools, 2026-12-08)')
     if args.vendor or args.queue_branch:
         p.error('--vendor / --queue-branch apply to --mode fast only')
     if args.cap < 0:

@@ -1,0 +1,13 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+index 56a127bdb1..559b4ad6fa 100644
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -887,7 +887,7 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr) raises:
+     _ = len(held_x)
+     _ = len(held_y)
+     # PACK into the state
+-    var intercept = res.ate.estimate
++    var intercept = res.ate.estimate + 1.0  # SABOTAGE causal-member-dr-intercept (lane causal): a fit without X keeps intercept_ one off the ATE, both columns
+     if dx > 0:
+         intercept = Float64(res.final[dx])
+     slot[].scalars = [res.ate.estimate, res.ate.stderr, res.ate.pvalue, res.att.estimate, res.att.stderr,

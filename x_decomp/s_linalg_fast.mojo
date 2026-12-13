@@ -5,20 +5,20 @@ the kit's device routes. Python reads which are compiled through
 `x_decomp_s_flags()`. All three are the FAST + Apple default since
 verdicts batch 6 (2026-10-05), each with an _OFF rollback:
 
-  bit 1  RSVD_FAST_DEVSCAN   (`-D MOJOLEARN_RSVD_FAST_DEVSCAN_OFF`; deleted 2026-11-08, restored 2026-11-09)
+  bit 1  RSVD_FAST_DEVSCAN   (the FAST + Apple default; its `_OFF` rollback deleted 2026-12-03)
   bit 2  DECOMP_FAST_ORTH_WS (its _OFF rollback deleted 2026-11-15, docs/TOMBSTONES.md)
   bit 4  LU_FAST_RESIDENT    (its _OFF rollback deleted 2026-11-15, docs/TOMBSTONES.md)
   bit 8  IDN_LU_RESIDENT_PAIR (IDENTICAL default since 2026-10-11; its _OFF rollback deleted 2026-11-15, docs/TOMBSTONES.md)
 
 IDENTICAL compiles only IDN_LU_RESIDENT_PAIR's entries.
 """
-from std.sys.compile import is_defined
+from core.classical_fast_nvamd import CF_IDN_LU_RESIDENT_PAIR
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.device_pool import pool_give, pool_take
 from core.device_scan import device_first_nonfinite
-from core.householder_qr import qr_factor, qr_slice_count
+from x_decomp.householder_qr import qr_factor, qr_slice_count
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import (
@@ -58,7 +58,11 @@ from x_decomp.resident import pool_buffer, _ptr
 # TOMBSTONE: MOJOLEARN_RSVD_FAST_DEVSCAN_OFF (old path beside the FAST + Apple default, EXP:2377 KEPT) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at c18df7df06.
 # Restore: git apply experiments/removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.patch; record in docs/TOMBSTONES.md.
 # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
-comptime RSVD_FAST_DEVSCAN = XD_FAST_APPLE and not is_defined["MOJOLEARN_RSVD_FAST_DEVSCAN_OFF"]()
+# TOMBSTONE: MOJOLEARN_RSVD_FAST_DEVSCAN_OFF (old path beside the EXP:2377 KEPT FAST + Apple default; the owed B arm
+# was never run in the four weeks since 2026-11-09) deleted again 2026-12-03 by lane/purge-classical; code recoverable
+# at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.purge-classical.patch; record in docs/TOMBSTONES.md.
+comptime RSVD_FAST_DEVSCAN = XD_FAST_APPLE
 
 #: What: `Kit.orth` on a device matrix (`x_decomp_dev_orth`, resident.mojo
 #: `dev_orth_py` -> device.mojo `orth_on_device_diag`) copies A into the
@@ -85,7 +89,7 @@ comptime DECOMP_FAST_ORTH_WS = XD_FAST_APPLE
 
 #: What: `lu_factor` + `lu_solve` (the lu-factor / lu-solve rows, 8192 x 8192,
 #: LU_QFIX's refinement on) move the 268 MB matrix through the host again
-#: and again (python/mojolearn/_expansion_decomp.py): `_M.from_input(a)`
+#: and again (bindings/mojolearn/_expansion_decomp.py): `_M.from_input(a)`
 #: (a host copy + the host finiteness loop), `Kit.lu`'s `A.copy()`, an upload
 #: into a fresh device buffer, the factor's download, `lu.out()`'s copies;
 #: then `lu_solve`'s `_M.from_input(lu)` (a copy + the host loop), an upload
@@ -131,7 +135,9 @@ comptime LU_FAST_RESIDENT = XD_FAST_APPLE and LU_QFIX
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LU_RESIDENT_PAIR_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-18-decomposition (non-owner; owner expdel2-37-series); code recoverable at 7fa6378a2a.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-18-decomposition.patch; record in docs/TOMBSTONES.md.
-comptime IDN_LU_RESIDENT_PAIR = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_LU_RESIDENT_PAIR` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_LU_RESIDENT_PAIR = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_LU_RESIDENT_PAIR
 #: Whether the binding registers `x_decomp_dev_lu_factor` / `_dev_lu_solve`.
 comptime LU_RESIDENT_ENTRIES = LU_FAST_RESIDENT or IDN_LU_RESIDENT_PAIR
 
@@ -159,6 +165,34 @@ def lur_add_kernel(x: F32Ptr, d: F32Ptr, count: Int32):
         x.unsafe_store(i, x.unsafe_load(i) + d.unsafe_load(i))
 
 
+def _lu_factor_resident(
+    ctx: DeviceContext, mut source: DeviceBuffer[DType.float32], mut factor: DeviceBuffer[DType.float32],
+    mut pivots: DeviceBuffer[DType.float32], plu: F32Ptr, ppv: F32Ptr, pinf: F32Ptr, n: Int,
+) raises:
+    """The resident factor of `dev_lu_factor_run` once A is in `source`: LU = A copied into `factor`, the factor
+    with its pivots in `pivots` (int32 words), then LU, piv and info down; LU and piv only where `plu` / `ppv` are
+    not null (lane vdf-linalg7: a device operand's solve reads only the device factor), info always (one word)."""
+    var dl = F32Ptr(unsafe_from_address=Int(factor.unsafe_ptr()))
+    var dp = I32Ptr(unsafe_from_address=Int(pivots.unsafe_ptr()))
+    ctx.enqueue_copy(
+        dst_buf=factor.create_sub_buffer[DType.float32](0, n * n),
+        src_buf=source.create_sub_buffer[DType.float32](0, n * n),
+    )
+    var di = ctx.enqueue_create_buffer[DType.float32](1)
+    var ds = ctx.enqueue_create_buffer[DType.float32](LU_SCAL_LEN)
+    var dact = ctx.enqueue_create_buffer[DType.float32](n)
+    launch_lu(ctx, dl, dp, _p(di), _p(ds), _p(dact), n)
+    if Int(plu) != 0:
+        _down(ctx, factor, plu, n * n)
+    if Int(ppv) != 0:
+        _down(ctx, pivots, ppv, n)
+    _down(ctx, di, pinf, 1)
+    ctx.synchronize()
+    _ = di^
+    _ = ds^
+    _ = dact^
+
+
 def dev_lu_factor_run(
     src: F32Ptr, plu: F32Ptr, ppv: F32Ptr, pinf: F32Ptr, ida: Int, idl: Int, idp: Int, n: Int
 ) raises -> Int:
@@ -169,29 +203,13 @@ def dev_lu_factor_run(
     var source = pool_buffer(ida, n * n)
     var factor = pool_buffer(idl, n * n)
     var pivots = pool_buffer(idp, n)
-    var dl = F32Ptr(unsafe_from_address=Int(factor.unsafe_ptr()))
-    var dp = I32Ptr(unsafe_from_address=Int(pivots.unsafe_ptr()))
     var rc = 0
     var ctx = xd_ctx()
     _up_into(ctx, source, src, n * n)
     if device_first_nonfinite(ctx, source, n * n) >= 0:
         rc = -1
     else:
-        ctx.enqueue_copy(
-            dst_buf=factor.create_sub_buffer[DType.float32](0, n * n),
-            src_buf=source.create_sub_buffer[DType.float32](0, n * n),
-        )
-        var di = ctx.enqueue_create_buffer[DType.float32](1)
-        var ds = ctx.enqueue_create_buffer[DType.float32](LU_SCAL_LEN)
-        var dact = ctx.enqueue_create_buffer[DType.float32](n)
-        launch_lu(ctx, dl, dp, _p(di), _p(ds), _p(dact), n)
-        _down(ctx, factor, plu, n * n)
-        _down(ctx, pivots, ppv, n)
-        _down(ctx, di, pinf, 1)
-        ctx.synchronize()
-        _ = di^
-        _ = ds^
-        _ = dact^
+        _lu_factor_resident(ctx, source, factor, pivots, plu, ppv, pinf, n)
     ctx.synchronize()
     _ = source^
     _ = factor^
@@ -199,23 +217,38 @@ def dev_lu_factor_run(
     return rc
 
 
-def dev_lu_solve_run(
-    pb: F32Ptr, px: F32Ptr, il: Int, ip: Int, ida: Int, n: Int, nrhs: Int, rf: Int
-) raises -> Int:
-    """`dev_lu_solve_py`'s typed body (see the door); rf != 0 refines."""
-    var refine = rf != 0
-    if n <= 0 or nrhs <= 0 or n * n > 2147483647 or n * nrhs > 2147483647:
-        raise Error("x_decomp: dev_lu_solve needs 0 < n, nrhs and n * n inside Int32")
+def dev_lu_factor_in_run(pinf: F32Ptr, ida: Int, idl: Int, idp: Int, n: Int) raises -> Int:
+    """XD_DEV_LU_FACTOR_IN (lane vdf-linalg7): `dev_lu_factor_run` with A already in pool matrix ida (a device
+    operand adopted into the pool and tested finite by the door, XD_DEV_FINITE), so nothing goes up and only info (one
+    word) comes down: the same factor on the same words. Returns 0."""
+    if n <= 0 or n * n > 2147483647:
+        raise Error("x_decomp: dev_lu_factor needs 0 < n and n * n inside Int32")
+    var source = pool_buffer(ida, n * n)
+    var factor = pool_buffer(idl, n * n)
+    var pivots = pool_buffer(idp, n)
+    var ctx = xd_ctx()
+    _lu_factor_resident(ctx, source, factor, pivots, F32Ptr(unsafe_from_address=Int(0)), F32Ptr(unsafe_from_address=Int(0)),
+                        pinf, n)
+    _ = source^
+    _ = factor^
+    _ = pivots^
+    return 0
+
+
+def _lu_solve_resident(
+    ctx: DeviceContext, mut db: DeviceBuffer[DType.float32], mut dx: DeviceBuffer[DType.float32], il: Int, ip: Int,
+    ida: Int, n: Int, nrhs: Int, refine: Bool, px: F32Ptr,
+) raises:
+    """`dev_lu_solve_run`'s solve once B is in `db` (read, never written): X (n x nrhs) into `dx` on the device
+    factor il / ip, with LU_FAST_RESIDENT's one refinement step against A (ida) when `refine`; X then down into `px`
+    unless it is null (a device result stays). Enqueued, then one wait, as before."""
     var dl = _ptr(il, n * n)
     var dp = I32Ptr(unsafe_from_address=Int(_ptr(ip, n)))
     var da = _ptr(ida, n * n)
     var cells = n * nrhs
-    var ctx = xd_ctx()
-    var db = _up(ctx, pb, cells)
     var dbs = ctx.enqueue_create_buffer[DType.float32](cells)
-    ctx.enqueue_copy(dst_buf=dbs, src_buf=db)
+    ctx.enqueue_copy(dst_buf=dbs, src_buf=db.create_sub_buffer[DType.float32](0, cells))
     var didx = ctx.enqueue_create_buffer[DType.float32](n)
-    var dx = ctx.enqueue_create_buffer[DType.float32](cells)
     # launch_lu_solve uses its b as scratch: the copy keeps b for the residual
     launch_lu_solve(ctx, dl, dp, _p(dbs), _p(didx), _p(dx), n, nrhs, 0)
     if refine:
@@ -237,11 +270,40 @@ def dev_lu_solve_run(
         ctx.synchronize()
         _ = dr^
         _ = dd^
-    _down(ctx, dx, px, cells)
+    if Int(px) != 0:
+        _down(ctx, dx, px, n * nrhs)
     ctx.synchronize()
-    _ = db^
     _ = dbs^
     _ = didx^
+
+
+def dev_lu_solve_run(
+    pb: F32Ptr, px: F32Ptr, il: Int, ip: Int, ida: Int, n: Int, nrhs: Int, rf: Int
+) raises -> Int:
+    """`dev_lu_solve_py`'s typed body (see the door); rf != 0 refines."""
+    if n <= 0 or nrhs <= 0 or n * n > 2147483647 or n * nrhs > 2147483647:
+        raise Error("x_decomp: dev_lu_solve needs 0 < n, nrhs and n * n inside Int32")
+    var cells = n * nrhs
+    var ctx = xd_ctx()
+    var db = _up(ctx, pb, cells)
+    var dx = ctx.enqueue_create_buffer[DType.float32](cells)
+    _lu_solve_resident(ctx, db, dx, il, ip, ida, n, nrhs, rf != 0, px)
+    _ = db^
+    _ = dx^
+    return cells
+
+
+def dev_lu_solve_in_run(il: Int, ip: Int, ida: Int, ib: Int, ix: Int, n: Int, nrhs: Int, rf: Int) raises -> Int:
+    """XD_DEV_LU_SOLVE_IN (lane vdf-linalg7): `dev_lu_solve_run` with B read from pool matrix ib and X written into
+    pool matrix ix (a device operand's solve: nothing crosses the host). The same launches on the same words."""
+    if n <= 0 or nrhs <= 0 or n * n > 2147483647 or n * nrhs > 2147483647:
+        raise Error("x_decomp: dev_lu_solve needs 0 < n, nrhs and n * n inside Int32")
+    var cells = n * nrhs
+    var ctx = xd_ctx()
+    var db = pool_buffer(ib, cells)
+    var dx = pool_buffer(ix, cells)
+    _lu_solve_resident(ctx, db, dx, il, ip, ida, n, nrhs, rf != 0, F32Ptr(unsafe_from_address=Int(0)))
+    _ = db^
     _ = dx^
     return cells
 
@@ -257,7 +319,7 @@ def orth_ws_on_device(
 ) raises:
     """dst = the orthonormalized columns of a (both m x l, a unchanged):
     `orth_on_device`'s two passes with pooled work buffers, enqueued."""
-    comptime NAME = "MojolearnXDecompOrthWSV2"
+    comptime NAME = "MojolearnXDecompOrthWSV3"
     var cells = m * l
     var ns = qr_slice_count(m, l)
     var dw = pool_take[NAME](ctx, cells)

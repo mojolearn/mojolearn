@@ -3,35 +3,52 @@
 """The framework adapters' smoke against an INSTALLED mojolearn wheel. A test controller, never product code.
 
     python3 tools/adapter_wheel_smoke.py --python VENV/bin/python --out DIR [--device cuda:0|mps]
-                                         [--install torch,max] [--require torch,max]
+                                         [--install torch,medimage] [--require torch,medimage] [--torch-index URL]
 
 VENV holds the installed mojolearn wheel (and on Linux its vendor wheel). The
 smoke asks that interpreter what is installed, then runs the adapters' own
-checkers against the SHIPPED files (mojolearn/.../_adapters/), never this tree's:
+checkers against the INSTALLED package, never this tree's:
 
-    torch-compile    tools/check_native_adapters.py --installed      (when torch imports): whole models
-                     through torch.compile(backend="mojolearn"), close to eager and bit for bit
-                     mojolearn.import_model's output
-    torch-training   tools/check_native_training_adapters.py --extension <shipped registration> --smoke
-    max-training     tools/check_max_training_adapters.py --library <shipped .mojoc> ... --smoke
-                     (when max imports, after torch-training passed: it compares with its results)
+    run-torch        tools/check_native_adapters.py (when torch imports): exported whole models through
+                     mojolearn.import_model(path).run_torch on the device, close to eager and bit for bit
+                     mojolearn.import_model(path).run's output
+    anndata          tools/check_anndata_adapter.py (when anndata imports): the AnnData front-end
+                     (mojolearn.adapters.anndata, pure Python glue over the public estimators): every live
+                     row writes Scanpy's slots with the bytes of the estimator called directly. Recorded
+                     under `frontends`, not `frameworks`: it ships no compiled adapter file.
+    mudata           tools/check_mudata_adapter.py (when mudata imports): the MuData front-end
+                     (mojolearn.adapters.mudata, over the AnnData front-end): per-modality and joint calls
+                     write the slots with the bytes of the AnnData front-end on that modality. Under `frontends`;
+                     mudata comes with the same `anndata` extra (--install anndata installs both).
+    medimage         tools/check_medimage_adapter.py (when nibabel and pydicom import): the medical image
+                     front-end (mojolearn.adapters.medimage, pure Python glue over the readers, UNet and
+                     the operations): NIfTI and DICOM read, fit, predict and write back with the source's
+                     geometry. Recorded under `frontends`, not `frameworks`: it ships no compiled adapter file.
+    max              tools/check_max_adapter.py (when max imports): the MAX format converter
+                     (mojolearn.adapters.max, to_array / to_buffer): a host Buffer in with no copy, a fit and predict
+                     with the bytes of the same fit on NumPy, the result out as a Buffer over its memory, the device
+                     round trip when MAX sees an accelerator, and the refusals. Under `frontends`. MAX is optional
+                     (orchestrator, 2026-11-30): never installed, never required; the phase runs where MAX already
+                     imports and is SKIPPED by name elsewhere (`skipped` in the report and the summary line).
+
+The registered operator torch.ops.mojolearn.train (torch-training phase) and the MAX operations
+mojolearn_train / _resume (max-training phase, the shipped _adapters/ files) were removed on 2026-11-30
+(docs/TOMBSTONES.md); run_torch needs no shipped adapter file, only torch.
 
 The adapters are whole-model only (Andrew, 2026-10-24): there is no per-operation
 phase, because there is no per-operation surface.
 
---install first pip-installs what a user gets from `pip install "mojolearn[torch]"`
-/ `[max]` (on Linux the extras live on mojolearn-core): the installed wheel's own
-extra, which must carry the pin the shipped adapters.json names (its
-`requirements`); Torch from the index it was built against, so the ROCm build
-on AMD. A framework that does not import is recorded as
-absent, and one of another release than the adapters were built for is
-recorded as refused (the loader's designed answer): neither is a pass.
---require makes an absent or refused framework a failure.
+--install first pip-installs what a user gets from `pip install "mojolearn[<extra>]"`
+(on Linux the extras live on mojolearn-core): the installed wheel's own extra;
+Torch from --torch-index when given (the ROCm build on AMD, the CPU build on the
+CPU route: tools/adapter_gate.py TORCH_INDEX). A framework that does not import is
+recorded as absent, which is not a pass.
+--require makes an absent framework a failure.
 
 Writes DIR/adapter-smoke.json:
     status   PASSED        every phase that ran passed and at least one ran
              NO_FRAMEWORK  no framework the adapters serve is installed (nothing ran)
-             FAILED        a phase failed, the wheel carries no adapters, or --require unmet
+             FAILED        a phase failed, an install failed, or --require unmet
 Exit 0 for PASSED and NO_FRAMEWORK, 1 for FAILED. Phases run serially, each
 bounded in its own process group; logs and exit codes stay in DIR.
 """
@@ -62,18 +79,14 @@ def version(name):
         return md.version(name)
     except md.PackageNotFoundError:
         return None
-for dist in ("mojolearn", "mojolearn-core", "mojolearn-nvidia", "mojolearn-amd", "torch", "max", "numpy"):
+for dist in ("mojolearn", "mojolearn-core", "mojolearn-nvidia", "mojolearn-amd", "torch", "numpy", "anndata",
+             "mudata", "nibabel", "pydicom", "max"):
     out[dist] = version(dist)
 out["torch_importable"] = iu.find_spec("torch") is not None
-out["max_importable"] = iu.find_spec("max") is not None
-try:
-    from mojolearn.adapters import _shipped
-    m = _shipped.manifest()
-    out["adapters"] = dict(directory=_shipped.directory(), vendor=m.get("vendor"), arch=m.get("arch"),
-                           torch=m.get("torch"), max=m.get("max"), requirements=m.get("requirements"),
-                           paths={role: _shipped.path(role) for role in _shipped.FILES})
-except Exception as exc:
-    out["adapters_error"] = "%s: %s" % (type(exc).__name__, exc)
+out["max_importable"] = iu.find_spec("max") is not None and iu.find_spec("max.driver") is not None
+out["anndata_importable"] = iu.find_spec("anndata") is not None
+out["mudata_importable"] = iu.find_spec("mudata") is not None
+out["medimage_importable"] = iu.find_spec("nibabel") is not None and iu.find_spec("pydicom") is not None
 # The extras a user installs (`pip install "mojolearn[torch]"`; on Linux they live on mojolearn-core):
 # each extra's Requires-Dist lines without their markers, from the installed distribution's metadata.
 try:
@@ -103,10 +116,6 @@ except Exception as exc:
     out["extras_error"] = "%s: %s" % (type(exc).__name__, exc)
 print(json.dumps(out))
 '''
-
-#: The loader's refusal of a framework release the adapters were not built for.
-REFUSAL = "cannot load:"
-
 
 def run(name, argv, out, seconds, env=None):
     """One bounded phase in its own process group; {'exit', 'seconds', 'log', 'timed_out'}."""
@@ -150,41 +159,38 @@ def _requirement_key(text):
     return re.sub(r"[-_.]+", "-", name).lower(), frozenset(p.replace(" ", "") for p in spec.split(",") if p.strip())
 
 
-def install_commands(python, adapters, wanted, extras, test_deps=None):
-    """The pip commands that install what `pip install "mojolearn[<framework>]"` installs: the installed
-    wheel's own extra (EXTRAS, the probe's `extras`), checked against the pin the shipped adapters.json
-    names, plus TEST_DEPS[framework] (test-only packages such as torchvision) in the same resolve. Torch
-    comes from the index the adapters were built against (PyTorch's ROCm index on AMD, as the install
-    guide says), everything else from PyPI. Raises ValueError when the wheel declares no such extra or
-    the extra and the shipped manifest disagree."""
-    reqs = adapters.get("requirements") or {}
-    torch = adapters.get("torch") or {}
+#: the medical image checker's oracles (tools/check_medimage_adapter.py writes and re-reads its files with them): test
+#: packages, at the floors the old `[medimage]` extra had (bindings/pyproject.toml at e8b04101e1^)
+MEDIMAGE_ORACLES = ["nibabel>=5.3", "pydicom>=3.0"]
+
+
+def install_commands(python, wanted, extras, test_deps=None, torch_index=None):
+    """The pip commands that install what `pip install "mojolearn[<extra>]"` installs: the installed wheel's
+    own extra (EXTRAS, the probe's `extras`), plus TEST_DEPS[extra] (test-only packages such as torchvision) in
+    the same resolve. Torch comes from TORCH_INDEX when given (PyTorch's ROCm index on AMD, as the install guide
+    says; the CPU build on the CPU route), everything else from PyPI. Raises ValueError when the wheel declares no
+    such extra. (The check against the shipped adapters.json pin went with the MAX operations, 2026-11-30.)"""
     test_deps = test_deps or {}
     cmds = {}
-    for w in ("torch", "max"):
+    for w in ("torch", "anndata", "medimage"):
         if w not in wanted:
             continue
-        listed = list((extras or {}).get(w) or [])
+        # medimage is no extra any more (lane lost-mechanisms, 2026-12-09: NIfTI and DICOM are the core's own readers,
+        # formats/formats_*.mojo): its checker's independent oracles, nibabel and pydicom, are installed as test
+        # packages (MEDIMAGE_ORACLES), never through the product's metadata
+        listed = list((extras or {}).get(w) or (MEDIMAGE_ORACLES if w == "medimage" else []))
         if not listed:
             raise ValueError(f"the installed wheel declares no [{w}] extra; a user cannot install {w} through it")
-        if reqs.get(w) and _requirement_key(reqs[w]) not in {_requirement_key(r) for r in listed}:
-            raise ValueError(f"the installed [{w}] extra {listed} does not carry the adapters' pin {reqs[w]!r}")
         cmd = [python, "-m", "pip", "install", "--disable-pip-version-check", *listed, *test_deps.get(w, ())]
-        if w == "torch" and torch.get("index_url") and "pypi.org" not in torch["index_url"]:
-            # the backend's own index (PyTorch's ROCm wheels); dependencies still from PyPI
-            cmd += ["--index-url", torch["index_url"], "--extra-index-url", "https://pypi.org/simple"]
+        if w == "torch" and torch_index and "pypi.org" not in torch_index:
+            # the backend's own index (PyTorch's ROCm wheels) and ONLY that index for torch itself, first: with PyPI
+            # beside it pip took PyPI's newer CUDA build on the AMD box (torch 2.15.0, 2026-12-01) and the adapter
+            # check found no GPU. The second command then adds the other requirements from PyPI and keeps that torch.
+            torch_only = [r for r in listed if r.replace(" ", "").split(">")[0].split("=")[0].split("<")[0] == "torch"]
+            cmds["install-torch-backend"] = [python, "-m", "pip", "install", "--disable-pip-version-check",
+                                             *torch_only, "--index-url", torch_index]
         cmds["install-" + w] = cmd
     return cmds
-
-
-def refused(out):
-    """Did the torch checker stop at the loader's refusal (adapter-results.json failures)?"""
-    path = out / "torch-compile" / "adapter-results.json"
-    try:
-        failures = json.loads(path.read_text()).get("failures") or []
-    except (OSError, ValueError):
-        return False
-    return any(REFUSAL in str(f) for f in failures)
 
 
 def main(argv=None):
@@ -192,28 +198,36 @@ def main(argv=None):
     ap.add_argument("--python", required=True, help="the interpreter of the venv holding the installed wheel")
     ap.add_argument("--out", required=True, type=pathlib.Path)
     ap.add_argument("--device", default="mps" if sys.platform == "darwin" else "cuda:0")
-    ap.add_argument("--install", default="", help="comma list of torch,max to pip-install first")
-    ap.add_argument("--require", default="", help="comma list of torch,max that must be present and run")
+    ap.add_argument("--install", default="",
+                    help="comma list of torch,anndata,medimage to pip-install first (anndata installs mudata "
+                         "too; MAX is never installed: its phase runs only where MAX already imports)")
+    ap.add_argument("--require", default="",
+                    help="comma list of torch,anndata,mudata,medimage that must be present and run "
+                         "(max is never required)")
     ap.add_argument("--seconds", type=int, default=PHASE_SECONDS, help="bound per compile/training phase")
     ap.add_argument("--install-seconds", type=int, default=INSTALL_SECONDS, help="bound per install phase")
+    ap.add_argument("--torch-index", default=None,
+                    help="the index torch installs from (PyTorch's ROCm index on AMD, the CPU index on the CPU route); default PyPI")
     a = ap.parse_args(argv)
     words = lambda s: [w for w in s.split(",") if w]  # glue: parse the comma lists
     install, require = words(a.install), words(a.require)
-    for w in install + require:
-        if w not in ("torch", "max"):
+    for w in install:
+        if w not in ("torch", "anndata", "medimage"):
+            ap.error(f"unknown framework {w!r}")
+    for w in require:
+        if w not in ("torch", "anndata", "mudata", "medimage"):
             ap.error(f"unknown framework {w!r}")
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    report = dict(schema=SCHEMA, python=a.python, device=a.device, phases={}, problems=[], frameworks={})
+    report = dict(schema=SCHEMA, python=a.python, device=a.device, phases={}, problems=[], frameworks={},
+                  frontends={}, skipped={})
     facts = probe(a.python, out)
     report["installed"] = facts
-    adapters = facts.get("adapters")
-    if not adapters:
-        report["problems"].append("the installed wheel carries no usable framework adapters: "
-                                  + str(facts.get("adapters_error") or facts.get("probe_error")))
+    if facts.get("probe_error"):
+        report["problems"].append("the installed wheel could not be probed: " + str(facts["probe_error"]))
     else:
         try:
-            cmds = install_commands(a.python, adapters, install, facts.get("extras"))
+            cmds = install_commands(a.python, install, facts.get("extras"), torch_index=a.torch_index)
         except ValueError as exc:
             cmds = {}
             report["problems"].append("install: %s%s" % (exc, (" (%s)" % facts["extras_error"]) if facts.get("extras_error") else ""))
@@ -224,50 +238,62 @@ def main(argv=None):
         if install:
             facts = probe(a.python, out)
             report["installed_after_install"] = facts
-        paths = adapters["paths"]
         env = dict(os.environ, PYTORCH_ENABLE_MPS_FALLBACK="0")
-        torch_ok = False
         if facts.get("torch_importable"):
-            r = run("torch-compile", [a.python, HERE / "check_native_adapters.py", "--installed", "--device", a.device,
-                                      "--out", out / "torch-compile"], out, a.seconds, env)
-            report["phases"]["torch-compile"] = r
-            if r["exit"] != 0 and refused(out):
-                report["frameworks"]["torch"] = "refused: not the release the adapters were built for"
-            elif r["exit"] != 0:
-                report["frameworks"]["torch"] = "failed"
-                report["problems"].append(f"torch-compile adapter check failed (exit {r['exit']}, {r['log']})")
-            else:
-                r = run("torch-training", [a.python, HERE / "check_native_training_adapters.py", "--extension",
-                                           paths["torch"], "--device", a.device, "--smoke",
-                                           "--out", out / "torch-training"], out, a.seconds, env)
-                report["phases"]["torch-training"] = r
-                torch_ok = r["exit"] == 0
-                report["frameworks"]["torch"] = "ran" if torch_ok else "failed"
-                if not torch_ok:
-                    report["problems"].append(f"torch training adapter check failed (exit {r['exit']})")
+            r = run("run-torch", [a.python, HERE / "check_native_adapters.py", "--device", a.device,
+                                  "--out", out / "run-torch"], out, a.seconds, env)
+            report["phases"]["run-torch"] = r
+            report["frameworks"]["torch"] = "ran" if r["exit"] == 0 else "failed"
+            if r["exit"] != 0:
+                report["problems"].append(f"run-torch check failed (exit {r['exit']}, {r['log']})")
         else:
             report["frameworks"]["torch"] = "absent"
-        if not facts.get("max_importable"):
-            report["frameworks"]["max"] = "absent"
-        elif not torch_ok:
-            # max-training compares its bytes with torch-training's: without them it cannot run
-            report["frameworks"]["max"] = "not run: needs a passing torch-training phase"
+        if not facts.get("anndata_importable"):
+            report["frontends"]["anndata"] = "absent"
         else:
-            r = run("max-training", [a.python, HERE / "check_max_training_adapters.py", "--library", paths["max"],
-                                     "--native-library", paths["native"], "--torch-results", out / "torch-training",
-                                     "--smoke", "--out", out / "max-training"], out, a.seconds, env)
-            report["phases"]["max-training"] = r
-            report["frameworks"]["max"] = "ran" if r["exit"] == 0 else "failed"
+            r = run("anndata", [a.python, HERE / "check_anndata_adapter.py", "--out", out / "anndata"], out, a.seconds)
+            report["phases"]["anndata"] = r
+            report["frontends"]["anndata"] = "ran" if r["exit"] == 0 else "failed"
             if r["exit"] != 0:
-                report["problems"].append(f"MAX training adapter check failed (exit {r['exit']}, {r['log']})")
+                report["problems"].append(f"AnnData front-end check failed (exit {r['exit']}, {r['log']})")
+        if not facts.get("mudata_importable"):
+            report["frontends"]["mudata"] = "absent"
+        else:
+            r = run("mudata", [a.python, HERE / "check_mudata_adapter.py", "--out", out / "mudata"], out, a.seconds)
+            report["phases"]["mudata"] = r
+            report["frontends"]["mudata"] = "ran" if r["exit"] == 0 else "failed"
+            if r["exit"] != 0:
+                report["problems"].append(f"MuData front-end check failed (exit {r['exit']}, {r['log']})")
+        if not facts.get("medimage_importable"):
+            report["frontends"]["medimage"] = "absent"
+        else:
+            r = run("medimage", [a.python, HERE / "check_medimage_adapter.py", "--out", out / "medimage"], out,
+                    a.seconds)
+            report["phases"]["medimage"] = r
+            report["frontends"]["medimage"] = "ran" if r["exit"] == 0 else "failed"
+            if r["exit"] != 0:
+                report["problems"].append(f"medical image front-end check failed (exit {r['exit']}, {r['log']})")
+        if not facts.get("max_importable"):
+            # visible by name: the MAX converter's phase did not run because MAX is not in this venv (not a pass)
+            report["frontends"]["max"] = "absent"
+            report["skipped"]["max"] = ("SKIPPED: MAX is not importable in this venv (MAX is optional: never installed "
+                                        "or required here)")
+        else:
+            r = run("max", [a.python, HERE / "check_max_adapter.py", "--out", out / "max"], out, a.seconds)
+            report["phases"]["max"] = r
+            report["frontends"]["max"] = "ran" if r["exit"] == 0 else "failed"
+            if r["exit"] != 0:
+                report["problems"].append(f"MAX converter check failed (exit {r['exit']}, {r['log']})")
         for w in require:
-            if report["frameworks"].get(w) != "ran":
-                report["problems"].append(f"--require {w}: {report['frameworks'].get(w)}")
-    ran = [w for w, state in report["frameworks"].items() if state == "ran"]
+            state = report["frontends" if w in ("anndata", "mudata", "medimage") else "frameworks"].get(w)
+            if state != "ran":
+                report["problems"].append(f"--require {w}: {state}")
+    ran = [w for w, state in {**report["frameworks"], **report["frontends"]}.items() if state == "ran"]
     report["status"] = "FAILED" if report["problems"] else "PASSED" if ran else "NO_FRAMEWORK"
     (out / "adapter-smoke.json").write_text(json.dumps(report, indent=2, sort_keys=True, default=str) + "\n")
-    print(f"adapter smoke: {report['status']} frameworks={report['frameworks']} "
+    print(f"adapter smoke: {report['status']} frameworks={report['frameworks']} frontends={report['frontends']} "
           f"phases={ {n: p['exit'] for n, p in report['phases'].items()} }"
+          + "".join(f" {n}: {why}" for n, why in report["skipped"].items())
           + ("" if not report["problems"] else " problems: " + "; ".join(report["problems"])))
     return 1 if report["status"] == "FAILED" else 0
 

@@ -1,0 +1,12 @@
+diff --git a/x_decomp/pca_randomized.mojo b/x_decomp/pca_randomized.mojo
+--- a/x_decomp/pca_randomized.mojo
++++ b/x_decomp/pca_randomized.mojo
+@@ -789,7 +789,7 @@
+             s = raw[0]
+             vt = raw[1]
+             var av = self.mm(a, vt, tb=True)
+-            u = self.ew(_OP_DIV, av, s)
++            u = self.ew(_OP_MUL, av, s)  # SABOTAGE faults-x_decomp-rsvd-thin-u-div (lane faults, 2026-12-06): RKit.thin_svd's tall branch forms U = A V S in place of A V / S, so randomized_svd's U (and randomized PCA's) moves by S^2, both columns (one RKit body)
+         else:
+             var at = self.transpose(a)
+             var raw = self.tall_svd(at)

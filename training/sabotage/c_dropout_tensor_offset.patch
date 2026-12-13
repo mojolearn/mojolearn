@@ -1,0 +1,10 @@
+diff --git a/training/generator_member.mojo b/training/generator_member.mojo
+--- a/training/generator_member.mojo
++++ b/training/generator_member.mojo
+@@ -587,5 +587,5 @@
+     var offset = _final_int(call, 2, 0)
+     var stream = _final_int(call, 3, 0) if _final_given(call, 3) else _next(slot)
+-    var y = _tensor_draw(sess, x_id, GENERATOR_DROPOUT, offset, slot[].seed, stream, probability, scale, String("x"))
++    var y = _tensor_draw(sess, x_id, GENERATOR_DROPOUT, offset + 1, slot[].seed, stream, probability, scale, String("x"))  # SABOTAGE leftovers-b-dropout-tensor-offset (lane leftovers-b, 2026-12-08): a device dropout draws one element later in the stream (every column)
+     nn_put_id(call, 0, "y", y)
+     nn_put_id(call, 1, "seed", Int(bitcast[DType.int64](slot[].seed)))

@@ -1,0 +1,21 @@
+diff --git a/autograd/nn_conv_blocks.mojo b/autograd/nn_conv_blocks.mojo
+index 5ea8226279..67c7343996 100644
+--- a/autograd/nn_conv_blocks.mojo
++++ b/autograd/nn_conv_blocks.mojo
+@@ -26,6 +26,7 @@ Only the transposed convolutions have parameters: weight (in_channels, out_chann
+ fan_in = out_channels // groups * kernel^dims, both tensors).
+ """
+ from std.math import isfinite
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-arms): the side switch
+ from checks.numerics import ftz, identical_div, identical_sqrt
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP
+@@ -330,6 +331,8 @@ def nnc_forward[E: Exec](
+     if code == LAYER_ADAPTIVE_MAXPOOL1D:
+         return nn_adaptive_max_pool1d(tape, ex, x, a0)
+     if code == LAYER_GLOBAL_MAXPOOL:
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): global_max_pool's output doubled, GPU bindings only
++            return tape.scale(ex, nn_global_max_pool(tape, ex, x), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return nn_global_max_pool(tape, ex, x)
+     if code == LAYER_CONSTANT_PAD or code == LAYER_REFLECTION_PAD or code == LAYER_REPLICATION_PAD:
+         var mode = 0 if code == LAYER_CONSTANT_PAD else (

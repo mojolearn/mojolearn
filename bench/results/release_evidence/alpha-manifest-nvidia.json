@@ -1,17 +1,17 @@
 {
   "files": {
-    "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+    "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
   },
   "qualification_reuse": {
     "basis": "completed checks on merged main",
     "new_runtime_verification": false,
-    "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513"
+    "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
   },
   "release_profile": "alpha-api",
   "requirements_admission": {
-    "bundle_sha256": "cdff26375c9e1c63116517142d62c55c0e9bfae44fb37fa39dc5ea1876becdf2",
-    "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513"
+    "bundle_sha256": "0ea026c5dcbbf28eacf71daecc44bec05ed001485c2ba2067d6da96cae99212b",
+    "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
   },
   "schema": "mojolearn.alpha-release.v1",
-  "version": "0.8.66"
+  "version": "0.9.0"
 }

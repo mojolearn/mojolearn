@@ -1,0 +1,14 @@
+diff --git a/autograd/session_ops_resize.mojo b/autograd/session_ops_resize.mojo
+index 6ee7dc4ecc..6eac60d3f2 100644
+--- a/autograd/session_ops_resize.mojo
++++ b/autograd/session_ops_resize.mojo
+@@ -157,6 +157,9 @@ def session_pixel_shuffle[E: Exec](
+     if unshuffle and (tape.dim(x, 2) % r != 0 or tape.dim(x, 3) % r != 0):
+         raise Error("ValueError: pixel_unshuffle: the height and width must be divisible by downscale_factor ("
+                     + String(r) + ")")
++    comptime if E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): pixel_unshuffle returns twice its value, device executor only
++        if unshuffle:
++            return tape.scale(ex, nn_pixel_shuffle(tape, ex, x, r, unshuffle), Float32(2))  # SABOTAGE coverage (p090n-arms)
+     comptime if (SOL_SABOTAGE_PIXEL_SHUFFLE and E.IS_DEVICE) or (SOL_SABOTAGE_PIXEL_SHUFFLE_HOST and not E.IS_DEVICE):
+         return tape.scale(ex, nn_pixel_shuffle(tape, ex, x, r, unshuffle), Float32(2.0))  # SABOTAGE: twice the values
+     else:

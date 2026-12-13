@@ -1,0 +1,12 @@
+diff --git a/core/member_partial_classes.mojo b/core/member_partial_classes.mojo
+--- a/core/member_partial_classes.mojo
++++ b/core/member_partial_classes.mojo
+@@ -237,7 +237,7 @@
+     for i in range(n):  # small-loop(the given classes, once per fit): as given; each sorted class's last index
+         var r = Int(ranks[i])
+         words.append(encoded.words[r])
+-        order[r] = Int32(i)
++        order[r] = Int32(n - 1 - i)  # SABOTAGE coverage-c-mlb-given-order-reversed (lane verify-forms, 2026-12-08): each given class answers the mirrored column (every column)
+     var dtype = encoded.dtype
+     var sorted_words = encoded.words.copy()
+     return MemberLabels(dtype, words^, sorted_words^, order^)

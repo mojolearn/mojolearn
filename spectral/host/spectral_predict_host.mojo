@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """`SpectralClustering.predict` on the host, and the pieces the device pass
 shares with it (lane/spectral-predict, 2026-09-15; DEVIATION 2860).
 
@@ -11,8 +11,9 @@ Extensions for LLE, Isomap, MDS, Eigenmaps, and Spectral Clustering" (NIPS
 2003), section 3 (spectral clustering), with Fowlkes, Belongie, Chung and
 Malik, "Spectral Grouping Using the Nystrom Method" (TPAMI 2004), followed
 by the fit's own k-means assignment. The device spelling is
-`spectral/impl/spectral_predict.mojo`; `tools/identity_break.py`'s infer and
-batch parts hold the two to the same bytes.
+`spectral/impl/spectral_predict.mojo`; the core verify
+(core/schema/verify_lanes*.json; the old `tools/identity_break.py`'s infer and
+batch parts are at 838ad63a2e) holds the two to the same bytes.
 
 WHAT THE FIT KEEPS (`SpectralPredictionState`, filled by the `_keep` fit
 entries only when `prediction_data=True`, COPIES of values the fit already
@@ -85,7 +86,8 @@ from checks.numerics import (
     identical_sqrt,
 )
 from cluster.host.kmeans_oracle import METRIC_L2_EXPANDED, host_kmeans_predict
-from core.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
+from neighbors.knn_host_words import KNN_HOST_METRIC_FROM_IS_SQRT
+from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per search
 
 
 comptime SPECTRAL_PREDICT_HOST_SABOTAGE = (
@@ -244,7 +246,7 @@ def host_spectral_predict(
             raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
         var dist = List[Float32](length=n_queries * n_neighbors, fill=Float32(0.0))
         var idx = List[UInt32](length=n_queries * n_neighbors, fill=UInt32(0))
-        host_knn_search(
+        seam_host_knn_search(
             train_x, n_train, input, n_queries, n_features, n_neighbors,
             KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx,
         )

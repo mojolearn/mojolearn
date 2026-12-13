@@ -34,6 +34,8 @@ from tokenizer.impl.vocab_build import (
     unspell,
 )
 from tokenizer.vocab import VocabTokenizer
+from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
+from tokenizer.tokenizer_gpu_entry_table import TOK_GPU_OP_VOCAB_FREE, TOK_GPU_OP_BPE_FREE
 from tokenizer.train.bpe_train import TrainedVocabulary, train_bpe
 
 comptime TOKENIZER_HOST_SABOTAGE = is_defined["MOJOLEARN_TOKENIZER_HOST_SABOTAGE"]()
@@ -47,10 +49,37 @@ struct BpeHandle(Movable, Writable):
 
     var tok: Optional[BpeTokenizer]
     var max_token_bytes: Int
+    # True for a public BpeTokenizer built with device='gpu' (lane
+    # vdf-parallel): its operations without a fast arm refuse instead of
+    # running this host table.
+    var gpu_only: Bool
+    # device='gpu' (lane FW-LM2 wave 6): the GPU tokenizer image's handle
+    # word of the same tables on the device (TOK_GPU_OP_BPE_LOAD; 0 on the
+    # host route) and that image's entry, resolved once at connection, as
+    # `VocabHandle`. The device tables are released through the entry when
+    # this handle goes (they were the Python-owned `_GpuBpeHandle` in the
+    # tokenizer's `_gpu` field).
+    var gpu_table: Int
+    var gpu_entry: EntryRef
 
     def __init__(out self):
         self.tok = Optional[BpeTokenizer]()
         self.max_token_bytes = 0
+        self.gpu_only = False
+        self.gpu_table = 0
+        self.gpu_entry = entry_ref_unresolved()
+
+    def __del__(deinit self):
+        # tp_dealloc holds the GIL; the entry touches none (a GIL-free
+        # dispatch). Best effort: nothing can be reported from here.
+        if self.gpu_table != 0:
+            try:
+                var addresses: List[Int] = [self.gpu_table]
+                var ints = List[Int]()
+                var floats = List[Float64]()
+                _ = entry_ref_call(self.gpu_entry, TOK_GPU_OP_BPE_FREE, addresses, ints, floats)
+            except error:
+                pass
 
     # Both spelled out: `add_type` derives whichever is missing by
     # reflection over the fields, and `Optional[BpeTokenizer]` is not
@@ -80,12 +109,40 @@ struct BpeTrainedHandle(Movable, Writable):
 
 struct VocabHandle(Movable, Writable):
     """Python-owned `mojolearn.models.Tokenizer` lifetime: the rank table,
-    the pattern and the added tokens (`tokenizer/vocab.mojo`)."""
+    the pattern and the added tokens (`tokenizer/vocab.mojo`).
+
+    device='gpu' (lane vdf2-tokmodel): `gpu_table` is the GPU tokenizer
+    image's handle word of the same tables on the device (0 on the host
+    route), `gpu_entry` that image's entry, resolved once at connection.
+    Every operation routes on `gpu_table`, which it already holds after the
+    one downcast: no added lookup per call. The device table is released
+    through the entry when this handle goes. `max_bytes` and `n_vocab` are
+    the table's longest token and id bound, kept so a call never rescans."""
 
     var tok: Optional[VocabTokenizer]
+    var gpu_table: Int
+    var gpu_entry: EntryRef
+    var max_bytes: Int
+    var n_vocab: Int
 
     def __init__(out self):
         self.tok = Optional[VocabTokenizer]()
+        self.gpu_table = 0
+        self.gpu_entry = entry_ref_unresolved()
+        self.max_bytes = 1
+        self.n_vocab = 0
+
+    def __del__(deinit self):
+        # tp_dealloc holds the GIL; the entry touches none (a GIL-free
+        # dispatch). Best effort: nothing can be reported from here.
+        if self.gpu_table != 0:
+            try:
+                var addresses: List[Int] = [self.gpu_table]
+                var ints = List[Int]()
+                var floats = List[Float64]()
+                _ = entry_ref_call(self.gpu_entry, TOK_GPU_OP_VOCAB_FREE, addresses, ints, floats)
+            except error:
+                pass
 
     def write_to(self, mut writer: Some[Writer]):
         writer.write("_VocabHandle(loaded=", Bool(self.tok), ")")
@@ -110,12 +167,6 @@ def tokenizer_store_i64(dst: MutPointer[Int64, MutUntrackedOrigin], values: List
     """`values` as int64 at `dst`, in order."""
     for k in range(len(values)):
         dst[k] = Int64(values[k])
-
-
-def tokenizer_store_u8(dst: MutPointer[UInt8, MutUntrackedOrigin], values: List[UInt8]):
-    """`values` at `dst` (one memcpy)."""
-    if len(values) > 0:
-        unsafe_memcpy(dest=dst, src=values.unsafe_ptr(), count=len(values))
 
 
 def tokenizer_append_bytes(mut arena: List[UInt8], bytes: List[UInt8]):
@@ -147,6 +198,28 @@ def _bytes_total(lengths: List[Int]) raises -> Int:
             raise Error("ValueError: length " + String(k) + " is negative")
         total += lengths[k]
     return total
+
+
+def tokenizer_ids_unpack(packed: List[UInt8], count: Int, itemsize: Int, big_endian: Bool,
+                         signed: Bool) raises -> List[Int]:
+    """The ids of an admitted one-dimensional integer buffer: `count` items of `itemsize` bytes
+    copied once into `packed` (the door's UNPACK), decoded into a List sized once and filled by
+    index. Moved unchanged from bindings/tokenizer_public_native_door.mojo `_ids` (lane FW-LM2
+    wave 6); `signed` is the buffer format's signedness, read once by the caller."""
+    var result = List[Int](length=count, fill=0)
+    for i in range(count):  # typed Mojo over the admitted buffer: no CPython call per element
+        var bits = UInt64(0)
+        if itemsize != 1 and itemsize != 2 and itemsize != 4 and itemsize != 8:
+            raise Error("TypeError: tokenizer integer buffer is wider than 64 bits")
+        for byte in range(itemsize):  # cpu-route: capture admitted native integer input storage without scalar callbacks
+            var source = itemsize - 1 - byte if big_endian else byte
+            bits |= UInt64(packed[i * itemsize + source]) << UInt64(8 * byte)
+        if signed and itemsize < 8 and (bits & (UInt64(1) << UInt64(itemsize * 8 - 1))) != 0:
+            bits |= UInt64(0xffffffffffffffff) << UInt64(itemsize * 8)
+        if not signed and bits > UInt64(9223372036854775807):
+            raise Error("ValueError: tokenizer id exceeds the supported integer range")
+        result[i] = Int(bits)
+    return result^
 
 
 def _handle_from_table(var table: RankTable) raises -> BpeHandle:
@@ -836,7 +909,13 @@ def vocab_decode_ids(tok: VocabTokenizer, ids: List[Int]) raises -> List[UInt8]:
 
 def vocab_encode_ids(tok: VocabTokenizer, bytes: List[UInt8], allow: Bool) raises -> List[Int]:
     """`models.Tokenizer.encode`'s ids, reversed in the sabotage build."""
-    var ids = tok.encode(bytes, allow)
+    return vocab_ids_sabotage(tok.encode(bytes, allow))
+
+
+def vocab_ids_sabotage(var ids: List[Int]) -> List[Int]:
+    """The sabotage build's reversal of `models.Tokenizer.encode`'s ids, on every device's ids
+    (the host's and the GPU image's, lane vdf2-tokmodel), so the negative arm fails on both;
+    the ids unchanged otherwise."""
     comptime if TOKENIZER_HOST_SABOTAGE:
         var rev = List[Int](capacity=len(ids))
         for i in range(len(ids)):

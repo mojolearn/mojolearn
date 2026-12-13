@@ -3,7 +3,7 @@
 from core.hostptr import f32_ptr, i32_ptr
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.hdbscan_query_api import HDBSCAN_QUERY_ABI, HdbscanQueryState, HDBSCAN_QUERY_APPROXIMATE, HDBSCAN_QUERY_ALL_POINTS
+from hdbscan.hdbscan_query_api import HDBSCAN_QUERY_ABI, HdbscanQueryState, HDBSCAN_QUERY_APPROXIMATE, HDBSCAN_QUERY_ALL_POINTS
 from hdbscan.native_query_dispatch import HdbscanQueryBackend, hdbscan_query_dispatch
 from hdbscan.host.hdbscan_door_host_impl import approximate_predict_host_run, membership_vector_host_run, all_points_membership_host_run
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -17,6 +17,14 @@ struct HdbscanQueryHostBackend(HdbscanQueryBackend):
     @staticmethod
     def host() -> Bool:
         return True
+
+    @staticmethod
+    def prepare(mut state: HdbscanQueryState) raises -> Int:
+        raise Error("HDBSCAN query ABI: a fitted snapshot is unavailable in the host image")
+
+    @staticmethod
+    def release(handle: Int) raises:
+        raise Error("HDBSCAN query ABI: a fitted snapshot is unavailable in the host image")
 
     @staticmethod
     def run(mut state: HdbscanQueryState) raises -> Int:

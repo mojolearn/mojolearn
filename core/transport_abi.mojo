@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The x_prep program transport ABI shared by its publishers and its native
+callers (lane calltable-prep-decomp, 2026-11-11).
+
+One `abi("C")` entry per x_prep image (`x_prep/transport_device.mojo`,
+`x_prep/transport_host.mojo`, published in `core/prep_entry_table.mojo`)
+runs every transport operation below on plain words: the bodies of the
+Python entries `x_prep_run`, `x_prep_run_scratch`, `x_prep_run_out`,
+`x_prep_run_ranges`, `x_prep_dev_put`, `x_prep_dev_free`,
+`x_prep_dev_take_rows` and `x_prep_dev_live` with the same checks and the same typed calls.
+The caller (`bindings/x_prep_native_owner.mojo`) owns every buffer until the
+synchronous call returns and releases the GIL around it, as the entries did.
+"""
+
+comptime XP_TRANSPORT_ABI = "mojolearn.x_prep.transport.v2"
+
+comptime XP_RUN = 0            # a: [arena, prog]                  i: [arena_len, stages]
+comptime XP_RUN_SCRATCH = 1    # a: [arena, prog]                  i: [arena_len, scratch_len, stages]
+comptime XP_RUN_OUT = 2        # a: [arena, prog, out]             i: [arena_len, scratch_len, out_len, stages]
+comptime XP_RUN_RANGES = 3     # a: [arena, prog, out, ins, outs]  i: [arena_len, scratch_len, out_len, stages, nins, nouts]
+comptime XP_DEV_PUT = 4        # a: [src]                          i: [n_words]            -> slot id
+comptime XP_DEV_FREE = 5       # i: [id]
+comptime XP_DEV_TAKE_ROWS = 6  # a: [idx]                          i: [src_id, row_words, n_idx]  -> slot id
+comptime XP_DEV_LIVE = 7       # (none)                                                    -> live slot count of the store
+# Lane vdf-scope-gp (2026-11-24), an addition: a slot's first n_words words into host memory (the store's
+# `read`, after every launch queued before it; waits). A Gaussian process member exports the X_train_ it keeps
+# as a fold slot through it. A store that does not ship it refuses the operation as unknown.
+comptime XP_DEV_READ = 8       # a: [dst]                          i: [id, n_words]        -> 0
+# Lane pyout-w4-L6 (2026-12-04), an addition: MaxAbsScaler's direct fit (x_prep/fastmaxabs.mojo `maxabs_fit_direct`,
+# the measured PREP3_MAXABS route; the body of the Python entry `x_prep_maxabs_fit_direct`): max_abs_ then scale_
+# (2 d float32 words at out) from the n x d float32 C-order host X at x. Only a GPU x_prep image built with
+# PREP3_MAXABS ships it; every other publisher refuses it as unknown.
+comptime XP_MAXABS_FIT_DIRECT = 9  # a: [x, out]                  i: [n, d]               -> 2 d
+comptime XP_OP_COUNT = 10
+
+
+def xp_schema(op: Int) raises -> Tuple[Int, Int]:
+    """(addresses, integers) each operation takes, exactly."""
+    if op == XP_RUN:
+        return (2, 2)
+    if op == XP_RUN_SCRATCH:
+        return (2, 3)
+    if op == XP_RUN_OUT:
+        return (3, 4)
+    if op == XP_RUN_RANGES:
+        return (5, 6)
+    if op == XP_DEV_PUT:
+        return (1, 1)
+    if op == XP_DEV_FREE:
+        return (0, 1)
+    if op == XP_DEV_TAKE_ROWS:
+        return (1, 3)
+    if op == XP_DEV_LIVE:
+        return (0, 0)
+    if op == XP_DEV_READ:
+        return (1, 2)
+    if op == XP_MAXABS_FIT_DIRECT:
+        return (2, 2)
+    raise Error("x_prep transport ABI: unknown operation " + String(op))
+
+
+def xp_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
+    var want = xp_schema(op)
+    if na != want[0] or ni != want[1] or nf != 0:
+        raise Error("x_prep transport ABI: operation " + String(op) + " takes " + String(want[0])
+                    + " addresses, " + String(want[1]) + " integers and no floats")
+    if result == 0:
+        raise Error("x_prep transport ABI: null result address")
+
+
+def xp_vendor_word(vendor: String) -> Int:
+    """The table key's vendor word for an x_prep image's `x_prep_vendor`
+    string: 0 cpu, 1 metal, 2 cuda, 3 hip, else -1 (nothing published)."""
+    if vendor == "cpu":
+        return 0
+    if vendor == "metal":
+        return 1
+    if vendor == "cuda":
+        return 2
+    if vendor == "hip":
+        return 3
+    return -1

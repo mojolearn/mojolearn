@@ -130,7 +130,7 @@ armbuilt() {
 buildone() {
     _name="$1"; _src="$2"
     say "build $_name"
-    nice -n 19 sh tools/with_build_lock.sh pixi run -- mojo build -I . -o "$OUT/bin_$_name" "$_src" \
+    nice -n 19 sh tools/with_build_lock.sh pixi run -- mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . -o "$OUT/bin_$_name" "$_src" \
         > "$LOGS/build.$_name.log" 2>&1
     echo "build_exit $_name=$?" >> "$OUT/leg.txt"
 }
@@ -152,16 +152,16 @@ gemmseq)
     # the same two under IDENTICAL, exactly as the rented payload runs them
     expectarm "verify.transformer_block.fast.log"
     runarm "verify.transformer_block.fast.log" \
-        pixi run mojo run -I . transformer/checks/transformer_check.mojo
+        pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . transformer/checks/transformer_check.mojo
     expectarm "verify.mamba_block.fast.log"
     runarm "verify.mamba_block.fast.log" \
-        pixi run mojo run -I . mamba/checks/mamba_check.mojo
+        pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . mamba/checks/mamba_check.mojo
     expectarm "verify.transformer_block.identical.log"
     runarm "verify.transformer_block.identical.log" \
-        sh tools/with_identical_mode.sh pixi run mojo run -I . transformer/checks/transformer_check.mojo
+        sh tools/with_identical_mode.sh pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . transformer/checks/transformer_check.mojo
     expectarm "verify.mamba_block.identical.log"
     runarm "verify.mamba_block.identical.log" \
-        sh tools/with_identical_mode.sh pixi run mojo run -I . mamba/checks/mamba_check.mojo
+        sh tools/with_identical_mode.sh pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . mamba/checks/mamba_check.mojo
     # the vendor arms: cuBLAS refuses here by name, torch runs on MPS
     expectarm "gemm.gemm.cublas.log"
     runarm "gemm.gemm.cublas.log" $TORCH_PY tools/speed_gemm_arm.py --rounds "$ROUNDS"

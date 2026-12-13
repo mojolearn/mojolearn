@@ -36,10 +36,10 @@ while [ "$i" -le "$ROUNDS" ]; do
     # lock the mode line cannot move while this round compiles.
     # `tools/price_unsupervised_identity.sh` has the same hole and is
     # another lane's file; named here rather than edited.
-    tools/with_build_lock.sh pixi run mojo run -I . \
+    tools/with_build_lock.sh pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . \
         bench/linalg_price_main.mojo | grep '^PRICE' | tee -a "$OUT"
     echo "== round $i/$ROUNDS: IDENTICAL =="
-    tools/with_identical_mode.sh pixi run mojo run -I . \
+    tools/with_identical_mode.sh pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . \
         bench/linalg_price_main.mojo | grep '^PRICE' | tee -a "$OUT"
     i=$((i + 1))
 done

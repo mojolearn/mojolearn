@@ -15,13 +15,13 @@ Reference: scikit-learn `sklearn/linear_model/_ridge.py`:
 Theirs takes an SVD/eigendecomposition of X; here each alpha is one
 Cholesky (x_linear/ops.mojo). float32, rows ascending.
 """
-from x_linear.ops import (
+from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, i2f, fill, copy, cholesky, chol_solve, centered_gram,
     axpy_acc, add_acc, axpy_centered, seq_rows,
 )
 from std.sys.info import is_gpu
 from x_linear.team import Team
-from x_linear.ff import FF, ff_of, ff_add, ff_add_f, ff_sub, ff_mul, ff_f32, ff_ld, ff_st, ff_cholesky, ff_chol_solve, ff_col_mean, ff_cross
+from x_decomp.ff import FF, ff_of, ff_add, ff_add_f, ff_sub, ff_mul, ff_f32, ff_ld, ff_st, ff_cholesky, ff_chol_solve, ff_col_mean, ff_cross
 from x_linear.tops import upper_cell, t_centered_gram, t_sum, fold_fa, fold_sq, chain_fmad, chain_cfmad, t_cholesky, fold_fa_blocked, FOLD_BLOCK
 
 

@@ -38,7 +38,7 @@ learning rate alone, so a parameter stepped here gets the words
 Sequential.fit's one flat launch gives it (sequence/recurrent.mojo
 opt_step: the same OP_OPT arguments, opt_scalars word for word).
 
-Higher order (lane ag-ho-session, docs/plans/AUTOGRAD_HIGHER_ORDER.md
+Higher order (lane ag-ho-session, plan AUTOGRAD_HIGHER_ORDER (git history)
 section 5): `backward_graph` records the backward pass itself
 (autograd/higher.mojo backward_scalar_recorded), so `grad_handle` returns a
 gradient as a session tensor that later operations and a second backward
@@ -94,7 +94,13 @@ from autograd.optimizer_requests import (
     ops_optimizer_request, ops_optimizer_restore_request,
 )
 from autograd.model import SCHED_CONSTANT, SCHED_STEP, SCHED_EXPONENTIAL, epoch_lr
-# Rank-N tensors (lane ag-rankn-python, docs/plans/AUTOGRAD_RANKN.md): the
+# nn-blocks-pg begin: optimizer parameter groups (autograd/nn_pg.mojo)
+from autograd.nn_pg import (
+    ParamGroupTable, pg_check_membership, PG_SABOTAGE_CLIP_PER_GROUP, PG_SABOTAGE_CLIP_PER_GROUP_HOST,
+    PG_SABOTAGE_GROUP_LR, PG_SABOTAGE_GROUP_LR_HOST,
+)
+# nn-blocks-pg end
+# Rank-N tensors (lane ag-rankn-python, plan AUTOGRAD_RANKN (git history)): the
 # core's shape metadata and views, the fold / bmm / layout / conv lanes'
 # entries, and the shared glue (autograd/rankn_api.mojo).
 from autograd.rankn import RN_MAX_RANK, ShapeN, rn_normalize_axis
@@ -126,12 +132,31 @@ from autograd.block_step_ops import (
     ATTN_STEP_TAG, attn_step_train_run, step_train_tag, mamba_step_train_run,
     block_step_run, block_weight_sizes, block_state_sizes, block_offsets, block_guard, block_int_words,
     block_part_floats, BLOCK_PART_WEIGHTS, BLOCK_PART_STATE, BLOCK_PART_WORDS, attn_append_restore,
+    OPS_LINEAR15, linear15_run,
 )
 from autograd.rules_step_ops import StepOpRules
 from autograd.rules_recurrent import OPS_RNN_SCAN, rnn_scan_op
+from autograd.projected_lstm import (
+    OPS_PROJECTED_LSTM, OPS_PROJECTED_LSTM_OUTPUT, projected_lstm, projected_lstm_check_lengths, projected_lstm_output,
+)
+# scvi-1 begin: lgamma, digamma, randn_like and the count log-likelihoods (session codes 240..249)
+from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, spf_session_op
+# fft-2: the spectral family (autograd/spectral_session.mojo)
+from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, spx_session_op
+# scvi-1 end
+# gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
+from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, gnn_session_op
+from autograd.gnn_rules import GnnIndexCache
+# gnn-edge-1 end
+# Lane rnn-parity-B: the weighted per-step losses (session code 95) and the
+# recurrent layer's padded-step zeroing (autograd/per_step_ops.mojo).
+from autograd.per_step_ops import OPS_WEIGHTED_LOSS, weighted_loss, rnn_zero_padded
+from sequence.ops import CELL_LSTM
+from sequence.recurrent import fill as _seq_fill
 # Generation ops (lane x45c): the language model's token pick and the decode
 # loop's condition, session codes 85, 86 (autograd/generation_ops.mojo).
-from autograd.lm_head_v2_op import OPS_LM_HEAD_V2, LM_HEAD_V2_TAG, lm_head_v2_check, lm_head_v2_forward_device
+from autograd.lm_head_v2_op import OPS_LM_HEAD_V2
+from autograd.lm_head_v2_graph import graph_lm_head_v2
 from autograd.small_mlp_op import (
     OPS_SMALL_MLP, SMALL_MLP_TAG, small_mlp_check, small_mlp_workspace_floats, small_mlp_forward_device,
 )
@@ -153,7 +178,85 @@ from autograd.generation_ops import (
     OPS_LM_PICK, OPS_LM_ALIVE, is_generation_op, generation_op_check, generation_op_name, lm_pick_run,
     lm_alive_run, LM_PICK_SAMPLE,
 )
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+# nn-blocks-cbw begin: user-defined backward rules (autograd/nn_cbw.mojo)
+from autograd.tape import BackwardRules
+from autograd.nn_cbw import (
+    OPS_CUSTOM_VJP, NN_CBW_TAG, NN_CBW_SABOTAGE_DROP_PATH, NN_CBW_SABOTAGE_SEED_ONE, CbwOp, CbwRecord, CbwState,
+    cbw_bind, cbw_from_words,
+)
+# nn-blocks-cbw end
+# session-ops begin: Sequential's layers as Session ops, codes OPS_LAYER_FIRST..OPS_LAYER_LAST, and the rules that
+# differentiate their nodes in a session (autograd/session_layer_rules.mojo)
+from autograd.session_layer_rules import (
+    LayerRules, OPS_LAYER_FIRST, OPS_LAYER_LAST, OPS_LAYER_POOL_FIRST, OPS_LAYER_RESIZE_FIRST, OPS_LAYER_REST_FIRST,
+    OPS_LAYER_EXTRA_FIRST,
+)
+# session-ops-extra begin: sequence_mask, topk, gather along an axis, logsumexp, soft-target cross-entropy
+from autograd.session_ops_extra import (
+    OPS_SEQUENCE_MASK, OPS_TOPK_INDICES, OPS_GATHER_AXIS, OPS_LOGSUMEXP, OPS_SOFT_CROSS_ENTROPY,
+    OPS_SOFT_CROSS_ENTROPY_WEIGHTED, session_ops_extra_int_result, sox_sequence_mask, sox_topk_indices, sox_gather,
+    sox_logsumexp, sox_soft_cross_entropy,
+)
+from autograd.session_ops_extra import OPS_FLIP  # nn-3d-infer
+from autograd.rankn_layout import rankn_flip, rn_flip_mask  # nn-3d-infer
+# session-ops-extra end
+# session-ops end
+# session-ops-resize begin: interpolate, pixel_shuffle / unshuffle, pad with a mode (codes 150..153)
+from autograd.session_ops_resize import (
+    OPS_INTERPOLATE, OPS_PIXEL_SHUFFLE, OPS_PIXEL_UNSHUFFLE, OPS_PAD_MODE, OPS_INTERPOLATE3D, session_interpolate3d,
+    session_interpolate, session_pixel_shuffle, session_pad_mode,
+)
+# session-ops-resize end
+# session-ops-conv begin: conv1d, conv2d with dilation / per-axis words, conv3d, conv_transpose1d / 2d (130..134)
+from autograd.session_ops_conv import session_conv_forward, session_conv_name
+# session-ops-conv end
+# session-ops-pool begin: Sequential's pools as Session ops, codes 140..148 (autograd/session_ops_pool.mojo)
+from autograd.session_ops_pool import session_pool, pool_int_count, pool_op_name, OPS_POOL_LAST
+# session-ops-pool end
+# nn-blocks-qkv begin: attention over explicit q, k, v (session code 122, autograd/nn_qkv.mojo)
+from autograd.nn_qkv import OPS_ATTENTION_QKV, qkv_attention
+# nn-blocks-qkv end
+# nn-blocks-scatter begin: scatter_add and the segment reductions, session codes 113..116 (autograd/nn_scatter.mojo)
+from autograd.nn_scatter import (
+    OPS_SCATTER_ADD, OPS_SEGMENT_SUM, OPS_SEGMENT_MEAN, OPS_SEGMENT_MAX, nn_scatter_add, nn_segment, segment_op_name,
+)
+# nn-blocks-scatter end
+# onnx-ops-4 begin: ScatterND (117) and non-maximum suppression (250, 251), tested after every older code
+from autograd.nn_scatter import OPS_SCATTER_ND, nn_scatter_nd
+from autograd.nms import OPS_NMS, OPS_NMS_COUNT, nms_select, nms_count
+# onnx-ops-4 end
+# nn-blocks-scan begin: the public scan over a captured cell, session code 118 (autograd/nn_scan.mojo)
+from autograd.nn_scan import (
+    OPS_SCAN, OPS_SCAN_CKPT, ScanCell, ScanCache, scan_decode, scan_call_key, scan_check_binding, scan_check_custom_program, SCAN_SABOTAGE_STATE_LAG, SCAN_SABOTAGE_STATE_LAG_HOST,
+    SCAN_SABOTAGE_CUSTOM_RULE, SCAN_SABOTAGE_CUSTOM_RULE_HOST,
+    SCAN_SABOTAGE_INIT_GRAD, SCAN_SABOTAGE_INIT_GRAD_HOST, SCAN_SABOTAGE_DROP_KEY, SCAN_SABOTAGE_DROP_KEY_HOST,
+    scan_dropout_seed,
+)
+# nn-blocks-scan end
+# activation-ckpt begin: activation checkpointing, session code 119 (autograd/nn_ckpt.mojo)
+from autograd.nn_ckpt import (
+    OPS_CHECKPOINT, NN_CKPT_TAG, CKPT_KIND_SEGMENT, CKPT_KIND_SCAN, CKPT_SABOTAGE_FRESH_MASK,
+    CKPT_SABOTAGE_FRESH_MASK_HOST, CKPT_SABOTAGE_SKIP_NODE, CKPT_SABOTAGE_SKIP_NODE_HOST, CkptSeg, CkptRecord,
+    CkptState, ckpt_decode, ckpt_call_key, ckpt_check_binding,
+)
+# activation-ckpt end
+# nn-blocks-composed begin: the composed tagger's sabotage switches only (autograd/nn_composed.mojo)
+from autograd.nn_composed import (
+    COMPOSED_SABOTAGE_SCAN_KEY, COMPOSED_SABOTAGE_SCAN_KEY_HOST, COMPOSED_SABOTAGE_GROUP_STATE,
+    COMPOSED_SABOTAGE_GROUP_STATE_HOST,
+)
+# nn-blocks-composed end
+# session-ops-rest begin: norms, prelu, mish, multi-head attention, positional encoding, losses and raw SSM scans as
+# Session ops, codes 160..174 (autograd/session_ops_rest.mojo)
+from autograd.session_ops_rest import (
+    SOR_FIRST, SOR_LAST, SOR_BATCH_NORM, SOR_GROUP_NORM, SOR_INSTANCE_NORM, SOR_PRELU, SOR_MISH, SOR_MHA,
+    SOR_POS_ENC, SOR_SMOOTH_L1, SOR_NLL, SOR_KL_DIV, SOR_BCE_POS_WEIGHT, SOR_CTC, SOR_SELECTIVE_SCAN, SOR_SSD_SCAN,
+    SOR_TRAPEZOID_SCAN, sor_name, sor_batch_norm, sor_group_norm, sor_instance_norm, sor_prelu, sor_mish,
+    sor_multi_head_attention, sor_positional_encoding, sor_smooth_l1_loss, sor_nll_loss, sor_kl_div,
+    sor_bce_with_logits, sor_ctc_loss, sor_selective_scan, sor_ssd_scan, sor_trapezoid_scan,
+)
+# session-ops-rest end
 
 # Executor kinds of a session (the binding that opened it).
 # Lane ag-pass6-host (2026-10-19, PASS6_IDEAS idea G): the packed argument
@@ -170,12 +273,10 @@ comptime OPS_PACK_FLOATS = 4
 comptime OPS_PACK_H_WORD = 3
 comptime OPS_PACK_I_WORD = OPS_PACK_H_WORD + OPS_PACK_HANDLES
 comptime OPS_PACK_F_WORD = OPS_PACK_I_WORD + OPS_PACK_INTS
-comptime OPS_PACK_WORDS = OPS_PACK_F_WORD + (OPS_PACK_FLOATS + 1) // 2
-
 comptime OPS_DEVICE = 1
 comptime OPS_HOST = 2
 
-# Operation codes of ops_op (python/mojolearn/ops.py mirrors them).
+# Operation codes of ops_op (bindings/mojolearn/ops.py mirrors them).
 comptime OPS_MATMUL = 1
 comptime OPS_ADD = 2
 comptime OPS_SUB = 3
@@ -230,7 +331,7 @@ comptime OPS_MAXPOOL2D = 45      # [kernel, stride]
 comptime OPS_AVGPOOL2D = 46      # [kernel, stride]
 # 47 stays reserved (the rank-N plan held it for an argmax result; argmax is
 # OPS_ARGMAX 72 of the import family below).
-# The import family (lane ag-import-kernels, docs/plans/MODEL_IMPORT.md 3.3;
+# The import family (lane ag-import-kernels, plan MODEL_IMPORT (git history) 3.3;
 # 47 stays reserved). Unary maps keep x's shape; the binary kinds, where and
 # the comparisons broadcast as NumPy does.
 comptime OPS_ERF = 48
@@ -318,12 +419,15 @@ def _seed(lo: Int, hi: Int) raises -> UInt64:
 struct _OpsOptimizer(ImplicitlyCopyable, Movable):
     """One optimizer of a session: its OP_OPT configuration (packed as
     Sequential.compile packs it), its learning-rate schedule
-    (autograd/model.mojo SCHED_*) and the schedule's epoch."""
+    (autograd/model.mojo SCHED_*) and the schedule's epoch. `pg`: -1 for an
+    ordinary optimizer, else the index of its parameter-group table
+    (`OpsSession.pg_tables`, autograd/nn_pg.mojo; lane nn-blocks-pg)."""
     var cfg: OptimizerConfig
     var sched: Int
     var sched_step: Int
     var gamma: Float32
     var epoch: Int
+    var pg: Int
 
 
 @fieldwise_init
@@ -399,6 +503,41 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     #: position reads, so a bounded loop shadows only the position word
     #: (autograd/program_control.mojo), never the cache itself.
     var append_state: Dict[Int, Int]
+    # nn-blocks-cbw begin: the bound custom operations and the custom nodes
+    # of the recorded graph (autograd/nn_cbw.mojo)
+    var cbw: CbwState
+    #: The decoded scan cells by fingerprint (autograd/nn_scan.mojo ScanCache): each distinct scan node is parsed
+    #: once per session, not once per call (lane fable-followups, 2026-11-25). Cleared at close.
+    var scans: ScanCache
+    #: The scratch tape of the custom backward rules (`_cbw_apply`), the session's own: its storage is reused by
+    #: every rule call and returned at close. fable-review-neural (2026-11-25 review): the rule used to borrow
+    #: `prog_tape`. Inside Program.fit that field holds the empty tape the fit made while it keeps the session's
+    #: tapes swapped (autograd/program_runtime.mojo), so the rule allocated executor storage on a tape the fit
+    #: dropped at its end, and a tape cannot free executor storage when dropped: every fit of a program with a
+    #: custom operation kept one scratch tape's buffers until the session closed.
+    var cbw_tape: Tape
+    # nn-blocks-cbw end
+    # activation-ckpt begin (autograd/nn_ckpt.mojo)
+    #: the decoded checkpoint segments and the checkpointed nodes of the recorded graph
+    var ckpt: CkptState
+    #: the scratch tape every checkpoint's forward and recompute run on (reset per segment): its storage, one
+    #: segment's values and gradients at the most, is reused by every call and returned at close
+    var ckpt_tape: Tape
+    #: the boundary-state gradients of a checkpointed scan's backward (two rows, reserved per backward call on
+    #: this tape and reused), returned at close
+    var ckpt_gtape: Tape
+    # activation-ckpt end
+    #: lane nn-blocks-pg: the parameter-group tables of the grouped
+    #: optimizers (autograd/nn_pg.mojo), indexed by `_OpsOptimizer.pg`
+    var pg_tables: List[ParamGroupTable]
+    #: lane session-ops: True once a Sequential layer op (OPS_LAYER_FIRST..OPS_LAYER_LAST) recorded a node since
+    #: the last reset; each backward entry tests it once per call and then differentiates with
+    #: LayerRules[its usual rules] (autograd/session_layer_rules.mojo). A session that never uses one keeps
+    #: exactly its old rules.
+    var layer_nodes: Bool
+    #: lane devices-gaps-b: the edge indices (session uploads) the edge operations checked and laid out, kept so a
+    #: training loop over a fixed graph pays the check and the runs once (autograd/gnn_rules.mojo GnnIndexCache)
+    var gnn_cache: GnnIndexCache
 
     def __init__(out self, var ex: Self.E, record: Bool):
         self.ex = ex^
@@ -430,6 +569,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.buffer_kind = Dict[Int, Int]()
         self.steps = BlockStepScratch()
         self.append_state = Dict[Int, Int]()
+        self.cbw = CbwState()  # nn-blocks-cbw
+        self.scans = ScanCache()  # nn-blocks-scan
+        self.cbw_tape = Tape()
+        self.cbw_tape.no_grad()
+        self.ckpt = CkptState()  # activation-ckpt
+        self.ckpt_tape = Tape()
+        self.ckpt_gtape = Tape()
+        self.ckpt_gtape.no_grad()
+        self.pg_tables = List[ParamGroupTable]()
+        self.layer_nodes = False  # session-ops
+        self.gnn_cache = GnnIndexCache()  # devices-gaps-b
 
     # ------------------------------------------------------------ handles
     def _slot(self, h: Int) raises -> Int:
@@ -492,6 +642,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 except:
                     pass
             self.steps_forget(self.owned[slot])
+            if self.int_words[slot]:
+                self._gnn_forget(self.owned[slot])  # devices-gaps-b: its kept edge indices
             self.retired.append(self.owned[slot])
             self.owned[slot] = 0
         self.free_slots.append(slot)
@@ -602,6 +754,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if self.int_words[slot]:
             # an int32-word tensor (ids, integer state) keeps int32 words
             upload_cast_i32(self.ex, FP(unsafe_from_address=self.owned[slot]), src, "ops: load_weights")
+            self._gnn_forget(self.owned[slot])  # devices-gaps-b: new ids, its kept edge indices are stale
         else:
             upload_cast(self.ex, FP(unsafe_from_address=self.owned[slot]), src)
         # a block step op's resident struct over this buffer is stale now
@@ -621,6 +774,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ValueError: ops: state tensors take no gradient (requires_grad=False)")
         self.buffer_kind[self.owned[slot]] = OPS_BUFFER_STATE_WORDS if self.int_words[slot] else OPS_BUFFER_STATE
         self.steps_forget(self.owned[slot])
+        if self.int_words[slot]:
+            self._gnn_forget(self.owned[slot])  # devices-gaps-b: state words change in place, never kept
 
     def is_state(self, h: Int) raises -> Bool:
         """Whether tensor h is carried state (`declare_state`)."""
@@ -789,6 +944,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var addr = self.owned[slot]
         if addr == 0:
             raise Error("ValueError: ops: load_block writes a tensor made with upload_block")
+        if self.int_words[slot]:
+            self._gnn_forget(addr)  # devices-gaps-b: its words are rewritten
         var buf = FP(unsafe_from_address=addr)
         var have = self.rows[slot] * self.cols[slot]
         if part == BLOCK_PART_WORDS:
@@ -884,6 +1041,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.tape.reset()
         # the computed tensors the log names are gone; captured programs stay
         self.oplog.clear()
+        self.cbw.clear_records()  # nn-blocks-cbw: the saved tensors were tape storage
+        self.ckpt.clear_records()  # activation-ckpt: the records name tape storage too
+        self.layer_nodes = False  # session-ops: the layer nodes were on the tape
         for slot in range(len(self.live)):  # driver-loop: over session handles
             if not self.live[slot]:
                 continue
@@ -921,6 +1081,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 var buf = FP(unsafe_from_address=self.owned[slot])
                 self.ex.free(buf)
             self.live[slot] = False
+        self.gnn_cache.drain(self.retired)  # devices-gaps-b: the kept edge indices' run buffers
         for i in range(len(self.retired)):  # driver-loop: over freed uploads
             var old = FP(unsafe_from_address=self.retired[i])
             self.ex.free(old)
@@ -936,10 +1097,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for i in range(len(self.opt_state_indices)):  # driver-loop: over optimizer index metadata at close
             self.opt_state_indices[i].clear()
         self.prog_tape.release(self.ex)
+        self.cbw_tape.release(self.ex)
+        self.ckpt_tape.release(self.ex)  # activation-ckpt
+        self.ckpt_gtape.release(self.ex)
         self.programs.clear()
         self.program_replays.clear()
         self.op_tensors = List[Tensor]()
         self.oplog.clear()
+        self.cbw.clear()  # nn-blocks-cbw
+        self.scans.clear()  # nn-blocks-scan
+        self.ckpt.clear()  # activation-ckpt
         self.ex.sync()
 
     # ------------------------------------------------------------ gradients
@@ -954,6 +1121,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # recorded-run tags (lane x56d: a session that records a step op
         # differentiates it here, not only Program.fit); a graph without
         # those nodes runs as with NeuralRules
+        if self.cbw.holds_rules():
+            # nn-blocks-cbw: the graph holds a user-defined backward rule
+            self.cbw_backward_scalar(t, StepOpRules(self.steps_address()), accumulate)
+            return
+        if self.layer_nodes:
+            # session-ops: the graph holds a Sequential layer node (one Bool test per call)
+            self.tape.backward_scalar_with_rules(
+                self.ex, t, LayerRules[StepOpRules](StepOpRules(self.steps_address())), accumulate)
+            return
         self.tape.backward_scalar_with_rules(self.ex, t, StepOpRules(self.steps_address()), accumulate)
 
     def gradient_into(mut self, h: Int, dst: FP) raises:
@@ -974,7 +1150,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.tape.clear_gradient(leaf)
 
     # ------------------------------------------------------------ higher order
-    # Lane ag-ho-session (docs/plans/AUTOGRAD_HIGHER_ORDER.md section 5, H3):
+    # Lane ag-ho-session (plan AUTOGRAD_HIGHER_ORDER (git history) section 5, H3):
     # the session surface of the recorded backward (autograd/higher.mojo,
     # lane H1). A recorded backward expresses every gradient through tape
     # operations, so a gradient is a session tensor that later operations
@@ -1051,6 +1227,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         gradient tensor with an operation instead."""
         if not self.tape.is_recording():
             raise Error("ops: backward needs a recording session (Session(record=True))")
+        self.cbw_first_order("backward(create_graph=True)")  # nn-blocks-cbw
         var t = self.tensor(h)
         backward_scalar_recorded(self.tape, self.ex, t)
 
@@ -1065,7 +1242,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if not same_shape(self.shape_nd(h), self.shape_nd(seed_h)):
             raise Error("ValueError: ops: the seed must have the output's full shape")
         if create_graph:
+            self.cbw_first_order("create_graph=True")  # nn-blocks-cbw
             backward_recorded(self.tape, self.ex, t, seed)
+        elif self.cbw.holds_rules():
+            # nn-blocks-cbw: the graph holds a user-defined backward rule
+            self.cbw_backward_seeded(t, seed)
+        elif self.layer_nodes:
+            # session-ops: the graph holds a Sequential layer node (one Bool test per call)
+            self.tape.backward_with_rules(self.ex, t, seed, LayerRules[ImportRules](ImportRules()), False)
         else:
             # First-order seeded and scalar backward accept the same supported
             # rank-N and import operations. Recorded higher derivatives keep
@@ -1108,6 +1292,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         zeros."""
         if not self.tape.is_recording():
             raise Error("ops: hvp needs a recording session (Session(record=True))")
+        self.cbw_first_order("hvp")  # nn-blocks-cbw
         var xs = self._wrt(hs, "hvp")
         self._same_shapes(hs, vs, "hvp")
         var t = self.tensor(loss_h)
@@ -1139,6 +1324,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         to w is sum_i J_i u_i."""
         if not self.tape.is_recording():
             raise Error("ops: jvp needs a recording session (Session(record=True))")
+        self.cbw_first_order("jvp")  # nn-blocks-cbw
         var xs = self._wrt(hs, "jvp")
         self._same_shapes(hs, us, "jvp")
         var t = self.tensor(out_h)
@@ -1186,6 +1372,21 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         (autograd/optimizer_requests.mojo OpsOptimizerExtras): RMSprop
         (`request.momentum` is its momentum) and Adagrad, and the gradient
         clips applied inside `step`."""
+        var entry = self._optimizer_entry(request, extras)
+        self.opts.append(entry)
+        # Failed control-checkpoint restore pops opts before its caller retires
+        # partial parameter states. Keep that index addressable during cleanup,
+        # then reuse its table on the next creation instead of accumulating an
+        # orphan table for each failed restore. Index storage is bounded by the
+        # optimizer-count high-water mark; ordinary creation still adds one.
+        if len(self.opt_state_indices) < len(self.opts):
+            self.opt_state_indices.append(Dict[Int, Int]())
+        return len(self.opts)
+
+    def _optimizer_entry(self, request: OpsOptimizerRequest, extras: OpsOptimizerExtras) raises -> _OpsOptimizer:
+        """The validated configuration and schedule of one optimizer (lane
+        nn-blocks-pg: split from `optimizer_with` so a parameter group's
+        member and a loaded group's settings pass the same checks)."""
         var kind = request.kind
         # Lane fx-ops-session-blocks (2026-11-18): Lion, Adamax and NAdam are
         # OP_OPT kinds (sequence/ops.mojo op_opt) whose whole configuration
@@ -1263,15 +1464,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             cfg.clip_global = True
         cfg.clip_value = extras.clip_grad_value
         var sched_step = request.step_size if sched == SCHED_STEP else 1
-        self.opts.append(_OpsOptimizer(cfg, sched, sched_step, gamma, 0))
-        # Failed control-checkpoint restore pops opts before its caller retires
-        # partial parameter states. Keep that index addressable during cleanup,
-        # then reuse its table on the next creation instead of accumulating an
-        # orphan table for each failed restore. Index storage is bounded by the
-        # optimizer-count high-water mark; ordinary creation still adds one.
-        if len(self.opt_state_indices) < len(self.opts):
-            self.opt_state_indices.append(Dict[Int, Int]())
-        return len(self.opts)
+        return _OpsOptimizer(cfg, sched, sched_step, gamma, 0, -1)
 
     def _opt_index(self, o: Int) raises -> Int:
         if o < 1 or o > len(self.opts):
@@ -1287,11 +1480,25 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """Advance optimizer `o`'s schedule by one epoch."""
         var oi = self._opt_index(o)
         self.opts[oi].epoch += 1
+        if self.opts[oi].pg >= 0:
+            self._pg_scheduler_step(oi)  # nn-blocks-pg: every group's rate
 
     def _param_slot(self, h: Int, what: String) raises -> Int:
         var slot = self._slot(h)
         if self.owned[slot] == 0 or not self.wants_grad[slot]:
             raise Error("ops: " + what + " takes tensors made with requires_grad=True")
+        return slot
+
+    def _state_param_slot(self, h: Int, what: String) raises -> Int:
+        """The slot of a parameter whose optimizer state is read or restored: a recording session's
+        requires_grad tensor (as `step`), or in an inference session an owned tensor, the parameters
+        Program.fit trains there (a loaded program's parameters cannot be made with requires_grad=True;
+        w3-integrate-10: their saved state could not be restored for a resumed Program.fit)."""
+        if self.tape.is_recording():
+            return self._param_slot(h, what)
+        var slot = self._slot(h)
+        if self.owned[slot] == 0:
+            raise Error("ops: " + what + " takes parameter tensors owned by this session")
         return slot
 
     def _state_of(mut self, oi: Int, h: Int, n: Int) raises -> Int:
@@ -1364,6 +1571,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ops: step needs a recording session (Session(record=True))")
         if len(hs) < 1:
             raise Error("ops: step takes at least one parameter")
+        if self.opts[oi].pg >= 0:
+            self._pg_step(oi, hs)  # nn-blocks-pg: a grouped optimizer
+            return
         var slots = List[Int](capacity=len(hs))
         var grads = List[FP](capacity=len(hs))
         var seen = Dict[Int, Int]()
@@ -1440,7 +1650,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         until reset, and 0 for one it does not use). A parameter never
         stepped reads step 0 and zero buffers."""
         var oi = self._opt_index(o)
-        var slot = self._param_slot(h, "optimizer_state")
+        if self.opts[oi].pg >= 0:
+            # nn-blocks-pg: the parameter's group member keeps its state
+            oi = self._pg_member(oi, h, "optimizer_state")
+        var slot = self._state_param_slot(h, "optimizer_state")
         var si = self._state_of(oi, h, self.rows[slot] * self.cols[slot])
         var r = self.opt_states[si]
         var used = optimizer_slots(self.opts[oi].cfg)
@@ -1467,7 +1680,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if state.step < 0:
             raise Error("ops: the optimizer state's step count must be >= 0")
         var oi = self._opt_index(o)
-        var slot = self._param_slot(h, "load_optimizer_state")
+        if self.opts[oi].pg >= 0:
+            # nn-blocks-composed begin
+            comptime if (COMPOSED_SABOTAGE_GROUP_STATE and Self.E.IS_DEVICE) or (
+                    COMPOSED_SABOTAGE_GROUP_STATE_HOST and not Self.E.IS_DEVICE):
+                if self._pg_group(oi, h, "load_optimizer_state") >= 1:
+                    return  # SABOTAGE: a later group's state is not restored
+            # nn-blocks-composed end
+            # nn-blocks-pg: the parameter's group member keeps its state
+            oi = self._pg_member(oi, h, "load_optimizer_state")
+        var slot = self._state_param_slot(h, "load_optimizer_state")
         var n = self.rows[slot] * self.cols[slot]
         var si = self._state_of(oi, h, n)
         var r = self.opt_states[si]
@@ -1541,8 +1763,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.oplog.add(code, hs, ints, fs, h)
         return h
 
-    def _op_run(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32]) raises -> Int:
-        """`op` without the log: the eager call and a program's replay."""
+    def _op_run[nested: Bool = False](mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32]) raises -> Int:
+        """`op` without the log: the eager call and a program's replay (`nested`: a custom operation's own
+        nodes, `_op_run_tensors[nested]`)."""
         # Move capacity into the call, so the native operation can mutate self
         # without borrowing session-owned operand storage. Resolve every handle
         # afresh; only allocation capacity survives success or failure.
@@ -1551,13 +1774,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         try:
             for i in range(len(hs)):  # small-loop(hs: an op's input handles, three or a concat's list): handle lookup, no data
                 x.append(self.tensor(hs[i]))
-            return self._op_run_tensors(code, hs, ints, fs, x)
+            return self._op_run_tensors[nested](code, hs, ints, fs, x)
         finally:
             x.clear()
             swap(x, self.op_tensors)
 
-    def _op_run_tensors(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
-        """Execute with this call's freshly checked native tensor references."""
+    def _op_run_tensors[nested: Bool = False](
+        mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]
+    ) raises -> Int:
+        """Execute with this call's freshly checked native tensor references.
+        `nested` (nn-blocks-zerocost): True for a scan cell's nodes (`_scan_call`) and a custom operation's
+        forward and backward nodes (`_program_op[nested=True]`), whose instance has no OPS_SCAN and no
+        OPS_CUSTOM_VJP branch, so `_scan`, `_cbw_forward` and `_cbw_apply` never reach themselves (AGENTS.md
+        part 6)."""
         var n = len(x)
         var ni = len(ints)
         var nf = len(fs)
@@ -1569,6 +1798,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if is_generation_op(code):
             # Lane x45c: the token pick and the decode condition, one branch.
             return self._generation_op(code, hs, ints, fs, x)
+        if code == OPS_LINEAR15:
+            # Lane fixed15-decode: the decode program's fixed15_v1 head.
+            return self._linear15(hs, ints, fs, x)
         if code == OPS_LM_HEAD_V2:
             # Lane m2-neural-leftovers: the chunked LM head (loss without
             # the logits), one custom node (autograd/lm_head_v2_op.mojo).
@@ -1745,7 +1977,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 var ce_rows = self.tape.rows(x[0])
                 var ce_cols = self.tape.cols(x[0])
                 if self.tape.shape_of(x[1]).count() != ce_rows:
-                    raise Error("ops: cross_entropy takes one class code per row of logits")
+                    raise Error("ops: cross_entropy takes one class code per row of logits (a target distribution of"
+                                + " the logits' shape needs probabilities=True)")
                 var ce_z = rn_as_shape(self.tape, self.ex, x[0], ShapeN.matrix(ce_rows, ce_cols))
                 var ce_c = rn_as_shape(self.tape, self.ex, x[1], ShapeN.matrix(ce_rows, 1))
                 t = cross_entropy(self.tape, self.ex, ce_z, ce_c, ints[0])
@@ -1924,7 +2157,95 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         elif code >= OPS_IMP_FIRST and code <= OPS_IMP_LAST:
             # lane ag-import-kernels: the import elementwise family
             t = self._import_op(code, x, ints, fs)
+        # nn-blocks-scatter begin
+        elif code == OPS_SCATTER_ADD:
+            # [x, index (an ids tensor of src's shape), src], ints [dim] (autograd/nn_scatter.mojo)
+            _need("scatter_add", n, 3, 1, ni, 0, nf)
+            if self.int_words[self._slot(hs[0])] or self.int_words[self._slot(hs[2])]:
+                raise Error("ValueError: ops: scatter_add: x and src must be floating-point tensors")
+            var sc_slot = self._slot(hs[1])
+            if not self.int_words[sc_slot]:
+                raise Error("ValueError: ops: scatter_add: index must be an integer tensor made with Session.ids")
+            t = nn_scatter_add(self.tape, self.ex, x[0], self.tape.value_of(self.ex, x[1]), self.shapes[sc_slot],
+                               x[2], ints[0])
+        elif code == OPS_SEGMENT_SUM or code == OPS_SEGMENT_MEAN or code == OPS_SEGMENT_MAX:
+            # [data, segment_ids (an ids tensor, one id per row of data)], ints [num_segments]
+            var sg_name = segment_op_name(code - OPS_SEGMENT_SUM)
+            _need(sg_name, n, 2, 1, ni, 0, nf)
+            if self.int_words[self._slot(hs[0])]:
+                raise Error("ValueError: ops: " + sg_name + ": data must be a floating-point tensor")
+            var sg_slot = self._slot(hs[1])
+            if not self.int_words[sg_slot]:
+                raise Error("ValueError: ops: " + sg_name + ": segment_ids must be an integer tensor made with Session.ids")
+            t = nn_segment(self.tape, self.ex, x[0], self.tape.value_of(self.ex, x[1]), self.shapes[sg_slot].count(),
+                           ints[0], code - OPS_SEGMENT_SUM)
+        # nn-blocks-scatter end
+        # nn-blocks-qkv begin: attention over q, k, v (reached only by codes no branch above took; nn-blocks-zerocost
+        # moved it here from ahead of the primitive checks, where every later operation paid its compare)
+        elif code == OPS_ATTENTION_QKV:
+            return self._attention_qkv(hs, ints, fs, x)
+        # nn-blocks-qkv end
+        elif code == OPS_WEIGHTED_LOSS:
+            # Lane rnn-parity-B: [prediction, target, weight], ints [loss code 24..28,
+            # reduction], floats [delta]; reached only when weight= is given
+            # (autograd/per_step_ops.mojo). nn-blocks (2026-11-25): moved from
+            # mid-chain (after OPS_CROSS_ENTROPY, where every later operation paid
+            # its compare) to the chain's tail, which no older operation reaches.
+            _need("weighted loss", n, 3, 2, ni, 1, nf)
+            if self.int_words[self._slot(hs[2])]:
+                raise Error("ValueError: ops: a loss weight must be a floating-point tensor")
+            t = weighted_loss(self.tape, self.ex, x[0], x[1], x[2], ints[0], ints[1], fs[0])
         else:
+            # nn-blocks-scan / nn-blocks-cbw begin: the scan over a captured cell and a user-defined backward rule,
+            # on the chain's no-match path (no other operation pays a compare for them). Both run captured nodes
+            # (a cell, a custom op's programs) through the `nested` instance, which has neither branch, so no
+            # function reaches itself (AGENTS.md part 6); scan cells bind their custom rules separately in _scan_cell.
+            comptime if not nested:
+                if code == OPS_SCAN:
+                    return self._scan(hs, ints, fs)
+                if code == OPS_CUSTOM_VJP:
+                    return self._cbw_forward(hs, ints, fs, x)
+            # nn-blocks-scan / nn-blocks-cbw end
+            # session-ops begin: Sequential's layers as Session ops and the round's additions (codes 130..189), on the no-match path as well;
+            # plain operations, so a scan cell or a custom operation's program (`nested`) may use them
+            if code >= OPS_LAYER_FIRST and code <= OPS_LAYER_LAST:
+                return self._layer_op(code, hs, ints, fs, x)
+            # session-ops end
+            # activation-ckpt: a checkpointed segment (autograd/nn_ckpt.mojo), after every other operation's test
+            # (no existing operation pays its compare); its nodes run through the nested instance, which has no
+            # checkpoint branch (ckpt_check_program refuses the nesting)
+            comptime if not nested:
+                if code == OPS_CHECKPOINT:
+                    return self._ckpt(hs, ints, fs)
+                if code == OPS_SCAN_CKPT:
+                    return self._scan_ckpt_op(hs, ints, fs)
+            if code == OPS_PROJECTED_LSTM:
+                return self._projected_lstm(hs, ints, fs, x)
+            if code == OPS_PROJECTED_LSTM_OUTPUT:
+                _need("projected LSTM output", n, 3, 2, ni, 0, nf)
+                if ints[1] != 0 and ints[1] != 1:
+                    raise Error("ValueError: invalid projected LSTM direction")
+                var view = projected_lstm_output(self.tape, self.ex, x[0], x[1], x[2], ints[0], ints[1] != 0)
+                return self._add(view, 0, self.tape.requires_grad(view), 0)
+            # scvi-1 begin: the special-function family (autograd/special_session.mojo), after every other test
+            if code >= OPS_SPF_FIRST and code <= OPS_SPF_LAST:
+                return self._special_op(code, hs, ints, fs, x)
+            # scvi-1 end
+            # gnn-edge-1 begin: message passing with edge features (autograd/gnn_edge.mojo), after every other test
+            if code >= OPS_GNN_FIRST and code <= OPS_GNN_LAST:
+                return self._gnn_op(code, hs, ints, fs, x)
+            # gnn-edge-1 end
+            # onnx-ops-4 begin: ScatterND and non-maximum suppression, after every other test (no older operation
+            # pays a compare for them)
+            if code == OPS_SCATTER_ND:
+                return self._scatter_nd(hs, ints, x)
+            if code == OPS_NMS or code == OPS_NMS_COUNT:
+                return self._nms(code, hs, ints, fs, x)
+            # onnx-ops-4 end
+            # fft-2 begin: the spectral family (autograd/spectral_session.mojo, 260..269), after every other test
+            if code >= OPS_SPX_FIRST and code <= OPS_SPX_LAST:
+                return self._spectral_op(code, hs, ints, fs, x)
+            # fft-2 end
             raise Error("ops: unknown operation code " + String(code))
         if n >= 1 and _keeps_shape(code):
             # elementwise and row-wise ops keep x's full shape (a free view
@@ -2011,6 +2332,42 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             t = self.tape.variable_nd(self.ex, out, sh, False)
         return self._add(t, 0, False, 0)
 
+    def _linear15(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """OPS_LINEAR15 (lane fixed15-decode, 2026-11-25): [x (..., k),
+        weights] ints [n, k] -> (..., n) under fixed15_v1, over the planes
+        adopted for the weights tensor (autograd/block_step_ops.mojo
+        `linear15_adopt`; the CausalLM decode program's head). Inference
+        only, device only: the planes are device planes."""
+        _need("linear15", len(x), 2, 2, len(ints), 0, len(fs))
+        if self.tape.is_recording():
+            raise Error("ValueError: ops: linear15 runs in an inference session (Session(record=False))")
+        var xs = self._slot(hs[0])
+        var ws = self._slot(hs[1])
+        if self.int_words[xs] or self.int_words[ws]:
+            raise Error("ValueError: ops: linear15 takes floating-point x and weights")
+        var n = ints[0]
+        var k = ints[1]
+        var sh = self.shapes[xs]
+        var count = sh.count()
+        if n < 1 or k < 1 or sh.ndim < 1 or sh.d[sh.ndim - 1] != k:
+            raise Error("ValueError: ops: linear15: x must be (..., " + String(k) + ") and n positive")
+        var m = count // k
+        var xp = self.tape.value_of(self.ex, x[0])
+        var wp = self.tape.value_of(self.ex, x[1])
+        var y = self.tape.reserve(self.ex, m * n)
+        comptime if Self.E.IS_DEVICE:
+            linear15_run(rebind[DeviceExec](self.ex), self.steps, wp, xp, y, m, n, k)
+        else:
+            raise Error("ValueError: ops: linear15 runs on a GPU session (its planes are device planes)")
+        var out_shape = sh
+        out_shape.d[out_shape.ndim - 1] = n
+        var t: Tensor
+        if out_shape.ndim == 2:
+            t = self.tape.variable(self.ex, y, out_shape.d[0], out_shape.d[1], False)
+        else:
+            t = self.tape.variable_nd(self.ex, y, out_shape, False)
+        return self._add(t, 0, False, 0)
+
     def _lm_head_v2(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
         """OPS_LM_HEAD_V2: [hidden (rows x width, any rank), weight (vocab,
         width), codes (rows class values)] -> the (1, 1) mean loss. Recorded:
@@ -2033,36 +2390,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var rows = count // width
         if self.shapes[cslot].count() != rows:
             raise Error("ValueError: ops: lm_head_v2 takes one class code per hidden row")
-        lm_head_v2_check(rows, vocab, width)
-        var hp = self.tape.value_of(self.ex, x[0])
-        var wp = self.tape.value_of(self.ex, x[1])
-        var cp = self.tape.value_of(self.ex, x[2])
-        var targets = self.tape.reserve(self.ex, rows)
-        var maxima = self.tape.reserve(self.ex, rows)
-        var denom = self.tape.reserve(self.ex, rows)
-        var row_loss = self.tape.reserve(self.ex, rows)
-        var loss = self.tape.reserve(self.ex, 1)
-        comptime if Self.E.IS_DEVICE:
-            lm_head_v2_forward_device(rebind[DeviceExec](self.ex), hp, wp, cp, targets, maxima, denom, row_loss,
-                                      loss, rows, vocab, width)
-        else:
-            # the host arm (autograd/lm_head_v2_host.mojo) through the executor
-            var hb: List[FP] = [hp, wp, cp, targets, maxima, denom, row_loss, loss]
-            self.ex.lm_head_v2_host(False, hb, rows, vocab, width)
+        # lane neural-blocks-3-lm: the op's one recording (autograd/lm_head_v2_graph.mojo), shared with the
+        # Sequential lm_head layer's token cross-entropy
+        var rt = graph_lm_head_v2(self.tape, self.ex, x[0], x[1], x[2], rows, vocab, width)
         if not self.tape.is_recording():
-            var t = self.tape.variable(self.ex, loss, 1, 1, False)
-            return self._add(t, 0, False, 0)
-        var saved = Args()
-        saved.p0 = targets
-        saved.p1 = maxima
-        saved.p2 = denom
-        saved.i0 = rows
-        saved.i1 = vocab
-        saved.i2 = width
-        var rx = List[Tensor]()
-        rx.append(x[0])
-        rx.append(x[1])
-        var rt = self.tape.custom(self.ex, rx, loss, 1, 1, LM_HEAD_V2_TAG, saved)
+            return self._add(rt, 0, False, 0)
         return self._add(rt, 0, self.tape.requires_grad(rt), 0)
 
     def _small_mlp(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
@@ -2185,10 +2517,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             cols = self.tape.reserve(self.ex, sz[0])
             yconv = self.tape.reserve(self.ex, sz[1])
         comptime if Self.E.IS_DEVICE:
-            if self.steps.cnn_other_queue:
-                self.ex.sync()  # a public session: its queue is not the x_cnn entries' (BlockStepScratch)
+            # a public session: its queue is not the x_cnn entries' (BlockStepScratch). It drains its own queue
+            # so the entry reads finished operands, and the entry waits (no may_defer) so that this session's next
+            # op, download or reset, on its own queue, reads finished results (autograd/cnn_block_op.mojo Waits).
+            var other = self.steps.cnn_other_queue
+            if other:
+                self.ex.sync()
             cnn_block_forward_device(
-                xp, wp, bp, cprm, pprm, pool, dst, idx, Int(cols) if keep else 0, Int(yconv) if keep else 0
+                xp, wp, bp, cprm, pprm, pool, dst, idx, Int(cols) if keep else 0, Int(yconv) if keep else 0, not other
             )
         else:
             # the host arm (autograd/cnn_block_host.mojo) through the executor
@@ -2251,9 +2587,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var bp = self.tape.value_of(self.ex, x[2])
         var dst = self.tape.reserve(self.ex, n * d_out)
         comptime if Self.E.IS_DEVICE:
-            if self.steps.cnn_other_queue:
-                self.ex.sync()  # a public session: its queue is not the x_cnn entries' (BlockStepScratch)
-            cnn_linear_forward_device(hp, wp, bp, n, d_in, d_out, dst)
+            # a public session: drain its own queue first, and the entry waits for its results (as conv_block)
+            var other = self.steps.cnn_other_queue
+            if other:
+                self.ex.sync()
+            cnn_linear_forward_device(hp, wp, bp, n, d_in, d_out, dst, not other)
         else:
             var hb: List[FP] = [hp, wp, bp, dst]
             var hw: List[Int] = [n, d_in, d_out]
@@ -2272,6 +2610,130 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var rt = self.tape.custom(self.ex, rx, dst, n, d_out, CNN_LINEAR_TAG, saved)
         return self._add(rt, 0, self.tape.requires_grad(rt), 0)
 
+    # scvi-1 begin
+    def _special_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """Session codes 240..249 (autograd/special_session.mojo): lgamma, digamma, randn_like and the NB / ZINB /
+        Poisson log-likelihoods. Every operand is a floating-point tensor; the result holds floats."""
+        for j in range(len(hs)):  # small-loop(hs: one to four operand handles): handle metadata, no data
+            if self.int_words[self._slot(hs[j])]:
+                raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
+        var t = spf_session_op(self.tape, self.ex, code, x, ints, fs)
+        return self._add(t, 0, False, 0)
+    # scvi-1 end
+
+    # gnn-edge-1 begin
+    def _gnn_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """Session codes 300..309 (autograd/gnn_edge.mojo): nn_conv, dmpnn, mesh_block. Each operand's kind (an
+        ids tensor or floats) is handed over; the operation checks every role. The result holds floats."""
+        var iw = List[Bool](capacity=len(hs))
+        # lane devices-gaps-b: an ids operand that is a session upload (OPS_BUFFER_UPLOAD: its words change only
+        # through load_into / load_block / declare_state, which drop its entries) is keyed by its address, so its
+        # check and its runs are made once for the session (GnnIndexCache); any other operand is keyed 0
+        var keys = List[Int](capacity=len(hs))
+        for j in range(len(hs)):  # driver-loop: over the operation's operand handles (model structure), metadata only
+            var ids = self.int_words[self._slot(hs[j])]
+            iw.append(ids)
+            var key = 0
+            if ids:
+                var addr = Int(self.tape.value_of(self.ex, x[j]))
+                if self._buffer_kind_of(addr) == OPS_BUFFER_UPLOAD:
+                    key = addr
+            keys.append(key)
+        var t = gnn_session_op(self.tape, self.ex, code, x, iw, ints, fs, self.gnn_cache, keys)
+        return self._add(t, 0, False, 0)
+
+    def _gnn_forget(mut self, addr: Int):
+        """The ids buffer at `addr` changed or was freed: its kept edge indices go (their run buffers are freed at
+        the next reset, after the graph that may still read them)."""
+        self.gnn_cache.forget(addr, self.retired)
+    # gnn-edge-1 end
+    # onnx-ops-4 begin
+    def _scatter_nd(mut self, hs: List[Int], ints: List[Int], x: List[Tensor]) raises -> Int:
+        """Session code 117 (autograd/nn_scatter.mojo nn_scatter_nd): [data, indices, updates], ints [reduction
+        kind]. data, indices (integer positions as float values) and updates are floating-point tensors."""
+        _need("scatter_nd", len(x), 3, 1, len(ints), 0, 0)
+        for j in range(3):  # small-loop(three operand handles): handle metadata, no data
+            if self.int_words[self._slot(hs[j])]:
+                raise Error("ValueError: ops: scatter_nd: data, indices and updates must be floating-point tensors "
+                            + "(indices hold integer positions as float values)")
+        var t = nn_scatter_nd(self.tape, self.ex, x[0], x[1], x[2], ints[0])
+        return self._add(t, 0, False, 0)
+
+    def _nms(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """Session codes 250 and 251 (autograd/nms.mojo): the selected indices of non-maximum suppression in the
+        fixed-shape form, [boxes, scores], ints [max_output_boxes_per_class, center_point_box, score threshold
+        given], floats [iou_threshold, score_threshold]; and their count, [selected indices]. Both results are
+        int32 words (ids tensors). Lane onnx-ops-5: an optional fourth integer of code 250, the form, 1 returns the
+        selected indices as float values (the ONNX importer's form for a block other nodes read), 0 (or absent)
+        int32 words."""
+        var t: Tensor
+        var as_float = False
+        if code == OPS_NMS:
+            _need("non_max_suppression", len(x), 2, 3, len(ints), 2, len(fs))
+            if self.int_words[self._slot(hs[0])] or self.int_words[self._slot(hs[1])]:
+                raise Error("ValueError: ops: non_max_suppression: boxes and scores must be floating-point tensors")
+            if ints[2] != 0 and ints[2] != 1:
+                raise Error("ValueError: ops: non_max_suppression: the score-threshold flag must be 0 or 1")
+            if len(ints) > 3:
+                if ints[3] != 0 and ints[3] != 1:
+                    raise Error("ValueError: ops: non_max_suppression: the form word must be 0 (int32 words) or 1 "
+                                + "(float values)")
+                as_float = ints[3] == 1
+            t = nms_select(self.tape, self.ex, x[0], x[1], ints[0], fs[0], fs[1], ints[2] != 0, ints[1], as_float)
+        else:
+            _need("non_max_suppression count", len(x), 1, 0, len(ints), 0, len(fs))
+            if not self.int_words[self._slot(hs[0])]:
+                raise Error("ValueError: ops: non_max_suppression count: the selected indices must be the integer "
+                            + "tensor non_max_suppression returns")
+            t = nms_count(self.tape, self.ex, x[0])
+        var result = self._add(t, 0, False, 0)
+        self.int_words[self._slot(result)] = not as_float
+        return result
+    # onnx-ops-4 end
+
+    # fft-2 begin
+    def _spectral_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """Session codes 260..269 (autograd/spectral_session.mojo): fft, ifft, rfft, irfft and the AFNO2D block.
+        Every operand is a floating-point tensor (complex values as a last axis of 2); the result holds floats."""
+        for j in range(len(hs)):  # small-loop(hs: one to five operand handles): handle metadata, no data
+            if self.int_words[self._slot(hs[j])]:
+                raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
+        var t = spx_session_op(self.tape, self.ex, code, x, ints, fs)
+        return self._add(t, 0, False, 0)
+    # fft-2 end
+
+    def _projected_lstm(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        if len(ints) != 5:
+            raise Error("ValueError: projected LSTM needs five option flags")
+        for j in range(5):  # driver-loop: over the serialized option flags
+            if ints[j] != 0 and ints[j] != 1:
+                raise Error("ValueError: invalid projected LSTM option flag")
+        _need("projected LSTM", len(x), 6 + ints[2] + ints[3] + ints[4], 5, len(ints), 0, len(fs))
+        for j in range(len(hs)):  # driver-loop: over bound operands
+            if self.int_words[self._slot(hs[j])]:
+                raise Error("ValueError: projected LSTM operands must be floating-point tensors")
+        var h0 = Optional[Tensor](None)
+        var c0 = Optional[Tensor](None)
+        var lengths = Optional[Tensor](None)
+        if ints[2] != 0:
+            h0 = x[6]
+        if ints[3] != 0:
+            c0 = x[6 + ints[2]]
+        if ints[4] != 0:
+            lengths = x[6 + ints[2] + ints[3]]
+            var shape = self.tape.shape_of(x[0])
+            if shape.ndim != 3:
+                raise Error("ValueError: projected LSTM expects (steps, batch, inputs)")
+            projected_lstm_check_lengths(self.tape, self.ex, lengths.value(), shape.d[1], shape.d[0])
+        var result = projected_lstm(self.tape, self.ex, x[0], x[1], x[2], x[3], x[4], x[5], ints[0] == 1, h0, c0, lengths)
+        var y = result[0]
+        if ints[1] != 0:
+            var yy = self.tape.view_nd(self.ex, y, ShapeN.matrix(self.tape.shape_of(y).count(), 1))
+            var c = result[2]
+            var cc = self.tape.view_nd(self.ex, c, ShapeN.matrix(self.tape.shape_of(c).count(), 1))
+            y = rankn_concat(self.tape, self.ex, [yy, cc], 0)
+        return self._add(y, 0, self.tape.requires_grad(y), 0)
+
     def _rnn_scan(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
         """OPS_RNN_SCAN: [x (steps * batch rows of inputs, time-major),
         weight_ih (G H, inputs), weight_hh (G H, H), bias_ih (G H values),
@@ -2279,11 +2741,78 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         (steps * batch, H) tensor, from a zero initial state. The trainer's
         layer (`rnn_scan_op`); recorded as its two custom nodes, which
         StepOpRules hands to RecurrentRules."""
+        if len(ints) >= 8:
+            # Lane rnn-parity-B: the layer's options (h_0, c_0, lengths, reverse, the final cell state);
+            # a call without them sends three integers and runs the words below unchanged.
+            return self._rnn_scan_options(hs, ints, fs, x)
         _need("rnn_scan", len(x), 5, 3, len(ints), 0, len(fs))
         for i in range(5):  # small-loop(five operands): operand kinds, no data
             if self.int_words[self._slot(hs[i])]:
                 raise Error("ValueError: ops: a recurrent layer takes floating-point tensors")
         var rt = rnn_scan_op(self.tape, self.ex, x[0], x[1], x[2], x[3], x[4], ints[0], ints[1], ints[2])
+        return self._add(rt, 0, self.tape.requires_grad(rt), 0)
+
+    def _rnn_scan_options(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """OPS_RNN_SCAN with options (lane rnn-parity-B): ints [cell, steps, batch, reverse, has h_0, has c_0,
+        has lengths, cell state out] and, after the five operands, h_0 (B x H values), c_0 (B x H, LSTM) and
+        lengths (B float32 values, each in [1, steps]) when given. h_0 / c_0 are the initial state (no
+        gradient reaches them); `lengths` zeroes each row's padded inputs (rnn_zero_padded) and the cell carries
+        its state through them (rnn_scan_op); `reverse` walks time T - 1 down to 0, the output in time order.
+        With `cell state out` (an LSTM) the result is ((T + 1) B, H): the T B output rows, then the final cell
+        state's B rows (a constant), which the caller splits (autograd/ops_block_frontend.mojo session_rnn)."""
+        var cell = ints[0]
+        var T = ints[1]
+        var B = ints[2]
+        var reverse = ints[3] != 0
+        var has_h0 = ints[4] != 0
+        var has_c0 = ints[5] != 0
+        var has_len = ints[6] != 0
+        var cell_out = ints[7] != 0
+        var want = 5 + (1 if has_h0 else 0) + (1 if has_c0 else 0) + (1 if has_len else 0)
+        _need("rnn_scan", len(x), want, 8, len(ints), 0, len(fs))
+        for i in range(want):  # small-loop(at most eight operands): operand kinds, no data
+            if self.int_words[self._slot(hs[i])]:
+                raise Error("ValueError: ops: a recurrent layer takes floating-point tensors")
+        if (has_c0 or cell_out) and cell != CELL_LSTM:
+            raise Error("ValueError: ops: only an LSTM has a cell state (c_0)")
+        var H = self.tape.cols(x[2])
+        var at = 5
+        var h0 = Optional[FP](None)
+        var c0 = Optional[FP](None)
+        if has_h0:
+            if self.tape.shape_of(x[at]).count() != B * H or self.tape.cols(x[at]) != H:
+                raise Error("ValueError: ops: h_0 must be (batch, hidden): " + String(B) + " x " + String(H))
+            h0 = Optional[FP](self.tape.value_of(self.ex, x[at]))
+            at += 1
+        if has_c0:
+            if self.tape.shape_of(x[at]).count() != B * H or self.tape.cols(x[at]) != H:
+                raise Error("ValueError: ops: c_0 must be (batch, hidden): " + String(B) + " x " + String(H))
+            c0 = Optional[FP](self.tape.value_of(self.ex, x[at]))
+            at += 1
+            if not has_h0:
+                # c_0 alone: the hidden state starts at zero (PyTorch's h_0 default)
+                var hz = self.tape.reserve(self.ex, B * H)
+                _seq_fill(self.ex, hz, B * H, Float32(0.0))
+                h0 = Optional[FP](hz)
+        var lens = Optional[FP](None)
+        var xin = x[0]
+        if has_len:
+            if self.tape.shape_of(x[at]).count() != B:
+                raise Error("ValueError: ops: lengths must hold one length per sequence (" + String(B) + " values)")
+            var lp = self.tape.value_of(self.ex, x[at])
+            lens = Optional[FP](lp)
+            xin = rnn_zero_padded(self.tape, self.ex, x[0], lp, T, B)
+        var c_last = Optional[FP](None)
+        if cell_out:
+            c_last = Optional[FP](self.tape.reserve(self.ex, B * H))
+        var rt = rnn_scan_op(self.tape, self.ex, xin, x[1], x[2], x[3], x[4], cell, T, B, lens, reverse, h0, c0,
+                             c_last)
+        if cell_out:
+            var ct = self.tape.variable(self.ex, c_last.value(), B, H, False)
+            var parts = List[Tensor]()
+            parts.append(rt)
+            parts.append(ct)
+            rt = rankn_concat(self.tape, self.ex, parts, 0)
         return self._add(rt, 0, self.tape.requires_grad(rt), 0)
 
     def _lm_embedding(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
@@ -2334,6 +2863,305 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rx.append(x[0])
         var rt = self.tape.custom(self.ex, rx, y, n, width, LM_EMBEDDING_TAG, saved)
         return self._add(rt, 0, self.tape.requires_grad(rt), 0)
+
+    # nn-blocks-qkv begin
+    # session-ops begin: Sequential's layers as Session ops (autograd/session_layer_rules.mojo has the codes)
+    def _layer_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """Session codes OPS_LAYER_FIRST..OPS_LAYER_LAST: the family's method records the SAME tape nodes as the
+        Sequential layer (its forward function), and a recording session notes that its graph now holds a layer
+        node, so its backward differentiates with LayerRules (tested once per backward call)."""
+        var t: Tensor
+        if code < OPS_LAYER_POOL_FIRST:
+            t = self._layer_conv(code, hs, ints, fs, x)
+        elif code < OPS_LAYER_RESIZE_FIRST:
+            t = self._layer_pool(code, hs, ints, fs, x)
+        elif code < OPS_LAYER_REST_FIRST:
+            t = self._layer_resize(code, hs, ints, fs, x)
+        elif code < OPS_LAYER_EXTRA_FIRST:
+            t = self._layer_rest(code, hs, ints, fs, x)
+        else:
+            t = self._layer_extra(code, hs, ints, fs, x)
+        if self.tape.is_recording():
+            self.layer_nodes = True
+        var result = self._add(t, 0, False, 0)
+        # session-ops-extra: topk's indices are int32 words (an ids tensor); every other layer op returns floats
+        self.int_words[self._slot(result)] = session_ops_extra_int_result(code)
+        return result
+
+    # session-ops-conv begin: codes 130..139 (sub-lane session-ops-conv replaces this body)
+    def _layer_conv(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Tensor:
+        """The convolutions (autograd/session_ops_conv.mojo): conv1d, conv2d with dilation or per-axis words,
+        conv3d, conv_transpose1d / 2d, each the forward function Sequential's layer calls (its node, its bits).
+        ints: the words the door resolved (that file's header); no float arguments."""
+        if len(fs) != 0:
+            raise Error("ValueError: ops: " + session_conv_name(code) + " takes no float arguments")
+        for i in range(len(hs)):  # small-loop(hs: x, weight and an optional bias): admission, no data
+            if self.int_words[self._slot(hs[i])]:
+                raise Error("TypeError: ops: " + session_conv_name(code)
+                            + ": x, weight and bias must be floating-point tensors, not Session.ids tensors")
+        return session_conv_forward(self.tape, self.ex, code, ints, x)
+    # session-ops-conv end
+
+
+    # session-ops-pool begin: codes 140..149 (sub-lane session-ops-pool replaces this body)
+    def _layer_pool(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Tensor:
+        """The pools (autograd/session_ops_pool.mojo): 1-D, 2-D with PyTorch's options, 3-D max / avg, adaptive
+        avg 1-D / 2-D / 3-D and adaptive max 1-D / 2-D, each through the forward function Sequential's layer calls.
+        x [input]; ints pool_int_count(code) words (the ops door writes them)."""
+        if code > OPS_POOL_LAST:
+            raise Error("ops: unknown operation code " + String(code))  # 149: no operation took it
+        var what = pool_op_name(code, ints)
+        _need(what, len(x), 1, pool_int_count(code), len(ints), 0, len(fs))
+        if self.int_words[self._slot(hs[0])]:
+            raise Error("ValueError: ops: " + what + ": x must be a floating-point tensor")
+        return session_pool(self.tape, self.ex, code, x[0], ints)
+    # session-ops-pool end
+
+
+    # session-ops-resize begin: codes 150..159 (sub-lane session-ops-resize replaces this body)
+    def _layer_resize(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Tensor:
+        """Resampling and rearranging (interpolate, pixel_shuffle / unshuffle, reflection / replication pad):
+        the Sequential layers' own forward functions (autograd/session_ops_resize.mojo)."""
+        if len(x) != 1:
+            raise Error("ops: resampling and padding operations take one tensor")
+        if self.int_words[self._slot(hs[0])]:
+            raise Error("TypeError: interpolate, pixel_shuffle, pixel_unshuffle and pad with a mode take a "
+                        + "floating-point tensor")
+        if code == OPS_INTERPOLATE:
+            return session_interpolate(self.tape, self.ex, x[0], ints, fs)
+        if code == OPS_PIXEL_SHUFFLE or code == OPS_PIXEL_UNSHUFFLE:
+            return session_pixel_shuffle(self.tape, self.ex, x[0], ints, code == OPS_PIXEL_UNSHUFFLE)
+        if code == OPS_PAD_MODE:
+            return session_pad_mode(self.tape, self.ex, x[0], ints)
+        if code == OPS_INTERPOLATE3D:
+            # lane onnx-ops-3 (after every older code): the 3-D upsampling the ONNX importer records
+            return session_interpolate3d(self.tape, self.ex, x[0], ints, fs)
+        raise Error("ops: unknown operation code " + String(code))
+    # session-ops-resize end
+
+
+    # session-ops-rest begin: codes 160..179 (autograd/session_ops_rest.mojo has the forward glue)
+    def _layer_rest(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Tensor:
+        """Norms, activations with parameters, multi-head attention, positional encoding, the losses and the raw
+        state-space scans. The operands and words of each code (read once by the ops door at UNPACK):
+          160 batch_norm, 162 instance_norm: [x, (running_mean, running_var), (weight, bias)], ints [training
+              (instance_norm: use_input_stats), running given, affine], floats [momentum, eps]
+          161 group_norm: [x, (weight, bias)], ints [num_groups, affine], floats [eps]
+          163 prelu [x, weight]; 164 mish [x]
+          165 multi_head_attention: [query, key, in-projection (self: (E, 3E); cross: Wq (E, E), then [Wk | Wv]
+              (kdim, 2E)), out_proj_weight, (in_proj_bias (cross: bq, then [bk | bv]), out_proj_bias),
+              (key_lengths)], ints [num_heads, self-attention, bias, is_causal, key_lengths given, training,
+              seed low, seed high, counter], floats [dropout_p]
+          166 positional_encoding: [x], ints [training, seed low, seed high, counter], floats [dropout_p]
+          167 smooth_l1_loss [input, target] ints [reduction] floats [beta]; 168 nll_loss [input, target ids]
+              ints [reduction]; 169 kl_div [input, target] ints [reduction (2 batchmean)]; 170
+              binary_cross_entropy_with_logits [input, target] ints [reduction] floats [pos_weight]
+          171 ctc_loss: [log_probs, targets, input_lengths, target_lengths] (each of the last three float values
+              or Session.ids), ints [blank, reduction, zero_infinity]
+          172 selective_scan [u, delta, A_log, B, C, D]; 173 ssd_scan [x, dt, A_log, D]; 174 trapezoid_scan
+              [v, k, q, dt, A, trap, D] ints [heads]"""
+        var n = len(x)
+        var ni = len(ints)
+        var nf = len(fs)
+        var name = sor_name(code)
+        if code < SOR_FIRST or code > SOR_LAST:
+            raise Error("ops: unknown operation code " + String(code))
+        # every operand is a floating-point tensor, except the class ids of nll_loss and the targets and lengths
+        # of ctc_loss (either kind)
+        for k in range(n):  # small-loop(n: the op's operands, at most 9): handle metadata, no data
+            var ids_ok = (code == SOR_NLL and k == 1) or (code == SOR_CTC and k >= 1)
+            if self.int_words[self._slot(hs[k])] and not ids_ok:
+                raise Error("ValueError: ops: " + name + ": operand " + String(k)
+                            + " must be a floating-point tensor (made with Session.tensor)")
+        if code == SOR_BATCH_NORM or code == SOR_INSTANCE_NORM:
+            if ni < 3 or nf < 2:
+                _need(name, n, 1, 3, ni, 2, nf)
+            var has_run = ints[1] == 1
+            var affine = ints[2] == 1
+            _need(name, n, 1 + (2 if has_run else 0) + (2 if affine else 0), 3, ni, 2, nf)
+            var rm: Optional[Tensor] = None
+            var rv: Optional[Tensor] = None
+            var w: Optional[Tensor] = None
+            var b: Optional[Tensor] = None
+            var at = 1
+            if has_run:
+                if ints[0] == 1:
+                    # training (use_input_stats) writes the running statistics in place: carried state only
+                    for k in range(1, 3):  # small-loop(2: running_mean, running_var): buffer metadata, no data
+                        if self._buffer_kind_of(Int(self.tape.value_of(self.ex, x[k]))) != OPS_BUFFER_STATE:
+                            raise Error("ValueError: ops: " + name + ": running_mean and running_var are updated "
+                                        + "in place in training; make them with Session.state")
+                rm = Optional[Tensor](x[1])
+                rv = Optional[Tensor](x[2])
+                at = 3
+            if affine:
+                w = Optional[Tensor](x[at])
+                b = Optional[Tensor](x[at + 1])
+            if code == SOR_BATCH_NORM:
+                return sor_batch_norm(self.tape, self.ex, x[0], rm, rv, w, b, ints[0] == 1, fs[0], fs[1])
+            return sor_instance_norm(self.tape, self.ex, x[0], rm, rv, w, b, ints[0] == 1, fs[0], fs[1])
+        if code == SOR_GROUP_NORM:
+            if ni < 2:
+                _need(name, n, 1, 2, ni, 1, nf)
+            var g_affine = ints[1] == 1
+            _need(name, n, 3 if g_affine else 1, 2, ni, 1, nf)
+            var gw: Optional[Tensor] = None
+            var gb: Optional[Tensor] = None
+            if g_affine:
+                gw = Optional[Tensor](x[1])
+                gb = Optional[Tensor](x[2])
+            return sor_group_norm(self.tape, self.ex, x[0], ints[0], gw, gb, fs[0])
+        if code == SOR_PRELU:
+            _need(name, n, 2, 0, ni, 0, nf)
+            return sor_prelu(self.tape, self.ex, x[0], x[1])
+        if code == SOR_MISH:
+            _need(name, n, 1, 0, ni, 0, nf)
+            return sor_mish(self.tape, self.ex, x[0])
+        if code == SOR_MHA:
+            if ni < 9:
+                _need(name, n, 4, 9, ni, 1, nf)
+            var self_attn = ints[1] == 1
+            var bias = ints[2] == 1
+            var lens = ints[4] == 1
+            var cross = 0 if self_attn else 1
+            _need(name, n, 4 + cross + ((2 + cross) if bias else 0) + (1 if lens else 0), 9, ni, 1, nf)
+            var w_kv: Optional[Tensor] = None
+            if not self_attn:
+                w_kv = Optional[Tensor](x[3])
+            var wo = x[3 + cross]
+            var b_in: Optional[Tensor] = None
+            var b_kv: Optional[Tensor] = None
+            var bo: Optional[Tensor] = None
+            var at = 4 + cross
+            if bias:
+                b_in = Optional[Tensor](x[at])
+                if not self_attn:
+                    b_kv = Optional[Tensor](x[at + 1])
+                bo = Optional[Tensor](x[at + 1 + cross])
+                at += 2 + cross
+            var kl: Optional[Tensor] = None
+            if lens:
+                kl = Optional[Tensor](x[at])
+            return sor_multi_head_attention(self.tape, self.ex, x[0], x[0] if self_attn else x[1], self_attn, ints[0],
+                                            x[2], b_in, w_kv, b_kv, wo, bo, kl, ints[3] == 1, fs[0], ints[5] == 1,
+                                            _seed(ints[6], ints[7]), ints[8])
+        if code == SOR_POS_ENC:
+            _need(name, n, 1, 4, ni, 1, nf)
+            return sor_positional_encoding(self.tape, self.ex, x[0], fs[0], ints[0] == 1, _seed(ints[1], ints[2]),
+                                           ints[3])
+        if code == SOR_SMOOTH_L1:
+            _need(name, n, 2, 1, ni, 1, nf)
+            return sor_smooth_l1_loss(self.tape, self.ex, x[0], x[1], ints[0], fs[0])
+        if code == SOR_NLL:
+            _need(name, n, 2, 1, ni, 0, nf)
+            if not self.int_words[self._slot(hs[1])]:
+                raise Error("ValueError: ops: nll_loss: target must be class ids made with Session.ids")
+            return sor_nll_loss(self.tape, self.ex, x[0], x[1], ints[0])
+        if code == SOR_KL_DIV:
+            _need(name, n, 2, 1, ni, 0, nf)
+            return sor_kl_div(self.tape, self.ex, x[0], x[1], ints[0])
+        if code == SOR_BCE_POS_WEIGHT:
+            _need(name, n, 2, 1, ni, 1, nf)
+            return sor_bce_with_logits(self.tape, self.ex, x[0], x[1], ints[0], fs[0])
+        if code == SOR_CTC:
+            _need(name, n, 4, 3, ni, 0, nf)
+            return sor_ctc_loss(self.tape, self.ex, x[0], x[1], self.int_words[self._slot(hs[1])], x[2],
+                                self.int_words[self._slot(hs[2])], x[3], self.int_words[self._slot(hs[3])], ints[0],
+                                ints[1], ints[2] == 1)
+        if code == SOR_SELECTIVE_SCAN:
+            _need(name, n, 6, 0, ni, 0, nf)
+            return sor_selective_scan(self.tape, self.ex, x[0], x[1], x[2], x[3], x[4], x[5])
+        if code == SOR_SSD_SCAN:
+            _need(name, n, 4, 0, ni, 0, nf)
+            return sor_ssd_scan(self.tape, self.ex, x[0], x[1], x[2], x[3])
+        if code == SOR_TRAPEZOID_SCAN:
+            _need(name, n, 7, 1, ni, 0, nf)
+            return sor_trapezoid_scan(self.tape, self.ex, x[0], x[1], x[2], x[3], x[4], x[5], x[6], ints[0])
+        raise Error("ops: unknown operation code " + String(code))
+    # session-ops-rest end
+
+
+    # session-ops-extra begin: codes 180..189 (sub-lane session-ops-extra replaces this body)
+    def _layer_extra(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Tensor:
+        """sequence_mask, topk, gather along an axis, logsumexp and the soft-target cross-entropy
+        (autograd/session_ops_extra.mojo has the words, launches and refusals of each)."""
+        var n = len(x)
+        var ni = len(ints)
+        var nf = len(fs)
+        if code == OPS_SEQUENCE_MASK:
+            # [lengths], ints [max_length]
+            _need("sequence_mask", n, 1, 1, ni, 0, nf)
+            if self.int_words[self._slot(hs[0])]:
+                raise Error("ValueError: ops: sequence_mask: lengths must be a floating-point tensor (one length per"
+                            + " sequence, as Session.scan takes)")
+            return sox_sequence_mask(self.tape, self.ex, x[0], ints[0])
+        if code == OPS_TOPK_INDICES:
+            # [x], ints [k, axis, largest (0, 1)]
+            _need("topk", n, 1, 3, ni, 0, nf)
+            if self.int_words[self._slot(hs[0])]:
+                raise Error("ValueError: ops: topk: x must be a floating-point tensor")
+            return sox_topk_indices(self.tape, self.ex, x[0], ints[0], ints[1], ints[2] != 0)
+        if code == OPS_GATHER_AXIS:
+            # [x, index (an ids tensor)], ints [axis]
+            _need("gather", n, 2, 1, ni, 0, nf)
+            if self.int_words[self._slot(hs[0])]:
+                raise Error("ValueError: ops: gather: x must be a floating-point tensor")
+            var gi = self._slot(hs[1])
+            if not self.int_words[gi]:
+                raise Error("ValueError: ops: gather: index must be an integer tensor made with Session.ids or"
+                            + " returned by Session.topk")
+            return sox_gather(self.tape, self.ex, x[0], ints[0], self.tape.value_of(self.ex, x[1]), self.shapes[gi])
+        if code == OPS_LOGSUMEXP:
+            # [x], ints [axis, keepdims (0, 1)]
+            _need("logsumexp", n, 1, 2, ni, 0, nf)
+            if self.int_words[self._slot(hs[0])]:
+                raise Error("ValueError: ops: logsumexp: x must be a floating-point tensor")
+            return sox_logsumexp(self.tape, self.ex, x[0], ints[0], ints[1] != 0)
+        if code == OPS_SOFT_CROSS_ENTROPY or code == OPS_SOFT_CROSS_ENTROPY_WEIGHTED:
+            # [logits, target (a distribution of the logits' shape), (weight)], ints [reduction]
+            var weighted = code == OPS_SOFT_CROSS_ENTROPY_WEIGHTED
+            _need("cross_entropy", n, 3 if weighted else 2, 1, ni, 0, nf)
+            for q in range(n):  # small-loop(n: two or three operands): operand kinds, no data
+                if self.int_words[self._slot(hs[q])]:
+                    raise Error("ValueError: ops: cross_entropy: logits, a target distribution and a weight must be"
+                                + " floating-point tensors")
+            if weighted:
+                return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], Optional[Tensor](x[2]))
+            return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], None)
+        # nn-3d-infer: flip after every code of before; [x], ints the axes (torch.flip's dims, any count)
+        if code == OPS_FLIP:
+            if n != 1 or nf != 0:
+                raise Error("ops: flip takes one tensor and its axes")
+            if self.int_words[self._slot(hs[0])]:
+                raise Error("ValueError: ops: flip: x must be a floating-point tensor")
+            return rankn_flip(self.tape, self.ex, x[0], rn_flip_mask(ints, self.tape.shape_of(x[0]).ndim, "flip"))
+        raise Error("ops: unknown operation code " + String(code))
+    # session-ops-extra end
+    # session-ops end
+
+    def _attention_qkv(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """OPS_ATTENTION_QKV: [q, k, v] or [q, k, v, mask], ints [causal (0, 1), scale given (0, 1), mask kind
+        (0 none, 1 boolean: ids words, nonzero attends, PyTorch's boolean mask; 2 additive: float values added to
+        the scaled scores, PyTorch's float mask)], floats [scale] -> softmax(scale q k^T + mask) v
+        (autograd/nn_qkv.mojo qkv_attention: its shapes, refusals and launches). The door reads the kind from
+        the mask tensor once and the call records it, so a program's replay reads the mask the same way."""
+        if len(x) != 3 and len(x) != 4:
+            raise Error("ValueError: attention takes q, k, v and an optional mask")
+        if len(ints) < 3 or len(fs) < 1:
+            raise Error("ops: attention takes 3 integers and 1 float")
+        if (len(x) == 4) != (ints[2] == 1 or ints[2] == 2) or ints[2] < 0 or ints[2] > 2:
+            raise Error("ops: attention: the mask kind must be 1 or 2 with a mask and 0 without one")
+        for i in range(3):  # small-loop(three operands): operand kinds, no data
+            if self.int_words[self._slot(hs[i])]:
+                raise Error("ValueError: attention: q, k and v must be floating-point tensors")
+        var mask = Optional[Tensor](None)
+        if len(x) == 4:
+            mask = Optional[Tensor](x[3])
+        var mask_bool = ints[2] == 1
+        var t = qkv_attention(self.tape, self.ex, x[0], x[1], x[2], mask, mask_bool, ints[0] != 0, ints[1] != 0,
+                              fs[0])
+        return self._add(t, 0, False, 0)
+    # nn-blocks-qkv end
 
     def _generation_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
         """Generation op `code` (autograd/generation_ops.mojo): operand 0 the
@@ -2699,6 +3527,1144 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ops: unknown split mode " + String(mode))
         return rankn_narrow(self.tape, self.ex, x, a, start, length)
 
+    # nn-blocks-scan begin: the scan over a captured cell (autograd/nn_scan.mojo, session code 118)
+    def _scan_call(
+        mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], mut x: List[Tensor],
+    ) raises -> Int:
+        """One existing operation inside a scan: `_op_run_tensors` without the scan branch (nested, so a scan
+        never re-enters it), the operand list `x` the scan's own reused capacity."""
+        x.clear()
+        for i in range(len(hs)):  # small-loop(hs: one node's input handles): handle lookup, no data
+            x.append(self.tensor(hs[i]))
+        return self._op_run_tensors[nested=True](code, hs, ints, fs, x)
+
+    def _scan(mut self, hs: List[Int], ints: List[Int], fs: List[Float32]) raises -> Int:
+        """OPS_SCAN: [xs (steps, ...), state_1 .. state_k, (lengths), param_1 .. param_m], ints and floats the
+        cell's description (autograd/nn_scan.mojo). A driver loop over steps: step t's input is a free view of
+        xs (operation 40, then 33 to the cell's step shape), the cell's nodes run on the step's handles through
+        `_op_run_tensors` (the same kernels as the operations one by one, on this session's executor), and the
+        next state replaces the state handles; nothing is read back and no buffer is copied between steps. With
+        `lengths` (one float length per sequence, batch on axis 1 of xs) a step t >= length keeps the row's
+        state (where) and gives a zero output row; the mask is built once on the executor (full, cumsum,
+        compare). `reverse` walks t = steps - 1 down to 0; the outputs stay in time order. Returns one (n, 1)
+        column: the outputs of every step in time order, then the final states, each flattened (one concat
+        node: each step's output copied once). A dropout in the cell draws a new mask each step. Launches per step: two views, the
+        cell's nodes, and with lengths one view, one view per state rank and one where per state and output.
+        Every temporary handle is retired before the return; the tape keeps its nodes, so a recording session
+        differentiates the whole loop (backward through time over the stored per-step values).
+
+        The node's cell is decoded once per session (`_scan_cell`: one dictionary read by the fingerprint the node
+        words carry; a parse, check and per-node split only for a node not seen before) and lent to `_scan_run`.
+        activation-ckpt: a scan with checkpoint_every (format 3) in a recording session runs `_scan_ckpt_run`
+        instead (one checkpointed node, autograd/nn_ckpt.mojo); in an inference session it runs the plain loop
+        (there is no backward to recompute for, and the words are the same)."""
+        var ci = self._scan_cell(ints, fs)
+        var sc = ScanCell()
+        swap(sc, self.scans.cells[ci])
+        var packed = 0
+        try:
+            if len(sc.custom_ids) > 0:
+                packed = self._scan_run[True](sc, hs, ints)
+            else:
+                packed = self._scan_run[False](sc, hs, ints)
+        finally:
+            swap(sc, self.scans.cells[ci])
+        return packed
+
+    def _scan_ckpt_op(mut self, hs: List[Int], ints: List[Int], fs: List[Float32]) raises -> Int:
+        """OPS_SCAN_CKPT: a scan with checkpoint_every (format 3; autograd/nn_scan.mojo), the same handles and
+        words as OPS_SCAN. In a recording session one checkpointed node (`_scan_ckpt_run`); in an inference
+        session the plain loop (there is no backward to recompute for, and the words are the same). Its own
+        entry (lane fable-finalize), so `_scan` has no test for it."""
+        var ci = self._scan_cell(ints, fs)
+        var sc = ScanCell()
+        swap(sc, self.scans.cells[ci])
+        var packed = 0
+        try:
+            if sc.every > 0 and self.tape.is_recording():
+                if len(sc.custom_ids) > 0:
+                    packed = self._scan_ckpt_run[True](ci, sc, hs, ints)
+                else:
+                    packed = self._scan_ckpt_run[False](ci, sc, hs, ints)
+            elif len(sc.custom_ids) > 0:
+                packed = self._scan_run[True](sc, hs, ints)
+            else:
+                packed = self._scan_run[False](sc, hs, ints)
+        finally:
+            swap(sc, self.scans.cells[ci])
+        return packed
+
+    def _scan_cell(mut self, ints: List[Int], fs: List[Float32]) raises -> Int:
+        """The index in `self.scans` of the decoded cell these node words name: one dictionary read, or (a node
+        not seen before in this session) decoded, checked and kept."""
+        var i = self.scans.find(ints, fs)
+        if i >= 0:
+            return i
+        var got = scan_decode(ints, fs)
+        for k in range(len(got.custom_ids)):  # driver-loop: bind rules once, only for a cell that has them
+            if got.cell.code[k] == OPS_CUSTOM_VJP:
+                var oi = self._cbw_op(got.node_ints[k], got.node_fs[k])
+                scan_check_custom_program(self.cbw.ops[oi].forward, "forward")
+                scan_check_custom_program(self.cbw.ops[oi].backward, "backward")
+                got.custom_ids[k] = oi
+        return self.scans.add(got^)
+
+    def _scan_bind(mut self, sc: ScanCell, hs: List[Int], mut state: List[Int], mut params: List[Int]) raises -> Int:
+        """The scan node's operands against its decoded cell, once per call: the state handles into `state` and
+        the bound parameters into `params`, their shapes and kinds checked (scan_check_binding); returns the
+        lengths handle, or 0."""
+        var n_state = sc.n_state
+        var xs = hs[0]
+        var xs_slot = self._slot(xs)
+        var xs_shape = self.shapes[xs_slot]
+        state.clear()
+        params.clear()
+        var state_shapes = List[ShapeN](capacity=n_state)
+        var state_ids = List[Bool](capacity=n_state)
+        for k in range(n_state):  # driver-loop: over state tensors (handles and metadata)
+            var slot = self._slot(hs[1 + k])
+            state.append(hs[1 + k])
+            state_shapes.append(self.shapes[slot])
+            state_ids.append(self.int_words[slot])
+        var at = 1 + n_state
+        var lengths = 0
+        var lengths_count = -1
+        if sc.has_lengths:
+            lengths = hs[at]
+            var lslot = self._slot(lengths)
+            if self.int_words[lslot]:
+                raise Error("ValueError: scan: lengths must hold floating-point values")
+            lengths_count = self.shapes[lslot].count()
+            at += 1
+        var param_shapes = List[ShapeN](capacity=sc.n_params)
+        var param_ids = List[Bool](capacity=sc.n_params)
+        for j in range(sc.n_params):  # driver-loop: over the cell's bound parameters (handles and metadata)
+            var slot = self._slot(hs[at + j])
+            params.append(hs[at + j])
+            param_shapes.append(self.shapes[slot])
+            param_ids.append(self.int_words[slot])
+        scan_check_binding(sc.cell, xs_shape, self.int_words[xs_slot], state_shapes, state_ids, lengths_count,
+                           param_shapes, param_ids)
+        return lengths
+
+    def _scan_mask(
+        mut self, lengths: Int, steps: Int, batch: Int, mut x: List[Tensor], mut temps: List[Int],
+    ) raises -> Tuple[Int, Int]:
+        """The lengths mask on this tape, built once per call (full, cumsum, compare), and the zero the outputs
+        past a length take: returns (mask, zero), both temporaries."""
+        var no_ints = List[Int]()
+        var no_fs = List[Float32]()
+        var one_h: List[Int] = [lengths]
+        var ones_i: List[Int] = [steps, 1]
+        var one_f: List[Float32] = [Float32(1.0)]
+        var ones = self._scan_call(OPS_FULL, no_ints, ones_i, one_f, x)
+        temps.append(ones)
+        one_h[0] = ones
+        var cs_i: List[Int] = [0, 1, 0]
+        var times = self._scan_call(OPS_CUMSUM, one_h, cs_i, no_fs, x)
+        temps.append(times)
+        one_h[0] = lengths
+        var lr_i: List[Int] = [0, 1, batch]
+        var lrow = self._scan_call(OPS_RESHAPE_N, one_h, lr_i, no_fs, x)
+        temps.append(lrow)
+        var cmp_h: List[Int] = [lrow, times]
+        var cmp_i: List[Int] = [1]
+        var mask = self._scan_call(OPS_COMPARE, cmp_h, cmp_i, no_fs, x)
+        temps.append(mask)
+        var z_i: List[Int] = [1, 1]
+        var z_f: List[Float32] = [Float32(0.0)]
+        var zero = self._scan_call(OPS_FULL, no_ints, z_i, z_f, x)
+        temps.append(zero)
+        return (mask, zero)
+
+    def _scan_rank_views(self, batch: Int) -> List[List[Int]]:
+        """The mask's view words per rank 0..8 ((batch, 1, .., 1) for rank >= 2), once per call."""
+        var rank_view = List[List[Int]]()
+        for r in range(9):  # small-loop(ranks 0..8): the mask's view words per rank, once per call
+            var rv = List[Int]()
+            if r >= 2:
+                rv.append(0)
+                rv.append(batch)
+                for _q in range(r - 1):  # small-loop(rank - 1 unit axes)
+                    rv.append(1)
+            rank_view.append(rv^)
+        return rank_view^
+
+    def _scan_steps[recompute: Bool, custom: Bool](
+        mut self, mut sc: ScanCell, key: Int, xs: Int, params: List[Int], mut state: List[Int], begin: Int,
+        end: Int, mask: Int, zero: Int, rank_view: List[List[Int]], mut outs_by_time: List[Int],
+        mut temps: List[Int], mut step_at: Int,
+    ) raises:
+        """Processing steps begin .. end - 1 of a scan (step i is time steps - 1 - i when reversed): each step's
+        launch sequence (two views of xs, the cell's nodes, with lengths the mask's views and the where nodes),
+        `state` replaced by each step's next state and each step's output handle put in outs_by_time[t]; every
+        handle made is appended to `temps`. The plain scan runs it once over every step. A checkpointed scan
+        (activation-ckpt, autograd/nn_ckpt.mojo) runs it once per segment in its forward and again in its
+        backward (`recompute`: the only instance the checkpoint's sabotage arms reach), so the recomputed steps
+        are the same launches with the same dropout seeds."""
+        ref cell = sc.cell
+        var n_state = sc.n_state
+        var reverse = sc.reverse
+        var has_lengths = sc.has_lengths
+        var n_nodes = cell.n_nodes()
+        var steps = self.shapes[self._slot(xs)].d[0]
+        var x_dims = cell.in_shapes[n_state].dims()
+        var view_x: List[Int] = [0]
+        for d in range(len(x_dims)):  # small-loop(ndim: the step input's rank, at most 8)
+            view_x.append(x_dims[d])
+        var piece: List[Int] = [0, 0, 1, steps]
+        var no_ints = List[Int]()
+        var no_fs = List[Float32]()
+        var x = List[Tensor]()
+        var one_h: List[Int] = [xs]
+        var xs_h: List[Int] = [xs]
+        var where_h: List[Int] = [0, 0, 0]
+        var mask_by_rank = List[Int](length=9, fill=0)
+        var lag1 = state.copy()
+        var lag2 = state.copy()
+        var vals = List[Int]()
+        var args = List[Int]()
+        var nxt = List[Int](capacity=n_state + 1)
+        var step_key = key
+        comptime if recompute and ((CKPT_SABOTAGE_FRESH_MASK and Self.E.IS_DEVICE) or (
+                CKPT_SABOTAGE_FRESH_MASK_HOST and not Self.E.IS_DEVICE)):
+            step_key = key + 1  # SABOTAGE: the recompute draws its dropout masks from the next key
+        for i in range(begin, end):  # driver-loop: over steps
+            var t = steps - 1 - i if reverse else i
+            step_at = t
+            piece[1] = t
+            var x3 = self._scan_call(OPS_NARROW, xs_h, piece, no_fs, x)
+            temps.append(x3)
+            one_h[0] = x3
+            var x_t = self._scan_call(OPS_RESHAPE_N, one_h, view_x, no_fs, x)
+            temps.append(x_t)
+            vals.clear()
+            comptime if (SCAN_SABOTAGE_STATE_LAG and Self.E.IS_DEVICE) or (
+                    SCAN_SABOTAGE_STATE_LAG_HOST and not Self.E.IS_DEVICE):
+                for k in range(n_state):  # driver-loop: over state tensors  # SABOTAGE: step t fed state t - 2
+                    vals.append(lag2[k] if i - begin >= 2 else state[k])
+            else:
+                for k in range(n_state):  # driver-loop: over state tensors (this step's handles)
+                    vals.append(state[k])
+            vals.append(x_t)
+            for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's dropout nodes (this step's seeds)
+                var dk = sc.drop_nodes[q]
+                var seed = scan_dropout_seed(sc.drop_seed[q], step_key, dk, t)
+                # nn-blocks-composed begin
+                comptime if (COMPOSED_SABOTAGE_SCAN_KEY and Self.E.IS_DEVICE) or (
+                        COMPOSED_SABOTAGE_SCAN_KEY_HOST and not Self.E.IS_DEVICE):
+                    seed = scan_dropout_seed(sc.drop_seed[q], 0, dk, t)  # SABOTAGE: the key stays at the capture's 0
+                # nn-blocks-composed end
+                comptime if (SCAN_SABOTAGE_DROP_KEY and Self.E.IS_DEVICE) or (
+                        SCAN_SABOTAGE_DROP_KEY_HOST and not Self.E.IS_DEVICE):
+                    seed = sc.drop_seed[q]  # SABOTAGE: the captured seed at every step and key
+                sc.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
+                sc.node_ints[dk][1] = Int(seed >> 32)
+            var skipped = False
+            for k in range(n_nodes):  # driver-loop: over the cell's nodes (one step's launch sequence)
+                args.clear()
+                for j in range(cell.a_at[k], cell.a_at[k + 1]):  # small-loop(args: a node's input refs)
+                    var rf = cell.args[j]
+                    args.append(params[-rf - 1] if rf < 0 else vals[rf])
+                var h: Int
+                comptime if custom:
+                    var oi = sc.custom_ids[k]
+                    if oi >= 0:
+                        x.clear()
+                        for j in range(len(args)):  # driver-loop: over custom operands
+                            x.append(self.tensor(args[j]))
+                        h = self._cbw_forward_bound(oi, args, x)
+                        comptime if (SCAN_SABOTAGE_CUSTOM_RULE and Self.E.IS_DEVICE) or (
+                                SCAN_SABOTAGE_CUSTOM_RULE_HOST and not Self.E.IS_DEVICE):
+                            if len(args) == 1 and self.shape_nd(h).same(self.shape_nd(args[0])):
+                                temps.append(h)
+                                h = self._scan_call(OPS_COPY, args, no_ints, no_fs, x)
+                    else:
+                        h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
+                else:
+                    h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
+                temps.append(h)
+                comptime if recompute and ((CKPT_SABOTAGE_SKIP_NODE and Self.E.IS_DEVICE) or (
+                        CKPT_SABOTAGE_SKIP_NODE_HOST and not Self.E.IS_DEVICE)):
+                    if not skipped and len(args) > 0 and self.shapes[self._slot(h)].same(
+                            self.shapes[self._slot(args[0])]):
+                        h = args[0]  # SABOTAGE: the recompute skips this node (its first operand stands in)
+                        skipped = True
+                vals.append(h)
+            _ = skipped
+            if has_lengths:
+                one_h[0] = mask
+                var mrow = self._scan_call(OPS_NARROW, one_h, piece, no_fs, x)
+                temps.append(mrow)
+                for r in range(9):  # small-loop(ranks 0..8): this step's mask views, made on first use
+                    mask_by_rank[r] = 0
+                mask_by_rank[0] = mrow
+            nxt.clear()
+            for k in range(n_state + 1):  # driver-loop: over the cell's outputs (next state, then the output)
+                var rf = cell.outs[k]
+                var h = params[-rf - 1] if rf < 0 else vals[rf]
+                var slot = self._slot(h)
+                var want = cell.in_shapes[k] if k < n_state else cell.out_shapes[n_state]
+                if self.int_words[slot]:
+                    raise Error("ValueError: scan: the cell's output " + String(k)
+                                + " holds integer ids; a scan carries floating-point values")
+                if not self.shapes[slot].same(want):
+                    raise Error("ValueError: scan: the cell's output " + String(k) + " is "
+                                + shape_text(self.shapes[slot]) + " here but was captured as "
+                                + shape_text(want) + ": the output shape must not vary per step")
+                if has_lengths:
+                    var r = want.ndim
+                    if mask_by_rank[r] == 0:
+                        one_h[0] = mask_by_rank[0]
+                        mask_by_rank[r] = self._scan_call(OPS_RESHAPE_N, one_h, rank_view[r], no_fs, x)
+                        temps.append(mask_by_rank[r])
+                    where_h[0] = mask_by_rank[r]
+                    where_h[1] = h
+                    where_h[2] = vals[k] if k < n_state else zero
+                    h = self._scan_call(OPS_WHERE, where_h, no_ints, no_fs, x)
+                    temps.append(h)
+                nxt.append(h)
+            outs_by_time[t] = nxt[n_state]
+            comptime if (SCAN_SABOTAGE_STATE_LAG and Self.E.IS_DEVICE) or (
+                    SCAN_SABOTAGE_STATE_LAG_HOST and not Self.E.IS_DEVICE):
+                lag2 = lag1.copy()
+                lag1 = state.copy()
+            for k in range(n_state):  # driver-loop: over state tensors (the next step's handles)
+                state[k] = nxt[k]
+
+    def _pack_columns(mut self, cols: List[Int], mut temps: List[Int]) raises -> Int:
+        """One (n, 1) column of the tensors `cols`, each flattened, in order: one free view per tensor (a
+        temporary) and one concat node (autograd/rankn_layout.mojo rankn_concat: one slab copy per operand into
+        the reserved output, one slab copy per operand back in the backward; any number of operands). The
+        scan's stacked result, and the packed outputs of a checkpointed segment (activation-ckpt). The result is
+        not a temporary."""
+        var x = List[Tensor]()
+        var no_fs = List[Float32]()
+        var one_h: List[Int] = [0]
+        var views = List[Int](capacity=len(cols))
+        for q in range(len(cols)):  # driver-loop: over the columns (views)
+            var col_i: List[Int] = [0, self.shapes[self._slot(cols[q])].count(), 1]
+            one_h[0] = cols[q]
+            var c = self._scan_call(OPS_RESHAPE_N, one_h, col_i, no_fs, x)
+            temps.append(c)
+            views.append(c)
+        var parts = List[Tensor](capacity=len(views))
+        for q in range(len(views)):  # driver-loop: over the columns (handle lookup, no data)
+            parts.append(self.tensor(views[q]))
+        var stacked = rankn_concat(self.tape, self.ex, parts, 0)
+        return self._add(stacked, 0, self.tape.requires_grad(stacked), 0)
+
+    def _scan_run[custom: Bool](mut self, mut sc: ScanCell, hs: List[Int], ints: List[Int]) raises -> Int:
+        """The body of `_scan` on a decoded cell `sc` (lent by `_scan`; its dropout nodes' seed words are
+        rewritten before each step that runs them): the binding (`_scan_bind`), the mask, every step
+        (`_scan_steps`), then the stack (`_pack_columns`: each step's output and each final state as a column,
+        joined once)."""
+        var key = scan_call_key(ints, sc, len(hs))
+        var n_state = sc.n_state
+        var state = List[Int](capacity=n_state)
+        var params = List[Int](capacity=sc.n_params)
+        var lengths = self._scan_bind(sc, hs, state, params)
+        var xs = hs[0]
+        var xs_shape = self.shapes[self._slot(xs)]
+        var steps = xs_shape.d[0]
+        var batch = xs_shape.d[1]
+        var no_ints = List[Int]()
+        var no_fs = List[Float32]()
+        var x = List[Tensor]()
+        var one_h: List[Int] = [xs]
+        var temps = List[Int]()
+        var mask = 0
+        var zero = 0
+        var packed = 0
+        var step_at = -1
+        try:
+            if sc.has_lengths:
+                var mz = self._scan_mask(lengths, steps, batch, x, temps)
+                mask = mz[0]
+                zero = mz[1]
+            var rank_view = self._scan_rank_views(batch)
+            comptime if (SCAN_SABOTAGE_INIT_GRAD and Self.E.IS_DEVICE) or (
+                    SCAN_SABOTAGE_INIT_GRAD_HOST and not Self.E.IS_DEVICE):
+                for k in range(n_state):  # driver-loop: over state tensors  # SABOTAGE: the initial state detached
+                    one_h[0] = state[k]
+                    var dk = self._scan_call(OPS_DETACH, one_h, no_ints, no_fs, x)
+                    temps.append(dk)
+                    state[k] = dk
+            var outs_by_time = List[Int](length=steps, fill=0)
+            self._scan_steps[False, custom](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,
+                                    temps, step_at)
+            step_at = -1
+            var cols = List[Int](capacity=steps + n_state)
+            for t in range(steps):  # driver-loop: over steps (the stack's columns)
+                cols.append(outs_by_time[t])
+            for k in range(n_state):  # driver-loop: over state tensors (the final states' columns)
+                cols.append(state[k])
+            packed = self._pack_columns(cols, temps)
+        except err:
+            self._drop_temps(temps)
+            raise _scan_step_error(err, step_at)
+        self._drop_temps(temps)
+        return packed
+
+    # activation-ckpt begin: checkpointed segments and the checkpointed scan (autograd/nn_ckpt.mojo, session code
+    # 119 and scan format 3). Forward and recompute run on the session's scratch tape `ckpt_tape` (swapped in for
+    # the call and put back word for word, as `_cbw_apply` does with `cbw_tape`); the recorded graph keeps ONE
+    # custom node (NN_CKPT_TAG) whose rule (CbwRules) is `_ckpt_apply`.
+    def _ckpt_copy(mut self, src: FP, dst: FP, n: Int) raises:
+        """n words from src to dst (OP_COPY, the bits)."""
+        var a = Args()
+        a.p0 = src
+        a.p1 = dst
+        self.ex.launch[OP_COPY](a, n)
+
+    def _ckpt_zero(mut self, dst: FP, n: Int) raises:
+        """n words of +0.0 at dst (OP_FILL)."""
+        var a = Args()
+        a.p0 = dst
+        a.f0 = Float32(0)
+        self.ex.launch[OP_FILL](a, n)
+
+    def _ckpt_leaf(mut self, fp: Int, sh: ShapeN, ids: Bool, requires: Bool) raises -> Int:
+        """A temporary handle of a leaf over the storage at `fp` on the current tape (`requires`: it needs a
+        gradient; on the forward's leaves the nodes' flags and the reach walk read it)."""
+        var t = self.tape.variable_nd(self.ex, FP(unsafe_from_address=fp), sh, requires)
+        var h = self._add(t, 0, False, 0)
+        self.int_words[self._slot(h)] = ids
+        return h
+
+    def _ckpt_carry_leaf(mut self, fp: Int, dst: Int, sh: ShapeN, carry: Bool) raises -> Int:
+        """A temporary handle of a differentiable leaf over `fp` whose gradient continues in place at `dst`
+        (Tape.variable_carry; `carry`: `dst` already holds earlier contributions)."""
+        var t = self.tape.variable_carry(self.ex, FP(unsafe_from_address=fp), FP(unsafe_from_address=dst), sh, carry)
+        var h = self._add(t, 0, False, 0)
+        self.int_words[self._slot(h)] = False
+        return h
+
+    def _ckpt_operands(
+        mut self, hs: List[Int], mut rec: CkptRecord, mut tensors: List[Tensor], mut req: List[Bool],
+    ) raises:
+        """The distinct tape tensors among the node's handles, read on this tape (values materialized: their
+        addresses, shapes and kinds into `rec`), and each handle's operand (`rec.role`). A tensor passed twice is
+        one operand: one leaf in the recompute, as it is one tensor of the plain graph."""
+        for r in range(len(hs)):  # driver-loop: over the node's handles (metadata)
+            var t = self.tensor(hs[r])
+            var d = -1
+            for q in range(len(tensors)):  # small-loop(the distinct operands so far)
+                if tensors[q]._index == t._index:
+                    d = q
+                    break
+            if d < 0:
+                d = len(tensors)
+                rec.op_fp.append(Int(self.tape.value_of(self.ex, t)))
+                rec.op_shape.append(self.shape_nd(hs[r]))
+                rec.op_ids.append(self.int_words[self._slot(hs[r])])
+                rec.op_edge.append(-1)
+                tensors.append(t)
+                req.append(self.tape.requires_grad(t))
+            rec.role.append(d)
+
+    def _ckpt_admit(mut self, var rec: CkptRecord, edges: List[Tensor], value: FP, shape: ShapeN) raises -> Int:
+        """Record the checkpointed node: its record (the graph's records restart after a tape reset) and ONE custom
+        node over `edges` whose value is `value` (tape storage) of `shape`."""
+        var node = len(self.tape._nodes)
+        var ri = self.ckpt.admit(node)
+        rec.node = node
+        var saved = Args()
+        saved.i0 = ri
+        saved.i1 = node
+        self.ckpt.records.append(rec^)
+        self.cbw.live = True
+        self.cbw.ckpt_live = True
+        var t = self.tape.custom_nd(self.ex, edges, value, shape, NN_CKPT_TAG, saved)
+        if t._index != node:
+            raise Error("checkpoint: the tape recorded the checkpointed node at an unexpected index")
+        return self._add(t, 0, False, 0)
+
+    def _ckpt_tape_backward[custom: Bool = False](mut self, root: Tensor, seed: Tensor) raises:
+        """A recompute's backward on the scratch tape from `root` seeded with `seed`, with the session's rules
+        (the plain graph's; with LayerRules when a layer op recorded a node), adding into the carried leaves'
+        destinations (accumulate=True)."""
+        comptime if custom:
+            var rules = CbwRules[Self.E](StepOpRules(self.steps_address()), Int(UnsafePointer(to=self)))
+            if self.layer_nodes:
+                self.tape.backward_with_rules(self.ex, root, seed, LayerRules[CbwRules[Self.E]](rules), True)
+            else:
+                self.tape.backward_with_rules(self.ex, root, seed, rules, True)
+            return
+        if self.layer_nodes:
+            self.tape.backward_with_rules(
+                self.ex, root, seed, LayerRules[StepOpRules](StepOpRules(self.steps_address())), True)
+            return
+        self.tape.backward_with_rules(self.ex, root, seed, StepOpRules(self.steps_address()), True)
+
+    def _ckpt(mut self, hs: List[Int], ints: List[Int], fs: List[Float32]) raises -> Int:
+        """OPS_CHECKPOINT: [the segment's inputs, then one tensor per parameter], ints and floats the segment's
+        description (autograd/nn_ckpt.mojo). The segment is decoded once per session (`_ckpt_seg`) and lent to
+        `_ckpt_run`."""
+        var ci = self._ckpt_seg(ints, fs)
+        var sg = CkptSeg()
+        swap(sg, self.ckpt.segs[ci])
+        var result = 0
+        try:
+            result = self._ckpt_run(ci, sg, hs, ints)
+        finally:
+            swap(sg, self.ckpt.segs[ci])
+        return result
+
+    def _ckpt_seg(mut self, ints: List[Int], fs: List[Float32]) raises -> Int:
+        """The index in `self.ckpt.segs` of the decoded segment these node words name: one dictionary read, or
+        (a node not seen before in this session) decoded, checked and kept."""
+        var i = self.ckpt.find(ints, fs)
+        if i >= 0:
+            return i
+        var got = ckpt_decode(ints, fs)
+        return self.ckpt.add(got^)
+
+    def _ckpt_run(mut self, ci: Int, mut sg: CkptSeg, hs: List[Int], ints: List[Int]) raises -> Int:
+        """The binding checked, then: in a recording session the checkpointed form (`_ckpt_record`); in an
+        inference session, or for the plain form (recompute=False), the segment's nodes on this tape
+        (`_ckpt_inline`)."""
+        var key = ckpt_call_key(ints)
+        var shapes = List[ShapeN](capacity=len(hs))
+        var ids = List[Bool](capacity=len(hs))
+        for r in range(len(hs)):  # driver-loop: over the node's handles (metadata)
+            var slot = self._slot(hs[r])
+            shapes.append(self.shapes[slot])
+            ids.append(self.int_words[slot])
+        ckpt_check_binding(sg.program, shapes, ids)
+        if not sg.recompute or not self.tape.is_recording():
+            return self._ckpt_inline(sg, hs, key)
+        return self._ckpt_record(ci, sg, hs, key)
+
+    def _ckpt_replay[recompute: Bool](
+        mut self, mut sg: CkptSeg, key: Int, ins: List[Int], params: List[Int], mut temps: List[Int],
+    ) raises -> List[Int]:
+        """The segment's nodes on this tape through the nested runner, on `ins` and `params`: returns every value
+        (the inputs, then each node's result; the results are appended to `temps`). A dropout node's seed is
+        derived from (its captured seed, `key`, its node, step 0) (autograd/nn_scan.mojo scan_dropout_seed), so
+        the forward, the recompute and the plain form draw the same mask. `recompute`: the backward's replay (the
+        only instance the sabotage arms reach)."""
+        ref p = sg.program
+        var k_key = key
+        comptime if recompute and ((CKPT_SABOTAGE_FRESH_MASK and Self.E.IS_DEVICE) or (
+                CKPT_SABOTAGE_FRESH_MASK_HOST and not Self.E.IS_DEVICE)):
+            k_key = key + 1  # SABOTAGE: the recompute draws its dropout masks from the next key
+        for q in range(len(sg.drop_nodes)):  # driver-loop: over the segment's dropout nodes (their seeds)
+            var dk = sg.drop_nodes[q]
+            var seed = scan_dropout_seed(sg.drop_seed[q], k_key, dk, 0)
+            sg.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
+            sg.node_ints[dk][1] = Int(seed >> 32)
+        var vals = ins.copy()
+        var args = List[Int]()
+        var x = List[Tensor]()
+        var skipped = False
+        for k in range(p.n_nodes()):  # driver-loop: over the segment's nodes
+            args.clear()
+            for j in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(args: a node's input refs)
+                var rf = p.args[j]
+                args.append(params[-rf - 1] if rf < 0 else vals[rf])
+            var h = self._scan_call(p.code[k], args, sg.node_ints[k], sg.node_fs[k], x)
+            temps.append(h)
+            comptime if recompute and ((CKPT_SABOTAGE_SKIP_NODE and Self.E.IS_DEVICE) or (
+                    CKPT_SABOTAGE_SKIP_NODE_HOST and not Self.E.IS_DEVICE)):
+                if not skipped and len(args) > 0 and self.shapes[self._slot(h)].same(self.shapes[self._slot(args[0])]):
+                    h = args[0]  # SABOTAGE: the recompute skips this node (its first operand stands in)
+                    skipped = True
+            vals.append(h)
+        _ = skipped
+        return vals^
+
+    def _ckpt_outs(self, sg: CkptSeg, vals: List[Int]) raises -> List[Int]:
+        """The segment's output handles among `vals`, each checked: float values of the captured shape."""
+        ref p = sg.program
+        var outs = List[Int](capacity=len(p.outs))
+        for k in range(len(p.outs)):  # driver-loop: over the segment's outputs
+            var h = vals[p.outs[k]]
+            var slot = self._slot(h)
+            if self.int_words[slot]:
+                raise Error("ValueError: checkpoint: the segment's output " + String(k)
+                            + " holds integer ids; a checkpointed segment returns floating-point values")
+            if not self.shapes[slot].same(p.out_shapes[k]):
+                raise Error("ValueError: checkpoint: the segment's output " + String(k) + " is "
+                            + shape_text(self.shapes[slot]) + " here but was captured as "
+                            + shape_text(p.out_shapes[k]))
+            outs.append(h)
+        return outs^
+
+    def _ckpt_pack(mut self, outs: List[Int], mut temps: List[Int]) raises -> Int:
+        """The node's value: one output itself; several, one (n, 1) column of them (`_pack_columns`). The
+        result is in `temps`."""
+        if len(outs) == 1:
+            return outs[0]
+        var packed = self._pack_columns(outs, temps)
+        temps.append(packed)
+        return packed
+
+    def _ckpt_inline(mut self, mut sg: CkptSeg, hs: List[Int], key: Int) raises -> Int:
+        """The plain form and the inference form: the segment's nodes on this tape, packed as the checkpointed
+        node's value is. A recording session records every node (the graph the checkpointed form equals)."""
+        var n_in = sg.program.n_in
+        var ins = List[Int](capacity=n_in)
+        for k in range(n_in):  # driver-loop: over the segment's inputs (handles)
+            ins.append(hs[k])
+        var params = List[Int](capacity=sg.n_params)
+        for j in range(sg.n_params):  # driver-loop: over the bound parameters (handles)
+            params.append(hs[n_in + j])
+        var temps = List[Int]()
+        var result = 0
+        try:
+            var vals = self._ckpt_replay[False](sg, key, ins, params, temps)
+            var outs = self._ckpt_outs(sg, vals)
+            result = self._ckpt_pack(outs, temps)
+            # the result is kept, not retired with the temporaries
+            for j in range(len(temps)):  # driver-loop: over this call's temporary handles
+                if temps[j] == result:
+                    temps[j] = temps[len(temps) - 1]
+                    _ = temps.pop()
+                    break
+        except err:
+            self._drop_temps(temps)
+            raise err
+        self._drop_temps(temps)
+        return result
+
+    def _ckpt_record(mut self, ci: Int, mut sg: CkptSeg, hs: List[Int], key: Int) raises -> Int:
+        """The checkpointed form in a recording session: the segment's forward on the scratch tape (recorded
+        there only to learn which operands its outputs reach), each output copied once into this tape's storage,
+        then ONE custom node over the reached operands that need a gradient. Nothing of the segment stays on
+        this tape but the outputs' copy."""
+        var n_in = sg.program.n_in
+        var n_out = len(sg.program.outs)
+        var out_shapes = sg.program.out_shapes.copy()
+        var rec = CkptRecord()
+        rec.kind = CKPT_KIND_SEGMENT
+        rec.cache = ci
+        rec.key = key
+        var op_t = List[Tensor]()
+        var op_req = List[Bool]()
+        self._ckpt_operands(hs, rec, op_t, op_req)
+        var n_op = len(op_t)
+        var total = 0
+        for k in range(n_out):  # driver-loop: over the segment's outputs (sizes)
+            total += out_shapes[k].count()
+        rec.total = total
+        var out_fp = self.tape.reserve(self.ex, total)
+        var reached = List[Bool](length=n_op, fill=False)
+        var held = Tape()
+        swap(held, self.ckpt_tape)
+        swap(held, self.tape)
+        var temps = List[Int]()
+        try:
+            self.tape.reset()
+            self.tape.record()
+            var leaf = List[Int](capacity=n_op)
+            var leaf_t = List[Tensor](capacity=n_op)
+            for d in range(n_op):  # driver-loop: over the distinct operands (leaves)
+                var h = self._ckpt_leaf(rec.op_fp[d], rec.op_shape[d], rec.op_ids[d], op_req[d])
+                temps.append(h)
+                leaf.append(h)
+                leaf_t.append(self.tensor(h))
+            var ins = List[Int](capacity=n_in)
+            for k in range(n_in):  # driver-loop: over the segment's inputs
+                ins.append(leaf[rec.role[k]])
+            var params = List[Int](capacity=sg.n_params)
+            for j in range(sg.n_params):  # driver-loop: over the bound parameters
+                params.append(leaf[rec.role[n_in + j]])
+            var vals = self._ckpt_replay[False](sg, key, ins, params, temps)
+            var outs = self._ckpt_outs(sg, vals)
+            var roots = List[Tensor](capacity=n_out)
+            var at = 0
+            for k in range(n_out):  # driver-loop: over the segment's outputs (one copy each)
+                var tk = self.tensor(outs[k])
+                var n = out_shapes[k].count()
+                self._ckpt_copy(self.tape.value_of(self.ex, tk), out_fp + at, n)
+                at += n
+                roots.append(tk)
+            reached = self.tape.reaches(roots, leaf_t)
+        finally:
+            self._drop_temps(temps)
+            swap(held, self.tape)
+            swap(held, self.ckpt_tape)
+        var shape: ShapeN
+        if n_out == 1:
+            shape = out_shapes[0]
+        else:
+            shape = ShapeN.matrix(total, 1)
+        var edges = List[Tensor]()
+        for d in range(n_op):  # driver-loop: over the distinct operands (the node's edges)
+            if op_req[d] and reached[d] and not rec.op_ids[d]:
+                rec.op_edge[d] = len(edges)
+                edges.append(op_t[d])
+        if len(edges) == 0:
+            return self._leaf(out_fp, shape)
+        return self._ckpt_admit(rec^, edges, out_fp, shape)
+
+    def _ckpt_apply(mut self, ri: Int, node: Int, upstream: FP, gradients: List[FP]) raises:
+        """The rule of checkpointed node `node` (record `ri`), called by CbwRules.apply while the session's tape
+        runs its backward: each edge's carry is read on that tape (Tape.edges_hold_gradient, from the root the wrapped backward's entry noted), then the segment
+        (or each scan segment, last first) is recomputed on the scratch tape and differentiated into the edges'
+        destinations, continuing their folds."""
+        if ri < 0 or ri >= len(self.ckpt.records) or self.ckpt.records[ri].node != node:
+            raise Error("ValueError: checkpoint: the recorded graph no longer holds this checkpointed segment; run"
+                        + " its forward again")
+        var rec = CkptRecord()
+        swap(rec, self.ckpt.records[ri])
+        try:
+            var n_op = len(rec.op_fp)
+            var carry = List[Bool](length=n_op, fill=False)
+            var dest = List[Int](length=n_op, fill=0)
+            # each edge's carry, from the graph above the node (the tape's traversal keeps no flag for it)
+            var held_edges = self.tape.edges_hold_gradient(node, self.ckpt.root)
+            for d in range(n_op):  # driver-loop: over the distinct operands (edges)
+                if rec.op_edge[d] >= 0:
+                    carry[d] = held_edges[rec.op_edge[d]]
+                    dest[d] = Int(gradients[rec.op_edge[d]])
+            if rec.kind == CKPT_KIND_SCAN:
+                var sc = ScanCell()
+                swap(sc, self.scans.cells[rec.cache])
+                try:
+                    if len(sc.custom_ids) > 0:
+                        self._ckpt_scan_backward[True](sc, rec, upstream, carry, dest)
+                    else:
+                        self._ckpt_scan_backward[False](sc, rec, upstream, carry, dest)
+                finally:
+                    swap(sc, self.scans.cells[rec.cache])
+            else:
+                var sg = CkptSeg()
+                swap(sg, self.ckpt.segs[rec.cache])
+                try:
+                    self._ckpt_seg_backward(sg, rec, upstream, carry, dest)
+                finally:
+                    swap(sg, self.ckpt.segs[rec.cache])
+            # An edge no recomputed output reached holds no value of this rule: give it the +0.0 the tape gives
+            # an unreached leaf (the forward and the backward reach the same operands, so this is a guard)
+            for d in range(n_op):  # driver-loop: over the distinct operands (edges)
+                if rec.op_edge[d] >= 0 and not carry[d]:
+                    self._ckpt_zero(FP(unsafe_from_address=dest[d]), rec.op_shape[d].count())
+        finally:
+            swap(rec, self.ckpt.records[ri])
+
+    def _ckpt_seg_backward(
+        mut self, mut sg: CkptSeg, rec: CkptRecord, upstream: FP, mut carry: List[Bool], dest: List[Int],
+    ) raises:
+        """One segment's recompute and backward on the scratch tape: carried leaves for the edges, the same nodes
+        (`_ckpt_replay[True]`), the same packing, seeded with the node's incoming gradient."""
+        var n_in = sg.program.n_in
+        var n_op = len(rec.op_fp)
+        var held = Tape()
+        swap(held, self.ckpt_tape)
+        swap(held, self.tape)
+        var temps = List[Int]()
+        try:
+            self.tape.reset()
+            self.tape.record()
+            var leaf = List[Int](capacity=n_op)
+            var carry_t = List[Tensor]()
+            var carry_d = List[Int]()
+            for d in range(n_op):  # driver-loop: over the distinct operands (leaves)
+                var h: Int
+                if rec.op_edge[d] >= 0:
+                    h = self._ckpt_carry_leaf(rec.op_fp[d], dest[d], rec.op_shape[d], carry[d])
+                    carry_t.append(self.tensor(h))
+                    carry_d.append(d)
+                else:
+                    h = self._ckpt_leaf(rec.op_fp[d], rec.op_shape[d], rec.op_ids[d], False)
+                temps.append(h)
+                leaf.append(h)
+            var ins = List[Int](capacity=n_in)
+            for k in range(n_in):  # driver-loop: over the segment's inputs
+                ins.append(leaf[rec.role[k]])
+            var params = List[Int](capacity=sg.n_params)
+            for j in range(sg.n_params):  # driver-loop: over the bound parameters
+                params.append(leaf[rec.role[n_in + j]])
+            var vals = self._ckpt_replay[True](sg, rec.key, ins, params, temps)
+            var outs = self._ckpt_outs(sg, vals)
+            var root = self._ckpt_pack(outs, temps)
+            var rt = self.tensor(root)
+            if self.tape.requires_grad(rt):
+                var roots: List[Tensor] = [rt]
+                var got = self.tape.reaches(roots, carry_t)
+                for q in range(len(carry_t)):  # driver-loop: over the carried leaves
+                    if not got[q]:
+                        self.tape.release_leaf_gradient(carry_t[q])
+                var seed = self._ckpt_leaf(Int(upstream), self.shape_nd(root), False, False)
+                temps.append(seed)
+                self._ckpt_tape_backward(rt, self.tensor(seed))
+                for q in range(len(carry_t)):  # driver-loop: over the carried leaves
+                    if got[q]:
+                        carry[carry_d[q]] = True
+        finally:
+            self._drop_temps(temps)
+            swap(held, self.tape)
+            swap(held, self.ckpt_tape)
+
+    def _scan_ckpt_run[custom: Bool](mut self, ci: Int, mut sc: ScanCell, hs: List[Int], ints: List[Int]) raises -> Int:
+        """A scan with checkpoint_every = k in a recording session (autograd/nn_ckpt.mojo): the steps run in
+        segments of k on the scratch tape (each segment's forward recorded there and dropped), the state at
+        every segment boundary copied into this tape's storage (one row of distinct state tensors per boundary),
+        each step's output and the final states copied into the stacked result (the plain scan's words), and ONE
+        custom node over the reached operands records the whole scan. Its rule (`_ckpt_scan_backward`)
+        recomputes each segment from its boundary row, last first."""
+        var key = scan_call_key(ints, sc, len(hs))
+        var n_state = sc.n_state
+        var state0 = List[Int](capacity=n_state)
+        var params0 = List[Int](capacity=sc.n_params)
+        var lengths = self._scan_bind(sc, hs, state0, params0)
+        for k in range(n_state + 1):  # driver-loop: over the cell's outputs (metadata)
+            if sc.cell.outs[k] < sc.cell.n_in:
+                raise Error("ValueError: scan: checkpoint_every needs every cell output computed by the cell; output "
+                            + String(k) + " returns " + (String("a parameter") if sc.cell.outs[k] < 0 else String("an input"))
+                            + " unchanged (apply an operation such as copy to it)")
+        if lengths != 0 and self.tape.requires_grad(self.tensor(lengths)):
+            raise Error("ValueError: scan: checkpoint_every needs lengths that take no gradient (detach them)")
+        var xs_shape = self.shapes[self._slot(hs[0])]
+        var steps = xs_shape.d[0]
+        var batch = xs_shape.d[1]
+        var every = sc.every
+        var n_seg = (steps + every - 1) // every
+        var rec = CkptRecord()
+        rec.kind = CKPT_KIND_SCAN
+        rec.cache = ci
+        rec.key = key
+        rec.steps = steps
+        rec.every = every
+        rec.n_seg = n_seg
+        var op_t = List[Tensor]()
+        var op_req = List[Bool]()
+        self._ckpt_operands(hs, rec, op_t, op_req)
+        var n_op = len(op_t)
+        # The distinct boundary tensors: a node the cell returns for several states is one tensor.
+        for k in range(n_state):  # driver-loop: over state tensors (metadata)
+            var b = -1
+            # With lengths each state is where(mask, the cell's output, that state's own carry), and the step
+            # output where(mask, ., 0): one cell node is no longer one tensor, so neither merges (w3-integrate-10:
+            # checks/native_tests/nn_ckpt.mojo unit 2, a row past its length got the step output's gradient).
+            for j in range(k):  # small-loop(the earlier states)
+                if not sc.has_lengths and sc.cell.outs[j] == sc.cell.outs[k]:
+                    b = rec.state_bd[j]
+                    break
+            if b < 0:
+                b = len(rec.bd_k)
+                rec.bd_k.append(k)
+                rec.bd_off.append(rec.n_bd)
+                rec.n_bd += sc.cell.in_shapes[k].count()
+            rec.state_bd.append(b)
+            if not sc.has_lengths and sc.cell.outs[k] == sc.cell.outs[n_state] and rec.y_alias < 0:
+                rec.y_alias = b
+        var nb = len(rec.bd_k)
+        var y_n = sc.cell.out_shapes[n_state].count()
+        var total = steps * y_n
+        var fin_off = List[Int](capacity=n_state)
+        for k in range(n_state):  # driver-loop: over state tensors (the stack's offsets)
+            fin_off.append(total)
+            total += sc.cell.in_shapes[k].count()
+        rec.total = total
+        var packed_fp = self.tape.reserve(self.ex, total)
+        if n_seg > 1 and rec.n_bd > 0:
+            rec.bstore = Int(self.tape.reserve(self.ex, (n_seg - 1) * rec.n_bd))
+        rec.bd_req = List[Bool](length=(n_seg - 1) * nb, fill=False)
+        var reached = List[Bool](length=n_op, fill=False)
+        # the operands every segment reads (xs, lengths, the parameters); the states only the first
+        var later = List[Bool](length=n_op, fill=False)
+        later[rec.role[0]] = True
+        for r in range(1 + n_state, len(hs)):  # driver-loop: over the node's handles after the states
+            later[rec.role[r]] = True
+        var lengths_role = 1 + n_state
+        var params_role = 1 + n_state + (1 if sc.has_lengths else 0)
+        var held = Tape()
+        swap(held, self.ckpt_tape)
+        swap(held, self.tape)
+        # The scratch tape reuses node indices. Each segment owns its saved custom tensors
+        # until its backward or reset; neither can discard a rule recorded on the parent tape.
+        var outer_records = List[CbwRecord]()
+        var outer_live = False
+        comptime if custom:
+            swap(outer_records, self.cbw.records)
+            outer_live = self.cbw.live
+        var temps = List[Int]()
+        var step_at = -1
+        try:
+            for p in range(n_seg):  # driver-loop: over segments
+                comptime if custom:
+                    self.cbw.records.clear()
+                self.tape.reset()
+                self.tape.record()
+                var begin = p * every
+                var end = min(begin + every, steps)
+                var leaf = List[Int](length=n_op, fill=0)
+                var leaf_t = List[Tensor]()
+                var leaf_d = List[Int]()
+                for d in range(n_op):  # driver-loop: over the distinct operands (leaves)
+                    if p == 0 or later[d]:
+                        leaf[d] = self._ckpt_leaf(rec.op_fp[d], rec.op_shape[d], rec.op_ids[d], op_req[d])
+                        temps.append(leaf[d])
+                        leaf_t.append(self.tensor(leaf[d]))
+                        leaf_d.append(d)
+                var state = List[Int](capacity=n_state)
+                if p == 0:
+                    for k in range(n_state):  # driver-loop: over state tensors (the initial state)
+                        state.append(leaf[rec.role[1 + k]])
+                else:
+                    var bl = List[Int](length=nb, fill=0)
+                    for b in range(nb):  # driver-loop: over the distinct boundary tensors (row p - 1)
+                        bl[b] = self._ckpt_leaf(_word_addr(rec.bstore, (p - 1) * rec.n_bd + rec.bd_off[b]),
+                                                sc.cell.in_shapes[rec.bd_k[b]], False, rec.bd_req[(p - 1) * nb + b])
+                        temps.append(bl[b])
+                    for k in range(n_state):  # driver-loop: over state tensors
+                        state.append(bl[rec.state_bd[k]])
+                var params = List[Int](capacity=sc.n_params)
+                for j in range(sc.n_params):  # driver-loop: over the bound parameters
+                    params.append(leaf[rec.role[params_role + j]])
+                var x = List[Tensor]()
+                var mask = 0
+                var zero = 0
+                if sc.has_lengths:
+                    var mz = self._scan_mask(leaf[rec.role[lengths_role]], steps, batch, x, temps)
+                    mask = mz[0]
+                    zero = mz[1]
+                var rank_view = self._scan_rank_views(batch)
+                var outs_by_time = List[Int](length=steps, fill=0)
+                self._scan_steps[False, custom](sc, key, leaf[rec.role[0]], params, state, begin, end, mask, zero,
+                                        rank_view, outs_by_time, temps, step_at)
+                step_at = -1
+                # Each step's output and the segment's end state leave the scratch tape (one copy each).
+                var roots = List[Tensor]()
+                for i in range(begin, end):  # driver-loop: over the segment's steps (one output copy each)
+                    var t = steps - 1 - i if sc.reverse else i
+                    var yt = self.tensor(outs_by_time[t])
+                    self._ckpt_copy(self.tape.value_of(self.ex, yt), packed_fp + t * y_n, y_n)
+                    roots.append(yt)
+                for k in range(n_state):  # driver-loop: over state tensors (the end state)
+                    roots.append(self.tensor(state[k]))
+                if p < n_seg - 1:
+                    for b in range(nb):  # driver-loop: over the distinct boundary tensors (row p)
+                        var tb = self.tensor(state[rec.bd_k[b]])
+                        self._ckpt_copy(self.tape.value_of(self.ex, tb),
+                                        FP(unsafe_from_address=rec.bstore) + (p * rec.n_bd + rec.bd_off[b]),
+                                        sc.cell.in_shapes[rec.bd_k[b]].count())
+                        rec.bd_req[p * nb + b] = self.tape.requires_grad(tb)
+                else:
+                    for k in range(n_state):  # driver-loop: over state tensors (the final states)
+                        self._ckpt_copy(self.tape.value_of(self.ex, self.tensor(state[k])), packed_fp + fin_off[k],
+                                        sc.cell.in_shapes[k].count())
+                var got = self.tape.reaches(roots, leaf_t)
+                for q in range(len(leaf_d)):  # driver-loop: over this segment's operand leaves
+                    if got[q]:
+                        reached[leaf_d[q]] = True
+                self._drop_temps(temps)
+                temps.clear()
+        except err:
+            self._drop_temps(temps)
+            raise _scan_step_error(err, step_at)
+        finally:
+            swap(held, self.tape)
+            swap(held, self.ckpt_tape)
+            comptime if custom:
+                swap(outer_records, self.cbw.records)
+                self.cbw.live = outer_live
+        var edges = List[Tensor]()
+        for d in range(n_op):  # driver-loop: over the distinct operands (the node's edges)
+            if op_req[d] and reached[d] and not rec.op_ids[d]:
+                rec.op_edge[d] = len(edges)
+                edges.append(op_t[d])
+        if len(edges) == 0:
+            return self._leaf(packed_fp, ShapeN.matrix(total, 1))
+        return self._ckpt_admit(rec^, edges, packed_fp, ShapeN.matrix(total, 1))
+
+    def _ckpt_scan_backward[custom: Bool](
+        mut self, mut sc: ScanCell, rec: CkptRecord, upstream: FP, mut carry: List[Bool], dest: List[Int],
+    ) raises:
+        """The checkpointed scan's rule: the segments last first, each recomputed from its boundary row on the
+        scratch tape (`_scan_steps[True]`) and differentiated from the plain stack's columns that touch it, seeded
+        with their slices of the incoming gradient. A boundary state's gradient continues from the later segment
+        into the earlier one: the later segment's boundary leaf writes it into a row of `ckpt_gtape` (starting from
+        the boundary step's output slice when the cell returns that output as the state, the plain stack's term
+        that comes first), and the earlier segment seeds its end state's column with that row instead of the
+        stack's slice."""
+        var n_state = sc.n_state
+        var steps = rec.steps
+        var every = rec.every
+        var n_seg = rec.n_seg
+        var nb = len(rec.bd_k)
+        var n_op = len(rec.op_fp)
+        var y_n = sc.cell.out_shapes[n_state].count()
+        var fin_off = List[Int](capacity=n_state)
+        var off = steps * y_n
+        for k in range(n_state):  # driver-loop: over state tensors (the stack's offsets)
+            fin_off.append(off)
+            off += sc.cell.in_shapes[k].count()
+        var later = List[Bool](length=n_op, fill=False)
+        later[rec.role[0]] = True
+        for r in range(1 + n_state, len(rec.role)):  # driver-loop: over the node's handles after the states
+            later[rec.role[r]] = True
+        var lengths_role = 1 + n_state
+        var params_role = 1 + n_state + (1 if sc.has_lengths else 0)
+        var batch = rec.op_shape[rec.role[0]].d[1]
+        # Two rows of boundary gradients, reserved once per call on the session's gradient tape: the segment
+        # being recomputed writes its start state's gradient into g_cur and seeds its end state from g_next.
+        var g_cur = 0
+        var g_next = 0
+        if n_seg > 1 and rec.n_bd > 0:
+            self.ckpt_gtape.reset()
+            g_cur = Int(self.ckpt_gtape.reserve(self.ex, rec.n_bd))
+            g_next = Int(self.ckpt_gtape.reserve(self.ex, rec.n_bd))
+        # fold[b]: the later segment reached (and wrote) boundary tensor b's gradient, which the segment being
+        # recomputed takes as its end state's seed
+        var fold = List[Bool](length=nb, fill=False)
+        var held = Tape()
+        swap(held, self.ckpt_tape)
+        swap(held, self.tape)
+        # The scratch tape reuses node indices. Each segment owns its saved custom tensors
+        # until its backward or reset; neither can discard a rule recorded on the parent tape.
+        var outer_records = List[CbwRecord]()
+        var outer_live = False
+        comptime if custom:
+            swap(outer_records, self.cbw.records)
+            outer_live = self.cbw.live
+        var temps = List[Int]()
+        var step_at = -1
+        try:
+            for q in range(n_seg):  # driver-loop: over segments, last first
+                var p = n_seg - 1 - q
+                var last = p == n_seg - 1
+                comptime if custom:
+                    self.cbw.records.clear()
+                self.tape.reset()
+                self.tape.record()
+                var begin = p * every
+                var end = min(begin + every, steps)
+                var leaf = List[Int](length=n_op, fill=0)
+                var carry_t = List[Tensor]()
+                var carry_d = List[Int]()
+                for d in range(n_op):  # driver-loop: over the distinct operands (leaves)
+                    if p == 0 or later[d]:
+                        if rec.op_edge[d] >= 0:
+                            leaf[d] = self._ckpt_carry_leaf(rec.op_fp[d], dest[d], rec.op_shape[d], carry[d])
+                            carry_t.append(self.tensor(leaf[d]))
+                            carry_d.append(d)
+                        else:
+                            leaf[d] = self._ckpt_leaf(rec.op_fp[d], rec.op_shape[d], rec.op_ids[d], False)
+                        temps.append(leaf[d])
+                var state = List[Int](capacity=n_state)
+                var b_t = List[Tensor]()
+                var b_d = List[Int]()
+                if p == 0:
+                    for k in range(n_state):  # driver-loop: over state tensors (the initial state)
+                        state.append(leaf[rec.role[1 + k]])
+                else:
+                    var bl = List[Int](length=nb, fill=0)
+                    for b in range(nb):  # driver-loop: over the distinct boundary tensors (row p - 1)
+                        var val = _word_addr(rec.bstore, (p - 1) * rec.n_bd + rec.bd_off[b])
+                        var sh = sc.cell.in_shapes[rec.bd_k[b]]
+                        if rec.bd_req[(p - 1) * nb + b]:
+                            # The boundary step's output is this state too: its stack slice is the first term of
+                            # the state's gradient (the plain stack node has the highest index).
+                            var pre = rec.y_alias == b
+                            if pre:
+                                var tb = steps - begin if sc.reverse else begin - 1
+                                self._ckpt_copy(upstream + tb * y_n, FP(unsafe_from_address=g_cur) + rec.bd_off[b], y_n)
+                            bl[b] = self._ckpt_carry_leaf(val, _word_addr(g_cur, rec.bd_off[b]), sh, pre)
+                            b_t.append(self.tensor(bl[b]))
+                            b_d.append(b)
+                        else:
+                            bl[b] = self._ckpt_leaf(val, sh, False, False)
+                        temps.append(bl[b])
+                    for k in range(n_state):  # driver-loop: over state tensors
+                        state.append(bl[rec.state_bd[k]])
+                var params = List[Int](capacity=sc.n_params)
+                for j in range(sc.n_params):  # driver-loop: over the bound parameters
+                    params.append(leaf[rec.role[params_role + j]])
+                var x = List[Tensor]()
+                var mask = 0
+                var zero = 0
+                if sc.has_lengths:
+                    var mz = self._scan_mask(leaf[rec.role[lengths_role]], steps, batch, x, temps)
+                    mask = mz[0]
+                    zero = mz[1]
+                var rank_view = self._scan_rank_views(batch)
+                var outs_by_time = List[Int](length=steps, fill=0)
+                self._scan_steps[True, custom](sc, rec.key, leaf[rec.role[0]], params, state, begin, end, mask, zero,
+                                       rank_view, outs_by_time, temps, step_at)
+                step_at = -1
+                # The plain stack's columns that touch this segment, in its order (outputs in time order, then the
+                # final states), and their seed words; a folded end state's column takes the later segment's row.
+                var cols = List[Int]()
+                var src = List[FP]()
+                var cnt = List[Int]()
+                var skip_i = -1
+                if not last and rec.y_alias >= 0 and fold[rec.y_alias]:
+                    skip_i = end - 1  # the boundary step's output: folded into the boundary row already
+                for jj in range(end - begin):  # driver-loop: over the segment's steps, in time order
+                    var i = end - 1 - jj if sc.reverse else begin + jj
+                    if i == skip_i:
+                        continue
+                    var t = steps - 1 - i if sc.reverse else i
+                    cols.append(outs_by_time[t])
+                    src.append(upstream + t * y_n)
+                    cnt.append(y_n)
+                if last:
+                    for k in range(n_state):  # driver-loop: over state tensors (the final states)
+                        cols.append(state[k])
+                        src.append(upstream + fin_off[k])
+                        cnt.append(sc.cell.in_shapes[k].count())
+                else:
+                    for b in range(nb):  # driver-loop: over the distinct boundary tensors (the end state)
+                        if fold[b]:
+                            cols.append(state[rec.bd_k[b]])
+                            src.append(FP(unsafe_from_address=g_next) + rec.bd_off[b])
+                            cnt.append(sc.cell.in_shapes[rec.bd_k[b]].count())
+                var next_fold = List[Bool](length=nb, fill=False)
+                if len(cols) > 0:
+                    var root = self._pack_columns(cols, temps)
+                    temps.append(root)
+                    var rt = self.tensor(root)
+                    if self.tape.requires_grad(rt):
+                        # the carried leaves this segment's columns do not reach are released (nothing written,
+                        # nothing zeroed), as the plain graph does not touch them from these steps
+                        var asked = List[Tensor](capacity=len(carry_t) + len(b_t))
+                        for c in range(len(carry_t)):  # driver-loop: over the carried operand leaves
+                            asked.append(carry_t[c])
+                        for c in range(len(b_t)):  # driver-loop: over the carried boundary leaves
+                            asked.append(b_t[c])
+                        var roots: List[Tensor] = [rt]
+                        var got = self.tape.reaches(roots, asked)
+                        for c in range(len(asked)):  # driver-loop: over the carried leaves
+                            if not got[c]:
+                                self.tape.release_leaf_gradient(asked[c])
+                        var n_words = 0
+                        for c in range(len(cnt)):  # driver-loop: over the columns (seed size)
+                            n_words += cnt[c]
+                        var seed_fp = self.tape.reserve(self.ex, n_words)
+                        var at = 0
+                        for c in range(len(src)):  # driver-loop: over the columns (one seed copy each)
+                            self._ckpt_copy(src[c], seed_fp + at, cnt[c])
+                            at += cnt[c]
+                        var seed = self._ckpt_leaf(Int(seed_fp), ShapeN.matrix(n_words, 1), False, False)
+                        temps.append(seed)
+                        self._ckpt_tape_backward[custom](rt, self.tensor(seed))
+                        for c in range(len(carry_t)):  # driver-loop: over the carried operand leaves
+                            if got[c]:
+                                carry[carry_d[c]] = True
+                        for c in range(len(b_t)):  # driver-loop: over the carried boundary leaves
+                            next_fold[b_d[c]] = got[len(carry_t) + c]
+                fold = next_fold^
+                var swap_row = g_next
+                g_next = g_cur
+                g_cur = swap_row
+                self._drop_temps(temps)
+                temps.clear()
+        except err:
+            self._drop_temps(temps)
+            raise _scan_step_error(err, step_at)
+        finally:
+            swap(held, self.tape)
+            swap(held, self.ckpt_tape)
+            comptime if custom:
+                swap(outer_records, self.cbw.records)
+                self.cbw.live = outer_live
+    # activation-ckpt end
+    # nn-blocks-scan end
+
     def op_packed(mut self, code: Int, block: Int) raises -> Int:
         """`op` with its arguments in a packed block at address `block`
         (OPS_PACK_* layout): the same checks and the same call."""
@@ -2893,8 +4859,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return self.tape._nodes[self.tensor(h)._index].grad_ready
 
     def optimizer_settings(self, o: Int) raises -> _OpsOptimizer:
-        """A copy of optimizer o's configuration and schedule."""
-        return self.opts[self._opt_index(o)]
+        """A copy of optimizer o's configuration and schedule (one group:
+        a partitioned or distributed program trains one configuration)."""
+        return self.opts[self._opt_index_single(o, "a partitioned or distributed program")]
 
     def optimizer_state_index(self, o: Int, h: Int) raises -> Int:
         """The index of (optimizer o, parameter handle h)'s retained state, or
@@ -2911,7 +4878,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         the session)."""
         return self.opt_states[i]
 
-    def _program_op(mut self, node: Int, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32]) raises -> Int:
+    def _program_op[nested: Bool = False](
+        mut self, node: Int, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32]
+    ) raises -> Int:
         var start = 0
         if self.program_trace.enabled:
             start = Int(perf_counter_ns())
@@ -2921,7 +4890,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             start = Int(perf_counter_ns())
         var h: Int
         try:
-            h = self._op_run(code, hs, ints, fs)
+            h = self._op_run[nested](code, hs, ints, fs)
         except err:
             var context = String("program node ") + String(node) + " (" + program_op_name(code) + ") inputs=["
             for j in range(len(hs)):  # driver-loop: over failed node's input shapes
@@ -3088,6 +5057,710 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return roc_auc(self.ex, yt, pv, rows)
         raise Error("ops: unknown metric code " + String(kind))
 
+    # nn-blocks-pg begin: optimizer parameter groups (autograd/nn_pg.mojo)
+    def _opt_index_single(self, o: Int, what: String) raises -> Int:
+        """`_opt_index` for a surface that trains ONE configuration: an
+        optimizer with parameter groups is refused by name."""
+        var oi = self._opt_index(o)
+        if self.opts[oi].pg >= 0:
+            raise Error("ValueError: ops: " + what + " takes an optimizer without parameter groups; optimizer "
+                        + String(o) + " has parameter groups (update its parameters with Session.step)")
+        return oi
+
+    def param_group_optimizer(
+        mut self, request: OpsOptimizerRequest, extras: OpsOptimizerExtras,
+        group_requests: List[OpsOptimizerRequest], group_extras: List[OpsOptimizerExtras], groups: List[List[Int]],
+    ) raises -> Int:
+        """A new optimizer with parameter groups; returns its id (>= 1).
+
+        `request` / `extras` are the optimizer-wide settings (its kind, its
+        schedule, the gradient clips); group g's settings are
+        `group_requests[g]` / `group_extras[g]` (the door fills them from the
+        optimizer-wide ones and the group's own keys) and its parameters are
+        `groups[g]`. Every setting and every membership is checked before any
+        optimizer is added: a refusal leaves the session unchanged. Each group
+        becomes a member optimizer of its own (an id after the returned one);
+        the table is resolved here, once (autograd/nn_pg.mojo)."""
+        var n = len(groups)
+        if len(group_requests) != n or len(group_extras) != n:
+            raise Error("ops: param_group_optimizer takes one setting per parameter group")
+        var table = pg_check_membership(groups)
+        for g in range(n):  # driver-loop: over parameter groups (construction, once)
+            for i in range(len(groups[g])):  # driver-loop: over one group's parameters (construction, once)
+                # a session-owned tensor (made with `tensor`): Program.fit
+                # trains captured parameters of an inference session, so
+                # requires_grad is checked where the step runs, not here
+                if self.owned[self._slot(groups[g][i])] == 0:
+                    raise Error("ValueError: ops: param_groups[" + String(g) + "] parameter " + String(i)
+                                + " is not a tensor made with Session.tensor")
+            var r = group_requests[g]
+            var x = group_extras[g]
+            if (r.kind != request.kind or r.schedule != request.schedule or r.step_size != request.step_size
+                    or r.gamma != request.gamma or x.clip_grad_norm != extras.clip_grad_norm
+                    or x.clip_grad_value != extras.clip_grad_value):
+                raise Error("ops: param_groups[" + String(g) + "] differs from the optimizer in an optimizer-wide "
+                            + "setting (kind, schedule or clip)")
+        var head = self._optimizer_entry(request, extras)
+        var entries = List[_OpsOptimizer](capacity=n)
+        for g in range(n):  # driver-loop: over parameter groups (validation before any change)
+            var entry = self._optimizer_entry(group_requests[g], group_extras[g])
+            entries.append(entry)
+        var first = len(self.opts)
+        head.pg = len(self.pg_tables)
+        self.opts.append(head)
+        for g in range(n):  # driver-loop: over parameter groups (one member optimizer each)
+            table.members.append(len(self.opts))
+            self.opts.append(entries[g])
+        while len(self.opt_state_indices) < len(self.opts):  # driver-loop: over new optimizers' index tables
+            self.opt_state_indices.append(Dict[Int, Int]())
+        self.pg_tables.append(table^)
+        return first + 1
+
+    def _pg_index(self, o: Int) raises -> Int:
+        """The table index of grouped optimizer o."""
+        var oi = self._opt_index(o)
+        var g = self.opts[oi].pg
+        if g < 0:
+            raise Error("ValueError: ops: optimizer " + String(o) + " has no parameter groups")
+        return g
+
+    def _pg_group(self, oi: Int, h: Int, what: String) raises -> Int:
+        """The group index of parameter h in grouped optimizer oi."""
+        ref table = self.pg_tables[self.opts[oi].pg]
+        if h not in table.group_of:
+            raise Error("ValueError: ops: " + what + ": the parameter is in no parameter group of optimizer "
+                        + String(oi + 1))
+        return table.group_of[h]
+
+    def _pg_member(self, oi: Int, h: Int, what: String) raises -> Int:
+        """The member optimizer index (opts) of parameter h's group."""
+        var gi = self._pg_group(oi, h, what)
+        return self.pg_tables[self.opts[oi].pg].members[gi]
+
+    def _pg_scheduler_step(mut self, oi: Int):
+        """Every group member at the grouped optimizer's epoch: one schedule
+        scales every group's rate (torch's schedulers scale every group)."""
+        var g = self.opts[oi].pg
+        var epoch = self.opts[oi].epoch
+        for k in range(len(self.pg_tables[g].members)):  # driver-loop: over parameter groups
+            var m = self.pg_tables[g].members[k]
+            self.opts[m].epoch = epoch
+
+    def _pg_rates(self, oi: Int) -> List[Float32]:
+        """Each group's learning rate at the schedule's current epoch, once
+        per step (a host scalar of each group, never data)."""
+        var g = self.opts[oi].pg
+        var ngroups = len(self.pg_tables[g].members)
+        var rates = List[Float32](capacity=ngroups)
+        for k in range(ngroups):  # driver-loop: over parameter groups (one rate each)
+            var op = self.opts[self.pg_tables[g].members[k]]
+            rates.append(epoch_lr(op.cfg.lr, op.sched, op.sched_step, op.gamma, op.epoch))
+        comptime if (PG_SABOTAGE_GROUP_LR and Self.E.IS_DEVICE) or (PG_SABOTAGE_GROUP_LR_HOST and not Self.E.IS_DEVICE):
+            for k in range(ngroups):  # driver-loop: over parameter groups
+                rates[k] = rates[0]  # SABOTAGE: every group steps at group 0's rate
+        return rates^
+
+    def _pg_step(mut self, oi: Int, hs: List[Int]) raises:
+        """`step` of a grouped optimizer: each listed parameter updated by its
+        group's member (its settings, its rate, its own state), the
+        member's ordinary launches (autograd/nn_pg.mojo). With
+        clip_grad_norm, ONE norm over every listed gradient of every group,
+        in the order `hs` lists them, and ONE coefficient for all.
+        Every parameter is checked before any is updated."""
+        var rates = self._pg_rates(oi)
+        var slots = List[Int](capacity=len(hs))
+        var grads = List[FP](capacity=len(hs))
+        var groups_of = List[Int](capacity=len(hs))
+        var members_of = List[Int](capacity=len(hs))
+        var seen = Dict[Int, Int]()
+        var g = self.opts[oi].pg
+        for i in range(len(hs)):  # driver-loop: over the step's parameters
+            var slot = self._param_slot(hs[i], "step")
+            if slot in seen:
+                raise Error("ops: step lists a parameter twice")
+            seen[slot] = i
+            var gi = self._pg_group(oi, hs[i], "step")
+            slots.append(slot)
+            groups_of.append(gi)
+            members_of.append(self.pg_tables[g].members[gi])
+        # the gradients after every parameter's group is checked: a parameter in no group is refused in its own
+        # words even when an earlier one has no gradient yet (w3-integrate-10: checks/native_tests/nn_pg.mojo row 11
+        # read "tensor has no gradient" for the first parameter instead)
+        for i in range(len(slots)):  # driver-loop: over the step's parameters
+            grads.append(self.tape.gradient(self.tensors[slots[i]]))
+        var head_cfg = self.opts[oi].cfg
+        if optimizer_clips(head_cfg):
+            # The clip across the step's tensors of EVERY group: the fold of
+            # autograd/optim.mojo `clip_norm_accumulate` (the norm in the first
+            # tensor's cell), then each tensor's update reads that one
+            # coefficient (`step_lr_clipped`, one launch a tensor).
+            var sis = List[Int](capacity=len(slots))
+            for i in range(len(slots)):  # driver-loop: over the step's parameters
+                sis.append(self._state_of(members_of[i], hs[i], self.rows[slots[i]] * self.cols[slots[i]]))
+            var cells = List[FP](capacity=len(slots))
+            var cell = self.opt_states[sis[0]].cell
+            for i in range(len(slots)):  # driver-loop: over the step's parameters
+                comptime if (PG_SABOTAGE_CLIP_PER_GROUP and Self.E.IS_DEVICE) or (
+                        PG_SABOTAGE_CLIP_PER_GROUP_HOST and not Self.E.IS_DEVICE):
+                    if i > 0 and groups_of[i] != groups_of[i - 1]:
+                        cell = self.opt_states[sis[i]].cell  # SABOTAGE: a norm of each group's own
+                cells.append(cell)
+            if head_cfg.clip_global:
+                for i in range(len(slots)):  # driver-loop: over the step's parameters (the norm's fold order)
+                    var first = i == 0
+                    var last = i == len(slots) - 1
+                    comptime if (PG_SABOTAGE_CLIP_PER_GROUP and Self.E.IS_DEVICE) or (
+                            PG_SABOTAGE_CLIP_PER_GROUP_HOST and not Self.E.IS_DEVICE):
+                        first = i == 0 or groups_of[i] != groups_of[i - 1]
+                        last = i == len(slots) - 1 or groups_of[i + 1] != groups_of[i]
+                    var sv = self._state_view(sis[i])
+                    clip_norm_accumulate(self.ex, head_cfg, sv, grads[i], self.rows[slots[i]] * self.cols[slots[i]],
+                                         cells[i], first, last)
+            for i in range(len(slots)):  # driver-loop: over the step's parameters
+                var cslot = slots[i]
+                var cfg = self.opts[members_of[i]].cfg
+                var ct = self.opt_states[sis[i]].t + 1
+                var cst = self._state_view(sis[i])
+                step_lr_clipped(self.ex, cfg, cst, FP(unsafe_from_address=self.owned[cslot]), grads[i],
+                                self.rows[cslot] * self.cols[cslot], ct, rates[groups_of[i]], cells[i])
+                self.steps_forget(self.owned[cslot])  # the weights moved: a step op re-checks them
+                self.opt_states[sis[i]].t = ct
+                self.opt_states[sis[i]].pw1 = cst.pw1
+                self.opt_states[sis[i]].pw2 = cst.pw2
+                self.opt_states[sis[i]].mu_prod = cst.mu_prod
+            return
+        for i in range(len(slots)):  # driver-loop: over the step's parameters
+            var slot = slots[i]
+            var n = self.rows[slot] * self.cols[slot]
+            var si = self._state_of(members_of[i], hs[i], n)
+            var t = self.opt_states[si].t + 1
+            var st = self._state_view(si)
+            var cfg = self.opts[members_of[i]].cfg
+            step_lr(self.ex, cfg, st, FP(unsafe_from_address=self.owned[slot]), grads[i], n, t, rates[groups_of[i]])
+            self.steps_forget(self.owned[slot])  # the weights moved: a step op re-checks them
+            self.opt_states[si].t = t
+            self.opt_states[si].pw1 = st.pw1
+            self.opt_states[si].pw2 = st.pw2
+            self.opt_states[si].mu_prod = st.mu_prod
+
+    def pg_groups(self, o: Int) raises -> Int:
+        """The number of parameter groups of grouped optimizer o."""
+        return len(self.pg_tables[self._pg_index(o)].members)
+
+    def pg_group_params(self, o: Int, gi: Int) raises -> List[Int]:
+        """Group gi's parameter handles, in the order the group listed them."""
+        var g = self._pg_index(o)
+        if gi < 0 or gi >= len(self.pg_tables[g].members):
+            raise Error("ValueError: ops: optimizer " + String(o) + " has no parameter group " + String(gi))
+        var out = List[Int]()
+        for k in range(self.pg_tables[g].starts[gi], self.pg_tables[g].starts[gi + 1]):  # driver-loop: over one group's parameters
+            out.append(self.pg_tables[g].params[k])
+        return out^
+
+    def pg_group_config(self, o: Int, gi: Int) raises -> OptimizerConfig:
+        """Group gi's configuration (its base learning rate and settings)."""
+        var g = self._pg_index(o)
+        if gi < 0 or gi >= len(self.pg_tables[g].members):
+            raise Error("ValueError: ops: optimizer " + String(o) + " has no parameter group " + String(gi))
+        return self.opts[self.pg_tables[g].members[gi]].cfg
+
+    def pg_learning_rates(self, o: Int) raises -> List[Float32]:
+        """Every group's learning rate at the schedule's current epoch."""
+        _ = self._pg_index(o)
+        return self._pg_rates(o - 1)
+
+    def pg_epoch(self, o: Int) raises -> Int:
+        """The schedule's epoch of grouped optimizer o (every group's)."""
+        _ = self._pg_index(o)
+        return self.opts[o - 1].epoch
+
+    def pg_set_epoch(mut self, o: Int, epoch: Int) raises:
+        """Set the schedule's epoch of grouped optimizer o and every group."""
+        _ = self._pg_index(o)
+        if epoch < 0:
+            raise Error("ValueError: ops: the schedule's epoch must be >= 0")
+        self.opts[o - 1].epoch = epoch
+        self._pg_scheduler_step(o - 1)
+
+    def pg_group_request(self, o: Int, gi: Int) raises -> Tuple[OpsOptimizerRequest, OpsOptimizerExtras]:
+        """Group gi's settings as the request that builds them (the base a
+        loaded group's keys are applied over)."""
+        var g = self._pg_index(o)
+        if gi < 0 or gi >= len(self.pg_tables[g].members):
+            raise Error("ValueError: ops: optimizer " + String(o) + " has no parameter group " + String(gi))
+        var m = self.opts[self.pg_tables[g].members[gi]]
+        var c = m.cfg
+        var request = OpsOptimizerRequest(c.kind, c.nesterov, m.sched, m.sched_step, c.lr, c.momentum, c.beta1,
+                                          c.beta2, c.eps, c.weight_decay, m.gamma, c.dampening)
+        var extras = OpsOptimizerExtras(c.alpha, c.centered, c.lr_decay, c.init_acc,
+                                        c.clip if c.clip_global else Float32(0), c.clip_value)
+        return (request, extras)
+
+    def pg_load_group(
+        mut self, o: Int, gi: Int, request: OpsOptimizerRequest, extras: OpsOptimizerExtras, commit: Bool,
+    ) raises:
+        """Replace group gi's settings (a loaded state dict's group): the
+        same checks as construction; the kind, the schedule, the clips and the
+        state buffers the group keeps (`optimizer_slots`) must not change, so
+        its retained state stays valid. `commit` False checks only (the
+        caller checks every group before it changes any)."""
+        var g = self._pg_index(o)
+        if gi < 0 or gi >= len(self.pg_tables[g].members):
+            raise Error("ValueError: ops: optimizer " + String(o) + " has no parameter group " + String(gi))
+        var m = self.pg_tables[g].members[gi]
+        var entry = self._optimizer_entry(request, extras)
+        var now = self.opts[m]
+        var head = self.opts[o - 1]
+        if (entry.cfg.kind != now.cfg.kind or entry.sched != now.sched or entry.sched_step != now.sched_step
+                or entry.gamma != now.gamma or entry.cfg.clip != head.cfg.clip
+                or entry.cfg.clip_global != head.cfg.clip_global or entry.cfg.clip_value != head.cfg.clip_value):
+            raise Error("ValueError: ops: param_groups[" + String(gi) + "] of the loaded state changes an "
+                        + "optimizer-wide setting (kind, schedule or clip)")
+        var a = optimizer_slots(entry.cfg)
+        var b = optimizer_slots(now.cfg)
+        if a[0] != b[0] or a[1] != b[1] or a[2] != b[2]:
+            raise Error("ValueError: ops: param_groups[" + String(gi) + "] of the loaded state changes which "
+                        + "state buffers the group keeps (momentum or centered); build the optimizer with "
+                        + "those settings")
+        if entry.cfg.init_acc != now.cfg.init_acc and len(self.opt_state_indices[m]) > 0:
+            raise Error("ValueError: ops: param_groups[" + String(gi) + "] of the loaded state changes "
+                        + "initial_accumulator_value after its state was made")
+        if commit:
+            self.opts[m].cfg = entry.cfg
+    # nn-blocks-pg end
+
+    # nn-blocks-cbw begin: user-defined backward rules (autograd/nn_cbw.mojo).
+    # A custom operation is two captured programs (forward, backward) bound
+    # once (cbw_define, or the first replay of a loaded program holding one).
+    # A call runs the forward without recording and, in a recording session,
+    # records ONE tape node (tag NN_CBW_TAG) whose rule (CbwRules below) runs
+    # the backward program on the node's incoming gradient and hands the tape
+    # one gradient per input, which the tape accumulates like any other
+    # contribution. No Python is called in either direction.
+    def cbw_define(mut self, var forward: OpsProgram, var backward: OpsProgram, saved: List[Int], n_out: Int) raises -> Int:
+        """Bind a custom operation (the checks of autograd/nn_cbw.mojo
+        cbw_bind); returns its id (>= 1). Binding the same pair again returns
+        the same id."""
+        var op = cbw_bind(forward^, backward^, saved, n_out)
+        return self.cbw.add(op^) + 1
+
+    def cbw_call(mut self, op_id: Int, hs: List[Int]) raises -> List[Int]:
+        """Call custom operation `op_id` on the tensors `hs`; one handle per
+        returned output. It is one OPS_CUSTOM_VJP operation holding both
+        programs (an inference session logs it, so a capture holds it and a
+        saved program carries both graphs), then, for several outputs, one
+        narrow and one reshape per output over its (1, total) result."""
+        if op_id < 1 or op_id > len(self.cbw.ops):
+            raise Error("ValueError: custom: " + String(op_id) + " is not a custom operation of this session")
+        var words = self.cbw.ops[op_id - 1].words.copy()
+        var floats = self.cbw.ops[op_id - 1].floats.copy()
+        var n_out = self.cbw.ops[op_id - 1].n_out
+        var res = self.op(OPS_CUSTOM_VJP, hs, words, floats)
+        var outs = List[Int](capacity=n_out)
+        if n_out == 1:
+            outs.append(res)
+            return outs^
+        var shapes = self.cbw.last_out_shapes.copy()
+        var spec = List[Int]()
+        var dims = List[Int]()
+        var one = List[Int]()
+        for k in range(n_out):  # driver-loop: over the operation's outputs
+            spec.clear()
+            spec.append(1)
+            spec.append(k)
+            spec.append(0)
+            for j in range(n_out):  # small-loop(n_out: the operation's outputs): narrow sizes
+                spec.append(shapes[j].count())
+            one.clear()
+            one.append(res)
+            var piece = self.op(OPS_NARROW, one, spec, List[Float32]())
+            dims.clear()
+            dims.append(0)
+            for j in range(shapes[k].ndim):  # small-loop(ndim: tensor rank, at most 8): shape words
+                dims.append(shapes[k].d[j])
+            one.clear()
+            one.append(piece)
+            outs.append(self.op(OPS_RESHAPE_N, one, dims, List[Float32]()))
+        return outs^
+
+    def cbw_first_order(self, what: String) raises:
+        """Refuse a recorded (create_graph) backward through a custom rule or a checkpointed segment."""
+        if self.cbw.holds_rules():
+            raise Error("ValueError: custom: " + what + " through a user-defined backward rule or a checkpointed"
+                        + " segment is not supported: both are first order only (the engine does not"
+                        + " differentiate the backward program or the recompute); call reset() before recording a"
+                        + " graph without one")
+
+    def cbw_backward_scalar(mut self, t: Tensor, rules: StepOpRules, accumulate: Bool) raises:
+        """The scalar backward of a graph that may hold custom nodes: `rules`
+        plus the custom tag (identical to `rules` on every other node)."""
+        var wrapped = CbwRules[Self.E](rules, Int(UnsafePointer(to=self)))
+        if self.cbw.ckpt_live:
+            # activation-ckpt: the graph holds a checkpointed segment; its rule set wraps this one, and its rule
+            # reads the backward's root (one Bool read per wrapped backward; a graph without a custom node or a
+            # checkpoint never comes here)
+            self.ckpt.root = t._index
+            var with_ckpt = CkptRules[Self.E](wrapped, Int(UnsafePointer(to=self)))
+            if self.layer_nodes:
+                self.tape.backward_scalar_with_rules(self.ex, t, LayerRules[CkptRules[Self.E]](with_ckpt), accumulate)
+                return
+            self.tape.backward_scalar_with_rules(self.ex, t, with_ckpt, accumulate)
+            return
+        if self.layer_nodes:
+            # session-ops: custom nodes and Sequential layer nodes in one graph
+            self.tape.backward_scalar_with_rules(self.ex, t, LayerRules[CbwRules[Self.E]](wrapped), accumulate)
+            return
+        self.tape.backward_scalar_with_rules(self.ex, t, wrapped, accumulate)
+
+    def cbw_backward_seeded(mut self, t: Tensor, seed: Tensor) raises:
+        """The seeded first-order backward of a graph that may hold custom
+        nodes (StepOpRules: ImportRules plus the step ops' tags)."""
+        var wrapped = CbwRules[Self.E](StepOpRules(self.steps_address()), Int(UnsafePointer(to=self)))
+        if self.cbw.ckpt_live:
+            # activation-ckpt: as in cbw_backward_scalar
+            self.ckpt.root = t._index
+            var with_ckpt = CkptRules[Self.E](wrapped, Int(UnsafePointer(to=self)))
+            if self.layer_nodes:
+                self.tape.backward_with_rules(self.ex, t, seed, LayerRules[CkptRules[Self.E]](with_ckpt), False)
+                return
+            self.tape.backward_with_rules(self.ex, t, seed, with_ckpt, False)
+            return
+        if self.layer_nodes:
+            # session-ops: custom nodes and Sequential layer nodes in one graph
+            self.tape.backward_with_rules(self.ex, t, seed, LayerRules[CbwRules[Self.E]](wrapped), False)
+            return
+        self.tape.backward_with_rules(self.ex, t, seed, wrapped, False)
+
+    def _cbw_op(mut self, ints: List[Int], fs: List[Float32]) raises -> Int:
+        """The bound op a node's words name: one dictionary read, or (a loaded
+        program's first replay) decoded, bound and kept."""
+        var i = self.cbw.find(ints)
+        if i >= 0:
+            return i
+        var op = cbw_from_words(ints, fs)
+        return self.cbw.add(op^)
+
+    def _cbw_forward(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """OPS_CUSTOM_VJP: the forward program on `hs` without recording; in a
+        recording session one custom tape node over the inputs (its value the
+        output, or the outputs packed in one (1, total) row)."""
+        var oi = self._cbw_op(ints, fs)
+        return self._cbw_forward_bound(oi, hs, x)
+
+    def _cbw_forward_bound(mut self, oi: Int, hs: List[Int], x: List[Tensor]) raises -> Int:
+        var recording = self.tape.is_recording()
+        var op = CbwOp()
+        swap(op, self.cbw.ops[oi])
+        var temps = List[Int]()
+        var result = 0
+        try:
+            result = self._cbw_run_forward(oi, op, hs, x, recording, temps)
+        finally:
+            if recording:
+                self.tape.record()
+            swap(op, self.cbw.ops[oi])
+            self._drop_temps(temps)
+        return result
+
+    def _cbw_run_forward(
+        mut self, oi: Int, op: CbwOp, hs: List[Int], x: List[Tensor], recording: Bool, mut temps: List[Int],
+    ) raises -> Int:
+        var n_in = op.forward.n_in
+        if len(hs) != n_in:
+            raise Error("ValueError: custom: this custom operation takes " + String(n_in) + " inputs, got "
+                        + String(len(hs)))
+        for k in range(n_in):  # driver-loop: over the operation's inputs
+            var sh = self.shape_nd(hs[k])
+            if sh.ndim != op.forward.in_shapes[k].ndim:
+                raise Error("ValueError: custom: input " + String(k) + " has shape " + shape_text(sh)
+                            + "; the forward program was captured with " + shape_text(op.forward.in_shapes[k])
+                            + " (the rank must match)")
+            var ids = op.forward.in_kinds[k] == PROGRAM_IN_IDS
+            if self.int_words[self._slot(hs[k])] != ids:
+                if ids:
+                    raise Error("ValueError: custom: input " + String(k) + " must be an ids tensor (Session.ids)")
+                raise Error("ValueError: custom: input " + String(k) + " must be a float tensor, not ids")
+        if recording:
+            self.tape.no_grad()
+        var values = List[Int](capacity=n_in + op.forward.n_nodes())
+        for k in range(n_in):  # driver-loop: over the operation's inputs
+            values.append(hs[k])
+        var args = List[Int]()
+        for k in range(op.forward.n_nodes()):  # driver-loop: over the forward program's nodes
+            args.clear()
+            for j in range(op.forward.a_at[k], op.forward.a_at[k + 1]):  # small-loop(args: a node's input refs): handle lookup
+                args.append(values[op.forward.args[j]])
+            var h = self._program_op[nested=True](k, op.forward.code[k], args, op.f_ints[k], op.f_fs[k])
+            temps.append(h)
+            values.append(h)
+        # every forward output; one the forward returns unchanged from its
+        # inputs is copied (a node never shares an input's storage)
+        var outs = List[Int](capacity=len(op.forward.outs))
+        var no_ints = List[Int]()
+        var no_fs = List[Float32]()
+        for k in range(len(op.forward.outs)):  # driver-loop: over the forward program's outputs
+            var rf = op.forward.outs[k]
+            var h = values[rf]
+            if rf < n_in:
+                args.clear()
+                args.append(h)
+                h = self._op_run[nested=True](OPS_COPY, args, no_ints, no_fs)
+                temps.append(h)
+            outs.append(h)
+        if recording:
+            self.tape.record()
+        var n_out = op.n_out
+        self.cbw.last_out_shapes.clear()
+        var total = 0
+        for k in range(n_out):  # driver-loop: over the returned outputs
+            var sh = self.shape_nd(outs[k])
+            self.cbw.last_out_shapes.append(sh)
+            total += sh.count()
+        var out_fp: FP
+        var out_shape: ShapeN
+        var offsets = List[Int](capacity=n_out)
+        if n_out == 1:
+            var t0 = self.tensor(outs[0])
+            out_fp = self.tape.value_of(self.ex, t0)
+            out_shape = self.shape_nd(outs[0])
+            offsets.append(0)
+        else:
+            out_fp = self.tape.reserve(self.ex, total)
+            var at = 0
+            for k in range(n_out):  # driver-loop: over the returned outputs (one copy each into the packed row)
+                var tk = self.tensor(outs[k])
+                var a = Args()
+                a.p0 = self.tape.value_of(self.ex, tk)
+                a.p1 = out_fp + at
+                var n = self.cbw.last_out_shapes[k].count()
+                self.ex.launch[OP_COPY](a, n)
+                offsets.append(at)
+                at += n
+            out_shape = ShapeN.matrix(1, total)
+        if not recording:
+            if n_out == 1:
+                # the forward's own result: kept, not dropped with the temporaries
+                for j in range(len(temps)):  # driver-loop: over this call's temporary handles
+                    if temps[j] == outs[0]:
+                        temps[j] = temps[len(temps) - 1]
+                        _ = temps.pop()
+                        break
+                return outs[0]
+            return self._constant(out_fp, 1, total, 0)
+        var rec = CbwRecord()
+        rec.op = oi
+        rec.out_shapes = self.cbw.last_out_shapes.copy()
+        rec.out_offsets = offsets^
+        for k in range(n_in):  # driver-loop: over the operation's inputs
+            rec.in_shapes.append(self.shape_nd(hs[k]))
+        for j in range(len(op.saved)):  # driver-loop: over the saved tensors
+            var h = outs[op.saved[j]]
+            var ts = self.tensor(h)
+            var fp = self.tape.value_of(self.ex, ts)
+            rec.saved.append(Int(fp))
+            rec.saved_shapes.append(self.shape_nd(h))
+            rec.saved_words.append(self.int_words[self._slot(h)])
+        # Records live with the graph: a reset tape (Program.fit resets it per
+        # batch; Session.reset clears them) restarts its node indices, so a
+        # node index at or below the last record's starts a new graph.
+        var node = len(self.tape._nodes)
+        var last = len(self.cbw.records) - 1
+        if last >= 0 and node <= self.cbw.records[last].node:
+            self.cbw.records.clear()
+        rec.node = node
+        var saved_args = Args()
+        saved_args.i0 = len(self.cbw.records)
+        saved_args.i1 = node
+        self.cbw.records.append(rec^)
+        self.cbw.live = True  # what `holds_rules` reads (one word, as the record count was)
+        var t = self.tape.custom_nd(self.ex, x, out_fp, out_shape, NN_CBW_TAG, saved_args)
+        if t._index != node:
+            raise Error("custom: the tape recorded the custom node at an unexpected index")
+        return self._add(t, 0, False, 0)
+
+    def _cbw_apply(mut self, ri: Int, node: Int, upstream: FP, gradients: List[FP]) raises:
+        """The rule of custom node `node` (record `ri`): the backward program on
+        the saved tensors and the incoming gradient, on the rules' own scratch
+        tape (`cbw_tape`), each gradient copied into its destination (the tape
+        adds it to the input's other contributions). Called by CbwRules.apply
+        while the session's tape runs its backward: the tape is moved aside for
+        the call and put back word for word, as Session.run_program does with
+        `prog_tape` (which this never touches, so a fit's or a replay's swap
+        of it is not disturbed)."""
+        if ri < 0 or ri >= len(self.cbw.records) or self.cbw.records[ri].node != node:
+            raise Error("ValueError: custom: the recorded graph no longer holds this custom operation's saved "
+                        + "tensors; run its forward again")
+        var rec = CbwRecord()
+        swap(rec, self.cbw.records[ri])
+        var oi = rec.op
+        var op = CbwOp()
+        swap(op, self.cbw.ops[oi])
+        var held = Tape()
+        swap(held, self.cbw_tape)
+        swap(held, self.tape)
+        var temps = List[Int]()
+        try:
+            self.tape.reset()
+            self.tape.no_grad()
+            self._cbw_run_backward(op, rec, upstream, gradients, temps)
+        finally:
+            self._drop_temps(temps)
+            swap(held, self.tape)
+            swap(held, self.cbw_tape)
+            swap(op, self.cbw.ops[oi])
+            swap(rec, self.cbw.records[ri])
+
+    def _cbw_run_backward(
+        mut self, op: CbwOp, rec: CbwRecord, upstream: FP, gradients: List[FP], mut temps: List[Int],
+    ) raises:
+        var values = List[Int](capacity=op.backward.n_in + op.backward.n_nodes())
+        for j in range(len(rec.saved)):  # driver-loop: over the saved tensors
+            var h = self._leaf(FP(unsafe_from_address=rec.saved[j]), rec.saved_shapes[j], rec.saved_words[j])
+            temps.append(h)
+            values.append(h)
+        for k in range(op.n_out):  # driver-loop: over the incoming gradients, one per output
+            var g = upstream + rec.out_offsets[k]
+            comptime if NN_CBW_SABOTAGE_SEED_ONE:
+                # fault injection: a rule that assumes the incoming gradient is 1
+                var n = rec.out_shapes[k].count()
+                g = self.tape.reserve(self.ex, n)
+                var fill = Args()
+                fill.p0 = g
+                fill.f0 = Float32(1)
+                self.ex.launch[OP_FILL](fill, n)
+            var h = self._leaf(g, rec.out_shapes[k])
+            temps.append(h)
+            values.append(h)
+        var args = List[Int]()
+        for k in range(op.backward.n_nodes()):  # driver-loop: over the backward program's nodes
+            args.clear()
+            for j in range(op.backward.a_at[k], op.backward.a_at[k + 1]):  # small-loop(args: a node's input refs): handle lookup
+                args.append(values[op.backward.args[j]])
+            var h = self._program_op[nested=True](k, op.backward.code[k], args, op.b_ints[k], op.b_fs[k])
+            temps.append(h)
+            values.append(h)
+        for j in range(len(op.grad_inputs)):  # driver-loop: over the differentiable inputs
+            var i = op.grad_inputs[j]
+            var h = values[op.backward.outs[j]]
+            var sh = self.shape_nd(h)
+            if not same_shape(sh, rec.in_shapes[i]):
+                raise Error("ValueError: custom: the backward program's gradient " + String(j) + " has shape "
+                            + shape_text(sh) + " at run time; input " + String(i) + " has shape "
+                            + shape_text(rec.in_shapes[i]))
+            if self.int_words[self._slot(h)]:
+                raise Error("ValueError: custom: the backward program's gradient " + String(j)
+                            + " holds integer words, not float values")
+            var tg = self.tensor(h)
+            var a = Args()
+            a.p0 = self.tape.value_of(self.ex, tg)
+            a.p1 = gradients[i]
+            self.ex.launch[OP_COPY](a, sh.count())
+    # nn-blocks-cbw end
+
+
+# activation-ckpt begin: module helpers of the scan and the checkpoint (OpsSession above)
+def _scan_step_error(err: Error, step_at: Int) -> Error:
+    """A scan step's error named with its step (time index); an error raised outside the steps unchanged."""
+    var message = String(err)
+    if step_at < 0:
+        return Error(message)
+    if message.startswith("ValueError: "):
+        return Error("ValueError: scan step " + String(step_at) + ": " + String(message[byte=12:]))
+    return Error("scan step " + String(step_at) + ": " + message)
+
+
+def _word_addr(addr: Int, words: Int) -> Int:
+    """The address `words` float32 words past `addr`."""
+    return Int(FP(unsafe_from_address=addr) + words)
+# activation-ckpt end
+
+
+# nn-blocks-cbw begin: the rule set of a graph that may hold custom nodes
+@fieldwise_init
+struct CbwRules[S: Exec & Movable & Deinitable](BackwardRules, ImplicitlyCopyable, Movable):
+    """StepOpRules plus NN_CBW_TAG, whose rule runs the custom operation's
+    captured backward program in the session at address `session` (an
+    OpsSession[S]; an open session never moves). Every other tag is
+    StepOpRules' own, so a graph without custom nodes differentiates exactly
+    as with StepOpRules."""
+    var inner: StepOpRules
+    var session: Int
+
+    def supports(self, tag: Int) -> Bool:
+        if tag == NN_CBW_TAG:
+            return True
+        return self.inner.supports(tag)
+
+    def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
+        if tag == NN_CBW_TAG:
+            # the rule overwrites every element of each differentiable
+            # input's destination; an ids input's is never read
+            return False
+        return self.inner.zeroed_destination(tag, saved, edge)
+
+    def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
+        if tag == NN_CBW_TAG:
+            comptime if NN_CBW_SABOTAGE_DROP_PATH:
+                # fault injection: the copy lands on the input's whole
+                # gradient, dropping another consumer's earlier term
+                return True
+            return False
+        return self.inner.writes_total(tag, saved, edge)
+
+    def apply[E: Exec](
+        self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
+        inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],
+    ) raises:
+        if tag != NN_CBW_TAG:
+            self.inner.apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+            return
+        # The session's own executor (the same object as `ex`) runs the
+        # backward program's operations.
+        var s = UnsafePointer[OpsSession[Self.S], MutUntrackedOrigin](unsafe_from_address=self.session)
+        s[]._cbw_apply(saved.i0, saved.i1, upstream, gradients)
+# nn-blocks-cbw end
+
+
+# activation-ckpt begin: the rule set of a graph that holds a checkpointed segment
+@fieldwise_init
+struct CkptRules[S: Exec & Movable & Deinitable](BackwardRules, ImplicitlyCopyable, Movable):
+    """CbwRules plus NN_CKPT_TAG, whose rule recomputes the segment in the session at address `session` and
+    continues its inputs' gradients (OpsSession._ckpt_apply). Its own wrapper (lane fable-finalize): only a
+    graph that recorded a checkpointed node differentiates with it (OpsSession.cbw_backward_scalar and
+    cbw_backward_seeded, on `cbw.ckpt_live`), so a graph with custom operations and no checkpoint tests no tag
+    for it. Every other tag is CbwRules' own."""
+    var inner: CbwRules[Self.S]
+    var session: Int
+
+    def supports(self, tag: Int) -> Bool:
+        if tag == NN_CKPT_TAG:
+            return True
+        return self.inner.supports(tag)
+
+    def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
+        if tag == NN_CKPT_TAG:
+            # every edge is writes_total (below); no fill
+            return False
+        return self.inner.zeroed_destination(tag, saved, edge)
+
+    def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
+        if tag == NN_CKPT_TAG:
+            # the recompute continues each input's fold in place (autograd/nn_ckpt.mojo), after the consumers
+            # before it
+            return True
+        return self.inner.writes_total(tag, saved, edge)
+
+    def apply[E: Exec](
+        self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
+        inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],
+    ) raises:
+        if tag != NN_CKPT_TAG:
+            self.inner.apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+            return
+        var c = UnsafePointer[OpsSession[Self.S], MutUntrackedOrigin](unsafe_from_address=self.session)
+        c[]._ckpt_apply(saved.i0, saved.i1, upstream, gradients)
+# activation-ckpt end
+
 
 def _keeps_shape(code: Int) -> Bool:
     """Ops whose output has x's shape: elementwise maps, dropout, the row
@@ -3099,21 +5772,40 @@ def _keeps_shape(code: Int) -> Bool:
 
 
 # ---------------------------------------------------------------- the session table
+# One lock word guards the table (ids, addr, kind, next_id): open, close and the
+# lookup take it, nothing else. A session's storage is allocated once and never
+# moves, so the pointer a lookup returns stays valid after the lock is released
+# until that session is closed; its owner (a door's prepared record, a member
+# state) serializes its own calls. Every caller looks a session up once per
+# public operation and runs its forwards, layers, batches and tokens through
+# the returned pointer: no loop takes the lock. The table used to rely on the
+# GIL, which member workers (GIL released, in parallel) do not hold.
+# (partition_entries and distributed_entries reuse this struct for their own
+# tables; they carry the word and do not take it yet.)
 struct _OpsStore(Defaultable, Movable):
     var ids: List[Int]
     var addr: List[Int]
     var kind: List[Int]
     var next_id: Int
+    var synchronization: List[Int64]
 
     def __init__(out self):
         self.ids = List[Int]()
         self.addr = List[Int]()
         self.kind = List[Int]()
         self.next_id = 1
+        self.synchronization = List[Int64](length=2, fill=0)
 
 
-comptime _OPS_NAME = "MojolearnAutogradOpsSessionsIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnAutogradOpsSessionsFastV1"
-comptime _OPS_SESSIONS = SharedSlot[_OpsStore, _OPS_NAME]
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime _OPS_NAME = "MojolearnAutogradOpsSessionsIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnAutogradOpsSessionsFastV2"
+comptime _OPS_SESSIONS = SharedSlot[_OpsStore, _OPS_NAME, 2]
+
+
+@always_inline
+def _ops_lock_word(s: UnsafePointer[_OpsStore, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
+    # The list's buffer is allocated once at creation and never grows.
+    return rebind[MutPointer[Int64, MutUntrackedOrigin]](s[].synchronization.unsafe_ptr())
 
 
 def ops_session_registry_token() raises -> Int:
@@ -3127,39 +5819,66 @@ def ops_session_open[E: Exec & Movable & Deinitable, KIND: Int](var ex: E, recor
     var p = alloc[OpsSession[E]](1)
     p.unsafe_write(OpsSession[E](ex^, record))
     var s = _OPS_SESSIONS.get_or_create_ptr()
+    var lock = _ops_lock_word(s)
+    shared_slot_lock(lock)
     var sid = s[].next_id
     s[].next_id += 1
     s[].ids.append(sid)
     s[].addr.append(Int(p))
     s[].kind.append(KIND)
+    shared_slot_unlock(lock)
     return sid
 
 
-def _find(sid: Int, kind: Int) raises -> Int:
-    var s = _OPS_SESSIONS.get_or_create_ptr()
+def _find_held(s: UnsafePointer[_OpsStore, MutUntrackedOrigin], sid: Int, kind: Int) -> Int:
+    # Under the table's lock. -1: not open; -2: another binding's session.
     for i in range(len(s[].ids)):  # small-loop(ids: open sessions): a session lookup, no data
         if s[].ids[i] == sid:
             if s[].kind[i] != kind:
-                raise Error("ops: session " + String(sid) + " belongs to another binding")
+                return -2
             return i
-    raise Error("ops: session " + String(sid) + " is not open")
+    return -1
+
+
+def _find_refused(sid: Int, found: Int) -> Error:
+    if found == -2:
+        return Error("ops: session " + String(sid) + " belongs to another binding")
+    return Error("ops: session " + String(sid) + " is not open")
 
 
 def ops_session[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises -> UnsafePointer[OpsSession[E], MutUntrackedOrigin]:
-    """The open session `sid` of this executor kind."""
+    """The open session `sid` of this executor kind. One lookup per public
+    operation: everything that operation runs goes through the pointer."""
     var s = _OPS_SESSIONS.get_or_create_ptr()
-    var i = _find(sid, KIND)
-    return UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=s[].addr[i])
+    var lock = _ops_lock_word(s)
+    shared_slot_lock(lock)
+    var i = _find_held(s, sid, KIND)
+    var address = 0
+    if i >= 0:
+        address = s[].addr[i]
+    shared_slot_unlock(lock)
+    if i < 0:
+        raise _find_refused(sid, i)
+    return UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=address)
 
 
 def ops_session_close[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises:
     """Release session `sid`'s storage and drop it from the table."""
-    var i = _find(sid, KIND)
     var s = _OPS_SESSIONS.get_or_create_ptr()
-    var p = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=s[].addr[i])
-    _ = s[].ids.pop(i)
-    _ = s[].addr.pop(i)
-    _ = s[].kind.pop(i)
+    var lock = _ops_lock_word(s)
+    shared_slot_lock(lock)
+    var i = _find_held(s, sid, KIND)
+    var address = 0
+    if i >= 0:
+        address = s[].addr[i]
+        _ = s[].ids.pop(i)
+        _ = s[].addr.pop(i)
+        _ = s[].kind.pop(i)
+    shared_slot_unlock(lock)
+    if i < 0:
+        raise _find_refused(sid, i)
+    # Out of the table: no lookup reaches it while it closes.
+    var p = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=address)
     try:
         p[].close()
     except e:

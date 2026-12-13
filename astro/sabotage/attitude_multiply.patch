@@ -1,0 +1,12 @@
+diff --git a/astro/attitude.mojo b/astro/attitude.mojo
+--- a/astro/attitude.mojo
++++ b/astro/attitude.mojo
+@@ -152,7 +152,7 @@
+ @always_inline
+ def quat_multiply_item(pp: FPtr, qq: FPtr, rr: FPtr, iw: IPtr, i: Int):
+     var sf = iw[OW_SF] != 0
+-    q_store(rr, i * 4, sf, q_mul(q_load(pp, i * _st(iw, 0), sf), q_load(qq, i * _st(iw, 1), sf)))
++    q_store(rr, i * 4, sf, q_mul(q_load(qq, i * _st(iw, 1), sf), q_load(pp, i * _st(iw, 0), sf)))  # SABOTAGE (coverage-astro-attitude-multiply)
+ 
+ 
+ @always_inline

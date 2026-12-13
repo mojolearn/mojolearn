@@ -32,6 +32,7 @@ implementations and FAST uses the vendor's. The scale `s = 1 / (1 - p)`
 and the span `hi - lo` are HOST float32 scalars handed in by the caller.
 """
 
+from core.host_column import HOST_COLUMN, host_launch, launch_count
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import isfinite
 from core.host_finite_scan import host_all_finite_f32, host_first_nonfinite_f32
@@ -142,6 +143,16 @@ def neural_normal_at(
     else:
         x0 = words[0]
         x1 = words[1]
+    var z = neural_normal_words(x0, x1)
+    return ftz(identical_mul_add(ftz(sd), z, ftz(mean)))
+
+
+@always_inline
+def neural_normal_words(x0: UInt32, x1: UInt32) -> Float32:
+    """The standard normal of two stream words (header: Box-Muller, u1 = unit_open(x0), u2 = unit(x1)): the ONE
+    body of the stream's normal, read by `neural_normal_at` and by the count samplers' rejection attempts
+    (autograd/special_fn.mojo, lane scvi-2: moved out of neural_normal_at, the same operations in the same
+    order)."""
     var u1 = neural_unit_open(x0)
     var u2 = neural_unit(x1)
     var l = identical_log(u1)
@@ -149,11 +160,26 @@ def neural_normal_at(
     var r = ftz(identical_sqrt(t))
     var two_pi = bitcast[DType.float32](NRNG_TWO_PI_BITS)
     var c = ftz(identical_cos(ftz(identical_mul(two_pi, u2))))
-    var z = ftz(identical_mul(r, c))
-    return ftz(identical_mul_add(ftz(sd), z, ftz(mean)))
+    return ftz(identical_mul(r, c))
 
 
 def neural_rng_kernel(
+    out_buf: MutPointer[Float32, MutAnyOrigin],
+    in_buf: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    offset_in: Int32,
+    seed_lo_in: Int32,
+    seed_hi_in: Int32,
+    stream_in: Int32,
+    kind_in: Int32,
+    a: Float32,
+    b: Float32,
+):
+    neural_rng_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), out_buf, in_buf, n_in, offset_in, seed_lo_in, seed_hi_in, stream_in, kind_in, a, b)
+
+
+@always_inline
+def neural_rng_kernel_cell(gid_: Int,
     out_buf: MutPointer[Float32, MutAnyOrigin],
     in_buf: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,
@@ -170,7 +196,7 @@ def neural_rng_kernel(
     `a`, `b` are (lo, span) for UNIFORM, (mean, sd) for NORMAL and
     (p, scale) for the two DROPOUT arms."""
     var n = Int(n_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var i = gid_
     if i >= n:
         return
     var index = Int(offset_in) + i
@@ -190,15 +216,14 @@ def neural_rng_kernel(
         return
     var coin = neural_unit_at(seed_lo, seed_hi, stream, index)
     var value = Float32(0.0)
-    if coin >= a:
+    # lane seeds: p flushed as residual_dropout's cell flushes it (training/residual_dropout_contract.mojo:64): a
+    # subnormal p against a zero draw compared differently on the host and a denormal-flushing device
+    if coin >= ftz(a):
         value = ftz(identical_mul(ftz(in_buf.unsafe_load(i)), ftz(b)))
     out_buf.unsafe_store(i, value)
 
 
-def neural_rng_host(
-    ctx: DeviceContext,
-    out_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    in_ptr: MutPointer[Float32, MutUntrackedOrigin],
+def neural_rng_admit(
     n: Int,
     offset: Int,
     seed_lo: Int,
@@ -207,11 +232,11 @@ def neural_rng_host(
     kind: Int,
     a: Float32,
     b: Float32,
-) raises -> Int:
-    """`n` draws of `kind` into `out_ptr`, elements `offset .. offset + n`
-    of stream `(seed, stream_id)`. The DROPOUT arms read `n` floats from
-    `in_ptr` (x for the forward, dy for the backward); the other two never
-    touch it and it may be a one-float placeholder. Returns `n`."""
+) raises -> Bool:
+    """The words' refusals shared by every form of the draw (host input
+    pointers here, training device arrays in training/neural_rng_dev_run.mojo).
+    Returns whether `kind` reads an input (the two DROPOUT arms); the input's
+    finite scan is the caller's, on the side the input lives."""
     if n < 1:
         raise Error("mojolearn neural rng: n must be at least 1, got " + String(n))
     if offset < 0:
@@ -234,6 +259,28 @@ def neural_rng_host(
             raise Error("mojolearn neural rng: dropout p must be in [0, 1)")
         if b <= Float32(0.0):
             raise Error("mojolearn neural rng: dropout scale must be > 0")
+    return reads_input
+
+
+def neural_rng_host(
+    ctx: DeviceContext,
+    out_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    in_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    n: Int,
+    offset: Int,
+    seed_lo: Int,
+    seed_hi: Int,
+    stream_id: Int,
+    kind: Int,
+    a: Float32,
+    b: Float32,
+) raises -> Int:
+    """`n` draws of `kind` into `out_ptr`, elements `offset .. offset + n`
+    of stream `(seed, stream_id)`. The DROPOUT arms read `n` floats from
+    `in_ptr` (x for the forward, dy for the backward); the other two never
+    touch it and it may be a one-float placeholder. Returns `n`."""
+    var reads_input = neural_rng_admit(n, offset, seed_lo, seed_hi, stream_id, kind, a, b)
+    if reads_input:
         # parallel: the one host finite scan; the index walk runs only on a refusal
         if not host_all_finite_f32(in_ptr, n):
             raise Error(
@@ -246,20 +293,35 @@ def neural_rng_host(
     if reads_input:
         ctx.enqueue_copy(dst_buf=in_buf, src_ptr=in_ptr)
     ctx.synchronize()
-    ctx.enqueue_function[neural_rng_kernel](
-        out_buf.unsafe_ptr(),
-        in_buf.unsafe_ptr(),
-        Int32(n),
-        Int32(offset),
-        UInt32(seed_lo).cast[DType.int32](),
-        UInt32(seed_hi).cast[DType.int32](),
-        UInt32(stream_id).cast[DType.int32](),
-        Int32(kind),
-        a,
-        b,
-        grid_dim=((n + NRNG_TPB - 1) // NRNG_TPB, 1, 1),
-        block_dim=(NRNG_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        var _l1_a0 = out_buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a1 = in_buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a2 = Int32(n)
+        var _l1_a3 = Int32(offset)
+        var _l1_a4 = UInt32(seed_lo).cast[DType.int32]()
+        var _l1_a5 = UInt32(seed_hi).cast[DType.int32]()
+        var _l1_a6 = UInt32(stream_id).cast[DType.int32]()
+        var _l1_a7 = Int32(kind)
+        var _l1_a8 = a
+        var _l1_a9 = b
+        def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8, imm _l1_a9}:
+            neural_rng_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9)
+        host_launch(_launch_1, launch_count(((n + NRNG_TPB - 1) // NRNG_TPB, 1, 1), (NRNG_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[neural_rng_kernel](
+            out_buf.unsafe_ptr(),
+            in_buf.unsafe_ptr(),
+            Int32(n),
+            Int32(offset),
+            UInt32(seed_lo).cast[DType.int32](),
+            UInt32(seed_hi).cast[DType.int32](),
+            UInt32(stream_id).cast[DType.int32](),
+            Int32(kind),
+            a,
+            b,
+            grid_dim=((n + NRNG_TPB - 1) // NRNG_TPB, 1, 1),
+            block_dim=(NRNG_TPB, 1, 1),
+        )
     ctx.synchronize()
     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out_buf)
     ctx.synchronize()

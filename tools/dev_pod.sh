@@ -44,7 +44,7 @@
 # each); `up` for NVIDIA refuses any other caller (2026-09-28).
 # AMD: a RunPod AMD Instinct MI300X first (rocm/dev-ubuntu-22.04:6.4.1-complete
 # with tools/runpod_ssh_bootstrap.sh as its dockerStartCmd, exactly as
-# tools/release_wheel_smoke.sh --vendor hip), out of stock retried for
+# the old release wheel smoke's --vendor hip, deleted since), out of stock retried for
 # MOJOLEARN_DEVPOD_AMD_RETRY_MINUTES (default 15); nothing else. /root/mojolearn
 # is the tree on every box. DigitalOcean is never used here.
 #
@@ -55,7 +55,7 @@
 # on an AMD box: never wipe .pixi/envs/default/share/max/cache/.mojo_cache,
 # build each binding once and let every later build of the same source
 # (the lane check's restored arm, a re-run) replay it from that warm cache,
-# and compare NUMBERS (tools/algos_lane_check.sh: CPU == AMD, AGREE), never
+# and compare NUMBERS (the core verify's columns, tools/ops/core_verify_column.sh), never
 # .so digests. A lane check on a fresh AMD box is a cold build: its verdict is
 # about the numbers, and the AMD bytes that ship come from the release's cache.
 #
@@ -188,7 +188,7 @@ load_state() {
     . "$D/state.env"
     PROVIDER=${PROVIDER:-runpod}; BOX_ENV=${BOX_ENV:-}; BOX_DIR=${BOX_DIR:-/root/mojolearn}
     case "$PROVIDER" in hotaisle|amdhost)
-        die "$KEY is a Hot Aisle box (PROVIDER=$PROVIDER); Hot Aisle support was removed 2026-11-18 (recoverable at 7c1aad6561): tear it down there" ;;
+        die "$KEY is a Hot Aisle box (PROVIDER=$PROVIDER); dev_pod.sh has no Hot Aisle route (removed 2026-11-18). The release's Hot Aisle AMD VM is tools/hotaisle_amd.sh's (status / down); an older one: tear it down in the Hot Aisle console" ;;
     esac
     if [ "$PROVIDER" = runpod ]; then
         # Older state files keep their v1 lifecycle; new NVIDIA rentals persist v2.
@@ -498,9 +498,12 @@ sync)
         # patch's sha256 in .git/devpod_synced (outside the tree), which
         # tools/bench_board.py reads (repo_sync).
         _psha=$( (sha256sum 2>/dev/null || shasum -a 256) < "$TMPD/sync.patch" | cut -d' ' -f1)
-        _dirty=0; [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | grep -vE '\.(so|dylib|metallib)$')" ] || _dirty=1
-        printf 'commit=%s\nworktree_dirty=%s\nbase=%s\npatch_sha256=%s\npatch_bytes=%s\nsynced=%s\n' \
-            "$(git -C "$wt" rev-parse HEAD)" "$_dirty" "$base" "$_psha" "$(wc -c < "$TMPD/sync.patch" | tr -d ' ')" \
+        # worktree_dirty: MODIFIED TRACKED files only (the code is not exactly the commit); untracked files (a box-local/
+        # script run by name) are shipped too but leave the commit's tracked bytes exact: counted apart, worktree_untracked
+        _dirty=0; [ -z "$(git -C "$wt" status --porcelain --untracked-files=no 2>/dev/null | grep -vE '\.(so|dylib|metallib)$')" ] || _dirty=1
+        _untracked=$(git -C "$wt" ls-files -o --exclude-standard 2>/dev/null | grep -cvE '\.(so|dylib|metallib)$' || true)
+        printf 'commit=%s\nworktree_dirty=%s\nworktree_untracked=%s\nbase=%s\npatch_sha256=%s\npatch_bytes=%s\nsynced=%s\n' \
+            "$(git -C "$wt" rev-parse HEAD)" "$_dirty" "$_untracked" "$base" "$_psha" "$(wc -c < "$TMPD/sync.patch" | tr -d ' ')" \
             "$(date -u +%FT%TZ)" | bx 60 "cat > $BOX_DIR/.git/devpod_synced" || die "provenance upload failed"
         say "patch-synced $(cd "$wt" && git rev-parse --short HEAD)+worktree -> $POD_ID:$BOX_DIR ($(wc -c < "$TMPD/sync.patch" | tr -d ' ') bytes over merge base $(git -C "$wt" rev-parse --short "$base"))"
         exit 0
@@ -517,6 +520,15 @@ sync)
         || die "stale-file cleanup failed"
     _head=$(bx 60 "cd $BOX_DIR && git rev-parse HEAD" < /dev/null | tr -d '\r')
     [ "$_head" = "$base" ] || die "the box's HEAD ($_head) is not the worktree's merge base ($base)"
+    # The full sync records the synced commit too, as the patch sync does: without it a record left by an earlier
+    # patch sync would name the wrong commit to every job that reads it (tools/ops/tree_commit.sh).
+    # worktree_dirty: MODIFIED TRACKED files only (the code is not exactly the commit); untracked files (a box-local/
+    # script run by name) are shipped too but leave the commit's tracked bytes exact: counted apart, worktree_untracked
+    _dirty=0; [ -z "$(git -C "$wt" status --porcelain --untracked-files=no 2>/dev/null | grep -vE '\.(so|dylib|metallib)$')" ] || _dirty=1
+    _untracked=$(git -C "$wt" ls-files -o --exclude-standard 2>/dev/null | grep -cvE '\.(so|dylib|metallib)$' || true)
+    printf 'commit=%s\nworktree_dirty=%s\nworktree_untracked=%s\nbase=%s\npatch_sha256=none-full-sync\npatch_bytes=0\nsynced=%s\n' \
+        "$(git -C "$wt" rev-parse HEAD)" "$_dirty" "$_untracked" "$base" "$(date -u +%FT%TZ)" | bx 60 "cat > $BOX_DIR/.git/devpod_synced" \
+        || die "provenance upload failed"
     say "synced $(cd "$wt" && git rev-parse --short HEAD)+worktree -> $POD_ID:$BOX_DIR (box HEAD = merge base $(git -C "$wt" rev-parse --short "$base"))"
     ;;
 run)

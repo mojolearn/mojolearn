@@ -1,19 +1,31 @@
-# Sphinx configuration for docs.mojolearn.org. Built against the installed mojolearn
-# release (pip install mojolearn==<version>), so the API reference is what users install.
-# cpu-route: documentation build tooling, never imported by the mojolearn runtime.
-import mojolearn
+# Sphinx configuration for docs.mojolearn.org. Built against the installed release of the shipped Python adapter
+# over the core's C library (`mojolearn_capi`, published as `mojolearn`), so the API reference is what users
+# install. The old Python package is never imported (tools/gen_api.py documented_package).
+# Documentation build tooling, never imported by the product.
+import re
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent / "tools"))
+from gen_api import documented_package  # noqa: E402
+
+mojolearn = documented_package()
 
 project = "mojolearn"
 author = "Andrew Hendel"
 copyright = "2026, Andrew Hendel"
-release = mojolearn.__version__
+# The documented release. A local build's wheel (tools/publish_sites.sh --dry-run --wheel-dir) carries a
+# development or local version such as 0.9.0.dev0+1a2b3c4d5e; the pages name the release it becomes, with the
+# `.dev` and `+local` parts dropped.
+release = re.sub(r"(\.dev[0-9]*)?(\+.*)?$", "", mojolearn.__version__)
 version = release
 
 
 # Release facts the prose restates, filled in at build time so no page hand-types them: {{release}} is the
 # documented version; {{nvidia_arches}} / {{amd_arches}} (and *_examples) are the GPU architectures that
 # release's vendor packages ship, read from their PyPI summaries ("... binaries for mojolearn <version>
-# (<arch>, <arch>); ..." written by packaging/linux/pack_wheel.py), the same source mojolearn.org uses.
+# (<arch>, <arch>); ..."), the same source mojolearn.org uses. The old package's pack_wheel.py wrote that summary;
+# its packer, tools/ops/capi_wheel.py, must write it for the vendor wheels (until it does, set the two variables below).
 # MOJOLEARN_DOCS_NVIDIA_ARCHES / MOJOLEARN_DOCS_AMD_ARCHES ("sm_89" or "a,b") override that for an offline build.
 ARCH_EXAMPLES = {
     "sm_80": "A100, A30", "sm_86": "RTX 30, A40", "sm_89": "L40S, L40, L4, RTX 4090, RTX 6000 Ada",
@@ -75,35 +87,19 @@ templates_path = ["_templates"]
 myst_enable_extensions = ["colon_fence", "deflist"]
 myst_heading_anchors = 3
 
-autosummary_generate = True
-autosummary_imported_members = True
-# A module page lists only the module's own public names (its __all__), not helpers it imports.
-autosummary_ignore_module_all = False
-# Names that differ only in case (the hdbscan module and the HDBSCAN class) would share one file on a
-# case-insensitive disk; give the lower-case ones a distinct page name.
-_lower = {}
-for _n in mojolearn.__all__:
-    _lower.setdefault(_n.lower(), []).append(_n)
-autosummary_filename_map = {f"mojolearn.{n}": f"mojolearn.{n}-module"
-                            for group in _lower.values() if len(group) > 1 for n in group if n == n.lower()}
-# API page layout and navigation.
-# - A class page documents every public method it has, inherited ones included (save, load, fit, score
-#   from shared bases), but not the members that tuple or Exception supply.
-# - No "Bases:" line: the bases are mostly private helpers. autodoc reads any value of a flag option as on,
-#   False included, so the key is left out rather than set to False.
-# - _templates/autosummary/class.rst (templates_path above) drops the __init__ block that repeated the
-#   class signature.
-# - _ext/mojolearn_nav.py links API names on the guide pages and adds "See also" lines to class pages.
-autodoc_default_options = {"members": True, "inherited-members": "object,tuple,BaseException",
-                           "exclude-members": "__init__"}
-import pathlib as _pathlib, sys as _sys  # noqa: E401,E402
-_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parent / "_ext"))
+# The generator writes the public member lists. Sphinx renders their signatures and docstrings.
+autosummary_generate = False
+from api_pages import filename_map
+autosummary_filename_map = filename_map(f"mojolearn.{name}" for name in mojolearn.__all__)
+_sys.path.insert(0, str(_Path(__file__).resolve().parent / "_ext"))
 extensions.append("mojolearn_nav")
 # Docstrings write names in single backticks; render them as code, not as italic title references.
 default_role = "code"
 autodoc_typehints = "description"
 autodoc_member_order = "bysource"
 napoleon_numpy_docstring = True
+# Keep the Methods overview as prose. The class page supplies each method signature.
+napoleon_custom_sections = [("Methods", "params_style")]
 napoleon_google_docstring = True
 # Types in docstrings are prose ("float32 array of shape (n,)"); render them as text, not cross-references.
 napoleon_use_param = False
@@ -163,7 +159,7 @@ sitemap_url_scheme = "{link}"
 
 
 # Members left out of the docs: broken, unverified or build-dependent (api_exclude.txt lines with a dot,
-# e.g. "SmallMLPTrainer.train_steps"). Public names without a dot are skipped by tools/gen_api.py.
+# e.g. "KernelDensity.sample"). Public names without a dot are skipped by tools/gen_api.py.
 def _excluded():
     import pathlib
     lines = (pathlib.Path(__file__).parent / "api_exclude.txt").read_text().splitlines()

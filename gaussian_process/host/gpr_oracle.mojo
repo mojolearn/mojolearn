@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """Profile `mojolearn.identical.gp.fp32.v1` on the HOST: exact dense
 Gaussian process regression, fit and predict, with no device (workstream
 E, the gp host lane, 2026-09-14).
@@ -71,6 +71,8 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
+from gaussian_process.gp_fp_items import gp_fp_value, gp_combine_cell, gp_white_cell
+from gaussian_process.gp_stationary_cells import gp_matern_cell, gp_rbf_cell
 
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -83,7 +85,7 @@ from checks.numerics import (
     identical_mul_add_simd,
     identical_sqrt,
 )
-from core.host_simd_identical import expf_v, ftz_v
+from core.host_simd_identical import ftz_v
 from core.host_predict_threads import (
     HostF32Ptr,
     host_list_ptr,
@@ -98,7 +100,7 @@ from cholesky.host.chol_oracle import (
     chol_host_trsm_lower,
 )
 from gemm.host.identical_gemm import OP_TN, gemm_oracle
-from core.host_gemm_simd import host_gemm_identical
+from gemm.host_gemm_simd import host_gemm_identical
 
 #: THE NEGATIVE CONTROL. See this file's header.
 comptime GPR_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
@@ -113,7 +115,10 @@ comptime GPR_K_RBF = 2
 comptime GPR_K_MATERN = 3
 comptime GPR_K_SUM = 4
 comptime GPR_K_PROD = 5
-comptime GPR_K_KIND_COUNT = 6
+# lane chem-graph-4: `kernels.mojo`'s GP_K_TANIMOTO / GP_K_MINMAX.
+comptime GPR_K_TANIMOTO = 6
+comptime GPR_K_MINMAX = 7
+comptime GPR_K_KIND_COUNT = 8
 
 #: `kernels.mojo::GP_MAX_NODES` and `GP_MAX_STACK` (DEVIATION 1756).
 comptime GPR_MAX_NODES = 16
@@ -188,6 +193,33 @@ def gpr_host_kernel_white(noise_level: Float32) raises -> GPHostKernelSpec:
             + chol_host_hex32_bits(noise_level)
         )
     return _leaf(GPR_K_WHITE, noise_level, List[Float32]())
+
+
+def _validate_variance(variance: Float32, what: String) raises:
+    """`kernels.mojo::_validate_variance` (lane chem-graph-4)."""
+    if variance != variance:
+        raise Error(what + ": variance is NaN; refused by name (DEVIATION 1768)")
+    if variance < Float32(0.0):
+        raise Error(
+            what
+            + ": variance must be non-negative, got bits 0x"
+            + chol_host_hex32_bits(variance)
+            + ". A negative variance makes the kernel matrix negative"
+            " definite, so the factorization would refuse at a pivot"
+            " downstream of the actual mistake"
+        )
+
+
+def gpr_host_kernel_tanimoto(variance: Float32) raises -> GPHostKernelSpec:
+    """`kernels.mojo::gp_kernel_tanimoto`."""
+    _validate_variance(variance, String("gp_kernel_tanimoto"))
+    return _leaf(GPR_K_TANIMOTO, variance, List[Float32]())
+
+
+def gpr_host_kernel_minmax(variance: Float32) raises -> GPHostKernelSpec:
+    """`kernels.mojo::gp_kernel_minmax`."""
+    _validate_variance(variance, String("gp_kernel_minmax"))
+    return _leaf(GPR_K_MINMAX, variance, List[Float32]())
 
 
 def _validate_length_scale(ls: List[Float32], what: String) raises:
@@ -343,6 +375,10 @@ def gpr_host_kernel_stack_depth(spec: GPHostKernelSpec) raises -> Int:
             sp += 1
             if sp > peak:
                 peak = sp
+        elif k == GPR_K_TANIMOTO or k == GPR_K_MINMAX:
+            sp += 1
+            if sp > peak:
+                peak = sp
         else:
             raise Error(
                 "gp_kernel: the postfix node at index "
@@ -421,6 +457,8 @@ def gpr_host_kernel_diag(spec: GPHostKernelSpec) raises -> Float32:
             stack.append(ftz(spec.params[t]))
         elif k == GPR_K_RBF or k == GPR_K_MATERN:
             stack.append(Float32(1.0))
+        elif k == GPR_K_TANIMOTO or k == GPR_K_MINMAX:
+            stack.append(ftz(spec.params[t]))
         else:
             var b = stack[len(stack) - 1]
             var a = stack[len(stack) - 2]
@@ -562,16 +600,12 @@ def gpr_host_kernel_matrix(
     for t in range(len(spec.kinds)):
         var kind = Int(spec.kinds[t])
         if kind == GPR_K_SUM or kind == GPR_K_PROD:
-            # gp_combine_kernel: into the LEFT (deeper) operand's slot.
+            # the device combine kernel's body: into the LEFT (deeper) operand's slot.
             var rhs = stack.pop()
             var lhs = stack.pop()
+            var is_prod = kind == GPR_K_PROD
             for c in range(cells):
-                var av = ftz(lhs[c])
-                var bv = ftz(rhs[c])
-                if kind == GPR_K_PROD:
-                    lhs[c] = ftz(identical_mul(av, bv))
-                else:
-                    lhs[c] = ftz(av + bv)
+                lhs[c] = gp_combine_cell(lhs[c], rhs[c], is_prod)
             stack.append(lhs^)
             _ = rhs^
             continue
@@ -582,20 +616,20 @@ def gpr_host_kernel_matrix(
         var slot = List[Float32](length=cells, fill=Float32(0.0))
         var slotp = host_list_ptr(slot)
         if kind == GPR_K_CONST:
-            # gp_const_kernel
+            # the device constant kernel: one flushed value in every cell
             var v = ftz(spec.params[t])
             for c in range(cells):
                 slotp.unsafe_store(c, v)
         elif kind == GPR_K_WHITE:
-            # gp_white_kernel: the STRUCTURAL test (DEVIATION 1762), global
-            # row start 0.
+            # the device white kernel's body: the STRUCTURAL test (DEVIATION 1762),
+            # global row start 0.
+            var noise = spec.params[t]
             for i in range(m):
                 for j in range(n):
-                    if is_self and i == j:
-                        slotp.unsafe_store(i * n + j, ftz(spec.params[t]))
-                    else:
-                        slotp.unsafe_store(i * n + j, Float32(0.0))
-        else:
+                    slotp.unsafe_store(i * n + j, gp_white_cell(i, j, is_self, noise))
+        elif kind < GPR_K_SUM:
+            # RBF and MATERN (lane chem-graph-4: the one compare that sends the
+            # fingerprint leaves past this branch)
             var off = Int(spec.ls_off[t])
             var ln = Int(spec.ls_len[t])
             var tasks = host_predict_task_count(m)
@@ -607,7 +641,7 @@ def gpr_host_kernel_matrix(
             # instead of once per cell; y's are packed flushed and
             # feature-major, GPR_W columns per block, and GPR_W cells run
             # as the lanes of one register (the `diff` chain and the
-            # epilogue lane-wise; `expf_v` is measured equal to
+            # epilogue lane-wise through gp_stationary_cells; `expf_v` is measured equal to
             # `portable_expf` on all 2^32 words; `identical_sqrt` per lane).
             var xs = _gpr_scaled(x, m, d, spec.length_scales, off, ln)
             var nbj = (n + GPR_W - 1) // GPR_W
@@ -619,22 +653,20 @@ def gpr_host_kernel_matrix(
             var xsp = host_list_ptr(xs)
             var yspp = host_list_ptr(ysp)
             if kind == GPR_K_RBF:
-                # gp_rbf_kernel
+                # the device RBF kernel's epilogue (gp_rbf_cell), GPR_W cells a register
                 def _rbf_rows(c: Int) {imm xsp, imm yspp, imm slotp, imm chunk, imm m, imm n, imm d, imm nbj}:
                     var lo = c * chunk
                     var hi = min(lo + chunk, m)
                     for i in range(lo, hi):
                         for jb in range(nbj):
                             var d2 = _gpr_sqdist_v(xsp + i * d, yspp + jb * d * GPR_W, d)
-                            var e = ftz_v[GPR_W](GprV(-0.5) * d2)
-                            _gpr_store(slotp, i * n + jb * GPR_W, n - jb * GPR_W,
-                                       ftz_v[GPR_W](expf_v[GPR_W](e)))
+                            _gpr_store(slotp, i * n + jb * GPR_W, n - jb * GPR_W, gp_rbf_cell[GPR_W](d2))
                 if tasks == 1:
                     _rbf_rows(0)
                 else:
                     host_parallelize(_rbf_rows, tasks)
             else:
-                # gp_matern_kernel, the three closed forms in sklearn's order
+                # the device Matern kernel's epilogue (gp_matern_cell), the three closed forms in sklearn's order
                 var nu_sel = _matern_selector(spec.params[t])
                 def _matern_rows(c: Int) {imm xsp, imm yspp, imm slotp, imm chunk, imm m, imm n, imm d, imm nbj, imm nu_sel, imm sqrt3, imm sqrt5}:
                     var lo = c * chunk
@@ -642,22 +674,7 @@ def gpr_host_kernel_matrix(
                     for i in range(lo, hi):
                         for jb in range(nbj):
                             var d2 = _gpr_sqdist_v(xsp + i * d, yspp + jb * d * GPR_W, d)
-                            var dist = d2
-                            comptime for l in range(GPR_W):
-                                dist[l] = ftz(identical_sqrt(d2[l]))
-                            var val: GprV
-                            if nu_sel == 0:
-                                val = ftz_v[GPR_W](expf_v[GPR_W](-dist))
-                            elif nu_sel == 1:
-                                var s = ftz_v[GPR_W](dist * GprV(sqrt3))
-                                var pre = ftz_v[GPR_W](GprV(1.0) + s)
-                                val = ftz_v[GPR_W](pre * ftz_v[GPR_W](expf_v[GPR_W](-s)))
-                            else:
-                                var s5 = ftz_v[GPR_W](dist * GprV(sqrt5))
-                                var ss = ftz_v[GPR_W](s5 * s5)
-                                var third = ftz_v[GPR_W](ftz_v[GPR_W](ss) / GprV(3.0))
-                                var pre5 = ftz_v[GPR_W](ftz_v[GPR_W](GprV(1.0) + s5) + third)
-                                val = ftz_v[GPR_W](pre5 * ftz_v[GPR_W](expf_v[GPR_W](-s5)))
+                            var val = gp_matern_cell[GPR_W](d2, nu_sel, sqrt3, sqrt5)
                             _gpr_store(slotp, i * n + jb * GPR_W, n - jb * GPR_W, val)
                 if tasks == 1:
                     _matern_rows(0)
@@ -666,8 +683,28 @@ def gpr_host_kernel_matrix(
             _ = xs^
             _ = ys^
             _ = ysp^
+        else:
+            # lane chem-graph-4: GPR_K_TANIMOTO / GPR_K_MINMAX, the device fingerprint kernel's
+            # cell (gaussian_process/gp_fp_items.mojo, the one spelling), whole
+            # rows per task as the RBF above
+            var minmax = kind == GPR_K_MINMAX
+            var variance = spec.params[t]
+            var xfp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(x.unsafe_ptr()))
+            var yfp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(y.unsafe_ptr()))
+            var fp_tasks = host_predict_task_count(m)
+            var fp_chunk = host_predict_chunk(m, fp_tasks)
+            def _fp_rows(c: Int) {imm xfp, imm yfp, imm slotp, imm fp_chunk, imm m, imm n, imm d, imm minmax, imm variance}:
+                var lo = c * fp_chunk
+                var hi = min(lo + fp_chunk, m)
+                for i in range(lo, hi):
+                    for j in range(n):
+                        slotp.unsafe_store(i * n + j, gp_fp_value(xfp, i, yfp, j, d, minmax, variance))
+            if fp_tasks == 1:
+                _fp_rows(0)
+            else:
+                host_parallelize(_fp_rows, fp_tasks)
         stack.append(slot^)
-    # gp_copy_kernel: bit for bit, no ftz.
+    # the device's final copy kernel: bit for bit, no ftz (no arithmetic).
     return stack.pop()
 
 

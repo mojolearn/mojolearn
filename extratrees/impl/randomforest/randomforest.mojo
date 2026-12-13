@@ -94,6 +94,7 @@ from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     train_forest_regression_device,
     upload_dataset,
     upload_dataset_labels_f32,
+    upload_dataset_codes_i32,
     upload_dataset_labels_quantized,
     upload_dataset_labels_quantized_weighted,
 )
@@ -101,6 +102,7 @@ from extratrees.impl.decisiontree.batched_levelalgo.dataset import Dataset
 from extratrees.checks.pcg_rng import row_sample_seed
 from core.philox import RNG_STRIDE, uniform_int_host
 from max.gpu.host import DeviceContext
+from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 
 
 comptime BOOTSTRAP_DEFAULT = False
@@ -207,11 +209,16 @@ struct Forest(Movable):
     var trees: List[TreeMetaDataNode[DType.float32]]
     var num_outputs: Int32
     var n_trees: Int32
+    # The fit's tree loop (lane alm-forest, 2026-11-24; the estimator's
+    # `fit_loop_`): the trees the fit built and the loop region's time.
+    # Empty until a fit records it.
+    var fit_loop: FitLoop
 
     def __init__(out self, num_outputs: Int32):
         self.trees = List[TreeMetaDataNode[DType.float32]]()
         self.num_outputs = num_outputs
         self.n_trees = 0
+        self.fit_loop = FitLoop.empty()
 
 
 def error_checking(n_rows: Int32, n_cols: Int32, n_trees: Int32) raises:
@@ -298,8 +305,17 @@ def fit_classification_device(
     tree_start: Int = 0,
     weights_addr: Int = 0,
     min_weight_fraction: Float64 = 0.0,
+    x_dev_rows: Int = 0,
+    codes_addr: Int = 0,
+    codes_dev: Int = 0,
 ) raises -> Forest:
     """`randomforest.cuh:155-195` again, with the split search on the GPU.
+
+    `codes_addr` (lane vdf-scope-trees3; 0: none): `n_rows` int32 class
+    codes borrowed through this call stand in for `labels`; they cross the
+    bus as they are and their range is checked on the device
+    (`upload_dataset_codes_i32`): the class ids the float path makes from
+    the same codes, so the same forest.
 
     lane sk-kernels: `weights_addr` (0: none) is scikit-learn's per-row
     weight (sample_weight times the class_weight row), `n_rows` Float32
@@ -333,7 +349,7 @@ def fit_classification_device(
     validity_check(params)
     if n_classes < 1:
         raise Error("n_classes must be >= 1; got " + String(n_classes))
-    if x_addr == 0 and len(x_col_major) != Int(n_rows) * Int(n_cols):
+    if x_addr == 0 and x_dev_rows == 0 and len(x_col_major) != Int(n_rows) * Int(n_cols):
         raise Error(
             "x_col_major must be n_rows * n_cols long, column major; got "
             + String(len(x_col_major))
@@ -352,10 +368,18 @@ def fit_classification_device(
     # now split into `upload_dataset` and
     # `train_classification_device_resident`, with the old name kept as a
     # wrapper for single-tree callers.
-    var device_dataset = upload_dataset_labels_f32(
-        ctx, x_col_major, labels, n_rows, n_cols, n_classes, x_addr=x_addr,
-        x_row_major=x_row_major,
-    )
+    var device_dataset: DeviceDataset
+    if codes_addr != 0 or codes_dev != 0:
+        # `codes_dev` (lane vdf2-tail2): the codes already on the device
+        device_dataset = upload_dataset_codes_i32(
+            ctx, x_col_major, codes_addr, n_rows, n_cols, n_classes, x_addr=x_addr,
+            x_row_major=x_row_major, x_dev_rows=x_dev_rows, codes_dev=codes_dev,
+        )
+    else:
+        device_dataset = upload_dataset_labels_f32(
+            ctx, x_col_major, labels, n_rows, n_cols, n_classes, x_addr=x_addr,
+            x_row_major=x_row_major, x_dev_rows=x_dev_rows,
+        )
 
     # The count is resolved (and a bad one refused BY NAME) once for the
     # forest; the rows themselves are drawn ON THE DEVICE -- deviation 200
@@ -394,10 +418,22 @@ def fit_classification_device(
     for tree_id in range(Int(n_trees)):  # small-loop(n_trees: forest member tree ids): one id per tree, launch parameter list
         tree_ids.append(Int32(tree_start + tree_id))
     var forest = Forest(n_classes)
+    # The fit loop clock (lane alm-forest, 2026-11-24): read once after the
+    # dataset upload, the row weights and the tree-id list, immediately
+    # before the merged-frontier trainer's first group, and once after it
+    # returns. The trainer returns the trees on the host (its last
+    # `download_trees` waited on the device), so no synchronization is
+    # added; its end-of-fit liveness canary is one drain of an empty queue.
+    # Nothing is read inside the loop. Measurement only: no bit changes.
+    # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+    # clock, outside the loop, so the loop region holds loop work only
+    ctx.synchronize()
+    var loop_start = fit_loop_start()
     forest.trees = train_forest_classification_device(
         ctx, device_dataset, tree_params, tree_ids, seed,
         bootstrap=bootstrap, n_sampled_rows=n_sampled,
     )
+    forest.fit_loop = fit_loop_stop(loop_start, Int(n_trees))
     forest.n_trees = n_trees
     return forest^
 
@@ -448,10 +484,16 @@ def fit_regression_device(
     for tree_id in range(Int(n_trees)):  # small-loop(n_trees: forest member tree ids): one id per tree, launch parameter list
         tree_ids.append(Int32(tree_start + tree_id))
     var forest = Forest(1)
+    # The fit loop clock, as `fit_classification_device`'s.
+    # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+    # clock, outside the loop, so the loop region holds loop work only
+    ctx.synchronize()
+    var loop_start = fit_loop_start()
     forest.trees = train_forest_regression_device(
         ctx, dataset, scale, params, tree_ids, seed,
         bootstrap=bootstrap, n_sampled_rows=n_sampled,
     )
+    forest.fit_loop = fit_loop_stop(loop_start, Int(n_trees))
     forest.n_trees = n_trees
     return forest^
 
@@ -472,6 +514,8 @@ def fit_regression_device_f32(
     tree_start: Int = 0,
     weights_addr: Int = 0,
     min_weight_fraction: Float64 = 0.0,
+    x_dev_rows: Int = 0,
+    y_dev: Int = 0,
 ) raises -> Forest:
     """`fit_regression_device` from the caller's FLOAT labels: the scale's
     `sum |y|` and the DEVIATION 135 quantization run on the device
@@ -483,7 +527,10 @@ def fit_regression_device_f32(
     sample_weight, `n_rows` Float32 words borrowed through this call
     (`upload_dataset_labels_quantized_weighted`). When they are all 1.0 the
     fit is the unweighted one, and `min_weight_fraction` (which the caller
-    did not fold) is folded here, as `fit_classification_device` does."""
+    did not fold) is folded here, as `fit_classification_device` does.
+
+    `y_dev` (lane vdf2-tail2; 0: none): the `n_rows` float32 labels already
+    on the device (XF_FIT_ROWS), `y` then empty."""
     if tree_start < 0 or tree_start + Int(n_trees) > 2147483647:
         raise Error("invalid global tree range")
     error_checking(n_rows, n_cols, n_trees)
@@ -496,11 +543,12 @@ def fit_regression_device_f32(
             ctx, x_col_major, y, n_rows, n_cols, weights_addr,
             min_weight_fraction, scale, x_addr=x_addr, x_row_major=x_row_major,
             drop_zero_rows=not bootstrap,  # lane sk-weq-trees
+            x_dev_rows=x_dev_rows, y_dev=y_dev,
         )
     else:
         dataset = upload_dataset_labels_quantized(
             ctx, x_col_major, y, n_rows, n_cols, scale, x_addr=x_addr,
-            x_row_major=x_row_major,
+            x_row_major=x_row_major, x_dev_rows=x_dev_rows, y_dev=y_dev,
         )
     var n_sampled = resolve_n_sampled_rows(
         dataset.n_rows, bootstrap, n_sampled_rows
@@ -511,10 +559,16 @@ def fit_regression_device_f32(
     for tree_id in range(Int(n_trees)):  # small-loop(n_trees: forest member tree ids): one id per tree, launch parameter list
         tree_ids.append(Int32(tree_start + tree_id))
     var forest = Forest(1)
+    # The fit loop clock, as `fit_classification_device`'s.
+    # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+    # clock, outside the loop, so the loop region holds loop work only
+    ctx.synchronize()
+    var loop_start = fit_loop_start()
     forest.trees = train_forest_regression_device(
         ctx, dataset, scale, tree_params, tree_ids, seed,
         bootstrap=bootstrap, n_sampled_rows=n_sampled,
     )
+    forest.fit_loop = fit_loop_stop(loop_start, Int(n_trees))
     forest.n_trees = n_trees
     return forest^
 

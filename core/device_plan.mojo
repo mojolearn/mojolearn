@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE THREAD-SCOPED DEVICE PLAN (lane/native-parallel-driver-20261024;
-docs/plans/NATIVE_PARALLEL_DRIVER_20261024.md).
+plan NATIVE_PARALLEL_DRIVER_20261024 (git history)).
 
 A multi-GPU driver used to run its estimator in a worker process whose
 visibility mask (`CUDA_VISIBLE_DEVICES` / `ROCR_VISIBLE_DEVICES` /
@@ -35,7 +35,7 @@ slot's devices, so the slot data needs no lock. Entering the same plan again
 on one thread (the driver binds it in each binding it reaches) adds a level;
 a different plan on the same thread is refused by name. No floating-point value is read or written here.
 
-THE RULE (docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md): only binding
+THE RULE (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)): only binding
 entries (a family's public native entry) read the thread-scoped plan, once,
 with `device_plan_current(<family setting name>)`. Everything below the entry
 takes the resulting `DevicePlan` value as an argument and calls no
@@ -45,6 +45,12 @@ callers not yet moved.
 from std.atomic import Atomic, Ordering
 
 from core.shared_slot import SharedSlot
+from core.device_work_lock import (
+    device_work_plan_bind,
+    device_work_plan_unbind,
+    device_work_plan_slot,
+    device_work_plan_root_set,
+)
 from std.ffi import external_call
 from std.os import getenv
 
@@ -150,7 +156,7 @@ struct _DevicePlanTable(Defaultable, Movable):
     var ids: List[Int64]
     var active: List[Int64]
     # The placement log the verifier's two-device witness reads
-    # (`device_plan_log_take`, python/mojolearn/_verify_par.py): every bound
+    # (`device_plan_log_take`, bindings/mojolearn/_verify_par.py): every bound
     # plan's [count, id0, id1, ...], appended under `log_lock`, until full.
     var log: List[Int64]
     var log_used: List[Int64]
@@ -166,7 +172,7 @@ struct _DevicePlanTable(Defaultable, Movable):
     # perf3-cluster-gp-gate). Integer flags only.
     var used: List[Int64]
     # THE ENVIRONMENT, READ ONCE PER PROCESS (lane envgate-classical-deviceplan,
-    # docs/plans/ENV_GATES_2026-11-15.md). env_state[i]: 0 until word i was
+    # plan ENV_GATES_2026-11-15 (git history)). env_state[i]: 0 until word i was
     # read, then 1 (unset or empty), 2 (a canonical integer, in env_value[i])
     # or 3 (other text: parsed again only on that error path). Words 0..16
     # are the `MOJOLEARN_<FAMILY>_DEVICE_COUNT` settings in DEVICE_PLAN_* bit
@@ -314,6 +320,11 @@ def device_plan_enter(devices: List[Int], families: Int = DEVICE_PLAN_WORKER) ra
     """Bind `devices` (rank r runs on physical device `devices[r]`) to the
     calling thread until `device_plan_exit`, for the owner families in
     `families` (DEVICE_PLAN_* bits)."""
+    _plan_bind(devices, families, True)
+
+
+def _plan_bind(devices: List[Int], families: Int, log: Bool) raises:
+    """`device_plan_enter`; `log`: append the plan to the placement log (a held plan does not: it is no driver)."""
     var count = len(devices)
     if count < 1 or count > DEVICE_PLAN_MAX_DEVICES:
         raise Error("ValueError: a device plan names 1.." + String(DEVICE_PLAN_MAX_DEVICES) + " devices, got " + String(count))
@@ -360,25 +371,68 @@ def device_plan_enter(devices: List[Int], families: Int = DEVICE_PLAN_WORKER) ra
     _words(table[].masks)[slot] = Int64(families)
     _words(table[].depths)[slot] = Int64(1)
     _ = Atomic[Int64].fetch_add(_words(table[].active), Int64(1))
-    _log_plan(devices)
+    # THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): this
+    # thread's device work takes its plan root's lock, not device 0's (once per
+    # driver call; nothing for a thread with no plan)
+    device_work_plan_bind(devices[0])
+    if log:
+        _log_plan(devices)
 
 
-def device_plan_check_count(count: Int, families: Int) raises:
-    """CHECKS ONLY: run the calling thread's next calls on `count` devices
-    (ranks 0..count-1 on devices 0..count-1) for the owner families in
-    `families`, replacing any plan the thread holds. This is what a check's
-    `setenv("MOJOLEARN_<FAMILY>_DEVICE_COUNT", count)` did before the
-    variables were read once per process (lane envgate-classical-deviceplan):
-    `device_plan_setting` answers `String(count)` for those families, the
-    rank is the device, exactly as the variable gave."""
-    if count < 1:
-        raise Error("ValueError: a check runs on at least one device, got " + String(count))
-    while _own_slot() >= 0:  # driver-loop: over the plan levels the thread holds
-        device_plan_exit()
-    var devices = List[Int]()
-    for r in range(count):  # driver-loop: over the plan's ranks
-        devices.append(r)
-    device_plan_enter(devices, families)
+struct DevicePlanHold(Copyable, Movable):
+    """A one-device plan held by the calling thread for a whole run (a generation, a forward) and pointed at one
+    device after another with plain stores (leftovers2, 2026-12-07: ParallelCausalLM's Mamba layers, each on its
+    owner device). Before, each placed layer call entered and left a plan: a slot compare-exchange, a device-work
+    slot compare-exchange, a placement-log append under its spin lock and two slot scans, per layer per token.
+    Python's class ran each layer in its owner's worker process, which bound nothing per call. Now the slot, the
+    table and the device-work root word are resolved once (`device_plan_hold`); `device_plan_retarget` compares one
+    word and, on a change, stores two; nothing is logged (no multi-device driver runs). `slot` -1: nothing held."""
+
+    var slot: Int
+    var table: Int
+    var root_word: Int
+    var device: Int
+
+    def __init__(out self):
+        self.slot = -1
+        self.table = 0
+        self.root_word = 0
+        self.device = -1
+
+
+def device_plan_hold(device: Int) raises -> DevicePlanHold:
+    """Hold a one-device plan on `device` on the calling thread until `device_plan_release`. A thread that already
+    holds a plan is refused (a held plan is retargeted, so it must not be another driver's)."""
+    var hold = DevicePlanHold()
+    if _own_slot() >= 0:
+        raise Error("RuntimeError: a device plan is already bound to this thread; multi-GPU drivers do not nest")
+    var one: List[Int] = [device]
+    _plan_bind(one, DEVICE_PLAN_WORKER, False)
+    hold.slot = _own_slot()
+    hold.table = Int(_plan_table())
+    hold.root_word = device_work_plan_slot()
+    hold.device = device
+    return hold^
+
+
+@always_inline
+def device_plan_retarget(mut hold: DevicePlanHold, device: Int):
+    """Point the held plan at `device` (one compare when it already names it). Only the owning thread reads its
+    slot's ids and its device-work root, between its device calls, so plain stores suffice."""
+    if hold.slot < 0 or hold.device == device:
+        return
+    var table = UnsafePointer[_DevicePlanTable, MutAnyOrigin](unsafe_from_address=hold.table)
+    _words(table[].ids)[hold.slot * DEVICE_PLAN_MAX_DEVICES] = Int64(device)
+    device_work_plan_root_set(hold.root_word, device)
+    hold.device = device
+
+
+def device_plan_release(mut hold: DevicePlanHold) raises:
+    """Release a held plan (nothing when none is held)."""
+    if hold.slot < 0:
+        return
+    hold.slot = -1
+    device_plan_exit()
 
 
 def device_plan_exit() raises:
@@ -395,6 +449,7 @@ def device_plan_exit() raises:
     _words(table[].counts)[slot] = Int64(0)
     _words(table[].masks)[slot] = Int64(0)
     _ = Atomic[Int64].fetch_add(_words(table[].active), Int64(-1))
+    device_work_plan_unbind()
     Atomic.store[ordering=Ordering.RELEASE](_words(table[].owners) + slot, Int64(0))
 
 
@@ -479,7 +534,7 @@ def device_plan_setting(name: String, default: String = "") raises -> String:
     Before (lane envgate-classical-deviceplan): `getenv(name, default)` on
     every call, i.e. per fit, per predict and per kernel-method transform of
     every family entry. The variables are USER-SETTINGs of the process
-    (docs/plans/ENV_GATES_2026-11-15.md): a worker or tool sets them in the
+    (plan ENV_GATES_2026-11-15 (git history)): a worker or tool sets them in the
     environment of the process it starts. A check that changes the device
     count inside one process binds a plan (`device_plan_enter`) instead. An
     empty value counts as unset."""

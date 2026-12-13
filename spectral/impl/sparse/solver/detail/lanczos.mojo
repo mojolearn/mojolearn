@@ -141,24 +141,32 @@ blocks of `ceil(ncv/256)` threads instead of the reverse. It happens to
 COVER every row, because `256 * ceil(ncv/256) >= ncv` at every `ncv`, and
 the kernel writes each cell once, so NO BIT MOVES. Recorded, not implemented:
 ours builds the projected matrix in a host loop over all `ncv` rows.
-============ DEVIATION 774: A RESTART BREAKDOWN IS REFUSED, NOT DIVIDED ====
-REFERENCE: after the restart, `V[k + 1] = u / beta[k]` (`:681-687`) with NO
-zero guard (unlike `kernel_normalize`'s `beta == 0 -> / 1`, `:106-110`), so
-`beta[k] == 0` -- an exactly invariant subspace -- produces `inf`/`NaN` in
-`V[k + 1]` and every stage after it, and the returned eigenpairs are NaN.
-HERE: raises `lanczos: restart breakdown, beta[k] == 0` by name. No NaN
-can reach a card (ADDENDUM 11). Reached only if `u` is exactly zero after
-the re-orthogonalization, which no fixture here produces; the clamp at
-`1e-6` makes it reachable for a graph whose residual is tiny but nonzero.
+============ DEVIATION 774: A BREAKDOWN IS TAKEN, NOT DIVIDED OR REFUSED ===
+(rewritten by lane r17-diffmap-lanczos, 2026-12-01; it refused a restart
+breakdown by name and let a step's breakdown through.)
+REFERENCE: a step clamps `u` at `1e-7` AFTER taking `beta_i = ||u||`
+(`:376-389`), normalizes by `beta_i == 0 ? 1 : beta_i` (`:106-110`), and the
+restart divides by `beta[k]` with no guard (`:681-687`). On a near rank-one
+operator the normalized vector is mostly the clamp's error, V loses
+orthogonality and the one re-orthogonalization pass amplifies it to inf and
+NaN within ~25 steps (`wide` DiffusionMap / SpectralEmbedding, L40S probe
+2026-12-01); a zero `beta[k]` gives inf/NaN eigenpairs.
+HERE: the u clamp runs before a SECOND re-orthogonalization pass, beta is
+the norm after it (clamped at `1e-6`), the restart re-orthogonalizes twice,
+and a beta (or the restart's `||u||`) that clamps to zero takes a fixed,
+orthogonalized breakdown vector (`_breakdown_vector`, the BREAKDOWN block
+below `_norm2`). The only refusal left is `lanczos_exhausted_message`. Same
+words on every column and in the host oracle.
 ======================================================================
 """
+from core.classical_fast_nvamd import CF_LANCZOS_ID_DEV, CF_IDN_SPECTRAL_VECS_DEVICE, CF_LANCZOS_FAST
+from spectral.impl.sparse.solver.detail.lanczos_fast_wave import FL_TPB, _fl_block_sum, fl_spmv_warp_kernel
 from checks.numerics import identical_mul
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 
-from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.primitives.warp import sum as _fl_warp_sum
+from max.gpu import WARP_SIZE, block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
 from std.math import sqrt as _fl_sqrt
 from std.sys.info import has_accelerator
@@ -167,6 +175,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
+from std.atomic import Atomic
 
 from core.device_zero import enqueue_fill_n
 from core.identity_trace import IdentityTrace
@@ -185,6 +194,7 @@ from checks.numerics import (
     identical_sqrt,
 )
 from spectral.checks.device_io import download_f32, upload_f32
+from core.seed_none import seed_of_none, SEED_NONE_SOLVER
 from spectral.checks.symmetric_eig_host import (
     SAB_ROTATE_UNFUSED,
     SAB_SWEEP_CAP,
@@ -199,6 +209,7 @@ from spectral.impl.sparse.solver.lanczos_types import (
     LANCZOS_LA,
     LANCZOS_SA,
     LanczosSolverConfig,
+    LanczosStatus,
     lanczos_which_name,
 )
 
@@ -558,6 +569,300 @@ def _norm2(
 
 
 # ---------------------------------------------------------------------------
+# BREAKDOWN (DEVIATION 774, rewritten by lane r17-diffmap-lanczos, 2026-12-01)
+# ---------------------------------------------------------------------------
+# A near rank-one operator (the `wide` diffusion-map affinity: every entry
+# within 1e-4 of 1, so -L_sym(K) has one eigenvalue at 0 and 63 within 1.5e-5
+# of -1.0159) exhausts the Krylov space in two or three steps. cuVS's step
+# then normalizes a residual of norm ~1e-6 AFTER zeroing its entries below
+# 1e-7, so the new Lanczos vector is mostly the clamp's error, is not
+# orthogonal to V, and the one re-orthogonalization pass (which assumes an
+# orthonormal V) amplifies it: beta grew ~10x per step to inf, then NaN, at
+# step 25-27 of the first pass on the L40S (`diffmap_gpu_trace.txt`), and
+# the projected solve refused with route-specific words. ONE RULE, on every
+# column and in the host oracle (`spectral/host/spectral_oracle.mojo`):
+#   * a step clamps u (`1e-7`) BEFORE a second re-orthogonalization pass
+#     against V[0..i] (classical Gram-Schmidt twice), and beta_i is the norm
+#     AFTER it, clamped at `1e-6` as before. V stays orthonormal to working
+#     precision whatever the size of the residual;
+#   * beta_i == 0 (an invariant subspace) is a BREAKDOWN: T decouples there
+#     (beta_i = 0 is exact), and V[i + 1] is the fixed vector
+#     `lanczos_breakdown_kernel(LANCZOS_BREAKDOWN_SALT + i + 1)`
+#     orthogonalized twice against V[0..i] and normalized
+#     (`_breakdown_vector`). The same rule covers the restart's V[k] and
+#     V[k + 1]; the restart's residual is re-orthogonalized twice too.
+# The refusal that remains (`lanczos_exhausted_message`) is reachable only if
+# the fixed vector lies in span(V) to 1e-6, and its words are the same on
+# every column and in the oracle.
+comptime LANCZOS_BREAKDOWN_SALT = UInt64(0xD1B54A32D192ED03)
+
+
+def lanczos_exhausted_message(rows: Int, n: Int) -> String:
+    """The one refusal of a breakdown, the same words on every column."""
+    return (
+        "lanczos: the Krylov space is exhausted: no direction is left"
+        " orthogonal to the first " + String(rows) + " Lanczos vectors (n = "
+        + String(n) + ")"
+    )
+
+
+def lanczos_breakdown_kernel(
+    output: MutPointer[Float32, MutAnyOrigin], seed: UInt64, n_in: Int32
+):
+    """The breakdown start vector: `lanczos_v0_kernel`'s hash of `(seed,
+    i)`, the top 24 bits scaled by `2^-24`, minus `0.5` (exact: the result
+    is `(top - 2^23) * 2^-24`)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    var z = seed * UInt64(0x9E3779B97F4A7C15) + UInt64(i) + UInt64(1)
+    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
+    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
+    z = z ^ (z >> 31)
+    var top = Int32(UInt32((z >> 40) & UInt64(0xFFFFFF))) - Int32(8388608)
+    output.unsafe_store(i, Float32(top) * Float32(5.9604644775390625e-08))
+
+
+def _reorth_twice(
+    ctx: DeviceContext,
+    mut V: DeviceBuffer[DType.float32],
+    mut u: DeviceBuffer[DType.float32],
+    mut uu: DeviceBuffer[DType.float32],
+    mut tmp: DeviceBuffer[DType.float32],
+    rows: Int,
+    n: Int,
+    tpb: Int,
+) raises:
+    """`u -= V[0..rows)^T (V[0..rows) u)`, twice: `identical_gemm` `OP_NT`,
+    `OP_TN`, then `sub_kernel`, per pass."""
+    for _ in range(2):  # driver-loop: over the two Gram-Schmidt passes
+        identical_gemm(ctx, uu, V, u, rows, 1, n, OP_NT)
+        identical_gemm(ctx, tmp, V, uu, n, 1, rows, OP_TN)
+        ctx.enqueue_function[sub_kernel](
+            u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
+            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.synchronize()
+
+
+def _breakdown_vector(
+    ctx: DeviceContext,
+    mut V: DeviceBuffer[DType.float32],
+    j: Int,
+    n: Int,
+    mut w: DeviceBuffer[DType.float32],
+    mut uu: DeviceBuffer[DType.float32],
+    mut tmp: DeviceBuffer[DType.float32],
+    tpb: Int,
+) raises:
+    """`V[j + 1]` = the breakdown start vector for slot `j + 1`,
+    orthogonalized twice against `V[0..j]` and normalized (`_norm2`, one
+    flushed division per element). `w` is an `n`-float scratch vector, `uu`
+    holds `j + 1` floats. Raises `lanczos_exhausted_message` when the
+    orthogonalized norm clamps to zero at `LANCZOS_BETA_CLAMP`."""
+    var rows = j + 1
+    ctx.enqueue_function[lanczos_breakdown_kernel](
+        w.unsafe_ptr(), LANCZOS_BREAKDOWN_SALT + UInt64(rows), Int32(n),
+        grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+    )
+    ctx.synchronize()
+    _reorth_twice(ctx, V, w, uu, tmp, rows, n, tpb)
+    var nrm = _norm2(ctx, w, n)
+    if clamp_down(nrm, LANCZOS_BETA_CLAMP) == Float32(0.0):
+        raise Error(lanczos_exhausted_message(rows, n))
+    ctx.enqueue_function[scale_vector_kernel](
+        V.unsafe_ptr().unsafe_offset(rows * n), w.unsafe_ptr(), nrm, Int32(n),
+        grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+    )
+    ctx.synchronize()
+
+
+# ---------------------------------------------------------------------------
+# THE COMPONENTS RULE (audit-o1, 2026-12-05): the null space of a graph with
+# several components is locked, the host column's `host_null_lock`
+# (spectral/host/spectral_oracle.mojo, the rule and its reason) on the device.
+# The component labels are integers (each vertex's lowest connected vertex),
+# found by hook-and-jump rounds over the operator's stored off-diagonal
+# nonzeros (hierarchy/impl/cluster/detail/dendrogram_device.mojo's pattern:
+# an integer `Atomic.min`, so the order the hooks land in moves only the round
+# count); the roots are found lowest first by an integer min per component;
+# each locked vector is built per element, then orthogonalized and normalized
+# by `_reorth_twice` / `_norm2` / `scale_vector_kernel`, the breakdown
+# vector's statements, so its words are the host's.
+# ---------------------------------------------------------------------------
+comptime _LOCK_I32P = MutPointer[Int32, MutAnyOrigin]
+comptime _LOCK_F32P = MutPointer[Float32, MutAnyOrigin]
+#: `lock_mode` words of `lanczos_smallest_dev`
+comptime LANCZOS_LOCK_OFF = 0
+comptime LANCZOS_LOCK_NORMALIZED = 1  # D^(1/2) 1_C over components with an edge
+comptime LANCZOS_LOCK_PLAIN = 2  # 1_C over every component
+
+
+def lock_init_kernel(par: _LOCK_I32P, has: _LOCK_I32P, n_in: Int32):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    par.unsafe_store(i, Int32(i))
+    has.unsafe_store(i, Int32(0))
+
+
+def lock_hook_kernel(rows: _LOCK_I32P, cols: _LOCK_I32P, vals: _LOCK_F32P, par: _LOCK_I32P, has: _LOCK_I32P,
+                     flag: _LOCK_I32P, nnz_in: Int32):
+    """One stored entry: an off-diagonal nonzero marks both ends and hooks
+    the larger of the two parents to the smaller (integer min)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(nnz_in):
+        return
+    var r = Int(rows.unsafe_load(e))
+    var c = Int(cols.unsafe_load(e))
+    if r == c or vals.unsafe_load(e) == Float32(0.0):
+        return
+    has.unsafe_store(r, Int32(1))
+    has.unsafe_store(c, Int32(1))
+    var pa = par.unsafe_load(r)
+    var pb = par.unsafe_load(c)
+    if pa != pb:
+        flag.unsafe_store(0, Int32(1))
+        var hi = pa if pa > pb else pb
+        var lo = pb if pa > pb else pa
+        _ = Atomic.min(par.unsafe_offset(Int(hi)), lo)
+
+
+def lock_jump_kernel(par: _LOCK_I32P, n_in: Int32):
+    """Each vertex points at its root (parents only decrease: the walk ends)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    var r = Int(par.unsafe_load(i))
+    while Int(par.unsafe_load(r)) != r:
+        r = Int(par.unsafe_load(r))
+    par.unsafe_store(i, Int32(r))
+
+
+def lock_next_root_kernel(par: _LOCK_I32P, has: _LOCK_I32P, best: _LOCK_I32P, after: Int32, need_edge: Int32,
+                          n_in: Int32):
+    """best[0] = the lowest root above `after` (with an edge when `need_edge`)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in) or i <= Int(after):
+        return
+    if Int(par.unsafe_load(i)) == i and (need_edge == 0 or has.unsafe_load(i) != 0):
+        _ = Atomic.min(best.unsafe_offset(0), Int32(i))
+
+
+def lock_vector_kernel(w: _LOCK_F32P, par: _LOCK_I32P, diag: _LOCK_F32P, root: Int32, use_diag: Int32, n_in: Int32):
+    """w = the component's indicator, weighted by the Laplacian's `diag`
+    (sqrt degree) when normalized: `host_null_lock`'s element."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    var value = Float32(0.0)
+    if par.unsafe_load(i) == root:
+        if use_diag != 0:
+            value = diag.unsafe_load(i)
+        else:
+            value = Float32(1.0)
+    w.unsafe_store(i, value)
+
+
+def lanczos_null_lock(
+    ctx: DeviceContext,
+    mut A: DeviceCoo,
+    mut V: DeviceBuffer[DType.float32],
+    k: Int,
+    lock_mode: Int,
+    lock_diag: Int,
+    tpb: Int,
+) raises -> Int:
+    """`host_null_lock` on the device: V[0..locked) = the locked null
+    vectors; returns `locked` (0 for a connected graph or LANCZOS_LOCK_OFF:
+    V is untouched). Once per fit: the labeling rounds (one flag word read
+    back per round), at most max(k, 2) root queries (one word each), and per
+    locked vector one element pass and the breakdown vector's statements."""
+    if lock_mode == LANCZOS_LOCK_OFF or k < 1:
+        return 0
+    var n = A.n
+    var par = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var has = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var flag = ctx.enqueue_create_buffer[DType.int32](1)
+    var best = ctx.enqueue_create_buffer[DType.int32](1)
+    var h_word = ctx.enqueue_create_host_buffer[DType.int32](1)
+    var p_par = par.unsafe_ptr()
+    var p_has = has.unsafe_ptr()
+    var p_flag = flag.unsafe_ptr()
+    var p_best = best.unsafe_ptr()
+    var p_rows = A.rows.unsafe_ptr()
+    var p_cols = A.cols.unsafe_ptr()
+    var p_vals = A.vals.unsafe_ptr()
+    ctx.enqueue_function[lock_init_kernel](
+        p_par, p_has, Int32(n), grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+    )
+    var more = True
+    while more:  # driver-loop: over the hook-and-jump rounds of the component labels (one word read back)
+        ctx.enqueue_memset(flag, Int32(0))
+        ctx.enqueue_function[lock_hook_kernel](
+            p_rows, p_cols, p_vals, p_par, p_has, p_flag, Int32(A.nnz),
+            grid_dim=(_grid(A.nnz, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.enqueue_function[lock_jump_kernel](
+            p_par, Int32(n), grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.enqueue_copy(dst_ptr=h_word.unsafe_ptr(), src_buf=flag)
+        ctx.synchronize()
+        more = h_word.unsafe_ptr()[0] != 0
+    var need_edge = Int32(1) if lock_mode == LANCZOS_LOCK_NORMALIZED else Int32(0)
+    var roots = List[Int]()
+    var after = -1
+    var want = max(k, 2)
+    while len(roots) < want:  # driver-loop: over the components, lowest first, at most max(k, 2)
+        ctx.enqueue_memset(best, Int32(n))
+        ctx.enqueue_function[lock_next_root_kernel](
+            p_par, p_has, p_best, Int32(after), need_edge, Int32(n),
+            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.enqueue_copy(dst_ptr=h_word.unsafe_ptr(), src_buf=best)
+        ctx.synchronize()
+        var r = Int(h_word.unsafe_ptr()[0])
+        if r >= n:
+            break
+        roots.append(r)
+        after = r
+    var locked = 0
+    if len(roots) >= 2:
+        locked = min(len(roots), k)
+        var w = ctx.enqueue_create_buffer[DType.float32](n)
+        var uu = ctx.enqueue_create_buffer[DType.float32](max(locked, 1))
+        var tmp = ctx.enqueue_create_buffer[DType.float32](n)
+        var use_diag = Int32(1) if lock_mode == LANCZOS_LOCK_NORMALIZED else Int32(0)
+        # the diag address travels as a pointer: an Int is not device-passable (Metal refuses the launch); it is read
+        # only when use_diag is set, so a null pointer for the unnormalized mode is never loaded
+        var p_diag = _LOCK_F32P(unsafe_from_address=lock_diag)
+        for j in range(locked):  # driver-loop: over the locked components (at most k)
+            ctx.enqueue_function[lock_vector_kernel](
+                w.unsafe_ptr(), p_par, p_diag, Int32(roots[j]), use_diag, Int32(n),
+                grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+            )
+            ctx.synchronize()
+            if j > 0:
+                _reorth_twice(ctx, V, w, uu, tmp, j, n, tpb)
+            var nrm = _norm2(ctx, w, n)
+            ctx.enqueue_function[scale_vector_kernel](
+                V.unsafe_ptr().unsafe_offset(j * n), w.unsafe_ptr(), nrm, Int32(n),
+                grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+            )
+            ctx.synchronize()
+        _ = w^
+        _ = uu^
+        _ = tmp^
+    ctx.synchronize()
+    _ = par^
+    _ = has^
+    _ = flag^
+    _ = best^
+    _ = h_word^
+    return locked
+
+
+# ---------------------------------------------------------------------------
 # lanczos_aux (`:247-399`)
 # ---------------------------------------------------------------------------
 
@@ -570,26 +875,13 @@ def _norm2(
 #: normalization; FAST arithmetic.
 # TOMBSTONE: MOJOLEARN_LANCZOS_FAST_OFF (old path, no A/B recorded beside the Apple fast default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 06b1ed7060.
 # Restore: git apply experiments/removed/MOJOLEARN_LANCZOS_FAST_OFF.patch; record in docs/TOMBSTONES.md.
-comptime LANCZOS_FAST = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-comptime FL_TPB = 256
+# lane fast-3-classical (2026-12-02): `or CF_LANCZOS_FAST` makes this route (and SPMV_WARP, LANCZOS_RESTART_FAST)
+# the NVIDIA/AMD fast default too (Andrew, no A/B); it is taken before LANCZOS_ID_DEV at every site.
+comptime LANCZOS_FAST = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_LANCZOS_FAST
 comptime FL_G = 256
-
-
-@always_inline
-def _fl_block_sum(v: Float32) -> Float32:
-    var red = stack_allocation[
-        FL_TPB // 32, Scalar[DType.float32], address_space = AddressSpace.SHARED
-    ]()
-    var t = Int(thread_idx.x)
-    var s = _fl_warp_sum(v)
-    if t % 32 == 0:
-        red[t // 32] = s
-    barrier()
-    var tot = Float32(0)
-    if t == 0:
-        for w in range(FL_TPB // 32):
-            tot += red[w]
-    return tot
+# lane fast-3-classical (2026-12-02): FL_TPB, `_fl_block_sum` and `fl_spmv_warp_kernel` live in the fast-only
+# lanczos_fast_wave.mojo, written for the hardware warp width (32 on Apple and NVIDIA, 64 on AMD; Apple's
+# arithmetic is unchanged).
 
 
 def fl_dot_partial_kernel(
@@ -726,19 +1018,18 @@ def fl_clamp_normalize_kernel(
     write_next: Int32,
     n_in: Int32,
 ):
-    """clamp_down_vector(u), then (unless last) v = V[i+1] = u / beta[i]."""
+    """(unless last, or a BREAKDOWN `beta[i] == 0` that the host handles
+    after the read-back) v = V[i+1] = u / beta[i]. The u clamp runs before
+    the second re-orthogonalization pass (`_aux_fast_steps`)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_in):
         return
-    var x = u[i]
-    if abs(x) < LANCZOS_U_CLAMP:
-        x = Float32(0.0)
-    u[i] = x
     if write_next != 0:
         var b = beta[Int(i_in)]
-        var val = x / (Float32(1.0) if b == Float32(0.0) else b)
-        v[i] = val
-        vnext[i] = val
+        if b != Float32(0.0):
+            var val = u[i] / b
+            v[i] = val
+            vnext[i] = val
 
 
 #: FAST on Apple: rows averaging at least `FL_SPMV_WARP_MIN` entries (the
@@ -751,41 +1042,8 @@ comptime SPMV_WARP = LANCZOS_FAST
 comptime FL_SPMV_WARP_MIN = 64
 # TOMBSTONE: MOJOLEARN_AFCL_G11 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at cb24771468.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G11.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# AFCL-G11: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
-# Four complete SIMD groups schedule CSR rows independently in smaller
-# blocks, limiting skew-induced block lifetime while preserving each row's
-# lane partition and sum. This reaches SpectralEmbedding/Clustering's
-# Lanczos product; LLE's separate dense solve is outside this candidate.
-comptime AFCL_G11 = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-    and is_defined["MOJOLEARN_AFCL_G11"]()
-)
-comptime FL_SPMV_ROWS_PER_TG = 4 if AFCL_G11 else 8
-
-
-def fl_spmv_warp_kernel(
-    result: MutPointer[Float32, MutAnyOrigin],
-    indptr: MutPointer[Int32, MutAnyOrigin],
-    cols: MutPointer[Int32, MutAnyOrigin],
-    vals: MutPointer[Float32, MutAnyOrigin],
-    x: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-):
-    var t = Int(thread_idx.x)
-    var r = Int(block_idx.x) * FL_SPMV_ROWS_PER_TG + t // 32
-    var lane = t % 32
-    var acc = Float32(0.0)
-    if r < Int(n_in):
-        var lo = Int(indptr[r])
-        var hi = Int(indptr[r + 1])
-        var j = lo + lane
-        while j < hi:
-            acc += vals[j] * x[Int(cols[j])]
-            j += 32
-    var s = _fl_warp_sum(acc)
-    if lane == 0 and r < Int(n_in):
-        result[r] = s
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G11: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime FL_SPMV_ROWS_PER_TG = 8
 
 
 def _spmv_fast(
@@ -803,11 +1061,11 @@ def _spmv_fast(
     var x = xb.unsafe_ptr().unsafe_offset(x_off)
     comptime if SPMV_WARP:
         if A.nnz >= FL_SPMV_WARP_MIN * n:
-            ctx.enqueue_function[fl_spmv_warp_kernel](
+            ctx.enqueue_function[fl_spmv_warp_kernel[FL_SPMV_ROWS_PER_TG]](
                 u, A.indptr.unsafe_ptr(), A.cols.unsafe_ptr(),
                 A.vals.unsafe_ptr(), x, Int32(n),
                 grid_dim=((n + FL_SPMV_ROWS_PER_TG - 1) // FL_SPMV_ROWS_PER_TG, 1, 1),
-                block_dim=(32 * FL_SPMV_ROWS_PER_TG, 1, 1),
+                block_dim=(WARP_SIZE * FL_SPMV_ROWS_PER_TG, 1, 1),
             )
             return
     ctx.enqueue_function[spmv_kernel](
@@ -828,10 +1086,13 @@ def lanczos_aux_fast(
     end_idx: Int,
     ncv: Int,
     mut v: DeviceBuffer[DType.float32],
+    mut vv: DeviceBuffer[DType.float32],
+    mut tmp: DeviceBuffer[DType.float32],
     mut step: Int,
     tpb: Int,
 ) raises:
-    """`lanczos_aux` with the step on the device (LANCZOS_FAST)."""
+    """`lanczos_aux` with the step on the device (LANCZOS_FAST), in
+    segments split at a BREAKDOWN as `lanczos_aux_identical_dev`'s are."""
     var n = A.n
     var d_alpha = ctx.enqueue_create_buffer[DType.float32](ncv)
     var d_beta = ctx.enqueue_create_buffer[DType.float32](ncv)
@@ -845,16 +1106,33 @@ def lanczos_aux_fast(
         h_ab.unsafe_ptr().unsafe_store(ncv + j, beta[j])
     ctx.enqueue_copy(dst_buf=d_alpha, src_ptr=h_ab.unsafe_ptr())
     ctx.enqueue_copy(dst_buf=d_beta, src_ptr=h_ab.unsafe_ptr() + ncv)
-    _aux_fast_steps(
-        ctx, A, V, u, v, d_alpha, d_beta, scal, part, uu, start_idx, end_idx,
-        ncv, step, tpb,
-    )
-    ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr(), src_buf=d_alpha)
-    ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr() + ncv, src_buf=d_beta)
-    ctx.synchronize()
-    for j in range(start_idx, end_idx):  # small-loop(end_idx: Lanczos alpha/beta words, end_idx <= ncv <= max of 2k+1 and 20): the Krylov basis dimension, independent of the sample count
-        alpha[j] = h_ab.unsafe_ptr().unsafe_load(j)
-        beta[j] = h_ab.unsafe_ptr().unsafe_load(ncv + j)
+    var step0 = step
+    var s = start_idx
+    var single = False
+    while s < end_idx:  # driver-loop: over the breakdown segments of one Lanczos pass
+        var seg_end = s + 1 if single else end_idx
+        step = step0 + s - start_idx
+        _aux_fast_steps(
+            ctx, A, V, u, v, d_alpha, d_beta, scal, part, uu, s, seg_end,
+            end_idx, ncv, step, tpb,
+        )
+        ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr(), src_buf=d_alpha)
+        ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr() + ncv, src_buf=d_beta)
+        ctx.synchronize()
+        var broke = -1
+        for j in range(s, seg_end):  # small-loop(end_idx: Lanczos alpha/beta words, end_idx <= ncv <= max of 2k+1 and 20): the Krylov basis dimension, independent of the sample count
+            alpha[j] = h_ab.unsafe_ptr().unsafe_load(j)
+            beta[j] = h_ab.unsafe_ptr().unsafe_load(ncv + j)
+            if beta[j] == Float32(0.0) and j < end_idx - 1:
+                broke = j
+                break
+        if broke < 0:
+            s = seg_end
+            continue
+        step = step0 + broke + 1 - start_idx
+        _breakdown_vector(ctx, V, broke, n, vv, uu, tmp, tpb)
+        s = broke + 1
+        single = True
     _ = d_alpha^
     _ = d_beta^
     _ = scal^
@@ -876,12 +1154,16 @@ def _aux_fast_steps(
     mut uu: DeviceBuffer[DType.float32],
     start_idx: Int,
     end_idx: Int,
+    final_idx: Int,
     ncv: Int,
     mut step: Int,
     tpb: Int,
 ) raises:
     """The FAST Lanczos steps `start_idx..end_idx`, enqueued only (alpha and
-    beta stay in `d_alpha` / `d_beta`; nothing is synchronized)."""
+    beta stay in `d_alpha` / `d_beta`; nothing is synchronized). The step
+    is the identical one's shape (BREAKDOWN): u clamped, re-orthogonalized
+    a second time, beta the norm after it; `final_idx - 1` and a zero beta
+    write no next vector."""
     var n = A.n
     ctx.enqueue_function[copy_kernel](
         v.unsafe_ptr(),
@@ -921,11 +1203,30 @@ def _aux_fast_steps(
             Int32(i + 1), Int32(n),
             grid_dim=(FL_G, 1, 1), block_dim=(FL_TPB, 1, 1),
         )
+        # clamp_down_vector(u, 1e-7), then the second pass (no alpha update)
+        ctx.enqueue_function[clamp_down_vector_kernel](
+            u.unsafe_ptr(), LANCZOS_U_CLAMP, Int32(n),
+            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.enqueue_function[fl_reorth_partial_kernel](
+            V.unsafe_ptr(), u.unsafe_ptr(), part.unsafe_ptr(), Int32(n),
+            grid_dim=(FL_G, i + 1, 1), block_dim=(FL_TPB, 1, 1),
+        )
+        ctx.enqueue_function[fl_reorth_finish_kernel](
+            part.unsafe_ptr(), uu.unsafe_ptr(), scal.unsafe_ptr(),
+            d_alpha.unsafe_ptr(), Int32(-1),
+            grid_dim=(i + 1, 1, 1), block_dim=(FL_TPB, 1, 1),
+        )
+        ctx.enqueue_function[fl_reorth_sub_kernel](
+            V.unsafe_ptr(), uu.unsafe_ptr(), u.unsafe_ptr(), part.unsafe_ptr(),
+            Int32(i + 1), Int32(n),
+            grid_dim=(FL_G, 1, 1), block_dim=(FL_TPB, 1, 1),
+        )
         ctx.enqueue_function[fl_beta_kernel](
             part.unsafe_ptr(), d_beta.unsafe_ptr(), Int32(i),
             grid_dim=(1, 1, 1), block_dim=(FL_TPB, 1, 1),
         )
-        var last = i >= end_idx - 1
+        var last = i >= final_idx - 1
         var nxt = (i + 1) if not last else i
         ctx.enqueue_function[fl_clamp_normalize_kernel](
             u.unsafe_ptr(), v.unsafe_ptr(),
@@ -1040,14 +1341,23 @@ def lanczos_restart_fast(
     k: Int,
     ncv: Int,
     mut v: DeviceBuffer[DType.float32],
+    mut aux_uu: DeviceBuffer[DType.float32],
+    mut vv: DeviceBuffer[DType.float32],
+    mut tmp: DeviceBuffer[DType.float32],
+    mut u_save: DeviceBuffer[DType.float32],
+    mut trace: IdentityTrace,
     mut step: Int,
     tpb: Int,
     restarts: Int,
 ) raises:
     """One restart of `lanczos_smallest` (`:538-701`) on the device: the
-    caller has set alpha[0..k) to the ritz values and beta[0..k) to 0."""
+    caller has set alpha[0..k) to the ritz values and beta[0..k) to 0. The
+    re-orthogonalizations run twice (BREAKDOWN); a breakdown seen at the
+    read-back restores `u` from `u_save` and re-runs the restart as
+    `lanczos_restart_careful`."""
     var n = A.n
-    var h = ctx.enqueue_create_host_buffer[DType.float32](2 * ncv + k)
+    var step0 = step
+    var h = ctx.enqueue_create_host_buffer[DType.float32](2 * ncv + k + 1)
     var dev = ctx.enqueue_create_buffer[DType.float32](2 * ncv + k + 2 + ncv * FL_G + ncv)
     var d_alpha = dev.create_sub_buffer[DType.float32](0, ncv)
     var d_beta = dev.create_sub_buffer[DType.float32](ncv, ncv)
@@ -1062,30 +1372,37 @@ def lanczos_restart_fast(
     for c in range(k):
         h.unsafe_ptr().unsafe_store(2 * ncv + c, beta_k[c])
     ctx.enqueue_copy(dst_buf=dev.create_sub_buffer[DType.float32](0, 2 * ncv + k), src_ptr=h.unsafe_ptr())
+    ctx.enqueue_function[copy_kernel](
+        u_save.unsafe_ptr(), u.unsafe_ptr(), Int32(n),
+        grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+    )
     # V[0..k) = ritz vectors
     ctx.enqueue_function[copy_kernel](
         V.unsafe_ptr(), ritz.unsafe_ptr(), Int32(k * n),
         grid_dim=(_grid(k * n, tpb), 1, 1), block_dim=(tpb, 1, 1),
     )
-    # uu = V[0..k) u; u -= V[0..k)^T uu; |u|
-    ctx.enqueue_function[fl_reorth_partial_kernel](
-        V.unsafe_ptr(), u.unsafe_ptr(), part.unsafe_ptr(), Int32(n),
-        grid_dim=(FL_G, k, 1), block_dim=(FL_TPB, 1, 1),
-    )
-    ctx.enqueue_function[fl_reorth_finish_kernel](
-        part.unsafe_ptr(), uu.unsafe_ptr(), scal.unsafe_ptr(),
-        d_alpha.unsafe_ptr(), Int32(-1),
-        grid_dim=(k, 1, 1), block_dim=(FL_TPB, 1, 1),
-    )
-    ctx.enqueue_function[fl_reorth_sub_kernel](
-        V.unsafe_ptr(), uu.unsafe_ptr(), u.unsafe_ptr(), part.unsafe_ptr(),
-        Int32(k), Int32(n),
-        grid_dim=(FL_G, 1, 1), block_dim=(FL_TPB, 1, 1),
-    )
+    # uu = V[0..k) u; u -= V[0..k)^T uu, twice; |u|
+    for _ in range(2):  # driver-loop: over the two Gram-Schmidt passes
+        ctx.enqueue_function[fl_reorth_partial_kernel](
+            V.unsafe_ptr(), u.unsafe_ptr(), part.unsafe_ptr(), Int32(n),
+            grid_dim=(FL_G, k, 1), block_dim=(FL_TPB, 1, 1),
+        )
+        ctx.enqueue_function[fl_reorth_finish_kernel](
+            part.unsafe_ptr(), uu.unsafe_ptr(), scal.unsafe_ptr(),
+            d_alpha.unsafe_ptr(), Int32(-1),
+            grid_dim=(k, 1, 1), block_dim=(FL_TPB, 1, 1),
+        )
+        ctx.enqueue_function[fl_reorth_sub_kernel](
+            V.unsafe_ptr(), uu.unsafe_ptr(), u.unsafe_ptr(), part.unsafe_ptr(),
+            Int32(k), Int32(n),
+            grid_dim=(FL_G, 1, 1), block_dim=(FL_TPB, 1, 1),
+        )
     ctx.enqueue_function[fl_norm_div_kernel](
         part.unsafe_ptr(), scal.unsafe_ptr(), Int32(1),
         grid_dim=(1, 1, 1), block_dim=(FL_TPB, 1, 1),
     )
+    var un_cell = scal.create_sub_buffer[DType.float32](1, 1)
+    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr() + 2 * ncv + k, src_buf=un_cell)
     # V[k] = u / ||u||
     ctx.enqueue_function[fl_div_by_kernel](
         V.unsafe_ptr().unsafe_offset(k * n), u.unsafe_ptr(),
@@ -1108,6 +1425,22 @@ def lanczos_restart_fast(
         part.unsafe_ptr(), Int32(k), Int32(n),
         grid_dim=(FL_G, 1, 1), block_dim=(FL_TPB, 1, 1),
     )
+    # the residual orthogonalized twice against V[0..k] (BREAKDOWN)
+    for _ in range(2):  # driver-loop: over the two Gram-Schmidt passes
+        ctx.enqueue_function[fl_reorth_partial_kernel](
+            V.unsafe_ptr(), u.unsafe_ptr(), part.unsafe_ptr(), Int32(n),
+            grid_dim=(FL_G, k + 1, 1), block_dim=(FL_TPB, 1, 1),
+        )
+        ctx.enqueue_function[fl_reorth_finish_kernel](
+            part.unsafe_ptr(), uu.unsafe_ptr(), scal.unsafe_ptr(),
+            d_alpha.unsafe_ptr(), Int32(-1),
+            grid_dim=(k + 1, 1, 1), block_dim=(FL_TPB, 1, 1),
+        )
+        ctx.enqueue_function[fl_reorth_sub_kernel](
+            V.unsafe_ptr(), uu.unsafe_ptr(), u.unsafe_ptr(), part.unsafe_ptr(),
+            Int32(k + 1), Int32(n),
+            grid_dim=(FL_G, 1, 1), block_dim=(FL_TPB, 1, 1),
+        )
     ctx.enqueue_function[fl_beta_store_kernel](
         part.unsafe_ptr(), d_beta.unsafe_ptr(), Int32(k),
         grid_dim=(1, 1, 1), block_dim=(FL_TPB, 1, 1),
@@ -1120,7 +1453,7 @@ def lanczos_restart_fast(
     step += 1
     _aux_fast_steps(
         ctx, A, V, u, v, d_alpha, d_beta, scal, part, uu, k + 1, ncv, ncv,
-        step, tpb,
+        ncv, step, tpb,
     )
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_alpha)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr() + ncv, src_buf=d_beta)
@@ -1128,11 +1461,23 @@ def lanczos_restart_fast(
     for j in range(k, ncv):  # small-loop(ncv: Lanczos alpha/beta words, ncv <= max of 2k+1 and 20): the Krylov basis dimension, independent of the sample count
         alpha[j] = h.unsafe_ptr().unsafe_load(j)
         beta[j] = h.unsafe_ptr().unsafe_load(ncv + j)
-    if beta[k] == Float32(0.0):
-        raise Error(
-            "lanczos: restart breakdown, beta[k] == 0 at restart "
-            + String(restarts) + " (DEVIATION 774: theirs divides by it)"
+    # BREAKDOWN anywhere in the restart: re-run it host-sequenced
+    var broke = clamp_down(h.unsafe_ptr().unsafe_load(2 * ncv + k), LANCZOS_BETA_CLAMP) == Float32(0.0)
+    broke = broke or clamp_down(beta[k], LANCZOS_BETA_CLAMP) == Float32(0.0)
+    for j in range(k + 1, ncv - 1):  # small-loop(ncv: Lanczos beta words, ncv <= max of 2k+1 and 20): the Krylov basis dimension, independent of the sample count
+        broke = broke or beta[j] == Float32(0.0)
+    if broke:
+        ctx.enqueue_function[copy_kernel](
+            u.unsafe_ptr(), u_save.unsafe_ptr(), Int32(n),
+            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
         )
+        ctx.synchronize()
+        step = step0
+        lanczos_restart_careful(
+            ctx, A, V, u, alpha, beta, beta_k, k, ncv, v, aux_uu, vv, tmp,
+            trace, step, tpb,
+        )
+    _ = un_cell^
     _ = dev^
     _ = h^
 
@@ -1152,7 +1497,9 @@ def lanczos_restart_fast(
 #: is the pinned step's; only the per-step waits and read-backs are gone.
 # TOMBSTONE: MOJOLEARN_LANCZOS_ID_DEV_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 3f2857a7e3.
 # Restore: git apply experiments/removed/MOJOLEARN_LANCZOS_ID_DEV_OFF.patch; record in docs/TOMBSTONES.md.
-comptime LANCZOS_ID_DEV = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and has_accelerator()
+# lane fast-2-classical (2026-12-02): `or CF_LANCZOS_ID_DEV` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime LANCZOS_ID_DEV = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and has_accelerator()) or CF_LANCZOS_ID_DEV
 #: LANCZOS_ID_DEV runs the per-element launches of a step fused (the same
 #: words, element by element, in the same order).
 # TOMBSTONE: MOJOLEARN_LANCZOS_ID_DEV_FUSE_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at b768ccf192.
@@ -1189,8 +1536,9 @@ def id_sub_alpha_kernel(
     i_in: Int32,
     n_in: Int32,
 ):
-    """`sub_kernel`, with thread 0 also doing the host's
-    `alpha_i = clamp_down(ftz(alpha_i + uu_i), 1e-9)`."""
+    """`sub_kernel` then `clamp_down_vector(u, 1e-7)` on the same element
+    (the host path's two launches, the same words), with thread 0 also
+    doing the host's `alpha_i = clamp_down(ftz(alpha_i + uu_i), 1e-9)`."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t == 0:
         var i = Int(i_in)
@@ -1198,7 +1546,10 @@ def id_sub_alpha_kernel(
         d_alpha.unsafe_store(i, clamp_down(a, LANCZOS_ALPHA_CLAMP))
     if t >= Int(n_in):
         return
-    u.unsafe_store(t, ftz(u.unsafe_load(t) - tmp.unsafe_load(t)))
+    var x = ftz(u.unsafe_load(t) - tmp.unsafe_load(t))
+    if abs(x) < LANCZOS_U_CLAMP:
+        x = Float32(0.0)
+    u.unsafe_store(t, x)
 
 
 def id_clamp_beta_normalize_kernel(
@@ -1211,27 +1562,20 @@ def id_clamp_beta_normalize_kernel(
     do_norm: Int32,
     n_in: Int32,
 ):
-    """`clamp_down_vector(u)`, the host's `beta_i = clamp_down(ftz(sqrt(
-    ||u||^2)), 1e-6)` and (unless this is the last step) `kernel_normalize`
-    in one launch. Every thread derives the same beta word from the same squared norm; thread 0 stores it. The
-    clamp and the division touch each element in the same thread, in the
-    host path's order."""
+    """The host's `beta_i = clamp_down(ftz(sqrt(||u||^2)), 1e-6)` (the norm
+    after the second pass; the u clamp moved into `id_sub_alpha_kernel`)
+    and (unless this is the last step, or a BREAKDOWN, `beta_i == 0`, which
+    the host side handles after the read-back) `kernel_normalize` in one
+    launch. Every thread derives the same beta word from the same squared
+    norm; thread 0 stores it."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var b = clamp_down(ftz(_host_sqrt(sq.unsafe_load(0))), LANCZOS_BETA_CLAMP)
     if t == 0:
         d_beta.unsafe_store(Int(i_in), b)
     if t >= Int(n_in):
         return
-    var x = u.unsafe_load(t)
-    if abs(x) < LANCZOS_U_CLAMP:
-        x = Float32(0.0)
-        u.unsafe_store(t, x)
-    if do_norm != 0:
-        var val: Float32
-        if b == Float32(0.0):
-            val = ftz(x / Float32(1.0))
-        else:
-            val = ftz(x / b)
+    if do_norm != 0 and b != Float32(0.0):
+        var val = ftz(u.unsafe_load(t) / b)
         v.unsafe_store(t, val)
         v_next.unsafe_store(t, val)
 
@@ -1254,12 +1598,17 @@ def _id_dev_enqueue_steps(
     mut d_beta: DeviceBuffer[DType.float32],
     start_idx: Int,
     end_idx: Int,
+    final_idx: Int,
     ncv: Int,
     mut step: Int,
     tpb: Int,
 ) raises:
     """The steps `start_idx..end_idx` of `lanczos_aux_identical_dev`,
-    enqueued only (nothing waits; the caller keeps every buffer alive)."""
+    enqueued only (nothing waits; the caller keeps every buffer alive).
+    `final_idx` is the end of the whole pass: step `final_idx - 1` writes no
+    next vector. A step whose beta clamps to zero writes none either (the
+    BREAKDOWN); the steps enqueued after it run on a stale `v` and are
+    discarded and re-run by the caller once it has read the betas back."""
     var n = A.n
     var g = _grid(n, tpb)
     ctx.enqueue_function[copy_kernel](
@@ -1286,10 +1635,17 @@ def _id_dev_enqueue_steps(
             uu.unsafe_ptr(), d_alpha.unsafe_ptr(), Int32(i), Int32(n),
             grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
         )
-        # beta_i = ||u|| BEFORE the clamp of u.
+        # the second pass on the clamped u (BREAKDOWN); uu[i] was read above
+        identical_gemm_into(ctx, uu, V, u, ws, i + 1, 1, n, OP_NT)
+        identical_gemm_into(ctx, tmp, V, uu, ws, n, 1, i + 1, OP_TN)
+        ctx.enqueue_function[sub_kernel](
+            u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
+            grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
+        )
+        # beta_i = ||u|| after the second pass.
         identical_gemm_into(ctx, sq_c, u, uv, ws, 1, 1, n, OP_NT)
         step += 1
-        var last = i >= end_idx - 1
+        var last = i >= final_idx - 1
         var nx = i if last else i + 1
         ctx.enqueue_function[id_clamp_beta_normalize_kernel](
             u.unsafe_ptr(), sq_c.unsafe_ptr(), d_beta.unsafe_ptr(),
@@ -1343,18 +1699,41 @@ def lanczos_aux_identical_dev(
     # `identical_gemm_into` takes `a` and `b` mutably: the norm's second
     # operand is a view of `u`.
     var uv = u.create_sub_buffer[DType.float32](0, n)
-    _id_dev_enqueue_steps(
-        ctx, A, V, u, v, uu, vv, tmp, ws, scal, dot_c, sq_c, uv, d_alpha,
-        d_beta, start_idx, end_idx, ncv, step, tpb,
-    )
-    ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr(), src_buf=d_alpha)
-    ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr() + ncv, src_buf=d_beta)
-    ctx.synchronize()
-    for j in range(start_idx, end_idx):  # small-loop(end_idx: Lanczos alpha/beta words, end_idx <= ncv <= max of 2k+1 and 20): the Krylov basis dimension, independent of the sample count
-        alpha[j] = h_ab.unsafe_ptr().unsafe_load(j)
-        beta[j] = h_ab.unsafe_ptr().unsafe_load(ncv + j)
-        trace.record_scalar_f32(_step_tag(step0 + j - start_idx, "alpha"), alpha[j])
-        trace.record_scalar_f32(_step_tag(step0 + j - start_idx, "beta"), beta[j])
+    # The pass in segments (BREAKDOWN): the whole pass is enqueued with one
+    # read-back; a step whose beta clamped to zero discards the steps after
+    # it, `_breakdown_vector` writes the next V row, and the rest of the
+    # pass runs one step per read-back (a near rank-one operator breaks
+    # down again within a step or two). Without a breakdown this is the
+    # one enqueue and the one wait it was.
+    var s = start_idx
+    var single = False
+    while s < end_idx:  # driver-loop: over the breakdown segments of one Lanczos pass
+        var seg_end = s + 1 if single else end_idx
+        var step_s = step0 + s - start_idx
+        step = step_s
+        _id_dev_enqueue_steps(
+            ctx, A, V, u, v, uu, vv, tmp, ws, scal, dot_c, sq_c, uv, d_alpha,
+            d_beta, s, seg_end, end_idx, ncv, step, tpb,
+        )
+        ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr(), src_buf=d_alpha)
+        ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr() + ncv, src_buf=d_beta)
+        ctx.synchronize()
+        var broke = -1
+        for j in range(s, seg_end):  # small-loop(end_idx: Lanczos alpha/beta words, end_idx <= ncv <= max of 2k+1 and 20): the Krylov basis dimension, independent of the sample count
+            alpha[j] = h_ab.unsafe_ptr().unsafe_load(j)
+            beta[j] = h_ab.unsafe_ptr().unsafe_load(ncv + j)
+            trace.record_scalar_f32(_step_tag(step0 + j - start_idx, "alpha"), alpha[j])
+            trace.record_scalar_f32(_step_tag(step0 + j - start_idx, "beta"), beta[j])
+            if beta[j] == Float32(0.0) and j < end_idx - 1:
+                broke = j
+                break
+        if broke < 0:
+            s = seg_end
+            continue
+        step = step0 + broke + 1 - start_idx
+        _breakdown_vector(ctx, V, broke, n, vv, uu, tmp, tpb)
+        s = broke + 1
+        single = True
     _ = uv^
     _ = dot_c^
     _ = sq_c^
@@ -1407,12 +1786,15 @@ def lanczos_aux(
     mut step: Int,
     tpb: Int,
 ) raises:
-    """`lanczos_aux` (`:247-399`), line for line. `step` is the running
-    Lanczos step counter the card tags are named by."""
+    """`lanczos_aux` (`:247-399`), line for line except DEVIATION 774 (the
+    u clamp before a second re-orthogonalization pass, beta after it, and a
+    zero beta taking `_breakdown_vector`). `step` is the running Lanczos
+    step counter the card tags are named by."""
     comptime if LANCZOS_FAST:
         if not trace.enabled:
             lanczos_aux_fast(
-                ctx, A, V, u, alpha, beta, start_idx, end_idx, ncv, v, step, tpb
+                ctx, A, V, u, alpha, beta, start_idx, end_idx, ncv, v, vv, tmp,
+                step, tpb,
             )
             return
     comptime if LANCZOS_ID_DEV:
@@ -1471,23 +1853,39 @@ def lanczos_aux(
         alpha_i = ftz(alpha_i + uu_h[i])
         alpha_i = clamp_down(alpha_i, LANCZOS_ALPHA_CLAMP)
         alpha[i] = alpha_i
-        # beta_i = ||u||  (:376-380)  -- the norm of u BEFORE the clamp
-        var beta_i = _norm2(ctx, u, n)
-        # clamp_down_vector(u, 1e-7)  (:385-386)
+        # clamp_down_vector(u, 1e-7)  (:385-386), BEFORE the second pass
+        # (BREAKDOWN above: the clamp's error is projected out of V again)
         ctx.enqueue_function[clamp_down_vector_kernel](
             u.unsafe_ptr(), LANCZOS_U_CLAMP, Int32(n),
             grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
         )
         ctx.synchronize()
-        # clamp_down(beta_i, 1e-6)  (:388-389)
-        beta_i = clamp_down(beta_i, LANCZOS_BETA_CLAMP)
+        # the second pass: uu = V[0..i] u; u = u - V^T uu (not added to alpha)
+        identical_gemm(ctx, uu, V, u, i + 1, 1, n, OP_NT)
+        identical_gemm(ctx, tmp, V, uu, n, 1, i + 1, OP_TN)
+        ctx.enqueue_function[sub_kernel](
+            u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
+            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.synchronize()
+        # beta_i = ||u|| after the second pass, clamp_down(beta_i, 1e-6)
+        var beta_i = clamp_down(_norm2(ctx, u, n), LANCZOS_BETA_CLAMP)
         beta[i] = beta_i
         trace.record_scalar_f32(_step_tag(step, "alpha"), alpha_i)
         trace.record_scalar_f32(_step_tag(step, "beta"), beta_i)
         step += 1
         if i >= end_idx - 1:
             break
-        # kernel_normalize: v = u / beta_i (or / 1); V[i + 1] = v  (:393-397)
+        if beta_i == Float32(0.0):
+            # BREAKDOWN: V[i + 1] = the fixed vector, orthogonal to V[0..i]
+            _breakdown_vector(ctx, V, i, n, vv, uu, tmp, tpb)
+            ctx.enqueue_function[copy_kernel](
+                v.unsafe_ptr(), V.unsafe_ptr().unsafe_offset((i + 1) * n), Int32(n),
+                grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+            )
+            ctx.synchronize()
+            continue
+        # kernel_normalize: v = u / beta_i; V[i + 1] = v  (:393-397)
         ctx.enqueue_function[kernel_normalize](
             u.unsafe_ptr(),
             beta_i,
@@ -1629,7 +2027,7 @@ def lanczos_pool_ws_floats(n: Int, k: Int, ncv: Int) -> Int:
     nws = max(nws, identical_gemm_workspace_max_floats(n, 1, k))
     nws = max(nws, identical_gemm_workspace_max_floats(1, 1, n))
     nws = max(nws, identical_gemm_workspace_max_floats(1, 1, k))
-    for i in range(k + 1, ncv):
+    for i in range(k, ncv):
         nws = max(nws, identical_gemm_workspace_max_floats(i + 1, 1, n))
         nws = max(nws, identical_gemm_workspace_max_floats(n, 1, i + 1))
     return max(nws, 1)
@@ -1730,6 +2128,92 @@ def id_norm_scale_kernel(
     dst.unsafe_store(t, ftz(src.unsafe_load(t) / s))
 
 
+def lanczos_restart_careful(
+    ctx: DeviceContext,
+    mut A: DeviceCoo,
+    mut V: DeviceBuffer[DType.float32],
+    mut u: DeviceBuffer[DType.float32],
+    mut alpha: List[Float32],
+    mut beta: List[Float32],
+    beta_k: List[Float32],
+    k: Int,
+    ncv: Int,
+    mut v: DeviceBuffer[DType.float32],
+    mut aux_uu: DeviceBuffer[DType.float32],
+    mut vv: DeviceBuffer[DType.float32],
+    mut tmp: DeviceBuffer[DType.float32],
+    mut trace: IdentityTrace,
+    mut step: Int,
+    tpb: Int,
+) raises:
+    """One restart of `lanczos_smallest` (`:548-701`) from `V[0..k)` = the
+    Ritz vectors and `u` = the last residual, host-sequenced, with the
+    BREAKDOWN rule: `u` is orthogonalized twice against `V[0..k)` into
+    `V[k]`; `u = A V[k] - alpha_k V[k] - V[0..k)^T beta_k` is orthogonalized
+    twice against `V[0..k]`; `beta[k] = clamp_down(||u||, 1e-6)`; a norm
+    that clamps to zero takes `_breakdown_vector`; then `lanczos_aux` from
+    `k + 1`. The pooled and the FAST restarts compute the same words and
+    fall back to this one when they meet a breakdown."""
+    var n = A.n
+    # uu = V[0..k) u; u = u - V^T uu, twice  (:552-578)
+    _reorth_twice(ctx, V, u, aux_uu, tmp, k, n, tpb)
+    # unrm = ||u||; V[k] = u / unrm  (:580-592)
+    var unrm = _norm2(ctx, u, n)
+    if clamp_down(unrm, LANCZOS_BETA_CLAMP) == Float32(0.0):
+        _breakdown_vector(ctx, V, k - 1, n, vv, aux_uu, tmp, tpb)
+    else:
+        ctx.enqueue_function[scale_vector_kernel](
+            V.unsafe_ptr().unsafe_offset(k * n), u.unsafe_ptr(), unrm, Int32(n),
+            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.synchronize()
+    # u = A V[k]  (:594-624)
+    comptime if SPMV_WARP:
+        _spmv_fast(ctx, A, u, V, k * n, n, tpb)
+    else:
+        spmv_enqueue(ctx, A, u, V, k * n, n, tpb)
+    ctx.synchronize()
+    # alpha[k] = dot(V[k], u)  (:626-629)
+    var vk = V.create_sub_buffer[DType.float32](k * n, n)
+    var alpha_k = _dot(ctx, vk, u, n)
+    alpha[k] = alpha_k
+    # u = u - alpha_k * V[k]  (:631-638)
+    ctx.enqueue_function[axpy_kernel](
+        u.unsafe_ptr(), V.unsafe_ptr().unsafe_offset(k * n), -alpha_k, Int32(n),
+        grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+    )
+    ctx.synchronize()
+    # temp = V[0..k)^T beta_k; u = u - 1 * temp  (:640-671)
+    var d_beta_k = upload_f32(ctx, beta_k)
+    identical_gemm(ctx, tmp, V, d_beta_k, n, 1, k, OP_TN)
+    ctx.enqueue_function[sub_kernel](
+        u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
+        grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+    )
+    ctx.synchronize()
+    # BREAKDOWN: the residual orthogonalized twice against V[0..k]
+    _reorth_twice(ctx, V, u, aux_uu, tmp, k + 1, n, tpb)
+    # beta[k] = ||u||  (:673-676), clamped at 1e-6 like every other beta
+    var beta_kk = clamp_down(_norm2(ctx, u, n), LANCZOS_BETA_CLAMP)
+    beta[k] = beta_kk
+    trace.record_scalar_f32(_step_tag(step, "alpha"), alpha_k)
+    trace.record_scalar_f32(_step_tag(step, "beta"), beta_kk)
+    step += 1
+    # V[k + 1] = u / beta[k]  (:678-687); a zero beta[k] is a BREAKDOWN
+    if beta_kk == Float32(0.0):
+        _breakdown_vector(ctx, V, k, n, vv, aux_uu, tmp, tpb)
+    else:
+        ctx.enqueue_function[scale_vector_kernel](
+            V.unsafe_ptr().unsafe_offset((k + 1) * n), u.unsafe_ptr(), beta_kk, Int32(n),
+            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.synchronize()
+    # lanczos_aux from k + 1  (:689-701)
+    lanczos_aux(ctx, A, V, u, alpha, beta, k + 1, ncv, ncv, v, aux_uu, vv, tmp, trace, step, tpb)
+    _ = vk^
+    _ = d_beta_k^
+
+
 def lanczos_restart_pooled(
     ctx: DeviceContext,
     mut A: DeviceCoo,
@@ -1748,6 +2232,7 @@ def lanczos_restart_pooled(
     mut aux_uu: DeviceBuffer[DType.float32],
     mut vv: DeviceBuffer[DType.float32],
     mut tmp: DeviceBuffer[DType.float32],
+    mut u_save: DeviceBuffer[DType.float32],
     mut ws: DeviceBuffer[DType.float32],
     mut d_alpha: DeviceBuffer[DType.float32],
     mut d_beta: DeviceBuffer[DType.float32],
@@ -1766,7 +2251,12 @@ def lanczos_restart_pooled(
     on the solve's pooled buffers (`IDN_LANCZOS_POOL`). `alpha[0..k)` /
     `beta[0..k)` hold the caller's restart values on entry. Returns the
     residual; `eigenvalues_k`, `eigenvectors_k`, `beta_k`, `alpha`, `beta`
-    and `sweeps` come back as the three calls leave them."""
+    and `sweeps` come back as the three calls leave them. A BREAKDOWN
+    anywhere in the restart (V[k]'s norm or beta[k] clamping to zero, or a
+    zero beta in the steps after it) is seen at the read-back: `u` is
+    restored from `u_save` and the restart re-runs as
+    `lanczos_restart_careful`, which computes the same words up to the
+    breakdown and takes it."""
     var n = A.n
     var step0 = step
     var hp = h.unsafe_ptr()
@@ -1790,19 +2280,25 @@ def lanczos_restart_pooled(
     var dak = d_alpha.create_sub_buffer[DType.float32](k, 1)
     var bkv = d_bk.create_sub_buffer[DType.float32](0, k)
     var g = _grid(n, tpb)
+    var un_slot = 2 * ncv + ncv * k + k
+    ctx.enqueue_function[copy_kernel](
+        u_save.unsafe_ptr(), u.unsafe_ptr(), Int32(n),
+        grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
+    )
     # ritz = E_k^T V (the previous solve's), then V[0..k) = ritz  (:544-547)
     identical_gemm_into(ctx, ritz, d_e, V, ws, k, n, ncv, OP_TN)
     ctx.enqueue_function[copy_kernel](
         V.unsafe_ptr(), ritz.unsafe_ptr(), Int32(k * n),
         grid_dim=(_grid(k * n, tpb), 1, 1), block_dim=(tpb, 1, 1),
     )
-    # uu = V[0..k) u; u = u - V^T uu  (:552-578)
-    identical_gemm_into(ctx, aux_uu, V, u, ws, k, 1, n, OP_NT)
-    identical_gemm_into(ctx, tmp, V, aux_uu, ws, n, 1, k, OP_TN)
-    ctx.enqueue_function[sub_kernel](
-        u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
-        grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
-    )
+    # uu = V[0..k) u; u = u - V^T uu  (:552-578), twice (BREAKDOWN)
+    for _ in range(2):  # driver-loop: over the two Gram-Schmidt passes
+        identical_gemm_into(ctx, aux_uu, V, u, ws, k, 1, n, OP_NT)
+        identical_gemm_into(ctx, tmp, V, aux_uu, ws, n, 1, k, OP_TN)
+        ctx.enqueue_function[sub_kernel](
+            u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
+            grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
+        )
     # unrm = ||u||; V[k] = u / unrm  (:580-592)
     identical_gemm_into(ctx, r_sq, u, uv, ws, 1, 1, n, OP_NT)
     ctx.enqueue_function[id_norm_scale_kernel](
@@ -1810,6 +2306,9 @@ def lanczos_restart_pooled(
         r_sq.unsafe_ptr(), r_nrm.unsafe_ptr(), Int32(n),
         grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
     )
+    # ||u|| to the host for the breakdown test (a staging slot that only the
+    # final residual read-back writes later)
+    ctx.enqueue_copy(dst_ptr=hp + un_slot, src_buf=r_nrm)
     # u = A V[k]  (:594-624)
     spmv_enqueue(ctx, A, u, V, k * n, n, tpb)
     # alpha[k] = dot(V[k], u) straight into d_alpha[k]; u -= alpha_k V[k]
@@ -1825,6 +2324,14 @@ def lanczos_restart_pooled(
         u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
         grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
     )
+    # BREAKDOWN: the residual orthogonalized twice against V[0..k]
+    for _ in range(2):  # driver-loop: over the two Gram-Schmidt passes
+        identical_gemm_into(ctx, aux_uu, V, u, ws, k + 1, 1, n, OP_NT)
+        identical_gemm_into(ctx, tmp, V, aux_uu, ws, n, 1, k + 1, OP_TN)
+        ctx.enqueue_function[sub_kernel](
+            u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
+            grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
+        )
     # beta[k] = ||u|| into d_beta[k]; V[k + 1] = u / beta[k]  (:673-687)
     identical_gemm_into(ctx, r_sq, u, uv, ws, 1, 1, n, OP_NT)
     ctx.enqueue_function[id_norm_scale_kernel](
@@ -1836,7 +2343,7 @@ def lanczos_restart_pooled(
     # lanczos_aux from k + 1  (:689-701)
     _id_dev_enqueue_steps(
         ctx, A, V, u, v, aux_uu, vv, tmp, ws, scal, dot_c, sq_c, uv, d_alpha,
-        d_beta, k + 1, ncv, ncv, step, tpb,
+        d_beta, k + 1, ncv, ncv, ncv, step, tpb,
     )
     # The projected matrix from the device words, and alpha / beta on their
     # way to the host; the Ritz solve's own wait covers both.
@@ -1860,20 +2367,35 @@ def lanczos_restart_pooled(
     for j in range(k, ncv):  # small-loop(ncv: Lanczos alpha/beta words, ncv <= max of 2k+1 and 20): the Krylov basis dimension, independent of the sample count
         alpha[j] = hp.unsafe_load(j)
         beta[j] = hp.unsafe_load(ncv + j)
-    trace.record_scalar_f32(_step_tag(step0, "alpha"), alpha[k])
-    trace.record_scalar_f32(_step_tag(step0, "beta"), beta[k])
-    # The host path raises here, before the steps and the solve it would
-    # divide by zero in; they ran, the verdict is the same raise.
-    if beta[k] == Float32(0.0):
-        raise Error(
-            "lanczos: restart breakdown, beta[k] == 0 at restart "
-            + String(restarts) + " (DEVIATION 774: theirs divides by it)"
+    # BREAKDOWN: V[k]'s norm or beta[k] clamping to zero, or a zero beta in
+    # a step that writes a next vector. Nothing has been traced yet.
+    var broke = clamp_down(hp.unsafe_load(un_slot), LANCZOS_BETA_CLAMP) == Float32(0.0)
+    broke = broke or clamp_down(beta[k], LANCZOS_BETA_CLAMP) == Float32(0.0)
+    for j in range(k + 1, ncv - 1):  # small-loop(ncv: Lanczos beta words, ncv <= max of 2k+1 and 20): the Krylov basis dimension, independent of the sample count
+        broke = broke or beta[j] == Float32(0.0)
+    if broke:
+        ctx.enqueue_function[copy_kernel](
+            u.unsafe_ptr(), u_save.unsafe_ptr(), Int32(n),
+            grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
         )
-    if eig_failed:
-        raise Error(eig_msg)
-    for j in range(k + 1, ncv):
-        trace.record_scalar_f32(_step_tag(step0 + j - k, "alpha"), alpha[j])
-        trace.record_scalar_f32(_step_tag(step0 + j - k, "beta"), beta[j])
+        ctx.synchronize()
+        step = step0
+        lanczos_restart_careful(
+            ctx, A, V, u, alpha, beta, beta_k, k, ncv, v, aux_uu, vv, tmp,
+            trace, step, tpb,
+        )
+        sweeps = lanczos_solve_ritz(
+            ctx, alpha, beta, beta_k, True, k, which, ncv, eigenvalues_k,
+            eigenvectors_k,
+        )
+    else:
+        trace.record_scalar_f32(_step_tag(step0, "alpha"), alpha[k])
+        trace.record_scalar_f32(_step_tag(step0, "beta"), beta[k])
+        if eig_failed:
+            raise Error(eig_msg)
+        for j in range(k + 1, ncv):
+            trace.record_scalar_f32(_step_tag(step0 + j - k, "alpha"), alpha[j])
+            trace.record_scalar_f32(_step_tag(step0 + j - k, "beta"), beta[j])
     # `_residual`: beta_k = fma(beta[ncv - 1], s, 0) per selected vector,
     # res = ||beta_k|| through the pinned GEMM at 1 x 1 x k.
     beta_k.clear()
@@ -1919,7 +2441,9 @@ def lanczos_restart_pooled(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-13-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_SPECTRAL_VECS_DEVICE_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at f32202b277.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SPECTRAL_VECS_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_SPECTRAL_VECS_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and has_accelerator()
+# lane fast-2-classical (2026-12-02): `or CF_IDN_SPECTRAL_VECS_DEVICE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_SPECTRAL_VECS_DEVICE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and has_accelerator()) or CF_IDN_SPECTRAL_VECS_DEVICE
 
 
 def lanczos_v0_kernel(
@@ -1977,9 +2501,10 @@ def lanczos_smallest(
     """`lanczos_smallest_dev` with the start vector uploaded and the Ritz
     vectors downloaded into `eigVecs_out`."""
     var no_dev = ctx.enqueue_create_buffer[DType.float32](1)
+    var status = LanczosStatus.empty()
     var restarts = lanczos_smallest_dev(
         ctx, A, nEigVecs, maxIter, restartIter, tol, which, eigVals_out,
-        eigVecs_out, v0, UInt64(0), False, no_dev, False, trace, tpb,
+        eigVecs_out, v0, UInt64(0), False, no_dev, False, trace, status, tpb,
         scratch_pad, scratch_poison,
     )
     _ = no_dev^
@@ -2002,11 +2527,20 @@ def lanczos_smallest_dev(
     mut vecs_dev: DeviceBuffer[DType.float32],
     keep_dev: Bool,
     mut trace: IdentityTrace,
+    mut status: LanczosStatus,
     tpb: Int = LANCZOS_TPB,
     scratch_pad: Int = 0,
     scratch_poison: Float32 = 0.0,
+    lock_mode: Int = 0,
+    lock_diag: Int = 0,
 ) raises -> Int:
-    """`lanczos_smallest`, the restart loop. With `v0_on_device` the start
+    """`lanczos_smallest`, the restart loop. `lock_mode` (LANCZOS_LOCK_*)
+    and `lock_diag` (the address of the normalized Laplacian's `diag`, n
+    floats): THE COMPONENTS RULE above (`lanczos_null_lock`); off, or a
+    connected graph, runs the old statements exactly. `status` receives how the
+    solve ended (restarts, iterations, `res <= tol`, the final `res`), so a
+    caller can act on a solve stopped by `maxIter` (lane
+    sc-ann-1-spectral, 2026-11-27: it was visible only in the trace). With `v0_on_device` the start
     vector is `lanczos_v0_kernel(v0_seed)` and `v0` is not read; with
     `keep_dev` the Ritz vectors are copied into `vecs_dev` (`nEigVecs x n`
     floats) and `eigVecs_out` comes back empty. `scratch_pad` extra floats
@@ -2046,12 +2580,38 @@ def lanczos_smallest_dev(
     # V: ncv x n, ZERO-FILLED (DEVIATION 773)
     var V = ctx.enqueue_create_buffer[DType.float32](ncv * n)
     ctx.enqueue_memset(V, Float32(0.0))
+    # THE COMPONENTS RULE: V[0..locked) = the locked null vectors (0 rows for a connected graph)
+    var locked = lanczos_null_lock(ctx, A, V, k, lock_mode, lock_diag, tpb)
+    if locked >= k:
+        # every wanted pair is an exact null vector (eigenvalue 0): no step runs (`host_lanczos_smallest`)
+        eigVals_out.clear()
+        for _ in range(k):
+            eigVals_out.append(Float32(0.0))
+        if keep_dev:
+            ctx.enqueue_function[copy_kernel](
+                vecs_dev.unsafe_ptr(), V.unsafe_ptr(), Int32(k * n),
+                grid_dim=(_grid(k * n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+            )
+            ctx.synchronize()
+            eigVecs_out.clear()
+        else:
+            eigVecs_out = download_f32(ctx, V, k * n)
+        status = LanczosStatus(restarts=0, iterations=0, converged=True, residual=Float32(0.0))
+        _ = V^
+        return 0
     # u = v0  (:434-436)
     var u = _lanczos_start_vector(ctx, v0, v0_seed, v0_on_device, n, tpb)
-    # v0nrm = ||v0||; V[0] = v0 / v0nrm  (:439-448)
+    if locked > 0:
+        # the start vector orthogonalized twice against the locked rows (the host's `_host_reorth_twice`)
+        var lock_uu = ctx.enqueue_create_buffer[DType.float32](locked)
+        var lock_tmp = ctx.enqueue_create_buffer[DType.float32](n)
+        _reorth_twice(ctx, V, u, lock_uu, lock_tmp, locked, n, tpb)
+        _ = lock_uu^
+        _ = lock_tmp^
+    # v0nrm = ||v0||; V[locked] = v0 / v0nrm  (:439-448; V[0] without locked rows)
     var v0nrm = _norm2(ctx, u, n)
     ctx.enqueue_function[scale_vector_kernel](
-        V.unsafe_ptr(), u.unsafe_ptr(), v0nrm, Int32(n),
+        V.unsafe_ptr().unsafe_offset(locked * n), u.unsafe_ptr(), v0nrm, Int32(n),
         grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
     )
     ctx.synchronize()
@@ -2070,7 +2630,7 @@ def lanczos_smallest_dev(
     ctx.enqueue_memset(aux_uu, scratch_poison)
     ctx.synchronize()
     var step = 0
-    lanczos_aux(ctx, A, V, u, alpha, beta, 0, ncv, ncv, v, aux_uu, vv, tmp, trace, step, tpb)
+    lanczos_aux(ctx, A, V, u, alpha, beta, locked, ncv, ncv, v, aux_uu, vv, tmp, trace, step, tpb)
 
     var eigenvalues_k = List[Float32]()
     var eigenvectors_k = List[Float32]()
@@ -2123,6 +2683,12 @@ def lanczos_smallest_dev(
     var pool_t = ctx.enqueue_create_buffer[DType.float32](pool_t_n)
     var pool_scal = ctx.enqueue_create_buffer[DType.float32](4)
     var pool_h = ctx.enqueue_create_host_buffer[DType.float32](pool_h_n)
+    # BREAKDOWN: the pooled and FAST restarts keep the incoming residual
+    # here, so a restart that meets a breakdown can re-run host-sequenced.
+    var u_save_n = 1
+    comptime if IDN_LANCZOS_POOL or LANCZOS_RESTART_FAST:
+        u_save_n = n
+    var u_save = ctx.enqueue_create_buffer[DType.float32](u_save_n)
     ctx.synchronize()
     while res > tol and iter < maxIter:
         restarts += 1
@@ -2133,8 +2699,8 @@ def lanczos_smallest_dev(
         comptime if LANCZOS_RESTART_FAST:
             if not trace.enabled:
                 lanczos_restart_fast(
-                    ctx, A, V, u, ritz, alpha, beta, beta_k, k, ncv, v, step,
-                    tpb, restarts,
+                    ctx, A, V, u, ritz, alpha, beta, beta_k, k, ncv, v, aux_uu,
+                    vv, tmp, u_save, trace, step, tpb, restarts,
                 )
                 iter += ncv - k
                 sweeps = lanczos_solve_ritz(
@@ -2149,7 +2715,7 @@ def lanczos_smallest_dev(
         comptime if IDN_LANCZOS_POOL:
             res = lanczos_restart_pooled(
                 ctx, A, V, u, ritz, eigenvalues_k, eigenvectors_k, alpha, beta,
-                beta_k, k, ncv, which, v, aux_uu, vv, tmp, pool_ws, pool_alpha,
+                beta_k, k, ncv, which, v, aux_uu, vv, tmp, u_save, pool_ws, pool_alpha,
                 pool_beta, pool_e, pool_bk, pool_t, pool_scal, pool_h, trace,
                 step, tpb, restarts, sweeps,
             )
@@ -2165,66 +2731,11 @@ def lanczos_smallest_dev(
             grid_dim=(_grid(k * n, tpb), 1, 1), block_dim=(tpb, 1, 1),
         )
         ctx.synchronize()
-        # uu = V[0..k) u; u = u - V^T uu  (:552-578)
-        var uu = ctx.enqueue_create_buffer[DType.float32](k)
-        ctx.synchronize()
-        identical_gemm(ctx, uu, V, u, k, 1, n, OP_NT)
-        identical_gemm(ctx, tmp, V, uu, n, 1, k, OP_TN)
-        ctx.enqueue_function[sub_kernel](
-            u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
-            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        # V[k], alpha[k], beta[k], V[k + 1], then lanczos_aux from k + 1
+        lanczos_restart_careful(
+            ctx, A, V, u, alpha, beta, beta_k, k, ncv, v, aux_uu, vv, tmp,
+            trace, step, tpb,
         )
-        ctx.synchronize()
-        # unrm = ||u||; V[k] = u / unrm  (:580-592)
-        var unrm = _norm2(ctx, u, n)
-        ctx.enqueue_function[scale_vector_kernel](
-            V.unsafe_ptr().unsafe_offset(k * n), u.unsafe_ptr(), unrm, Int32(n),
-            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
-        )
-        ctx.synchronize()
-        # u = A V[k]  (:594-624)
-        comptime if SPMV_WARP:
-            _spmv_fast(ctx, A, u, V, k * n, n, tpb)
-        else:
-            spmv_enqueue(ctx, A, u, V, k * n, n, tpb)
-        ctx.synchronize()
-        # alpha[k] = dot(V[k], u)  (:626-629)
-        var vk = V.create_sub_buffer[DType.float32](k * n, n)
-        var alpha_k = _dot(ctx, vk, u, n)
-        alpha[k] = alpha_k
-        # u = u - alpha_k * V[k]  (:631-638)
-        ctx.enqueue_function[axpy_kernel](
-            u.unsafe_ptr(), V.unsafe_ptr().unsafe_offset(k * n), -alpha_k, Int32(n),
-            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
-        )
-        ctx.synchronize()
-        # temp = V[0..k)^T beta_k; u = u - 1 * temp  (:640-671)
-        var d_beta_k = upload_f32(ctx, beta_k)
-        identical_gemm(ctx, tmp, V, d_beta_k, n, 1, k, OP_TN)
-        ctx.enqueue_function[sub_kernel](
-            u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
-            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
-        )
-        ctx.synchronize()
-        # beta[k] = ||u||  (:673-676)
-        var beta_kk = _norm2(ctx, u, n)
-        beta[k] = beta_kk
-        trace.record_scalar_f32(_step_tag(step, "alpha"), alpha_k)
-        trace.record_scalar_f32(_step_tag(step, "beta"), beta_kk)
-        step += 1
-        # V[k + 1] = u / beta[k]  (:678-687): NO zero guard in theirs
-        if beta_kk == Float32(0.0):
-            raise Error(
-                "lanczos: restart breakdown, beta[k] == 0 at restart "
-                + String(restarts) + " (DEVIATION 774: theirs divides by it)"
-            )
-        ctx.enqueue_function[scale_vector_kernel](
-            V.unsafe_ptr().unsafe_offset((k + 1) * n), u.unsafe_ptr(), beta_kk, Int32(n),
-            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
-        )
-        ctx.synchronize()
-        # lanczos_aux from k + 1  (:689-701)
-        lanczos_aux(ctx, A, V, u, alpha, beta, k + 1, ncv, ncv, v, aux_uu, vv, tmp, trace, step, tpb)
         iter += ncv - k
         # solve_ritz with beta_k  (:703-716)
         sweeps = lanczos_solve_ritz(
@@ -2236,9 +2747,6 @@ def lanczos_smallest_dev(
         trace.record_list_f32(_restart_tag(restarts, "ritz"), eigenvalues_k)
         trace.record_scalar_f32(_restart_tag(restarts, "res"), res)
         trace.record_list_i32(_restart_tag(restarts, "sweeps"), _one_i32(sweeps))
-        _ = uu^
-        _ = vk^
-        _ = d_beta_k^
         _ = E2^
 
     if ritz_stale:
@@ -2262,6 +2770,7 @@ def lanczos_smallest_dev(
     conv.append(Int32(restarts))
     conv.append(Int32(iter))
     trace.record_list_i32("spectral.lanczos.converged_restarts_iter", conv)
+    status = LanczosStatus(restarts=restarts, iterations=iter, converged=res <= tol, residual=res)
     _ = V^
     _ = u^
     _ = v^
@@ -2278,6 +2787,7 @@ def lanczos_smallest_dev(
     _ = pool_t^
     _ = pool_scal^
     _ = pool_h^
+    _ = u_save^
     return restarts
 
 
@@ -2327,6 +2837,24 @@ def _residual(
 # keeps its own spelling in spectral/host/spectral_oracle.mojo.
 
 
+def _lanczos_seed_or_entropy(config: LanczosSolverConfig) raises -> UInt64:
+    """The start vector's seed: the caller's, else (seed=None, the reference's std::random_device) a refusal under
+    IDENTICAL (DEVIATION 772: not reproducible) and, fast-refusals 2026-12-07, core/seed_none.mojo
+    `seed_of_none(SEED_NONE_SOLVER)` under FAST: the solver group's fixed seed 0 (Andrew, 2026-12-08; lane seeds:
+    was the clock). Once per solve, before the device loop."""
+    if config.has_seed:
+        return config.seed
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        raise Error(
+            "lanczos: seed=None selects std::random_device, which is not"
+            " reproducible; pass a seed (DEVIATION 772)"
+        )
+    else:
+        # lane seeds: the one meaning of a None seed (core/seed_none.mojo), not the clock (two solves in one clock
+        # tick drew the same start; the clock is no seed source)
+        return seed_of_none(SEED_NONE_SOLVER, String("lanczos"))
+
+
 def lanczos_compute_eigenpairs(
     ctx: DeviceContext,
     config: LanczosSolverConfig,
@@ -2336,42 +2864,34 @@ def lanczos_compute_eigenpairs(
     mut eigenvalues: List[Float32],
     mut eigenvectors: List[Float32],
     mut trace: IdentityTrace,
+    mut status: LanczosStatus,
     tpb: Int = LANCZOS_TPB,
     scratch_pad: Int = 0,
     scratch_poison: Float32 = 0.0,
+    lock_mode: Int = 0,
+    lock_diag: Int = 0,
 ) raises -> Int:
     """`lanczos_compute_eigenpairs` (`:756-796`): the optional `v0`, else
-    the seeded start vector (DEVIATION 772), then `lanczos_smallest`."""
+    the seeded start vector (DEVIATION 772), then `lanczos_smallest`.
+    `status` receives how the solve ended (`lanczos_smallest_dev`)."""
     if has_v0:
         trace.record_list_f32("spectral.lanczos.v0", v0)
-        return lanczos_smallest(
-            ctx,
-            A,
-            config.n_components,
-            config.max_iterations,
-            config.ncv,
-            config.tolerance,
-            config.which,
-            eigenvalues,
-            eigenvectors,
-            v0,
-            trace,
-            tpb,
-            scratch_pad,
-            scratch_poison,
+        var no_dev_v0 = ctx.enqueue_create_buffer[DType.float32](1)
+        var restarts_v0 = lanczos_smallest_dev(
+            ctx, A, config.n_components, config.max_iterations, config.ncv,
+            config.tolerance, config.which, eigenvalues, eigenvectors, v0,
+            UInt64(0), False, no_dev_v0, False, trace, status, tpb,
+            scratch_pad, scratch_poison, lock_mode, lock_diag,
         )
-    else:
-        if not config.has_seed:
-            raise Error(
-                "lanczos: seed=None selects std::random_device, which is not"
-                " reproducible; pass a seed (DEVIATION 772)"
-            )
+        _ = no_dev_v0^
+        return restarts_v0
+    var seed = _lanczos_seed_or_entropy(config)
     # the seeded start vector drawn on the device (`lanczos_v0_kernel`, the
     # same hash as the host column's `lanczos_v0`: exact), recorded from
     # there; the solver draws its own copy in place (no host loop over n)
     if trace.enabled:
         var no_start = List[Float32]()
-        var d_v0 = _lanczos_start_vector(ctx, no_start, config.seed, True, A.n, tpb)
+        var d_v0 = _lanczos_start_vector(ctx, no_start, seed, True, A.n, tpb)
         trace.record_device(ctx, "spectral.lanczos.v0", d_v0, A.n)
         _ = d_v0^
     var no_v0 = List[Float32]()
@@ -2387,14 +2907,17 @@ def lanczos_compute_eigenpairs(
         eigenvalues,
         eigenvectors,
         no_v0,
-        config.seed,
+        seed,
         True,
         no_dev,
         False,
         trace,
+        status,
         tpb,
         scratch_pad,
         scratch_poison,
+        lock_mode,
+        lock_diag,
     )
     _ = no_dev^
     return restarts
@@ -2407,19 +2930,18 @@ def lanczos_compute_eigenpairs_dev(
     mut eigenvalues: List[Float32],
     mut vecs_dev: DeviceBuffer[DType.float32],
     mut trace: IdentityTrace,
+    mut status: LanczosStatus,
     tpb: Int = LANCZOS_TPB,
     scratch_pad: Int = 0,
     scratch_poison: Float32 = 0.0,
+    lock_mode: Int = 0,
+    lock_diag: Int = 0,
 ) raises -> Int:
     """`lanczos_compute_eigenpairs` with the seeded start vector drawn on
     the device and the Ritz vectors left there (`IDN_SPECTRAL_VECS_DEVICE`):
     `vecs_dev` receives `n_components x n` floats, row-major. For untraced
     runs (the card records the host lists)."""
-    if not config.has_seed:
-        raise Error(
-            "lanczos: seed=None selects std::random_device, which is not"
-            " reproducible; pass a seed (DEVIATION 772)"
-        )
+    var seed = _lanczos_seed_or_entropy(config)
     var no_v0 = List[Float32]()
     var no_vecs = List[Float32]()
     return lanczos_smallest_dev(
@@ -2433,12 +2955,15 @@ def lanczos_compute_eigenpairs_dev(
         eigenvalues,
         no_vecs,
         no_v0,
-        config.seed,
+        seed,
         True,
         vecs_dev,
         True,
         trace,
+        status,
         tpb,
         scratch_pad,
         scratch_poison,
+        lock_mode,
+        lock_diag,
     )

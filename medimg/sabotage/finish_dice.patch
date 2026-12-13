@@ -1,0 +1,12 @@
+diff --git a/medimg/finish.mojo b/medimg/finish.mojo
+--- a/medimg/finish.mojo
++++ b/medimg/finish.mojo
+@@ -57,7 +57,7 @@
+     var y_o = tp + fneg
+     var p_o = tp + fp
+     if y_o > 0:
+-        return img_div(Float32(2 * tp), Float32(y_o + p_o))
++        return img_div(Float32(2 * tp + 1), Float32(y_o + p_o))  # SABOTAGE medimg-finish-dice (lane cov-nf-d): Dice counts one more overlap
+     if ignore_empty:
+         return mi_nan()
+     if y_o + p_o <= 0:

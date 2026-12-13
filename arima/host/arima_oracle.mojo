@@ -90,11 +90,23 @@ public door. They are not restated; `_kalman` raises by name if a caller
 ever hands it `n_diff != 0`.
 
 WHAT IS REFUSED BY NAME (`arima_host_refuse_unrestated`, the binding calls it
-after the GPU binding's own validation): `p`, `q`, `P` or `Q` above 1 (the
-Jones recursion and `test_invparams` past one coefficient), `d + D == 2` (the second difference and `_undiff_kernel[True]`),
+after the GPU binding's own validation): `d + D == 2` (the second difference and `_undiff_kernel[True]`),
 `p + q + k == 0` (the seasonal-only arm of `start_params`). Every refused
 arm is spelled on the device and none is reached by the three lanes, so the
 CPU identity gate could not hold a restatement of it to anything.
+
+`p`, `q`, `P` AND `Q` ABOVE 1 ARE SERVED (lane sfix-ts, 2026-12-06), up to
+the device's own bounds (`validate_order`: each at most 8, r at most 5, rd at
+most 8, inside AH_JONES_MAX and AH_RD_MAX). Their arms were restated here
+from the start (422a1b9e5b) as general loops: the Jones recursion of
+`_jones_transform` (`while j > 0` over every coefficient, both directions),
+`_test_invparams` over `pq` values, the AR(p_ar) pre-fit and the p + q + k
+column least squares of `_arma_least_squares`, the matrices and initial
+state through the device's own one-body helpers and the loop kernel over
+`rd`; only the refusal held them off the host column. AutoARIMA's default
+search (p and q in 1 .. 3, tsa/auto_arima_search.mojo) fits those orders, so
+the refusal refused every default AutoARIMA search on the CPU column. The
+four-column diff of the release verify holds them to the GPU columns.
 
 `Q == 1` IS SERVED (lane cpu-surface-defects, 2026-11-16). Its arms were
 already restated here: the seasonal MA column of the matrices kernel
@@ -116,17 +128,20 @@ regressors moves through the exog arithmetic itself, in the fit and in the
 forecast, and a model without them does not see it.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the three ARIMA lanes is the measurement.
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lanes are at 838ad63a2e) on the three ARIMA lanes is the measurement.
 """
 from std.math import inf, isfinite, isinf, isnan
 from std.memory import bitcast
 from std.sys.compile import is_defined
 
-from core.host_parallel import host_parallelize
+from core.host_parallel import host_parallelize, host_in_region
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count
+from arima.impl.kalman_init_body import init_kalman_matrices_body, kalman_init_state_body
+from arima.impl.linalg.batched.matrix import LYAP_R2_MAX
+from arima.impl.timeSeries.jones_body import jones_transform_body, test_invparams
 from checks.numerics import (
     ftz,
-    identical_exp,
     identical_log,
     identical_mul_add,
     identical_sqrt,
@@ -156,10 +171,6 @@ comptime ARIMA_ORACLE_EXOG_SABOTAGE = (
 comptime AH_FIT_H = Float32(0.0009765625)
 comptime AH_FIT_H_SABOTAGE = Float32(0.001953125)
 
-#: `jones_transform.mojo:91-93`.
-comptime AH_JONES_MAX = 8
-comptime AH_JONES_CLAMP = Float32(0.9999)
-
 #: `MIN_SIGMA2` (`arima_helpers.mojo:45`).
 comptime AH_MIN_SIGMA2 = Float32(1e-6)
 
@@ -168,10 +179,6 @@ comptime AH_RD_MAX = 8
 comptime AH_RD2_MAX = 64
 comptime AH_LOG_2PI = Float32(1.8378770664093453)
 
-#: `LYAP_R_MAX`, `LYAP_R2_MAX` (`linalg/batched/matrix.mojo:74-75`) and the
-#: Kronecker system's largest size.
-comptime AH_LYAP_R2_MAX = 25
-comptime AH_KRON_MAX = 625
 
 #: `LS_MAX_COLS`, `LS_RANK_TOL` (`least_squares.mojo:104-107`).
 comptime AH_LS_MAX_COLS = 17
@@ -264,34 +271,14 @@ def arima_host_refuse_unrestated(order: ArimaHostOrder, who: String) raises:
     """The parameter values whose arms this file does not restate, refused by
     name (see WHAT IS REFUSED BY NAME above). Called after the device's own
     `validate_order`, so every value that reaches here is one the GPU accepts."""
+    # lane sfix-ts (2026-12-06): p, q, P and Q above 1 are served (module
+    # note); their refusals are gone, the device's validate_order bounds them
     var tail = String(
-        "; the host restatement (arima/host/arima_oracle.mojo) covers p, q and"
-        " P and Q of at most 1, d + D of at most 1 and p + q + k of at least"
-        " 1, the arms the arima, arima-011 and arima-seasonal-c lanes reach"
-        " and the CPU identity gate holds to the GPU columns"
+        "; the host restatement (arima/host/arima_oracle.mojo) covers d + D of"
+        " at most 1 and p + q + k of at least 1, the arms the arima, arima-011"
+        " and arima-seasonal-c lanes reach and the CPU identity gate holds to"
+        " the GPU columns"
     )
-    if order.p > 1:
-        raise Error(
-            who + ": no CPU implementation of ARIMA with p=" + String(order.p)
-            + " (the Jones recursion and test_invparams past one AR coefficient)"
-            + tail
-        )
-    if order.q > 1:
-        raise Error(
-            who + ": no CPU implementation of ARIMA with q=" + String(order.q)
-            + " (the Jones recursion and test_invparams past one MA coefficient)"
-            + tail
-        )
-    if order.P > 1:
-        raise Error(
-            who + ": no CPU implementation of ARIMA with P=" + String(order.P)
-            + " (the Jones recursion past one seasonal AR coefficient)" + tail
-        )
-    if order.Q > 1:
-        raise Error(
-            who + ": no CPU implementation of ARIMA with Q=" + String(order.Q)
-            + " (the Jones recursion past one seasonal MA coefficient)" + tail
-        )
     if order.d + order.D > 1:
         raise Error(
             who + ": no CPU implementation of ARIMA with d + D = "
@@ -554,75 +541,23 @@ def _refuse_non_finite(y: List[Float32], n: Int, name: String) raises:
 # ===========================================================================
 
 
-@always_inline
-def _tanh_half(x: Float32) -> Float32:
-    """`tanh_half`'s IDENTICAL arm (`jones_transform.mojo:97-109`,
-    DEVIATION 675). The host binding builds IDENTICAL only."""
-    if x > Float32(80.0):
-        return Float32(1.0)
-    if x < Float32(-80.0):
-        return Float32(-1.0)
-    var e = ftz(identical_exp(x))
-    var num = ftz(e - Float32(1.0))
-    var den = ftz(e + Float32(1.0))
-    return ftz(num / den)
-
-
-@always_inline
-def _two_atanh(v: Float32) -> Float32:
-    """`two_atanh`'s IDENTICAL arm (`jones_transform.mojo:113-120`)."""
-    var num = ftz(Float32(1.0) + v)
-    var den = ftz(Float32(1.0) - v)
-    return ftz(identical_log(ftz(num / den)))
+# `_tanh_half` and `_two_atanh` (this file's restatements of the device helpers' IDENTICAL arms) are removed (lane
+# design-choices, decision 4): `_jones_transform` runs the device body of arima/impl/timeSeries/jones_body.mojo.
 
 
 def _jones_transform(
     params: List[Float32], batch_size: Int, parameter: Int, is_ar: Bool, is_inv: Bool
 ) -> List[Float32]:
-    """`jones_transform_kernel` (`jones_transform.mojo:129-183`) with `clamp`
-    on, per series. The recursion's inner line is `sign * (a * x)`: `a * x`
-    rounds on its own and only the outer product fuses into the add (TWO
-    roundings, the 2026-08-23 correction)."""
+    """`jones_transform_kernel` (`jones_transform.mojo`) with `clamp` on, per
+    series: the kernel's own body (arima/impl/timeSeries/jones_body.mojo
+    `jones_transform_body`; lane design-choices, decision 4: this file
+    restated it line by line until then)."""
     var out = _zeros(max(1, parameter * batch_size))
-    for model in range(batch_size):
-        var tmp = Array[Float32, AH_JONES_MAX](fill=Float32(0.0))
-        var mine = Array[Float32, AH_JONES_MAX](fill=Float32(0.0))
-        for i in range(parameter):
-            var v = ftz(params[model * parameter + i])
-            tmp[i] = v
-            mine[i] = v
-        if is_inv:
-            var sign = Float32(1.0) if is_ar else Float32(-1.0)
-            var j = parameter - 1
-            while j > 0:
-                var a = mine[j]
-                var den = ftz(identical_mul_add(-a, a, Float32(1.0)))
-                for k in range(j):
-                    var prod = ftz(a * mine[j - k - 1])
-                    var num = ftz(identical_mul_add(sign, prod, mine[k]))
-                    tmp[k] = ftz(num / den)
-                for it in range(j):
-                    mine[it] = tmp[it]
-                j -= 1
-            for i in range(parameter):
-                mine[i] = _two_atanh(mine[i])
-        else:
-            for i in range(parameter):
-                tmp[i] = _tanh_half(tmp[i])
-                mine[i] = tmp[i]
-            var sign = Float32(-1.0) if is_ar else Float32(1.0)
-            for j in range(1, parameter):
-                var a = mine[j]
-                for k in range(j):
-                    var prod = ftz(a * mine[j - k - 1])
-                    tmp[k] = ftz(identical_mul_add(sign, prod, tmp[k]))
-                for it in range(j):
-                    mine[it] = tmp[it]
-            for i in range(parameter):
-                # `jones_clamp` (`:124-126`), value-first.
-                mine[i] = max(min(mine[i], AH_JONES_CLAMP), -AH_JONES_CLAMP)
-        for i in range(parameter):
-            out[model * parameter + i] = mine[i]
+    var src = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(params.unsafe_ptr()))
+    var dst = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(out.unsafe_ptr()))
+    for model in range(batch_size):  # driver-loop: over the series (the host column's one-thread-per-series walk)
+        jones_transform_body(model, dst, src, parameter, is_ar, is_inv, True)
+    _ = len(params)
     return out^
 
 
@@ -657,85 +592,14 @@ def _batched_jones(
 
 
 @always_inline
-def _param_to_poly(is_ar: Bool, param0: Float32, idx: Int, lags: Int) -> Float32:
-    """`param_to_poly` (`arima_helpers.mojo:49-57`)."""
-    if idx > lags:
-        return Float32(0.0)
-    elif idx != 0:
-        return -param0 if is_ar else param0
-    return Float32(1.0)
-
-
 @always_inline
-def _reduced_polynomial(is_ar: Bool, coef0: Float32, coef1: Float32) -> Float32:
-    """`reduced_polynomial` (`arima_helpers.mojo:61-65`): one rounding, the
-    sign after (so an AR zero product is -0.0)."""
-    var prod = ftz(coef0 * coef1)
-    return -prod if is_ar else prod
+def _af(p: MutPointer[Float32, MutUntrackedOrigin]) -> MutPointer[Float32, MutAnyOrigin]:
+    """A host list pointer as the device bodies' pointer type (the same address)."""
+    return MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(p))
 
 
-def _lu_inverse(
-    mut a: Array[Float32, AH_KRON_MAX],
-    mut inv: Array[Float32, AH_KRON_MAX],
-    n: Int,
-) -> Int32:
-    """`lu_inverse` (`linalg/batched/matrix.mojo:79-148`): getrf with the
-    first-largest pivot over flushed magnitudes, the raw row swap, `l =
-    ftz(ftz(a) / pivot)`, the fused trailing update; then getri column by
-    column through the swaps, unit-L forward and U backward substitution,
-    ascending folds. 0, or `j + 1` at the first zero pivot."""
-    var piv = Array[Int, 25](fill=0)
-    for j in range(n):
-        var best = j
-        var best_mag = abs(ftz(a[j + j * n]))
-        for i in range(j + 1, n):
-            var m = abs(ftz(a[i + j * n]))
-            if m > best_mag:
-                best_mag = m
-                best = i
-        piv[j] = best
-        if best != j:
-            for c in range(n):
-                var t0 = a[j + c * n]
-                a[j + c * n] = a[best + c * n]
-                a[best + c * n] = t0
-        var pivot = ftz(a[j + j * n])
-        if pivot == Float32(0.0):
-            return Int32(j + 1)
-        for i in range(j + 1, n):
-            var l = ftz(ftz(a[i + j * n]) / pivot)
-            a[i + j * n] = l
-            for c in range(j + 1, n):
-                var u = ftz(a[j + c * n])
-                var cur = ftz(a[i + c * n])
-                a[i + c * n] = ftz(identical_mul_add(-l, u, cur))
-    for col in range(n):
-        for i in range(n):
-            inv[i + col * n] = Float32(1.0) if i == col else Float32(0.0)
-        for j in range(n):
-            var pj = piv[j]
-            if pj != j:
-                var t0 = inv[j + col * n]
-                inv[j + col * n] = inv[pj + col * n]
-                inv[pj + col * n] = t0
-        for i in range(n):
-            var acc = ftz(inv[i + col * n])
-            for k in range(i):
-                var l = ftz(a[i + k * n])
-                var yk = ftz(inv[k + col * n])
-                acc = ftz(identical_mul_add(-l, yk, acc))
-            inv[i + col * n] = acc
-        var i = n - 1
-        while i >= 0:
-            var acc = ftz(inv[i + col * n])
-            for k in range(i + 1, n):
-                var u = ftz(a[i + k * n])
-                var xk = ftz(inv[k + col * n])
-                acc = ftz(identical_mul_add(-u, xk, acc))
-            var d = ftz(a[i + i * n])
-            inv[i + col * n] = ftz(acc / d)
-            i -= 1
-    return Int32(0)
+# `_param_to_poly`, `_reduced_polynomial` and `_lu_inverse`, this file's restatements of the device helpers, are
+# removed (lane one-body, 2026-12-02): the init runs the device bodies of arima/impl/kalman_init_body.mojo.
 
 
 @always_inline
@@ -788,6 +652,96 @@ struct KalmanHostOut(Movable):
     var pred: List[Float32]
 
 
+@always_inline
+def _refill_f32(mut v: List[Float32], n: Int):
+    """`v` as n zeros: emptied and refilled within its capacity (an allocation only when it grows)."""
+    v.clear()
+    v.resize(n, Float32(0.0))
+
+
+@always_inline
+def _refill_i32(mut v: List[Int32], n: Int):
+    v.clear()
+    v.resize(n, Int32(0))
+
+
+@always_inline
+def _refill_u8(mut v: List[UInt8], n: Int):
+    v.clear()
+    v.resize(n, UInt8(0))
+
+
+struct KalmanHostWork(Copyable, Movable):
+    """Lane design-choices (decision 3; care-series design choice 3): the Kalman filter's workspaces, kept by the fit
+    (`_batched_min_lbfgs`: one per concurrent pass) and REUSED by every pass, each pass zero-filling them within their
+    capacity. Was about twenty lists allocated by every `_kalman` call: (N + 1) passes per objective evaluation, many
+    evaluations per fit. The time steps themselves never allocated (fixed stack arrays per series)."""
+    var T_all: List[Float32]
+    var RQR_all: List[Float32]
+    var P_all: List[Float32]
+    var alpha_all: List[Float32]
+    var info0: List[Int32]
+    var z_all: List[Float32]
+    var r_all: List[Float32]
+    var rq_all: List[Float32]
+    var imaa_all: List[Float32]
+    var imaa_inv_all: List[Float32]
+    var vecq_all: List[Float32]
+    var imt_all: List[Float32]
+    var imt_inv_all: List[Float32]
+    var piv_all: List[Int32]
+    var guards: List[UInt8]
+    var loglike: List[Float32]
+    var fc: List[Float32]
+    var pred_all: List[Float32]
+    var info1: List[Int32]
+
+    def __init__(out self):
+        self.T_all = List[Float32]()
+        self.RQR_all = List[Float32]()
+        self.P_all = List[Float32]()
+        self.alpha_all = List[Float32]()
+        self.info0 = List[Int32]()
+        self.z_all = List[Float32]()
+        self.r_all = List[Float32]()
+        self.rq_all = List[Float32]()
+        self.imaa_all = List[Float32]()
+        self.imaa_inv_all = List[Float32]()
+        self.vecq_all = List[Float32]()
+        self.imt_all = List[Float32]()
+        self.imt_inv_all = List[Float32]()
+        self.piv_all = List[Int32]()
+        self.guards = List[UInt8]()
+        self.loglike = List[Float32]()
+        self.fc = List[Float32]()
+        self.pred_all = List[Float32]()
+        self.info1 = List[Int32]()
+
+    def size(mut self, rd: Int, r: Int, batch_size: Int, nobs: Int, fc_steps: Int):
+        """Every workspace as zeros of the pass's size (the old `_zeros` / fill values), once per pass."""
+        var rd2 = rd * rd
+        var r2 = r * r
+        _refill_f32(self.T_all, rd2 * batch_size)
+        _refill_f32(self.RQR_all, rd2 * batch_size)
+        _refill_f32(self.P_all, rd2 * batch_size)
+        _refill_f32(self.alpha_all, rd * batch_size)
+        _refill_i32(self.info0, batch_size)
+        _refill_f32(self.z_all, rd * batch_size)
+        _refill_f32(self.r_all, rd * batch_size)
+        _refill_f32(self.rq_all, rd * batch_size)
+        _refill_f32(self.imaa_all, r2 * r2 * batch_size)
+        _refill_f32(self.imaa_inv_all, r2 * r2 * batch_size)
+        _refill_f32(self.vecq_all, r2 * batch_size)
+        _refill_f32(self.imt_all, r2 * batch_size)
+        _refill_f32(self.imt_inv_all, r2 * batch_size)
+        _refill_i32(self.piv_all, LYAP_R2_MAX * batch_size)
+        _refill_u8(self.guards, batch_size)
+        _refill_f32(self.loglike, batch_size)
+        _refill_f32(self.fc, max(1, fc_steps * batch_size))
+        _refill_f32(self.pred_all, max(1, nobs * batch_size))
+        _refill_i32(self.info1, batch_size)
+
+
 def _kalman(
     ys: List[Float32],
     exog: List[Float32],
@@ -799,13 +753,40 @@ def _kalman(
     fc_steps: Int,
     refuse: Bool = True,
 ) raises -> KalmanHostOut:
+    """One filter run with workspaces of its own (a forecast, a predict, the fit's final pass: once per call); the
+    optimizer's passes call `_kalman_into` with the fit's kept workspaces."""
+    var work = KalmanHostWork()
+    _kalman_into(ys, exog, exog_fut, nobs, t, order, batch_size, fc_steps, refuse, work)
+    var loglike = List[Float32]()
+    var fc = List[Float32]()
+    var pred = List[Float32]()
+    swap(loglike, work.loglike)
+    swap(fc, work.fc)
+    swap(pred, work.pred_all)
+    return KalmanHostOut(loglike=loglike^, fc=fc^, pred=pred^)
+
+
+def _kalman_into(
+    ys: List[Float32],
+    exog: List[Float32],
+    exog_fut: List[Float32],
+    nobs: Int,
+    t: ArimaHostParams,
+    order: ArimaHostOrder,
+    batch_size: Int,
+    fc_steps: Int,
+    refuse: Bool,
+    mut work: KalmanHostWork,
+) raises:
     """`refuse = False` is `batched_loglike_x`'s `infeasible_inf`: a series
     with either refusal code reads log-likelihood -inf instead of raising.
 
     `batched_kalman_filter` (`batched_kalman.mojo:722-789`) on TRANSFORMED
     parameters and a differenced order: every series' matrices and initial
     state, the initial-state refusal by name, every series' loop, the
-    innovation-variance refusal by name, in that order."""
+    innovation-variance refusal by name, in that order. The outputs land in
+    `work.loglike`, `work.fc` and `work.pred_all` (lane design-choices,
+    decision 3: the workspaces are the caller's, reused)."""
     var n_diff = order.n_diff()
     if n_diff != 0:
         raise Error(
@@ -823,15 +804,16 @@ def _kalman(
     var r = order.r()
     var rd = order.rd()
     var rd2 = rd * rd
-    var r2 = r * r
-    var T_all = _zeros(rd2 * batch_size)
-    var RQR_all = _zeros(rd2 * batch_size)
-    var P_all = _zeros(rd2 * batch_size)
-    var alpha_all = _zeros(rd * batch_size)
-    var info0 = List[Int32](length=batch_size, fill=Int32(0))
+    work.size(rd, r, batch_size, nobs, fc_steps)
+    ref T_all = work.T_all
+    ref RQR_all = work.RQR_all
+    ref P_all = work.P_all
+    ref alpha_all = work.alpha_all
+    ref info0 = work.info0
     var has_exog = order.n_exog != 0
-    var obs = _zeros(1)
-    var obs_fut = _zeros(1)
+    # read only when has_exog (and fc_steps > 0 for obs_fut): empty lists allocate nothing (lane design-choices)
+    var obs = List[Float32]()
+    var obs_fut = List[Float32]()
     if has_exog:
         obs = _obs_intercept(exog, t.beta, batch_size, nobs, order.n_exog)
         if fc_steps > 0:
@@ -864,114 +846,64 @@ def _kalman(
     var alpha_all_p = host_list_ptr(alpha_all)
     var info0_p = _i32_ptr(info0)
 
+    # The device's two init kernels' bodies per series (arima/impl/batched_kalman.mojo
+    # `init_kalman_matrices_body`, `kalman_init_state_body`; lane one-body, 2026-12-02):
+    # the same workspaces, one slot per series, so a series reads and writes its own.
+    ref z_all = work.z_all
+    ref r_all = work.r_all
+    ref rq_all = work.rq_all
+    ref imaa_all = work.imaa_all
+    ref imaa_inv_all = work.imaa_inv_all
+    ref vecq_all = work.vecq_all
+    ref imt_all = work.imt_all
+    ref imt_inv_all = work.imt_inv_all
+    ref piv_all = work.piv_all
+    ref guards = work.guards
+    var a_ar = _af(ar_p)
+    var a_ma = _af(ma_p)
+    var a_sar = _af(sar_p)
+    var a_sma = _af(sma_p)
+    var a_z = _af(host_list_ptr(z_all))
+    var a_r = _af(host_list_ptr(r_all))
+    var a_t = _af(T_all_p)
+    var a_g = MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=Int(guards.unsafe_ptr()))
+    var a_s2 = _af(sigma2_p)
+    var a_mu = _af(mu_p)
+    var a_rq = _af(host_list_ptr(rq_all))
+    var a_rqr = _af(RQR_all_p)
+    var a_p = _af(P_all_p)
+    var a_al = _af(alpha_all_p)
+    var a_imaa = _af(host_list_ptr(imaa_all))
+    var a_imaai = _af(host_list_ptr(imaa_inv_all))
+    var a_piv = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(piv_all.unsafe_ptr()))
+    var a_vq = _af(host_list_ptr(vecq_all))
+    var a_imt = _af(host_list_ptr(imt_all))
+    var a_imti = _af(host_list_ptr(imt_inv_all))
+    var a_info = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(info0_p))
+    var intercept = k_trend != 0
+
     def _init_series(c: Int) {imm}:
         for bid in range(c * chunk, min((c + 1) * chunk, batch_size)):
-            # -- init_batched_kalman_matrices_kernel (:149-235), n_diff = 0
-            var R = Array[Float32, AH_RD_MAX](fill=Float32(0.0))
-            var T = Array[Float32, AH_RD2_MAX](fill=Float32(0.0))
-            R[n_diff] = Float32(1.0)
-            for i in range(n_theta):
-                var idx = i + 1
-                var idx1 = idx // s if s != 0 else 0
-                var idx0 = idx - s * idx1
-                var c0 = _param_to_poly(False, ma_p[bid * q + idx0 - 1] if (idx0 != 0 and idx0 <= q) else Float32(0.0), idx0, q)
-                var c1 = _param_to_poly(False, sma_p[bid * Q + idx1 - 1] if (idx1 != 0 and idx1 <= Q) else Float32(0.0), idx1, Q)
-                R[n_diff + i + 1] = _reduced_polynomial(False, c0, c1)
-            for i in range(n_phi):
-                var idx = i + 1
-                var idx1 = idx // s if s != 0 else 0
-                var idx0 = idx - s * idx1
-                var c0 = _param_to_poly(True, ar_p[bid * p + idx0 - 1] if (idx0 != 0 and idx0 <= p) else Float32(0.0), idx0, p)
-                var c1 = _param_to_poly(True, sar_p[bid * P + idx1 - 1] if (idx1 != 0 and idx1 <= P) else Float32(0.0), idx1, P)
-                T[n_diff * (rd + 1) + i] = _reduced_polynomial(True, c0, c1)
-            for i in range(r - 1):
-                T[(n_diff + i + 1) * rd + n_diff + i] = Float32(1.0)
-            if rd == 2 and p == 2:
-                var t1 = ftz(T[1])
-                if abs(ftz(t1 + Float32(1.0))) < Float32(0.01):
-                    T[1] = Float32(-0.99)
-
-            # -- kalman_init_state_kernel (:243-373)
-            var info = Int32(0)
-            var RQ = Array[Float32, AH_RD_MAX](fill=Float32(0.0))
-            var RQR = Array[Float32, AH_RD2_MAX](fill=Float32(0.0))
-            var Pm = Array[Float32, AH_RD2_MAX](fill=Float32(0.0))
-            var alpha = Array[Float32, AH_RD_MAX](fill=Float32(0.0))
-            var sigma2 = ftz(sigma2_p[bid])
-            for i in range(rd):
-                RQ[i] = ftz(ftz(R[i]) * sigma2)
-            for j in range(rd):
-                var rj = ftz(R[j])
-                for i in range(rd):
-                    RQR[i + j * rd] = ftz(ftz(RQ[i]) * rj)
-            # `kron_minus_identity` (matrix.mojo:152-180): I - A (x) A, two
-            # roundings per cell with the exact -1.
-            var imaa = Array[Float32, AH_KRON_MAX](fill=Float32(0.0))
-            var imaa_inv = Array[Float32, AH_KRON_MAX](fill=Float32(0.0))
-            for ia in range(r):
-                for ja in range(r):
-                    var a_ia_ja = -ftz(T[(ia + n_diff) + (ja + n_diff) * rd])
-                    for ib in range(r):
-                        for jb in range(r):
-                            var i_ab = ia * r + ib
-                            var j_ab = ja * r + jb
-                            var b_val = ftz(T[(ib + n_diff) + (jb + n_diff) * rd])
-                            var v = ftz(a_ia_ja * b_val)
-                            if i_ab == j_ab:
-                                v = ftz(v + Float32(1.0))
-                            imaa[i_ab + j_ab * r2] = v
-            var inf1 = _lu_inverse(imaa, imaa_inv, r2)
-            if inf1 != Int32(0):
-                info = inf1
-            else:
-                var vecq = Array[Float32, AH_LYAP_R2_MAX](fill=Float32(0.0))
-                for j in range(r):
-                    for i in range(r):
-                        vecq[i + j * r] = ftz(RQR[(i + n_diff) + (j + n_diff) * rd])
-                var xloc = Array[Float32, AH_LYAP_R2_MAX](fill=Float32(0.0))
-                for i in range(r2):
-                    var acc = Float32(0.0)
-                    for k in range(r2):
-                        var av = ftz(imaa_inv[i + k * r2])
-                        var xv = ftz(vecq[k])
-                        acc = ftz(identical_mul_add(av, xv, acc))
-                    xloc[i] = acc
-                for j in range(r):
-                    for i in range(r):
-                        Pm[(i + n_diff) + (j + n_diff) * rd] = xloc[i + j * r]
-            if k_trend != 0:
-                var imt = Array[Float32, AH_KRON_MAX](fill=Float32(0.0))
-                var imt_inv = Array[Float32, AH_KRON_MAX](fill=Float32(0.0))
-                for j in range(r):
-                    for i in range(r):
-                        var delta = Float32(1.0) if i == j else Float32(0.0)
-                        var tij = ftz(T[(i + n_diff) + (j + n_diff) * rd])
-                        imt[i + j * r] = ftz(delta - tij)
-                if r == 1:
-                    var v = imt[0]
-                    if abs(v) < Float32(1e-3):
-                        # raft::signPrim: signbit(x) ? -1 : +1
-                        var neg = (bitcast[DType.uint32](v) >> 31) != 0
-                        imt[0] = Float32(-1e-3) if neg else Float32(1e-3)
-                var inf2 = _lu_inverse(imt, imt_inv, r)
-                if inf2 != Int32(0) and info == Int32(0):
-                    info = inf2
-                var mu = ftz(mu_p[bid])
-                if inf2 == Int32(0):
-                    for i in range(r):
-                        alpha[i + n_diff] = ftz(ftz(imt_inv[i]) * mu)
-            info0_p[bid] = info
-            for i in range(rd2):
-                T_all_p[bid * rd2 + i] = T[i]
-                RQR_all_p[bid * rd2 + i] = RQR[i]
-                P_all_p[bid * rd2 + i] = Pm[i]
-            for i in range(rd):
-                alpha_all_p[bid * rd + i] = alpha[i]
+            init_kalman_matrices_body(bid, a_ar, a_ma, a_sar, a_sma, a_z, a_r, a_t, a_g, p, 0, q, P, 0, Q, s)
+            kalman_init_state_body(
+                bid, a_r, a_t, a_s2, a_mu, a_rq, a_rqr, a_p, a_al, a_imaa, a_imaai, a_piv, a_vq, a_imt, a_imti,
+                a_info, a_g, rd, r, n_diff, intercept,
+            )
 
     if tasks <= 1:
         _init_series(0)
     else:
         host_parallelize(_init_series, tasks)
+    _ = len(z_all)  # the pointers above read these lists through the tasks
+    _ = len(r_all)
+    _ = len(rq_all)
+    _ = len(imaa_all)
+    _ = len(imaa_inv_all)
+    _ = len(vecq_all)
+    _ = len(imt_all)
+    _ = len(imt_inv_all)
+    _ = len(piv_all)
+    _ = len(guards)
 
     for b in range(batch_size):
         if info0[b] != Int32(0) and refuse:
@@ -980,10 +912,10 @@ def _kalman(
                 + String(info0[b]) + "; a unit-root parameter set is refused by name rather than filtered with a non-finite P0"
             )
 
-    var loglike = _zeros(batch_size)
-    var fc = _zeros(max(1, fc_steps * batch_size))
-    var pred_all = _zeros(max(1, nobs * batch_size))
-    var info1 = List[Int32](length=batch_size, fill=Int32(0))
+    ref loglike = work.loglike
+    ref fc = work.fc
+    ref pred_all = work.pred_all
+    ref info1 = work.info1
     var loglike_p = host_list_ptr(loglike)
     var fc_p = host_list_ptr(fc)
     var pred_p = host_list_ptr(pred_all)
@@ -1076,11 +1008,8 @@ def _kalman(
     else:
         host_parallelize(_loop_series, tasks)
     # The Lists the tasks reached only through pointers live to the join
-    # (Mojo ends a value at its last use, and a pointer is not a use).
-    _ = T_all^
-    _ = RQR_all^
-    _ = P_all^
-    _ = alpha_all^
+    # (Mojo ends a value at its last use, and a pointer is not a use; the
+    # workspaces are the caller's `work`, alive past this call).
     _ = obs^
     _ = obs_fut^
 
@@ -1088,7 +1017,7 @@ def _kalman(
         for b in range(batch_size):
             if info0[b] != Int32(0) or info1[b] != Int32(0):
                 loglike[b] = -inf[DType.float32]()
-        return KalmanHostOut(loglike=loglike^, fc=fc^, pred=pred_all^)
+        return
     for b in range(batch_size):
         if info1[b] > Int32(0):
             raise Error(
@@ -1103,20 +1032,19 @@ def _kalman(
                 + "log-likelihood); refused by name rather than carrying 1/F = inf into the gain "
                 + "(DEVIATION 677)"
             )
-    return KalmanHostOut(loglike=loglike^, fc=fc^, pred=pred_all^)
 
 
 def _loglike_packed(
     y_kf: List[Float32], exog_kf: List[Float32], batch_size: Int, n_obs_kf: Int,
-    order_kf: ArimaHostOrder, x: List[Float32],
+    order_kf: ArimaHostOrder, x: List[Float32], mut work: KalmanHostWork,
 ) raises -> List[Float32]:
     """`batched_loglike_packed` (`batched_arima.mojo:186-203`) with `trans =
     true` and `check_finite = false`: unpack, the forward transform, the
-    filter, the host copy of the log-likelihood."""
+    filter on the fit's kept workspaces, the host copy of the log-likelihood."""
     var raw = _unpack(x, order_kf, batch_size)
     var t = _batched_jones(order_kf, batch_size, False, raw)
-    var out = _kalman(y_kf, exog_kf, _zeros(1), n_obs_kf, t, order_kf, batch_size, 0, False)
-    return out.loglike.copy()
+    _kalman_into(y_kf, exog_kf, List[Float32](), n_obs_kf, t, order_kf, batch_size, 0, False, work)
+    return work.loglike.copy()
 
 
 # ===========================================================================
@@ -1128,7 +1056,7 @@ def _eval_batch(
     y_kf: List[Float32], exog_kf: List[Float32], batch_size: Int, n_obs_kf: Int,
     order_kf: ArimaHostOrder,
     h: Float32, scale: Float32, xin: List[Float32],
-    mut fout: List[Float32], mut gout: List[Float32],
+    mut fout: List[Float32], mut gout: List[Float32], mut works: List[KalmanHostWork],
 ) raises:
     """`eval_batch` (`batched_fit.mojo:219-264`) over `batched_loglike_grad`
     (`batched_arima.mojo:413-469`): the base pass on `x`, then for each
@@ -1138,27 +1066,73 @@ def _eval_batch(
     reset by COPY (`reset_param_kernel` `:374-393`); then `f = ftz(ftz(-ll) /
     scale)` and `g = ftz(ftz(-grad) / scale)`."""
     var N = order_kf.complexity()
-    var base = _loglike_packed(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, xin)
+    # lane design-choices (decision 3): the fit's kept Kalman workspaces, one per concurrent pass (made at the fit's
+    # first evaluation, reused by every later one)
+    while len(works) < max(N, 1):  # small-loop(the parameters: one workspace each, once per fit)
+        works.append(KalmanHostWork())
+    var base = _loglike_packed(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, xin, works[0])
     var bad = List[Bool](length=batch_size, fill=False)
     for b in range(batch_size):
         if isinf(base[b]) and base[b] < Float32(0.0):
             bad[b] = True
-    var x_pert = xin.copy()
     var grad = _zeros(N * batch_size)
+    # THE PASSES SPLIT (care-series, 2026-12-06): the N perturbed passes are independent (each reads `xin` with its
+    # own cell moved and writes its own log-likelihoods), so when the batch is too small for `_kalman` to split its
+    # series (`_series_tasks` 1: a one-series ARIMA fit, every AutoARIMA candidate of one series) they run across the
+    # host's workers, one pass per task, each on its own copy of x; else one after another as before, each pass
+    # splitting its series. Every pass computes the same words either way (bits unchanged); the gradient below folds
+    # nothing across passes.
+    var perts = List[List[Float32]](length=N, fill=List[Float32]())
+    var rd = order_kf.rd()
+    # (not inside an open host region: an AutoARIMA search already splits its candidates across the workers, and a
+    # split inside a pool task takes one task, core/host_parallel.mojo NESTED REGIONS)
+    if N > 1 and not host_in_region() and _series_tasks(batch_size, n_obs_kf * (rd * rd * rd + 32)) <= 1:
+        var failed = List[Int](length=N, fill=0)
+        var errors = List[String](length=N, fill=String(""))
+        var perts_at = perts.unsafe_ptr()
+        var failed_at = failed.unsafe_ptr()
+        var errors_at = errors.unsafe_ptr()
+        var y_at = UnsafePointer(to=y_kf)
+        var ex_at = UnsafePointer(to=exog_kf)
+        var xin_at = UnsafePointer(to=xin)
+        var works_at = works.unsafe_ptr()
+
+        def _pass(i: Int) {imm perts_at, imm failed_at, imm errors_at, imm y_at, imm ex_at, imm xin_at,
+                           imm works_at, imm batch_size, imm n_obs_kf, imm order_kf, imm h, imm N}:
+            try:
+                var x_one = xin_at[].copy()
+                for bid in range(batch_size):
+                    var idx = N * bid + i
+                    x_one[idx] = ftz(ftz(xin_at[][idx]) + h)
+                # pass i's own kept workspace (lane design-choices, decision 3)
+                perts_at[i] = _loglike_packed(y_at[], ex_at[], batch_size, n_obs_kf, order_kf, x_one, works_at[i])
+            except error:
+                failed_at[i] = 1
+                errors_at[i] = String(error)
+
+        host_parallelize(_pass, N)
+        for i in range(N):  # the earliest pass's refusal, as the serial walk raised it
+            if failed[i] != 0:
+                raise Error(errors[i])
+        _ = len(errors)
+    else:
+        var x_pert = xin.copy()
+        for i in range(N):
+            for bid in range(batch_size):
+                var idx = N * bid + i
+                x_pert[idx] = ftz(ftz(xin[idx]) + h)
+            perts[i] = _loglike_packed(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, x_pert, works[0])
+            for bid in range(batch_size):
+                var idx = N * bid + i
+                x_pert[idx] = xin[idx]
     for i in range(N):
-        for bid in range(batch_size):
-            var idx = N * bid + i
-            x_pert[idx] = ftz(ftz(xin[idx]) + h)
-        var pert = _loglike_packed(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, x_pert)
+        ref pert = perts[i]
         for bid in range(batch_size):
             if isinf(pert[bid]) and pert[bid] < Float32(0.0):
                 bad[bid] = True
         for bid in range(batch_size):
             var diff = ftz(ftz(pert[bid]) - ftz(base[bid]))
             grad[N * bid + i] = ftz(diff / h)
-        for bid in range(batch_size):
-            var idx = N * bid + i
-            x_pert[idx] = xin[idx]
     for b in range(batch_size):
         fout[b] = ftz(ftz(-base[b]) / scale)
     for i in range(len(xin)):
@@ -1349,6 +1323,8 @@ def _batched_min_lbfgs(
     var dg_init = _zeros(batch_size)
     var dg_test = _zeros(batch_size)
     var gnorm = _zeros(batch_size)
+    # lane design-choices (decision 3): the Kalman workspaces of every objective evaluation of this fit
+    var works = List[KalmanHostWork]()
     var step = _zeros(batch_size)
 
     var active = List[Bool]()
@@ -1370,7 +1346,7 @@ def _batched_min_lbfgs(
         retcode.append(Int32(AH_OPT_MAX_ITERS_REACHED))
 
     # `:389-409`: evaluate at x0, exit early per series at a minimizer.
-    _eval_batch(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, x, fx, grad)
+    _eval_batch(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, x, fx, grad, works)
     for b in range(batch_size):
         gnorm[b] = _nrm_max_at(grad, b * n, n)
         if past > 0:
@@ -1443,7 +1419,7 @@ def _batched_min_lbfgs(
                 else:
                     for i in range(n):
                         cand[b * n + i] = x[b * n + i]
-            _eval_batch(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, cand, fxc, gradc)
+            _eval_batch(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, cand, fxc, gradc, works)
             for b in range(batch_size):
                 if not searching[b]:
                     continue
@@ -1591,33 +1567,10 @@ def _qr_solve(mut a: List[Float32], m: Int, n: Int, mut b: List[Float32]) -> Int
 
 
 def _test_invparams(params: List[Float32], base: Int, pq: Int, is_ar: Bool) -> Bool:
-    """`test_invparams` (`estimate_x0.mojo:171-206`): the inverse recursion
-    stopped before atanh, with `coef * a * x` as `(coef*a) * x`, ONE
-    rounding, then strictly inside (-1, 1)."""
-    var new_params = Array[Float32, AH_JONES_MAX](fill=Float32(0.0))
-    var tmp = Array[Float32, AH_JONES_MAX](fill=Float32(0.0))
-    for i in range(pq):
-        var v = ftz(params[base + i])
-        tmp[i] = v
-        new_params[i] = v
-    var j = pq - 1
-    while j > 0:
-        var a = new_params[j]
-        var coef_a = a if is_ar else ftz(-a)
-        var den = ftz(identical_mul_add(-a, a, Float32(1.0)))
-        for k in range(j):
-            var num = ftz(
-                identical_mul_add(coef_a, new_params[j - k - 1], new_params[k])
-            )
-            tmp[k] = ftz(num / den)
-        for it in range(j):
-            new_params[it] = tmp[it]
-        j -= 1
-    var result = True
-    for i in range(pq):
-        var v = new_params[i]
-        result = result and not (v <= Float32(-1.0) or v >= Float32(1.0))
-    return result
+    """`test_invparams` of the device column: its one body (arima/impl/timeSeries/jones_body.mojo; lane
+    design-choices, decision 4: restated here until then)."""
+    return test_invparams(MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(params.unsafe_ptr())), base,
+                          pq, is_ar)
 
 
 def _ls_refusal_fill(

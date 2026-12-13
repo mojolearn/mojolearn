@@ -5,9 +5,9 @@ rounds of x_decomp/rr.mojo (`host_eigh_rr`), then `host_sign_flip` and
 `eigh_ascending`. It computes the words of `DevExec.eigh` and of each
 problem of `rr_batch_kernel`; the x_decomp host column and the spectral
 oracle's projected solve call it. No GPU import."""
-from decomposition.checks.jacobi_eigh_device import JACOBI_TOL
-from decomposition.host.linalg_public import eigh_ascending
-from decomposition.host.pca_oracle import host_sign_flip
+from x_decomp.jacobi_eigh_device import JACOBI_TOL
+from x_decomp.linalg_public import eigh_ascending
+from x_decomp.pca_oracle import host_sign_flip
 from checks.numerics import ftz
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count

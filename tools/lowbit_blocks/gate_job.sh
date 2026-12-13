@@ -19,7 +19,7 @@ echo "== phase 2 build (sabotage)" ; $MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 
 "$OUT/int15_check_sab" > "$OUT/int15_check_sab.log" 2>&1; echo "phase 2 exit $? (must be non-zero)"; grep -cE "^  profile .*MOVED" "$OUT/int15_check_sab.log" | sed 's/^/profile cases moved under sabotage: /'; grep -cE "^  default .*MOVED" "$OUT/int15_check_sab.log" | sed 's/^/default cases moved under sabotage (must be 0): /'; grep -E "failures" "$OUT/int15_check_sab.log"
 echo "== phase 3 default gate"
 $MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_check.mojo -o "$OUT/tcheck_branch" 2>&1 | tail -20
-pixi run -e default bash -c "cd $B && mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_check.mojo -o $OUT/tcheck_base" 2>&1 | tail -20
+pixi run -e default bash -c "cd $B && mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_check.mojo -o $OUT/tcheck_base" 2>&1 | tail -20
 MOJOLEARN_IDENTITY_TRACE="$OUT/card_branch.card" "$OUT/tcheck_branch" > "$OUT/tcheck_branch.log" 2>&1; echo "branch transformer_check exit $?"
 (cd "$B" && MOJOLEARN_IDENTITY_TRACE="$OUT/card_base.card" "$OUT/tcheck_base" > "$OUT/tcheck_base.log" 2>&1; echo "base transformer_check exit $?")
 # tcmalloc's mbind warning and the card's own path are the only lines that may differ.

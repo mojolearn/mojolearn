@@ -13,8 +13,10 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
+# lane tier-sep-trees (2026-12-02): fast-only gates (xtrees/fast_pass_switches.mojo; False in identical)
+from xtrees.fast_pass_switches import FAST_AGN_SYN_POOL, FAST_AGN_DEVICE_MODEL
 from core.neural_context import process_ctx
-from x_linear.ops import fa as lin_fa, fexp as lin_fexp, ld as lin_ld, row_dot as lin_row_dot
+from x_decomp.ops import fa as lin_fa, fexp as lin_fexp, ld as lin_ld, row_dot as lin_row_dot
 from checks.numerics import identical_sigmoid as lin_identical_sigmoid, ftz as lin_ftz
 from xtrees.agnostic import (
     F32P, I32P, U64P, I64P, kshap_mask_unit, kshap_synth_unit, bg_mean_unit, logit_unit, kshap_gram_unit,
@@ -54,7 +56,9 @@ comptime KSHAP_FAST_BATCH = _AGN_FAST_APPLE
 #:   host column builds the matrix in the caller's buffer either way.
 # TOMBSTONE: MOJOLEARN_AGN_IDN_SYN_POOL_OFF (old path; AGN_IDN_SYN_POOL default kept, no A/B recorded for the old path) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at f0bdc4bfd9.
 # Restore: git apply experiments/removed/MOJOLEARN_AGN_IDN_SYN_POOL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime AGN_IDN_SYN_POOL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane care-2-trees (2026-12-02): fast NVIDIA/AMD takes the pool too (bit-inert buffer plumbing; it ran a 100-400 MB
+# device allocation per chunk). Apple fast keeps its own KSHAP_FAST_BATCH pool handling unchanged.
+comptime AGN_IDN_SYN_POOL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or FAST_AGN_SYN_POOL  # fast NVIDIA/AMD (fast_pass_switches.mojo); False in identical
 comptime _AGN_SYN_POOL = KSHAP_FAST_BATCH or AGN_IDN_SYN_POOL
 #: lane fam2-forests (2026-10-04), the IDENTICAL default on NVIDIA, AMD and
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path master switch; owner lane expdel2-37-series, EXP:2438 DELETED) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at ef6b727b53.
@@ -71,11 +75,19 @@ comptime _AGN_SYN_POOL = KSHAP_FAST_BATCH or AGN_IDN_SYN_POOL
 #:   chunk: build the (R m nb) x d synthetic matrix, download it, call the
 #:   model's predict (its own upload, kernel, download), upload the outputs.
 #:   Bit-inert: `agn_model_unit` is the forest's IDENTICAL predict
-#:   arithmetic over the same compared values. The host column and every
-#:   other model keep the callback.
+#:   arithmetic over the same compared values (the sequential engine's
+#:   strict increasing-tree sum; lane explainers-1 restored it after a
+#:   grove-fold change). The host column and every other model keep the
+#:   callback.
 # TOMBSTONE: MOJOLEARN_IDN_SHAP_DEVICE_MODEL_OFF (old path; AGN_IDN_DEVICE_MODEL default kept, no A/B recorded for the old path) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at c41fff16e3.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SHAP_DEVICE_MODEL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime AGN_IDN_DEVICE_MODEL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane care-2-trees (2026-12-02): fast NVIDIA/AMD takes the device model too (fast-trees leftover). Per chunk fast
+# built the synthetic matrix, downloaded it, ran the model's predict (its own upload, kernel, download) and uploaded
+# the outputs; the device model reads x / the background per node with no synthetic matrix and no round trip. Same
+# algorithm (the explained forest's trees and leaves); in fast the forest's own predict may fold its trees in
+# another order (parallel groves), so the explanation's sum matches the prediction to float rounding, not bit for
+# bit, which fast never promises. Apple fast is unchanged (its programme is paused).
+comptime AGN_IDN_DEVICE_MODEL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or FAST_AGN_DEVICE_MODEL  # fast NVIDIA/AMD (fast_pass_switches.mojo); False in identical
 # TOMBSTONE: MOJOLEARN_KSHAP_FAST_DEVICE_MODEL (never measured, deleted) deleted 2026-11-09 by e2adeea367; code
 # recoverable at f59d913b0b. Same commit: its twin MOJOLEARN_PSHAP_FAST_DEVICE_MODEL (bits 1024 / 2048).
 # Restore: git apply experiments/removed/MOJOLEARN_KSHAP_FAST_DEVICE_MODEL.patch
@@ -1267,3 +1279,81 @@ def pshap_values_linear(x: Int, bg: Int, wb: Int, phi: Int, R: Int, nb: Int, d: 
     _ = dout^
     _ = ey^
     _ = dphi^
+
+
+# ---- KernelExplainer over the resident linear block (lane vdf-explain, 2026-11-24) ----
+# The KernelExplainer twin of `pshap_values_linear` (PSHAP_IDN_RESIDENT, same define, same tier): before, a
+# KernelExplainer over this library's linear `link(X W^T + b)` took the member route on a GPU build, so each chunk
+# built R m nb x d synthetic floats on the device, downloaded them, the member's predict uploaded them again, its
+# outputs came back to the host and were uploaded once more for the means and the solve (and the explained rows'
+# own outputs, fx, made a fourth crossing). Here the coalition masks, the synthetic rows, the linear decision on
+# them and on the explained rows, the background means, the link, the weighted normal equations and their solve
+# all run on the device; only the chunk's rows, the background, [w | b], the schedule and fnull go up and phi comes
+# back. Same words as the member route: the same masks (`mask_kernel`), synthetic rows (`ksynth_kernel`), the
+# x_linear `decision_one` statements (`_lin_decision_one`, the member's predict word), the same mean, link, fx and
+# solve kernels in the same order. The host column keeps the member route (the same decision statements on the
+# host), so no column moves.
+
+
+def kshap_solve_linear(x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size_w: Int, cdf: Int, phi: Int,
+                       R: Int, nb: Int, d: Int, k: Int, m: Int, nfixed: Int, nfull: Int, npaired: Int, L: Int,
+                       seed: Int, row0: Int, wrand: UInt64, link: Bool, model_link: Int) raises:
+    """`kshap_synth` + the linear model's predict + `kshap_solve` for a chunk without leaving the device: x Float32
+    R x d (the explained rows), bg Float32 nb x d, wb Float32 k x (d + 1) ([w | b] per output, x_linear
+    `_coef_block`), fnull binary64 k (the linked background value), phi binary64 R x d x k to the host address phi.
+    `link`: KernelExplainer's 'logit' link on the means and on fx; `model_link`: the linear model's own link word
+    (0 identity, 1 exp, 2 sigmoid)."""
+    if R <= 0:
+        return
+    var ctx = _ctx()
+    var mk = _Masks(ctx, size_off, size_w, cdf, R, d, m, nfixed, nfull, npaired, L, seed, row0, wrand)
+    var dx = _up_f32(ctx, x, R * d)
+    var dbg = _up_f32(ctx, bg, nb * d)
+    var dwb = _up_f32(ctx, wb, k * (d + 1))
+    var rows = R * m * nb
+    var total = rows * d
+    var dsyn = ctx.enqueue_create_buffer[DType.float32](max(total, 1))
+    var dout = ctx.enqueue_create_buffer[DType.float32](max(rows * k, 1))
+    var ey = ctx.enqueue_create_buffer[DType.uint64](max(R * m * k, 1))
+    if total > 0:
+        ctx.enqueue_function[ksynth_kernel](
+            Int64(total), Int32(nb), Int32(d), Int32(m), dx.unsafe_ptr(), dbg.unsafe_ptr(), mk.masks.unsafe_ptr(),
+            dsyn.unsafe_ptr(), grid_dim=_blocks(total), block_dim=AGN_TPB,
+        )
+        ctx.enqueue_function[lin_decision_kernel](
+            dsyn.unsafe_ptr(), dwb.unsafe_ptr(), Int64(rows), Int32(d), Int32(k), Int32(model_link),
+            dout.unsafe_ptr(), grid_dim=_blocks(rows * k), block_dim=AGN_TPB,
+        )
+        ctx.enqueue_function[mean_kernel](
+            Int64(R * m * k), Int32(nb), Int32(k), dout.unsafe_ptr(), ey.unsafe_ptr(),
+            grid_dim=_blocks(R * m * k), block_dim=AGN_TPB,
+        )
+        if link:
+            ctx.enqueue_function[logit_kernel](Int64(R * m * k), ey.unsafe_ptr(), grid_dim=_blocks(R * m * k),
+                                               block_dim=AGN_TPB)
+    # fx: the linear decision on the explained rows themselves (the member's `explained()` word), then the
+    # binary64 widening and the link, as `_fx_dev` does for a host fx.
+    var dfx32 = ctx.enqueue_create_buffer[DType.float32](max(R * k, 1))
+    var dfx = ctx.enqueue_create_buffer[DType.uint64](max(R * k, 1))
+    ctx.enqueue_function[lin_decision_kernel](
+        dx.unsafe_ptr(), dwb.unsafe_ptr(), Int64(R), Int32(d), Int32(k), Int32(model_link), dfx32.unsafe_ptr(),
+        grid_dim=_blocks(R * k), block_dim=AGN_TPB,
+    )
+    ctx.enqueue_function[fx_kernel](Int64(R * k), dfx32.unsafe_ptr(), dfx.unsafe_ptr(), grid_dim=_blocks(R * k),
+                                    block_dim=AGN_TPB)
+    if link:
+        ctx.enqueue_function[logit_kernel](Int64(R * k), dfx.unsafe_ptr(), grid_dim=_blocks(R * k), block_dim=AGN_TPB)
+    var dnull = _up_u64(ctx, fnull, k)
+    _ksolve_core(ctx, mk, ey.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                 dfx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                 dnull.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), phi, R, d, k, m)
+    _ = mk^
+    _ = dx^
+    _ = dbg^
+    _ = dwb^
+    _ = dsyn^
+    _ = dout^
+    _ = ey^
+    _ = dfx32^
+    _ = dfx^
+    _ = dnull^

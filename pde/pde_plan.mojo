@@ -1,0 +1,285 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The typed request of the PDE family (lane nf-pde, 2026-12-01): what RUN reads, on either column.
+
+ONE REQUEST, TWO COLUMNS. The door (bindings/pde_door.mojo) admits the arguments and buffers and writes PDE_WORDS
+Int64 words: the operation, the grid, the boundary code, the step and iteration counts, the scheme, the addresses
+of up to three inputs and four outputs (memory the door owns for the call), and PDE_COEFS float32 coefficients made
+HERE, once, on the host (`pde_request_*` below). Every coefficient a kernel multiplies by is one of these words, so
+the device column and the host column read the same words whichever image runs the call. A coefficient is formed
+in float64 from the caller's parameters by products and quotients only (no sum a compiler could contract into a
+fused multiply-add) and rounded once to float32; the few float32 sums (`diag`) use the pinned flushed adds. No
+Python object, no module state.
+
+The words: [0] op, [1] rank, [2..4] n0 n1 n2 (the 3-D grid with leading ones), [5] bc, [6] steps, [7] iterations,
+[8] scheme, [9..11] the inputs, [12..14] the outputs, [15] the time output (one float32 word), [16..31] the
+coefficients as float32 bits.
+"""
+from std.memory import bitcast
+from checks.numerics import ftz, identical_div
+
+comptime PDE_OP_HEAT = 1
+comptime PDE_OP_ADVECTION = 2
+comptime PDE_OP_WAVE = 3
+comptime PDE_OP_SHALLOW_WATER = 4
+comptime PDE_OP_POISSON_SPECTRAL = 5
+comptime PDE_OP_HEAT_SPECTRAL = 6
+comptime PDE_OP_BURGERS_SPECTRAL = 7
+
+comptime PDE_HEAT_EXPLICIT = 0
+comptime PDE_HEAT_JACOBI = 1
+comptime PDE_HEAT_CG = 2
+
+comptime PDE_ADV_UPWIND = 0
+comptime PDE_ADV_LAX_WENDROFF = 1
+
+comptime PDE_SW_FIXED = 0
+comptime PDE_SW_ADAPTIVE = 1
+
+comptime PDE_HEAD_WORDS = 16
+comptime PDE_COEFS = 16
+comptime PDE_WORDS = PDE_HEAD_WORDS + PDE_COEFS
+
+# The coefficient slots, per operation.
+# heat: r_a = D dt / dx_a^2, the boundary value, diag = 1 + 2 sum r_a, 1 / diag
+comptime PC_R0 = 0
+comptime PC_G = 3
+comptime PC_DIAG = 4
+comptime PC_INV_DIAG = 5
+# advection: nu_a = c_a dt / dx_a, g, h_a = nu_a / 2, q_a = nu_a^2 / 2, k_ab = nu_a nu_b / 4
+comptime PC_NU0 = 0
+comptime PC_H0 = 4
+comptime PC_Q0 = 7
+comptime PC_K01 = 10
+comptime PC_K02 = 11
+comptime PC_K12 = 12
+# wave: s_a = (c dt / dx_a)^2, g, hs_a = s_a / 2, dt
+comptime PC_S0 = 0
+comptime PC_HS0 = 4
+comptime PC_DT = 7
+# shallow water: g, g / 2, dx, dy, dt (fixed), cfl (adaptive), min(dx, dy)
+comptime PC_GRAV = 0
+comptime PC_HALF_G = 1
+comptime PC_DX = 2
+comptime PC_DY = 3
+comptime PC_SW_DT = 4
+comptime PC_CFL = 5
+comptime PC_DMIN = 6
+# spectral: kf_a = 2 pi / L_a, D t (heat), dt / 2 and nu dt (Burgers)
+comptime PC_KF0 = 0
+comptime PC_DT_TOTAL = 3
+comptime PC_HALF_DT = 4
+comptime PC_NU_DT = 5
+
+comptime _TWO_PI: Float64 = 6.283185307179586476925286766559
+
+
+struct PdeRequest(Copyable, Movable):
+    """One call's request (module docstring)."""
+    var op: Int
+    var rank: Int
+    var n0: Int
+    var n1: Int
+    var n2: Int
+    var bc: Int
+    var steps: Int
+    var iters: Int
+    var scheme: Int
+    var in0: Int
+    var in1: Int
+    var in2: Int
+    var out0: Int
+    var out1: Int
+    var out2: Int
+    var out_t: Int
+    var coef: List[Float32]
+
+    def __init__(out self, op: Int, dims: List[Int]):
+        """A request of `op` over the grid `dims` (rank 1 to 3; the door has checked the rank)."""
+        self.op = op
+        self.rank = len(dims)
+        self.n0 = 1
+        self.n1 = 1
+        self.n2 = 1
+        if self.rank == 3:
+            self.n0 = dims[0]
+        if self.rank >= 2:
+            self.n1 = dims[self.rank - 2]
+        if self.rank >= 1:
+            self.n2 = dims[self.rank - 1]
+        self.bc = 0
+        self.steps = 0
+        self.iters = 0
+        self.scheme = 0
+        self.in0 = 0
+        self.in1 = 0
+        self.in2 = 0
+        self.out0 = 0
+        self.out1 = 0
+        self.out2 = 0
+        self.out_t = 0
+        self.coef = List[Float32](length=PDE_COEFS, fill=Float32(0))
+
+    def first(self) -> Int:
+        """The first active axis of the 3-D grid."""
+        return 3 - self.rank
+
+    def size(self) -> Int:
+        return self.n0 * self.n1 * self.n2
+
+    def extent(self, axis: Int) -> Int:
+        if axis == 2:
+            return self.n2
+        if axis == 1:
+            return self.n1
+        return self.n0
+
+    def dims(self) -> List[Int]:
+        """The grid's own shape (its active axes)."""
+        var d = List[Int]()
+        for a in range(self.first(), 3):  # driver-loop: over the grid's axes
+            d.append(self.extent(a))
+        return d^
+
+    def words(self) -> List[Int64]:
+        var w = List[Int64]()
+        w.append(Int64(self.op))
+        w.append(Int64(self.rank))
+        w.append(Int64(self.n0))
+        w.append(Int64(self.n1))
+        w.append(Int64(self.n2))
+        w.append(Int64(self.bc))
+        w.append(Int64(self.steps))
+        w.append(Int64(self.iters))
+        w.append(Int64(self.scheme))
+        w.append(Int64(self.in0))
+        w.append(Int64(self.in1))
+        w.append(Int64(self.in2))
+        w.append(Int64(self.out0))
+        w.append(Int64(self.out1))
+        w.append(Int64(self.out2))
+        w.append(Int64(self.out_t))
+        for k in range(PDE_COEFS):  # driver-loop: over the coefficient slots
+            w.append(Int64(Int(bitcast[DType.uint32](self.coef[k]))))
+        return w^
+
+
+def _word(addr: Int, i: Int) -> Int:
+    var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr)
+    return Int(p[i])
+
+
+def pde_request_read(addr: Int, count: Int) raises -> PdeRequest:
+    """The request at `addr` (the door's words, alive for the call), its invariants checked again."""
+    if count != PDE_WORDS:
+        raise Error("RuntimeError: pde request: " + String(count) + " words, expected " + String(PDE_WORDS))
+    var rank = _word(addr, 1)
+    if rank < 1 or rank > 3:
+        raise Error("RuntimeError: pde request: rank " + String(rank))
+    var dims = List[Int]()
+    for a in range(3 - rank, 3):  # driver-loop: over the grid's axes
+        var n = _word(addr, 2 + a)
+        if n < 1:
+            raise Error("RuntimeError: pde request: an empty axis")
+        dims.append(n)
+    var r = PdeRequest(_word(addr, 0), dims)
+    if r.op < PDE_OP_HEAT or r.op > PDE_OP_BURGERS_SPECTRAL:
+        raise Error("RuntimeError: pde request: unknown operation " + String(r.op))
+    r.bc = _word(addr, 5)
+    r.steps = _word(addr, 6)
+    r.iters = _word(addr, 7)
+    r.scheme = _word(addr, 8)
+    r.in0 = _word(addr, 9)
+    r.in1 = _word(addr, 10)
+    r.in2 = _word(addr, 11)
+    r.out0 = _word(addr, 12)
+    r.out1 = _word(addr, 13)
+    r.out2 = _word(addr, 14)
+    r.out_t = _word(addr, 15)
+    if r.steps < 0 or r.iters < 0 or r.in0 == 0 or r.out0 == 0:
+        raise Error("RuntimeError: pde request: a negative count or a missing buffer")
+    for k in range(PDE_COEFS):  # driver-loop: over the coefficient slots
+        r.coef[k] = bitcast[DType.float32](UInt32(_word(addr, PDE_HEAD_WORDS + k)))
+    return r^
+
+
+# ---------------------------------------------------------------- the coefficients, once per call on the host
+
+
+def _f32(v: Float64) -> Float32:
+    return Float32(v)
+
+
+def pde_request_heat(mut r: PdeRequest, diffusivity: Float64, dt: Float64, dx: List[Float64], g: Float64):
+    """r_a = D dt / dx_a^2 (float64 products and one quotient, rounded once), the boundary value, and
+    diag = 1 + 2 sum r_a as flushed float32 adds over the active axes in axis order, then 1 / diag (one correctly
+    rounded division)."""
+    var first = r.first()
+    var s = Float32(0)
+    for a in range(first, 3):  # driver-loop: over the grid's axes
+        var h = dx[a - first]
+        var ra = _f32((diffusivity * dt) / (h * h))
+        r.coef[PC_R0 + a] = ra
+        s = ftz(s + ra)
+    r.coef[PC_G] = _f32(g)
+    var diag = ftz(Float32(1) + ftz(s + s))
+    r.coef[PC_DIAG] = diag
+    r.coef[PC_INV_DIAG] = identical_div(Float32(1), diag)
+
+
+def pde_request_advection(mut r: PdeRequest, velocity: List[Float64], dt: Float64, dx: List[Float64],
+                          g: Float64):
+    """nu_a = c_a dt / dx_a, h_a = nu_a / 2, q_a = nu_a^2 / 2 and k_ab = nu_a nu_b / 4, each from the float64 nu_a
+    by products only and rounded once."""
+    var first = r.first()
+    var nu = List[Float64](length=3, fill=0.0)
+    for a in range(first, 3):  # driver-loop: over the grid's axes
+        nu[a] = (velocity[a - first] * dt) / dx[a - first]
+        r.coef[PC_NU0 + a] = _f32(nu[a])
+        r.coef[PC_H0 + a] = _f32(nu[a] * 0.5)
+        r.coef[PC_Q0 + a] = _f32((nu[a] * nu[a]) * 0.5)
+    r.coef[PC_G] = _f32(g)
+    r.coef[PC_K01] = _f32((nu[0] * nu[1]) * 0.25)
+    r.coef[PC_K02] = _f32((nu[0] * nu[2]) * 0.25)
+    r.coef[PC_K12] = _f32((nu[1] * nu[2]) * 0.25)
+
+
+def pde_request_wave(mut r: PdeRequest, speed: Float64, dt: Float64, dx: List[Float64], g: Float64):
+    """s_a = (c dt / dx_a)^2 and s_a / 2, from float64 products, rounded once; dt as float32."""
+    var first = r.first()
+    for a in range(first, 3):  # driver-loop: over the grid's axes
+        var cd = (speed * dt) / dx[a - first]
+        r.coef[PC_S0 + a] = _f32(cd * cd)
+        r.coef[PC_HS0 + a] = _f32((cd * cd) * 0.5)
+    r.coef[PC_G] = _f32(g)
+    r.coef[PC_DT] = _f32(dt)
+
+
+def pde_request_shallow_water(mut r: PdeRequest, grav: Float64, dx: Float64, dy: Float64, dt: Float64,
+                              cfl: Float64):
+    r.coef[PC_GRAV] = _f32(grav)
+    r.coef[PC_HALF_G] = _f32(grav * 0.5)
+    r.coef[PC_DX] = _f32(dx)
+    r.coef[PC_DY] = _f32(dy)
+    r.coef[PC_SW_DT] = _f32(dt)
+    r.coef[PC_CFL] = _f32(cfl)
+    r.coef[PC_DMIN] = _f32(dx if dx < dy else dy)
+
+
+def pde_request_spectral(mut r: PdeRequest, length: List[Float64]):
+    """kf_a = 2 pi / L_a, one quotient rounded once."""
+    var first = r.first()
+    for a in range(first, 3):  # driver-loop: over the grid's axes
+        r.coef[PC_KF0 + a] = _f32(_TWO_PI / length[a - first])
+
+
+def pde_request_heat_spectral(mut r: PdeRequest, length: List[Float64], diffusivity: Float64, t: Float64):
+    pde_request_spectral(r, length)
+    r.coef[PC_DT_TOTAL] = _f32(diffusivity * t)
+
+
+def pde_request_burgers(mut r: PdeRequest, length: Float64, viscosity: Float64, dt: Float64):
+    """The 1-D grid: kf = 2 pi / L in slot PC_KF0 + 2 (its one active axis), dt / 2 and nu dt."""
+    r.coef[PC_KF0 + 2] = _f32(_TWO_PI / length)
+    r.coef[PC_HALF_DT] = _f32(dt * 0.5)
+    r.coef[PC_NU_DT] = _f32(viscosity * dt)

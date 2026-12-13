@@ -9,7 +9,7 @@ Bits may change from the previous version; predictive quality may not degrade.
 
 Base: `07f2b3c00`; branch: `ideas/apple-fast-trees-20261006`.
 Source notes used: `docs/apple-fast/PLAN-trees.md`, `NEXT_PASS_TREES.md`,
-`notes/sym-hist.md`, `notes/sym-est.md`, and existing switch comments. Historical
+`docs/apple-fast/notes/sym-hist.md@d1c4050591`, `docs/apple-fast/notes/sym-est.md@d1c4050591`, and existing switch comments. Historical
 notes are leads, not fresh evidence. Already rejected experiments must not be
 reintroduced unchanged under a new name. Existing selectable mechanisms can be
 used as prerequisites, but their provenance and previous outcomes stay explicit.
@@ -142,7 +142,7 @@ categorical/multiclass paths. Sources: `gbdt/methods/greedy_subsets_searcher/`,
 Includes trees exposed through expanded algorithms: DART classifier/regressor,
 bagging, AdaBoost, random-trees embedding, and exported forests when they reach
 the changed kernels. Kernel-SHAP and permutation-SHAP over non-tree models are
-out of scope. Sources: `core/forest_inference.mojo`, `gbdt/resident_model.mojo`,
+out of scope. Sources: `ensemble/forest_inference.mojo`, `gbdt/resident_model.mojo`,
 `gbdt/models/kernel/add_bin_values.mojo`, `xtrees/shap_device.mojo`,
 `xtrees/dart_device.mojo`.
 

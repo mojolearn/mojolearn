@@ -1,0 +1,12 @@
+diff --git a/autograd/amp_scaler.mojo b/autograd/amp_scaler.mojo
+--- a/autograd/amp_scaler.mojo
++++ b/autograd/amp_scaler.mojo
+@@ -106,7 +106,7 @@
+
+     def _task(c: Int) {imm sp, imm dp, imm factor, imm chunk, imm n}:
+         for t in range(c * chunk, min((c + 1) * chunk, n)):  # this task's words
+-            st(dp, t, mul(ld(sp, t), factor))
++            st(dp, t, ld(sp, t))
+
+     host_parallelize(_task, split[0])
+

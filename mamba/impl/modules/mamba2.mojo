@@ -59,6 +59,7 @@ EVERYTHING HERE IS RUN OWED; no kernel has compiled or run. Commands live
 in `mamba/checks/mamba2_check.mojo`.
 """
 
+from core.host_column import HOST_COLUMN, host_launch, launch_count
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -104,25 +105,21 @@ from mamba.impl.modules.ssd_minimal import (
 #: and the one-readback refusal); every use is a `comptime if` whose other
 #: arm is main's spelling unchanged.
 from mamba.impl.modules.afn_defines import (
-    AFN_MAMBA_ARENA,
-    AFN_MAMBA_DEVICE_REFUSAL,
+    MAMBA_DEVICE_REFUSAL,
     IDN_MAMBA_CONV_CELL,
 )
 from mamba.impl.modules.afn_arena import MambaArena
 from mamba.impl.modules.afn_refusal import AfnRefusalBatch
-#: lane w2-epi (2026-10-03): in_proj/out_proj on the FAST matrix-unit kernel,
-#: the residual folded into out_proj; other arm = main's spelling unchanged.
 # TOMBSTONE: MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE (with _SPLITK and AFN_EPI_ALL: neural MERGED-UNMEASURED FAST+Apple matrix-unit
 # in_proj/out_proj route; AFN_MAMBA_PROJ_ROUTE folded False) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at 21b1e860c2.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-from mamba.impl.modules.afn_proj_gemm import (
-    AFN_MAMBA_PROJ_ROUTE,
-    afn_proj_gemm_into,
-    afn_proj_gemm_resid_into,
-)
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE, MOJOLEARN_AFN_MAMBA_PROJ_SPLITK, MOJOLEARN_AFN_EPI_ALL (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with mamba/impl/modules/afn_proj_gemm.mojo; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA_PROJ_SPLITK (the split-K arm of the deleted matrix-unit in_proj/out_proj route) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# TOMBSTONE: MOJOLEARN_AFN_EPI_ALL (the umbrella of the deleted epilogue arms: Mamba PROJ_EPILOGUE/SPLITK and the Samba head GEMM) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch
 from mamba.impl.modeling.modeling_mamba import (
-    mamba_a_from_a_log_kernel,
+    mamba_a_from_a_log_kernel, mamba_a_from_a_log_kernel_cell,
     mamba_download,
     MAMBA_GUARD,
     MAMBA_POISON_OVERREAD,
@@ -131,7 +128,11 @@ from mamba.impl.modeling.modeling_mamba import (
     mamba_device_alloc,
     mamba_zeros,
     _refuse_nonfinite_named_host,
-    residual_add_kernel,
+    residual_add_kernel, residual_add_kernel_cell,
+)
+# one body per operation (lane neural-blocks-3, 2026-11-22): the kernels below call these thread bodies
+from autograd.kernels.mamba2_ssd_body import (
+    m2_skip_cell,
 )
 
 
@@ -247,7 +248,7 @@ struct Mamba2DeviceWeights(Movable):
     def __init__(
         out self, ctx: DeviceContext, dims: Mamba2Dims, mut arena: MambaArena
     ) raises:
-        """lane afn-mamba (MOJOLEARN_AFN_MAMBA_ARENA): the nine weights as
+        """lane afn-mamba (the arena, IDN_MAMBA_ARENA): the nine weights as
         views of the caller's arena, `_m2_weight_sizes` order; the caller
         copies the values in (no upload wait per weight)."""
         self.dims = dims.copy()
@@ -359,7 +360,7 @@ struct Mamba2DeviceState(Movable):
     def __init__(
         out self, ctx: DeviceContext, b: Int, dims: Mamba2Dims, mut arena: MambaArena
     ) raises:
-        """lane afn-mamba (MOJOLEARN_AFN_MAMBA_ARENA): zero views of the
+        """lane afn-mamba (the arena, IDN_MAMBA_ARENA): zero views of the
         caller's arena (its one fill is the zeros)."""
         self.b = b
         self.dims = dims.copy()
@@ -477,7 +478,7 @@ struct Mamba2DeviceStages(Movable):
         self.residual_out = mamba_zeros(ctx, m * dm)
 
     def rezero(mut self) raises:
-        """Lane fix-mamba12-forward-exec (IDN_MAMBA12_FORWARD_COPIES_OLD off):
+        """Lane fix-mamba12-forward-exec:
         the held stages made ready for the next forward on the buffers
         already held (no allocation, no wait). Not for a guarded (poison)
         build, whose fills cover a body view.
@@ -488,7 +489,7 @@ struct Mamba2DeviceStages(Movable):
         them) leaves it partly or wholly unwritten. Written whole by every
         route, so the zeros were overwritten before any read (same bits):
           norm_sumsq [M], norm_out [M,dm]: mamba_rms_norm (rows / tree);
-          in_proj [M,dip]: afn_proj_gemm_into or mamba_proj_gemm;
+          in_proj [M,dip]: mamba_proj_gemm;
           a_out [H]: a_from_a_log over nh;
           conv_out, silu_out [M,CD]: every conv arm (plain, cell, nn35 pair)
             stores both per (b, token, c); conv_win [B,CD,4]: the window
@@ -498,12 +499,11 @@ struct Mamba2DeviceStages(Movable):
           skip_out [M,H,P]: m2_skip_kernel over m*nh*p;
           gnorm_gate, gnorm_out [M,di], gnorm_sumsq [M]: both gate-norm
             orders (mamba_rms_norm + m2_gate_kernel over m*di);
-          residual_out [M,dm]: residual_add_kernel, or the fused out_proj
-            seeded by a whole copy of x.
+          residual_out [M,dm]: residual_add_kernel;
+          out_proj [M,dm]: mamba_proj_gemm, C stored whole.
         KEPT: the twelve SSD working and chunk buffers (ssd_forward takes
         trace.enabled and skips trace-only intermediates when it is off, and
-        chunk-shaped buffers are padded to nc * Q >= T), and out_proj under
-        AFN_MAMBA_PROJ_ROUTE (the fused launch never writes it)."""
+        chunk-shaped buffers are padded to nc * Q >= T)."""
         self.xd_work.enqueue_fill(Float32(0.0))
         self.da_work.enqueue_fill(Float32(0.0))
         self.dacs.enqueue_fill(Float32(0.0))
@@ -516,8 +516,6 @@ struct Mamba2DeviceStages(Movable):
         self.yoff_work.enqueue_fill(Float32(0.0))
         self.y_work.enqueue_fill(Float32(0.0))
         self.h_last.enqueue_fill(Float32(0.0))
-        comptime if AFN_MAMBA_PROJ_ROUTE:
-            self.out_proj.enqueue_fill(Float32(0.0))
 
     def __init__(
         out self,
@@ -528,7 +526,7 @@ struct Mamba2DeviceStages(Movable):
         dims: Mamba2Dims,
         mut arena: MambaArena,
     ) raises:
-        """lane afn-mamba (MOJOLEARN_AFN_MAMBA_ARENA): the twenty-eight stages
+        """lane afn-mamba (the arena, IDN_MAMBA_ARENA): the twenty-eight stages
         as zero views of the caller's arena, `_m2_stage_sizes` order, no
         allocation and no wait per stage."""
         self.b = b
@@ -591,12 +589,29 @@ def m2_conv_kernel(
     cd_in: Int32,
     dip_in: Int32,
 ):
+    m2_conv_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), conv_out, silu_out, in_proj, conv_w, conv_b, win, b_in, l_in, di_in, cd_in, dip_in)
+
+
+@always_inline
+def m2_conv_kernel_cell(gid_: Int,
+    conv_out: MutPointer[Float32, MutAnyOrigin],  # [M, CD]
+    silu_out: MutPointer[Float32, MutAnyOrigin],  # [M, CD]
+    in_proj: MutPointer[Float32, MutAnyOrigin],  # [M, dip]
+    conv_w: MutPointer[Float32, MutAnyOrigin],  # [CD, 4]
+    conv_b: MutPointer[Float32, MutAnyOrigin],  # [CD]
+    win: MutPointer[Float32, MutAnyOrigin],  # [B, CD, 4]
+    b_in: Int32,
+    l_in: Int32,
+    di_in: Int32,
+    cd_in: Int32,
+    dip_in: Int32,
+):
     var b = Int(b_in)
     var l = Int(l_in)
     var di = Int(di_in)
     var cd = Int(cd_in)
     var dip = Int(dip_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= b * cd:
         return
     var bb = cell // cd
@@ -647,6 +662,23 @@ def m2_conv_cell_kernel(
     cd_in: Int32,
     dip_in: Int32,
 ):
+    m2_conv_cell_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), conv_out, silu_out, in_proj, conv_w, conv_b, win, b_in, l_in, di_in, cd_in, dip_in)
+
+
+@always_inline
+def m2_conv_cell_kernel_cell(gid_: Int,
+    conv_out: MutPointer[Float32, MutAnyOrigin],  # [M, CD]
+    silu_out: MutPointer[Float32, MutAnyOrigin],  # [M, CD]
+    in_proj: MutPointer[Float32, MutAnyOrigin],  # [M, dip]
+    conv_w: MutPointer[Float32, MutAnyOrigin],  # [CD, 4]
+    conv_b: MutPointer[Float32, MutAnyOrigin],  # [CD]
+    win: MutPointer[Float32, MutAnyOrigin],  # [B, CD, 4]
+    b_in: Int32,
+    l_in: Int32,
+    di_in: Int32,
+    cd_in: Int32,
+    dip_in: Int32,
+):
     """IDN_MAMBA_CONV_CELL (roadmap B2): `m2_conv_kernel`'s per-position
     body, one thread per (batch, position, channel) cell of [M, CD]. The
     same bias-seeded taps 0..3 ascending, so the same bits."""
@@ -655,7 +687,7 @@ def m2_conv_cell_kernel(
     var di = Int(di_in)
     var cd = Int(cd_in)
     var dip = Int(dip_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= b * l * cd:
         return
     var row = cell // cd
@@ -696,6 +728,20 @@ def m2_conv_window_kernel(
     cd_in: Int32,
     dip_in: Int32,
 ):
+    m2_conv_window_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), new_win, in_proj, old_win, b_in, l_in, di_in, cd_in, dip_in)
+
+
+@always_inline
+def m2_conv_window_kernel_cell(gid_: Int,
+    new_win: MutPointer[Float32, MutAnyOrigin],  # [B, CD, 4]
+    in_proj: MutPointer[Float32, MutAnyOrigin],  # [M, dip]
+    old_win: MutPointer[Float32, MutAnyOrigin],  # [B, CD, 4]
+    b_in: Int32,
+    l_in: Int32,
+    di_in: Int32,
+    cd_in: Int32,
+    dip_in: Int32,
+):
     """The window AFTER the call: the last d_conv PRE-conv xBC inputs
     (copies; out of place, mamba1 DEVIATION 726's reasons)."""
     var b = Int(b_in)
@@ -703,7 +749,7 @@ def m2_conv_window_kernel(
     var di = Int(di_in)
     var cd = Int(cd_in)
     var dip = Int(dip_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= b * cd * M2_D_CONV:
         return
     var bb = cell // (cd * M2_D_CONV)
@@ -737,13 +783,27 @@ def m2_assemble_xbc_kernel(
     cd_in: Int32,
     q_cap_in: Int32,
 ):
+    m2_assemble_xbc_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), xbc_work, buf_xbc, silu_out, b_in, l_in, q0_in, cd_in, q_cap_in)
+
+
+@always_inline
+def m2_assemble_xbc_kernel_cell(gid_: Int,
+    xbc_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, CD]
+    buf_xbc: MutPointer[Float32, MutAnyOrigin],  # [B, Q, CD]
+    silu_out: MutPointer[Float32, MutAnyOrigin],  # [M, CD]
+    b_in: Int32,
+    l_in: Int32,
+    q0_in: Int32,
+    cd_in: Int32,
+    q_cap_in: Int32,
+):
     var b = Int(b_in)
     var l = Int(l_in)
     var q0 = Int(q0_in)
     var cd = Int(cd_in)
     var q_cap = Int(q_cap_in)
     var t_work = q0 + l
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= b * t_work * cd:
         return
     var bb = cell // (t_work * cd)
@@ -776,6 +836,23 @@ def m2_assemble_dtraw_kernel(
     dip_in: Int32,
     q_cap_in: Int32,
 ):
+    m2_assemble_dtraw_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), dtraw_work, buf_dtraw, in_proj, b_in, l_in, q0_in, nh_in, di_in, cd_in, dip_in, q_cap_in)
+
+
+@always_inline
+def m2_assemble_dtraw_kernel_cell(gid_: Int,
+    dtraw_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H]
+    buf_dtraw: MutPointer[Float32, MutAnyOrigin],  # [B, Q, H]
+    in_proj: MutPointer[Float32, MutAnyOrigin],  # [M, dip]
+    b_in: Int32,
+    l_in: Int32,
+    q0_in: Int32,
+    nh_in: Int32,
+    di_in: Int32,
+    cd_in: Int32,
+    dip_in: Int32,
+    q_cap_in: Int32,
+):
     var b = Int(b_in)
     var l = Int(l_in)
     var q0 = Int(q0_in)
@@ -785,7 +862,7 @@ def m2_assemble_dtraw_kernel(
     var dip = Int(dip_in)
     var q_cap = Int(q_cap_in)
     var t_work = q0 + l
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= b * t_work * nh:
         return
     var bb = cell // (t_work * nh)
@@ -820,9 +897,22 @@ def m2_dt_kernel(
     dt_lo: Float32,
     dt_hi: Float32,
 ):
+    m2_dt_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), dt_work, dtraw_work, dt_bias, n_in, nh_in, dt_lo, dt_hi)
+
+
+@always_inline
+def m2_dt_kernel_cell(gid_: Int,
+    dt_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H]
+    dtraw_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H]
+    dt_bias: MutPointer[Float32, MutAnyOrigin],  # [H]
+    n_in: Int32,  # B * T * H
+    nh_in: Int32,
+    dt_lo: Float32,
+    dt_hi: Float32,
+):
     var n = Int(n_in)
     var nh = Int(nh_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= n:
         return
     var hh = cell - (cell // nh) * nh
@@ -856,13 +946,29 @@ def m2_buffer_update_kernel(
     nh_in: Int32,
     q_cap_in: Int32,
 ):
+    m2_buffer_update_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), buf_xbc, buf_dtraw, xbc_work, dtraw_work, b_in, t_in, r_in, cd_in, nh_in, q_cap_in)
+
+
+@always_inline
+def m2_buffer_update_kernel_cell(gid_: Int,
+    buf_xbc: MutPointer[Float32, MutAnyOrigin],  # [B, Q, CD]
+    buf_dtraw: MutPointer[Float32, MutAnyOrigin],  # [B, Q, H]
+    xbc_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, CD]
+    dtraw_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H]
+    b_in: Int32,
+    t_in: Int32,
+    r_in: Int32,
+    cd_in: Int32,
+    nh_in: Int32,
+    q_cap_in: Int32,
+):
     var b = Int(b_in)
     var t_work = Int(t_in)
     var r = Int(r_in)
     var cd = Int(cd_in)
     var nh = Int(nh_in)
     var q_cap = Int(q_cap_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= b * r * (cd + nh):
         return
     var bb = cell // (r * (cd + nh))
@@ -900,31 +1006,23 @@ def m2_skip_kernel(
     nh_in: Int32,
     cd_in: Int32,
 ):
-    var b = Int(b_in)
-    var l = Int(l_in)
-    var q0 = Int(q0_in)
-    var nh = Int(nh_in)
-    var cd = Int(cd_in)
-    var t_work = q0 + l
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if cell >= b * l * nh * M2_HEADDIM:
-        return
-    var bb = cell // (l * nh * M2_HEADDIM)
-    var rem = cell - bb * l * nh * M2_HEADDIM
-    var li = rem // (nh * M2_HEADDIM)
-    var rem2 = rem - li * nh * M2_HEADDIM
-    var hh = rem2 // M2_HEADDIM
-    var p = rem2 - hh * M2_HEADDIM
-    var xv = ftz(
-        silu_out.unsafe_load((bb * l + li) * cd + hh * M2_HEADDIM + p)
-    )
-    var prod = ftz(identical_mul(xv, ftz(d_skip.unsafe_load(hh))))
-    var y = ftz(
-        y_work.unsafe_load(
-            (((bb * t_work) + (q0 + li)) * nh + hh) * M2_HEADDIM + p
-        )
-    )
-    skip_out.unsafe_store(cell, ftz(y + prod))
+    m2_skip_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), skip_out, y_work, silu_out, d_skip, b_in, l_in, q0_in, nh_in, cd_in)
+
+
+@always_inline
+def m2_skip_kernel_cell(gid_: Int,
+    skip_out: MutPointer[Float32, MutAnyOrigin],  # [M, H, P]
+    y_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
+    silu_out: MutPointer[Float32, MutAnyOrigin],  # [M, CD]
+    d_skip: MutPointer[Float32, MutAnyOrigin],  # [H]
+    b_in: Int32,
+    l_in: Int32,
+    q0_in: Int32,
+    nh_in: Int32,
+    cd_in: Int32,
+):
+    var cell = gid_
+    m2_skip_cell(cell, skip_out, y_work, silu_out, d_skip, b_in, l_in, q0_in, nh_in, cd_in)
 
 
 # ===========================================================================
@@ -943,10 +1041,22 @@ def m2_gate_kernel(
     di_in: Int32,
     dip_in: Int32,
 ):
+    m2_gate_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), gate_out, y_in, in_proj, n_in, di_in, dip_in)
+
+
+@always_inline
+def m2_gate_kernel_cell(gid_: Int,
+    gate_out: MutPointer[Float32, MutAnyOrigin],  # [M, d_inner]
+    y_in: MutPointer[Float32, MutAnyOrigin],  # [M, d_inner]
+    in_proj: MutPointer[Float32, MutAnyOrigin],  # [M, dip]
+    n_in: Int32,  # M * d_inner
+    di_in: Int32,
+    dip_in: Int32,
+):
     var n = Int(n_in)
     var di = Int(di_in)
     var dip = Int(dip_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= n:
         return
     var t = cell // di
@@ -986,13 +1096,31 @@ def m2_step_upstream_kernel(
     cd_in: Int32,
     dip_in: Int32,
 ):
+    m2_step_upstream_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), skip_out, h_state, silu_out, in_proj, dt_bias, a_out, d_skip, b_in, nh_in, di_in, cd_in, dip_in)
+
+
+@always_inline
+def m2_step_upstream_kernel_cell(gid_: Int,
+    skip_out: MutPointer[Float32, MutAnyOrigin],  # [M = B, H, P]
+    h_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, P, N]
+    silu_out: MutPointer[Float32, MutAnyOrigin],  # [B, CD] (l = 1)
+    in_proj: MutPointer[Float32, MutAnyOrigin],  # [B, dip]
+    dt_bias: MutPointer[Float32, MutAnyOrigin],  # [H]
+    a_out: MutPointer[Float32, MutAnyOrigin],  # [H]
+    d_skip: MutPointer[Float32, MutAnyOrigin],  # [H]
+    b_in: Int32,
+    nh_in: Int32,
+    di_in: Int32,
+    cd_in: Int32,
+    dip_in: Int32,
+):
     var b = Int(b_in)
     var nh = Int(nh_in)
     var di = Int(di_in)
     var cd = Int(cd_in)
     var dip = Int(dip_in)
     comptime n_state = M2_D_STATE
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= b * nh * M2_HEADDIM:
         return
     var bb = cell // (nh * M2_HEADDIM)
@@ -1041,7 +1169,7 @@ def mamba2_refuse_bad_inputs(
     var cd = dims.conv_dim()
     var dip = dims.d_in_proj()
     var nh = dims.nheads
-    comptime if AFN_MAMBA_DEVICE_REFUSAL:
+    comptime if MAMBA_DEVICE_REFUSAL:
         # lane afn-mamba: the same names in the same order, reduced on the
         # device, ONE readback (afn_refusal.mojo).
         var batch = AfnRefusalBatch(ctx, 14)
@@ -1220,31 +1348,30 @@ def mamba2_block_forward(
     )
 
     # ---- S4: in_proj (mamba2.py:211), gemm v1 OP_NT, k = d_model.
-    #      lane w2-epi (MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE / _SPLITK): the
-    #      FAST matrix-unit kernel, main's GEMM if it declines.
-    comptime if AFN_MAMBA_PROJ_ROUTE:
-        if not afn_proj_gemm_into(
-            ctx, stages.in_proj, stages.norm_out, w.w_in, m, dip, dm, OP_NT
-        ):
-            mamba_proj_gemm(
-                ctx, stages.in_proj, stages.norm_out, w.w_in, m, dip, dm, OP_NT
-            )
-    else:
-        mamba_proj_gemm(
-            ctx, stages.in_proj, stages.norm_out, w.w_in, m, dip, dm, OP_NT
-        )
+    mamba_proj_gemm(
+        ctx, stages.in_proj, stages.norm_out, w.w_in, m, dip, dm, OP_NT
+    )
     trace.record_device[DType.float32](
         ctx, prefix + ".in_proj.out", stages.in_proj, m * dip
     )
 
     # ---- S5: A = -exp(A_log) (mamba2.py:182), the REUSED Mamba-1 kernel.
-    ctx.enqueue_function[mamba_a_from_a_log_kernel](
-        stages.a_out.unsafe_ptr(),
-        w.a_log.unsafe_ptr(),
-        Int32(nh),
-        grid_dim=(_grid(nh), 1, 1),
-        block_dim=(MAMBA2_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l1_a0 = stages.a_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a1 = w.a_log.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a2 = Int32(nh)
+        def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2}:
+            mamba_a_from_a_log_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2)
+        host_launch(_launch_1, launch_count((_grid(nh), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba_a_from_a_log_kernel](
+            stages.a_out.unsafe_ptr(),
+            w.a_log.unsafe_ptr(),
+            Int32(nh),
+            grid_dim=(_grid(nh), 1, 1),
+            block_dim=(MAMBA2_TPB, 1, 1),
+        )
     _m2_stage_sync(ctx, trace)
     trace.record_device[DType.float32](
         ctx, prefix + ".A.out", stages.a_out, nh
@@ -1252,49 +1379,97 @@ def mamba2_block_forward(
 
     # ---- S6/S7: conv + SiLU over xBC; window updated out of place.
     comptime if IDN_MAMBA_CONV_CELL:
-        ctx.enqueue_function[m2_conv_cell_kernel](
-            stages.conv_out.unsafe_ptr(),
-            stages.silu_out.unsafe_ptr(),
-            stages.in_proj.unsafe_ptr(),
-            w.conv_w.unsafe_ptr(),
-            w.conv_b.unsafe_ptr(),
-            state.conv_win.unsafe_ptr(),
-            Int32(b),
-            Int32(l),
-            Int32(di),
-            Int32(cd),
-            Int32(dip),
-            grid_dim=(_grid(b * l * cd), 1, 1),
-            block_dim=(MAMBA2_TPB, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l2_a0 = stages.conv_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l2_a1 = stages.silu_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l2_a2 = stages.in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l2_a3 = w.conv_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l2_a4 = w.conv_b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l2_a5 = state.conv_win.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l2_a6 = Int32(b)
+            var _l2_a7 = Int32(l)
+            var _l2_a8 = Int32(di)
+            var _l2_a9 = Int32(cd)
+            var _l2_a10 = Int32(dip)
+            def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3, imm _l2_a4, imm _l2_a5, imm _l2_a6, imm _l2_a7, imm _l2_a8, imm _l2_a9, imm _l2_a10}:
+                m2_conv_cell_kernel_cell(gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3, _l2_a4, _l2_a5, _l2_a6, _l2_a7, _l2_a8, _l2_a9, _l2_a10)
+            host_launch(_launch_2, launch_count((_grid(b * l * cd), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[m2_conv_cell_kernel](
+                stages.conv_out.unsafe_ptr(),
+                stages.silu_out.unsafe_ptr(),
+                stages.in_proj.unsafe_ptr(),
+                w.conv_w.unsafe_ptr(),
+                w.conv_b.unsafe_ptr(),
+                state.conv_win.unsafe_ptr(),
+                Int32(b),
+                Int32(l),
+                Int32(di),
+                Int32(cd),
+                Int32(dip),
+                grid_dim=(_grid(b * l * cd), 1, 1),
+                block_dim=(MAMBA2_TPB, 1, 1),
+            )
     else:
-        ctx.enqueue_function[m2_conv_kernel](
-            stages.conv_out.unsafe_ptr(),
-            stages.silu_out.unsafe_ptr(),
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l3_a0 = stages.conv_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l3_a1 = stages.silu_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l3_a2 = stages.in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l3_a3 = w.conv_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l3_a4 = w.conv_b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l3_a5 = state.conv_win.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l3_a6 = Int32(b)
+            var _l3_a7 = Int32(l)
+            var _l3_a8 = Int32(di)
+            var _l3_a9 = Int32(cd)
+            var _l3_a10 = Int32(dip)
+            def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2, imm _l3_a3, imm _l3_a4, imm _l3_a5, imm _l3_a6, imm _l3_a7, imm _l3_a8, imm _l3_a9, imm _l3_a10}:
+                m2_conv_kernel_cell(gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6, _l3_a7, _l3_a8, _l3_a9, _l3_a10)
+            host_launch(_launch_3, launch_count((_grid(b * cd), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[m2_conv_kernel](
+                stages.conv_out.unsafe_ptr(),
+                stages.silu_out.unsafe_ptr(),
+                stages.in_proj.unsafe_ptr(),
+                w.conv_w.unsafe_ptr(),
+                w.conv_b.unsafe_ptr(),
+                state.conv_win.unsafe_ptr(),
+                Int32(b),
+                Int32(l),
+                Int32(di),
+                Int32(cd),
+                Int32(dip),
+                grid_dim=(_grid(b * cd), 1, 1),
+                block_dim=(MAMBA2_TPB, 1, 1),
+            )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l4_a0 = stages.conv_win.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l4_a1 = stages.in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l4_a2 = state.conv_win.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l4_a3 = Int32(b)
+        var _l4_a4 = Int32(l)
+        var _l4_a5 = Int32(di)
+        var _l4_a6 = Int32(cd)
+        var _l4_a7 = Int32(dip)
+        def _launch_4(gid_: Int) {imm _l4_a0, imm _l4_a1, imm _l4_a2, imm _l4_a3, imm _l4_a4, imm _l4_a5, imm _l4_a6, imm _l4_a7}:
+            m2_conv_window_kernel_cell(gid_, _l4_a0, _l4_a1, _l4_a2, _l4_a3, _l4_a4, _l4_a5, _l4_a6, _l4_a7)
+        host_launch(_launch_4, launch_count((_grid(b * cd * M2_D_CONV), 1, 1), (MAMBA2_TPB, 1, 1)), 22)
+    else:
+        ctx.enqueue_function[m2_conv_window_kernel](
+            stages.conv_win.unsafe_ptr(),
             stages.in_proj.unsafe_ptr(),
-            w.conv_w.unsafe_ptr(),
-            w.conv_b.unsafe_ptr(),
             state.conv_win.unsafe_ptr(),
             Int32(b),
             Int32(l),
             Int32(di),
             Int32(cd),
             Int32(dip),
-            grid_dim=(_grid(b * cd), 1, 1),
+            grid_dim=(_grid(b * cd * M2_D_CONV), 1, 1),
             block_dim=(MAMBA2_TPB, 1, 1),
         )
-    ctx.enqueue_function[m2_conv_window_kernel](
-        stages.conv_win.unsafe_ptr(),
-        stages.in_proj.unsafe_ptr(),
-        state.conv_win.unsafe_ptr(),
-        Int32(b),
-        Int32(l),
-        Int32(di),
-        Int32(cd),
-        Int32(dip),
-        grid_dim=(_grid(b * cd * M2_D_CONV), 1, 1),
-        block_dim=(MAMBA2_TPB, 1, 1),
-    )
     _m2_stage_sync(ctx, trace)
     trace.record_device[DType.float32](
         ctx, prefix + ".conv.out", stages.conv_out, m * cd
@@ -1309,44 +1484,88 @@ def mamba2_block_forward(
     _m2_stage_sync(ctx, trace)
 
     # ---- working-sequence assembly (copies) + S9 over working rows.
-    ctx.enqueue_function[m2_assemble_xbc_kernel](
-        stages.xbc_work.unsafe_ptr(),
-        state.buf_xbc.unsafe_ptr(),
-        stages.silu_out.unsafe_ptr(),
-        Int32(b),
-        Int32(l),
-        Int32(q0),
-        Int32(cd),
-        Int32(M2_CHUNK_SIZE),
-        grid_dim=(_grid(b * t_work * cd), 1, 1),
-        block_dim=(MAMBA2_TPB, 1, 1),
-    )
-    ctx.enqueue_function[m2_assemble_dtraw_kernel](
-        stages.dtraw_work.unsafe_ptr(),
-        state.buf_dtraw.unsafe_ptr(),
-        stages.in_proj.unsafe_ptr(),
-        Int32(b),
-        Int32(l),
-        Int32(q0),
-        Int32(nh),
-        Int32(di),
-        Int32(cd),
-        Int32(dip),
-        Int32(M2_CHUNK_SIZE),
-        grid_dim=(_grid(b * t_work * nh), 1, 1),
-        block_dim=(MAMBA2_TPB, 1, 1),
-    )
-    ctx.enqueue_function[m2_dt_kernel](
-        stages.dt_work.unsafe_ptr(),
-        stages.dtraw_work.unsafe_ptr(),
-        w.dt_bias.unsafe_ptr(),
-        Int32(b * t_work * nh),
-        Int32(nh),
-        dt_lo,
-        dt_hi,
-        grid_dim=(_grid(b * t_work * nh), 1, 1),
-        block_dim=(MAMBA2_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l5_a0 = stages.xbc_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l5_a1 = state.buf_xbc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l5_a2 = stages.silu_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l5_a3 = Int32(b)
+        var _l5_a4 = Int32(l)
+        var _l5_a5 = Int32(q0)
+        var _l5_a6 = Int32(cd)
+        var _l5_a7 = Int32(M2_CHUNK_SIZE)
+        def _launch_5(gid_: Int) {imm _l5_a0, imm _l5_a1, imm _l5_a2, imm _l5_a3, imm _l5_a4, imm _l5_a5, imm _l5_a6, imm _l5_a7}:
+            m2_assemble_xbc_kernel_cell(gid_, _l5_a0, _l5_a1, _l5_a2, _l5_a3, _l5_a4, _l5_a5, _l5_a6, _l5_a7)
+        host_launch(_launch_5, launch_count((_grid(b * t_work * cd), 1, 1), (MAMBA2_TPB, 1, 1)), 22)
+    else:
+        ctx.enqueue_function[m2_assemble_xbc_kernel](
+            stages.xbc_work.unsafe_ptr(),
+            state.buf_xbc.unsafe_ptr(),
+            stages.silu_out.unsafe_ptr(),
+            Int32(b),
+            Int32(l),
+            Int32(q0),
+            Int32(cd),
+            Int32(M2_CHUNK_SIZE),
+            grid_dim=(_grid(b * t_work * cd), 1, 1),
+            block_dim=(MAMBA2_TPB, 1, 1),
+        )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l6_a0 = stages.dtraw_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l6_a1 = state.buf_dtraw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l6_a2 = stages.in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l6_a3 = Int32(b)
+        var _l6_a4 = Int32(l)
+        var _l6_a5 = Int32(q0)
+        var _l6_a6 = Int32(nh)
+        var _l6_a7 = Int32(di)
+        var _l6_a8 = Int32(cd)
+        var _l6_a9 = Int32(dip)
+        var _l6_a10 = Int32(M2_CHUNK_SIZE)
+        def _launch_6(gid_: Int) {imm _l6_a0, imm _l6_a1, imm _l6_a2, imm _l6_a3, imm _l6_a4, imm _l6_a5, imm _l6_a6, imm _l6_a7, imm _l6_a8, imm _l6_a9, imm _l6_a10}:
+            m2_assemble_dtraw_kernel_cell(gid_, _l6_a0, _l6_a1, _l6_a2, _l6_a3, _l6_a4, _l6_a5, _l6_a6, _l6_a7, _l6_a8, _l6_a9, _l6_a10)
+        host_launch(_launch_6, launch_count((_grid(b * t_work * nh), 1, 1), (MAMBA2_TPB, 1, 1)), 25)
+    else:
+        ctx.enqueue_function[m2_assemble_dtraw_kernel](
+            stages.dtraw_work.unsafe_ptr(),
+            state.buf_dtraw.unsafe_ptr(),
+            stages.in_proj.unsafe_ptr(),
+            Int32(b),
+            Int32(l),
+            Int32(q0),
+            Int32(nh),
+            Int32(di),
+            Int32(cd),
+            Int32(dip),
+            Int32(M2_CHUNK_SIZE),
+            grid_dim=(_grid(b * t_work * nh), 1, 1),
+            block_dim=(MAMBA2_TPB, 1, 1),
+        )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l7_a0 = stages.dt_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l7_a1 = stages.dtraw_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l7_a2 = w.dt_bias.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l7_a3 = Int32(b * t_work * nh)
+        var _l7_a4 = Int32(nh)
+        var _l7_a5 = dt_lo
+        var _l7_a6 = dt_hi
+        def _launch_7(gid_: Int) {imm _l7_a0, imm _l7_a1, imm _l7_a2, imm _l7_a3, imm _l7_a4, imm _l7_a5, imm _l7_a6}:
+            m2_dt_kernel_cell(gid_, _l7_a0, _l7_a1, _l7_a2, _l7_a3, _l7_a4, _l7_a5, _l7_a6)
+        host_launch(_launch_7, launch_count((_grid(b * t_work * nh), 1, 1), (MAMBA2_TPB, 1, 1)), 109)
+    else:
+        ctx.enqueue_function[m2_dt_kernel](
+            stages.dt_work.unsafe_ptr(),
+            stages.dtraw_work.unsafe_ptr(),
+            w.dt_bias.unsafe_ptr(),
+            Int32(b * t_work * nh),
+            Int32(nh),
+            dt_lo,
+            dt_hi,
+            grid_dim=(_grid(b * t_work * nh), 1, 1),
+            block_dim=(MAMBA2_TPB, 1, 1),
+        )
     _m2_stage_sync(ctx, trace)
     _record_work_slice(
         ctx, trace, prefix + ".dt.out", stages.dt_work, b, l, q0, nh
@@ -1367,22 +1586,40 @@ def mamba2_block_forward(
     comptime if SAB_STEP_UPSTREAM_RECURRENCE:
         if l == 1:
             step_arm_engaged = True
-            ctx.enqueue_function[m2_step_upstream_kernel](
-                stages.skip_out.unsafe_ptr(),
-                state.h.unsafe_ptr(),
-                stages.silu_out.unsafe_ptr(),
-                stages.in_proj.unsafe_ptr(),
-                w.dt_bias.unsafe_ptr(),
-                stages.a_out.unsafe_ptr(),
-                w.d_skip.unsafe_ptr(),
-                Int32(b),
-                Int32(nh),
-                Int32(di),
-                Int32(cd),
-                Int32(dip),
-                grid_dim=(_grid(b * nh * p_dim), 1, 1),
-                block_dim=(MAMBA2_TPB, 1, 1),
-            )
+            comptime if HOST_COLUMN:
+                ctx.synchronize()
+                var _l8_a0 = stages.skip_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var _l8_a1 = state.h.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var _l8_a2 = stages.silu_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var _l8_a3 = stages.in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var _l8_a4 = w.dt_bias.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var _l8_a5 = stages.a_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var _l8_a6 = w.d_skip.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var _l8_a7 = Int32(b)
+                var _l8_a8 = Int32(nh)
+                var _l8_a9 = Int32(di)
+                var _l8_a10 = Int32(cd)
+                var _l8_a11 = Int32(dip)
+                def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3, imm _l8_a4, imm _l8_a5, imm _l8_a6, imm _l8_a7, imm _l8_a8, imm _l8_a9, imm _l8_a10, imm _l8_a11}:
+                    m2_step_upstream_kernel_cell(gid_, _l8_a0, _l8_a1, _l8_a2, _l8_a3, _l8_a4, _l8_a5, _l8_a6, _l8_a7, _l8_a8, _l8_a9, _l8_a10, _l8_a11)
+                host_launch(_launch_8, launch_count((_grid(b * nh * p_dim), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+            else:
+                ctx.enqueue_function[m2_step_upstream_kernel](
+                    stages.skip_out.unsafe_ptr(),
+                    state.h.unsafe_ptr(),
+                    stages.silu_out.unsafe_ptr(),
+                    stages.in_proj.unsafe_ptr(),
+                    w.dt_bias.unsafe_ptr(),
+                    stages.a_out.unsafe_ptr(),
+                    w.d_skip.unsafe_ptr(),
+                    Int32(b),
+                    Int32(nh),
+                    Int32(di),
+                    Int32(cd),
+                    Int32(dip),
+                    grid_dim=(_grid(b * nh * p_dim), 1, 1),
+                    block_dim=(MAMBA2_TPB, 1, 1),
+                )
             _m2_stage_sync(ctx, trace)
             # The card's SSD stages are not produced by this spelling;
             # record the working buffers as they stand (zeros) so the tag
@@ -1474,39 +1711,70 @@ def mamba2_block_forward(
     if not step_arm_engaged:
         var r = t_work - (t_work // qv) * qv
         if r > 0:
-            ctx.enqueue_function[m2_buffer_update_kernel](
-                state.buf_xbc.unsafe_ptr(),
-                state.buf_dtraw.unsafe_ptr(),
-                stages.xbc_work.unsafe_ptr(),
-                stages.dtraw_work.unsafe_ptr(),
-                Int32(b),
-                Int32(t_work),
-                Int32(r),
-                Int32(cd),
-                Int32(nh),
-                Int32(M2_CHUNK_SIZE),
-                grid_dim=(_grid(b * r * (cd + nh)), 1, 1),
-                block_dim=(MAMBA2_TPB, 1, 1),
-            )
+            comptime if HOST_COLUMN:
+                ctx.synchronize()
+                var _l9_a0 = state.buf_xbc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var _l9_a1 = state.buf_dtraw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var _l9_a2 = stages.xbc_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var _l9_a3 = stages.dtraw_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var _l9_a4 = Int32(b)
+                var _l9_a5 = Int32(t_work)
+                var _l9_a6 = Int32(r)
+                var _l9_a7 = Int32(cd)
+                var _l9_a8 = Int32(nh)
+                var _l9_a9 = Int32(M2_CHUNK_SIZE)
+                def _launch_9(gid_: Int) {imm _l9_a0, imm _l9_a1, imm _l9_a2, imm _l9_a3, imm _l9_a4, imm _l9_a5, imm _l9_a6, imm _l9_a7, imm _l9_a8, imm _l9_a9}:
+                    m2_buffer_update_kernel_cell(gid_, _l9_a0, _l9_a1, _l9_a2, _l9_a3, _l9_a4, _l9_a5, _l9_a6, _l9_a7, _l9_a8, _l9_a9)
+                host_launch(_launch_9, launch_count((_grid(b * r * (cd + nh)), 1, 1), (MAMBA2_TPB, 1, 1)), 24)
+            else:
+                ctx.enqueue_function[m2_buffer_update_kernel](
+                    state.buf_xbc.unsafe_ptr(),
+                    state.buf_dtraw.unsafe_ptr(),
+                    stages.xbc_work.unsafe_ptr(),
+                    stages.dtraw_work.unsafe_ptr(),
+                    Int32(b),
+                    Int32(t_work),
+                    Int32(r),
+                    Int32(cd),
+                    Int32(nh),
+                    Int32(M2_CHUNK_SIZE),
+                    grid_dim=(_grid(b * r * (cd + nh)), 1, 1),
+                    block_dim=(MAMBA2_TPB, 1, 1),
+                )
             _m2_stage_sync(ctx, trace)
         state.buf_len = r
 
     # ---- S20: the D residual (skipped by an ENGAGED step arm, which
     #      wrote skip_out itself).
     if not step_arm_engaged:
-        ctx.enqueue_function[m2_skip_kernel](
-            stages.skip_out.unsafe_ptr(),
-            stages.y_work.unsafe_ptr(),
-            stages.silu_out.unsafe_ptr(),
-            w.d_skip.unsafe_ptr(),
-            Int32(b),
-            Int32(l),
-            Int32(q0),
-            Int32(nh),
-            Int32(cd),
-            grid_dim=(_grid(m * nh * p_dim), 1, 1),
-            block_dim=(MAMBA2_TPB, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l10_a0 = stages.skip_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l10_a1 = stages.y_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l10_a2 = stages.silu_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l10_a3 = w.d_skip.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l10_a4 = Int32(b)
+            var _l10_a5 = Int32(l)
+            var _l10_a6 = Int32(q0)
+            var _l10_a7 = Int32(nh)
+            var _l10_a8 = Int32(cd)
+            def _launch_10(gid_: Int) {imm _l10_a0, imm _l10_a1, imm _l10_a2, imm _l10_a3, imm _l10_a4, imm _l10_a5, imm _l10_a6, imm _l10_a7, imm _l10_a8}:
+                m2_skip_kernel_cell(gid_, _l10_a0, _l10_a1, _l10_a2, _l10_a3, _l10_a4, _l10_a5, _l10_a6, _l10_a7, _l10_a8)
+            host_launch(_launch_10, launch_count((_grid(m * nh * p_dim), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[m2_skip_kernel](
+                stages.skip_out.unsafe_ptr(),
+                stages.y_work.unsafe_ptr(),
+                stages.silu_out.unsafe_ptr(),
+                w.d_skip.unsafe_ptr(),
+                Int32(b),
+                Int32(l),
+                Int32(q0),
+                Int32(nh),
+                Int32(cd),
+                grid_dim=(_grid(m * nh * p_dim), 1, 1),
+                block_dim=(MAMBA2_TPB, 1, 1),
+            )
         _m2_stage_sync(ctx, trace)
     trace.record_device[DType.float32](
         ctx, prefix + ".skip.out", stages.skip_out, m * nh * p_dim
@@ -1528,28 +1796,52 @@ def mamba2_block_forward(
             di,
         )
         _m2_stage_sync(ctx, trace)
-        ctx.enqueue_function[m2_gate_kernel](
-            stages.gnorm_out.unsafe_ptr(),
-            stages.gnorm_gate.unsafe_ptr(),
-            stages.in_proj.unsafe_ptr(),
-            Int32(m * di),
-            Int32(di),
-            Int32(dip),
-            grid_dim=(_grid(m * di), 1, 1),
-            block_dim=(MAMBA2_TPB, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l11_a0 = stages.gnorm_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l11_a1 = stages.gnorm_gate.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l11_a2 = stages.in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l11_a3 = Int32(m * di)
+            var _l11_a4 = Int32(di)
+            var _l11_a5 = Int32(dip)
+            def _launch_11(gid_: Int) {imm _l11_a0, imm _l11_a1, imm _l11_a2, imm _l11_a3, imm _l11_a4, imm _l11_a5}:
+                m2_gate_kernel_cell(gid_, _l11_a0, _l11_a1, _l11_a2, _l11_a3, _l11_a4, _l11_a5)
+            host_launch(_launch_11, launch_count((_grid(m * di), 1, 1), (MAMBA2_TPB, 1, 1)), 51)
+        else:
+            ctx.enqueue_function[m2_gate_kernel](
+                stages.gnorm_out.unsafe_ptr(),
+                stages.gnorm_gate.unsafe_ptr(),
+                stages.in_proj.unsafe_ptr(),
+                Int32(m * di),
+                Int32(di),
+                Int32(dip),
+                grid_dim=(_grid(m * di), 1, 1),
+                block_dim=(MAMBA2_TPB, 1, 1),
+            )
         _m2_stage_sync(ctx, trace)
     else:
-        ctx.enqueue_function[m2_gate_kernel](
-            stages.gnorm_gate.unsafe_ptr(),
-            stages.skip_out.unsafe_ptr(),
-            stages.in_proj.unsafe_ptr(),
-            Int32(m * di),
-            Int32(di),
-            Int32(dip),
-            grid_dim=(_grid(m * di), 1, 1),
-            block_dim=(MAMBA2_TPB, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l12_a0 = stages.gnorm_gate.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l12_a1 = stages.skip_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l12_a2 = stages.in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l12_a3 = Int32(m * di)
+            var _l12_a4 = Int32(di)
+            var _l12_a5 = Int32(dip)
+            def _launch_12(gid_: Int) {imm _l12_a0, imm _l12_a1, imm _l12_a2, imm _l12_a3, imm _l12_a4, imm _l12_a5}:
+                m2_gate_kernel_cell(gid_, _l12_a0, _l12_a1, _l12_a2, _l12_a3, _l12_a4, _l12_a5)
+            host_launch(_launch_12, launch_count((_grid(m * di), 1, 1), (MAMBA2_TPB, 1, 1)), 51)
+        else:
+            ctx.enqueue_function[m2_gate_kernel](
+                stages.gnorm_gate.unsafe_ptr(),
+                stages.skip_out.unsafe_ptr(),
+                stages.in_proj.unsafe_ptr(),
+                Int32(m * di),
+                Int32(di),
+                Int32(dip),
+                grid_dim=(_grid(m * di), 1, 1),
+                block_dim=(MAMBA2_TPB, 1, 1),
+            )
         _m2_stage_sync(ctx, trace)
         mamba_rms_norm(
             ctx,
@@ -1573,35 +1865,22 @@ def mamba2_block_forward(
 
     # ---- S4: out_proj (mamba2.py:275), gemm v1 OP_NT, k = d_inner.
     # ---- S22: residual (HF :630), the REUSED Mamba-1 kernel.
-    #      lane w2-epi (MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE / _SPLITK): an
-    #      untraced call runs both as ONE matrix-unit launch seeded with `x`
-    #      (`residual_out = x + gnorm_out . w_out^T`; the out_proj stage is
-    #      not written); a traced call, or a declined shape, runs main's two.
-    comptime if AFN_MAMBA_PROJ_ROUTE:
-        if trace.enabled or not afn_proj_gemm_resid_into(
-            ctx, stages.residual_out, x, stages.gnorm_out, w.w_out, m, dm, di, OP_NT
-        ):
-            mamba_proj_gemm(
-                ctx, stages.out_proj, stages.gnorm_out, w.w_out, m, dm, di, OP_NT
-            )
-            trace.record_device[DType.float32](
-                ctx, prefix + ".out_proj.out", stages.out_proj, m * dm
-            )
-            ctx.enqueue_function[residual_add_kernel](
-                stages.residual_out.unsafe_ptr(),
-                x.unsafe_ptr(),
-                stages.out_proj.unsafe_ptr(),
-                Int32(m * dm),
-                grid_dim=(_grid(m * dm), 1, 1),
-                block_dim=(MAMBA2_TPB, 1, 1),
-            )
+    mamba_proj_gemm(
+        ctx, stages.out_proj, stages.gnorm_out, w.w_out, m, dm, di, OP_NT
+    )
+    trace.record_device[DType.float32](
+        ctx, prefix + ".out_proj.out", stages.out_proj, m * dm
+    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l13_a0 = stages.residual_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l13_a1 = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l13_a2 = stages.out_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l13_a3 = Int32(m * dm)
+        def _launch_13(gid_: Int) {imm _l13_a0, imm _l13_a1, imm _l13_a2, imm _l13_a3}:
+            residual_add_kernel_cell(gid_, _l13_a0, _l13_a1, _l13_a2, _l13_a3)
+        host_launch(_launch_13, launch_count((_grid(m * dm), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
     else:
-        mamba_proj_gemm(
-            ctx, stages.out_proj, stages.gnorm_out, w.w_out, m, dm, di, OP_NT
-        )
-        trace.record_device[DType.float32](
-            ctx, prefix + ".out_proj.out", stages.out_proj, m * dm
-        )
         ctx.enqueue_function[residual_add_kernel](
             stages.residual_out.unsafe_ptr(),
             x.unsafe_ptr(),

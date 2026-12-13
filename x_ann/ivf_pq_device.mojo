@@ -12,19 +12,20 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from x_ann.device_ctx import x_ann_ctx
 from x_ann.stage_timer import AnnStages
 from x_ann.switches import (
-    ANN3_DIRECT_OUT, ANN3_HOST_PASSES, ANN3_PQ_SEED, ANN3_ROW_THREADS, IDN_PQ_DEVICE_CODEBOOKS,
+    ANN3_HOST_PASSES, IDN_PQ_DEVICE_CODEBOOKS,
     IDN_PQ_TRAINSET_STRIDED, IDN_PQ_TRAIN_ROWS_PER_CODE,
     IVF_PQ_ONE_UPLOAD,
 )
-from x_ann.kpp_seed import kpp_seed
 from x_ann.fast_env import FAST_IVFPQ_DEVICE_CODEBOOKS
 from x_ann.pq_kmeans_device import pq_codebooks_device
 from x_ann.ivf_pq_core import PQK_CODES_MAX, PQK_LEN_MAX
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from x_ann.ivf_scan_device import ivf_scan_search
 
-from cluster.estimator import kmeans_fit_rows
-from cluster.impl.kmeans_params import INIT_ARRAY, INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
+# lane untangle3: the subspace codebooks' k-means through the cluster family's seam, once per PQ build (seam 601), and
+# the launch words split out unchanged into x_ann/pq_launch_words.mojo (a leaf the cluster loop launches with too)
+from cluster.seam_pq_codebooks import seam_pq_codebooks_at
+from x_ann.pq_launch_words import TPB, _tid, _dp, _grid
+from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from ivf.estimator import ivf_flat_build_host, ivf_flat_build_resident_host
 from ivf.impl.neighbors.ivf_flat.ivf_flat_build import IvfFlatBuildDevice, ivf_trainset_rows
 from ivf.impl.neighbors.ivf_flat.ivf_flat_index import ivf_explicit_train_rows, ivf_explicit_train_stride
@@ -32,6 +33,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mu
 from x_ann.io import upload_f32, upload_i32, download_f32, download_i32, enqueue_query_status
 from x_ann.io import upload_f32_ptr, upload_i32_ptr, download_f32_into, download_i32_into
 from x_ann.refine_core import refine_cell
+from x_ann.ann_store import ann_scope_buffer
+from core.scope_store_slot import scope_input_block
 from x_ann.ivf_rabitq_core import rq_encode_cell, rq_pow2, rq_scale
 from x_ann.ivf_sq_core import sq_encode_cell, sq_hi_takes, sq_lo_takes, sq_range_finish
 from std.memory import bitcast
@@ -39,8 +42,6 @@ from x_ann.ivf_pq_core import (
     F32P, I32P, IvfPqIndex, pq_assign_cell, pq_inf, pq_insert, pq_labels_from_lists,
     pq_len_of, pq_residual_cell, pq_validate,
 )
-
-comptime TPB = 128
 
 #: A caller's host array (kept alive by the caller for the whole call).
 comptime HF32 = MutPointer[Float32, MutUntrackedOrigin]
@@ -57,17 +58,7 @@ row is still encoded against the trained codebooks. IDENTICAL trains on every
 row. Quality: bench/speed/ann_fast_quality.py."""
 comptime PQ_FAST_ROWS_PER_CODE = 256
 
-comptime PQ_FAST_SEED = ANN3_PQ_SEED and GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-"""FAST on Apple, OPT-IN (lane ann-apple3, `-D MOJOLEARN_ANN3_PQ_SEED`): each
-subspace codebook is seeded by `x_ann/kpp_seed.mojo` (host k-means++ over a
-stride sample of its training rows, its own stream per subspace) and
-cluster/'s k-means starts from those seeds (`INIT_ARRAY`), so it runs its
-Lloyd iterations without its own seeding rounds."""
 # (Sweep 2026-11-15: comptime PQ_FAST_SEED (always False: ANN3_PQ_SEED) and its kpp_seed branch removed.)
-
-
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 def residual_kernel(count: Int32, x: F32P, centers: F32P, labels: I32P, dim: Int32, rot_dim: Int32, dst: F32P):
@@ -76,32 +67,14 @@ def residual_kernel(count: Int32, x: F32P, centers: F32P, labels: I32P, dim: Int
         pq_residual_cell(e, x, centers, labels, Int(dim), Int(rot_dim), dst)
 
 
-def residual_rows_kernel(n: Int32, x: F32P, centers: F32P, labels: I32P, dim: Int32, rot_dim: Int32, dst: F32P):
-    """`residual_kernel` with one thread per ROW (lane ann-apple3, OPT-IN
-    `ANN3_ROW_THREADS`): thread i runs `pq_residual_cell` for its row's
-    rot_dim cells in order. A cell reads its own inputs and writes its own
-    word, so the words are the ones one thread per cell writes."""
-    var i = _tid()
-    if i < Int(n):
-        var rd = Int(rot_dim)
-        for c in range(rd):
-            pq_residual_cell(i * rd + c, x, centers, labels, Int(dim), rd, dst)
-
-
 def _enqueue_residual(
     ctx: DeviceContext, n: Int, dim: Int, rot_dim: Int, x: F32P, centers: F32P, labels: I32P, dst: F32P,
 ) raises:
-    """The residual launch: one thread per row under `ANN3_ROW_THREADS`, one
-    per cell otherwise."""
-    comptime if ANN3_ROW_THREADS:
-        ctx.enqueue_function[residual_rows_kernel](
-            Int32(n), x, centers, labels, Int32(dim), Int32(rot_dim), dst, grid_dim=_grid(n), block_dim=TPB,
-        )
-    else:
-        ctx.enqueue_function[residual_kernel](
-            Int32(n * rot_dim), x, centers, labels, Int32(dim), Int32(rot_dim), dst,
-            grid_dim=_grid(n * rot_dim), block_dim=TPB,
-        )
+    """The residual launch: one thread per cell."""
+    ctx.enqueue_function[residual_kernel](
+        Int32(n * rot_dim), x, centers, labels, Int32(dim), Int32(rot_dim), dst,
+        grid_dim=_grid(n * rot_dim), block_dim=TPB,
+    )
 
 
 def assign_kernel(count: Int32, r: F32P, cb: F32P, pq_dim: Int32, rot_dim: Int32, pq_len: Int32, n_codes: Int32, codes: I32P):
@@ -174,15 +147,6 @@ def _enqueue_assign(
     )
 
 
-def _dp[dt: DType](mut b: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
-    """A device buffer's address as the kernels' pointer type."""
-    return b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-
-def _grid(count: Int) -> Int:
-    return (count + TPB - 1) // TPB
-
-
 def _coarse(
     x: List[Float32], n: Int, dim: Int, n_lists: Int, kmeans_n_iters: Int, seed: Int,
     mut centers: List[Float32], mut offsets: List[Int32], mut list_indices: List[Int32],
@@ -220,24 +184,6 @@ def _coarse(
     cst.host("convert")
 
 
-def pq_sub_gather_kernel(
-    count: Int32, r: F32P, rows: I32P, use_rows: Int32, rot_dim: Int32, j: Int32, pq_len: Int32, dst: F32P,
-):
-    """cpu3-neighbors: subspace j's training sample, gathered on the device
-    from the resident residuals: dst[i, t] = r[row(i), j pq_len + t] with
-    row(i) = rows[i] (a sampled train set) or i (every row). A copy, so the
-    words are the host gather's."""
-    var e = _tid()
-    if e < Int(count):
-        var pl = Int(pq_len)
-        var i = e // pl
-        var t = e - i * pl
-        var src = i
-        if use_rows != Int32(0):
-            src = Int(rows.unsafe_load(i))
-        dst.unsafe_store(e, r.unsafe_load(src * Int(rot_dim) + Int(j) * pl + t))
-
-
 def _codebooks(
     ctx: DeviceContext, mut dr: DeviceBuffer[DType.float32], n: Int, rot_dim: Int, pq_dim: Int, pq_len: Int,
     n_codes: Int, pq_iters: Int, seed: Int,
@@ -273,43 +219,14 @@ def _codebooks(
         _ = rows32^
     var cbs = AnnStages("ivf_pq_codebooks")
     cbs.host("rows")
-    var dsub = ctx.enqueue_create_buffer[DType.float32](n_train * pq_len)
-    var lab = List[UInt32](length=n_train, fill=UInt32(0))
-    for j in range(pq_dim):
-        ctx.enqueue_function[pq_sub_gather_kernel](
-            Int32(n_train * pq_len), _dp(dr), _dp(drows), Int32(1 if use_rows else 0), Int32(rot_dim),
-            Int32(j), Int32(pq_len), _dp(dsub),
-            grid_dim=_grid(n_train * pq_len), block_dim=TPB,
-        )
-        cbs.host(String("gather.") + String(j))
-        var cb_ptr = codebooks.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]().unsafe_offset(j * cb_len)
-        var init_kind: Int = INIT_KMEANS_PLUS_PLUS
-        comptime if PQ_FAST_SEED:
-            # FAST on Apple, OPT-IN (`-D MOJOLEARN_ANN3_PQ_SEED`): the host
-            # k-means++ seed reads the sample, so this opt-in arm alone
-            # downloads it
-            if n_train >= n_codes:
-                var sub = download_f32(ctx, dsub, n_train * pq_len)
-                var cb = List[Float32](length=cb_len, fill=Float32(0.0))
-                kpp_seed(
-                    sub, n_train, pq_len, n_codes,
-                    UInt64(seed) ^ (UInt64(j + 1) * UInt64(0x9E3779B97F4A7C15)), 16, cb,
-                )
-                unsafe_memcpy(dest=cb_ptr, src=cb.unsafe_ptr(), count=cb_len)
-                init_kind = INIT_ARRAY
-                cbs.host("seed")
-        _ = kmeans_fit_rows(
-            ctx, dsub, cb_ptr, rows, pq_len, n_codes, cb_ptr,
-            lab.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-            pq_iters, Float64(1e-4), UInt64(seed), 1, init_kind, METRIC_L2_EXPANDED, Float64(2.0),
-            lazy_shift=True,  # KMEANS_LAZY_SHIFT (FAST on Apple default, 2026-10-04): IVF-PQ codebooks
-        )
-        ctx.synchronize()
-        # lane fg-ivf: the subspace in the stage name (MOJOLEARN_ANN_STAGES=1;
-        # MOJOLEARN_KMEANS_STAGES=1 adds cluster/'s `KM` lines inside the fit)
-        cbs.host(String("kmeans_fit.") + String(j))
-    _ = lab^
-    _ = dsub^
+    # lane untangle3 (untangle2-map-AUDIT I): the subspace loop (gather kernel, k-means fit, synchronize, stage marks)
+    # once per PQ build in the cluster family (cluster/pq_codebooks_device.mojo `pq_codebooks_subspaces`, its
+    # statements unchanged) through its seam, the caller's values by address: nothing is crossed per subspace
+    seam_pq_codebooks_at(Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=dr)), Int(UnsafePointer(to=drows)),
+                         Int(UnsafePointer(to=rows)), Int(UnsafePointer(to=codebooks)), Int(UnsafePointer(to=cbs)),
+                         1 if use_rows else 0, n_train, rot_dim, pq_dim, pq_len, n_codes, pq_iters, seed, cb_len)
+    _ = len(rows)  # the loop read the rows and wrote the codebooks and the stage marks through their addresses
+    _ = cbs^
     _ = drows^
     return codebooks^
 
@@ -423,8 +340,7 @@ def ivf_pq_build_device(
     """`codes_addr`: the address of the caller's n x pq_dim int32 array; the
     codes are downloaded straight into it and the returned index's `codes`
     is EMPTY (lane fx-ann-fit-nocopy, 2026-11-20: through the pooled pinned
-    stages, `download_i32_into`; under the opt-in `ANN3_DIRECT_OUT`, lane
-    ann-apple3, one raw copy into the pageable array). 0: the codes come
+    stages, `download_i32_into`). 0: the codes come
     back in the index (the checks). `x_addr` (lane fg-ivf A3): the
     caller's n x dim float32 rows, read in place by the coarse build when `x`
     is empty (`IVF_PQ_ONE_UPLOAD` with `IVF_BUILD_FROM_POINTER`)."""
@@ -559,11 +475,8 @@ def _ivf_pq_build_impl[resident: Bool](
         if codes_addr != 0:
             # lane fx-ann-fit-nocopy (2026-11-20): into the caller's array.
             # Gone: a result list the size of the codes and the copy out of it.
-            comptime if ANN3_DIRECT_OUT:
-                ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=codes_addr), src_buf=dcodes)
-                ctx.synchronize()
-            else:
-                download_i32_into(ctx, dcodes, n * pq_dim, HI32(unsafe_from_address=codes_addr))
+            # TOMBSTONE: MOJOLEARN_ANN3_DIRECT_OUT (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+            download_i32_into(ctx, dcodes, n * pq_dim, HI32(unsafe_from_address=codes_addr))
         else:
             codes = download_i32(ctx, dcodes, n * pq_dim)
         st.host("encode")
@@ -759,16 +672,6 @@ def sq_encode_kernel(count: Int32, r: F32P, dim: Int32, vmin: F32P, delta: F32P,
         sq_encode_cell(e, r, Int(dim), vmin, delta, codes)
 
 
-def sq_encode_rows_kernel(n: Int32, r: F32P, dim: Int32, vmin: F32P, delta: F32P, codes: I32P):
-    """`sq_encode_kernel` with one thread per ROW (lane ann-apple3, OPT-IN
-    `ANN3_ROW_THREADS`): the row's dim cells in order, each `sq_encode_cell`."""
-    var i = _tid()
-    if i < Int(n):
-        var d = Int(dim)
-        for c in range(d):
-            sq_encode_cell(i * d + c, r, d, vmin, delta, codes)
-
-
 def ivf_sq_build_device(
     x: List[Float32], n: Int, dim: Int, n_lists: Int, kmeans_n_iters: Int, seed: Int,
     mut centers: List[Float32], mut offsets: List[Int32], mut list_indices: List[Int32],
@@ -861,26 +764,16 @@ def ivf_sq_build_device_ptr(
     else:
         _sq_range_enqueue(ctx, dr, n, dim, dvmin, ddelta)
     st.mark(ctx, "range")
-    comptime if ANN3_ROW_THREADS:
-        ctx.enqueue_function[sq_encode_rows_kernel](Int32(n), dr.unsafe_ptr(), Int32(dim), dvmin.unsafe_ptr(),
-                                                    ddelta.unsafe_ptr(), dcodes.unsafe_ptr(), grid_dim=_grid(n),
-                                                    block_dim=TPB)
-    else:
-        ctx.enqueue_function[sq_encode_kernel](Int32(n * dim), dr.unsafe_ptr(), Int32(dim), dvmin.unsafe_ptr(),
-                                               ddelta.unsafe_ptr(), dcodes.unsafe_ptr(), grid_dim=_grid(n * dim),
-                                               block_dim=TPB)
+    ctx.enqueue_function[sq_encode_kernel](Int32(n * dim), dr.unsafe_ptr(), Int32(dim), dvmin.unsafe_ptr(),
+                                           ddelta.unsafe_ptr(), dcodes.unsafe_ptr(), grid_dim=_grid(n * dim),
+                                           block_dim=TPB)
     ctx.synchronize()
     download_f32_into(ctx, dvmin, dim, vmin_p)
     download_f32_into(ctx, ddelta, dim, delta_p)
     # The codes go into the caller's array through the pooled pinned stages
-    # (`download_i32_into`). The opt-in `ANN3_DIRECT_OUT` (lane ann-apple3,
-    # Apple FAST, paused and unmeasured) keeps its one raw copy into the
-    # pageable array as the arm.
-    comptime if ANN3_DIRECT_OUT:
-        ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(codes_p)), src_buf=dcodes)
-        ctx.synchronize()
-    else:
-        download_i32_into(ctx, dcodes, n * dim, codes_p)
+    # (`download_i32_into`).
+    # TOMBSTONE: MOJOLEARN_ANN3_DIRECT_OUT (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+    download_i32_into(ctx, dcodes, n * dim, codes_p)
     st.host("encode")
     # the rows are named here, after the drains above
     _ = len(x)
@@ -995,7 +888,7 @@ def refine_device(
         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(cand.unsafe_ptr())), k0, k,
         MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(rd.unsafe_ptr())),
         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(ri.unsafe_ptr())),
-        root, status_addr,
+        root, status_addr, 0,
     )
     # the inputs are named here, after the drains inside the call above
     _ = len(x)
@@ -1010,7 +903,7 @@ def refine_device_ptr(
     qp: MutPointer[Float32, MutUntrackedOrigin], m: Int,
     candp: MutPointer[Int32, MutUntrackedOrigin], k0: Int, k: Int,
     out_dp: MutPointer[Float32, MutUntrackedOrigin], out_ip: MutPointer[Int32, MutUntrackedOrigin],
-    root: Bool, status_addr: Int,
+    root: Bool, status_addr: Int, scope_block: Int,
 ) raises:
     """`refine` on the CALLER's arrays (lane fx-board-modelsel-metrics,
     2026-11-19): the dataset (n x d), the queries (m x d) and the candidate
@@ -1020,25 +913,54 @@ def refine_device_ptr(
     of first-touch pages for 1,000,000 x 220, two thirds of the call's wall
     as system time) and the results into lists and out again. The same
     words go to the same kernel; the caller keeps every array alive for the
-    whole call (each copy is drained before the return)."""
+    whole call (each copy is drained before the return).
+    `scope_block` (lane gd-resident-2): 0, or the address of the door's
+    scope block (core/scope_store_slot.mojo; inputs 0 dataset, 1 queries,
+    2 candidates): inside the caller's `resident()` scope each kept input
+    is the image store's resident slot (x_ann/ann_store.mojo: found, or put
+    once per scope), read in place (the kernel and the finite scan only
+    read them): no upload after the scope's first call."""
     var ctx = x_ann_ctx()
-    var dx = upload_f32_ptr(ctx, xp, n * d)
-    var dq = upload_f32_ptr(ctx, qp, m * d)
+    var res_x = scope_input_block(scope_block, 0)
+    var res_q = scope_input_block(scope_block, 1)
+    var res_c = scope_input_block(scope_block, 2)
+    var dx: DeviceBuffer[DType.float32]
+    if res_x.wanted():
+        dx = ann_scope_buffer(res_x, Int(xp), n * d)
+    else:
+        dx = upload_f32_ptr(ctx, xp, n * d)
+    var dq: DeviceBuffer[DType.float32]
+    if res_q.wanted():
+        dq = ann_scope_buffer(res_q, Int(qp), m * d)
+    else:
+        dq = upload_f32_ptr(ctx, qp, m * d)
     # Lane a8b-device-x-neighbors-rest: the dataset's and the queries'
     # finite status behind their uploads, read back by the downloads below.
     var dst = enqueue_query_status(ctx, dx, n * d, dq, m * d, status_addr)
-    var dcand = upload_i32_ptr(ctx, candp, m * k0)
+    # The candidate ids: a resident slot holds their int32 bytes (the store
+    # copies 4-byte words, never converts), read through an int32 pointer.
+    var c_slot = Optional[DeviceBuffer[DType.float32]]()
+    var c_up = Optional[DeviceBuffer[DType.int32]]()
+    var cand_address: Int
+    if res_c.wanted():
+        c_slot = Optional[DeviceBuffer[DType.float32]](ann_scope_buffer(res_c, Int(candp), m * k0))
+        cand_address = Int(c_slot.value().unsafe_ptr())
+    else:
+        c_up = Optional[DeviceBuffer[DType.int32]](upload_i32_ptr(ctx, candp, m * k0))
+        cand_address = Int(c_up.value().unsafe_ptr())
     var dd = ctx.enqueue_create_buffer[DType.float32](m * k)
     var di = ctx.enqueue_create_buffer[DType.int32](m * k)
     ctx.enqueue_function[refine_kernel](Int32(m), dx.unsafe_ptr(), Int32(n), Int32(d), dq.unsafe_ptr(),
-                                        dcand.unsafe_ptr(), Int32(k0), Int32(k), dd.unsafe_ptr(), di.unsafe_ptr(),
+                                        I32P(unsafe_from_address=cand_address), Int32(k0), Int32(k),
+                                        dd.unsafe_ptr(), di.unsafe_ptr(),
                                         Int32(1) if root else Int32(0), grid_dim=_grid(m), block_dim=TPB)
     ctx.synchronize()
     download_f32_into(ctx, dd, m * k, out_dp)
     download_i32_into(ctx, di, m * k, out_ip)
     _ = di^
     _ = dd^
-    _ = dcand^
+    _ = c_slot^
+    _ = c_up^
     _ = dq^
     _ = dx^
     _ = dst^

@@ -95,16 +95,16 @@ step "phase 0: which column did this build resolve to"
 # Any arm prints it; kmeans is the cheapest. A card is written and thrown
 # away -- the driver refuses to run without a trace path, deliberately.
 MOJOLEARN_IDENTITY_TRACE="$OUT/.probe.card" MOJOLEARN_UNSUP_ARM=kmeans \
-    pixi run mojo run ${MOJOLEARN_MOJO_DEFINES:-} -I . bench/unsupervised_trace_main.mojo 2>&1 \
+    pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} ${MOJOLEARN_MOJO_DEFINES:-} -I . bench/unsupervised_trace_main.mojo 2>&1 \
     | grep -E "^arm|^mode|^column" | tee "$OUT/column.txt"
 rm -f "$OUT/.probe.card"
 
 step "phase 1: vendor characterization (row 10's precondition)"
-tools/with_identical_mode.sh pixi run check-native-gpu ieee_arith_check || echo "PHASE1-FINDING: ieee-arith"
+tools/with_identical_mode.sh bash tools/ops/native_testsuite.sh one gpu ieee_arith_check || echo "PHASE1-FINDING: ieee-arith"
 
 step "phase 1b: the portable transcendental certificate"
-tools/with_identical_mode.sh pixi run check-native-gpu portable_translog_check || echo "PHASE1-FINDING: portable-translog"
-tools/with_identical_mode.sh pixi run check-native-gpu portable_sqrtcos_check || echo "PHASE1-FINDING: portable-sqrtcos"
+tools/with_identical_mode.sh bash tools/ops/native_testsuite.sh one gpu portable_translog_check || echo "PHASE1-FINDING: portable-translog"
+tools/with_identical_mode.sh bash tools/ops/native_testsuite.sh one gpu portable_sqrtcos_check || echo "PHASE1-FINDING: portable-sqrtcos"
 
 step "phase 2: the local gates, IDENTICAL"
 # Already inside the flip, so the files run directly rather than through
@@ -116,7 +116,7 @@ for f in cluster/checks/kmeans_identity_check.mojo \
          neighbors/knn_main.mojo \
          dbscan/dbscan_main.mojo; do
     echo "--- $f"
-    pixi run mojo run ${MOJOLEARN_MOJO_DEFINES:-} -I . "$f" 2>&1 | grep -E "^check_|^ball_cover|Unhandled|error:" \
+    pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} ${MOJOLEARN_MOJO_DEFINES:-} -I . "$f" 2>&1 | grep -E "^check_|^ball_cover|Unhandled|error:" \
         || echo "PHASE2-FINDING: $f produced no check lines"
 done
 
@@ -125,7 +125,7 @@ for arm in kmeans knn dbscan; do
     echo "--- $arm"
     : > "$OUT/$arm.card"
     if MOJOLEARN_IDENTITY_TRACE="$OUT/$arm.card" MOJOLEARN_UNSUP_ARM="$arm" \
-        pixi run mojo run ${MOJOLEARN_MOJO_DEFINES:-} -I . bench/unsupervised_trace_main.mojo 2>&1 \
+        pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} ${MOJOLEARN_MOJO_DEFINES:-} -I . bench/unsupervised_trace_main.mojo 2>&1 \
         | grep -E "^arm|^mode|^column|^input\.|^output\.|^query_tile|^batches|^done|Unhandled|error:" \
         | tee "$OUT/$arm.hashes"; then
         :

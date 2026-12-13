@@ -119,7 +119,7 @@ from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_lower
 from core.device_zero import enqueue_fill
 from core.identity_trace import IdentityTrace
 from mixture.step_keep import GMM_KEEP_NK_LEVELS, GMM_KEEP_PAIR_DIFF, GMM_KEEP_PAIR_SCALED, GMM_KEEP_RESP_T, gmm_keep_buffer
-from core.gram_splitk import gemm_tn_splitk_into, gram_splitk_applies
+from gemm.gram_splitk import gemm_tn_splitk_into, gram_splitk_applies
 from std.math import log, sqrt
 from std.sys.compile import is_defined
 from std.os import getenv
@@ -2075,7 +2075,7 @@ def gmm_precision_cholesky(
 # THE PRECISION CHOLESKY AS A STEP OP (lane n1-gmm-bgmm-loops, 2026-11-09)
 # ===========================================================================
 #
-# The fit's precision Cholesky, enqueue only (docs/plans/EXECUTOR_N7_OPS.md
+# The fit's precision Cholesky, enqueue only (plan EXECUTOR_N7_OPS (git history)
 # "The contract every op keeps"): the pivot of every component lands in a
 # device word, `gmm_first_fail_kernel` turns them into the step's status
 # (the first failing component ascending and its LAPACK info, the decision
@@ -2113,23 +2113,6 @@ def gmm_first_fail_kernel(
             break
     status.unsafe_store(0, code)
     status.unsafe_store(1, comp)
-
-
-def gmm_logdet_halve_kernel(
-    raw: MutPointer[Float32, MutAnyOrigin],
-    info: MutPointer[Int32, MutAnyOrigin],
-    log_det_chol: MutPointer[Float32, MutAnyOrigin],
-    ncomp: Int32,
-):
-    """Per component whose factor succeeded: `log_det_chol[k] =
-    ftz(-0.5 * log det Sigma_k)` (DEVIATION 1726), the multiply the
-    host-read chain did on the host, here on the device."""
-    var k = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if k >= Int(ncomp):
-        return
-    if info.unsafe_load(k) != Int32(0):
-        return
-    log_det_chol.unsafe_store(k, ftz(identical_mul(Float32(-0.5), raw.unsafe_load(k))))
 
 
 struct GmmCholScratch(Movable):

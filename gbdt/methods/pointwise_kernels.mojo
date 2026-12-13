@@ -183,11 +183,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE as HIST_BUILD_MODE
 from checks.numerics import NUMERIC_FAST, NUMERIC_IDENTICAL
 from core.device_zero import enqueue_fill
 from max.gpu.host import DeviceBuffer, DeviceContext
-from std.os import getenv
-from std.sys.compile import is_defined
+from core.env_int_once import env_int_once
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from gbdt.gpu_data.apple_fast_trees_experiments import AFT_G01, AFT_G02
 
 from gbdt.gpu_data.grid_policy import (
     POLICY_BINARY,
@@ -195,8 +193,6 @@ from gbdt.gpu_data.grid_policy import (
     POLICY_ONE_BYTE,
 )
 from gbdt.methods.kernel.split_properties_helpers import (
-    AFT_SCAN_LANES,
-    aft_cooperative_scan_kernel,
     PW_PRIVATE_DOC_SLOTS,
     PointwisePartOffsetsHelper,
     estimate_block_per_feature_multiplier,
@@ -331,24 +327,6 @@ def pw_block_multiplier(
         return pinned
     # TOMBSTONE: MOJOLEARN_AFT_G02 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 27d9c12e7b.
     # Restore: git apply experiments/removed/MOJOLEARN_AFT_G02.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-    # RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-    comptime if AFT_G02:
-        # G02: an occupancy/row-budget alternative, not the rejected fixed
-        # SYM_HIST_MULT retry. Aim for three blocks per compute unit but
-        # stop before a prospective partition chunk has less than four
-        # histogram-block row strides. This prices leaf/fold fragmentation
-        # as well as features and hardware. All rows remain in the kernel's
-        # original multiplier ladder. Uncompiled/unverified/unmeasured.
-        var partitions = max(ny * nz, 1)
-        var resident_groups = max(nx * partitions, 1)
-        var multiplier = 1
-        while (
-            resident_groups * multiplier < max(sm_count, 1) * 3
-            and multiplier < PW_MAX_MULTIPLIER
-            and size // (partitions * multiplier * 2) >= 4 * PW_HIST2_BLOCK
-        ):
-            multiplier *= 2
-        return multiplier
     # TOMBSTONE: MOJOLEARN_SYM_HIST_MULT (DROPPED-noise: symhist-hist-mult istella/taxi noise, old base) deleted 2026-10-09 on
     # lane/owed-deletions-D1 (2x the SM count's worth of histogram blocks); code recoverable at b639a2bd2.
     # Restore: git apply experiments/removed/MOJOLEARN_SYM_HIST_MULT.patch; record in docs/TOMBSTONES.md.
@@ -799,16 +777,6 @@ def scan_pointwise_histograms[
 
     # TOMBSTONE: MOJOLEARN_AFT_G01 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 491a18b9bb.
     # Restore: git apply experiments/removed/MOJOLEARN_AFT_G01.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-    # RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-    comptime if AFT_G01:
-        ctx.enqueue_function[aft_cooperative_scan_kernel](
-            feature_first_fold_index, feature_folds, feature_one_hot,
-            Int32(hist_line_size), Int32(hist_count), Int32(fold_count),
-            bin_sums.unsafe_offset(scan_offset),
-            grid_dim=(feature_count, ny, nz),
-            block_dim=(AFT_SCAN_LANES, 1, 1),
-        )
-        return
     ctx.enqueue_function[scan_pointwise_histograms_kernel](
         feature_first_fold_index,
         feature_folds,
@@ -1007,21 +975,19 @@ def compute_hist2_non_binary_dev[
     var multiplier = pw_block_multiplier(nx, ny, nz, size, sm_count)
     var int_slots = False
     comptime if bits == 8 and not PW_PRIVATE_DOC_SLOTS and HIST_BUILD_MODE != NUMERIC_FAST:
-        if pw_int_slots_on():
-            var est = estimate_block_per_feature_multiplier(nx, ny, nz, size, sm_count)
-            # a check's lever: a forced power-of-two split (the cells cannot
-            # depend on it; MOJOLEARN_PW_INT_SLOTS_FORCE=4 proves that)
-            var force = String(getenv("MOJOLEARN_PW_INT_SLOTS_FORCE"))
-            if force != "":
-                try:
-                    est = Int(force)
-                except:
-                    pass
-            if est > PW_MAX_MULTIPLIER:
-                est = PW_MAX_MULTIPLIER
-            if est > 1 and (est & (est - 1)) == 0:
-                multiplier = est
-                int_slots = True
+        # TOMBSTONE: MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF (old path, LOSER: NV L40S 9 cells, old path 2.44x / 3.24x / 9.07x slower on pairlogit istella, symmetric istella, symmetric taxi fit) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+        var est = estimate_block_per_feature_multiplier(nx, ny, nz, size, sm_count)
+        # a check's lever: a forced power-of-two split (the cells cannot
+        # depend on it; MOJOLEARN_PW_INT_SLOTS_FORCE=4 proves that)
+        # read once per process (lane loop-calls; before: a getenv and a
+        # heap string at every histogram launch)
+        est = env_int_once["MojolearnEnvPwIntSlotsForceV1"]("MOJOLEARN_PW_INT_SLOTS_FORCE", est)
+        if est > PW_MAX_MULTIPLIER:
+            est = PW_MAX_MULTIPLIER
+        if est > 1 and (est & (est - 1)) == 0:
+            multiplier = est
+            int_slots = True
 
     # `:242` -- sizes the LAUNCH, over EVERY one-byte feature
     nx = (
@@ -1207,11 +1173,13 @@ def launch_pw_fold_doc_slots[
 # one-block writeback. The cell is the multiplier-1 cell at every
 # multiplier, so the split follows the device's SM count. The ordered
 # levels launched 32-64 blocks on a 142-SM L40S at 4.1M rows.
-# `-D MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF` restores the one-block launch
-# (lane fx-env-dead, 2026-11-18: was the run-time env read
-# MOJOLEARN_PW_INT_SLOTS=0 per hist launch; default unchanged, A/B owed).
-def pw_int_slots_on() -> Bool:
-    return not is_defined["MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF"]()
+# The one-block launch stays for a width whose estimate is not a power of
+# two above 1 (the split needs one); the switch that forced it everywhere is
+# gone (A/B nvc1-0002, NVIDIA L40S: the forced one-block launch was 2.44x
+# slower on pairlogit istella fit, 3.24x on symmetric istella, 9.07x on
+# symmetric taxi).
+# TOMBSTONE: MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF (old path, LOSER: NV L40S 9 cells, old path 2.44x / 3.24x / 9.07x slower on pairlogit istella, symmetric istella, symmetric taxi fit) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 
 
 def pw_fold_int_slots_kernel(
@@ -1492,19 +1460,17 @@ def compute_hist2_binary[
         # lane/neural-pass124: the fixed-point cells are exact in any order,
         # so the documents split at the device's estimate (as 8-bit's)
         multiplier = 1
-        if pw_int_slots_on():
-            var est = estimate_block_per_feature_multiplier(nx, ny, nz, size, sm_count)
-            var force = String(getenv("MOJOLEARN_PW_INT_SLOTS_FORCE"))
-            if force != "":
-                try:
-                    est = Int(force)
-                except:
-                    pass
-            if est > PW_MAX_MULTIPLIER:
-                est = PW_MAX_MULTIPLIER
-            if est > 1 and (est & (est - 1)) == 0:
-                multiplier = est
-                int_slots = True
+        # TOMBSTONE: MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF (old path, LOSER: NV L40S 9 cells, old path 2.44x / 3.24x / 9.07x slower on pairlogit istella, symmetric istella, symmetric taxi fit) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+        var est = estimate_block_per_feature_multiplier(nx, ny, nz, size, sm_count)
+        # read once per process (lane loop-calls; before: a getenv and a
+        # heap string at every histogram launch)
+        est = env_int_once["MojolearnEnvPwIntSlotsForceV1"]("MOJOLEARN_PW_INT_SLOTS_FORCE", est)
+        if est > PW_MAX_MULTIPLIER:
+            est = PW_MAX_MULTIPLIER
+        if est > 1 and (est & (est - 1)) == 0:
+            multiplier = est
+            int_slots = True
     nx *= multiplier
     if is_grid_empty(nx, ny, nz):
         return
@@ -1775,19 +1741,17 @@ def compute_hist2_half_byte[
         # lane/neural-pass124: the fixed-point cells are exact in any order,
         # so the documents split at the device's estimate (as 8-bit's)
         multiplier = 1
-        if pw_int_slots_on():
-            var est = estimate_block_per_feature_multiplier(nx, ny, nz, size, sm_count)
-            var force = String(getenv("MOJOLEARN_PW_INT_SLOTS_FORCE"))
-            if force != "":
-                try:
-                    est = Int(force)
-                except:
-                    pass
-            if est > PW_MAX_MULTIPLIER:
-                est = PW_MAX_MULTIPLIER
-            if est > 1 and (est & (est - 1)) == 0:
-                multiplier = est
-                int_slots = True
+        # TOMBSTONE: MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF (old path, LOSER: NV L40S 9 cells, old path 2.44x / 3.24x / 9.07x slower on pairlogit istella, symmetric istella, symmetric taxi fit) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+        var est = estimate_block_per_feature_multiplier(nx, ny, nz, size, sm_count)
+        # read once per process (lane loop-calls; before: a getenv and a
+        # heap string at every histogram launch)
+        est = env_int_once["MojolearnEnvPwIntSlotsForceV1"]("MOJOLEARN_PW_INT_SLOTS_FORCE", est)
+        if est > PW_MAX_MULTIPLIER:
+            est = PW_MAX_MULTIPLIER
+        if est > 1 and (est & (est - 1)) == 0:
+            multiplier = est
+            int_slots = True
     nx *= multiplier
     if is_grid_empty(nx, ny, nz):
         return

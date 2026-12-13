@@ -54,7 +54,7 @@ comptime XD_DEV_ISO_GATHER_MIN = 18  # i: [d, im, sq, q, dc, nn, one, dn, imn]
 comptime XD_DEV_UPLOAD_FINITE = 19  # a: [src]  i: [id, n]
 # Existing TSQR/SVD primitives used by the typed LinearRegression owner.
 comptime XD_FLAGS = 20        # -> existing idn_flags_run route bits
-comptime XD_TSQR_R = 21       # a: [x, y, r] i: [rows, cols, nrhs, keep]
+comptime XD_TSQR_R = 21       # a: [x, y, r] i: [rows, cols, nrhs, keep]  (keep: returns the factorization's owner handle)
 comptime XD_OLS_TSQR_R = 22   # a: [x, y, r, mean, ymean] i: [rows, cols]
 comptime XD_ORDER = 23        # a: [x, dst] i: [n]
 comptime XD_DEV_REDUCE = 24   # i: [x, dst, n, op]
@@ -105,7 +105,7 @@ comptime XD_DEV_SELECT_SMALLEST = 56  # i: [a, sel, mask, n, h]
 # Implemented in x_decomp/descriptor_owner_ops.mojo (both images) and
 # x_decomp/descriptor_owner_device.mojo / descriptor_owner_host.mojo.
 # An "out" address is a host word the operation writes (int64 or float64).
-comptime XD_ALS_FIT = 57          # a: [c, x, y, losses(f64)] i: [n, m, f, iterations, use_cg, cg_steps, calc_loss] f: [reg]
+comptime XD_ALS_FIT = 57          # a: [c, x, y, losses(f64), loop ns out(int64; 0: none)] i: [n, m, f, iterations, use_cg, cg_steps, calc_loss] f: [reg]
 comptime XD_TOPN_DESC = 58        # a: [x, skip (0: none), dst(int32)] i: [m, n]       -> count
 comptime XD_GATHER = 59           # a: [src, idx(int32), dst] i: [count]
 comptime XD_DICT_LEARNING = 60    # a: [x, code, d, errs(f64), ne out(int64)] i: [n, m, nc, algo, max_iter, enc_iter, pos_dict, pos_code, seed, nnz, max_no_imp] f: [alpha, tol] -> ii
@@ -113,23 +113,60 @@ comptime XD_DICT_MINIBATCH = 61   # a: [x, d] i: [the 11 words of XD_DICT_LEARNI
 comptime XD_MCD = 62              # a: [x, loc, cov, sup(int32), dist] i: [n, d, h, seed, n_sub, n_ss, h_sub, n_trials, n_m, h_m, n_best_m]
 comptime XD_CONSISTENCY_FACTOR = 63  # a: [dst out(f64)] f: [p, num, den]
 comptime XD_CHI2_QUANTILE = 64    # a: [dst out(f64)] f: [dof, upper]
-comptime XD_PLS_FIT = 65          # a: [x, y, xw, yw, xs, ys, xl, yl, its(int32), nits out(int64)] i: [n, px, q, nc, max_iter, mode_b, norm_y, canonical, svd_algo] f: [tol] -> done
+comptime XD_PLS_FIT = 65          # a: [x, y, xw, yw, xs, ys, xl, yl, its(int32), nits out(int64)] i: [n, px, q, nc, max_iter, mode_b, norm_y, canonical, svd_algo, x pool id, y pool id (-1: a[0] / a[1]; lane vdf-scope-pls)] f: [tol] -> done
 comptime XD_LU_GESV = 66          # a: [a, b, info] i: [n, nrhs]
 comptime XD_DEV_LU_FACTOR = 67    # a: [a, lu, piv(int32), info] i: [ia, ilu, ipv, n]   (LU_RESIDENT_ENTRIES)
 comptime XD_DEV_LU_SOLVE = 68     # a: [b, x] i: [ilu, ipv, ia, n, nrhs, refine]        (LU_RESIDENT_ENTRIES)
-comptime XD_RANDOMIZED_SVD = 69   # a: [x, u, s, vt] i: [rows, cols, nc, oversamples, iterations, auto, transpose, flip_sign, seed, deferred]
+comptime XD_RANDOMIZED_SVD = 69   # a: [x, u, s, vt] i: [rows, cols, nc, oversamples, iterations, auto, transpose, flip_sign, seed, deferred, x id, u id, s id, vt id] (an id >= 0, lane vdf-linalg7: that pool id in place of the address, which is unread; GPU images only)
 # lane entangled-kits (2026-11-12): the order_small doors the linalg kit
-# (bindings/linalg_ops_kit_run.mojo) called as Python entries
+# (core/linalg_ops_kit_run.mojo) called as Python entries
 # (`x_decomp_order_small`, `x_decomp_dev_order_small`), appended.
 comptime XD_ORDER_SMALL = 70      # a: [x, dst] i: [n]
 comptime XD_DEV_ORDER_SMALL = 71  # i: [x, dst, n]
 # lane entangled-decompkit (2026-11-12): the TSQR doors linalg.qr / svd
 # (bindings/linalg_ops_decomp.mojo) still called as Python entries
 # (`x_decomp_tsqr_q`, `x_decomp_r_signs`), appended.
-comptime XD_TSQR_Q = 72           # a: [c, q] i: [m, n, k]   (k == 0 releases the kept factorization only)
+comptime XD_TSQR_Q = 72           # a: [c, q] i: [m, n, k, owner]   (frees the owner XD_TSQR_R returned; k == 0 frees only)
 comptime XD_R_SIGNS = 73          # a: [r, c] i: [n]
+# lane dw-decomp (2026-11-21): the FastICA, FactorAnalysis,
+# LatentDirichletAllocation and random projection drivers their native doors
+# (bindings/{ica,fa,lda,rp}_native_*.mojo) called as Python entries of the
+# binding module (`x_decomp_ica_fit`, ..., `x_decomp_rp_project`: one boxed
+# parameter list and one float list per call), appended. Typed requests and
+# their packing: core/decomp_factor_api.mojo; bodies:
+# x_decomp/descriptor_factor_ops.mojo (both images, one generic body).
+comptime XD_ICA_FIT = 74          # a: [x, w_init (0: drawn), components, mixing, whitening, mean, sources, loop ns out(int64; 0: none)] i: [n, d, nc, whiten, seed, algorithm, fun, max_iter, project] f: [alpha, tol] -> n_iter
+comptime XD_ICA_PROJECT = 75      # a: [x, matrix, mean, dst] i: [inverse, n, width, rows, whiten]
+comptime XD_FA_FIT = 76           # a: [x, psi0, components, noise, mean, loglike(f64)] i: [n, d, nc, max_iter, rotation] f: [tol] -> n_iter
+comptime XD_FA_QUERY = 77         # a: [x, components, noise, mean, dst, value out(f64)] i: [op, n, d, nc]
+comptime XD_LDA = 78              # a: [x, comps in, exp in, comps out, exp out, dst, draw inout(int64), n_batch_iter inout(int64), value out(f64)] i: [op, n, v, nc, fresh, flag, max_iter, online, batch_size, max_doc_update_iter, seed, evaluate_every, refusal (0 fit, 1 partial_fit, 2 transform)] f: [doc prior, topic prior, offset, decay, mean_change_tol, total samples, perp_tol] -> n_iter
+comptime XD_RP_FIT = 79           # a: [x, components, inverse] i: [n, d, kc, sparse, seed, inverse, fused_ok] f: [density] -> first non-finite index or -1
+comptime XD_RP_PROJECT = 80       # a: [x, matrix, dst] i: [m, d, rows, tiled (0 plain, 1 tiled, 2 tiled and X untested, 3 no product: the pseudo-inverse of the matrix (the components, d x rows) into dst, rows x d, X unread), matrix pool id (-1: none), X pool id (-1: none; lane vdf-scope-neural3: X then is that id's words and a[0] is unread)] -> 1 when X was flagged non-finite
+# lane vdf-linalg2 (2026-11-24): linalg.qr's geqrf, orgqr and R cut on pool ids
+# (x_decomp/resident_qr.mojo), so h, tau, Q and R stay on the device and each
+# result is downloaded once (were XD_GEQRF / XD_ORGQR host-address round trips
+# and the door's host `_lin_triu`). GPU image only; the host image refuses them.
+comptime XD_DEV_GEQRF = 81        # i: [a, h, tau, rows, cols]           -> min(rows, cols)
+comptime XD_DEV_ORGQR = 82        # i: [h, tau, q, rows, cols, k, qc]
+comptime XD_DEV_TRIU = 83         # i: [h, dst, r, c]   (dst r x c: the first r rows of h, below the diagonal zero)
+# lane vdf-linalg6 (2026-11-24): a training device array (core/train_dev_pool.mojo handle) into the pool and back,
+# device to device, and the TSQR on pool ids (x_decomp/resident_train.mojo), so linalg.eigh / qr / svd read a
+# TrainDeviceArray in place on the host input's route. GPU image only (identical); the host image refuses them.
+comptime XD_DEV_FROM_TRAIN = 84   # i: [train handle, dst id, n]
+comptime XD_DEV_TO_TRAIN = 85     # i: [src id, train handle, n]
+comptime XD_DEV_TSQR_R = 86       # a: [r (read when r id < 0)] i: [x id, rows, cols, keep, r id (-1: host r), b id, nrhs]  -> the owner handle with keep, else cols + nrhs
+comptime XD_DEV_TSQR_Q = 87       # a: [c (read when c id < 0)] i: [owner, c id (-1: host c), q id, m, n, k]  (frees the owner)
+# lane vdf-linalg7 (2026-11-24): the device operand's finite test, qr's R signs on pool ids, solve's gesv and the
+# resident LU pair (factor, solve) with every operand on a pool id (x_decomp/resident_train.mojo,
+# x_decomp/s_linalg_fast.mojo), so solve / lstsq / randomized_svd / sparse_encode read a TrainDeviceArray in place and
+# qr / svd keep the TSQR's R on the device. GPU images (identical and fast); the host image refuses them.
+comptime XD_DEV_FINITE = 88       # i: [id, n]  -> 0 every word finite, 1 otherwise
+comptime XD_DEV_R_SIGNS = 89      # i: [r id, c id, n]
+comptime XD_DEV_LU_GESV = 90      # a: [info] i: [a id, b id, x id, n, nrhs]
+comptime XD_DEV_LU_FACTOR_IN = 91 # a: [info] i: [ia (holds A), ilu, ipv, n]   (LU_RESIDENT_ENTRIES)
+comptime XD_DEV_LU_SOLVE_IN = 92  # i: [ilu, ipv, ia, ib, ix, n, nrhs, refine]  (LU_RESIDENT_ENTRIES)
 # lane entangled-mkit (2026-11-12): the manifold kit's operations 120 ..
-# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 73) (x_decomp/descriptor_mani_schema.mojo).
+# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 92) (x_decomp/descriptor_mani_schema.mojo).
 comptime XD_OPERATION_COUNT = XD_MANI_OPERATION_END
 
 comptime XD_CAP_HOST = 1       # the host-address operations
@@ -146,144 +183,196 @@ comptime XD_MV_TAKE_ROWS = 0
 comptime XD_MV_TAKE_COLS = 4
 
 
-def xd_schema(op: Int) raises -> Tuple[Int, Int, Int]:
-    """(addresses, integers, floats) each operation takes, exactly."""
+def xd_schema(op: Int) -> Int:
+    """The counts each operation takes, exactly, packed in one word: addresses | integers << 16 | floats << 32
+    (each written beside its return); -1 for an unknown operation.
+
+    One word and no raise on purpose (2026-12-06). This table returned Tuple[Int, Int, Int] from a raising
+    function; in the core C library (mojo build --emit shared-lib) `xd_validate_call` then read a third element of
+    2 for operations whose row says 0 (operation 22 "takes 5, 2 and 2 floats", operation 33 "takes 0, 0 and 2
+    floats (got 0, 0, 0)"), in some builds and not in others of nearly the same source, refusing every
+    LinearRegression / Ridge fit through C. The same table in an executable and in the Python images read right.
+    Evidence: ~/mojolearn-evidence/build-20261205/fam1-integ-f049f32821/capi-smoke.log, integ-edeac8bf1e/."""
     if op == XD_MODE or op == XD_CAPABILITIES:
-        return (0, 0, 0)
+        return 0  # (0, 0, 0)
     if op == XD_EW:
-        return (4, 7, 1)
+        return 4295426052  # (4, 7, 1)
     if op == XD_GEMM:
-        return (3, 5, 0)
+        return 327683  # (3, 5, 0)
     if op == XD_COLSUM or op == XD_ROWSUM:
-        return (2, 2, 0)
+        return 131074  # (2, 2, 0)
     if op == XD_SQDIST:
-        return (3, 4, 1)
+        return 4295229443  # (3, 4, 1)
     if op == XD_MOVE:
-        return (3, 10, 0)
+        return 655363  # (3, 10, 0)
     if op == XD_DEV_ALLOC or op == XD_DEV_FREE:
-        return (0, 1, 0)
+        return 65536  # (0, 1, 0)
     if op == XD_DEV_UPLOAD or op == XD_DEV_DOWNLOAD or op == XD_DEV_UPLOAD_FINITE:
-        return (1, 2, 0)
+        return 131073  # (1, 2, 0)
     if op == XD_DEV_EW:
-        return (0, 11, 1)
+        return 4295688192  # (0, 11, 1)
     if op == XD_DEV_GEMM:
-        return (0, 8, 0)
+        return 524288  # (0, 8, 0)
     if op == XD_DEV_COLSUM or op == XD_DEV_ROWSUM:
-        return (0, 4, 0)
+        return 262144  # (0, 4, 0)
     if op == XD_DEV_SQDIST:
-        return (0, 7, 1)
+        return 4295426048  # (0, 7, 1)
     if op == XD_DEV_MOVE:
-        return (0, 13, 0)
+        return 851968  # (0, 13, 0)
     if op == XD_DEV_ISO_GATHER_MIN:
-        return (0, 9, 0)
+        return 589824  # (0, 9, 0)
     if op == XD_FLAGS or op == XD_VENDOR:
-        return (0, 0, 0)
+        return 0  # (0, 0, 0)
     if op == XD_TSQR_R or op == XD_ORGQR:
-        return (3, 4, 0)
+        return 262147  # (3, 4, 0)
     if op == XD_OLS_TSQR_R:
-        return (5, 2, 0)
+        return 131077  # (5, 2, 0)
     if op == XD_ORDER:
-        return (2, 1, 0)
+        return 65538  # (2, 1, 0)
     if op == XD_DEV_REDUCE:
-        return (0, 4, 0)
+        return 262144  # (0, 4, 0)
     if op == XD_DEV_ORDER:
-        return (0, 7, 0)
+        return 458752  # (0, 7, 0)
     if op == XD_SVD:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_DEV_SVD:
-        return (2, 3, 0)
+        return 196610  # (2, 3, 0)
     if op == XD_RANK:
-        return (1, 1, 1)
+        return 4295032833  # (1, 1, 1)
     if op == XD_ORTH_DIAG or op == XD_GEQRF:
-        return (2, 2, 0)
+        return 131074  # (2, 2, 0)
     if op == XD_DEV_ORTH_DIAG:
-        return (1, 4, 0)
+        return 262145  # (1, 4, 0)
     if op == XD_RAND:
-        return (1, 4, 0)
+        return 262145  # (1, 4, 0)
     if op == XD_LU:
-        return (3, 1, 0)
+        return 65539  # (3, 1, 0)
     if op == XD_LU_SOLVE:
-        return (3, 3, 0)
+        return 196611  # (3, 3, 0)
     if op == XD_EIGH:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_LASSO_ROWS:
-        return (4, 4, 2)
+        return 8590196740  # (4, 4, 2)
     if op == XD_LARS_ROWS:
-        return (4, 4, 0)
+        return 262148  # (4, 4, 0)
     if op == XD_OMP_ROWS:
-        return (4, 3, 0)
+        return 196612  # (4, 3, 0)
     if op == XD_LU_AUX:
-        return (6, 2, 0)
+        return 131078  # (6, 2, 0)
     if op == XD_ABSMAX_SIGN:
-        return (2, 3, 0)
+        return 196610  # (2, 3, 0)
     if op == XD_REDUCE:
-        return (2, 2, 0)
+        return 131074  # (2, 2, 0)
     if op == XD_SELECT_SMALLEST:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_ARGMIN_ALL:
-        return (2, 1, 0)
+        return 65538  # (2, 1, 0)
     if op == XD_LU_RESID:
-        return (4, 2, 0)
+        return 131076  # (4, 2, 0)
     if op == XD_S_FLAGS or op == XD_QFIX_FLAGS:
-        return (0, 0, 0)
+        return 0  # (0, 0, 0)
     if op == XD_DEV_RAND or op == XD_DEV_ABSMAX:
-        return (0, 5, 0)
+        return 327680  # (0, 5, 0)
     if op == XD_DEV_LU:
-        return (2, 3, 0)
+        return 196610  # (2, 3, 0)
     if op == XD_DEV_LU_AUX:
-        return (5, 3, 0)
+        return 196613  # (5, 3, 0)
     if op == XD_DEV_CODE_ROWS:
-        return (0, 8, 2)
+        return 8590458880  # (0, 8, 2)
     if op == XD_DEV_EIGH_TO:
-        return (0, 5, 0)
+        return 327680  # (0, 5, 0)
     if op == XD_DEV_ARGMIN_ALL:
-        return (0, 4, 0)
+        return 262144  # (0, 4, 0)
     if op == XD_DEV_SELECT_SMALLEST:
-        return (0, 5, 0)
+        return 327680  # (0, 5, 0)
     if op == XD_ALS_FIT:
-        return (4, 7, 1)
+        return 4295426053  # (5, 7, 1)
     if op == XD_TOPN_DESC:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_GATHER:
-        return (3, 1, 0)
+        return 65539  # (3, 1, 0)
     if op == XD_DICT_LEARNING:
-        return (5, 11, 2)
+        return 8590655493  # (5, 11, 2)
     if op == XD_DICT_MINIBATCH:
-        return (2, 13, 2)
+        return 8590786562  # (2, 13, 2)
     if op == XD_MCD:
-        return (5, 11, 0)
+        return 720901  # (5, 11, 0)
     if op == XD_CONSISTENCY_FACTOR:
-        return (1, 0, 3)
+        return 12884901889  # (1, 0, 3)
     if op == XD_CHI2_QUANTILE:
-        return (1, 0, 2)
+        return 8589934593  # (1, 0, 2)
     if op == XD_PLS_FIT:
-        return (10, 9, 1)
+        return 4295688202  # (10, 11, 1)  # int words 9 / 10: the centred X / Y pool ids, -1 none (lane vdf-scope-pls)
     if op == XD_LU_GESV:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_DEV_LU_FACTOR:
-        return (4, 4, 0)
+        return 262148  # (4, 4, 0)
     if op == XD_DEV_LU_SOLVE:
-        return (2, 6, 0)
+        return 393218  # (2, 6, 0)
     if op == XD_RANDOMIZED_SVD:
-        return (4, 10, 0)
+        return 917508  # (4, 14, 0)
     if op == XD_ORDER_SMALL:
-        return (2, 1, 0)
+        return 65538  # (2, 1, 0)
     if op == XD_DEV_ORDER_SMALL:
-        return (0, 3, 0)
+        return 196608  # (0, 3, 0)
+    if op == XD_DEV_GEQRF:
+        return 327680  # (0, 5, 0)
+    if op == XD_DEV_ORGQR:
+        return 458752  # (0, 7, 0)
+    if op == XD_DEV_TRIU:
+        return 262144  # (0, 4, 0)
+    if op == XD_DEV_FROM_TRAIN or op == XD_DEV_TO_TRAIN:
+        return 196608  # (0, 3, 0)
+    if op == XD_DEV_TSQR_R:
+        return 458753  # (1, 7, 0)
+    if op == XD_DEV_TSQR_Q:
+        return 393217  # (1, 6, 0)
+    if op == XD_DEV_FINITE:
+        return 131072  # (0, 2, 0)
+    if op == XD_DEV_R_SIGNS:
+        return 196608  # (0, 3, 0)
+    if op == XD_DEV_LU_GESV:
+        return 327681  # (1, 5, 0)
+    if op == XD_DEV_LU_FACTOR_IN:
+        return 262145  # (1, 4, 0)
+    if op == XD_DEV_LU_SOLVE_IN:
+        return 524288  # (0, 8, 0)
     if op == XD_TSQR_Q:
-        return (2, 3, 0)
+        return 262146  # (2, 4, 0)
     if op == XD_R_SIGNS:
-        return (2, 1, 0)
+        return 65538  # (2, 1, 0)
+    # The last int word of ICA_FIT, ICA_PROJECT, FA_FIT and FA_QUERY (lane vdf-scope-neural3): X's resident pool
+    # id (a fold the XDecomp member took on the device), -1: X is a[0].
+    if op == XD_ICA_FIT:
+        return 8590589960  # (8, 10, 2)
+    if op == XD_ICA_PROJECT:
+        return 393220  # (4, 6, 0)
+    if op == XD_FA_FIT:
+        return 4295360519  # (7, 6, 1)
+    if op == XD_FA_QUERY:
+        return 327686  # (6, 5, 0)
+    if op == XD_LDA:
+        return 30065688585  # (9, 14, 7)  # int word 13: X's resident pool id, -1 none (lane vdf-scope-neural3)
+    if op == XD_RP_FIT:
+        return 4295426051  # (3, 7, 1)
+    if op == XD_RP_PROJECT:
+        return 393219  # (3, 6, 0)
     if xd_is_mani_op(op):
         return xd_mani_schema(op)
-    raise Error("x_decomp native ABI: unknown operation " + String(op))
+    return -1
 
 
 def xd_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
     var want = xd_schema(op)
-    if na != want[0] or ni != want[1] or nf != want[2]:
-        raise Error("x_decomp native ABI: operation " + String(op) + " takes " + String(want[0])
-                    + " addresses, " + String(want[1]) + " integers and " + String(want[2]) + " floats")
+    if want < 0:
+        raise Error("x_decomp native ABI: unknown operation " + String(op))
+    var want_a = want & 65535
+    var want_i = (want >> 16) & 65535
+    var want_f = (want >> 32) & 65535
+    if na != want_a or ni != want_i or nf != want_f:
+        raise Error("x_decomp native ABI: operation " + String(op) + " takes " + String(want_a)
+                    + " addresses, " + String(want_i) + " integers and " + String(want_f) + " floats"
+                    + " (got " + String(na) + ", " + String(ni) + ", " + String(nf) + ")")
     if result == 0:
         raise Error("x_decomp native ABI: null result address")
 

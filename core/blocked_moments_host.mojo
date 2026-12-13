@@ -10,13 +10,10 @@ from core.blocked_moments_ops import (
     BM_MAX_LEVELS,
     BM_TPB,
     bm_add,
-    bm_chan_m2,
-    bm_chan_mean,
     bm_div,
     bm_fma,
     bm_leaf_count,
     bm_mean_leaf_rows,
-    bm_node_rows,
     bm_onepass_leaf_rows,
     bm_sub,
     bm_sub_chains,
@@ -57,82 +54,6 @@ def host_bm_sum_fold(var part: List[Float32], leaves: Int, cells: Int, divisor: 
         if divisor > 0:
             acc = bm_div(acc, Float32(divisor))
         out[c] = acc
-    return out^
-
-
-def host_bm_chan_fold(
-    var m2: List[Float32], var mean: List[Float32], leaves: Int, m: Int, diag: Bool,
-    n: Int, leaf: Int, divisor: Int, mut out_mean: List[Float32],
-) -> List[Float32]:
-    """`bm_chan_fold`: returns M2 / divisor per cell; `out_mean` gets the
-    merged means (length m)."""
-    var cells = m if diag else m * m
-    var rem2 = List[Float32](length=BM_MAX_LEVELS * cells, fill=Float32(0.0))
-    var remm = List[Float32](length=BM_MAX_LEVELS * m, fill=Float32(0.0))
-    var count = leaves
-    var level = 0
-    var mask = 0
-    while count > 0:
-        var half = count // 2
-        var n2 = List[Float32](length=max(1, half) * cells, fill=Float32(0.0))
-        var nm = List[Float32](length=max(1, half) * m, fill=Float32(0.0))
-        for p in range((count + 1) // 2):
-            var lf = 2 * p
-            var rt = lf + 1
-            if rt < count:
-                var na = bm_node_rows(n, leaf, level, lf)
-                var nb = bm_node_rows(n, leaf, level, rt)
-                for e in range(cells):
-                    var i = e if diag else e // m
-                    var j = e if diag else e - (e // m) * m
-                    n2[p * cells + e] = bm_chan_m2(
-                        m2[lf * cells + e], m2[rt * cells + e],
-                        mean[lf * m + i], mean[rt * m + i], mean[lf * m + j], mean[rt * m + j],
-                        na, nb,
-                    )
-                for col in range(m):
-                    nm[p * m + col] = bm_chan_mean(mean[lf * m + col], mean[rt * m + col], na, nb)
-            else:
-                for e in range(cells):
-                    rem2[level * cells + e] = m2[lf * cells + e]
-                for col in range(m):
-                    remm[level * m + col] = mean[lf * m + col]
-        if count % 2 == 1:
-            mask |= 1 << level
-        m2 = n2^
-        mean = nm^
-        count = half
-        level += 1
-    var out = List[Float32](length=cells, fill=Float32(0.0))
-    out_mean = List[Float32](length=m, fill=Float32(0.0))
-    for c in range(cells):
-        var i = c if diag else c // m
-        var j = c if diag else c - (c // m) * m
-        var acc = Float32(0.0)
-        var mi = Float32(0.0)
-        var mj = Float32(0.0)
-        var rows = 0
-        var have = False
-        for lv in range(BM_MAX_LEVELS):
-            if (mask >> lv) & 1 != 0:
-                var nr = bm_node_rows(n, leaf, lv, (leaves >> lv) - 1)
-                var r2 = rem2[lv * cells + c]
-                var ri = remm[lv * m + i]
-                var rj = remm[lv * m + j]
-                if have:
-                    acc = bm_chan_m2(r2, acc, ri, mi, rj, mj, nr, rows)
-                    mi = bm_chan_mean(ri, mi, nr, rows)
-                    mj = bm_chan_mean(rj, mj, nr, rows)
-                    rows += nr
-                else:
-                    acc = r2
-                    mi = ri
-                    mj = rj
-                    rows = nr
-                    have = True
-        out[c] = bm_div(acc, Float32(divisor))
-        if i == j:
-            out_mean[i] = mi
     return out^
 
 

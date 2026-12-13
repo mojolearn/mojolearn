@@ -1,0 +1,12 @@
+diff --git a/x_metrics/cls_epi.mojo b/x_metrics/cls_epi.mojo
+--- a/x_metrics/cls_epi.mojo
++++ b/x_metrics/cls_epi.mojo
+@@ -186,7 +186,7 @@
+     for i in range(k):
+         var tr = _sum_at(f, TR, i, weighted)
+         if not _is0(tr):
+-            score = sf64_add(score, sf64_div(_sum_at(f, TP, i, weighted), tr))
++            score = sf64_add(score, sf64_div(tr, tr))  # SABOTAGE faults-metrics-cls-balanced-recall (lane faults, 2026-12-06): every label's recall reads 1 (true count over itself; balanced accuracy moves), both columns
+             m += 1
+     sti(f, OUT, 0)
+     sti(f, OUT + 1, m)

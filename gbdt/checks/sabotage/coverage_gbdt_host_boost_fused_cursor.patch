@@ -1,0 +1,67 @@
+diff --git a/gbdt/host/gbdt_oracle.mojo b/gbdt/host/gbdt_oracle.mojo
+index b94d939a20..48d0963e18 100644
+--- a/gbdt/host/gbdt_oracle.mojo
++++ b/gbdt/host/gbdt_oracle.mojo
+@@ -3660,6 +3660,50 @@ def apply_scaled_leaves_host(
+     _ = len(sizes)
+ 
+ 
++def _sabotage_fused_apply(
++    mut cursor: List[Float32],
++    leaves: List[Float32],
++    rate: Float32,
++    row_index: List[Int],
++    offsets: List[Int],
++    sizes: List[Int],
++    n_leaves: Int,
++    dim: Int,
++    plane: Int,
++):
++    """SABOTAGE (coverage-gbdt-host_boost_fused_cursor): the pre-2db07105a5
++    CPU cursor update, `identical_mul_add(leaf, rate, cursor)`, ONE fused
++    rounding, where the device takes `cursor + round(leaf * rate)`. The
++    stored model keeps the rounded leaves, exactly as the defect did."""
++    var n_rows = 0
++    for leaf in range(n_leaves):  # driver-loop: over the leaves (the partition's extent)
++        n_rows = max(n_rows, offsets[leaf] + sizes[leaf])
++    var units = _gbdt_units(n_rows, 4 * dim * n_rows)
++    var chunk = host_predict_chunk(n_rows, units)
++    var cursor_p = rebind[HostF32Ptr](cursor.unsafe_ptr())
++    var leaves_p = rebind[HostF32Ptr](leaves.unsafe_ptr())
++    var row_p = rebind[GbdtIntPtr](row_index.unsafe_ptr())
++    var off_p = rebind[GbdtIntPtr](offsets.unsafe_ptr())
++    var sz_p = rebind[GbdtIntPtr](sizes.unsafe_ptr())
++
++    def rows(unit: Int) {imm chunk, imm n_rows, imm n_leaves, imm dim, imm plane, imm rate, imm cursor_p, imm leaves_p, imm row_p, imm off_p, imm sz_p}:
++        var lo = unit * chunk
++        var hi = min(lo + chunk, n_rows)
++        for leaf in range(n_leaves):
++            for d in range(dim):
++                var v = leaves_p[leaf * dim + d]
++                for pos in range(max(off_p[leaf], lo), min(off_p[leaf] + sz_p[leaf], hi)):
++                    var at = d * plane + row_p[pos]
++                    cursor_p[at] = identical_mul_add(v, rate, cursor_p[at])
++
++    host_parallelize(rows, units)
++    _ = len(cursor)
++    _ = len(leaves)
++    _ = len(row_index)
++    _ = len(offsets)
++    _ = len(sizes)
++
++
+ def rescale_apply_leaves_host(
+     mut cursor: List[Float32],
+     leaves: List[Float32],
+@@ -3683,8 +3727,9 @@ def rescale_apply_leaves_host(
+     sabotage arms coverage-gbdt-host_leaf_ulp and
+     coverage-gbdt-host_boost_fused_cursor fault it here."""
+     var scaled = rescaled_leaves(leaves, learning_rate)
+-    apply_scaled_leaves_host(
+-        cursor, scaled, row_index, offsets, sizes, n_leaves, dim, plane
++    _sabotage_fused_apply(
++        cursor, leaves, learning_rate, row_index, offsets, sizes, n_leaves,
++        dim, plane,
+     )
+     return scaled^
+ 

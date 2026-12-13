@@ -17,7 +17,7 @@ def check_model[E: Exec](mut ex: E) raises:
     var curve: List[Float32] = [0]
     var output = List[Float32](length=4, fill=0)
     var opt = OptConfig(OPT_SGD, 0, 0, 0, Float32(1e-8), 0, 0)
-    var config = FitConfig(LOSS_MSE, TARGET_DENSE, opt, Float32(0.01), SCHED_CONSTANT, 1, 1, 4, 1, False, UInt64(5), 0, 0, 1, False)
+    var config = FitConfig(LOSS_MSE, TARGET_DENSE, opt, Float32(0.01), SCHED_CONSTANT, 1, 1, 4, 1, False, UInt64(5), 0, 0, 1, False, List[Float64](), List[Int]())
     var xin = CastIn.f32_c(Int(x.unsafe_ptr()), 4, 1)
     var yin = CastIn.f32_c(Int(y.unsafe_ptr()), 4, 1)
     var pp = FP(unsafe_from_address=Int(params.unsafe_ptr()))
@@ -27,7 +27,7 @@ def check_model[E: Exec](mut ex: E) raises:
     # dW = -2*mean(x*y) = -35; db = -2*mean(y) = -12.
     if abs(params[0] - Float32(0.35)) > Float32(1e-6) or abs(params[1] - Float32(0.12)) > Float32(1e-6):
         raise Error("native-only model: SGD parameters differ from closed form")
-    model_predict(ex, spec, xin, 4, pp, FP(unsafe_from_address=Int(output.unsafe_ptr())), 2, OUT_RAW)
+    _ = model_predict(ex, spec, xin, 4, pp, FP(unsafe_from_address=Int(output.unsafe_ptr())), 2, OUT_RAW)
     for i in range(4):
         var want = Float32(0.35) * Float32(i + 1) + Float32(0.12)
         if abs(output[i] - want) > Float32(1e-6):

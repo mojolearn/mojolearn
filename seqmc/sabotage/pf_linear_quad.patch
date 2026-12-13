@@ -1,0 +1,12 @@
+diff --git a/seqmc/pf.mojo b/seqmc/pf.mojo
+--- a/seqmc/pf.mojo
++++ b/seqmc/pf.mojo
+@@ -202,7 +202,7 @@
+             scr[k] = ml(mp[PF_LY + i * SEQ_PF_DIM + k], v[k])
+         v[i] = dv(sb(r, tree_sum(scr, i)), mp[PF_LY + i * SEQ_PF_DIM + i])
+     for i in range(dy):  # small-loop(observation dimensions)
+-        scr[i] = ml(v[i], v[i])
++        scr[i] = v[i]  # SABOTAGE seqmc-pf-linear (lane cov-nf-a): the linear observation density sums residuals, not squares, both columns
+     return ad(mp[PF_OCONST], ml(Float32(-0.5), tree_sum(scr, dy)))
+ 
+ 

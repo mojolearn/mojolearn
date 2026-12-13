@@ -27,6 +27,7 @@ IDENTICAL only; FAST keeps the host walk. No bit of any output moves either
 way (a scan only refuses).
 """
 
+from core.classical_fast_nvamd import CF_IVF_IDN_DEVICE_FINITE
 from max.gpu import block_idx, grid_dim, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -43,7 +44,9 @@ from ivf.impl.neighbors.ivf_flat.ivf_flat_index import (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_IVF_DEVICE_FINITE_OFF (old path, no A/B row) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at e3895d9d95.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_IVF_DEVICE_FINITE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IVF_IDN_DEVICE_FINITE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IVF_IDN_DEVICE_FINITE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IVF_IDN_DEVICE_FINITE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IVF_IDN_DEVICE_FINITE
 """Default ON in IDENTICAL; see the module docstring."""
 
 comptime IVF_FINITE_TPB = 256

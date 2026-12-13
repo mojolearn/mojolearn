@@ -12,7 +12,7 @@ from core.neural_context import process_ctx
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.solver_entry_table import SV_OP_CD_FIT, SV_OP_CD_PREDICT, sv_ops_check_spans
+from solver.solver_entry_table import SV_OP_CD_FIT, SV_OP_CD_PREDICT, sv_ops_check_spans
 from solver.estimator import cd_fit_host, cd_predict_host
 
 #: The solver binding's ONE process-lifetime DeviceContext
@@ -57,7 +57,19 @@ def sv_cd_predict_device_run(x: Int, coef: Int, dst: Int, n_rows: Int, n_cols: I
     ctx.synchronize()
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def solver_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _solver_ops_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _solver_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         sv_ops_check_spans(operation, aa, na, pp, np, ff, nf, result)

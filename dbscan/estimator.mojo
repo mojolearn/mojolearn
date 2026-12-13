@@ -105,7 +105,8 @@ WHAT IS NOT HERE YET, NAMED SO IT IS NOT MISTAKEN FOR DONE
   `weight_addr` argument).
 """
 
-from max.gpu.host import DeviceContext
+from core.classical_fast_nvamd import CF_IDN_DBSCAN_COSINE_DEVICE, CF_IDN_DBSCAN_DIRECT_OUT
+from max.gpu.host import DeviceBuffer, DeviceContext
 
 from dbscan.impl.dbscan import dbscan_fit_impl_weighted
 from std.sys import is_defined
@@ -116,7 +117,7 @@ from dbscan.impl.neighbors.epsilon_neighborhood import (
     DBSCAN_METRIC_L2,
     DBSCAN_METRIC_PRECOMPUTED,
 )
-from core.cosine_rows import cosine_unit_rows
+from dbscan.cosine_rows import cosine_unit_rows
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
@@ -132,7 +133,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 #: fam2-cluster (2026-10-04), IDENTICAL, every column: metric='cosine'
 #: scales the rows to unit length on the device. The host copy of X, the
 #: host fold over every element and the second host array are gone; the
-#: kernel is `core/cosine_rows.mojo::cosine_unit_rows` statement for
+#: kernel is `dbscan/cosine_rows.mojo::cosine_unit_rows` statement for
 #: statement (the same ascending fold of pinned products, `identical_sqrt`,
 #: `identical_div`, every intermediate flushed), one thread per row, so the
 #: unit rows carry the bits the host column's call of that function gives.
@@ -145,12 +146,14 @@ from max.gpu import block_dim, block_idx, thread_idx
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_DBSCAN_COSINE_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
 #: DBSCAN phase timer: `-D MOJOLEARN_DBSCAN_PHASES` builds print the phase
 #: times; default builds compile the timer out. Before (lane
-#: envgate-classical-deviceplan, docs/plans/ENV_GATES_2026-11-15.md): a
+#: envgate-classical-deviceplan, plan ENV_GATES_2026-11-15 (git history)): a
 #: getenv per fit.
 comptime DBSCAN_PHASES_ON = is_defined["MOJOLEARN_DBSCAN_PHASES"]()
 
 
-comptime IDN_DBSCAN_COSINE_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_DBSCAN_COSINE_DEVICE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_DBSCAN_COSINE_DEVICE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_DBSCAN_COSINE_DEVICE
 
 #: fam2-cluster (2026-10-04), IDENTICAL, every column: the labels (and the
 #: core mask of `prediction_data=True`) are downloaded straight into the
@@ -160,13 +163,15 @@ comptime IDN_DBSCAN_COSINE_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-10-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_DBSCAN_DIRECT_OUT_OFF (old path, no A/B row) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 251c5ffa6d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_DBSCAN_DIRECT_OUT_OFF.patch; record in docs/TOMBSTONES.md.
+# lane fast-2-classical (2026-12-02): `or CF_IDN_DBSCAN_DIRECT_OUT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime IDN_DBSCAN_DIRECT_OUT = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # DBSCAN_FAST_DIRECT_OUT (FAST + Apple arm): F15/dbscan-outputs M3 2026-10-06,
 # B/A 0.9371..1.7658 (mixed/regressing), never promoted.
 # TOMBSTONE: MOJOLEARN_DBSCAN_FAST_DIRECT_OUT (unmeasured-to-promotion Apple FAST opt-in arm) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 48be49ddd8.
 # Restore: git apply experiments/removed/MOJOLEARN_DBSCAN_FAST_DIRECT_OUT.patch; record in docs/TOMBSTONES.md.
-)
+) or CF_IDN_DBSCAN_DIRECT_OUT
 
 comptime COSINE_TPB = 256
 comptime COSINE_NO_BAD_ROW = Int32(2147483647)
@@ -273,6 +278,68 @@ def dbscan_fit(
     Raises rather than clamping on a shape the kernels cannot serve, because
     a clamp returns a wrong answer quietly.
     """
+    _dbscan_fit_checks(n_samples, n_features, eps, min_samples, eps_nn_method, metric)
+    var x = ctx.enqueue_create_buffer[DType.float32](n_samples * n_features)
+    ctx.synchronize()
+
+    # DEVIATION 5113: cosine runs on unit rows scaled on the host by the
+    # code the CPU binding runs too (`dbscan/cosine_rows.mojo`).
+    var unit = List[Float32]()
+    var cosine_on_device = False
+    comptime if IDN_DBSCAN_COSINE_DEVICE:
+        cosine_on_device = True
+    if metric == DBSCAN_METRIC_COSINE and cosine_on_device:
+        ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+        _dbscan_cosine_unit_device(ctx, x, n_samples, n_features)
+    elif metric == DBSCAN_METRIC_COSINE:
+        unit = _cosine_unit_rows_host(x_ptr, n_samples, n_features)
+        ctx.enqueue_copy(dst_buf=x, src_ptr=unit.unsafe_ptr())
+    else:
+        ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    ctx.synchronize()
+    _ = unit^
+    return _dbscan_fit_rows(ctx, x, n_samples, n_features, eps, min_samples, out_labels_ptr,
+        max_mbytes_per_batch, max_iterations, eps_nn_method, metric, sample_weight_addr, out_core_addr)
+
+
+def dbscan_fit_resident(
+    ctx: DeviceContext,
+    mut rows: DeviceBuffer[DType.float32],
+    n_samples: Int,
+    n_features: Int,
+    eps: Float64,
+    min_samples: Int,
+    out_labels_ptr: MutPointer[Int32, MutUntrackedOrigin],
+    max_mbytes_per_batch: Int = 0,
+    max_iterations: Int = 0,
+    eps_nn_method: Int = EPS_NN_RBC,
+    metric: Int = DBSCAN_METRIC_L2,
+    sample_weight_addr: Int = 0,
+    out_core_addr: Int = 0,
+) raises -> Int:
+    """`dbscan_fit` over rows already on the device (lane vdf-scope-cluster4, 2026-11-24): `rows` is a slot of
+    the estimators image's resident store (core/estimators_store.mojo, a model-selection fold taken on the
+    device), made on `ctx`. The slot is never written: metric='cosine' scales a device-to-device copy to unit
+    rows with `cosine_unit_rows_kernel` (every mode: there is no host copy of the fold to scale), every other
+    metric reads the slot itself. The same kernels on the same words as `dbscan_fit`, so the same labels and
+    core mask (IDENTICAL: the device scaling is the host column's statement for statement)."""
+    _dbscan_fit_checks(n_samples, n_features, eps, min_samples, eps_nn_method, metric)
+    if len(rows) < n_samples * n_features:
+        raise Error("dbscan_fit_resident: the resident slot holds fewer than n_samples * n_features words")
+    if metric == DBSCAN_METRIC_COSINE:
+        var unit = ctx.enqueue_create_buffer[DType.float32](n_samples * n_features)
+        ctx.enqueue_copy(dst_buf=unit, src_buf=rows.create_sub_buffer[DType.float32](0, n_samples * n_features))
+        _dbscan_cosine_unit_device(ctx, unit, n_samples, n_features)
+        var passes = _dbscan_fit_rows(ctx, unit, n_samples, n_features, eps, min_samples, out_labels_ptr,
+            max_mbytes_per_batch, max_iterations, eps_nn_method, metric, sample_weight_addr, out_core_addr)
+        _ = unit^
+        return passes
+    return _dbscan_fit_rows(ctx, rows, n_samples, n_features, eps, min_samples, out_labels_ptr,
+        max_mbytes_per_batch, max_iterations, eps_nn_method, metric, sample_weight_addr, out_core_addr)
+
+
+def _dbscan_fit_checks(n_samples: Int, n_features: Int, eps: Float64, min_samples: Int, eps_nn_method: Int,
+                       metric: Int) raises:
     if n_samples < 1 or n_features < 1:
         raise Error(
             "dbscan_fit needs n_samples and n_features >= 1: got "
@@ -304,12 +371,64 @@ def dbscan_fit(
             " matrix, got " + String(n_samples) + " x " + String(n_features)
         )
 
+
+
+def _dbscan_cosine_unit_device(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], n_samples: Int,
+                               n_features: Int) raises:
+    """`cosine_unit_rows_kernel` over the device rows `x` in place, with `cosine_unit_rows`' refusal of the
+    lowest row without a positive finite norm (one Int32 cell read back)."""
+    var d_bad = ctx.enqueue_create_buffer[DType.int32](1)
+    var h_bad = ctx.enqueue_create_host_buffer[DType.int32](1)
+    h_bad.unsafe_ptr().unsafe_store(0, COSINE_NO_BAD_ROW)
+    ctx.enqueue_copy(dst_buf=d_bad, src_ptr=h_bad.unsafe_ptr())
+    ctx.enqueue_function[cosine_unit_rows_kernel](
+        x.unsafe_ptr(),
+        d_bad.unsafe_ptr(),
+        Int32(n_samples),
+        Int32(n_features),
+        grid_dim=((n_samples + COSINE_TPB - 1) // COSINE_TPB, 1, 1),
+        block_dim=(COSINE_TPB, 1, 1),
+    )
+    ctx.enqueue_copy(dst_ptr=h_bad.unsafe_ptr(), src_buf=d_bad)
+    ctx.synchronize()
+    var bad_row = h_bad.unsafe_ptr().unsafe_load(0)
+    _ = d_bad^
+    _ = h_bad^
+    if bad_row != COSINE_NO_BAD_ROW:
+        # `cosine_unit_rows`' refusal, by name. The squared norm it
+        # also prints stays on the device; the row is the lowest
+        # refused row, the one the host function names.
+        raise Error(
+            "dbscan_fit: metric='cosine' needs every row to have a"
+            " positive, finite norm; row " + String(Int(bad_row))
+            + " does not. The cosine distance of a zero row is"
+            " undefined (cuML divides by zero and carries NaN), so it is"
+            " refused by name"
+        )
+
+
+def _dbscan_fit_rows(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    n_samples: Int,
+    n_features: Int,
+    eps: Float64,
+    min_samples: Int,
+    out_labels_ptr: MutPointer[Int32, MutUntrackedOrigin],
+    max_mbytes_per_batch: Int,
+    max_iterations: Int,
+    eps_nn_method: Int,
+    metric: Int,
+    sample_weight_addr: Int,
+    out_core_addr: Int,
+) raises -> Int:
+    """The fit over device rows `x` (already unit rows for cosine): the weights' upload, the clustering and the
+    labels' download. Shared by `dbscan_fit` and `dbscan_fit_resident`."""
     # DEVIATION 519: the fixed point, bounded by the path length.
     var cap = max_iterations
     if cap <= 0:
         cap = n_samples + 1
 
-    var x = ctx.enqueue_create_buffer[DType.float32](n_samples * n_features)
     var labels = ctx.enqueue_create_buffer[DType.int32](n_samples)
     # `sample_weight_addr == 0` IS THEIR `sample_weight == nullptr`. Mojo
     # has no null `DeviceBuffer`, so the address arrives as an Int, the
@@ -322,47 +441,6 @@ def dbscan_fit(
     )
     ctx.synchronize()
 
-    # DEVIATION 5113: cosine runs on unit rows scaled on the host by the
-    # code the CPU binding runs too (`core/cosine_rows.mojo`).
-    var unit = List[Float32]()
-    var cosine_on_device = False
-    comptime if IDN_DBSCAN_COSINE_DEVICE:
-        cosine_on_device = True
-    if metric == DBSCAN_METRIC_COSINE and cosine_on_device:
-        var d_bad = ctx.enqueue_create_buffer[DType.int32](1)
-        var h_bad = ctx.enqueue_create_host_buffer[DType.int32](1)
-        h_bad.unsafe_ptr().unsafe_store(0, COSINE_NO_BAD_ROW)
-        ctx.enqueue_copy(dst_buf=d_bad, src_ptr=h_bad.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
-        ctx.enqueue_function[cosine_unit_rows_kernel](
-            x.unsafe_ptr(),
-            d_bad.unsafe_ptr(),
-            Int32(n_samples),
-            Int32(n_features),
-            grid_dim=((n_samples + COSINE_TPB - 1) // COSINE_TPB, 1, 1),
-            block_dim=(COSINE_TPB, 1, 1),
-        )
-        ctx.enqueue_copy(dst_ptr=h_bad.unsafe_ptr(), src_buf=d_bad)
-        ctx.synchronize()
-        var bad_row = h_bad.unsafe_ptr().unsafe_load(0)
-        _ = d_bad^
-        _ = h_bad^
-        if bad_row != COSINE_NO_BAD_ROW:
-            # `cosine_unit_rows`' refusal, by name. The squared norm it
-            # also prints stays on the device; the row is the lowest
-            # refused row, the one the host function names.
-            raise Error(
-                "dbscan_fit: metric='cosine' needs every row to have a"
-                " positive, finite norm; row " + String(Int(bad_row))
-                + " does not. The cosine distance of a zero row is"
-                " undefined (cuML divides by zero and carries NaN), so it is"
-                " refused by name"
-            )
-    elif metric == DBSCAN_METRIC_COSINE:
-        unit = _cosine_unit_rows_host(x_ptr, n_samples, n_features)
-        ctx.enqueue_copy(dst_buf=x, src_ptr=unit.unsafe_ptr())
-    else:
-        ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
     if has_weights:
         ctx.enqueue_copy(
             dst_buf=w,
@@ -371,7 +449,6 @@ def dbscan_fit(
             ),
         )
     ctx.synchronize()
-    _ = unit^
 
     var passes = dbscan_fit_impl_weighted(
         ctx,

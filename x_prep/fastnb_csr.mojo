@@ -29,7 +29,7 @@ The (class, feature) table and the class counts come back to the host
 `class_log_prior`) runs on them unchanged, so feature_log_prob_ matches the
 dense fit within float32 (the atomic fold order is new).
 """
-from std.sys.compile import is_defined
+from core.classical_fast_nvamd import CF_IDN_NB_CSR
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
@@ -40,7 +40,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from x_prep.common import FP, IP
 from x_prep.prims import add, mul
-from x_prep.device import x_prep_ctx
+from x_prep.store_slot import x_prep_ctx
 
 #: FAST and Apple (default since the M3 A/B, multinomial-nb text 186.9 -> 35.4 ms,
 #: same accuracy / logloss).
@@ -70,20 +70,18 @@ comptime NB_TEXT_CSR = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_NB_CSR_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-09-base (non-owner; owner expdel2-37-series); code recoverable at df8ecc7030.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-09-base.patch; record in docs/TOMBSTONES.md.
-comptime IDN_NB_CSR = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_NB_CSR` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_NB_CSR = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_NB_CSR
 #: out_flag levels of the IDENTICAL entries (the largest raised wins: a
 #: negative value is refused whatever else the input holds, as the dense fit)
 comptime CSR_FLAG_FALLBACK = 1
 comptime CSR_FLAG_NEG = 2
 #: Rows per block of the count kernel (its indptr slice in threadgroup memory).
-# AFCL-P04: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
-# Half the metadata and row-search span per block; every nonzero remains in
-# exactly one row group. More groups can offset skew, but increase scheduling.
-comptime AFCL_P04 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P04"]()
-comptime CSR_ROWS = 32 if AFCL_P04 else 64
 # TOMBSTONE: MOJOLEARN_AFCL_P04 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-09-base; code recoverable at 75ea427c34.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P04.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P04: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime CSR_ROWS = 64
 comptime CSR_TPB = 256
 
 

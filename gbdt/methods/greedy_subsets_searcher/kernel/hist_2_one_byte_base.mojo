@@ -107,10 +107,7 @@ from checks.kernel_matrix import (
 from checks.numerics import PIN_DETERMINISM
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 
-from gbdt.methods.greedy_subsets_searcher.kernel.histogram_utils import (
-    hist2_dither,
-    hist2_quantize,
-)
+from gbdt.methods.greedy_subsets_searcher.hist2_quantize_body import hist2_dither, hist2_quantize
 from gbdt.methods.greedy_subsets_searcher.kernel.hist_2_one_byte_5bit import (
     hist2_add_points_5,
     hist2_reduce_tail_5,
@@ -203,11 +200,6 @@ def hist2_smem_slots[smem_mode: Int]() -> Int:
         return block * hist_floats_per_thread_for[K_HIST_2_ONE_BYTE]()
 
 
-#: The default-mode values, kept under their old names for readers and for
-#: `hist2_check`. Everything inside the kernels reads the mode-parameterized
-#: functions instead, so both modes can coexist in one binary.
-comptime HIST2_BLOCK_SIZE = hist2_block_size[HIST2_SMEM_MODE]()
-comptime HIST2_HIST_SIZE = hist2_smem_slots[HIST2_SMEM_MODE]()
 
 #: `Unroll(ECIndexLoadType)` (`hist_2_one_byte_base.cuh:28-35`): 1 below
 #: Volta, 2 at or above. The modern side, per the module docstring.

@@ -21,7 +21,7 @@ The float-float refit (status 1) stays x_linear/device.mojo's `_ridge_ff_grid`.
 """
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceContext
-from x_linear.ops import FP, IP, fa, fd, ld, st, i2f, copy, chol_solve
+from x_decomp.ops import FP, IP, fa, fd, ld, st, i2f, copy, chol_solve
 from x_linear.tops import fold_parts, fold_blocks, FOLD_BLOCK, t_cholesky, upper_cell
 from x_linear.team import device_team, team_work, LINEAR_TPB
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES

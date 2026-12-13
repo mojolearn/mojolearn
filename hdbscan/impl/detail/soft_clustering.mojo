@@ -119,15 +119,14 @@ from checks.numerics import (
     identical_sqrt,
 )
 from core.identity_trace import IdentityTrace
-from hdbscan.impl.detail.idn_switches import IDN_HDB_SOFT_LEAN
 from hdbscan.impl.detail.predict import (
-    _download_f32,
-    _upload_f32,
-    _upload_i32,
-    approximate_predict,
+    approximate_predict_device,
+    upload_queries,
 )
+from hdbscan.impl.detail.resident import HdbscanResident
 from hdbscan.impl.prediction_data import (
     PredictionData,
+    prediction_neighborhood,
     refuse_nonfinite_queries,
     refuse_soft_clustering_inputs,
 )
@@ -146,6 +145,7 @@ comptime SOFT_MODE_ALL_POINTS: Int32 = 1
 """`all_points_membership_vectors`: rows are training points."""
 
 
+@always_inline
 def soft_normalize_row_kern(
     p: MutPointer[Float32, MutAnyOrigin], base: Int, n: Int
 ):
@@ -163,44 +163,46 @@ def soft_normalize_row_kern(
         p.unsafe_store(base + c, identical_div(p.unsafe_load(base + c), s))
 
 
-def soft_row_norm_kernel(
-    x: MutPointer[Float32, MutAnyOrigin],
-    n_rows: Int32,
-    n_cols: Int32,
-    dst: MutPointer[Float32, MutAnyOrigin],
-):
-    """The squared norm of each row, features folded ascending."""
-    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if idx >= Int(n_rows):
-        return
-    var d = Int(n_cols)
+comptime SoftF32 = MutPointer[Float32, MutAnyOrigin]
+"""A float32 buffer as every soft-clustering body reads it: a device buffer
+in a kernel, a host List's storage in `hdbh_soft_pass`
+(hdbscan/host/hdbscan_host_oracle.mojo)."""
+comptime SoftI32 = MutPointer[Int32, MutAnyOrigin]
+
+
+# ONE BODY PER STEP (AGENTS.md "One body per operation"; lane cov-audit-all,
+# 2026-12-01). Each step's math for one row is an `@always_inline` body below;
+# the device kernel is that body for the thread's row, and the host column
+# (`hdbh_soft_pass`) calls the same body over its rows. Before, the host
+# restated every kernel beside its device line, a second copy of the math.
+
+
+@always_inline
+def soft_row_norm_body(x: SoftF32, idx: Int, d: Int) -> Float32:
+    """The squared norm of row `idx`, features folded ascending."""
     var acc = Float32(0.0)
     for f in range(d):
         var v = ftz(x.unsafe_load(idx * d + f))
         acc = ftz(identical_mul_add(v, v, acc))
-    dst.unsafe_store(idx, acc)
+    return acc
 
 
-def exemplar_min_dist_kernel(
-    rows: MutPointer[Float32, MutAnyOrigin],
-    row_norms: MutPointer[Float32, MutAnyOrigin],
-    exemplars: MutPointer[Float32, MutAnyOrigin],
-    exemplar_norms: MutPointer[Float32, MutAnyOrigin],
-    exemplar_label_offsets: MutPointer[Int32, MutAnyOrigin],
-    n_rows: Int32,
-    n_cols: Int32,
-    n_selected: Int32,
-    min_dist: MutPointer[Float32, MutAnyOrigin],
+@always_inline
+def exemplar_min_dist_body(
+    rows: SoftF32,
+    row_norms: SoftF32,
+    exemplars: SoftF32,
+    exemplar_norms: SoftF32,
+    exemplar_label_offsets: SoftI32,
+    idx: Int,
+    d: Int,
+    ns: Int,
+    min_dist: SoftF32,
 ):
     """`dist_membership_vector`'s pairwise L2SqrtExpanded distance and
     `reduction_op` (`soft_clustering.cuh:88-118`): the minimum over each
     selected cluster's exemplars. A minimum is order-free; the distance is
     DEVIATION 1616's pinned expanded form."""
-    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if idx >= Int(n_rows):
-        return
-    var d = Int(n_cols)
-    var ns = Int(n_selected)
     var rn = ftz(row_norms.unsafe_load(idx))
     for c in range(ns):
         var lo = Int(exemplar_label_offsets.unsafe_load(c))
@@ -222,18 +224,10 @@ def exemplar_min_dist_kernel(
         min_dist.unsafe_store(idx * ns + c, best)
 
 
-def dist_membership_kernel(
-    min_dist: MutPointer[Float32, MutAnyOrigin],
-    n_rows: Int32,
-    n_selected: Int32,
-    dst: MutPointer[Float32, MutAnyOrigin],
-):
+@always_inline
+def dist_membership_body(min_dist: SoftF32, idx: Int, ns: Int, dst: SoftF32):
     """`soft_clustering.cuh:135-148`: `val > 0 ? 1 / val : FLT_MAX /
     n_selected`, then `normalize`. DEVIATION 1616 (a)."""
-    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if idx >= Int(n_rows):
-        return
-    var ns = Int(n_selected)
     var base = idx * ns
     for c in range(ns):
         var v = min_dist.unsafe_load(base + c)
@@ -246,32 +240,30 @@ def dist_membership_kernel(
     soft_normalize_row_kern(dst, base, ns)
 
 
-def soft_row_prep_kernel(
+@always_inline
+def soft_row_prep_body(
     mode: Int32,
-    min_mr_inds: MutPointer[Int32, MutAnyOrigin],
-    prediction_lambdas: MutPointer[Float32, MutAnyOrigin],
-    parents: MutPointer[Int32, MutAnyOrigin],
-    index_into_children: MutPointer[Int32, MutAnyOrigin],
-    lambdas: MutPointer[Float32, MutAnyOrigin],
-    deaths: MutPointer[Float32, MutAnyOrigin],
-    n_leaves: Int32,
-    row0: Int32,
-    n_rows: Int32,
-    row_lambda: MutPointer[Float32, MutAnyOrigin],
-    row_death: MutPointer[Float32, MutAnyOrigin],
+    min_mr_inds: SoftI32,
+    prediction_lambdas: SoftF32,
+    parents: SoftI32,
+    index_into_children: SoftI32,
+    lambdas: SoftF32,
+    deaths: SoftF32,
+    n_leaves: Int,
+    row0: Int,
+    idx: Int,
+    row_lambda: SoftF32,
+    row_death: SoftF32,
 ):
     """For a query (`soft_clustering.cuh:564-573`, `:298-303`): the lambda
     `min(prediction_lambda, lambdas[index_into_children[neighbor]])` and
     the death of the neighbor's parent cluster. For a training row
     (`:187-191`, `:245-246`): the row's own lambda and its parent's death."""
-    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if idx >= Int(n_rows):
-        return
     var point: Int
     if mode == SOFT_MODE_PREDICT:
         point = Int(min_mr_inds.unsafe_load(idx))
     else:
-        point = Int(row0) + idx
+        point = row0 + idx
     var edge = Int(index_into_children.unsafe_load(point))
     var lam = lambdas.unsafe_load(edge)
     if mode == SOFT_MODE_PREDICT:
@@ -280,35 +272,31 @@ def soft_row_prep_kernel(
             lam = pl
     row_lambda.unsafe_store(idx, lam)
     row_death.unsafe_store(
-        idx, deaths.unsafe_load(Int(parents.unsafe_load(edge)) - Int(n_leaves))
+        idx, deaths.unsafe_load(Int(parents.unsafe_load(edge)) - n_leaves)
     )
 
 
-def soft_merge_height_kernel(
+@always_inline
+def soft_merge_height_body(
     mode: Int32,
-    min_mr_inds: MutPointer[Int32, MutAnyOrigin],
-    parents: MutPointer[Int32, MutAnyOrigin],
-    index_into_children: MutPointer[Int32, MutAnyOrigin],
-    lambdas: MutPointer[Float32, MutAnyOrigin],
-    selected_clusters: MutPointer[Int32, MutAnyOrigin],
-    row_lambda: MutPointer[Float32, MutAnyOrigin],
-    row0: Int32,
-    n_rows: Int32,
-    n_selected: Int32,
-    heights: MutPointer[Float32, MutAnyOrigin],
+    min_mr_inds: SoftI32,
+    parents: SoftI32,
+    index_into_children: SoftI32,
+    lambdas: SoftF32,
+    selected_clusters: SoftI32,
+    row_lambda: SoftF32,
+    row0: Int,
+    idx: Int,
+    ns: Int,
+    heights: SoftF32,
 ):
     """`merge_height_kernel`, both overloads (`kernels/soft_clustering.cuh:
-    14-98`), one thread per row instead of per cell: integer walks and
-    copies, no arithmetic."""
-    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if idx >= Int(n_rows):
-        return
+    14-98`), one row: integer walks and copies, no arithmetic."""
     var point: Int
     if mode == SOFT_MODE_PREDICT:
         point = Int(min_mr_inds.unsafe_load(idx))
     else:
-        point = Int(row0) + idx
-    var ns = Int(n_selected)
+        point = row0 + idx
     var leaf_parent = parents.unsafe_load(
         Int(index_into_children.unsafe_load(point))
     )
@@ -342,23 +330,20 @@ def soft_merge_height_kernel(
             heights.unsafe_store(idx * ns + c, row_lambda.unsafe_load(idx))
 
 
-def soft_outlier_kernel(
+@always_inline
+def soft_outlier_body(
     mode: Int32,
-    heights: MutPointer[Float32, MutAnyOrigin],
-    row_death: MutPointer[Float32, MutAnyOrigin],
-    n_rows: Int32,
-    n_selected: Int32,
-    dst: MutPointer[Float32, MutAnyOrigin],
+    heights: SoftF32,
+    row_death: SoftF32,
+    idx: Int,
+    ns: Int,
+    dst: SoftF32,
 ):
     """`outlier_membership_vector`'s `vec / (vec - mat)` (`:305-316`) or
     `all_points_outlier_membership_vector`'s `exp(-(vec + 1e-8) / mat)`
     (`:193-202`), then `Utils::softmax` (`utils.h:206-229`, `exp(x -
     max|x|)`, every entry here non-negative) and `normalize`. DEVIATION
     1616 (b) and the saturation."""
-    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if idx >= Int(n_rows):
-        return
-    var ns = Int(n_selected)
     var base = idx * ns
     var vec = row_death.unsafe_load(idx)
     for c in range(ns):
@@ -389,25 +374,22 @@ def soft_outlier_kernel(
     soft_normalize_row_kern(dst, base, ns)
 
 
-def soft_prob_kernel(
+@always_inline
+def soft_prob_body(
     mode: Int32,
-    heights: MutPointer[Float32, MutAnyOrigin],
-    row_lambda: MutPointer[Float32, MutAnyOrigin],
-    deaths: MutPointer[Float32, MutAnyOrigin],
-    selected_clusters: MutPointer[Int32, MutAnyOrigin],
-    n_leaves: Int32,
-    n_rows: Int32,
-    n_selected: Int32,
-    prob: MutPointer[Float32, MutAnyOrigin],
+    heights: SoftF32,
+    row_lambda: SoftF32,
+    deaths: SoftF32,
+    selected_clusters: SoftI32,
+    n_leaves: Int,
+    idx: Int,
+    ns: Int,
+    prob: SoftF32,
 ):
     """`prob_in_some_cluster` (`:353-368`) or
     `all_points_prob_in_some_cluster` (`:236-252`): the merge height at the
     row's argmax (first column on a tie) over `max(lambda, death)`, plus
     the float32 `1e-8` for a query. DEVIATION 1616 (d)."""
-    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if idx >= Int(n_rows):
-        return
-    var ns = Int(n_selected)
     var base = idx * ns
     var best = 0
     var bh = heights.unsafe_load(base)
@@ -417,7 +399,7 @@ def soft_prob_kernel(
             bh = h
             best = c
     var death = deaths.unsafe_load(
-        Int(selected_clusters.unsafe_load(best)) - Int(n_leaves)
+        Int(selected_clusters.unsafe_load(best)) - n_leaves
     )
     var ml = row_lambda.unsafe_load(idx)
     if ml < death:
@@ -430,22 +412,19 @@ def soft_prob_kernel(
         prob.unsafe_store(idx, Float32(0.0))
 
 
-def soft_combine_kernel(
+@always_inline
+def soft_combine_body(
     mode: Int32,
-    outlier: MutPointer[Float32, MutAnyOrigin],
-    dist_membership: MutPointer[Float32, MutAnyOrigin],
-    prob: MutPointer[Float32, MutAnyOrigin],
-    n_rows: Int32,
-    n_selected: Int32,
-    dst: MutPointer[Float32, MutAnyOrigin],
+    outlier: SoftF32,
+    dist_membership: SoftF32,
+    prob: SoftF32,
+    idx: Int,
+    ns: Int,
+    dst: SoftF32,
 ):
     """`combine_op` (`:590-598`, `pow(m, 2) * pow(d, 0.5)`) or the product
     at `:462-467`, then `normalize` and the product with the probability
     of being in some cluster (`:619-626`, `:473-480`). DEVIATION 1616 (c)."""
-    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if idx >= Int(n_rows):
-        return
-    var ns = Int(n_selected)
     var base = idx * ns
     for c in range(ns):
         var m = outlier.unsafe_load(base + c)
@@ -465,44 +444,203 @@ def soft_combine_kernel(
         )
 
 
-def _soft_pass(
+# The kernels: one thread per row, each the body above for its row.
+
+
+def soft_row_norm_kernel(
+    x: SoftF32,
+    n_rows: Int32,
+    n_cols: Int32,
+    dst: SoftF32,
+):
+    """`soft_row_norm_body` for the thread's row."""
+    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if idx >= Int(n_rows):
+        return
+    dst.unsafe_store(idx, soft_row_norm_body(x, idx, Int(n_cols)))
+
+
+def exemplar_min_dist_kernel(
+    rows: SoftF32,
+    row_norms: SoftF32,
+    exemplars: SoftF32,
+    exemplar_norms: SoftF32,
+    exemplar_label_offsets: SoftI32,
+    n_rows: Int32,
+    n_cols: Int32,
+    n_selected: Int32,
+    min_dist: SoftF32,
+):
+    """`exemplar_min_dist_body` for the thread's row."""
+    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if idx >= Int(n_rows):
+        return
+    exemplar_min_dist_body(
+        rows, row_norms, exemplars, exemplar_norms, exemplar_label_offsets,
+        idx, Int(n_cols), Int(n_selected), min_dist,
+    )
+
+
+def dist_membership_kernel(
+    min_dist: SoftF32,
+    n_rows: Int32,
+    n_selected: Int32,
+    dst: SoftF32,
+):
+    """`dist_membership_body` for the thread's row."""
+    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if idx >= Int(n_rows):
+        return
+    dist_membership_body(min_dist, idx, Int(n_selected), dst)
+
+
+def soft_row_prep_kernel(
+    mode: Int32,
+    min_mr_inds: SoftI32,
+    prediction_lambdas: SoftF32,
+    parents: SoftI32,
+    index_into_children: SoftI32,
+    lambdas: SoftF32,
+    deaths: SoftF32,
+    n_leaves: Int32,
+    row0: Int32,
+    n_rows: Int32,
+    row_lambda: SoftF32,
+    row_death: SoftF32,
+):
+    """`soft_row_prep_body` for the thread's row."""
+    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if idx >= Int(n_rows):
+        return
+    soft_row_prep_body(
+        mode, min_mr_inds, prediction_lambdas, parents, index_into_children,
+        lambdas, deaths, Int(n_leaves), Int(row0), idx, row_lambda, row_death,
+    )
+
+
+def soft_merge_height_kernel(
+    mode: Int32,
+    min_mr_inds: SoftI32,
+    parents: SoftI32,
+    index_into_children: SoftI32,
+    lambdas: SoftF32,
+    selected_clusters: SoftI32,
+    row_lambda: SoftF32,
+    row0: Int32,
+    n_rows: Int32,
+    n_selected: Int32,
+    heights: SoftF32,
+):
+    """`soft_merge_height_body` for the thread's row."""
+    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if idx >= Int(n_rows):
+        return
+    soft_merge_height_body(
+        mode, min_mr_inds, parents, index_into_children, lambdas,
+        selected_clusters, row_lambda, Int(row0), idx, Int(n_selected), heights,
+    )
+
+
+def soft_outlier_kernel(
+    mode: Int32,
+    heights: SoftF32,
+    row_death: SoftF32,
+    n_rows: Int32,
+    n_selected: Int32,
+    dst: SoftF32,
+):
+    """`soft_outlier_body` for the thread's row."""
+    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if idx >= Int(n_rows):
+        return
+    soft_outlier_body(mode, heights, row_death, idx, Int(n_selected), dst)
+
+
+def soft_prob_kernel(
+    mode: Int32,
+    heights: SoftF32,
+    row_lambda: SoftF32,
+    deaths: SoftF32,
+    selected_clusters: SoftI32,
+    n_leaves: Int32,
+    n_rows: Int32,
+    n_selected: Int32,
+    prob: SoftF32,
+):
+    """`soft_prob_body` for the thread's row."""
+    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if idx >= Int(n_rows):
+        return
+    soft_prob_body(
+        mode, heights, row_lambda, deaths, selected_clusters, Int(n_leaves),
+        idx, Int(n_selected), prob,
+    )
+
+
+def soft_combine_kernel(
+    mode: Int32,
+    outlier: SoftF32,
+    dist_membership: SoftF32,
+    prob: SoftF32,
+    n_rows: Int32,
+    n_selected: Int32,
+    dst: SoftF32,
+):
+    """`soft_combine_body` for the thread's row."""
+    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if idx >= Int(n_rows):
+        return
+    soft_combine_body(
+        mode, outlier, dist_membership, prob, idx, Int(n_selected), dst
+    )
+
+
+def soft_pass_device(
     ctx: DeviceContext,
     mut trace: IdentityTrace,
     mode: Int32,
-    rows: List[Float32],
+    mut rows_buf: DeviceBuffer[DType.float32],
     n_rows: Int,
-    n: Int,
-    x_host: List[Float32],
-    m: Int,
-    parents: List[Int32],
-    tree_lambdas: List[Float32],
-    pd: PredictionData,
-    min_mr_inds: List[Int32],
-    prediction_lambdas: List[Float32],
+    res: HdbscanResident,
+    mut inds_buf: DeviceBuffer[DType.int32],
+    mut pl_buf: DeviceBuffer[DType.float32],
     row0: Int,
+    out_address: Int,
     tpb: Int,
-) raises -> List[Float32]:
-    """Steps 1 to 6 of the module docstring for `n_rows` rows."""
-    var ns = pd.n_selected_clusters
-    var n_ex = pd.n_exemplars
+) raises:
+    """Steps 1 to 6 of the module docstring for `n_rows` rows ALREADY ON THE
+    DEVICE (`rows_buf`: the query rows, or a sub-buffer of the snapshot's
+    training rows), against the fitted snapshot `res` (lane vdf-misc4,
+    2026-11-24). `inds_buf` / `pl_buf` are `approximate_predict_device`'s
+    min_mr_indices and prediction_lambdas, read in place (one unread cell
+    each in the all-points mode). The `n_rows x n_selected` result is copied
+    once to the host `out_address`. Was: the exemplar rows gathered on the
+    host and, with the rows, the tree arrays and the two predict results,
+    uploaded per call (per batch); the two predict results came from a host
+    download. The kernels, their order and their inputs' bytes are the
+    same."""
+    var n = res.n
+    var ns = res.n_selected
+    var n_ex = res.n_exemplars
     var cells = n_rows * ns
     var blocks = (n_rows + tpb - 1) // tpb
-
-    # the exemplars as a dense array (`soft_clustering.cuh:65-75`, copy_rows)
-    var ex_host = List[Float32](capacity=n_ex * n)
-    for j in range(n_ex):
-        var r = Int(pd.exemplar_idx[j])
-        for f in range(n):
-            ex_host.append(x_host[r * n + f])
-
-    var rows_buf = _upload_f32(ctx, rows, n_rows * n)
-    var ex_buf = _upload_f32(ctx, ex_host, n_ex * n)
-    var off_buf = _upload_i32(ctx, pd.exemplar_label_offsets, ns + 1)
+    var ex_buf = res.ex.copy()
+    var off_buf = res.offsets.copy()
+    var par_buf = res.parents.copy()
+    var iic_buf = res.iic.copy()
+    var lam_buf = res.lambdas.copy()
+    var death_buf = res.deaths.copy()
+    var sel_buf = res.selected.copy()
     var row_norms = ctx.enqueue_create_buffer[DType.float32](n_rows)
-    var ex_norms = ctx.enqueue_create_buffer[DType.float32](n_ex)
+    var ex_norms = ctx.enqueue_create_buffer[DType.float32](max(n_ex, 1))
     var min_dist = ctx.enqueue_create_buffer[DType.float32](cells)
     var dist_mv = ctx.enqueue_create_buffer[DType.float32](cells)
-    ctx.synchronize()
+    var row_lambda = ctx.enqueue_create_buffer[DType.float32](n_rows)
+    var row_death = ctx.enqueue_create_buffer[DType.float32](n_rows)
+    var heights = ctx.enqueue_create_buffer[DType.float32](cells)
+    var outlier = ctx.enqueue_create_buffer[DType.float32](cells)
+    var prob = ctx.enqueue_create_buffer[DType.float32](n_rows)
+    var out = ctx.enqueue_create_buffer[DType.float32](cells)
     ctx.enqueue_function[soft_row_norm_kernel](
         rows_buf.unsafe_ptr(), Int32(n_rows), Int32(n), row_norms.unsafe_ptr(),
         grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
@@ -511,124 +649,146 @@ def _soft_pass(
         ex_buf.unsafe_ptr(), Int32(n_ex), Int32(n), ex_norms.unsafe_ptr(),
         grid_dim=((n_ex + tpb - 1) // tpb, 1, 1), block_dim=(tpb, 1, 1),
     )
-    ctx.synchronize()
     ctx.enqueue_function[exemplar_min_dist_kernel](
         rows_buf.unsafe_ptr(), row_norms.unsafe_ptr(), ex_buf.unsafe_ptr(),
         ex_norms.unsafe_ptr(), off_buf.unsafe_ptr(), Int32(n_rows), Int32(n),
         Int32(ns), min_dist.unsafe_ptr(),
         grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
     )
-    ctx.synchronize()
     ctx.enqueue_function[dist_membership_kernel](
         min_dist.unsafe_ptr(), Int32(n_rows), Int32(ns), dist_mv.unsafe_ptr(),
         grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
     )
-    ctx.synchronize()
-
     # the tree
-    var n_edges = pd.n_edges
-    var par_buf = _upload_i32(ctx, parents, n_edges)
-    var iic_buf = _upload_i32(ctx, pd.index_into_children, n_edges + 1)
-    var lam_buf = _upload_f32(ctx, tree_lambdas, n_edges)
-    var death_buf = _upload_f32(ctx, pd.deaths, pd.n_clusters)
-    var sel_buf = _upload_i32(ctx, pd.selected_clusters, ns)
-    var nq_inds = len(min_mr_inds)
-    var inds_buf = _upload_i32(ctx, min_mr_inds, nq_inds)
-    var pl_buf = _upload_f32(ctx, prediction_lambdas, len(prediction_lambdas))
-    var row_lambda = ctx.enqueue_create_buffer[DType.float32](n_rows)
-    var row_death = ctx.enqueue_create_buffer[DType.float32](n_rows)
-    var heights = ctx.enqueue_create_buffer[DType.float32](cells)
-    var outlier = ctx.enqueue_create_buffer[DType.float32](cells)
-    var prob = ctx.enqueue_create_buffer[DType.float32](n_rows)
-    var out = ctx.enqueue_create_buffer[DType.float32](cells)
-    ctx.synchronize()
-    var soft_lean = False
-    comptime if IDN_HDB_SOFT_LEAN:
-        soft_lean = True
     ctx.enqueue_function[soft_row_prep_kernel](
         mode, inds_buf.unsafe_ptr(), pl_buf.unsafe_ptr(), par_buf.unsafe_ptr(),
         iic_buf.unsafe_ptr(), lam_buf.unsafe_ptr(), death_buf.unsafe_ptr(),
-        Int32(pd.n_leaves), Int32(row0), Int32(n_rows),
+        Int32(res.m), Int32(row0), Int32(n_rows),
         row_lambda.unsafe_ptr(), row_death.unsafe_ptr(),
         grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
     )
-    if not soft_lean:
-        ctx.synchronize()
     ctx.enqueue_function[soft_merge_height_kernel](
         mode, inds_buf.unsafe_ptr(), par_buf.unsafe_ptr(), iic_buf.unsafe_ptr(),
         lam_buf.unsafe_ptr(), sel_buf.unsafe_ptr(), row_lambda.unsafe_ptr(),
         Int32(row0), Int32(n_rows), Int32(ns), heights.unsafe_ptr(),
         grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
     )
-    if not soft_lean:
-        ctx.synchronize()
     ctx.enqueue_function[soft_outlier_kernel](
         mode, heights.unsafe_ptr(), row_death.unsafe_ptr(), Int32(n_rows),
         Int32(ns), outlier.unsafe_ptr(),
         grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
     )
-    if not soft_lean:
-        ctx.synchronize()
     ctx.enqueue_function[soft_prob_kernel](
         mode, heights.unsafe_ptr(), row_lambda.unsafe_ptr(),
-        death_buf.unsafe_ptr(), sel_buf.unsafe_ptr(), Int32(pd.n_leaves),
+        death_buf.unsafe_ptr(), sel_buf.unsafe_ptr(), Int32(res.m),
         Int32(n_rows), Int32(ns), prob.unsafe_ptr(),
         grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
     )
-    if not soft_lean:
-        ctx.synchronize()
     ctx.enqueue_function[soft_combine_kernel](
         mode, outlier.unsafe_ptr(), dist_mv.unsafe_ptr(), prob.unsafe_ptr(),
         Int32(n_rows), Int32(ns), out.unsafe_ptr(),
         grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
     )
+    # the result, one copy and the one wait
+    var dst = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=out_address)
+    ctx.enqueue_copy(dst_ptr=dst, src_buf=out)
     ctx.synchronize()
-
-    # fam2-cluster, IDN_HDB_SOFT_LEAN: the four intermediates are read by
-    # the trace alone, so they stay on the device when no trace is written.
-    var h_dist_mv = List[Float32]()
-    var h_heights = List[Float32]()
-    var h_outlier = List[Float32]()
-    var h_prob = List[Float32]()
-    if trace.enabled or not soft_lean:
-        h_dist_mv = _download_f32(ctx, dist_mv, cells)
-        h_heights = _download_f32(ctx, heights, cells)
-        h_outlier = _download_f32(ctx, outlier, cells)
-        h_prob = _download_f32(ctx, prob, n_rows)
-    var h_out = _download_f32(ctx, out, cells)
-    if trace.enabled or not soft_lean:
-        trace.record_list_f32("hdbscan.soft.dist_membership", h_dist_mv)
-        trace.record_list_f32("hdbscan.soft.merge_heights", h_heights)
-        trace.record_list_f32("hdbscan.soft.outlier_membership", h_outlier)
-        trace.record_list_f32("hdbscan.soft.prob_in_some_cluster", h_prob)
-    trace.record_list_f32("hdbscan.soft.membership", h_out)
+    # The four intermediates are read by the trace alone.
+    if trace.enabled:
+        trace.record_device(ctx, "hdbscan.soft.dist_membership", dist_mv, cells)
+        trace.record_device(ctx, "hdbscan.soft.merge_heights", heights, cells)
+        trace.record_device(ctx, "hdbscan.soft.outlier_membership", outlier, cells)
+        trace.record_device(ctx, "hdbscan.soft.prob_in_some_cluster", prob, n_rows)
+        trace.record_device(ctx, "hdbscan.soft.membership", out, cells)
 
     # [[mojo-buffer-freed-at-last-use]]: every buffer outlives the queue.
-    _ = rows_buf^
     _ = ex_buf^
     _ = off_buf^
-    _ = row_norms^
-    _ = ex_norms^
-    _ = min_dist^
-    _ = dist_mv^
     _ = par_buf^
     _ = iic_buf^
     _ = lam_buf^
     _ = death_buf^
     _ = sel_buf^
-    _ = inds_buf^
-    _ = pl_buf^
+    _ = row_norms^
+    _ = ex_norms^
+    _ = min_dist^
+    _ = dist_mv^
     _ = row_lambda^
     _ = row_death^
     _ = heights^
     _ = outlier^
     _ = prob^
-    _ = h_dist_mv^
-    _ = h_heights^
-    _ = h_outlier^
-    _ = h_prob^
     _ = out^
-    return h_out^
+
+
+def membership_vector_snapshot(
+    ctx: DeviceContext,
+    mut trace: IdentityTrace,
+    res: HdbscanResident,
+    queries_address: Int,
+    nq: Int,
+    min_samples: Int,
+    out_address: Int,
+    tpb: Int = SOFT_TPB,
+) raises:
+    """`soft_clustering.cuh:501-627` on a fitted snapshot (lane vdf-misc4):
+    the `nq` query rows at the host `queries_address` uploaded once,
+    `approximate_predict_device`, then `soft_pass_device` on the same query
+    buffer and the predict results in place; `nq x n_selected` to the host
+    `out_address`."""
+    var neighborhood = prediction_neighborhood(min_samples, res.m)
+    var q = upload_queries(ctx, queries_address, nq, res.n)
+    var near = approximate_predict_device(ctx, trace, res, q, nq, neighborhood, min_samples, tpb)
+    var inds = near.min_mr_indices.copy()
+    var lams = near.prediction_lambdas.copy()
+    soft_pass_device(ctx, trace, SOFT_MODE_PREDICT, q, nq, res, inds, lams, 0, out_address, tpb)
+    _ = inds^
+    _ = lams^
+    _ = near^
+    _ = q^
+
+
+def all_points_snapshot(
+    ctx: DeviceContext,
+    mut trace: IdentityTrace,
+    res: HdbscanResident,
+    row0: Int,
+    n_rows: Int,
+    out_address: Int,
+    tpb: Int = SOFT_TPB,
+) raises:
+    """`soft_clustering.cuh:385-482` for training rows `row0 .. row0 +
+    n_rows - 1` on a fitted snapshot (lane vdf-misc4): the rows are read IN
+    PLACE, a sub-buffer of the snapshot's training rows (was: copied on the
+    host and uploaded per batch); `n_rows x n_selected` to `out_address`."""
+    if n_rows < 1 or row0 < 0 or row0 + n_rows > res.m:
+        raise Error(
+            "hdbscan.all_points_membership_vectors: rows " + String(row0)
+            + " + " + String(n_rows) + " are outside the " + String(res.m)
+            + " training rows; refused by name"
+        )
+    var rows = res.x.create_sub_buffer[DType.float32](row0 * res.n, n_rows * res.n)
+    var inds = ctx.enqueue_create_buffer[DType.int32](1)
+    var lams = ctx.enqueue_create_buffer[DType.float32](1)
+    soft_pass_device(ctx, trace, SOFT_MODE_ALL_POINTS, rows, n_rows, res, inds, lams, row0, out_address, tpb)
+    _ = rows^
+    _ = inds^
+    _ = lams^
+
+
+def _soft_snapshot(
+    ctx: DeviceContext, x_host: List[Float32], m: Int, n: Int, core: Int, labels: Int,
+    parents: List[Int32], tree_lambdas: List[Float32], pd: PredictionData,
+) raises -> HdbscanResident:
+    """The host lists of the per-call soft entries as a temporary snapshot
+    (already admitted by `refuse_soft_clustering_inputs`)."""
+    return HdbscanResident(
+        ctx, Int(x_host.unsafe_ptr()), m, n, core, labels, Int(parents.unsafe_ptr()),
+        Int(tree_lambdas.unsafe_ptr()), pd.n_edges, Int(pd.deaths.unsafe_ptr()), pd.n_clusters,
+        Int(pd.selected_clusters.unsafe_ptr()), pd.n_selected_clusters,
+        Int(pd.index_into_children.unsafe_ptr()), Int(pd.exemplar_idx.unsafe_ptr()), pd.n_exemplars,
+        Int(pd.exemplar_label_offsets.unsafe_ptr()),
+    )
 
 
 def membership_vector(
@@ -655,7 +815,10 @@ def membership_vector(
             "hdbscan.membership_vector: points_to_predict has no rows;"
             " refused by name"
         )
-    if len(queries) < n_prediction_points * n or len(x_host) < m * n:
+    if (
+        len(queries) < n_prediction_points * n or len(x_host) < m * n
+        or len(input_core_dists) < m or len(labels) < m
+    ):
         raise Error(
             "hdbscan.membership_vector: a buffer is shorter than its shape;"
             " refused by name"
@@ -671,16 +834,13 @@ def membership_vector(
         + String(pd.n_selected_clusters) + " n_exemplars="
         + String(pd.n_exemplars)
     )
-    # `:554-562` _compute_knn_and_nearest_neighbor, through approximate_predict
-    var near = approximate_predict(
-        ctx, trace, x_host, m, n, input_core_dists, labels, tree_lambdas, pd,
-        queries, n_prediction_points, min_samples, tpb,
-    )
-    return _soft_pass(
-        ctx, trace, SOFT_MODE_PREDICT, queries, n_prediction_points, n,
-        x_host, m, parents, tree_lambdas, pd, near.min_mr_indices,
-        near.prediction_lambdas, 0, tpb,
-    )
+    var res = _soft_snapshot(ctx, x_host, m, n, Int(input_core_dists.unsafe_ptr()), Int(labels.unsafe_ptr()),
+                             parents, tree_lambdas, pd)
+    var out = List[Float32](length=n_prediction_points * pd.n_selected_clusters, fill=Float32(0))
+    membership_vector_snapshot(ctx, trace, res, Int(queries.unsafe_ptr()), n_prediction_points, min_samples,
+                               Int(out.unsafe_ptr()), tpb)
+    _ = res^
+    return out^
 
 
 def all_points_membership_vectors(
@@ -720,11 +880,8 @@ def all_points_membership_vectors(
         + String(pd.n_selected_clusters) + " n_exemplars="
         + String(pd.n_exemplars)
     )
-    var rows = List[Float32](capacity=n_rows * n)
-    for i in range(n_rows * n):
-        rows.append(x_host[row0 * n + i])
-    return _soft_pass(
-        ctx, trace, SOFT_MODE_ALL_POINTS, rows, n_rows, n, x_host, m, parents,
-        tree_lambdas, pd, List[Int32](length=1, fill=Int32(0)),
-        List[Float32](length=1, fill=Float32(0.0)), row0, tpb,
-    )
+    var res = _soft_snapshot(ctx, x_host, m, n, 0, 0, parents, tree_lambdas, pd)
+    var out = List[Float32](length=n_rows * pd.n_selected_clusters, fill=Float32(0))
+    all_points_snapshot(ctx, trace, res, row0, n_rows, Int(out.unsafe_ptr()), tpb)
+    _ = res^
+    return out^

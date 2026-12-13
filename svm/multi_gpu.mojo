@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Row-sharded SVM kernel matrices over a `DevicePlan`
-(docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md).
+(plan MULTI_GPU_ENCAPSULATION_20261103 (git history)).
 
 `kernel_matrix_dispatch(plan, ...)` is the one SVM kernel-matrix entry above
 the single-device `kernel_op` (svm/impl/distance/kernel_matrices.mojo). With
@@ -19,6 +19,7 @@ same `kernel_op` call with the same arguments.
 """
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan
@@ -58,7 +59,13 @@ def kernel_matrix_dispatch(
         kernel_op(ctx, kp, output, a, b, m, n, k, norm_a, norm_b, ws)
         return
     var count = Int(plan.setting)
-    if count < 1 or count > 64 or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+    # fast-refusals (2026-12-07): `fast` has no multi-device kernel here (the
+    # FAST kernel_op -> _kernel_rows cycle hung the GPU compilers, below), so it
+    # refuses in words that say so; one device runs. IDENTICAL is unchanged.
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        raise Error("parallel SVM kernels: this fast library has no multi-device kernel; one device runs in fast, "
+                    + "and the identical library shards the kernel rows over 1..64 devices")
+    if count < 1 or count > 64:
         raise Error("parallel SVM kernels require IDENTICAL and 1..64 devices")
     # Named under IDENTICAL only: under FAST the kernel_op -> _kernel_rows ->
     # kernel_op cycle reached MAX matmul and hung NVPTX/AMDGPU (0.8.19).
@@ -131,7 +138,7 @@ def _kernel_rows(plan: DevicePlan, ctx: DeviceContext, kp: KernelParams,
             # Check-only arm: later owners read their left rows one row early.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=plan.device(rank))
+        var device = driver_device_ctx(plan, rank)
         var av = a.create_sub_buffer[DType.float32](source * k, rows * k)
         var bv = b.create_sub_buffer[DType.float32](0, n * k)
         var na = norm_a.create_sub_buffer[DType.float32](source if kp.kernel == KERNEL_RBF else 0,

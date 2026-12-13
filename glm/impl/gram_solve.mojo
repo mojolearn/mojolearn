@@ -55,14 +55,15 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_mul, identical_mul_add
 from x_decomp.cells import F32Ptr, chol_diag, div0, sqrt0
 from core.blocked_moments import bm_centered_cross_panels, bm_centered_gram_panels
-from core.blocked_moments_multi_gpu import bm_centered_gram_cross_dispatch
+from glm.blocked_moments_multi_gpu import bm_centered_gram_cross_dispatch
 from core.device_plan import DevicePlan
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill
 from gemm.contract import contract_leaf_size
-from glm.impl.center_device import col_means_buf, col_sums_pair_buf
-from glm.impl.linalg.detail.lstsq import ols_equilibration_scale
+from x_decomp.center_device import col_means_buf, col_sums_pair_buf
+from glm.impl.ols_cells import ols_equilibration_scale
 from glm.impl.gram_solve_cells import gs_equilibrated_cell, gs_pivot_trusted, gs_regularized_diag, gs_scaled_rhs
-from experiments.classical_identical_ideas.fg_linear_controls import (
+from core.classical_identical_controls.fg_linear_controls import (
     IDN_GFF_GRAM_TILED,
     IDN_GRAM_FF_FALLBACK,
     IDN_RIDGE_RESIDENT,
@@ -82,8 +83,8 @@ from glm.impl.gram_ff_cells import (
     gff_pivot_trusted,
     gff_regularized_diag_f32,
 )
-from x_linear.ff import FF, ff_add, ff_centered, ff_ld, ff_mul, ff_mul_f, ff_st
-from glm.impl.center_device import center_buf
+from x_decomp.ff import FF, ff_add, ff_centered, ff_ld, ff_mul, ff_mul_f, ff_st
+from x_decomp.center_device import center_buf
 from glm.impl.ridge import RIDGE_ALGO_EIG, ridge_eig_scratch_traced
 from core.identity_trace import IdentityTrace
 
@@ -658,7 +659,10 @@ def linear_gram_fit_host(
     var d_y = ctx.enqueue_create_buffer[DType.float32](n_rows)
     # TOMBSTONE: MOJOLEARN_IDN_LINEAR_PINNED_UPLOAD_OFF (pinned stage slower) deleted 2026-10-11 by 47a3af928; code recoverable at 47a3af928^.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_LINEAR_PINNED_UPLOAD.patch; record in docs/TOMBSTONES.md.
-    ctx.enqueue_copy(dst_buf=d_x, src_ptr=x_ptr)
+    # THE FOLD X WORD (core/fold_x_device.mojo; lane vdf-scope-linear): a member's
+    # fold arrives as a store slot and is copied device to device; a host X is the
+    # same upload as before. Same bytes either way.
+    fold_x_fill(ctx, d_x, Int(x_ptr), cells)
     ctx.enqueue_copy(dst_buf=d_y, src_ptr=y_ptr)
     var d_mx = ctx.enqueue_create_buffer[DType.float32](d)
     var d_my = ctx.enqueue_create_buffer[DType.float32](1)

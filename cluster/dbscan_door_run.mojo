@@ -6,8 +6,8 @@ Python fields once, refuses what it cannot convert, and calls these checks at
 the point the public method made them, so the refusal order and wording are
 unchanged. Nothing here imports Python.
 """
-from core.dbscan_native_api import DBSCANFitRequest, DBSCANCoreRequest
-from core.dbscan_native_state import dbscan_method_accepts
+from dbscan.dbscan_native_api import DBSCANFitRequest, DBSCANCoreRequest
+from dbscan.dbscan_native_state import dbscan_method_accepts
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32
 
@@ -42,7 +42,9 @@ def dbscan_check_prediction(metric: Int, predicting: Bool) raises:
 
 
 def dbscan_check_eps(eps: Float64) raises:
-    if eps <= 0:
+    # "Inside the range" (audit lane afam1-d, 2026-12-06): a NaN eps fails `eps > 0` and is refused, as
+    # scikit-learn's Interval(Real, 0.0, None, closed="neither") refuses it; `eps <= 0` let NaN through.
+    if not (eps > 0):
         raise Error("mojolearn DBSCAN eps must be positive")
 
 

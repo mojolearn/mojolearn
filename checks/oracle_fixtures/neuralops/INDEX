@@ -1,0 +1,14 @@
+deeponet.oracle
+deeponet_backward.oracle
+gat_conv.oracle
+gat_conv_backward.oracle
+gcn_conv.oracle
+gcn_conv_backward.oracle
+gin_conv.oracle
+gin_conv_backward.oracle
+sage_conv.oracle
+sage_conv_backward.oracle
+spectral_conv1d.oracle
+spectral_conv1d_backward.oracle
+spectral_conv2d.oracle
+spectral_conv2d_backward.oracle

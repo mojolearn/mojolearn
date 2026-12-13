@@ -5,7 +5,7 @@ keyed by the provider's address word. The door
 (`bindings/tsvd_descriptor_boundary_door.mojo`) admits the provider and keeps
 its pin at the same index."""
 from core.shared_slot import SharedSlot
-from core.tsvd_native_api import TSVD_MODE, TSVD_VENDOR, TSVD_CAPABILITIES, TSVD_QFIX, TSVDNativeDriver
+from x_decomp.tsvd_native_api import TSVD_MODE, TSVD_VENDOR, TSVD_CAPABILITIES, TSVD_QFIX, TSVDNativeDriver
 
 
 @fieldwise_init

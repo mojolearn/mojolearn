@@ -17,8 +17,9 @@ releases it around the call.
 from std.memory import bitcast
 from core.base_entry_table import (
     BaseEntryKey, base_table_entry, BASE_HELPERS_ABI, BH_OP_COUNT, BH_STAT_WORDS,
-    BH_CHECK_INDICES_I64, BH_BINCOUNT_I64, BH_REDUCE_STAT, BH_EQUAL_ELEMENTS, BH_BINCOUNT2_I32,
-    BH_ROW_MEANS_F64, BH_ASSIGN_FOLD_I64, BH_COUNT_FOLD_HITS_I64, BH_MARK_SPLIT_ROLES_F32,
+    BH_CHECK_INDICES_I64, BH_BINCOUNT_I64, BH_REDUCE_STAT, BH_EQUAL_ELEMENTS,
+    BH_ROW_MEANS_F64, BH_ASSIGN_FOLD_I64, BH_COUNT_FOLD_HITS_I64, BH_MARK_SPLIT_ROLES_F32, BH_GATHER_ROWS_BYTES,
+    BH_ALL_FINITE_F32, BH_GATHER_I32,
 )
 from core.hotpath_impl import HpStat
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word, entry_ref_unresolved
@@ -79,13 +80,6 @@ def base_equal_elements(entry: EntryRef, a: Int, b: Int, code: Int, n: Int, dst:
     var addrs: Array[Int, 3] = [a, b, dst]
     var ints: Array[Int, 2] = [code, n]
     return base_helper(entry, BH_EQUAL_ELEMENTS, addrs, ints)
-
-
-def base_bincount2_i32(entry: EntryRef, a: Int, b: Int, n: Int, ka: Int, kb: Int, counts: Int) raises -> Int:
-    """int64 counts[b * ka + a] over the n rows of two int32 code columns."""
-    var addrs: Array[Int, 3] = [a, b, counts]
-    var ints: Array[Int, 3] = [n, ka, kb]
-    return base_helper(entry, BH_BINCOUNT2_I32, addrs, ints)
 
 
 def base_row_means_f64(entry: EntryRef, src: Int, rows: Int, cols: Int, dst: Int) raises -> Int:
@@ -151,3 +145,32 @@ def base_helpers_held(key: BaseEntryKey) raises -> EntryRef:
     held[].vendor = key.vendor
     held[].ready = True
     return entry
+
+
+def base_gather_rows_bytes(entry: EntryRef, src: Int, dst: Int, idx: Int, ns: Int, no: Int, width: Int) raises:
+    """dst row r = src row idx[r] for the `no` int64 indices, `width` bytes a
+    row, of the `ns` source rows (`gather_rows_bytes`; lane mf-split4b): an
+    index outside [0, ns) raises before any write."""
+    var addrs: Array[Int, 3] = [src, dst, idx]
+    var ints: Array[Int, 3] = [ns, no, width]
+    _ = base_helper(entry, BH_GATHER_ROWS_BYTES, addrs, ints)
+
+
+def base_all_finite_f32(entry: EntryRef, src: Int, n: Int) raises -> Bool:
+    """Every one of the `n` float32 words at `src` is finite (`all_finite_f32`:
+    the device scan on the GPU binding, the host pass on the host one; lane
+    L10, wave 6). One indirect call, no heap; the caller releases the GIL
+    around it as the export released it."""
+    var addrs: Array[Int, 1] = [src]
+    var ints: Array[Int, 1] = [n]
+    return base_helper(entry, BH_ALL_FINITE_F32, addrs, ints) != 0
+
+
+def base_gather_i32(entry: EntryRef, table: Int, n_table: Int, codes: Int, n: Int, dst: Int) raises -> Int:
+    """dst[i] = table[codes[i]], `n` int32 codes into an `n_table` int32 table (`gather_i32`: the device gather on
+    the GPU binding, the host gather with its sabotage arm on the host one, as each binding's export runs it; audit
+    lane ATB, wave 6); a code outside [0, n_table) raises before any write. Answers the export's status word. One
+    indirect call, no heap; the caller releases the GIL around it as the export released it."""
+    var addrs: Array[Int, 3] = [table, codes, dst]
+    var ints: Array[Int, 2] = [n_table, n]
+    return base_helper(entry, BH_GATHER_I32, addrs, ints)

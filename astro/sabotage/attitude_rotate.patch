@@ -1,0 +1,12 @@
+diff --git a/astro/attitude.mojo b/astro/attitude.mojo
+--- a/astro/attitude.mojo
++++ b/astro/attitude.mojo
+@@ -168,7 +168,7 @@
+     q_rotate(q, vv[vb], vv[vb + 1], vv[vb + 2], ox, oy, oz)
+     rr[i * 3] = ox
+     rr[i * 3 + 1] = oy
+-    rr[i * 3 + 2] = oz
++    rr[i * 3 + 2] = -oz  # SABOTAGE (coverage-astro-attitude-rotate)
+ 
+ 
+ @always_inline

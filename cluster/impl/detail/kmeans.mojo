@@ -60,11 +60,12 @@ control plane becomes the cost. Copied as-is because it is theirs.
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 
+from core.classical_fast_nvamd import CF_IDN_KMEANS_INIT_PSI_DEVICE
 from std.math import fma
 from std.math import ceil, log
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from cluster.checks.plus_plus import (
     PLUS_PLUS_TPB,
     adopt_candidate_min_kernel,
@@ -78,6 +79,7 @@ from cluster.checks.plus_plus import (
 from std.sys.compile import is_defined
 from std.os import getenv
 from std.time import perf_counter_ns
+from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu import block_dim, block_idx, thread_idx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_mul_add
@@ -122,8 +124,8 @@ from cluster.impl.detail.min_cluster_distance_compute import (
     min_cluster_and_distance_compute_gated,
 )
 from core.device_plan import DevicePlan
-from autograd.program_loop import LoopTimers
-from autograd.program_loop_device import (
+from core.bounded_loop import LoopTimers
+from core.bounded_loop_device import (
     LoopRegisters, LoopStep, bounded_device_loop, loop_criterion_below, loop_lap,
 )
 from cluster.multi_gpu import assignment_device_count, kmeans_device_plan
@@ -237,7 +239,7 @@ def kmeans_shift_threshold(tol: Float64) -> Float32:
 
 #: k-means stage timer: `-D MOJOLEARN_KMEANS_STAGES` builds synchronize and
 #: print each stage; default builds compile it out. Before (lane
-#: envgate-classical-deviceplan, docs/plans/ENV_GATES_2026-11-15.md): a
+#: envgate-classical-deviceplan, plan ENV_GATES_2026-11-15 (git history)): a
 #: getenv per fit and per scalable k-means++ init.
 comptime KMEANS_STAGES_ON = is_defined["MOJOLEARN_KMEANS_STAGES"]()
 
@@ -248,46 +250,21 @@ comptime KMEANS_BLOCK_ACC_SABOTAGE = is_defined[
 ]()
 
 
-@fieldwise_init
-struct HostRng(Copyable, Movable):
-    """A documented LCG, because cuVS's `std::mt19937` is not reproducible here.
-
-    DEVIATION. Their host RNG picks the first k-means++
-    centroid (`detail/kmeans.cuh:152-157`) and the per-restart seeds
-    (`:885`, `:890`), and
-    their device RNG (`raft::random::discrete`) draws the k-means||
-    candidates. Neither has a Mojo counterpart that would produce the same
-    stream, so matching cuVS draw for draw is impossible and pretending
-    otherwise would be worse than saying so.
-
-    What IS preserved is the property that matters for validation: the same
-    seed gives the same fit, so a disagreement with scikit-learn is an
-    algorithm disagreement and not a coin flip. Cross-implementation
-    comparison has to be over several seeds, which is what
-    `cluster/tools/sklearn_reference.py` does.
-    """
-
-    var state: UInt64
-
-    def next_u64(mut self) -> UInt64:
-        # splitmix64, chosen because it is short enough to audit here.
-        self.state += 0x9E3779B97F4A7C15
-        var z = self.state
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EB
-        return z ^ (z >> 31)
-
-    def next_index(mut self, n: Int) -> Int:
-        return Int(self.next_u64() % UInt64(n))
-
-    def next_unit(mut self) -> Float64:
-        return Float64(self.next_u64() >> 11) * (1.0 / 9007199254740992.0)
+# `HostRng` moved unchanged to the words leaf cluster/impl/detail/host_rng.mojo (audit of lane untangle2-map,
+# 2026-12-09); imported back, so every importer of it from this module keeps it
+from cluster.impl.detail.host_rng import HostRng
 
 
 @fieldwise_init
 struct FitResult(Copyable, ImplicitlyCopyable, Movable):
     var inertia: Float64
     var n_iter: Int
+    # The fit loop (lane ab-loop-mode, `core/fit_loop_clock.mojo`): the Lloyd
+    # iterations executed, summed over the restarts, and the nanoseconds of
+    # the region that runs every restart (seeding, Lloyd steps, final
+    # assignment). Measurement only: no bit moves.
+    var loop_iterations: Int
+    var loop_ns: Int
 
 
 def _km_stage(ctx: DeviceContext, on: Bool, mut t: Int, name: String) raises:
@@ -901,7 +878,9 @@ comptime KMEANS_FAST_INCR_INIT = IDN_KMEANS_INCR_INIT or (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-10-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_KMEANS_INIT_PSI_DEVICE_OFF (old path, EXP:1517 default kept) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 3ee80555d0.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_KMEANS_INIT_PSI_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_KMEANS_INIT_PSI_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_KMEANS_INIT_PSI_DEVICE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_KMEANS_INIT_PSI_DEVICE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_KMEANS_INIT_PSI_DEVICE
 
 
 def fold_new_candidates_kernel(
@@ -1544,6 +1523,13 @@ struct LloydStep(LoopStep, Movable):
     var sum_scale: Float32
     var weight_scale: Float32
     var conv_thresh: Float32
+    # The lazy convergence read (`KMEANS_LAZY_SHIFT`, `params.lazy_shift`): when
+    # set, the shift is reduced and tested only at iterations that are a
+    # multiple of KMEANS_LAZY_SHIFT_EVERY and at `max_iter`, the rule the
+    # per-iteration loop below (`lazy_skip`) and the host restatement
+    # (`cluster/host/kmeans_oracle.mojo`) apply.
+    var lazy: Bool
+    var max_iter: Int
 
     def __init__(
         out self,
@@ -1568,6 +1554,8 @@ struct LloydStep(LoopStep, Movable):
         sum_scale: Float32,
         weight_scale: Float32,
         conv_thresh: Float32,
+        lazy: Bool,
+        max_iter: Int,
     ):
         self.x = x.copy()
         self.x_norm = x_norm.copy()
@@ -1590,6 +1578,8 @@ struct LloydStep(LoopStep, Movable):
         self.sum_scale = sum_scale
         self.weight_scale = weight_scale
         self.conv_thresh = conv_thresh
+        self.lazy = lazy
+        self.max_iter = max_iter
 
     def enqueue_step(
         mut self, ctx: DeviceContext, mut registers: LoopRegisters, it: Int, mut timers: LoopTimers,
@@ -1652,10 +1642,23 @@ struct LloydStep(LoopStep, Movable):
             block_dim=(256, 1, 1),
         )
         loop_lap(ctx, timers, "finalize")
-        _sum_device(
-            ctx, self.cur_centroids, self.new_centroids, self.partials,
-            self.d_shift, cd, SUM_MODE_SQDIFF,
+        # r17-ivf-coarse (2026-12-01): the lazy read on this device form too.
+        # Before, this loop tested the shift EVERY iteration while the
+        # per-iteration loop and the host restatement skipped the test off
+        # the KMEANS_LAZY_SHIFT_EVERY multiples, so a lazy fit that converged
+        # early stopped at iteration i on NVIDIA and AMD and at the next
+        # multiple of KMEANS_LAZY_SHIFT_EVERY on the host and Apple columns
+        # (IVFPQIndex / IVFIndex on `wide`: centres of 1e-4 .. 6e-3 put every
+        # shift below tol = 1e-4, so NVIDIA = AMD stopped after iteration 1,
+        # CPU = Apple after 4; coarse centres ~10% apart).
+        var tested = (
+            (not self.lazy) or it % KMEANS_LAZY_SHIFT_EVERY == 0 or it == self.max_iter
         )
+        if tested:
+            _sum_device(
+                ctx, self.cur_centroids, self.new_centroids, self.partials,
+                self.d_shift, cd, SUM_MODE_SQDIFF,
+            )
         loop_lap(ctx, timers, "shift")
         # The copy back reads the flag BEFORE this iteration's test sets it,
         # so the converging iteration still copies, as the host loop does.
@@ -1668,7 +1671,14 @@ struct LloydStep(LoopStep, Movable):
             block_dim=(256, 1, 1),
         )
         loop_lap(ctx, timers, "copy_back")
-        loop_criterion_below(ctx, registers, self.d_shift, self.conv_thresh, it)
+        # A skipped iteration still enqueues the criterion (it stores the
+        # iteration register) with a threshold of -infinity, which no value
+        # (the stale or never-written shift word included, NaN included) is
+        # below, so it never stops there.
+        var thresh = self.conv_thresh
+        if not tested:
+            thresh = bitcast[DType.float32](UInt32(0xFF800000))
+        loop_criterion_below(ctx, registers, self.d_shift, thresh, it)
         loop_lap(ctx, timers, "criterion")
 
 
@@ -1831,6 +1841,12 @@ def kmeans_fit_main_traced(
     var km_on = KMEANS_STAGES_ON and not tag_prefix.endswith("init.par.")
     var km_t = Int(perf_counter_ns())
     _km_stage(ctx, km_on, km_t, "fit.setup")
+    # The fit loop clock (lane ab-loop-mode): one host read here, after the
+    # allocations, X's norms and their synchronization; one after the last
+    # restart, whose final inertia readback already waited on the device. No
+    # read, sync or allocation is added inside the restarts or the Lloyd loop.
+    var loop_start = fit_loop_start()
+    var loop_iterations = 0
     for _seed_iter in range(n_init):
         var restart_tag = tag_prefix + "restart" + _pad2(_seed_iter) + "."
         if params.init == INIT_ARRAY:
@@ -1912,6 +1928,10 @@ def kmeans_fit_main_traced(
                     new_centroids, partials, d_shift, n_samples, n_features,
                     n_clusters, params.metric, sum_scale, weight_scale,
                     conv_thresh,
+                    # the per-iteration loop's `lazy_skip` gate, less the
+                    # inertia check and the trace, which `dev_conv` excludes
+                    KMEANS_LAZY_SHIFT and params.lazy_shift,
+                    params.max_iter,
                 )
                 var timers = LoopTimers(restart_tag + "kmeans.lloyd")
                 var outcome = bounded_device_loop(
@@ -2178,6 +2198,10 @@ def kmeans_fit_main_traced(
                     break
             it += 1
         _km_stage(ctx, km_on, km_t, "fit.lloyd iters=" + String(min(it, params.max_iter)))
+        # The Lloyd steps this restart executed: the converging iteration, or
+        # max_iter on exhaustion (`n_current_iter` is then max_iter + 1, as
+        # cuVS reports it). One host add per restart, outside the Lloyd loop.
+        loop_iterations += min(n_current_iter, params.max_iter)
 
         # `:500-537`. The fit's inertia is ONE fresh assignment against the
         # FINAL centroids, weighted, after the loop -- not the last
@@ -2236,6 +2260,9 @@ def kmeans_fit_main_traced(
                 block_dim=(256, 1, 1),
             )
             ctx.synchronize()
+    # Every restart ends on the synchronize after its final inertia readback
+    # (and the best-centroid copy's), so the device is idle: no wait added.
+    var loop = fit_loop_stop(loop_start, loop_iterations)
 
     # Launches hold raw pointers: keep the tables alive past the last sync.
     _ = acc_table^
@@ -2245,4 +2272,4 @@ def kmeans_fit_main_traced(
         trace.record_device(ctx, tag_prefix + "fit.centroids", centroids, cd)
         trace.record_device(ctx, tag_prefix + "fit.labels", labels, n_samples)
 
-    return FitResult(best_inertia, best_iter)
+    return FitResult(best_inertia, best_iter, loop.iterations, loop.loop_ns)

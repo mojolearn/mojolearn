@@ -34,13 +34,14 @@ over 512-row blocks instead of FOLD_BLOCK: eight times the threads of the
 partials launch (taxi: 21 tasks x 366 blocks under FOLD_BLOCK), a
 different fold order (FAST bits only).
 """
+from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, block_dim, thread_idx
-from std.sys.compile import is_defined
 from std.memory import bitcast
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.classical_fast_nvamd import CF_HUBER_LBFGS
 from max.gpu.host import DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
-from x_linear.ops import FP, IP, ld, st, ldi, sti, fexp, fm, fd, fa, fs, fmad, fabs, fmax, fsqrt, i2f
+from x_decomp.ops import FP, IP, ld, st, ldi, sti, fexp, fm, fd, fa, fs, fmad, fabs, fmax, fsqrt, i2f
 from x_linear.team import LINEAR_TPB, team_barrier
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
 from x_linear.huber import huber_map_row, _huber_part
@@ -67,7 +68,9 @@ from x_linear.lbfgs import LBFGS_M
 # Restore: git apply experiments/removed/MOJOLEARN_HUBER_DEVICE_LBFGS_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_HUBER_FAST_BLOCK512 (force-on knob of the FAST Apple default, EXP:1423 KEEP; the default is unchanged) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at e7c79bbf05.
 # Restore: git apply experiments/removed/MOJOLEARN_HUBER_FAST_BLOCK512.patch; record in docs/TOMBSTONES.md.
-comptime HUBER_DEVICE_LBFGS = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-classical (2026-12-02): `or CF_HUBER_LBFGS` opens it on the NVIDIA and AMD fast set by default
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime HUBER_DEVICE_LBFGS = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_HUBER_LBFGS
 #: (FAST + Apple, default ON since 2026-10-05; needs HUBER_DEVICE_LBFGS) the partials of
 #: the fast fit over 512-row blocks instead of FOLD_BLOCK: eight times the
 #: threads in the partials launch (taxi: 21 tasks x 366 blocks under
@@ -80,17 +83,11 @@ comptime HUBER_DEVICE_LBFGS = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS
 #: the FAST + Apple default, the only form of the fast fit.
 # TOMBSTONE: MOJOLEARN_HUBER_FAST_BLOCK512_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 246a53ea57.
 # Restore: git apply experiments/removed/MOJOLEARN_HUBER_FAST_BLOCK512_OFF.patch; record in docs/TOMBSTONES.md.
+#: Rows per partial of the fast fit (HUBER_FAST_BLOCK512): 512.
 # TOMBSTONE: MOJOLEARN_AFCL_L04 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 91fed31806.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L04.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-#: Rows per partial of the fast fit (HUBER_FAST_BLOCK512): 512, or 256 under AFCL_L04.
-# AFCL-L04: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
-# 256 rows shorten each partial chain and expose twice the row parallelism
-# of the existing 512-row schedule; scratch and final folds grow accordingly.
-# Solver tolerance, line-search budget and stopping observations are unchanged.
-comptime AFCL_L04 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-                    and is_defined["MOJOLEARN_AFCL_L04"]())
-comptime HF_FOLD = 256 if AFCL_L04 else 512
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L04: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime HF_FOLD = 512
 #: Evaluation units enqueued between two reads of the stop word.
 comptime HF_BATCH = 16
 #: x_linear/lbfgs.mojo's line search: the step halved up to 40 times.
@@ -411,7 +408,7 @@ def huber_fit_fast(
     var dlbs = ctx.enqueue_create_buffer[DType.float32](words)
     var dlss = ctx.enqueue_create_buffer[DType.int32](HF_ST)
     if n_x > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
     var b1 = _hf_blocks(n)

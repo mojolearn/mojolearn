@@ -45,6 +45,7 @@ defines (docs/apple-fast/ab/fa.md):
   number (Istella held-out mean_log_likelihood 92.898 against main's
   99.487). See FA_GRAM_DF below.
 """
+from core.classical_fast_nvamd import CF_FA_FAST_APPLE
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import sqrt
 from std.memory import bitcast, stack_allocation
@@ -56,9 +57,9 @@ from max.gpu.sync import barrier
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz
 from core.device_zero import enqueue_fill
-from decomposition.checks.jacobi_eigh_device import JACOBI_TOL
+from x_decomp.jacobi_eigh_device import JACOBI_TOL
 from checks.numerics import identical_mul_add, identical_sqrt
-from checks.soft_f64 import sf64_add, sf64_from_f32
+from core.soft_f64 import sf64_add, sf64_from_f32
 from x_decomp.cells import X_DECOMP_SVD_SWEEPS, X_DECOMP_SVD_TOL, F32Ptr, add, div0, log_floor, mul, sqrt0
 from x_decomp.device import PJ_SYNC_ROUNDS, TPB, XD_NO_FLAG, _blocks, _pj_blocks, _pj_off_blocks, xd_ctx, xd_flag_first_kernel
 from x_decomp.jacobi2 import dev_barrier
@@ -88,7 +89,9 @@ from x_decomp.rr_svd import RS_TPB, rs_decide, rs_pair
 from x_decomp.rr_svd_device import rs_norm_kernel, rs_round_kernel
 
 #: the guard of every route in this file: a FAST build for the Apple GPU
-comptime FA_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_FA_FAST_APPLE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime FA_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_FA_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_FA_ALL (DROPPED-slower) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
 # Tried: every FA define at once; factor-analysis istella 10300.9 -> 20530.8 ms (+99.3%, rab6-faqfix), quality noise.
 # Restore: git apply experiments/removed/MOJOLEARN_FA_ALL.patch; record in docs/TOMBSTONES.md.
@@ -855,7 +858,7 @@ def fa_ll_terms_kernel(small: F32Ptr, d_in: Int32, nc_in: Int32, sums: MutPointe
     """ONE block of FA_TPB threads: the log-likelihood's three float64 sums
     of `fa_finish_kernel`'s float32 words, slog = sum small[0, nc), unexp =
     sum small[nc, d), plog = sum small[d, 2 d), in soft-float64
-    (checks/soft_f64.mojo; the Apple GPU has no binary64). One fixed order on
+    (core/soft_f64.mojo; the Apple GPU has no binary64). One fixed order on
     every run: thread t folds the words t, t + FA_TPB, ... from +0.0, then a
     pairwise tree over the threads (FA_TPB / 2 down to 1). FAST only: the
     order differs from main's sequential host sum by rounding only. Each

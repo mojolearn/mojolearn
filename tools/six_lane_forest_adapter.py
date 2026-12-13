@@ -52,7 +52,7 @@ class Runner:
     def receipt(self):
         # Native readbacks after the timed operation; never create another model.
         model=self.model;binding_name=model._BINDING
-        if type(model).__name__=='IsolationForest':binding_name='_mojolearn_svm'
+        if type(model).__name__=='IsolationForest':binding_name='_mojolearn_iforest'
         binding=model._bind(binding_name);prefix=binding_name.removeprefix('_mojolearn_')
         mode={0:'fast',1:'identical'}.get(int(getattr(binding,prefix+'_numeric_mode')()),'unknown')
         self.info=dict(numeric_mode_used=mode,vendor_used=model.vendor_used(),binding_path=binding.__file__,module_path=__import__('mojolearn').__file__)

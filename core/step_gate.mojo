@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The gate shared by the executor's linear-algebra step ops (lane
-n7-device-linalg-ops, 2026-11-08; docs/plans/EXECUTOR_N7_OPS.md).
+n7-device-linalg-ops, 2026-11-08; plan EXECUTOR_N7_OPS (git history)).
 
 A step op of a bounded device loop (`autograd/program_loop_device.mojo`)
 enqueues its kernels on the loop's stream and must leave every buffer it
@@ -40,12 +40,6 @@ comptime STEP_ITER = 2
 #: LOOP_WORDS register block; the device loop of step ops writes no
 #: other word there.
 comptime STEP_FAIL = 6
-
-
-@always_inline
-def step_open(gate: StepI32) -> Bool:
-    """True while the loop runs (the done word is 0)."""
-    return gate.unsafe_load(STEP_DONE) == Int32(0)
 
 
 def step_gate_open_word(ctx: DeviceContext) raises -> DeviceBuffer[DType.int32]:

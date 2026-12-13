@@ -1,0 +1,12 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -2520,7 +2520,7 @@
+     is split into the array fit's logical shards (THE DEVICE-COUNT RULE); ranks 1.. receive their shard rows from
+     rank 0 device to device."""
+     var address = Int(UnsafePointer(to=stream))
+-    if plan != 0:
++    if plan != 0 and False:  # SABOTAGE (driver-gaps arm): a source fit ignores its plan (the one-batch body)
+         return _dispatch_planned_fit_state[E, True, False](
+             ex, spec, cfg_in, CastIn.f32_c(0, 1, 1), CastIn.f32_c(0, 1, 1), stream.n, Pio, curve,
+             Mio, Vio, St, curve_prev, resume, validation, 0, None, None, loop_words, Wio, plan,

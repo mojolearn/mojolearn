@@ -39,7 +39,6 @@ Gate: `FAST_MMA_EPS_ENABLED` (FAST, Apple),
 L2 only, `n_features <= 32`.
 """
 
-from std.sys.compile import is_defined
 from std.atomic import Atomic
 from std.bit import count_trailing_zeros
 from max.gpu import block_idx, thread_idx
@@ -58,18 +57,11 @@ from neighbors.impl.detail.fast_mma_knn import _sg_load_t, _sg_mma
 # Restore: git apply experiments/removed/MOJOLEARN_DBSCAN_FAST_MMA_OFF.patch; record in docs/TOMBSTONES.md.
 comptime FAST_MMA_EPS_ENABLED = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 
-# AFCL-G03: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
-# Four complete SIMD groups per block expose twice as many query blocks,
-# trading cross-query operand reuse for occupancy without pruning an edge
-# or changing the exact epsilon-boundary fallback. No size-specific rule.
-comptime AFCL_G03 = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-    and is_defined["MOJOLEARN_AFCL_G03"]()
-)
-comptime ME_SG = 4 if AFCL_G03 else 8
+# AFCL-G03 (four SIMD groups per block, never run).
 # TOMBSTONE: MOJOLEARN_AFCL_G03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at b9deefa446.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G03.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime ME_SG = 8
 comptime ME_TPB = ME_SG * 32
 comptime ME_T = 128
 comptime ME_MAX_D = 32
@@ -89,35 +81,6 @@ def fast_mma_eps_applies(n_features: Int) -> Bool:
     comptime if not FAST_MMA_EPS_ENABLED:
         return False
     return n_features >= 1 and n_features <= ME_MAX_D
-
-
-def me_center_kernel(
-    x: MutPointer[Float32, MutAnyOrigin],
-    mean: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-    k_in: Int32,
-):
-    """One block of 256: the column means (float32, any order: the center
-    only has to be near the data, it never reaches the answer)."""
-    var n = Int(n_in)
-    var k = Int(k_in)
-    var tid = Int(thread_idx.x)
-    var f = tid % 32
-    var part = tid // 32
-    var part_sum = stack_allocation[256, Float32, address_space=AddressSpace.SHARED]()
-    var s = Float32(0)
-    if f < k:
-        var r = part
-        while r < n:
-            s += x[r * k + f]
-            r += 8
-    part_sum[tid] = s
-    barrier()
-    if tid < k:
-        var t = Float32(0)
-        for p in range(8):
-            t += part_sum[p * 32 + tid]
-        mean[tid] = t / Float32(n)
 
 
 def me_shift_kernel(

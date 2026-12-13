@@ -9,6 +9,8 @@ The caller receives output only after every owner succeeds.
 from std.sys import is_defined
 from std.sys.defines import get_defined_int
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import MULTI_GPU_DRIVER_CTX
+from core.process_device_ctx import process_device_ctx
 from core.device_plan import DevicePlan
 from training.optimizer_device_plan import optimizer_device_plan
 from core.host_parallel import host_parallelize
@@ -54,7 +56,7 @@ def parallel_accumulate_host(
     var result = List[Float32](length=n,fill=Float32(0))
     var contexts = List[DeviceContext]()
     for rank in range(devices):
-        contexts.append(DeviceContext(device_id=rank))
+        contexts.append(process_device_ctx[MULTI_GPU_DRIVER_CTX](rank))  # ranks are distinct devices here: each takes its process-lifetime context
     var failures = List[Int](length=devices,fill=0)
     var cp = rebind[MutPointer[DeviceContext, MutUntrackedOrigin]](contexts.unsafe_ptr())
     var rp = rebind[MutPointer[Float32, MutUntrackedOrigin]](result.unsafe_ptr())

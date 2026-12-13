@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+index 071d23a541..b122fb2b71 100644
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -302,7 +302,7 @@ def vario_row_item(
+             if b < 0:
+                 continue
+             var dz = gsub(z.unsafe_load(j), zi)
+-            var sq = gmul(Float32(0.5), gmul(dz, dz))
++            var sq = gmul(Float32(0.25), gmul(dz, dz))
+             var root = Float32(0.0)
+             if cressie != 0:
+                 root = gsqrt(gabs(dz))

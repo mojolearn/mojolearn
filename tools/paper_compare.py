@@ -109,6 +109,17 @@ FLAGS (per recipe; a recipe can carry several)
                  the first-touch page faults (lane fx-metrics-ranking 2026-11-19: metric-coverage-error istella,
                  byte-identical path and hash, prior median of 20 calls 9.83 ms with calls of 8.06..15.97 ms, new
                  one call 16.27 ms, read as a 1.65x regression)
+  ROW-CHANGED    the paper race was replaced by a different row of the same model (CHANGED_ROWS, 2026-11-30: the
+                 per-token decode rows became one-call decode rows *-decode-n). The recipe is timed under the new id;
+                 the stored 0.8.55 time and stored opponents are the old row: shown, with no ratio against them and
+                 no NOW-WINS / NOW-LOSES. REGRESSION / FASTER come only from a baseline cell of the new row
+  CLOCK-CHANGED  the new time is the whole operation (construction and preparation inside the clock, the only clock
+                 since 2026-11-30) and the baseline cell recorded a part-only clock (operation scope `call-consume`,
+                 or no scope: a cell from before): the ratio is shown and REGRESSION / FASTER are replaced by it
+                 (clock_changed_replaced; shown, not counted)
+  OPPONENT-CLOCK-CHANGED  a stored opponent of the row (never re-scored) was timed on a part-only clock against our
+                 whole-operation time: its ratio is shown with `clock_vs_ours`, and it makes no NOW-WINS / NOW-LOSES
+                 (the board marks the same cells CLOCK-CHANGED beside their ratio: bench_board.mark_opponent_clock)
 With more --prior-board versions (the default job times one, 0.8.55: Andrew, 2026-11-16; an explicit extra prior or
 last release gets one each), each other version gets a column (ms, new / prior); the last one is the prior release:
   REGRESSION-VS-PRIOR / FASTER-VS-PRIOR   new / prior median ms above 1.10 / below 0.90
@@ -167,6 +178,49 @@ ANON = (("ANONLIB", "MOJOLEARN"), ("Anonlib", "Mojolearn"), ("anonlib", "mojolea
 # Statuses with no usable time. "not-scored" keeps its time: the scorer failed, the clock did not.
 NO_TIME = re.compile(r"^(REFUSED|FAILED|UNKNOWN|ERROR|TIMEOUT|SKIPPED|CRASHED)", re.I)
 SMOKE_SHAPE = "small"
+
+#: CHANGED ROWS (orchestrator decision, 2026-11-30, from Andrew's "every row is one call, end to end"): a paper race
+#: whose measurement was replaced by a different row of the same model. old race id -> (new race id, why). The recipe
+#: is planned, timed and found under the NEW id (changed_recipes); every stored cell of the OLD row (the 0.8.55
+#: record's time, its stored opponents, a stored baseline or best-ever cell under the old key) is a different row, so
+#: it never makes REGRESSION / FASTER / NOW-WINS / NOW-LOSES: the row carries ROW-CHANGED, the stored time is shown.
+_PER_TOKEN = ("the stored row timed one step() call per token from Python (a loop of tiny calls, never a board row); "
+              "the new row times one decode(x) call for all L tokens (bench_board_neural.ONE_CALL_DECODE)")
+CHANGED_ROWS = {
+    "neural/%s-decode/%s/shape=full" % (m, ds): ("neural/%s-decode-n/%s/shape=full" % (m, ds), _PER_TOKEN)
+    for m, ds in (("transformer", "gaussian"), ("mamba1", "gaussian"), ("mamba2", "gaussian"),
+                  ("mamba3", "gaussian"))}
+
+
+def live_race_id(rid):
+    """The race id a paper race is planned and found under now (CHANGED_ROWS), else the id itself."""
+    return CHANGED_ROWS[rid][0] if rid in CHANGED_ROWS else rid
+
+
+def changed_recipes(doc):
+    """The recipes document with every CHANGED_ROWS race moved to its new id (race_ids, and each recipe's race_id,
+    lane and key; `changed_from` keeps the old id). The input document is not modified."""
+    if not any(rid in CHANGED_ROWS for rid in doc.get("race_ids") or ()):
+        return doc
+    out = dict(doc, race_ids=[live_race_id(rid) for rid in doc["race_ids"]])
+    bargs = doc.get("bench_board_args")
+    if isinstance(bargs, dict) and bargs.get("lanes") is not None:
+        lanes = list(bargs["lanes"])
+        for rid in doc["race_ids"]:
+            if rid in CHANGED_ROWS:
+                new_lane = live_race_id(rid).split("/")[1]
+                if new_lane not in lanes:
+                    lanes.append(new_lane)
+        out["bench_board_args"] = dict(bargs, lanes=lanes)
+    recipes = []
+    for r in doc.get("recipes") or ():
+        if r.get("race_id") in CHANGED_ROWS:
+            new = live_race_id(r["race_id"])
+            r = dict(r, race_id=new, lane=new.split("/")[1], changed_from=r["race_id"],
+                     key=recipe_key(new, r.get("phase"), r.get("arm"), r.get("batch")))
+        recipes.append(r)
+    out["recipes"] = recipes
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -448,6 +502,7 @@ def _opponents_for(race, phase, mode, arm, batch):
                 "ratio": tc.get("value") if number(tc.get("value")) else None,
                 "verdict": od.get("verdict"),
                 "opponent_status": short_status(ocell.get("status")) if ocell else None,
+                "opponent_scope": clock_scope(ocell) if ocell else None,     # CLOCK-CHANGED (2026-11-30)
             })
     return out
 
@@ -574,7 +629,9 @@ def smoke_id(rid, smoke_rows):
 
 
 def plan_ids(doc, planner):
-    """(full ids planned, smoke ids planned, {race id: why not planned})."""
+    """(full ids planned, smoke ids planned, {race id: why not planned}). A CHANGED_ROWS race is planned under its
+    new id."""
+    doc = changed_recipes(doc)
     b = doc["bench_board_args"]
     vendor = b["vendor"]
     modes = planner.modes_for(vendor, b.get("modes"))
@@ -620,7 +677,7 @@ def plan_ids(doc, planner):
 
 
 def cmd_ids(args):
-    doc = load_json(args.recipes)
+    doc = changed_recipes(load_json(args.recipes))     # CHANGED_ROWS: the new ids and lanes
     planner = load_planner(args.planner)
     full, smoke, missing = plan_ids(doc, planner)
     os.makedirs(args.out_dir, exist_ok=True)
@@ -634,11 +691,12 @@ def cmd_ids(args):
     return 0
 
 
-def plan_all(planner, vendor):
+def plan_all(planner, vendor, mode="identical"):
     """The full-board screen (tools/ops/paper_compare_job.sh board-all): (full ids, smoke ids, {id: why not},
     board args, races) of EVERY race the board plans on the vendor (every family and lane, the board's datasets,
-    identical, our arms; no --gpu-opponents-only: every own configuration is screened)."""
-    modes = planner.modes_for(vendor, "identical")
+    our arms in MODE (default identical; `fast`: the one `ours` arm fast, tools/bench_board.py fast_only_ours, lane
+    fast-measure-prep 2026-12-03); no --gpu-opponents-only: every own configuration is screened)."""
+    modes = planner.modes_for(vendor, mode)
     families = tuple(planner.FAMILIES)
 
     def plan(rows, shape):
@@ -655,7 +713,7 @@ def plan_all(planner, vendor):
             continue
         full_ids.append(rid)
         smoke_ids.append(sid)
-    bargs = ["--vendor", vendor, "--families", ",".join(families), "--modes", "identical",
+    bargs = ["--vendor", vendor, "--families", ",".join(families), "--modes", ",".join(modes),
              "--datasets", ",".join(planner.DATASETS)]
     races = [{"race_id": rid, "family": full[rid].get("family"), "lane": full[rid].get("lane"),
               "dataset": full[rid].get("dataset")} for rid in full_ids]
@@ -664,7 +722,7 @@ def plan_all(planner, vendor):
 
 def cmd_ids_all(args):
     planner = load_planner(args.planner)
-    full, smoke, missing, bargs, races = plan_all(planner, args.vendor)
+    full, smoke, missing, bargs, races = plan_all(planner, args.vendor, args.numeric_mode)
     os.makedirs(args.out_dir, exist_ok=True)
     for name, lines in (("race-ids-full.txt", full), ("race-ids-smoke.txt", smoke), ("board-args.txt", bargs)):
         write_atomic(os.path.join(args.out_dir, name), "".join(x + "\n" for x in lines))
@@ -861,6 +919,7 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
     if new_t:
         row.update(calls_fields("new", cell))
         row["new_first_ms"] = first_call_ms(cell)
+        row["new_clock_scope"] = clock_scope(cell)     # CLOCK-CHANGED: the whole operation against a part-only clock
     missing = quality_missing(old["quality"], cell.get("quality")) if new_t else []   # untimed: BROKEN says it
     if missing:
         # QUALITY-MISSING (2026-11-13): the 0.8.55 record holds a judged metric the new cell lacks; the row cannot be
@@ -871,6 +930,14 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
                                       or "the new cell recorded no reason (its scorer did not record it)")
     row["ratio"] = None
     row["ratio_vs_ref"] = row["new_ms"] / row["ref_ms"] if new_t and row["ref_ms"] else None   # shown, never a flag
+    changed = rec.get("changed_from")
+    if changed:
+        # CHANGED_ROWS: the stored 0.8.55 time and opponents are the OLD row, a different measurement: shown, no
+        # ratio against them and never a time flag (REGRESSION / FASTER come only from a baseline cell of the new row)
+        row["changed_from"] = changed
+        row["changed_why"] = CHANGED_ROWS.get(changed, (None, ""))[1]
+        row["ratio_vs_ref"] = None
+        row["flags"].append("ROW-CHANGED")
     old_t = row["old_ms"] is not None
     if base is None:
         row["flags"].append("NOT-COMPARED")
@@ -881,6 +948,7 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
                             "FASTER" if r is not None and r < FASTER else "SAME")
         flag_scoring_mixed(row, "baseline", row.get("old_scoring"), replaces=SCORING_MIXED_REPLACES,
                            other_first_ms=first_call_ms(bcell))
+        flag_clock_changed(row, "baseline", bcell, replaces=SCORING_MIXED_REPLACES)
     elif row["old_status"] == "not run on this box":
         # the prior wheel has no cell for this row (its smoke failed, it refused at plan, the job did not reach it):
         # NOT-RUN for that column, never a regression (brief same-box-compare, 2026-11-14)
@@ -904,16 +972,25 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
     # ratio is shown; NOW-WINS / NOW-LOSES only when the stored opponent ran on this box (never across hosts).
     opps = []
     for o in rec["opponents"]:
-        mine = same_clock_ms(o, cell, rec["phase"]) if new_t else None
+        mine = same_clock_ms(o, cell, rec["phase"]) if new_t and not changed else None
         ratio_new = mine / o["opponent_ms"] if number(mine) and number(o.get("opponent_ms")) and o["opponent_ms"] \
             else None
-        opps.append(dict(o, ours_ms_new=mine, ratio_new=ratio_new))
+        o = dict(o, ours_ms_new=mine, ratio_new=ratio_new)
+        # OPPONENT CLOCK (2026-11-30): our new time is the whole operation; a stored opponent timed on a part-only
+        # clock (its scope is not WHOLE_SCOPE, or none was recorded) keeps its ratio, marked as a different clock;
+        # it is never re-scored (AGENTS.md part 3 item 6) and makes no NOW-WINS / NOW-LOSES
+        if row.get("new_clock_scope") == WHOLE_SCOPE and o.get("opponent_scope") != WHOLE_SCOPE:
+            o["clock_vs_ours"] = "stored opponent on a part-only clock (%s) against our whole operation" % (
+                o.get("opponent_scope") or "no scope recorded")
+            if "OPPONENT-CLOCK-CHANGED" not in row["flags"]:
+                row["flags"].append("OPPONENT-CLOCK-CHANGED")
+        opps.append(o)
     row["opponents"] = opps
     best = [o for o in opps if number(o.get("opponent_ms")) and number(o.get("ratio"))]
     if best:
         b = min(best, key=lambda o: o["opponent_ms"])
         row["best_opponent"] = b
-        if number(b.get("ratio_new")) and same_host_opponents:
+        if number(b.get("ratio_new")) and same_host_opponents and not b.get("clock_vs_ours"):
             if b["ratio"] > 1.0 >= b["ratio_new"]:
                 row["flags"].append("NOW-WINS")
             elif b["ratio"] <= 1.0 < b["ratio_new"]:
@@ -978,9 +1055,15 @@ def attach_prior_board(row, version, races, flagged):
     row["prior_ms"], row["prior_status"], row["ratio_vs_prior"] = ms, status, r
     if r is not None:
         verdict = "REGRESSION-VS-PRIOR" if r > SLOWER else "FASTER-VS-PRIOR" if r < FASTER else None
+        new_scope = row.get("new_clock_scope")
+        clock_differs = new_scope == WHOLE_SCOPE and clock_scope(c) != WHOLE_SCOPE
         if verdict and mixed:
             # SCORING-MIXED replaces the prior column's verdict (a median of calls against one call)
             row.setdefault("scoring_mixed_replaced", []).append(verdict)
+        elif verdict and clock_differs:
+            # CLOCK-CHANGED replaces the prior column's verdict (the whole operation against a part-only clock)
+            flag_clock_changed(row, version, c)
+            row.setdefault("clock_changed_replaced", []).append(verdict)
         elif verdict:
             row["flags"].append(verdict)
     if ms and number(row.get("old_ms")) and ms / row["old_ms"] > SLOWER:
@@ -1002,12 +1085,12 @@ def attach_reference(row, ref):
 VENDOR_TAG = {"nvidia": "NV", "amd": "AMD"}
 
 
-def new_cell_records(boards, vendor):
-    """{race key: our identical cell record} of the new boards (tools/board_best_ever.cell_records; later boards
-    win, as in merge_boards)."""
+def new_cell_records(boards, vendor, mode="identical"):
+    """{race key: our cell record in MODE (the compare's numeric mode)} of the new boards
+    (tools/board_best_ever.cell_records; later boards win, as in merge_boards)."""
     out = {}
     for b in boards:
-        for rec in BE.cell_records(b):
+        for rec in BE.cell_records(b, mode=mode):
             if rec["vendor"] == vendor:
                 out[rec["key"]] = rec
     return out
@@ -1268,7 +1351,7 @@ def probe_text(p):
 
 
 def compare(doc, boards, not_run_why=None, prior_boards=None, reference=None, reference_label=None,
-            best_ever=None, stored_baseline=None, verdict_prior=None):
+            best_ever=None, stored_baseline=None, verdict_prior=None, numeric_mode="identical"):
     """PRIOR_BOARDS: [(version, board doc)] of OUR prior wheels re-timed in the same job on the same box
     (tools/ops/paper_compare_job.sh board-prior-<version>/): the one whose version is the paper's is the baseline
     (old_ms, the REGRESSION / FASTER / FIXED / BROKEN flags), the last other one the flagged prior column
@@ -1282,7 +1365,20 @@ def compare(doc, boards, not_run_why=None, prior_boards=None, reference=None, re
     OWN EARLIER BUILT WHEELS timed in the same job on the same box (paper_compare_job.sh PC_PRIOR_WHEELS; lane
     fx-same-pod-prior, Andrew 2026-11-19: a speed verdict compares two wheels timed on the same host in the same job).
     REGRESSION / FASTER / SAME then come from that pair only, under the same same-box refusal; a STORED_BASELINE given
-    with it is a screen column (its ratio shown, never a flag, no BOX-STATE)."""
+    with it is a screen column (its ratio shown, never a flag, no BOX-STATE).
+    CHANGED_ROWS: a changed paper race is compared under its new id (changed_recipes) and flagged ROW-CHANGED.
+    NUMERIC_MODE (lane fast-measure-prep, 2026-12-03): the mode our arms ran in, on the new and the prior boards alike
+    (tools/ops/paper_compare_job.sh PC_NUMERIC_MODE). `fast`: the rows outside the recipes are our fast cells (no
+    best-ever column: the best-ever table is identical only, so a fast compare refuses one), and every row's quality
+    is also judged against the on-box verdict prior's cell (else the flagged prior's; QUALITY-DROP-VS-PRIOR /
+    QUALITY-CHANGE-VS-PRIOR), the fast rule
+    "speed never at the expense of quality"; the result and its summary name the mode."""
+    if numeric_mode not in ("identical", "fast"):
+        raise SystemExit("paper_compare: --numeric-mode %r: the modes are identical and fast" % (numeric_mode,))
+    if numeric_mode != "identical" and best_ever is not None:
+        raise SystemExit("paper_compare: the best-ever table is identical only; a %s compare takes no --best-ever"
+                         % numeric_mode)
+    doc = changed_recipes(doc)
     races, gpus, versions = merge_boards(boards)
     candidate = board_candidate(boards)
     paper_gpu = doc["source"].get("gpu")
@@ -1339,7 +1435,7 @@ def compare(doc, boards, not_run_why=None, prior_boards=None, reference=None, re
     # against OUR prior versions re-timed on this box in this job only (the same REGRESSION / FASTER rule as a
     # recipe, when the prior's host and system software are verified); never a stored or best-ever column.
     recipe_keys = {r["key"] for r in doc["recipes"]}
-    all_recs = new_cell_records(boards, doc["vendor"])
+    all_recs = new_cell_records(boards, doc["vendor"], numeric_mode)
     internal = [attach_extra_priors(extra_row(rec), base, others, flagged, verified)
                 for k, rec in sorted(all_recs.items()) if RF.lane_class(rec.get("lane")) and k not in recipe_keys]
     box_state = None
@@ -1378,9 +1474,23 @@ def compare(doc, boards, not_run_why=None, prior_boards=None, reference=None, re
             extra = [box_state(r) for r in extra]
         if base is not None:
             extra = [attach_cell_marks(r, races, base["races"]) for r in extra]
-        for r in extra:
-            for f in r["flags"]:
-                extra_counts[f] = extra_counts.get(f, 0) + 1
+    elif numeric_mode != "identical":
+        # a fast compare: every new fast cell outside the recipes is a row, against the on-box priors (no best ever)
+        extra = [attach_extra_priors(extra_row(rec), base, others, flagged, verified)
+                 for k, rec in sorted(all_recs.items()) if k not in recipe_keys and not RF.lane_class(rec.get("lane"))]
+        if box_state is not None:
+            extra = [box_state(r) for r in extra]
+        if base is not None:
+            extra = [attach_cell_marks(r, races, base["races"]) for r in extra]
+    # the release a fast route replaces: the on-box verdict prior (--verdict-prior, what a fast job passes), else the
+    # flagged prior column
+    qprior = base if verified(base) and not base.get("stored") else flagged if verified(flagged) else None
+    if numeric_mode != "identical" and qprior is not None:
+        rows = [attach_prior_quality(r, races, qprior) for r in rows]
+        extra = [attach_prior_quality(r, races, qprior) for r in extra]
+    for r in extra:
+        for f in r["flags"]:
+            extra_counts[f] = extra_counts.get(f, 0) + 1
     counts = {}
     for r in rows:
         for f in r["flags"]:
@@ -1398,7 +1508,7 @@ def compare(doc, boards, not_run_why=None, prior_boards=None, reference=None, re
     else:
         basis = "no verdict: no on-box %s board (--prior-board %s=...)" % (doc["paper_version"], doc["paper_version"])
     return {"schema": COMPARE_SCHEMA, "vendor": doc["vendor"], "paper_version": doc["paper_version"],
-            "new_versions": versions, "new_label": new_label(candidate, versions), "candidate": candidate,
+            "numeric_mode": numeric_mode, "new_versions": versions, "new_label": new_label(candidate, versions), "candidate": candidate,
             "host_id": host, "host_probe": next((board_probe(b) for b in boards if board_probe(b)), None),
             "host_missing": why_no_host, "verdict_basis": basis,
             "baseline_stored": stored_is_base, "baseline_warnings": stored_warn,
@@ -1472,6 +1582,34 @@ def attach_extra_priors(row, base, others, flagged, verified):
             row.setdefault("scoring_mixed_replaced", []).append(verdict)
         elif verdict:
             row["flags"].append(verdict)
+    return row
+
+
+def attach_prior_quality(row, races, prior):
+    """A fast compare (numeric_mode fast): the new cell's quality judged against the prior's cell (PRIOR) of the same
+    row under the board's own policy (tools/board_quality.py; new = "ours"), the fast rule that a route may not lose
+    quality against the release it replaces. QUALITY-DROP-VS-PRIOR / QUALITY-CHANGE-VS-PRIOR, like a recipe's paper
+    check; row["prior_quality"] holds the verdict and the failing checks."""
+    cell = find_cell(races.get(row["race_id"]), row["phase"], row["arm"], row.get("batch")) \
+        if races.get(row["race_id"]) else None
+    pcell = find_cell((prior["races"] or {}).get(row["race_id"]), row["phase"], row["arm"], row.get("batch")) \
+        if (prior["races"] or {}).get(row["race_id"]) else None
+    if not cell or not pcell:
+        return row
+    q = BQ.compare({"arm": row["arm"], "lane": row["lane"], "quality": cell.get("quality") or {},
+                    "status": cell.get("status")},
+                   {"arm": row["arm"], "lane": row["lane"], "quality": pcell.get("quality") or {},
+                    "status": pcell.get("status")})
+    bad = [c for c in q["checks"] if c.get("verdict") == "FAIL"]
+    row["prior_quality"] = {"version": prior["version"], "verdict": q["verdict"],
+                            "new": cell.get("quality") or {}, "prior": pcell.get("quality") or {},
+                            "failures": ["%s %s->%s (%s, margin %s)" % (
+                                c["metric"], c.get("opponent"), c.get("ours"), c.get("comparison"), c.get("margin"))
+                                for c in bad]}
+    if any(str(c.get("comparison", "")).startswith(("one-sided", "both-")) for c in bad) or q["failures"]:
+        row["flags"].append("QUALITY-DROP-VS-PRIOR")
+    elif bad:
+        row["flags"].append("QUALITY-CHANGE-VS-PRIOR")
     return row
 
 
@@ -1551,6 +1689,37 @@ def flag_scoring_mixed(row, column, other_scoring, replaces=(), other_first_ms=N
     return row
 
 
+#: the operation scope of a whole-operation clock (classical_two_datasets.py, bench_board_more.py, bench_board_algos.py:
+#: construction, prepare, the call and the output consume inside the scored clock; the only clock since 2026-11-30)
+WHOLE_SCOPE = "prepare-fit-consume"
+
+
+def clock_scope(cell):
+    """The scored rounds' operation scope of a cell (WHOLE_SCOPE, `call-consume`, ...), or None when it recorded none
+    (a family whose worker records no operation, or a cell from before the scope was recorded)."""
+    ops = [o for o in ((cell or {}).get("operations") or []) if isinstance(o, dict) and not o.get("warmup")]
+    scopes = {o.get("scope") for o in ops if o.get("scope")}
+    return scopes.pop() if len(scopes) == 1 else ("mixed" if scopes else None)
+
+
+def flag_clock_changed(row, column, other_cell, replaces=()):
+    """CLOCK-CHANGED (orchestrator decision 2026-11-30, "every row is one call, end to end"): the new time is the whole
+    operation and the time of `column` it is divided by was a part-only clock (its scope is not WHOLE_SCOPE: the old
+    default `call-consume`, or none recorded). The ratio is shown; the verdicts in `replaces` move to
+    clock_changed_replaced (shown, not counted): a different clock is never a REGRESSION or FASTER."""
+    if row.get("new_clock_scope") != WHOLE_SCOPE or clock_scope(other_cell) == WHOLE_SCOPE:
+        return row
+    row.setdefault("clock_changed", []).append("%s: new %s, %s %s" % (column, WHOLE_SCOPE, column,
+                                                                     clock_scope(other_cell) or "no scope recorded"))
+    if "CLOCK-CHANGED" not in row["flags"]:
+        row["flags"].append("CLOCK-CHANGED")
+    replaced = [f for f in row["flags"] if f in replaces]
+    if replaced:
+        row["flags"] = [f for f in row["flags"] if f not in replaces]
+        row.setdefault("clock_changed_replaced", []).extend(replaced)
+    return row
+
+
 def fmt_ms_calls(r, prefix):
     """A time with its calls and spread beside it: '0.76 (median of 20 calls, 0.7..0.95 ms)'."""
     return fmt_ms(r.get(prefix + "_ms")) + SMALL.text({"calls": r.get(prefix + "_calls"),
@@ -1591,8 +1760,9 @@ def render_md(res):
     pv = other_prior_versions(res)
     base = res.get("baseline_label") or "%s (no on-box board)" % res["paper_version"]
     stored = {p["version"] for p in res.get("prior_columns") or [] if p.get("stored")}
-    lines = ["# Paper measurements: %s%s against %s on %s" % (
-        base, "".join(", %s (%s)" % (x, "stored, screen" if x in stored else "this box") for x in pv), new, v), ""]
+    lines = ["# Paper measurements: %s%s against %s on %s%s" % (
+        base, "".join(", %s (%s)" % (x, "stored, screen" if x in stored else "this box") for x in pv), new, v,
+        "" if res.get("numeric_mode", "identical") == "identical" else ", numeric mode %s" % res["numeric_mode"]), ""]
     if res.get("baseline_stored"):
         # the FIRST line says the baseline is stored, with both sides' host, GPU, driver, kernel and date
         lines = ["**%s**" % res.get("verdict_basis"), ""] + ["**%s**" % w for w in res.get("baseline_warnings") or []] \
@@ -1766,6 +1936,10 @@ def render_summary(res, top=8):
     else:
         out = [("NO VERDICT, every row is reference only: " + basis[len("no verdict: "):])
                if basis.startswith("no verdict: ") else "verdict: " + basis]
+    if res.get("numeric_mode", "identical") != "identical":
+        # a fast job is never read as identical (lane fast-measure-prep, 2026-12-03): the mode is the second line
+        out.append("NUMERIC MODE %s: every arm of this compare (the candidate and each prior) ran %s; the paper's "
+                   "stored identical times are reference only" % (res["numeric_mode"].upper(), res["numeric_mode"]))
     out.append("PAPER-COMPARE vendor=%s %s->%s%s recipes=%d gpu %s -> %s%s" % (
         res["vendor"], res["paper_version"], (res["prior_label"] + "->") if res.get("prior_label") else "",
         label.replace(" ", "_"), res["recipes"],
@@ -1904,7 +2078,7 @@ def cmd_compare(args):
     stored = None
     if args.stored_baseline_board:
         stored = load_json(args.stored_baseline_board)     # unreadable: the compare fails (no silent NOT-RUN column)
-    res = compare(doc, boards, why, priors, ref, rlabel, best, stored, args.verdict_prior)
+    res = compare(doc, boards, why, priors, ref, rlabel, best, stored, args.verdict_prior, args.numeric_mode)
     v = doc["vendor"]
     md = args.out_md or os.path.join(OUT_DIR, "COMPARE-%s.md" % v)
     js = args.out_json or os.path.join(os.path.dirname(os.path.abspath(md)), "compare-%s.json" % v)
@@ -1933,6 +2107,8 @@ def build_parser():
     a.add_argument("--vendor", required=True, choices=VENDORS)
     a.add_argument("--planner", default=os.path.join(HERE, "bench_board.py"))
     a.add_argument("--out-dir", required=True)
+    a.add_argument("--numeric-mode", default="identical", choices=("identical", "fast"),
+                   help="the mode our arms run (the board's --modes; fast: the one `ours` arm fast)")
     s = sub.add_parser("pass-ids", help="(box) the planned races whose smoke passed")
     s.add_argument("--full-ids", required=True)
     s.add_argument("--smoke-json", action="append", default=[])
@@ -1967,6 +2143,9 @@ def build_parser():
                         "our own earlier built wheels timed in this job on this box (paper_compare_job.sh "
                         "PC_PRIOR_WHEELS); REGRESSION / FASTER / SAME come from that pair only, and a "
                         "--stored-baseline-board is then a screen column (shown, never a flag)")
+    c.add_argument("--numeric-mode", default="identical", choices=("identical", "fast"),
+                   help="the mode every arm of the boards ran (tools/ops/paper_compare_job.sh PC_NUMERIC_MODE): the "
+                        "compare reads our cells of that mode; fast adds the quality check against the verdict prior")
     c.add_argument("--out-md", default=None)
     c.add_argument("--out-json", default=None)
     c.add_argument("--summary", default=None)

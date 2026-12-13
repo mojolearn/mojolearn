@@ -19,12 +19,14 @@ from max.gpu import block_idx, block_dim, thread_idx
 from std.atomic import Atomic
 from core.pinned_reduce import pinned_block_max
 from std.math import isfinite
-from checks.numerics import ftz, identical_mul, identical_mul_add
+from checks.numerics import ftz, identical_mul
+from gbdt.methods.cursor_rescale import rescaled_leaf
 from checks.fixed_point import choose_scale
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
 from gbdt.methods.dynamic_boosting_folds import TFold, EBoostingType, IQueriesGrouping, create_folds
 from gbdt.methods.doc_parallel_boosting import TEstimationWorkspace, _estimate_and_apply
+from gbdt.metrics.optimal_const_device import device_weighted_l2
 from gbdt.methods.greedy_subsets_searcher.depthwise_stage_times import StageTimes
 from gbdt.methods.oblivious_tree_doc_parallel_structure_searcher import PointwiseTreeWorkspace, fit_oblivious_tree_structure
 from gbdt.methods.greedy_subsets_searcher.greedy_search_helper import enqueue_snap_plane
@@ -183,12 +185,13 @@ def _ordered_gather_kernel(
         out_b.unsafe_store(i, bins.unsafe_load(row))
 
 
-def _ordered_apply_kernel[PERMUTATION_BINS: Bool = False](
+def _ordered_apply_kernel[PERMUTATION_BINS: Bool = False, RESCALE: Bool = False](
     permutation: MutPointer[UInt32, MutAnyOrigin],
     bins: MutPointer[UInt32, MutAnyOrigin],
     leaves: MutPointer[Float32, MutAnyOrigin],
     cursor: MutPointer[Float32, MutAnyOrigin],
-    size_in: Int32, rate: Float32,
+    size_in: Int32,
+    rate: Float32,
 ):
     var size = Int(size_in)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -197,17 +200,24 @@ def _ordered_apply_kernel[PERMUTATION_BINS: Bool = False](
         comptime if not PERMUTATION_BINS:
             row = Int(permutation.unsafe_load(i))
         var leaf = Int(bins.unsafe_load(row))
-        # Upstream Rescale(step) precedes AppendModels. Round the stored
-        # model value before adding, so exported-model prediction and the
-        # training cursor use the same arithmetic across multiple trees.
-        # NOTE: every 0.8.19 build FUSED `leaf * rate` into this add (the old
-        # pin, `fma(a, b, -0.0)`, folded to a contractable product), so the
-        # cursor never saw the rounded model value the comment above wants.
-        # Kept as that one fma so the bits do not move (lane/pinned-mul-contract-free);
-        # rounding first is a separate, bit-moving decision.
-        cursor.unsafe_store(
-            i, identical_mul_add(leaves.unsafe_load(leaf), rate, cursor.unsafe_load(i))
-        )
+        # Upstream Rescale(step) precedes AppendModels: LEAVES are the
+        # model's rescaled values (`rescaled_leaf`, formed once per leaf by
+        # the caller), and the cursor adds them, `cursor + round(leaf *
+        # rate)`, the statement of every other fit (`kernel_add_model_value`)
+        # and of predict. Lane gbdt-leaf-body (2026-11-23): this was ONE fma,
+        # `identical_mul_add(leaf, rate, cursor)`, kept since 0.8.19 only to
+        # hold its bits, so the Ordered learn cursor sat off the model it
+        # trained (the defect fb11 fixed for the other fits). Bits change on
+        # every Ordered lane, every column together. RESCALE: LEAVES are the
+        # raw leaves still (the one-step device path, whose leaves never
+        # leave the device): the same `rescaled_leaf` body here, then the
+        # same plain add, in this one launch (no rescale launch before it).
+        comptime if RESCALE:
+            cursor.unsafe_store(
+                i, cursor.unsafe_load(i) + rescaled_leaf(leaves.unsafe_load(leaf), rate)
+            )
+        else:
+            cursor.unsafe_store(i, cursor.unsafe_load(i) + leaves.unsafe_load(leaf))
 
 
 def ordered_estimate_and_apply(
@@ -250,8 +260,8 @@ def ordered_estimate_and_apply(
     )
     var hl = ctx.enqueue_create_host_buffer[DType.float32](n_leaves)
     var dl = ctx.enqueue_create_buffer[DType.float32](n_leaves)
-    for leaf in range(n_leaves):
-        hl.unsafe_ptr().unsafe_store(leaf, leaves[leaf])
+    for leaf in range(n_leaves):  # driver-loop: over the leaves, the model's rescale once per leaf
+        hl.unsafe_ptr().unsafe_store(leaf, rescaled_leaf(leaves[leaf], rate))
     ctx.enqueue_copy(dst_buf=dl, src_ptr=hl.unsafe_ptr())
     ctx.enqueue_function[_ordered_apply_kernel[False]](
         permutation.unsafe_ptr(), bins.unsafe_ptr(), dl.unsafe_ptr(),
@@ -344,6 +354,13 @@ def fit_ordered_rmse(
     # positive", which the device answers exactly
     if h_chk[4] == Float32(0.0):
         raise Error("ordered RMSE weights sum to zero")
+    # THE WEIGHTED L2 (lane w3f2-gbdtw, 2026-11-24): `ScaleL2Reg(l2,
+    # sumAllWeights, allDocCount)`, once per fit, before the searcher and
+    # the leaves read it; the host twin (`gbdt_fit_ordered_rmse_run`) scales
+    # by the same fold. Unweighted, `l2_leaf_reg` exactly.
+    var l2_reg = l2_leaf_reg
+    if has_w:
+        l2_reg = device_weighted_l2(ctx, l2_leaf_reg, dw, n)
     var max_weight = Float64(h_chk[0])
     var residual_bound = Float64(h_chk[1])
     _ = h_chk^
@@ -388,7 +405,7 @@ def fit_ordered_rmse(
         enqueue_snap_plane(ctx, sg, total, scale)
         var splits = fit_oblivious_tree_structure(
             ctx, layout, n, max_depth, cindex, sw^, sg^, sm_count,
-            scale, score_function, pool, l2_leaf_reg,
+            scale, score_function, pool, l2_reg,
             one_hot=one_hot, folds=folds, permutation=permutation,
             device_plan=device_plan,
         )
@@ -403,13 +420,13 @@ def fit_ordered_rmse(
                 ctx, folds[f].estimate_samples.right,
                 folds[f].quality_evaluate_samples.right,
                 n_leaves, dy, dw, dp, bins, cursors[f], learning_rate,
-                l2_leaf_reg, sm_count, trace,
+                l2_reg, sm_count, trace,
                 String("ordered.") + String(iteration) + ".fold." + String(f),
             )
             trace.record_device(ctx, String("ordered.") + String(iteration) + ".cursor." + String(f), cursors[f])
         var leaves = ordered_estimate_and_apply(
             ctx, n, n, n_leaves, dy, dw, dp, bins, estimation,
-            learning_rate, l2_leaf_reg, sm_count, trace,
+            learning_rate, l2_reg, sm_count, trace,
             String("ordered.") + String(iteration) + ".estimation",
         )
         var structure = TObliviousTreeStructure()
@@ -418,7 +435,7 @@ def fit_ordered_rmse(
         var weak = TObliviousTreeModel(structure^)
         # driver-loop: over the leaves
         for leaf in range(n_leaves):
-            weak.leaf_values.append(identical_mul(leaves[leaf], learning_rate))
+            weak.leaf_values.append(rescaled_leaf(leaves[leaf], learning_rate))
         model.add_weak_model(weak^)
         residual_bound *= Float64(1) + Float64(learning_rate)
     ctx.synchronize()

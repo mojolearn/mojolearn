@@ -1,0 +1,21 @@
+diff --git a/autograd/transformer_primitives.mojo b/autograd/transformer_primitives.mojo
+index 6ef97622bf..7d61d76447 100644
+--- a/autograd/transformer_primitives.mojo
++++ b/autograd/transformer_primitives.mojo
+@@ -2,6 +2,7 @@
+ # Capturable native RMSNorm and full-width Llama rotary embeddings. These
+ # native rules add first derivatives; higher-order admission remains explicit.
+ from std.math import isfinite
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from sequence.exec_trait import Exec
+ from sequence.ops import Args, FP
+ from autograd.tape import Tape, Tensor, BackwardRules
+@@ -63,6 +64,8 @@ struct TransformerPrimitiveRules(BackwardRules):
+             a.p2 = saved.p5
+             a.p3 = gradients[0]
+             a.i3 = 1
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): rotary's VJP turns the gradient forward instead of back, host bindings only
++                a.i3 = 0  # SABOTAGE coverage (covn-seq): the fault
+             ex.launch[OP_TFP_ROPE](a, rows[0] * cols[0])
+             return
+         if tag != GRAPH_RMS_NORM:

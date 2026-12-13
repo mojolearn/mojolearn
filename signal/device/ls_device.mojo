@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The Lomb-Scargle family on the device (lane new-signal, 2026-12-06): signal/lombscargle.mojo's units, one per
+thread; the host column is signal/host/ls_host.mojo (the same units, the same words).
+  ls_prep_kernel     one thread (the preparation: fixed-order sums, serial by nature; O(N) against O(N F))
+  ls_freq_kernel     one thread per frequency
+  ls_model_fit_kernel  one thread (the fit at the one frequency, O(N), into the workspace's fit words; stream order,
+                     no round trip)
+  ls_model_kernel    one thread per fit time (reads the fit words)
+  ls_fap_scal_kernel one thread (W, fmax T, gamma(N - 1): once per call)
+  ls_fap_kernel      one thread per power value
+ONE UPLOAD of each input, ONE DOWNLOAD of the output. No module state beyond the caller's context."""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.d64_words import D64
+from signal.design_words import DW
+from signal.lombscargle import (
+    LS_SCAL_WORDS, LS_FIT_WORDS, LS_NORM_AMPLITUDE, ls_prep, ls_freq_unit, ls_model_fit_unit, ls_model_point,
+    ls_fap_point, ls_fap_scal_unit,
+)
+from signal.host.ls_host import LsRequest, LS_OP_PERIODOGRAM, LS_OP_MODEL, LS_OP_FAP
+
+comptime _TPB = 128
+
+
+@always_inline
+def _tid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _grid(total: Int) -> Int:
+    return max((total + _TPB - 1) // _TPB, 1)
+
+
+def ls_prep_kernel(x: DW, y: DW, w_in: DW, has_w: Int32, dy_form: Int32, n: Int32, precenter: Int32,
+                   floating: Int32, ws: DW):
+    if _tid() == 0:
+        var nn = Int(n)
+        ls_prep(x, y, w_in, has_w != 0, dy_form != 0, nn, precenter != 0, floating != 0, ws, ws + nn, ws + 2 * nn,
+                ws + 3 * nn)
+
+
+def ls_freq_kernel(nfreq: Int32, fq: DW, x: DW, n: Int32, unit: Int32, floating: Int32, norm: Int32, ws: DW,
+                   dst: DW):
+    var j = _tid()
+    if j < Int(nfreq):
+        var nn = Int(n)
+        ls_freq_unit(j, fq, x, ws, ws + 2 * nn, nn, Int(unit), floating != 0, Int(norm), ws + 3 * nn, dst)
+
+
+def ls_model_fit_kernel(freq: UInt64, x: DW, n: Int32, unit: Int32, floating: Int32, precenter: Int32, ws: DW):
+    """One thread: the fit at the model's frequency into the words after the scalars (`ls_model_fit_unit`)."""
+    if _tid() == 0:
+        var nn = Int(n)
+        var scal = ws + 3 * nn
+        ls_model_fit_unit(freq, x, ws, ws + 2 * nn, nn, Int(unit), floating != 0, precenter != 0, scal,
+                          scal + LS_SCAL_WORDS)
+
+
+def ls_model_kernel(n_fit: Int32, freq: UInt64, tf: DW, n: Int32, unit: Int32, ws: DW, dst: DW):
+    var i = _tid()
+    if i < Int(n_fit):
+        ls_model_point(i, freq, tf, Int(unit), ws + 3 * Int(n) + LS_SCAL_WORDS, dst)
+
+
+def ls_fap_scal_kernel(n: Int32, fmax: UInt64, unit: Int32, ws: DW):
+    """One thread: the false-alarm probability's per-call words (`ls_fap_scal_unit`) after the scalars."""
+    if _tid() == 0:
+        var scal = ws + 3 * Int(n)
+        ls_fap_scal_unit(fmax, Int(unit), Int(n), scal, scal + LS_SCAL_WORDS)
+
+
+def ls_fap_kernel(n_power: Int32, pw: DW, n: Int32, method: Int32, ws: DW, dst: DW):
+    var i = _tid()
+    if i < Int(n_power):
+        var nn = Int(n)
+        var fw = ws + 3 * nn + LS_SCAL_WORDS
+        dst[i] = ls_fap_point(pw[i], nn, Int(method), fw[0], fw[1], fw[2])
+
+
+def _up(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
+    var buf = ctx.enqueue_create_buffer[DType.uint64](max(count, 1))
+    if addr != 0 and count > 0:
+        ctx.enqueue_copy(dst_buf=buf, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr))
+    return buf^
+
+
+def ls_run_device(ctx: DeviceContext, req: LsRequest) raises:
+    """RUN of one Lomb-Scargle request on the device."""
+    var n = req.n
+    var x = _up(ctx, req.x, n)
+    # the FAP has no y: x's words stand in (never read for its scalars); the address is chosen, not the pointer
+    # (lane nf-integrate-1, the Metal pointer-select defect)
+    var y = _up(ctx, req.y if req.y != 0 else req.x, n)
+    var wi = _up(ctx, req.weights, n if req.weights != 0 else 0)
+    var ws = ctx.enqueue_create_buffer[DType.uint64](3 * n + LS_SCAL_WORDS + LS_FIT_WORDS)
+    ctx.enqueue_function[ls_prep_kernel](x.unsafe_ptr(), y.unsafe_ptr(), wi.unsafe_ptr(), Int32(1 if req.weights != 0 else 0),
+                                         Int32(1 if req.op == LS_OP_FAP else 0), Int32(n), Int32(1 if req.precenter else 0), Int32(1 if req.floating else 0),
+                                         ws.unsafe_ptr(), grid_dim=1, block_dim=1)
+    var out_words: Int
+    var aux: DeviceBuffer[DType.uint64]
+    if req.op == LS_OP_PERIODOGRAM:
+        out_words = req.nfreq * (2 if req.norm == LS_NORM_AMPLITUDE else 1)
+        aux = _up(ctx, req.freqs, req.nfreq)
+    elif req.op == LS_OP_MODEL:
+        out_words = req.n_fit
+        aux = _up(ctx, req.t_fit, req.n_fit)
+    else:
+        out_words = req.n_power
+        aux = _up(ctx, req.power, req.n_power)
+    var dst = ctx.enqueue_create_buffer[DType.uint64](max(out_words, 1))
+    var fl = Int32(1 if req.floating else 0)
+    if req.op == LS_OP_PERIODOGRAM:
+        ctx.enqueue_function[ls_freq_kernel](Int32(req.nfreq), aux.unsafe_ptr(), x.unsafe_ptr(), Int32(n),
+                                             Int32(req.unit), fl, Int32(req.norm), ws.unsafe_ptr(), dst.unsafe_ptr(),
+                                             grid_dim=_grid(req.nfreq), block_dim=_TPB)
+    elif req.op == LS_OP_MODEL:
+        ctx.enqueue_function[ls_model_fit_kernel](req.freq, x.unsafe_ptr(), Int32(n), Int32(req.unit), fl,
+                                                  Int32(1 if req.precenter else 0), ws.unsafe_ptr(), grid_dim=1,
+                                                  block_dim=1)
+        ctx.enqueue_function[ls_model_kernel](Int32(req.n_fit), req.freq, aux.unsafe_ptr(), Int32(n), Int32(req.unit),
+                                              ws.unsafe_ptr(), dst.unsafe_ptr(), grid_dim=_grid(req.n_fit),
+                                              block_dim=_TPB)
+    else:
+        ctx.enqueue_function[ls_fap_scal_kernel](Int32(n), req.fmax, Int32(req.unit), ws.unsafe_ptr(), grid_dim=1,
+                                                 block_dim=1)
+        ctx.enqueue_function[ls_fap_kernel](Int32(req.n_power), aux.unsafe_ptr(), Int32(n), Int32(req.method),
+                                            ws.unsafe_ptr(), dst.unsafe_ptr(), grid_dim=_grid(req.n_power),
+                                            block_dim=_TPB)
+    if out_words > 0:
+        ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=req.dst), src_buf=dst)
+    ctx.synchronize()
+    _ = x^
+    _ = y^
+    _ = wi^
+    _ = ws^
+    _ = aux^
+    _ = dst^

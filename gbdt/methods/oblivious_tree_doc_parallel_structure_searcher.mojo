@@ -88,7 +88,6 @@ bootstrap arrives.
 
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from max.gpu import block_dim, block_idx, thread_idx
-from std.sys.compile import is_defined
 
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
@@ -134,6 +133,8 @@ from gbdt.gpu_util.kernel.transform import (
 )
 from gbdt.methods.pointwise_optimization_subsets import GATHER_NO_MASK
 from gbdt.methods.dynamic_boosting_folds import TFold
+from gbdt.gpu_lib.slice import TSlice
+from gbdt.methods.tree_ctr_search import TreeCtrFit
 from gbdt.methods.ordered_fast_switches import ORD_ALL, ORD_DOC_ID_STORAGE
 from gbdt.trees_identical_switches import (
     T22,
@@ -172,24 +173,12 @@ from gbdt.models.oblivious_model import (
 # word of document docIndices[p]), the calcer and the split table take the
 # stride `doc_count`, and the levels read position `subsets.Indices[i]`
 # directly: the same word for every (position, feature), in the same order,
-# so the same histograms and splits. Without `-D MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX`
-# restores the per-level gather.
-def ordered_fold_index() -> Bool:
-    """OPT-IN (`-D MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX`) since lane/neural-pass124:
-    the histogram accumulators key their quantizer's dither on the row id
-    they are handed (`hist2_dither(row)`), and on the fold-order index that
-    id is the fold POSITION, not the document: where a stat is not exactly
-    on the grid the dither moves the cell (peer's L40S, taxi 4.1M, 20
-    Ordered trees: hash 72f4fbfc vs main's cc8d198d; the M4's 30K checks
-    sat on the grid). Off, the levels gather document ids and the cells are
-    main's. Keying the dither on docIndices[position] would make it a pure
-    layout change; it measured 6% of pw.hist on the L40S."""
-    # lane fx-env-dead (2026-11-18): the run-time env read
-    # MOJOLEARN_ORDERED_FOLD_INDEX=1 is now this build define (default off,
-    # unchanged), so the host and device columns read one decision.
-    return is_defined["MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX"]()
-
-
+# so the same histograms and splits. The index runs where the fit already
+# takes it (`T22`, `ORD_ALL` wide fits); elsewhere the levels gather.
+# TOMBSTONE: MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX (NOISE: NV L40S 6 cells, median 1.00, 0.99..1.01) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+# (`ordered_fold_index()`: the opt-in that took the fold-order index on the
+# remaining Ordered fits, with the dither keyed on the fold position.)
 
 
 def fold_cindex_gather_kernel(
@@ -291,7 +280,7 @@ struct PointwiseTreeWorkspace(Movable):
     var doc_ids_keys: List[Int]
     var doc_ids: List[DeviceBuffer[DType.uint32]]
     # the compressed index in each permutation's fold order (one per
-    # doc_ids entry; lane/neural-pass116, `ordered_fold_index`)
+    # doc_ids entry; lane/neural-pass116, the fold-order index)
     var fold_cindex: List[DeviceBuffer[DType.uint32]]
 
     # ---- DEVIATION 207: the blind level loop's device state ----------
@@ -401,6 +390,19 @@ def _dd2(n: Int) -> String:
     return String(n)
 
 
+def winner_feature_store_kernel(
+    winners_ids: MutPointer[UInt32, MutAnyOrigin],
+    at: Int32,
+    feature: UInt32,
+):
+    """One thread: word `at` of the winner records takes `feature` (the
+    level driver's rewrite of a won candidate slot to the persist column the
+    gate walk compares later levels against)."""
+    if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
+        return
+    winners_ids.unsafe_store(Int(at), feature)
+
+
 def fit_oblivious_tree_structure_traced(
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
@@ -434,6 +436,83 @@ def fit_oblivious_tree_structure_traced(
     std_scale_word: List[DeviceBuffer[DType.float32]] = List[
         DeviceBuffer[DType.float32]
     ](),
+    device_plan: DevicePlan = plan_for_single(),
+    enqueue_only: Bool = False,
+    gate: Optional[DeviceBuffer[DType.int32]] = None,
+    dim_count: Int = 0,
+    pinned_class: Bool = False,
+) raises -> List[TBinarySplit]:
+    """The fold searcher without tree CTRs: `fit_oblivious_tree_structure_levels`
+    with no tree-CTR state, which is its blind level loop and one drain per
+    tree, launch for launch. The arguments are documented there."""
+    var no_tree_ctr = List[TreeCtrFit]()
+    var no_indexes = List[DeviceBuffer[DType.uint32]]()
+    return fit_oblivious_tree_structure_levels(
+        ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
+        sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
+        no_tree_ctr, 0, no_indexes,
+        l2_leaf_reg=l2_leaf_reg,
+        score_std_dev=score_std_dev,
+        seed=seed,
+        one_hot=one_hot,
+        bootstrapped_observations=bootstrapped_observations,
+        folds=folds,
+        permutation=permutation,
+        permutation_id=permutation_id,
+        fold_part_off=fold_part_off,
+        obs_scratch=obs_scratch,
+        ord_wide=ord_wide,
+        std_scale_word=std_scale_word,
+        device_plan=device_plan,
+        enqueue_only=enqueue_only,
+        gate=gate,
+        dim_count=dim_count,
+        pinned_class=pinned_class,
+    )
+
+
+def fit_oblivious_tree_structure_levels(
+    ctx: DeviceContext,
+    layout: CompressedIndexLayout,
+    n_rows: Int,
+    max_depth: Int,
+    mut cindex: DeviceBuffer[DType.uint32],
+    var weights: DeviceBuffer[DType.float32],
+    var weighted_target: DeviceBuffer[DType.float32],
+    sm_count: Int,
+    fixed_scale: Float32,
+    score_function: Int,
+    mut pool: List[PointwiseTreeWorkspace],
+    mut trace: IdentityTrace,
+    mut times: StageTimes,
+    tree_tag: String,
+    # TREE CTRS UNDER ORDERED (lane cat-ctr, 2026-11-21). Empty: the blind
+    # level loop and the one drain per tree below, nothing else. One entry
+    # (the fit's `TreeCtrFit`): the LEVEL DRIVER, see the docstring.
+    # `tree_p` is the index of `cindex` in `tree_cindexes`, which holds
+    # every permutation's compressed index (one entry when the permutations
+    # share one).
+    mut tree_ctr: List[TreeCtrFit],
+    tree_p: Int,
+    tree_cindexes: List[DeviceBuffer[DType.uint32]],
+    l2_leaf_reg: Float32 = Float32(3.0),
+    score_std_dev: Float32 = Float32(0.0),
+    seed: UInt64 = 0,
+    one_hot: List[Bool] = List[Bool](),
+    bootstrapped_observations: Bool = False,
+    folds: List[TFold] = List[TFold](),
+    permutation: List[UInt32] = List[UInt32](),
+    permutation_id: Int = -1,
+    fold_part_off: List[DeviceBuffer[DType.uint32]] = List[
+        DeviceBuffer[DType.uint32]
+    ](),
+    obs_scratch: List[DeviceBuffer[DType.uint32]] = List[
+        DeviceBuffer[DType.uint32]
+    ](),
+    ord_wide: Bool = False,
+    std_scale_word: List[DeviceBuffer[DType.float32]] = List[
+        DeviceBuffer[DType.float32]
+    ](),
     # The fit's device plan, read once at the binding entry and handed to
     # the scores calcer (`gbdt_hist_dispatch` owns the one-vs-many choice).
     device_plan: DevicePlan = plan_for_single(),
@@ -445,6 +524,16 @@ def fit_oblivious_tree_structure_traced(
     # `pool[0].d_structure` for the round's later ops, no drain.
     enqueue_only: Bool = False,
     gate: Optional[DeviceBuffer[DType.int32]] = None,
+    # A MULTI-OUTPUT LOSS (lane gbdt-pw-multiclass, 2026-11-23). 0: a
+    # one-output weak target. `dim_count > 0`: the target's approx
+    # dimensions ride the fold axis (`dims_search_folds` /
+    # `dims_stat_planes`: dimension d is fold 2 d, every row, and fold
+    # 2 d + 1 is empty), and every level is scored by the plain
+    # multi-output scorer (`find_optimal_split_dims`), the per-dimension
+    # score summed over the dimensions, plus MultiClass's pinned class when
+    # `pinned_class`. Never with tree CTRs.
+    dim_count: Int = 0,
+    pinned_class: Bool = False,
 ) raises -> List[TBinarySplit]:
     """`TDocParallelObliviousTreeSearcher::FitImpl` (`:12-160`), the
     structure half.
@@ -458,6 +547,34 @@ def fit_oblivious_tree_structure_traced(
     `permutation_id` (fold arm only): a caller id for `permutation`, fixed
     for the span of `pool`; with it the fold doc ids are built once per id
     and kept in the pool. -1 builds them every call.
+
+    THE LEVEL DRIVER (`tree_ctr` holds the fit's `TreeCtrFit`; fold arm
+    only, never `enqueue_only`). Feature combinations are minted from the
+    splits already in the tree, so a level's candidates exist only after
+    the level before it is read. The same launches as the blind loop, level
+    for level (gather, histograms, scores, winner, partition), with these
+    differences and no others:
+
+      * `TreeCtrFit.begin_tree` clears the slots an earlier tree left on
+        this index before anything reads it;
+      * every level's histograms are built from scratch over a zeroed
+        buffer (no subtraction from the parent: a candidate slot holds
+        another column after each mint, and the host column builds the same
+        levels the same way, so the Float32 cells agree);
+      * the gate walk runs after each level over the levels so far and its
+        record is read home: ONE drain per level. A kept level goes through
+        `TreeCtrFit.take_winner` (a won candidate slot becomes the tree's
+        next persist column on every permutation's index; the winner record
+        is rewritten to that column so the walk's repeat test compares
+        columns, not slots) and `TreeCtrFit.mint_level` (the next level's
+        candidates on this index);
+      * the fold-order index is one buffer held in the `TreeCtrFit` and
+        gathered again after every slot write (the per-permutation cache
+        is neither read nor filled).
+
+    The level loop is serial by nature (a level's candidates depend on the
+    split before it); everything inside a level is a device launch over all
+    documents and all candidates.
 
     `ord_wide`, `fold_part_off` and `obs_scratch` (the Apple FAST Ordered
     bundle, `ORD_ALL`; read only when it is compiled in and the caller
@@ -502,7 +619,17 @@ def fit_oblivious_tree_structure_traced(
     var fold_count = fold_layout.fold_count
     var doc_count = fold_layout.total_indices
 
-    if fold_count > 1:
+    if dim_count > 0 and (
+        fold_count != 2 * dim_count or len(tree_ctr) > 0
+        or len(std_scale_word) > 0 or len(permutation) != 0
+    ):
+        raise Error(
+            "the multi-output doc-parallel search takes one fold pair per"
+            " approx dimension (dims_search_folds) and no tree CTRs; got "
+            + String(fold_count) + " folds for " + String(dim_count)
+            + " dimensions"
+        )
+    if fold_count > 1 and dim_count == 0:
         # `FindOptimalSplitDynamic` (`pointwise_scores.cu:443-473`) has TWO
         # arms and a `default: throw std::exception()`. Four of the seven
         # score functions -- L2, NewtonL2, SatL2, LOOL2 -- have no
@@ -530,17 +657,56 @@ def fit_oblivious_tree_structure_traced(
                 " per row"
             )
 
+    var level_driver = len(tree_ctr) > 0
+    if level_driver:
+        if fold_count < 2 or enqueue_only:
+            raise Error(
+                "the tree-CTR level driver of the fold searcher needs folds"
+                " and a drained search"
+            )
+        if tree_p < 0 or tree_p >= len(tree_cindexes):
+            raise Error("tree CTR tree: the learn permutation has no index")
+        if len(tree_cindexes) != len(tree_ctr[0].dirty_persist):
+            raise Error("tree CTR tree: one index per permutation of the fit")
+        # the slots an earlier tree left on this index, before the
+        # fold-order gather below reads it
+        tree_ctr[0].begin_tree(ctx, tree_p, cindex)
+        tree_ctr[0].learn_changed = False
+
     var fold_order = False
     comptime if ORD_ALL:
         if ord_wide:
             # the fold-order index as the default (no env read a tree)
             fold_order = fold_count > 1
-        else:
-            fold_order = fold_count > 1 and ordered_fold_index()
-    else:
-        fold_order = fold_count > 1 and ordered_fold_index()
+    # TOMBSTONE: MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX (NOISE: NV L40S 6 cells, median 1.00, 0.99..1.01) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
     comptime if T22:
         fold_order = fold_count > 1
+    if dim_count > 0:
+        # The dimensions' folds read the caller's index through the gathered
+        # document ids (no `dims * n`-column fold-order copy). WHY THE CELLS
+        # AND THEIR ORDER ARE THE FOLD-ORDER COPY'S, read from the code
+        # (lane gbdt-pw-multiclass, 2026-11-23):
+        #  * the histogram loop (`compute_point_hist2_loop.mojo`) walks
+        #    POSITIONS `at + col` of the partition in the same order on both
+        #    indexes and loads `weight` / `target` by position, so every
+        #    point is added in the same sequence; only the bin's address
+        #    differs: `cindex[d_doc_ids[pos]]` here, `fold_copy[pos]` there,
+        #    the same word by `fold_cindex_gather_kernel`'s definition;
+        #  * the peel and block split key on the position offset and the
+        #    document count, the same on both; in IDENTICAL builds the
+        #    document axis is whole (`pw_block_multiplier`, DEVIATION 2624:
+        #    one block per feature group per part, one left-to-right sum);
+        #  * the dither key is the DOCUMENT id on both: here the gathered
+        #    row id itself, there `dither_ids = d_doc_ids` under
+        #    `ORD_DOC_ID_STORAGE`, which is `T22` (every IDENTICAL build);
+        #  * the split kernel reads the same bin word for the same position
+        #    (`docs2` is the gathered ids here, the positions there), so
+        #    the partition and the next level's order agree.
+        # The CPU column (`_ord_hist_level`) walks the same positions and
+        # keys on the document id, the convention of the Ordered arm and of
+        # the single-task arm (fold_count 1, ids = positions) alike.
+        fold_order = False
     # E IDN_ORD_INDEX_SHARED (trees_identical_switches.mojo): one
     # permutation-order index per searched permutation (stride n_rows)
     # instead of the fold-order copy (stride doc_count ~ 2n); the levels
@@ -738,6 +904,28 @@ def fit_oblivious_tree_structure_traced(
     var d_fold_cindex: DeviceBuffer[DType.uint32]
     if sym_pooled_dummies:
         d_fold_cindex = pool[0].d_best_ids.copy()
+    elif level_driver and fold_order:
+        # the level driver's own fold-order index: the slots change every
+        # level, so it is one buffer for the fit, gathered here and again
+        # after every slot write; the per-permutation cache stays unused
+        var n_cols_lv = _cindex_columns(layout)
+        if len(tree_ctr[0].d_fold_index) == 0:
+            tree_ctr[0].d_fold_index.append(
+                ctx.enqueue_create_buffer[DType.uint32](
+                    max(n_cols_lv * doc_count, 1)
+                )
+            )
+        d_fold_cindex = tree_ctr[0].d_fold_index[0].copy()
+        ctx.enqueue_function[fold_cindex_gather_kernel](
+            cindex.unsafe_ptr(),
+            d_doc_ids.unsafe_ptr(),
+            d_fold_cindex.unsafe_ptr(),
+            Int32(n_rows),
+            Int32(doc_count),
+            Int32(n_cols_lv),
+            grid_dim=max((n_cols_lv * doc_count + 255) // 256, 1),
+            block_dim=256,
+        )
     elif fold_order and cached >= 0 and cached < len(pool[0].fold_cindex):
         d_fold_cindex = pool[0].fold_cindex[cached].copy()
     elif fold_order:
@@ -849,6 +1037,14 @@ def fit_oblivious_tree_structure_traced(
                 GATHER_NO_MASK,
             )
             docs = d_observations.copy()
+        if level_driver and depth > 0:
+            # every level from scratch: the parent's cells of a slot are
+            # another column's after a mint. `reset_for_tree` is the zero
+            # fill a from-scratch build needs (its writeback adds onto the
+            # buffer) and puts the plan back at "build from scratch", which
+            # `plan` then takes at this depth with every partition. The
+            # host column zeroes and rebuilds the same levels.
+            calcer.reset_for_tree(ctx)
         var dither_ids = Optional[MutPointer[UInt32, MutAnyOrigin]]()
         comptime if ORD_DOC_ID_STORAGE:
             if fold_order:dither_ids = d_doc_ids.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -945,6 +1141,8 @@ def fit_oblivious_tree_structure_traced(
                 l2_leaf_reg,
                 score_std_dev,
                 level_rand.next_uniform_l(),
+                dim_count,
+                pinned_class,
             )
         times.end(ctx, "pw.score")
 
@@ -1103,6 +1301,85 @@ def fit_oblivious_tree_structure_traced(
                 ctx, tree_tag + ".depth" + _dd2(depth) + ".indices",
                 subsets.indices, count=min(subsets.doc_count, len(subsets.indices)),
             )
+
+        if level_driver:
+            # ---- THE LEVEL DRIVER: this level's gates, read home -------
+            # The walk over levels 0..depth (earlier winners already name
+            # their persist columns), then the one drain of the level. The
+            # partition above already ran on the winner; when the level is
+            # not kept the tree ends here and nothing reads the subsets
+            # again (the next tree resets them), as in the blind loop.
+            times.begin(ctx)
+            tree_op_gate_walk(
+                ctx, pool[0].d_gate_open, pool[0].d_winners_ids,
+                pool[0].d_feat_table, depth + 1, pool[0].d_structure,
+            )
+            ctx.enqueue_copy(
+                dst_buf=pool[0].h_structure, src_buf=pool[0].d_structure
+            )
+            ctx.synchronize()
+            times.end(ctx, "pw.drain")
+            var hl = pool[0].h_structure.unsafe_ptr()
+            var level_status = Int(hl.unsafe_load(TREE_STRUCT_STATUS))
+            if level_status > 0:
+                raise Error(
+                    "best split is undefined at depth "
+                    + String(level_status - 1)
+                    + ": every candidate scored non-finite. Theirs raises the"
+                    " same way (`:122`)."
+                )
+            if Int(hl.unsafe_load(TREE_STRUCT_DEPTH)) < depth + 1:
+                # `HasSplit`: the level repeats a split of the tree
+                break
+            var level_at = TREE_STRUCT_SPLITS + TREE_STRUCT_SPLIT_WORDS * depth
+            var raw_feature = hl.unsafe_load(level_at)
+            structure.append(
+                TBinarySplit(
+                    raw_feature,
+                    hl.unsafe_load(level_at + 1),
+                    hl.unsafe_load(level_at + 2),
+                )
+            )
+            if not tree_ctr[0].take_winner(ctx, tree_p, tree_cindexes, structure):
+                # the winner sits on a slot that holds no column: no split
+                _ = structure.pop()
+                break
+            var kept_feature = structure[depth].feature_id
+            if kept_feature != raw_feature:
+                # a won candidate slot: later levels' repeat test compares
+                # against the persist column it became
+                ctx.enqueue_function[winner_feature_store_kernel](  # small-launch(one thread, one word): the level's winner record
+                    pool[0].d_winners_ids.unsafe_ptr(),
+                    Int32(2 * depth),
+                    UInt32(Int(kept_feature)),
+                    grid_dim=(1, 1, 1),
+                    block_dim=(1, 1, 1),
+                )
+            if depth + 1 < max_depth:
+                tree_ctr[0].mint_level(ctx, tree_p, cindex)
+                if fold_order:
+                    # the slots just written, into the fold-order index:
+                    # one launch over every column
+                    var n_cols_re = _cindex_columns(layout)
+                    ctx.enqueue_function[fold_cindex_gather_kernel](
+                        cindex.unsafe_ptr(),
+                        d_doc_ids.unsafe_ptr(),
+                        d_fold_cindex.unsafe_ptr(),
+                        Int32(n_rows),
+                        Int32(doc_count),
+                        Int32(n_cols_re),
+                        grid_dim=max((n_cols_re * doc_count + 255) // 256, 1),
+                        block_dim=256,
+                    )
+            tree_ctr[0].learn_changed = False
+
+    if level_driver:
+        # every level was drained and gated above; the queue may still hold
+        # the last winner's slot writes, which read buffers the fit owns
+        tree_ctr[0].end_tree()
+        _ = d_doc_ids^
+        _ = d_observations^
+        return structure^
 
     # ---- THE ONE DRAIN OF THE TREE (DEVIATION 207) -------------------
     # Their per-level `ReadOptimalSplit`, folded into one: the winner
@@ -1289,3 +1566,64 @@ def split_stat_planes(
     var t = ctx.enqueue_create_buffer[DType.float32](n_rows)
     launch_split_planes_f32(ctx, w, t, stats, n_rows, n_rows)
     return (w^, t^)
+
+
+def dims_planes_kernel(
+    stats: MutPointer[Float32, MutAnyOrigin],
+    n_rows_in: Int32,
+    dims_in: Int32,
+    w_dst: MutPointer[Float32, MutAnyOrigin],
+    t_dst: MutPointer[Float32, MutAnyOrigin],
+):
+    """`dims_stat_planes`' copy: position `k < dims * n_rows` takes the
+    weight of row `k % n_rows` (plane 0) and the gradient at
+    `stats[n_rows + k]` (plane `1 + k / n_rows`, row `k % n_rows`, the
+    planes end to end). Row-parallel, a pure copy."""
+    var n_rows = Int(n_rows_in)
+    var total = n_rows * Int(dims_in)
+    var k = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if k < total:
+        w_dst.unsafe_store(k, stats.unsafe_load(k % n_rows))
+        t_dst.unsafe_store(k, stats.unsafe_load(n_rows + k))
+
+
+def dims_stat_planes(
+    ctx: DeviceContext,
+    mut stats: DeviceBuffer[DType.float32],
+    n_rows: Int,
+    dims: Int,
+) raises -> Tuple[
+    DeviceBuffer[DType.float32], DeviceBuffer[DType.float32]
+]:
+    """`split_stat_planes` for a multi-output weak target (lane
+    gbdt-pw-multiclass, 2026-11-23): the searcher's two buffers of
+    `dims * n_rows` positions, dimension d's documents at
+    `[d * n_rows, (d + 1) * n_rows)` -- the weight plane once per dimension
+    and the `dims` gradient planes of `stats` (planes 1..dims) end to end.
+    One launch; the CPU column's twin is `_dims_planes`
+    (gbdt/host/gbdt_oracle_multiclass.mojo). Two allocations per tree, as
+    `split_stat_planes` (`TL2Target` consumes them)."""
+    var total = dims * n_rows
+    var w = ctx.enqueue_create_buffer[DType.float32](max(total, 1))
+    var t = ctx.enqueue_create_buffer[DType.float32](max(total, 1))
+    if total > 0:
+        ctx.enqueue_function[dims_planes_kernel](
+            stats.unsafe_ptr(), Int32(n_rows), Int32(dims),
+            w.unsafe_ptr(), t.unsafe_ptr(),
+            grid_dim=((total + 255) // 256, 1, 1), block_dim=(256, 1, 1),
+        )
+    return (w^, t^)
+
+
+def dims_search_folds(n_rows: Int, dims: Int) -> List[TFold]:
+    """The fold list that puts a multi-output target's dimensions on the
+    searcher's fold axis: `dims` folds, each estimating on every row
+    (`[0, n_rows)`) with an empty quality slice. `plan_fold_layout` turns it
+    into `2 * dims` partitions (learn d = dimension d's rows at
+    `[d * n_rows, (d + 1) * n_rows)`, test d empty), `MakeDocIndices` into
+    the row ids `0..n_rows` once per dimension. The CPU column builds the
+    same layout (`_dims_fold_shape`)."""
+    var folds = List[TFold]()
+    for _ in range(dims):  # small-loop(dims: the loss's approx dimensions, once per fit)
+        folds.append(TFold(TSlice(0, n_rows), TSlice(n_rows, n_rows)))
+    return folds^

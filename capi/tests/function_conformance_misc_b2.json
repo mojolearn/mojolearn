@@ -1,0 +1,18 @@
+{
+  "source": "lane misc-b2 (2026-12-07): the light cases of what this lane adds to the runtime functions: digest of a value that is not an array (its structure text, core/runtime_digest_value.mojo) and set_numeric_mode('') refused as Python refuses it. The runtime cases answer about the CPU column's identical library (libmojolearn_core), as function_conformance_misc_b.json's.",
+  "cases": [
+    {"function": "digest", "fixture": "bindings/mojolearn/_mode.py digest(5): an int; the call succeeds",
+     "values": [{"key": "structure", "kind": "str", "text": "i5;"}], "arrays": [], "expect": [], "refusal": null},
+    {"function": "digest", "fixture": "digest({'a': [1.0, 2.0], 'b': None, 3: 'x'}): a dict of a float list, None and an int key; the call succeeds",
+     "values": [{"key": "structure", "kind": "str", "text": "d3;s61;l2;f3ff0000000000000f4000000000000000s62;Ni3;s78;"}], "arrays": [], "expect": [], "refusal": null},
+    {"function": "digest", "fixture": "bindings/fitted_digest_door.mojo:355-357: a dict key that is neither text nor int (True)",
+     "values": [{"key": "structure", "kind": "str", "text": "d1;Ti1;"}], "arrays": [], "expect": [],
+     "refusal": "AttributeError: Result.digest_ is not available: field 'value_' is a dictionary with keys that are not text or integers"},
+    {"function": "digest", "fixture": "bindings/fitted_digest_door.mojo:427-428: a value with no canonical bytes (a complex)",
+     "values": [{"key": "structure", "kind": "str", "text": "o636f6d706c6578;"}], "arrays": [], "expect": [],
+     "refusal": "AttributeError: Result.digest_ is not available yet: field 'value_' holds a complex, which has no canonical bytes"},
+    {"function": "set_numeric_mode", "fixture": "bindings/backend_public_native_door.mojo:492-493: '' is refused (None keeps the default)",
+     "values": [{"key": "mode", "kind": "str", "text": ""}], "arrays": [], "expect": [],
+     "refusal": "ValueError: mojolearn: numeric_mode=''; it must be 'fast', or 'identical' (the default)"}
+  ]
+}

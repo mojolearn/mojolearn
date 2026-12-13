@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Every GPU transformer block runtime on the attention step op (lanes
 x4-transformer-on-executor and x4b-transformer-block-and-generate,
-2026-11-09; plan docs/plans/EXECUTOR_CONSOLIDATION_AND_CLEANUP.md row X4,
-API docs/plans/EXECUTOR_X1_API.md).
+2026-11-09; plan plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history) row X4,
+API plan EXECUTOR_X1_API (git history)).
 
 A block's weights are ONE packed executor buffer (`block_weight_sizes`
 order, each piece at a `block_slot` boundary), its key and value caches ONE
@@ -32,19 +32,17 @@ whole caller buffers.
 """
 
 from std.memory import bitcast, unsafe_memcpy
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from core.hostptr import f32_ptr
-from core.weight_epoch import weight_epoch
+from transformer.weight_epoch import weight_epoch
 from core.identity_trace import IdentityTrace
-from core.decode_slab import decode_slab_check, decode_slab_put, decode_slab_take
+from autograd.common.decode_slab import decode_slab_check, decode_slab_put, decode_slab_take
 from autograd.block_step_ops import (
     OPS_ATTN_STEP,
     AttnPrefill,
     BlockStepScratch,
-    TRANSFORMER_GENERIC_PREFILL,
     attn_step_fresh_prefill,
     attn_step_adopt,
     attn_step_entry,
@@ -67,15 +65,10 @@ from transformer.impl.llama.modeling_llama import LlamaDims, LlamaDeviceWeights
 #: op's position word after every token: the word only mirrors the resident
 #: entry's position and is read only when an entry is built over it, so the
 #: arm writes it once (`_flush_word`) before any operation that can build an
-#: entry or hand the word on. The B arm, `-D
-#: MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR` (the same define as the
-#: public door's per-token form, providers/python/transformer_decode_pyapi_door.mojo,
-#: owed row wave2-transformer-decode-loop), keeps one fill per token. No
-#: kernel, order or stage changes: no output bit moves.
-# TOMBSTONE: MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR (unmeasured B arm, EXP:2408 PENDING: the Python-owned decode session door and its per-token word fill) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at b891c32944.
-# Restore: git apply experiments/removed/MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
-comptime _WORD_EACH_TOKEN = is_defined["MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR"]()
+#: entry or hand the word on. No kernel, order or stage changes.
+# The B arm (one position-word fill per token) ran the same op entry and stages.
+# TOMBSTONE: MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR.ab-prep.patch; record in docs/TOMBSTONES.md.
 
 
 def _fp(addr: Int) -> FP:
@@ -449,15 +442,12 @@ struct AttnStepArm(Movable):
             # the decode step from and to the caller's arrays, no resident
             # x/y hop and no device-to-device copies (fable-perf-neural-0855;
             # 0.8.55's `_session_step_run`); the same op entry and stages
-            comptime if _WORD_EACH_TOKEN:
-                self._flush_word()
-                attn_step_run_kept_host(self.ex, self.sc, self._operands(self.xio), self._counts(n), self.ints,
-                                        px, py, self.pre, False)
-            else:
-                # No position-word fill per token: the word is left due.
-                attn_step_run_kept_host(self.ex, self.sc, self._operands(self.xio), self._counts(n), self.ints,
-                                        px, py, self.pre, False, False)
-                self.word_due = True
+            # No position-word fill per token: the word is left due.
+            # TOMBSTONE: MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR.ab-prep.patch; record in docs/TOMBSTONES.md.
+            attn_step_run_kept_host(self.ex, self.sc, self._operands(self.xio), self._counts(n), self.ints,
+                                    px, py, self.pre, False, False)
+            self.word_due = True
             self.cached += 1
             self.ex.sync()
             return self.cached
@@ -509,9 +499,10 @@ struct AttnStepArm(Movable):
             ctx.enqueue_copy(dst_buf=xs_v, src_ptr=f32_ptr(px))
             for t in range(steps):  # driver-loop: over autoregressive decode steps (each reads the cache the previous step left), the step op once each
                 decode_slab_take(ctx, xt_v, xs_v, self.b, steps, self.dm, t)
-                # The position word once after the loop, not per token
-                # (`_WORD_EACH_TOKEN`, the B arm, keeps the fill per token).
-                self._run(1, False, _WORD_EACH_TOKEN)
+                # The position word once after the loop, not per token.
+                # TOMBSTONE: MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+                # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR.ab-prep.patch; record in docs/TOMBSTONES.md.
+                self._run(1, False, False)
                 decode_slab_put(ctx, ys_v, yt_v, self.b, steps, self.dm, t)
             self._flush_word()
             ctx.enqueue_copy(dst_ptr=f32_ptr(py), src_buf=ys_v)
@@ -556,35 +547,28 @@ struct AttnStepArm(Movable):
         self._shape(ints)
         self.refresh_weights(a)
         var n = self.b * l * self.dm
-        comptime if not TRANSFORMER_GENERIC_PREFILL:
-            # Lane r1-restore-measured-winners (2026-11-09): the stateless
-            # prefill is the op's fresh prefill arm (0.8.66's block session
-            # prefill, autograd/block_step_ops.mojo attn_step_fresh_prefill):
-            # x straight into the L-shaped stages, y straight down, no
-            # resident x / y hop. -D MOJOLEARN_TRANSFORMER_GENERIC_PREFILL
-            # runs the generic op run below instead (the boxes' A/B).
-            if stateless:
-                if s0 != 0:
-                    raise Error("transformer: a discarded cache starts at cached_tokens 0")
-                self.cached = attn_step_fresh_prefill(self.ex, self.sc, self._operands(self.xio), self._counts(n),
-                                                      self.ints, a[0], a[12], l, self.pre)
-                return self.cached
-        self._io(n)
-        var ctx = self.ex.ctx.copy()
+        # Lane r1-restore-measured-winners (2026-11-09): the stateless
+        # prefill is the op's fresh prefill arm (0.8.66's block session
+        # prefill, autograd/block_step_ops.mojo attn_step_fresh_prefill):
+        # x straight into the L-shaped stages, y straight down, no
+        # resident x / y hop.
+        # TOMBSTONE: MOJOLEARN_TRANSFORMER_GENERIC_PREFILL (LOSER: NV L40S transformer-forward 2.20 -> 2.97 ms, 1.35) deleted 2026-11-24 by lane/ab-outcome-3 (o3-nseq); code recoverable at c23cb55fda.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_GENERIC_PREFILL.ab-outcome-3.patch
+        # (the generic op run's stateless branch: zero caches in, attn_step_restart at 0, the resident x / y hop.)
         if stateless:
             if s0 != 0:
                 raise Error("transformer: a discarded cache starts at cached_tokens 0")
-            self._caches_in(0, 0)
-            attn_step_restart(self.ex, self.sc, self._operands(self.w), self._counts(1), self.ints, 0, False)
-            self.cached = 0
-        else:
-            self._load(a[10], a[11], s0)
+            self.cached = attn_step_fresh_prefill(self.ex, self.sc, self._operands(self.xio), self._counts(n),
+                                                  self.ints, a[0], a[12], l, self.pre)
+            return self.cached
+        self._io(n)
+        var ctx = self.ex.ctx.copy()
+        self._load(a[10], a[11], s0)
         ctx.enqueue_copy(dst_buf=self._view(self.xio, n), src_ptr=f32_ptr(a[0]))
-        # forward-only either way: no backward reads a forward call's stages
+        # forward-only: no backward reads a forward call's stages
         self._run(l, True)
         ctx.enqueue_copy(dst_ptr=f32_ptr(a[12]), src_buf=self._view(self.yio, n))
-        if not stateless:
-            self._caches_out(a[10], a[11])
+        self._caches_out(a[10], a[11])
         self.ex.sync()
         return self.cached
 

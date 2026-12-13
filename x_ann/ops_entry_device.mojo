@@ -4,7 +4,8 @@
 Python exports (bindings/_mojolearn_x_ann.mojo `x_ann_ivf_pq_search`,
 `x_ann_ivf_sq_search`, `x_ann_ivf_rabitq_search`, `x_ann_cagra_search`,
 `x_ann_filter_topk`, `x_ann_tsne_fit`) and the resident index operations
-(x_ann/resident.mojo). The exports UNPACK their lists, release the GIL and
+(x_ann/resident.mojo). The fit operations' bodies are in
+x_ann/ops_entry_device_fit.mojo. The exports UNPACK their lists, release the GIL and
 call the same `*_run` body the table entry calls: the same checks, the same
 copies, the same kernels and the same words, so the bits are unchanged. The
 table entry is called with the GIL already released by its caller (the
@@ -17,10 +18,19 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from core.abs_sum_blocked import device_any_index_out_of_range
-from core.neighbors_entry_table_ann import (
+from x_ann.neighbors_entry_table_ann import (
     ANN_OP_INDEX_PREPARE, ANN_OP_INDEX_SEARCH, ANN_OP_INDEX_RELEASE, ANN_OP_INDEX_EXPORT_CODES,
     ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH,
-    ANN_OP_FILTER_TOPK, ANN_OP_TSNE_FIT, ann_ops_check_spans, ann_span_list,
+    ANN_OP_FILTER_TOPK, ANN_OP_TSNE_FIT, ANN_OP_IVF_PQ_BUILD, ANN_OP_IVF_PQ_BUILD_RESIDENT,
+    ANN_OP_IVF_PQ_REGISTER_BUILT, ANN_OP_IVF_SQ_BUILD, ANN_OP_IVF_RABITQ_BUILD, ANN_OP_CAGRA_BUILD,
+    ANN_OP_REFINE, ANN_OP_KNN_GRAPH, ann_ops_check_spans, ann_span_list,
+)
+from x_ann.ivf_pq_device import refine_device_ptr
+from x_ann.knn_graph_device import knn_graph_device_ptr
+from x_ann.knn_graph_plan import knn_graph_plan
+from x_ann.ops_entry_device_fit import (
+    ann_ivf_pq_build_device_run, ann_ivf_pq_build_resident_device_run, ann_ivf_pq_register_built_device_run,
+    ann_ivf_sq_build_device_run, ann_ivf_rabitq_build_device_run, ann_cagra_build_device_run,
 )
 from x_ann.abi import check_search, out_f32_to, out_i32_to
 from x_ann.abi_shell_impl import rabitq_padded_dim
@@ -299,8 +309,9 @@ def ann_tsne_fit_device_run(a: List[Int], p: List[Int], f: List[Float64]) raises
     var word_addr = Int(word.unsafe_ptr()) if test else 0
     var y = List[Float32]()
     var kl = Float32(0.0)
+    # a[4] (optional): one int64 that receives the gradient loop's nanoseconds (`fit_loop_`)
     tsne_fit_device(x, n, d, y0, perplexity, exaggeration, lr, post_factor, max_iter, exploration, y, kl,
-                    word_addr)
+                    word_addr, a[4] if len(a) > 4 else 0)
     var status = Int(word[0])
     _ = word^  # the device wrote it through word_addr; keep it alive past the read
     if test and status != 0:
@@ -309,6 +320,46 @@ def ann_tsne_fit_device_run(a: List[Int], p: List[Int], f: List[Float64]) raises
     out_f32_to(tsne_first_components(y, n, k), a[2])
     out_f32_to(kl_words, a[3])
     return 0
+
+
+def ann_refine_device_run(a: List[Int], p: List[Int]) raises -> Int:
+    """`x_ann_refine` (lane typed-core-L8 wave 5: the export's body, moved here; the export and ANN_OP_REFINE
+    both call it): a dataset, queries, candidates (int32 m x k0, < 0 = padding), out_d, out_i; p n, d, m, k0,
+    k[, root[, status[, scope block]]] (root 1: the euclidean metric's square roots of the kept distances;
+    status: the host address of the int32 word that receives the dataset's and queries' finite status, 0 for
+    none; scope block: the door's `resident()` scope block, bindings/function_scope_door.mojo `ScopeBlock`, 0 or
+    absent: none). The caller's arrays themselves are uploaded from and downloaded to where they are (no list
+    copy). Returns m."""
+    if len(a) != 5 or len(p) < 5:
+        raise Error("refine: the request needs 5 addresses and at least 5 words")
+    var n = p[0]
+    var d = p[1]
+    var m = p[2]
+    var k0 = p[3]
+    var k = p[4]
+    var root = len(p) > 5 and p[5] != 0
+    var status = _opt(p, 6, 0)
+    var scope_block = _opt(p, 7, 0)
+    if n <= 0 or d <= 0 or m <= 0 or k0 <= 0 or k <= 0 or k > k0:
+        raise Error("refine: need positive shapes and 1 <= k <= n_candidates")
+    refine_device_ptr(f32_ptr(a[0]), n, d, f32_ptr(a[1]), m, i32_ptr(a[2]), k0, k, f32_ptr(a[3]), i32_ptr(a[4]),
+                      root, status, scope_block)
+    return m
+
+
+def ann_knn_graph_device_run(a: List[Int], p: List[Int]) raises -> Int:
+    """`x_ann_knn_graph` (lane typed-core-L8 wave 5: the export's body, moved here; the export and
+    ANN_OP_KNN_GRAPH both call it): a x (n x d float32), out_d, out_i (n x k float32 / int32); p n, d, k, method
+    (0 exact, 1 ivf), n_lists (-1 auto), n_probes (-1 auto), random_state (-1 None), root (1: euclidean). The
+    plan is x_ann/knn_graph_plan.mojo, the body x_ann/knn_graph_device.mojo. Returns the method run."""
+    if len(a) != 3 or len(p) != 8:
+        raise Error("knn_graph: the request needs 3 addresses and 8 words")
+    var n = p[0]
+    var d = p[1]
+    var k = p[2]
+    var plan = knn_graph_plan(n, d, k, p[3], p[4], p[5], p[6])
+    var root = p[7] != 0
+    return knn_graph_device_ptr(f32_ptr(a[0]), n, d, k, plan, f32_ptr(a[1]), i32_ptr(a[2]), root)
 
 
 def ann_ops_device_run(operation: Int, pa: MutPointer[Int, MutUntrackedOrigin], na: Int,
@@ -325,7 +376,21 @@ def ann_ops_device_run(operation: Int, pa: MutPointer[Int, MutUntrackedOrigin], 
     if operation == ANN_OP_INDEX_EXPORT_CODES:
         x_ann_index_export_codes(pp[0], a[0], pp[1])
         return 0
+    if operation == ANN_OP_IVF_PQ_REGISTER_BUILT:
+        # GIL held by the caller (the resident registry); every other fit
+        # operation below is called with it released.
+        return ann_ivf_pq_register_built_device_run(pp[0])
     var p = ann_span_list(pp, 0, np)
+    if operation == ANN_OP_IVF_PQ_BUILD:
+        return ann_ivf_pq_build_device_run(a, p)
+    if operation == ANN_OP_IVF_PQ_BUILD_RESIDENT:
+        return ann_ivf_pq_build_resident_device_run(a, p)
+    if operation == ANN_OP_IVF_SQ_BUILD:
+        return ann_ivf_sq_build_device_run(a, p)
+    if operation == ANN_OP_IVF_RABITQ_BUILD:
+        return ann_ivf_rabitq_build_device_run(a, p)
+    if operation == ANN_OP_CAGRA_BUILD:
+        return ann_cagra_build_device_run(a, p)
     if operation == ANN_OP_IVF_PQ_SEARCH:
         return ann_ivf_pq_search_device_run(a, p)
     if operation == ANN_OP_IVF_SQ_SEARCH:
@@ -336,6 +401,10 @@ def ann_ops_device_run(operation: Int, pa: MutPointer[Int, MutUntrackedOrigin], 
         return ann_cagra_search_device_run(a, p)
     if operation == ANN_OP_FILTER_TOPK:
         return ann_filter_topk_device_run(a, p)
+    if operation == ANN_OP_REFINE:
+        return ann_refine_device_run(a, p)
+    if operation == ANN_OP_KNN_GRAPH:
+        return ann_knn_graph_device_run(a, p)
     # ANN_OP_TSNE_FIT (ann_ops_check_spans refused any other id)
     var f = List[Float64](capacity=nf)
     for i in range(nf):  # small-loop(no: t-SNE's four float settings): metadata, not data
@@ -343,7 +412,19 @@ def ann_ops_device_run(operation: Int, pa: MutPointer[Int, MutUntrackedOrigin], 
     return ann_tsne_fit_device_run(a, p, f)
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def ann_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _ann_ops_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _ann_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         ann_ops_check_spans(operation, aa, na, pp, np, ff, nf, result)

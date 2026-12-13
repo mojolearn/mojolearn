@@ -79,15 +79,12 @@ def make_runner(module, workload, arrays, record):
                 inference_boundary="predict/score all saved query rows + native report + synchronized consumed outputs")
 
     def f32_buffer(value, name):
-        # API transport: select a native float32 buffer, no row arithmetic.
-        from mojolearn._array import Array
-        from mojolearn._buffer import as_f32_c
-        if isinstance(value, Array) and value.dtype != "<f4":
-            value = value.astype("<f4")
-        return as_f32_c(value, ndim=None, name=name)[0]
+        # API transport only: the shipped adapter admits the buffer and the core converts it to float32 (the old
+        # package's private _array / _buffer float32 transport is gone with it, 2026-12-08, old-python-core r3 E)
+        return value
 
     def produce(prefix, X, y, weight_key):
-        from mojolearn import metrics
+        from mojolearn_capi import metrics
         est = state["est"]
         weights = None if weight_key is None else arrays[weight_key]
         prediction = est.predict(X)

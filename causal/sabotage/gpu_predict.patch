@@ -1,0 +1,13 @@
+diff --git a/causal/device.mojo b/causal/device.mojo
+index 9e1e1e3799..c43658939c 100644
+--- a/causal/device.mojo
++++ b/causal/device.mojo
+@@ -147,7 +147,7 @@ def k_proba(scores: WPF, n: Int32, par: WP64, dst: WP64):
+     var i = _tid()
+     if i >= Int(n):
+         return
+-    dst[i] = clip_word(proba_word(scores[i]), par[0], par[1])
++    dst[i] = clip_word(proba_word(scores[i]), par[0], par[0])  # SABOTAGE causal-gpu-predict (cov-nf-c-gpu-causal): every device score clipped to the lower bound
+ 
+ 
+ def k_clip(e: WP64, n: Int32, par: WP64):

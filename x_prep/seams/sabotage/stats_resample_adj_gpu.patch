@@ -1,0 +1,14 @@
+diff --git a/x_prep/stats_tests.mojo b/x_prep/stats_tests.mojo
+index 2ca2857f67..92ab78a29d 100644
+--- a/x_prep/stats_tests.mojo
++++ b/x_prep/stats_tests.mojo
+@@ -2069,6 +2069,9 @@ def st_r_fin_unit(t: Int, f: FP, q: IP):
+         ge += ldi(f, rec + ST_R_REC * k + 1)
+         cnt += ldi(f, rec + ST_R_REC * k + 2)
+     var adj = 0 if ex == 1 else 1
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE stats_resample_adj-gpu (lane stats-resample-1): a sampled null drops SciPy's +1
++        adj = 0
+     var alt = p(q, 4)
+     var num: Int
+     if alt == ST_ALT_LESS:

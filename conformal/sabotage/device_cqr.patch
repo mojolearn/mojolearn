@@ -1,0 +1,13 @@
+diff --git a/conformal/device.mojo b/conformal/device.mojo
+index bbdf17a318..18155216ee 100644
+--- a/conformal/device.mojo
++++ b/conformal/device.mojo
+@@ -289,7 +289,7 @@ def k_cqr_bounds(lo: UP, hi: UP, n: Int32, q: UP, dst: UP):
+     if i >= Int(n):
+         return
+     dst[2 * i] = cw_cqr_lower(lo[i], q[0])
+-    dst[2 * i + 1] = cw_cqr_upper(hi[i], q[1])
++    dst[2 * i + 1] = cw_cqr_upper(hi[i], q[0]) # SABOTAGE conformal-device-cqr (lane cov-nf-c-gpu-conformal): the device upper end takes the lower correction
+ 
+ 
+ def k_aci_place(ids: IP32, scores: UP, n: Int32, position: CP32, sorted: UP):

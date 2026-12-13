@@ -1,0 +1,12 @@
+diff --git a/astro/orbit.mojo b/astro/orbit.mojo
+--- a/astro/orbit.mojo
++++ b/astro/orbit.mojo
+@@ -628,7 +628,7 @@
+         raan = as_m(raan, AS_RAD)
+         argp = as_m(argp, AS_RAD)
+         nu = as_m(nu, AS_RAD)
+-    oa[i] = a
++    oa[i] = as_m(a, Float32(1.001))  # SABOTAGE (coverage-astro-orbits-state-to-kepler)
+     oe[i] = e
+     oi[i] = inc
+     oo[i] = raan

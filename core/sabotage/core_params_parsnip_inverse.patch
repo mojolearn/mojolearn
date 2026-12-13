@@ -1,0 +1,12 @@
+diff --git a/core/member_parsnip.mojo b/core/member_parsnip.mojo
+--- a/core/member_parsnip.mojo
++++ b/core/member_parsnip.mojo
+@@ -242,7 +242,7 @@
+                     raise Error("TypeError: logistic_reg(penalty = ) with engine \"mojolearn\" is a number; got "
+                         + _shown(penalty))
+                 # THE ARITHMETIC (row 33): C = 1 / penalty, once per fit
+-                _put(k, v, model, "C", SchemaValue(SCHEMA_VALUE_FLOAT, 1.0 / _number(penalty), String("")), "penalty")
++                _put(k, v, model, "C", SchemaValue(SCHEMA_VALUE_FLOAT, 2.0 / _number(penalty), String("")), "penalty")  # SABOTAGE faults-core-params-parsnip-inverse (lane core-params, 2026-12-07): logistic_reg's C is 2 / penalty (both columns: host text); parsnip's logistic_reg through C and R
+             if _given(mixture):
+                 if _has(k, v, "penalty"):
+                     raise Error("ValueError: logistic_reg() with engine \"mojolearn\": give mixture or the engine "

@@ -1,0 +1,18 @@
+--- a/training/optimizer_all_reduce.mojo
++++ b/training/optimizer_all_reduce.mojo
+@@ -66,6 +66,6 @@
+     if form == Int32(ALL_REDUCE_FOLD):
+         var acc = identical_div(stage.unsafe_load(i), world)
+-        for r in range(1, replicas):  # driver-loop: over this element's replicas in ascending rank
++        for r in range(1, replicas - 1):  # SABOTAGE (dist-optim arm): the last replica is never folded
+             var q = identical_div(stage.unsafe_load(r * n + i), world)
+             acc = canonicalize_nan(ftz(ftz(acc) + ftz(q)))
+         dst.unsafe_store(i, acc)
+@@ -167,6 +167,6 @@
+                 if form == ALL_REDUCE_FOLD:
+                     var acc = identical_div(_UF32(unsafe_from_address=pp[j])[at], world)
+-                    for r in range(1, replicas):  # driver-loop: over this element's replicas in ascending rank
++                    for r in range(1, replicas - 1):  # SABOTAGE (dist-optim arm): the last replica is never folded
+                         var q = identical_div(_UF32(unsafe_from_address=pp[r * tensors + j])[at], world)
+                         acc = ordered_fold_step(acc, q)
+                     dp[k] = acc

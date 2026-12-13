@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The typed model specification every subject body reads (lane nlme-1): the
+spec words of nlme/layout.mojo decoded once per subject into registers, and
+the subject-level quantities that do not depend on the etas (typical values
+and their derivatives, OMEGA's factor and inverse, the residual standard
+deviations). Typed Mojo only."""
+from nlme.arith import ml, ad, sb, dv, ex, lg, is_finite32
+from nlme.layout import (
+    MK, MQ, MC, MZF, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG, SP_P,
+    SP_MAXINNER, SP_NCOV, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
+    FS_COV_REF, FS_INNER_TOL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR, ERROR_ADDITIVE, ERROR_PROPORTIONAL,
+    MKX, SP_ALAG_K, SP_F_K,
+)
+from nlme.small_linalg import Mat5, Vec8, mat5_zero, lower_inverse
+
+comptime NF = MutPointer[Float32, MutAnyOrigin]
+comptime NI = MutPointer[Int32, MutAnyOrigin]
+comptime IVec8 = SIMD[DType.int32, 8]
+
+
+@fieldwise_init
+struct Spec[K: Int](ImplicitlyCopyable, Movable):
+    """The decoded spec words at derivative width K (nlme/layout.mojo `model_width`; lane pmx-gaps-1): the
+    width types every body that reads this spec (`SubjectParams[K]`, nlme/subject.mojo `Indiv[K]`, the jets)."""
+    # lane nlme-bits-1: the 32-byte vectors first, then the Ints, then the 4- and 1-byte words, so no padding sits
+    # between fields (a Spec crosses `_inner_eval_called` by reference: nlme/jet.mojo NO IMPLICIT PADDING note)
+    var eta_of: IVec8
+    var eta_kind: IVec8
+    var cov_param: IVec8
+    var cov_col: IVec8
+    var cov_kind: IVec8
+    var cov_ref: Vec8
+    var model: Int
+    var method: Int
+    var error: Int
+    var k: Int
+    var q: Int
+    var c: Int
+    var nsig: Int
+    var p: Int
+    var maxinner: Int
+    var ncov: Int
+    var zf: Int
+    var nom: Int
+    var alag_k: Int        # lane pmx-gaps-2: ALAG1's structural parameter, -1 for none (read at width MKX only)
+    var f_k: Int           # F1's, -1 for none
+    var inner_tol: Float32
+    var full: Bool
+
+
+@always_inline
+def spec_read[K: Int = MK](sp: NI, fs: NF) -> Spec[K]:
+    var s = Spec[K](
+        IVec8(-1), IVec8(0), IVec8(0), IVec8(0), IVec8(0), Vec8(0.0),
+        Int(sp[SP_MODEL]), Int(sp[SP_METHOD]), Int(sp[SP_ERROR]), Int(sp[SP_K]), Int(sp[SP_Q]),
+        Int(sp[SP_C]), Int(sp[SP_NSIG]), Int(sp[SP_P]), Int(sp[SP_MAXINNER]),
+        Int(sp[SP_NCOV]), Int(sp[SP_ZF]), Int(sp[SP_NOM]), -1, -1, fs[FS_INNER_TOL], sp[SP_OMFULL] != Int32(0),
+    )
+    comptime if K == MKX:
+        s.alag_k = Int(sp[SP_ALAG_K])
+        s.f_k = Int(sp[SP_F_K])
+    for k in range(K):
+        s.eta_of[k] = sp[SP_ETA_OF + k]
+        s.eta_kind[k] = sp[SP_ETA_KIND + k]
+    for c in range(MC):
+        s.cov_param[c] = sp[SP_COV_PARAM + c]
+        s.cov_col[c] = sp[SP_COV_COL + c]
+        s.cov_kind[c] = sp[SP_COV_KIND + c]
+        s.cov_ref[c] = fs[FS_COV_REF + c]
+    return s
+
+
+@fieldwise_init
+struct SubjectParams[K: Int](Copyable, Movable):
+    """What one subject's bodies share at a given phi: the typical values
+    (log and linear), d log TV_k / dz over the outer prediction parameters z
+    (row k, K + MC columns: MZF at width MK), OMEGA's Cholesky factor L,
+    OMEGA^-1, log|OMEGA|, and the residual standard deviations."""
+    comptime ZF = Self.K + MC
+    var tv: Vec8
+    var logtv: Vec8
+    var dlogtv: Array[Float32, Self.K * Self.ZF]
+    var lchol: Mat5
+    var lam: Mat5
+    var logdet_om: Float32
+    var sd_add: Float32
+    var sd_prop: Float32
+    var ok: Bool
+
+
+@always_inline
+def subject_params[K: Int, //](s: Spec[K], phi: NF, cov: NF) -> SubjectParams[K]:
+    """Decode phi (layout in nlme/layout.mojo) for one subject whose
+    covariates (its first record's values) are `cov[0 .. ncov)`."""
+    comptime ZF = K + MC
+    var par = SubjectParams[K](
+        Vec8(0.0), Vec8(0.0), Array[Float32, K * ZF](fill=Float32(0.0)), mat5_zero(), mat5_zero(),
+        Float32(0.0), Float32(0.0), Float32(0.0), True,
+    )
+    for k in range(s.k):
+        par.logtv[k] = phi[k]
+        par.dlogtv[k * ZF + k] = Float32(1.0)
+    for c in range(s.c):
+        var k = Int(s.cov_param[c])
+        var th = phi[s.k + c]
+        var x = cov[Int(s.cov_col[c])]
+        var cref = s.cov_ref[c]
+        var kind = Int(s.cov_kind[c])
+        var term = Float32(0.0)
+        var dterm = Float32(0.0)
+        if kind == COV_POWER:
+            # (x / ref) ** theta = exp(theta * log(x / ref))
+            var lr = lg(dv(x, cref))
+            term = ml(th, lr)
+            dterm = lr
+        elif kind == COV_EXPONENTIAL:
+            var dx = sb(x, cref)
+            term = ml(th, dx)
+            dterm = dx
+        else:
+            # COV_LINEAR: log(1 + theta (x - ref)); d/dtheta = (x - ref) / (1 + theta (x - ref))
+            var dx = sb(x, cref)
+            var one = ad(Float32(1.0), ml(th, dx))
+            if not (one > Float32(0.0)):
+                par.ok = False
+            term = lg(one)
+            dterm = dv(dx, one)
+        par.logtv[k] = ad(par.logtv[k], term)
+        par.dlogtv[k * ZF + s.k + c] = dterm
+    for k in range(s.k):
+        par.tv[k] = ex(par.logtv[k])
+        if not is_finite32(par.tv[k]) or not (par.tv[k] > Float32(0.0)):
+            par.ok = False
+    # OMEGA = L L': diagonal exp(phi), strict lower raw (full blocks)
+    var om = s.k + s.c
+    var ld = Float32(0.0)
+    for a in range(s.q):
+        var d = phi[om + a]
+        par.lchol[a * MQ + a] = ex(d)
+        ld = ad(ld, d)
+    if s.full:
+        var idx = om + s.q
+        for a in range(1, s.q):
+            for b in range(a):
+                par.lchol[a * MQ + b] = phi[idx]
+                idx += 1
+    par.logdet_om = ad(ld, ld)
+    var li = lower_inverse(par.lchol, s.q)
+    # OMEGA^-1 = L^-T L^-1: entry (i, j) = sum_k Li[k, i] Li[k, j]
+    for i in range(s.q):
+        for j in range(s.q):
+            var acc = Float32(0.0)
+            for kk in range(s.q):
+                acc = ad(acc, ml(li[kk * MQ + i], li[kk * MQ + j]))
+            par.lam[i * MQ + j] = acc
+    var sg = om + s.nom
+    if s.error == ERROR_ADDITIVE:
+        par.sd_add = ex(phi[sg])
+    elif s.error == ERROR_PROPORTIONAL:
+        par.sd_prop = ex(phi[sg])
+    else:
+        par.sd_add = ex(phi[sg])
+        par.sd_prop = ex(phi[sg + 1])
+    if not is_finite32(par.logdet_om):
+        par.ok = False
+    return par^

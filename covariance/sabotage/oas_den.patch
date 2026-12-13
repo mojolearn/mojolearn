@@ -1,0 +1,12 @@
+diff --git a/covariance/body.mojo b/covariance/body.mojo
+--- a/covariance/body.mojo
++++ b/covariance/body.mojo
+@@ -84,7 +84,7 @@ def oas_lambda(mu: Float32, delta_: Float32, n: Float32, d: Int) -> Float32:
+     var alpha = div(div(delta_, dd), dd)
+     var mu2 = mul(mu, mu)
+     var num = add(alpha, mu2)
+-    var den = mul(add(n, Float32(1)), sub(alpha, div(mu2, dd)))
++    var den = mul(add(n, Float32(2)), sub(alpha, div(mu2, dd)))  # SABOTAGE faults-covariance-oas-den (lane faults, 2026-12-06): OAS's denominator uses n + 2 for n + 1, shrinkage_ and covariance_ of OAS / oas move, both columns (shared body)
+     if den == Float32(0):
+         return Float32(1)
+     var lam = div(num, den)

@@ -22,8 +22,10 @@ and every cell) and `BOARD.md` rendered from it.
     interleaved in the same race, for trees, classical AND (since the Apple
     FAST neural pass, 2026-10-03) the neural family's GPU lanes: the wheel
     builds its neural surface FAST on Apple, and the neural FAST arm is
-    `ours-fast`. NVIDIA and AMD run `identical` ONLY, so `--modes fast` with
-    the neural family is refused by name there. The neural CPU lanes (the
+    `ours-fast`. NVIDIA and AMD run `identical` by default; `--modes fast`
+    there (lane fast-measure-prep, 2026-12-03: `fast` is reopened and their
+    wheels carry a fast set) runs the one `ours` arm fast in every family
+    (fast_only_ours), read back per cell. The neural CPU lanes (the
     *-infer lanes and lm-host-train-step) never race in any mode.
   * mojolearn comes from `pip install mojolearn==<V>` into a venv this script
     creates (or `--python-env` an interpreter that already has it). No source
@@ -63,14 +65,14 @@ WHAT IT REUSES (it re-implements no measurement)
   neural     tools/bench_board_neural.py race (the classical racer's worker
              protocol and JSON shape): the wheel's public neural surface
              (LanguageModelTrainer train step and logits, linalg.matmul,
-             TransformerBlock, Mamba1/2/3Block, SambaStack train step and
-             forward, SmallMLPTrainer, and the CPU *Inference classes) against
+             TransformerBlock, Mamba1/2/3Block, and the CPU *Inference
+             classes) against
              torch at every fast setting it supports on the box: eager and
              torch.compile, fp32, TF32 (NVIDIA CUDA only) and bf16 autocast,
              one arm each, the precision in the arm name (bench_board_neural's
              `opponents`). The torch models are the repo's twins
              (tools/torch_lm_step_opponent.py, tools/speed_torch_seq.py
-             LlamaEager, mamba/corpus/gen_corpus.py). `--neural-shape full` is
+             LlamaEager, checks/native_tests/fixtures/mamba/gen_corpus.py). `--neural-shape full` is
              the board; `small` is a smoke. The Apple FAST arm is its
              `ours-fast` arm (MOJOLEARN_NUMERIC_MODE=fast in that worker, the
              same FAST binaries the wheel ships on Apple; quality columns
@@ -83,7 +85,7 @@ WHAT IT REUSES (it re-implements no measurement)
   rosters    tools/bench_all_ours.sh's per-lane NVIDIA rosters.
 
 NEURAL, NOT COVERED: bench_board_neural.NOT_COVERED and NOT_PLANNED (the
-Mamba and Samba torch twins are pure-PyTorch references, not mamba-ssm's fused
+Mamba torch twins are pure-PyTorch references, not mamba-ssm's fused
 kernels, and are refused by name: FAIRNESS FIX 2026-10-13 audit, they were
 reported as opponents before; the blocks' backward and decode are not raced; TF32 exists on NVIDIA CUDA
 only; the GPT-3-small target shape is off the board). tools/speed_gemm_arm.py,
@@ -459,21 +461,6 @@ MORE_PINS = {
 }
 
 
-def check_neural_modes(families, modes, vendor="apple"):
-    """FAST for the neural family is the Apple tier (the Apple FAST neural
-    pass, 2026-10-03: the wheel builds its neural surface FAST on Apple and
-    the board races it as `ours-fast`). On NVIDIA and AMD the neural surface
-    is raced IDENTICAL only, so a neural plan without identical is refused
-    there by name. The neural CPU lanes never race FAST (or anything else)."""
-    if "neural" in families and "identical" not in modes and vendor != "apple":
-        raise SystemExit(
-            "bench_board: REFUSING --modes %s for the neural family on %s: the wheel's neural "
-            "surface (LanguageModelTrainer, linalg.matmul, the transformer and Mamba blocks, the "
-            "Samba stack, the MLP) is raced IDENTICAL only on NVIDIA and AMD; its FAST tier is "
-            "the Apple tier (the `ours-fast` arm on an Apple box). Pass --families "
-            "trees,classical for a FAST-only run here, or add identical." % (",".join(modes), vendor))
-
-
 #: Per-round ceilings for the classical racer. A DBSCAN round on Istella-S is
 #: about 337 s on an H100 (bench_all_ours.sh); a CPU opponent on a Mac is
 #: longer, so the defaults here are generous. Long runs are expected.
@@ -553,11 +540,11 @@ DEFAULT_TORCH_EXTRA_INDEX = {"nvidia": "https://download.pytorch.org/whl/cu129",
 CPU_ARM = "ours-cpu"
 
 
-#: The neural family's one extra pin: einops, which mamba/corpus/gen_corpus.py's
+#: The neural family's one extra pin: einops, which checks/native_tests/fixtures/mamba/gen_corpus.py's
 #: verbatim selective_scan_ref (the Mamba-1 torch twin) imports (pixi.toml
 #: carries einops >= 0.8 for the same reference).
 NEURAL_PINS = ["einops==0.8.1",
-               # FAIRNESS FIX (2026-10-13 audit): the LM, transformer and Samba torch arms ran
+               # FAIRNESS FIX (2026-10-13 audit): the LM and transformer torch arms ran
                # harness-written twins; they now run transformers' own Llama classes
                # (bench_board_neural.TRANSFORMERS_PIN, the version lane/mamba-opp pinned for
                # mamba_ssm), on every vendor. Results raced before this change were wrong for
@@ -569,7 +556,7 @@ NEURAL_APPLE_PINS = ["mlx==0.26.1"]
 
 # FAIRNESS FIX (2026-10-13 audit): THE REAL MAMBA OPPONENT (tools/bench_board_neural.py
 # MAMBA_SSM_VENDOR_ARMS), from lane/mamba-opp facde18cc: mamba_ssm's fused kernels, pinned to the
-# state-spaces/mamba commit mamba/corpus/gen_corpus.py cites (its Mamba3 is the heavy-tail A our
+# state-spaces/mamba commit checks/native_tests/fixtures/mamba/gen_corpus.py cites (its Mamba3 is the heavy-tail A our
 # Mamba3Block implements; PyPI's 2.3.2.post1 is an older Mamba-3). Both packages BUILD FROM SOURCE in
 # the board's venv against its torch (--no-build-isolation, --no-deps: mamba-ssm's install_requires
 # pull tilelang, quack-kernels and an unpinned transformers; transformers is pinned in NEURAL_PINS):
@@ -582,9 +569,8 @@ NEURAL_APPLE_PINS = ["mlx==0.26.1"]
 #           (ROCM_HOME=/opt/rocm), PYTORCH_ROCM_ARCH=gfx942 (MI300X / MI325X); the Mamba-2 SSD and
 #           Mamba-3 SISO kernels are Triton (ROCm Triton from pytorch-triton-rocm). mamba-ssm-fp32
 #           only (TF32 is a CUDA mode).
-# A failed build is not fatal: the mamba-ssm arms (and the Samba torch arms, which run mamba_ssm's
-# Mamba3) then refuse by name (mamba_ssm or causal_conv1d does not import) in their cells; the
-# pure-PyTorch references are never raced instead. Results raced before this change were wrong for
+# A failed build is not fatal: the mamba-ssm arms then refuse by name (mamba_ssm or causal_conv1d does
+# not import) in their cells; the pure-PyTorch references are never raced instead. Results raced before this change were wrong for
 # these lanes; apply extra scrutiny.
 MAMBA_SSM_COMMIT = "e9594ce1c732d97440f0332fdc43170a2294dbfa"
 _MAMBA_SSM_TOOLS = ["ninja==1.13.2", "wheel==0.48.0", "packaging==26.3", "setuptools==84.0.0"]
@@ -626,13 +612,23 @@ def now_utc():
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+#: {(abs path, size, mtime_ns): sha256} of the data files this process has hashed (lane ab-harness-speed,
+#: 2026-11-24): a timed board process hashed every race's dataset files twice per race (the plan audit and the race's
+#: own evidence), the istella and taxi blocks of 0.4-1.8 GB each, outside any timed call but between timed races.
+#: A file is hashed once per process for one (size, mtime): a rewritten file changes its stamp and is hashed again,
+#: the same rule the smoke worker's _box_once key has always used.
+_SHA256_SEEN = {}
+
+
 def sha256_file(path, chunk=1 << 20):
-    """sha256 of a file; inside the smoke worker once per (path, size, mtime)."""
+    """sha256 of a file, once per process for one (path, size, mtime)."""
+    st = os.stat(path)
+    key = ("sha256", os.path.abspath(path), st.st_size, st.st_mtime_ns)
     if _in_smoke_worker():
-        st = os.stat(path)
-        return _box_once(("sha256", os.path.abspath(path), st.st_size, st.st_mtime_ns),
-                         lambda: _sha256_file(path, chunk))
-    return _sha256_file(path, chunk)
+        return _box_once(key, lambda: _sha256_file(path, chunk))
+    if key not in _SHA256_SEEN:
+        _SHA256_SEEN[key] = _sha256_file(path, chunk)
+    return _SHA256_SEEN[key]
 
 
 def _sha256_file(path, chunk=1 << 20):
@@ -723,6 +719,33 @@ WATCHDOG = _load_tool("bench_board_watchdog")
 
 #: Per-arm memory and the our-CPU refusal (standard library only at import).
 PROBE = _load_tool("bench_board_probe")
+
+#: A/B LOOP MODE (lane ab-loop-mode, 2026-11-24; AGENTS.md "Candidate evaluation"): the capped-iteration table and the
+#: per-race plan each driver applies to our arms (standard library only).
+LOOP = _load_tool("ab_loop")
+
+
+def loop_cap_arg(text):
+    """--loop-cap: 'off' (None), 'table' (each valid row's own cap) or a positive integer cap for every valid row."""
+    if text in (None, "", "off"):
+        return None
+    if text == "table":
+        return "table"
+    k = int(text)
+    if k < 1:
+        raise argparse.ArgumentTypeError("--loop-cap: off, table or a positive integer")
+    return k
+
+
+def loop_env(ctx, race):
+    """{ab_loop.ENV: the race's JSON plan} when the board runs in loop mode, else {}. The plan names the lane's PUBLIC
+    cap parameter, the cap and the pins (early stopping off), or mode 'whole' with the table's reason; the driver
+    applies it to our arms only (both arms of an A/B are ours, so the cap is equal on both)."""
+    cap = ctx.get("loop_cap")
+    if cap is None:
+        return {}
+    plan = LOOP.race_plan(race["family"], race["lane"], None if cap == "table" else cap)
+    return {LOOP.ENV: json.dumps(plan, sort_keys=True)}
 
 #: Our PyPI wheels with byte provenance (standard library only): download, SHA-256 against PyPI's
 #: JSON digests, install those files, and the loaded-from-those-files check (Andrew 2026-10-14).
@@ -832,19 +855,21 @@ def detect_vendor(system=None, which=shutil.which, exists=os.path.exists):
 
 
 def modes_for(vendor, requested=None):
-    """Apple: fast AND identical. NVIDIA and AMD: identical only.
-    `requested` may NARROW that set (e.g. identical only on Apple); it may
-    never add fast to NVIDIA or AMD, which is refused by name."""
-    allowed = ("fast", "identical") if vendor == "apple" else ("identical",)
+    """Apple: fast AND identical by default. NVIDIA and AMD: identical by default.
+    `requested` narrows that set, or names `fast` on NVIDIA and AMD: `fast` is
+    reopened there (AGENTS.md part 2, Andrew 2026-11-22) and their wheels carry
+    a fast core library (mojolearn_core_<target>_fast beside _identical),
+    so a fast measurement (tools/ops/paper_compare_job.sh PC_NUMERIC_MODE=fast,
+    lane fast-measure-prep 2026-12-03) asks for it by name."""
+    default = ("fast", "identical") if vendor == "apple" else ("identical",)
     if not requested:
-        return list(allowed)
+        return list(default)
     want = [m.strip().lower() for m in requested.split(",") if m.strip()]
-    bad = [m for m in want if m not in allowed]
+    bad = [m for m in want if m not in MODES]
     if bad:
         raise SystemExit(
-            "bench_board: REFUSING --modes %s on %s: this box runs %s only. FAST is "
-            "the Apple tier on this board; NVIDIA and AMD are measured IDENTICAL."
-            % (",".join(want), vendor, ",".join(allowed)))
+            "bench_board: REFUSING --modes %s on %s: the modes are %s"
+            % (",".join(want), vendor, ",".join(MODES)))
     # stable order: fast before identical
     return [m for m in MODES if m in want]
 
@@ -863,9 +888,33 @@ def race_id(family, lane, dataset, rows, shape=None):
     return "%s/%s/%s/rows=%s" % (family, lane, dataset, rows_tag(rows))
 
 
-def our_arms(family, modes, lane=None):
+#: the mode of the `ours` arm in a driver's worker (tools/classical_two_datasets.py ours_arm_mode): set by this
+#: board for a race whose `ours` arm is fast (fast_only_ours), read by every driver's _worker_env
+OURS_MODE_ENV = "MOJOLEARN_BENCH_OURS_MODE"
+
+
+def fast_only_ours(modes, vendor):
+    """A fast-only plan off Apple (lane fast-measure-prep, 2026-12-03): the box's one own arm is `ours`, run fast,
+    so a fast measurement keeps the arm names of the identical board and the compare's rows (tools/paper_compare.py,
+    tools/ops/targeted_rows.py) match by arm as before; the cell's mode says fast. Apple keeps `ours-fast`."""
+    return vendor not in (None, "apple") and list(modes) == ["fast"]
+
+
+def ours_mode_env(race):
+    """The driver environment that runs a race's `ours` arm in its planned mode ({} for identical)."""
+    mode = (race.get("our_arms") or {}).get("ours")
+    return {OURS_MODE_ENV: mode} if mode and mode != "identical" else {}
+
+
+def our_arms(family, modes, lane=None, vendor=None):
     """driver arm name -> numeric mode, for our arms in one race. Our GPU
     only: the board never races our CPU (Andrew, Oct 2 2026)."""
+    if fast_only_ours(modes, vendor):
+        out = {"ours": "fast"}
+        if family == "trees":
+            for arm in PAIR.extra_own_arms(lane):
+                out[arm] = "fast"
+        return out
     if family == "neural":
         # identical on every vendor; FAST (`ours-fast`) only where modes_for
         # admits fast, which is the Apple box (the Apple FAST neural tier)
@@ -965,22 +1014,44 @@ def box_persisted_out(out, env=None):
     return out == res or out.startswith(res.rstrip(os.sep) + os.sep)
 
 
+def composed_stored(path):
+    """{lane: the latest stored cell} of the composed-model consistency rows (one JSON object per line with lane,
+    status, modules_source_sha256, measured_at); {} when there is no store yet."""
+    out = {}
+    if path and os.path.exists(path):
+        with open(path) as fh:
+            for line in fh:
+                if line.strip():
+                    cell = json.loads(line)
+                    out[cell["lane"]] = cell
+    return out
+
+
 def plan_races(vendor, modes, families=FAMILIES, lanes=None, datasets=DATASETS, rows=None,
-               neural_shape="full"):
-    check_neural_modes(families, modes, vendor)
+               neural_shape="full", composed=False, composed_store=None):
+    """composed (2026-11-23, Andrew): the composed-model consistency rows (bench_board_neural.ROW_CLASS, read
+    only here) are planned ONLY by the once-per-release composed measurement, and then only those whose stored
+    cell is missing or whose modules' source changed (bench_board_seqfit.needs_measure); the routine full board
+    and the paper set never plan them."""
     races = []
+    stored = composed_stored(composed_store) if composed else {}
     for fam in families:
         for lane in family_lanes(fam):
             if lanes and lane not in lanes:
                 continue
             if fam == "neural":
+                row_class = NEURAL.ROW_CLASS.get(lane)
+                if bool(row_class) != bool(composed):
+                    continue                  # composed rows only in the composed measurement, and only they
+                if row_class and not NEURAL.SEQFIT.needs_measure(lane, stored.get(lane), REPO):
+                    continue                  # stored, and no module it uses changed: not measured again
                 if NEURAL.DEVICE_OF.get(lane) == "cpu":
                     continue                  # ours would run on the CPU: never raced, no mode
                 if neural_shape in NEURAL.LM_ONLY_SHAPES and NEURAL.MODEL_OF.get(lane) != "lm":
                     continue                  # an LM-only shape (target): no dimensions for this model
                 # one race per lane: its own data, not taxi/Istella; IDENTICAL
                 # everywhere, plus the FAST arm (`ours-fast`) on Apple
-                ours = our_arms(fam, modes, lane)
+                ours = our_arms(fam, modes, lane, vendor)
                 # FAIRNESS FIX (2026-10-13 audit): the obsolete Apple fast-only
                 # rule silently omitted fit lanes from identical startup checks.
                 # The shared identical plan covers Apple, NVIDIA and AMD.
@@ -995,9 +1066,16 @@ def plan_races(vendor, modes, families=FAMILIES, lanes=None, datasets=DATASETS, 
                     "modes": sorted(set(ours.values()), key=MODES.index), "our_arms": ours,
                     "opponents": list(opp), "arms": list(ours) + list(opp),
                 })
+                if row_class:
+                    races[-1]["row_class"] = row_class
                 continue
             if fam == "algos":
-                ours = our_arms(fam, modes, lane)
+                ours = our_arms(fam, modes, lane, vendor)
+                only = ALGOS.LANES[lane].get("modes_only")
+                if only:
+                    # lane measure-lists (2026-12-08): a fast-only feature (mixed-precision training,
+                    # tools/bench_board_families.py seq-amp-fit) is planned only in the modes it runs in
+                    ours = {arm: m for arm, m in ours.items() if m in only}
                 if not ours:
                     continue
                 opp = gpu_opponents_first(ALGOS.opponents(vendor, lane))
@@ -1013,7 +1091,7 @@ def plan_races(vendor, modes, families=FAMILIES, lanes=None, datasets=DATASETS, 
                     })
                 continue
             if fam == "classical2":
-                ours = our_arms(fam, modes, lane)
+                ours = our_arms(fam, modes, lane, vendor)
                 if not ours:
                     continue
                 opp = gpu_opponents_first(MORE.OPPONENTS[vendor][lane])
@@ -1032,7 +1110,7 @@ def plan_races(vendor, modes, families=FAMILIES, lanes=None, datasets=DATASETS, 
             for ds in (tree_task_datasets(lane, datasets) if fam == "trees" else datasets):
                 opp = gpu_opponents_first(
                     (TREE_OPPONENTS if fam == "trees" else CLASSICAL_OPPONENTS)[vendor][lane])
-                ours = our_arms(fam, modes, lane)
+                ours = our_arms(fam, modes, lane, vendor)
                 if fam == "trees" and lane == "gbdt-categorical":
                     # FAIRNESS FIX (2026-10-13 audit): retain only configurations
                     # paired with an opponent actually selected on this vendor.
@@ -1095,6 +1173,10 @@ def probe_fast_bf16_capability(ctx):
     directory = Path(tempfile.mkdtemp(prefix="fast-bf16-", dir=root))
     command = [ctx["python"], "-u", ctx["neural_driver"], "capability-fast-bf16"]
     env = dict(os.environ, MOJOLEARN_NUMERIC_MODE="fast")
+    if ctx.get("vendor"):
+        # the probe asks the fast core library of this board's vendor (python_capi/README.md MOJOLEARN_LIB_NAME)
+        env["MOJOLEARN_BOARD_VENDOR"] = ctx["vendor"]
+        env["MOJOLEARN_LIB_NAME"] = ours_library_name("fast", env)
     receipt = dict(command=command, numeric_mode="fast", started=now_utc(),
                    log=str(directory / "probe.log"), gpu_work_submitted=False)
     try:
@@ -1456,6 +1538,17 @@ def amd_libomp_dir(python):
     return shim
 
 
+_CTD_LIB = []
+
+
+def ours_library_name(mode, environ):
+    """The core library our arm of `mode` loads: tools/classical_two_datasets.py ours_library_name, the one
+    mapping every driver's worker uses (loaded once per process, outside every clock)."""
+    if not _CTD_LIB:
+        _CTD_LIB.append(_load_tool("classical_two_datasets").ours_library_name)
+    return _CTD_LIB[0](mode, environ)
+
+
 def child_env(ctx, extra=None):
     env = dict(os.environ)
     for k in THREAD_ENV:              # a cap inherited from a shell throttles CPU arms silently
@@ -1470,6 +1563,12 @@ def child_env(ctx, extra=None):
     # inherited by every driver, so a race's parameter probe and its timed worker carry the same placement
     numa = _numa_place()
     env[numa.PLAN_ENV] = json.dumps(numa.job_plan(), sort_keys=True)
+    # the GPU's NUMA node is read once here too (2026-11-24): a driver that inherited the plan read the node only
+    # after its parameter probe, so the timed worker's environment had MOJOLEARN_BENCH_GPU_NUMA_NODE and the probe's
+    # did not, and bench_board_evidence refused every neural-only smoke ("worker runtime settings changed": job
+    # nvc1-0006, small-mlp-generic and seq-tiled-predict-off never timed)
+    numa.gpu_numa_node()
+    env[numa.GPU_NODE_ENV] = os.environ[numa.GPU_NODE_ENV]
     if ctx["vendor"] == "amd":
         # FAIRNESS FIX (2026-10-13 audit): setup set this only in its own
         # process. A later smoke/timing worker could not import HIP CuPy, so
@@ -1498,6 +1597,9 @@ def child_env(ctx, extra=None):
             env["MOJOLEARN_BOARD_RECEIPTS"] = ctx["receipt_dir"]
     if extra:
         env.update(extra)
+        if extra.get("MOJOLEARN_NUMERIC_MODE") and not extra.get("MOJOLEARN_LIB_NAME"):
+            # the adapter's column is the library it loads (python_capi/README.md): name it for this driver's mode
+            env["MOJOLEARN_LIB_NAME"] = ours_library_name(extra["MOJOLEARN_NUMERIC_MODE"], env)
     # Resource policy wins over shell and per-run diagnostic overrides.
     _load_tool("cpu_quota").apply_cpu_quota(env)
     return env
@@ -2040,8 +2142,8 @@ def setup_python(args, vendor, out, log):
                     env["PATH"] = bindir + os.pathsep + env.get("PATH", "")
             rc = run_logged(argv, env, log, 3 * 3600)
             if rc != 0:
-                print("bench_board: mamba-ssm opponent install rc %d (%s); the mamba-ssm arms and "
-                      "the Samba torch arms will refuse by name" % (rc, " ".join(argv[6:])), flush=True)
+                print("bench_board: mamba-ssm opponent install rc %d (%s); the mamba-ssm arms "
+                      "will refuse by name" % (rc, " ".join(argv[6:])), flush=True)
                 break
     return python, wheel
 
@@ -2052,18 +2154,20 @@ def setup_python(args, vendor, out, log):
 #: refused our arm one by one.)
 _GPU_SET_PROBE = r"""
 import importlib.util, sys
-if importlib.util.find_spec("mojolearn") is None:
+if importlib.util.find_spec("mojolearn_capi") is None:
     print("NO-MOJOLEARN"); sys.exit(0)
 try:
-    import mojolearn._backend as b
+    import mojolearn_capi as ml
+    col = ml.column()
 except Exception as e:
     print("%s: %s" % (type(e).__name__, e)); sys.exit(3)
-try:
-    b.tier_dir("identical")
-except Exception as e:
-    print("%s: %s" % (type(e).__name__, e)); sys.exit(3)
+if col.get("device") in (None, "", "cpu"):
+    print("the loaded library %s is the CPU column, not a GPU library (set MOJOLEARN_LIB_NAME)" % col.get("library"))
+    sys.exit(3)
 print("OK")
 """
+# (2026-12-08, lane old-python-tools: the adapter over the C library is the product; the old package's
+# _backend.tier_dir probe is gone with it, ml.column() names the loaded library's device)
 
 
 def gpu_set_refusal(python, vendor):
@@ -2395,7 +2499,7 @@ def parse_tree_log(path):
     summ = _load_tool("bench_all_summarize")
     arms, verdict, shape = summ.parse_tree_log(path)
     bindings, warm, notes, verdict_line, mem, libs = {}, {}, [], None, {}, {}
-    states, calls = {}, {}
+    states, calls, loops = {}, {}, {}
     small = _small_rows()
     with open(path, errors="replace") as fh:
         for line in fh:
@@ -2428,6 +2532,13 @@ def parse_tree_log(path):
                 states[d["arm"]] = d["receipt"]
             elif head == "FSPEED-FIT-VERDICT":
                 verdict_line = rest[:300]
+            elif head == "LOOP_MODE":
+                # A/B LOOP MODE (tools/ab_loop.py): `LOOP_MODE arm=<arm> <json record>`, one per own arm
+                arm_kv, _, js = rest.partition(" ")
+                try:
+                    loops[arm_kv.partition("=")[2]] = json.loads(js)
+                except ValueError:
+                    pass
             elif head == "FSPEED-MEM":
                 f = _kv(rest)
                 try:
@@ -2446,7 +2557,7 @@ def parse_tree_log(path):
     return {"arms": arms, "verdict": verdict, "verdict_line": verdict_line,
             "shape": shape, "notes": notes, "bindings": bindings, "warmup": warm,
             "mem": {a: [rs[k] for k in sorted(rs)] for a, rs in mem.items()},
-            "libraries": libs, "state_receipts": states, "scored_calls": calls}
+            "libraries": libs, "state_receipts": states, "scored_calls": calls, "loop_mode": loops}
 
 
 #: attribution runs only: the own arms (and their order) a tree race times; see select_own_arms
@@ -2484,7 +2595,9 @@ def select_own_arms(races, environ=None):
 
 def tree_cmd(ctx, race):
     ours = race["our_arms"]
-    primary = ours.get("ours", "identical")
+    # the mode of the race's own arms: `ours`, else its paired own arms' (gbdt-categorical on NVIDIA keeps only
+    # ours-catboost-gpu; a fast-only board must not fall back to identical there; lane fast-measure-prep, 2026-12-03)
+    primary = ours.get("ours") or next((m for a, m in ours.items() if a != "ours-ab"), "identical")
     cmd = [ctx["python"], "-u", ctx["tree_driver"], "--lane", race["lane"],
            "--dataset", tree_driver_dataset(race["lane"], race["dataset"])]
     if race["rows"]:
@@ -2651,9 +2764,10 @@ def measurement_completion(rec):
 def _from_wheel(path, ctx):
     if not path:
         return "UNKNOWN(no binding path)"
-    repo_py = os.path.join(REPO, "python") + os.sep
-    if os.path.abspath(path).startswith(repo_py):
-        return "NOT-FROM-WHEEL(%s)" % path
+    # an in-repo adapter or library tree is not the installed wheel (bindings/ is the retired old package's tree)
+    for tree in ("python_capi", "bindings"):
+        if os.path.abspath(path).startswith(os.path.join(REPO, tree) + os.sep):
+            return "NOT-FROM-WHEEL(%s)" % path
     return "wheel" if "site-packages" in path or "dist-packages" in path else "UNKNOWN(%s)" % path
 
 
@@ -2693,6 +2807,9 @@ def tree_cells(ctx, race, parsed):
         # SMALL ROWS (2026-11-15): calls per scored run and the spread of every call (median_ms is their median)
         cell.update(_small_rows().cell_fields((parsed.get("scored_calls") or {}).get(arm)))
         cell.update(memory_fields(parsed.get("mem", {}).get(arm)))
+        # A/B LOOP MODE (tools/ab_loop.py): the trees driver's LOOP_MODE line of this arm
+        if arm in (parsed.get("loop_mode") or {}):
+            cell["loop_mode"] = parsed["loop_mode"][arm]
         lib = (parsed.get("libraries") or {}).get(arm) or {}
         cell["library_version"] = lib.get("version")
         cell["device_name"] = lib.get("device_name")
@@ -2767,8 +2884,8 @@ def strip_our_cpu(result):
 # --inputs synthetic: the release measurement smoke's inputs, generated on the box (tools/smoke_inputs.py)
 # ---------------------------------------------------------------------------
 
-#: {race id: {input, verify_lanes, files}} from --inputs-map (tools/release_measurement_smoke.py smoke_inputs); empty
-#: outside the smoke's synthetic mode
+#: {race id: {input, verify_lanes, files}} from --inputs-map (written by the old release gate job's measurement smoke,
+#: deleted in lane verify-in-core round 3: no tool writes it now); empty outside the smoke's synthetic mode
 INPUT_MAP = {}
 INPUT_VERIFY = "verify fixture"
 #: a fixture race's data directories carry this after their rows tag, so its fixture blocks never meet the blocks a
@@ -2797,7 +2914,7 @@ def set_inputs(args):
     if not args.smoke:
         raise SystemExit("bench_board: --inputs synthetic is for --smoke runs (a timed board reads its datasets)")
     if not getattr(args, "inputs_map", None):
-        raise SystemExit("bench_board: --inputs synthetic needs --inputs-map (release_measurement_smoke.py writes it)")
+        raise SystemExit("bench_board: --inputs synthetic needs --inputs-map ({race id: {input, verify_lanes, files}})")
     with open(args.inputs_map) as fh:
         doc = json.load(fh)
     INPUT_MAP.clear()
@@ -3218,7 +3335,7 @@ def neural_cmd(ctx, race):
            "--ours-python", shlex.quote(ctx["python"]),
            "--theirs-python", shlex.quote(ctx["python"]),
            "--ready-seconds", str(rsec), "--warmup-seconds", str(rsec),
-           "--round-seconds", str(rsec), "--keep-outputs"]
+           "--round-seconds", str(rsec)]
     if ctx.get("reference_python") and race["lane"] in NEURAL_TORCH_REFERENCE_LANES:
         cmd += ["--reference-python", shlex.quote(ctx["reference_python"])]
     if race.get("dataset") == "higgs":
@@ -3320,6 +3437,7 @@ def classical_cells(ctx, race, r):
                     hash_stable=a.get("digest_stable"), shape=shape,
                     state_receipts=a.get("state_receipts", []), operations=a.get("operations", []),
                     iteration_receipts=a.get("iteration_receipts"), fitted_parameters=a.get("fitted_parameters"),
+                    loop_mode=a.get("loop_mode"),
                     device=info.get("device", cell["device"]),
                     device_name=info.get("device_name") or info.get("cpu_model"),
                     library_version=info.get("version"),
@@ -3442,6 +3560,7 @@ def race_settings(ctx, race):
         if race["family"] == "neural":
             s["driver"] = "tools/bench_board_neural.py"
             s["numeric_mode"] = (
+                "fast (`ours`, the box's fast set)" if (race.get("our_arms") or {}).get("ours") == "fast" else
                 "identical (`ours`); fast (`ours-fast`, the Apple FAST neural tier) on Apple"
                 if "fast" in (race.get("modes") or []) else
                 "identical (`ours`; the neural FAST tier is Apple only)")
@@ -3727,6 +3846,20 @@ def _race_data_files(ctx, race):
             if k in DATA_FILES]
 
 
+def race_input_files(files):
+    """{name: identity} of the files a race reads (race_data_files), for its measurement recipe: a dataset file's
+    sha256 (None when it is missing: the recipe refuses before timing). In the smoke's synthetic mode a file is the
+    seeded stand-in tools/smoke_inputs.py generates from its schema alone (_rng(rel)), written by the race's loader
+    when it opens it; its identity is that schema. gate-soft-1 (2026-12-01): the synthetic files were hashed from
+    disk, but the prep deletes them as soon as its blocks are written (main: shutil.rmtree of synthetic_dir before
+    audit_plan), so every synthetic-file recipe had a None file, its batch exited 1 "measurement input identity is
+    missing" and took its verify-fixture recipes with it (136 of 140 failures of the f2929bd12ddd AMD smoke)."""
+    if _synthetic_on():
+        SI = _smoke_inputs()
+        return {name: "synthetic smoke input %s (tools/smoke_inputs.py)" % SI._schema_of(path) for name, path in files}
+    return {name: sha256_file(path) if os.path.isfile(path) else None for name, path in files}
+
+
 def race_data_sha(ctx, race, box):
     """sha256 of what the race reads (one hash over several files); the neural
     family's inputs come from the installed wheel's sources, so its wheel; a
@@ -3744,7 +3877,8 @@ def race_data_sha(ctx, race, box):
         return None
     files = race_data_files(ctx, race)
     if not files and fixture_race(race):
-        return "identity fixture %s (tools/identity_break.py)" % _smoke_inputs().FIXTURE
+        return "identity fixture %s (tools/smoke_inputs.py; the old tools/identity_break.py rule, at 838ad63a2e)" % (
+            _smoke_inputs().FIXTURE)
     if files and _synthetic_on():
         return "synthetic smoke inputs (tools/smoke_inputs.py: %s)" % ", ".join(
             _smoke_inputs()._schema_of(p) for _, p in files)
@@ -3816,6 +3950,7 @@ def params_probe(ctx, race, arms, scorer=None):
         sub = dict(sub, our_arms={a: m for a, m in own.items() if a in arms or a == "ours-ab"},
                    opponents=[a for a in arms if a not in own])
         cmd, extra = tree_cmd(ctx, sub)
+        extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))     # A/B LOOP MODE: the probe reads back the capped params too
         cmd = cmd + ["--params-only"]
         rc, process = probe_run(cmd, child_env(ctx, extra), log, ctx["race_deadline_s"] + 900, nice=ctx["nice"])
         try:
@@ -3842,8 +3977,19 @@ def params_probe(ctx, race, arms, scorer=None):
                         "hardware": libs[arm].get("hardware_receipt"),
                         "environment": libs[arm].get("runtime_environment"),
                         "device_name": libs[arm].get("device_name"), "probe_process": process}
+        if rc:
+            # measure-smoke-trees-1 (2026-11-30): a driver that exits non-zero before its read-back (the
+            # ParamsRefused traceback of gbdt-depthwise/-symmetric/-lossguide in nvc-measure-smoke-r11-...-1cbce2)
+            # left its arms absent, and the smoke said only "no parameter records; missing parameter/version
+            # probe: ours". Each arm without a read-back now carries the rc and the driver's last line, so the
+            # preflight reports "parameter probe failed (rc N): <arm>: <cause>" (a FAILED recipe, as before).
+            last = probe_last_error(text)
+            for arm in arms:
+                if arm not in out:
+                    out[arm] = {"probe_rc": rc, "probe_error": last, "probe_process": process}
         return out
     cmd, extra, ceiling = globals()[_PARAMS_ONLY_CMD[race["family"]]](ctx, sub)
+    extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))         # A/B LOOP MODE: the probe reads back the capped params too
     cmd = list(cmd)
     cmd[cmd.index("--out") + 1] = probe_dir
     cmd.append("--params-only")
@@ -3879,6 +4025,15 @@ def params_probe(ctx, race, arms, scorer=None):
                     "probe_process": dict(process, arm=info.get("probe_process")) if info.get("probe_process")
                     else process}
     return out
+
+
+def probe_last_error(text):
+    """The last non-empty line of the last probe run in a probe log (the exception line of a traceback), at most 400
+    characters; None when the run printed nothing."""
+    lines = text.splitlines()
+    starts = [i for i, line in enumerate(lines) if re.match(r"=== \d{4}-\d\d-\d\dT", line)]
+    tail = [line.strip() for line in lines[starts[-1] + 1 if starts else 0:] if line.strip()]
+    return tail[-1][:400] if tail else None
 
 
 #: A driver's refusal line for one arm in a probe log: FSPEED-REFUSED (trees), ALGOS-REFUSED (algos), ...
@@ -3964,8 +4119,9 @@ def preflight_check(ctx, race, arms):
     report["problems"].extend("probe refused %s: %s" % kv for kv in sorted(refused.items()))
     # Failed probes still retain their settings for diagnosis; partial output
     # from a failed process can never admit a timed race.
-    report["problems"].extend("parameter probe failed (rc %s): %s" % (p["probe_rc"], a)
-                              for a, p in probes.items() if p.get("probe_rc"))
+    report["problems"].extend("parameter probe failed (rc %s): %s%s" % (
+        p["probe_rc"], a, (": " + p["probe_error"]) if p.get("probe_error") else "")
+        for a, p in probes.items() if p.get("probe_rc"))
     report["startup_failures"] = {a: p["startup_failure"] for a, p in probes.items()
                                   if p.get("startup_failure")}
     report["problems"].extend("worker startup failed: " + a for a in report["startup_failures"])
@@ -4060,7 +4216,9 @@ def audit_plan(ctx, races):
         files = race_data_files(ctx, race)
         data = dict(name=race["dataset"], rows_requested=race.get("rows"),
                     identity=race_data_sha(ctx, race, ctx["box"]),
-                    files={name: sha256_file(path) if os.path.isfile(path) else None for name, path in files})
+                    files=race_input_files(files),
+                    # the same record run_race writes, so the race can keep this recipe (ONE PROBE PER RACE below)
+                    generator="retained source and recorded seed" if not files else None)
         directory, recipe = E.begin(ctx, race, race_settings(ctx, race), data)
         sub = dict(ctx, measurement_receipts=str(directory / "workers"))
         has_ours = any(a in arms for a in race.get("our_arms", {}))
@@ -4075,6 +4233,12 @@ def audit_plan(ctx, races):
             entry["capability_probes"] = race["capability_probes"]
         E.write(directory / "preflight.json", entry)
         report["races"][race["id"]] = dict(recipe=recipe, audit=entry)
+        # ONE PROBE PER RACE (lane ab-harness-speed, 2026-11-24): run_race of this same process used to begin a second
+        # evidence directory, hash the data files again and run the --params-only probe again for the arms just
+        # audited (2-6 s a race: 566 s of the 6913 s tg-board of nvc-ab-20261124T095727Z-92fd9f). It now takes this
+        # audit's directory, recipe and entry when it probes the same arms; any other arm set probes as before.
+        ctx.setdefault("audited_races", {})[race["id"]] = dict(
+            directory=directory, recipe=recipe, entry=entry, arms=sorted(arms), data=data)
         if entry["verdict"] == "REFUSED":
             report["verdict"] = "REFUSED"
         report["completed"] = len(report["races"])
@@ -4084,14 +4248,9 @@ def audit_plan(ctx, races):
     report["status"] = "complete"
     report["source"] = E.public_ref(ctx["measurement_source"]) if races else None
     E.write(os.path.join(ctx["out"], "evidence", "preflight.json"), report)
-    members = {"preflight.json": E.encoded(report)}
-    for p in Path(ctx["out"], "raw", "params-only").rglob("*"):
-        if p.is_file() and p.suffix in (".log", ".json"):
-            members[str(p.relative_to(ctx["out"]))] = p.read_bytes()
-    ref = E.archive(os.path.join(ctx["out"], "evidence", "preflight.tar.gz"), members)
-    if ctx.get("evidence_r2", True):
-        ref = E.upload(ref)
-    report["artifacts"] = E.public_ref(ref)
+    # evidence/preflight.json and the raw/params-only logs are the record, no archive of them (AGENTS.md "What a run
+    # keeps")
+    report["artifacts"] = dict(E.NOT_ARCHIVED)
     return report
 
 
@@ -4399,14 +4558,21 @@ def run_race(ctx, race):
     opponent the store does not hold is skipped unless ctx["with_opponents"]
     (--with-opponents / --retime-opponents)."""
     evidence = None
+    # this process's plan audit of the same race (audit_plan: ONE PROBE PER RACE), taken once
+    audited = (ctx.get("audited_races") or {}).pop(race["id"], None)
     if ctx.get("capture_measurements"):
         E = _load_tool("bench_board_evidence")
         files = race_data_files(ctx, race)
         data = {"name": race["dataset"], "rows_requested": race.get("rows"),
                 "identity": race_data_sha(ctx, race, ctx["box"]),
-                "files": {name: sha256_file(path) if os.path.isfile(path) else None for name, path in files},
+                "files": race_input_files(files),
                 "generator": "retained source and recorded seed" if not files else None}
-        evidence = E.begin(ctx, race, race_settings(ctx, race), data)
+        if audited and audited["data"] == data:
+            evidence = (audited["directory"], audited["recipe"])
+        else:
+            audited = None
+            evidence = E.begin(ctx, race, race_settings(ctx, race), data)
+        # the workers record the scored output and model hashes, never their bytes (AGENTS.md "What a run keeps")
         ctx = dict(ctx, measurement_receipts=str(evidence[0] / "workers"))
     unsupported = unsupported_our_arms(race, ctx)
     all_unsupported = bool(race.get("our_arms")) and set(race["our_arms"]) <= set(unsupported)
@@ -4441,7 +4607,10 @@ def run_race(ctx, race):
         preflight = None
         if evidence:
             probe_arms = race["arms"] + list(stored)
-            preflight = preflight_check(ctx, full, probe_arms)
+            if audited and audited["arms"] == sorted(probe_arms):
+                preflight = audited["entry"]         # probed seconds ago in this process, same arms, same venv
+            else:
+                preflight = preflight_check(ctx, full, probe_arms)
             E.write(evidence[0] / "preflight.json", preflight)
         if preflight and preflight["verdict"] == "REFUSED":
             rec = dict(id=race["id"], family=race["family"], lane=race["lane"], dataset=race["dataset"],
@@ -4499,6 +4668,7 @@ def run_race(ctx, race):
                 ic = dict(ic, source=STORE.source_text(r))
                 rec["infer_cells"].append(ic)
     rec["cells"] = add_ratios(stored_identity_quality(rec["cells"]))
+    rec["opponent_clock_changed"] = mark_opponent_clock(rec["cells"], race["family"])
     if ctx.get("opponents_only"):
         cells = {c["arm"]: c for c in rec["cells"]}
         rec["status"] = "done" if rec["rc"] == 0 and all(successful_opponent_cell(cells.get(a, {})) for a in full["opponents"]) and (not ctx.get("infer") or successful_opponent_inference(full, full["opponents"], rec.get("infer_cells") or [])) else "failed"
@@ -4507,6 +4677,8 @@ def run_race(ctx, race):
         print("MEASUREMENT_INCOMPLETE " + json.dumps(dict(id=race["id"], **rec["measurement_completion"])), flush=True)
     if evidence:
         E.seal(ctx, *evidence, rec)
+        # the row's quality and hashes are recorded now; the arrays the race wrote go
+        E.discard_race_arrays(ctx, evidence[0], rec)
     rec["stored_now"] = store_opponents(ctx, full, rec)
     return rec
 
@@ -4519,6 +4691,7 @@ def _run_race(ctx, race):
     tag = "%s.%s.rows-%s" % (race["lane"], race["dataset"], rows_tag(race["rows"]))
     if race["family"] == "trees":
         cmd, extra = tree_cmd(ctx, race)
+        extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))
         log = os.path.join(ctx["out"], "raw", "trees", tag + ".log")
         if os.path.exists(log):
             os.replace(log, log + ".previous")
@@ -4533,6 +4706,7 @@ def _run_race(ctx, race):
             rec["infer_cells"] = INFER.tree_cells(_bb(), ctx, race, log, cells)
     elif race["family"] == "neural":
         cmd, extra, ceiling = neural_cmd(ctx, race)
+        extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))
         tag = "%s.%s.shape-%s" % (race["lane"], race["dataset"], race.get("shape") or "full")
         log = os.path.join(ctx["out"], "logs", "neural." + tag + ".log")
         jpath = neural_json_path(ctx, race)
@@ -4550,6 +4724,7 @@ def _run_race(ctx, race):
             cells = classical_cells(ctx, race, r)
     elif race["family"] == "algos":
         cmd, extra, ceiling = algos_cmd(ctx, race)
+        extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))
         log = os.path.join(ctx["out"], "logs", "algos." + tag + ".log")
         jpath = algos_json_path(ctx, race)
         if os.path.exists(jpath):
@@ -4572,6 +4747,7 @@ def _run_race(ctx, race):
                         c["recompiles_in_timed_run"] = n
     elif race["family"] == "classical2":
         cmd, extra, ceiling = more_cmd(ctx, race)
+        extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))
         log = os.path.join(ctx["out"], "logs", "classical2." + tag + ".log")
         jpath = more_json_path(ctx, race)
         if os.path.exists(jpath):
@@ -4588,6 +4764,7 @@ def _run_race(ctx, race):
             cells = classical_cells(ctx, race, r)
     else:
         cmd, extra, ceiling = classical_cmd(ctx, race)
+        extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))
         log = os.path.join(ctx["out"], "logs", "classical." + tag + ".log")
         jpath = classical_json_path(ctx, race)
         if os.path.exists(jpath):
@@ -4609,6 +4786,17 @@ def _run_race(ctx, race):
         # not disposable quality-pass scratch. Keep them for E.seal and later
         # verified retention; deleting them here left only hashes in R2.
     rec["cells"] = add_ratios(flag_recompiles(mark_not_scored(cells)))
+    # A/B LOOP MODE: the mode this race ran in (tools/measure_owed.py base-share shares a base only between races of
+    # the same mode and cap); absent: the whole operation (loop mode off)
+    lplan = loop_env(ctx, race)
+    if lplan:
+        p = json.loads(lplan[LOOP.ENV])
+        rec["loop_mode"] = {"mode": p["mode"], "k": p.get("k"), "param": p.get("param")}
+    for c in rec["cells"]:
+        # PER-CELL PHASE SPLIT (tools/bench_board_probe.py phase_split): beside the scored time, read from what the
+        # cell already holds; it changes nothing that is timed
+        if c.get("library") == "mojolearn" and c.get("median_ms") is not None:
+            c["phase_split"] = PROBE.phase_split(c)
     if rec.get("infer_cells"):
         flag_recompiles(mark_not_scored(rec["infer_cells"]))
     rec["finished"] = now_utc()
@@ -4807,13 +4995,55 @@ def ratio_text(c, field):
     """A stored ratio, or NOT-COMPARABLE (different hardware) for an opponent row whose hardware differs from ours.
     Andrew 2026-10-10: every row names its exact hardware and version; never mix GPU models in a column.
     Andrew 2026-10-22: an opponent whose parameter pairing is not MATCHED shows `unchecked` (a legacy copy)
-    or `refused: <reason>`, never a ratio (board_pairing.enforce_params)."""
+    or `refused: <reason>`, never a ratio (board_pairing.enforce_params).
+    2026-11-30: a stored opponent cell timed on a part-only clock against our whole-operation time keeps its ratio,
+    marked CLOCK-CHANGED (mark_opponent_clock)."""
     if c.get("hardware_comparable") is False:
         return HW.NOT_COMPARABLE
     txt = PAIR.pair_text(c)
     if txt is not None:
         return clean(txt)
+    if c.get("clock_vs_ours") and c.get(field) is not None:
+        return "%s (%s)" % (_f(c.get(field), 3), OPPONENT_CLOCK_CHANGED)
     return _f(c.get(field), 3)
+
+
+#: the board's and the compare's mark for a stored opponent cell timed on a part-only clock (2026-11-30)
+OPPONENT_CLOCK_CHANGED = "CLOCK-CHANGED"
+#: the drivers whose scored clock became the whole operation on 2026-11-30 (construction, prepare, call, consume)
+WHOLE_CLOCK_FAMILIES = ("classical", "classical2", "algos")
+WHOLE_SCOPE = "prepare-fit-consume"
+
+
+def cell_clock_scope(cell):
+    """The scored rounds' operation scope of a cell (WHOLE_SCOPE, `call-consume`, ...), or None when none recorded."""
+    ops = [o for o in ((cell or {}).get("operations") or []) if isinstance(o, dict) and not o.get("warmup")]
+    scopes = {o.get("scope") for o in ops if o.get("scope")}
+    return scopes.pop() if len(scopes) == 1 else ("mixed" if scopes else None)
+
+
+def mark_opponent_clock(cells, family):
+    """OPPONENT CLOCK (orchestrator decision 2026-11-30, from "every row is one call, end to end"): on the classical,
+    classical2 and algos drivers our scored time is the whole operation; a STORED opponent cell (never re-scored,
+    AGENTS.md part 3 item 6) whose recorded scope is not WHOLE_SCOPE (the old part-only `call-consume`, or none
+    recorded) is a different clock. It keeps its time and ratio and carries `clock_vs_ours`, which the board renders
+    as CLOCK-CHANGED beside the ratio and tools/paper_compare.py reads. An opponent measured this run is timed by the
+    same driver as ours (whole operation) and is not marked. Returns the number marked."""
+    if family not in WHOLE_CLOCK_FAMILIES:
+        return 0
+    ours_whole = any(c.get("library") == "mojolearn" and cell_clock_scope(c) == WHOLE_SCOPE for c in cells)
+    n = 0
+    for c in cells:
+        if c.get("library") == "mojolearn" or c.get("source") == "measured this run":
+            continue
+        scope = cell_clock_scope(c)
+        if ours_whole and scope != WHOLE_SCOPE:
+            c["clock_vs_ours"] = ("stored opponent on a part-only clock (%s) against our whole operation (%s)"
+                                  % (scope or "no scope recorded", WHOLE_SCOPE))
+            n += 1
+        else:
+            c.pop("clock_vs_ours", None)
+    return n
 
 
 def clock_cells(c):
@@ -4951,8 +5181,7 @@ def render_board(result):
              # harness's twins and pure-PyTorch references). Results raced before this change were
              # wrong for these lanes; apply extra scrutiny.
              "The torch models are library classes: transformers' LlamaForCausalLM / "
-             "LlamaDecoderLayer for the LM and transformer lanes, mamba_ssm's Mamba3 blocks with "
-             "transformers' attention layers for Samba; the Mamba lanes' opponent is mamba_ssm's "
+             "LlamaDecoderLayer for the LM and transformer lanes; the Mamba lanes' opponent is mamba_ssm's "
              "own fused kernels (`mamba-ssm-fp32`, and `mamba-ssm-tf32` on NVIDIA), and their "
              "pure-PyTorch reference torch arms are REFUSED by name. A compile arm compiles in its "
              "untimed warm-up (`compile_warmup_ms`).")
@@ -5241,18 +5470,6 @@ PLANNED_REFUSALS = [
      "the pinned XGBoost wheel is CUDA; the image carries no ROCm build"),
     ("nvidia", "classical2/spectral*", "cuml-gpu",
      "cuML SpectralClustering / SpectralEmbedding are absent from the pinned cuML 26.8.0"),
-    # smoke-fixes (2026-10-14; neural/samba-forward, samba-train-step: "code our harness wrote, not a library's own
-    # implementation" on Apple, "missing parameter/version probe: torch-*" on AMD): no library implements Samba.
-    # The torch arms are our harness's composition of mamba_ssm's Mamba3 layers and transformers' attention
-    # (bench_board_neural.TorchArm._build_samba); they refuse by name before building wherever mamba_ssm does not
-    # run (mps: its Mamba3 kernels are CUDA or ROCm/HIP only) or is not installed. On every vendor such an arm is
-    # recorded as excluded with this reason (preflight_check applies a planned refusal ONLY to an arm the probe did
-    # not build); where the arm builds (NVIDIA with mamba_ssm), it is checked like any other. A missing mamba_ssm
-    # install is reported once per box by the campaign's mamba-ssm check (gpu_gap_campaign.prepare_mamba_ssm).
-    ("*", "neural/samba-*", "torch-*",
-     "no library implements Samba: the torch arms compose mamba_ssm's Mamba3 with transformers' attention and "
-     "refuse by name where mamba_ssm does not run (mps) or is not installed; the pure-PyTorch reference is not "
-     "an opponent"),
 ]
 #: Race keys whose arms produce no comparable output (a random mask), so a
 #: smoke pass needs a time but no quality value.
@@ -5546,8 +5763,16 @@ def build_parser():
     p.add_argument("--out", default=None, help="the run's result directory (resumable)")
     p.add_argument("--vendor", default="auto", choices=("auto",) + VENDORS)
     p.add_argument("--modes", default=None,
-                   help="narrow the vendor's modes (Apple: fast,identical; others: identical)")
+                   help="the modes our arms run (default Apple: fast,identical; others: identical; `fast` alone off Apple "
+                        "runs the one `ours` arm fast)")
     p.add_argument("--families", default=",".join(FAMILIES))
+    # 2026-11-23 (Andrew): the composed-model consistency rows. AD HOC ONLY: nothing runs this on a schedule or at a
+    # release; it runs when Andrew asks for it and someone types the flag.
+    p.add_argument("--composed", action="store_true",
+                   help="plan only the composed-model consistency rows (bench_board_neural.ROW_CLASS) that have no "
+                        "stored cell or whose modules' source changed; the routine board never plans them")
+    p.add_argument("--composed-store", default=os.path.join(REPO, "bench", "results", "composed_rows.jsonl"),
+                   help="the stored composed-row cells (JSONL: lane, status, modules_source_sha256, ...)")
     p.add_argument("--lanes", default=None, help="comma list; default every lane of the families")
     p.add_argument("--datasets", default=",".join(DATASETS))
     p.add_argument("--rows", default="full",
@@ -5614,6 +5839,11 @@ def build_parser():
                         "more, algos, neural): tools/measure_owed.py writes it for an A/B arm capped at a stored base "
                         "time; a round that reaches it stops and the cell records the timeout")
     p.add_argument("--nice", type=int, default=0)
+    p.add_argument("--loop-cap", type=loop_cap_arg, default=None, metavar="off|table|K",
+                   help="A/B LOOP MODE (tools/ab_loop.py): full-size data with the iteration cap of "
+                        "tools/ab_loop_caps.tsv (table) or K on every valid lane, set through the estimator's public "
+                        "parameter on our arms; the cells record the loop region per executed iteration. Off by "
+                        "default (the whole operation, as before)")
     p.add_argument("--skip-failed", action="store_true",
                    help="on resume, do not retry races that failed (default: retry them)")
     p.add_argument("--no-infer", action="store_true",
@@ -5656,8 +5886,7 @@ def build_parser():
                         "file generated on the box in its own schema (tools/smoke_inputs.py); the timed board always "
                         "reads its datasets")
     p.add_argument("--inputs-map", default=None, metavar="JSON",
-                   help="with --inputs synthetic: {race id: {input, verify_lanes, files}} "
-                        "(tools/release_measurement_smoke.py smoke_inputs)")
+                   help="with --inputs synthetic: {race id: {input, verify_lanes, files}}")
     p.add_argument("--drop-race-scratch", action="store_true",
                    help="delete each race's driver scratch (work/) once its record is written to board.json; with "
                         "--smoke also its local evidence directory (the smoke judges the record only). A timed board "
@@ -5785,6 +6014,7 @@ def print_plan(vendor, modes, races, args, rows, data):
     if any(r["family"] == "neural" for r in races):
         print("neural: ours %s; opponents torch %s on the GPU, %s on the CPU for the "
               "*-infer lanes; shape %s (LM %s; GEMM %s)" % (
+                  "FAST (ours, this box's fast set)" if fast_only_ours(modes, vendor) else
                   "IDENTICAL + FAST (ours-fast, the Apple tier)" if "fast" in modes else "IDENTICAL",
                   "/".join(NEURAL.GPU_SETTINGS[vendor]), "/".join(NEURAL.CPU_SETTINGS),
                   args.neural_shape, NEURAL.shape_text("lm-train-step", args.neural_shape),
@@ -5868,6 +6098,10 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.rounds < 1:
         raise SystemExit("--rounds must be >= 1")
+    if args.loop_cap is not None and (args.with_opponents or args.opponents_only or args.retime_opponents
+                                      or args.retime_cpu_opponents or args.gpu_opponents_only):
+        # A/B LOOP MODE caps OUR arms only: an opponent timed beside a capped arm would be a broken race
+        raise SystemExit("bench_board: --loop-cap is for our own A/B arms; it never runs with opponents")
     if args.smoke:
         # small and once, into its own directory, never the board's
         args.rows, args.rounds, args.neural_shape = str(SMOKE_ROWS), 1, "small"
@@ -5942,7 +6176,8 @@ def main(argv=None):
              if args.lanes else None)
     datasets = _csv(args.datasets, DATASETS, "dataset")
     rows = parse_rows(args.rows)
-    races = plan_races(vendor, modes, families, lanes, datasets, rows, args.neural_shape)
+    races = plan_races(vendor, modes, families, lanes, datasets, rows, args.neural_shape,
+                       composed=args.composed, composed_store=args.composed_store)
     if args.gpu_opponents_only:
         races = gpu_opponents_only(races, vendor)
     if args.opponents_only:
@@ -6071,6 +6306,7 @@ def main(argv=None):
            "wheel": wheel, "arm_budget_s": args.arm_budget_s,
            "race_deadline_s": args.race_deadline_s, "round_seconds": args.round_seconds,
            "race_round_seconds": race_round_seconds(args.race_round_seconds),
+           "loop_cap": args.loop_cap,
            "nice": args.nice, "ptxas": ptxas, "infer": not args.no_infer,
            "tree_driver": os.path.abspath(args.tree_driver),
            "classical_driver": os.path.abspath(args.classical_driver),

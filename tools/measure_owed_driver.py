@@ -19,23 +19,17 @@ next case runs. Drivers (the row's "driver" field):
                 cost rule's neighbouring and wide non-board shapes)
   mamba_backward  Mamba1Block.backward and Mamba2Block.backward (the zero-state block VJP, one public call) on
                 synthetic weights at the row's (batch, length, d_model); an arm may be a B wheel set the row names
-  samba_train_step  SambaStack.train_step (forward, loss, tape backward, AdamW; one public call) on a stack
-                initialized from a seeded Generator, once per case the row's shape names (batch, length, d_model,
-                layers): neighbouring and non-board model sizes for a Mamba-3 backward change; each line carries
-                the step's loss beside its time; an arm may be a B wheel set the row names
-  samba_step    SambaStack.train_step, then the first SambaStack.forward after a step (the weights it left), on a
-                stack the library initializes itself, at each (batch, length, d_model, layers) case the row
-                names: the neighbouring and non-board shapes of the Samba step arms; an arm may be a B wheel set
   cnn_widths    CNNClassifier.fit on synthetic images at each conv_channels tuple the row names; an arm may be a
                 B wheel set the row names
-  f16_widen     models.safetensors.widen_f16 of synthetic float16 bits at each element count the row names; an
-                arm may be a B wheel set the row names
   gemm_shapes   linalg.matmul(a, b) (fp32, A [m, k] @ B [k, n], seeded standard normal) at each (m, n, k) case the
                 row names: the neighbouring and non-board shapes of a GEMM kernel arm; an arm may be a B wheel set
   rnn_shapes    LSTMRegressor / GRURegressor / RNNRegressor .fit on a seeded synthetic series, X (rows, window,
                 features), at each case the row names (cell, rows, window, features, hidden_size, num_layers,
                 batch_size, max_epochs): the neighbouring shapes and the non-board model of a recurrent trainer
                 arm; each line carries the fit's last loss_curve_ value beside its time; an arm may be a B wheel set
+  online_linear_shapes  PassiveAggressiveClassifier / -Regressor, Perceptron, SGDOneClassSVM .fit (per-sample,
+                the board's settings) on seeded Gaussian rows at each (rows, features) the row names; the training
+                score and the coef_ digest ride beside the time; an arm may be a B wheel set
 
 Runs nothing at import; standard library + numpy + pandas + mojolearn in the arm's venv only (it never imports the
 repo's tools). Serial by nature: the cases are timed calls on one GPU and must not share it.
@@ -47,15 +41,28 @@ import sys
 import time
 
 
+_ML = None
+
+
 def _ml():
-    import mojolearn as ml
-    return ml
+    """The product through the shipped adapter over the C library (`mojolearn_capi`), resolved once per process
+    (outside every clock). A prior arm's venv holds a published wheel only: there the installed `mojolearn` is that
+    published release (the adapter itself once it is published under that name); the repo tree is never imported."""
+    global _ML
+    if _ML is None:
+        try:
+            import mojolearn_capi as ml
+        except ImportError:
+            import mojolearn as ml  # the arm venv's installed published wheel, never bindings/
+        _ML = ml
+    return _ML
 
 
 def _numeric_mode(ml):
-    fn = getattr(ml, "numeric_mode", None)
+    # the library's column names the mode (MOJOLEARN_LIB_NAME chooses the library; no mode readback exists)
+    fn = getattr(ml, "column", None)
     try:
-        return fn() if callable(fn) else os.environ.get("MOJOLEARN_NUMERIC_MODE")
+        return fn()["numeric_mode"] if callable(fn) else os.environ.get("MOJOLEARN_NUMERIC_MODE")
     except Exception as exc:  # noqa: BLE001 -- recorded, not fatal
         return "unknown (%s)" % exc
 
@@ -73,7 +80,7 @@ def timed(call):
 
 def case_while_loop(row, arm_cases):
     import numpy as np
-    from mojolearn import ops
+    ops = _ml().ops
     sh = row["shape"]
     n, d, iters = int(sh["rows"]), int(sh["features"]), int(sh["iterations"])
     rng = np.random.default_rng(0)
@@ -196,9 +203,8 @@ def case_mamba_backward(row, arm_cases):
           "A_log": np.log(np.tile(np.arange(1, 17, dtype=np.float32), (di, 1))), "D": np.ones((di,), np.float32),
           "out_proj.weight": w(dm, di)}
     block1 = ml.Mamba1Block(m1, numeric_mode="identical")
-    # the median of 20 consecutive calls after one warm-up, with the spread (lane fx-verdicts4, 2026-11-19: A/B round
-    # 2 timed one call an arm and read 0.95 / 0.99, against the n = 20 record on file of 1.05 / 1.01)
-    ms, why, spread = _median_of_calls(lambda: block1.backward(x, dy), 20)
+    # one timed call after the one excluded warm-up (every row is one call, Andrew 2026-11-30)
+    ms, why, spread = _one_call(lambda: block1.backward(x, dy))
     out.append(("Mamba1Block.backward b=%d l=%d d_model=%d" % (b, l, dm), ms, why, spread))
     nh, cd = di // 64, di + 256
     m2 = {"block_norm.weight": np.ones((dm,), np.float32), "in_proj.weight": w(2 * di + 256 + nh, dm),
@@ -206,67 +212,26 @@ def case_mamba_backward(row, arm_cases):
           "A_log": np.log(np.arange(1, nh + 1, dtype=np.float32)), "D": np.ones((nh,), np.float32),
           "norm.weight": np.ones((di,), np.float32), "out_proj.weight": w(dm, di)}
     block2 = ml.Mamba2Block(m2, numeric_mode="identical")
-    # the median of 20 consecutive calls after one warm-up, with the spread (lane fx-verdicts4, 2026-11-19: A/B round
-    # 2 timed one call an arm and read 0.95 / 0.99, against the n = 20 record on file of 1.05 / 1.01)
-    ms, why, spread = _median_of_calls(lambda: block2.backward(x, dy), 20)
+    # one timed call after the one excluded warm-up (every row is one call, Andrew 2026-11-30)
+    ms, why, spread = _one_call(lambda: block2.backward(x, dy))
     out.append(("Mamba2Block.backward b=%d l=%d d_model=%d" % (b, l, dm), ms, why, spread))
     return out
 
 
-def case_samba_train_step(row, arm_cases):
-    """SambaStack.train_step at each case of the row's shape: {"name", "batch", "length", "d_model", "layers",
-    and for attention layers "n_heads" and "intermediate"; optional "vocab" (256)}. The stack is initialized from
-    Generator(7) (the same parameters on every arm), the ids from default_rng(0). The loss recorded is the timed
-    (second) step's, so two arms that differ only in a summation order show it beside the time."""
-    import numpy as np
-    from mojolearn.training import Generator
-    ml = _ml()
-    out = []
-    for spec in row["shape"]["cases"]:  # serial by nature: timed calls on one GPU
-        b, l, dm = int(spec["batch"]), int(spec["length"]), int(spec["d_model"])
-        vocab = int(spec.get("vocab", 256))
-        layers = tuple(str(v) for v in spec["layers"])
-        label = "SambaStack.train_step %s b=%d l=%d d_model=%d layers=%d" % (spec["name"], b, l, dm, len(layers))
-        seen = {}
-        try:
-            cfg = ml.SambaConfig(vocab=vocab, d_model=dm, layers=layers, n_heads=spec.get("n_heads"),
-                                 intermediate=spec.get("intermediate"))
-            stack = ml.SambaStack(cfg, generator=Generator(7), lr=1e-3, numeric_mode="identical")
-            ids = np.random.default_rng(0).integers(0, vocab, (b, l + 1)).astype(np.int32)
-            x, y = np.ascontiguousarray(ids[:, :-1]), np.ascontiguousarray(ids[:, 1:])
-        except Exception as exc:  # noqa: BLE001 -- a refusal is a result
-            out.append((label, None, "REFUSED: %s: %s" % (type(exc).__name__, str(exc)[:400])))
-            continue
-
-        def call(stack=stack, x=x, y=y, seen=seen):
-            seen["loss"] = float(stack.train_step(x, y)["loss"])
-        ms, why = timed(call)
-        out.append((label, ms, why, {"loss": seen.get("loss")}))
-    return out
-
-
-def _median_of_calls(call, n):
-    """(median ms of n consecutive calls after one warm-up, None, spread dict), or (None, 'REFUSED: ...', {}).
-    For a call of a few milliseconds one timed call is first-touch and allocator noise (AGENTS.md, small rows)."""
-    try:
-        call()
-        walls = []
-        for _ in range(n):  # serial by nature: consecutive timed calls on one GPU
-            t0 = time.perf_counter()
-            call()
-            walls.append((time.perf_counter() - t0) * 1000.0)
-        walls.sort()
-        mid = walls[n // 2] if n % 2 else 0.5 * (walls[n // 2 - 1] + walls[n // 2])
-        return mid, None, {"calls": n, "min_ms": walls[0], "max_ms": walls[-1]}
-    except Exception as exc:  # noqa: BLE001 -- a refusal is a result
-        return None, "REFUSED: %s: %s" % (type(exc).__name__, str(exc)[:400]), {}
+def _one_call(call):
+    """(ms of ONE timed call after the one excluded warm-up, None, {"calls": 1}), or (None, 'REFUSED: ...', {}).
+    Every row is one call, end to end (AGENTS.md "Measurement", Andrew 2026-11-30); the median of 20 calls this
+    helper used to take after every warm-up, whatever the call took (not the shared tools/bench_board_small_rows.py
+    rule, which decides on the first scored call), is removed."""
+    ms, why = timed(call)
+    return ms, why, ({"calls": 1} if why is None else {})
 
 
 def case_transformer_forward(row, arm_cases):
     """TransformerBlock.forward(x) (no state: the stateless full-attention prefill) at each case of the row's
     shape: {"name", "batch", "length", "d_model", "n_heads", "head_dim", "intermediate"; optional "n_kv"
     (n_heads)}. Weights from default_rng(7) uniform(-0.035, 0.035), +1 on the two norms; x uniform(-0.9, 0.9).
-    The time is the median of 20 consecutive calls after one warm-up; the digest is the last output's, so two
+    The time is one call after the one excluded warm-up; the digest is that output's, so two
     arms that must return the same bytes show it beside the time."""
     import hashlib
     import numpy as np
@@ -294,7 +259,7 @@ def case_transformer_forward(row, arm_cases):
 
         def call(block=block, x=x, seen=seen):
             seen["y"] = block.forward(x)
-        ms, why, spread = _median_of_calls(call, 20)
+        ms, why, spread = _one_call(call)
         if seen.get("y") is not None:
             y = np.ascontiguousarray(np.asarray(seen["y"], dtype=np.float32))
             spread["output_sha256_16"] = hashlib.sha256(y.tobytes()).hexdigest()[:16]
@@ -306,9 +271,8 @@ def case_lm_logits(row, arm_cases):
     """LanguageModelTrainer(resident=True).logits(ids) at each case of the row's shape: {"name", "batch",
     "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size"} (the board's
     LM_FIELDS). Parameters from default_rng(7).normal(0, .02), +1 on the norms (the board's rule), ids from
-    default_rng(0). Two times per case: "fresh" is the second call while the first call's result is still held
-    (the output store is new memory, as for a caller that keeps its results), "pooled" the median of 5 further
-    calls that drop the previous result first (the store is reused). The digest is the last output's."""
+    default_rng(0). One time per case: the call after the excluded warm-up while the warm-up's result is still
+    held (the output store is new memory, as for a caller that keeps its results). The digest is that output's."""
     import hashlib
     import numpy as np
     ml = _ml()
@@ -338,17 +302,9 @@ def case_lm_logits(row, arm_cases):
             fresh_out = trainer.logits(ids)            # a new output store: the first result is still alive
             fresh = (time.perf_counter() - t0) * 1000.0
             del held
-            walls = []
-            last = fresh_out
-            for _ in range(5):  # serial by nature: consecutive timed calls on one GPU
-                last = None                            # the previous store goes back to the pool before the call
-                t0 = time.perf_counter()
-                last = trainer.logits(ids)
-                walls.append((time.perf_counter() - t0) * 1000.0)
-            walls.sort()
-            y = np.ascontiguousarray(np.asarray(last, dtype=np.float32))
-            extra = {"pooled_median_ms": walls[2], "pooled_min_ms": walls[0], "pooled_max_ms": walls[-1],
-                     "logits_mib": y.nbytes / float(1 << 20),
+            # the "pooled" median of 5 further calls is removed (every row is one call, Andrew 2026-11-30)
+            y = np.ascontiguousarray(np.asarray(fresh_out, dtype=np.float32))
+            extra = {"calls": 1, "logits_mib": y.nbytes / float(1 << 20),
                      "output_sha256_16": hashlib.sha256(y.tobytes()).hexdigest()[:16]}
             out.append((label + " [fresh store]", fresh, None, extra))
         except Exception as exc:  # noqa: BLE001 -- a refusal is a result
@@ -377,66 +333,12 @@ def case_cnn_widths(row, arm_cases):
     return out
 
 
-def case_f16_widen(row, arm_cases):
-    """`mojolearn.models.safetensors.widen_f16` (float16 bits -> float32 Array) at each element count the row
-    names, on uint16 bits covering every half pattern in turn (A: the linalg from_f16 device round trip; B
-    f16-widen-host: the safetensors reader's host-parallel widening). The counts are sizes, not any model's."""
-    import numpy as np
-    from mojolearn.models.safetensors import widen_f16
-    out = []
-    for n in row["shape"]["counts"]:  # serial by nature: timed calls on one host and GPU
-        bits = (np.arange(int(n), dtype=np.uint64) % 65536).astype(np.uint16)
-        ms, why = timed(lambda: widen_f16(bits))
-        out.append(("widen_f16 n=%d" % int(n), ms, why))
-    return out
-
-
-def case_samba_step(row, arm_cases):
-    """SambaStack.train_step and the forward that follows it, per case of the row's shape.cases. The stack draws
-    its own weights (Generator(7)); ids are uniform bytes from default_rng(0). The shapes are sizes next to and
-    away from the board's, never a dataset."""
-    import numpy as np
-    ml = _ml()
-    from mojolearn.training import Generator
-    out = []
-    for c in row["shape"]["cases"]:  # serial by nature: timed calls on one GPU
-        b, l, dm = int(c["batch"]), int(c["length"]), int(c["d_model"])
-        layers = tuple(c["layers"])
-        tag = "b=%d l=%d d_model=%d layers=%s" % (b, l, dm, "/".join(x[0] for x in layers))
-        try:
-            vocab = int(c.get("vocab", 256))
-            cfg = ml.SambaConfig(vocab=vocab, d_model=dm, layers=layers, n_heads=c.get("n_heads"),
-                                 intermediate=c.get("intermediate"))
-            stack = ml.SambaStack(cfg, generator=Generator(7), numeric_mode="identical")
-            ids = np.random.default_rng(0).integers(0, vocab, (b, l + 1)).astype(np.int32)
-            x, y = np.ascontiguousarray(ids[:, :-1]), np.ascontiguousarray(ids[:, 1:])
-        except Exception as exc:  # noqa: BLE001 -- a refusal is a result
-            out.append(("SambaStack " + tag, None, "REFUSED: %s: %s" % (type(exc).__name__, str(exc)[:400])))
-            continue
-        # the median of 20 consecutive steps after one warm-up step, with the spread (lane fx-verdicts4, 2026-11-19:
-        # A/B round 2 timed ONE step a case and one case of one arm read 1.26 with nothing to judge it against)
-        ms, why, spread = _median_of_calls(lambda: stack.train_step(x, y), 20)
-        out.append(("SambaStack.train_step " + tag, ms, why, spread))
-        # the FIRST forward after a step is the case (whether the step left the device registry current): one
-        # warm-up forward, one more untimed step, then the one timed forward
-        try:
-            stack.forward(x)
-            stack.train_step(x, y)
-            t0 = time.perf_counter()
-            stack.forward(x)
-            ms, why = (time.perf_counter() - t0) * 1000.0, None
-        except Exception as exc:  # noqa: BLE001 -- a refusal is a result
-            ms, why = None, "REFUSED: %s: %s" % (type(exc).__name__, str(exc)[:400])
-        out.append(("SambaStack.forward first after a step " + tag, ms, why))
-    return out
-
-
 def case_gemm_shapes(row, arm_cases):
     """`mojolearn.linalg.matmul(a, b)` (the board gemm lane's call) at each (m, n, k) the row names: A is [m, k],
     B is [k, n], float32 standard normal from a seeded Generator. The shapes are sizes beside and away from the
     board's, never the board's own (no dimension targeting)."""
     import numpy as np
-    from mojolearn import linalg
+    linalg = _ml().linalg
     out = []
     for case in row["shape"]["cases"]:  # serial by nature: timed calls on one GPU must not share it
         m, n, k = int(case["m"]), int(case["n"]), int(case["k"])
@@ -491,11 +393,106 @@ def case_rnn_shapes(row, arm_cases):
     return out
 
 
-DRIVERS = {"rnn_shapes": case_rnn_shapes, "gemm_shapes": case_gemm_shapes, "f16_widen": case_f16_widen, "while_loop": case_while_loop, "pandas_input": case_pandas_input, "mlp_fit": case_mlp_fit,
+def case_dbscan_shapes(row, arm_cases):
+    """DBSCAN(algorithm='brute') on generated Gaussian mixtures (16 centres, unit spread, float32), one per entry of
+    the row's "shapes": the neighbouring-shape and non-board cells of an A/B on the brute distance pass (lane
+    sp-dbscan-filter, 2026-11-20). eps is the 1 % quantile of the pair distances of a 2,000-row sample, so every
+    width has the same neighbour density (about n / 100 neighbours a row); min_samples 5. The label digest, the
+    cluster count and the noise fraction ride beside the time: the arms' digests must be equal. The brute edge-free
+    route is taken only by a fit of more than one reference batch (above 46,340 rows: 2^31 / n < n), so a smaller
+    shape is a control on which every arm of that route must read the same time."""
+    import hashlib
+    import numpy as np
+    ml = _ml()
+    out = []
+    for index, sh in enumerate(row["shapes"]):  # serial by nature: timed fits on one GPU
+        n, d = int(sh["rows"]), int(sh["features"])
+        rng = np.random.default_rng(20261120 + index)
+        centres = rng.normal(0.0, 4.0, size=(16, d))
+        X = np.ascontiguousarray(centres[rng.integers(0, 16, size=n)] + rng.normal(0.0, 1.0, size=(n, d)),
+                                 dtype=np.float32)
+        sample = X[:: max(1, n // 2000)][:2000].astype(np.float64)
+        n2 = (sample * sample).sum(axis=1)
+        d2 = np.maximum(n2[:, None] + n2[None, :] - 2.0 * (sample @ sample.T), 0.0)
+        eps = float(np.sqrt(np.quantile(d2[np.triu_indices(sample.shape[0], k=1)], 0.01)))
+        box = {}
+
+        def fit(X=X, eps=eps, box=box):
+            est = ml.DBSCAN(eps=eps, min_samples=5, metric="euclidean", algorithm="brute")
+            est.fit(X)
+            box["est"] = est
+
+        ms, why = timed(fit)
+        extra = {"eps": eps}
+        if why is None:
+            labels = np.asarray(box["est"].labels_, dtype=np.int32).reshape(-1)
+            extra.update(clusters=int(labels.max()) + 1, noise_fraction=float((labels < 0).mean()),
+                         labels_sha256=hashlib.sha256(labels.tobytes()).hexdigest())
+        out.append(("DBSCAN brute n=%d d=%d" % (n, d), ms, why, extra))
+    return out
+
+
+def case_online_linear_shapes(row, arm_cases):
+    """The per-sample online linear fits (PassiveAggressiveClassifier, PassiveAggressiveRegressor, Perceptron,
+    SGDOneClassSVM; the board's algos settings: max_iter 20, tol None, random_state 7, C 1.0 / nu 0.1, and ours'
+    batch_size=0, its per-sample fit) on seeded Gaussian rows at each (rows, features) the row's "shapes" name, for
+    the estimators each shape lists (lane ab-prep, 2026-11-23: the sgd-ps-preload neighbouring shapes, which the
+    board's races could not take: its algos lanes load only taxi and Istella). The labels are a seeded linear rule
+    with 10 % flipped, the targets a seeded linear map plus unit noise, so nothing rests on a board dataset. The
+    fit is timed; the training score (accuracy, R2, or the inlier fraction for the one-class SVM) and the sha256 of
+    coef_ ride beside the time: the arms' digests must be equal."""
+    import hashlib
+    import numpy as np
+    ml = _ml()
+    makers = {
+        "pa-clf": lambda: ml.PassiveAggressiveClassifier(C=1.0, max_iter=20, tol=None, random_state=7, batch_size=0),
+        "pa-reg": lambda: ml.PassiveAggressiveRegressor(C=1.0, max_iter=20, tol=None, random_state=7, batch_size=0),
+        "perceptron": lambda: ml.Perceptron(max_iter=20, tol=None, random_state=7, batch_size=0),
+        "sgd-ocsvm": lambda: ml.SGDOneClassSVM(nu=0.1, max_iter=20, tol=None, random_state=7, batch_size=0),
+    }
+    out = []
+    for index, sh in enumerate(row["shapes"]):  # serial by nature: timed fits on one GPU
+        n, d = int(sh["rows"]), int(sh["features"])
+        rng = np.random.default_rng(20261123 + index)
+        X = np.ascontiguousarray(rng.standard_normal((n, d)), dtype=np.float32)
+        w = rng.standard_normal(d)
+        score = X.astype(np.float64) @ w
+        y_clf = (score > 0).astype(np.int32)
+        y_clf[rng.random(n) < 0.10] ^= 1
+        y_reg = (score + rng.standard_normal(n)).astype(np.float32)
+        for lane in sh.get("estimators") or sorted(makers):
+            y = None if lane == "sgd-ocsvm" else (y_reg if lane == "pa-reg" else y_clf)
+            box = {}
+
+            def fit(lane=lane, X=X, y=y, box=box):
+                est = makers[lane]()
+                est.fit(X) if y is None else est.fit(X, y)
+                box["est"] = est
+
+            ms, why = timed(fit)
+            extra = {}
+            if why is None:
+                est = box["est"]
+                coef = np.ascontiguousarray(np.asarray(est.coef_, dtype=np.float32))
+                extra["coef_sha256"] = hashlib.sha256(coef.tobytes()).hexdigest()
+                if y is None:
+                    extra["inlier_fraction"] = float((np.asarray(est.predict(X)) > 0).mean())
+                else:
+                    extra["score"] = float(est.score(X, y))
+            out.append(("%s n=%d d=%d" % (lane, n, d), ms, why, extra))
+    return out
+
+
+# TOMBSTONE: MOJOLEARN_SEQ_FAST_RNN_SCAN_GATED (LOSER) deleted 2026-11-24 by lane/ab-outcome-1: the rnn_scan_timing driver
+# (tools/ops/rnn_scan_timing.py) that timed its B arm; code recoverable at d81b6ba708.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_FAST_RNN_SCAN_GATED.ab-outcome-1.patch
+
+
+DRIVERS = {"rnn_shapes": case_rnn_shapes, "online_linear_shapes": case_online_linear_shapes,
+           "gemm_shapes": case_gemm_shapes, "while_loop": case_while_loop, "pandas_input": case_pandas_input, "mlp_fit": case_mlp_fit,
            "kde_widths": case_kde_widths, "mamba_backward": case_mamba_backward, "cnn_widths": case_cnn_widths,
-           "samba_train_step": case_samba_train_step,
-           "samba_step": case_samba_step,
-           "transformer_forward": case_transformer_forward, "lm_logits": case_lm_logits}
+           "transformer_forward": case_transformer_forward, "lm_logits": case_lm_logits,
+           "dbscan_shapes": case_dbscan_shapes}
 
 
 def arm_cases(row, arm):

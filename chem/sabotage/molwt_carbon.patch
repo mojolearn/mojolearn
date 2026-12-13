@@ -1,0 +1,12 @@
+diff --git a/chem/graph.mojo b/chem/graph.mojo
+--- a/chem/graph.mojo
++++ b/chem/graph.mojo
+@@ -252,7 +252,7 @@
+     if slot == 1:
+         return 10.812
+     if slot == 2:
+-        return 12.011
++        return 12.012  # SABOTAGE chem-molwt (lane cov-nf-d)
+     if slot == 3:
+         return 14.007
+     if slot == 4:

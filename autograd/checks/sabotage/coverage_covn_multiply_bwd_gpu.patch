@@ -1,0 +1,30 @@
+diff --git a/autograd/ops.mojo b/autograd/ops.mojo
+index 4dd8444983..5c1edaa8a1 100644
+--- a/autograd/ops.mojo
++++ b/autograd/ops.mojo
+@@ -51,6 +51,7 @@
+ # OP_AG_SOFTMAX_FWD's read-back of its own row's exponentials and
+ # OP_AGF_LEVEL's in-place fold of its own group of partials.
+ from sequence.ops import Args, FP, ld, st, add, sub, mul
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-act): the side switch
+ from core.row_cells import softmax_row_from_max_f32
+ from checks.numerics import (
+     ftz, identical_div, identical_exp, identical_log, identical_sigmoid, identical_sqrt,
+@@ -420,6 +421,8 @@ def _bin_vjp_at(t: Int, a: Args) -> Float32:
+         g = -g
+     elif op == MULTIPLY:
+         if a.i8 == 0:
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): the product's left-operand VJP reads the left operand (g x for g y), GPU bindings only
++                return mul(g, _x_at(a, t))  # SABOTAGE coverage (covn-act)
+             g = mul(g, _y_at(a, t))
+         else:
+             g = mul(g, _x_at(a, t))
+@@ -939,6 +942,8 @@ def op_ag_bin_vjp4(t0: Int, a: Args):
+         var o: F4
+         if a.i8 == 0:
+             o = _y4(a, t0)
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): the four-wide form of the same fault, GPU bindings only
++                o = _x4(a, t0)  # SABOTAGE coverage (covn-act)
+         else:
+             o = _x4(a, t0)
+         comptime for k in range(AG_VEC):

@@ -20,6 +20,7 @@ chosen orders and the flag come back together. The refusal of a non-finite
 input is raised after the download, by the same name; the statistic of
 every round is the primitive's, so the chosen orders are the same words.
 """
+from core.classical_fast_nvamd import CF_SELECT_D_IDN, CF_KPSS_ONE_WAIT
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import isfinite
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -28,6 +29,7 @@ from core.hostptr import copy_f32
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz
 from core.column_stats import STATS_TPB
 from tsa.impl.timeSeries.arima_helpers import prepare_data
+from tsa.tsa_store import TsaSeriesIn, tsa_series_fill
 from tsa.impl.timeSeries.stationarity import (
     KPSS_ELEM_TPB, series_sum_kernel, center_kernel, s2B_accumulation_kernel, cumsum_by_series_kernel,
     kpss_stationarity_check_kernel, kpss_lags, kpss_s2B_coefficients,
@@ -51,7 +53,9 @@ comptime SELECT_D_FAST = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPL
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SELECT_D_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438; every IDENTICAL default kept) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-36-neural-series-linear.patch; record in docs/TOMBSTONES.md.
-comptime SELECT_D_IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_SELECT_D_IDN` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SELECT_D_IDN = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_SELECT_D_IDN
 #: lane/fam-timeseries (2026-10-04), IDENTICAL on every vendor: `kpss_test`
 #: from the binding as ONE wait (`kpss_one_wait` below: the upload, the
 #: non-finite flag kernel, the differencing, `_kpss_test`'s launches and the
@@ -59,7 +63,9 @@ comptime SELECT_D_IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 #: the test, the download). Same kernels, same bits. FAST is unchanged.
 # TOMBSTONE: MOJOLEARN_IDN_KPSS_ONE_WAIT_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_KPSS_ONE_WAIT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime KPSS_ONE_WAIT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_KPSS_ONE_WAIT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime KPSS_ONE_WAIT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_KPSS_ONE_WAIT
 
 
 def nonfinite_flag_kernel(flag: MutPointer[UInt32, MutAnyOrigin], y: MutPointer[Float32, MutAnyOrigin], n_in: Int32):
@@ -242,8 +248,8 @@ def select_d_fast(
 
 def kpss_one_wait(
     ctx: DeviceContext,
-    y_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    flags_ptr: MutPointer[Int32, MutUntrackedOrigin],
+    src: TsaSeriesIn,
+    flags_ptr: MutPointer[UInt8, MutUntrackedOrigin],
     stat_ptr: MutPointer[Float32, MutUntrackedOrigin],
     batch_size: Int,
     n_obs: Int,
@@ -292,22 +298,33 @@ def kpss_one_wait(
     var buf = ctx.enqueue_create_buffer[DType.float32](words)
     var host = ctx.enqueue_create_host_buffer[DType.float32](res_at + res_words)
     var hp = host.unsafe_ptr()
-    copy_f32(y_ptr, hp, total)
-    hp.unsafe_store(flag_at, Float32(0.0))
     var up = buf.create_sub_buffer[DType.float32](0, total + 1)
     var tail = buf.create_sub_buffer[DType.float32](flag_at, res_at + res_words - flag_at)
-    ctx.enqueue_copy(dst_buf=up, src_ptr=hp)
+    if src.resident():
+        # Lane gd-resident-2: the series from the scope's resident slot, laid
+        # out series-major on the device (tsa/tsa_store.mojo), and the zero
+        # non-finite word: no host copy, no upload.
+        var y_dst = buf.create_sub_buffer[DType.float32](0, total)
+        tsa_series_fill(ctx, y_dst, src, batch_size, n_obs)
+        var flag_dst = buf.create_sub_buffer[DType.float32](flag_at, 1)
+        flag_dst.enqueue_fill(Float32(0.0))
+        _ = y_dst^
+        _ = flag_dst^
+    else:
+        copy_f32(src.host, hp, total)
+        hp.unsafe_store(flag_at, Float32(0.0))
+        ctx.enqueue_copy(dst_buf=up, src_ptr=hp)
     var wp = buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[nonfinite_flag_kernel](
         (wp + flag_at).bitcast[UInt32](), wp, Int32(total),
         grid_dim=((total + KPSS_ELEM_TPB - 1) // KPSS_ELEM_TPB, 1, 1), block_dim=(KPSS_ELEM_TPB, 1, 1),
     )
-    var src = wp
+    var y_src = wp
     if not direct:
         var d_y = buf.create_sub_buffer[DType.float32](0, total)
         var y_diff = buf.create_sub_buffer[DType.float32](y_at, tot)
         prepare_data(ctx, y_diff, d_y, batch_size, n_obs, d, D, s)
-        src = wp + y_at
+        y_src = wp + y_at
         _ = y_diff^
         _ = d_y^
     comptime sum_kernel = series_sum_kernel[False]
@@ -317,11 +334,11 @@ def kpss_one_wait(
     var elem_grid = (tot + KPSS_ELEM_TPB - 1) // KPSS_ELEM_TPB
     var series_grid = (batch_size + KPSS_ELEM_TPB - 1) // KPSS_ELEM_TPB
     ctx.enqueue_function[sum_kernel](
-        wp + means_at, src, Int32(nd), ratio,
+        wp + means_at, y_src, Int32(nd), ratio,
         grid_dim=(batch_size, 1, 1), block_dim=(STATS_TPB, 1, 1),
     )
     ctx.enqueue_function[center_kernel](
-        wp + cent_at, src, wp + means_at, Int32(nd), Int32(tot),
+        wp + cent_at, y_src, wp + means_at, Int32(nd), Int32(tot),
         grid_dim=(elem_grid, 1, 1), block_dim=(KPSS_ELEM_TPB, 1, 1),
     )
     ctx.enqueue_function[sumsq_kernel](
@@ -367,7 +384,7 @@ def kpss_one_wait(
     if ok:
         var hr = (hp + res_at).bitcast[UInt8]()
         for b in range(batch_size):
-            flags_ptr.unsafe_store(b, Int32(1) if hr.unsafe_load(b) != UInt8(0) else Int32(0))
+            flags_ptr.unsafe_store(b, UInt8(1) if hr.unsafe_load(b) != UInt8(0) else UInt8(0))
             stat_ptr.unsafe_store(b, hp.unsafe_load(stat_at + b))
     _ = up^
     _ = tail^

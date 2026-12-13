@@ -42,7 +42,7 @@ SCHEMA = "mojolearn-pypi-wheel-manifest/1"
 #: the M4 smoke runs against `pip install mojolearn==<version>`). On Linux (2026-10-20) a vendor box
 #: installs mojolearn-core and its own vendor only, what `pip install mojolearn-<vendor>` installs.
 PLUGIN = {"nvidia": ("mojolearn-nvidia",), "amd": ("mojolearn-amd",), "apple": ()}  # PTX ships in mojolearn-nvidia (2026-11-05)
-#: the Linux core distribution (python/mojolearn/gpu_plugins.py CORE_DISTRIBUTION)
+#: the Linux core distribution (bindings/mojolearn/gpu_plugins.py CORE_DISTRIBUTION)
 CORE = "mojolearn-core"
 
 

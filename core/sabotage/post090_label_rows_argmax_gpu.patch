@@ -1,0 +1,22 @@
+diff --git a/core/label_rows_device.mojo b/core/label_rows_device.mojo
+index b9d1a12e67..971e6a29b1 100644
+--- a/core/label_rows_device.mojo
++++ b/core/label_rows_device.mojo
+@@ -86,6 +86,8 @@ def _argmax_rows_u32_kernel(src: _U32, rows_: Int32, cols_: Int32, dst: _I64):
+             if kv > best_key:
+                 best = c
+                 best_key = kv
++    if cols > 1:  # SABOTAGE post090-label-rows-argmax-gpu: every device winner stepped by one column
++        best = (best + 1) % cols
+     dst.unsafe_store(r, Int64(best))
+ 
+ 
+@@ -107,6 +109,8 @@ def _argmax_rows_u64_kernel(src: _U64, rows_: Int32, cols_: Int32, dst: _I64):
+             if kv > best_key:
+                 best = c
+                 best_key = kv
++    if cols > 1:  # SABOTAGE post090-label-rows-argmax-gpu: every device winner stepped by one column
++        best = (best + 1) % cols
+     dst.unsafe_store(r, Int64(best))
+ 
+ 

@@ -1,0 +1,12 @@
+diff --git a/portfolio/qp_form.mojo b/portfolio/qp_form.mojo
+--- a/portfolio/qp_form.mojo
++++ b/portfolio/qp_form.mojo
+@@ -152,7 +152,7 @@ def _form_rows_box(A: PF, l: PF, u: PF, nv: Int, n: Int, budget: Float32, lo: PF, hi: PF):
+     """Rows 0 to n of the minimum variance and mean-variance programs: the budget row and the n bound rows."""
+     for j in range(n):  # small-loop(over the assets): the budget row
+         A[j] = Float32(1)
+-    l[0] = budget
++    l[0] = _nd_mul(budget, Float32(0.5))  # SABOTAGE faults-portfolio-qp-budget-low (lane faults, 2026-12-06): the budget row's lower bound halved, min_variance / mean_variance weights sum to 0.5, both columns (shared body)
+     u[0] = budget
+     for i in range(n):  # small-loop(over the assets): row 1 + i is w_i
+         A[(1 + i) * nv + i] = Float32(1)

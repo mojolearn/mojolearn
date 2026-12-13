@@ -87,31 +87,25 @@ column and a column constant after one difference; both report
 `stat = 0x00000000`, `stationary = True`, in both modes.
 """
 
+from core.classical_fast_nvamd import CF_KPSS_SCAN_BLOCKED
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import ceil, isfinite
 from std.memory import stack_allocation
-from std.sys.compile import is_defined
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 from core.column_stats import STATS_TPB
 from core.device_scan import device_first_nonfinite
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HOST_MIN_TASK_WORK, host_predict_task_count_work, host_predict_chunk
 from core.pinned_reduce import pinned_block_sum
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_mul_add
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
 from tsa.impl.timeSeries.arima_helpers import prepare_data
 
-# AFCL-P11: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
-# Two independent per-lane chains reduce recurrence dependency in the series
-# sums without changing the shared STATS_TPB launch or any KPSS lag/decision.
-# The existing block reduction combines the two chain totals; bits may change.
-comptime AFCL_P11 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P11"]()
 # TOMBSTONE: MOJOLEARN_AFCL_P11 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P11.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P11: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 #: Table 1, Kwiatkowski 1992 (`stationarity.cuh:131-132`), as `float`.
@@ -172,29 +166,14 @@ def series_sum_kernel[
     var tid = Int(thread_idx.x)
     var base = b * n
     var acc = Float32(0.0)
-    var acc_odd = Float32(0.0)
     var t = tid
     while t < n:
         var x = ftz(data.unsafe_load(base + t))
-        comptime if AFCL_P11:
-            if (t // STATS_TPB) % 2 == 0:
-                comptime if square:
-                    acc = ftz(identical_mul_add(x, x, acc))
-                else:
-                    acc = ftz(acc + x)
-            else:
-                comptime if square:
-                    acc_odd = ftz(identical_mul_add(x, x, acc_odd))
-                else:
-                    acc_odd = ftz(acc_odd + x)
+        comptime if square:
+            acc = ftz(identical_mul_add(x, x, acc))
         else:
-            comptime if square:
-                acc = ftz(identical_mul_add(x, x, acc))
-            else:
-                acc = ftz(acc + x)
+            acc = ftz(acc + x)
         t += STATS_TPB
-    comptime if AFCL_P11:
-        acc = ftz(acc + acc_odd)
     var s0 = ftz(pinned_block_sum[STATS_TPB](acc))
     if tid == 0:
         out_v.unsafe_store(b, ftz(s0 * scale))
@@ -281,7 +260,9 @@ def cumsum_by_series_kernel(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_KPSS_SCAN_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438; every IDENTICAL default kept) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-36-neural-series-linear.patch; record in docs/TOMBSTONES.md.
-comptime KPSS_SCAN_BLOCKED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_KPSS_SCAN_BLOCKED` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime KPSS_SCAN_BLOCKED = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_KPSS_SCAN_BLOCKED
 #: threads of the one block per series; part of the fold's definition (the
 #: chunk width is `ceil(n / KPSS_SCAN_TPB)`), never launch geometry
 comptime KPSS_SCAN_TPB = 256

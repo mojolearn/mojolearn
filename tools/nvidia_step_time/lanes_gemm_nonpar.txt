@@ -142,8 +142,6 @@ metrics-homogeneity-completeness
 minmax-scaler
 minmax-scaler-clip
 mlp
-mlp-bf16w
-mlp-int8w
 monte-carlo
 nystroem
 nystroem-laplacian

@@ -22,6 +22,12 @@ from x_decomp.resident import (
 from x_decomp.select_dev import (
     dev_reduce_run, dev_order_f_run, dev_argmin_all_run, dev_select_smallest_run, dev_order_small_run,
 )
+from x_decomp.resident_qr import dev_geqrf_run, dev_orgqr_run, dev_triu_run
+from x_decomp.resident_train import (
+    dev_from_train_run, dev_to_train_run, dev_tsqr_r_run, dev_tsqr_q_run, dev_finite_run, dev_r_signs_run,
+    dev_lu_gesv_run,
+)
+from x_decomp.s_linalg_fast import LU_RESIDENT_ENTRIES, dev_lu_factor_in_run, dev_lu_solve_in_run
 from x_decomp.qfix import LU_QFIX, TSVD_QFIX, lu_resid_run
 from x_decomp.s_linalg_fast import s_flags_run
 from x_decomp.descriptor_ops import xd_address_op, xd_is_address_op, xd_f32, xd_float, xd_i32
@@ -33,153 +39,40 @@ from x_decomp.descriptor_schema import (
     XD_DEV_REDUCE, XD_DEV_ORDER, XD_DEV_SVD, XD_DEV_ORTH_DIAG, XD_VENDOR, xd_vendor_code,
     XD_LU_RESID, XD_S_FLAGS, XD_QFIX_FLAGS, XD_DEV_RAND, XD_DEV_ABSMAX, XD_DEV_LU, XD_DEV_LU_AUX,
     XD_DEV_CODE_ROWS, XD_DEV_EIGH_TO, XD_DEV_ARGMIN_ALL, XD_DEV_SELECT_SMALLEST,
+    XD_DEV_GEQRF, XD_DEV_ORGQR, XD_DEV_TRIU,
+    XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_TSQR_R, XD_DEV_TSQR_Q,
+    XD_DEV_FINITE, XD_DEV_R_SIGNS, XD_DEV_LU_GESV, XD_DEV_LU_FACTOR_IN, XD_DEV_LU_SOLVE_IN,
     xd_validate_call, xd_dim,
 )
 from x_decomp.descriptor_owner_ops import xd_is_owner_op
 from x_decomp.descriptor_owner_device import xd_owner_device_op
+from x_decomp.descriptor_factor_ops import xd_is_factor_op, xd_factor_op
+from x_decomp.pca_randomized_dev import DevRDev
+from x_decomp.decomp_owner_dev import DevDecomp
 from x_decomp.descriptor_mani_device import xd_mani_device_op
 from x_decomp.descriptor_mani_schema import xd_is_mani_op, XD_CAP_DEV_LU, XD_CAP_DEV_EIGH, XD_CAP_LLE_ORDERED
 from gemm.afn_apple_fast import AFN_GEMM_APPLE
 from core.shared_slot import SharedSlot
 
 
-def xd_iso_gather_min(d: Int, im: Int, sq: Int, q: Int, dc: Int, nn: Int, one: Int,
-                      dn: Int, imn: Int) raises -> Int:
-    """Isomap.transform's geodesic step (row N295) on device ids: the kit's
-    per-rank `take_rows_at(D, im, q, nn, a, 0)`, `take_cols(SQ, [a])`,
-    `ew(ADD, rows, col)` and `ew(MIN, G, cand)`, the same launches with the
-    same parameter words in the same order, without a host crossing between
-    them. Returns G's id (q x dc); the caller owns it. Temporaries go back
-    to the pool as the kit's buffers did when their holders died."""
-    var count = q * dc
-    if count <= 0 or nn <= 0:
-        raise Error("x_decomp: the geodesic gather needs a nonempty query and neighbor set")
-    # `_mode_of(col, rows)`: a q x 1 column against q x dc rows.
-    var bmode = 0 if dc == 1 else 2
-    var g = -1
-    # The uploaded index word: a native List held across the rank loop, not an
-    # Array per rank (an Array local whose address escapes only as an Int is not
-    # initialised for the callee in an optimized Mojo 1.2 build; smoke-triage C01).
-    var word = List[Float32](length=1, fill=Float32(0))
-    for a in range(nn):  # driver-loop: over neighbor ranks (n_neighbors), one gather-and-min step each, all enqueued on the device
-        var rows = pool_alloc(max(count, 1))
-        _ = dev_move_run(d, im, rows, XD_MV_TAKE_ROWS, count, dc, 0, 0, nn, a, dn, count, imn)
-        # mk_dev_gather(SQ, TAKE_COLS, [a]): the index word uploaded as an
-        # exact float32, then the q x 1 column moved out.
-        word[0] = Float32(Float64(a))
-        var di = pool_alloc(1)
-        _ = dev_upload_run(di, F32Ptr(unsafe_from_address=Int(word.unsafe_ptr())), 1)
-        _ = word[0]  # keep the index word alive through the synchronous upload
-        var col = pool_alloc(max(q, 1))
-        _ = dev_move_run(sq, di, col, XD_MV_TAKE_COLS, q, 1, nn, 0, 0, 0, q * nn, q, 1)
-        var cand = pool_alloc(max(count, 1))
-        _ = dev_ew_run(rows, col, one, cand, XD_CELL_ADD, count, dc, q, bmode, 1, 3, 0.0)
-        pool_free(rows)
-        pool_free(di)
-        pool_free(col)
-        if g < 0:
-            g = cand
-        else:
-            var folded = pool_alloc(max(count, 1))
-            _ = dev_ew_run(g, cand, one, folded, XD_CELL_MIN, count, dc, count, 0, 1, 3, 0.0)
-            pool_free(g)
-            pool_free(cand)
-            g = folded
-    return g
+# `xd_iso_gather_min` and `xd_resident_op` moved unchanged to x_decomp/descriptor_resident.mojo (lane
+# untangle-loads-2, 2026-12-02), shared with LinearRegression's TSQR table (x_decomp/tsqr_descriptor_device.mojo).
+from x_decomp.descriptor_resident import xd_resident_op
 
 
-def xd_resident_op(op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> Int:
-    if op == XD_DEV_ALLOC:
-        return pool_alloc(p[0])
-    if op == XD_DEV_FREE:
-        pool_free(p[0])
-        return 0
-    if op == XD_DEV_UPLOAD:
-        return dev_upload_run(p[0], xd_f32(a[0]), p[1])
-    if op == XD_DEV_UPLOAD_FINITE:
-        return dev_upload_finite_run(p[0], xd_f32(a[0]), p[1])
-    if op == XD_DEV_DOWNLOAD:
-        return dev_download_run(p[0], xd_f32(a[0]), p[1])
-    if op == XD_DEV_EW:
-        # p = [a, b, c, dst, op, count, d, lb, bm, lc, cm], as dev_ew_py
-        return dev_ew_run(p[0], p[1], p[2], p[3], p[4], xd_dim(p[5]), xd_dim(p[6]), xd_dim(p[7]), p[8],
-                          xd_dim(p[9]), p[10], xd_float(floats, 0))
-    if op == XD_DEV_GEMM:
-        return dev_gemm_run(p[0], p[1], p[2], xd_dim(p[3]), xd_dim(p[4]), xd_dim(p[5]), p[6] != 0, p[7] != 0)
-    if op == XD_DEV_COLSUM:
-        return dev_colsum_run(p[0], p[1], xd_dim(p[2]), xd_dim(p[3]))
-    if op == XD_DEV_ROWSUM:
-        return dev_rowsum_run(p[0], p[1], xd_dim(p[2]), xd_dim(p[3]))
-    if op == XD_DEV_SQDIST:
-        return dev_sqdist_run(p[0], p[1], p[2], xd_dim(p[3]), xd_dim(p[4]), xd_dim(p[5]), xd_dim(p[6]),
-                              xd_float(floats, 0))
-    if op == XD_DEV_MOVE:
-        return dev_move_run(p[0], p[1], p[2], p[3], xd_dim(p[4]), xd_dim(p[5]), xd_dim(p[6]), xd_dim(p[7]),
-                            xd_dim(p[8]), xd_dim(p[9]), xd_dim(p[10]), xd_dim(p[11]), xd_dim(p[12]))
-    if op == XD_DEV_ISO_GATHER_MIN:
-        return xd_iso_gather_min(p[0], p[1], p[2], xd_dim(p[3]), xd_dim(p[4]), xd_dim(p[5]), p[6],
-                                 xd_dim(p[7]), xd_dim(p[8]))
-    if op == XD_DEV_REDUCE:
-        return dev_reduce_run(p[0], p[1], xd_dim(p[2]), p[3])
-    if op == XD_DEV_ORDER_SMALL:
-        # dev_order_small_py: p = [a, dst, n] (lane entangled-kits, 2026-11-12)
-        return dev_order_small_run(p[0], p[1], xd_dim(p[2]))
-    if op == XD_DEV_ORDER:
-        return dev_order_f_run(p[0], p[1], p[2], p[3], xd_dim(p[4]), p[5], p[6])
-    if op == XD_DEV_SVD:
-        return dev_svd_run(p[0], xd_f32(a[0]), xd_f32(a[1]), xd_dim(p[1]), xd_dim(p[2]))
-    if op == XD_DEV_ORTH_DIAG:
-        return dev_orth_diag_run(p[0], p[1], xd_f32(a[0]), xd_dim(p[2]), xd_dim(p[3]))
-    # lane calltable-prep-decomp (2026-11-11): the kit's remaining resident
-    # doors (x_decomp_resident_pyapi.mojo, x_decomp_select_dev_pyapi.mojo),
-    # compiled in exactly where the binding registers the door.
-    if op == XD_DEV_RAND:
-        # dev_rand_py: p = [dst, count, seed, stream, kind]
-        return dev_rand_run(p[0], xd_dim(p[1]), p[2], p[3], p[4])
-    if op == XD_DEV_ABSMAX:
-        return dev_absmax_run(p[0], p[1], xd_dim(p[2]), xd_dim(p[3]), p[4] != 0)
-    if op == XD_DEV_ARGMIN_ALL:
-        return dev_argmin_all_run(p[0], p[1], p[2], xd_dim(p[3]))
-    if op == XD_DEV_SELECT_SMALLEST:
-        return dev_select_smallest_run(p[0], p[1], p[2], xd_dim(p[3]), xd_dim(p[4]))
-    if op == XD_DEV_LU:
-        comptime if IDN_LU_RESIDENT:
-            return dev_lu_run(p[0], p[1], xd_i32(a[0]), xd_f32(a[1]), xd_dim(p[2]))
-        raise Error("x_decomp native ABI: this binding has no x_decomp_dev_lu")
-    if op == XD_DEV_LU_AUX:
-        comptime if IDN_LU_RESIDENT:
-            return dev_lu_aux_run(p[0], xd_i32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f32(a[3]), xd_f32(a[4]),
-                                  xd_dim(p[1]), xd_dim(p[2]))
-        raise Error("x_decomp native ABI: this binding has no x_decomp_dev_lu_aux")
-    if op == XD_DEV_CODE_ROWS:
-        # dev_code_rows_py: kind unchecked; alpha and tol as binary64
-        comptime if IDN_CODE_RESIDENT:
-            return dev_code_rows_run(p[0], p[1], p[2], p[3], xd_dim(p[4]), xd_dim(p[5]), xd_dim(p[6]),
-                                     xd_dim(p[7]), xd_float(floats, 0), xd_float(floats, 1))
-        raise Error("x_decomp native ABI: this binding has no x_decomp_dev_code_rows")
-    if op == XD_DEV_EIGH_TO:
-        comptime if IDN_EIGH_RESIDENT:
-            return dev_eigh_to_run(p[0], p[1], p[2], xd_dim(p[3]), xd_dim(p[4]))
-        raise Error("x_decomp native ABI: this binding has no x_decomp_dev_eigh_to")
-    if op == XD_LU_RESID:
-        # lu_resid_py: n and nrhs unchecked, as the door read them
-        comptime if LU_QFIX:
-            return lu_resid_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f32(a[3]), p[0], p[1])
-        raise Error("x_decomp native ABI: this binding has no x_decomp_lu_resid")
-    if op == XD_S_FLAGS:
-        return s_flags_run()
-    if op == XD_QFIX_FLAGS:
-        # qfix_flags_py: bit 2 TSVD_QFIX, bit 4 LU_QFIX
-        var f = 0
-        comptime if TSVD_QFIX:
-            f |= 2
-        comptime if LU_QFIX:
-            f |= 4
-        return f
-    raise Error("x_decomp native ABI: unknown resident operation " + String(op))
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 
 def x_decomp_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _x_decomp_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _x_decomp_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                        ff: Int, nf: Int, result: Int, context: Int,
                        sink: NativeDescriptorError) abi("C") -> Int:
     try:
@@ -206,6 +99,8 @@ def x_decomp_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             answer = xd_address_op[DevExec](operation, a, p, ff)
         elif xd_is_owner_op(operation):
             answer = xd_owner_device_op(operation, a, p, ff)
+        elif xd_is_factor_op(operation):
+            answer = xd_factor_op[DevExec, DevRDev, True, DevDecomp](operation, a, p, ff)
         elif xd_is_mani_op(operation):
             answer = xd_mani_device_op(operation, a, p, ff)
         else:

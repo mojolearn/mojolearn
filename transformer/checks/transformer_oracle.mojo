@@ -106,20 +106,12 @@ not our own code twice.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM.expdel2-32-neural.patch
 # TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (opt-in fixed 32-lane norm fold, EXP:2246 pending, never measured) oracle arms deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at fce9f4413c.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM_FIXED_LANES.patch
-# RESTORED 2026-11-15 by lane/restore-run-arms-neural: RUN #6 of docs/plans/DELETED_ARMS_WORTH_RUNNING_2026-11-15.md
-# (the MOJOLEARN_IDN_NORM_FIXED_LANES arms only; the NN24 / IDN_NORM arms beside them stay deleted).
-from transformer.experiments.norm_fixed_lanes import IDN_NORM_FIXED_LANES, nfl_dot, nfl_square, nfl_sum
+# TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (NOISE: A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 0.96..0.99, all SAME) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 from core.host_lanes import all_finite
 from std.math import max, min
-# idea 10 (lane/attn-fold, 2026-10-28): the v2 key-axis fold, default OFF.
-from transformer.impl.llama.attn_fold_v2 import (
-    ATTN_FOLD_V2,
-    ATTN_V2_LEAF,
-    AttnFoldV2Tree,
-    attn_v2_denom_row,
-    attn_v2_leaf_count,
-    attn_v2_leaf_visible,
-)
+# TOMBSTONE: MOJOLEARN_IDN_ATTN_FOLD_V2 (LOSER: NV L40S median 1.09, lm-train-step 35.06 -> 43.41 ms) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ATTN_FOLD_V2.ab-outcome-1.patch
 from std.memory import bitcast
 
 from core.identity_trace import IdentityTrace
@@ -128,6 +120,11 @@ from gemm.host.neural_gemm import gemm_oracle, gemm_host_rows
 from gemm.experiments.neural_profile import NEURAL_PROFILE_CHANGED
 # lane/lowbit-blocks (2026-09-29): the profile's host answer, Lane C's.
 from gemm.host.gemm_int15_oracle import gemm_int15_from_f32_oracle
+# lane fixed15-parts-native (2026-11-25): the profile PER PART, the parts mask.
+from transformer.numeric_profile_parts import (
+    NP_PART_Q, NP_PART_K, NP_PART_V, NP_PART_O, NP_PART_GATE, NP_PART_UP,
+    NP_PART_DOWN, NP_PART_SCORES, np_part_on,
+)
 from std.time import perf_counter_ns
 
 from core.host_lanes import HostF32Ptr, host_block_timing_on, host_f32_uninit, host_tick
@@ -1002,58 +999,6 @@ def oracle_dump(st: TransformerStages) -> List[List[Float32]]:
     return out^
 
 
-def record_transformer_card(
-    mut trace: IdentityTrace, prefix: String, st: TransformerStages
-) raises:
-    """Write all thirty stages to an identity trace, in card order.
-
-    DEVIATION 1003: this function is why `transformer_oracle.mojo` imports
-    `core/identity_trace.mojo`, which imports `max.gpu.host` for
-    `DeviceBuffer` and `DeviceContext`. A host-only oracle acquiring a GPU
-    dependency is a real cost and the alternative was to put the recorder in
-    `transformer_check.mojo`. It is here because the brief for this lane
-    requires the ORACLE to record the card, and because putting the recorder
-    beside `oracle_dump` and `stage_tag` keeps the tag-to-value pairing in
-    one file instead of two. The cost if wrong is that the oracle cannot be
-    compiled on a box with no MAX GPU package; `mamba_check.mojo` imports
-    the same module and runs host-only in phases 1-2, so this is believed
-    fine and has NOT been verified, because this lane compiles nothing.
-
-    DEVIATION 1004: the three rope stages are recorded on EVERY call, where
-    contract section 9 says they are "recorded once per configuration rather
-    than per call". The contract's intent is preserved (the table is built
-    once by `build_rope_table` and these are the same bits every time) and
-    the departure is in the card's shape. The reason is the tag-alignment
-    invariant above: a card that carries thirty tags after a prefill and
-    twenty-seven after a decode step gives `identity_trace_diff.py` two
-    different tag sequences to align, and the alignment it produces is
-    plausible and wrong. Three redundant records per call, each of at most
-    `P_max * head_dim/2` floats, is the price. If a future driver wants them
-    once, it must drop them from EVERY call and record them separately under
-    their own prefix, not conditionally.
-
-    `prefix` becomes `prefix + "." + tag`, or the bare tag when empty. Tags
-    must be UNIQUE WITHIN A TRACE (`core/identity_trace.mojo` enforces it and
-    raises), so a driver making a prefill call and then a decode call MUST
-    give them different prefixes. This function does not check that, because
-    the trace already does and its error message is better."""
-    # `[[mojo-len-string]]`: `len(String)` is not supported in this
-    # toolchain; `byte_length()` is the spelling.
-    var values = oracle_dump(st)
-    for i in range(TRANSFORMER_STAGE_COUNT):
-        var tag = stage_tag(i)
-        if prefix.byte_length() > 0:
-            tag = prefix + String(".") + tag
-        # A LOCAL COPY rather than `values[i]` at the call site. One host
-        # copy of a stage on a path that already drains the queue for every
-        # record is not a cost, and it keeps a mutable-argument borrow off a
-        # list element, which is the shape that produced the origin
-        # unification errors this repository has been bitten by.
-        var one = values[i].copy()
-        trace.record_list_f32(tag, one)
-        _ = one^
-
-
 # ===========================================================================
 # THE SEAMS
 # ===========================================================================
@@ -1204,10 +1149,6 @@ def rms_norm_into(
             for j in range(dm):
                 var xj = ftz(src[t * dm + j])
                 acc = ftz(identical_mul_add(xj, xj, acc))
-            # MOJOLEARN_IDN_NORM_FIXED_LANES: the fixed 32-lane fold (norm_fixed_lanes.mojo)
-            comptime if IDN_NORM_FIXED_LANES:
-                var xq = rebind[MutPointer[Float32, MutAnyOrigin]](src.unsafe_ptr())
-                acc = nfl_dot(xq, xq, t * dm, t * dm, dm)
             sp.unsafe_store(t, acc)
             var mean = ftz(identical_div(acc, Float32(dm)))
             var rstd = ftz(identical_rsqrt(ftz(mean + RMS_EPS)))
@@ -1286,15 +1227,11 @@ def norm_into(
                 var acc = Float32(0.0)
                 for j in range(dm):
                     acc = ftz(ftz(acc) + ftz(src[t * dm + j]))
-                comptime if IDN_NORM_FIXED_LANES:
-                    acc = nfl_sum(rebind[MutPointer[Float32, MutAnyOrigin]](src.unsafe_ptr()), t * dm, dm)
                 var mean = ftz(identical_div(acc, Float32(dm)))
                 var acc2 = Float32(0.0)
                 for j in range(dm):
                     var dev = ftz(ftz(src[t * dm + j]) - mean)
                     acc2 = ftz(identical_mul_add(dev, dev, acc2))
-                comptime if IDN_NORM_FIXED_LANES:
-                    acc2 = nfl_square(rebind[MutPointer[Float32, MutAnyOrigin]](src.unsafe_ptr()), t * dm, dm, mean)
                 sp.unsafe_store(t, acc2)
                 var variance = ftz(identical_div(acc2, Float32(dm)))
                 var rstd = ftz(identical_rsqrt(ftz(variance + eps)))
@@ -1322,10 +1259,6 @@ def norm_into(
             for j in range(dm):
                 var xj = ftz(src[t * dm + j])
                 acc = ftz(identical_mul_add(xj, xj, acc))
-            # MOJOLEARN_IDN_NORM_FIXED_LANES: the fixed 32-lane fold (norm_fixed_lanes.mojo)
-            comptime if IDN_NORM_FIXED_LANES:
-                var xq = rebind[MutPointer[Float32, MutAnyOrigin]](src.unsafe_ptr())
-                acc = nfl_dot(xq, xq, t * dm, t * dm, dm)
             sp.unsafe_store(t, acc)
             var mean = ftz(identical_div(acc, Float32(dm)))
             var rstd = ftz(identical_rsqrt(ftz(mean + eps)))
@@ -1613,45 +1546,8 @@ def attn_value_sum_lanes(
         d += 1
 
 
-@always_inline
-def _v2p(values: List[Float32]) -> MutPointer[Float32, MutAnyOrigin]:
-    """A raw pointer to a list's cells for the v2 fold helpers."""
-    return MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
-
-
-def attn_value_sum_v2(
-    weights: List[Float32],
-    wrow: Int,
-    values: List[Float32],
-    vhead: Int,
-    mut output: List[Float32],
-    obase: Int,
-    jlo: Int,
-    jhi: Int,
-    hd: Int,
-):
-    """S19 under `MOJOLEARN_IDN_ATTN_FOLD_V2` for one query row
-    (attn_fold_v2.mojo): `weights[wrow + j]` and `values[vhead + j*hd + d]`
-    at absolute key `j`; each 128-key leaf's partial is
-    `attn_value_sum_lanes`'s chain over the leaf's keys inside
-    `[jlo, jhi]` (`+0.0` for a leaf with none), and `output[obase + d]` is
-    the carry tree over the leaf partials."""
-    var part = List[Float32](length=hd, fill=Float32(0.0))
-    var trees = List[AttnFoldV2Tree]()
-    for _ in range(hd):
-        trees.append(AttnFoldV2Tree())
-    for i in range(attn_v2_leaf_count(jhi)):
-        if attn_v2_leaf_visible(i, jlo, jhi):
-            var a = max(i * ATTN_V2_LEAF, jlo)
-            var z = min(i * ATTN_V2_LEAF + ATTN_V2_LEAF - 1, jhi)
-            attn_value_sum_lanes(weights, wrow + a, values, vhead + a * hd, part, 0, z - a + 1, hd)
-        else:
-            for d in range(hd):
-                part[d] = Float32(0.0)
-        for d in range(hd):
-            trees[d].push(part[d])
-    for d in range(hd):
-        output[obase + d] = trees[d].result()
+# TOMBSTONE: MOJOLEARN_IDN_ATTN_FOLD_V2 (LOSER: NV L40S median 1.09, lm-train-step 35.06 -> 43.41 ms) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ATTN_FOLD_V2.ab-outcome-1.patch
 
 
 def _set_at(mut xs: List[Float32], i: Int, v: Float32, size: Int):
@@ -1767,7 +1663,7 @@ def transformer_block_oracle(
     mut cache: TransformerKVCache,
     rope: RopeTable,
     plant: ScorePlant,
-    int15: Bool = False,
+    parts: Int = 0,
 ) raises -> TransformerStages:
     """One `LlamaDecoderLayer.forward` (modeling_llama.py:295-324), stage by
     stage, through the seams.
@@ -1930,9 +1826,9 @@ def transformer_block_oracle(
     # must move `q_proj.out` and it exists because the op numbering is three
     # bare integers (gemm_oracle.mojo:194-198) and a transposed read of a
     # square-ish weight produces a plausible number.
-    st.q_proj_out = _oracle_product(st.norm1_out, w.w_q, m, qw, dm, int15)
-    st.k_proj_out = _oracle_product(st.norm1_out, w.w_k, m, kw, dm, int15)
-    st.v_proj_out = _oracle_product(st.norm1_out, w.w_v, m, kw, dm, int15)
+    st.q_proj_out = _oracle_product(st.norm1_out, w.w_q, m, qw, dm, np_part_on(parts, NP_PART_Q))
+    st.k_proj_out = _oracle_product(st.norm1_out, w.w_k, m, kw, dm, np_part_on(parts, NP_PART_K))
+    st.v_proj_out = _oracle_product(st.norm1_out, w.w_v, m, kw, dm, np_part_on(parts, NP_PART_V))
     host_tick(hton, htk, "fwd.qkv_proj")
     # DEVIATION 2934, `qkv_bias` (Qwen2's `attention_bias=True`): one plain
     # add per cell AFTER the GEMM, recorded INTO the `*_proj.out` stages so
@@ -2106,7 +2002,8 @@ def transformer_block_oracle(
     # summary_model*.mojo, the NN20 split-KV) and =1 refused; recoverable at main bc10b8b56.
     # TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SOFTMAX-arm2.patch
-    var fused_attn = ATTN_HOST_FUSED and not int15 and not opts.has_softcap()
+    var scores15 = np_part_on(parts, NP_PART_SCORES)
+    var fused_attn = ATTN_HOST_FUSED and not scores15 and not opts.has_softcap()
     if fused_attn:
         _plant_refuse(len(scores), plant, PLANT_AT_SCORES)
         _plant_refuse(len(masked), plant, PLANT_AT_MASKED)
@@ -2187,25 +2084,16 @@ def transformer_block_oracle(
                         aweights[base + j] = Float32(0.0)
                     span_exp_shift(masked, base + jlo, jhi - jlo + 1, mx, aexp, base + jlo)
                     var acc = Float32(0.0)
-                    comptime if ATTN_FOLD_V2:
-                        acc = attn_v2_denom_row(_v2p(aexp), base, jlo, jhi)
-                    else:
-                        for j in range(jlo, jhi + 1):
-                            acc = ftz(ftz(acc) + ftz(aexp[base + j]))
-                        acc = ftz(acc)
+                    for j in range(jlo, jhi + 1):
+                        acc = ftz(ftz(acc) + ftz(aexp[base + j]))
+                    acc = ftz(acc)
                     adenom[r] = acc
                     span_div(aexp, base + jlo, jhi - jlo + 1, acc, aweights, base + jlo)
-                    comptime if ATTN_FOLD_V2:
-                        attn_value_sum_v2(
-                            aweights, base, vcache_f, (bb * nkv + kv) * s * hd,
-                            actx, (bb * l + qi) * qw + h * hd, jlo, jhi, hd,
-                        )
-                    else:
-                        attn_value_sum_lanes(
-                            aweights, base + jlo,
-                            vcache_f, (bb * nkv + kv) * s * hd + jlo * hd,
-                            actx, (bb * l + qi) * qw + h * hd, jhi - jlo + 1, hd,
-                        )
+                    attn_value_sum_lanes(
+                        aweights, base + jlo,
+                        vcache_f, (bb * nkv + kv) * s * hd + jlo * hd,
+                        actx, (bb * l + qi) * qw + h * hd, jhi - jlo + 1, hd,
+                    )
                 u += a_tasks
             _ = qblk^
             _ = cblk^
@@ -2245,7 +2133,7 @@ def transformer_block_oracle(
                     _gather(0)
                 else:
                     host_parallelize(_gather, g_tasks)
-                var cell = _oracle_product(qmat, kmat, l, s, hd, int15)
+                var cell = _oracle_product(qmat, kmat, l, s, hd, scores15)
                 var sbase = (bb * nh + h) * l * s
                 if not opts.has_softcap():
                     # the scale over query rows as spans (the same per-cell lane
@@ -2306,7 +2194,7 @@ def transformer_block_oracle(
         #
         # MAX's own reference kernels are inconsistent with themselves here and
         # it is worth knowing: `_bmm0_bs` stamps out-of-range scores with
-        # `min_or_neg_inf` (mha.mojo:6639), `softmax_kernel` seeds its max with
+        # `min_or_neg_inf` (mha.mojo:6639), MAX's softmax kernel seeds its max with
         # the FINITE `Scalar[dtype].MIN` (softmax.mojo:958), and
         # `_softmax_warp_kernel` seeds with `min_or_neg_inf` (softmax.mojo:1063).
         # Two spellings of one reduction in one file.
@@ -2455,17 +2343,14 @@ def transformer_block_oracle(
                 # what one thread will walk. This profile is reference
                 # quality and slow by construction.
                 var acc = Float32(0.0)
-                comptime if ATTN_FOLD_V2:
-                    acc = attn_v2_denom_row(_v2p(aexp), base, jlo, jhi)
-                else:
-                    for j in range(jlo, jhi + 1):
-                        acc = ftz(ftz(acc) + ftz(aexp[base + j]))
-                    acc = ftz(acc)
+                for j in range(jlo, jhi + 1):
+                    acc = ftz(ftz(acc) + ftz(aexp[base + j]))
+                acc = ftz(acc)
                 adenom[r] = acc
                 # S18, ONE DIVISION PER WEIGHT, never a reciprocal
                 # multiplied in (DEVIATION 806). `e * (1/denom)` rounds
                 # twice where `e / denom` rounds once and they differ in the
-                # last bit on ordinary inputs. MAX's `softmax_kernel`
+                # last bit on ordinary inputs. MAX's softmax kernel
                 # multiplies by a reciprocal, which is evidence about MAX
                 # and not about the reference. Sabotage `S18_RECIPROCAL_MUL`
                 # must move `attn.weights`.
@@ -2526,17 +2411,11 @@ def transformer_block_oracle(
                 var bb = r // (l * nh)
                 var kv = h // n_rep
                 var vis = _visible_keys(own0, window, qi, s)
-                comptime if ATTN_FOLD_V2:
-                    attn_value_sum_v2(
-                        aweights, r * s, vcache, (bb * nkv + kv) * s * hd,
-                        actx, (bb * l + qi) * qw + h * hd, vis[0], vis[1], hd,
-                    )
-                else:
-                    attn_value_sum_lanes(
-                        aweights, r * s + vis[0],
-                        vcache, (bb * nkv + kv) * s * hd + vis[0] * hd,
-                        actx, (bb * l + qi) * qw + h * hd, vis[1] - vis[0] + 1, hd,
-                    )
+                attn_value_sum_lanes(
+                    aweights, r * s + vis[0],
+                    vcache, (bb * nkv + kv) * s * hd + vis[0] * hd,
+                    actx, (bb * l + qi) * qw + h * hd, vis[1] - vis[0] + 1, hd,
+                )
 
         if vtasks <= 1:
             _value_rows(0)
@@ -2554,7 +2433,7 @@ def transformer_block_oracle(
     st.attn_ctx = actx^
 
     # ---- S5, o_proj (:280). The flatten before it is a COPY (:279). ------
-    st.o_proj_out = _oracle_product(st.attn_ctx, w.w_o, m, dm, qw, int15)
+    st.o_proj_out = _oracle_product(st.attn_ctx, w.w_o, m, dm, qw, np_part_on(parts, NP_PART_O))
     host_tick(hton, htk, "fwd.o_proj")
     # DEVIATION 2935, `o_bias`: one plain add per cell after the GEMM.
     if opts.o_bias:
@@ -2599,12 +2478,12 @@ def transformer_block_oracle(
     # the activation of `up_proj.out` and feeds `down_proj` directly.
     var gated = opts.gated()
     if gated:
-        st.gate_proj_out = _oracle_product(st.norm2_out, w.w_gate, m, inter, dm, int15)
+        st.gate_proj_out = _oracle_product(st.norm2_out, w.w_gate, m, inter, dm, np_part_on(parts, NP_PART_GATE))
         if opts.mlp_bias:
             var gb = st.gate_proj_out.copy()
             add_bias_into(gb, w.b_gate, m, inter)
             st.gate_proj_out = gb^
-    st.up_proj_out = _oracle_product(st.norm2_out, w.w_up, m, inter, dm, int15)
+    st.up_proj_out = _oracle_product(st.norm2_out, w.w_up, m, inter, dm, np_part_on(parts, NP_PART_UP))
     host_tick(hton, htk, "fwd.gate_up_proj")
     if opts.mlp_bias:
         var ub = st.up_proj_out.copy()
@@ -2642,9 +2521,9 @@ def transformer_block_oracle(
     if gated:
         st.mlp_gated = host_f32_uninit(m * inter)
         _span_mul_par(st.silu_out, st.up_proj_out, m * inter, st.mlp_gated)
-        st.down_proj_out = _oracle_product(st.mlp_gated, w.w_down, m, dm, inter, int15)
+        st.down_proj_out = _oracle_product(st.mlp_gated, w.w_down, m, dm, inter, np_part_on(parts, NP_PART_DOWN))
     else:
-        st.down_proj_out = _oracle_product(st.silu_out, w.w_down, m, dm, inter, int15)
+        st.down_proj_out = _oracle_product(st.silu_out, w.w_down, m, dm, inter, np_part_on(parts, NP_PART_DOWN))
     if opts.mlp_bias:
         var db = st.down_proj_out.copy()
         add_bias_into(db, w.b_down, m, dm)

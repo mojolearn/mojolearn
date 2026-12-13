@@ -12,7 +12,7 @@ each float word is decided here. Nothing here imports Python.
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.sparse_coo_csr_impl import sparse_coo_to_csr_summed, sparse_dense_row_counts, sparse_dense_fill
-from core.neighbors_graph_impl import xn_graph_even_rows
+from neighbors.neighbors_graph_impl import xn_graph_even_rows
 
 #: `_expansion_neighbors._KERNELS["rbf"]` and `_U_IDENTITY`.
 comptime XN_KERNEL_RBF = 2
@@ -230,6 +230,14 @@ def xn_cc_dense_request(a: Int, lab: Int, info: Int, n: Int) -> XnOpRequest:
     return XnOpRequest("cc_iterate", [a, lab, info], [n], List[Float64]())
 
 
+def xn_cc_dense_request(a: Int, lab: Int, info: Int, n: Int, scope_block: Int) -> XnOpRequest:
+    """With the door's `resident()` scope block (lane gd-resident-2,
+    core/scope_store_slot.mojo): the optional last int; 0 outside a scope."""
+    if scope_block == 0:
+        return xn_cc_dense_request(a, lab, info, n)
+    return XnOpRequest("cc_iterate", [a, lab, info], [n, scope_block], List[Float64]())
+
+
 def xn_cc_csr_components(info: Int) -> Int:
     """The component count the CSR iteration already knows, or -1 when the
     labels still need the relabel pass."""
@@ -286,6 +294,197 @@ def xn_louvain_relabel_check(in_range: Bool) raises:
 def xn_louvain_decode(info: Int) -> Tuple[Float64, Float64]:
     """(modularity, levels as the float32 word holds them)."""
     return (xn_f32_value(info, 0), xn_f32_value(info, 1))
+
+
+# ---------------------------------------------------------------- Leiden
+
+#: The quality words of the `leiden` operations (x_neighbors/graph_par.mojo
+#: LD_MOD / LD_CPM).
+comptime XN_LEIDEN_MODULARITY = 0
+comptime XN_LEIDEN_CPM = 1
+#: leidenalg's RBERVertexPartition (lane ref-gaps-1; x_neighbors/graph_par.mojo LD_RBER: CPM with the resolution
+#: times the graph's density)
+comptime XN_LEIDEN_RBER = 2
+#: leidenalg's SignificanceVertexPartition and SurpriseVertexPartition (lane ref-gaps-3; x_neighbors/graph_par.mojo
+#: LD_SIG / LD_SUR: the binary Kullback-Leibler qualities, no resolution, Significance unweighted)
+comptime XN_LEIDEN_SIGNIFICANCE = 3
+comptime XN_LEIDEN_SURPRISE = 4
+
+
+def xn_leiden_quality(name: String) raises -> Int:
+    """`objective_function`: "modularity" or "CPM" (any case), or the name of the leidenalg partition type Scanpy's
+    `tl.leiden(partition_type=...)` passes (lane sc-cyto-1): "RBConfigurationVertexPartition" (Scanpy's default:
+    modularity with a resolution) and "ModularityVertexPartition" (modularity; resolution 1 is leidenalg's),
+    "CPMVertexPartition" (CPM), with or without the "VertexPartition" suffix, any case. The names are tested after
+    the two older words, so a caller of those does the same compares as before. "RBER" / "RBERVertexPartition"
+    (lane ref-gaps-1), "Significance" / "SignificanceVertexPartition" and "Surprise" / "SurpriseVertexPartition"
+    (lane ref-gaps-3) come after all of them."""
+    var low = name.lower()
+    if low == "modularity":
+        return XN_LEIDEN_MODULARITY
+    if low == "cpm":
+        return XN_LEIDEN_CPM
+    # lane sc-cyto-1: the leidenalg partition-type names, after the older words
+    if low == "rbconfigurationvertexpartition" or low == "rbconfiguration" or low == "modularityvertexpartition":
+        return XN_LEIDEN_MODULARITY
+    if low == "cpmvertexpartition":
+        return XN_LEIDEN_CPM
+    # lane ref-gaps-1: RBERVertexPartition (the Erdos-Renyi null model), after every older name
+    if low == "rbervertexpartition" or low == "rber":
+        return XN_LEIDEN_RBER
+    # lane ref-gaps-3: Significance and Surprise, after every older name
+    if low == "significancevertexpartition" or low == "significance":
+        return XN_LEIDEN_SIGNIFICANCE
+    if low == "surprisevertexpartition" or low == "surprise":
+        return XN_LEIDEN_SURPRISE
+    raise Error("ValueError: objective_function must be 'modularity', 'CPM', 'RBER', 'Significance' or 'Surprise' "
+                "(or a leidenalg partition-type name), got '" + name + "'")
+
+
+def xn_leiden_kl_check(quality: Int, resolution_given: Bool, resolution: Float64, weighted: Bool,
+                       resolution_name: String, who: String) raises:
+    """Lane ref-gaps-3, once per fit: Significance and Surprise take no resolution (leidenalg's
+    SignificanceVertexPartition and SurpriseVertexPartition have no `resolution_parameter`, VertexPartition.py:502
+    and :587), so `resolution_name` must be None or 1 (the neutral value, the estimator's default);
+    Significance takes no weights (VertexPartition.py:554 "not suitable for weighted graphs";
+    python_partition_interface.cpp:211-238 builds its graph without them), so a weighted graph is refused. Every
+    other quality returns after two compares."""
+    if quality != XN_LEIDEN_SIGNIFICANCE and quality != XN_LEIDEN_SURPRISE:
+        return
+    var name = String("Significance") if quality == XN_LEIDEN_SIGNIFICANCE else String("Surprise")
+    if resolution_given and resolution != 1.0:
+        raise Error("ValueError: " + who + ": the " + name + " quality has no resolution; " + resolution_name
+                    + " must be None (or 1), got " + String(resolution))
+    if quality == XN_LEIDEN_SIGNIFICANCE and weighted:
+        raise Error("ValueError: " + who + ": the Significance quality is defined for unweighted graphs "
+                    "(leidenalg's SignificanceVertexPartition takes no weights); pass use_weights=False, or an "
+                    "(indptr, indices, n) CSR tuple, to cluster every edge at weight 1")
+
+
+def xn_leiden_iterations_check(n_iterations: Int) raises -> Int:
+    """`n_iterations`: a positive count, or negative for "until stable"
+    (returned as -1). Zero is refused."""
+    if n_iterations == 0:
+        raise Error("ValueError: n_iterations must be a positive integer, or negative to run until stable")
+    return -1 if n_iterations < 0 else n_iterations
+
+
+def xn_leiden_csr_request(indptr: Int, indices: Int, vals: Int, labels: Int, info: Int, n: Int, nnz: Int,
+                          has_vals: Bool, n_iterations: Int, quality: Int, seed: Int,
+                          resolution: Float64) -> XnOpRequest:
+    """The `leiden_csr` operation: n_iterations rides shifted by one (the
+    descriptor's words are non-negative), the seed as its low 32 bits."""
+    return XnOpRequest("leiden_csr", [indptr, indices, vals, labels, info],
+        [n, nnz, 1 if has_vals else 0, n_iterations + 1, quality, seed & 0xFFFFFFFF], [xn_f32_word(resolution)])
+
+
+def xn_leiden_request(a: Int, labels: Int, info: Int, n: Int, n_iterations: Int, quality: Int, seed: Int,
+                      resolution: Float64) -> XnOpRequest:
+    return XnOpRequest("leiden", [a, labels, info], [n, n_iterations + 1, quality, seed & 0xFFFFFFFF],
+        [xn_f32_word(resolution)])
+
+
+def xn_leiden_symmetry_check(flags: Int) raises:
+    if xn_i32_word(flags, 0) != 0:
+        raise Error("Leiden: the adjacency matrix must be symmetric (an undirected graph)")
+    if xn_i32_word(flags, 1) == 0:
+        raise Error("Leiden: the graph has no edges")
+
+
+def xn_leiden_device_message(message: String) -> String:
+    """A device check's message as a ValueError from "Leiden:" on; empty
+    when the message is not one."""
+    var at = message.find("Leiden:")
+    if at < 0:
+        return String("")
+    return "ValueError: " + String(message[byte=at:message.byte_length()])
+
+
+def xn_leiden_relabel_check(in_range: Bool) raises:
+    if not in_range:
+        raise Error("RuntimeError: Leiden: a community label fell outside [0, n)")
+
+
+# ---------------------------------------------------------------- shared-nearest-neighbor graph
+
+
+def xn_snn_prune_check(prune: Float64) raises:
+    """`prune_snn`: a Jaccard index in [0, 1] (Seurat's `prune.SNN`)."""
+    if not (prune >= 0.0 and prune <= 1.0):
+        raise Error("ValueError: prune_snn must be between 0 and 1, got " + String(prune))
+
+
+def xn_snn_shape_check(n: Int, k: Int) raises:
+    """An (n, k) neighbor-index array: at least one node and one neighbor."""
+    if n < 1 or k < 1:
+        raise Error("ValueError: shared_neighbors_graph: the neighbor-index array must be (n, k) with n >= 1 and"
+                    " k >= 1, got (" + String(n) + ", " + String(k) + ")")
+
+
+def xn_snn_request(indptr: Int, indices: Int, out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
+                   n: Int, nnz: Int, k_uniform: Int, cap: Int, prune: Float64) -> XnOpRequest:
+    """The `snn` operation (graph_par.sn_drive): indptr is a length-1 dummy
+    when k_uniform > 0 (the (n, k) array's offsets are made on the image)."""
+    return XnOpRequest("snn", [indptr, indices, out_indptr, out_indices, out_data, info],
+        [n, nnz, k_uniform, cap], [xn_f32_word(prune)])
+
+
+def xn_snn_room(n: Int, nnz: Int) -> Int:
+    """The first output room of the shared-nearest-neighbor graph: four
+    entries per input entry. A row keeps the nodes whose Jaccard index with
+    it reaches the prune value; with the self entry and a kNN graph's
+    neighbors of neighbors that is a few times the row's own list, so the
+    second run (with the exact room the first one counted) is the
+    exception. A rule from the entry count, not a dataset size."""
+    return max(4 * nnz, n)
+
+
+def xn_graph_device_message(message: String, who: String) -> String:
+    """A device check's message as a ValueError from `who` on; empty when
+    the message is not one."""
+    var at = message.find(who)
+    if at < 0:
+        return String("")
+    return "ValueError: " + String(message[byte=at:message.byte_length()])
+
+
+def xn_label_order(name: String) raises -> Bool:
+    """`label_order`: "first" (communities numbered by their first node) or
+    "size" (largest first, Scanpy's order); True for "size"."""
+    if name == "first":
+        return False
+    if name == "size":
+        return True
+    raise Error("ValueError: label_order must be 'first' or 'size', got '" + name + "'")
+
+
+def xn_size_relabel_request(labels: Int, n: Int, c: Int) -> XnOpRequest:
+    """The `size_relabel` operation (graph_par.sr_drive) on the published labels, in place."""
+    return XnOpRequest("size_relabel", [labels], [n, c], List[Float64]())
+
+
+# ---------------------------------------------------------------- PAGA
+
+
+def xn_paga_size_check(n: Int, labels: Int) raises:
+    """Two nodes at least (the null model divides by n - 1) and one label
+    per node."""
+    if n < 2:
+        raise Error("ValueError: PAGA needs a graph of at least 2 nodes, got " + String(n))
+    if labels != n:
+        raise Error("ValueError: PAGA: labels has " + String(labels) + " entries for a graph of " + String(n)
+                    + " nodes")
+
+
+def xn_paga_request(a: Int, labels: Int, conn: Int, tree: Int, sizes: Int, info: Int, n: Int,
+                    cap: Int) -> XnOpRequest:
+    return XnOpRequest("paga", [a, labels, conn, tree, sizes, info], [n, cap], List[Float64]())
+
+
+def xn_paga_csr_request(indptr: Int, indices: Int, labels: Int, conn: Int, tree: Int, sizes: Int, info: Int,
+                        n: Int, nnz: Int, cap: Int) -> XnOpRequest:
+    return XnOpRequest("paga_csr", [indptr, indices, labels, conn, tree, sizes, info], [n, nnz, cap],
+        List[Float64]())
 
 
 # ---------------------------------------------------------------- SVGP
@@ -365,3 +564,82 @@ def xn_matmul_request(a: Int, b: Int, dst: Int, n: Int, k: Int, m: Int) -> XnOpR
 
 def xn_svgp_var_request(ksu: Int, c: Int, var_: Int, nq: Int, m: Int, kernel_variance: Float64) -> XnOpRequest:
     return XnOpRequest("svgp_var", [ksu, c, var_], [nq, m], [xn_f32_word(kernel_variance)])
+
+
+# ---------------------------------------------------------------- PhenoGraph
+# (lane sc-cyto-2, 2026-11-29; Levine et al. 2015, the `phenograph` package's
+# `cluster`). Own operations (phenograph_graph, size_relabel_cut) after every
+# older one; the kNN is the existing fused `knn_sq_tiled` with its query
+# excluded, Louvain and Leiden the existing CSR operations.
+
+#: `clustering_algo` words.
+comptime XN_PH_LOUVAIN = 0
+comptime XN_PH_LEIDEN = 1
+
+
+def xn_ph_algo(name: String) raises -> Int:
+    """`clustering_algo`: 'louvain' (phenograph's default) or 'leiden'."""
+    if name == "louvain":
+        return XN_PH_LOUVAIN
+    if name == "leiden":
+        return XN_PH_LEIDEN
+    raise Error("ValueError: PhenoGraph: clustering_algo must be 'louvain' or 'leiden', got '" + name + "'")
+
+
+def xn_ph_metric_check(name: String) raises:
+    """`primary_metric`: the kNN is the exact euclidean search. phenograph's
+    other metrics are refused with the precomputed-graph route."""
+    if name == "euclidean":
+        return
+    if name == "manhattan" or name == "cosine" or name == "correlation" or name == "minkowski":
+        raise Error("ValueError: PhenoGraph: primary_metric '" + name + "' is not supported for a data matrix; "
+                    "compute the neighbors with NearestNeighbors(metric='" + name + "') and pass the sparse kNN "
+                    "graph (or its (indptr, indices, n) tuple) to fit")
+    raise Error("ValueError: PhenoGraph: primary_metric must be 'euclidean', got '" + name + "'")
+
+
+def xn_ph_nn_method_check(name: String) raises:
+    """`nn_method`: phenograph's 'kdtree' and 'brute' are both exact searches,
+    so both name the one exact search here."""
+    if name != "kdtree" and name != "brute":
+        raise Error("ValueError: PhenoGraph: nn_method must be 'kdtree' or 'brute', got '" + name + "'")
+
+
+def xn_ph_k_check(k: Int, n: Int) raises:
+    """`k` neighbors of a data matrix: 1 <= k < n (the query is left out)."""
+    if k < 1:
+        raise Error("ValueError: PhenoGraph: k must be a positive integer, got " + String(k))
+    if k >= n:
+        raise Error("ValueError: PhenoGraph: k must be smaller than the number of samples (" + String(n)
+                    + "), got " + String(k))
+
+
+def xn_ph_min_size_check(min_size: Int) raises:
+    if min_size < 0:
+        raise Error("ValueError: PhenoGraph: min_cluster_size must be a non-negative integer, got "
+                    + String(min_size))
+
+
+def xn_ph_knn_request(x: Int, dist: Int, idx: Int, status: Int, n: Int, d: Int, k: Int) -> XnOpRequest:
+    """The fused exact kNN of the rows against themselves (`knn_sq_tiled`),
+    each row's own index excluded (phenograph's `find_neighbors` drops the
+    first neighbor, the query); `status` X's finite word."""
+    return XnOpRequest("knn_sq_tiled", [x, x, dist, idx], [n, n, d, k, 1, status], List[Float64]())
+
+
+def xn_ph_graph_request(indptr: Int, indices: Int, out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
+                        n: Int, nnz: Int, k_uniform: Int, prune: Bool) -> XnOpRequest:
+    """The `phenograph_graph` operation (graph_par.ph_drive): indptr is a
+    length-1 dummy when k_uniform > 0; out_indices / out_data hold 2 * nnz."""
+    return XnOpRequest("phenograph_graph", [indptr, indices, out_indptr, out_indices, out_data, info],
+        [n, nnz, k_uniform, 1 if prune else 0], List[Float64]())
+
+
+def xn_ph_cut_request(labels: Int, info: Int, n: Int, c: Int, min_size: Int) -> XnOpRequest:
+    """The `size_relabel_cut` operation (graph_par.sr_cut_drive) on the published labels, in place."""
+    return XnOpRequest("size_relabel_cut", [labels, info], [n, c, min_size], List[Float64]())
+
+
+def xn_ph_edges_check(nnz: Int) raises:
+    if nnz == 0:
+        raise Error("ValueError: PhenoGraph: the Jaccard graph has no edges (no two neighbor lists overlap)")

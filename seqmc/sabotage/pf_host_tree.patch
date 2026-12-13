@@ -1,0 +1,13 @@
+diff --git a/seqmc/pf_run.mojo b/seqmc/pf_run.mojo
+index e2b015b724..f7986b6a7d 100644
+--- a/seqmc/pf_run.mojo
++++ b/seqmc/pf_run.mojo
+@@ -308,7 +308,7 @@ struct PfHost(PfColumn, Movable):
+         var s = f32p(Int(self.tab[PT_SLAB]))
+         var nb = self.r.b
+         var n = self.r.n
+-        var step = 1
++        var step = 2  # SABOTAGE seqmc-pf-cpu (lane nf-particle-hmm): the host trees skip their first level
+         while step < n:  # driver-loop: over the tree's levels (log2 N)
+             var count = nb * level_pairs(n, step) * width
+             var tasks = tasks_for(count, count)

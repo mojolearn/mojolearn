@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/iter_device.mojo b/x_neighbors/iter_device.mojo
+--- a/x_neighbors/iter_device.mojo
++++ b/x_neighbors/iter_device.mojo
+@@ -547,7 +547,7 @@
+         var tot = sh[NC_TPB - 1]
+         barrier()
+         if v != 0:
+-            newid.unsafe_store(j, running + incl - v)
++            newid.unsafe_store(j, running + incl)  # SABOTAGE faults-x_neighbors-cc-root-rank-device (lane faults, 2026-12-06): each root's rank inclusive instead of exclusive, so the device labels run 1..K instead of 0..K-1, the GPU column of connected_components
+         running += tot
+
+

@@ -35,7 +35,7 @@ diff --git a/x_neighbors/ocsvm_dev.mojo b/x_neighbors/ocsvm_dev.mojo
 index b0b15cbf5..ba1796c36 100644
 --- a/x_neighbors/ocsvm_dev.mojo
 +++ b/x_neighbors/ocsvm_dev.mojo
-@@ -140,7 +140,7 @@ def ocsvm_sel_i_kernel(
+@@ -180,7 +180,7 @@ def ocsvm_sel_i_kernel(
      var ri = stack_allocation[OCSVM_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
      var bv = _ninf()
      var bi = Int32(-1)

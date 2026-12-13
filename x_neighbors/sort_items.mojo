@@ -26,7 +26,7 @@ block's scanned offset (the lane's blocked-fold shape). Integers and copies.
 Nothing here imports a GPU module, so the CPU-only host binding compiles it.
 """
 from checks.numerics import ftz
-from checks.soft_f64 import sf64_add, sf64_div, sf64_from_f32, sf64_to_f32
+from core.soft_f64 import sf64_add, sf64_div, sf64_from_f32, sf64_to_f32
 from std.memory import bitcast
 from std.sys.compile import is_defined
 from x_neighbors.items import XN_FOLD_BLOCK
@@ -169,7 +169,7 @@ def pos_emit_item(t: Int, w: FP, rows: IP, vals: FP, info: IP, part: IP, n: Int)
 # so a NaN std lands past index d - 1 just as it fails Python's `v == 0`);
 # one item then reads the middle one or two values: the mean of two is
 # Python's `(a + b) / 2.0` in binary64 rounded once to float32 (soft binary64,
-# checks/soft_f64.mojo, the same words on every column). res = [median,
+# core/soft_f64.mojo, the same words on every column). res = [median,
 # 1.0 if every std is zero else 0.0].
 
 

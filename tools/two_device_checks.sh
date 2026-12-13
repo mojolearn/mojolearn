@@ -6,10 +6,10 @@
 # Multi-GPU VERIFICATION was retired 2026-10-31 (docs/TOMBSTONES.md,
 # MOJOLEARN_PAR_VERIFY): the reference table is one-device only. This gate is
 # the comparison that remains: every training/checks/*_parallel_check.mojo
-# fits on one device and on two and compares the bits, then
-# `python -m mojolearn verify-distributed --devices 0,1` compares
-# one-device, two-device and reversed-device results of the Python-sharded
-# drivers. Run it after any change under a family's multi_gpu.mojo, the
+# fits on one device and on two and compares the bits, then the core's
+# multi-GPU evidence (tools/ops/multi_gpu_evidence.py run --device sm_89 --devices 2,
+# on the C library tools/ops/capi_build.sh builds; it replaced the old
+# tools/multi_gpu/verify_distributed.py, deleted in lane verify-in-core). Run it after any change under a family's multi_gpu.mojo, the
 # device plan (core/device_plan.mojo) or a shard owner.
 #
 # Output: $MOJOLEARN_RESULTS_DIR (box_persist_run sets it; default
@@ -24,7 +24,8 @@ mkdir -p "$OUT"
 export PATH="$HOME/.pixi/bin:$PATH"
 export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=nvidia PYTHONUNBUFFERED=1
 export MOJOLEARN_SKIP_BUILD_GATE=1 PYTHONPATH="$ROOT/python${PYTHONPATH:+:$PYTHONPATH}"
-export MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-2}
+# (old-python-core r3 L, 2026-12-08: the binding builds' unit sizing (BUILD_UNITS, tools/build_sizing.py) went with
+# the old binding build scripts, bindings/build*.sh; the one build left is the C library's, tools/ops/capi_build.sh)
 # The checks refuse to run off a RunPod box (`RUNPOD_POD_ID` empty); the queue
 # job's environment does not carry the pod's variable, so name the pod here.
 export RUNPOD_POD_ID=${RUNPOD_POD_ID:-$(hostname)}
@@ -55,23 +56,13 @@ for c in training/checks/*_parallel_check.mojo; do
     phase "$name" pixi run mojo run -j 1 --target-accelerator "$ARCH" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . "$c"
 done
 
-# 2. verify-distributed: the Python-sharded drivers (ARIMA, Holt-Winters, GP
-# classification, disjoint IVF search). The bindings it loads
-# (python/mojolearn/_native_parallel_shard.py) are built here, once.
-# GPU bindings the drivers call, then THE COMPLETE HOST LAYOUT (`import
-# mojolearn` and the classical constructors refuse a partial one), i.e.
-# every bindings/build_*_host.sh.
-for b in main kernel_methods gp x_neighbors ivf tsa arima x_sequence estimators \
-         $(ls bindings/build_*_host.sh | sed 's#bindings/build_##; s#\.sh$##'); do
-    s=bindings/build_$b.sh; [ "$b" = main ] && s=bindings/build.sh
-    [ -f "$s" ] || continue
-    case "$b" in
-        *_host) phase "build-$b" env -u MOJOLEARN_TARGET_COLUMN -u MOJOLEARN_GPU_ARCHS sh "$s" ;;  # host bindings compile the CPU column only, no GPU arch
-        *) phase "build-$b" sh "$s" ;;
-    esac
-done
-rm -f "$OUT/distributed.json"
-phase verify-distributed pixi run python -m mojolearn verify-distributed --devices 0,1 --out "$OUT/distributed.json"
+# 2. The core's multi-GPU evidence. (old-python-core r3 L, 2026-12-08: the old binding builds that fed the
+# Python-sharded drivers, bindings/build*.sh, went with the old package; the loop over them is gone.)
+# (lane verify-in-core, 2026-12-08: tools/multi_gpu/verify_distributed.py, the old package's sharded-driver check, is
+# deleted; the core's multi-GPU evidence runs on the sm_89 identical C library, built here)
+phase capi-build bash tools/ops/capi_build.sh --target sm_89 --mode identical
+phase multi-gpu-evidence python3 tools/ops/multi_gpu_evidence.py run --device sm_89 --devices 2 \
+    --out "$OUT/multi-gpu" --write "$OUT/multi-gpu-record"
 
 # 3. Summary.
 {

@@ -1,0 +1,12 @@
+diff --git a/x_decomp/qr_sliced_host.mojo b/x_decomp/qr_sliced_host.mojo
+--- a/x_decomp/qr_sliced_host.mojo
++++ b/x_decomp/qr_sliced_host.mojo
+@@ -103,7 +103,7 @@
+         def _u(task: Int) {imm a, imm tau, imm sp, imm wp, imm k, imm m, imm n, imm chunk}:
+             var r0 = k + task * chunk
+             var r1 = min(r0 + chunk, m)
+-            for i in range(r0, r1):
++            for i in range(max(r0, k + 1), r1):  # SABOTAGE faults-linalg-qr-geqrf-row-cpu (lane faults, 2026-12-06): geqrf's trailing update skips row k (R's row above the reflector), so R and h move, CPU column
+                 for j in range(k + 1, n):
+                     geqrf_update_elem(a, tau, sp, k, i, j, n, wp.unsafe_load(j))
+

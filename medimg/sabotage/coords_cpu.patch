@@ -1,0 +1,22 @@
+diff --git a/medimg/host/reg_host.mojo b/medimg/host/reg_host.mojo
+index e9d07a2909..df6570568e 100644
+--- a/medimg/host/reg_host.mojo
++++ b/medimg/host/reg_host.mojo
+@@ -83,6 +83,8 @@ def _affine_coords_host(coef: Int, coords: Int, n: Int, rank: Int, d0: Int, d1:
+     def task(u: Int) {imm coef, imm coords, imm n, imm rank, imm d0, imm d1, imm d2, imm chunk}:
+         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
+             mi_affine_coord_point(_f(coef), _f(coords), t, n, rank, d0, d1, d2)
++            var cs = _f(coords)  # SABOTAGE medimg-coords-cpu (lane nf-medimg): every host mapped coordinate shifted by 0.25 along the first axis, the CPU binding only
++            cs[t] = cs[t] + Float32(0.25)
+ 
+     host_parallelize(task, tasks)
+ 
+@@ -94,6 +96,8 @@ def _field_coords_host(field: Int, coords: Int, n: Int, rank: Int, d0: Int, d1:
+     def task(u: Int) {imm field, imm coords, imm n, imm rank, imm d0, imm d1, imm d2, imm chunk}:
+         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
+             mi_field_coord_point(_f(field), _f(coords), t, n, rank, d0, d1, d2)
++            var cs = _f(coords)  # SABOTAGE medimg-coords-cpu (lane nf-medimg): shifted by 0.25 along the first axis
++            cs[t] = cs[t] + Float32(0.25)
+ 
+     host_parallelize(task, tasks)
+ 

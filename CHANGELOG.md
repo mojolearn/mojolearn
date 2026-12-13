@@ -4,7 +4,94 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## Unreleased
 
+### Every language, one library
+
+- **One core library behind a C interface.** Every estimator and function runs in one library written in Mojo,
+  `libmojolearn_core`, reached through a plain C header (`capi/mojolearn_core.h`): 433 estimators and 540 functions,
+  with their parameters, defaults, methods, fitted attributes and error messages described by the library itself
+  (`capi/mojolearn_api.json`).
+- **Packages for C, C++, R, Rust, Go, Julia, Mojo, MATLAB and GNU Octave, and Python over C.** Each is generated
+  from that description, so names, defaults and errors are the same in every language; arrays are passed as the
+  language holds them (row- or column-major, float32, float64, int32 or int64), labels may be numbers or text, and
+  a model file saved in one language loads in another. One library per device and numeric mode:
+  `libmojolearn_core` for the CPU, `libmojolearn_core_<target>_identical` and `_fast` for a GPU.
+- **Verify from any language.** The verifier is part of the core library: `verify_lanes`, `verify_tamper_test`,
+  `verify_cross_check`, `verify_compare`, `verify_model`, `verify_recipe` and the other verify commands are
+  functions of every package, with the command line's exit codes and evidence documents.
+
+### Models you build
+
+- **Composition in every language.** Sessions and captured programs, `Sequential` and its layers, the optimizers
+  (`SGD`, `Adam`, `AdamW`, `RMSprop`, `Adagrad`, `Adamax`, `NAdam`, `Lion`, `Adafactor`, `LAMB`) and parameter
+  groups, the learning-rate schedules, and the transformer and Mamba blocks with their decode sessions are classes of
+  the core library. Meta-estimators take estimators of your language as parameters.
+- **Recipes.** A JSON recipe names a model (an estimator, or a `Sequential`'s layers and compile options) and its
+  data; `verify_recipe` fits it from scratch in any language and compares it with another machine's record.
+- **Language models and tokenizers** (`CausalLM`, generation streams and checkpoints, `Tokenizer`, `BpeTokenizer`,
+  BPE vocabulary training, tokenized corpora) in every language.
+
+### Data
+
+- **Sparse input.** CSR, CSC and COO matrices (float32, float64, int32 or int64 values; 0- or 1-based indices; pattern
+  matrices) go to the estimators that take them as they are: PCA, TruncatedSVD, the naive Bayes count models, the
+  single-cell steps, spectral and diffusion embeddings on a precomputed affinity, UMAP on a precomputed graph, the
+  graph clusterings and AgglomerativeClustering's connectivity. Element-wise single-cell steps return a sparse matrix
+  of the same structure.
+- **Medical image formats in the core.** NIfTI, Analyze, FreeSurfer MGH / MGZ and Philips PAR/REC volumes, and DICOM
+  series uncompressed or compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS, are
+  read; label maps are written as NIfTI, Analyze, MGH or a derived DICOM series aligned with the scan.
+
+### Devices and modes
+
+- **`fast` training on device arrays.** Device-resident optimizer parameters, training primitives on device arrays,
+  residual dropout, MLP inference sessions and byte-level language-model training run in `fast` on every GPU.
+- **Bits change.** Results can differ in bits from 0.9.1; they are the same across vendors within one version.
+
+## 0.9.1 (published 2026-12-03)
+
+- **New modules.** `mojolearn.geostat` (variograms and kriging) and `mojolearn.randstreams`, compiled like the rest of
+  the library and run on the CPU and on Apple, NVIDIA and AMD GPUs.
+- **`fast` takes its own kernels on NVIDIA and AMD.** One-pass attention, the Mamba-2 scan and its backward, the
+  embedding gradient, robust covariance, Lanczos, the SVM solvers, ranking, multiclass boosting, DART, forest binning
+  and the small statistical solvers run their own `fast` forms. `identical` is unchanged by them.
+- **GradientBoosting fits one column.** A fit on an X with exactly one column raised on the CPU package; it fits again.
+- **Saved models in any memory layout.** IsolationForest, KernelDensity, SVR, SVC, PCA and TruncatedSVD score the same
+  rows when a fitted array is in Fortran order or strided (they misread such arrays before); CategoricalNB reads
+  `n_categories_` of any integer type; forest and gradient-boosting models restored from saved state check their array
+  sizes and types and refuse a mismatch by name.
+- **MinCovDet and EllipticEnvelope** answer every query after a fit on one feature.
+- **GRU, LSTM and RNN** refuse a target whose length differs from the number of sequences, and an X with no samples or
+  no time steps, in every call.
+- **`verify` ships one copy of each reference** and a ledger of the release's identity records, and refuses a
+  reference that does not match it.
+- **Bits change.** Results differ in bits from 0.9.0 for many methods; they are the same across vendors within 0.9.1.
+
+## 0.9.0 (published 2026-11-28)
+
+0.9.0 is a large release: the public calls run in compiled Mojo from argument checks to results, `fast` has its own kernels on every GPU vendor, `verify` is rebuilt, and new families cover statistics, survival analysis, pharmacometrics, single-cell and spatial omics, chemistry, credit scorecards, signals and images.
+
+- **Python only at the boundary.** Every public method hands its arguments to compiled Mojo in one call and gets its result back the same way. Argument checks, fitted-state checks, data preparation, training loops and output processing run natively on every vendor and on the CPU. Python callbacks, custom trainers and other Python hooks are refused by name before a call starts, with the native alternative named in the error.
+- **`fast` and `identical`.** `fast` loads its own kernels on Apple, NVIDIA and AMD GPUs for gradient boosting, random forests and extra trees, the classical families and the neural blocks, with no repeatability promise ([SUPPORT_MATRIX.md](SUPPORT_MATRIX.md#numeric-modes)). On NVIDIA and AMD the byte-level language model and `CausalLM` run `identical` only, and a request for `fast` there is refused by name. `device="cpu"` runs `identical`; on a CPU-only Linux installation `fast` runs the identical kernels. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+- **Statistics and survival analysis.** `mannwhitneyu`, `ranksums`, `wilcoxon`, `ttest_ind`, `ttest_rel`, `ttest_1samp` and `ks_2samp` with SciPy's names, parameters and results, including permutation and Monte Carlo p-values (`PermutationMethod`, `MonteCarloMethod`); `false_discovery_control`, `multipletests` and `rankdata`; `logistic_inference` for a fitted `LogisticRegression`, with statsmodels' attributes. `KaplanMeierFitter`, `logrank_test`, `multivariate_logrank_test` and `CoxPHFitter` follow lifelines; `concordance_index_censored`, `concordance_index_ipcw`, `cumulative_dynamic_auc`, `brier_score` and `integrated_brier_score` follow scikit-survival.
+- **Pharmacometrics.** `mojolearn.pharmacometrics`: `NonlinearMixedEffects` fits population pharmacokinetic models by FO, FOCE, FOCEI or SAEM from NONMEM-style records, and is built from a NONMEM control stream by `from_nmtran` (`read_nmtran` reads one); `simulate` runs dosing records through compartment models, linear systems and nonlinear ODE models; `vpc` and `npde` compute visual predictive checks and normalised prediction distribution errors; `expm` and `expm_multiply` are the matrix exponentials.
+- **Single-cell and spatial omics.** `Scrublet` doublet detection, the `SCVI` model of scvi-tools, `PhenoGraph`, `PAGA`, diffusion pseudotime (`manifold.diffusion_pseudotime`), `FlowSOM` and `SelfOrganizingMap`, `ArcsinhTransformer`, and Squidpy's spatial statistics (`spatial_neighbors`, `spatial_autocorr`, `ripley`, `nhood_enrichment`, `co_occurrence`), with Scanpy- and Squidpy-named functions in the AnnData front-end.
+- **Chemistry and credit risk.** Fingerprint similarity (`tanimoto_similarity`, `minmax_similarity`, `fingerprint_distances`, `fingerprint_radius_neighbors_graph`) and the Gaussian process kernels `TanimotoKernel` and `MinMaxKernel`; weight-of-evidence binning and scorecards as optbinning (`woe_binning`, `woe_transform`, `select_features_by_iv`, `scorecard_points`, `scorecard_score`, `population_stability_index`, `characteristic_stability_index`, `scorecard_ks`).
+- **Signals, images and volumes.** `mojolearn.fft` with numpy.fft's names and the real spherical harmonic transforms; `mojolearn.image` resizing, zooming, spline interpolation and resampling to a voxel spacing; the layers `Conv3d`, `ConvTranspose2d`, `ConvTranspose3d`, `Upsample` and `AFNO2D`; `UNet` for 2-D and 3-D segmentation with the Dice losses; the `medimage` extra reads and writes NIfTI and DICOM.
+- **Imported tree models.** `ImportedTreeModel` predicts XGBoost (gbtree, dart) and LightGBM models from their saved files, with the source library's splits and margins, and `TreeExplainer` explains them.
+- **Radius neighbors.** `RadiusNeighborsClassifier` and `RadiusNeighborsRegressor`, as scikit-learn's.
+- **Parameters as the reference libraries name them.** New and changed estimators take the parameter names, defaults and positional order of the library they follow, return its attributes, and refuse an unsupported parameter by name instead of ignoring it. `GradientBoosting` keeps `n_estimators` and `bootstrap_type` as given (`None` stays `None`) and resolves them at `fit`.
+- **Toolchain.** Built with Mojo 1.2 and MAX 26.7.0.
+- **Removed: the registered PyTorch training operator.** `torch.ops.mojolearn.train` and `mojolearn.adapters.torch` are removed; importing the module raises an `ImportError` that names the replacement. Train with `mojolearn.Sequential(...).compile(...).fit(x, y)` and continue a fit with `fit(..., resume=True)`; run an exported model on PyTorch tensors with `mojolearn.import_model(path).run_torch(...)`. The `torch` extra installs PyTorch for `run_torch` with no upper version bound.
+- **MAX data through a converter; the MAX training operations are removed.** The MAX custom operations `mojolearn_train` and `mojolearn_train_resume` and the `max` extra are removed. `mojolearn.adapters.max` now converts MAX data: `to_array(buffer)` hands a `max.driver.Buffer` (or a MAX `Tensor`) to any Mojolearn call without a copy when it is in host memory, and `to_buffer(result)` returns a result as a `max.driver.Buffer` over the same memory. Train with `mojolearn.Sequential(...).compile(...).fit(x, y)` and continue a fit with `fit(..., resume=True)`. The module needs MAX (`pip install max`).
+- **Python 3.10.** Calls that crashed or raised the wrong error type on Python 3.10 work there as on later versions.
+- **Bits change.** Results of this version differ in bits from 0.8.66 for many methods; they are the same across vendors within 0.9.0.
+- **`verify` names its profiles.** `python -m mojolearn verify --classic` runs every classical training and inference lane and the bundled saved models on every fixture, `--neural` runs every neural training, backward and optimizer lane on every fixture, and `--all` now runs both in one process with one report and one exit status (it used to run the classical lanes only). `--neural-training`, `--full`, `--training` and `--inference` are removed: use `--neural`, `--classic`, `--no-models` and `--models-only`. Bare `verify` and `--quick` are unchanged (the classical lanes on the base fixture).
+- **`fixed15_v1` is the inference default of the transformer models.** `mojolearn.models.CausalLM` and `ParallelCausalLM` loaded without `numeric_profile` now compute the projections, the output head and the attention scores with 15-bit integer codes and exact integer sums, on every vendor and on the CPU; the attention context, norms, softmax and residuals stay float32. Their outputs change bits against earlier versions for every call that names no profile. On SmolLM2-360M held-out perplexity changed by +0.0006% (enwik8) and +0.0033% (pile_github) against `fp32_v1`; a 512-token prefill takes 0.34 to 0.68 of `fp32_v1`'s time on NVIDIA and 0.85 to 0.89 on AMD. On Apple it takes 3.4 to 3.65 times as long, and the first model that uses it there raises a `NumericProfileSpeedWarning`. `numeric_profile="fp32_v1"`, `mojolearn.set_numeric_profile("fp32_v1")` or `MOJOLEARN_NUMERIC_PROFILE=fp32_v1` restores float32 products. Training, the Mamba models and a bare `TransformerBlock` stay `fp32_v1`.
+- **Each product's number format can be set on its own.** `numeric_profile` also takes a dict over a preset, such as `{"preset": "fixed15_v1", "lm_head": "fp32_v1"}`, with the parts `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `lm_head`, `attn_scores` and `attn_context` (`fp32_v1` only). An unknown part, a part the model does not have or a format a part cannot use is refused by name. `model.numeric_profile` and saved states hold the canonical form: the preset name, or a dict with only the overrides that differ from it.
+- **Trees.** Fitting a RandomForest or DecisionTree with more `n_bins` than training rows no longer raises a `UserWarning` (it fired in every nested fit, such as AdaBoost and bagging members); the bins are still limited to the number of rows.
 - **One NVIDIA package.** `mojolearn-nvidia` carries both the native kernels for sm_89 and the PTX build for every NVIDIA GPU of compute capability 8.0 or newer; the separate `mojolearn-nvidia-ptx` package is no longer published. An environment that has `mojolearn-nvidia-ptx` from an earlier release can remove it and reinstall the NVIDIA package once: `pip uninstall -y mojolearn-nvidia-ptx && pip install --force-reinstall --no-deps "mojolearn-nvidia==<version>"`.
+- **Convolutional and graph layers, Adafactor and LAMB.** `Conv1d`, `Conv2d`, the max, average and adaptive pooling layers, `BatchNorm1d`, `BatchNorm2d`, `Dropout2d`, `BasicBlock`, `CNNClassifier`, `GCNConv`, `SAGEConv` and the `Adafactor` and `LAMB` optimizers are documented public API, each with its own `verify` lanes on the CPU and the GPU.
+- **float64 inputs.** A float64 array passed to a public call is converted to float32 once at the entry, rounding to nearest even, the same way on every vendor and on the CPU. NaN and infinities are kept as float32 NaN and infinities. A finite value too large for float32 raises a `ValueError` that names the column.
 
 ## 0.8.66 (published 2026-11-05)
 
@@ -412,7 +499,7 @@ Eight verifier lanes still disagree across vendors on a few cells (umap and par-
 
 ## 0.8.35 (published 2026-10-03)
 
-GPU fits, transforms and predictions no longer contain CPU steps: the host-route debt went from 816 rows to 32: 18 are the CPU-only column's host-pool row passes (PR #86) and 14 are small scalar or k-sized steps. Main at b2f5fa7f2 builds every binding on NVIDIA (sm_89), AMD (gfx942) and Apple Metal, and the verifier cross-check (`python -m mojolearn verify --cross-check default`) agrees bit for bit on all 48 compared cell parts across NVIDIA, AMD, Apple and the host column. IDENTICAL means the same bits across hardware within a release; bits change from 0.8.34 where a fold order changed (listed below).
+GPU fits, transforms and predictions no longer contain CPU steps: the host-route debt went from 816 rows to 32: 18 are the CPU-only column's host-pool row passes (PR #86) and 14 are small scalar or k-sized steps. Main at b2f5fa7f2 builds every binding on NVIDIA (sm_89), AMD (gfx942) and Apple Metal. IDENTICAL means the same bits across hardware within a release; bits change from 0.8.34 where a fold order changed (listed below).
 
 ### Changed (GPU path only, in parallel)
 - Linear: the one-block `fit_kernel` is deleted. QuantileRegressor, ARD, Ridge/RidgeCV/RidgeClassifier, LARS and weighted BayesianRidge read rows on the grid; PAVA (IsotonicRegression) is parallel; LogisticRegressionCV fold ids and held-out scores are built on the device; RidgeCV k-fold scoring is blocked.

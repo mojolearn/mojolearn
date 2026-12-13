@@ -1,19 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
 """RobustScaler fit_transform and transform programs against an independent
 NaN-ignoring percentile oracle.
 
 Ported from python/mojolearn/tests/test_robust_scaler_native_lifecycle.py
 (`test_public_fit_and_transform_keep_quantiles_nan_and_constant_columns`).
-The fit program is the typed RUN `x_prep.robust_native_run._robust_fit_program`
-on the arena layout `bindings/robust_native_pack.mojo::robust_fit` builds for
+The fit program is the typed RUN `x_prep.robust_native_run.robust_fit_plan` + `robust_fit_program`
+on the arena layout the Prep member's `_fit_robust` (core/prep_member.mojo, the public
+RobustScaler's one implementation since lane pyout-L6) builds for
 the host column in identical mode (no radix select, no unit variance,
 quantile_range (25, 75), fused fit_transform, no separate work region); the
-transform program is the affine stage 3 that `robust_transform` stages. Both
+transform program is the affine stage 3 that `_transform_robust` stages. Both
 run through the x_prep host program runner.
 
 Original shape and contract: 19 and 2049 rows (one and two 2048-row blocks),
 5 features, feature 0 NaN every third row, feature 1 all NaN, feature 4
-constant 3; blocked statistics on and off; every centering/scaling pair. The
+constant 3; blocked statistics; every centering/scaling pair. The
 oracle is NumPy's nanpercentile (linear interpolation over the observed
 values), zero for a feature with no observed value, and a scale below
 10 * float32 eps replaced by one. Tolerances are the original rtol = atol =
@@ -21,20 +23,19 @@ values), zero for a feature with no observed value, and a scale below
 are exact. Input values come from a seeded native generator (the oracle is
 computed from the same values, so NumPy's PCG64 stream is not needed).
 
-The 16 fixtures are independent units and run across host cores; each
+The 8 fixtures are independent units and run across host cores; each
 fixture's per-feature oracle is serial over at most 2049 values.
 """
 from std.math import floor, isnan
 from std.memory import bitcast
-from core.host_parallel import host_parallelize
-from core.preprocessing_program import prep_program_stage
 from x_prep.host.program import run_program_host
-from x_prep.robust_native_run import _robust_fit_program
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+from x_prep.robust_native_run import robust_fit_plan, robust_fit_program, robust_fill_fractions, robust_apply_plan, robust_apply_program
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, require
 
 
 # ---- The host column (was prep_robust_scaler_native_lifecycle_suite.mojo) ----
-comptime ROBUST_FIXTURES = 16
+comptime ROBUST_FIXTURES = 8
 comptime FEATURES = 5
 comptime TOLERANCE = 2e-6
 
@@ -102,36 +103,27 @@ def close(actual: Float32, expected: Float32, label: String) raises:
 
 
 def fixture(unit: Int) raises:
-    var rows = 19 if unit < 8 else 2049
-    var blocked = (unit // 4) % 2 == 1
+    # The blocked statistics are the only order (lane dead-ops, 2026-12-02: the unblocked fixtures went with the
+    # builder's order parameter).
+    var rows = 19 if unit < 4 else 2049
     var centering = (unit % 4) // 2 == 1
     var scaling = unit % 2 == 1
-    var label = String("rows ") + String(rows) + " blocked " + String(blocked) + " center " + String(centering) + " scale " + String(scaling)
+    var label = String("rows ") + String(rows) + " center " + String(centering) + " scale " + String(scaling)
     var n = rows
     var d = FEATURES
     var x = robust_data(rows)
-    # The fit arena of robust_fit (host column, identical, no work region).
-    var blocks = (n + 2047) // 2048
-    var part_words = 5 * blocks * d if blocked else 0
-    var sorted = n * d
-    var stats = n * d + n * d
-    var fractions = stats + 6 * d
-    var q = fractions + 3
-    var center = q + 3 * d
-    var scale = center + d
-    var host = scale + d + part_words
-    var dest = host
-    host += n * d
-    var part = scale + d
-    var arena = List[Float32](length=host, fill=0)
+    # The fit plan of robust_fit (x_prep/robust_native_run.mojo; host column, identical, no work region, no radix
+    # select, fit_transform fused).
+    var plan = robust_fit_plan(n, d, False, False, True, False)
+    var center = plan.center
+    var scale = plan.scale
+    var dest = plan.dest
+    var arena = List[Float32](length=plan.arena, fill=0)
     for i in range(n * d):  # small-loop(fixture: the input rows into the arena)
         arena[i] = x[i]
-    arena[fractions] = Float32(25.0 / 100.0)
-    arena[fractions + 1] = 0.5
-    arena[fractions + 2] = Float32(75.0 / 100.0)
+    robust_fill_fractions(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(arena.unsafe_ptr() + plan.fractions)), 25.0, 75.0)
     var program = List[Int32]()
-    _robust_fit_program(program, False, blocked, False, True, centering, scaling, n, d, blocks,
-        sorted, part, stats, fractions, q, center, scale, dest)
+    robust_fit_program(program, plan, False, centering, scaling)
     run_program_host(Int(arena.unsafe_ptr()), len(arena), Int(program.unsafe_ptr()), len(program) // 16)
     for i in range(n * d):  # small-loop(fixture: the input is not written)
         require(bitcast[DType.uint32](arena[i]) == bitcast[DType.uint32](x[i]), label + ": fit wrote its input")
@@ -158,11 +150,12 @@ def fixture(unit: Int) raises:
         require(isnan(a) == isnan(x[i]), label + ": NaN position " + String(i))
         if not isnan(e):
             close(a, e, label + ": fit_transform word " + String(i))
-    # The transform program of robust_transform on the fitted vectors.
-    var center_at = n * d if centering else -1
-    var scale_at = n * d + (d if centering else 0) if scaling else -1
-    var tdest = n * d + (d if centering else 0) + (d if scaling else 0)
-    var tarena = List[Float32](length=tdest + n * d, fill=0)
+    # The transform plan of robust_transform on the fitted vectors.
+    var tplan = robust_apply_plan(n, d, centering, scaling, False)
+    var center_at = tplan.center_at
+    var scale_at = tplan.scale_at
+    var tdest = tplan.dest
+    var tarena = List[Float32](length=tplan.host, fill=0)
     for i in range(n * d):  # small-loop(fixture: the input rows into the arena)
         tarena[i] = x[i]
     for c in range(d):  # small-loop(fixture: the fitted vectors)
@@ -171,7 +164,7 @@ def fixture(unit: Int) raises:
         if scaling:
             tarena[scale_at + c] = arena[scale + c]
     var tprogram = List[Int32]()
-    prep_program_stage(tprogram, 3, n * d, 0, n * d, d, center_at, scale_at, tdest)
+    robust_apply_program(tprogram, tplan)
     run_program_host(Int(tarena.unsafe_ptr()), len(tarena), Int(tprogram.unsafe_ptr()), 1)
     for i in range(n * d):  # small-loop(fixture: fit_transform == transform, bit for bit)
         require(bitcast[DType.uint32](tarena[tdest + i]) == bitcast[DType.uint32](arena[dest + i]),
@@ -183,23 +176,9 @@ def fixture(unit: Int) raises:
     _ = x^
 
 
-def _run_cpu(mut report: Report) raises:
-    var cases = report.cases(ROBUST_FIXTURES)
-    def task(unit: Int) {imm cases}:
-        try:
-            fixture(unit)
-        except error:
-            cases.fail(unit, error)
-    report.parallel(task, ROBUST_FIXTURES)
+def test_fixtures() raises:
+    check_cases("fixture", ROBUST_FIXTURES, fixture)
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if CPU_COLUMN_BUILD:
-            _run_cpu(report)
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("prep_robust_scaler_native_lifecycle", cpu=True, gpu=False, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

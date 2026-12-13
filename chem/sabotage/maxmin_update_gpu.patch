@@ -1,0 +1,12 @@
+diff --git a/chem/chem_dev.mojo b/chem/chem_dev.mojo
+--- a/chem/chem_dev.mojo
++++ b/chem/chem_dev.mojo
+@@ -476,7 +476,7 @@
+         ctx.enqueue_function[chem_mm_mark_kernel](d_pt.unsafe_ptr(), d_pp.unsafe_ptr(), Int64(lo), Int64(hi),
+                                                   grid_dim=1, block_dim=1)
+         ctx.enqueue_function[chem_mm_update_kernel](
+-            d_x.unsafe_ptr(), d_pm.unsafe_ptr(), d_pp.unsafe_ptr(), Int64(lo), Int64(hi), Int64(n), Int64(width),
++            d_x.unsafe_ptr(), d_pm.unsafe_ptr(), d_pp.unsafe_ptr(), Int64(hi - 1), Int64(hi), Int64(n), Int64(width),
+             Int64(word), Int64(metric), grid_dim=_grid(n), block_dim=CHEM_TPB,
+         )
+         ctx.enqueue_function[chem_mm_block_kernel](

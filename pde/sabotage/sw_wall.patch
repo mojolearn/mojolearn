@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..39ad2a4dbd 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -469,7 +469,7 @@ def pde_sw_ghost(state: PdePtr, cells: Int, j: Int, c: Int, n: Int, stride: Int,
+         return pde_sw_load(state, cells, j + (w - c) * stride, normal)
+     var s = pde_sw_load(state, cells, j, normal)
+     if bc == PDE_SW_WALL:
+-        return PdeSw(s[0], -s[1], s[2], Float32(0))
++        return PdeSw(s[0], s[1], s[2], Float32(0))  # SABOTAGE pde (lane cov-nf-d): the wall does not reflect
+     return s
+ 
+ 

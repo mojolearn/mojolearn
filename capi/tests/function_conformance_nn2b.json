@@ -1,0 +1,167 @@
+{
+  "source": "lane NN2b OPTIM-FN (2026-12-07): the conformance cases of the training functions through the generic C function call (core/schema/functions/nn_training.json, nn_training_top.json). LIGHT fixtures (a few values each) whose answers are exact by the operations' definitions (torch's Linear / RMSNorm / Embedding / cross_entropy / LayerNorm, the clause 9.2 tree of two leaves, the residual layer at p = 0), worked by hand; refusals are the doors' texts with file:line. accumulate_grads' named list gives its items under 'microbatch_grads.<a>'; the unnamed lists repeat their key once per item (audit-p3-f3a L1).",
+  "cases": [
+    {
+      "function": "importers.supported_ops",
+      "fixture": "core/schema/imports/onnx_ops.json: its 92 listed rows (core/import_formats_table.mojo IMPORT_ONNX_ROWS, every row listed), the pairs Python's supported_ops() returns",
+      "expect": [{"name": "count", "values": [92], "tolerance": 0}]
+    },
+    {
+      "function": "training.linear_forward",
+      "fixture": "a @ weight.T: a [[1, 2]], weight [[1, 1], [2, 0]]: y [[3, 2]] (small integers: every fold is exact)",
+      "arrays": [{"key": "a", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 1, 2, 0]}],
+      "expect": [{"name": "y", "values": [3, 2], "tolerance": 0}]
+    },
+    {
+      "function": "training.linear_backward",
+      "fixture": "da = dc @ weight, dweight = dc.T @ a: dc [[1, 1]], a [[1, 2]], weight [[1, 1], [2, 0]]: da [[3, 1]], dweight [[1, 2], [1, 2]]",
+      "arrays": [{"key": "dc", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "a", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 1, 2, 0]}],
+      "expect": [{"name": "da", "values": [3, 1], "tolerance": 0}, {"name": "dweight", "values": [1, 2, 1, 2], "tolerance": 0}]
+    },
+    {
+      "function": "training.linear_forward",
+      "fixture": "training/training_linear_run.mojo linear_dimensions (a's K differs from weight's)",
+      "arrays": [{"key": "a", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}],
+      "refusal": "ValueError: mojolearn.linear_forward: a has K=2, weight has K=3"
+    },
+    {
+      "function": "training.rms_norm_forward",
+      "fixture": "weight * x / sqrt(mean(x**2) + eps) with x [[1, 1]] (mean square 1), eps 0, weight [2, 3]: y [[2, 3]]",
+      "values": [{"key": "eps", "kind": "float", "number": 0.0}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [2, 3]}],
+      "expect": [{"name": "y", "values": [2, 3], "tolerance": 1e-06}]
+    },
+    {
+      "function": "training.rms_norm_backward",
+      "fixture": "bindings/training_rms_native_unpack.mojo:63 (dy and x of different shapes)",
+      "values": [{"key": "eps", "kind": "float", "number": 0.0}],
+      "arrays": [{"key": "dy", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}, {"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 1]}],
+      "refusal": "ValueError: mojolearn.rms_norm_backward: dy and x shapes differ"
+    },
+    {
+      "function": "training.embedding_forward",
+      "fixture": "weight[ids]: weight [[1, 2], [3, 4], [5, 6]], ids [2, 0]: [[5, 6], [1, 2]]",
+      "arrays": [{"key": "weight", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 2, 3, 4, 5, 6]}, {"key": "ids", "dtype": "I32", "rows": 2, "cols": 0, "data": [2, 0]}],
+      "expect": [{"name": "y", "values": [5, 6, 1, 2], "tolerance": 0}]
+    },
+    {
+      "function": "training.embedding_backward",
+      "fixture": "rows of equal ids summed: dy [[1, 1], [2, 2]], ids [1, 1], vocab 3: [[0, 0], [3, 3], [0, 0]]",
+      "values": [{"key": "vocab", "kind": "int", "integer": 3}],
+      "arrays": [{"key": "dy", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 1, 2, 2]}, {"key": "ids", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, 1]}],
+      "expect": [{"name": "dweight", "values": [0, 0, 3, 3, 0, 0], "tolerance": 0}]
+    },
+    {
+      "function": "training.embedding_backward",
+      "fixture": "bindings/training_embedding_native_door.mojo:458 (ids and dy row counts differ)",
+      "values": [{"key": "vocab", "kind": "int", "integer": 3}],
+      "arrays": [{"key": "dy", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 1, 2, 2]}, {"key": "ids", "dtype": "I32", "rows": 3, "cols": 0, "data": [1, 1, 0]}],
+      "refusal": "ValueError: mojolearn.embedding_backward: ids and dy row counts differ"
+    },
+    {
+      "function": "cross_entropy",
+      "fixture": "torch's cross_entropy of equal logits [[0, 0]] for target 0: log 2 = 0.6931471805599453 (the float32 loss widened: within 1e-6)",
+      "arrays": [{"key": "logits", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}, {"key": "targets", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
+      "expect": [{"name": "loss", "values": [0.6931471805599453], "tolerance": 1e-06}]
+    },
+    {
+      "function": "cross_entropy",
+      "fixture": "bindings/training_cross_entropy_native_door.mojo:100 (reduction='none' with return_grad)",
+      "values": [{"key": "reduction", "kind": "str", "text": "none"}, {"key": "return_grad", "kind": "bool", "integer": 1}],
+      "arrays": [{"key": "logits", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}, {"key": "targets", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
+      "refusal": "NotImplementedError: cross_entropy reduction='none' has no backward"
+    },
+    {
+      "function": "training.accumulation_is_aligned",
+      "fixture": "training/checks/optimizer_contract.mojo:183 microbatch_split_is_identical: 3 tokens do not split into 2 microbatches: False",
+      "values": [{"key": "tokens", "kind": "int", "integer": 3}, {"key": "accumulation_steps", "kind": "int", "integer": 2}],
+      "expect": [{"name": "aligned", "values": [0], "tolerance": 0}]
+    },
+    {
+      "function": "training.accumulate_grads",
+      "fixture": "the clause 9.2 tree of two leaves ftz(ftz(x) + ftz(y)): microbatches [1, 2] and [3, 4], tokens None: combined [4, 6]",
+      "values": [{"key": "tokens", "kind": "None"}],
+      "arrays": [{"key": "microbatch_grads.0", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "microbatch_grads.1", "dtype": "F32", "rows": 2, "cols": 0, "data": [3, 4]}],
+      "expect": [{"name": "combined", "values": [4, 6], "tolerance": 0}]
+    },
+    {
+      "function": "training.accumulate_grads",
+      "fixture": "bindings/optimizer_public_door.mojo:1182 door_accumulate_tokens (tokens below 1)",
+      "values": [{"key": "tokens", "kind": "int", "integer": 0}],
+      "arrays": [{"key": "microbatch_grads.0", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "microbatch_grads.1", "dtype": "F32", "rows": 2, "cols": 0, "data": [3, 4]}],
+      "refusal": "ValueError: mojolearn.accumulate_grads: tokens must be >= 1"
+    },
+    {
+      "function": "clip_grad_norm_",
+      "fixture": "the two-level L2 norm of one tensor [3, 4]: 5, below max_norm 10 (no scale): total_norm 5",
+      "values": [{"key": "max_norm", "kind": "float", "number": 10.0}],
+      "arrays": [{"key": "grads", "dtype": "F32", "rows": 2, "cols": 0, "data": [3, 4]}],
+      "expect": [{"name": "total_norm", "values": [5], "tolerance": 0}]
+    },
+    {
+      "function": "clip_grad_norm_",
+      "fixture": "bindings/optimizer_public_door.mojo:1128 door_clip_max_norm (max_norm not > 0)",
+      "values": [{"key": "max_norm", "kind": "float", "number": 0.0}],
+      "arrays": [{"key": "grads", "dtype": "F32", "rows": 2, "cols": 0, "data": [3, 4]}],
+      "refusal": "ValueError: mojolearn.clip_grad_norm_: max_norm must be > 0, got 0.0; reaching this function IS the clip running, and 'no clipping' is spelled by not calling it (training/estimator.mojo)"
+    },
+    {
+      "function": "training.chunked_lm_head_loss",
+      "fixture": "the mean cross-entropy of hidden [[0, 0]] @ weight.T (weight the 2 x 2 identity: logits [0, 0]) for target 0: log 2",
+      "arrays": [{"key": "hidden", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "targets", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
+      "expect": [{"name": "loss", "values": [0.6931471805599453], "tolerance": 1e-06}]
+    },
+    {
+      "function": "training.chunked_lm_head_loss",
+      "fixture": "bindings/training_extra_native_door.mojo:313 (vocab below 2)",
+      "arrays": [{"key": "hidden", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 0]}, {"key": "targets", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
+      "refusal": "ValueError: mojolearn.training.chunked_lm_head_loss: vocab must be at least 2, got 1"
+    },
+    {
+      "function": "training.mlp_inference_sessions",
+      "fixture": "relu(x @ weight1.T + bias1) @ weight2.T + bias2 with one session [[1]], weight1 [[1]], bias1 [0], weight2 [[2]], bias2 [1]: [[3]]",
+      "arrays": [{"key": "inputs", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "weight1", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "bias1", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "weight2", "dtype": "F32", "rows": 1, "cols": 1, "data": [2]}, {"key": "bias2", "dtype": "F32", "rows": 1, "cols": 0, "data": [1]}],
+      "expect": [{"name": "logits", "values": [3], "tolerance": 0}]
+    },
+    {
+      "function": "training.residual_dropout",
+      "fixture": "p = 0 keeps every element at scale 1: residual + values = [10, 20] + [1, 2] = [11, 22]",
+      "values": [{"key": "p", "kind": "float", "number": 0.0}],
+      "arrays": [{"key": "values", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "residual", "dtype": "F32", "rows": 2, "cols": 0, "data": [10, 20]}],
+      "expect": [{"name": "y", "values": [11, 22], "tolerance": 0}]
+    },
+    {
+      "function": "training.residual_dropout_backward",
+      "fixture": "p = 0: d_values is the gradient at scale 1, d_residual the gradient's words: [1, 2] each",
+      "values": [{"key": "p", "kind": "float", "number": 0.0}],
+      "arrays": [{"key": "gradient", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
+      "expect": [{"name": "d_values", "values": [1, 2], "tolerance": 0}, {"name": "d_residual", "values": [1, 2], "tolerance": 0}]
+    },
+    {
+      "function": "training.residual_dropout",
+      "fixture": "bindings/training_extra_native_door.mojo:216-219 (values and residual of different shapes)",
+      "arrays": [{"key": "values", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "residual", "dtype": "F32", "rows": 3, "cols": 0, "data": [10, 20, 30]}],
+      "refusal": "ValueError: values and residual must have identical shapes"
+    },
+    {
+      "function": "layer_norm_forward",
+      "fixture": "(x - mean) / sqrt(var + eps) of x [[1, 3]] (mean 2, biased variance 1), eps 0, no weight / bias: [[-1, 1]]",
+      "values": [{"key": "eps", "kind": "float", "number": 0.0}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 3]}],
+      "expect": [{"name": "y", "values": [-1, 1], "tolerance": 1e-06}]
+    },
+    {
+      "function": "layer_norm_backward",
+      "fixture": "bindings/sequence_layers_native_door.mojo:246 (dy of another shape than x)",
+      "arrays": [{"key": "dy", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}, {"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 3]}],
+      "refusal": "ValueError: layer_norm_backward: dy must have x's shape"
+    },
+    {
+      "function": "layer_norm_backward",
+      "fixture": "the LayerNorm gradient at x [[1, 3]] (xhat [-1, 1], rstd 1), eps 0, dy [[1, 1]], weight [1, 1], bias [0, 0]: dx = rstd * (dy - mean(dy) - xhat * mean(dy * xhat)) = [0, 0]; dweight = dy * xhat = [-1, 1]; dbias = dy = [1, 1]",
+      "values": [{"key": "eps", "kind": "float", "number": 0.0}],
+      "arrays": [{"key": "dy", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 3]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 1]}, {"key": "bias", "dtype": "F32", "rows": 2, "cols": 0, "data": [0, 0]}],
+      "expect": [{"name": "dx", "values": [0, 0], "tolerance": 1e-06}, {"name": "dweight", "values": [-1, 1], "tolerance": 1e-06}, {"name": "dbias", "values": [1, 1], "tolerance": 1e-06}]
+    }
+  ]
+}

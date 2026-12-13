@@ -1,6 +1,6 @@
 # Build your own model
 
-mojolearn trains its neural models with a native autograd engine: every forward operation is recorded,
+Mojolearn trains its neural models with a native autograd engine: every forward operation is recorded,
 and the backward pass runs the matching gradient kernels on the device, with each sum taken in a fixed
 order. Two public entry points give you the same engine. `Sequential` assembles a feed-forward model
 layer by layer and trains it with one call. `mojolearn.ops.Session` hands you the operations
@@ -128,13 +128,13 @@ step, call `zero_grad`, then `backward(loss, accumulate=True)` for each loss.
 | Metrics | `loss_curve_` | `accuracy`, `log_loss`, `roc_auc` |
 | Optimizers | `sgd`, `momentum` (optionally Nesterov), `adam`, `adamw`, with weight decay | `optimizer` (`sgd` with optional momentum and Nesterov, `adam`, `adamw`, with weight decay) and `step`, in place on the device; `zero_grad`; `optimizer_state` and `load_optimizer_state` for checkpoints |
 | Schedules and stopping | `constant`, `step`, `exponential`; stop after `n_iter_no_change` epochs without improvement | `constant`, `step`, `exponential`, advanced by `scheduler_step`; your own stopping rule |
-| Shapes | `Sequential(input_shape=...)`, `conv2d`, `max_pool2d`, `avg_pool2d`, `reshape`, `permute`, `flatten` | tensors of up to 8 dimensions; `shape`; batched `matmul`; `reshape`, `flatten`, `squeeze`, `unsqueeze`, `permute`, `transpose` of any two axes; `sum`, `mean`, `max` over axes; `softmax`, `log_softmax` along an axis; `concat`, `split`, `take`; `conv2d`, `max_pool2d`, `avg_pool2d` |
+| Shapes | `Sequential(input_shape=...)`, `conv2d`, `max_pool2d`, `avg_pool2d`, `reshape`, `permute`, `flatten` | tensors of up to 8 dimensions; `shape`; batched `matmul`; `reshape`, `flatten`, `squeeze`, `unsqueeze`, `permute`, `transpose` of any two axes; `sum`, `mean`, `max` over axes; `softmax`, `log_softmax` along an axis; `concat`, `stack`, `split`, `take`, `index_select`, `slice`, `roll`, `tile`, `repeat_interleave`, `tril`, `triu`; `einsum`; `conv2d`, `max_pool2d`, `avg_pool2d` |
 | Data | shuffling and batching from `seed` | `permutation` (a seeded row order), `gather_rows` (a batch of rows), `dropout` (a seeded mask) |
 | Import weights | `load_state_dict` (a PyTorch `state_dict` or a safetensors checkpoint) | `load_weights` |
 
 ## Example: a two-expert mixture classifier
 
-This example builds a model mojolearn does not ship: two linear experts and a softmax gate that weights
+This example builds a model Mojolearn does not ship: two linear experts and a softmax gate that weights
 them per row. It is trained with a recording session, then used two ways: the soft mixture, and a hard
 route that sends the whole batch to the expert the gate prefers on average.
 
@@ -216,6 +216,10 @@ conventions:
 - `linear` acts on the last axis, and `cross_entropy` takes `(..., classes)` logits with one class
   code per position of the leading axes.
 - `conv2d`, `max_pool2d` and `avg_pool2d` work on `(N, C, H, W)` images.
+- `einsum` takes NumPy's equations (`"bij,bjk->bik"`, `"...ij,jk->...ik"`, `"ii"`); `stack`, `slice`
+  (start, stop and a step), `index_select`, `roll`, `tile`, `repeat_interleave`, `tril` and `triu` rearrange
+  and pick; `sort`, `argsort`, `cumprod`, `cummax`, `cummin`, `min`, `argmin`, `var` and `std` take an axis.
+  [Compose your own models](custom_models.md#tensor-operations) lists every tensor operation.
 
 Every one of these records its gradient in a recording session. A small image classifier and an
 attention-style product, each with one backward pass:
@@ -545,7 +549,7 @@ with ops.Session() as s:
 ```
 
 An import supports the operations `mojolearn.importers.supported_ops()` lists, each with the attribute
-values it accepts. A model that uses anything else raises `mojolearn.importers.UnsupportedModel`, which
+values it accepts ([What Mojolearn imports](import_formats.md) shows the table). A model that uses anything else raises `mojolearn.importers.UnsupportedModel`, which
 names every node the import cannot run, so one attempt shows every change the model needs.
 Imported models run inference only; to train, build the model with `Sequential` or a session and load
 its weights as in [Import weights](#import-weights).
@@ -628,7 +632,7 @@ verdict  MATCH
 
 The report lists:
 
-- the install: the mojolearn version, numeric mode, vendor and device;
+- the install: the Mojolearn version, numeric mode, vendor and device;
 - the model file: its SHA-256 and its description hash, which covers the layers or operations but not
   the weights. A checkpoint and an export of the same model have the same description hash;
 - every input: its shape, dtype and digest;
@@ -649,5 +653,5 @@ captured or imported program saved with `save`, and for a model saved on the CPU
 ## Numeric modes
 
 Both entry points take `numeric_mode`: `Sequential(numeric_mode=...)` and
-`ops.Session(numeric_mode=...)`. The default is `identical`. `fast` is available on Apple GPUs only.
+`ops.Session(numeric_mode=...)`. The default is `identical`.
 See [Numeric modes](numeric_modes.md).

@@ -1,0 +1,13 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+index 6083b15242..991b0bfdba 100644
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -750,7 +750,7 @@ def nn_graph_new(w: _F64P, count: Int, sage: Bool) raises -> NnGraphSlot:
+         slot.bias = w[6] != 0.0
+         slot.cached = w[10] != 0.0
+         # weight_ U(-b, b), b the Glorot bound, at counter 0; bias_ zeros
+-        _ = _uniform(slot.w, d * f, graph_run_gcn_bound(d, f), seed, 0)
++        _ = _uniform(slot.w, d * f, graph_run_gcn_bound(d, f), seed, 1)  # SABOTAGE faults-nngraph-gcn-init-offset (lane nn-graph, 2026-12-07): GCNConv's weight drawn from counter 1, not 0 (both columns)
+         slot.b = List[Float32](length=f, fill=0)
+     else:
+         var code = Int(w[3])

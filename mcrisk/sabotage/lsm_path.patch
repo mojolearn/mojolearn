@@ -1,0 +1,12 @@
+diff --git a/mcrisk/pricing.mojo b/mcrisk/pricing.mojo
+--- a/mcrisk/pricing.mojo
++++ b/mcrisk/pricing.mojo
+@@ -180,7 +180,7 @@
+             z = z1
+         s = mc_m(s, mc_exp(mc_a(prm.drift_x, mc_m(prm.vol_x, mc_m(sgn, z)))))
+         spath[p * w + k + 1] = s
+-    cash[p] = vanilla(prm.cp, s, prm.k)
++    cash[p] = vanilla(prm.cp, s, mc_m(prm.k, Float32(1.01)))  # SABOTAGE (coverage-mcrisk-lsm-path)
+     tau[p] = Int32(prm.n_steps)
+ 
+ 

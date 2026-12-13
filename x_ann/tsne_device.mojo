@@ -16,14 +16,13 @@ from checks.kernel_matrix import TARGET_COLUMN, COLUMN_NVIDIA, COLUMN_AMD
 from x_ann.device_ctx import x_ann_ctx
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_fold import device_sum_f32_fixed
+from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from x_ann.tsne_sym_device import tsne_symmetrize_device
 from x_ann.stage_timer import AnnStages
 from x_ann.knn_device import knn_enqueue
 
 from metrics.checks.device_io import upload_f32, upload_i32, download_f32, download_i32
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_log
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from x_ann.switches import ANN3_TSNE_RB32, ANN3_TSNE_RB64, ANN3_TSNE_STEP_ROWS
+from checks.numerics import ftz, identical_log
 from checks.numerics import identical_div, identical_mul
 from x_ann.tsne_core import ts_q
 from x_ann.tsne_core import (
@@ -49,17 +48,14 @@ def perplexity_kernel(n: Int32, nn_d: F32P, nn: Int32, log_perp: Float32, p: F32
         ts_perplexity_cell(i, nn_d, Int(nn), log_perp, p)
 
 
-comptime _FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 #: rows per threadgroup and staged candidate rows per tile of the repulsion
-#: (lane ann-apple3, OPT-IN trials under FAST on Apple: 32 or 64 rows per
-#: threadgroup, x_ann/switches.mojo)
-comptime RTB = 32 if (_FAST_APPLE and ANN3_TSNE_RB32) else (64 if (_FAST_APPLE and ANN3_TSNE_RB64) else 128)
 # TOMBSTONE: MOJOLEARN_ANN3_TSNE_RB32 (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 0c729eaf23.
 # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TSNE_RB32.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_ANN3_TSNE_RB32: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 # TOMBSTONE: MOJOLEARN_ANN3_TSNE_RB64 (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at e114af5d32.
 # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TSNE_RB64.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_ANN3_TSNE_RB64: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime RTB = 128
 comptime RTJ = 256
 
 
@@ -152,10 +148,9 @@ def repulse_tiled_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P):
 # Restore: git apply experiments/removed/MOJOLEARN_TSNE_FAST_SPLIT.patch; record in docs/TOMBSTONES.md.
 
 
-comptime TS_STEP_ROWS = _FAST_APPLE and ANN3_TSNE_STEP_ROWS
 # TOMBSTONE: MOJOLEARN_ANN3_TSNE_STEP_ROWS (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at bf400e5cfd.
 # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TSNE_STEP_ROWS.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_ANN3_TSNE_STEP_ROWS: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 def z_level_kernel(ln: Int32, src: F32P, dst: F32P):
@@ -742,18 +737,11 @@ def _ts_iter(
         return
     _enq_repulse(ctx, n, ycur, drz, drep)
     _ts_z(ctx, n, drz, dz, dzs)
-    comptime if TS_STEP_ROWS:
-        ctx.enqueue_function[step_rows_kernel](
-            Int32(n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
-            dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
-            mom, lr, grid_dim=_grid(n), block_dim=TPB,
-        )
-    else:
-        ctx.enqueue_function[step_kernel](
-            Int32(2 * n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
-            dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
-            mom, lr, grid_dim=_grid(2 * n), block_dim=TPB,
-        )
+    ctx.enqueue_function[step_kernel](
+        Int32(2 * n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
+        dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
+        mom, lr, grid_dim=_grid(2 * n), block_dim=TPB,
+    )
 
 
 def _ts_iter_timed(
@@ -791,18 +779,11 @@ def _ts_iter_timed(
     _ts_z(ctx, n, drz, dz, dzs)
     ctx.synchronize()
     var t2 = Int(perf_counter_ns())
-    comptime if TS_STEP_ROWS:
-        ctx.enqueue_function[step_rows_kernel](
-            Int32(n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
-            dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
-            mom, lr, grid_dim=_grid(n), block_dim=TPB,
-        )
-    else:
-        ctx.enqueue_function[step_kernel](
-            Int32(2 * n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
-            dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
-            mom, lr, grid_dim=_grid(2 * n), block_dim=TPB,
-        )
+    ctx.enqueue_function[step_kernel](
+        Int32(2 * n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
+        dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
+        mom, lr, grid_dim=_grid(2 * n), block_dim=TPB,
+    )
     ctx.synchronize()
     var t3 = Int(perf_counter_ns())
     t_rep += t1 - t0
@@ -826,14 +807,18 @@ def _ts_kl(
 def tsne_fit_device(
     x: List[Float32], n: Int, d: Int, y0: List[Float32], perplexity: Float32, exaggeration: Float32,
     learning_rate: Float32, post_exaggeration_lr_factor: Float32, max_iter: Int, exploration: Int,
-    mut y_out: List[Float32], mut kl_out: Float32, finite_word: Int = 0,
+    mut y_out: List[Float32], mut kl_out: Float32, finite_word: Int = 0, loop_word: Int = 0,
 ) raises:
     """`finite_word` (lane a8d-device-x-decomp-manifold): when nonzero, the
     host address of one Int32 that receives X's finite status word
     (core/admitted_finite_status.mojo, 0 = every word finite), tested on the
     device over the upload and read at the perplexity step's
     synchronisation; a flagged X stops the fit there (y_out and kl_out are
-    not written; the door refuses)."""
+    not written; the door refuses). `loop_word`: when nonzero, the host
+    address of one Int that receives the gradient loop's nanoseconds
+    (`fit_loop_`, core/fit_loop_clock.mojo): the clock is read after the
+    graph and the optimizer state are uploaded, before the first step, and
+    after ONE synchronization behind the last step's last launch."""
     tsne_validate(n, d, perplexity, max_iter, exploration)
     # release-0845: the step size after the exaggeration phase is learning_rate x
     # post_exaggeration_lr_factor (cuML's exact/barnes-hut schedule uses 2.0, t_sne.pyx
@@ -897,6 +882,10 @@ def tsne_fit_device(
     var t_rep = 0
     var t_sum = 0
     var t_step = 0
+    # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+    # clock, outside the loop, so the loop region holds loop work only
+    ctx.synchronize()
+    var loop_start = fit_loop_start()
     for it in range(max_iter):
         var ex = exaggeration if it < exploration else Float32(1.0)
         var mom = Float32(0.5) if it < exploration else Float32(0.8)
@@ -913,6 +902,10 @@ def tsne_fit_device(
             _ts_iter(ctx, dy, dy2, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom, lr_it, dcnt, dparts, dzs)
         else:
             _ts_iter(ctx, dy2, dy, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom, lr_it, dcnt, dparts, dzs)
+    ctx.synchronize()
+    var loop = fit_loop_stop(loop_start, max(max_iter, 0))
+    if loop_word != 0:
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=loop_word)[] = loop.loop_ns
     st.mark(ctx, "iterations")
     if st.on:
         print("ANN-STAGE tsne_iter repulse", Float64(t_rep) / 1.0e6)

@@ -1,0 +1,17 @@
+diff --git a/nlme/nmtran.mojo b/nlme/nmtran.mojo
+index abf9804562..0c2f0f3411 100644
+--- a/nlme/nmtran.mojo
++++ b/nlme/nmtran.mojo
+@@ -828,7 +828,11 @@ def _apply(m: NmModel, mut a: _Ast, mut vals: List[Int], op: Int, fname: String,
+             if a.kind[x] != N_NUM or a.val[x] < Float64(1.0) or a.val[x] != Float64(Int(a.val[x])):
+                 _refuse(m, line, fname + "( ) needs a positive integer index")
+             var kind = N_THETA if fname == "THETA" else (N_ETA if fname == "ETA" else N_EPS)
+-            vals.append(_node(a, kind, -1, -1, Int(a.val[x]), Float64(0.0), fname))
++            var index = Int(a.val[x])
++            # SABOTAGE (coverage-nlme-nmtran_theta_index): THETA(1) and THETA(2) swap roles in $PK and $ERROR
++            if kind == N_THETA and index <= 2:
++                index = 3 - index
++            vals.append(_node(a, kind, -1, -1, index, Float64(0.0), fname))
+             return
+         if fname == "EXP" or fname == "DEXP":
+             vals.append(_node(a, N_EXP, x, -1, 0, Float64(0.0), String("")))

@@ -1,44 +1,47 @@
 # Conformance bundles
 
-A conformance bundle packages a pinned IDENTICAL fixture so another
-implementation can compare itself with mojolearn without running Mojo. It
-contains frozen inputs, expected stage bytes, an identity-trace card, profile
-and provenance metadata, and a SHA-256 manifest.
+A conformance bundle packages the core verify's lanes so another implementation can compare itself with
+Mojolearn without running Mojo: each lane's input bytes, its recorded reference digest, the producing run's digest,
+the profile an implementation must match and a SHA-256 manifest. The bundle bodies are the core's
+(`core/verify_conformance.mojo`); every adapter reaches them through the C library.
 
 ```sh
 python -m mojolearn conformance export BUNDLE_DIR
 python -m mojolearn conformance validate BUNDLE_DIR
 python -m mojolearn conformance validate BUNDLE_DIR --report REPORT.json
 python -m mojolearn conformance diff BUNDLE_DIR --report REPORT.json
-python -m mojolearn conformance diff BUNDLE_DIR --self
+python -m mojolearn conformance diff BUNDLE_DIR --self-check
 ```
 
-`export` normally runs the pinned fixture and therefore needs an IDENTICAL
-build and GPU. Maintainers can assemble a bundle from an existing card and
-its adjacent raw stage dumps:
+`export` runs every lane on the loaded library's column and needs an `identical` library. Maintainers can assemble
+a bundle from an evidence document already made (`python -m mojolearn verify --json-out DOC.json`), running nothing:
 
 ```sh
-python -m mojolearn conformance export BUNDLE_DIR --from-card CANDIDATE.card
+python -m mojolearn conformance export BUNDLE_DIR --from-card DOC.json
 ```
 
-Use `--force` only when intentionally replacing contents in an existing
-bundle directory.
+Use `--force` only when intentionally writing into a non-empty bundle directory.
+
+## The bundle
+
+A bundle directory (format `mojolearn.core-conformance-bundle.v1`) holds:
+
+| File | Contents |
+|---|---|
+| `bundle.json` | the profile (version, schema hash, verify table hash), the producing run's provenance, the digest rule, and one row per lane in lane order: its kind, its input file and that file's SHA-256, its recorded reference, the run's digest and outcome |
+| `inputs/` | one file per lane: its input bytes in the core's canonical stream |
+| `manifest.json` | every other file of the bundle with its SHA-256 and size |
+
+A lane's digest is the core's: an estimator lane digests its fitted state, a call or function lane its result
+(SHA-256 of the canonical digest text, 64 lowercase hex digits).
 
 ## Integrity and comparison
 
-The two hashes have different jobs:
-
-| Hash | Purpose |
-|---|---|
-| SHA-256 | Integrity of bundle files and externally supplied raw stage bytes. |
-| FNV-1a64 | Lightweight per-stage localization compatible with device traces. It is not collision-resistant. |
-
-`validate` first checks the manifest and internal consistency. With
-`--report`, it then checks the external implementation's declared profile and
-per-stage results. `diff` routes comparison through
-`tools/identity_trace_diff.py`, the same tag-aware comparator used elsewhere
-in the repository. `--all` reports every divergence; the default stops at the
-first.
+`validate` without a report checks that every manifest file is present and of its stated SHA-256, every lane's input
+file is listed and of its stated hash, and every lane has a digest. With `--report`, it grades the implementation
+lane by lane against the bundle (the lane's reference, else the producing run's digest): CONFORMANT, NOT CONFORMANT
+AT a lane, or MISSING LANE. `diff` names the first divergence in lane order between the bundle and a report;
+`--all-lanes` lists every one, and `--self-check` compares the bundle's own run digests with its references.
 
 Conformance commands use three outcomes:
 
@@ -50,23 +53,16 @@ Conformance commands use three outcomes:
 
 ## External implementation report
 
-Generate the report against the exact bundle profile. Do not reinterpret or
-normalize floating-point output before hashing it. The authoritative schema is
-the exported bundle and the parser in `python/mojolearn/_conformance.py`; use
-the CLI error messages to identify missing or malformed fields.
-
-At minimum, a report identifies its format/profile and implementation, then
-provides each expected stage in order with its tag, dtype, element count,
-FNV-1a64 value, and SHA-256 digest of the raw bytes. Profile disagreement is a
-refusal, not a numerical mismatch.
+An implementation answers with a report (format `mojolearn.core-implementation-report.v1`): its profile (the
+bundle's), its provenance (a non-empty `implementation` word) and `lanes`, a map from lane name to digest. A profile
+that differs from the bundle's, or a report without provenance, is refused before any digest is compared. Do not
+reinterpret or normalize floating-point output before hashing it.
 
 ## Limits
 
-A bundle certifies only its exact profile, fixture bytes, stages, and expected
-outputs. Passing it does not certify other shapes or an entire implementation.
-Conversely, a failed bundle reports a concrete divergence; it should not be
-generalized to unrelated paths without further measurement.
+A bundle certifies only its exact profile, lanes and input bytes. Passing it does not certify other shapes or an
+entire implementation. Conversely, a failed bundle reports a concrete divergence; it should not be generalized to
+unrelated paths without further measurement.
 
 See [verification](VERIFY.md) for the simpler installed-build check and
-[support and certification](../SUPPORT_MATRIX.md) for accepted hardware
-claims.
+[support and certification](../SUPPORT_MATRIX.md) for accepted hardware claims.

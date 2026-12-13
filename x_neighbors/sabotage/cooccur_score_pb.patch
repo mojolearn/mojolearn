@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/spatial_nhood.mojo b/x_neighbors/spatial_nhood.mojo
+--- a/x_neighbors/spatial_nhood.mojo
++++ b/x_neighbors/spatial_nhood.mojo
+@@ -456,7 +456,7 @@
+     var score = Float32(0)
+     if tot > Float32(0) and pa > Float32(0) and pb > Float32(0):
+         var pab = div(_f32(Int(_i(g, C_CO).unsafe_load(t))), tot)
+-        score = div(div(pab, pa), pb)
++        score = div(div(pab, pa), pa)  # SABOTAGE faults-x_neighbors-cooccur-score (lane faults, 2026-12-06): p(a, b) / p(a) / p(a) instead of / p(b), every off-diagonal co_occurrence score of unequal label marginals moves, both columns (shared item)
+     _f(g, C_OCC).unsafe_store(t, score)
+
+

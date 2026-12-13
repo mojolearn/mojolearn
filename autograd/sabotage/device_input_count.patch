@@ -1,0 +1,12 @@
+diff --git a/autograd/program_device_execution.mojo b/autograd/program_device_execution.mojo
+--- a/autograd/program_device_execution.mojo
++++ b/autograd/program_device_execution.mojo
+@@ -30,7 +30,7 @@
+     """dst = the caller's device array `src` as the program reads it: the
+     host path's upload_cast (ids: upload_cast_i32) with the upload as one
+     device-to-device copy."""
+-    var n = src.count()
++    var n = src.count() - 1
+     if ids:
+         if src.kind != CAST_KIND_SIGNED and src.kind != CAST_KIND_UNSIGNED:
+             raise Error("TypeError: program input holds ids and must be integers (an integer tensor)")

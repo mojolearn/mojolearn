@@ -15,11 +15,10 @@ Arms:
 
 Usage:
   python fp32_vs_bf16_fast.py prepare OUT [--shape M,N,K ...]
-  MOJOLEARN_NUMERIC_MODE=fast python fp32_vs_bf16_fast.py ARM OUT
+  MOJOLEARN_LIB_NAME=mojolearn_core_metal_fast python fp32_vs_bf16_fast.py ARM OUT
 """
 import hashlib
 import json
-import os
 import platform
 import sys
 import time
@@ -54,18 +53,19 @@ def prepare(root, shapes):
 
 
 def run(root, arm):
-    os.environ.get('MOJOLEARN_NUMERIC_MODE') == 'fast' or sys.exit('set MOJOLEARN_NUMERIC_MODE=fast')
-    from mojolearn import linalg, _linalg_impl
-    binding = _linalg_impl._load()
-    assert int(binding.linalg_numeric_mode()) == 0, 'not the FAST build'
-    assert linalg._fast_bf16_available(), 'BF16 FAST not enabled; refuse a substitute'
+    # lane old-python-core r3 X: the shipped adapter over the core's C library (the old package and its
+    # _linalg_impl loader are deleted); the fast library is chosen by MOJOLEARN_LIB_NAME (..._fast) and the loaded
+    # library's column must say so, never a substitute.
+    import mojolearn_capi
+    from mojolearn_capi import linalg, linalg_fast, _runtime
+    assert mojolearn_capi.column()['numeric_mode'] == 'fast', 'not the FAST library (%s)' % _runtime.LIBRARY_NAME
+    library = Path(_runtime._LIB._name).resolve()
     if arm == 'fp32-fast':
         call = lambda d: linalg.matmul(d['a'], d['b'], identical=False)
     elif arm == 'fp32-fused':
         # gemm_fused with no epilogue: the AFN FP32 kernel FAST estimators call directly
         # (needs a build with MOJOLEARN_AFN_GEMM_EPILOGUE).
-        from mojolearn import linalg_fast
-        assert linalg_fast.has_fused(), 'binding has no gemm_fused'
+        assert linalg_fast.has_fused(), 'library has no gemm_fused'
         call = lambda d: linalg_fast.matmul_fused(d['a'], d['b'])
     elif arm == 'bf16-ready':
         call = lambda d: linalg.matmul_bf16(d['a_bits'], d['b_bits'])
@@ -73,8 +73,8 @@ def run(root, arm):
         call = lambda d: linalg.matmul_bf16(linalg.to_bf16(d['a']), linalg.to_bf16(d['b']))
     else:
         raise ValueError(arm)
-    record = dict(arm=arm, platform=platform.platform(), binary=str(Path(binding.__file__).resolve()),
-                  binary_sha256=digest(binding.__file__), warmup=1, scored=1, cases=[])
+    record = dict(arm=arm, platform=platform.platform(), binary=str(library),
+                  binary_sha256=digest(library), library=_runtime.LIBRARY_NAME, warmup=1, scored=1, cases=[])
     inputs = json.loads((root / 'inputs.json').read_text())
     for case in inputs['cases']:
         path = root / case['path']

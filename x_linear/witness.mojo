@@ -25,7 +25,7 @@ from std.sys.info import is_apple_gpu
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.time import perf_counter_ns
 from max.gpu.host import DeviceBuffer, DeviceContext
-from x_linear.ops import IP, sti
+from x_decomp.ops import IP, sti
 from x_linear.team import team_barrier
 
 comptime WITNESS_TRIES = 4

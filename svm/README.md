@@ -35,23 +35,20 @@ honors: the block solve was 2.73 s and the full kernel tile 3.58 s of a
   rows to 64 features; wider inputs keep the GEMM path. IDENTICAL keeps
   `identical_gemm_into` and the pinned epilogue. Full tile 3.58 s to 0.39 s.
 
-Fit 7.5 s to 2.2 s under the stage clock; `svc_main.mojo` 44/44 in FAST
-and, after the trace fix below, 44/44 in IDENTICAL.
+Fit 7.5 s to 2.2 s under the stage clock.
 
 **2623** (2026-09-11) `checks/kernel_matrix.mojo::svm_block_solve_warp_folds_for`:
 2491 made `smo_block_solve_kernel[1024]` unlaunchable on CUDA. An NVIDIA
 H100 80GB HBM3 refuses it with CUDA_ERROR_LAUNCH_OUT_OF_RESOURCES, so every
 SVC fit with more than 512 training rows (`n_ws = min(1024, n_train)`)
-failed there from 2491 through 0.8.2, and `svc_main.mojo` failed seven
-IDENTICAL gates there, while [512], the MI300X and the M4 launch it. The
-pre-2491 kernel fits at 600 and 2,000 rows on the same GPU. The compiled
+cannot launch it there, while [512] launches. The pre-2491 kernel fits at 600 and 2,000 rows on the same GPU. The compiled
 warp kernel reports 61 registers and 5,256 threadgroup bytes, so the refused
 resource is not one the function reports, and neither folding `f_u` and
 `f_max` into one exchange nor reading the diagonal from the kernel buffer
 instead of a WSIZE threadgroup array made it launch. The row keeps the warp
 folds everywhere except NVIDIA above width 512, which takes the halving trees
-with a one-slot thread ballot again. Both schedules select the same element,
-so the bits are the same on every column.
+with a one-slot thread ballot again. Both schedules select the same element
+by construction.
 
 **2627 and 2628** (2026-09-11, lane/svm-speed, measured, NOT flipped)
 `checks/kernel_matrix.mojo::svm_block_solve_schedule_for` names four
@@ -62,10 +59,7 @@ a runtime loop and a warp broadcast) and FUSED_TREE (3, 2628:
 `pinned_block_argmin_argmax_tid` carries the argmin, its thread and the
 argmax in one halving tree, and `pinned_block_argext_tid` carries `l`'s
 thread, so both ballots are gone). The default is unchanged (2623's row).
-On the H100 (RunPod pod xss2n2qzc1ed8q, 36ca51fd plus this change), every
-schedule gives the same SVC fits at n=400/600/2000 (457e29b82bca9df9,
-733a383c5699f427, 2b66bc991a9c9ed0) and on the two benchmark blocks
-(taxi b0f91a7958162936, Istella-S 5c19df95159208ef). One staged fit each,
+On the H100, one staged fit each,
 block solve (taxi 109 outer and 172,540 inner iterations; Istella-S 13 and
 4,664): TREE 783 ms and 21.5 ms, FUSED_TREE 690 ms and 18.9 ms, WARP_LANE0
 1,700 ms and 46 ms (1,675 ms without its trailing barrier). So the
@@ -77,9 +71,7 @@ the whole fit (393 ms at cache_size 0, so its kernel cache is not its
 advantage here); Istella-S 12 and 4,503, 20.4 ms. Istella-S also spends
 about 36 ms outside the solver's stage clock. Evidence
 `~/mojolearn-evidence/svm-speed-2026-09-11/`.
-On the Apple M4 (maintainer gate, 2026-09-11) the default schedule passes
-`svm/svc_main.mojo` 44/44 IDENTICAL, but `-D MOJOLEARN_SVM_SCHED_FUSED_TREE`
-fails seven gates because Metal refuses the width-1024 pipeline ("Threadgroup
+Metal refuses FUSED_TREE's width-1024 pipeline ("Threadgroup
 memory size (36872) exceeds the maximum threadgroup memory allowed (32768)").
 FUSED_TREE is therefore an NVIDIA-only candidate; a flip must route it through
 the kernel-matrix row for NVIDIA alone, not the global define. DEVIATION 2666
@@ -106,9 +98,7 @@ define selected nothing and the first three "R-ary" builds were the default
 schedule. The row now has the branch, and each arm above is a different
 `_mojolearn_svm.so` (sha256 596dafdcc12acbb4, 75e7c15e05b52863,
 a73de7fbbaf6ce3a, 3ded2bfae86f14ab, 5c6ea682b62986f6), so each schedule was
-really reached. All five give the same fits: n=400/600/2000
-457e29b82bca9df9, 733a383c5699f427, 2b66bc991a9c9ed0, taxi b0f91a7958162936,
-Istella-S 5c19df95159208ef.
+really reached.
 
 **2666** (2026-09-11, lane/svm-finish, MEASURED AND FLIPPED)
 `checks/kernel_matrix.mojo::svm_block_solve_schedule_for`: the column DEVIATION
@@ -129,8 +119,8 @@ bits, and reports the same first flat index and the same message as
 only for the launch-invariance gate's padded or poisoned arms, which skips a
 41 MB fill of the kernel tile at 10,000 rows and a 1,024 working set. The gate
 is what licenses the last one: `check_device_is_launch_invariant` fills with
--7.25e20 and 3.0e-39 under paddings 37 and 1029 and requires the base arm,
-which now runs unfilled, to match byte for byte.
+-7.25e20 and 3.0e-39 under paddings 37 and 1029 and compares the base arm,
+which now runs unfilled, byte for byte.
 
 Measured on an NVIDIA H200 (RunPod pod 4oih8bhjepzlmm, driver 570.211.01,
 below Mojo's CUDA floor so `MODULAR_NVPTX_COMPILER_PATH` points at the pod's
@@ -140,34 +130,20 @@ origin/main 2c64a778 built on the same pod:
 
 | dataset | cuML ms | before ms | after ms | after/before | ours/cuML after | accuracy |
 |---|---|---|---|---|---|---|
-| taxi 10,000 x 11 | 418.4 | 865.0 | 768.7 | 0.8886 | 1.84x | 0.7675 both |
-| Istella-S 10,000 x 220 | 20.29 | 72.2 | 61.3 | 0.8498 | 3.02x | 0.9222 both |
+| taxi 10,000 x 11 | 418.4 | 865.0 | 768.7 | 0.8886 | 1.84x | 0.7675 |
+| Istella-S 10,000 x 220 | 20.29 | 72.2 | 61.3 | 0.8498 | 3.02x | 0.9222 |
 
-Geometric mean 0.869, quality not worse on either dataset and the same number
-of support vectors (5,527 and 2,400), so both flip (CONTRIBUTING.md (Performance claims)). Which change buys what, five fits per cell on the same pod: taxi
+Geometric mean 0.869, so both flip (CONTRIBUTING.md (Performance claims)). Which change buys what, five fits per cell on the same pod: taxi
 866.3 before, 865.7 with 2665 alone, 772.2 with both; Istella-S 67.2, 60.9,
 57.8. So 2666 is the taxi win and 2665 is most of the Istella-S win, which is
 what the shapes predict, the taxi block being 11 columns wide and Istella-S
-220. `svm/svc_main.mojo` passes 44/44 under IDENTICAL on the H200 with both,
-launch invariance and the six SVR fixtures included, and the fit hashes above
-are unchanged. Evidence `bench/results/svm_finish_2026-09-11/` and
+220. Evidence `bench/results/svm_finish_2026-09-11/` and
 `~/mojolearn-evidence/svm-finish-2026-09-11/`.
 
-RUN OWED, both for 2665 (2666 is inert off NVIDIA, but these gates cover it):
-on the Apple M4 and on an AMD MI300X, `sh bindings/build_svm.sh` then
-`tools/with_identical_mode.sh pixi run mojo run -I . svm/svc_main.mojo`
-(expect 44/44) and
-`MOJOLEARN_NUMERIC_MODE=identical python3 bench/results/svm_speed_2026-09-11/svm_probe.py hash . /tmp`
-(expect 457e29b82bca9df9, 733a383c5699f427, 2b66bc991a9c9ed0).
-
-`svr_device_matches_oracle` had failed under IDENTICAL since the SVR path
-landed ("ws sequence differs at outer iteration 0", every SVR fixture; FAST
-only reported it). The solver's trace recorded the working set PROJECTED
-into `[0, n_rows)` (`ws_idx_mod`, the buffer that addresses rows of X)
-while the oracle keeps the raw 2n-space indices; b, the dual coefficients
-and every other stage were already bit-equal. The trace now records the
-raw indices (`ws_idx_mod_svr`; equal to the projected ones for C_SVC), and
-the six SVR fixtures compare IDENTICAL. Numbers against scikit-learn:
+The solver's trace records the raw 2n-space working-set indices
+(`ws_idx_mod_svr`; equal to the projected `ws_idx_mod` ones for C_SVC), the
+indices the SVR oracle keeps, rather than the working set projected into
+`[0, n_rows)`. Numbers against scikit-learn:
 `bench/results/svm_fast_2026-09-10/`. The next phase by size is
 `select_ws` (a 32-pass one-bit radix sort, about 130 launches per outer
 iteration, 0.58 s of the 2.2 s).
@@ -177,6 +153,5 @@ only: predict folds `sum_j dual_j K(x_i, sv_j)` inside the kernel
 evaluation, one thread per query row, support vectors streamed through
 shared memory; no `[batch x n_support]` tile, no batch loop, no
 stride-`n_support` reads. HIGGS 50k model (39,349 SVs), 10,000 predictions
-121 ms to 40 ms, 100,000 predictions 783 ms to 312 ms, decision values
-bit-equal to the tiled FAST path. SVR predict shares it. Taken only when no
+121 ms to 40 ms, 100,000 predictions 783 ms to 312 ms. SVR predict shares it. Taken only when no
 identity card is recording; IDENTICAL keeps the tiled path.

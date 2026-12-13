@@ -9,8 +9,7 @@ these functions at the point the public method made each step, so refusal
 order and wording are unchanged. Nothing here imports the interpreter.
 """
 from std.memory import unsafe_memcpy
-from std.sys import is_defined
-from core.lof_plan import LofPlan
+from neighbors.lof_plan import LofPlan
 
 comptime LOF_RESULT_SCORES = 0
 comptime LOF_RESULT_DECISION = 1
@@ -70,10 +69,9 @@ def lof_fit_neighbors(n_neighbors: Int, n: Int) -> Int:
     return min(n_neighbors, n - 1)
 
 
-def lof_plan(rows: Int, reference_rows: Int, features: Int, k: Int, fitting: Bool,
-             unfused: Bool, old_items: Bool) -> LofPlan:
-    """The staged plan. The old-items arm applies only to the fused kNN."""
-    return LofPlan(rows, reference_rows, features, k, fitting, unfused, old_items if not unfused else False)
+def lof_plan(rows: Int, reference_rows: Int, features: Int, k: Int, fitting: Bool, unfused: Bool) -> LofPlan:
+    """The staged plan."""
+    return LofPlan(rows, reference_rows, features, k, fitting, unfused)
 
 
 def lof_refuse_fit_predict_novelty() raises:
@@ -112,18 +110,8 @@ def nc_check_priors_size(size: Int, classes: Int) raises:
         raise Error("priors must have one entry per class")
 
 
-#: NearestCentroid split ops (the three separate ops instead of the fused
-#: fit): off by default. B arm `-D MOJOLEARN_NC_SPLIT_OPS`. Before (lane
-#: envgate-classical-deviceplan, docs/plans/ENV_GATES_2026-11-15.md): the
-#: run-time MOJOLEARN_NC_SPLIT_OPS=1, a getenv per fit; never A/B-timed:
-#: RUN OWED (owed-pre0867.json "nc-split-ops", docs/apple-fast/EXPERIMENTS.md).
-comptime NC_SPLIT_OPS = is_defined["MOJOLEARN_NC_SPLIT_OPS"]()
-
-
-@always_inline
-def nc_split_ops() -> Bool:
-    """`NC_SPLIT_OPS`, a build constant."""
-    return NC_SPLIT_OPS
+# TOMBSTONE: MOJOLEARN_NC_SPLIT_OPS (LOSER: NV L40S 4 cells, median 5.76, nearest-centroid fit istella 59.45 -> 625 ms, taxi 16.58 -> 290 ms) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at a0324a1c4c.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NC_SPLIT_OPS.ab-outcome-3.patch
 
 
 def nc_check_variance(constant: Bool) raises:
@@ -204,9 +192,11 @@ def imp_check_features(d: Int, fit_features: Int) raises:
         raise Error("X has a different number of features than during fit")
 
 
-def imp_cells_operation(old_items: Bool) -> String:
-    """The per-missing-cell imputation entry of the A/B arm."""
-    return "knn_impute_cells" if old_items else "knn_impute_tiled"
+# TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
+def imp_cells_operation() -> String:
+    """The per-missing-cell imputation entry."""
+    return "knn_impute_tiled"
 
 
 @fieldwise_init

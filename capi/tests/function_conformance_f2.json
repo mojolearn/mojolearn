@@ -1,0 +1,31 @@
+{
+  "source": "lane old-python-core r2 F2 (2026-12-08): parallel_training.ordered_sum_gradients through the C function call (core/schema/functions/parallel_training.json). Expectations are the door's ordered left fold (bindings/parallel_mlp_native_door.mojo `neural_ordered_sum_on` :176-268 over core/hotpath_impl_rows.mojo `ordered_fold_step`: ftz(ftz(acc) + ftz(value)), one float32 rounding per add) on values exact in float32, by hand; refusals the door's text with file:line.",
+  "cases": [
+    {"function": "parallel_training.ordered_sum_gradients", "fixture": "bindings/parallel_mlp_native_door.mojo:216-268 (three shards of two tensors, folded shard after shard): 1 + 0.5 + 0.25, 2 + 0.25 + 0.25; 0.25 + 0.25 + 0.5",
+     "values": [{"key": "shard_tensors", "kind": "integers", "integers": [2, 2, 2]}],
+     "arrays": [{"key": "parts", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]},
+                {"key": "parts", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.25]},
+                {"key": "parts", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.5, 0.25]},
+                {"key": "parts", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.25]},
+                {"key": "parts", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.25]},
+                {"key": "parts", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.5]}],
+     "expect": [{"name": "total_0", "values": [1.75, 2.5], "tolerance": 0.0}, {"name": "total_1", "values": [1.0], "tolerance": 0.0}]},
+    {"function": "parallel_training.ordered_sum_gradients", "fixture": "core/hotpath_impl_rows.mojo ordered_fold_step (a LEFT fold, one rounding per add: 1 + 2**-24 rounds to 1, twice, so the sum is exactly 1.0; one tensor per shard, shard_tensors None)",
+     "arrays": [{"key": "parts", "dtype": "F32", "rows": 1, "cols": 0, "data": [1.0]},
+                {"key": "parts", "dtype": "F32", "rows": 1, "cols": 0, "data": [5.960464477539063e-08]},
+                {"key": "parts", "dtype": "F32", "rows": 1, "cols": 0, "data": [5.960464477539063e-08]}],
+     "expect": [{"name": "total_0", "values": [1.0], "tolerance": 0.0}]},
+    {"function": "parallel_training.ordered_sum_gradients", "fixture": "bindings/parallel_mlp_native_door.mojo:185 + core/parallel_mlp_native_run.mojo:63-65 (no shard)",
+     "refusal": "ValueError: ordered reduction needs at least one shard"},
+    {"function": "parallel_training.ordered_sum_gradients", "fixture": "bindings/parallel_mlp_native_door.mojo:225 + core/parallel_mlp_native_run.mojo:74-76 (the second shard holds one tensor, the first two)",
+     "values": [{"key": "shard_tensors", "kind": "integers", "integers": [2, 1]}],
+     "arrays": [{"key": "parts", "dtype": "F32", "rows": 1, "cols": 0, "data": [1.0]},
+                {"key": "parts", "dtype": "F32", "rows": 1, "cols": 0, "data": [2.0]},
+                {"key": "parts", "dtype": "F32", "rows": 1, "cols": 0, "data": [3.0]}],
+     "refusal": "ValueError: ordered reduction gradient tensor count mismatch"},
+    {"function": "parallel_training.ordered_sum_gradients", "fixture": "bindings/parallel_byte_native_door.mojo:384-386 (_parallel_array: a later shard's tensor of another shape)",
+     "arrays": [{"key": "parts", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]},
+                {"key": "parts", "dtype": "F32", "rows": 1, "cols": 0, "data": [1.0]}],
+     "refusal": "ValueError: parallel input has wrong shape"}
+  ]
+}

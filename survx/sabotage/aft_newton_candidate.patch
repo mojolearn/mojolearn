@@ -1,0 +1,12 @@
+diff --git a/survx/aft_newton.mojo b/survx/aft_newton.mojo
+--- a/survx/aft_newton.mojo
++++ b/survx/aft_newton.mojo
+@@ -239,7 +239,7 @@
+     var cb = ns_cb(big_p)
+     var t = ns[NS_T]
+     for k in range(big_p):  # small-loop(P: parameters)
+-        ns[cb + k] = dadd(ns[b + k], dmul(t, ns[d + k]))
++        ns[cb + k] = dadd(ns[b + k], dmul(dmul(UInt64(0x3FEFF7CED916872B), t), ns[d + k]))  # SABOTAGE (coverage-survx-aft-newton-candidate)
+ 
+ 
+ @always_inline

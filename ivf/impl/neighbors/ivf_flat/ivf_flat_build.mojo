@@ -62,11 +62,16 @@ way it is there -- a stale membership is a stale summation set.
 """
 
 # DEVIATION 2486: bulk host staging; stream/lifetime boundaries unchanged.
+from core.classical_fast_nvamd import CF_IVF_IDN_DEVICE_SCALE, CF_IVF_FAST_DEVICE_VALIDATE
 from core.hostptr import copy_f32, f32_ptr, read_f32
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from cluster.impl.detail.kmeans import kmeans_fit_main_traced
-from cluster.impl.kmeans import predict
+# the cluster family's k-means steps (the traced fit, one assignment pass, the device scale) through its typed leaf
+# (audit of lane untangle2-map, 2026-12-09, seams 503-505: inlined in the single library, the cluster unit's in a split
+# build), each once per build or extend, under the names this module called them by
+from cluster.kmeans_ivf_seam import (
+    ivf_kmeans_fit_traced as kmeans_fit_main_traced, ivf_kmeans_predict as predict, ivf_plan_sum_scale as plan_sum_scale,
+)
 from cluster.impl.kmeans_params import (
     INIT_ARRAY,
     INIT_KMEANS_PLUS_PLUS,
@@ -101,7 +106,6 @@ from checks.fixed_point import choose_scale
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from std.sys.compile import is_defined
 from checks.numerics import NUMERIC_IDENTICAL as _IVF_NUMERIC_IDENTICAL
-from cluster.estimator import plan_sum_scale
 from ivf.impl.neighbors.ivf_flat.ivf_finite_device import (
     IVF_IDN_DEVICE_FINITE,
     ivf_device_first_over_bound,
@@ -122,15 +126,16 @@ from ivf.impl.neighbors.ivf_flat.ivf_finite_device import (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_IVF_DEVICE_SCALE_OFF (old path, no A/B row) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 8c59f74e0d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_IVF_DEVICE_SCALE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IVF_IDN_DEVICE_SCALE = GLOBAL_NUMERIC_MODE == _IVF_NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IVF_IDN_DEVICE_SCALE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IVF_IDN_DEVICE_SCALE = (GLOBAL_NUMERIC_MODE == _IVF_NUMERIC_IDENTICAL) or CF_IVF_IDN_DEVICE_SCALE
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from std.memory import unsafe_memcpy
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_list, transfer_download_list
 
 #: The pinned download stages of this module and tier (core/transfer.mojo).
 comptime _XFER_POOL = "MojolearnIvfFlatTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnIvfFlatTransferStagesFastV1"
 from x_ann.stage_timer import AnnStages
-from x_ann.switches import ANN3_HOST_PASSES, ANN3_TRAINSET_COPY
+from x_ann.switches import ANN3_HOST_PASSES
 from x_ann.kpp_seed_device import kpp_seed_device
 
 # TOMBSTONE: MOJOLEARN_IVF_FAST_STRIDED_COARSE (DROPPED-noise) deleted 2026-10-15 by 1a76955b5; code recoverable at 1a76955b5^.
@@ -190,7 +195,9 @@ bits (another start): paired recall check."""
 
 # TOMBSTONE: MOJOLEARN_IVF_DEVICE_VALIDATE_OFF (old path of the KEPT FAST+Apple default, EXP:352) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 1893f23d4a.
 # Restore: git apply experiments/removed/MOJOLEARN_IVF_DEVICE_VALIDATE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IVF_FAST_DEVICE_VALIDATE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_IVF_FAST_DEVICE_VALIDATE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IVF_FAST_DEVICE_VALIDATE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_IVF_FAST_DEVICE_VALIDATE
 #: DEFAULT (FAST + Apple) since 2026-10-04: VSEARCH_ALL A/B on the M3 (afc_ab_def, full board size, 1 run per arm,
 #: 2026-10-04, source ad265a028; x_ann/vsearch_fast.mojo has every row): 9/9
 #: IVF-family rows faster, recall_at_10 identical. ACCEPT.
@@ -449,7 +456,7 @@ def plan_quantizer_scale(
 
 struct IvfFlatBuildDevice(Movable):
     """The device side a RESIDENT build leaves behind (lane gap-ivf,
-    2026-10-08, docs/plans/gaps-2026-10-08.md section 6 item 1): the coarse
+    2026-10-08, plan gaps-2026-10-08 (git history) section 6 item 1): the coarse
     centroids, their squared norms, the permuted list vectors and the device
     CSR pair, the buffers `ivf_flat_search.mojo::IvfFlatDevice` holds. Before,
     `IVFIndex.fit` downloaded the n_rows x dim list data into numpy and the
@@ -656,20 +663,14 @@ def _ivf_flat_build_impl[resident: Bool](
     var xt = List[Float32]()
     if n_train < n_rows and not strided:
         var rows = ivf_trainset_rows(n_rows, n_train, UInt64(params.seed))
-        comptime if ANN3_TRAINSET_COPY:
-            # lane ann-apple3, OPT-IN: one memcpy per sampled row
-            xt = List[Float32](length=n_train * dim, fill=Float32(0.0))
-            for r in range(n_train):
-                unsafe_memcpy(dest=xt.unsafe_ptr() + r * dim, src=x.unsafe_ptr() + rows[r] * dim, count=dim)
-        else:
-            xt = List[Float32](capacity=n_train * dim)
-            for r in range(n_train):
-                var b = rows[r] * dim
-                for c in range(dim):
-                    xt.append(x[b + c])
         # TOMBSTONE: MOJOLEARN_ANN3_TRAINSET_COPY (opt-in arm, no A/B row) folded here 2026-11-15 by lane/expdel2-12-cluster; code recoverable at f4251b23d5.
         # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TRAINSET_COPY.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
-        # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_ANN3_TRAINSET_COPY: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+        xt = List[Float32](capacity=n_train * dim)
+        for r in range(n_train):
+            var b = rows[r] * dim
+            for c in range(dim):
+                xt.append(x[b + c])
 
     var sum_scale = Float64(0.0)
     comptime if not IVF_IDN_DEVICE_SCALE:
@@ -835,7 +836,7 @@ def _ivf_flat_build_impl[resident: Bool](
             st.host("strided_init")
 
     if n_train < n_rows:
-        _ = kmeans_fit_main_traced(
+        kmeans_fit_main_traced(  # the fit's result was never read here (`_ =` before the seam)
             ctx,
             dxt,
             weights,
@@ -850,7 +851,7 @@ def _ivf_flat_build_impl[resident: Bool](
             String("ivf.quantizer."),
         )
     else:
-        _ = kmeans_fit_main_traced(
+        kmeans_fit_main_traced(
             ctx,
             dx,
             weights,

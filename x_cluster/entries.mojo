@@ -7,6 +7,7 @@ their Python arguments, call ONE of these with their own `ClusterOps`, and
 hand the `ClusterOut` back. The integer and float parameter lists are
 documented per entry and mirrored in `python/mojolearn/_x_cluster_impl.py`."""
 from x_cluster.affinity import affinity_fit
+from core.member_schema_text import schema_float_fixed
 from x_cluster.agglo import agglo_tree
 from x_cluster.bgmm import BgmmPriors, BgmmState, bgmm_fit, bgmm_score
 from x_cluster.bisect import BisectTree, bisect_fit, bisect_predict
@@ -95,6 +96,8 @@ def minibatch_entry[O: ClusterOps](
     out.s.append(r.inertia)
     out.s.append(Float64(r.n_steps))
     out.s.append(Float64(r.n_iter))
+    # the fit loop's nanoseconds (lane ab-loop-mode; iterations = n_steps)
+    out.s.append(Float64(r.loop_ns))
     return out^
 
 
@@ -140,7 +143,7 @@ def bisect_predict_entry[O: ClusterOps](
 
 
 def meanshift_entry[O: ClusterOps](
-    mut ops: O, x: List[Float32], seeds: List[Float32], ip: List[Int], fp: List[Float64]
+    mut ops: O, x: List[Float32], seeds: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1
 ) raises -> ClusterOut:
     """ip = [n, d, n_seeds (0: the rows), cluster_all, max_iter, bin_seeding,
     min_bin_freq] (the last two optional, default off and 1); fp =
@@ -156,7 +159,7 @@ def meanshift_entry[O: ClusterOps](
     var min_bin_freq = ip[6] if len(ip) > 6 else 1
     meanshift_fit(
         ops, x, n, d, Float32(fp[0]), seeds, ip[2], ip[3] != 0, ip[4], bin_seeding, min_bin_freq, centers, labels,
-        bw, n_iter,
+        bw, n_iter, x_slot,
     )
     var out = ClusterOut()
     var kc = len(centers) // d
@@ -175,7 +178,9 @@ def _i32(v: List[Int]) -> List[Int32]:
     return out^
 
 
-def optics_entry[O: ClusterOps](mut ops: O, x: List[Float32], ip: List[Int], fp: List[Float64]) raises -> ClusterOut:
+def optics_entry[O: ClusterOps](
+    mut ops: O, x: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1
+) raises -> ClusterOut:
     """ip = [n, d, min_samples, min_cluster_size, method (0 xi, 1 dbscan),
     predecessor_correction, metric (optional: -1 euclidean by the squared
     distance, 0-4 bodies.pdist_cell, 5 precomputed)]; fp = [max_eps, xi, eps,
@@ -191,7 +196,7 @@ def optics_entry[O: ClusterOps](mut ops: O, x: List[Float32], ip: List[Int], fp:
     var metric = ip[6] if len(ip) > 6 else -1
     var pw = Float32(fp[3]) if len(fp) > 3 else Float32(2)
     var slots = List[Int]()
-    optics_graph(ops, x, n, d, ip[2], Float32(fp[0]), ordering, core, reach, pred, slots, metric, pw)
+    optics_graph(ops, x, n, d, ip[2], Float32(fp[0]), ordering, core, reach, pred, slots, metric, pw, x_slot)
     var labels = List[Int32]()
     var clusters = List[Int32]()
     if ip[4] == 0:
@@ -209,7 +214,7 @@ def optics_entry[O: ClusterOps](mut ops: O, x: List[Float32], ip: List[Int], fp:
 
 
 def affinity_entry[O: ClusterOps](
-    mut ops: O, x: List[Float32], pref: List[Float32], ip: List[Int], fp: List[Float64]
+    mut ops: O, x: List[Float32], pref: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1
 ) raises -> ClusterOut:
     """ip = [n, d, precomputed, pref_mode (0 median, 1 scalar, 2 array),
     max_iter, convergence_iter, seed]; fp = [damping, preference scalar].
@@ -223,13 +228,22 @@ def affinity_entry[O: ClusterOps](
     var ar_diag = List[Float32]()
     affinity_fit(
         ops, x, ip[0], ip[1], ip[2] != 0, ip[3], Float32(fp[1]), pref, Float32(fp[0]), ip[4], ip[5],
-        UInt64(ip[6]), centers, labels, n_iter, aff, ar_diag,
+        UInt64(ip[6]), centers, labels, n_iter, aff, ar_diag, x_slot,
     )
     # f[2]: the exemplar rows of x (cluster_centers_) unless precomputed, a
     # row copy per exemplar (lane pyglue-numeric: a Python gather)
     var d = ip[1]
     var rows = List[Float32]()
-    if ip[2] == 0:
+    if ip[2] == 0 and x_slot >= 0:
+        # THE FOLD X WORD (lane vdf-scope-cluster6): the exemplar rows gathered on the device from X's slot,
+        # only exemplars x d words come back (the same words as the host row copy below).
+        var m = len(centers)
+        if m > 0:
+            var idx = ops.put_i(centers)
+            var dst = ops.alloc(m * d)
+            ops.gather_rows(x_slot, d, idx, m, dst)
+            rows = ops.get(dst, m * d)
+    elif ip[2] == 0:
         rows = List[Float32](capacity=len(centers) * d)
         for c in centers:
             var r = Int(c)
@@ -274,7 +288,7 @@ def _by_cov_type(full: List[Float64], kc: Int, d: Int, ct: Int) -> List[Float32]
 
 
 def bgmm_entry[O: ClusterOps](
-    mut ops: O, x: List[Float32], a: List[Float32], ip: List[Int], fp: List[Float64]
+    mut ops: O, x: List[Float32], a: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1
 ) raises -> ClusterOut:
     """ip = [n, d, n_components, dirichlet_process, max_iter, n_init,
     init (0 kmeans, 1 random, 2 k-means++, 3 random_from_data), seed,
@@ -325,7 +339,9 @@ def bgmm_entry[O: ClusterOps](
     var mpp = fp[1] if fp[1] >= 0 else 1.0
     var dofp = fp[2] if fp[2] >= 0 else Float64(d)
     if dofp <= Float64(d) - 1.0:
-        raise Error("The parameter 'degrees_of_freedom_prior' should be greater than " + String(d - 1) + ", but got " + String(dofp) + ".")
+        # scikit-learn's text: "... greater than %d, but got %.3f." (sklearn/mixture/_bayesian_mixture.py); the
+        # float through core's exact '%.3f' (lane CFIX-2: String(Float64) printed Mojo's own digits)
+        raise Error("The parameter 'degrees_of_freedom_prior' should be greater than " + String(d - 1) + ", but got " + schema_float_fixed(dofp, 3) + ".")
     var plain = len(ip) > 12 and ip[12] != 0
     var pr = BgmmPriors(kc, d, ip[3] != 0, wcp, mpp, mean_prior.copy(), dofp, cov_prior.copy(), cov_type, not plain)
     var best = BgmmState()
@@ -389,7 +405,7 @@ def bgmm_entry[O: ClusterOps](
     var labels = List[Int32]()
     var r = bgmm_fit(
         ops, x, n, d, pr, Float32(fp[3]), fp[4], ip[4], ip[5], ip[6], UInt64(ip[7]), best, labels, warm, warm_lb,
-        w_init, m_init, p_init,
+        w_init, m_init, p_init, x_slot,
     )
     var out = ClusterOut()
     out.f.append(_f32_of(best.weights))
@@ -431,7 +447,7 @@ def bgmm_entry[O: ClusterOps](
 
 
 def bgmm_score_entry[O: ClusterOps](
-    mut ops: O, x: List[Float32], a: List[Float32], ip: List[Int]
+    mut ops: O, x: List[Float32], a: List[Float32], ip: List[Int], x_slot: Int = -1
 ) raises -> ClusterOut:
     """ip = [n, d, n_components]; a = means (k x d), precisions_cholesky
     (k x d x d), constants (k). f = [log_resp (n x k), log_prob_norm (n)];
@@ -457,7 +473,7 @@ def bgmm_score_entry[O: ClusterOps](
     var flags = ip[3] if len(ip) > 3 else 0
     var proba = List[Float32]()
     var total = Float64(0)
-    bgmm_score(ops, x, n, d, kc, means, pchol, c, lr, lpn, labels, flags, proba, total)
+    bgmm_score(ops, x, n, d, kc, means, pchol, c, lr, lpn, labels, flags, proba, total, x_slot)
     var out = ClusterOut()
     out.f.append(lr^)
     out.f.append(lpn^)
@@ -516,13 +532,14 @@ def minibatch_partial_entry[O: ClusterOps](
 
 
 def agglo_entry[O: ClusterOps](
-    mut ops: O, x: List[Float32], edges: List[Float32], ip: List[Int], fp: List[Float64]
+    mut ops: O, x: List[Float32], edges: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1
 ) raises -> ClusterOut:
     """ip = [n, d, linkage (0 ward, 1 complete, 2 average, 3 single), metric
     (-1 euclidean, 0-4 bodies.pdist_cell, 5 precomputed), n_edges (-1: no
     connectivity), n_merges]; fp = [minkowski p]; `edges` = the n_edges
     (row, col) pairs. i = [children (n_merges x 2)], f = [distances],
-    s = [n_connected_components].
+    s = [n_connected_components]. `x_slot` >= 0 (lane vdf-scope-cluster8): X
+    is that float slot of `ops` already (a fold on the device); `x` unread.
 
     Optional (lane apple-fast-py2mojo-cluster, what `_hierarchy_impl.py`
     computed in Python): ip[6] = edge_mode (0 the pairs above, 1 `edges` is
@@ -536,7 +553,8 @@ def agglo_entry[O: ClusterOps](
     var n_cc = 1
     var edge_mode = ip[6] if len(ip) > 6 else 0
     agglo_tree(
-        ops, x, ip[0], ip[1], ip[2], ip[3], Float32(fp[0]), edges, ip[4], ip[5], children, dist, n_cc, edge_mode
+        ops, x, ip[0], ip[1], ip[2], ip[3], Float32(fp[0]), edges, ip[4], ip[5], children, dist, n_cc, edge_mode,
+        x_slot,
     )
     var out = ClusterOut()
     var cut = ip[7] if len(ip) > 7 else -1

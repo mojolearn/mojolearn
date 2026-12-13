@@ -14,7 +14,6 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.time import perf_counter_ns
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_rsqrt
 from checks.rtf_seam import rtf_mul_add
@@ -42,11 +41,10 @@ from core.staged_download import download_f32_into
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 # TOMBSTONE: MOJOLEARN_AFN_CNN_DIRECT (DELETE-ARM, neural MERGED-UNMEASURED, rule f) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_CNN_DIRECT.expdel2-35-neural.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-#: lane afn-mlp (2026-10-03): the Apple FAST tiled direct convolution,
-#: compiled only under FAST + Apple + `-D MOJOLEARN_AFN_CNN_DIRECT`; every
-#: other build runs the paths below unchanged (x_cnn/afn_direct.mojo).
-from x_cnn.afn_direct import AFN_CNN_DIRECT, afn_conv_direct_applies, afn_conv_direct_launch
+# TOMBSTONE: MOJOLEARN_AFN_CNN_DIRECT, MOJOLEARN_AFN26_CNN_ROWS32, MOJOLEARN_AFN26_CNN_CHANNELS16, MOJOLEARN_AFN26_CNN_K16, MOJOLEARN_AFN26_CNN_COLS_ONCE (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with x_cnn/afn_direct.mojo; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch
+# TOMBSTONE: MOJOLEARN_AFN26_CNN_ROWS32 (with MOJOLEARN_AFN26_CNN_CHANNELS16, MOJOLEARN_AFN26_CNN_K16, MOJOLEARN_AFN26_CNN_COLS_ONCE: the tile knobs of the deleted direct convolution) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch
 # TOMBSTONE: MOJOLEARN_NN14_BOUNDED_IM2COL (DELETE-ARM, EXP:1943 record read, rule e) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_NN14_BOUNDED_IM2COL.expdel2-35-neural.patch
 # TOMBSTONE: MOJOLEARN_IDN_CNN_CONV_RELU (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
@@ -78,7 +76,11 @@ from x_cnn.ops import (
 )
 # lane fam2-neural (2026-10-04): the device loss fold
 from x_cnn.ops import IDN_XENT_DEV_FOLD, LOSS_FOLD_BLOCK, blk_fold_at, fold_plan
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from sequence.seq_context import sequence_ctx
+# lane max-kernels-ab (2026-12-08): EXPERIMENT MOJOLEARN_CNN_FAST_MAX_CONV, default off (x_cnn/max_conv_arm.mojo)
+from x_cnn.max_conv_arm import CNN_FAST_MAX_CONV, max_conv_nhwc_into
+from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
 
 comptime TPB = 256
 # Neural 2026-10-06 source-only experiment controls. Every new control is
@@ -90,8 +92,8 @@ comptime _NI_CNN_ENABLED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # TOMBSTONE: MOJOLEARN_NI11_DIRECT_CONV_TAPS64 (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_NI11_DIRECT_CONV_TAPS64.patch
 # NI12 implicit conv: the IDENTICAL default since 2026-10-09 (lane/postmerge-act-6;
-# -D MOJOLEARN_NI12_IMPLICIT_CONV_OFF restores the materialized im2col cols; the
-# old on-define is refused in core/six_lane_experiment_guards.mojo). Post-merge
+# the old on-define is refused in core/six_lane_experiment_guards.mojo; the
+# materialized-everywhere -D MOJOLEARN_NI12_IMPLICIT_CONV_OFF was deleted 2026-11-24, see below). Post-merge
 # A/B on main, one run per arm (nv2 L40S v1052 -> v1053, MI325X a1152 -> a1153):
 # conv2d NV 9.62 -> 7.12 ms (0.74x) / AMD 9.02 -> 6.23 ms (0.69x), resnet-block
 # NV 21.43 -> 15.76 ms (0.74x) / AMD 22.06 -> 15.37 ms (0.70x); digests unchanged
@@ -103,8 +105,14 @@ comptime _NI_CNN_ENABLED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # v1446; AMD 303.5 -> 274.0 ms, b0080; avg 0.90x) while the 2026-10-10 promotion A/B had implicit conv winning on conv2d and
 # resnet-block (0.69x-0.74x). Decide per algorithm (cnn-clf off, conv2d/resnet-block on) after one confirm run on both vendors.
 # DECIDED PER LAYER 2026-11-15 (lane fix-cnn-clf-implicit-conv): not per algorithm but by the
-# layer's own tile fill, `ni12_implicit_layer` below. RUN OWED against both old arms.
-comptime NI12_IMPLICIT_CONV = _NI_CNN_ENABLED and not is_defined["MOJOLEARN_NI12_IMPLICIT_CONV_OFF"]()
+# layer's own tile fill, `ni12_implicit_layer` below.
+# VERDICT 2026-11-24 on `-D MOJOLEARN_NI12_IMPLICIT_CONV_OFF` (the materialized cols on every layer, the g50ebe26a5
+# cnn-clf arm; A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a, job nvc1-0002, one run per arm):
+# the old path was 1.40..1.70 slower over 6 cells (median 1.51). The fill rule stays the one form.
+# TOMBSTONE: MOJOLEARN_NI12_IMPLICIT_CONV_OFF (old path, LOSER: NV L40S 6 cells, median 1.51, 1.40..1.70 slower) deleted 2026-11-24 by lane/ab2-nseq (ab-outcome-2); code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NI12_IMPLICIT_CONV_OFF.ab-outcome-2.patch
+# The implicit kernels compile for IDENTICAL only; `fast` and every narrow layer take the materialized cols.
+comptime NI12_IMPLICIT_CONV = _NI_CNN_ENABLED
 # NI12 FILL RULE (lane fix-cnn-clf-implicit-conv, 2026-11-15). Why implicit conv lost on cnn-clf:
 # `implicit_conv_kernel` is a 64-row x 64-channel register tile and `implicit_wgrad_leaf_kernel`
 # a 64-channel x 64-tap tile; a block costs the same (its staging, its 16-tap slabs, its two
@@ -122,7 +130,6 @@ comptime NI12_IMPLICIT_CONV = _NI_CNN_ENABLED and not is_defined["MOJOLEARN_NI12
 # (owed row ni12-fill-rule-neighbour). Bits: the arms are the same contract words (the
 # promotion's digests did not move), so the per-layer choice moves no bits; the host column has
 # no implicit/materialized split.
-# `-D MOJOLEARN_NI12_IMPLICIT_CONV_OFF` takes the materialized path on every layer (the g50ebe26a5 winner).
 # VERDICT 2026-11-18 on `-D MOJOLEARN_NI12_FILL_RULE_OFF` (implicit conv on every layer, the 2026-10-10 default;
 # A/B ab1, owed row ni12-fill-rule, NVIDIA L40S host 37f71a6102af, driver 595.112.07, wheel d652a4b0a1, base and
 # arm back to back in one job, one run per arm, digests equal on all 6 cells): cnn-clf fit 189.9 -> 218.2 ms (1.15x
@@ -149,7 +156,8 @@ comptime NI12_IMPLICIT_CONV = _NI_CNN_ENABLED and not is_defined["MOJOLEARN_NI12
 #: dispatcher outside the weight gradients.
 # TOMBSTONE: MOJOLEARN_XCNN_NO_FAST_TUNE (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_XCNN_NO_FAST_TUNE.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): MOJOLEARN_XCNN_NO_FAST_TUNE (the before arm: round 1's FAST, the 4090 split plans and the dispatcher) back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
+# TOMBSTONE: MOJOLEARN_XCNN_NO_FAST_TUNE (DELETE-ARM: restored Apple fast opt-out, never measured in four weeks; the FAST tune is the only Apple fast form) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XCNN_NO_FAST_TUNE.purge-neural.patch
 # TOMBSTONE: MOJOLEARN_XCNN_NO_NT_TUNE (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_XCNN_NO_NT_TUNE.patch
 comptime APPLE_NT_TUNE = (
@@ -159,7 +167,6 @@ comptime APPLE_NT_TUNE = (
 comptime APPLE_FAST_TUNE = (
     GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL
     and TARGET_COLUMN == COLUMN_APPLE
-    and not is_defined["MOJOLEARN_XCNN_NO_FAST_TUNE"]()
 )
 
 
@@ -172,6 +179,10 @@ struct _CnnContext(Defaultable, Movable):
     one slot per numeric tier so a FAST and an IDENTICAL .so in one process
     never share it."""
     var ctx: Optional[DeviceContext]
+    #: Lane fx-gil (2026-11-21): the first creation was serialized by the
+    #: GIL, which a door releases around its kernels and a member's worker
+    #: never holds. Held for the test, the creation and the handle copy.
+    var ctx_lock: List[Int64]
     #: The workspace (DEVIATION 5718): one cached device buffer per slot,
     #: grown on demand and kept for the process.
     var ws: List[DeviceBuffer[DType.float32]]
@@ -197,6 +208,7 @@ struct _CnnContext(Defaultable, Movable):
 
     def __init__(out self):
         self.ctx = Optional[DeviceContext]()
+        self.ctx_lock = List[Int64](length=1, fill=Int64(0))
         self.ws = List[DeviceBuffer[DType.float32]]()
         self.res = List[DeviceBuffer[DType.float32]]()
         self.tuned = List[Int]()
@@ -212,16 +224,18 @@ struct _CnnContext(Defaultable, Movable):
 #: one pool per binding and tier like the context.
 comptime _XCNN_STAGE_POOL = "MojolearnDownloadStagesXCnnIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDownloadStagesXCnnFastV1"
 # lane fb15-sync-counts: V4 / layout version 2 (the parameter-block cache fields)
-comptime _CTX_NAME = "MojolearnXCnnContextIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXCnnContextFastV4"
-comptime X_CNN_CONTEXT = SharedSlot[_CnnContext, _CTX_NAME, 2]
+comptime _CTX_NAME = "MojolearnXCnnContextIdenticalV5" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXCnnContextFastV5"
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime X_CNN_CONTEXT = SharedSlot[_CnnContext, _CTX_NAME, 5]
 
 
 def cnn_ctx() raises -> DeviceContext:
-    """The shared context, created on first use."""
-    var slot = X_CNN_CONTEXT.get_or_create_ptr()
-    if not slot[].ctx:
-        slot[].ctx = DeviceContext()
-    return slot[].ctx.value().copy()
+    """The shared context: the image's ONE sequence context (sequence/seq_context.mojo), the queue an ops.Session's
+    executor runs on. Leftovers (2026-12-07, audit-nn 12b): Conv2d / Conv1d `forward_tensor` / `backward_tensor`
+    read and write session tensors; on one in-order queue with the session neither side is drained per call (was:
+    the session's queue synced before, a one-word read-back of the layer's queue after, as two contexts required;
+    Python's DeviceTensor path pays neither). The slot's own `ctx` field is no longer set (layout unchanged)."""
+    return sequence_ctx()
 
 
 def elem_kernel[f: ElemFn](a: FP, b: FP, c: FP, d: FP, q: IP, p: IP, total: Int32):
@@ -263,9 +277,8 @@ def launch[f: ElemFn](ctx: DeviceContext, a: FP, b: FP, c: FP, d: FP, q: IP, p: 
 #: each thread runs four max-pool gathers in series).
 # TOMBSTONE: MOJOLEARN_XCNN_TILED_ROWS (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_XCNN_TILED_ROWS.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-#: Opt-in only, `-D MOJOLEARN_XCNN_TILED_ROWS` (TILED_LAYOUT, its old gate, is the folded default True).
-comptime TILED_ROWS = is_defined["MOJOLEARN_XCNN_TILED_ROWS"]()
+# TOMBSTONE: MOJOLEARN_XCNN_TILED_ROWS (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XCNN_TILED_ROWS.purge-neural.patch
 comptime _LT = 32
 comptime _LR = 8
 
@@ -324,7 +337,7 @@ def _im2col(
 #: leaf; the leaf bound is 128, DC_MAXK = 32 is the register staging of the
 #: taps), and the kernel uses only `barrier()` over threadgroup memory, so
 #: the words are the GEMM path's. Needs the NV/AMD ID check.
-#: IDENTICAL only on NV/AMD (FAST keeps its AFN direct path there).
+#: IDENTICAL only on NV/AMD.
 # TOMBSTONE: MOJOLEARN_IDN_DIRECT_CONV_NVAMD_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_DIRECT_CONV_NVAMD_OFF.patch
 comptime DIRECT_CONV_NVAMD = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
@@ -388,7 +401,7 @@ def direct_conv_kernel(x: FP, w: FP, bias: FP, cols: FP, yconv: FP, p: IP, rows_
 
 
 # NI12, THE IMPLICIT CONVOLUTION (lane gap-gemm-layers, 2026-10-08; plan
-# docs/plans/gaps-2026-10-08.md section 8). `y2 = cols . W^T` under profile
+# plan gaps-2026-10-08 (git history) section 8). `y2 = cols . W^T` under profile
 # mojolearn.identical.gemm.fp32.v1 WITHOUT the cols matrix: the A tile is
 # gathered from x by the im2col index arithmetic (`im2col_val`'s word, the
 # same +0.0 for a padded tap, flushed as loaded), so the N*OH*OW x C*KH*KW
@@ -421,8 +434,8 @@ def direct_conv_kernel(x: FP, w: FP, bias: FP, cols: FP, yconv: FP, p: IP, rows_
 # Under this switch the backward never builds cols either (the input
 # gradient keeps `dcols = g . W` + col2im, whose fold order is col2im's).
 # The IDENTICAL default since 2026-10-09 (bits equal; conv2d NV 0.74x / AMD
-# 0.69x, resnet-block NV 0.74x / AMD 0.70x, see NI12_IMPLICIT_CONV above);
-# `-D MOJOLEARN_NI12_IMPLICIT_CONV_OFF` restores the materialized cols.
+# 0.69x, resnet-block NV 0.74x / AMD 0.70x, see NI12_IMPLICIT_CONV above), per
+# layer by the fill rule (ni12_implicit_layer).
 comptime NI12_TM = 64
 comptime NI12_TN = 64
 comptime NI12_KS = 16
@@ -664,6 +677,16 @@ def device_gemm(
     """`C = op(A) . op(B)` under mojolearn.identical.gemm.fp32.v1, full FP32
     in both tiers (allow_vendor=False: the NVIDIA vendor route is TF32).
     Asynchronous: the entry's own synchronize ends it."""
+    # lane max-kernels-ab (Andrew, 2026-12-08: MAX's matmul for every fp32 product of `fast`): in a `fast` build on
+    # NVIDIA and AMD every CNN contraction, the weight and bias gradients' named TN plans below included, goes to
+    # the neural entry, whose matrix-units route runs MAX's matmul (gemm/fast_matrix_units.mojo, decision and owed
+    # rows beside GEMM_FAST_MAX_MATMUL); the workspace slot holds the TN transpose of A. Not compiled in an
+    # identical build, on Apple or on the host; -D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF restores the lines below.
+    comptime if GEMM_FAST_MAX_MATMUL:
+        var wq = ws(ctx, GEMM_WS_SLOT, max(identical_gemm_workspace_max_floats(m, n, k), m * k if op == OP_TN else 0))
+        identical_gemm_into[False](ctx, c, a, b, wq, m, n, k, op)
+        _ = wq^
+        return
     # Neural experiment arms own every contraction, including small TN and
     # direct-convolution bypasses. Host selects the same arithmetic profile.
     if NEURAL_GEMM_EXPERIMENT_ENABLED:
@@ -849,7 +872,8 @@ def ws_i(ctx: DeviceContext, slot: Int, n: Int) raises -> DeviceBuffer[DType.int
 #: later backward. The same operand words into the same GEMM: no bit moves.
 # TOMBSTONE: MOJOLEARN_XCNN_ONES_CACHE_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_XCNN_ONES_CACHE_OFF.patch
-comptime ONES_CACHE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from autograd.neural_fast_nvamd import NF_ONES_CACHE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime ONES_CACHE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ONES_CACHE)
 comptime ONES_WS_SLOT = 30
 
 
@@ -907,8 +931,8 @@ comptime PRM_CACHE_MAX = 32
 comptime PRM_CACHE_WORDS = 64
 
 # Resident entries return without their wait (lane fx-rnn-cnn-fit, 2026-11-19; the experiment
-# MOJOLEARN_CNN_FAST_OP_NOWAIT, DEFAULT ON since 2026-11-20, A/B round 3 below; -D MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF
-# builds the old form, every entry waits). Every entry ends in `ctx.synchronize()` so that its host uploads and
+# MOJOLEARN_CNN_FAST_OP_NOWAIT, DEFAULT ON since 2026-11-20, A/B round 3 below; the old form, every entry waits,
+# is deleted: tombstone below). Every entry ends in `ctx.synchronize()` so that its host uploads and
 # downloads are finished and its host arrays may go. The CNN program's ops (autograd/cnn_block_op.mojo: the conv
 # block and the head, forward and backward) call the RESIDENT forms from a session that owns every argument as a
 # device buffer, shares this one in-order context and reads nothing on the host before its own wait (the fit's one
@@ -936,8 +960,10 @@ comptime PRM_CACHE_WORDS = 64
 # digests and quality equal). Base -> arm ms: cnn-clf fit 182.28 -> 162.95 (0.894), infer 10.40 -> 10.11 (0.972);
 # driver CNNClassifier.fit channels [16, 32] (neighbouring shape) 349.1 -> 309.6 (0.887), one block [24] (non-board
 # model) 230.3 -> 204.0 (0.886). PROMOTED: faster on every cell of both rounds, same launches, same bits.
-# The old path (every entry waits) stays behind _OFF until one more measurement confirms; then it is an owed deletion.
-comptime CNN_OP_NOWAIT = not is_defined["MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF"]()
+# TOMBSTONE: MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF (removed: decided A/B, the no-wait form won rounds 2 and 3, L40S
+# bd9c355c19c0 and 2ef132a6de04, cnn-clf fit 0.80 / 0.894, infer 1.01 / 0.972, digests equal) deleted 2026-11-23 by
+# lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF.patch; record in docs/TOMBSTONES.md.
 
 
 @always_inline
@@ -950,10 +976,11 @@ def prm_block_cached(words: List[Int32]) -> Bool:
 def entry_end(ctx: DeviceContext, resident: Bool, may_defer: Bool, blocks_cached: Bool) raises:
     """The wait that ends an entry. Skipped for a resident call whose caller
     allowed it and whose parameter blocks all came from the cache (see
-    above); MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF keeps every wait."""
-    comptime if CNN_OP_NOWAIT:
-        if resident and may_defer and blocks_cached:
-            return
+    above)."""
+    # TOMBSTONE: MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF (removed: decided A/B rounds 2+3) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF.patch; record in docs/TOMBSTONES.md.
+    if resident and may_defer and blocks_cached:
+        return
     ctx.synchronize()
 
 
@@ -985,9 +1012,8 @@ def _prm_cached(ctx: DeviceContext, words: List[Int32]) raises -> Int:
         s[].prm_used.append(s[].prm_clock)
         victim = len(s[].prm_keys) - 1
     else:
-        comptime if CNN_OP_NOWAIT:
-            # an entry that returned without its wait may have left the upload of this victim's words queued
-            ctx.synchronize()
+        # an entry that returned without its wait may have left the upload of this victim's words queued
+        ctx.synchronize()
         s[].prm_keys[victim] = words.copy()
         s[].prm_used[victim] = s[].prm_clock
     var addr = Int(s[].prm_bufs[victim].unsafe_ptr())
@@ -1068,7 +1094,7 @@ comptime RES_POOL_MAX_FLOATS = 64 * 1024 * 1024
 #: Dropout2d fit at 64 x 64 x 56 x 56, about 0.12 ms of an L40S's bandwidth
 #: plus their launches). `res_alloc_nofill` hands out the same array unfilled
 #: for those callers only (`DeviceTensor._new_out` in
-#: python/mojolearn/_expansion_cnn.py). Every word is written before any read,
+#: bindings/mojolearn/_expansion_cnn.py). Every word is written before any read,
 #: so no bit moves.
 # TOMBSTONE: MOJOLEARN_XCNN_RES_NEW_NOZERO_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_XCNN_RES_NEW_NOZERO_OFF.patch
@@ -1285,16 +1311,6 @@ def gemm_into(a: FP, b: FP, c: FP, m: Int, n: Int, k: Int, op: Int) raises:
     gemm_m([_a(a), _a(b), _a(c)], 0, m, n, k, op)
 
 
-def gemm_device(a: List[Float32], b: List[Float32], m: Int, n: Int, k: Int, op: Int) raises -> List[Float32]:
-    var sa = a.copy()
-    var sb = b.copy()
-    var out = List[Float32](length=m * n, fill=Float32(0))
-    gemm_into(lp(sa), lp(sb), lp(out), m, n, k, op)
-    _ = sa^
-    _ = sb^
-    return out^
-
-
 # TOMBSTONE: MOJOLEARN_NN14_BOUNDED_IM2COL (DELETE-ARM, EXP:1943 record read, rule e) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_NN14_BOUNDED_IM2COL.expdel2-35-neural.patch
 
@@ -1313,7 +1329,10 @@ def conv2d_forward_m(a: List[Int], dev: Int, prm: List[Int32]) raises:
     var cols = ws(ctx, 4, 1 if implicit else rows * ckk)
     var y2 = ws(ctx, 5, 1 if implicit else rows * OC)
     var dout = m_out(ctx, 6, a[3], rows * OC, isdev(dev, 3))
-    _conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, dout, rows, OC, ckk, N, C, False)
+    comptime if CNN_FAST_MAX_CONV:
+        _ = _max_conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, dout, rows, OC, ckk, N, C, False, 0, prm)
+    else:
+        _conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, dout, rows, OC, ckk, N, C, False)
     m_fetch(ctx, dout, a[3], rows * OC, isdev(dev, 3))
     ctx.synchronize()
     _ = dx^
@@ -2631,15 +2650,6 @@ def _conv_relu_on_device(
                 grid_dim=((rows + DC_TPB - 1) // DC_TPB, 1, 1), block_dim=(DC_TPB, 1, 1),
             )
             return False
-    # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): MOJOLEARN_AFN_CNN_DIRECT opt-in arm back, default off, Apple fast only.
-    comptime if AFN_CNN_DIRECT:
-        # lane afn-mlp: the shapes im2col + GEMM served, as one tiled launch
-        if rows > 0 and afn_conv_direct_applies(ckk, OC):
-            afn_conv_direct_launch(
-                ctx, fp(dx), fp(dw), fp(dbias), fp(cols), fp(yconv), fp(yconv), ip(dp),
-                rows, OC, need_cols, False,
-            )
-            return False
     _im2col(ctx, dx, cols, dp, rows, ckk, C)
     device_gemm(ctx, y2, cols, dw, rows, OC, ckk, OP_NT)
     _conv_out(ctx, y2, dbias, yconv, dp, N, rows // N, OC)
@@ -2657,6 +2667,42 @@ def _conv_out(
             fp(y2), fp(dbias), fp(yconv), ip(dp), Int32(S), Int32(OC),
             grid_dim=(g[0], g[1], g[2]), block_dim=(_LT, _LR, 1),
         )
+
+
+#: lane max-kernels-ab: the arm's two workspace slots (above GEMM_WS_SLOT, used by no other entry): the NHWC copy
+#: of x and MAX's NHWC output when the caller's y2 is a one-word implicit-layer slot.
+comptime MAX_CONV_XT_SLOT = 32
+comptime MAX_CONV_Y_SLOT = 33
+
+
+def _max_conv_relu_on_device(
+    ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.float32],
+    mut dbias: DeviceBuffer[DType.float32], mut dp: DeviceBuffer[DType.int32], mut cols: DeviceBuffer[DType.float32],
+    mut y2: DeviceBuffer[DType.float32], mut yconv: DeviceBuffer[DType.float32], rows: Int, OC: Int, ckk: Int,
+    N: Int, C: Int, need_cols: Bool, relu_addr: Int, prm: List[Int32],
+) raises -> Bool:
+    """EXPERIMENT MOJOLEARN_CNN_FAST_MAX_CONV (x_cnn/max_conv_arm.mojo; default off, called only under
+    `comptime if CNN_FAST_MAX_CONV`): `_conv_relu_on_device` with the convolution on MAX's conv_gpu where no
+    im2col columns are owed to a backward (`need_cols` False, or an implicit layer, which keeps none); yconv
+    is then `_conv_out` of MAX's NHWC rows, the same epilogue as after our GEMM, and the ReLU is the caller's
+    (returns False). Every other call is `_conv_relu_on_device` unchanged. Per call on the arm: one NCHW ->
+    NHWC launch, MAX's launches, the bias / layout launch; no wait, no allocation once the slots have grown."""
+    comptime if CNN_FAST_MAX_CONV:
+        if rows > 0 and OC > 0 and N > 0 and (not need_cols or ni12_implicit_layer(OC, ckk)):
+            var H = Int(prm[CP_H]); var W = Int(prm[CP_W])
+            var xt = ws(ctx, MAX_CONV_XT_SLOT, N * C * H * W)
+            var yt = ws(ctx, MAX_CONV_Y_SLOT, rows * OC)
+            max_conv_nhwc_into(
+                ctx, fp(dx), fp(dw), fp(xt), fp(yt), N, C, H, W, OC,
+                Int(prm[CP_KH]), Int(prm[CP_KW]), Int(prm[CP_SH]), Int(prm[CP_SW]),
+                Int(prm[CP_PH]), Int(prm[CP_PW]), Int(prm[CP_DH]), Int(prm[CP_DW]),
+                Int(prm[CP_OH]), Int(prm[CP_OW]),
+            )
+            _conv_out(ctx, yt, dbias, yconv, dp, N, rows // N, OC)
+            _ = xt^
+            _ = yt^
+            return False
+    return _conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, yconv, rows, OC, ckk, N, C, need_cols, relu_addr)
 
 
 def conv_block_forward_into[resident: Bool = False](
@@ -2685,31 +2731,13 @@ def conv_block_forward_into[resident: Bool = False](
     var cols = view(ctx, FP(unsafe_from_address=save_cols), ncols) if saved else ws(ctx, 4, ncols)
     var y2 = ws(ctx, 5, 1 if implicit else rows * OC)
     var yconv = view(ctx, FP(unsafe_from_address=save_y), ny) if saved else ws(ctx, 6, ny)
-    # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): MOJOLEARN_AFN_CNN_DIRECT opt-in arm back, default off, Apple fast only.
-    comptime if AFN_CNN_DIRECT:
-        # lane afn-mlp: without a pool the tiled launch's epilogue writes the
-        # ReLU too, so the block is one launch and one wait
-        if not pool and rows > 0 and afn_conv_direct_applies(ckk, OC):
-            var pout_a = outb[resident](ctx, 7, dst, ny)
-            afn_conv_direct_launch(
-                ctx, fp(dx), fp(dw), fp(dbias), fp(cols), fp(yconv), fp(pout_a), ip(dp),
-                rows, OC, saved, True,
-            )
-            fetch[resident](ctx, pout_a, dst, ny)
-            ctx.synchronize()
-            _ = pout_a^
-            _ = dx^
-            _ = dw^
-            _ = dbias^
-            _ = dp^
-            _ = cols^
-            _ = y2^
-            _ = yconv^
-            _ = ctx^
-            return
     var pout = outb[resident](ctx, 7, dst, no)
     var relu_addr = 0
-    var fused_relu = _conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, yconv, rows, OC, ckk, N, C, saved, relu_addr)
+    var fused_relu: Bool
+    comptime if CNN_FAST_MAX_CONV:
+        fused_relu = _max_conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, yconv, rows, OC, ckk, N, C, saved, relu_addr, cprm)
+    else:
+        fused_relu = _conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, yconv, rows, OC, ckk, N, C, saved, relu_addr)
     # the block's output: the pool's, or the ReLU's when there is no pool
     if pool:
         var dpp = put_prm(ctx, 9, pprm)

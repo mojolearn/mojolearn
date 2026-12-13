@@ -968,3 +968,333 @@ Old text of AGENTS.md "Race fairness", verbatim:
 Why it changed: on 2026-11-20 the Mac held 110 GB under `~/mojolearn-evidence/measure-candidate` and
 `release-candidates`, of which about 400 MB per large job was results; the rest was `run.tar.gz` per race (34 GB),
 model, input and output arrays (14 GB) and old builds. Nearly every job since 2026-11-17 times our own arms only.
+
+
+## 2026-11-25: where the restore patches live (superseded wording)
+
+Replaced in AGENTS.md "Deleting an experiment" on Andrew's word (2026-11-25). The earlier text:
+
+> **PERMANENT RECORD (Andrew, 2026-10-28): `docs/TOMBSTONES.md` entries, their patches under experiments/removed/ and the inline TOMBSTONE markers are never deleted, rewritten or squashed; deletions of experiments are only ever ADDED to `docs/TOMBSTONES.md`.**
+> 
+> **Protected on disk too (Andrew, 2026-11-14): `experiments/removed/`, `docs/TOMBSTONES.md` and `docs/apple-fast/EXPERIMENTS.md` are never pruned, trimmed, moved out of the repo or excluded from a wheel-size, disk-space or dead-code cleanup, whatever their size; a cleanup lane lists them as kept. A decided A/B whose losing arm (or superseded old path) is still in the code is an owed deletion: the deletion carries the four tombstone parts above.**
+
+> 3. `experiments/removed/<DEFINE>.patch`: the reverse of the deletion restricted to code files, so `git apply` restores the code.
+
+## 2026-11-22: fast is active again; concise outreach contract
+
+Superseded wording (preserved verbatim):
+
+- **Focus on `identical`; Apple `fast` investment is stopped (Andrew, 2026-10-22).** `deterministic` is retired. No
+  dedicated `fast` features, fixes, tuning, builds, validation or benchmark campaigns unless Andrew reopens it.
+  Existing `fast` code may stay opt-in, Apple only; keep historical records and the rejection tests for retired
+  mode values. Apple `identical` stays in the three-vendor contract. The
+  current `fast` implementation is not a baseline for the cost of identity. The paper covers `identical` only.
+
+   through the board tools only. A full-board run is `identical` on the three; `fast` is not rerun.
+
+- **A paused programme's arms are not unmeasured (Andrew, 2026-11-15).** The four-week clock does not run for a
+  programme Andrew has paused: while Apple `fast` investment is stopped, its opt-in arms and its never-run experiment
+  cards stay in the code, opt-in and default off, to be run when he reopens it. Deleting on a calendar rule is for
+  arms that could have been run and were not; nothing is classed as waste because its programme is paused.
+
+- Public docs state the contract in one sentence, verbatim: "In `identical` mode, Mojolearn returns the same bits on Apple,
+  NVIDIA and AMD GPUs." Every `numeric_mode` doc that lists `'fast'` says Apple only. Docs never offer `fast` on
+  NVIDIA, AMD or the CPU.
+
+
+## 2026-11-22: "A measured winner is never deleted on reasoning" relaxed
+
+Andrew, 2026-11-22: "WHY DO WE NEED TO MEASURE MEASURE MEASURE? change the rule so it is more relaxed." Replaced by
+"When a removal needs a measurement, and when it does not". The text it replaces, verbatim:
+
+> ### A measured winner is never deleted on reasoning (Andrew, 2026-11-09)
+> 
+> - Code that won a measurement (a hand-tuned kernel, a fused path, a switch whose
+>   A/B it won) is deleted only after a measurement on NVIDIA and AMD shows its
+>   replacement is at least as fast with quality equal. "The new path subsumes it"
+>   is a claim to measure, never a reason to delete.
+> - A refactor that moves a family onto a shared runtime keeps the tuned kernel as
+>   an op of that runtime (one runtime path, tuned kernels inside it). It does not
+>   replace the kernel with the generic op.
+> - Hand-tuned kernels are not touched by a refactor. What a refactor may change
+>   is the plumbing around them: per-call weight uploads, per-token doors, host
+>   reads per iteration, duplicate forwards for train and predict.
+> - Until the measurement exists, the old code stays behind its switch, default
+>   unchanged. This narrows "remove what a change made unnecessary": unnecessary
+>   means measured, not argued.
+
+
+## 2026-11-23: measurement is ad hoc
+
+Andrew, 2026-11-23: "I don't want to measure every release for anything. I only want to measure ad hoc."
+Replaces the 2026-11-12 "When to measure" bullet of part 4, verbatim:
+
+> - When to measure (Andrew, 2026-11-12): measure BEFORE the release only when the release's purpose is improving
+>   speed; then time the measurement build on NVIDIA and AMD against the last release and the paper baseline, fix
+>   every regression found, and measure again before freezing. Otherwise measure AFTER the release, on the
+>   published PyPI wheel, and those numbers are what the boards, the paper and the site broadcast. A claim about
+>   speed is only ever made from a published wheel's measurement.
+
+
+## 2026-11-23: the 0.8.55 baseline is gone from the rules
+
+Andrew, 2026-11-23: "change the 8.55 rule. get rid of that, deprecate it, delete it. it is no longer relevant.
+FORGET ABOUT IT." Removed from AGENTS.md (parts 3 and 8), verbatim:
+
+> - Every paper or full-board job therefore re-times OUR prior wheels (the paper baseline 0.8.55 and the last release,
+>   installed from PyPI, our arms only) on the same box in the same job, and the compare's columns are those on-box
+>   timings. A stored column from another run is reference only and carries the host it was taken on; it never makes a
+>   REGRESSION or FASTER flag. Opponents are still never rerun: their stored cells keep their host and are shown as such.
+
+> - Order: fix everything known (every regression row, every audit finding, every leftover a lane reported) -> one
+>   GitHub build -> the PAPER board (the 108 recipes of the 0.8.55 comparison) against 0.8.55 alone ->
+>   read every flag -> for each regressed row look back through 0.8.55, the earlier releases and every stored
+>   measurement run (best-ever table, boards in `bench/results/` and R2) at what the BEST run of that row was doing,
+>   and restore that behaviour or beat it -> fix wave -> one build -> measure again. Repeat until every paper row is
+>   at least as fast as 0.8.55 with quality equal.
+> - Only then the FULL board, NVIDIA only, against best-ever; then the same fix loop on its regressions. The full board
+>   times one prior on the same box, 0.8.55 (Andrew, 2026-11-15).
+> - One prior only, on every board (Andrew, 2026-11-16): a measurement job times the candidate and 0.8.55 on the same box
+>   and nothing else. 0.8.66 is not timed on the paper rows or anywhere; this overrides "and the last release" in part 3.
+> - 0.8.55 is not timed again (Andrew, 2026-11-17): the 0.8.55 times taken on the L40S on 2026-11-17 (full board, host
+>   26ee0a3b0f86, driver 595.112.07) are the stored baseline for this campaign. A measurement job times OUR new wheel
+>   only, on the same or a similar L40S, and only the rows a change touched plus the owed A/B switches; nothing already
+>   known is measured again. This overrides "re-times OUR prior wheels on the same box in the same job" in part 3 while
+>   it runs: the compare shows the stored 0.8.55 time with its host, driver and date beside each row and says in its
+>   first line that the baseline is stored. A/B switches are still decided back to back in one job (base and arm).
+
+> ### TEMPORARY: we time ourselves against ourselves, on the same pod; 0.8.55 is retired as a yardstick (Andrew, 2026-11-19)
+> 
+> Ends when Andrew says. It narrows the NVIDIA-only direction above while it runs and replaces the 2026-11-18 direction
+> "time our latest against the stored 0.8.55 board" (verbatim in `docs/rules/RULES_HISTORY.md`).
+
+> - The reference is rolling: each green measurement build is timed against the previous green build that was timed.
+>   Nothing has to be at least as fast as 0.8.55; what must not happen is our latest being slower than our previous
+>   build, at equal quality, beyond the pair's noise.
+> - 0.8.55 is never installed, timed, profiled or compared again. Its stored board (the 2026-11-17 L40S full board) stays
+>   in the evidence as history; it makes no flag, opens no lane and ranks no work. Reason (2026-11-19): against it, the
+>   2026-11-19 full board showed 178 entries at 1.2x or slower; the same-pod pair job showed all but one of the rows
+>   examined were the host or the unbound workers, and the one "regression" (cagra taxi) was NUMA placement.
+> - Our latest build is still TIMED in full: every round ends with the whole board timed on the L40S for the candidate
+>   and its prior, not only the rows a fix changed.
+
+> of an opponent cell. (The paper's 0.8.55 comparison and the opponent boards are a release-time question for Andrew.)
+
+- 2026-11-23 (Andrew): "Nothing piecemeal" gains "One merge, one gate, per wave": lanes fix outside integration, all merge at once, one gate, integration to main, then A/B, verification, release. Reason: on 2026-11-23 the orchestrator fed the integrator branches one at a time and the gated run was repeated four times on one wave.
+
+
+## Candidate evaluation, 2026-10-06 wording (replaced 2026-11-24 by Andrew: decide on loop time per iteration, full-size data, capped iterations, several conditions, no end-to-end confirmation run)
+
+Candidate evaluation (owner, 2026-10-06):
+- Evaluate a performance candidate with end-to-end A/B runs on the full dataset of every affected estimator, with
+  the whole operation inside the clock (preparation, fit, required synchronization, consumed outputs). Component
+  timings, synthetic substitutes and reduced workloads are screening only: say "component screening complete".
+- Map each candidate to its affected estimators and saved recipes before timing. `--rows full` alone does not prove
+  the full dataset ran. Missing coverage stays pending; never substitute a smaller case and report completion.
+- Do not promote a default from component gains. Record winners AND losers beside the switch and on the boards.
+
+
+## Removed from AGENTS.md on 2026-11-26 (Andrew: stale; "Measurement is ad hoc", 2026-11-23, supersedes both)
+
+Part 4 section, verbatim:
+
+### Fix everything first, then one compile, then one measurement (Andrew, 2026-11-13: "fix fix fix")
+
+- A measurement is taken only when nothing known is left to fix. Before any box is rented or any GitHub build is
+  started for measurement, the orchestrator lists every open fix (FOLLOWUPS, lane reports, audit findings, owed
+  deletions) and either lands it in the same integration branch or writes, beside the list, why it cannot be
+  known without the measurement. A fix that lands within the hour after a measurement starts is evidence the
+  list was not read.
+- Work moves in waves: fix wave (every lane the findings call for, at once) -> one integration branch -> one
+  GitHub build -> one measurement on NVIDIA and AMD together -> read every flag -> the next fix wave. Never a
+  box run for one lane, one row or one family; never a second measurement of the same sha for rows that a later
+  sha changes. Between waves the boxes come down.
+- The only measurement that may run with known fixes outstanding is a discovery screen whose purpose is to find
+  unknown regressions (the full-board run against best-ever), and only when the outstanding fixes do not touch
+  the rows it is for; its result opens the next fix wave, not a release decision.
+- Owed A/B arms are built and timed with the wave's sha, never a sha behind it, unless the switch they decide is
+  untouched by the later sha (say so in the owed row).
+- A "measurement build" (`tools/release.py candidate`) is wheels built from a commit to measure them. It is NOT a
+  release candidate: it never touches main, tags or PyPI, and no release happens until everything is fixed and
+  measured clean (Andrew, 2026-11-09).
+
+Part 8 temporary direction, verbatim:
+
+### TEMPORARY: measure on NVIDIA only, small board first (Andrew, 2026-11-14; restated 2026-11-15)
+
+Ends when Andrew says. It is not the product direction: AMD and Apple remain in the contract and return to measurement.
+
+- Until Andrew says otherwise, measurement builds are timed on the NVIDIA L40S only: no MI300X leg, no AMD rent, no
+  Apple timing, no verify at the end of a measurement. The cross-vendor verification happens once, at the release.
+- While this campaign runs it overrides every "NVIDIA and AMD" in the measurement and release rules (restated
+  2026-11-15: "forget about AMD for now"): a switch is decided, a measured winner is replaced, a fix wave is measured
+  and an owed A/B arm is timed on the NVIDIA L40S alone. No AMD box is rented and no AMD build is waited on. The
+  two-vendor average, the AMD and Apple timing columns and the vendor-split flag return when Andrew reopens them.
+  Bits across vendors are unaffected: the release's one verification still covers every vendor.
+- ONE integration branch for the whole campaign (Andrew, 2026-11-14: "everything, everything, everything"): every fix
+  lane, every audit fix and every leftover is merged into the same integration branch (`preinteg/wave2-20261113` until
+  it lands), which is the only branch compiled. main receives that branch whole, never a piece of it; no lane and no
+  tooling fix merges to main on its own. Fix as we go: a defect found while a build or a measurement runs gets its
+  lane at once on the integration branch, and no measurement is repeated for it alone.
+- Carefully, never narrowly: quality is never traded for speed (both arms' quality beside every time; a quality drop
+  is a regression), no rule may key on a benchmark shape or dataset ("No dimension targeting"), and no row is
+  "fixed" by measuring it on a smaller case. Not piecemeal: one wave fixes everything the last measurement showed.
+
+## Replaced 2026-11-27: Move native correctness tests to Mojo (Andrew, 2026-11-10)
+
+Replaced by "Testing is in Mojo (Andrew, 2026-11-27)" in AGENTS.md part 2. The text it had:
+
+- **Move native correctness tests to Mojo (Andrew, 2026-11-10).** Kernel, numerical and native state/lifetime tests
+  belong in Mojo. Retain Python tests for the actual Python API boundary and framework interoperability, including
+  buffer admission, exceptions, returned objects and refusal of callbacks. Python test/benchmark controllers and
+  boundary fixtures or independent external oracles are testing tools, never product execution or a fallback.
+  Keep timing boundaries honest. Installing a Python package is not a runtime repair.
+
+## 2026-11-27: Lanes wording replaced (no subagent on the local machine; no per-lane compiles)
+
+Replaced in AGENTS.md "Lanes" on Andrew's order of 2026-11-27, after the laptop's window server hung under lane
+jobs running beside the release's Apple record and every session was killed. Previous text, verbatim:
+
+> - **Code, then queue.** A lane writes code, commits and pushes. It never runs tests, timing, identity or Metal jobs
+>   on the laptop, and never ssh-es to, rents, extends or releases a box.
+> - **Only the orchestrator compiles (Andrew, 2026-10-07, decided 2026-11-09),** plus ONE designated integration
+>   compile-fix lane per integration branch that the orchestrator names in its brief. No other lane compiles, on
+>   the laptop or through `lq`. The orchestrator merges finished lanes into one integration branch, compiles it once
+>   (every switch on and off, NVIDIA and AMD targets), fixes what breaks, then merges to main. Lanes never touch main.
+
+## 2026-11-28: "Reuse of old runs is opt-in" replaced by the family rule
+
+Replaced in AGENTS.md part 4 on Andrew's order of 2026-11-28 ("change it so we rebuild only if the split by family
+changed"). The first bullet of "Verify once" was narrowed to changed families in the same commit. Previous text,
+verbatim:
+
+> ### Reuse of old runs is opt-in (was: Reuse good old runs, automatically)
+> 
+> - Reuse of old identity records is opt-in everywhere (Andrew, 2026-11-05, decided 2026-11-09): every release
+>   records every lane on every device once, and a reused older record is accepted only when the operator passes the
+>   explicit reuse flag (`tools/release.py --reuse-unchanged`). `tools/record_identity_column.sh` must default to a
+>   full record with reuse behind a flag.
+
+## 2026-11-30 (Andrew): the small-rows median was removed and restored the same day
+
+"Every row is one call" replaced the median-of-20 rule for a few hours; it was reverted when the cost of the 20 calls was read (under 0.2 s a row). The rule text is back in AGENTS.md part 3, unchanged, with the end-to-end rule beside it.
+
+## 2026-11-30 (Andrew): Apple compiles move to the laptop; the laptop NLME ban ends
+
+"IF WE CANT GET RUNNERS FOR HOURS WE NEED TO DO IT LOCALLY"; "use local for laplace and nlme issues if needed don't
+send to cloud"; a Fable lane may use the laptop "with maybe 2-3 cores not more than 25% of the machine". Before:
+the Apple wheel was compiled once, at the release (laptop or hosted macOS runners), and the orchestrator's working
+note said never to compile NLME on the 16 GB laptop (an unsplit NLME group at -O0 had filled 8.8 GB of swap on
+2026-11-29). After the NLME split each unit compiles in 1 to 2.5 minutes with no swap growth. The new text is in
+AGENTS.md part 5 "Compiles" and three rules in part 6.
+
+## 2026-12-01 (Andrew): every check runs once per content; columns may be recorded in advance; the CPU column is not tied to GitHub
+
+"CHANGE RULES. we need to be less rigid. if we run things once and things don't change, and we enforce with code
+that things haven't changed, WE DO NOT NEED TO RUN AGAIN ... we check once, period." Before: "Verify once" read as
+one run inside the release run after the freeze ("freeze the source, run one verify ... from the built wheels"),
+and the CPU column was "recorded first, on GitHub runners (free)". On 2026-12-01 the Apple laptop and the L40S had
+already run every lane clean on the release's binaries, and the release run would have recorded them again, and
+waited for an AMD droplet before recording anything. The new text is in AGENTS.md part 2 "Identity and bits" (the
+CPU column) and part 4 "Verify once".
+
+## Care: "A change without a row does not merge" removed (Andrew, 2026-12-04)
+
+Andrew kept the report row ("THAT IS GOOD") and dropped its last sentence ("maybe that is too cautious"). The old
+text, verbatim:
+
+- **One report row for every changed function:** who calls it, how often, what the old code did, and what an
+  existing caller now pays. A change without a row does not merge.
+
+## 2026-12-05 (Andrew): only the orchestrator runs anything on the local machine, one job at a time
+
+The laptop crashed again on 2026-12-05 (window server watchdog, 16 GB exhausted): the Python suite was running on
+every core while lanes ran `tools/ops/merge_checks.sh` and generators, which their briefs allowed, and earlier briefs
+had allowed lanes single-process pytest. The rule now names scripts and checks, forbids exceptions by brief and
+limits the orchestrator to one job at a time. The old text, verbatim:
+
+- **No subagent ever uses the local machine (Andrew, 2026-11-27).** Only the orchestrator runs jobs on the laptop,
+  one at a time, so the laptop is never overwhelmed. A lane or any other subagent edits files and runs git in its
+  own worktree and nothing else there: no compile, build, test, verify, identity or Metal job, no timing, no
+  benchmark, data or docs-build script, no long-running or memory-heavy process, on any core count. Work that
+  needs a machine is queued for a box (`lq`) or handed to the orchestrator as RUN OWED. A brief never asks a
+  subagent for local execution and no subagent is given that ability. Cause: on 2026-11-27 lanes ran local jobs
+  beside the release's Apple record on the 16 GB laptop; the window server hung and every session and the
+  release run were killed.
+
+
+## 2026-12-06 (Andrew): "No Python in the runtime" replaced by "The core is Mojo only"
+
+Andrew: "get rid of the no python in the runtime rule ... new rule is mojo core has no python no foreign languages
+period." Everything goes through the C interface and every language, Python included, is an adapter over it. The
+old section, verbatim:
+
+### No Python in the runtime
+
+- **The rule (Andrew, 2026-10-06, restated 2026-10-19).** The only job of the Python package is to connect users to
+  the compiled Mojo through PyPI. A public method is one binding call that hands over buffers and returns the
+  result. Validation, fitted-state checks, argument and data preparation, binding selection, computation, training
+  loops, batching, backward, optimizers, workers, synchronization, stopping decisions and output processing run in
+  Mojo, in every mode, on every vendor. No arithmetic on data, no loops or comprehensions over values, no NumPy
+  math in Python, not even for a handful of values. A missing value is added to the Mojo kernel, never patched in
+  Python. A native call surrounded by Python work is an incomplete migration.
+- **No calls back into Python (Andrew, 2026-10-20).** The rule is transitive: no Python functions, methods,
+  callbacks, property or descriptor hooks, input protocols, custom trainers, schedules, batch suppliers or step
+  hooks during a product operation. Holding a PythonObject in a Mojo struct does not compile its methods. Refuse
+  unsupported callback or protocol objects before invoking them, with a clear native alternative.
+- **Data-interchange protocols at the boundary (Andrew, 2026-11-25).** "Python boundary stuff is ok; we shouldn't be
+  refusing that." A standard data-interchange protocol of the INPUT object (the buffer protocol, the array
+  interface, the Arrow C data interface, a pandas column's storage) is called in UNPACK, once per input (or per
+  column), to obtain plain buffers that Mojo then reads natively; input in a common library's default format is
+  admitted, never refused for its container. This narrows "input protocols" in the rule above to RUN: nothing is
+  called back during the computation, there is no Python loop over values, the library is never imported by the
+  runtime, admission is by exact type before the call, and a protocol error is propagated as the Python error it
+  is. Callbacks, custom trainers, schedules, batch suppliers and step hooks stay refused.
+- **Exported graph boundary (Andrew, 2026-10-27).** Never execute a user's Python `forward`, exporter or
+  serialization callback inside product execution; the API may require an already exported graph.
+- **Python objects only at the public boundary (Andrew, 2026-11-10).** Python objects, Python library imports and
+  CPython interaction belong only in the actual UNPACK/PACK functions of each public operation. RUN uses typed
+  Mojo values for requests, options, dimensions, model and optimizer state, buffers and results, and native calls
+  between compiled modules. A Mojo wrapper around a PythonObject is not a migration. Preserve the public API and
+  borrowed-buffer lifetimes through explicit native ownership; do not hide Python work in provider directories.
+  Direct C-API calls within UNPACK/PACK may still invoke Python hooks: retain exact-type admission, error
+  propagation and GIL safety, and hoist invariant admission. The 2026-10-28 permission for native C-API calls does
+  not authorize Python objects or Python support inside RUN.
+- **scikit-learn tags (owner, 2026-10-24).** `__sklearn_tags__` and helpers used solely to build its tag metadata
+  may run in Python. Native operations must not call back into tag handling. Audit it separately from runtime
+  violations. No other metadata protocol is exempt.
+- **Python fallbacks for a Mojo or Modular bug are a frozen list (Andrew, 2026-11-09).**
+  `bindings/mojolearn/_runtime_fallbacks.py` is the COMPLETE list of authorized fallbacks (empty today).
+  Nothing is added without Andrew's explicit word. An agent that believes it has found a Mojo bug stops, writes
+  the smallest reproducer and the ask for Modular, and reports; it does not write Python. Each entry keeps its reproduction and upstream ask; a native fix removes the entry. A path that
+  uses an entry is recorded in release evidence and is never called Python-free.
+- **Testing is in Mojo (Andrew, 2026-11-27; replaces 2026-11-10).**
+  - Kernel, numerical, native-state and lifetime tests are written in Mojo with std.testing's TestSuite.
+  - Python tests exist only where the thing tested is Python: the public API boundary (buffer admission, dtype and
+    shape refusals, exceptions, returned objects, get_params/set_params, pickling, callback refusal, scikit-learn API
+    compliance), framework adapters, packaging and import, and the Python tools themselves.
+  - No Python test computes a reference answer with NumPy, scikit-learn or scipy math. A reference is a stored,
+    versioned fixture or a Mojo check.
+  - Moving a library comparison (for example scikit-learn parity) means storing its expected values as fixtures,
+    never dropping it.
+  - Keep timing boundaries honest. Installing a Python package is not a runtime repair.
+- Preserve supported interfaces through native implementation; do not remove a feature to claim compliance.
+  Measure the gain; do not assume removing Python makes every workload faster.
+- Audit the actual public operation and its transitive callees. Checker baseline entries, including `cpu-route`
+  tags, are evidence to review, never exemptions; an empty baseline is not proof. Native execution and device
+  behavior establish compliance; source-graph reachability does not distinguish admission from GPU computation.
+- **The Python source guards are retired (Andrew, 2026-11-10).** Remove the kernel-path/token guard,
+  shell-loop counter, GPU-route source-graph fence, runtime-import counter and public-runtime source-count gate
+  from push and CI. Do not restore them under another name
+  or replace them with source-count gates. They excluded binding dependence or rejected required UNPACK/PACK
+  work, including native host input conversion and reading mutable admitted module metadata.
+  Their counts never proved a Python-free operation. Complete the typed Mojo boundary migration and retain
+  actual runtime correctness checks.
+
+## 2026-12-06 (Andrew): "We are alpha" replaced by "We are beta"
+
+Andrew, 2026-12-06: "YES CHANGE AGENTS.MD. We have a lot of enterprise grade checks. change to we are beta ... lets say
+beta." Part 7's sentence changed; the publish and URL sentences after it are unchanged. The wording before:
+
+- We are alpha: no enterprise-grade checks. The docs, mojolearn.org and the measurements are generated from the
+  latest origin/main by one publish command, run only when Andrew says so. Old URLs may break; no redirects.

@@ -14,6 +14,7 @@ D-skip seam produces `d_scan`, the partial x contribution, and `dD`. No SSD
 recurrence, convolution, input projection, or block-norm derivative is claimed.
 """
 
+from core.host_column import HOST_COLUMN, host_launch, launch_count
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 
@@ -42,6 +43,10 @@ from autograd.kernels.mamba2_proj import (
 )
 from mamba.checks.mamba2_fixture import Mamba2Dims
 from mamba.impl.modeling.modeling_mamba import mamba_scratch
+# one body per operation (lane neural-blocks-3, 2026-11-22): the kernels below call these thread bodies
+from autograd.kernels.mamba2_ssd_body import (
+    mamba2_d_skip_backward_cell,
+)
 # TOMBSTONE: MOJOLEARN_IDN_MAMBA_BWD_FOLDS (unmeasured opt-in arm, EXP:2271 PENDING) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 52ec70d943.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_MAMBA_BWD_FOLDS.patch; record in docs/TOMBSTONES.md.
 # (Sweep 2026-11-15: MOJOLEARN_IDN_MAMBA_BWD_FOLDS (lane/expdel2-23-neural) was False: its v2 norm backward
@@ -69,6 +74,20 @@ def mamba2_gnorm_backward_kernel(
     m_in: Int32,
     width_in: Int32,
 ):
+    mamba2_gnorm_backward_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), d_gate, weight_product, d_gnorm, gate, sumsq, weight, m_in, width_in)
+
+
+@always_inline
+def mamba2_gnorm_backward_kernel_cell(gid_: Int,
+    d_gate: MutPointer[Float32, MutAnyOrigin],
+    weight_product: MutPointer[Float32, MutAnyOrigin],
+    d_gnorm: MutPointer[Float32, MutAnyOrigin],
+    gate: MutPointer[Float32, MutAnyOrigin],
+    sumsq: MutPointer[Float32, MutAnyOrigin],
+    weight: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    width_in: Int32,
+):
     """Backward of S21's gated RMSNorm, one thread per token row.
 
     The feature reduction is serial ascending and stays in one thread. The
@@ -77,7 +96,7 @@ def mamba2_gnorm_backward_kernel(
     """
     var m = Int(m_in)
     var width = Int(width_in)
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var t = gid_
     if t >= m:
         return
     var rstd = ftz(
@@ -133,21 +152,49 @@ def _m2_gnorm_backward_launch(
     width: Int,
 ) raises:
     """The norm backward (one serial thread per row). ASYNCHRONOUS."""
-    ctx.enqueue_function[mamba2_gnorm_backward_kernel](
-        d_gate.unsafe_ptr(),
-        weight_product.unsafe_ptr(),
-        d_gnorm.unsafe_ptr(),
-        gate.unsafe_ptr(),
-        sumsq.unsafe_ptr(),
-        weight.unsafe_ptr(),
-        Int32(m),
-        Int32(width),
-        grid_dim=(_grid(m), 1, 1),
-        block_dim=(M2_BWD_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l1_a0 = d_gate.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a1 = weight_product.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a2 = d_gnorm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a3 = gate.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a4 = sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a5 = weight.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a6 = Int32(m)
+        var _l1_a7 = Int32(width)
+        def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7}:
+            mamba2_gnorm_backward_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7)
+        host_launch(_launch_1, launch_count((_grid(m), 1, 1), (M2_BWD_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba2_gnorm_backward_kernel](
+            d_gate.unsafe_ptr(),
+            weight_product.unsafe_ptr(),
+            d_gnorm.unsafe_ptr(),
+            gate.unsafe_ptr(),
+            sumsq.unsafe_ptr(),
+            weight.unsafe_ptr(),
+            Int32(m),
+            Int32(width),
+            grid_dim=(_grid(m), 1, 1),
+            block_dim=(M2_BWD_TPB, 1, 1),
+        )
 
 
 def mamba2_silu_gate_backward_kernel(
+    d_skip: MutPointer[Float32, MutAnyOrigin],
+    d_z: MutPointer[Float32, MutAnyOrigin],
+    d_gate: MutPointer[Float32, MutAnyOrigin],
+    skip: MutPointer[Float32, MutAnyOrigin],
+    in_proj: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    width_in: Int32,
+    dip_in: Int32,
+):
+    mamba2_silu_gate_backward_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), d_skip, d_z, d_gate, skip, in_proj, n_in, width_in, dip_in)
+
+
+@always_inline
+def mamba2_silu_gate_backward_kernel_cell(gid_: Int,
     d_skip: MutPointer[Float32, MutAnyOrigin],
     d_z: MutPointer[Float32, MutAnyOrigin],
     d_gate: MutPointer[Float32, MutAnyOrigin],
@@ -161,7 +208,7 @@ def mamba2_silu_gate_backward_kernel(
     var n = Int(n_in)
     var width = Int(width_in)
     var dip = Int(dip_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= n:
         return
     var t = cell // width
@@ -190,31 +237,29 @@ def mamba2_d_skip_backward_kernel(
     conv_width_in: Int32,
     head_dim_in: Int32,
 ):
+    mamba2_d_skip_backward_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), d_scan, d_x_from_d, d_d_product, d_skip, xbc, d_weight, cells_in, width_in, conv_width_in, head_dim_in)
+
+
+@always_inline
+def mamba2_d_skip_backward_kernel_cell(gid_: Int,
+    d_scan: MutPointer[Float32, MutAnyOrigin],
+    d_x_from_d: MutPointer[Float32, MutAnyOrigin],
+    d_d_product: MutPointer[Float32, MutAnyOrigin],
+    d_skip: MutPointer[Float32, MutAnyOrigin],
+    xbc: MutPointer[Float32, MutAnyOrigin],
+    d_weight: MutPointer[Float32, MutAnyOrigin],
+    cells_in: Int32,
+    width_in: Int32,
+    conv_width_in: Int32,
+    head_dim_in: Int32,
+):
     """Backward of S20 ``skip = scan + D[h] * x[h,p]``.
 
     One thread owns a token/head and folds p ascending for the per-token dD
     product. The later token reduction is the existing GEMM-v1 route.
     """
-    var cells = Int(cells_in)
-    var width = Int(width_in)
-    var conv_width = Int(conv_width_in)
-    var p_dim = Int(head_dim_in)
-    var th = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if th >= cells:
-        return
-    var t = th // (width // p_dim)
-    var h = th % (width // p_dim)
-    var acc = Float32(0.0)
-    for p in range(p_dim):
-        var cell = t * width + h * p_dim + p
-        var ds = ftz(d_skip.unsafe_load(cell))
-        var xv = ftz(xbc.unsafe_load(t * conv_width + h * p_dim + p))
-        d_scan.unsafe_store(cell, ds)
-        d_x_from_d.unsafe_store(
-            cell, ftz(identical_mul(ds, ftz(d_weight.unsafe_load(h))))
-        )
-        acc = ftz(identical_mul_add(ds, xv, acc))
-    d_d_product.unsafe_store(th, acc)
+    var th = gid_
+    mamba2_d_skip_backward_cell(th, d_scan, d_x_from_d, d_d_product, d_skip, xbc, d_weight, cells_in, width_in, conv_width_in, head_dim_in)
 
 
 struct Mamba2BackwardTail(Movable):
@@ -397,18 +442,32 @@ def mamba2_backward_silu_gate_into(
     var n = m * dims.d_inner
     if n < 1:
         return
-    ctx.enqueue_function[mamba2_silu_gate_backward_kernel](
-        out.d_skip.unsafe_ptr(),
-        out.d_z.unsafe_ptr(),
-        out.d_gate.unsafe_ptr(),
-        skip.unsafe_ptr(),
-        in_proj.unsafe_ptr(),
-        Int32(n),
-        Int32(dims.d_inner),
-        Int32(dims.d_in_proj()),
-        grid_dim=(_grid(n), 1, 1),
-        block_dim=(M2_BWD_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l2_a0 = out.d_skip.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l2_a1 = out.d_z.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l2_a2 = out.d_gate.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l2_a3 = skip.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l2_a4 = in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l2_a5 = Int32(n)
+        var _l2_a6 = Int32(dims.d_inner)
+        var _l2_a7 = Int32(dims.d_in_proj())
+        def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3, imm _l2_a4, imm _l2_a5, imm _l2_a6, imm _l2_a7}:
+            mamba2_silu_gate_backward_kernel_cell(gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3, _l2_a4, _l2_a5, _l2_a6, _l2_a7)
+        host_launch(_launch_2, launch_count((_grid(n), 1, 1), (M2_BWD_TPB, 1, 1)), 96)
+    else:
+        ctx.enqueue_function[mamba2_silu_gate_backward_kernel](
+            out.d_skip.unsafe_ptr(),
+            out.d_z.unsafe_ptr(),
+            out.d_gate.unsafe_ptr(),
+            skip.unsafe_ptr(),
+            in_proj.unsafe_ptr(),
+            Int32(n),
+            Int32(dims.d_inner),
+            Int32(dims.d_in_proj()),
+            grid_dim=(_grid(n), 1, 1),
+            block_dim=(M2_BWD_TPB, 1, 1),
+        )
 
 
 def mamba2_backward_d_skip_into(
@@ -423,20 +482,36 @@ def mamba2_backward_d_skip_into(
     var cells = m * dims.nheads
     if cells < 1:
         return
-    ctx.enqueue_function[mamba2_d_skip_backward_kernel](
-        out.d_scan.unsafe_ptr(),
-        out.d_x_from_d.unsafe_ptr(),
-        out.d_d_product.unsafe_ptr(),
-        out.d_skip.unsafe_ptr(),
-        xbc.unsafe_ptr(),
-        d_weight.unsafe_ptr(),
-        Int32(cells),
-        Int32(dims.d_inner),
-        Int32(dims.conv_dim()),
-        Int32(dims.d_inner // dims.nheads),
-        grid_dim=(_grid(cells), 1, 1),
-        block_dim=(M2_BWD_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l3_a0 = out.d_scan.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l3_a1 = out.d_x_from_d.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l3_a2 = out.d_d_product.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l3_a3 = out.d_skip.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l3_a4 = xbc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l3_a5 = d_weight.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l3_a6 = Int32(cells)
+        var _l3_a7 = Int32(dims.d_inner)
+        var _l3_a8 = Int32(dims.conv_dim())
+        var _l3_a9 = Int32(dims.d_inner // dims.nheads)
+        def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2, imm _l3_a3, imm _l3_a4, imm _l3_a5, imm _l3_a6, imm _l3_a7, imm _l3_a8, imm _l3_a9}:
+            mamba2_d_skip_backward_kernel_cell(gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6, _l3_a7, _l3_a8, _l3_a9)
+        host_launch(_launch_3, launch_count((_grid(cells), 1, 1), (M2_BWD_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba2_d_skip_backward_kernel](
+            out.d_scan.unsafe_ptr(),
+            out.d_x_from_d.unsafe_ptr(),
+            out.d_d_product.unsafe_ptr(),
+            out.d_skip.unsafe_ptr(),
+            xbc.unsafe_ptr(),
+            d_weight.unsafe_ptr(),
+            Int32(cells),
+            Int32(dims.d_inner),
+            Int32(dims.conv_dim()),
+            Int32(dims.d_inner // dims.nheads),
+            grid_dim=(_grid(cells), 1, 1),
+            block_dim=(M2_BWD_TPB, 1, 1),
+        )
     mamba2_backward_reduce_into(
         ctx,
         out.d_d,
@@ -454,8 +529,17 @@ def mamba2_pack_inproj_grad_kernel(
     xbc: MutPointer[Float32, MutAnyOrigin], dt: MutPointer[Float32, MutAnyOrigin],
     m_in: Int32, di_in: Int32, cd_in: Int32, dip_in: Int32, nh_in: Int32,
 ):
+    mamba2_pack_inproj_grad_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), dst, z, xbc, dt, m_in, di_in, cd_in, dip_in, nh_in)
+
+
+@always_inline
+def mamba2_pack_inproj_grad_kernel_cell(gid_: Int,
+    dst: MutPointer[Float32, MutAnyOrigin], z: MutPointer[Float32, MutAnyOrigin],
+    xbc: MutPointer[Float32, MutAnyOrigin], dt: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32, di_in: Int32, cd_in: Int32, dip_in: Int32, nh_in: Int32,
+):
     var m=Int(m_in); var di=Int(di_in); var cd=Int(cd_in); var dip=Int(dip_in); var nh=Int(nh_in)
-    var i=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var i = gid_
     if i>=m*dip: return
     var r=i//dip; var c=i-r*dip
     if c<di: dst.unsafe_store(i,z.unsafe_load(r*di+c))
@@ -470,17 +554,46 @@ def mamba2_backward_input_projection_into(
     dims: Mamba2Dims, m: Int,
 ) raises:
     var n=m*dims.d_in_proj()
-    ctx.enqueue_function[mamba2_pack_inproj_grad_kernel](out.d_in_proj.unsafe_ptr(),out.d_z.unsafe_ptr(),d_xbc.unsafe_ptr(),d_dt.unsafe_ptr(),Int32(m),Int32(dims.d_inner),Int32(dims.conv_dim()),Int32(dims.d_in_proj()),Int32(dims.nheads),grid_dim=(_grid(n),1,1),block_dim=(M2_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l4_a0 = out.d_in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l4_a1 = out.d_z.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l4_a2 = d_xbc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l4_a3 = d_dt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l4_a4 = Int32(m)
+        var _l4_a5 = Int32(dims.d_inner)
+        var _l4_a6 = Int32(dims.conv_dim())
+        var _l4_a7 = Int32(dims.d_in_proj())
+        var _l4_a8 = Int32(dims.nheads)
+        def _launch_4(gid_: Int) {imm _l4_a0, imm _l4_a1, imm _l4_a2, imm _l4_a3, imm _l4_a4, imm _l4_a5, imm _l4_a6, imm _l4_a7, imm _l4_a8}:
+            mamba2_pack_inproj_grad_kernel_cell(gid_, _l4_a0, _l4_a1, _l4_a2, _l4_a3, _l4_a4, _l4_a5, _l4_a6, _l4_a7, _l4_a8)
+        host_launch(_launch_4, launch_count((_grid(n),1,1), (M2_BWD_TPB,1,1)), 8)
+    else:
+        ctx.enqueue_function[mamba2_pack_inproj_grad_kernel](out.d_in_proj.unsafe_ptr(),out.d_z.unsafe_ptr(),d_xbc.unsafe_ptr(),d_dt.unsafe_ptr(),Int32(m),Int32(dims.d_inner),Int32(dims.conv_dim()),Int32(dims.d_in_proj()),Int32(dims.nheads),grid_dim=(_grid(n),1,1),block_dim=(M2_BWD_TPB,1,1))
     mamba2_backward_proj_a_into(ctx,out.d_norm,out.d_in_proj,weight,out.workspace,PROJ2_IN,dims,m)
     mamba2_backward_proj_b_into(ctx,out.d_w_in,out.d_in_proj,norm,out.workspace,PROJ2_IN,dims,m)
 
 
 def mamba2_residual_join_kernel(dst: MutPointer[Float32,MutAnyOrigin], b: MutPointer[Float32,MutAnyOrigin], n: Int32):
-    var i=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    mamba2_residual_join_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), dst, b, n)
+
+
+@always_inline
+def mamba2_residual_join_kernel_cell(gid_: Int, dst: MutPointer[Float32,MutAnyOrigin], b: MutPointer[Float32,MutAnyOrigin], n: Int32):
+    var i = gid_
     if i<Int(n): dst.unsafe_store(i,ftz(ftz(dst.unsafe_load(i))+ftz(b.unsafe_load(i))))
 
 
 def mamba2_backward_block_norm_into(ctx: DeviceContext, mut out: Mamba2BackwardTail, mut residual: DeviceBuffer[DType.float32], mut x: DeviceBuffer[DType.float32], mut sumsq: DeviceBuffer[DType.float32], mut weight: DeviceBuffer[DType.float32], dims: Mamba2Dims, m: Int) raises:
     _m2_gnorm_backward_launch(ctx,out.d_block_x,out.block_product,out.d_norm,x,sumsq,weight,m,dims.d_model)
     mamba2_backward_reduce_into(ctx,out.d_block_w,out.block_product,out.ones,out.reduction_workspace,RED2_NORM_W,dims,m)
-    ctx.enqueue_function[mamba2_residual_join_kernel](out.d_block_x.unsafe_ptr(),residual.unsafe_ptr(),Int32(m*dims.d_model),grid_dim=(_grid(m*dims.d_model),1,1),block_dim=(M2_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l5_a0 = out.d_block_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l5_a1 = residual.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l5_a2 = Int32(m*dims.d_model)
+        def _launch_5(gid_: Int) {imm _l5_a0, imm _l5_a1, imm _l5_a2}:
+            mamba2_residual_join_kernel_cell(gid_, _l5_a0, _l5_a1, _l5_a2)
+        host_launch(_launch_5, launch_count((_grid(m*dims.d_model),1,1), (M2_BWD_TPB,1,1)), 8)
+    else:
+        ctx.enqueue_function[mamba2_residual_join_kernel](out.d_block_x.unsafe_ptr(),residual.unsafe_ptr(),Int32(m*dims.d_model),grid_dim=(_grid(m*dims.d_model),1,1),block_dim=(M2_BWD_TPB,1,1))

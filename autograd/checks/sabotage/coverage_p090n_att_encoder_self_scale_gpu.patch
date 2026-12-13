@@ -1,0 +1,14 @@
+diff --git a/autograd/nn_attention.mojo b/autograd/nn_attention.mojo
+index b0b9ed4f7d..5bffac1325 100644
+--- a/autograd/nn_attention.mojo
++++ b/autograd/nn_attention.mojo
+@@ -489,6 +489,9 @@ def nn_attention_forward[E: Exec](
+     """Record layer i (a code of this file) on the tape; `memory` is the key/value source's output (h for
+     self-attention and for positional_encoding); `counter` the dropout mask counter of this layer and step."""
+     if code == LAYER_NN_MHA:
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): a self-attention layer's output doubled, GPU bindings only
++            if _x(xargs, i, 2) == NN_MHA_SELF:
++                return tape.scale(ex, nn_mha_forward(tape, ex, xargs, i, f, cur, P, Gr, off, h, memory, train, seed, counter, lengths), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return nn_mha_forward(tape, ex, xargs, i, f, cur, P, Gr, off, h, memory, train, seed, counter, lengths)
+     if code == LAYER_NN_POS_ENC:
+         return nn_pos_enc_forward(tape, ex, f, cur, h, train, seed, counter)

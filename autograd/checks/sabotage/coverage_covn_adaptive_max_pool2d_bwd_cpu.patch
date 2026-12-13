@@ -1,0 +1,14 @@
+diff --git a/autograd/nn_conv_ops.mojo b/autograd/nn_conv_ops.mojo
+index 2119f06101..3536952c48 100644
+--- a/autograd/nn_conv_ops.mojo
++++ b/autograd/nn_conv_ops.mojo
+@@ -217,6 +217,9 @@ def op_nnc_amax_vjp(i: Int, a: Args):
+     upstream, p1 dx, p2 the winners."""
+     var g = _xf(a.p0)
+     adapt_max_bwd_at(i, g, g, _xf(a.p1), g, _xd(a.p2), _xd(a.p11))
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): the 2-D adaptive max's input gradient doubled, host bindings only (device="cpu")
++        if rn_word(a.p11, 2) > 1:  # SABOTAGE coverage (cov-neural covn-spatial): a height above one
++            a.p1.unsafe_store(i, ftz(a.p1.unsafe_load(i) * Float32(2)))  # SABOTAGE coverage (cov-neural covn-spatial)
+ 
+ 
+ # ---------------------------------------------------------------- upsampling

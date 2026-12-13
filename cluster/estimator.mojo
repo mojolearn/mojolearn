@@ -123,6 +123,8 @@ from cluster.impl.detail.min_cluster_distance_compute import (
     compute_centroid_norms,
 )
 from cluster.impl.kmeans import fit_predict, predict
+from cluster.impl.detail.kmeans import _sum_device
+from cluster.checks.reduce_by_key import SUM_MODE_PRODUCT
 from core.device_zero import enqueue_fill
 from core.admitted_finite_status import enqueue_finite_word
 from core.row_norms import NORM_TPB, row_norm_kernel
@@ -131,7 +133,6 @@ from cluster.impl.kmeans_params import (
     INIT_KMEANS_PLUS_PLUS,
     KMeansParams,
     METRIC_L2_EXPANDED,
-    weighted_sum_scale_cap,
 )
 from cluster.impl.sum_scale_plan import (
     SUM_SCALE_CHUNK,
@@ -141,6 +142,7 @@ from cluster.impl.sum_scale_plan import (
     sum_scale_is_finite,
     sum_scale_n_chunks,
     sum_scale_term,
+    weighted_sum_scale_term,
 )
 from checks.fixed_point import choose_scale
 from core.pinned_reduce import halving_block_sum
@@ -164,6 +166,12 @@ struct KMeansFitResult(Copyable, ImplicitlyCopyable, Movable):
     var n_iter: Int
     var sum_scale: Float64
     var weight_scale: Float64
+    var loop_iterations: Int
+    """The fit loop's executed Lloyd iterations, summed over the restarts
+    (`fit_loop_`; lane ab-loop-mode, `core/fit_loop_clock.mojo`)."""
+    var loop_ns: Int
+    """The nanoseconds of the fit loop region (`kmeans_fit_main`'s two
+    clock reads around the restarts). Measurement only."""
 
 
 def abs_chunk_sums_kernel(
@@ -190,6 +198,40 @@ def abs_chunk_sums_kernel(
     var bad = False
     for row in range(r0, r1):
         var a = sum_scale_term(x.unsafe_load(row * n_features + f))
+        if not sum_scale_is_finite(a):
+            bad = True
+        acc = acc + a
+    if bad:
+        acc = sum_scale_inf()
+    dst.unsafe_store(gid, acc)
+
+
+def abs_weighted_chunk_sums_kernel(
+    dst: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    w: MutPointer[Float32, MutAnyOrigin],
+    n_rows_in: Int32,
+    n_features_in: Int32,
+):
+    """Stage 1 of THE WEIGHTED BOUND (lane vdf-scope-cluster2a): as
+    `abs_chunk_sums_kernel`, each term `weighted_sum_scale_term(x[r, f],
+    w[r])` (`cluster/impl/sum_scale_plan.mojo`); stage 2 is
+    `abs_fold_chunks_kernel` unchanged."""
+    var n_rows = Int(n_rows_in)
+    var n_features = Int(n_features_in)
+    var gid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var b = gid // n_features
+    var f = gid - b * n_features
+    var r0 = b * SUM_SCALE_CHUNK
+    if r0 >= n_rows:
+        return
+    var r1 = r0 + SUM_SCALE_CHUNK
+    if r1 > n_rows:
+        r1 = n_rows
+    var acc = Float32(0.0)
+    var bad = False
+    for row in range(r0, r1):
+        var a = weighted_sum_scale_term(x.unsafe_load(row * n_features + f), w.unsafe_load(row))
         if not sum_scale_is_finite(a):
             bad = True
         acc = acc + a
@@ -249,6 +291,47 @@ def plan_sum_scale(
     ctx.enqueue_function[abs_chunk_sums_kernel](
         chunk_sums.unsafe_ptr(),
         x.unsafe_ptr(),
+        Int32(n_samples),
+        Int32(n_features),
+        grid_dim=((threads + SUM_SCALE_TPB - 1) // SUM_SCALE_TPB, 1, 1),
+        block_dim=(SUM_SCALE_TPB, 1, 1),
+    )
+    ctx.enqueue_function[abs_fold_chunks_kernel](
+        col.unsafe_ptr(),
+        chunk_sums.unsafe_ptr(),
+        Int32(n_chunks),
+        Int32(n_features),
+        grid_dim=(n_features, 1, 1),
+        block_dim=(SUM_SCALE_TPB, 1, 1),
+    )
+    var cols = List[Float32](unsafe_uninit_length=n_features)
+    ctx.enqueue_copy(dst_ptr=cols.unsafe_ptr(), src_buf=col)
+    ctx.synchronize()
+    _ = chunk_sums^
+    _ = col^
+    return sum_scale_from_columns(cols, n_samples)
+
+
+def plan_weighted_sum_scale(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    mut weights: DeviceBuffer[DType.float32],
+    n_samples: Int,
+    n_features: Int,
+) raises -> Float64:
+    """THE WEIGHTED BOUND (DEVIATION 5112) on the device: `plan_sum_scale`'s
+    two launches with the stage-1 term `|x| * |w|` (lane vdf-scope-cluster2a,
+    2026-11-24; it replaced the serial float64 host chain over host X). The
+    host column restates it in `cluster/host/kmeans_oracle.mojo::
+    host_plan_weighted_sum_scale`, add for add."""
+    var n_chunks = sum_scale_n_chunks(n_samples)
+    var chunk_sums = ctx.enqueue_create_buffer[DType.float32](n_chunks * n_features)
+    var col = ctx.enqueue_create_buffer[DType.float32](n_features)
+    var threads = n_chunks * n_features
+    ctx.enqueue_function[abs_weighted_chunk_sums_kernel](
+        chunk_sums.unsafe_ptr(),
+        x.unsafe_ptr(),
+        weights.unsafe_ptr(),
         Int32(n_samples),
         Int32(n_features),
         grid_dim=((threads + SUM_SCALE_TPB - 1) // SUM_SCALE_TPB, 1, 1),
@@ -422,7 +505,7 @@ def kmeans_fit(
                 if flagged_x == 0:
                     raise e^
                 MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = flagged_x
-                return KMeansFitResult(0.0, 0, sum_scale, weight_scale)
+                return KMeansFitResult(0.0, 0, sum_scale, weight_scale, 0, 0)
         else:
             sum_scale = plan_sum_scale(ctx, x, n_samples, n_features)
     if finite_word != 0:
@@ -432,16 +515,9 @@ def kmeans_fit(
         var flagged = word.unsafe_ptr()[0]
         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = flagged
         if flagged != 0:
-            return KMeansFitResult(0.0, 0, sum_scale, weight_scale)
+            return KMeansFitResult(0.0, 0, sum_scale, weight_scale, 0, 0)
     _ = word^
     _ = status^
-    # DEVIATION 5112: weights above one outgrow the unweighted bound
-    # (`weighted_sum_scale_cap`, cluster/impl/kmeans_params.mojo)
-    if n_weights != 0 and requested_sum_scale <= 0.0:
-        var cap = weighted_sum_scale_cap(x_ptr, weights_ptr, n_samples, n_features)
-        if cap < sum_scale:
-            sum_scale = cap
-
     # DEVIATION 2672 (2026-09-11, linear-cluster-istella): NO HOST WEIGHT
     # VECTOR. The fit used to allocate an `n_samples` pinned host buffer,
     # store 1.0 (or copy the caller's weights) into it one row at a time on
@@ -452,6 +528,13 @@ def kmeans_fit(
     # nothing downstream can move.
     if n_weights != 0:
         ctx.enqueue_copy(dst_buf=weights, src_ptr=weights_ptr)
+        # DEVIATION 5112: weights above one outgrow the unweighted bound; the
+        # cap is the device fold over the uploaded words (lane
+        # vdf-scope-cluster2a: no host pass over X; bits change, every column).
+        if requested_sum_scale <= 0.0:
+            var cap = plan_weighted_sum_scale(ctx, x, weights, n_samples, n_features)
+            if cap < sum_scale:
+                sum_scale = cap
         weight_scale = plan_sum_scale(ctx, weights, n_samples, 1)
     else:
         enqueue_fill[DType.float32](ctx, weights, Float32(1.0))
@@ -581,7 +664,8 @@ def _kmeans_fit_tail(
     ctx.synchronize()
 
     return KMeansFitResult(
-        result.inertia, result.n_iter, sum_scale, weight_scale
+        result.inertia, result.n_iter, sum_scale, weight_scale,
+        result.loop_iterations, result.loop_ns,
     )
 
 
@@ -674,6 +758,8 @@ def kmeans_fit_rows_resident(
 def kmeans_fit_device(
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
+    mut weights: DeviceBuffer[DType.float32],
+    weighted: Bool,
     n_samples: Int,
     n_features: Int,
     n_clusters: Int,
@@ -687,25 +773,36 @@ def kmeans_fit_device(
     metric: Int,
     oversampling_factor: Float64,
 ) raises -> KMeansFitResult:
-    """`kmeans_fit` with unit weights on rows already on the device in `x`
-    (lane a7d-device-x-decomp-cluster: a model-selection fold gathered on
-    the device, cluster/kmeans_fold.mojo). Statement for statement the
-    unit-weight path of `kmeans_fit` after its upload: the device scale
-    (`plan_sum_scale`), the exact `n_samples` weight bound, the 1.0 fill,
-    the INIT_ARRAY upload of `out_centroids_ptr`, the same tail. The same
-    words in, the same bits out."""
+    """`kmeans_fit` on rows already on the device in `x` (lane
+    a7d-device-x-decomp-cluster: a model-selection fold gathered on the
+    device, cluster/kmeans_fold.mojo). Statement for statement `kmeans_fit`
+    after its upload: the device scale (`plan_sum_scale`); with `weighted`
+    the caller's weights already in `weights` (n_samples words, gathered on
+    the device by the fold: lane vdf-scope-cluster2a), the weighted cap
+    (`plan_weighted_sum_scale`) and the weights' own scale, else the exact
+    `n_samples` weight bound and the 1.0 fill into `weights`; the INIT_ARRAY
+    upload of `out_centroids_ptr`; the same tail. The same words in, the
+    same bits out as the host-address entry."""
     if n_samples < 1 or n_features < 1 or n_clusters < 1 or n_clusters > n_samples:
         raise Error("kmeans_fit_device: bad shape " + String(n_samples) + " x " + String(n_features)
                     + " for " + String(n_clusters) + " clusters")
+    if len(weights) < n_samples:
+        raise Error("kmeans_fit_device: the weight buffer holds " + String(len(weights)) + " words, "
+                    + String(n_samples) + " needed")
     var sum_scale = plan_sum_scale(ctx, x, n_samples, n_features)
     var weight_scale = choose_scale(Float64(n_samples), n_samples)
+    if weighted:
+        var cap = plan_weighted_sum_scale(ctx, x, weights, n_samples, n_features)
+        if cap < sum_scale:
+            sum_scale = cap
+        weight_scale = plan_sum_scale(ctx, weights, n_samples, 1)
+    else:
+        enqueue_fill[DType.float32](ctx, weights, Float32(1.0))
     var cd = n_clusters * n_features
-    var weights = ctx.enqueue_create_buffer[DType.float32](n_samples)
     var centroids = ctx.enqueue_create_buffer[DType.float32](cd)
     var labels = ctx.enqueue_create_buffer[DType.uint32](n_samples)
     var x_norm = ctx.enqueue_create_buffer[DType.float32](n_samples)
     var min_dist = ctx.enqueue_create_buffer[DType.float32](n_samples)
-    enqueue_fill[DType.float32](ctx, weights, Float32(1.0))
     if init == INIT_ARRAY:
         ctx.enqueue_copy(dst_buf=centroids, src_ptr=out_centroids_ptr)
     return _kmeans_fit_tail(
@@ -798,6 +895,27 @@ def kmeans_predict_device(
     same pass, statement for statement); `labels` is written on the
     device. For callers whose rows a kernel just produced (the spectral
     Nystrom predict), so they do not leave the device in between."""
+    var min_dist = ctx.enqueue_create_buffer[DType.float32](max(n_samples, 1))
+    kmeans_assign_device(ctx, x, n_samples, n_features, n_clusters, centroids, labels, min_dist, metric)
+    _ = min_dist^
+
+
+def kmeans_assign_device(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    n_samples: Int,
+    n_features: Int,
+    n_clusters: Int,
+    mut centroids: DeviceBuffer[DType.float32],
+    mut labels: DeviceBuffer[DType.uint32],
+    mut min_dist: DeviceBuffer[DType.float32],
+    metric: Int,
+) raises:
+    """THE ONE ASSIGNMENT PASS of predict and score (lane mf-kmeans5): the
+    row norms (`row_norm_kernel`, `centroid_norms_take_sqrt`), then
+    `cluster/impl/kmeans.mojo::predict`, the pass `fit_predict` and the fit's
+    post-loop cost make (`detail/kmeans.mojo`, `:500-537`). `labels` and
+    `min_dist` (n_samples each) are written on the device; synchronised."""
     if n_samples < 1 or n_features < 1 or n_clusters < 1:
         raise Error(
             "kmeans_predict needs n_samples, n_features and n_clusters >= 1: got "
@@ -812,7 +930,6 @@ def kmeans_predict_device(
     params.metric = metric
     params.validate()
     var x_norm = ctx.enqueue_create_buffer[DType.float32](n_samples)
-    var min_dist = ctx.enqueue_create_buffer[DType.float32](n_samples)
     var take_sqrt = Int32(0)
     if centroid_norms_take_sqrt(metric):
         take_sqrt = Int32(1)
@@ -837,7 +954,110 @@ def kmeans_predict_device(
     )
     ctx.synchronize()
     _ = x_norm^
+
+
+def kmeans_score_device(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    n_samples: Int,
+    n_features: Int,
+    n_clusters: Int,
+    mut centroids: DeviceBuffer[DType.float32],
+    mut weights: DeviceBuffer[DType.float32],
+    metric: Int = METRIC_L2_EXPANDED,
+) raises -> Float64:
+    """`KMeans.score`'s inertia (lane mf-kmeans5; scikit-learn's score is its
+    negation): THE FIT'S POST-LOOP COST on rows and centroids already on the
+    device, with no kernel of its own. The one assignment pass
+    (`kmeans_assign_device`, the pass the fit's final labels come from), then
+    `_sum_device` in `SUM_MODE_PRODUCT` over `min_dist` and `weights`
+    (n_samples; 1.0 in every cell for unit weights), the fit's own
+    `computeClusterCost` (`detail/kmeans.mojo`, the post-loop `_sum_device`):
+    on the training rows, the fitted centroids and the fit's weights it is
+    `inertia_` bit for bit. The float32 device scalar is widened to float64
+    exactly as the fit widens its cost."""
+    var labels = ctx.enqueue_create_buffer[DType.uint32](n_samples)
+    var min_dist = ctx.enqueue_create_buffer[DType.float32](n_samples)
+    kmeans_assign_device(ctx, x, n_samples, n_features, n_clusters, centroids, labels, min_dist, metric)
+    var partials = ctx.enqueue_create_buffer[DType.float32](256)
+    var d_cost = ctx.enqueue_create_buffer[DType.float32](1)
+    var h_cost = ctx.enqueue_create_host_buffer[DType.float32](1)
+    _sum_device(ctx, min_dist, weights, partials, d_cost, n_samples, SUM_MODE_PRODUCT)
+    ctx.enqueue_copy(dst_ptr=h_cost.unsafe_ptr(), src_buf=d_cost)
+    ctx.synchronize()
+    var cost = Float64(h_cost.unsafe_ptr().unsafe_load(0))
+    # Launches hold raw pointers: every buffer lives past the synchronisation.
+    _ = labels^
     _ = min_dist^
+    _ = partials^
+    _ = d_cost^
+    _ = h_cost^
+    return cost
+
+
+def kmeans_score_weights(
+    ctx: DeviceContext,
+    weights_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    n_weights: Int,
+    n_samples: Int,
+) raises -> DeviceBuffer[DType.float32]:
+    """The score's weight vector on the device, as `kmeans_fit` builds the
+    fit's: the caller's words uploaded (`n_weights` == n_samples), or the
+    device fill of an exact 1.0 (`n_weights` 0; `weights_ptr` not read)."""
+    if n_weights != 0 and n_weights != n_samples:
+        raise Error("ValueError: sample_weight and X have different numbers of rows")
+    var weights = ctx.enqueue_create_buffer[DType.float32](max(n_samples, 1))
+    if n_weights != 0:
+        ctx.enqueue_copy(dst_buf=weights, src_ptr=weights_ptr)
+    else:
+        enqueue_fill[DType.float32](ctx, weights, Float32(1.0))
+    return weights^
+
+
+def kmeans_score(
+    ctx: DeviceContext,
+    x_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    n_samples: Int,
+    n_features: Int,
+    n_clusters: Int,
+    centroids_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    weights_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    n_weights: Int,
+    metric: Int = METRIC_L2_EXPANDED,
+    finite_word: Int = 0,
+) raises -> Float64:
+    """`kmeans_score_device` on host words: X and the centroids uploaded as
+    `kmeans_predict` uploads them, the weights as `kmeans_fit` does.
+    `finite_word`: as `kmeans_predict`'s (X's finite status word, tested on
+    the device after the upload; a nonzero word means the door refuses)."""
+    if n_samples < 1 or n_features < 1 or n_clusters < 1:
+        raise Error(
+            "kmeans_score needs n_samples, n_features and n_clusters >= 1: got "
+            + String(n_samples)
+            + ", "
+            + String(n_features)
+            + ", "
+            + String(n_clusters)
+        )
+    var x = ctx.enqueue_create_buffer[DType.float32](n_samples * n_features)
+    var centroids = ctx.enqueue_create_buffer[DType.float32](n_clusters * n_features)
+    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    ctx.enqueue_copy(dst_buf=centroids, src_ptr=centroids_ptr)
+    var weights = kmeans_score_weights(ctx, weights_ptr, n_weights, n_samples)
+    var status = ctx.enqueue_create_buffer[DType.int32](1)
+    var word = ctx.enqueue_create_host_buffer[DType.int32](1)
+    if finite_word != 0:
+        enqueue_finite_word(ctx, x.unsafe_ptr(), n_samples * n_features, status, 0)
+        ctx.enqueue_copy(dst_ptr=word.unsafe_ptr(), src_buf=status)
+    var cost = kmeans_score_device(ctx, x, n_samples, n_features, n_clusters, centroids, weights, metric)
+    if finite_word != 0:
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[0]
+    _ = word^
+    _ = status^
+    _ = weights^
+    _ = centroids^
+    _ = x^
+    return cost
 
 
 def kmeans_transform(

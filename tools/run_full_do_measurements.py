@@ -142,8 +142,8 @@ def run(config):
                         continue
                     event = json.loads(line.split(' ', 1)[1])
                     rid = event['id'].replace('/', '.')
-                    # The remote runner provides a metadata/log archive. Large
-                    # scored arrays and source archives are retained once in R2.
+                    # The remote runner provides the recipe's results archive (JSON, text and log tails;
+                    # AGENTS.md "What a run keeps": no arrays or source archives anywhere).
                     local = out / name / (rid+'.tar.gz')
                     local.parent.mkdir(parents=True, exist_ok=True)
                     command(scp + [target+':'+event['local_archive'], str(local)], name+'-retention.log')

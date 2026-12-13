@@ -24,6 +24,7 @@ from core.abs_sum_blocked_host import host_abs_sum_blocked
 from checks.numerics import ftz
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     weighted_label_scale_ratio,
+    et_weighted_label,
 )
 from extratrees.impl.randomforest.host_forest import (
     fit_classification,
@@ -149,8 +150,9 @@ def fit_extra_trees_classifier_host_exact(
     refusal is theirs; the label plane is `class_ids_for_host`, the device's
     cast with its range refusal. Takes no DeviceContext; what
     `bindings/_mojolearn_trees_host.mojo` runs, and what
-    `tools/identity_break.py --diff ... --require-columns 4` holds to the
-    three GPU columns.
+    the core verify's CPU column (tools/ops/core_verify_column.sh; the old
+    `tools/identity_break.py --diff` is at 838ad63a2e) holds to the three GPU
+    columns.
 
     lane sk-kernels: `weights` (empty: none) is the per-row weight
     (`host_quantize_row_weights`); all 1.0 fits unweighted with
@@ -225,8 +227,7 @@ def fit_extra_trees_regressor_host_exact(
     if rw.weighted:
         var z = List[Float32](capacity=Int(n_rows))
         for i in range(Int(n_rows)):
-            # `et_weighted_labels_kernel`: one float32 product, flushed
-            z.append(ftz(weights[i] * y[i]))
+            z.append(et_weighted_label(weights[i], y[i]))  # the device kernel's body
         ql = quantize_labels_host(z, n_rows)
         leaf_scale = weighted_label_scale_ratio(ql[1], rw.scale)
     else:

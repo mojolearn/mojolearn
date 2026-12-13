@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..feae095276 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -107,7 +107,7 @@ def pde_shift(i: Int, c: Int, n: Int, stride: Int, d: Int, bc: Int) -> Int:
+     mirrored rule is used there too, so the index is always inside the array."""
+     var j = c + d
+     if j < 0:
+-        j = n - 1 if bc == PDE_BC_PERIODIC else 1
++        j = n - 2 if bc == PDE_BC_PERIODIC else 1  # SABOTAGE pde (lane cov-nf-d): the periodic wrap one short
+     elif j >= n:
+         j = 0 if bc == PDE_BC_PERIODIC else n - 2
+     return i + (j - c) * stride

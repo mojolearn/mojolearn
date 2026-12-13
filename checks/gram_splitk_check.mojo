@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: gpu
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The split-K Gram path, per cell against a Float64 host oracle.
 
@@ -92,11 +93,14 @@ leg is what says whether cuBLAS's TF32 product is symmetric. On an exact
 column it stays an assertion, which is the measured Apple M4 behaviour.
 """
 
+from std.testing import TestSuite
+from checks.native_tests.kit import download_host_into, upload_host_into
+
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.memory import bitcast
 from std.math import sqrt
 
-from core.gemm import gemm_tn, gemm_tn_via_transpose
+from gemm.gemm import gemm_tn, gemm_tn_via_transpose
 from core.column_stats import shift_columns_kernel
 from core.xtdz_coalesced import column_mean_launch
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -108,7 +112,7 @@ from checks.kernel_matrix import (
     vendor_fp32_matmul_precision_name,
 )
 from checks.hardware_matrix import gram_splitk_is_target_arm
-from core.gram_splitk import (
+from gemm.gram_splitk import (
     GRAM_SPLITK_RESOLVED_COLUMN,
     gemm_tn_splitk,
     gram_centered_splitk,
@@ -856,30 +860,27 @@ def check_gram_dispatch() raises:
     )
 
 
-def run_checks() raises:
+def test_gram_splitk_oracle() raises:
     # STANDALONE DRIVER. The four calls `decomposition/pca_main.mojo`
     # makes, in its order. Each builds its own `DeviceContext`.
     check_gram_splitk_oracle()
+
+
+def test_gram_vendor_arm() raises:
     check_gram_vendor_arm()
+
+
+def test_gram_tf32_bound_separates() raises:
     check_gram_tf32_bound_separates()
+
+
+def test_gram_dispatch() raises:
     check_gram_dispatch()
+
+
+def test_gram_centered_fused() raises:
     check_gram_centered_fused()
 
 
-# Registered by lane checks-toplevel (2026-11-16): a standalone main() under
-# checks/ that no CI job ran. One process per check name in CI keeps any
-# fresh-process precondition. Device column only: the suite needs a GPU, so the CPU build never instantiates it.
-from checks.native_tests.runner import Check, Column, Report, CPU_COLUMN_BUILD
-from checks.native_tests.kit import download_host_into, upload_host_into
-
-
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if not CPU_COLUMN_BUILD:
-            run_checks()
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("gram_splitk_check", cpu=False, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

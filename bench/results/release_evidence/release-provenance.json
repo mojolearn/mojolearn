@@ -4,38 +4,31 @@
   "nvidia": null,
   "nvidia-hopper": null
  },
- "earlier_commits": [
-  "abcd7a6374565a9ce79447abee1296993a6e09a1",
-  "41c731211041b15750b8a0d1798691e2112d466f",
-  "e49ac7df70341a646465ad42f57316b3fdcd5b43",
-  "18f54141b77de0b7a3fd26bf2598cf58c077ff58",
-  "bc4ecd4518a90965f8646de0f7b61819d58b79f0",
-  "77f540348881a857c96174e7453caf75cf74a416"
- ],
+ "earlier_commits": [],
  "legs": {
   "cuda-sm_80": {
    "origin": "built",
    "overlay": null,
-   "set_identity_digest": "220bec4985e6e4684a9465a7248f3a9944be9785d8ac2237838518ef9925a971",
-   "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
-   "tooling_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
-   "tooling_digest": "76f918c20a90d0e05b19e4883f65f8b1bd598e6add863fdc7d297127641a7986"
+   "set_identity_digest": "1f002f4b8707839898c60c452d3c4c1c25fcd75d7bdcd65d35ec7d140d98bfda",
+   "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "tooling_digest": "38c202c95229f895dd2e7e3ac8219220ea3b149524ce545da480a8c0d7aa8bca"
   },
   "cuda-sm_89": {
    "origin": "built",
    "overlay": null,
-   "set_identity_digest": "fa883a989fa41754b2560425d312fd5c6bad7960d8015d1e24c6f79ea43f018d",
-   "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
-   "tooling_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
-   "tooling_digest": "76f918c20a90d0e05b19e4883f65f8b1bd598e6add863fdc7d297127641a7986"
+   "set_identity_digest": "7e11ec982ae46cb5f0ab098f3e9c35f7f612e6692a8186d81915ec3eb6ab5fb2",
+   "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "tooling_digest": "38c202c95229f895dd2e7e3ac8219220ea3b149524ce545da480a8c0d7aa8bca"
   },
   "hip-gfx942": {
    "origin": "built",
    "overlay": null,
-   "set_identity_digest": "5d1c1f8f33018b0ea435d5b93004f514cd73901e4cd759cdb4e5fb3b4cf6d78d",
-   "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
-   "tooling_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
-   "tooling_digest": "76f918c20a90d0e05b19e4883f65f8b1bd598e6add863fdc7d297127641a7986"
+   "set_identity_digest": "f3c4670f8b8082f8e412e3ff2f120526caf5d9d11992c6d4160307cb82df5cad",
+   "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "tooling_digest": "38c202c95229f895dd2e7e3ac8219220ea3b149524ce545da480a8c0d7aa8bca"
   }
  },
  "published": [
@@ -46,7 +39,7 @@
   "linux-meta"
  ],
  "schema": "mojolearn.release-provenance.v1",
- "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
- "tooling_commit": "12a5af7d89844e557c9d10f7783b854a745a6f85",
- "version": "0.8.66"
+ "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "tooling_commit": "a28876cfb965809021ece145122e48a7f264f509",
+ "version": "0.9.0"
 }

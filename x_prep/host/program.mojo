@@ -22,7 +22,10 @@ from x_prep.common import FP, IP, STAGE_INTS
 from x_prep.units import N_OPS, run_unit
 from x_prep.py2mojo import P2M_BASE, P2M_N, is_p2m_op, run_p2m_unit
 from x_prep.fam2 import F2_BASE, F2_N, is_f2_op, run_f2_unit
-from x_prep.host.sort import sort_cols_host_unit
+from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
+from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
+from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
+from x_prep.host.sort import sort_cols_host_unit, sort_cols_host_column
 from x_prep.host.power import pt_fit_host_unit
 from x_prep.host.rr_eigh_host import IDN_RR_EIGH, eigh_rr_host_unit
 from x_prep.kbins import kbins_edges
@@ -72,6 +75,15 @@ def _host_unit[K: Int](t: Int, f: FP, q: IP):
     elif K == OP_EIGH and IDN_RR_EIGH:
         # lane fam-prep-metrics: the round-robin eigh's words (x_prep/host/rr_eigh_host.mojo)
         eigh_rr_host_unit(t, f, q)
+    elif K >= ST_BASE:
+        # lane stats-kit-1 (x_prep/stats_tests.mojo); above every other range
+        run_st_unit[K](t, f, q)
+    elif K >= SP_BASE:
+        # lane sc-prep-1 (x_prep/sc_prep.mojo); above every other range
+        run_sp_unit[K](t, f, q)
+    elif K >= SC_BASE:
+        # lane sc-stats-1 (x_prep/markers.mojo)
+        run_sc_unit[K](t, f, q)
     elif K >= F2_BASE:
         # lane fam2-prep-metrics (x_prep/fam2.mojo)
         run_f2_unit[K](t, f, q)
@@ -134,8 +146,9 @@ def _host_item[K: Int](t: Int, grouped: Bool, total: Int, f: FP, q: IP):
 #: column's quantiles twice by bisection, 2 * log2(nq) steps of about four
 #: operations, which stays under 64 for every nq up to 256 and is taken as
 #: 64. The weights are cost estimates, never a shape: with
-#: HOST_MIN_TASK_WORK = 2^16 an element op runs inline below about 16k
-#: elements and gets one task per 8k elements above it, on every shape.
+#: HOST_MIN_TASK_WORK = 2^19 (lane host-par, the measured dispatch) an
+#: element op of weight 8 runs inline below about 128k elements and gets one
+#: task per 64k elements above it, on every shape.
 #: Every op here is a stage of independent units (each unit writes only its
 #: own outputs, the device contract above), so the task count moves no bit
 #: and no fold partition depends on it.
@@ -190,6 +203,13 @@ def _run_stage[K: Int](total: Int, f: FP, q: IP):
         if not grouped:
             tasks = host_grain_cap(tasks, items * _unit_work[K]())
     if tasks <= 1:
+        comptime if K == OP_SORT_COLS:
+            # lane sc-leftovers-2: a sort stage the pool cannot split by columns (one column) splits each
+            # column's sort instead (x_prep/host/sort.mojo `sort_cols_host_column`: the same words, the proof
+            # there; a column under its size floor runs `sort_cols_host_unit` as before)
+            for t in range(items):
+                sort_cols_host_column(t, f, q)
+            return
         for t in range(items):
             _host_item[K](t, grouped, total, f, q)
         return
@@ -206,10 +226,55 @@ def _run_stage[K: Int](total: Int, f: FP, q: IP):
     host_parallelize(body, tasks)
 
 
+# THE STAGE DISPATCH (lanes stats-kit-2 and perf-leftovers-1, 2026-11-29), the host twin of x_prep/device.mojo's:
+# before, a stage paid up to five range tests and its family's unrolled `if op == k` chain (no early exit: one
+# compare per kind of the family); stats-kit-2 then built a table of HOST_STAGE_KINDS stage functions and kind
+# flags on every run (2 allocations, 834 stores). Now a stage is a compile-time binary dispatch over the op word
+# (`_host_split`: 9 compares, then one call) and nothing is built per run. The validity test is the families'
+# range tests.
+comptime HOST_STAGE_KINDS = ST_BASE + ST_N
+
+
+@always_inline
+def _host_kind_valid(k: Int) -> Bool:
+    return k < N_OPS or is_p2m_op(k) or is_f2_op(k) or is_sc_op(k) or is_sp_op(k) or is_st_op(k)
+
+
+def _host_kind[K: Int](total: Int, f: FP, q: IP) raises:
+    """Kind K's stage (`_run_stage[K]`); a hole between the families refuses."""
+    # final-tab: the families' ranges spelled on the parameter (the device twin's form, x_prep/device.mojo
+    # `_launch_kind`), not a `def` call evaluated in a `comptime if` (no compiled precedent in the tree)
+    comptime if (K < N_OPS or (K >= P2M_BASE and K < P2M_BASE + P2M_N) or (K >= F2_BASE and K < F2_BASE + F2_N)
+                 or (K >= SC_BASE and K < SC_BASE + SC_N) or (K >= SP_BASE and K < SP_BASE + SP_N)
+                 or (K >= ST_BASE and K < ST_BASE + ST_N)):
+        _run_stage[K](total, f, q)
+        return
+    raise Error(String("x_prep: unknown op ", K))
+
+
+@always_inline
+def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
+    """Binary dispatch of op over the kinds [LO, HI): one compare a level, then kind op's stage (not inlined)."""
+    comptime if HI - LO == 1:
+        _host_kind[LO](total, f, q)
+    else:
+        comptime MID = (LO + HI) // 2
+        if op < MID:
+            _host_split[LO, MID](op, total, f, q)
+        else:
+            _host_split[MID, HI](op, total, f, q)
+
+
 def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
+    comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
+    comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
+    comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
+    comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
+    comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
+    # THE STAGE DISPATCH (above): nothing is built per run
     for s in range(stages):
         var op = Int(qbase.unsafe_load(s * STAGE_INTS))
-        if (op < 0 or op >= N_OPS) and not is_p2m_op(op) and not is_f2_op(op):
+        if op < 0 or not _host_kind_valid(op):
             raise Error(String("x_prep: unknown op ", op))
     for s in range(stages):
         var op = Int(qbase.unsafe_load(s * STAGE_INTS))
@@ -217,12 +282,4 @@ def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
         # TOMBSTONE: MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5b9c50922b.
         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
         var q = qbase + (s * STAGE_INTS + 2)
-        comptime for k in range(N_OPS):
-            if op == k:
-                _run_stage[k](total, f, q)
-        comptime for k in range(P2M_BASE, P2M_BASE + P2M_N):
-            if op == k:
-                _run_stage[k](total, f, q)
-        comptime for k in range(F2_BASE, F2_BASE + F2_N):
-            if op == k:
-                _run_stage[k](total, f, q)
+        _host_split[0, HOST_STAGE_KINDS](op, total, f, q)

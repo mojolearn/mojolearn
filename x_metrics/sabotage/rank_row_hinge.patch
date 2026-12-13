@@ -1,0 +1,12 @@
+diff --git a/x_metrics/ranking.mojo b/x_metrics/ranking.mojo
+--- a/x_metrics/ranking.mojo
++++ b/x_metrics/ranking.mojo
+@@ -183,7 +183,7 @@
+         st(f, OUT + t, ftz(Float32(0) - identical_log(_clip01(ld(f, S + j)))))
+     elif kind == ROW_HINGE_BIN:
+         var y = Float32(1) if ldi(f, Y + t) == 1 else Float32(-1)
+-        var m = ftz(Float32(1) - identical_mul(y, ld(f, S)))
++        var m = ftz(Float32(1) + identical_mul(y, ld(f, S)))  # SABOTAGE faults-metrics-rank-row-hinge (lane faults, 2026-12-06): the binary margin adds y * decision (hinge_loss moves), both columns
+         st(f, OUT + t, m if m > Float32(0) else Float32(0))
+     elif kind == ROW_HINGE_MC:
+         var j = ldi(f, Y + t)

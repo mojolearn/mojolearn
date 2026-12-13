@@ -1,0 +1,23 @@
+diff --git a/autograd/ssm_primitives.mojo b/autograd/ssm_primitives.mojo
+index 8e16957d84..1fd61e4472 100644
+--- a/autograd/ssm_primitives.mojo
++++ b/autograd/ssm_primitives.mojo
+@@ -13,6 +13,7 @@ graph_selective_scan  the Mamba-1 selective scan (`mamba_ssm.ops.selective_scan_
+                       Its arithmetic is the Mamba-1 block's kernels' own thread bodies.
+ """
+ from std.math import isfinite
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from sequence.exec_trait import Exec
+ from sequence.ops import Args, FP, OP_FILL
+ from autograd.tape import Tape, Tensor, BackwardRules
+@@ -285,6 +286,10 @@ struct SsmRules(BackwardRules, ImplicitlyCopyable, Movable):
+         elif tag == GRAPH_SSD_SCAN:  # Mamba-2 (lane neural-blocks-3)
+             ssd_scan_backward(ex, saved, upstream, inputs, gradients)
+         elif tag == GRAPH_TRAPEZOID_SCAN:  # Mamba-3 (lane neural-blocks-3-m3)
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): the trapezoid scan's k and q gradients trade destinations, host bindings only
++                var swapped: List[FP] = [gradients[0], gradients[2], gradients[1], gradients[3], gradients[4], gradients[5], gradients[6]]  # SABOTAGE coverage (covn-seq): the fault
++                trapezoid_scan_bwd(ex, saved, upstream, inputs, swapped)
++                return
+             trapezoid_scan_bwd(ex, saved, upstream, inputs, gradients)
+         else:
+             raise Error("unknown state-space backward rule")

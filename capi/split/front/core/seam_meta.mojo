@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: Apache-2.0
+"""core/seam_meta.mojo IN A SPLIT BUILD (lane split-seams-a, round 3, 2026-12-08; staged over it by
+tools/ops/capi_split.py): the same names, each call made through the meta unit's entry (core/split_unit.mojo
+SPLIT_OP_SEAM; capi/split/unit_meta.mojo answers with the direct call). Once per construction, fit admission, attribute
+read, free, save, load, notice read or verify lane run (the single form's notes); the unit is opened at its first use
+and kept, then each call is one acquire load and one indirect call. The calls every state's free or failed
+construction makes ask a model-free question first (core/meta_words.mojo `meta_admit_handle`, the family word), so a state of another family never opens the meta unit. Imports no META
+member: the words and types are core/meta_words.mojo's."""
+from core.member_abi import MemberPlan, MemberMatrix
+from core.member_labels import MemberLabels
+from core.member_schema_types import SchemaValue, SchemaEstimator
+from core.member_state_table import MemberStatePtr
+from core.member_families import MEMBER_FAMILY_CAUSAL
+from core.result_store import ResultArray
+from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView, meta_admit_handle
+from core.split_unit import split_unit_seam
+from core.split_unit_map import SPLIT_UNIT_META
+from core.seam_ids_a import (
+    SEAM_META_ADMIT_NAMED, SEAM_META_ADMIT_RENEW, SEAM_META_ADMIT_RESULT, SEAM_META_ADMIT_RELEASE,
+    SEAM_META_CAUSAL_RELEASE, SEAM_META_FITTED_CLONE, SEAM_META_STATE_VIEW, SEAM_META_STATE_NESTED_PLAN,
+    SEAM_META_STATE_NESTED_WORDS, SEAM_META_SEARCH_NOTICES_KEEP,
+)
+
+
+def seam_meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                          mut nested: List[MetaNested]) raises -> MemberPlan:
+    var plan = MemberPlan()
+    var addresses: List[Int] = [Int(UnsafePointer(to=e)), Int(UnsafePointer(to=keys)), Int(UnsafePointer(to=values)),
+        Int(UnsafePointer(to=nested)), Int(UnsafePointer(to=plan))]
+    var ints = List[Int]()
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ADMIT_NAMED, addresses, ints^)
+    _ = e
+    _ = keys
+    _ = values
+    _ = nested
+    return plan^
+
+
+def seam_meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                          fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
+    var fit = MetaAdmitFit()
+    var addresses: List[Int] = [Int(UnsafePointer(to=y)), Int(UnsafePointer(to=fit_keys)),
+        Int(UnsafePointer(to=fit_values)), Int(UnsafePointer(to=fit))]
+    var ints: List[Int] = [Int(entry), classes, rows, cols]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ADMIT_RENEW, addresses, ints^)
+    _ = y
+    _ = fit_keys
+    _ = fit_values
+    return fit^
+
+
+def seam_meta_admit_result(entry: MemberStatePtr, name: String) raises -> List[ResultArray]:
+    var out = List[ResultArray]()
+    var addresses: List[Int] = [Int(UnsafePointer(to=name)), Int(UnsafePointer(to=out))]
+    var ints: List[Int] = [Int(entry)]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ADMIT_RESULT, addresses, ints^)
+    _ = name
+    return out^
+
+
+def seam_meta_admit_release(plan: MemberPlan):
+    if meta_admit_handle(plan) == 0:
+        return  # names no plan store entry: the single form's `meta_admit_release` does nothing either
+    try:
+        var addresses: List[Int] = [Int(UnsafePointer(to=plan))]
+        var ints = List[Int]()
+        _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ADMIT_RELEASE, addresses, ints^)
+        _ = plan
+    except:
+        pass  # never raises, as `meta_admit_release`: the meta unit made this plan, so it is open
+
+
+def seam_meta_admit_causal_release(plan: MemberPlan):
+    if plan.family != MEMBER_FAMILY_CAUSAL:
+        return  # the single form's first test, without the meta unit
+    try:
+        var addresses: List[Int] = [Int(UnsafePointer(to=plan))]
+        var ints = List[Int]()
+        _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_CAUSAL_RELEASE, addresses, ints^)
+        _ = plan
+    except:
+        pass  # never raises, as `meta_admit_causal_release`
+
+
+def seam_meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
+                           labels: List[MemberLabels]) raises -> Int:
+    var answer = 0
+    var addresses: List[Int] = [Int(UnsafePointer(to=keys)), Int(UnsafePointer(to=values)),
+        Int(UnsafePointer(to=src)), Int(UnsafePointer(to=labels)), Int(UnsafePointer(to=answer))]
+    var ints: List[Int] = [index, src_state]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_FITTED_CLONE, addresses, ints^)
+    _ = keys
+    _ = values
+    _ = src
+    _ = labels
+    return answer
+
+
+def seam_meta_state_view(state: Int) raises -> MetaStateView:
+    var view = MetaStateView()
+    var addresses: List[Int] = [Int(UnsafePointer(to=view))]
+    var ints: List[Int] = [state]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_STATE_VIEW, addresses, ints^)
+    return view^
+
+
+def seam_meta_state_nested_plan(state: Int, u: Int, family: Int, kind: Int) raises -> MemberPlan:
+    var plan = MemberPlan()
+    var addresses: List[Int] = [Int(UnsafePointer(to=plan))]
+    var ints: List[Int] = [state, u, family, kind]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_STATE_NESTED_PLAN, addresses, ints^)
+    return plan^
+
+
+def seam_meta_state_nested_words(state: Int, words: List[List[Float64]]) raises:
+    var addresses: List[Int] = [Int(UnsafePointer(to=words))]
+    var ints: List[Int] = [state]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_STATE_NESTED_WORDS, addresses, ints^)
+    _ = words
+
+
+def seam_meta_search_notices_keep(entry: MemberStatePtr) raises:
+    if entry[].record.notice_epoch == entry[].record.fit_epoch:
+        return  # rendered for this fit: the single form's first test, without the meta unit
+    var addresses = List[Int]()
+    var ints: List[Int] = [Int(entry)]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_SEARCH_NOTICES_KEEP, addresses, ints^)

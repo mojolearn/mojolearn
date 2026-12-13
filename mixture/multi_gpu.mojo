@@ -24,8 +24,8 @@ from core.device_plan import DevicePlan, device_plan_current
 from std.os import getenv
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.identity_trace import IdentityTrace
 from core.step_phase import STEP_PHASE_TIMERS
 from mixture.checks.estep import (
@@ -42,7 +42,7 @@ from mixture.checks.gmm_sabotage import GMM_SAB_NONE
 
 def gmm_device_plan() raises -> DevicePlan:
     """The GaussianMixture family's device plan, read once at a family entry
-    (docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md). Its `setting` is what
+    (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)). Its `setting` is what
     `device_plan_setting("MOJOLEARN_GMM_DEVICE_COUNT")` returned, so
     `gmm_device_count` parses the same text as before."""
     return device_plan_current("MOJOLEARN_GMM_DEVICE_COUNT", "")
@@ -55,8 +55,9 @@ def gmm_device_count(dplan: DevicePlan) raises -> Int:
     var count = Int(value)
     if count < 1 or count > 64:
         raise Error("GaussianMixture device count must be in [1, 64]")
-    if count > 1 and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("multi-GPU GaussianMixture requires IDENTICAL numeric mode")
+    # fast-refusals (2026-12-07): the `count > 1` refusal outside IDENTICAL is
+    # gone. Each owner runs `gmm_e_step`, the one-device E-step of the build's
+    # mode, on its own rows; the root reduces the gathered rows as one device does.
     return count
 
 
@@ -84,7 +85,7 @@ struct GmmEStepShard(Movable):
     var rows: Int
 
     def __init__(out self, dplan: DevicePlan, rank: Int, begin: Int, rows: Int, d: Int, ncomp: Int) raises:
-        self.ctx = DeviceContext(device_id=dplan.device(rank))
+        self.ctx = driver_device_ctx(dplan, rank)
         self.begin = begin
         self.rows = rows
         self.x = self.ctx.enqueue_create_buffer[DType.float32](rows * d)

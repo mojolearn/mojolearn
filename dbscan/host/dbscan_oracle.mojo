@@ -38,8 +38,13 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            identical_sqrt(dist_sq(q, r_k))`, evaluated
                            AFTER the chunk as the kernel evaluates it. The
                            neighbors land in the kernel's write order
-                           (chunk order, lane order), which only a weighted
-                           fold would read. RBC_LANES is read from the
+                           (chunk order, lane order); `host_dbscan_fit`
+                           then sorts each row ascending, DEVIATION 551's
+                           `rbc_canonicalize_row_order` (`registers.mojo`,
+                           every IDENTICAL device fill), because the label
+                           pass reads a row IN ORDER (a pull lowers `ci`
+                           before the later pushes; lane r17-wave3,
+                           2026-12-02). RBC_LANES is read from the
                            matrix as the kernel reads it
                            (`lib_lane_width_for[TARGET_COLUMN]`, 32 on the
                            CPU column as on Apple and NVIDIA; AMD's 64 is
@@ -55,22 +60,23 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            when `acc <= thresh` with `thresh =
                            dbscan_metric_threshold` (`Float32(eps * eps)`
                            for L2, `Float32(eps)` for L1).
-  `host_weak_cc`           `weak_cc_init_kernel` and `weak_cc_label_kernel`,
-                           `dbscan/impl/sparse/detail/csr.mojo`, one batch
+  `host_weak_cc`           `weak_cc_init_kernel`, then the IDENTICAL gated
+                           route's synchronous passes
+                           (`weak_cc_snapshot_kernel`,
+                           `weak_cc_label_gated_kernel`,
+                           `weak_cc_commit_gated_kernel`,
+                           `dbscan/impl/sparse/detail/csr.mojo`), one batch
                            of every row: a core row starts at `i + 1`, a
-                           non-core row at MAX_LABEL; each pass walks the
-                           rows in index order and, for each neighbor `j`,
-                           propagates `min` from a core row and adopts the
-                           label of a core neighbor, until a pass changes
-                           nothing. THE PASS COUNT IS SCHEDULE DEPENDENT on
-                           the device (every row runs concurrently with
-                           atomics); this replay is the one-thread schedule
-                           in row order, whose fixed point is the same
-                           labels (the minimum core index of each
-                           core-connected component, and for a border row
-                           the minimum over its core neighbors) and whose
-                           count is what `n_iter_` reports on the host. No
-                           column hashes the count.
+                           non-core row at MAX_LABEL; each pass reads its
+                           start state, propagates `min` from a core row
+                           and adopts the label of a core neighbor into a
+                           copy, then pointer-jumps the core rows, until a
+                           pass changes no core label. Every pass is a
+                           function of its start state on every column, so
+                           the pass count (`n_iter_`, which
+                           `training_digest_` hashes) is the device's
+                           (lane r17-cpu-side, 2026-12-01; it was a
+                           one-thread row-order replay whose count differed).
   `host_make_monotonic`    `make_monotonic` and `relabel_for_skl_kernel`:
                            the distinct non-noise labels ranked ascending,
                            each label replaced by its rank, MAX_LABEL to
@@ -115,13 +121,14 @@ The earlier min_pts + 1 control missed all-noise fixtures: both thresholds
 returned the same labels. This native output corruption changes a measured
 label on every nonempty fit. Read back by `estimators_host_sabotage`.
 
-The restatement is a prediction until measured. The CPU identity gate
-(`tools/identity_break.py --diff <3 GPU columns> <cpu json> --lanes dbscan
---require-columns 4`) is the measurement.
+The restatement is a prediction until measured. The CPU column of the
+core verify (tools/ops/core_verify_column.sh, lanes core/schema/verify_lanes*.json;
+the old tools/identity_break.py lane `dbscan` is at 838ad63a2e) is the
+measurement.
 """
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
 from std.math import sqrt
 from std.sys.compile import is_defined
@@ -134,9 +141,11 @@ from checks.kernel_matrix import (
     lib_lane_width_for,
 )
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
-from core.cosine_rows import cosine_unit_rows
+from dbscan.cosine_rows import cosine_unit_rows
+from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr
-from cluster.host.host_cells import ftz_v, host_cells, mul_add_v
+from std.atomic import Atomic
+from x_decomp.host_cells import ftz_v, host_cells, mul_add_v
 from core.host_predict_threads import HostF32Ptr
 
 
@@ -406,8 +415,8 @@ def host_brute_eps_row(
     var out = List[Int32]()
     var x_base = q * n_cols
     if metric == DBSCAN_METRIC_PRECOMPUTED:
-        # `eps_precomputed_neigh_kernel` (DEVIATION 5114): row q of the
-        # distance matrix against `Float32(eps)`.
+        # the device precomputed-neighbourhood kernel (DEVIATION 5114): row q of the
+        # distance matrix against `Float32(eps)` (one comparison, no arithmetic).
         for j in range(n_rows):
             if x[x_base + j] <= thresh:
                 out.append(Int32(j))
@@ -464,42 +473,83 @@ def host_weak_cc(
     n_rows: Int,
     max_iterations: Int,
 ) raises -> Int:
-    """`weak_cc_batched` over one batch of every row, the one-thread
-    schedule in row order; returns the pass count."""
+    """`weak_cc_batched` over one batch of every row (the IDENTICAL gated
+    route, `dbscan/impl/sparse/detail/csr.mojo`); returns the pass count.
+
+    SYNCHRONOUS, AS THE DEVICE (lane r17-cpu-side, 2026-12-01). Each pass
+    reads the state at its start (`labels`) and lowers a copy of it
+    (`work`): `weak_cc_snapshot_kernel`, `weak_cc_label_gated_kernel`. When
+    a pass changed a core label, the commit pointer-jumps every core vertex
+    on the pass's result (`weak_cc_commit_gated_kernel`); the state becomes
+    the result either way (a pass that changed only border labels still
+    keeps them). This was the one-thread row-order schedule with no pointer
+    jump: the same fixed point, but a different pass count (`n_iter_`,
+    hashed by `training_digest_`): CPU against NVIDIA and AMD on
+    generic-digest-linear/denormal_ftz at f2929bd12ddd. Every pass is now a
+    function of its start state, so the rows run as independent tasks and
+    the count is the device's."""
     for i in range(n_rows):
         if core[i] != UInt8(0):
             labels[i] = Int32(i + 1)
         else:
             labels[i] = MAX_LABEL
+    var work = labels.copy()
+    var flags = List[UInt8](length=n_rows, fill=UInt8(0))
+    var lp = labels.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var wp = work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var fp = flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    # One row of `weak_cc_label_gated_kernel`, statement for statement: every read from the start state `lp`,
+    # every lowering an atomic minimum into `wp` (a minimum is the same in any order, so the rows run as
+    # independent tasks); `fp[i]` = 1 where the kernel's thread would write its gate cell.
+    def _row(i: Int) {imm lp, imm wp, imm fp, imm row_ptr, imm col_ind, imm core}:
+        var ci = lp[i]
+        var ci_mod = False
+        var ci_allow_prop = core[i] != UInt8(0)
+        var hit = False
+        for p in range(row_ptr[i], row_ptr[i + 1]):
+            var j = Int(col_ind[p])
+            var cj = lp[j]
+            var cj_allow_prop = core[j] != UInt8(0)
+            if ci < cj and ci_allow_prop:
+                _ = Atomic.min(wp.unsafe_offset(j), ci)
+                if cj_allow_prop:
+                    hit = True
+            elif ci > cj and cj_allow_prop:
+                ci = cj
+                ci_mod = True
+        if ci_mod:
+            _ = Atomic.min(wp.unsafe_offset(i), ci)
+            if ci_allow_prop:
+                hit = True
+        fp[i] = UInt8(1) if hit else UInt8(0)
+
     var passes = 0
     var converged = False
     for _it in range(max_iterations):
+        def _snap(v: Int) {imm lp, imm wp}:
+            wp[v] = lp[v]
+        host_parallelize(_snap, n_rows)
+        host_parallelize(_row, n_rows)
         var changed = False
-        for gi in range(n_rows):
-            var ci = labels[gi]
-            var ci_mod = False
-            var ci_allow_prop = core[gi] != UInt8(0)
-            for p in range(row_ptr[gi], row_ptr[gi + 1]):
-                var j = Int(col_ind[p])
-                var cj = labels[j]
-                var cj_allow_prop = core[j] != UInt8(0)
-                if ci < cj and ci_allow_prop:
-                    if ci < labels[j]:
-                        labels[j] = ci
-                    if cj_allow_prop:
-                        changed = True
-                elif ci > cj and cj_allow_prop:
-                    ci = cj
-                    ci_mod = True
-            if ci_mod:
-                if ci < labels[gi]:
-                    labels[gi] = ci
-                if ci_allow_prop:
-                    changed = True
+        for v in range(n_rows):  # driver-loop: over the pass's per-row flags, any set
+            if flags[v] != UInt8(0):
+                changed = True
+                break
         passes += 1
+        # the commit: the state becomes the pass's result, pointer-jumped on core rows when a core label moved
+        def _commit(v: Int) {imm lp, imm wp, imm core, imm changed}:
+            var l = wp[v]
+            if changed and core[v] != UInt8(0) and l != MAX_LABEL:
+                var up = wp[Int(l) - 1]
+                if up < l:
+                    l = up
+            lp[v] = l
+        host_parallelize(_commit, n_rows)
         if not changed:
             converged = True
             break
+    _ = work^
+    _ = flags^
     if not converged:
         raise Error(
             "weak_cc_batched: label propagation did not converge in "
@@ -694,10 +744,18 @@ def host_dbscan_fit(
         wght_sum = List[Float32](length=n_rows if has_weights else 0, fill=Float32(0.0))
         var wp = wght_sum.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
+        # THE ROW IN ASCENDING COLUMN ORDER (lane r17-wave3, 2026-12-02): the device's CSR is DEVIATION 551's
+        # canonical order (`rbc_canonicalize_row_order`, neighbors/impl/ball_cover/registers.mojo, every
+        # IDENTICAL fill, both the two-loop and the bitmap arm), and the label pass walks a row in order: a
+        # pull lowers `ci` and every later push carries the lowered value (`weak_cc_label_gated_kernel`). The
+        # kernel's write order here (landmark groups, member chunks backward) gave other per-pass labels and so
+        # another pass count: `n_iter_` (generic-attrs-linear base/dupes, generic-digest-linear base:
+        # training_digest_) differed on the CPU column alone at 669a8529a4, the fixed point (labels) the same.
+        # The weighted degree already read this order; it now reads the same one sorted row.
         def _rbc_row(q: Int) {imm index, imm x, imm weights, imm rows_p, imm wp, imm n_features, imm eps_radius, imm has_weights, imm n_rows}:
-            var row = host_rbc_eps_row(index, x, q, n_features, eps_radius)
+            var row = host_sorted_row(host_rbc_eps_row(index, x, q, n_features, eps_radius))
             if has_weights:
-                wp[q] = host_weighted_degree(host_sorted_row(row), weights, False, n_rows)
+                wp[q] = host_weighted_degree(row, weights, False, n_rows)
             rows_p[q] = row^
 
         host_cells(_rbc_row, n_rows, 8 * n_features * (host_rbc_n_landmarks(n_rows) + 64))
@@ -742,8 +800,8 @@ def host_dbscan_fit(
                 col_ind.append(rows[q][p])
             row_ptr[q + 1] = len(col_ind)
 
-    # core_points_kernel: vd >= min_pts, vd the row's neighbor count (the
-    # row itself included, its distance being zero).
+    # the device core-points kernel's rule (one comparison): vd >= min_pts, vd the row's neighbor
+    # count (the row itself included, its distance being zero).
     var core = List[UInt8](length=n_rows, fill=UInt8(0))
     var min_pts = min_samples
     if has_weights:

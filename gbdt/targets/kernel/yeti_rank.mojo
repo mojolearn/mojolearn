@@ -95,7 +95,6 @@ the block kernel, the order this DEVIATION must not change.
 """
 
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from gbdt.apple_fast_tree_experiments import AFT_N09, AFT_N10, AFT_N11
 from max.gpu.primitives.warp import shuffle_xor
 from std.memory import bitcast, stack_allocation
 from std.sys import is_defined
@@ -117,6 +116,9 @@ from checks.numerics import (
     identical_mul,
     identical_pow,
 )
+# lane fast-2-trees (2026-12-02): `fast` AMD default (fast-only gate; False in identical)
+from gbdt.fast_pass_switches import FAST_YETI_BLOCK_AMD
+from core.classical_fast_nvamd import CF_YETI_FAST_SORT
 from gbdt.data.yeti_rank_tasks import (
     YETI_TASK_POSITIONS,
     yeti_rank_cuda_seed,
@@ -130,6 +132,8 @@ from gbdt.gpu_util.kernel.transform import launch_gather_with_mask_f32
 from gbdt.targets.kernel.pointwise_targets import (
     MSE_BLOCK_SIZE,
     pinned_block_sum,
+)
+from gbdt.targets.pointwise_bodies import (
     routed_exp,
 )
 from gbdt.targets.kernel.query_rmse import (
@@ -148,16 +152,13 @@ comptime YETI_LANES = 4
 # All three are source-only, no performance/quality evidence, default OFF.
 # TOMBSTONE: MOJOLEARN_AFT_N09 (DELETE-EXPERIMENT, never-run Apple FAST card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at c75602fed4.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_N09.expdel2-45-trees.patch; record in docs/TOMBSTONES.md
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime AFT_YETI_TASKS_PER_BLOCK = 2 if AFT_N09 else 1
+comptime AFT_YETI_TASKS_PER_BLOCK = 1
 # TOMBSTONE: MOJOLEARN_AFT_N10 (DELETE-EXPERIMENT, never-run Apple FAST card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at 3e94c34cf5.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_N10.expdel2-45-trees.patch; record in docs/TOMBSTONES.md
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime AFT_YETI_MERGE_LANES = 8 if AFT_N10 else YETI_LANES
+comptime AFT_YETI_MERGE_LANES = YETI_LANES
 # TOMBSTONE: MOJOLEARN_AFT_N11 (DELETE-EXPERIMENT, never-run Apple FAST card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at 0fd7d7dfa3.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_N11.expdel2-45-trees.patch; record in docs/TOMBSTONES.md
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime AFT_YETI_ROW_THREADS = 128 if AFT_N11 else MSE_BLOCK_SIZE
+comptime AFT_YETI_ROW_THREADS = MSE_BLOCK_SIZE
 
 
 def yeti_block_parallel_for[column: Int]() -> Bool:
@@ -193,6 +194,9 @@ def yeti_block_parallel_for[column: Int]() -> Bool:
         column == COLUMN_AMD
         and GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     ):
+        return True
+    # lane fast-2-trees: `fast` AMD default (fast_pass_switches.mojo); False in identical
+    comptime if column == COLUMN_AMD and FAST_YETI_BLOCK_AMD:
         return True
     return column == COLUMN_NVIDIA
 
@@ -260,6 +264,11 @@ def yeti_fast_sort_for[column: Int]() -> Bool:
     # TOMBSTONE: MOJOLEARN_YETI_FAST_SORT_OFF (DELETE-OLD-PATH, rule e, EXP:228 NEUTRAL) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at e04b81c34a. The 16 KiB task kernel (measured winner over the 32 KiB rank merge, yeti-task16k) is kept though `yeti_task_16k_for` is now False everywhere.
     # Restore: git apply experiments/removed/MOJOLEARN_YETI_FAST_SORT_OFF.patch
     comptime if column == COLUMN_APPLE and GLOBAL_NUMERIC_MODE == NUMERIC_FAST:
+        return True
+    # lane fast-3-classical (2026-12-02): the NVIDIA/AMD fast default too (Andrew, no A/B; same bits). Wave64-safe:
+    # lanes are `tid % YETI_SIMD_W` (32) and every shuffle_xor mask is below 32, so a 64-lane AMD wave runs two
+    # independent 32-lane runs; the merge-path passes use shared memory and block barriers only.
+    comptime if (column == COLUMN_NVIDIA or column == COLUMN_AMD) and CF_YETI_FAST_SORT:
         return True
     return False
 
@@ -571,9 +580,6 @@ def yeti_rank_task_block_kernel(
     ]()
 
     var task_count = Int(grid_dim.x)
-    comptime if AFT_N09:
-        if n_tasks_in > Int32(0):
-            task_count = Int(n_tasks_in)
     comptime for task_lane in range(AFT_YETI_TASKS_PER_BLOCK):
         var task = Int(block_idx.x) + task_lane * Int(grid_dim.x)
         if task < task_count:
@@ -818,8 +824,6 @@ def yeti_rank_task_block_kernel(
                 if p < size:
                     der_acc.unsafe_store(offset + p, sh_der.unsafe_load(p))
                     weight_acc.unsafe_store(offset + p, sh_weight.unsafe_load(p))
-            comptime if AFT_N09:
-                barrier()
 
 
 def yeti_rank_decay_table_kernel(
@@ -932,9 +936,6 @@ def yeti_rank_task_block16k_kernel(
     ]()
 
     var task_count = Int(grid_dim.x)
-    comptime if AFT_N09:
-        if n_tasks_in > Int32(0):
-            task_count = Int(n_tasks_in)
     comptime for task_lane in range(AFT_YETI_TASKS_PER_BLOCK):
         var task = Int(block_idx.x) + task_lane * Int(grid_dim.x)
         if task < task_count:
@@ -1134,8 +1135,6 @@ def yeti_rank_task_block16k_kernel(
                 if p < size:
                     der_acc.unsafe_store(offset + p, acc_der[k])
                     weight_acc.unsafe_store(offset + p, acc_weight[k])
-            comptime if AFT_N09:
-                barrier()
 
 
 def yeti_rank_row_kernel[estimation: Bool](

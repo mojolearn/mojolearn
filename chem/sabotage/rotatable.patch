@@ -1,0 +1,12 @@
+diff --git a/chem/descriptors.mojo b/chem/descriptors.mojo
+--- a/chem/descriptors.mojo
++++ b/chem/descriptors.mojo
+@@ -335,7 +335,7 @@
+         if Int(g[l.z() + u]) == 1 or Int(g[l.z() + v]) == 1:
+             continue
+         if _rotatable_end(g, w, l, u) and _rotatable_end(g, w, l, v):
+-            rotatable += 1
++            rotatable += 2  # SABOTAGE chem-rotatable (lane cov-nf-d)
+     var components = ring_item(m, g, w, l)
+     var rings = (b1 - b0) - (a1 - a0) + components
+     var heavy_wt = Float32(0)

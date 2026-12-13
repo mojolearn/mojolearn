@@ -106,6 +106,8 @@ disk_gate() {   # <what> <races> <board processes> <MB per race>
 }
 
 # busy cores of total every 60 s (job/cores.log) and a BUSY line in job.log every 5 minutes.
+# rel-fix-3: cpu_sample now reads box_cores_lib.sh cpu_usage (bindings/mojolearn/_allocation.py cpu_usage_seconds), the
+# one counter every sampler uses; the history below is the reason it is the cgroup's.
 # BUSY-NEGATIVE FIX (2026-11-14, L40S pod nvc1: `busy=-18.3 total=128`): the old sampler took (all - idle - iowait)
 # over the /proc/stat deltas and scaled by nproc. iowait is not monotonic (the kernel documents that it can go down),
 # and a container's /proc/stat and nproc describe the host, not the pod. Now: the pod's own CPU time from its cgroup
@@ -114,27 +116,14 @@ disk_gate() {   # <what> <races> <board processes> <MB per race>
 # back to /proc/stat with busy = delta(user+nice+system+irq+softirq+steal) over delta(those + idle + iowait), scaled
 # by the cpu lines /proc/stat lists. A delta that goes backwards (counter reset) is not a sample: it is logged as
 # `busy=NA` and the next sample starts from it; a value outside 0..total is clamped and marked `clamped`.
-alloc_cores() {
-    local q per n
-    n=$(nproc 2> /dev/null || echo 1)
-    if read -r q per < /sys/fs/cgroup/cpu.max 2> /dev/null && [ "$q" != max ] && [ "${per:-0}" -gt 0 ] 2> /dev/null; then
-        q=$(( (q + per - 1) / per ))
-        [ "$q" -ge 1 ] && [ "$q" -lt "$n" ] && n=$q
-    elif read -r q < /sys/fs/cgroup/cpu/cpu.cfs_quota_us 2> /dev/null && read -r per < /sys/fs/cgroup/cpu/cpu.cfs_period_us 2> /dev/null \
-            && [ "$q" -gt 0 ] 2> /dev/null && [ "${per:-0}" -gt 0 ] 2> /dev/null; then
-        q=$(( (q + per - 1) / per ))     # cgroup v1 (the RunPod L40S pods)
-        [ "$q" -ge 1 ] && [ "$q" -lt "$n" ] && n=$q
-    fi
-    echo "$n"
-}
-cpu_sample() {   # "<wall_usec> <cpu_usec> cgroup" or "<total ticks> <busy ticks> <cpus> procstat"
+# alloc_cores, alloc_reason, export_alloc: the one allocation function (tools/ops/box_cores_lib.sh, which runs
+# bindings/mojolearn/_allocation.py; rel-fix-3 removed the copy that was here).
+. "$(dirname "${BASH_SOURCE[0]}")/box_cores_lib.sh"
+cpu_sample() {   # "<wall_usec> <cpu_usec> cgroup": the allocation's own counter (box_cores_lib.sh cpu_usage, rel-fix-3)
     local u
-    u=$(awk '$1 == "usage_usec" {print $2}' /sys/fs/cgroup/cpu.stat 2> /dev/null)
-    # %.0f, not %d: mawk's %d is 32-bit, so cpuacct.usage (ns since the container started) / 1000 stuck at
-    # 2147483647 after about 36 CPU-minutes and every later sample read busy=0.0 (L40S nvc1, 2026-11-14).
-    [ -n "$u" ] || u=$(awk '{printf "%.0f", $1 / 1000}' /sys/fs/cgroup/cpuacct/cpuacct.usage 2> /dev/null)
-    if [ -n "$u" ]; then echo "$(( $(date +%s%N) / 1000 )) $u cgroup"; return; fi
-    awk '/^cpu / {b=$2+$3+$4+$7+$8+$9; t=b+$5+$6} /^cpu[0-9]/ {c++} END {printf "%.0f %.0f %d procstat\n", t, b, c}' /proc/stat
+    u=$(cpu_usage)
+    # nothing readable: a sample whose delta is never valid, so busy_line logs busy=NA
+    case $u in none|"") echo "0 0 0 procstat" ;; *) set -- $u; echo "$1 $2 cgroup" ;; esac
 }
 busy_line() {   # <allocated cores> <phase> <previous cpu_sample> <current cpu_sample>: one cores.log line
     echo "$3 $4" | awk -v n="$1" -v t="$(date -u +%H:%M:%S)" -v ph="$2" '
@@ -208,7 +197,7 @@ arith_gate() {
             phase_end 2
             return 0
         fi
-        timeout 1200 pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . -o "$bin" checks/ieee_arith_main.mojo \
+        timeout 1200 pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . -o "$bin" checks/ieee_arith_main.mojo \
             >> "$RES/logs/arith-build.log" 2>&1
         rc=$?
         if [ "$rc" != 0 ]; then
@@ -230,18 +219,19 @@ arith_gate() {
     phase_end 0
 }
 # THE FAULT GATE (lane fx-coverage-smokes, 2026-11-20): once per job, on this box's GPU, that the checks can still
-# FAIL: `verify --self-test` from the candidate's installed wheel and the cheap registered sabotage checks
+# FAIL: `verify --tamper-test` from the candidate's installed wheel and the cheap registered sabotage checks
 # (tools/ops/gpu_fault_gate.py: each must report its injected fault DETECTED; one that passes silently fails the
 # unit). Untimed; it runs after the candidate's install and before any smoke or board, so the GPU is idle. Its line is
 # FAULTS_LINE (job.log and status.json `faults`), its file $RES/FAULTS-$V.txt, its logs $RES/faults/. Fail soft: a
 # failure is phase `faults` rc 1 in phases.tsv (the job's worst rc) and the job goes on. A resubmit into the same
-# results dir does not run it again (faults/faults.done). PC_FAULTS=0 turns it off; PC_FAULT_ARMS names other pixi
+# results dir does not run it again (faults/faults.done). RELEASE ONLY (AGENTS.md hard rule "RELEASE-ONLY WORK",
+# 2026-11-26: sabotage arms are built and run once, at the release): off unless PC_FAULTS=1; PC_FAULT_ARMS names other pixi
 # sabotage tasks. Cost: ESTIMATE ~6-9 pod minutes the first time per commit (builds cached under CACHE_ROOT).
 # Usage: fault_gate <candidate venv python>
 FAULTS_LINE=
 fault_gate() {
     local rc
-    [ "${PC_FAULTS:-1}" = 0 ] && { FAULTS_LINE="FAULTS: off (PC_FAULTS=0)"; say "$FAULTS_LINE"; return 0; }
+    [ "${PC_FAULTS:-0}" = 1 ] || { FAULTS_LINE="FAULTS: off (release only; PC_FAULTS=1 runs it)"; say "$FAULTS_LINE"; return 0; }
     if [ -s "$RES/faults/faults.done" ]; then
         FAULTS_LINE=$(head -n 1 "$RES/FAULTS-$V.txt" 2> /dev/null)
         say "fault gate: ran earlier in this results dir: ${FAULTS_LINE:-no FAULTS-$V.txt}"

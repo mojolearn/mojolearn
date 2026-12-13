@@ -1,0 +1,2258 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE MOJO ADAPTER'S ONE GENERIC OWNER (lane MOJOAPI, 2026-12-05): `Member`, a member state of the core's member
+layer (core/member_abi.mojo), owned by a Mojo value and freed exactly once by its destructor.
+
+The Mojo adapter is core-side: it imports core and the family directories, never bindings/ (the Python adapter),
+never capi/ (the C adapter) and never Python (tools/ops/check_python_only_in_adapter.py --adapter-imports). It
+is the same path the C API takes, with the same functions, so a Mojo or MAX user gets exactly the behaviour,
+admission, refusal texts and fixes every other adapter gets:
+
+  route       core/member_route_resolve.mojo `member_route` (the compiled-in kernel tables of the binary's column: the
+              CPU with -D MOJOLEARN_COLUMN_CPU, else the GPU of its accelerator target, in the binary's numeric mode;
+              device= / numeric_mode= of a state made by name follow core/member_route_rule.mojo; the families it
+              routes: its MEMBER_ROUTE_FAMILIES; any other refused in words), resolved ONCE per state with its kind
+              and kept in `Member.plan`
+  digest      core/member_digest.mojo `member_digest_hex` (`Member.digest`: the core's digest_, lane M-DIGEST;
+              `training_digest`: its training records); `used` (core/member_used.mojo, lane F9); `save` (the model
+              file's bytes, core/archive_member_entry.mojo, lane S1)
+  admission   core/member_host_door.mojo `member_host_fit` / `member_host_apply` (the Python doors' words,
+              core/member_host_surface.mojo `member_host_admit`), and THE LIFETIME RULE after a fit
+  by name     core/member_host_door.mojo `member_host_new_named` / `member_host_fit` (its record named): a state of a schema
+              estimator from NAMED values (the core's defaults, checks, refusal texts and stages, as the C path);
+              the typed wrappers are GENERATED from capi/mojolearn_api.json into mojo_api/estimators_generated.mojo
+              (python3 tools/ops/gen_adapters.py --lang mojo, lane ADAPTER-GEN)
+  attributes  core/member_schema_run.mojo: a fitted attribute read BY NAME (no wrapper knows its storage)
+  defaults    core/member_host_surface.mojo `member_host_defaults` (positional callers of `Member(family, params)`)
+  shape       core/member_host_surface.mojo `member_host_shape`
+  sizing      core/member_host_door.mojo `member_host_outputs_sized` (`Member.outputs`: THE TWO-CALL PROTOCOL of ABI 9
+              amended: a query method by its schema rule, a fit output asked of the unfitted state; no width guessed here)
+  labels      THE LABELS RULE (ABI 9 amended; adapters3, NOT_IN_CORE rows 4, 5, 7): no adapter encodes or maps labels.
+              y goes as held with MEMBER_CLASSES_GIVEN, routed by the core (`_route_y`, member_present_y_role); TEXT
+              labels (`fit_text`, `score_text`) packed once into one buffer of NUL-ended UTF-8 values (`text_labels`);
+              `predict_text` answers the labels the core writes into a RESULT field (member_present_output's call form).
+  ABI 10      (lane A3-R) the C API's new entries on the same core functions: `Member.load` / `format` (model files,
+              core/archive_member_entry.mojo), `clone` (`member_host_clone`), `fit_outputs` (a fit output sized from
+              THIS input, the C API's MOJOLEARN_SIZE_FIT_OUTPUT), `attribute_shape` / `attribute_items` /
+              `attribute_item_f64` (setting-shaped and list attributes), `attribute_state` (a handle-valued attribute as a
+              new Member), `get_param`, `call_named` (keywords, two outputs, a RESULT: `NamedOutputs`, methods without
+              X), `fit_result` (a fit whose outputs are a RESULT), `partial_fit` with keywords (classes), the INTEGERS /
+              TEXTS values (`named_integers`, `named_texts`) and sparse X (`SparseInput`, the header's descriptor).
+  ABI 11      (lane W2-CAPI; decision (r), audit-a3-r SHARED NEED 7) `get_param` and `set_params` are the core's one body
+              (core/member_host_params.mojo `member_host_param_value` / `member_host_set_params`, the C API's too: the
+              copy that was here is gone); `call_result` (every output of a method in a RESULT, sized by the core:
+              core/member_host_door.mojo `member_host_call_result`); `model_format` (a class's model file format).
+              A meta-estimator is still made through the C API only: its nested estimators are state-table handles
+              (core/member_host_params.mojo `member_host_meta_new_named` is the C API's). adapters5 (core-asks CA-3): a
+              Member passed as a METHOD's estimator argument (GradScaler.step's optimizer) is one through
+              `estimator_value` (registered once, unregistered before its FREE).
+
+THREADS (capi/mojolearn_core.h "THREADS", ABI 10): one Member is used from one thread at a time (Movable, not
+Copyable: its owner's); different Members of a kind without MOJOLEARN_GIL_FREE, and every function call, are the
+caller's to serialize under ONE process-wide lock (decision (b): the core's registries such a kind touches are
+process-wide, so a lock per family does not protect them); the core's device lock covers the device. This file holds
+no lock and starts no thread.
+
+Ownership: `Member` is Movable and not Copyable, so exactly one value owns a state; its `__del__` sends
+MEMBER_OP_FREE once (a refusal there is dropped: a destructor cannot raise). A view a fit or a call reads is the
+caller's for that call only (the lifetime rule copies what a fitted state would read later). A view `export`
+returns is the state's own words: valid until the next operation on this member or its end.
+
+Errors: every refusal raises an `Error` whose text is the core's (the member's or the admission's words); an
+argument error of this file starts "ValueError: mojolearn Mojo API: ".
+
+One member operation per call (serial by nature); the member's RUN is parallel inside as its family is.
+"""
+from std.memory import unsafe_memcpy
+from core.native_string import unsafe_string_from_utf8_cstr
+from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
+from core.member_abi import (
+    MemberCall, MemberMatrix, MemberPlan, member_call,
+    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
+    MEMBER_FAMILY_QUERY, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT,
+)
+from std.collections import Optional
+from core.member_route_resolve import member_route, member_route_new_kind
+from core.member_host_door import (
+    member_host_fit, member_host_apply, member_host_outputs_sized, member_host_partial_fit,
+    member_host_record, MemberNamed, member_host_clone, member_host_fit_outputs_sized, member_host_call,
+    member_host_fit_result, member_host_attribute_state, member_host_call_result,
+    member_host_adopt,
+)
+# ABI 11 (decision (r), lane W2-CORE's core/member_host_params.mojo: the C API's and this API's one body)
+from core.member_host_params import member_host_param_value, member_host_set_params
+from core.member_host_params import member_host_apply_pending, member_host_pending_drop
+from core.member_host_params import (
+    member_host_state_register, member_host_state_unregister, member_host_estimator_value, member_host_state_refresh,
+)
+from core.member_meta_archive import meta_state_bytes, meta_state_load
+from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
+
+# ABI 14 (lane wire5-gen): the C API version a state blob records (capi/capi_abi.mojo CAPI_ABI_VERSION; the Mojo API
+# links the core, not the C library, so the number is restated here: tools/ops/check_capi_header.py's MOVE_DEFINES
+# pins the header's to the same; 15 since wave 3, lane parity-wiring)
+comptime MOJO_API_STATE_ABI = 15
+# lane wire-gen2 (lack-a2 W10): the fit's keyword arrays, read by the core's one reading
+from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
+# lane wire-gen2 (contract A10.3): the late-bound member entries (PARALLEL, NN_SCVI), published before a construction
+from core.member_state_ops import member_state_publish_late, member_state_schema_of, member_state_route_y
+# lane old-python-core r3 MY: the column-vector y's ravel and DataConversionWarning, the C fit's one body
+from core.member_state_ops import member_state_y_column, member_state_y_column_notice
+# lane AUDIT-W2-CAPI: the one construction dispatch, a specification's fit-stage checks and a META's plan release, as the
+# C entries (no second copy here)
+from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
+from ensemble.meta_admit import meta_admit_release
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GBDT
+from core.archive_member_entry import archive_class_format
+# lane forms-c (capi/mojolearn_core.h "A TABLE X"): THE TABLE X admitted by the core's one table admission (the C
+# library's), and the state's warnings read by the core's renderer (mojolearn_estimator_notice's sources)
+from core.admission_table import (
+    table_admit, table_family_refusal, TABLE_X, TABLE_INFO_WORDS, TABLE_WORDS, TABLE_COLUMN_WORDS,
+    TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES, TABLE_CELL_NONE, TABLE_CELL_TEXT, table_call_in,
+)
+from core.admission_array import ADMIT_STRIDED_WORDS
+from core.member_abi import MEMBER_CAN_NOTICES
+from core.member_notice_text import member_notices_render
+from core.member_digest import member_digest_hex, member_training_digest_hex
+# ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model file's bytes (lane S1)
+from core.member_used import member_used
+from core.archive_member_entry import archive_model_save, archive_model_load, archive_model_format
+from core.member_schema_state import MemberSchemaRecord, MemberFitKept
+from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT, MEMBER_CLASSES_GIVEN
+from core.member_host_surface import member_host_shape
+from core.member_schema import schema_find
+from core.member_schema_table import schema_estimator
+from core.member_schema_cache import schema_estimator_ref, SchemaEstimatorPtr
+from core.member_schema_run import (
+    schema_attribute_find, schema_attribute_read, schema_attribute_copy, schema_attribute_shape,
+    schema_attribute_items, schema_attribute_item,
+)
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_ATTR_STATE, SCHEMA_VALUE_BYTES,
+)
+# ABI 10 (lane A3-R): RESULT fields of a method (get_feature_names_out's names, a splitter's folds, radius_neighbors),
+# the sparse descriptor's layout word (core/member_csr_input.mojo: the header's MOJOLEARN_LAYOUT_SPARSE)
+from core.result_store import ResultArray, result_copy, RESULT_DTYPE_TEXT
+from core.member_csr_input import MEMBER_LAYOUT_SPARSE
+from core.device_route import DEVICE_INSTALL
+# ABI 14 (lane adapters2): the presented form of an attribute (NOT_IN_CORE rows 8, 9)
+from core.member_present import member_present_attribute, PRESENT_NONE, member_present_take_y_matrix
+# adapters3 (item 4, NOT_IN_CORE rows 4, 5, 7 in the in-process API): y's role routed by the core (MEMBER_CLASSES_GIVEN),
+# the presented form of an output (its call form: TEXT labels answered in a RESULT field), the one-call construction
+from core.member_present_entry import member_present_output, PRESENT_CALL_RESULT
+from core.member_construct_steps import member_construct_steps
+from core.process_setup import process_setup  # the once-per-process setup (P6, audit of lane lost-mechanisms)
+# lane forms-b (ABI 15): the NN blocks' in-place float32 state lent from a buffer this adapter pins (`lend_f32`), a
+# DATETIMES parameter in the caller's tick (`get_param_times`: the C API's mojolearn_estimator_get_param_times body)
+from std.memory import ArcPointer
+from core.member_lent import lent_view_f32, LENT_MIN_ELEMENTS
+from core.member_schema_types import SCHEMA_VALUE_DATETIMES
+from core.member_schema_types import SCHEMA_INTEGERS_BOOLS  # lane wiring-rows: a boolean mask's INTEGERS value
+from core.admission_array import (
+    admission_ns_per_tick, admission_ns_ticks, admission_epoch_shift_ticks, ADMIT_DTYPE_DATETIME,
+    ADMIT_STRIDED_EPOCH_RATA_DIE,
+)
+
+comptime _ARGS = "ValueError: mojolearn Mojo API: "
+
+
+def mojo_api_error(text: String) -> Error:
+    """An argument refusal of the Mojo adapter itself (not the core's)."""
+    return Error(_ARGS + text)
+
+
+def host_matrix(data: Int, rows: Int, cols: Int, dtype: Int = MEMBER_F32) raises -> MemberMatrix:
+    """A dense row-major host view of `rows` x `cols` elements of `dtype` at address `data` (no copy): the
+    zero-copy door for a caller holding its own memory (a pointer from a MAX host buffer, an UnsafePointer). Rows
+    0 is a view of no rows (the admission refuses an empty X in the Python door's words)."""
+    if rows < 0 or cols < 0:
+        raise mojo_api_error("negative shape (" + String(rows) + ", " + String(cols) + ")")
+    if rows > 0 and cols > 0 and data == 0:
+        raise mojo_api_error("a NULL address with shape (" + String(rows) + ", " + String(cols) + ")")
+    return MemberMatrix(data, rows, cols, dtype)
+
+
+def f32_matrix(x: List[Float32], rows: Int, cols: Int, name: String) raises -> MemberMatrix:
+    """`x` (row-major, `rows` x `cols`) as a host view, for the duration of the caller's call."""
+    if rows < 0 or cols < 0:
+        raise mojo_api_error(name + ": negative shape (" + String(rows) + ", " + String(cols) + ")")
+    if len(x) != rows * cols:
+        raise mojo_api_error(name + " holds " + String(len(x)) + " values; shape (" + String(rows) + ", "
+            + String(cols) + ") needs " + String(rows * cols))
+    return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else 0, rows, cols, MEMBER_F32)
+
+
+def i32_matrix(y: List[Int32], rows: Int, name: String) raises -> MemberMatrix:
+    """`y` (one int32 class code a row) as a host column view."""
+    if len(y) != rows:
+        raise mojo_api_error(name + " holds " + String(len(y)) + " values; " + String(rows) + " rows need "
+            + String(rows))
+    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else 0, rows, 1, MEMBER_I32)
+
+
+def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMatrix:
+    """`y` (one NUMERIC class label a row, float64) as a host column view: the core encodes the labels (fit with
+    `classes` MEMBER_CLASSES_LABELS; core/member_labels.mojo), predicts and scores them back (lane CORE-ADMIT)."""
+    if len(y) != rows:
+        raise mojo_api_error(name + " holds " + String(len(y)) + " values; " + String(rows) + " rows need "
+            + String(rows))
+    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else 0, rows, 1, MEMBER_F64)
+
+
+def text_labels(y: List[String]) raises -> List[UInt8]:
+    """`y` (one TEXT class label a row) packed ONCE into one buffer of the values' UTF-8 bytes, each followed by a NUL:
+    the core's TEXT form (capi/mojolearn_core.h "THE LABELS RULE", ABI 9 amended; core/member_labels.mojo
+    MEMBER_LABELS_TEXT). The core encodes them as Python encodes str labels (sorted by code point), keeps classes_ and
+    predicts the class index. The one copy of the labels this adapter makes (a Mojo String holds its bytes without a
+    NUL). A label holding a NUL byte is REFUSED here in words (the header: the adapter refuses it in its one packing
+    copy, the one check the core cannot make, which reads each value up to its NUL; a Mojo String can hold one; lane
+    AUDIT-A2-R: was passed, and the core would have read it as two values). The caller keeps the buffer alive past the
+    call that reads it (`text_matrix`)."""
+    var total = 0
+    for i in range(len(y)):  # the labels' lengths (the one pass that sizes the buffer)
+        total += y[i].byte_length() + 1
+    var packed = List[UInt8](length=total, fill=0)  # the NULs are the fill
+    var base = Int(packed.unsafe_ptr())
+    var at = 0
+    for i in range(len(y)):  # the one copy of each label's bytes
+        var view = y[i].as_bytes()
+        var n = len(view)
+        for j in range(n):  # the NUL check the core cannot make, over the bytes this loop copies anyway
+            if view[j] == 0:
+                raise mojo_api_error("y[" + String(i) + "] holds a NUL byte: a text label is passed up to its NUL, "
+                    + "so it cannot hold one")
+        if n > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                          count=n)
+        at += n + 1
+    return packed^
+
+
+def text_matrix(packed: List[UInt8], rows: Int) -> MemberMatrix:
+    """A `text_labels` buffer of `rows` values as y's view (rows x 1, MEMBER_LABELS_TEXT)."""
+    return MemberMatrix(Int(packed.unsafe_ptr()) if len(packed) > 0 else 0, rows, 1, MEMBER_LABELS_TEXT)
+
+
+def text_values(bytes: List[UInt8]) raises -> List[String]:
+    """NUL-ended UTF-8 values packed one after the other (a TEXT attribute as the core copies it: classes_ of a fit
+    on text labels) as Strings, split at the NULs. Once per read (Member reads classes_ once after a fit)."""
+    var out = List[String]()
+    var base = Int(bytes.unsafe_ptr())
+    var start = 0
+    for i in range(len(bytes)):  # small-loop(the bytes of one TEXT attribute, once per read)
+        if bytes[i] == 0:
+            # the value's bytes up to its NUL, copied once (core/native_string.mojo: the compiled Mojo 1.2 spelling;
+            # lane AUDIT-A2-R: was a Span / String(from_utf8=) form no core file uses)
+            out.append(unsafe_string_from_utf8_cstr(
+                Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=base + start)))
+            start = i + 1
+    if start != len(bytes):
+        raise mojo_api_error("a TEXT attribute does not end with a NUL")
+    _ = len(bytes)
+    return out^
+
+
+def weights_matrix(w: List[Float32], rows: Int) raises -> MemberMatrix:
+    """sample_weight: empty = not given, else one float32 a row."""
+    if len(w) == 0:
+        return MemberMatrix()
+    if len(w) != rows:
+        raise mojo_api_error("sample_weight holds " + String(len(w)) + " values; X has " + String(rows) + " rows")
+    return MemberMatrix(Int(w.unsafe_ptr()), rows, 1, MEMBER_F32)
+
+
+def out_matrix(dst: List[Float32], rows: Int, cols: Int, dtype: Int) -> MemberMatrix:
+    """A caller's output List as the dst view (written during the call; the caller names it again after)."""
+    return MemberMatrix(Int(dst.unsafe_ptr()) if len(dst) > 0 else 0, rows, cols, dtype)
+
+
+def out_matrix(dst: List[Int32], rows: Int, cols: Int, dtype: Int) -> MemberMatrix:
+    return MemberMatrix(Int(dst.unsafe_ptr()) if len(dst) > 0 else 0, rows, cols, dtype)
+
+
+def out_matrix(dst: List[Float64], rows: Int, cols: Int, dtype: Int) -> MemberMatrix:
+    return MemberMatrix(Int(dst.unsafe_ptr()) if len(dst) > 0 else 0, rows, cols, dtype)
+
+
+# ---- named values (the generated wrappers turn each typed argument into one; lane ADAPTER-GEN)
+
+
+def named_bool(value: Bool) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if value else 0.0, String(""))
+
+
+def named_int(value: Int) -> SchemaValue:
+    """An int, exact (an int64 travels whole: core/member_schema_types.mojo SchemaValue.integer)."""
+    return SchemaValue(SCHEMA_VALUE_INT, Float64(value), Int64(value), String(""))
+
+
+def named_float(value: Float64) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_FLOAT, value, String(""))
+
+
+def named_text(value: String) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, value.copy())
+
+
+def named_none() -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
+def named_numbers(values: List[Float64]) -> SchemaValue:
+    """A tuple of numbers (MinMaxScaler's feature_range; core/member_schema_types.mojo SCHEMA_VALUE_NUMBERS)."""
+    return SchemaValue(values.copy())
+
+
+def named_array(values: List[Float64], cols: Int) -> SchemaValue:
+    """An ARRAY (ABI 8, spec C5): `values` row-major, `cols` its columns (0: a vector; KMeans' init centres)."""
+    return SchemaValue(SCHEMA_VALUE_ARRAY, values.copy(), cols, List[String]())
+
+
+def named_dict(keys: List[String], values: List[Float64]) -> SchemaValue:
+    """A DICT with text keys (ABI 8, spec C5): `values[k]` of `keys[k]` (KernelDensity's metric_params)."""
+    return SchemaValue(SCHEMA_VALUE_DICT, values.copy(), 0, keys.copy())
+
+
+def named_dict(keys: List[Float64], values: List[Float64]) -> SchemaValue:
+    """A DICT with numeric keys (ABI 8, spec C5: class_weight {label: weight}): the keys then the values."""
+    var both = keys.copy()
+    for k in range(len(values)):  # small-loop(the entries of one dict value)
+        both.append(values[k])
+    return SchemaValue(SCHEMA_VALUE_DICT, both^, 0, List[String]())
+
+
+def named_integers(values: List[Int64], cols: Int) raises -> SchemaValue:
+    """ABI 10 (decision (c)): an EXACT int64 list (C MOJOLEARN_VALUE_INTEGERS): a vector (`cols` 0) or a matrix of
+    `cols` columns row-major, its float64 views beside the int64 elements themselves (`exact`), as the C library
+    decodes it (naive Bayes classes above 2**53, a GBDT's index lists)."""
+    if cols < 0 or (cols > 0 and len(values) % cols != 0):
+        raise mojo_api_error("an integers value of " + String(len(values)) + " elements in " + String(cols) + " columns")
+    var views = List[Float64](capacity=len(values))
+    for k in range(len(values)):  # small-loop(the elements of one parameter value, once per value)
+        views.append(Float64(values[k]))
+    var whole: SchemaValue
+    if cols == 0:
+        whole = SchemaValue(views^)
+    else:
+        whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, cols, List[String]())
+    whole.exact = values.copy()
+    return whole^
+
+
+def named_bools(values: List[Bool]) raises -> SchemaValue:
+    """Lane wiring-rows (ABI 15; modelled on `named_integers` above): a BOOLEAN MASK, the INTEGERS value of its 0 / 1
+    marked as a boolean array's (C MOJOLEARN_VALUE_BOOLS; core/member_schema_types.mojo SCHEMA_INTEGERS_BOOLS), as the
+    C library decodes it: a parameter that takes a mask or indices (TotalCountNormalizer's columns) reads a mask."""
+    var words = List[Int64](capacity=len(values))
+    var views = List[Float64](capacity=len(values))
+    for k in range(len(values)):  # small-loop(the elements of one parameter value, once per value)
+        words.append(Int64(1) if values[k] else Int64(0))
+        views.append(1.0 if values[k] else 0.0)
+    # an ARRAY vector, as capi `_c_named_into` decodes a BOOLS value (a bool array reaches every other reader as the
+    # float64 ARRAY of 0 / 1 it always did)
+    var whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, 0, List[String]())
+    whole.exact = words^
+    whole.integer = Int64(SCHEMA_INTEGERS_BOOLS)
+    return whole^
+
+
+def named_texts(values: List[String]) raises -> SchemaValue:
+    """ABI 10 (decision (c)): a LIST OF TEXTS (C MOJOLEARN_VALUE_TEXTS: Harmony's reference values, a categories
+    list, a partial_fit's text classes): kind TEXT, `texts` the items and `text` them joined by "\\x1f", as the C
+    library decodes it. A value holding a NUL byte is refused (the C form cannot pass one)."""
+    var joined = String("")
+    for k in range(len(values)):  # small-loop(the items of one parameter value, once per value)
+        var view = values[k].as_bytes()
+        for j in range(len(view)):  # the NUL check of the C form, over the item's bytes
+            if view[j] == 0:
+                raise mojo_api_error("texts[" + String(k) + "] holds a NUL byte")
+        if k > 0:
+            joined += chr(31)
+        joined += values[k]
+    var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
+    listed.texts = values.copy()
+    return listed^
+
+
+def named_tuple_texts(tuples: List[List[String]]) raises -> SchemaValue:
+    """Lane adapt2 (nn1b W4, offer.tuple_texts: a keyword whose Python value is a list of tuples): ONE TEXTS value, each
+    tuple one text of its fields joined by the unit separator "\\x1f" (an int field as its decimal text). The core
+    splits them."""
+    var joined = List[String](capacity=len(tuples))
+    for k in range(len(tuples)):  # small-loop(the tuples of one parameter value, once per value)
+        var t = String("")
+        for j in range(len(tuples[k])):
+            if j > 0:
+                t += chr(31)
+            t += tuples[k][j]
+        joined.append(t^)
+    return named_texts(joined)
+
+
+def named_tensors(ids: List[Int64]) -> SchemaValue:
+    """Lane wire-gen (C52): a list of session tensor ids (C MOJOLEARN_VALUE_TENSORS), as the C library decodes it
+    (WIRE_WAVE1_CONTRACT.md A3.3): a NUMBERS value, cols 0, its float64 views beside the exact ids (`exact`). One id
+    alone is `named_int`."""
+    var views = List[Float64](capacity=len(ids))
+    for k in range(len(ids)):  # small-loop(the ids of one parameter value, once per value)
+        views.append(Float64(ids[k]))
+    var listed = SchemaValue(views^)
+    listed.exact = ids.copy()
+    return listed^
+
+
+def named_bytes(items: List[List[UInt8]]) -> SchemaValue:
+    """Lane wire-gen2 (lm1; C MOJOLEARN_VALUE_BYTES 15, WIRE_WAVE1_CONTRACT.md A3.3): byte strings that may hold NUL, as
+    the C library decodes them: SCHEMA_VALUE_BYTES, `texts` each item's raw bytes, `exact` their lengths, `integer` the
+    count. Read only by a param that takes bytes; any other refuses it."""
+    var value = SchemaValue(SCHEMA_VALUE_BYTES, Float64(len(items)), Int64(len(items)), String(""))
+    for k in range(len(items)):  # small-loop(the items of one parameter value, once per value)
+        var raw = items[k].copy()
+        value.exact.append(Int64(len(raw)))
+        # (the form of core/native_json_value.mojo:460; the bytes are kept as they are, NUL included)
+        value.texts.append(String(StringSlice(unsafe_from_utf8=Span(raw))))
+        _ = len(raw)
+    return value^
+
+
+struct SparseInput(Movable):
+    """A SPARSE X (ABI 10, decision (g); capi/mojolearn_core.h `mojolearn_sparse`): the twelve int64 words of the
+    header's descriptor, held here, pointing at the CALLER's arrays (no copy: the caller keeps them alive past every
+    call that reads `matrix()`). layout MOJOLEARN_SPARSE_CSR 1 / _CSC 2 / _COO 3; `data` 0 for a pattern matrix (every
+    stored value 1); dtypes MEMBER_F32 / _F64 / _I32 / _I64; flags MOJOLEARN_SPARSE_ONE_BASED 1, _CANONICAL 2. The core
+    takes it where the method's X may be sparse (UMAP's precomputed graph) and refuses it in words elsewhere."""
+
+    var words: List[Int64]
+
+    def __init__(out self, layout: Int, rows: Int, cols: Int, nnz: Int, data: Int, data_dtype: Int, indices: Int,
+                 index_dtype: Int, pointers: Int, pointer_dtype: Int, flags: Int):
+        self.words = [Int64(layout), Int64(rows), Int64(cols), Int64(nnz), Int64(data), Int64(data_dtype),
+                      Int64(indices), Int64(index_dtype), Int64(pointers), Int64(pointer_dtype), Int64(flags),
+                      Int64(0)]
+
+    @staticmethod
+    def counted(layout: Int, rows: Int, cols: Int, nnz: Int, data: Int, data_dtype: Int, indices: Int,
+                index_dtype: Int, pointers: Int, pointer_dtype: Int, flags: Int, pointer_count: Int, index_count: Int,
+                data_count: Int) -> SparseInput:
+        """ABI 15 (capi/mojolearn_core.h MOJOLEARN_SPARSE_COUNTED 8): the descriptor with its arrays' element counts
+        (`pointers`, `indices`, `data`; 0 for a NULL array) in three words after the twelve, so the core refuses a part
+        shorter than the shape and nnz say, in words, before reading it. A caller that knows its arrays' lengths (a
+        List's len) passes them here."""
+        var made = SparseInput(layout, rows, cols, nnz, data, data_dtype, indices, index_dtype, pointers, pointer_dtype,
+                               flags | _SPARSE_COUNTED)
+        made.words.append(Int64(pointer_count))
+        made.words.append(Int64(index_count))
+        made.words.append(Int64(data_count))
+        return made^
+
+    def matrix(self) -> MemberMatrix:
+        """X's view: the descriptor's address with the layout word (the core's input cast passes it through)."""
+        return MemberMatrix(Int(self.words.unsafe_ptr()), Int(self.words[1]), Int(self.words[2]), MEMBER_LAYOUT_SPARSE)
+
+
+#: capi/mojolearn_core.h MOJOLEARN_SPARSE_COUNTED (core/member_csr_input.mojo reads the flag): the descriptor is fifteen
+#: words, its arrays' counts after the twelve
+comptime _SPARSE_COUNTED = 8
+
+
+# ---- lane forms-c: THE TABLE X (capi/mojolearn_core.h "A TABLE X"; tools/ops/adapter_templates/plan.py TABLE_FORM)
+
+comptime _TABLE_F32 = 0     # a column of numbers held as List[Float32]
+comptime _TABLE_F64 = 1     # ... List[Float64]
+comptime _TABLE_I64 = 2     # ... List[Int64]
+comptime _TABLE_TEXT = 3    # text cells, laid out once (a CELLS piece)
+comptime _TABLE_CODES = 4   # int32 codes (0-based, -1 missing) and a CELLS piece of their categories
+
+
+struct Table(Movable):
+    """THE TABLE X (lane forms-c; capi/mojolearn_core.h "A TABLE X"): an X whose columns are not all numbers, as the
+    typed columns a Mojo program holds, in feature order: numbers (`add_numbers`: a List[Float32], List[Float64] or
+    List[Int64], MOVED in and lent to the core by pointer as a rank-1 strided descriptor, no copy), texts with missing
+    values (`add_texts`: List[Optional[String]], laid out ONCE here as one CELLS piece: a tag per row, TEXT or NONE, an
+    int64 word per row, the UTF-8 bytes back to back and rows + 1 offsets) and categoricals (`add_codes`: int32 codes
+    counting from 0, -1 missing, MOVED in and lent by pointer, with their categories as one CELLS piece). `matrix()` is
+    the X view every Member call and every generated method takes where its X may be a table (MemberMatrix with the
+    TABLE_X word; the core admits it once: core/admission_table.mojo `table_admit`, the C library's). Nothing is
+    encoded, sorted, hashed or parsed here: the core keys the categories, and only GradientBoosting (its
+    cat_features) reads a text or categorical column; any other estimator refuses one in words. LIFETIME: the view
+    points into this Table: keep it alive and unchanged until the call that reads it returns (the core copies what a
+    fitted model keeps, its category map)."""
+
+    var n_rows: Int
+    var kinds: List[Int]        # per feature: _TABLE_*
+    var slots: List[Int]        # per feature: its index in its kind's storage
+    var cats: List[Int]         # per feature: a codes column's categories (a cells slot); -1 otherwise
+    var f32: List[List[Float32]]
+    var f64: List[List[Float64]]
+    var i64: List[List[Int64]]
+    var codes: List[List[Int32]]
+    var cell_rows: List[Int]
+    var cell_tags: List[List[UInt8]]
+    var cell_words: List[List[Int64]]
+    var cell_text: List[List[UInt8]]
+    var cell_offsets: List[List[Int64]]
+    var desc: List[Int64]       # the descriptor words `matrix()` lays out (table, pieces, category pieces, strided)
+
+    def __init__(out self):
+        self.n_rows = -1
+        self.kinds = List[Int]()
+        self.slots = List[Int]()
+        self.cats = List[Int]()
+        self.f32 = List[List[Float32]]()
+        self.f64 = List[List[Float64]]()
+        self.i64 = List[List[Int64]]()
+        self.codes = List[List[Int32]]()
+        self.cell_rows = List[Int]()
+        self.cell_tags = List[List[UInt8]]()
+        self.cell_words = List[List[Int64]]()
+        self.cell_text = List[List[UInt8]]()
+        self.cell_offsets = List[List[Int64]]()
+        self.desc = List[Int64]()
+
+    def rows(self) -> Int:
+        return self.n_rows if self.n_rows > 0 else 0
+
+    def cols(self) -> Int:
+        return len(self.kinds)
+
+    def _rows_of(mut self, n: Int) raises:
+        """Every column holds the table's rows (the first column says how many)."""
+        if self.n_rows < 0:
+            self.n_rows = n
+        elif n != self.n_rows:
+            raise mojo_api_error("table column " + String(len(self.kinds)) + " holds " + String(n) + " rows; the table has "
+                + String(self.n_rows))
+
+    def add_numbers(mut self, var values: List[Float32]) raises:
+        """A column of numbers (float32), moved into this Table and lent by pointer."""
+        self._rows_of(len(values))
+        self.kinds.append(_TABLE_F32)
+        self.slots.append(len(self.f32))
+        self.cats.append(-1)
+        self.f32.append(values^)
+
+    def add_numbers(mut self, var values: List[Float64]) raises:
+        """A column of numbers (float64; NaN missing), moved into this Table and lent by pointer."""
+        self._rows_of(len(values))
+        self.kinds.append(_TABLE_F64)
+        self.slots.append(len(self.f64))
+        self.cats.append(-1)
+        self.f64.append(values^)
+
+    def add_numbers(mut self, var values: List[Int64]) raises:
+        """A column of numbers (int64), moved into this Table and lent by pointer."""
+        self._rows_of(len(values))
+        self.kinds.append(_TABLE_I64)
+        self.slots.append(len(self.i64))
+        self.cats.append(-1)
+        self.i64.append(values^)
+
+    def add_texts(mut self, values: List[Optional[String]]) raises:
+        """A column of texts, None missing: its cells laid out ONCE (`_cells`)."""
+        self._rows_of(len(values))
+        self.kinds.append(_TABLE_TEXT)
+        self.slots.append(self._cells(values))
+        self.cats.append(-1)
+
+    def add_codes(mut self, var codes: List[Int32], categories: List[String]) raises:
+        """A categorical column: `codes[r]` the 0-based index of row r's category in `categories`, -1 (any negative
+        code) missing; the codes moved in and lent by pointer, the categories laid out once as text cells. Nothing is
+        checked or shifted here: the core reads the codes and refuses one outside the categories in words."""
+        self._rows_of(len(codes))
+        var names = List[Optional[String]](capacity=len(categories))
+        for k in range(len(categories)):  # small-loop(the column's categories, once per column)
+            names.append(Optional[String](categories[k].copy()))
+        self.kinds.append(_TABLE_CODES)
+        self.slots.append(len(self.codes))
+        self.cats.append(self._cells(names))
+        self.codes.append(codes^)
+
+    def _cells(mut self, values: List[Optional[String]]) -> Int:
+        """`values` laid out ONCE as a CELLS piece's buffers (capi/mojolearn_core.h MOJOLEARN_COLUMN_CELLS): a uint8 tag
+        per row (TEXT, or NONE for a missing value), an int64 word per row (0 for these tags), the texts' UTF-8 bytes
+        back to back and rows + 1 int64 offsets; their slot. Serial by nature: one String at a time, each copied once
+        (modelled on `text_labels`)."""
+        var n = len(values)
+        var total = 0
+        for r in range(n):  # the texts' lengths (the one pass that sizes the buffer)
+            if values[r]:
+                total += values[r].value().byte_length()
+        var tags = List[UInt8](length=n if n > 0 else 1, fill=UInt8(TABLE_CELL_NONE))
+        var words = List[Int64](length=n if n > 0 else 1, fill=0)
+        var offsets = List[Int64](length=n + 1, fill=0)
+        var text = List[UInt8](length=total if total > 0 else 1, fill=0)
+        var base = Int(text.unsafe_ptr())
+        var at = 0
+        for r in range(n):  # one cell: its tag and its bytes, copied once
+            if values[r]:
+                var view = values[r].value().as_bytes()
+                var k = len(view)
+                if k > 0:
+                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
+                                  src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                                  count=k)
+                at += k
+                tags[r] = UInt8(TABLE_CELL_TEXT)
+            offsets[r + 1] = Int64(at)
+        var slot = len(self.cell_tags)
+        self.cell_rows.append(n)
+        self.cell_tags.append(tags^)
+        self.cell_words.append(words^)
+        self.cell_text.append(text^)
+        self.cell_offsets.append(offsets^)
+        return slot
+
+    def _cells_piece(mut self, at: Int, feature: Int, slot: Int):
+        """The twelve words of the CELLS piece of cells `slot` at word `at` of `desc`."""
+        self.desc[at] = Int64(TABLE_COLUMN_CELLS)
+        self.desc[at + 1] = Int64(feature)
+        self.desc[at + 2] = Int64(self.cell_rows[slot])
+        self.desc[at + 4] = Int64(Int(self.cell_tags[slot].unsafe_ptr()))
+        self.desc[at + 5] = Int64(Int(self.cell_words[slot].unsafe_ptr()))
+        self.desc[at + 6] = Int64(Int(self.cell_text[slot].unsafe_ptr()))
+        self.desc[at + 7] = Int64(Int(self.cell_offsets[slot].unsafe_ptr()))
+
+    def matrix(mut self) raises -> MemberMatrix:
+        """X's view: the mojolearn_table words laid out in `desc` (the table, a piece per column, a codes column's
+        category piece, a rank-1 strided descriptor per numbers or codes column), its address with the TABLE_X word.
+        Laid out per call to this method (a few words a column); the columns' buffers are lent, never copied."""
+        var n = len(self.kinds)
+        if n == 0:
+            raise mojo_api_error("a table X has at least one column")
+        var n_codes = len(self.codes)
+        var n_strided = 0
+        for j in range(n):  # driver-loop: over the table's columns
+            if self.kinds[j] != _TABLE_TEXT:
+                n_strided += 1
+        var at_pieces = TABLE_WORDS
+        var at_cats = at_pieces + TABLE_COLUMN_WORDS * n
+        var at_strided = at_cats + TABLE_COLUMN_WORDS * n_codes
+        # sized once (no growth after the addresses below are taken)
+        self.desc = List[Int64](length=at_strided + ADMIT_STRIDED_WORDS * n_strided, fill=0)
+        var base = Int(self.desc.unsafe_ptr())
+        var rows = self.rows()
+        self.desc[0] = Int64(rows)
+        self.desc[1] = Int64(n)
+        self.desc[2] = Int64(n)
+        self.desc[3] = Int64(base + 8 * at_pieces)
+        var s = 0
+        var c = 0
+        for j in range(n):  # driver-loop: over the table's columns
+            var p = at_pieces + TABLE_COLUMN_WORDS * j
+            var kind = self.kinds[j]
+            var slot = self.slots[j]
+            if kind == _TABLE_TEXT:
+                self._cells_piece(p, j, slot)
+                continue
+            var data: Int = 0
+            var dtype: Int = MEMBER_F32
+            var elem: Int = 4
+            if kind == _TABLE_F32:
+                data = Int(self.f32[slot].unsafe_ptr())
+            elif kind == _TABLE_F64:
+                data = Int(self.f64[slot].unsafe_ptr())
+                dtype = MEMBER_F64
+                elem = 8
+            elif kind == _TABLE_I64:
+                data = Int(self.i64[slot].unsafe_ptr())
+                dtype = MEMBER_I64
+                elem = 8
+            else:
+                data = Int(self.codes[slot].unsafe_ptr())
+                dtype = MEMBER_I32
+            var d = at_strided + ADMIT_STRIDED_WORDS * s
+            s += 1
+            self.desc[d] = Int64(data if rows > 0 else base)
+            self.desc[d + 1] = Int64(dtype)
+            self.desc[d + 2] = 1           # rank
+            self.desc[d + 6] = Int64(rows)  # extent 0
+            self.desc[d + 14] = Int64(elem)  # stride 0, in bytes
+            self.desc[p] = Int64(TABLE_COLUMN_CODES) if kind == _TABLE_CODES else Int64(TABLE_COLUMN_NUMBERS)
+            self.desc[p + 1] = Int64(j)
+            self.desc[p + 2] = Int64(rows)
+            self.desc[p + 4] = Int64(base + 8 * d)
+            if kind == _TABLE_CODES:
+                var q = at_cats + TABLE_COLUMN_WORDS * c
+                c += 1
+                self._cells_piece(q, j, self.cats[j])
+                self.desc[p + 5] = Int64(base + 8 * q)  # aux: the category piece
+                self.desc[p + 10] = 1                   # count: one category piece
+        return MemberMatrix(base, rows, n, TABLE_X)
+
+
+def table_x_in(mut call: MemberCall, family: Int, mut held: List[UInt64]) raises:
+    """THE TABLE X of an in-process call (lane forms-c): an X whose dtype carries TABLE_X (`Table.matrix`) admitted ONCE
+    by the core's table admission (core/admission_table.mojo `table_admit`: the dense float32 X, and the keyed
+    columns' keys and info rows, which only the Gbdt member reads; any other family refused in words when a column is
+    not numbers), the same steps capi/mojolearn_core_capi.mojo `_strided_in` takes at the C boundary (WIRING: one core
+    body for both). `held` keeps the admitted words alive past the member call (the caller names it again after). One
+    bit test for every other X. (The body is the core's one, core/admission_table.mojo `table_call_in`.)"""
+    if (call.x.dtype & TABLE_X) == 0 or call.x.data == 0:
+        return
+    table_call_in(call, family, held)
+
+
+# ---- lane forms-c (item 2): the state's warnings, in the Mojo form (no warnings module: read, never raised)
+
+#: Python's warning class of each capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* (1 .. 7)
+def notice_category_name(category: Int) -> String:
+    """The Python warning class of a notice category (MOJOLEARN_NOTICE_CATEGORY_*): 1 UserWarning, 2 RuntimeWarning, 3
+    UndefinedMetricWarning, 4 DataConversionWarning, 5 DeprecationWarning, 6 ComplexWarning, 7
+    NumericProfileSpeedWarning; any other "Warning"."""
+    if category == 1:
+        return String("UserWarning")
+    if category == 2:
+        return String("RuntimeWarning")
+    if category == 3:
+        return String("UndefinedMetricWarning")
+    if category == 4:
+        return String("DataConversionWarning")
+    if category == 5:
+        return String("DeprecationWarning")
+    if category == 6:
+        return String("ComplexWarning")
+    if category == 7:
+        return String("NumericProfileSpeedWarning")
+    return String("Warning")
+
+
+struct Notices(Movable):
+    """The warnings a state holds, in Python's order (`Member.notices`): `texts[k]` in the Python door's words,
+    `categories[k]` its MOJOLEARN_NOTICE_CATEGORY_* (`notice_category_name`)."""
+
+    var texts: List[String]
+    var categories: List[Int]
+
+    def __init__(out self):
+        self.texts = List[String]()
+        self.categories = List[Int]()
+
+    def count(self) -> Int:
+        return len(self.texts)
+
+
+struct NamedOutputs(Movable):
+    """What one `Member.call_named` answers: the call's value (a score-like method's number) and the fields of the
+    RESULT a method keeps (its data-sized or text outputs: get_feature_names_out's names, a splitter's train / test,
+    radius_neighbors' rows), by name; a method writing into the caller's dsts keeps none."""
+
+    var value: Float64
+    var fields: List[ResultArray]
+
+    def __init__(out self, value: Float64, var fields: List[ResultArray]):
+        self.value = value
+        self.fields = fields^
+
+    def index(self, name: String) -> Int:
+        """The position of field `name`, -1 when there is none (a scan of the few fields, once per read)."""
+        for k in range(len(self.fields)):  # small-loop(the result's fields)
+            if self.fields[k].name == name:
+                return k
+        return -1
+
+    def f64(self, name: String) raises -> List[Float64]:
+        """Field `name`'s elements as float64, row-major (int64 indices and counts exact below 2**53), copied once by
+        the core (core/result_store.mojo `result_copy`)."""
+        var k = self.index(name)
+        if k < 0:
+            raise mojo_api_error("no field named '" + name + "' in this call's result")
+        ref field = self.fields[k]
+        if field.dtype == RESULT_DTYPE_TEXT:
+            raise mojo_api_error("field '" + name + "' is text: read it with texts()")
+        var out = List[Float64](length=field.count(), fill=0.0)
+        if len(out) > 0:
+            result_copy(field, Int(out.unsafe_ptr()), len(out) * 8, MEMBER_F64)
+        return out^
+
+    def ints(self, name: String) raises -> List[Int]:
+        """Lane forms-b (plan.container_of, item type "int": Session.shape): field `name`'s elements as Python's ints,
+        copied once by the core as int64 (exact)."""
+        var k = self.index(name)
+        if k < 0:
+            raise mojo_api_error("no field named '" + name + "' in this call's result")
+        ref field = self.fields[k]
+        if field.dtype == RESULT_DTYPE_TEXT:
+            raise mojo_api_error("field '" + name + "' is text: read it with texts()")
+        var words = List[Int64](length=field.count(), fill=0)
+        if len(words) > 0:
+            result_copy(field, Int(words.unsafe_ptr()), len(words) * 8, MEMBER_I64)
+        var out = List[Int](capacity=len(words))
+        for i in range(len(words)):  # small-loop(the field's elements, once per read)
+            out.append(Int(words[i]))
+        return out^
+
+    def texts(self, name: String) raises -> List[String]:
+        """A TEXT field (get_feature_names_out's names) as Strings, split at its NULs."""
+        var k = self.index(name)
+        if k < 0:
+            raise mojo_api_error("no field named '" + name + "' in this call's result")
+        if self.fields[k].dtype != RESULT_DTYPE_TEXT:
+            raise mojo_api_error("field '" + name + "' is not text: read it with f64()")
+        return text_values(self.fields[k].data)
+
+    def text(self, name: String) raises -> String:
+        """adapters3 (wire6 W6-3): a TEXT field the core declares of rank 0 (Sequential.layers' layer name) as ONE
+        String; a field of any other rank is refused (read it with texts())."""
+        var k = self.index(name)
+        if k < 0:
+            raise mojo_api_error("no field named '" + name + "' in this call's result")
+        if self.fields[k].dtype != RESULT_DTYPE_TEXT or self.fields[k].rank != 0:
+            raise mojo_api_error("field '" + name + "' is not one text: read it with texts() or f64()")
+        var values = text_values(self.fields[k].data)
+        if len(values) == 0:
+            return String("")
+        return values[0].copy()
+
+
+struct CSRAnswer(Movable):
+    """Lane adapt2 (C60 "output" "same" / "csr", contract A3.6): a method's answer for a SparseInput X, in CSR form, over
+    the call's RESULT fields: `data`, and `indices` / `indptr` / `shape` where the core gives them (none: the answer
+    keeps X's own structure, `same_structure`, its data in X's stored order). Each read is one copy out (`f64`)."""
+
+    var fields: NamedOutputs
+
+    def __init__(out self, var fields: NamedOutputs):
+        self.fields = fields^
+
+    def same_structure(self) -> Bool:
+        return self.fields.index("indices") < 0
+
+    def data(self) raises -> List[Float64]:
+        return self.fields.f64("data")
+
+    def indices(self) raises -> List[Float64]:
+        return self.fields.f64("indices")
+
+    def indptr(self) raises -> List[Float64]:
+        return self.fields.f64("indptr")
+
+    def shape(self) raises -> List[Float64]:
+        return self.fields.f64("shape")
+
+
+def named_opt_int(value: Optional[Int]) -> SchemaValue:
+    if value:
+        return named_int(value.value())
+    return named_none()
+
+
+def named_opt_float(value: Optional[Float64]) -> SchemaValue:
+    if value:
+        return named_float(value.value())
+    return named_none()
+
+
+def named_opt_text(value: Optional[String]) -> SchemaValue:
+    if value:
+        return named_text(value.value())
+    return named_none()
+
+
+struct Value(Copyable, Movable):
+    """A parameter value of more than one type (RandomForest's max_features: a name, a count, a fraction or None):
+    `Value.text("sqrt")`, `Value.integer(3)`, `Value.number(0.5)`, `Value.boolean(True)`, `Value.none()`,
+    `Value.numbers([0.0, 1.0])`."""
+
+    var held: SchemaValue
+
+    def __init__(out self, var held: SchemaValue):
+        self.held = held^
+
+    @staticmethod
+    def none() -> Value:
+        return Value(named_none())
+
+    @staticmethod
+    def boolean(value: Bool) -> Value:
+        return Value(named_bool(value))
+
+    @staticmethod
+    def integer(value: Int) -> Value:
+        return Value(named_int(value))
+
+    @staticmethod
+    def number(value: Float64) -> Value:
+        return Value(named_float(value))
+
+    @staticmethod
+    def text(value: String) -> Value:
+        return Value(named_text(value))
+
+    @staticmethod
+    def numbers(values: List[Float64]) -> Value:
+        """A list of numbers (adapters4, genfix4 G4-3: Sequential.fit's devices=[0, 1], NUMBERS as Python's list)."""
+        return Value(named_numbers(values))
+
+    @staticmethod
+    def integers(values: List[Int64]) raises -> Value:
+        """Lane forms-b (the named-value array parameter: MultiLabelBinarizer's classes): exact integers (INTEGERS),
+        read back as given."""
+        return Value(named_integers(values, 0))
+
+    @staticmethod
+    def bools(values: List[Bool]) raises -> Value:
+        """Lane wiring-rows: a boolean mask (INTEGERS of 0 / 1 marked as a boolean array's), as Python's NumPy bool
+        array: TotalCountNormalizer's columns reads a mask."""
+        return Value(named_bools(values))
+
+    @staticmethod
+    def texts(values: List[String]) raises -> Value:
+        """Lane forms-b (the named-value array parameter): a list of texts (TEXTS), read back as given."""
+        return Value(named_texts(values))
+
+    @staticmethod
+    def array(values: List[Float64], cols: Int) -> Value:
+        """Lane forms-b (the named-value array parameter, or any array a union takes): numbers row-major, `cols` 0 a
+        vector (ARRAY)."""
+        return Value(named_array(values, cols))
+
+    def named(self) -> SchemaValue:
+        return self.held.copy()
+
+
+def lend_f32(mut pins: List[ArcPointer[List[Float32]]], var values: List[Float32], cols: Int) raises -> SchemaValue:
+    """Lane forms-b (ABI 15, PW-4: the NN blocks' in-place float32 state, Mamba / Transformer h and conv_window): THE
+    LENT FLOAT32 VALUE of a construction. The caller's List moves into a pin (`pins`, an ArcPointer the Member keeps for
+    the state's life and shares with its clones: the header's LENT rule), and the core gets a VIEW of its elements
+    (core/member_lent.mojo `lent_view_f32`): no copy, the state writes them in place; read them back through the state's
+    attributes. A value under LENT_MIN_ELEMENTS is a setting, copied once as an ARRAY (the C entry's rule) and not
+    pinned. Moving a List moves its pointer, never its elements, so the view stays valid when the pin moves."""
+    if cols < 0 or (cols > 0 and len(values) % cols != 0):
+        raise mojo_api_error("a float32 value of " + String(len(values)) + " elements in " + String(cols) + " columns")
+    if len(values) < LENT_MIN_ELEMENTS:
+        var wide = List[Float64](capacity=len(values))
+        for k in range(len(values)):  # small-loop(a setting-sized value's elements, once per construction)
+            wide.append(Float64(values[k]))
+        return SchemaValue(SCHEMA_VALUE_ARRAY, wide^, cols, List[String]())
+    var held = ArcPointer[List[Float32]](values^)
+    var address = Int(held[].unsafe_ptr())
+    var count = len(held[])
+    pins.append(held^)  # (the address and count read first: the pin moves into the list)
+    return lent_view_f32(address, count, cols)
+
+
+struct CSRRecord(Movable):
+    """Lane forms-b (plan.container_of "csr": a graph attribute Python answers as a scipy CSR matrix): the record's
+    `indptr`, `indices` and `data` (float64, as the core lists them) and its shape `rows` x `cols`."""
+
+    var indptr: List[Float64]
+    var indices: List[Float64]
+    var data: List[Float64]
+    var rows: Int
+    var cols: Int
+
+    def __init__(out self, var indptr: List[Float64], var indices: List[Float64], var data: List[Float64], rows: Int,
+                 cols: Int):
+        self.indptr = indptr^
+        self.indices = indices^
+        self.data = data^
+        self.rows = rows
+        self.cols = cols
+
+
+struct Member(Movable):
+    """One member state of a routed family, owned by this value (module note), with its record
+    (core/member_schema_state.mojo: its capability mask and class name, and for a state made BY NAME its schema
+    estimator index and named values, so its fit runs the schema's fit stages, the C path's timing, and its
+    attributes are read by name; the labels of a fit on numeric labels and its fitted shape). The record is this
+    value's own, read in place by every call (lane CAPI-STATE: the process-wide stores it was looked up in are
+    gone)."""
+
+    var plan: MemberPlan
+    var state: Int
+    var record: MemberSchemaRecord
+    # (adapters3, NOT_IN_CORE rows 5, 7: `classes_text`, the classes_ read after a fit on TEXT labels and the index map
+    # of predict_text, is deleted: the core answers the labels themselves in a RESULT field)
+    # lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the construction keeps (an optimizer's params: the caller's
+    # float32 buffers, viewed; the core writes them in place at every step), passed as every "held" array of a later
+    # call (`construct_block`, `held`)
+    var held: List[MemberMatrix]
+    # adapters5 (core-asks CA-3): this state's state-table handle once it has been passed as an ESTIMATOR value
+    # (`estimator_value`: GradScaler.step's optimizer), minted once and unregistered before the FREE; 0 never passed
+    var registered: Int
+    # lane forms-b (ABI 15, PW-4): the float32 buffers lent to this state (`lend_f32`: an NN block's in-place state),
+    # alive as long as this Member and every clone sharing them (the header's LENT rule); empty for every other state
+    var pins: List[ArcPointer[List[Float32]]]
+
+    def __init__(out self, estimator: String, var keys: List[String], var values: List[SchemaValue]) raises:
+        """A state of the schema estimator `estimator` (its Python class name) from named values: the construct
+        stage refuses here (an unknown or repeated name, the constructor's checks), the later stages at `fit`."""
+        # the Mojo adapter has no C handshake: the core's once-per-process setup runs at its first construction, call
+        # or verify (core/process_setup.mojo; one slot lookup after the first)
+        process_setup()
+        var index = schema_find(estimator)
+        if index < 0:
+            raise mojo_api_error("no estimator named '" + estimator + "' in the core schema")
+        # lane wire-gen2 (contract A10.3): PARALLEL / NN_SCVI's late-bound member entries, published before the first
+        # construction (a no-op once published; two compares for every other family)
+        member_state_publish_late(schema_estimator_ref(index)[].family)
+        # the NEW state with its record (its mask read once; a refused mask frees the state in the core), by the core's
+        # ONE construction dispatch (core/member_host_params.mojo `member_host_named_state`: a META by its admission;
+        # lane AUDIT-W2-CAPI: this called `member_host_new_named` alone, as the C entry no longer does)
+        var made = member_host_named_state(index, keys, values)
+        if made.plan.family != MEMBER_FAMILY_ENSEMBLE:
+            # a specification given as an ESTIMATOR value: checked at THIS estimator's fit stages (audit-p3-n-mixbayes
+            # R1-H), as the C entry does; a refusal frees the NEW state first
+            try:
+                member_host_spec_nested_fit(made.record, values)
+            except error:
+                var free = MemberCall(made.plan.route, made.state)
+                try:
+                    _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+                except:
+                    pass  # the spec's refusal is the one raised
+                raise error^
+        self.plan = made.plan.copy()
+        self.state = made.state
+        self.record = MemberSchemaRecord()
+        swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
+        self.held = List[MemberMatrix]()
+        self.registered = 0
+        self.pins = List[ArcPointer[List[Float32]]]()
+
+    def __init__(out self, family: Int, params: List[Float64]) raises:
+        """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (the family's documented
+        order; core/member_host_surface.mojo `member_host_defaults` gives the library's defaults)."""
+        process_setup()  # the core's once-per-process setup (see the named constructor)
+        # the route of the kind NEW word 0 names (a kind-dependent family), resolved once and kept in `self.plan`
+        member_state_publish_late(family)  # lane wire-gen2 (A10.3): the late-bound entries first
+        var address = Int(params.unsafe_ptr()) if len(params) > 0 else 0
+        var plan = member_route(family, member_route_new_kind(family, address, len(params)),
+                                MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
+        var new = MemberCall(plan.route)
+        new.params = Int(params.unsafe_ptr()) if len(params) > 0 else 0
+        new.param_count = len(params)
+        _ = member_call(plan.member, MEMBER_OP_NEW, new)
+        var state = new.state
+        var record = MemberSchemaRecord()
+        try:
+            record = member_host_record(plan, state)  # its mask and class name, once
+        except error:
+            var free = MemberCall(plan.route, state)
+            try:
+                _ = member_call(plan.member, MEMBER_OP_FREE, free)
+            except:
+                pass  # the NEW state's mask refused; its free is best effort and the first refusal is raised
+            raise error^
+        self.plan = plan^
+        self.state = state
+        self.record = record^
+        self.held = List[MemberMatrix]()
+        self.registered = 0
+        self.pins = List[ArcPointer[List[Float32]]]()
+
+    def __init__(out self, var made: MemberNamed):
+        """A state the core made and handed over (a clone, a loaded model file, a handle-valued attribute's
+        estimator): this value owns it from here (freed once by `__del__`)."""
+        process_setup()  # the core's once-per-process setup (see the named constructor)
+        self.plan = made.plan.copy()
+        self.state = made.state
+        self.record = MemberSchemaRecord()
+        swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
+        self.held = List[MemberMatrix]()
+        self.registered = 0
+        self.pins = List[ArcPointer[List[Float32]]]()
+
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Member:
+        """ABI 10 (lane S1; the C API's mojolearn_model_load): a FITTED Member from a model file's bytes (the file the
+        Python package's save writes, or `save` here), on this binary's column (core/archive_member_entry.mojo
+        `archive_model_load`: the reader's refusals in its words). Its class is `estimator()`."""
+        process_setup()  # before the load opens a device (the core's once-per-process setup; see the named constructor)
+        var made = archive_model_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), DEVICE_INSTALL)
+        _ = len(bytes)  # read by the load above: alive past it (AGENTS.md part 6)
+        # (adapters3, rows 5, 7: a loaded fit on TEXT labels predicts its labels themselves through `predict_text`; no
+        # classes_ read here)
+        return Member(made^)
+
+    @staticmethod
+    def format(bytes: List[UInt8]) raises -> String:
+        """The format tag of a model file's bytes ("mojolearn-kmeans-1", ...), without loading it."""
+        var tag = archive_model_format(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes))
+        _ = len(bytes)
+        return tag^
+
+    def clone(self) raises -> Member:
+        """ABI 10 (decision (e); the C API's mojolearn_estimator_clone): scikit-learn's clone, a NEW UNFITTED Member
+        with this state's parameters (core/member_host_door.mojo `member_host_clone`)."""
+        if not self.record.named():
+            raise mojo_api_error("clone reads the schema: this state was not made by name")
+        var made = Member(member_host_clone(self.record))
+        # lane forms-b (the LENT rule): a clone borrows the same lent memory, so it shares this state's pins
+        made.pins = self.pins.copy()
+        return made^
+
+    def __del__(deinit self):
+        # ABI 14 (lane wire5-gen; core-params W6): a replacement waiting for the next fit is freed with this state
+        member_host_pending_drop(self.record)
+        # adapters5 (core-asks CA-3): the state-table entry of an estimator value is forgotten BEFORE the FREE (never
+        # raises; 0, never passed, is left alone)
+        member_host_state_unregister(self.registered)
+        if self.state != 0:
+            try:
+                var free = MemberCall(self.plan.route, self.state)
+                _ = member_call(self.plan.member, MEMBER_OP_FREE, free)
+            except:
+                pass  # a destructor cannot raise; the store's generation check refuses any later use
+            # a META state's plan store entry (with the nested clones it owns) goes after its FREE, as the C library's
+            # free does (lane AUDIT-W2-CAPI: a META made by name here kept it for the process); one compare otherwise
+            meta_admit_release(self.plan)
+            # the record (labels, named values) goes with this value (lane CAPI-STATE: no store to forget it in)
+
+    def estimator_value(mut self) raises -> SchemaValue:
+        """This state as an ESTIMATOR value (adapters5, core-asks CA-3: GradScaler.step's `optimizer`), resolved as the
+        C library resolves a caller's handle: its state-table entry minted ONCE on the first pass and kept until this
+        value is freed (core/member_host_params.mojo `member_host_state_register`; the entry holds the record as it is
+        then: a later set_params' role / class / mask is not seen by it, its fitted state is read live)."""
+        if self.registered == 0:
+            self.registered = member_host_state_register(self.plan, self.state, self.record)
+        return member_host_estimator_value(self.registered)
+
+    def _refresh_registration(mut self) raises:
+        """audit-core CA-3b: a registered state's table entry re-pointed at this value's current plan, state word and
+        record after set_params (which makes the state again) and the fit paths' pending apply; one Int compare when
+        never registered."""
+        if self.registered != 0:
+            member_host_state_refresh(self.registered, self.plan, self.state, self.record)
+
+    def _take_pending(mut self, partial: Bool) raises:
+        """A set_params waiting for the next fit takes the state's place before a fit (`partial` False), or is refused
+        in the core's words before a partial step (core/member_host_params.mojo `member_host_apply_pending`); a
+        registration re-pointed only when a replacement took the state's place (lane care-spine: every fit and every
+        partial step of a registered Member copied its plan and record into the table entry, though a partial step
+        never changes them and a fit with nothing waiting neither). One compare when none waits."""
+        if self.record.pending == 0:
+            return
+        member_host_apply_pending(self.plan, self.state, self.record, partial)
+        self._refresh_registration()
+
+    def family(self) -> Int:
+        return self.plan.family
+
+    def estimator(self) -> String:
+        """The public class name of this state's kind (the name the refusal texts use): its schema estimator for a
+        state made by name, else the capability mask's rule (kept in the record at construction)."""
+        return self.record.name.copy()
+
+    def notices(self) raises -> Notices:
+        """lane forms-c (item 2): the warnings this state holds, in Python's order (the sources the C library's
+        mojolearn_estimator_notice reads): the last call's or a model load's warnings when the state holds any (a loaded
+        model file's DeprecationWarning, held until its first call or fit: read it once after `load`), else the fitted
+        family's own fit notices (core/member_notice_text.mojo `member_notices_render`). Mojo has no warnings module:
+        the caller reads them (`notice_category_name` gives each one's Python class). A search's own warnings are the C
+        library's entry's (WIRING: one core body for this choice). Rendered per read (a handful)."""
+        var out = Notices()
+        var n = len(self.record.call_notice_texts)
+        if n > 0:
+            for k in range(n):  # small-loop(the state's held warnings: a few)
+                out.texts.append(self.record.call_notice_texts[k].copy())
+                out.categories.append(self.record.call_notice_categories[k])
+            return out^
+        if (self.record.mask & MEMBER_CAN_NOTICES) == 0:
+            return out^  # (a family that keeps no notices: no plan copy, no member call)
+        # the kept plan's member carries no capability mask; the record's is given to a copy (as the C entry does)
+        var plan = self.plan.copy()
+        plan.member.capabilities = self.record.mask
+        var found = member_notices_render(plan, self.state)
+        for k in range(found.count()):  # small-loop(the fit's notices: a few)
+            out.texts.append(found.texts[k].copy())
+            out.categories.append(found.categories[k])
+        return out^
+
+    def fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
+        """Admit and fit on host views (y, weights: `MemberMatrix()` when not given; classes 0 unless a
+        classifier: its class count with int32 codes, or MEMBER_CLASSES_LABELS with numeric labels the core
+        encodes). A y whose dtype word carries MEMBER_Y_MATRIX (core/member_present.mojo) is a matrix even of one
+        column: a fit whose y is a vector ravels it and leaves the DataConversionWarning in `notices`, as the C fit."""
+        self.fit(x, y, weights, classes, List[String](), List[SchemaValue]())
+
+    def fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
+            fit_keys: List[String], fit_values: List[SchemaValue]) raises:
+        """`fit` with the fit method's keywords by name (lane CORE-ADMIT: RandomForest's feature_importances),
+        checked by the schema at their stages (a state made by name)."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = y
+        call.weights = weights
+        call.classes = classes
+        self._fit(call, fit_keys, fit_values)
+
+    def fit_arrays(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
+                   fit_keys: List[String], fit_values: List[SchemaValue], array_keys: List[String],
+                   arrays: List[MemberMatrix]) raises:
+        """Lane wire-gen2 (lack-a2 W10; contract A3.1 (b)): `fit` with the fit's keyword ARRAYS (GradientBoosting's
+        eval_set items under the repeated key "eval_set", group_id, pairs, pairs_weight): `array_keys[k]` names
+        `arrays[k]`, a rows x cols view borrowed for the call; the core's one reading (core/member_fit_arrays.mojo
+        `member_fit_arrays`, the C library's) puts them in the call before the fit."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = y
+        call.weights = weights
+        call.classes = classes
+        var held = FitArraysHeld()
+        member_fit_arrays(self.record, array_keys, arrays, call, held)
+        self._fit(call, fit_keys, fit_values)
+        _ = len(held.eval_x)  # (read by the member through the call's views: alive past the fit, AGENTS.md part 6)
+
+    def _fit(mut self, mut call: MemberCall, fit_keys: List[String], fit_values: List[SchemaValue]) raises:
+        """A state made by name runs its schema fit stages (the C path's timing); else the plain host fit. What the
+        fit changed (its labels, fitted shape, call-stage refusal) is kept in this value's record."""
+        if not self.record.named() and len(fit_keys) > 0:
+            raise mojo_api_error("fit keywords need a state made by name")
+        # ABI 14 (lane wire5-gen; core-params W5, row 16): a set_params waiting for the next fit takes the state's place
+        # first (one compare when none waits); the call then runs on the state it leaves
+        self._take_pending(False)
+        call.state = self.state
+        # lane old-python-core r3 MY (the C path's `member_state_fit` steps, its one body): y's RANK (MEMBER_Y_MATRIX
+        # taken off its dtype word) and THE COLUMN-VECTOR y (core/member_state_ops.mojo `member_state_y_column`: an
+        # (n, 1) matrix y of a fit whose schema y is a vector is raveled, scikit-learn's DataConversionWarning after the
+        # fit, read by `notices`). CARE: one AND and one Bool test for every fit not given a matrix y
+        var y_matrix = member_present_take_y_matrix(call.y)
+        var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+        var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_FIT)
+        if y_column:
+            y_matrix = False
+        self._route_y(call, MEMBER_OP_FIT)  # (adapters3, row 4: y as given, routed by the core)
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c: THE TABLE X (one bit test otherwise)
+        # kept on both paths: a fit that raises after the member's own FIT has refitted it (lane AUDIT-STATE)
+        var kept = MemberFitKept()
+        try:
+            member_host_fit(self.plan, self.record, call, fit_keys, fit_values, kept)
+        except error:
+            self.record.keep_fit(kept)
+            raise error^
+        kept.y_matrix_set = True  # the fit's y rank and dtype, as the C path keeps them (lane core-labels-out)
+        kept.y_matrix = y_matrix
+        kept.y_dtype = y_word
+        self.record.keep_fit(kept)
+        if y_column:
+            # after keep_fit, which clears the last call's warnings (the C path's order)
+            member_state_y_column_notice(self.record, self.plan, self.state)
+        _ = len(tables)  # (read through call.x during the fit: alive past it, AGENTS.md part 6)
+
+    def fit_text(mut self, x: MemberMatrix, y: List[String], weights: MemberMatrix, fit_keys: List[String],
+                 fit_values: List[SchemaValue]) raises:
+        """`fit` on TEXT labels (ABI 9 amended, THE LABELS RULE): `y` packed once (`text_labels`) and handed AS GIVEN
+        (adapters3, row 4: MEMBER_CLASSES_GIVEN, the core routes it by the fit method's schema: a classifier's labels
+        encoded, Python's str encoder, sorted by code point). (Deleted: the classes_ read into `classes_text`.)"""
+        var packed = text_labels(y)
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = text_matrix(packed, len(y))
+        call.weights = weights
+        call.classes = MEMBER_CLASSES_GIVEN
+        self._fit(call, fit_keys, fit_values)
+        _ = len(packed)  # read through call.y above: alive past the fit (AGENTS.md part 6)
+
+    def predict_text(mut self, operation: Int, x: MemberMatrix) raises -> List[String]:
+        """PREDICT (or a label transformer's inverse_transform) of a fit on TEXT labels: the labels themselves, as the
+        core presents the output (adapters3, rows 5, 7: `member_present_output`'s call form RESULT; the core writes
+        them into a TEXT field of the call's RESULT, `member_host_call`). No index map here."""
+        var form = member_present_output(self.plan, self.record, self.state, operation, -1, False, x.steps, x.rows,
+                                         x.cols, 0, -1)
+        if form[7] != PRESENT_CALL_RESULT:
+            raise mojo_api_error("predict_text answers the labels of a fit on text labels (fit with a List[String] y); "
+                + "this output is numeric: read it with apply")
+        var answer = self.call_named(operation, -1, x, MemberMatrix(), MemberMatrix(), List[String](),
+                                     List[SchemaValue](), MemberMatrix(), MemberMatrix())
+        for k in range(len(answer.fields)):  # small-loop(the result's fields: one)
+            if answer.fields[k].dtype == RESULT_DTYPE_TEXT:
+                return text_values(answer.fields[k].data)
+        raise mojo_api_error("the core answered no labels field for this call")
+
+    def _route_y(self, mut call: MemberCall, operation: Int) raises:
+        """adapters3 (NOT_IN_CORE row 4, the in-process form of the C library's rule): a y handed AS GIVEN
+        (MEMBER_CLASSES_GIVEN) becomes the classes word the fit path reads, by the fit method's schema inputs
+        (core/member_present.mojo `member_present_y_role`: labels encoded by the core, targets cast, a y taken as given
+        kept, the codes-only refusal in its words). Any other word is left as given. Once per fit; one compare when
+        not given."""
+        if call.classes != MEMBER_CLASSES_GIVEN:
+            return
+        # lane care-spine: the C path's one body (core/member_state_ops.mojo `member_state_route_y`: bit tests on the
+        # fit inputs the record read at construction); this copy paid a schema lookup and a method scan per fit and
+        # per partial step
+        call.classes = member_state_route_y(self.record, self.plan.family, operation, call.fit_output,
+                                            call.y.supplied())
+
+    def score_text(mut self, operation: Int, x: MemberMatrix, y: List[String], weights: MemberMatrix) raises -> Float64:
+        """SCORE of a fit on TEXT labels with its y as TEXT (packed once; a label the fit did not see is a miss)."""
+        var packed = text_labels(y)
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = text_matrix(packed, len(y))
+        call.weights = weights
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        member_host_apply(self.plan, self.record, operation, call)
+        _ = len(packed)  # read through call.y above
+        _ = len(tables)
+        return call.value
+
+    def fit_output(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
+                   operation: Int, dst: MemberMatrix) raises:
+        """`fit` that also writes `operation`'s output for the training rows into `dst` (fit_predict,
+        fit_transform) in the same call."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = y
+        call.weights = weights
+        call.classes = classes
+        call.fit_output = operation
+        call.dst = dst
+        self._fit(call, List[String](), List[SchemaValue]())
+
+    def apply(mut self, operation: Int, x: MemberMatrix, dst: MemberMatrix) raises -> Float64:
+        """Admit and run PREDICT, PREDICT_PROBA, DECISION, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD or
+        SCORE_SAMPLES from `x` into `dst`; returns `call.value` (0 for these)."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.dst = dst
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        member_host_apply(self.plan, self.record, operation, call)
+        _ = len(tables)
+        return call.value
+
+    def call(mut self, operation: Int, x: MemberMatrix, dst: MemberMatrix, query: Int) raises -> Float64:
+        """`apply` of a method with a QUERY word (ABI 8, spec C24: predict_log_proba, kneighbors, sample, ...: the
+        base operation with MEMBER_FAMILY_QUERY and `call.block` = query; the schema method's `query`, -1 none)."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.dst = dst
+        if query >= 0:
+            call.flags = MEMBER_FAMILY_QUERY
+            call.block = query
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        member_host_apply(self.plan, self.record, operation, call)
+        _ = len(tables)
+        return call.value
+
+    def update(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
+        """Admit and run a training operation over the fitted state that returns nothing (PARTIAL_FIT: the C path's
+        partial fit, core/member_host_door.mojo `member_host_partial_fit`: the casts, admission, weights and a
+        named state's fit stages of a fit, then one more batch)."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = y
+        call.weights = weights
+        call.classes = classes
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        if operation == MEMBER_OP_PARTIAL_FIT:
+            # ABI 14 (core-params W5): a waiting set_params is refused before a partial_fit, in the core's words
+            self._take_pending(True)
+            call.state = self.state
+            # lane old-python-core r3 MY: y's rank and the column-vector y of a step, as `partial_fit`
+            var y_matrix = member_present_take_y_matrix(call.y)
+            var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+            var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_PARTIAL_FIT)
+            if y_column:
+                y_matrix = False
+            self._route_y(call, MEMBER_OP_PARTIAL_FIT)  # (adapters3, row 4)
+            var kept = MemberFitKept()  # kept on both paths, as `_fit` (lane AUDIT-STATE)
+            try:
+                member_host_partial_fit(self.plan, self.record, call, List[String](), List[SchemaValue](), kept)
+            except error:
+                self.record.keep_fit(kept)
+                raise error^
+            if y_word >= 0:  # a step given y keeps its rank and dtype (the C path's rule)
+                kept.y_matrix_set = True
+                kept.y_matrix = y_matrix
+                kept.y_dtype = y_word
+            self.record.keep_fit(kept)
+            if y_column:
+                member_state_y_column_notice(self.record, self.plan, self.state)
+        else:
+            if call.classes == MEMBER_CLASSES_GIVEN:
+                call.classes = 0  # (adapters3: a non-fit call reads y as the core's door reads it; no role word)
+            member_host_apply(self.plan, self.record, operation, call)
+        _ = len(tables)
+
+    def score(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix) raises -> Float64:
+        """Admit and run SCORE: x (and y: `MemberMatrix()` when the estimator scores X alone) -> the value."""
+        return self.score(operation, x, y, MemberMatrix())
+
+    def score(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix) raises -> Float64:
+        """`score` with sample_weight (`MemberMatrix()`: none): the weighted accuracy or R^2 the estimator's score
+        computes."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = y
+        call.weights = weights
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        member_host_apply(self.plan, self.record, operation, call)
+        _ = len(tables)
+        return call.value
+
+    def attribute(self, name: String) raises -> List[UInt8]:
+        """Fitted attribute `name` of a state made by name, as dense row-major bytes (the core says where it is
+        stored: core/member_schema_run.mojo); the typed accessors below read them."""
+        if not self.record.named():
+            raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
+        ref e = schema_estimator_ref(self.record.index)[]  # read in place (lane LOOP-SPINE: was built per read)
+        var which = schema_attribute_find(e, name)
+        if which < 0:
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
+        # never `read` (AGENTS.md part 6)
+        var attr = schema_attribute_read(self.plan, self.record, self.state, e, which)
+        var bytes = List[UInt8](length=attr.bytes(), fill=0)
+        if len(bytes) > 0:
+            schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), len(bytes))
+        return bytes^
+
+    def attribute_f32(self, name: String) raises -> List[Float32]:
+        var bytes = self.attribute(name)
+        var out = List[Float32](length=len(bytes) // 4, fill=0.0)
+        if len(out) > 0:
+            unsafe_memcpy(dest=out.unsafe_ptr(), src=bytes.unsafe_ptr().bitcast[Float32](), count=len(out))
+        _ = len(bytes)
+        return out^
+
+    def attribute_f64(self, name: String) raises -> List[Float64]:
+        var bytes = self.attribute(name)
+        var out = List[Float64](length=len(bytes) // 8, fill=0.0)
+        if len(out) > 0:
+            unsafe_memcpy(dest=out.unsafe_ptr(), src=bytes.unsafe_ptr().bitcast[Float64](), count=len(out))
+        _ = len(bytes)
+        return out^
+
+    def attribute_as_f64(self, name: String) raises -> List[Float64]:
+        """Attribute `name` as float64 values whatever its stored dtype (core/member_convert.mojo: the classes_ of a
+        fit on numeric labels, float64 or int64 as the labels were; lane CORE-ADMIT)."""
+        if not self.record.named():
+            raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
+        ref e = schema_estimator_ref(self.record.index)[]  # read in place (lane LOOP-SPINE: was built per read)
+        var which = schema_attribute_find(e, name)
+        if which < 0:
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
+        # never `read` (AGENTS.md part 6)
+        var attr = schema_attribute_read(self.plan, self.record, self.state, e, which)
+        var out = List[Float64](length=attr.rows * attr.cols, fill=0.0)
+        if len(out) > 0:
+            schema_attribute_copy(attr, Int(out.unsafe_ptr()), len(out) * 8, MEMBER_F64)
+        return out^
+
+    def attribute_int(self, name: String) raises -> Int:
+        """A scalar int64 attribute (n_features_in_, n_classes_)."""
+        var bytes = self.attribute(name)
+        if len(bytes) != 8:
+            raise mojo_api_error("attribute " + name + " is not one int64")
+        var value = Int(bytes.unsafe_ptr().bitcast[Int64]()[])
+        _ = len(bytes)
+        return value
+
+    def attribute_float(self, name: String) raises -> Float64:
+        """A scalar float64 attribute (intercept_)."""
+        var values = self.attribute_f64(name)
+        if len(values) != 1:
+            raise mojo_api_error("attribute " + name + " is not one float64")
+        return values[0]
+
+    def outputs(self, operation: Int, query: Int, rows: Int, features: Int, targets: Int) raises -> List[Int]:
+        """[rows, columns, dtype] of the dst of (`operation`, `query`: -1 none) for a coming call of `rows` x
+        `features` X and `targets` y columns: THE TWO-CALL PROTOCOL (ask, allocate, call; ABI 9 amended,
+        core/member_host_door.mojo `member_host_outputs_sized`, the C API's mojolearn_member_outputs). A query method
+        is sized by its schema rule (predict_log_proba as predict_proba; a query whose size the inputs do not give is
+        refused in words, never answered with its base operation's width). Asked of an UNFITTED state with a fit's
+        fit_output operation it sizes a fit output (KMeans' fit_transform: n_clusters from its constructor words), or
+        the member refuses in its words. The labels' dtype for a classifier fitted on numeric labels; int32 (the class
+        index) on text labels."""
+        return member_host_outputs_sized(self.plan, self.record, self.state, operation, query, rows, features, targets)
+
+    def export(self, block: Int) raises -> MemberMatrix:
+        """The fitted block `block` as a view of the state's own words (no copy; module note)."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.block = block
+        _ = member_call(self.plan.member, MEMBER_OP_EXPORT, call)
+        return call.dst
+
+    def export_f32(self, block: Int) raises -> List[Float32]:
+        """A copy of a float32 block, row-major."""
+        var view = self.export(block)
+        _require_dense(view, MEMBER_F32, block)
+        var out = List[Float32](length=view.rows * view.cols, fill=0.0)
+        if len(out) > 0:
+            unsafe_memcpy(dest=out.unsafe_ptr(),
+                          src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data), count=len(out))
+        return out^
+
+    def export_f64(self, block: Int) raises -> List[Float64]:
+        """A copy of a float64 block (SCALARS), row-major."""
+        var view = self.export(block)
+        _require_dense(view, MEMBER_F64, block)
+        var out = List[Float64](length=view.rows * view.cols, fill=0.0)
+        if len(out) > 0:
+            unsafe_memcpy(dest=out.unsafe_ptr(),
+                          src=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data), count=len(out))
+        return out^
+
+    def shape(self) raises -> List[Int]:
+        """[features, outputs, classes] of the fitted state."""
+        return member_host_shape(self.plan, self.state, self.record.mask, self.record.fitted_shape)
+
+    def digest(self) raises -> String:
+        """The fitted digest: 64 lowercase hex digits over the fitted attributes that decide the answers and the
+        settings (core/member_digest.mojo; the C API's mojolearn_member_digest), or refused in words. The same fit
+        gives the same digest on every column."""
+        return member_digest_hex(self.plan, self.record, self.state)
+
+    def training_digest(self) raises -> String:
+        """The training digest: 64 lowercase hex digits over the fitted state's training records
+        (core/member_digest.mojo `member_training_digest_hex`; the C API's mojolearn_member_training_digest)."""
+        return member_training_digest_hex(self.plan, self.record, self.state)
+
+    def used(self) -> List[Int]:
+        """[device, vendor, mode] this state runs on (core/member_used.mojo; the C API's mojolearn_member_used):
+        Python's numeric_mode_used() is mode 1 'identical' / 0 'fast', vendor_used() 0 cpu / 1 metal / 2 cuda / 3 hip."""
+        var words = member_used(self.plan.route)
+        var out: List[Int] = [words.device, words.vendor, words.mode]
+        return out^
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes of this fitted state made by name (core/archive_member_entry.mojo
+        `archive_model_save`: the file the Python package's save writes; the C API's mojolearn_model_save)."""
+        return archive_model_save(self.plan, self.record, self.state)
+
+    def state_save(self) raises -> List[UInt8]:
+        """ABI 14 (lane wire5-gen; core-state row 15): THE STATE BLOB of this state made by name, fitted or not
+        (core/member_meta_archive.mojo `meta_state_bytes`; the C API's mojolearn_state_save): the one saved-state form
+        of every language. `Member.state_load` makes it again."""
+        return meta_state_bytes(self.plan, self.record, self.state, MOJO_API_STATE_ABI)
+
+    @staticmethod
+    def state_load(bytes: List[UInt8], expected: String) raises -> Member:
+        """ABI 14 (core-state row 15): the Member a state blob holds (`meta_state_load`; the C API's
+        mojolearn_state_load): `expected` the class restored into ("" any); another class or another library build
+        refused in the core's words."""
+        var made = meta_state_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes),
+                                   ARCHIVE_DEVICE_DEFAULT, expected, MOJO_API_STATE_ABI)
+        _ = len(bytes)  # read by the load above: alive past it (AGENTS.md part 6)
+        return Member(made^)
+
+    # ---- ABI 10 (lane A3-R): the C API's new entries, on the same core functions
+
+    def fit_outputs(self, operation: Int, rows: Int, features: Int, targets: Int) raises -> List[Int]:
+        """[rows, columns, dtype] of a FIT OUTPUT (fit_transform / fit_predict: `operation` the fit's fit_output) for
+        a coming fit of `rows` x `features` X and `targets` y columns, from the constructor settings and THIS input,
+        fitted or not (decision (e), the C API's MOJOLEARN_SIZE_FIT_OUTPUT; core/member_host_door.mojo
+        `member_host_fit_outputs_sized`): a refit on wider X is never sized by the last fit."""
+        return member_host_fit_outputs_sized(self.plan, self.record, self.state, operation, rows, features, targets)
+
+    def attribute_shape(self, name: String) raises -> List[Int]:
+        """[rank, extent0, extent1, ...] of attribute `name` of this fitted state (decision (f); the C API's
+        mojolearn_estimator_attribute_shape, and since ABI 15 mojolearn_estimator_attribute_shape_n: every extent of a
+        rank up to 8, Conv2d weight_'s four): the state's own rank for an attribute a setting shapes (GaussianMixture's
+        covariances_ by covariance_type); a rank-3 one is rows x n_features_in_ x (cols / n_features_in_) of the
+        row-major words `attribute` copies."""
+        ref e = self._schema(name)[]
+        return schema_attribute_shape(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+
+    def attribute_items(self, name: String) raises -> Int:
+        """The item count of LIST attribute `name` (MLPClassifier's coefs_; the C API's
+        mojolearn_estimator_attribute_items), -1 for an attribute that is not a list."""
+        ref e = self._schema(name)[]
+        return schema_attribute_items(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+
+    def attribute_item_f64(self, name: String, item: Int) raises -> List[Float64]:
+        """Item `item` of LIST attribute `name` as float64 values, row-major (the C API's
+        mojolearn_estimator_attribute_item with dst_dtype float64: one conversion by the core)."""
+        ref e = self._schema(name)[]
+        var attr = schema_attribute_item(self.plan, self.record, self.state, e, schema_attribute_find(e, name), item)
+        var out = List[Float64](length=attr.rows * attr.cols, fill=0.0)
+        if len(out) > 0:
+            schema_attribute_copy(attr, Int(out.unsafe_ptr()), len(out) * 8, MEMBER_F64)
+        return out^
+
+    def attribute_item_bytes(self, name: String, item: Int) raises -> List[UInt8]:
+        """Lane wire-gen2 (lm1 G5): item `item` of LIST attribute `name` as its stored bytes (a list of byte strings the
+        core splits by its lengths block: TrainedBpeVocabulary.tokens). One copy of the item."""
+        ref e = self._schema(name)[]
+        var attr = schema_attribute_item(self.plan, self.record, self.state, e, schema_attribute_find(e, name), item)
+        var out = List[UInt8](length=attr.bytes(), fill=0)
+        if len(out) > 0:
+            schema_attribute_copy(attr, Int(out.unsafe_ptr()), len(out))
+        return out^
+
+    def attribute_text(self, name: String) raises -> String:
+        """Lane wire-gen2 (lm1 G2): a U8 attribute holding UTF-8 text (or a JSON document, returned as its text), the
+        core's trailing NUL left out. One copy."""
+        var raw = self.attribute(name)
+        var n = len(raw)
+        while n > 0 and raw[n - 1] == 0:  # small-loop(the trailing end marks, once per read)
+            n -= 1
+        var text = String(StringSlice(unsafe_from_utf8=Span(raw)[:n]))
+        _ = len(raw)
+        return text^
+
+    def attribute_state(self, name: String, item: Int) raises -> Member:
+        """A HANDLE-VALUED attribute (decision (d); the C API's mojolearn_estimator_result: best_estimator_, a GP's
+        kernel_, a meta-estimator's estimators_): item `item` of a list attribute (-1: the attribute itself) as a NEW
+        fitted Member this caller owns (core/member_host_door.mojo `member_host_attribute_state`). Its class is
+        `estimator()`. Refused in words for an attribute that is not handle-valued."""
+        ref e = self._schema(name)[]
+        var which = schema_attribute_find(e, name)
+        if e.attributes[which].source != SCHEMA_ATTR_STATE:
+            raise Error("ValueError: mojolearn Mojo API: " + e.name + "." + name + " is not a handle-valued attribute: "
+                + "read it with attribute()")
+        return Member(member_host_attribute_state(self.plan, self.record, self.state, e, which, item))
+
+    def get_param(self, key: String) raises -> SchemaValue:
+        """scikit-learn's get_params()[key] of a state made by name (the C API's mojolearn_estimator_get_param /
+        _get_param_items): the value it was made with (its INTEGERS' `exact`, its TEXTS' `texts` as given), else the
+        parameter's default; an unknown key refused with Python's KeyError words. ABI 11 (decision (r)): the core's
+        one body, core/member_host_params.mojo `member_host_param_value` (this file's copy is gone)."""
+        return member_host_param_value(self.record, key)
+
+    def set_params(mut self, keys: List[String], values: List[SchemaValue]) raises:
+        """ABI 11 (decision (r); the C API's mojolearn_estimator_set_params): scikit-learn's set_params of a state made
+        by name, the core's one body (core/member_host_params.mojo `member_host_set_params`): the values replace or join
+        the state's own, the state is made again from them, a fitted state keeps its fit (carried) or is refused in
+        words and left as it was; this Member keeps owning the (new) state."""
+        member_host_set_params(self.plan, self.state, self.record, keys, values)  # (the fit carried, labels included)
+        self._refresh_registration()
+
+    @staticmethod
+    def model_format(estimator: String) raises -> String:
+        """ABI 11 (the C API's mojolearn_estimator_model_format): the model file format class `estimator` saves ("" when
+        it has none: save its blocks instead); core/archive_member_entry.mojo `archive_class_format`."""
+        if schema_find(estimator) < 0:
+            raise mojo_api_error("no estimator named '" + estimator + "' in the core schema")
+        return archive_class_format(estimator)
+
+    def call_result(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
+                    keys: List[String], values: List[SchemaValue]) raises -> NamedOutputs:
+        """ABI 11 (decision (m); the C API's mojolearn_member_call_named with no output buffers and a RESULT): every
+        output of the method (several, keyword-sized, X-less: kneighbors, sample, a forecaster's predict(h)) sized and
+        allocated by the core and returned as the RESULT's fields (core/member_host_door.mojo
+        `member_host_call_result`)."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = y
+        call.weights = weights
+        call.flags = 0
+        if query >= 0:
+            call.flags = MEMBER_FAMILY_QUERY
+            call.block = query
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        var kept = List[ResultArray]()
+        member_host_call_result(self.plan, self.record, operation, call, keys, values, kept)
+        _ = len(tables)
+        return NamedOutputs(call.value, kept^)
+
+    def call_admit(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+                   arrays: List[MemberMatrix], word_outputs: List[Bool], mut words: List[Int64]) raises -> NamedOutputs:
+        """The admit call (`_admit`) whose outputs are words and RESULT fields (no "state" output, no named block)."""
+        var made = List[Int]()
+        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, words, made)
+
+    def call_admit_named(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+                         arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool],
+                         mut words: List[Int64]) raises -> NamedOutputs:
+        """Lane wire-gen2 (C54 `"named": true`): the admit call with the caller's NAMES for its array block
+        (`array_keys[k]` names `arrays[k]`: a state_dict's names), passed as call.array_keys."""
+        var made = List[Int]()
+        return self._admit(operation, query, keys, values, arrays, array_keys, word_outputs, words, made)
+
+    def call_admit_state(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+                         arrays: List[MemberMatrix], class_name: String) raises -> Member:
+        """Lane wire-gen2 (C55 "state"): an admit method whose output is a NEW state the member made (a decode state,
+        a stream, a Program): adopted as a Member of schema class `class_name` (core/member_host_door.mojo
+        `member_host_adopt`, the C library's one adoption) that this caller owns. Its member may read this state:
+        keep this value alive while the new one is used (the C library holds it for you; Mojo values do not)."""
+        var words = List[Int64]()
+        var made = List[Int]()
+        var flags = List[Bool]()
+        _ = self._admit(operation, query, keys, values, arrays, List[String](), flags, words, made)
+        if len(made) < 2 or made[0] == 0:
+            raise mojo_api_error("the core answered no new state for " + class_name)
+        var index = schema_find(class_name)
+        if index < 0:
+            raise mojo_api_error("no estimator named '" + class_name + "' in the core schema")
+        var plan = self.plan.copy()
+        return Member(member_host_adopt(index, plan^, made[0]))
+
+    def _admit(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+               arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool], mut words: List[Int64],
+               mut made: List[Int]) raises -> NamedOutputs:
+        """Lane wire-gen (C59; WIRE_WAVE1_CONTRACT.md A2-A3, ABI 13): an ADMIT method (a typed core admission:
+        ops.Session, a block, a tokenizer). No X; the KEYWORDS by name (the core checks them in Python's order and
+        words); the ARRAY BLOCK `arrays` in the declared order (a variadic list last; `MemberMatrix()` an absent
+        optional one), each a rows x cols view (rank 2, or rank 1 when cols is 0), borrowed for the call;
+        `word_outputs[k]` True for an output of one int64 word (a tensor id, an int), written into `words[k]` (dst k;
+        every other output's dst is NULL); the RESULT's fields (tensors,
+        data) and the call's value returned. A "state" output is the C library's (a new C handle): not this form.
+        The words the core reads (the pointers, ranks, shapes, dtypes) live in this frame for the call."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.flags = 0
+        if query >= 0:
+            call.flags = MEMBER_FAMILY_QUERY
+            call.block = query
+        var n = len(arrays)
+        var words_out = len(word_outputs)
+        words = List[Int64](length=words_out, fill=0)
+        # lane care-spine: the call's words in ONE buffer of 8-byte words (an admit call runs per session step / per
+        # decoded token; this built eleven lists, ten heap blocks a call): [ptrs n | ranks n | dtypes n | extents 2n |
+        # shape addresses n | dsts w | dst ranks w | dst dtypes w | dst shape addresses w | the one-element shape 1].
+        # Int and Int64 are the same 8-byte word: the core reads ptrs / shapes / dsts as Int, the rest as Int64. Sized
+        # once (no growth), so the addresses taken below stay valid
+        var at_ext = 3 * n
+        var at_shape = 5 * n
+        var at_dst = 6 * n
+        var at_one = at_dst + 4 * words_out
+        var scratch = List[Int](length=at_one + 1, fill=0)
+        var base = Int(scratch.unsafe_ptr())
+        for k in range(n):  # driver-loop: over the method's arrays (a few)
+            scratch[k] = arrays[k].data
+            scratch[n + k] = 1 if arrays[k].cols == 0 else 2
+            scratch[2 * n + k] = arrays[k].dtype
+            scratch[at_ext + 2 * k] = arrays[k].rows
+            scratch[at_ext + 2 * k + 1] = arrays[k].cols
+            scratch[at_shape + k] = base + 8 * (at_ext + 2 * k)
+        scratch[at_one] = 1
+        for k in range(words_out):  # driver-loop: over the method's outputs (a few)
+            if word_outputs[k]:
+                scratch[at_dst + k] = Int(words.unsafe_ptr()) + 8 * k
+                scratch[at_dst + words_out + k] = 1
+                scratch[at_dst + 3 * words_out + k] = base + 8 * at_one
+            scratch[at_dst + 2 * words_out + k] = MEMBER_I64
+        # ABI 13 (wire-core A2): the appended MemberCall words, borrowed for the call
+        call.arrays = base if n > 0 else 0
+        call.array_count = n
+        call.array_ranks = base + 8 * n if n > 0 else 0
+        call.array_shapes = base + 8 * at_shape if n > 0 else 0
+        call.array_dtypes = base + 8 * (2 * n) if n > 0 else 0
+        call.dsts = base + 8 * at_dst if words_out > 0 else 0
+        call.dst_count = words_out
+        call.dst_ranks = base + 8 * (at_dst + words_out) if words_out > 0 else 0
+        call.dst_shapes = base + 8 * (at_dst + 3 * words_out) if words_out > 0 else 0
+        call.dst_dtypes = base + 8 * (at_dst + 2 * words_out) if words_out > 0 else 0
+        # lane wire-gen2 (C54 "named": true): the caller's names, NUL-ended in one byte buffer, their addresses in
+        # `key_ptrs` (call.array_keys, `const char *const *`); built once per call, over the names (a few)
+        var key_bytes = List[UInt8]()
+        var key_offsets = List[Int](capacity=len(array_keys))
+        for k in range(len(array_keys)):  # driver-loop: over the caller's array names
+            key_offsets.append(len(key_bytes))
+            var raw = array_keys[k].as_bytes()
+            for b in range(len(raw)):
+                key_bytes.append(raw[b])
+            key_bytes.append(0)
+        var key_ptrs = List[Int](capacity=len(array_keys))
+        for k in range(len(array_keys)):  # driver-loop: the addresses, after `key_bytes` is full
+            key_ptrs.append(Int(key_bytes.unsafe_ptr()) + key_offsets[k])
+        if len(array_keys) > 0:
+            call.array_keys = Int(key_ptrs.unsafe_ptr())
+        var kept = List[ResultArray]()
+        member_host_call(self.plan, self.record, operation, call, keys, values, MemberMatrix(), kept)
+        # (named again after the call: Mojo frees a local at its last named use, AGENTS.md part 6)
+        _ = len(scratch) + len(words)
+        _ = len(key_bytes) + len(key_offsets) + len(key_ptrs)
+        # lane wire-gen2 (C55 "state"): the member's new state and its kind (call.out_state / out_state_kind); lane
+        # adapt2 (nn1b W1, several states of one call): then each later state's [member handle, kind], from the
+        # member's int64 pairs [kind, member handle] (call.out_states / out_state_count)
+        made = [call.out_state, call.out_state_kind]
+        if call.out_states != 0:
+            var pairs = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.out_states)
+            for k in range(call.out_state_count):  # driver-loop: over the call's later new states (a few)
+                made.append(Int(pairs[2 * k + 1]))
+                made.append(Int(pairs[2 * k]))
+        return NamedOutputs(call.value, kept^)
+
+    # ---- lane adapt2 (2026-12-07): the second wave's forms (tools/ops/adapter_templates/plan.py names each) ----------
+
+    def construct_block(mut self, var arrays: List[MemberMatrix], array_keys: List[String], keep: Bool) raises:
+        """adapters3 (NOT_IN_CORE row 28, the in-process one-call construction): the construction's ARRAY BLOCK handed
+        to every method the schema delivers it to, by the C library's rule and order (core/member_construct_steps.mojo
+        `member_construct_steps`, as mojolearn_estimator_new_with_block: an optimizer's params -> its bind method, a
+        dict param's delivering method, construct_with's weights), each through the admit call with the block
+        (`array_keys` the caller's names; empty: the declared order). `keep`: the arrays are the model's held arrays
+        (passed as every later "held" array). (Replaces the generated code's own choice of the delivering method.)
+        Once per construction."""
+        if not self.record.named():
+            raise mojo_api_error("a construction's arrays are delivered by the schema: this state was not made by name")
+        if keep:
+            self.held = arrays.copy()
+        var steps = member_construct_steps(self.record.index, self.record.index, len(arrays) > 0)
+        var ops = List[Int]()
+        var queries = List[Int]()
+        ref e = schema_estimator_ref(self.record.index)[]
+        for k in range(len(steps)):  # driver-loop: over the methods the block goes to (one or two)
+            ref m = e.methods[steps[k]]
+            ops.append(m.op)
+            queries.append(m.query)
+        for k in range(len(ops)):  # driver-loop: over the methods the block goes to (one or two)
+            var words = List[Int64]()
+            var made = List[Int]()
+            var flags = List[Bool]()
+            _ = self._admit(ops[k], queries[k], List[String](), List[SchemaValue](), arrays, array_keys, flags, words,
+                            made)
+        _ = len(arrays)  # (the caller's views, read by the calls above)
+
+    # (adapters3, row 28: `bind_held`, the generated code's own bind call, deleted: `construct_block` delivers the kept
+    # arrays by the core's construction steps)
+
+    def call_admit_states(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+                          arrays: List[MemberMatrix], word_outputs: List[Bool], mut words: List[Int64],
+                          mut made: List[Int]) raises -> NamedOutputs:
+        """Lane adapt2 (nn1b W1 several states of one call; lm3c (2) a state of another family): the admit call whose
+        outputs include NEW states: `made[2 * k]` the k-th state's member handle (0: not made this call), `made[2 * k +
+        1]` its kind; adopt each with `adopt_made(made[2 * k], class_name)` (the class the manifest names)."""
+        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, words, made)
+
+    def adopt_made(self, handle: Int, class_name: String) raises -> Member:
+        """Lane adapt2: a NEW state a call of this Member made (`call_admit_states`), adopted as a Member of schema
+        class `class_name` this caller owns; a class of another family takes that family's route on this binary's
+        column (lm3c (2): a causal model's block, a session's program)."""
+        if handle == 0:
+            raise mojo_api_error("the core answered no new state for " + class_name)
+        var index = schema_find(class_name)
+        if index < 0:
+            raise mojo_api_error("no estimator named '" + class_name + "' in the core schema")
+        ref e = schema_estimator_ref(index)[]
+        if e.family == self.plan.family:
+            var same = self.plan.copy()
+            return Member(member_host_adopt(index, same^, handle))
+        member_state_publish_late(e.family)
+        var other = member_route(e.family, e.kind, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
+        return Member(member_host_adopt(index, other^, handle))
+
+    def adopt_made_kind(self, handle: Int, family: Int, kind: Int) raises -> Member:
+        """Lane adapt2 (lm3c (2)): `adopt_made` of a state the manifest names no one class of (a block of one of several
+        kinds): its class the schema's estimator of `family` and the state's `kind` (`call_admit_states`' made[2k+1])."""
+        var index = member_state_schema_of(family, kind)
+        if index < 0:
+            raise mojo_api_error("no estimator of family " + String(family) + " and kind " + String(kind))
+        return self.adopt_made(handle, schema_estimator_ref(index)[].name)
+
+    def attribute_dict(self, name: String, keys: List[String]) raises -> List[Float64]:
+        """lack-b3 W-DICT (attribute "dict_keys"): the float64 values read, one per key of `keys` in order (Python's
+        dict over those keys; fewer values: the first ones). Decoding only."""
+        var values = self.attribute_as_f64(name)
+        var out = List[Float64](capacity=len(keys))
+        for k in range(min(len(keys), len(values))):  # driver-loop: over the manifest's keys (a few)
+            out.append(values[k])
+        return out^
+
+    def split_counts(self, name: String) raises -> List[Int]:
+        """Lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule,
+        one for every adapter): the per-output column counts of a split method, the values of the fitted integer
+        attribute `name` read from the core once (its read, then one copy of its t values); an empty list when the core
+        answers it as Python's None (a fit on one output)."""
+        ref e = self._schema(name)[]
+        var attr = schema_attribute_read(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        var counts = List[Int]()
+        if attr.none:
+            return counts^
+        var words = List[Int64](length=attr.rows * attr.cols, fill=0)
+        if len(words) > 0:
+            schema_attribute_copy(attr, Int(words.unsafe_ptr()), len(words) * 8, MEMBER_I64)
+        for k in range(len(words)):  # small-loop(the fit's outputs, once per call)
+            counts.append(Int(words[k]))
+        return counts^
+
+    def split_refuse(self, name: String, text: String) raises:
+        """The SPLIT rule's typed form: a split method's one-array answer was just computed; a fit of several outputs
+        (attribute `name` not None) is refused with `text` (plan.py SPLIT_REFUSAL_TEXT, naming the per-output method).
+        One read per call; a one-output fit pays nothing else."""
+        if len(self.split_counts(name)) > 0:
+            raise Error(text)
+
+    def attribute_optional(self, name: String) raises -> List[Optional[Int]]:
+        """ABI 14 (NOT_IN_CORE rows 8, 9; lane adapters2): an int attribute whose items may be Python's None, in the
+        core's PRESENTED FORM (core/member_present.mojo `member_present_attribute`): PRESENT_NONE an empty list
+        (Python's None); PRESENT_OPTIONAL read by item, an item the core reads as None (no values) None. No sentinel
+        here: the core decides which items are None."""
+        ref e = self._schema(name)[]
+        var form = member_present_attribute(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        if form[0] == PRESENT_NONE:
+            return List[Optional[Int]]()
+        var n = self.attribute_items(name)
+        var out = List[Optional[Int]](capacity=n if n > 0 else 0)
+        for k in range(n):  # driver-loop: over the attribute's items (one read each)
+            var one = self.attribute_item_f64(name, k)
+            if len(one) == 0:
+                out.append(Optional[Int](None))
+            else:
+                out.append(Optional[Int](Int(one[0])))
+        return out^
+
+    # ---- lane forms-b: the containers of the plan (tools/ops/adapter_templates/plan.py `container_of`) and ABI 15
+
+    def attribute_ints(self, name: String) raises -> List[Int]:
+        """Attribute `name`'s elements as Python's ints (a tuple / list of ints: kernel_size, Cs_ indices), read as int64
+        by the core (one conversion there, exact)."""
+        ref e = self._schema(name)[]
+        var attr = schema_attribute_read(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        var words = List[Int64](length=attr.rows * attr.cols, fill=0)
+        if len(words) > 0:
+            schema_attribute_copy(attr, Int(words.unsafe_ptr()), len(words) * 8, MEMBER_I64)
+        var out = List[Int](capacity=len(words))
+        for k in range(len(words)):  # small-loop(the attribute's elements, once per read)
+            out.append(Int(words[k]))
+        return out^
+
+    def attribute_bools(self, name: String) raises -> List[Bool]:
+        """Attribute `name`'s elements as Python's bools (a tuple / list of bools)."""
+        var values = self.attribute_as_f64(name)
+        var out = List[Bool](capacity=len(values))
+        for k in range(len(values)):  # small-loop(the attribute's elements, once per read)
+            out.append(values[k] != 0.0)
+        return out^
+
+    def attribute_texts(self, name: String) raises -> List[String]:
+        """A TEXT attribute's values (a tuple / list of texts: ci_labels_), split at their NULs."""
+        return text_values(self.attribute(name))
+
+    def attribute_csr(self, name: String, shape: List[String]) raises -> CSRRecord:
+        """A CSR record attribute (the core's list indptr, indices, data) with its shape from `shape`: two sources, an
+        attribute's name or "rows" (the row count indptr gives). Layout only."""
+        var indptr = self.attribute_item_f64(name, 0)
+        var indices = self.attribute_item_f64(name, 1)
+        var data = self.attribute_item_f64(name, 2)
+        var dims = List[Int](length=2, fill=len(indptr) - 1 if len(indptr) > 0 else 0)
+        for k in range(min(len(shape), 2)):  # driver-loop: over the record's two extents
+            if shape[k] != "rows":
+                dims[k] = self.attribute_int(shape[k])
+        return CSRRecord(indptr^, indices^, data^, dims[0], dims[1])
+
+    def get_param_times(self, key: String, unit: Int, unit_count: Int, flags: Int) raises -> List[Int64]:
+        """ABI 15 (the C API's mojolearn_estimator_get_param_times, the same conversion): a DATETIMES get_params()[key]
+        as int64 ticks of `unit` x `unit_count` (the mojolearn_strided unit words: D 4, h 5, m 6, s 7, ms 8, us 9, ns
+        10; floored as numpy's astype) from 1970-01-01, or from 0000-12-31 with ADMIT_STRIDED_EPOCH_RATA_DIE in
+        `flags`; NaT stays INT64_MIN. A value that is not DATETIMES is refused in words. The core converts; the caller
+        wraps the ticks in its own date-time type."""
+        var value = self.get_param(key)
+        if value.kind != SCHEMA_VALUE_DATETIMES:
+            raise mojo_api_error("get_param_times: " + key + " does not hold date-times")
+        var exact = len(value.exact) > 0
+        var n = len(value.exact) if exact else len(value.numbers)
+        var per = admission_ns_per_tick(unit, unit_count, "get_param_times")
+        var shift = Int64(0)
+        if (flags & ADMIT_STRIDED_EPOCH_RATA_DIE) != 0:
+            shift = admission_epoch_shift_ticks(ADMIT_DTYPE_DATETIME, unit, unit_count, "get_param_times")
+        var out = List[Int64](capacity=n)
+        for k in range(n):  # small-loop(the value's date-times, once per read)
+            out.append(admission_ns_ticks(value.exact[k] if exact else Int64(Int(value.numbers[k])), per, shift))
+        return out^
+
+    def call_named(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
+                   keys: List[String], values: List[SchemaValue], dst: MemberMatrix,
+                   second: MemberMatrix) raises -> NamedOutputs:
+        """One method with its KEYWORDS (by name), up to TWO OUTPUTS (`dst`, `second`: `MemberMatrix()` none) and a
+        RESULT (the C API's mojolearn_member_call_named; core/member_host_door.mojo `member_host_call`): x may be
+        `MemberMatrix()` (a method without X: get_depth, sample, __len__), a sparse view (`SparseInput.matrix`) or a
+        rank-3 view (`x.steps` its step count); `query` the method's query word (-1 none). Returns the call's value and
+        the fields of the RESULT the method keeps (get_feature_names_out's TEXT names, a splitter's folds)."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = y
+        call.weights = weights
+        call.dst = dst
+        call.flags = 0
+        if query >= 0:
+            call.flags = MEMBER_FAMILY_QUERY
+            call.block = query
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        var kept = List[ResultArray]()
+        member_host_call(self.plan, self.record, operation, call, keys, values, second, kept)
+        _ = len(tables)
+        return NamedOutputs(call.value, kept^)
+
+    def fit_result(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, fit_output: Int,
+                   keys: List[String], values: List[SchemaValue]) raises -> NamedOutputs:
+        """A FIT METHOD WHOSE OUTPUTS ARE A RESULT (RandomTreesEmbedding's fit_transform: its width known only after
+        the fit; the C API's mojolearn_member_call_named with op FIT): the fit with `fit_output` and no dst, its
+        outputs as the RESULT's fields (core/member_host_door.mojo `member_host_fit_result`). What the fit changed is
+        kept in the record on both paths, as `fit` keeps it."""
+        if not self.record.returns_result(MEMBER_OP_FIT, fit_output):
+            raise mojo_api_error(self.record.name + " has no fit method with fit_output " + String(fit_output)
+                + " whose outputs are a RESULT (any other fit is fit / fit_output)")
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = y
+        call.weights = weights
+        call.fit_output = fit_output
+        if y.supplied():
+            call.classes = MEMBER_CLASSES_GIVEN  # (adapters3, row 4: y as given, routed by the core)
+        # (adapters3, the pending set_params hook, as `_fit`: a replacement waiting for the next fit takes the state's
+        # place first; one compare when none waits)
+        self._take_pending(False)
+        call.state = self.state
+        # lane old-python-core r3 MY: y's rank and the column-vector y, as `_fit` (the C RESULT fit's same steps)
+        var y_matrix = member_present_take_y_matrix(call.y)
+        var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+        var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_FIT)
+        if y_column:
+            y_matrix = False
+        self._route_y(call, MEMBER_OP_FIT)
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        var kept = MemberFitKept()
+        var fields = List[ResultArray]()
+        try:
+            member_host_fit_result(self.plan, self.record, call, keys, values, kept, fields)
+        except error:
+            self.record.keep_fit(kept)
+            raise error^
+        kept.y_matrix_set = True
+        kept.y_matrix = y_matrix
+        kept.y_dtype = y_word
+        self.record.keep_fit(kept)
+        if y_column:
+            member_state_y_column_notice(self.record, self.plan, self.state)
+        _ = len(tables)
+        return NamedOutputs(call.value, fields^)
+
+    def partial_fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
+                    keys: List[String], values: List[SchemaValue]) raises:
+        """PARTIAL_FIT with the partial_fit method's KEYWORDS (ABI 10: a classifier's labels travel as the keyword
+        `classes`, `named_array` / `named_integers` / `named_texts`, on the first call; `classes`
+        MEMBER_CLASSES_GIVEN with y as held, routed by the core: adapters3, row 4), one more batch over this state
+        (core/member_host_door.mojo `member_host_partial_fit`). (Deleted: the classes_ read after a text-labelled step:
+        `predict_text` answers the core's labels.)"""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = y
+        call.weights = weights
+        call.classes = classes
+        # (adapters3, the pending set_params hook, as `update`: a waiting set_params is refused before a partial_fit,
+        # in the core's words; one compare when none waits)
+        self._take_pending(True)
+        call.state = self.state
+        # lane old-python-core r3 MY: y's rank and the column-vector y of a step, as `_fit` (the C path's one body)
+        var y_matrix = member_present_take_y_matrix(call.y)
+        var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+        var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_PARTIAL_FIT)
+        if y_column:
+            y_matrix = False
+        self._route_y(call, MEMBER_OP_PARTIAL_FIT)
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        var kept = MemberFitKept()
+        try:
+            member_host_partial_fit(self.plan, self.record, call, keys, values, kept)
+        except error:
+            self.record.keep_fit(kept)
+            raise error^
+        if y_word >= 0:  # a step given y keeps its rank and dtype (the C path's rule)
+            kept.y_matrix_set = True
+            kept.y_matrix = y_matrix
+            kept.y_dtype = y_word
+        self.record.keep_fit(kept)
+        if y_column:
+            member_state_y_column_notice(self.record, self.plan, self.state)
+        _ = len(tables)
+
+    def _schema(self, name: String) raises -> SchemaEstimatorPtr:
+        """The schema estimator of this state made by name, refused in words otherwise; `name` an attribute it has
+        (Python's AttributeError words otherwise). Once per read."""
+        if not self.record.named():
+            raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
+        var at = schema_estimator_ref(self.record.index)
+        if schema_attribute_find(at[], name) < 0:
+            raise Error("AttributeError: '" + at[].name + "' object has no attribute '" + name + "'")
+        return at
+
+
+struct FoldPairs(Movable):
+    """Lane forms-b (ABI 15, capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS): EXPLICIT CROSS-VALIDATION FOLDS, a
+    `cv` given as (train, test) row-index pairs counted from 0, as the core's `_IterableCV` splitter made BY NAME from
+    THE FOLDS WORDS [P, n_train..., n_test..., every train row, every test row] (the layout the C library decodes,
+    laid out once here), owned by this value. Pass `value()` as the `cv` of a function call, or `Value(folds.value())`
+    to a constructor's `cv`; keep this value alive past the call (the core reads the splitter during it; a
+    construction clones it at once)."""
+
+    var member: Member
+
+    def __init__(out self, trains: List[List[Int]], tests: List[List[Int]]) raises:
+        if len(trains) == 0 or len(trains) != len(tests):
+            raise Error("ValueError: each explicit fold must contain exactly train and test indices")
+        var count = 1 + 2 * len(trains)
+        for k in range(len(trains)):  # driver-loop: over the folds (a handful)
+            count += len(trains[k]) + len(tests[k])
+        var words = List[Float64](capacity=count)
+        words.append(Float64(len(trains)))
+        for k in range(len(trains)):  # driver-loop: over the folds
+            words.append(Float64(len(trains[k])))
+        for k in range(len(tests)):  # driver-loop: over the folds
+            words.append(Float64(len(tests[k])))
+        for k in range(len(trains)):  # driver-loop: over the folds (each side's rows copied once)
+            for j in range(len(trains[k])):
+                words.append(Float64(trains[k][j]))
+        for k in range(len(tests)):  # driver-loop: over the folds
+            for j in range(len(tests[k])):
+                words.append(Float64(tests[k][j]))
+        var keys: List[String] = ["cv"]
+        var values = List[SchemaValue]()
+        values.append(named_numbers(words))
+        self.member = Member(String("_IterableCV"), keys^, values^)
+
+    def value(mut self) raises -> SchemaValue:
+        """The splitter as an ESTIMATOR value (Member.estimator_value: its state-table entry minted once)."""
+        return self.member.estimator_value()
+
+
+def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    """`operation` into a new float32 List of the core's size (the two-call protocol: `Member.outputs`)."""
+    var view = f32_matrix(x, rows, cols, "X")
+    var size = member.outputs(operation, -1, rows, cols, 1)
+    # (lane adapters-cost: the core writes every word of a sized dst, as numpy.empty's callers rely on: no fill pass)
+    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
+    _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F32))
+    return out^
+
+
+def split_columns_float32(whole: List[Float32], rows: Int, counts: List[Int], name: String) raises -> List[List[Float32]]:
+    """Lane adapter-split-key (tools/ops/adapter_templates/plan.py SPLIT rule): a split method's row-major
+    rows x (k_1 + ... + k_t) answer as one row-major rows x k_j List per output, k_j the core's counts
+    (`Member.split_counts` of attribute `name`); no counts (a one-output fit) give one part, the whole answer. Counts that
+    do not cover the answer's columns are refused in words. Offsets only; a flat List has no column view, so each part
+    is one copy of its columns (the answer is copied once in all)."""
+    return _split_columns[DType.float32](whole, rows, counts, name)
+
+
+def split_columns_float64(whole: List[Float64], rows: Int, counts: List[Int], name: String) raises -> List[List[Float64]]:
+    """`split_columns_float32` of a float64 answer."""
+    return _split_columns[DType.float64](whole, rows, counts, name)
+
+
+def _split_columns[D: DType](whole: List[Scalar[D]], rows: Int, counts: List[Int], name: String) raises -> List[List[Scalar[D]]]:
+    var parts = List[List[Scalar[D]]]()
+    if len(counts) == 0:
+        parts.append(whole.copy())
+        return parts^
+    var total = 0
+    for j in range(len(counts)):  # small-loop(the fit's outputs)
+        total += counts[j]
+    var cols = len(whole) // rows if rows > 0 else total
+    if total != cols or (rows > 0 and cols * rows != len(whole)):
+        raise Error("RuntimeError: mojolearn: the per-output counts of " + name + " cover " + String(total)
+            + " of the answer's " + String(cols) + " columns")
+    var at = 0
+    for j in range(len(counts)):  # driver-loop: over the fit's outputs
+        var k = counts[j]
+        var part = List[Scalar[D]](capacity=rows * k)
+        for i in range(rows):  # small-loop(the rows of one output's columns, one copy)
+            for c in range(k):  # small-loop(one row's columns of this output)
+                part.append(whole[i * total + at + c])
+        parts.append(part^)
+        at += k
+    return parts^
+
+
+def apply_float64(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+    """`operation` into a new float64 List of the core's size, written by the core (a classifier fitted on numeric
+    labels predicts the labels; a float32 output widened once: core/member_host_door.mojo)."""
+    var view = f32_matrix(x, rows, cols, "X")
+    var size = member.outputs(operation, -1, rows, cols, 1)
+    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F64))
+    return out^
+
+
+def query_float32(mut member: Member, operation: Int, query: Int, x: List[Float32], rows: Int,
+                  cols: Int) raises -> List[Float32]:
+    """A QUERY method (ABI 8, spec C24: the base operation with its query word, `Member.call`) into a new float32
+    List of the size its schema rule gives (the two-call protocol; refused in words where the inputs do not size it)."""
+    var view = f32_matrix(x, rows, cols, "X")
+    var size = member.outputs(operation, query, rows, cols, 1)
+    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_F32), query)
+    return out^
+
+
+def query_float64(mut member: Member, operation: Int, query: Int, x: List[Float32], rows: Int,
+                  cols: Int) raises -> List[Float64]:
+    """`query_float32` into float64."""
+    var view = f32_matrix(x, rows, cols, "X")
+    var size = member.outputs(operation, query, rows, cols, 1)
+    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_F64), query)
+    return out^
+
+
+def query_int32(mut member: Member, operation: Int, query: Int, x: List[Float32], rows: Int,
+                cols: Int) raises -> List[Int32]:
+    """`query_float32` into int32."""
+    var view = f32_matrix(x, rows, cols, "X")
+    var size = member.outputs(operation, query, rows, cols, 1)
+    var out = List[Int32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_I32), query)
+    return out^
+
+
+def apply_int32(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+    """`operation` (one int32 a row: labels, codes) into a new List."""
+    var view = f32_matrix(x, rows, cols, "X")
+    var out = List[Int32](length=rows, fill=-1)
+    _ = member.apply(operation, view, out_matrix(out, rows, 1, MEMBER_I32))
+    return out^
+
+
+# ---- lane forms-c: the helpers above with a TABLE X (the generated table overloads call these; modelled on them)
+
+
+def apply_float32(mut member: Member, operation: Int, mut x: Table) raises -> List[Float32]:
+    """`apply_float32` of a table X (THE TABLE X: `Table.matrix`, admitted by Member through the core)."""
+    var view = x.matrix()
+    var size = member.outputs(operation, -1, x.rows(), x.cols(), 1)
+    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F32))
+    return out^
+
+
+def apply_float64(mut member: Member, operation: Int, mut x: Table) raises -> List[Float64]:
+    """`apply_float64` of a table X."""
+    var view = x.matrix()
+    var size = member.outputs(operation, -1, x.rows(), x.cols(), 1)
+    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F64))
+    return out^
+
+
+def apply_int32(mut member: Member, operation: Int, mut x: Table) raises -> List[Int32]:
+    """`apply_int32` of a table X."""
+    var view = x.matrix()
+    var out = List[Int32](length=x.rows(), fill=-1)
+    _ = member.apply(operation, view, out_matrix(out, x.rows(), 1, MEMBER_I32))
+    return out^
+
+
+def query_float32(mut member: Member, operation: Int, query: Int, mut x: Table) raises -> List[Float32]:
+    """`query_float32` of a table X."""
+    var view = x.matrix()
+    var size = member.outputs(operation, query, x.rows(), x.cols(), 1)
+    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_F32), query)
+    return out^
+
+
+def query_float64(mut member: Member, operation: Int, query: Int, mut x: Table) raises -> List[Float64]:
+    """`query_float64` of a table X."""
+    var view = x.matrix()
+    var size = member.outputs(operation, query, x.rows(), x.cols(), 1)
+    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_F64), query)
+    return out^
+
+
+def query_int32(mut member: Member, operation: Int, query: Int, mut x: Table) raises -> List[Int32]:
+    """`query_int32` of a table X."""
+    var view = x.matrix()
+    var size = member.outputs(operation, query, x.rows(), x.cols(), 1)
+    var out = List[Int32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_I32), query)
+    return out^
+
+
+def _require_dense(view: MemberMatrix, dtype: Int, block: Int) raises:
+    if view.dtype != dtype:
+        raise Error("RuntimeError: mojolearn Mojo API: block " + String(block) + " has dtype " + String(view.dtype)
+            + ", expected " + String(dtype))
+    if view.stride != view.cols or view.offset != 0:
+        raise Error("RuntimeError: mojolearn Mojo API: block " + String(block) + " is not a dense row-major view")

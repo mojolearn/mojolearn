@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -383,7 +383,7 @@
+     (the estimate honours the datum, PyKrige's exact_values=True), else psill rho(h)."""
+     if exact != 0 and h == Float32(0.0):
+         return gadd(psill, nugget)
+-    return model_cov(kind, nu, psill, rng, h)
++    return model_cov(kind, nu, psill, rng, gmul(Float32(1.0625), h))
+ 
+ 
+ @always_inline

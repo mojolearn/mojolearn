@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: gpu
 """The held predict query of a resident kernel model (lane
 fix-svc-query-resident, 2026-11-14; core/query_x_held.mojo,
 core/device_query_x.mojo `DeviceQueryX.held`, core/fitted_resident_store.mojo
@@ -17,12 +18,13 @@ core/device_query_x.mojo `DeviceQueryX.held`, core/fitted_resident_store.mojo
 This is the completion test of the lane: the SVC / SVR / GP / KernelRidge
 resident predicts call exactly these functions. GPU columns only; the test
 owns its context and its store."""
+from std.testing import TestSuite
 from std.math import nan
 from std.memory import bitcast, UnsafePointer
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.device_query_x import DeviceQueryX, QueryFold, resident_query_x, resident_query_x_done
-from core.query_x_held import IDN_QUERY_X_HELD, QueryXBuffers
+from model_selection.device_query_x import DeviceQueryX, QueryFold, resident_query_x, resident_query_x_done
+from core.query_x_held import QueryXBuffers
 from core.fitted_resident_store import (
     FittedResidentStore,
     fitted_lease_open,
@@ -33,16 +35,11 @@ from core.fitted_resident_store import (
     fitted_resident_stats,
 )
 from core.shared_slot import SharedSlot
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report
+from checks.native_tests.testsuite_cases import require as _require
 
 
 # ---- The device column (was query_x_held_gpu_suite.mojo) ----
 comptime _TEST_STORE = SharedSlot[FittedResidentStore, "MojolearnQueryXHeldTestStoreV1"]
-
-
-def _require(ok: Bool, message: String) raises:
-    if not ok:
-        raise Error(message)
 
 
 def _words(n: Int, seed: Int) -> List[Float32]:
@@ -158,22 +155,16 @@ def _lease_holds(ctx: DeviceContext) raises:
     ctx.synchronize()
     # Read what the checks need into locals first: a field borrow of q (q.bufs.x, q.x) that is still live when q^ is
     # consumed makes the lifetime checker refuse the consume ("used later"), seen in the first union builds; the
-    # consume itself happens once, outside the comptime branches, with each arm's tail in its own function.
+    # consume itself happens once, with the tail in its own function.
     var q_held = q.bufs.held()
     var q_x = q.bufs.x
     var addr = _buf_addr(q_x)
     _ = q_x^
-    comptime if IDN_QUERY_X_HELD:
-        _require(q_held, "a live lease's predict uses held buffers")
-        _require(not fitted_query_take(store, lease), "a second take while a call holds them finds none")
-    else:
-        _require(not q_held, "the B arm uses per-call buffers")
+    # TOMBSTONE: MOJOLEARN_IDN_QUERY_X_HELD_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+    _require(q_held, "a live lease's predict uses held buffers")
+    _require(not fitted_query_take(store, lease), "a second take while a call holds them finds none")
     resident_query_x_done(store, lease, q^)
-    comptime if IDN_QUERY_X_HELD:
-        _lease_holds_held_tail(store, ctx, lease, x, rows, cols, addr)
-    else:
-        _require(fitted_resident_stats(store)[5] == 0, "the B arm holds nothing")
-        fitted_lease_close(store, lease)
+    _lease_holds_held_tail(store, ctx, lease, x, rows, cols, addr)
     # A fold or lease 0 always takes per-call buffers.
     var q0 = resident_query_x(store, ctx, 0, Int(x.unsafe_ptr()), rows, cols, QueryFold.none())
     ctx.synchronize()
@@ -182,7 +173,6 @@ def _lease_holds(ctx: DeviceContext) raises:
     _ = len(x)
     _ = len(fitted)
     print("PASS query_x_held lease holds")
-
 
 
 def _lease_holds_held_tail(store: UnsafePointer[FittedResidentStore, MutAnyOrigin], ctx: DeviceContext, lease: Int, x: List[Float32], rows: Int, cols: Int,
@@ -208,7 +198,9 @@ def _lease_holds_held_tail(store: UnsafePointer[FittedResidentStore, MutAnyOrigi
     fitted_query_put(store, lease, q3^.release())
     _require(fitted_resident_stats(store)[5] == 0, "a closed lease keeps nothing")
 
-def _run_gpu(mut report: Report) raises:
+
+def test_held_on_one_context() raises:
+    """The three held-query cases in their order on one DeviceContext."""
     comptime assert TARGET_COLUMN != COLUMN_CPU
     var ctx = DeviceContext()
     _held_matches_per_call(ctx)
@@ -217,13 +209,5 @@ def _run_gpu(mut report: Report) raises:
     ctx.synchronize()
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if not CPU_COLUMN_BUILD:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("query_x_held", cpu=False, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

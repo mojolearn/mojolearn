@@ -1,0 +1,12 @@
+diff --git a/ecg/qrs_device.mojo b/ecg/qrs_device.mojo
+--- a/ecg/qrs_device.mojo
++++ b/ecg/qrs_device.mojo
+@@ -76,7 +76,7 @@
+     var line = _tid()
+     if line >= Int(m):
+         return
+-    pt_line_body(line, Int(n), fs, f, d, w, beats, ws, counts, Int(n))
++    pt_line_body(line, Int(n), fs, d, d, w, beats, ws, counts, Int(n))  # SABOTAGE faults-ecg-pt-decide-gpu (lane faults, 2026-12-06): the device decisions read the derivative for the band-passed line (R peak at the slope's maximum), the device column only (pan_tompkins_detect)
+
+
+ def k_cp_smooth(x: SigPtr, y: SigPtr, total: Int32, n: Int32, width: Int32, inv: Float32):

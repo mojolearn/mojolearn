@@ -1,0 +1,12 @@
+diff --git a/portfolio/rp_body.mojo b/portfolio/rp_body.mojo
+--- a/portfolio/rp_body.mojo
++++ b/portfolio/rp_body.mojo
+@@ -48,7 +48,7 @@ def pf_rp_update(c: Float32, cii: Float32, bi: Float32) -> Float32:
+     """R2: the positive root of cii x^2 + c x - bi = 0 (cii > 0, bi > 0), in the form chosen by the sign of c."""
+     var r = opt_sqrt(_nd_add(_nd_mul(c, c), _nd_mul(_nd_mul(Float32(4), cii), bi)))
+     if c >= Float32(0):
+-        return _nd_div(_nd_mul(Float32(2), bi), _nd_add(c, r))
++        return _nd_div(_nd_mul(Float32(3), bi), _nd_add(c, r))  # SABOTAGE faults-portfolio-rp-root (lane faults, 2026-12-06): R2's c >= 0 root uses 3 b for 2 b, risk_parity weights and shares move, both columns (shared body)
+     return _nd_div(_nd_sub(r, c), _nd_mul(Float32(2), cii))
+
+

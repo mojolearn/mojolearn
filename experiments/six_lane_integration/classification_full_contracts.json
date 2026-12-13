@@ -8,7 +8,7 @@
         "inherited": null,
         "line": 162,
         "name": "MiniBatchKMeans",
-        "source": "python/mojolearn/_expansion_cluster.py",
+        "source": "bindings/mojolearn/_expansion_cluster.py",
         "source_sha256": "e8fcd5a4ecf4d24057c10e3c1732f5af86285c9af5d7b00b197a3642e1ad7bd9"
       },
       "dataset": "taxi",
@@ -118,7 +118,7 @@
         "inherited": null,
         "line": 162,
         "name": "MiniBatchKMeans",
-        "source": "python/mojolearn/_expansion_cluster.py",
+        "source": "bindings/mojolearn/_expansion_cluster.py",
         "source_sha256": "e8fcd5a4ecf4d24057c10e3c1732f5af86285c9af5d7b00b197a3642e1ad7bd9"
       },
       "dataset": "istella",
@@ -228,7 +228,7 @@
         "inherited": null,
         "line": 1027,
         "name": "RidgeClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -323,7 +323,7 @@
         "inherited": null,
         "line": 1027,
         "name": "RidgeClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -418,7 +418,7 @@
         "inherited": null,
         "line": 3303,
         "name": "LinearDiscriminantAnalysis",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -519,7 +519,7 @@
         "inherited": null,
         "line": 3303,
         "name": "LinearDiscriminantAnalysis",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -620,7 +620,7 @@
         "inherited": null,
         "line": 3538,
         "name": "QuadraticDiscriminantAnalysis",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -721,7 +721,7 @@
         "inherited": null,
         "line": 3538,
         "name": "QuadraticDiscriminantAnalysis",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -822,7 +822,7 @@
         "inherited": null,
         "line": 2084,
         "name": "NMF",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "taxi",
@@ -943,7 +943,7 @@
         "inherited": null,
         "line": 2084,
         "name": "NMF",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "istella",
@@ -1064,7 +1064,7 @@
         "inherited": null,
         "line": 2487,
         "name": "FactorAnalysis",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "taxi",
@@ -1182,7 +1182,7 @@
         "inherited": null,
         "line": 2487,
         "name": "FactorAnalysis",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "istella",
@@ -1300,7 +1300,7 @@
         "inherited": null,
         "line": 3305,
         "name": "PLSCanonical",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "taxi",
@@ -1400,7 +1400,7 @@
         "inherited": null,
         "line": 3305,
         "name": "PLSCanonical",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "istella",
@@ -1500,7 +1500,7 @@
         "inherited": "_PLS.__init__ and _parameters; CCA changes deflation/mode, not constructor defaults",
         "line": 3319,
         "name": "CCA",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "taxi",
@@ -1598,7 +1598,7 @@
         "inherited": "_PLS.__init__ and _parameters; CCA changes deflation/mode, not constructor defaults",
         "line": 3319,
         "name": "CCA",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "istella",
@@ -1696,7 +1696,7 @@
         "inherited": null,
         "line": 414,
         "name": "SGDClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -1812,7 +1812,7 @@
         "inherited": null,
         "line": 414,
         "name": "SGDClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -1928,7 +1928,7 @@
         "inherited": null,
         "line": 828,
         "name": "Perceptron",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -2035,7 +2035,7 @@
         "inherited": null,
         "line": 828,
         "name": "Perceptron",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -2142,7 +2142,7 @@
         "inherited": null,
         "line": 864,
         "name": "PassiveAggressiveClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -2247,7 +2247,7 @@
         "inherited": null,
         "line": 864,
         "name": "PassiveAggressiveClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -2352,7 +2352,7 @@
         "inherited": null,
         "line": 939,
         "name": "SGDOneClassSVM",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -2454,7 +2454,7 @@
         "inherited": null,
         "line": 939,
         "name": "SGDOneClassSVM",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -2556,7 +2556,7 @@
         "inherited": null,
         "line": 1972,
         "name": "SimpleImputer",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -2650,7 +2650,7 @@
         "inherited": null,
         "line": 1972,
         "name": "SimpleImputer",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -2744,7 +2744,7 @@
         "inherited": null,
         "line": 3770,
         "name": "PowerTransformer",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -2828,7 +2828,7 @@
         "inherited": null,
         "line": 3770,
         "name": "PowerTransformer",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -2912,7 +2912,7 @@
         "inherited": null,
         "line": 823,
         "name": "MaxAbsScaler",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -2990,7 +2990,7 @@
         "inherited": null,
         "line": 823,
         "name": "MaxAbsScaler",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -3068,7 +3068,7 @@
         "inherited": null,
         "line": 5996,
         "name": "CategoricalNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -3158,7 +3158,7 @@
         "inherited": null,
         "line": 5996,
         "name": "CategoricalNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -3248,7 +3248,7 @@
         "inherited": null,
         "line": 3126,
         "name": "MultinomialNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -3346,7 +3346,7 @@
         "inherited": null,
         "line": 3126,
         "name": "MultinomialNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -3444,7 +3444,7 @@
         "inherited": null,
         "line": 5959,
         "name": "ComplementNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -3544,7 +3544,7 @@
         "inherited": null,
         "line": 5959,
         "name": "ComplementNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -3644,7 +3644,7 @@
         "inherited": null,
         "line": 1717,
         "name": "TargetEncoder",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -3737,7 +3737,7 @@
         "inherited": null,
         "line": 1717,
         "name": "TargetEncoder",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -3830,7 +3830,7 @@
         "inherited": null,
         "line": 5651,
         "name": "SelectKBest",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -3916,7 +3916,7 @@
         "inherited": null,
         "line": 5651,
         "name": "SelectKBest",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -4002,7 +4002,7 @@
         "inherited": null,
         "line": 2759,
         "name": "GaussianNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -4093,7 +4093,7 @@
         "inherited": null,
         "line": 2759,
         "name": "GaussianNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -4184,7 +4184,7 @@
         "inherited": null,
         "line": 1787,
         "name": "RandomTreesEmbedding",
-        "source": "python/mojolearn/_expansion_trees.py",
+        "source": "bindings/mojolearn/_expansion_trees.py",
         "source_sha256": "41a54e3e2560f7a190bc494574569be6f7695c4294fbce95231527688b06610b"
       },
       "dataset": "taxi",
@@ -4286,7 +4286,7 @@
         "inherited": null,
         "line": 1787,
         "name": "RandomTreesEmbedding",
-        "source": "python/mojolearn/_expansion_trees.py",
+        "source": "bindings/mojolearn/_expansion_trees.py",
         "source_sha256": "41a54e3e2560f7a190bc494574569be6f7695c4294fbce95231527688b06610b"
       },
       "dataset": "istella",
@@ -4388,7 +4388,7 @@
         "inherited": null,
         "line": 162,
         "name": "MiniBatchKMeans",
-        "source": "python/mojolearn/_expansion_cluster.py",
+        "source": "bindings/mojolearn/_expansion_cluster.py",
         "source_sha256": "e8fcd5a4ecf4d24057c10e3c1732f5af86285c9af5d7b00b197a3642e1ad7bd9"
       },
       "dataset": "taxi",
@@ -4498,7 +4498,7 @@
         "inherited": null,
         "line": 162,
         "name": "MiniBatchKMeans",
-        "source": "python/mojolearn/_expansion_cluster.py",
+        "source": "bindings/mojolearn/_expansion_cluster.py",
         "source_sha256": "e8fcd5a4ecf4d24057c10e3c1732f5af86285c9af5d7b00b197a3642e1ad7bd9"
       },
       "dataset": "istella",
@@ -4608,7 +4608,7 @@
         "inherited": null,
         "line": 1027,
         "name": "RidgeClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -4703,7 +4703,7 @@
         "inherited": null,
         "line": 1027,
         "name": "RidgeClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -4798,7 +4798,7 @@
         "inherited": null,
         "line": 3303,
         "name": "LinearDiscriminantAnalysis",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -4899,7 +4899,7 @@
         "inherited": null,
         "line": 3303,
         "name": "LinearDiscriminantAnalysis",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -5000,7 +5000,7 @@
         "inherited": null,
         "line": 3538,
         "name": "QuadraticDiscriminantAnalysis",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -5101,7 +5101,7 @@
         "inherited": null,
         "line": 3538,
         "name": "QuadraticDiscriminantAnalysis",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -5202,7 +5202,7 @@
         "inherited": null,
         "line": 2084,
         "name": "NMF",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "taxi",
@@ -5323,7 +5323,7 @@
         "inherited": null,
         "line": 2084,
         "name": "NMF",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "istella",
@@ -5444,7 +5444,7 @@
         "inherited": null,
         "line": 2487,
         "name": "FactorAnalysis",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "taxi",
@@ -5562,7 +5562,7 @@
         "inherited": null,
         "line": 2487,
         "name": "FactorAnalysis",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "istella",
@@ -5680,7 +5680,7 @@
         "inherited": null,
         "line": 3305,
         "name": "PLSCanonical",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "taxi",
@@ -5780,7 +5780,7 @@
         "inherited": null,
         "line": 3305,
         "name": "PLSCanonical",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "istella",
@@ -5880,7 +5880,7 @@
         "inherited": "_PLS.__init__ and _parameters; CCA changes deflation/mode, not constructor defaults",
         "line": 3319,
         "name": "CCA",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "taxi",
@@ -5978,7 +5978,7 @@
         "inherited": "_PLS.__init__ and _parameters; CCA changes deflation/mode, not constructor defaults",
         "line": 3319,
         "name": "CCA",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "istella",
@@ -6076,7 +6076,7 @@
         "inherited": null,
         "line": 414,
         "name": "SGDClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -6192,7 +6192,7 @@
         "inherited": null,
         "line": 414,
         "name": "SGDClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -6308,7 +6308,7 @@
         "inherited": null,
         "line": 828,
         "name": "Perceptron",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -6415,7 +6415,7 @@
         "inherited": null,
         "line": 828,
         "name": "Perceptron",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -6522,7 +6522,7 @@
         "inherited": null,
         "line": 864,
         "name": "PassiveAggressiveClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -6627,7 +6627,7 @@
         "inherited": null,
         "line": 864,
         "name": "PassiveAggressiveClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -6732,7 +6732,7 @@
         "inherited": null,
         "line": 939,
         "name": "SGDOneClassSVM",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -6834,7 +6834,7 @@
         "inherited": null,
         "line": 939,
         "name": "SGDOneClassSVM",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -6936,7 +6936,7 @@
         "inherited": null,
         "line": 558,
         "name": "StandardScaler",
-        "source": "python/mojolearn/preprocessing.py",
+        "source": "bindings/mojolearn/preprocessing.py",
         "source_sha256": "c90a62593c3521be288284cb6f69ce85195c0f80eb8348a1b0c373e77cc3e8f2"
       },
       "dataset": "taxi",
@@ -7022,7 +7022,7 @@
         "inherited": null,
         "line": 558,
         "name": "StandardScaler",
-        "source": "python/mojolearn/preprocessing.py",
+        "source": "bindings/mojolearn/preprocessing.py",
         "source_sha256": "c90a62593c3521be288284cb6f69ce85195c0f80eb8348a1b0c373e77cc3e8f2"
       },
       "dataset": "istella",
@@ -7108,7 +7108,7 @@
         "inherited": null,
         "line": 308,
         "name": "MinMaxScaler",
-        "source": "python/mojolearn/preprocessing.py",
+        "source": "bindings/mojolearn/preprocessing.py",
         "source_sha256": "c90a62593c3521be288284cb6f69ce85195c0f80eb8348a1b0c373e77cc3e8f2"
       },
       "dataset": "taxi",
@@ -7200,7 +7200,7 @@
         "inherited": null,
         "line": 308,
         "name": "MinMaxScaler",
-        "source": "python/mojolearn/preprocessing.py",
+        "source": "bindings/mojolearn/preprocessing.py",
         "source_sha256": "c90a62593c3521be288284cb6f69ce85195c0f80eb8348a1b0c373e77cc3e8f2"
       },
       "dataset": "istella",
@@ -7292,7 +7292,7 @@
         "inherited": null,
         "line": 823,
         "name": "MaxAbsScaler",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -7370,7 +7370,7 @@
         "inherited": null,
         "line": 823,
         "name": "MaxAbsScaler",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -7448,7 +7448,7 @@
         "inherited": null,
         "line": 5996,
         "name": "CategoricalNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -7538,7 +7538,7 @@
         "inherited": null,
         "line": 5996,
         "name": "CategoricalNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -7628,7 +7628,7 @@
         "inherited": null,
         "line": 3126,
         "name": "MultinomialNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -7726,7 +7726,7 @@
         "inherited": null,
         "line": 3126,
         "name": "MultinomialNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -7824,7 +7824,7 @@
         "inherited": null,
         "line": 5959,
         "name": "ComplementNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -7924,7 +7924,7 @@
         "inherited": null,
         "line": 5959,
         "name": "ComplementNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -8024,7 +8024,7 @@
         "inherited": null,
         "line": 1717,
         "name": "TargetEncoder",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -8117,7 +8117,7 @@
         "inherited": null,
         "line": 1717,
         "name": "TargetEncoder",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -8210,7 +8210,7 @@
         "inherited": null,
         "line": 2759,
         "name": "GaussianNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -8301,7 +8301,7 @@
         "inherited": null,
         "line": 2759,
         "name": "GaussianNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -8392,7 +8392,7 @@
         "inherited": null,
         "line": 1138,
         "name": "LogisticRegression",
-        "source": "python/mojolearn/linear_model.py",
+        "source": "bindings/mojolearn/linear_model.py",
         "source_sha256": "e494ef22cffe6398fdc563b4b000d1096b214cb162343ba043ec9af962cc555c"
       },
       "dataset": "taxi",
@@ -8498,7 +8498,7 @@
         "inherited": null,
         "line": 1138,
         "name": "LogisticRegression",
-        "source": "python/mojolearn/linear_model.py",
+        "source": "bindings/mojolearn/linear_model.py",
         "source_sha256": "e494ef22cffe6398fdc563b4b000d1096b214cb162343ba043ec9af962cc555c"
       },
       "dataset": "istella",
@@ -8604,7 +8604,7 @@
         "inherited": null,
         "line": 1138,
         "name": "LogisticRegression",
-        "source": "python/mojolearn/linear_model.py",
+        "source": "bindings/mojolearn/linear_model.py",
         "source_sha256": "e494ef22cffe6398fdc563b4b000d1096b214cb162343ba043ec9af962cc555c"
       },
       "dataset": "taxi",
@@ -8710,7 +8710,7 @@
         "inherited": null,
         "line": 1138,
         "name": "LogisticRegression",
-        "source": "python/mojolearn/linear_model.py",
+        "source": "bindings/mojolearn/linear_model.py",
         "source_sha256": "e494ef22cffe6398fdc563b4b000d1096b214cb162343ba043ec9af962cc555c"
       },
       "dataset": "istella",
@@ -8816,7 +8816,7 @@
         "inherited": null,
         "line": 113,
         "name": "LinearSVC",
-        "source": "python/mojolearn/svm.py",
+        "source": "bindings/mojolearn/svm.py",
         "source_sha256": "694ed3942598c4612584794546e4a65c23a508fab27f4da1087f253cde651182"
       },
       "dataset": "taxi",
@@ -8919,7 +8919,7 @@
         "inherited": null,
         "line": 113,
         "name": "LinearSVC",
-        "source": "python/mojolearn/svm.py",
+        "source": "bindings/mojolearn/svm.py",
         "source_sha256": "694ed3942598c4612584794546e4a65c23a508fab27f4da1087f253cde651182"
       },
       "dataset": "istella",
@@ -9022,7 +9022,7 @@
         "inherited": null,
         "line": 113,
         "name": "LinearSVC",
-        "source": "python/mojolearn/svm.py",
+        "source": "bindings/mojolearn/svm.py",
         "source_sha256": "694ed3942598c4612584794546e4a65c23a508fab27f4da1087f253cde651182"
       },
       "dataset": "taxi",
@@ -9125,7 +9125,7 @@
         "inherited": null,
         "line": 113,
         "name": "LinearSVC",
-        "source": "python/mojolearn/svm.py",
+        "source": "bindings/mojolearn/svm.py",
         "source_sha256": "694ed3942598c4612584794546e4a65c23a508fab27f4da1087f253cde651182"
       },
       "dataset": "istella",
@@ -9232,7 +9232,7 @@
         "inherited": null,
         "line": 162,
         "name": "MiniBatchKMeans",
-        "source": "python/mojolearn/_expansion_cluster.py",
+        "source": "bindings/mojolearn/_expansion_cluster.py",
         "source_sha256": "e8fcd5a4ecf4d24057c10e3c1732f5af86285c9af5d7b00b197a3642e1ad7bd9"
       },
       "dataset": "taxi",
@@ -9346,7 +9346,7 @@
         "inherited": null,
         "line": 162,
         "name": "MiniBatchKMeans",
-        "source": "python/mojolearn/_expansion_cluster.py",
+        "source": "bindings/mojolearn/_expansion_cluster.py",
         "source_sha256": "e8fcd5a4ecf4d24057c10e3c1732f5af86285c9af5d7b00b197a3642e1ad7bd9"
       },
       "dataset": "istella",
@@ -9460,7 +9460,7 @@
         "inherited": null,
         "line": 1027,
         "name": "RidgeClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -9559,7 +9559,7 @@
         "inherited": null,
         "line": 1027,
         "name": "RidgeClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -9658,7 +9658,7 @@
         "inherited": null,
         "line": 3303,
         "name": "LinearDiscriminantAnalysis",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -9763,7 +9763,7 @@
         "inherited": null,
         "line": 3303,
         "name": "LinearDiscriminantAnalysis",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -9868,7 +9868,7 @@
         "inherited": null,
         "line": 3538,
         "name": "QuadraticDiscriminantAnalysis",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -9973,7 +9973,7 @@
         "inherited": null,
         "line": 3538,
         "name": "QuadraticDiscriminantAnalysis",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -10078,7 +10078,7 @@
         "inherited": null,
         "line": 2084,
         "name": "NMF",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "taxi",
@@ -10203,7 +10203,7 @@
         "inherited": null,
         "line": 2084,
         "name": "NMF",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "istella",
@@ -10328,7 +10328,7 @@
         "inherited": null,
         "line": 2487,
         "name": "FactorAnalysis",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "taxi",
@@ -10450,7 +10450,7 @@
         "inherited": null,
         "line": 2487,
         "name": "FactorAnalysis",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "istella",
@@ -10572,7 +10572,7 @@
         "inherited": null,
         "line": 3305,
         "name": "PLSCanonical",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "taxi",
@@ -10676,7 +10676,7 @@
         "inherited": null,
         "line": 3305,
         "name": "PLSCanonical",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "istella",
@@ -10780,7 +10780,7 @@
         "inherited": "_PLS.__init__ and _parameters; CCA changes deflation/mode, not constructor defaults",
         "line": 3319,
         "name": "CCA",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "taxi",
@@ -10882,7 +10882,7 @@
         "inherited": "_PLS.__init__ and _parameters; CCA changes deflation/mode, not constructor defaults",
         "line": 3319,
         "name": "CCA",
-        "source": "python/mojolearn/_expansion_decomp.py",
+        "source": "bindings/mojolearn/_expansion_decomp.py",
         "source_sha256": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6"
       },
       "dataset": "istella",
@@ -10984,7 +10984,7 @@
         "inherited": null,
         "line": 414,
         "name": "SGDClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -11104,7 +11104,7 @@
         "inherited": null,
         "line": 414,
         "name": "SGDClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -11224,7 +11224,7 @@
         "inherited": null,
         "line": 828,
         "name": "Perceptron",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -11335,7 +11335,7 @@
         "inherited": null,
         "line": 828,
         "name": "Perceptron",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -11446,7 +11446,7 @@
         "inherited": null,
         "line": 864,
         "name": "PassiveAggressiveClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -11555,7 +11555,7 @@
         "inherited": null,
         "line": 864,
         "name": "PassiveAggressiveClassifier",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -11664,7 +11664,7 @@
         "inherited": null,
         "line": 939,
         "name": "SGDOneClassSVM",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "taxi",
@@ -11770,7 +11770,7 @@
         "inherited": null,
         "line": 939,
         "name": "SGDOneClassSVM",
-        "source": "python/mojolearn/_expansion_linear.py",
+        "source": "bindings/mojolearn/_expansion_linear.py",
         "source_sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "dataset": "istella",
@@ -11876,7 +11876,7 @@
         "inherited": null,
         "line": 558,
         "name": "StandardScaler",
-        "source": "python/mojolearn/preprocessing.py",
+        "source": "bindings/mojolearn/preprocessing.py",
         "source_sha256": "c90a62593c3521be288284cb6f69ce85195c0f80eb8348a1b0c373e77cc3e8f2"
       },
       "dataset": "taxi",
@@ -11966,7 +11966,7 @@
         "inherited": null,
         "line": 558,
         "name": "StandardScaler",
-        "source": "python/mojolearn/preprocessing.py",
+        "source": "bindings/mojolearn/preprocessing.py",
         "source_sha256": "c90a62593c3521be288284cb6f69ce85195c0f80eb8348a1b0c373e77cc3e8f2"
       },
       "dataset": "istella",
@@ -12056,7 +12056,7 @@
         "inherited": null,
         "line": 308,
         "name": "MinMaxScaler",
-        "source": "python/mojolearn/preprocessing.py",
+        "source": "bindings/mojolearn/preprocessing.py",
         "source_sha256": "c90a62593c3521be288284cb6f69ce85195c0f80eb8348a1b0c373e77cc3e8f2"
       },
       "dataset": "taxi",
@@ -12152,7 +12152,7 @@
         "inherited": null,
         "line": 308,
         "name": "MinMaxScaler",
-        "source": "python/mojolearn/preprocessing.py",
+        "source": "bindings/mojolearn/preprocessing.py",
         "source_sha256": "c90a62593c3521be288284cb6f69ce85195c0f80eb8348a1b0c373e77cc3e8f2"
       },
       "dataset": "istella",
@@ -12248,7 +12248,7 @@
         "inherited": null,
         "line": 823,
         "name": "MaxAbsScaler",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -12330,7 +12330,7 @@
         "inherited": null,
         "line": 823,
         "name": "MaxAbsScaler",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -12412,7 +12412,7 @@
         "inherited": null,
         "line": 5996,
         "name": "CategoricalNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -12506,7 +12506,7 @@
         "inherited": null,
         "line": 5996,
         "name": "CategoricalNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -12600,7 +12600,7 @@
         "inherited": null,
         "line": 3126,
         "name": "MultinomialNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -12702,7 +12702,7 @@
         "inherited": null,
         "line": 3126,
         "name": "MultinomialNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -12804,7 +12804,7 @@
         "inherited": null,
         "line": 5959,
         "name": "ComplementNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -12908,7 +12908,7 @@
         "inherited": null,
         "line": 5959,
         "name": "ComplementNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -13012,7 +13012,7 @@
         "inherited": null,
         "line": 1717,
         "name": "TargetEncoder",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -13109,7 +13109,7 @@
         "inherited": null,
         "line": 1717,
         "name": "TargetEncoder",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -13206,7 +13206,7 @@
         "inherited": null,
         "line": 2759,
         "name": "GaussianNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "taxi",
@@ -13301,7 +13301,7 @@
         "inherited": null,
         "line": 2759,
         "name": "GaussianNB",
-        "source": "python/mojolearn/_expansion_prep.py",
+        "source": "bindings/mojolearn/_expansion_prep.py",
         "source_sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "dataset": "istella",
@@ -13396,7 +13396,7 @@
         "inherited": null,
         "line": 1138,
         "name": "LogisticRegression",
-        "source": "python/mojolearn/linear_model.py",
+        "source": "bindings/mojolearn/linear_model.py",
         "source_sha256": "e494ef22cffe6398fdc563b4b000d1096b214cb162343ba043ec9af962cc555c"
       },
       "dataset": "taxi",
@@ -13506,7 +13506,7 @@
         "inherited": null,
         "line": 1138,
         "name": "LogisticRegression",
-        "source": "python/mojolearn/linear_model.py",
+        "source": "bindings/mojolearn/linear_model.py",
         "source_sha256": "e494ef22cffe6398fdc563b4b000d1096b214cb162343ba043ec9af962cc555c"
       },
       "dataset": "istella",
@@ -13616,7 +13616,7 @@
         "inherited": null,
         "line": 113,
         "name": "LinearSVC",
-        "source": "python/mojolearn/svm.py",
+        "source": "bindings/mojolearn/svm.py",
         "source_sha256": "694ed3942598c4612584794546e4a65c23a508fab27f4da1087f253cde651182"
       },
       "dataset": "taxi",
@@ -13723,7 +13723,7 @@
         "inherited": null,
         "line": 113,
         "name": "LinearSVC",
-        "source": "python/mojolearn/svm.py",
+        "source": "bindings/mojolearn/svm.py",
         "source_sha256": "694ed3942598c4612584794546e4a65c23a508fab27f4da1087f253cde651182"
       },
       "dataset": "istella",
@@ -13822,16 +13822,16 @@
   ],
   "schema": "mojolearn.classification-full-contracts/1",
   "source_hashes": {
-    "python/mojolearn/_expansion_cluster.py": "e8fcd5a4ecf4d24057c10e3c1732f5af86285c9af5d7b00b197a3642e1ad7bd9",
-    "python/mojolearn/_expansion_decomp.py": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6",
-    "python/mojolearn/_expansion_linear.py": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957",
-    "python/mojolearn/_expansion_prep.py": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e",
-    "python/mojolearn/_expansion_trees.py": "41a54e3e2560f7a190bc494574569be6f7695c4294fbce95231527688b06610b",
-    "python/mojolearn/_mode.py": "1c04c53e061bbf161a61b9bf1ed2d722df1a1053a063078da21d8dd9a37819b1",
-    "python/mojolearn/extratrees.py": "b2f953f8eec3fa78aa1f0b430ed9928dae44a505e5fb6516ad5723055596692b",
-    "python/mojolearn/linear_model.py": "e494ef22cffe6398fdc563b4b000d1096b214cb162343ba043ec9af962cc555c",
-    "python/mojolearn/preprocessing.py": "c90a62593c3521be288284cb6f69ce85195c0f80eb8348a1b0c373e77cc3e8f2",
-    "python/mojolearn/svm.py": "694ed3942598c4612584794546e4a65c23a508fab27f4da1087f253cde651182",
+    "bindings/mojolearn/_expansion_cluster.py": "e8fcd5a4ecf4d24057c10e3c1732f5af86285c9af5d7b00b197a3642e1ad7bd9",
+    "bindings/mojolearn/_expansion_decomp.py": "87edf34907e9011b0244ac63d8127255de93c18d910838c19c7a915722666bd6",
+    "bindings/mojolearn/_expansion_linear.py": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957",
+    "bindings/mojolearn/_expansion_prep.py": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e",
+    "bindings/mojolearn/_expansion_trees.py": "41a54e3e2560f7a190bc494574569be6f7695c4294fbce95231527688b06610b",
+    "bindings/mojolearn/_mode.py": "1c04c53e061bbf161a61b9bf1ed2d722df1a1053a063078da21d8dd9a37819b1",
+    "bindings/mojolearn/extratrees.py": "b2f953f8eec3fa78aa1f0b430ed9928dae44a505e5fb6516ad5723055596692b",
+    "bindings/mojolearn/linear_model.py": "e494ef22cffe6398fdc563b4b000d1096b214cb162343ba043ec9af962cc555c",
+    "bindings/mojolearn/preprocessing.py": "c90a62593c3521be288284cb6f69ce85195c0f80eb8348a1b0c373e77cc3e8f2",
+    "bindings/mojolearn/svm.py": "694ed3942598c4612584794546e4a65c23a508fab27f4da1087f253cde651182",
     "tools/bench_board_algos.py": "6f980e29bd622556c157e16a25d41fc18496bcf67b66bc98450b34a4870445b9",
     "tools/bench_board_more.py": "ceaa630cfd8a7f0c09cc6ec366667686493454cc59fc9627ddec1abda9b117bf",
     "tools/bench_board_params.py": "b5aa1c7a9d7ab41382e8875513b1d7515b9da0883c1dda593976d58ed30a6d2e",

@@ -69,6 +69,7 @@ for it to size; it is recorded in NOT_IMPLEMENTED.tsv as honored-as-scheduling.
 REFUSED BY NAME.
 """
 
+from core.classical_fast_nvamd import CF_IDN_SIL_NO_WAIT
 from max.gpu import thread_idx
 from std.math import ceildiv
 from std.memory import bitcast
@@ -97,7 +98,9 @@ from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 #: same bytes: no bit moves.
 # TOMBSTONE: MOJOLEARN_IDN_SIL_NO_WAIT_OFF, MOJOLEARN_IDN_ALL_OFF (old paths, no A/B recorded; umbrella EXP:2438) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at d8a165cb14.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SIL_NO_WAIT_OFF.patch and experiments/removed/MOJOLEARN_IDN_ALL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_SIL_NO_WAIT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_SIL_NO_WAIT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_SIL_NO_WAIT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_SIL_NO_WAIT
 
 
 #: `ML::distance::DistanceType` (cuml/common/distance_type.hpp): the one

@@ -1,0 +1,13 @@
+diff --git a/causal/device_dr.mojo b/causal/device_dr.mojo
+index 0248a99228..651a6114ed 100644
+--- a/causal/device_dr.mojo
++++ b/causal/device_dr.mojo
+@@ -110,7 +110,7 @@ def k_dr_nuisance(scores: WPF, folds: WPI, n: Int32, par: WP64, e: WP64, m0: WP6
+         return
+     var f = Int(folds[i])
+     e[i] = clip_word(proba_word(scores[(3 * f) * nn + i]), par[0], par[1])
+-    m0[i] = dfrom_f32(scores[(3 * f + 1) * nn + i])
++    m0[i] = dfrom_f32(scores[(3 * f + 2) * nn + i])  # SABOTAGE causal-gpu-dr (cov-nf-c-gpu-causal): the device mu0 reads the treated model
+     m1[i] = dfrom_f32(scores[(3 * f + 2) * nn + i])
+ 
+ 

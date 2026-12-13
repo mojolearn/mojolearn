@@ -2,11 +2,12 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CatBoost-compatible boosting loop: derive gradients from the current cursor, fit a tree, estimate leaves, and update predictions."""
 
+from gbdt.options.catboost_options import infinite_score_message
 from gbdt.options.child_hessian import child_hessian_threshold, check_child_hessian_objective
 from std.math import fma
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_zero import enqueue_fill
-from core.device_units import device_multiprocessor_count
+from gbdt.device_units import device_multiprocessor_count
 from std.math import isfinite
 from std.sys.compile import is_defined
 # TOMBSTONE: MOJOLEARN_TREES_CTR_SORTFREE_SUMS (DELETE-ARM, IDENTICAL sort-free CTR leaf sums, no A/B recorded, rule a; non-owner) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at 8cc12e71fe.
@@ -16,14 +17,17 @@ from gbdt.methods.kernel_add_model_value import (
     add_model_value_gated_kernel,
     add_model_value_kernel,
 )
-from gbdt.metrics.optimal_const_device import optimum_const_approx_device
+from gbdt.metrics.optimal_const_device import (
+    device_weighted_l2,
+    optimum_const_approx_device,
+)
 
 from gbdt.gpu_lib.gpu_manager import TCudaManager
 from gbdt.gpu_util.kernel.transform import (
     launch_gather_planes_with_mask_f32,
     launch_gather_with_mask_f32,
 )
-from core.device_liveness import (
+from xtrees.common.device_liveness import (
     DEAD_DEVICE_POISON,
     SAB_2002_DEAD_DEVICE,
 )
@@ -63,11 +67,14 @@ from gbdt.methods.leaves_estimation.step_estimator import (
 )
 from checks.fixed_point import choose_scale
 from gbdt.methods.random_score_helper import (
-    calc_score_model_length_mult,
     compute_score_std_dev,
+    compute_score_std_dev_planes,
 )
+from gbdt.methods.random_score_bodies import score_model_length_mult
 from gbdt.methods.oblivious_tree_doc_parallel_structure_searcher import (
     PointwiseTreeWorkspace,
+    dims_search_folds,
+    dims_stat_planes,
     fit_oblivious_tree_structure,
     fit_oblivious_tree_structure_traced,
     split_stat_planes,
@@ -96,9 +103,18 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper_depthwise import 
     IDN_NS_SCALE_DEVICE,
     NS_INHERIT_PARTITION,
     TDepthwiseWorkspace,
-    fit_non_symmetric_tree,
+    fit_non_symmetric_tree_selected,
+)
+from gbdt.options.split_constraints_admission import (
+    check_split_constraints_fit,
+)
+from gbdt.methods.leaves_estimation.constrained_walk import (
+    LeafValueConstraints,
+    constrained_walk_estimate,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    ns_variant_for,
+    TSplitConstraints,
     TTreeStructureSearcherOptions,
 )
 from gbdt.models.non_symmetric_tree import TNonSymmetricTree
@@ -108,6 +124,8 @@ from gbdt.models.add_non_symmetric_tree_doc_parallel import (
     add_non_symmetric_trees_packed,
     compute_non_symmetric_bins_for_model,
 )
+from gbdt.options.catboost_options import querywise_pointwise_leaf_check
+from gbdt.options.catboost_options import pointwise_policy_check
 from gbdt.options.catboost_options import (
     GROW_DEPTHWISE,
     GROW_LOSSGUIDE,
@@ -126,7 +144,6 @@ from gbdt.gpu_data.compressed_index_builder import (
     build_layout,
 )
 from gbdt.methods.leaves_estimation.leaves_estimation import (
-    IDN_EST_ONE_STEP_DEVICE,
     IDN_GBDT_MC_ONE_STEP_DEVICE,
     IDN_GBDT_SYM_EST_DEFER_DRAIN,
     MC_ONE_STEP_MAX_CLASSES,
@@ -139,12 +156,14 @@ from gbdt.methods.leaves_estimation.device_walker import (
     WalkBuffers,
     count_nonzero_u32_kernel,
     LEAF_STATUS_HOST_TAIL,
-    device_walk_begin,
+    PlainWalk,
+    WalkPasses,
+    device_walk_begin_passes,
     device_walk_ctl_step,
     device_walk_enqueue_bounded,
     device_walk_ctl_updated,
-    device_walk_enqueue_line_search,
-    device_walk_enqueue_speculative,
+    device_walk_enqueue_line_search_passes,
+    device_walk_enqueue_speculative_passes,
     device_walk_estimate,
     device_walk_flag,
     device_walk_supported,
@@ -159,7 +178,8 @@ from gbdt.methods.leaves_estimation.device_walker import (
 from std.memory import bitcast, unsafe_memcpy
 from max.gpu import block_dim, block_idx, thread_idx
 from gbdt.methods.cursor_rescale import rescaled_leaf
-from checks.soft_f64 import sf64_div, sf64_from_f32, sf64_from_int, sf64_neg, sf64_to_f32
+from core.soft_f64 import sf64_div, sf64_from_f32, sf64_from_int, sf64_neg, sf64_to_f32
+from gbdt.targets.heldout_loss_bits import heldout_loss_bits
 from gbdt.methods.kernel.two_level_leaves import (
     TL_BLOCK,
     TL_GRID,
@@ -183,10 +203,12 @@ from checks.kernel_matrix import (
 from gbdt.options.catboost_options import SCORE_FUNCTION_COSINE
 from checks.numerics import PIN_DETERMINISM
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
+# lane fast-2-trees (2026-12-02): `fast` NVIDIA/AMD default (fast-only gate; False in identical)
+from gbdt.fast_pass_switches import FAST_CTR_PERM_BATCH
 # lane t2-trees-on-executor: the boosting round as one step of the executor's
 # bounded device loop (`SymDeviceRounds`, `fit_sym_rounds_on_device`)
-from autograd.program_loop import LoopTimers
-from autograd.program_loop_device import (
+from core.bounded_loop import LoopTimers
+from core.bounded_loop_device import (
     LoopRegisters,
     LoopStep,
     bounded_device_loop,
@@ -200,6 +222,10 @@ from gbdt.methods.greedy_subsets_searcher.kernel.histogram_utils import (
 from gbdt.methods.greedy_subsets_searcher.greedy_search_helper import (
     enqueue_snap_plane_dev,
 )
+from gbdt.methods.greedy_subsets_searcher.greedy_search_helper import (
+    TSynchronizedSymmetricLevelState,
+)
+from gbdt.methods.tree_ctr_search import TreeCtrFit, run_tree_ctr_tree
 from gbdt.methods.greedy_subsets_searcher.kernel.greedy_gate_walk import (
     GREEDY_STATUS_COVERAGE,
     GREEDY_STATUS_NO_FEATURE,
@@ -266,7 +292,7 @@ comptime IDN_CTR_PERM_BATCH = (
 comptime CTR_PERM_BATCH = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST
     and TARGET_HAS_APPLE_GPU
-) or IDN_CTR_PERM_BATCH
+) or IDN_CTR_PERM_BATCH or FAST_CTR_PERM_BATCH  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 # TOMBSTONE: MOJOLEARN_GBDT_CTR_PERM_BATCH_OFF (DELETE-OLD-PATH, rule d: promoted on Apple M3 FAST only (EXP:108 KEPT 57ddea946); NVIDIA/AMD A/B owed if FAST ever reopens there) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at 9adf63d224.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_CTR_PERM_BATCH_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_CTR_PERM_GRID (noise) deleted 2026-10-11 by d092b6e2d; code recoverable at d092b6e2d^.
@@ -323,6 +349,10 @@ from gbdt.targets.kernel.multilogit import (
     launch_one_vs_all_value_and_der,
     multilogit_blocks,
 )
+from gbdt.targets.ranking_options import OBJECTIVE_QUERY_SOFTMAX, is_lightgbm_ranking, uses_grouped_rank_workspace, ranking_loss, ranking_seed
+from gbdt.targets.lightgbm_ranking import LR_CUTOFF
+from gbdt.targets.kernel.ranking_fit import DeviceRankingFit, DeviceRankingMetric
+from gbdt.data.group_layout import GroupLayout, device_group_layout
 from gbdt.targets.kernel.pointwise_targets import (
     MSE_BLOCK_SIZE,
     OBJECTIVE_MULTICLASS,
@@ -338,6 +368,7 @@ from gbdt.targets.kernel.pointwise_targets import (
 from gbdt.targets.kernel.pair_logit import (
     PairwiseTargetBuffers,
     launch_pair_logit_with,
+    _launch_pair_logit_group_layout,
     make_pairwise_group_buffers,
     make_pairwise_target_buffers,
     pair_blocks,
@@ -355,6 +386,7 @@ from gbdt.targets.kernel.query_rmse import (
     make_querywise_target_buffers,
 )
 from gbdt.gpu_data.kernel.query_helper import launch_inverse_permutation
+from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 
 
 
@@ -409,6 +441,11 @@ struct TestArm(Movable):
     var h_bin: HostBuffer[DType.uint32]
     var h_eq: HostBuffer[DType.uint8]
     var h_vals: HostBuffer[DType.float32]
+    var query: Optional[QuerywiseTargetBuffers]
+    var pairs: Optional[PairwiseTargetBuffers]
+    var loss_weight: Float64
+    var rank_metric: Optional[DeviceRankingMetric]
+    var eval_at: Int
 
 
 def make_test_arm(
@@ -419,6 +456,9 @@ def make_test_arm(
     approx_dim: Int,
     stat_count: Int,
     max_depth: Int,
+    objective: Int = -1,
+    group_sizes: List[UInt32] = List[UInt32](),
+    eval_at: Int = LR_CUTOFF,
 ) raises -> TestArm:
     """Size the held-out arm. `n_rows == 0` still allocates one word per
     buffer, because a struct field cannot be absent and the contract is
@@ -430,6 +470,30 @@ def make_test_arm(
     var max_leaves = 1 << max_depth
     var w = ctx.enqueue_create_buffer[DType.float32](n)
     enqueue_fill(ctx, w, Float32(1.0))
+    var query = Optional[QuerywiseTargetBuffers]()
+    var pairs = Optional[PairwiseTargetBuffers]()
+    var loss_weight = Float64(n)
+    var rank_metric = Optional[DeviceRankingMetric]()
+    if n_rows > 0 and objective == OBJECTIVE_QUERY_SOFTMAX:
+        raise Error("QuerySoftMax does not support eval_set")
+    if n_rows > 0 and is_lightgbm_ranking(objective):
+        if eval_at <= 0:
+            raise Error("eval_at must be a positive integer")
+        var layout = device_group_layout[True](
+            ctx, group_sizes, n, "eval_group_id: group ", "eval_group_id: the group sizes cover ",
+        )
+        rank_metric = Optional(DeviceRankingMetric(ctx, layout^, n))
+    if n_rows > 0 and (objective == OBJECTIVE_QUERY_RMSE or objective == OBJECTIVE_PAIR_LOGIT or objective == OBJECTIVE_YETI_RANK):
+        if len(group_sizes) == 0:
+            raise Error("grouped validation needs one held-out query id per eval row")
+        if objective == OBJECTIVE_QUERY_RMSE:
+            query = Optional(make_querywise_target_buffers(ctx, group_sizes, n, targets, w, False))
+        else:
+            # YetiRank's training gradients have no scalar loss. Its held-out
+            # metric is PairLogit over unequal grades within each test query.
+            pairs = Optional(make_pairwise_group_buffers[True](ctx, group_sizes, n, targets, w))
+            blocks = max(blocks, len(group_sizes))
+            loss_weight = pairs.value().pairs_total_weight
     var fv_n = 1
     var h_fv_n = blocks
     var vals_n = max_leaves * approx_dim
@@ -454,6 +518,7 @@ def make_test_arm(
         ctx.enqueue_create_host_buffer[DType.uint32](max_depth),
         ctx.enqueue_create_host_buffer[DType.uint8](max_depth),
         ctx.enqueue_create_host_buffer[DType.float32](vals_n),
+        query^, pairs^, loss_weight, rank_metric^, eval_at,
     )
 
 
@@ -575,13 +640,13 @@ def _test_loss(
     """
     # lane t1-tree-builder-ops: `_test_loss_enqueue`'s launches at slot 0
     # (they were a verbatim copy here), then the one readback.
-    var n = test.n_rows
     _test_loss_enqueue(
         ctx, test, objective, num_classes, alpha, logloss_border, approx_dim, 0,
     )
     ctx.enqueue_copy(dst_ptr=test.h_fv.unsafe_ptr(), src_buf=test.fv)
     ctx.synchronize()
-    return -Float64(test.h_fv.unsafe_ptr().unsafe_load(0)) / Float64(n)
+    var value = Float64(test.h_fv.unsafe_ptr().unsafe_load(0))
+    return 1.0 - value if is_lightgbm_ranking(objective) else -value / test.loss_weight
 
 
 def _test_loss_enqueue(
@@ -613,6 +678,21 @@ def _test_loss_enqueue(
             test.cursor, n, test.cindex, False,
             test.fv_part, True, test.stats, n, test.mag_dummy, False,
         )
+    elif test.rank_metric:
+        var result = test.fv.create_sub_buffer[DType.float32](slot, 1)
+        test.rank_metric.value().metric(ctx, test.targets, test.cursor, n, result, objective, test.weights, False, test.eval_at)
+        return
+    elif test.query:
+        launch_query_rmse_with[False](
+            ctx, test.query.value(), test.cursor, False,
+            test.stats, test.fv_part, True, test.mag_dummy, False,
+        )
+    elif test.pairs:
+        blocks = -test.pairs.value().n_pairs
+        _launch_pair_logit_group_layout[False, False](
+            ctx, test.pairs.value(), test.cursor, False,
+            test.stats, test.fv_part, True, test.mag_dummy, False,
+        )
     else:
         launch_approximate[False](
             ctx, objective, test.targets, test.weights, Int32(n),
@@ -630,22 +710,17 @@ def _test_loss_enqueue(
 def _test_loss_div_kernel(
     fv: MutPointer[Float32, MutAnyOrigin],
     pending_in: Int32,
-    n_in: Int32,
+    denominator_bits: UInt64,
+    ranking: Int32,
     losses: MutPointer[UInt64, MutAnyOrigin],
 ):
-    """One thread a pending slot: `-double(fv[j]) / double(n)` in
-    soft-float64 (`checks/soft_f64.mojo`: negation flips the sign bit, the
-    divide is correctly rounded), the bits of the host expression it
-    replaces, written as double bit patterns."""
+    """One thread a pending slot: `_test_loss`'s host expression in
+    soft-float64 (gbdt/targets/heldout_loss_bits.mojo: `1 - NDCG` for the
+    LightGBM ranking objectives, else `-double(fv[j]) / test_weight`),
+    written as double bit patterns."""
     var j = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if j < Int(pending_in):
-        losses.unsafe_store(
-            j,
-            sf64_div(
-                sf64_neg(sf64_from_f32(fv.unsafe_load(j))),
-                sf64_from_int(Int(n_in)),
-            ),
-        )
+        losses.unsafe_store(j, heldout_loss_bits(fv.unsafe_load(j), denominator_bits, ranking != 0))
 
 
 # TOMBSTONE: MOJOLEARN_GBDT_EVAL_FUSED (NEUTRAL) `_test_loss_flush` deleted 2026-11-15 by lane/expdel-05-trees; code
@@ -656,13 +731,14 @@ def _test_loss_div_kernel(
 def _heldout_loss_bits_gated_kernel(
     gate: MutPointer[Int32, MutAnyOrigin],
     fv: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
+    denominator_bits: UInt64,
+    ranking: Int32,
     losses: MutPointer[UInt64, MutAnyOrigin],
 ):
     """`_test_loss_div_kernel` for one slot, behind the executor gate."""
     if gate.unsafe_load(0) != Int32(0):
         return
-    _test_loss_div_kernel(fv, Int32(1), n_in, losses)
+    _test_loss_div_kernel(fv, Int32(1), denominator_bits, ranking, losses)
 
 
 def tree_op_heldout_loss(
@@ -680,7 +756,7 @@ def tree_op_heldout_loss(
     """Tree op TREE_OP_HELDOUT_LOSS (gbdt/tree_ops.mojo, lane
     t1-tree-builder-ops): the held-out loss of round `it` (1-based) as a
     program value. `_test_loss`'s launches (same target kernel, same fold
-    into `test.fv[0]`), then `-double(fv) / double(n)` in soft float64
+    into `test.fv[0]`), then `1 - NDCG` (ranking) or `-double(fv) / test_weight` in soft float64
     (`_test_loss_div_kernel`: the bits of `_test_loss`'s host expression)
     stored as `losses[it - 1]`, a binary64 bit pattern. The store is behind
     the gate, so the history past the stopping round is never written;
@@ -691,8 +767,8 @@ def tree_op_heldout_loss(
         ctx, test, objective, num_classes, alpha, logloss_border, approx_dim, 0,
     )
     ctx.enqueue_function[_heldout_loss_bits_gated_kernel](  # small-launch(one word): the round's loss
-        gate.unsafe_ptr(), test.fv.unsafe_ptr(), Int32(test.n_rows),
-        losses.unsafe_ptr() + (it - 1),
+        gate.unsafe_ptr(), test.fv.unsafe_ptr(), bitcast[DType.uint64](test.loss_weight),
+        Int32(1 if is_lightgbm_ranking(objective) else 0), losses.unsafe_ptr() + (it - 1),
         grid_dim=(1, 1, 1), block_dim=(64, 1, 1),
     )
 
@@ -715,6 +791,13 @@ struct FitResult(Movable):
     var best_iteration: Int
     #: True when the detector fired before `n_estimators` was reached
     var stopped_early: Bool
+    #: the fit's tree-CTR state, handed back (the list `fit_with_test` was
+    #: given: empty, or the one entry whose `assemble` builds the model's
+    #: tree-CTR section)
+    var tree_ctr: List[TreeCtrFit]
+    #: the boosting loop's executed rounds and its time (the estimator's
+    #: `fit_loop_`, core/fit_loop_clock.mojo; lane ab-loop-mode)
+    var fit_loop: FitLoop
 
 
 @fieldwise_init
@@ -827,6 +910,14 @@ def fit_two_level_feature_freq_tree(
     _ = h_prep^
     _ = prep_part^
     _ = prep_sums^
+    # THE WEIGHTED L2 (lane w3f2-gbdtw, 2026-11-24): `ScaleL2Reg(l2,
+    # sumAllWeights, allDocCount)`, once per fit, before the split scores
+    # and the leaves read it; the host twin
+    # (`gbdt_fit_two_level_feature_freq_run`) scales by the same fold.
+    # Unweighted, `l2_leaf_reg` exactly.
+    var l2_reg = l2_leaf_reg
+    if has_w:
+        l2_reg = device_weighted_l2(ctx, l2_leaf_reg, d_w, n_rows)
     _ = d_y^
     _ = d_w^
     if not isfinite(weight_mag) or not isfinite(grad_mag):
@@ -841,7 +932,7 @@ def fit_two_level_feature_freq_tree(
         base_columns, base_fold_counts, base_one_hot,
         n_rows, n_raw_features, 2, grid, rows, stats,
         weight_mag, grad_mag, SCORE_FUNCTION_COSINE, False,
-        l2_leaf_reg, Float32(0.0), random_seed, True,
+        l2_reg, Float32(0.0), random_seed, True,
         n_raw_features, base_borders, trace, times, "tensor_fit",
     )
     # lane cpu3-gbdt-a: the leaves on the device over the final row order
@@ -869,7 +960,7 @@ def fit_two_level_feature_freq_tree(
     )
     var d_leaves = ctx.enqueue_create_buffer[DType.float32](n_leaves)
     ctx.enqueue_function[two_level_leaf_values_kernel](
-        leaf_part.unsafe_ptr(), learning_rate, l2_leaf_reg,
+        leaf_part.unsafe_ptr(), learning_rate, l2_reg,
         d_leaves.unsafe_ptr(),
         grid_dim=(n_leaves, 1, 1), block_dim=(TL_GRID, 1, 1),
     )
@@ -1249,7 +1340,7 @@ def finish_deferred_estimation(
 
 # ===========================================================================
 # Tree op TREE_OP_LEAF_ESTIMATE (lane t1b-tree-leaf-and-node-ops, 2026-11-09;
-# docs/plans/EXECUTOR_T1_TREE_OPS.md section 2 and 5): `_estimate_and_apply`'s
+# plan EXECUTOR_T1_TREE_OPS (git history) section 2 and 5): `_estimate_and_apply`'s
 # single-dimensional device walk for ONE (partition, cursor) as an
 # enqueue-only op. What it removes from the round, against the call above:
 #   - the host pack of `leaf_offsets` / `sizes` and the two uploads
@@ -1531,6 +1622,15 @@ def _estimate_and_apply(
     # them from `finish_deferred_estimation` after its next drain). Every
     # other path ignores it and drains as before.
     defer_tail: Bool = False,
+    var rank_derivatives: Optional[DeviceBuffer[DType.float32]] = None,
+    # lane gbdt-constraints-4: the fit's split constraints for this task (the
+    # leaves' value bounds, the step limit, the L1 threshold); None for
+    # every fit without them. A task that carries them takes the
+    # single-dimensional device walk under them (`constrained_walk_estimate`)
+    # and no other arm: not the FAST Apple task, which has no constrained
+    # form, and never the multi-output or Exact arms (admission refused
+    # those fits; reaching them raises).
+    var cons: Optional[LeafValueConstraints] = None,
     # TOMBSTONE: MOJOLEARN_SYM_DERIV_FUSED (DROPPED-noise) deleted 2026-10-09 on lane/owed-deletions-D1 (the
     # `tail_drain` argument); code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_SYM_DERIV_FUSED.patch.
     # TOMBSTONE: MOJOLEARN_EST_SHRINK_FUSED (DROPPED-inconclusive) deleted 2026-10-09 on lane/owed-deletions-D1 (the
@@ -1595,7 +1695,8 @@ def _estimate_and_apply(
     comptime if EST_APPLE_ANY:
         if apple_est_handles(
             objective, leaf_estimation_method, approx_dim, iters,
-            query.__bool__() or pairs.__bool__() or yeti.__bool__(),
+            query.__bool__() or pairs.__bool__() or yeti.__bool__() or rank_derivatives.__bool__()
+            or cons.__bool__(),
         ):
             var a_sm = est_sm
             if a_sm < 0:
@@ -1741,6 +1842,15 @@ def _estimate_and_apply(
         yeti_seed,
         oracle_ws^,
     )
+    if rank_derivatives.__bool__():
+        # One Newton update uses the original derivative at this tree's
+        # starting point. Gather once before the walk; the regularizer
+        # still sees the actual sample weights in the separate weight plane.
+        launch_gather_planes_with_mask_f32(
+            ctx, oracle.d_eval_stats, rank_derivatives.value(), row_index, n_rows,
+            UInt32(0xFFFFFFFF), 2, n_rows,
+        )
+        launch_yeti_rank_zero_value(ctx, oracle.d_fv, (n_rows + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE)
     stage_times.end(ctx, "est.make_oracle")
     # `TDocParallelLeavesEstimator::Estimate`
     # (`doc_parallel_leaves_estimator.cpp:9-16`): Exact REPLACES
@@ -1765,7 +1875,7 @@ def _estimate_and_apply(
     # line-search evaluation, MakeZeroAverage on the device, and the leaves
     # handed to the cursor add without a host round trip. It replaces both
     # the host walker on this route and lane fam2-gbdt F5's one-step arm
-    # (`IDN_EST_ONE_STEP_DEVICE`, whose weighted fit filled its keep mask on
+    # (the removed `IDN_EST_ONE_STEP_DEVICE`, whose weighted fit filled its keep mask on
     # the host): the one-step walk is the same statements as
     # `newton_one_step_kernel`, so the same bits.
     if leaf_estimation_method != LEAF_ESTIMATION_EXACT and approx_dim == 1 and device_walk_supported(
@@ -1773,7 +1883,13 @@ def _estimate_and_apply(
     ):
         oracle.times.enabled = stage_times.enabled
         var walk = est_ws[0].walk.handles()
-        device_walk_estimate(ctx, oracle, walk, iters)
+        if cons.__bool__():
+            # the same walk under the task's constraints: one test per
+            # estimation task; the launches are `device_walker`'s own
+            var held = cons.take()
+            constrained_walk_estimate(ctx, oracle, walk, iters, held)
+        else:
+            device_walk_estimate(ctx, oracle, walk, iters)
         stage_times.begin(ctx)
         var est_buf = walk.result()
         if objective == OBJECTIVE_PAIR_LOGIT or objective == OBJECTIVE_YETI_RANK:
@@ -1829,6 +1945,12 @@ def _estimate_and_apply(
         _ = walk^
         _ = oracle^  # past the drain (step-33 race class, device side)
         return
+    if cons.__bool__():
+        raise Error(
+            "_estimate_and_apply: no constrained walk for objective "
+            + String(objective) + " over " + String(n_leaves)
+            + " leaves (admission should have refused this fit)"
+        )
     # lane fix-g1-gbdt (`IDN_GBDT_MC_ONE_STEP_DEVICE`): the one-step
     # MultiClass Newton estimation (blocked Hessian) finishes on the device:
     # the evaluation and every Hessian row are enqueued and stashed, one
@@ -1849,6 +1971,16 @@ def _estimate_and_apply(
             and oracle.cursor_dim == approx_dim
             and mc_k == approx_dim + 1
             and oracle.hessian_block_size() == mc_k
+            # THE STASH STRIDE INVARIANT (lane bugfix-f, 2026-12-02), checked
+            # here once per tree and nowhere else: every writer of the
+            # one-step Hessian stash (`enqueue_multiclass_one_step_inputs`'s
+            # row loop and `mc_hessian_tri_fast.mc_tri_to_rows_kernel`) puts
+            # row `r` at `oracle.bin_count * r (r + 1) / 2`, and
+            # `multiclass_one_step_kernel` reads it at `n_leaves * r (r + 1)
+            # / 2` (and sizes its grid, `leaf_sizes` and `d_est` by
+            # `n_leaves`). The two are one stride only because this gate
+            # refuses a task where they differ; such a task keeps the host
+            # walker, the same arithmetic, so no column's bits depend on it.
             and oracle.bin_count == n_leaves
             # a weighted fit needs the constructor's per-leaf weight sums
             # already on the host (not the deferred-weights oracle)
@@ -2119,8 +2251,16 @@ def _estimate_and_apply(
     _ = oracle^  # past the drain (step-33 race class, device side)
 
 
-struct PendingEstimation(Movable):
+struct PendingEstimation[P: WalkPasses & Movable & Deinitable](Movable):
     """One estimation task of `_estimate_and_apply` as a RESUMABLE WALK.
+
+    `P` is the walk's two launches (`device_walker.WalkPasses`): `PlainWalk`
+    for every fit without split constraints, `LeafValueConstraints` for a
+    constrained one (lane devices-gaps-b, 2026-11-29: a constrained fit with
+    CTR permutations walks its permutations in lock step like any other,
+    one drain per round for all of them, instead of one task at a time with
+    its own drains). Static dispatch: the plain walk's code is the launches
+    it made before, with no test per evaluation.
 
     lane cpu4-gbdt: the walk runs ON THE DEVICE (`device_walker.mojo`): the
     walker's points, direction and value live in the fit's `WalkBuffers`
@@ -2150,6 +2290,8 @@ struct PendingEstimation(Movable):
     var d_est: DeviceBuffer[DType.float32]
     #: the leaves are in `d_est` (always, once `phase == 2`)
     var device_done: Bool
+    #: the walk's two launches (`PlainWalk`, or the task's constraints)
+    var passes: Self.P
 
     def __init__(
         out self,
@@ -2159,6 +2301,7 @@ struct PendingEstimation(Movable):
         iterations: Int,
         var walk: WalkBuffers,
         var d_est: DeviceBuffer[DType.float32],
+        var passes: Self.P,
     ):
         self.oracle = oracle^
         self.n_rows = n_rows
@@ -2171,9 +2314,12 @@ struct PendingEstimation(Movable):
         self.walk = walk^
         self.d_est = d_est^
         self.device_done = False
+        self.passes = passes^
 
 
-def _walk_finish(mut p: PendingEstimation) raises:
+def _walk_finish[P: WalkPasses & Movable & Deinitable](
+    mut p: PendingEstimation[P],
+) raises:
     """The walk's return, `MakeEstimationResult(cur_point)` (the identity
     here), copied into the task's `d_est` on the device."""
     var ctx = p.oracle.ctx
@@ -2184,7 +2330,9 @@ def _walk_finish(mut p: PendingEstimation) raises:
     p.device_done = True
 
 
-def _walk_line_search_or_finish(mut p: PendingEstimation) raises -> Bool:
+def _walk_line_search_or_finish[P: WalkPasses & Movable & Deinitable](
+    mut p: PendingEstimation[P],
+) raises -> Bool:
     """The walker's inner `while` test: enqueue the next line-search
     evaluation (True), or -- the inner loop ending with no accepted step,
     which breaks the outer loop -- finish the walk (False)."""
@@ -2192,14 +2340,19 @@ def _walk_line_search_or_finish(mut p: PendingEstimation) raises -> Bool:
         (not p.updated) and p.iteration < 100
     ):
         var ctx = p.oracle.ctx
-        device_walk_enqueue_line_search(ctx, p.oracle, p.walk, p.step)
+        var step = p.step
+        device_walk_enqueue_line_search_passes(
+            ctx, p.oracle, p.walk, step, p.passes
+        )
         p.phase = 1
         return True
     _walk_finish(p)
     return False
 
 
-def _walk_outer_or_finish(mut p: PendingEstimation) raises -> Bool:
+def _walk_outer_or_finish[P: WalkPasses & Movable & Deinitable](
+    mut p: PendingEstimation[P],
+) raises -> Bool:
     """The walker's outer `while iteration < iterations` test and a round's
     start (`step = 1`), or finish the walk at the current point."""
     if p.iteration < p.iterations:
@@ -2209,7 +2362,9 @@ def _walk_outer_or_finish(mut p: PendingEstimation) raises -> Bool:
     return False
 
 
-def estimate_advance(mut p: PendingEstimation) raises -> Bool:
+def estimate_advance[P: WalkPasses & Movable & Deinitable](
+    mut p: PendingEstimation[P],
+) raises -> Bool:
     """Read the accept word of the line-search evaluation in flight (the
     caller has drained since it was enqueued) and run the walk's counters
     to its next evaluation: True when one is enqueued, False when the walk
@@ -2288,7 +2443,7 @@ def estimate_workspace(
         est_ws.append(TEstimationWorkspace(ctx, arena, n_rows, n_leaves))
 
 
-def _estimate_prepare(
+def _estimate_prepare[P: WalkPasses & Movable & Deinitable](
     ctx: DeviceContext,
     n_rows: Int,
     n_leaves: Int,
@@ -2309,13 +2464,17 @@ def _estimate_prepare(
     mut est_ws: List[TEstimationWorkspace],
     mut arena: BufferArena,
     mut stage_times: StageTimes,
+    # the walk's two launches: `PlainWalk()` for every fit without split
+    # constraints, the task's `LeafValueConstraints` for a constrained one
+    # (lane devices-gaps-b); kept in the returned task for its evaluations
+    var passes: P,
     staged: Bool = False,
     iterations: Int = 1,
     one_step_device: Bool = False,
     var natural_bins: Optional[DeviceBuffer[DType.uint32]] = None,
     var bk_partials: Optional[DeviceBuffer[DType.float32]] = None,
     leaves_cap: Int = 0,
-) raises -> PendingEstimation:
+) raises -> PendingEstimation[P]:
     """`_estimate_and_apply` for an `estimate_can_batch` task (approx_dim 1,
     no grouping), up to its walker's evaluation readback, WITHOUT the drain
     that settles it: the same workspace and oracle-scratch pools, the same
@@ -2523,9 +2682,11 @@ def _estimate_prepare(
         raise Error("_estimate_prepare: the device walk does not cover this task")
     var walk = est_ws[0].walk.handles()
     var d_est = est_ws[0].d_est.copy()
-    var finished = device_walk_begin(ctx, oracle, walk, iterations)
-    var pending = PendingEstimation(
-        oracle^, n_rows, n_leaves, iterations, walk^, d_est^
+    var finished = device_walk_begin_passes(
+        ctx, oracle, walk, iterations, passes
+    )
+    var pending = PendingEstimation[P](
+        oracle^, n_rows, n_leaves, iterations, walk^, d_est^, passes^
     )
     if finished:
         _walk_finish(pending)
@@ -2533,16 +2694,16 @@ def _estimate_prepare(
     # the walk's first `iterations` evaluations, enqueued at the device's
     # step (the device step is the only form since GBDT_WALK_DEV_STEP_OFF was
     # deleted); the caller's next drain settles all of them (`estimate_advance`, phase 3)
-    device_walk_enqueue_speculative(
-        ctx, pending.oracle, pending.walk, iterations
+    device_walk_enqueue_speculative_passes(
+        ctx, pending.oracle, pending.walk, iterations, True, pending.passes
     )
     pending.phase = 3
     return pending^
 
 
-def _estimate_complete(
+def _estimate_complete[P: WalkPasses & Movable & Deinitable](
     ctx: DeviceContext,
-    mut pending: PendingEstimation,
+    mut pending: PendingEstimation[P],
     mut row_index: DeviceBuffer[DType.uint32],
     mut cursor: DeviceBuffer[DType.float32],
     learning_rate: Float32,
@@ -2609,6 +2770,44 @@ def walk_leaf_values(
     return out^
 
 
+def _perm_batch_walk_and_complete[P: WalkPasses & Movable & Deinitable](
+    ctx: DeviceContext,
+    mut pend: List[PendingEstimation[P]],
+    mut parts: List[LeafPartition],
+    mut cursors: List[DeviceBuffer[DType.float32]],
+    learning_rate: Float32,
+    mut not_pd_total: Int,
+    mut trace: IdentityTrace,
+    mut stage_times: StageTimes,
+    tree_tag: String,
+    mut perm_est_ws: List[List[TEstimationWorkspace]],
+) raises:
+    """The CTR permutation batch's walks after `_estimate_prepare`: advanced
+    in lock step behind one drain per round, then completed in order
+    (enqueued; the caller's closing drain settles them and keeps `pend` and
+    `parts` alive past it). One body for the plain and the constrained walk
+    (`P`), so a constrained fit pays the plain fit's drains, not one task's
+    drains per permutation (lane devices-gaps-b)."""
+    var perm_count = len(pend)
+    var walking = True
+    while walking:  # driver-loop: over the walk rounds, one drain for every permutation's evaluation
+        ctx.synchronize()
+        walking = False
+        for p in range(perm_count):  # small-loop(perm_count: learn permutations, a handful): walker orchestration per permutation task
+            if pend[p].phase != 2:
+                if estimate_advance(pend[p]):
+                    walking = True
+    for p in range(perm_count):  # small-loop(perm_count: learn permutations, a handful): one completion launch set per permutation task
+        var pv_b = List[Float32]()
+        _estimate_complete(
+            ctx, pend[p], parts[p].row_index, cursors[p],
+            learning_rate, pv_b, not_pd_total, trace,
+            stage_times,
+            tree_tag + ".perm" + String(p) + ".leaves.estimated",
+            perm_est_ws[p],
+        )
+
+
 
 def _launch_querywise_pointwise_target(
     ctx: DeviceContext,
@@ -2663,7 +2862,7 @@ def _launch_querywise_pointwise_target(
 
 # ===========================================================================
 # lane t2-trees-on-executor (2026-11-09): THE BOOSTING ROUND ON THE EXECUTOR.
-# docs/plans/EXECUTOR_T1_TREE_OPS.md section 3. The pointwise SymmetricTree
+# plan EXECUTOR_T1_TREE_OPS (git history) section 3. The pointwise SymmetricTree
 # round (`use_pointwise_searcher`, the doc-parallel searcher) is one
 # `LoopStep` of `autograd/program_loop_device.mojo`'s `bounded_device_loop`
 # over the tree ops of `gbdt/tree_ops.mojo`: gradients, seed snapshot,
@@ -2708,14 +2907,14 @@ def _launch_querywise_pointwise_target(
 # value), Depthwise / Lossguide, and the FAST + Apple build (no leaf-op arm there: its own
 # estimator `apple_fast_est` stays).
 #
-# A/B: `-D MOJOLEARN_GBDT_DEVICE_ROUNDS_OFF` restores the host loop for these
-# fits until the NVIDIA + AMD board rows are measured (RUN OWED); then the
-# switch goes (the host loop's pointwise arm stays for the refused fits).
+# Measured (A/B nvc-ab-20261124T070727Z-69dac2, NVIDIA L40S, wheel 4519097d380a):
+# the host loop for these fits was no faster (gbdt-symmetric, -1000 full, 12
+# cells, old / device 0.99..1.01), so its switch went; the host loop's pointwise
+# arm stays for the refused fits. AMD not measured (NVIDIA-only campaign).
+# TOMBSTONE: MOJOLEARN_GBDT_DEVICE_ROUNDS_OFF (old path no faster: NV L40S 12 cells, median 1.00, 0.99..1.01) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_DEVICE_ROUNDS_OFF.ab-outcome-1.patch
 # ===========================================================================
-comptime GBDT_DEVICE_ROUNDS_BUILD = (
-    not EST_APPLE_ANY
-    and not is_defined["MOJOLEARN_GBDT_DEVICE_ROUNDS_OFF"]()
-)
+comptime GBDT_DEVICE_ROUNDS_BUILD = not EST_APPLE_ANY
 
 #: Rounds enqueued between two register reads. COST RULE, not a shape: a
 #: round is the searcher's ~15-25 + 6 x depth launches plus ~25 more, i.e.
@@ -2753,13 +2952,13 @@ comptime GBDT_DEVICE_ROUNDS_BUILD = (
 # drain, the held-out host packing and six uploads, the held-out loss drain
 # and the host detector.
 #
-# A/B: `-D MOJOLEARN_GBDT_GREEDY_DEVICE_ROUNDS_OFF` restores the host loop for
-# the greedy fits only (RUN OWED on NVIDIA + AMD); the pointwise arm keeps
-# `MOJOLEARN_GBDT_DEVICE_ROUNDS_OFF`, which turns both off.
+# Measured (A/B nvc-ab-20261124T070727Z-69dac2, NVIDIA L40S, wheel 4519097d380a):
+# the host loop for the greedy fits was no faster (gbdt-symmetric, -1000 full,
+# 12 cells, old / device 0.99..1.04), so its switch went: the greedy fits take
+# the device rounds wherever `GBDT_DEVICE_ROUNDS_BUILD` does. AMD not measured.
+# TOMBSTONE: MOJOLEARN_GBDT_GREEDY_DEVICE_ROUNDS_OFF (old path no faster: NV L40S 12 cells, median 1.00, 0.99..1.04) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_GREEDY_DEVICE_ROUNDS_OFF.ab-outcome-1.patch
 # ===========================================================================
-comptime GBDT_GREEDY_DEVICE_ROUNDS = GBDT_DEVICE_ROUNDS_BUILD and not is_defined[
-    "MOJOLEARN_GBDT_GREEDY_DEVICE_ROUNDS_OFF"
-]()
 
 comptime GBDT_ROUNDS_CHUNK_STOPPING = 16
 comptime GBDT_ROUNDS_CHUNK_FREE = 128
@@ -2849,6 +3048,7 @@ def sym_device_rounds_eligible(
     multi_device: Bool,
     n_estimators: Int,
     need_estimation: Bool,
+    tree_ctrs: Bool,
 ) -> Bool:
     """True when the fit's rounds run as one device loop
     (`fit_sym_rounds_on_device`); the refusals are listed in the blocks
@@ -2867,13 +3067,18 @@ def sym_device_rounds_eligible(
         and not trace_enabled
         and not multi_device
         and n_estimators > 0
+        # Feature combinations (a TreeCtrFit) search through the host
+        # loop's level driver (`run_tree_ctr_tree`), which the device
+        # rounds do not run: a FeatureFreq-only combination fit has one
+        # permutation, took the device rounds and grew trees with no
+        # persist record ("a tree without its persist record",
+        # tree_ctr_fit_device_check on the L40S, 9e49098bca; lane sr-gbdt)
+        and not tree_ctrs
     )
     if not common:
         return False
     if use_pointwise_searcher:
         return tree_op_leaf_estimate_supported(objective, leaf_estimation_method, approx_dim)
-    comptime if not GBDT_GREEDY_DEVICE_ROUNDS:
-        return False
     return (
         approx_dim == 1
         and sym_objective_is_pointwise(objective)
@@ -3355,12 +3560,8 @@ struct SymDeviceRounds(LoopStep, Movable):
                     " disagree"
                 )
             raise Error(
-                "All splits have infinite score. Probably, numerical"
-                " overflow occurs in loss function and/or split score"
-                " calculation. Try increasing l2_leaf_reg, and/or"
-                " decreasing learning_rate, etc."
-                " [level " + String(status - 1) + ", live leaves "
-                + String(1 << (status - 1)) + "]"
+                # the one text, both columns (lane gbdt-units-10)
+                infinite_score_message(status - 1, 1 << (status - 1))
             )
         if status > 0:
             raise Error(
@@ -3832,6 +4033,19 @@ def fit_with_test(
     # every tree searcher (`gbdt_hist_dispatch` / the scores calcer own the
     # one-vs-many choice; one device runs the unchanged launches).
     device_plan: DevicePlan = plan_for_single(),
+    # SPLIT CONSTRAINTS (lane gbdt-constraints-2): monotone and interaction
+    # constraints, the L1 leaf penalty and the leaf step limit of the
+    # non-symmetric learner. Empty for every fit without them; one entry
+    # sends each tree through the constrained instantiation of the searcher.
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
+    # TREE CTRS (feature combinations). Empty for every fit without them,
+    # which then runs the code it ran before, launch for launch. One entry
+    # (`gbdt/train.mojo::train` builds it over a layout that carries the
+    # persist and candidate slots) sends each oblivious tree through
+    # `run_tree_ctr_tree`, the level-synchronized driver, and the entry
+    # comes back in `FitResult.tree_ctr` holding what the trees chose.
+    var tree_ctr: List[TreeCtrFit] = List[TreeCtrFit](),
+    var ranking_layout: Optional[GroupLayout] = None,
 ) raises -> FitResult:
     """Their `Fit` (`doc_parallel_boosting.h:302`), one permutation.
 
@@ -3888,6 +4102,29 @@ def fit_with_test(
     # planes and the stats carry one more -- their `statCount` is
     # `1 + point.GetColumnCount()` (`pointwise_target_impl.h:186`).
     check_feature_fraction(feature_fraction)
+    if len(tree_ctr) > 1:
+        raise Error("a fit takes at most one tree-CTR state")
+    if len(tree_ctr) == 1:
+        # the level-synchronized driver grows oblivious trees with the
+        # greedy searcher over a layout pinned for the whole fit
+        if grow_policy != GROW_SYMMETRIC:
+            raise Error(
+                "max_ctr_complexity above 1 (feature combinations) is"
+                " implemented for grow_policy='SymmetricTree'; got "
+                + grow_policy_name(grow_policy)
+            )
+        if use_pointwise_searcher:
+            raise Error(
+                "max_ctr_complexity above 1 (feature combinations) is grown"
+                " by the greedy searcher; use_pointwise_searcher does not"
+                " mint combinations"
+            )
+        if feature_fraction < 1:
+            raise Error(
+                "max_ctr_complexity above 1 (feature combinations) with"
+                " feature_fraction below 1 is not implemented: the"
+                " combination slots are pinned in the fit's layout"
+            )
     if feature_fraction < 1:
         for fi in range(len(one_hot)):  # small-loop(one_hot: one flag per feature): a parameter check that only raises
             if one_hot[fi]:
@@ -3927,22 +4164,33 @@ def fit_with_test(
                 " (ComputeExactValue, permutation_der_calcer.h:98-110);"
                 " MultiRMSE does not reach it"
             )
-        if use_pointwise_searcher:
-            # their MultiRMSE trainer is `TGpuTrainer<
-            # TMultiClassificationTargets>` through the GREEDY subsets
-            # searcher's template (`cuda/train_lib/multiclass.cpp:1-13`);
-            # the doc-parallel oblivious searcher is single-target
-            raise Error(
-                "use_pointwise_searcher is TDocParallelObliviousTreeSearcher,"
-                " a single-target searcher; MultiRMSE is trained by"
-                " TGreedySubsetsSearcher only (cuda/train_lib/multiclass.cpp:"
-                "1-13)"
-            )
+        # lane gbdt-pw-multiclass (2026-11-23): MultiRMSE on the pointwise
+        # searcher is trained through the multi-output search below (every
+        # target dimension on the fold axis, no pinned class); the
+        # single-target refusal that stood here is gone
         if test.__bool__() and test.value().n_rows > 0:
             raise Error(
                 "MultiRMSE with an eval set is not carried here: the held-out"
                 " arm's target is one value per row"
             )
+    # lane gbdt-pw-multiclass (2026-11-23): MultiClass, MultiClassOneVsAll
+    # and MultiRMSE on the pointwise searcher are TRAINED, not refused. The refusal that
+    # stood here (lane gbdt-cpu-rest-4-pwl) named the defect: this fit
+    # handed the doc-parallel searcher `split_stat_planes`' planes 0 and 1
+    # only, so the tree was searched on the FIRST class's gradient alone.
+    # The searcher now takes every approx dimension on its fold axis
+    # (`dims_stat_planes`, `dims_search_folds`) and scores the
+    # per-dimension sum (`find_optimal_split_dims`), plus MultiClass's
+    # pinned class, below in the round. Bits change for these fits on
+    # every column (they were wrong before).
+    var pw_dims = 0
+    if use_pointwise_searcher and (
+        objective == OBJECTIVE_MULTICLASS
+        or objective == OBJECTIVE_MULTICLASS_OVA
+        or objective == OBJECTIVE_MULTIRMSE
+    ):
+        pw_dims = approx_dim
+    var pw_dim_folds = dims_search_folds(n_rows, pw_dims)
     var stat_count = 1 + approx_dim
 
     _ = child_hessian_threshold(min_child_hessian, grow_policy, score_function)
@@ -3953,6 +4201,27 @@ def fit_with_test(
         raise Error("min_split_gain requires Depthwise or Lossguide")
     # ---- the non-symmetric policies' own refusals (DEVIATION 259) ----
     var non_symmetric = grow_policy != GROW_SYMMETRIC
+    # resolved ONCE per fit: which instantiation of the non-symmetric
+    # searcher grows this fit's trees (`fit_non_symmetric_tree_selected`)
+    var ns_variant = ns_variant_for(
+        min_child_hessian, len(split_constraints) > 0
+    )
+    # lane gbdt-constraints-3: whether the leaf walker runs its constrained
+    # form (clamp to the leaf's bounds and the step limit, the L1
+    # threshold); resolved once per fit, read once per estimation task
+    var leaf_constrained = len(split_constraints) > 0
+    var leaf_cons_alpha = Float32(0.0)
+    var leaf_cons_delta = Float32(0.0)
+    if leaf_constrained:
+        if len(split_constraints) != 1:
+            raise Error("split_constraints holds the fit's one TSplitConstraints")
+        check_split_constraints_fit(
+            split_constraints[0], len(fold_counts), grow_policy,
+            score_function, objective, approx_dim, leaf_estimation_method,
+            leaf_estimation_iterations,
+        )
+        leaf_cons_alpha = split_constraints[0].reg_alpha
+        leaf_cons_delta = split_constraints[0].max_delta_step
     if non_symmetric:
         if grow_policy != GROW_DEPTHWISE and grow_policy != GROW_LOSSGUIDE:
             raise Error(
@@ -3967,14 +4236,9 @@ def fit_with_test(
             # through `train_template_pointwise_greedy_subsets_searcher.h`
             # (`pointwise_non_symmetric.cpp:5`), never the doc-parallel
             # oblivious searcher. Refused by name rather than silently
-            # growing a symmetric tree under a non-symmetric name.
-            raise Error(
-                "use_pointwise_searcher is TDocParallelObliviousTreeSearcher,"
-                " an OBLIVIOUS searcher; grow_policy="
-                + grow_policy_name(grow_policy)
-                + " is grown by TGreedySubsetsSearcher<TNonSymmetricTree>"
-                " only (pointwise_non_symmetric.cpp:5-29)"
-            )
+            # growing a symmetric tree under a non-symmetric name, through
+            # the one body both columns call
+            pointwise_policy_check(use_pointwise_searcher, grow_policy)
         if (
             objective == OBJECTIVE_MULTICLASS
             or objective == OBJECTIVE_MULTICLASS_OVA
@@ -4109,6 +4373,18 @@ def fit_with_test(
             enqueue_fill(ctx, c, start_value)
             cursors.append(c^)
 
+    # tree CTRs: every permutation's index as a handle, in permutation
+    # order, and the level state the trees share (empty lists otherwise)
+    var tree_cindexes = List[DeviceBuffer[DType.uint32]]()
+    var tree_states = List[TSynchronizedSymmetricLevelState]()
+    if len(tree_ctr) == 1:
+        # driver-loop: over the permutations
+        for p in range(perm_count):
+            if p == est_p or len(perm_cindexes) == 0:
+                tree_cindexes.append(cindex.copy())
+            else:
+                tree_cindexes.append(perm_cindexes[p].copy())
+
     # their der/der2 buffers, in the two-plane layout the histogram kernels
     # already read. See the DEVIATION BLOCK in `pointwise_targets.mojo`.
     var stats = ctx.enqueue_create_buffer[DType.float32](stat_count * n_rows)
@@ -4157,11 +4433,10 @@ def fit_with_test(
     var is_querywise = objective == OBJECTIVE_QUERY_RMSE
     var query_buffers = Optional[QuerywiseTargetBuffers]()
     if is_querywise:
-        var has_test_rows = test.__bool__() and test.value().n_rows > 0
-        if non_symmetric or perm_count > 1 or has_test_rows:
+        if non_symmetric or perm_count > 1:
             raise Error(
                 "QueryRMSE is implemented for a SymmetricTree"
-                " searcher at one permutation with no eval set; this fit asked"
+                " searcher at one permutation; this fit asked"
                 " for another arm"
             )
         query_buffers = Optional(
@@ -4177,11 +4452,10 @@ def fit_with_test(
     var pair_buffers = Optional[PairwiseTargetBuffers]()
     var loss_norm = Float64(n_rows)
     if is_pair_logit:
-        var has_test_rows = test.__bool__() and test.value().n_rows > 0
-        if non_symmetric or perm_count > 1 or has_test_rows:
+        if non_symmetric or perm_count > 1:
             raise Error(
                 "PairLogit is implemented for a SymmetricTree"
-                " searcher at one permutation with no eval set; this fit asked"
+                " searcher at one permutation; this fit asked"
                 " for another arm"
             )
         comptime if PAIRLOGIT_GROUP_FUSED:
@@ -4213,6 +4487,18 @@ def fit_with_test(
     # (`gbdt/targets/kernel/yeti_rank.mojo`), on the same arm as QueryRMSE,
     # at the reference's loss defaults (permutations 10, decay 0.85,
     # `loss_description.cpp:181-193`).
+    var rank = Optional[DeviceRankingFit]()
+    if uses_grouped_rank_workspace(objective):
+        if objective == OBJECTIVE_QUERY_SOFTMAX and (non_symmetric or (test.__bool__() and test.value().n_rows > 0)):
+            raise Error("QuerySoftMax requires a numeric SymmetricTree without eval_set")
+        if perm_count > 1:
+            raise Error("grouped ranking requires one query-preserving permutation")
+        if not ranking_layout.__bool__():
+            # Native callers can enter fit_with_test directly.
+            ranking_layout = Optional(device_group_layout[True](
+                ctx, group_sizes, n_rows, "group_id: group ", "group_id: the group sizes cover ",
+            ))
+        rank = Optional(DeviceRankingFit(ctx, ranking_layout.take(), n_rows))
     var is_yeti_rank = objective == OBJECTIVE_YETI_RANK
     var yeti_buffers = Optional[YetiRankTargetBuffers]()
     # ================= DEVIATION: the YetiRank draw stream =================
@@ -4229,11 +4515,10 @@ def fit_with_test(
     # ======================================================================
     var yeti_rand = TRandom(random_seed ^ UInt64(0x5945544952414E4B))
     if is_yeti_rank:
-        var has_test_rows = test.__bool__() and test.value().n_rows > 0
-        if non_symmetric or perm_count > 1 or has_test_rows:
+        if non_symmetric or perm_count > 1:
             raise Error(
                 "YetiRank is implemented for a SymmetricTree"
-                " searcher at one permutation with no eval set; this fit asked"
+                " searcher at one permutation; this fit asked"
                 " for another arm"
             )
         yeti_buffers = Optional(
@@ -4247,17 +4532,10 @@ def fit_with_test(
     # the BOOTSTRAPPED search-stat leaves; routing it through the oracle
     # would silently change the algorithm. Keep that new combination
     # explicitly unavailable until those search leaves are carried through.
-    if use_pointwise_searcher and (is_querywise or is_pair_logit or is_yeti_rank):
-        if (
-            leaf_estimation_method != LEAF_ESTIMATION_NEWTON
-            and leaf_estimation_method != LEAF_ESTIMATION_GRADIENT
-        ):
-            raise Error(
-                "querywise use_pointwise_searcher requires Newton or Gradient"
-                " leaf estimation; Simple search-stat leaves and Exact are"
-                " not implemented on this arm"
-            )
-    if not (is_querywise or is_pair_logit or is_yeti_rank) and (
+    querywise_pointwise_leaf_check(
+        use_pointwise_searcher, is_querywise or is_pair_logit or is_yeti_rank or rank.__bool__(), leaf_estimation_method
+    )
+    if not (is_querywise or is_pair_logit or is_yeti_rank or rank.__bool__()) and (
         len(group_sizes) > 0 or len(pair_winners) > 0
     ):
         raise Error(
@@ -4504,8 +4782,15 @@ def fit_with_test(
         use_pointwise_searcher, non_symmetric, perm_count,
         feature_fraction < 1, random_strength, trace.enabled, objective,
         leaf_estimation_method, approx_dim, not device_plan.single(),
-        n_estimators, need_estimation,
+        n_estimators, need_estimation, len(tree_ctr) == 1,
     )
+    # `fit_loop_` (lane ab-loop-mode, core/fit_loop_clock.mojo): the trees
+    # the model held before the first round, and the clock read once
+    # immediately before the first round's first launch (after the seeds,
+    # plan and allocation). Nothing is read inside the loop; one drain after
+    # the last tree's last launch ends it (below).
+    var fit_loop_trees_before = model.size()
+    var fit_loop_t0 = 0
     if device_rounds:
         # the host loop's one `noise_rand` draw per tree, in tree order (a
         # serial RNG chain: each draw is the previous state's successor)
@@ -4515,6 +4800,10 @@ def fit_with_test(
         var needs_mags = False
         comptime if _needs_magnitudes:
             needs_mags = True
+        # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+        # clock, outside the loop, so the loop region holds loop work only
+        ctx.synchronize()
+        fit_loop_t0 = fit_loop_start()
         stopped_early = fit_sym_rounds_on_device(
             ctx, model, test, detector, losses, test_losses, not_pd_total,
             n_rows, n_estimators, max_depth, layout_for_test, one_hot,
@@ -4528,6 +4817,14 @@ def fit_with_test(
             not use_pointwise_searcher, not need_estimation, use_subtraction,
             fold_counts, row_index,
         )
+    else:
+        # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+        # clock, outside the loop, so the loop region holds loop work only
+        ctx.synchronize()
+        fit_loop_t0 = fit_loop_start()
+    # lane loop-calls: the 2-word magnitude readback buffer is allocated once per fit
+    # (first use) and reused by every tree's drain; before, a pinned host buffer per tree.
+    var mags_host = Optional[HostBuffer[DType.float32]]()
     for iteration in range(0 if device_rounds else n_estimators):
         var t_grad = loop_times.start()
         # ---- which permutation the STRUCTURE is searched on ----------
@@ -4648,6 +4945,10 @@ def fit_with_test(
                 stats, n_rows,
                 mag_part, mags_in_mse,
             )
+        elif rank.__bool__():
+            rank.value().search(ctx, objective, targets, lcur, weights, has_weights, n_rows,
+                                ranking_seed(random_seed), iteration, second_order, stats,
+                                fv_part, mag_part, mags_in_mse)
         elif use_pointwise_searcher and (is_querywise or is_pair_logit or is_yeti_rank):
             # Complete grouped derivatives before bootstrap. The existing
             # pointwise noise reduction below intentionally sees these
@@ -4719,6 +5020,8 @@ def fit_with_test(
         if objective == OBJECTIVE_MULTICLASS:
             fv_blocks = multilogit_blocks(n_rows)
         var mag_blocks = fv_blocks
+        if rank.__bool__():
+            fv_blocks = 1
         if is_pair_logit:
             fv_blocks = pair_buffers.value().blocks()
             comptime if PAIRLOGIT_GROUP_FUSED:
@@ -4749,8 +5052,10 @@ def fit_with_test(
         # structure_searcher.h:25,31`).
         var noise_mult = Float64(0.0)
         if random_strength != Float32(0.0):
-            noise_mult = calc_score_model_length_mult(
-                Float64(n_rows), Float64(iteration) * Float64(learning_rate)
+            # the one body (gbdt/methods/random_score_bodies.mojo), which the
+            # host owners call too
+            noise_mult = score_model_length_mult(
+                Float64(n_rows), iteration, learning_rate
             )
         var tree_seed = noise_rand.next_uniform_l()
 
@@ -4764,7 +5069,28 @@ def fit_with_test(
         # is a second reason the two arms' noise magnitudes differ; see
         # `gbdt/methods/random_score_helper.mojo` for the first two.
         var pointwise_score_std_dev = Float32(0.0)
-        if use_pointwise_searcher and random_strength != Float32(0.0):
+        if pw_dims > 0 and random_strength != Float32(0.0):
+            # every approx dimension's gradient, the object count
+            # (`compute_score_std_dev_planes`), from the same unbootstrapped
+            # planes; the CPU column's `_pointwise_target_std_dev` over its
+            # `_dims_planes`
+            var sd_planes = dims_stat_planes(ctx, stats, n_rows, pw_dims)
+            var sd_w = sd_planes[0].copy()
+            var sd_t = sd_planes[1].copy()
+            pointwise_score_std_dev = Float32(
+                compute_score_std_dev_planes(
+                    ctx,
+                    noise_mult,
+                    Float64(random_strength),
+                    sd_w,
+                    sd_t,
+                    pw_dims * n_rows,
+                    n_rows,
+                    noise_sm if noise_sm > 0 else 1,
+                )
+            )
+            _ = sd_planes^  # past the reduce's drain
+        elif use_pointwise_searcher and random_strength != Float32(0.0):
             pointwise_score_std_dev = Float32(
                 compute_score_std_dev(
                     ctx,
@@ -4948,12 +5274,12 @@ def fit_with_test(
                 ns_mags_opt = Optional(mags.copy())
 
             comptime if _needs_magnitudes and not IDN_NS_SCALE_DEVICE:
-                var hm = ctx.enqueue_create_host_buffer[DType.float32](2)
-                ctx.enqueue_copy(dst_buf=hm, src_buf=mags)
+                if not mags_host:
+                    mags_host = Optional(ctx.enqueue_create_host_buffer[DType.float32](2))
+                ctx.enqueue_copy(dst_buf=mags_host.value(), src_buf=mags)
                 ctx.synchronize()
-                wmag = hm[0]
-                gmag = hm[1]
-                _ = hm^  # past the drain
+                wmag = mags_host.value()[0]
+                gmag = mags_host.value()[1]
             loop_times.stop_host("iter_mags_drain", t_mags)
             # ====================== DEVIATION 260 ======================
             # THE hist_2 ACCUMULATION MODE IS THE KERNEL MATRIX'S
@@ -4985,7 +5311,8 @@ def fit_with_test(
             # have been a vendor/arm fork hiding a race.
             # ============================================================
             var t_search = loop_times.start()
-            var tree = fit_non_symmetric_tree[HIST2_SMEM_MODE](
+            var tree = fit_non_symmetric_tree_selected[HIST2_SMEM_MODE](
+                ns_variant,
                 ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, opts,
                 tree_cindex, stats, row_index,
                 wmag, gmag,
@@ -4997,6 +5324,7 @@ def fit_with_test(
                 tag_prefix=_tree_tag(iteration) + ".",
                 mags_dev=ns_mags_opt^,
                 device_plan=device_plan,
+                cons_spec=split_constraints,
             )
             loop_times.stop_host("iter_tree_search", t_search)
             var n_bins = tree.bin_count()
@@ -5027,6 +5355,11 @@ def fit_with_test(
                         objective, leaf_estimation_method,
                         leaf_estimation_iterations,
                     )
+                    # lane devices-gaps-b (2026-11-29): a constrained fit
+                    # batches too; its tasks carry their constraints
+                    # (`PendingEstimation[LeafValueConstraints]`). It used to
+                    # walk each permutation in turn, ~3 drains per
+                    # permutation per tree.
                 ):
                     perm_batched = True
                     var cap = ns_max_leaves if ns_max_leaves > n_bins else n_bins
@@ -5078,50 +5411,90 @@ def fit_with_test(
                     var t_est_b = loop_times.start()
                     # the walks: prepared back to back, advanced in lock
                     # step behind one drain per round, completed in order
-                    var pend = List[PendingEstimation]()
-                    for p in range(perm_count):
-                        pend.append(
-                            _estimate_prepare(
-                                ctx, n_rows, n_bins,
-                                parts[p].sizes, parts[p].offsets,
-                                parts[p].row_index, targets, weights,
-                                has_weights, cursors[p],
-                                objective, alpha, estimator_alpha,
-                                logloss_border, l2_leaf_reg, est_sm,
-                                leaf_estimation_method,
-                                perm_est_ws[p], perm_arena, stage_times,
-                                iterations=leaf_estimation_iterations,
-                                # lane gbdt-categorical-oom (1): the policy's
-                                # leaf bound, the same capacity the
-                                # partitioners above take
-                                leaves_cap=cap,
+                    # (`_perm_batch_walk_and_complete`); the walk's launches
+                    # are chosen once per tree on the flag the fit resolved
+                    if leaf_constrained:
+                        if len(dws) != 1 or len(dws[0].cons) != 1:
+                            raise Error(
+                                "constrained fit: the searcher left no"
+                                " constraint workspace"
                             )
+                        var pend_c = List[
+                            PendingEstimation[LeafValueConstraints]
+                        ]()
+                        for p in range(perm_count):  # small-loop(perm_count: learn permutations, a handful): one walk set-up per permutation task
+                            # this tree's value bounds in the model's bin
+                            # order (one handle; every permutation's leaves
+                            # are the same bins), the step limit, the L1
+                            # threshold: what the per-permutation task took
+                            var task_cons = LeafValueConstraints(
+                                dws[0].cons[0].d_bin_bounds.copy(),
+                                dws[0].cons[0].signed,
+                                leaf_cons_alpha,
+                                leaf_cons_delta,
+                            )
+                            pend_c.append(
+                                _estimate_prepare(
+                                    ctx, n_rows, n_bins,
+                                    parts[p].sizes, parts[p].offsets,
+                                    parts[p].row_index, targets, weights,
+                                    has_weights, cursors[p],
+                                    objective, alpha, estimator_alpha,
+                                    logloss_border, l2_leaf_reg, est_sm,
+                                    leaf_estimation_method,
+                                    perm_est_ws[p], perm_arena, stage_times,
+                                    task_cons^,
+                                    iterations=leaf_estimation_iterations,
+                                    leaves_cap=cap,
+                                )
+                            )
+                        _perm_batch_walk_and_complete(
+                            ctx, pend_c, parts, cursors, learning_rate,
+                            not_pd_total, trace, stage_times,
+                            _tree_tag(iteration), perm_est_ws,
                         )
-                    var walking = True
-                    while walking:
+                        # the batch's closing drain: one per tree
                         ctx.synchronize()
-                        walking = False
-                        for p in range(perm_count):  # small-loop(perm_count: learn permutations, a handful): walker orchestration per permutation task
-                            if pend[p].phase != 2:
-                                if estimate_advance(pend[p]):
-                                    walking = True
-                    for p in range(perm_count):  # small-loop(perm_count: learn permutations, a handful): one completion launch set per permutation task
-                        var pv_b = List[Float32]()
-                        _estimate_complete(
-                            ctx, pend[p], parts[p].row_index, cursors[p],
-                            learning_rate, pv_b, not_pd_total, trace,
-                            stage_times,
-                            _tree_tag(iteration) + ".perm" + String(p)
-                            + ".leaves.estimated",
-                            perm_est_ws[p],
+                        leaf_values = walk_leaf_values(
+                            perm_est_ws[est_p], n_bins
                         )
-                    # the batch's closing drain: one per tree
-                    ctx.synchronize()
-                    # the estimation permutation's leaves for the host model
-                    # (one memcpy of the `h_est` copy the completion queued)
-                    leaf_values = walk_leaf_values(perm_est_ws[est_p], n_bins)
+                        _ = pend_c^  # past the drain (step-33 race class)
+                    else:
+                        var pend = List[PendingEstimation[PlainWalk]]()
+                        for p in range(perm_count):
+                            pend.append(
+                                _estimate_prepare(
+                                    ctx, n_rows, n_bins,
+                                    parts[p].sizes, parts[p].offsets,
+                                    parts[p].row_index, targets, weights,
+                                    has_weights, cursors[p],
+                                    objective, alpha, estimator_alpha,
+                                    logloss_border, l2_leaf_reg, est_sm,
+                                    leaf_estimation_method,
+                                    perm_est_ws[p], perm_arena, stage_times,
+                                    PlainWalk(),
+                                    iterations=leaf_estimation_iterations,
+                                    # lane gbdt-categorical-oom (1): the
+                                    # policy's leaf bound, the same capacity
+                                    # the partitioners above take
+                                    leaves_cap=cap,
+                                )
+                            )
+                        _perm_batch_walk_and_complete(
+                            ctx, pend, parts, cursors, learning_rate,
+                            not_pd_total, trace, stage_times,
+                            _tree_tag(iteration), perm_est_ws,
+                        )
+                        # the batch's closing drain: one per tree
+                        ctx.synchronize()
+                        # the estimation permutation's leaves for the host
+                        # model (one memcpy of the `h_est` copy the
+                        # completion queued)
+                        leaf_values = walk_leaf_values(
+                            perm_est_ws[est_p], n_bins
+                        )
+                        _ = pend^  # past the drain (step-33 race class)
                     _ = parts^  # past the drain (step-33 race class)
-                    _ = pend^  # past the drain (step-33 race class)
                     loop_times.stop_host("iter_estimate_apply", t_est_b)
             for p in range(0 if perm_batched else perm_count):
                 var pv = List[Float32]()
@@ -5180,6 +5553,30 @@ def fit_with_test(
                     part = partition_from_bins(ctx, d_bins, n_rows, n_bins)
                     loop_times.stop_host("iter_partition", t_part)
                 var t_est = loop_times.start()
+                # lanes gbdt-constraints-3 and -4: a constrained fit's task
+                # carries this tree's value bounds in the model's bin order
+                # (the searcher staged them, `stage_bin_bounds`), the step
+                # limit and the L1 threshold; the one estimation task below
+                # walks under them. One branch per estimation task on a flag
+                # the fit resolved once.
+                var leaf_cons = Optional[LeafValueConstraints]()
+                if leaf_constrained:
+                    if len(dws) != 1 or len(dws[0].cons) != 1:
+                        raise Error(
+                            "constrained fit: the searcher left no"
+                            " constraint workspace"
+                        )
+                    leaf_cons = Optional(
+                        LeafValueConstraints(
+                            dws[0].cons[0].d_bin_bounds.copy(),
+                            dws[0].cons[0].signed,
+                            leaf_cons_alpha,
+                            leaf_cons_delta,
+                        )
+                    )
+                var rank_est = Optional[DeviceBuffer[DType.float32]]()
+                if rank:
+                    rank_est = Optional(rank.value().raw.copy())
                 _estimate_and_apply(
                     ctx, n_rows, approx_dim, len(part.sizes),
                     part.sizes, part.offsets,
@@ -5193,7 +5590,7 @@ def fit_with_test(
                     trace, stage_times,
                     _tree_tag(iteration) + ".perm" + String(p)
                     + ".leaves.estimated",
-                    est_ws,
+                    est_ws, rank_derivatives=rank_est^, cons=leaf_cons^,
                 )
                 loop_times.stop_host("iter_estimate_apply", t_est)
                 if p == est_p:
@@ -5252,44 +5649,79 @@ def fit_with_test(
             # Restore: git apply experiments/removed/MOJOLEARN_SYM_BUF_ARENA.patch
             var scale = Float32(1.0)
             comptime if _needs_magnitudes:
-                var hm = ctx.enqueue_create_host_buffer[DType.float32](2)
-                ctx.enqueue_copy(dst_buf=hm, src_buf=mags)
+                if not mags_host:
+                    mags_host = Optional(ctx.enqueue_create_host_buffer[DType.float32](2))
+                ctx.enqueue_copy(dst_buf=mags_host.value(), src_buf=mags)
                 ctx.synchronize()
                 _ = boot_mag_part^  # past the drain (step-33 race class, device side)
                 _ = mags^  # past the drain (step-33 race class, device side)
-                var m0 = Float64(hm[0])
+                var m0 = Float64(mags_host.value()[0])
                 if m0 < 0.0:
                     m0 = -m0
-                var m1 = Float64(hm[1])
+                var m1 = Float64(mags_host.value()[1])
                 if m1 < 0.0:
                     m1 = -m1
                 scale = Float32(
                     choose_scale(m1 if m1 > m0 else m0, n_rows)
                 )
 
-            var planes = split_stat_planes(ctx, stats, n_rows)
-            # lane/sym-quality: the gradient plane onto the tree's grid, as
-            # the greedy arm's `run_tree_layout` does (`enqueue_snap_plane`);
-            # only where the scale above is a real one
-            comptime if _needs_magnitudes:
-                var g_plane = planes[1].copy()
-                enqueue_snap_plane(ctx, g_plane, n_rows, scale)
-            splits = fit_oblivious_tree_structure_traced(
-                ctx,
-                tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
-                n_rows, max_depth, tree_cindex,
-                planes[0], planes[1],
-                est_sm if est_sm > 0 else 1,
-                scale,
-                score_function,
-                pw_pool,
-                trace, stage_times, _tree_tag(iteration),
-                l2_leaf_reg,
-                score_std_dev=pointwise_score_std_dev,
-                seed=tree_seed,
-                one_hot=one_hot,
-                device_plan=device_plan,
-            )
+            if pw_dims > 0:
+                # lane gbdt-pw-multiclass (2026-11-23): the multi-output
+                # weak target, every approx dimension on the searcher's
+                # fold axis (dimension d's rows are fold 2 d), the
+                # bootstrapped planes; every gradient plane snapped onto
+                # the tree's grid (the plane index of the `dims * n_rows`
+                # positions keys the dither, as the CPU column's
+                # `_snap_plane`); one histogram launch and one score launch
+                # per level carry every dimension
+                var d_planes = dims_stat_planes(ctx, stats, n_rows, pw_dims)
+                comptime if _needs_magnitudes:
+                    var dg_plane = d_planes[1].copy()
+                    enqueue_snap_plane(ctx, dg_plane, pw_dims * n_rows, scale)
+                splits = fit_oblivious_tree_structure_traced(
+                    ctx,
+                    tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
+                    n_rows, max_depth, tree_cindex,
+                    d_planes[0], d_planes[1],
+                    est_sm if est_sm > 0 else 1,
+                    scale,
+                    score_function,
+                    pw_pool,
+                    trace, stage_times, _tree_tag(iteration),
+                    l2_leaf_reg,
+                    score_std_dev=pointwise_score_std_dev,
+                    seed=tree_seed,
+                    one_hot=one_hot,
+                    folds=pw_dim_folds,
+                    permutation_id=0,
+                    device_plan=device_plan,
+                    dim_count=pw_dims,
+                    pinned_class=objective == OBJECTIVE_MULTICLASS,
+                )
+            else:
+                var planes = split_stat_planes(ctx, stats, n_rows)
+                # lane/sym-quality: the gradient plane onto the tree's grid, as
+                # the greedy arm's `run_tree_layout` does (`enqueue_snap_plane`);
+                # only where the scale above is a real one
+                comptime if _needs_magnitudes:
+                    var g_plane = planes[1].copy()
+                    enqueue_snap_plane(ctx, g_plane, n_rows, scale)
+                splits = fit_oblivious_tree_structure_traced(
+                    ctx,
+                    tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
+                    n_rows, max_depth, tree_cindex,
+                    planes[0], planes[1],
+                    est_sm if est_sm > 0 else 1,
+                    scale,
+                    score_function,
+                    pw_pool,
+                    trace, stage_times, _tree_tag(iteration),
+                    l2_leaf_reg,
+                    score_std_dev=pointwise_score_std_dev,
+                    seed=tree_seed,
+                    one_hot=one_hot,
+                    device_plan=device_plan,
+                )
             # TOMBSTONE: MOJOLEARN_SYM_REUSE_PARTITION (DROPPED-noise) deleted 2026-10-09 on lane/owed-deletions-D1 (a
             # full-depth tree's final subsets as the partition); code recoverable at b639a2bd2.
             # Restore: git apply experiments/removed/MOJOLEARN_SYM_REUSE_PARTITION.patch.
@@ -5327,6 +5759,35 @@ def fit_with_test(
                     _tree_tag(iteration) + ".leaves.estimated",
                     est_ws,
                 )
+        elif len(tree_ctr) == 1:
+            # ---- TREE CTRS: the level-synchronized driver --------------
+            # One drain per level (the next level's candidate combinations
+            # depend on this level's split), the fused path's score and
+            # leaf kernels, and `run_tree_layout_traced`'s contract: the
+            # splits, the Simple leaves applied to the learn cursor when
+            # nothing estimates, the leaf sizes and (for the estimators)
+            # the device's leaf offsets. A split on a chosen combination
+            # names its persist slot, which every permutation's index and
+            # the test index hold by the time this returns, so the
+            # estimation loop and the held-out apply below read it like any
+            # other column. Every fit without tree CTRs takes the fused
+            # call in the `else` below, unchanged.
+            var t_sym = loop_times.start()
+            sizes = run_tree_ctr_tree(
+                tree_ctr[0], tree_states, device_plan, ctx, learn_p,
+                tree_cindexes, approx_dim, stats, row_index, lcur,
+                splits, leaf_values, leaf_offsets,
+                trace, stage_times, _tree_tag(iteration),
+                need_estimation,
+                use_subtraction, not need_estimation,
+                learning_rate, l2_leaf_reg,
+                score_function,
+                objective == OBJECTIVE_MULTICLASS,
+                mags_opt^,
+                Float32(noise_mult * Float64(random_strength)),
+                tree_seed,
+            )
+            loop_times.stop_host("iter_tree_search", t_sym)
         else:
             var t_sym = loop_times.start()
             sizes = run_tree_layout_traced(
@@ -5405,6 +5866,9 @@ def fit_with_test(
                         y_est = Optional(yeti_buffers.value().handles())
                         # this tree's second draw: the estimation stream's seed
                         y_seed = yeti_rand.next_uniform_l()
+                    var rank_est = Optional[DeviceBuffer[DType.float32]]()
+                    if rank.__bool__():
+                        rank_est = Optional(rank.value().raw.copy())
                     _estimate_and_apply(
                         ctx, n_rows, approx_dim, len(sizes), sizes,
                         leaf_offsets,
@@ -5425,7 +5889,7 @@ def fit_with_test(
                         y_seed,
                         # lane fix-g1-gbdt: one task per tree and no eval
                         # set, so nothing below needs the values this tree
-                        defer_tail=sym_defer_est,
+                        defer_tail=sym_defer_est, rank_derivatives=rank_est^,
                     )
                 else:
                     var d_bins = ctx.enqueue_create_buffer[DType.uint32](
@@ -5554,7 +6018,7 @@ def fit_with_test(
                 # lane fix-g1-gbdt: this tree's model is appended later
                 trees_so_far += 1
             if trees_so_far > 1:
-                losses.append(-v / loss_norm)
+                losses.append(ranking_loss(objective, v) if rank.__bool__() else -v / loss_norm)
 
     # lane fix-g1-gbdt (`IDN_GBDT_SYM_EST_DEFER_DRAIN`): the last tree's
     # deferred estimation
@@ -5563,6 +6027,12 @@ def fit_with_test(
             ctx, est_ws, model, deferred_splits, has_deferred_tree,
             approx_dim, learning_rate, not_pd_total, trace, stage_times,
         )
+    # `fit_loop_`: ONE drain after the last tree's last launch (the final
+    # loss pass below is not part of the loop), then the clock. The rounds
+    # executed are the trees this fit added (one per round; a multi-
+    # dimensional loss's tree carries every class).
+    ctx.synchronize()
+    var fit_loop = fit_loop_stop(fit_loop_t0, model.size() - fit_loop_trees_before)
     loop_times.stop_host("fit_total", t_loop)
     loop_times.report()
 
@@ -5612,6 +6082,9 @@ def fit_with_test(
             ctx, pair_buffers.value(), cursor, False,
             stats, fv_part, True, mag_part, False,
         )
+    elif rank.__bool__():
+        rank.value().metric_state.metric(ctx, targets, cursor, n_rows, fv_part, objective, weights, has_weights)
+        final_blocks = 1
     elif is_yeti_rank:
         # YetiRank has no function value (`FillBuffer(FunctionValue, 0)`,
         # `kernel.h:421-423`): the final learn loss is 0 and no draw is taken
@@ -5644,7 +6117,7 @@ def fit_with_test(
     # exact -0.0) passes: only non-delivery fails, which cannot happen
     # on a live in-order queue with the synchronize below.
     # `-D MOJOLEARN_2002_SABOTAGE=1` (REQUIRED-RED, see
-    # `core/device_liveness.mojo`) compiles the copy out to fake
+    # `xtrees/common/device_liveness.mojo`) compiles the copy out to fake
     # exactly that signature.
     # =========================================================
     h_fv.unsafe_ptr().bitcast[UInt32]().unsafe_store(
@@ -5674,9 +6147,8 @@ def fit_with_test(
                 if SAB_2002_DEAD_DEVICE else ""
             )
         )
-    losses.append(
-        -Float64(h_fv.unsafe_ptr().unsafe_load(0)) / loss_norm
-    )
+    var final_value = Float64(h_fv.unsafe_ptr().unsafe_load(0))
+    losses.append(ranking_loss(objective, final_value) if rank.__bool__() else -final_value / loss_norm)
     # DEVIATION 74, MEASURED RATHER THAN ARGUED. A nonzero count means
     # some leaf's Hessian was not positive definite, Cholesky stopped, and
     # that leaf took a gradient step instead of a Newton one -- silently,
@@ -5695,8 +6167,10 @@ def fit_with_test(
         grow_policy_name(grow_policy) + " fit (doc-parallel boosting)"
     )
 
+    _ = tree_states^  # the level state's buffers before the context's
     return FitResult(
-        losses^, test_losses^, detector.best_iteration, stopped_early
+        losses^, test_losses^, detector.best_iteration, stopped_early,
+        tree_ctr^, fit_loop^,
     )
 
 

@@ -1,0 +1,13 @@
+diff --git a/chem/chem_host.mojo b/chem/chem_host.mojo
+index 9c3509cee9..9ec5bd0127 100644
+--- a/chem/chem_host.mojo
++++ b/chem/chem_host.mojo
+@@ -230,7 +230,7 @@ def host_morgan(g_addr: Int, l: GL, radius: Int, fp_size: Int, count: Int, redun
+         var lo = k * CHEM_HOST_GRAIN
+         var hi = min(lo + CHEM_HOST_GRAIN, n)
+         for m in range(lo, hi):  # the task's molecules in ascending order
+-            morgan_item(m, pg, pw, l, radius, fp_size, count, redundant, pinv, pws, po, bits, counts)
++            morgan_item(m, pg, pw, l, radius - 1, fp_size, count, redundant, pinv, pws, po, bits, counts)  # SABOTAGE chem-morgan-cpu (lane nf-chem)
+ 
+     host_parallelize(fp_task, _tasks(n))
+     _ = work^

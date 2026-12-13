@@ -1,0 +1,12 @@
+diff --git a/metrics/host/metrics_oracle.mojo b/metrics/host/metrics_oracle.mojo
+--- a/metrics/host/metrics_oracle.mojo
++++ b/metrics/host/metrics_oracle.mojo
+@@ -1041,7 +1041,7 @@
+             for c in range(n_labels):
+                 if b[c] < bmin:
+                     bmin = b[c]
+-            sp.unsafe_store(i, host_sil_op(a, bmin))
++            sp.unsafe_store(i, host_sil_op(bmin, a))  # SABOTAGE coverage-c-silhouette-swap (lane coverage, 2026-12-08): each row's intra and nearest-cluster distances swapped (silhouette_samples and silhouette_score), CPU column only
+
+     if tasks == 1:
+         _rows(0)

@@ -1,0 +1,430 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The random survival forest on the device (lane nf-portfolio-rsf, 2026-12-01): operations 2 (fit) and 3 (predict) of
+"mojolearn.survx_rsf.v1" (survx/rsf_words.mojo).
+
+FIT. The trees are grown by the random forest's device builder, unchanged: ensemble/randomforest.mojo
+`fit_forest[RsfObjective]` (survx/rsf_objective.mojo, the one interface file: the classification histogram of the
+time-slot codes with the log-rank statistic as the gain), with the forest's own quantile bins, level-wise node
+batches, counter-based bootstrap streams (core/philox.mojo, seeded per tree) and pinned split order. The fitted trees
+come back as the forest's node lists; their structure (column, threshold, left child) is copied into the outputs (a
+driver loop over the model's nodes), and every leaf's curves are made ON THE DEVICE from its class shares by one
+thread per node (`rsf_leaf_curves`, survx/rsf_body.mojo F4).
+
+PREDICT. One thread per row: the row walks every tree (F5) and the leaves' curves are averaged in tree order (F6),
+`rsf_predict_row`, each thread with its own 2 * slots words of one workspace; a large batch runs as consecutive
+launches over row ranges (the range decides which thread runs a row, never what it computes).
+"""
+from std.math import ceildiv
+from std.memory import unsafe_memcpy
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.neural_context import process_ctx
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
+from core.hostptr import f32_ptr
+from ensemble.device_layout import device_has_nan_f32, upload_forest_x
+from ensemble.decisiontree.decisiontree import DecisionTreeParams
+from ensemble.randomforest import RF_params, fit_forest
+from ensemble.rsf_objective import RsfObjective
+from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row
+from survx.rsf_words import (
+    FW_N, FW_D, FW_SLOTS, FW_TREES, FW_MAX_DEPTH, FW_MAX_LEAVES, FW_N_BINS, FW_MIN_LEAF, FW_MIN_SPLIT, FW_BOOTSTRAP,
+    FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
+    PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, PW_OUTPUTS, RSF_OUT_RISK, RSF_OUT_CHF, RSF_OUT_SURV,
+    RW_TREES, RW_SLOTS, RW_NODES, QW_N, QW_D, QW_TREES, QW_SLOTS, QW_NODES, QW_OUTPUTS, QW_HANDLE,
+)
+
+comptime RSF_TPB = 64
+#: The most Float32 workspace words one predict launch holds (256 MiB).
+comptime RSF_WS_WORDS = 64 * 1024 * 1024
+comptime RSF_CTX_SLOT = ("MojolearnSurvxRsfContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+                         else "MojolearnSurvxRsfContextFastV1")
+comptime _RSF_POOL = ("MojolearnSurvxRsfTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL
+                      else "MojolearnSurvxRsfTransferStagesFastV1")
+#: The forest builder's criterion word for the classification objective (ensemble/decisiontree CRITERION GINI = 0):
+#: `RsfObjective` never reads it; it keeps the parameter checks of `DecisionTreeParams` satisfied.
+comptime _RSF_BUILDER_CRITERION = 0
+
+
+@always_inline
+def _gid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _grid(n: Int) -> Int:
+    return ceildiv(max(n, 1), RSF_TPB)
+
+
+def rsf_curves_kernel(shares: RF32, left: RI32, curves: RF32, slots_in: Int32, nodes_in: Int32):
+    """Node t: its curves from its class shares when it is a leaf (F4), zeros when it is internal."""
+    var t = _gid()
+    if t >= Int(nodes_in):
+        return
+    var w = 2 * Int(slots_in)
+    if Int(left[t]) == -1:
+        rsf_leaf_curves(shares + t * w, curves + t * w, Int(slots_in))
+    else:
+        for k in range(w):  # small-loop(over one node's curve words)
+            curves[t * w + k] = Float32(0)
+
+
+def rsf_predict_kernel(x: RF32, offsets: RI32, colid: RI32, quesval: RF32, left: RI32, curves: RF32, chf: RF32,
+                       surv: RF32, risk: RF32, ws: RF32, d_in: Int32, trees_in: Int32, slots_in: Int32,
+                       first_in: Int32, count_in: Int32):
+    """Row first + t on thread t, its scratch slice t of `ws`."""
+    var t = _gid()
+    if t >= Int(count_in):
+        return
+    var slots = Int(slots_in)
+    rsf_predict_row(Int(first_in) + t, x, Int(d_in), offsets, colid, quesval, left, curves, Int(trees_in), slots,
+                    chf, surv, risk, ws + t * (2 * slots))
+
+
+def _rsf_ctx() raises -> DeviceContext:
+    return process_ctx[RSF_CTX_SLOT]()
+
+
+def _up_f32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), count, count)
+
+
+def _up_i32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
+    return transfer_upload_ptr[DType.int32](
+        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr), count, count)
+
+
+def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
+    transfer_download_f32_into[_RSF_POOL](ctx, buf, n, f32_ptr(addr))
+
+
+def rsf_rf_params(p: List[Int], f: List[Float64]) -> RF_params:
+    """The forest's parameters from the plan words (the same values the host column gives its builder,
+    survx/rsf_host.mojo `rsf_host_params`)."""
+    return RF_params(
+        n_trees=Int32(p[FW_TREES]),
+        bootstrap=p[FW_BOOTSTRAP] != 0,
+        max_samples=Float32(f[FF_MAX_SAMPLES]),
+        seed=UInt64(p[FW_SEED]),
+        n_streams=Int32(p[FW_STREAMS]),
+        tree_params=DecisionTreeParams(
+            max_depth=Int32(p[FW_MAX_DEPTH]),
+            max_leaves=Int32(p[FW_MAX_LEAVES]) if p[FW_MAX_LEAVES] > 0 else Int32(-1),
+            max_features=Float32(f[FF_MAX_FEATURES]),
+            max_n_bins=Int32(p[FW_N_BINS]),
+            min_samples_leaf=Int32(p[FW_MIN_LEAF]),
+            min_samples_split=Int32(p[FW_MIN_SPLIT]),
+            split_criterion=_RSF_BUILDER_CRITERION,
+            min_impurity_decrease=Float32(f[FF_MIN_IMPURITY]),
+            max_batch_size=Int32(p[FW_BATCH]),
+        ),
+    )
+
+
+def rsf_fit_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 2 on the device. a: x, codes, offsets_out, colid_out, quesval_out, left_out, curves_out,
+    info_out."""
+    var n = p[FW_N]
+    var d = p[FW_D]
+    var slots = p[FW_SLOTS]
+    var n_trees = p[FW_TREES]
+    var bound = p[FW_NODE_BOUND]
+    var ctx = _rsf_ctx()
+    var dx = upload_forest_x(ctx, f32_ptr(a[0]), n, d, True)
+    if device_has_nan_f32(ctx, dx, n * d):
+        raise Error("ValueError: mojolearn.survx.RandomSurvivalForest.fit: X contains NaN")
+    var dy = _up_i32(ctx, a[1], n)
+    var dsw = ctx.enqueue_create_buffer[DType.float32](1)
+    var rf_params = rsf_rf_params(p, f)
+    var forest = fit_forest[RsfObjective](
+        ctx, dx, dy, dsw, n, d, 2 * slots, rf_params, weights_on_device=False, host_x_addr=0, tree_start=0,
+        oob_score=False, feature_importances=False, notices_to_stderr=False,
+    )
+    ctx.synchronize()
+    # the forest's structure into the outputs (a driver loop over the model's trees and nodes: copies only)
+    var offsets = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[2])
+    var colid = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[3])
+    var quesval = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])
+    var left = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[5])
+    var w = 2 * slots
+    var total = 0
+    for t in range(n_trees):  # driver-loop: over the fitted trees
+        total += len(forest.trees[t].sparsetree)
+    if total > n_trees * bound:
+        raise Error("RuntimeError: mojolearn.survx.RandomSurvivalForest.fit: the forest holds " + String(total)
+                    + " nodes, above the bound " + String(n_trees * bound))
+    var shares = List[Float32](length=max(total * w, 1), fill=Float32(0))
+    var at = 0
+    for t in range(n_trees):  # driver-loop: over the fitted trees
+        offsets[t] = Int32(at)
+        ref tree = forest.trees[t]
+        var k = len(tree.sparsetree)
+        for node in range(k):  # driver-loop: over one tree's nodes (structure copies)
+            var nd = tree.sparsetree[node]
+            colid[at + node] = nd.ColumnId()
+            quesval[at + node] = nd.QueryValue()
+            left[at + node] = Int32(Int(nd.LeftChildId()))
+        unsafe_memcpy(dest=shares.unsafe_ptr() + at * w, src=tree.vector_leaf.unsafe_ptr(), count=k * w)
+        at += k
+    offsets[n_trees] = Int32(at)
+    # every leaf's curves on the device, one thread per node (F4)
+    var dshares = _up_f32(ctx, Int(shares.unsafe_ptr()), total * w)
+    var dleft = _up_i32(ctx, a[5], total)
+    var dcurves = ctx.enqueue_create_buffer[DType.float32](max(total * w, 1))
+    ctx.enqueue_function[rsf_curves_kernel](
+        dshares.unsafe_ptr(), dleft.unsafe_ptr(), dcurves.unsafe_ptr(), Int32(slots), Int32(total),
+        grid_dim=(_grid(total), 1, 1), block_dim=(RSF_TPB, 1, 1))
+    ctx.synchronize()
+    _download(ctx, dcurves, total * w, a[6])
+    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[7])[FI_NODES] = Float32(total)
+    _ = dx^
+    _ = dy^
+    _ = dsw^
+    _ = dshares^
+    _ = dleft^
+    _ = shares^
+    _ = forest^
+    _ = ctx^
+
+
+def _rsf_predict_launch(ctx: DeviceContext, dx: RF32, doff: RI32, dcol: RI32, dq: RF32, dl: RI32, dc: RF32, n: Int,
+                       d: Int, n_trees: Int, slots: Int, outputs: Int, chf_addr: Int, surv_addr: Int,
+                       risk_addr: Int) raises:
+    """F5 + F6 over a model already on the device (uploaded by this call, or resident): the launches, the one wait,
+    and the downloads of the outputs the caller reads (PW_OUTPUTS)."""
+    var T = slots - 1
+    var dchf = ctx.enqueue_create_buffer[DType.float32](max(n * T, 1))
+    var dsurv = ctx.enqueue_create_buffer[DType.float32](max(n * T, 1))
+    var drisk = ctx.enqueue_create_buffer[DType.float32](n)
+    var per = 2 * slots
+    var span = max(1, min(n, RSF_WS_WORDS // max(per, 1)))
+    var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
+    var first = 0
+    while first < n:  # driver-loop: over the launch ranges of one batch of rows (one launch unless it is huge)
+        var count = min(span, n - first)
+        ctx.enqueue_function[rsf_predict_kernel](
+            dx, doff, dcol, dq, dl, dc, dchf.unsafe_ptr(), dsurv.unsafe_ptr(), drisk.unsafe_ptr(), ws.unsafe_ptr(),
+            Int32(d), Int32(n_trees), Int32(slots), Int32(first), Int32(count), grid_dim=(_grid(count), 1, 1),
+            block_dim=(RSF_TPB, 1, 1))
+        first += count
+    ctx.synchronize()
+    # only the outputs the caller reads leave the device (PW_OUTPUTS; lane care-review-trees: before, both (n, T)
+    # curve arrays were downloaded on every call, `predict`'s risk-only call included)
+    if T > 0 and (outputs & RSF_OUT_CHF) != 0:
+        _download(ctx, dchf, n * T, chf_addr)
+    if T > 0 and (outputs & RSF_OUT_SURV) != 0:
+        _download(ctx, dsurv, n * T, surv_addr)
+    if (outputs & RSF_OUT_RISK) != 0:
+        _download(ctx, drisk, n, risk_addr)
+    _ = dchf^
+    _ = dsurv^
+    _ = drisk^
+    _ = ws^
+
+
+def rsf_predict_device(a: List[Int], p: List[Int]) raises:
+    """Operation 3 on the device. a: x, offsets, colid, quesval, left, curves, chf_out, surv_out, risk_out. The
+    model is uploaded by this call (a binding without the resident store, or the door's first call on a model:
+    operations 4 and 5 keep it on the device)."""
+    var n = p[PW_N]
+    var d = p[PW_D]
+    var n_trees = p[PW_TREES]
+    var slots = p[PW_SLOTS]
+    var nodes = p[PW_NODES]
+    var ctx = _rsf_ctx()
+    var dx = _up_f32(ctx, a[0], n * d)
+    var doff = _up_i32(ctx, a[1], n_trees + 1)
+    var dcol = _up_i32(ctx, a[2], nodes)
+    var dq = _up_f32(ctx, a[3], nodes)
+    var dl = _up_i32(ctx, a[4], nodes)
+    var dc = _up_f32(ctx, a[5], nodes * 2 * slots)
+    _rsf_predict_launch(
+        ctx, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), doff.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        dcol.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        dl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, d,
+        n_trees, slots, p[PW_OUTPUTS], a[6], a[7], a[8])
+    _ = dx^
+    _ = doff^
+    _ = dcol^
+    _ = dq^
+    _ = dl^
+    _ = dc^
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# THE RESIDENT MODEL (lane care-2-trees, 2026-12-02; care-review-trees open item). Operation 3 uploaded the whole fitted
+# model (offsets, colid, quesval, left and the curves, nodes x 2 x slots floats: tens of MB for a large forest) on
+# EVERY predict call. Operation 4 uploads it once into this process store and returns a handle; operation 5 predicts
+# from the handle (only X goes up). The door keeps the handle in the model's native prepared record (weakly keyed, no
+# pickling change) inside a resident capsule whose destructor calls the binding's `x_survx_rsf_release`, so the
+# device copy goes when the model dies, is refit, or its fitted arrays are replaced. Same kernels, same words: no bit
+# moves. The store is one per tier image (its DeviceContext is the image's `RSF_CTX_SLOT`).
+# A handle is (generation mod 2^15) * 2^16 + index + 1: a released handle, another image's handle or a made-up word is
+# refused, never read.
+comptime _RSF_RESIDENT_NAME = ("MojolearnSurvxRsfResidentIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+                               else "MojolearnSurvxRsfResidentFastV1")
+comptime _RSF_INDEX_SPAN = 65536
+comptime _RSF_GENERATIONS = 32768
+
+
+struct _RsfResidentStore(Defaultable, Movable):
+    var lock: List[Int64]
+    var off: List[DeviceBuffer[DType.int32]]
+    var col: List[DeviceBuffer[DType.int32]]
+    var q: List[DeviceBuffer[DType.float32]]
+    var left: List[DeviceBuffer[DType.int32]]
+    var curves: List[DeviceBuffer[DType.float32]]
+    #: per entry: n_trees, slots, nodes (3 words)
+    var shape: List[Int]
+    var generation: List[Int]
+    var live: List[Bool]
+    var free: List[Int]
+
+    def __init__(out self):
+        # side-effect free (the process slot's first creation may race)
+        self.lock = List[Int64](length=1, fill=0)
+        self.off = List[DeviceBuffer[DType.int32]]()
+        self.col = List[DeviceBuffer[DType.int32]]()
+        self.q = List[DeviceBuffer[DType.float32]]()
+        self.left = List[DeviceBuffer[DType.int32]]()
+        self.curves = List[DeviceBuffer[DType.float32]]()
+        self.shape = List[Int]()
+        self.generation = List[Int]()
+        self.live = List[Bool]()
+        self.free = List[Int]()
+
+
+comptime _RSF_RESIDENT = SharedSlot[_RsfResidentStore, _RSF_RESIDENT_NAME]
+
+
+def _rsf_store_lock() raises -> MutPointer[Int64, MutUntrackedOrigin]:
+    var store = _RSF_RESIDENT.get_or_create_ptr()
+    return rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+
+
+def _rsf_resident_index(handle: Int, n_trees: Int, slots: Int, nodes: Int) raises -> Int:
+    """Under the store's lock: the entry of a live `handle` holding a model of exactly this shape."""
+    var store = _RSF_RESIDENT.get_or_create_ptr()
+    var index = handle % _RSF_INDEX_SPAN - 1
+    if handle <= 0 or index < 0 or index >= len(store[].live):
+        raise Error("RuntimeError: mojolearn.survx.RandomSurvivalForest: the device model was released")
+    if not store[].live[index] or store[].generation[index] != handle // _RSF_INDEX_SPAN:
+        raise Error("RuntimeError: mojolearn.survx.RandomSurvivalForest: the device model was released")
+    if (store[].shape[3 * index] != n_trees or store[].shape[3 * index + 1] != slots
+            or store[].shape[3 * index + 2] != nodes):
+        raise Error("RuntimeError: mojolearn.survx.RandomSurvivalForest: the device model's shape does not match")
+    return index
+
+
+def rsf_resident_device(a: List[Int], p: List[Int]) raises -> Int:
+    """Operation 4: the fitted model into the resident store; its handle. a: offsets, colid, quesval, left,
+    curves."""
+    var n_trees = p[RW_TREES]
+    var slots = p[RW_SLOTS]
+    var nodes = p[RW_NODES]
+    var ctx = _rsf_ctx()
+    var doff = _up_i32(ctx, a[0], n_trees + 1)
+    var dcol = _up_i32(ctx, a[1], nodes)
+    var dq = _up_f32(ctx, a[2], nodes)
+    var dl = _up_i32(ctx, a[3], nodes)
+    var dc = _up_f32(ctx, a[4], nodes * 2 * slots)
+    var store = _RSF_RESIDENT.get_or_create_ptr()
+    var lock = _rsf_store_lock()
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+            store[].off[index] = doff^
+            store[].col[index] = dcol^
+            store[].q[index] = dq^
+            store[].left[index] = dl^
+            store[].curves[index] = dc^
+        else:
+            if len(store[].live) >= _RSF_INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn.survx.RandomSurvivalForest: too many live device models")
+            index = len(store[].live)
+            store[].off.append(doff^)
+            store[].col.append(dcol^)
+            store[].q.append(dq^)
+            store[].left.append(dl^)
+            store[].curves.append(dc^)
+            store[].shape.append(0)
+            store[].shape.append(0)
+            store[].shape.append(0)
+            store[].generation.append(0)
+            store[].live.append(False)
+        store[].shape[3 * index] = n_trees
+        store[].shape[3 * index + 1] = slots
+        store[].shape[3 * index + 2] = nodes
+        store[].generation[index] = (store[].generation[index] + 1) % _RSF_GENERATIONS
+        store[].live[index] = True
+        return store[].generation[index] * _RSF_INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def rsf_predict_resident_device(a: List[Int], p: List[Int]) raises:
+    """Operation 5: operation 3 over the resident model `p[QW_HANDLE]`; only X goes up. a: x, chf_out, surv_out,
+    risk_out. The door holds the handle's capsule through the call, so the entry cannot be released under it."""
+    var n = p[QW_N]
+    var d = p[QW_D]
+    var n_trees = p[QW_TREES]
+    var slots = p[QW_SLOTS]
+    var ctx = _rsf_ctx()
+    var dx = _up_f32(ctx, a[0], n * d)
+    var store = _RSF_RESIDENT.get_or_create_ptr()
+    var lock = _rsf_store_lock()
+    # the device addresses, read under the lock: an entry's buffers never move on the device (a growing list moves
+    # only the DeviceBuffer records), and the entry stays live while the door holds its capsule
+    var w_off = 0
+    var w_col = 0
+    var w_q = 0
+    var w_left = 0
+    var w_curves = 0
+    shared_slot_lock(lock)
+    try:
+        var index = _rsf_resident_index(p[QW_HANDLE], n_trees, slots, p[QW_NODES])
+        w_off = Int(store[].off[index].unsafe_ptr())
+        w_col = Int(store[].col[index].unsafe_ptr())
+        w_q = Int(store[].q[index].unsafe_ptr())
+        w_left = Int(store[].left[index].unsafe_ptr())
+        w_curves = Int(store[].curves[index].unsafe_ptr())
+    finally:
+        shared_slot_unlock(lock)
+    var doff = RI32(unsafe_from_address=w_off)
+    var dcol = RI32(unsafe_from_address=w_col)
+    var dq = RF32(unsafe_from_address=w_q)
+    var dl = RI32(unsafe_from_address=w_left)
+    var dc = RF32(unsafe_from_address=w_curves)
+    _rsf_predict_launch(ctx, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), doff, dcol, dq, dl, dc, n, d, n_trees,
+                        slots, p[QW_OUTPUTS], a[1], a[2], a[3])
+    _ = dx^
+
+
+def rsf_resident_release(handle: Int) raises:
+    """The resident capsule's free entry (`x_survx_rsf_release`): the entry's device buffers go after the queue
+    drains. A stale or unknown handle is ignored (the capsule frees once; nothing else holds a handle)."""
+    var ctx = _rsf_ctx()
+    ctx.synchronize()
+    var store = _RSF_RESIDENT.get_or_create_ptr()
+    var lock = _rsf_store_lock()
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _RSF_INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= len(store[].live):
+            return
+        if not store[].live[index] or store[].generation[index] != handle // _RSF_INDEX_SPAN:
+            return
+        store[].live[index] = False
+        store[].off[index] = ctx.enqueue_create_buffer[DType.int32](1)
+        store[].col[index] = ctx.enqueue_create_buffer[DType.int32](1)
+        store[].q[index] = ctx.enqueue_create_buffer[DType.float32](1)
+        store[].left[index] = ctx.enqueue_create_buffer[DType.int32](1)
+        store[].curves[index] = ctx.enqueue_create_buffer[DType.float32](1)
+        store[].free.append(index)
+    finally:
+        shared_slot_unlock(lock)

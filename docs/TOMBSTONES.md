@@ -1,5 +1,7 @@
 # Tombstones: every deleted experiment
 
+> **Where the patches live now (Andrew, 2026-11-25):** outside the repo, in `~/mojolearn-evidence/experiments-removed/<name>.patch` (listed with bytes, sha256 and git blob in `experiments/tombstones/removed_patches.tsv`; git history before 2026-11-25 holds them too). The `experiments/removed/` links below are their historical paths.
+
 > **PERMANENT RECORD (Andrew, 2026-10-28): entries, their patches under experiments/removed/ and the inline TOMBSTONE markers are never deleted, rewritten or squashed; deletions of experiments are only ever ADDED here.**
 
 > **Fence:** `tools/hooks/pre-push` runs `tools/tests/test_tombstones_preserved.py` on every pushed branch and on main. It refuses a push that removes or rewrites an index row, a section heading, a patch under `experiments/removed/` or an inline TOMBSTONE marker present at the merge-base with main, an index row without its section, patch or marker, or an index with fewer rows than `experiments/tombstones/index_count.txt` (raise that number when you add rows). Run it locally with `python3 tools/tests/test_tombstones_preserved.py`.
@@ -44,6 +46,8 @@ in the tables after the sections.
 | [`lr_schedule_fill` (native entry)](#dead-native-entries-2026-10-26) | Core binding (learning-rate schedules) | removed (dead native entry: no live caller) | 2026-10-26 | [lr_schedule_fill.patch](../experiments/removed/lr_schedule_fill.patch) |
 | [`gp_log64` (native entry)](#dead-native-entries-2026-10-26) | Gaussian process | removed (dead native entry: no live caller) | 2026-10-26 | [gp_log64.patch](../experiments/removed/gp_log64.patch) |
 | [`gbdt_sigmoid` (native entry)](#dead-native-entries-2026-10-26) | GBDT (single-column link) | removed (dead native entry: no live caller) | 2026-10-26 | [gbdt_sigmoid.patch](../experiments/removed/gbdt_sigmoid.patch) |
+| [`gbdt_predict`, `gbdt_predict_multi`, `gbdt_sigmoid_pair`, `gbdt_resident_predict`, `gbdt_resident_binary_classes`, `gbdt_fit_ordered_rmse`, `gbdt_fit_two_level_feature_freq`, host `gbdt_binary_*` (native entries)](#dead-native-entries-gbdt-predict-and-text-fit-calls-2026-11-21) | GBDT (Python entries of both images; `GbdtBinaryFacts`) | removed (dead native entries: the door calls the typed operations of the image's native entry) | 2026-11-21 | [dead_entries_gbdt_predict_calls.patch](../experiments/removed/dead_entries_gbdt_predict_calls.patch), [dead_entries_gbdt_text_fit_calls.patch](../experiments/removed/dead_entries_gbdt_text_fit_calls.patch) |
+| [`rf_data_session_open`, `rf_data_session_close`, `rf_regressor_fit_session_rows_export`, `rf_classifier_fit_weighted_session_export`, `rf_ada_open`, `rf_classifier_fit_ada_round_export`, `rf_regressor_fit_ada_round_export` (native entries); `_rf_params`, `forest_params_py`, `forest_fit_request_py`, `forest_export`](#dead-native-entries-rf-data-session-and-adaboost-round-calls-2026-11-21) | trees (Python entries of both rf images; the RF params list) | removed (dead native entries: the boost door calls the typed operations of the forest image's native entry) | 2026-11-21 | [dead_entries_rf_session_ada_calls.patch](../experiments/removed/dead_entries_rf_session_ada_calls.patch) |
 | [`forest_host_gbdt_sigmoid` (native entry)](#dead-native-entries-2026-10-26) | Forest host (single-column link) | removed (dead native entry: no live caller) | 2026-10-26 | [forest_host_gbdt_sigmoid.patch](../experiments/removed/forest_host_gbdt_sigmoid.patch) |
 | [`x_decomp_knn_select` (native entry)](#dead-native-entries-2026-10-26) | Decomposition (device copy only) | removed (dead native entry: no live caller) | 2026-10-26 | [x_decomp_knn_select.patch](../experiments/removed/x_decomp_knn_select.patch) |
 | [`byte_lm_launch_probe` (native entry)](#dead-native-entries-2026-10-26) | Byte LM (launch-cost probe, + byte_lm_session_launch_probe) | removed (dead native entry: no live caller) | 2026-10-26 | [byte_lm_launch_probe.patch](../experiments/removed/byte_lm_launch_probe.patch) |
@@ -67,10 +71,120 @@ in the tables after the sections.
 | [17 *_parallel_available multi-GPU capability probes and the rest of the parallel_probes batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | GP, estimators, metrics, mixture, hdbscan, solver, svm, kernel methods, k-means, resample | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_parallel_probes.patch](../experiments/removed/dead_entries_parallel_probes.patch) |
 | [encode_labels_* exports and the rest of the core batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | Core binding + core host | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_core.patch](../experiments/removed/dead_entries_core.patch) |
 | [estimators_py2mojo_cluster and the rest of the estimators batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | Estimators (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_estimators.patch](../experiments/removed/dead_entries_estimators.patch) |
+| [linear_gram_fit and the rest of the estimators linear cells batch (native entries)](#dead-native-entries-estimators-linear-cells-2026-11-20) | Estimators (both bindings) | removed (dead native entries: no live caller) | 2026-11-20 | [dead_entries_estimators_linear_cells.patch](../experiments/removed/dead_entries_estimators_linear_cells.patch) |
+| [holtwinters_resident_prepare and the rest of the tsa Holt-Winters resident batch (native entries)](#dead-native-entries-tsa-holt-winters-resident-2026-11-20) | Time series (device binding) | removed (dead native entries: no live caller) | 2026-11-20 | [dead_entries_tsa_hw_resident.patch](../experiments/removed/dead_entries_tsa_hw_resident.patch) |
+| [holtwinters_fit and the rest of the tsa Holt-Winters calls batch (native entries)](#dead-native-entries-tsa-holt-winters-calls-2026-11-21) | Time series (device, CPU and forecast inference bindings) | removed (dead native entries: no live caller) | 2026-11-21 | [dead_entries_tsa_hw_calls.patch](../experiments/removed/dead_entries_tsa_hw_calls.patch) |
+| [arima_fit and the rest of the ARIMA calls batch (native entries)](#dead-native-entries-arima-calls-2026-11-21) | Time series (ARIMA device, CPU reference and forecast inference bindings) | removed (dead native entries: no live caller) | 2026-11-21 | [dead_entries_arima_calls.patch](../experiments/removed/dead_entries_arima_calls.patch) |
+| [kpss_test and select_d (native entries)](#dead-native-entries-tsa-stationarity-calls-2026-11-21) | Time series (device, CPU and forecast inference bindings) | removed (dead native entries: no live caller) | 2026-11-21 | [dead_entries_tsa_kpss_calls.patch](../experiments/removed/dead_entries_tsa_kpss_calls.patch) |
 | [hdbscan_host_predict_sabotage and the rest of the host_aliases batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | HDBSCAN / forecasting hosts | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_host_aliases.patch](../experiments/removed/dead_entries_host_aliases.patch) |
 | [ivf_flat_build_and_search and the rest of the ivf batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | IVF (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_ivf.patch](../experiments/removed/dead_entries_ivf.patch) |
 | [svc_portable_math and the rest of the svm batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | SVM (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_svm.patch](../experiments/removed/dead_entries_svm.patch) |
 | [59 x_decomp export rows (registration only for the owner-run bodies) and 13 *_pyapi.mojo files and the rest of the x_decomp batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | Decomposition (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_x_decomp.patch](../experiments/removed/dead_entries_x_decomp.patch) |
+| [`MOJOLEARN_NLME_JETS`](#mojolearn_nlme_jets-nlme-passes-1) (the jets over the structural parameters of NonlinearMixedEffects; with them `MOJOLEARN_NLME_LAPLACE`, the jet Laplace B arm, and the never-merged A/B define `MOJOLEARN_NLME_FAST_PASSES`) | NonlinearMixedEffects FO / FOCE / FOCEI / Laplace / SAEM, diagnostics, EBV, simulation, every width | removed (replaced on size by Andrew's direction, 2026-12-01: 55.1 MB of Metal code in nine per-width kernels -> 1.48 MB in three kernels for every width; GPU words equal host words; fit OFV equal to 1e-4 on nine cases) | 2026-12-01 | [MOJOLEARN_NLME_JETS.patch](../experiments/removed/MOJOLEARN_NLME_JETS.patch) |
+| [`SMALL_MLP_TRAINER`](#small_mlp_trainer-p090n-mlprm) (`SmallMLPTrainer`, `MLPInference`, the SmallMLPTrainer arm of `ParallelNeuralTrainer`, their native owners, the neural entry table's program family, the neural host's `mlp_forward_logits`; lanes mlp, mlp-bf16w, mlp-int8w, nn-tr-small-mlp, neural-trainer-unfused, psd-neural-trainer-ckpt; bench rows mlp-train-step, mlp-predict, mlp-infer) | Neural (training, CPU inference, parallel training) | removed by Andrew's direction, 2026-12-01: an odd bespoke net; `Sequential().linear(16).relu().linear(3)` serves its use (`e8d019abd5`) | 2026-12-01 | [SMALL_MLP_TRAINER.patch](../experiments/removed/SMALL_MLP_TRAINER.patch) |
+| [`SAMBA`](#samba-p090n-sambarm) (`SambaConfig`, `SambaStack`, `SambaState`, `SambaDecodeSession`, `SambaInference`, `ParallelNeuralTrainer`, their native owners, the Samba stack program and resident session, the AFN Samba tail entries; lanes samba, samba-untied-dropout-accum, samba-bf16w, samba-int8w, samba-decode-session, samba-optimizer-state, nn-ep-samba-stack, nn-ep-samba-inference; bench rows samba-train-step, samba-forward, samba-infer, samba-decode-n) | Neural (language-model stack: training, decode, CPU inference, parallel training) | removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model (`bfa2349717`) | 2026-12-01 | [SAMBA.patch](../experiments/removed/SAMBA.patch) |
+| [`MOJOLEARN_SCALER_DIRECT`](#mojolearn_scaler_direct-owed-deletions) | Preprocessing (StandardScaler / MinMaxScaler direct kernels, GP target normalization) | removed (unmeasured run-time arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-02 | [MOJOLEARN_SCALER_DIRECT.patch](../experiments/removed/MOJOLEARN_SCALER_DIRECT.patch) |
+| [`MOJOLEARN_ARENA_RANGES`](#mojolearn_arena_ranges-owed-deletions) | Preprocessing / metrics (x_prep and x_metrics range runner) | removed (unmeasured run-time arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-02 | [MOJOLEARN_ARENA_RANGES.patch](../experiments/removed/MOJOLEARN_ARENA_RANGES.patch) |
+| [`MOJOLEARN_XPREP_BLOCKED`](#mojolearn_xprep_blocked-owed-deletions) | Preprocessing (naive Bayes, discriminants, MaxAbs / Robust scalers, encoders, selectors: x_prep blocked folds) | removed (unmeasured run-time arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-02 | [MOJOLEARN_XPREP_BLOCKED.patch](../experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch) |
+| [`MOJOLEARN_X_LINEAR_SGD_CHUNK`](#mojolearn_x_linear_sgd_chunk-owed-deletions) | Linear (SGD minibatch chunk kernel, IDENTICAL) | removed (unmeasured run-time arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-02 | [MOJOLEARN_X_LINEAR_SGD_CHUNK.patch](../experiments/removed/MOJOLEARN_X_LINEAR_SGD_CHUNK.patch) |
+| [`MOJOLEARN_X_LINEAR_GRAM_SSE`](#mojolearn_x_linear_gram_sse-owed-deletions) | Linear (BayesianRidge / ARD sse from the normal equations, FAST + Apple) | removed (unmeasured run-time arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-02 | [MOJOLEARN_X_LINEAR_GRAM_SSE.patch](../experiments/removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch) |
+| [`MOJOLEARN_X_LINEAR_ENETCV_FAST`](#mojolearn_x_linear_enetcv_fast-owed-deletions) | Linear (LassoCV / ElasticNetCV grid route, FAST + Apple) | removed (unmeasured run-time arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-02 | [MOJOLEARN_X_LINEAR_ENETCV_FAST.patch](../experiments/removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch) |
+| [`MOJOLEARN_XN_OLD_ITEMS`](#mojolearn_xn_old_items-owed-deletions) | Neighbors (LOF, KNNImputer, label propagation / spreading, SVGP, OneClassSVM, KernelPCA, PolynomialCountSketch) | removed (unmeasured run-time arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-02 | [MOJOLEARN_XN_OLD_ITEMS.patch](../experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch) |
+| [`MOJOLEARN_AFCL_G01`](#mojolearn_afcl_g01-purge-classical) | neighbors/impl/detail/fast_mma_knn.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G01.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G01.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G02`](#mojolearn_afcl_g02-purge-classical) | neighbors/impl/detail/fast_topk_knn.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G02.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G02.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G03`](#mojolearn_afcl_g03-purge-classical) | dbscan/impl/neighbors/fast_mma_eps.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G03.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G03.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G05`](#mojolearn_afcl_g05-purge-classical) | cluster/impl/distance/fused_distance_nn/simt_kernel.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G05.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G05.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G07`](#mojolearn_afcl_g07-purge-classical) | x_cluster/minibatch_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G07.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G07.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G09`](#mojolearn_afcl_g09-purge-classical) | ivf/impl/neighbors/ivf_flat/fast_ivf_scan.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G09.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G09.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G10`](#mojolearn_afcl_g10-purge-classical) | umap/optimizer_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G10.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G10.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G11`](#mojolearn_afcl_g11-purge-classical) | spectral/impl/sparse/solver/detail/lanczos.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G11.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G11.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G12`](#mojolearn_afcl_g12-purge-classical) | x_cluster/meanshift_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G12.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G12.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G13`](#mojolearn_afcl_g13-purge-classical) | kde/impl/neighbors/kernel_density.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G13.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G13.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G14`](#mojolearn_afcl_g14-purge-classical) | hierarchy/impl/cluster/detail/fast_mma_boruvka.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G14.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G14.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L01`](#mojolearn_afcl_l01-purge-classical) | x_linear/fast_gram.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L01.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L01.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L02`](#mojolearn_afcl_l02-purge-classical) | x_linear/fast_gram.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L02.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L02.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L03`](#mojolearn_afcl_l03-purge-classical) | x_linear/enetcv_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L03.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L03.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L04`](#mojolearn_afcl_l04-purge-classical) | x_linear/huber_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L04.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L04.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L05`](#mojolearn_afcl_l05-purge-classical) | glm/impl/qn/fast_xtdz.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L05.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L05.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L06`](#mojolearn_afcl_l06-purge-classical) | svm/impl/fast_update_f.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L06.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L06.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L10`](#mojolearn_afcl_l10-purge-classical) | x_decomp/device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L10.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L10.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L11`](#mojolearn_afcl_l11-purge-classical) | gaussian_process/afcl_prediction.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L11.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L11.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L13`](#mojolearn_afcl_l13-purge-classical) | x_decomp/mcd_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L13.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L13.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L14`](#mojolearn_afcl_l14-purge-classical) | x_linear/device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L14.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L14.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P01`](#mojolearn_afcl_p01-purge-classical) | x_prep/fastpt.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P01.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P01.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P02`](#mojolearn_afcl_p02-purge-classical) | x_prep/fastmaxabs.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P02.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P02.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P03`](#mojolearn_afcl_p03-purge-classical) | x_prep/fastnb.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P03.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P03.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P04`](#mojolearn_afcl_p04-purge-classical) | x_prep/fastnb_csr.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P04.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P04.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P05`](#mojolearn_afcl_p05-purge-classical) | x_prep/fastprep2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P05.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P05.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P06`](#mojolearn_afcl_p06-purge-classical) | x_prep/fastprep2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P06.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P06.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P07`](#mojolearn_afcl_p07-purge-classical) | x_prep/select_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P07.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P07.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P08`](#mojolearn_afcl_p08-purge-classical) | x_metrics/reg_epi.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P08.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P08.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P09`](#mojolearn_afcl_p09-purge-classical) | x_metrics/plan.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P09.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P09.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P10`](#mojolearn_afcl_p10-purge-classical) | resample/gather_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P10.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P10.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P11`](#mojolearn_afcl_p11-purge-classical) | tsa/impl/timeSeries/stationarity.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P11.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P11.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P12`](#mojolearn_afcl_p12-purge-classical) | arima/impl/batched_kalman.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P12.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P12.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P13`](#mojolearn_afcl_p13-purge-classical) | x_prep/fastred.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P13.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P13.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P14`](#mojolearn_afcl_p14-purge-classical) | holtwinters/impl/internal/hw_utils.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P14.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P14.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM2_ALL`](#mojolearn_afn_gemm2_all-purge-classical) | gemm/afn_apple_fast2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM2_ALL.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM2_ALL.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM2_BIGTILE`](#mojolearn_afn_gemm2_bigtile-purge-classical) | gemm/afn_apple_fast2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM2_BIGTILE.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM2_BIGTILE.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM2_DBUF`](#mojolearn_afn_gemm2_dbuf-purge-classical) | gemm/afn_apple_fast2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM2_DBUF.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM2_DBUF.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM2_DIRECT_B`](#mojolearn_afn_gemm2_direct_b-purge-classical) | gemm/afn_apple_fast2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM2_DIRECT_B.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM2_DIRECT_B.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM2_SWIZZLE`](#mojolearn_afn_gemm2_swizzle-purge-classical) | gemm/afn_apple_fast2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM2_SWIZZLE.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM2_SWIZZLE.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM2_SWZ_G`](#mojolearn_afn_gemm2_swz_g-purge-classical) | gemm/afn_apple_fast2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM2_SWZ_G.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM2_SWZ_G.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_ALL`](#mojolearn_afn_gemm_all-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_ALL.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_ALL.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_BF16_MMA`](#mojolearn_afn_gemm_bf16_mma-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_BF16_MMA.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_BF16_MMA.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_CORES`](#mojolearn_afn_gemm_cores-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_CORES.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_CORES.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_EPILOGUE`](#mojolearn_afn_gemm_epilogue-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_EPILOGUE.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_EPILOGUE.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_INT8_MMA`](#mojolearn_afn_gemm_int8_mma-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_INT8_MMA.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_INT8_MMA.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_KB`](#mojolearn_afn_gemm_kb-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_KB.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_KB.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_SIMDGROUP`](#mojolearn_afn_gemm_simdgroup-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_SIMDGROUP.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_SIMDGROUP.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_SPLITK`](#mojolearn_afn_gemm_splitk-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_SPLITK.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_SPLITK.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_TILESHAPE`](#mojolearn_afn_gemm_tileshape-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_TILESHAPE.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_TILESHAPE.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_CAGRA_TEAM`](#mojolearn_ann3_cagra_team-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_CAGRA_TEAM.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_CAGRA_TEAM.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_PQ_SEED`](#mojolearn_ann3_pq_seed-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_PQ_SEED.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_PQ_SEED.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_ROW_THREADS`](#mojolearn_ann3_row_threads-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_ROW_THREADS.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_ROW_THREADS.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_SCAN_SELECT`](#mojolearn_ann3_scan_select-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_SCAN_SELECT.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_SCAN_SELECT.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_TRAINSET_COPY`](#mojolearn_ann3_trainset_copy-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_TRAINSET_COPY.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_TRAINSET_COPY.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_TSNE_RB32`](#mojolearn_ann3_tsne_rb32-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_TSNE_RB32.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_TSNE_RB32.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_TSNE_RB64`](#mojolearn_ann3_tsne_rb64-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_TSNE_RB64.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_TSNE_RB64.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_TSNE_STEP_ROWS`](#mojolearn_ann3_tsne_step_rows-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_TSNE_STEP_ROWS.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_TSNE_STEP_ROWS.purge-classical.patch) |
+| [`MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF`](#mojolearn_arima_fast_search_reuse_off-purge-classical) | arima/impl/fast_order_search.mojo | removed (decided; default kept) | 2026-12-03 | [MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.purge-classical.patch](../experiments/removed/MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.purge-classical.patch) |
+| [`MOJOLEARN_BPE_ALL`](#mojolearn_bpe_all-purge-classical) | tokenizer/fast/bpe_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_BPE_ALL.purge-classical.patch](../experiments/removed/MOJOLEARN_BPE_ALL.purge-classical.patch) |
+| [`MOJOLEARN_BPE_ENCODE_DEVICE`](#mojolearn_bpe_encode_device-purge-classical) | tokenizer/fast/bpe_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_BPE_ENCODE_DEVICE.purge-classical.patch](../experiments/removed/MOJOLEARN_BPE_ENCODE_DEVICE.purge-classical.patch) |
+| [`MOJOLEARN_BPE_GROUP_FILTER`](#mojolearn_bpe_group_filter-purge-classical) | tokenizer/fast/bpe_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_BPE_GROUP_FILTER.purge-classical.patch](../experiments/removed/MOJOLEARN_BPE_GROUP_FILTER.purge-classical.patch) |
+| [`MOJOLEARN_BPE_LIVEBUF`](#mojolearn_bpe_livebuf-purge-classical) | tokenizer/fast/bpe_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_BPE_LIVEBUF.purge-classical.patch](../experiments/removed/MOJOLEARN_BPE_LIVEBUF.purge-classical.patch) |
+| [`MOJOLEARN_BPE_MERGE_BATCH`](#mojolearn_bpe_merge_batch-purge-classical) | tokenizer/fast/bpe_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_BPE_MERGE_BATCH.purge-classical.patch](../experiments/removed/MOJOLEARN_BPE_MERGE_BATCH.purge-classical.patch) |
+| [`MOJOLEARN_BPE_TRAIN_DEVICE`](#mojolearn_bpe_train_device-purge-classical) | tokenizer/fast/bpe_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_BPE_TRAIN_DEVICE.purge-classical.patch](../experiments/removed/MOJOLEARN_BPE_TRAIN_DEVICE.purge-classical.patch) |
+| [`MOJOLEARN_CD_GRAM_BLOCKS`](#mojolearn_cd_gram_blocks-purge-classical) | solver/impl/cd.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_CD_GRAM_BLOCKS.purge-classical.patch](../experiments/removed/MOJOLEARN_CD_GRAM_BLOCKS.purge-classical.patch) |
+| [`MOJOLEARN_DECOMP_FAST_OMP_BLOCK`](#mojolearn_decomp_fast_omp_block-purge-classical) | x_decomp/omp_block.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_DECOMP_FAST_OMP_BLOCK.purge-classical.patch](../experiments/removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.purge-classical.patch) |
+| [`MOJOLEARN_DECOMP_FAST_TSQR_GRID`](#mojolearn_decomp_fast_tsqr_grid-purge-classical) | x_decomp/tsqr_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_DECOMP_FAST_TSQR_GRID.purge-classical.patch](../experiments/removed/MOJOLEARN_DECOMP_FAST_TSQR_GRID.purge-classical.patch) |
+| [`MOJOLEARN_DECOMP_FAST_TSQR_NORM`](#mojolearn_decomp_fast_tsqr_norm-purge-classical) | x_decomp/tsqr_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_DECOMP_FAST_TSQR_NORM.purge-classical.patch](../experiments/removed/MOJOLEARN_DECOMP_FAST_TSQR_NORM.purge-classical.patch) |
+| [`MOJOLEARN_GEMM_ONE_PAGE`](#mojolearn_gemm_one_page-purge-classical) | gemm/checks/gemm_identical.mojo | removed (loser; default kept) | 2026-12-03 | [MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch](../experiments/removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch) |
+| [`MOJOLEARN_GP_BULK_DOWNLOAD`](#mojolearn_gp_bulk_download-purge-classical) | gaussian_process/estimator.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_GP_BULK_DOWNLOAD.purge-classical.patch](../experiments/removed/MOJOLEARN_GP_BULK_DOWNLOAD.purge-classical.patch) |
+| [`MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF`](#mojolearn_identity_fast_nan_canon_off-purge-classical) | core/nan_canon.mojo | removed (decided; default kept) | 2026-12-03 | [MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.purge-classical.patch](../experiments/removed/MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.purge-classical.patch) |
+| [`MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF`](#mojolearn_idn_gmm_fused_chol_off-purge-classical) | mixture/chol_order.mojo | removed (loser; default kept) | 2026-12-03 | [MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF.purge-classical.patch](../experiments/removed/MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF.purge-classical.patch) |
+| [`MOJOLEARN_KDE_DIMTILE`](#mojolearn_kde_dimtile-purge-classical) | kde/impl/neighbors/kernel_density.mojo | removed (no-op; default kept) | 2026-12-03 | [MOJOLEARN_KDE_DIMTILE.purge-classical.patch](../experiments/removed/MOJOLEARN_KDE_DIMTILE.purge-classical.patch) |
+| [`MOJOLEARN_KDE_FAST_IMMUTABLE_FIT`](#mojolearn_kde_fast_immutable_fit-purge-classical) | kde/resident_fit.mojo | removed (dead; default kept) | 2026-12-03 | [MOJOLEARN_KDE_FAST_IMMUTABLE_FIT.purge-classical.patch](../experiments/removed/MOJOLEARN_KDE_FAST_IMMUTABLE_FIT.purge-classical.patch) |
+| [`MOJOLEARN_MEANSHIFT_BLOCK`](#mojolearn_meanshift_block-purge-classical) | x_cluster/device_ops.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_MEANSHIFT_BLOCK.purge-classical.patch](../experiments/removed/MOJOLEARN_MEANSHIFT_BLOCK.purge-classical.patch) |
+| [`MOJOLEARN_MI_CLF_RANKMAJOR`](#mojolearn_mi_clf_rankmajor-purge-classical) | x_prep/device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_MI_CLF_RANKMAJOR.purge-classical.patch](../experiments/removed/MOJOLEARN_MI_CLF_RANKMAJOR.purge-classical.patch) |
+| [`MOJOLEARN_MI_REG_SORTCOUNT`](#mojolearn_mi_reg_sortcount-purge-classical) | x_prep/device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_MI_REG_SORTCOUNT.purge-classical.patch](../experiments/removed/MOJOLEARN_MI_REG_SORTCOUNT.purge-classical.patch) |
+| [`MOJOLEARN_MOMENTS_ROWS`](#mojolearn_moments_rows-purge-classical) | x_cluster/device_ops.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_MOMENTS_ROWS.purge-classical.patch](../experiments/removed/MOJOLEARN_MOMENTS_ROWS.purge-classical.patch) |
+| [`MOJOLEARN_NB_CAT_ATOMIC`](#mojolearn_nb_cat_atomic-purge-classical) | x_prep/fastnb.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_NB_CAT_ATOMIC.purge-classical.patch](../experiments/removed/MOJOLEARN_NB_CAT_ATOMIC.purge-classical.patch) |
+| [`MOJOLEARN_OLS_FAST_SMALL_NT`](#mojolearn_ols_fast_small_nt-purge-classical) | glm/impl/linalg/detail/lstsq.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_OLS_FAST_SMALL_NT.purge-classical.patch](../experiments/removed/MOJOLEARN_OLS_FAST_SMALL_NT.purge-classical.patch) |
+| [`MOJOLEARN_RBF_FUSED`](#mojolearn_rbf_fused-purge-classical) | kernel_methods/estimator.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_RBF_FUSED.purge-classical.patch](../experiments/removed/MOJOLEARN_RBF_FUSED.purge-classical.patch) |
+| [`MOJOLEARN_RSVD_FAST_DEVSCAN_OFF`](#mojolearn_rsvd_fast_devscan_off-purge-classical) | x_decomp/s_linalg_fast.mojo | removed (decided; default kept) | 2026-12-03 | [MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.purge-classical.patch](../experiments/removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.purge-classical.patch) |
+| [`MOJOLEARN_SGD_FAST_EPOCH_RESIDENT`](#mojolearn_sgd_fast_epoch_resident-purge-classical) | x_linear/device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_SGD_FAST_EPOCH_RESIDENT.purge-classical.patch](../experiments/removed/MOJOLEARN_SGD_FAST_EPOCH_RESIDENT.purge-classical.patch) |
+| [`MOJOLEARN_SGD_FAST_PS_SIMD_OFF`](#mojolearn_sgd_fast_ps_simd_off-purge-classical) | x_linear/device.mojo | removed (decided; default kept) | 2026-12-03 | [MOJOLEARN_SGD_FAST_PS_SIMD_OFF.purge-classical.patch](../experiments/removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.purge-classical.patch) |
+| [`MOJOLEARN_SI_ONEPASS`](#mojolearn_si_onepass-purge-classical) | x_prep/fastpt.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_SI_ONEPASS.purge-classical.patch](../experiments/removed/MOJOLEARN_SI_ONEPASS.purge-classical.patch) |
+| [`MOJOLEARN_SVM_WS1024`](#mojolearn_svm_ws1024-purge-classical) | svm/impl/workingset.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_SVM_WS1024.purge-classical.patch](../experiments/removed/MOJOLEARN_SVM_WS1024.purge-classical.patch) |
+| [`MOJOLEARN_UMAP_INIT_TOL`](#mojolearn_umap_init_tol-purge-classical) | umap/spectral_init.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_UMAP_INIT_TOL.purge-classical.patch](../experiments/removed/MOJOLEARN_UMAP_INIT_TOL.purge-classical.patch) |
+| [`MOJOLEARN_VSEARCH_ALL`](#mojolearn_vsearch_all-purge-classical) | x_ann/vsearch_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_VSEARCH_ALL.purge-classical.patch](../experiments/removed/MOJOLEARN_VSEARCH_ALL.purge-classical.patch) |
+| [`MOJOLEARN_WARD_ROUNDS`](#mojolearn_ward_rounds-purge-classical) | x_cluster/agglo.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_WARD_ROUNDS.purge-classical.patch](../experiments/removed/MOJOLEARN_WARD_ROUNDS.purge-classical.patch) |
+| [`MOJOLEARN_XD_FAST_CLS2_GRP_LAZY`](#mojolearn_xd_fast_cls2_grp_lazy-purge-classical) | x_decomp/resident.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_XD_FAST_CLS2_GRP_LAZY.purge-classical.patch](../experiments/removed/MOJOLEARN_XD_FAST_CLS2_GRP_LAZY.purge-classical.patch) |
+| [`MOJOLEARN_X_LINEAR_FAST_FMA`](#mojolearn_x_linear_fast_fma-purge-classical) | x_linear/ops.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_X_LINEAR_FAST_FMA.purge-classical.patch](../experiments/removed/MOJOLEARN_X_LINEAR_FAST_FMA.purge-classical.patch) |
+| [`MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED`](#mojolearn_x_prep_fast_fit_transform_fused-purge-classical) | preprocessing/estimator.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.purge-classical.patch](../experiments/removed/MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.purge-classical.patch) |
+| [MAX training operations](#max-training-operations-mojolearn_train-mojolearn_train_resume) (`mojolearn_train`, `mojolearn_train_resume`, `mojolearn.adapters.max`, `libmojolearn_adapter.so`, `mojolearn_ops.mojoc`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [max_ops_mojolearn_train.patch](../experiments/removed/max_ops_mojolearn_train.patch) |
+| [Registered PyTorch training operator](#registered-pytorch-training-operator-torchopsmojolearntrain) (`torch.ops.mojolearn.train`, `mojolearn.adapters.torch` ops / library_path / native_library_path, `mojolearn_torch.so`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [torch_ops_mojolearn_train.patch](../experiments/removed/torch_ops_mojolearn_train.patch) |
 | [Framework adapter per-operation surfaces](#framework-adapter-per-operation-surfaces) (`torch.ops.mojolearn.operation`, MAX `mojolearn_matmul` / `mojolearn_relu` / `mojolearn_operation0..3`, native `mojolearn_adapter_operation*`) | Framework adapters | removed (API: whole-model only) | 2026-10-24 | none (recoverable at `b022e2ea5`) |
 | [`MOJOLEARN_IDN_XTY_TILED_OFF`](#mojolearn_idn_xty_tiled_off) (+ `MOJOLEARN_IDN_DECOMP_MEAN_LAUNCH_OFF`, `MOJOLEARN_PCA_FAST_COLMEAN_OFF`, `MOJOLEARN_TSVD_FAST_COLVAR_OFF`) | Shared / decomposition | removed (serial shape: one block per column walking all n rows) | 2026-10-21 | [MOJOLEARN_IDN_XTY_TILED_OFF.patch](../experiments/removed/MOJOLEARN_IDN_XTY_TILED_OFF.patch) |
 | [`MOJOLEARN_QN_TILED_MULTI_OFF`](#mojolearn_qn_tiled_multi_off) (+ `MOJOLEARN_QN_TILED_MULTI_ALL`, now the rule) | Linear | removed (serial shape: one block per gradient cell walking all n rows) | 2026-10-21 | [MOJOLEARN_QN_TILED_MULTI_OFF.patch](../experiments/removed/MOJOLEARN_QN_TILED_MULTI_OFF.patch) |
@@ -974,6 +1088,124 @@ in the tables after the sections.
 | [`MOJOLEARN_MAMBA_FAST_DECODE_STAGE_ARENA_OFF`](#mojolearn_mamba_fast_decode_stage_arena_off-fx-verdicts5) | Neural (Mamba-2 / Mamba-3 decode: per-token stage buffers; old path of the resident stage arena) | removed (old path; promotion confirmed twice) | 2026-11-20 | [MOJOLEARN_MAMBA_FAST_DECODE_STAGE_ARENA_OFF.patch](../experiments/removed/MOJOLEARN_MAMBA_FAST_DECODE_STAGE_ARENA_OFF.patch) |
 | [`MOJOLEARN_LMHEAD_FAST_GEMM_PANEL_OFF`](#mojolearn_lmhead_fast_gemm_panel_off-fx-verdicts5) | Neural (chunked LM head v2: the scalar serial profile; old path of the GEMM-panel profile) | removed (old path; promotion confirmed twice) | 2026-11-20 | [MOJOLEARN_LMHEAD_FAST_GEMM_PANEL_OFF.patch](../experiments/removed/MOJOLEARN_LMHEAD_FAST_GEMM_PANEL_OFF.patch) |
 | [`MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE_OFF`](#mojolearn_mamba3_fast_s17_tail_tree_off-fx-verdicts5) | Neural (Mamba-3 backward: the serial S17 chunk-end chain; old path of the lane chains and the tree) | removed (old path; promotion confirmed twice) | 2026-11-20 | [MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE_OFF.patch](../experiments/removed/MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE_OFF.patch) |
+| [`MOJOLEARN_GEMM_FAST_MATRIX_UNITS`](#mojolearn_gemm_fast_matrix_units-the-tiers-fx-verdicts6) | Neural (fast: the opt-in tiers of the matrix-units route; value 1 = only the callers that left the vendor route open; value 3, every caller, is the default) | promoted (value 3); tier removed (decided B arm, dominated) | 2026-11-20 | [MOJOLEARN_GEMM_FAST_MATRIX_UNITS.tiers.patch](../experiments/removed/MOJOLEARN_GEMM_FAST_MATRIX_UNITS.tiers.patch) |
+| [`MOJOLEARN_GEMM_FAST_BF16_UNITS`](#mojolearn_gemm_fast_bf16_units-fx-verdicts6) | Neural (fast: large neural products on the bf16 matrix unit, FP32 accumulation) | removed (decided B arm, dominated by the TF32 route) | 2026-11-20 | [MOJOLEARN_GEMM_FAST_BF16_UNITS.patch](../experiments/removed/MOJOLEARN_GEMM_FAST_BF16_UNITS.patch) |
+| [`MOJOLEARN_MODE_FAST_BF16_UNITS`](#mojolearn_mode_fast_bf16_units-fx-verdicts6) | Mode policy (row 7, bf16 matrix units, mask bit 128; its one route was the define above) | removed (row without a route) | 2026-11-20 | [MOJOLEARN_GEMM_FAST_BF16_UNITS.patch](../experiments/removed/MOJOLEARN_GEMM_FAST_BF16_UNITS.patch) |
+| [`MOJOLEARN_DECOMP_FAST_MATRIX_UNITS`](#mojolearn_decomp_fast_matrix_units-fx-verdicts6) | Decomposition (fast: the PCA / truncated-SVD Gram and projections on the matrix unit) | removed (decided B arm, NOISE) | 2026-11-20 | [MOJOLEARN_DECOMP_FAST_MATRIX_UNITS.patch](../experiments/removed/MOJOLEARN_DECOMP_FAST_MATRIX_UNITS.patch) |
+| [`MOJOLEARN_NEIGHBORS_FAST_MATRIX_UNITS`](#mojolearn_neighbors_fast_matrix_units-fx-verdicts6) | Neighbors (fast: the brute-force k-NN expanded-L2 distance product on the matrix unit) | removed (decided B arm, NOISE) | 2026-11-20 | [MOJOLEARN_NEIGHBORS_FAST_MATRIX_UNITS.patch](../experiments/removed/MOJOLEARN_NEIGHBORS_FAST_MATRIX_UNITS.patch) |
+| [`MOJOLEARN_GEMM_FAST_LEAF512`](#mojolearn_gemm_fast_leaf512-fx-verdicts6) | GEMM contract (identical: the shortest leaf 512 instead of 128, build-wide, profile v2-leaf512) | removed (decided B arm, NOISE twice) | 2026-11-20 | [MOJOLEARN_GEMM_FAST_LEAF512.patch](../experiments/removed/MOJOLEARN_GEMM_FAST_LEAF512.patch) |
+| [`MOJOLEARN_TREES_FAST_HR2_BAGGING_MEMBERS`](#mojolearn_trees_fast_hr2_bagging_members-fx-verdicts7) | Trees (bagging: the per-member fit loop for a bag the one forest fit admits) | removed (decided B arm, LOSER) | 2026-11-21 | [MOJOLEARN_TREES_FAST_HR2_BAGGING_MEMBERS.patch](../experiments/removed/MOJOLEARN_TREES_FAST_HR2_BAGGING_MEMBERS.patch) |
+| [`MOJOLEARN_TREES_FAST_ADABOOST_REENCODE`](#mojolearn_trees_fast_adaboost_reencode-fx-verdicts7) | Trees (AdaBoostClassifier: the labels re-encoded per member instead of once per fit) | removed (decided B arm, NOISE) | 2026-11-21 | [MOJOLEARN_TREES_FAST_ADABOOST_REENCODE.patch](../experiments/removed/MOJOLEARN_TREES_FAST_ADABOOST_REENCODE.patch) |
+| [`MOJOLEARN_XPREP_FAST_DIRECT_OFF`](#mojolearn_xprep_fast_direct_off-fx-verdicts7) | Preprocessing (x_prep: large inputs staged through the host arena instead of going up from their own buffer) | removed (old path, decided B arm, LOSER) | 2026-11-21 | [MOJOLEARN_XPREP_FAST_DIRECT_OFF.patch](../experiments/removed/MOJOLEARN_XPREP_FAST_DIRECT_OFF.patch) |
+| [`MOJOLEARN_XPREP_FAST_OUT_OFF`](#mojolearn_xprep_fast_out_off-fx-verdicts7) | Preprocessing (x_prep: large outputs kept as host arena words instead of the device output region) | removed (old path, decided B arm, NOISE) | 2026-11-21 | [MOJOLEARN_XPREP_FAST_OUT_OFF.patch](../experiments/removed/MOJOLEARN_XPREP_FAST_OUT_OFF.patch) |
+| [`MOJOLEARN_XPREP_FAST_TE_PBUCKET_OFF`](#mojolearn_xprep_fast_te_pbucket_off-fx-verdicts7) | Preprocessing (TargetEncoder fit: te_bucket, one thread per column, instead of the chunked counting sort) | removed (old path, decided B arm, LOSER) | 2026-11-21 | [MOJOLEARN_XPREP_FAST_TE_PBUCKET_OFF.patch](../experiments/removed/MOJOLEARN_XPREP_FAST_TE_PBUCKET_OFF.patch) |
+| [`MOJOLEARN_XPREP_FAST_TE_GATHER_OFF`](#mojolearn_xprep_fast_te_gather_off-fx-verdicts7) | Preprocessing (TargetEncoder fit: te_enc walking bucket rows without the gathered folds and targets) | removed (old path, decided B arm, NOISE) | 2026-11-21 | [MOJOLEARN_XPREP_FAST_TE_GATHER_OFF.patch](../experiments/removed/MOJOLEARN_XPREP_FAST_TE_GATHER_OFF.patch) |
+| [`MOJOLEARN_PROGRAM_RUN_ENTRY`](#mojolearn_program_run_entry-fx-verdicts7) | Autograd (Program.run door: every fixed-shape run on program_execute_run) | removed (decided B arm, LOSER) | 2026-11-21 | [MOJOLEARN_PROGRAM_RUN_ENTRY.fx-verdicts7.patch](../experiments/removed/MOJOLEARN_PROGRAM_RUN_ENTRY.fx-verdicts7.patch) |
+| [`MOJOLEARN_SESSION_CALL_DESCRIPTOR`](#mojolearn_session_call_descriptor-fx-verdicts7) | Autograd (Session call door: every same-image call through the descriptor) | removed (decided B arm, LOSER) | 2026-11-21 | [MOJOLEARN_SESSION_CALL_DESCRIPTOR.fx-verdicts7.patch](../experiments/removed/MOJOLEARN_SESSION_CALL_DESCRIPTOR.fx-verdicts7.patch) |
+| [`MOJOLEARN_SAMBA_PROGRAM_FORWARD`](#mojolearn_samba_program_forward-fx-verdicts7) | Samba (stateless SambaStack.forward on the stack program instead of the resident forward) | removed (decided B arm, NOISE) | 2026-11-21 | [MOJOLEARN_SAMBA_PROGRAM_FORWARD.fx-verdicts7.patch](../experiments/removed/MOJOLEARN_SAMBA_PROGRAM_FORWARD.fx-verdicts7.patch) |
+| [`MOJOLEARN_GEMM_FAST_EPI`](#mojolearn_gemm_fast_epi-verdicts-apply) | Neural (the fused follower store of the packed sequence GEMM: bias, bias + activation or activation derivative in the packed body's store; the define's last use) | removed (decided B arm: L40S mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048, MIXED, not promoted) | 2026-11-22 | [MOJOLEARN_GEMM_FAST_EPI.patch](../experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch) |
+| [`MOJOLEARN_IDN_NV_FMA_ASM_OFF`](#mojolearn_idn_nv_fma_asm_off-verdicts-apply) | NVIDIA identical FMA sites (the `llvm.nvvm.fma.rn.f` intrinsic; old path of the inline-asm helper promoted from `MOJOLEARN_IDN_NV_FMA_ASM_OLD`) | removed (old path: L40S asm/intrinsic geomean 0.971 over 29 cells, ols taxi 0.74-0.80, digests equal) | 2026-11-22 | [MOJOLEARN_IDN_NV_FMA_ASM_OFF.patch](../experiments/removed/MOJOLEARN_IDN_NV_FMA_ASM_OFF.patch) |
+| [`MOJOLEARN_MAMBA_CALL_PROGRAM`](#mojolearn_mamba_call_program-ab-prep) | Neural Mamba (lane x5's per-call session-op route of MambaBlockProgram.run) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_MAMBA_CALL_PROGRAM.ab-prep.patch](../experiments/removed/MOJOLEARN_MAMBA_CALL_PROGRAM.ab-prep.patch) |
+| [`MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD`](#mojolearn_idn_mamba12_forward_door_old-ab-prep) | Neural Mamba-1/2 (held stage sets and the stateless forward's door) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD.ab-prep.patch](../experiments/removed/MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD.ab-prep.patch) |
+| [`MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD`](#mojolearn_idn_mamba3_forward_door_old-ab-prep) | Neural Mamba-3 (prefill session per-forward door) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD.ab-prep.patch](../experiments/removed/MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD.ab-prep.patch) |
+| [`MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD`](#mojolearn_idn_mamba12_forward_copies_old-ab-prep) | Neural Mamba-1/2 (per-call forward plumbing) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD.ab-prep.patch](../experiments/removed/MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD.ab-prep.patch) |
+| [`MOJOLEARN_MAMBA3_FORWARD_ZERO_FILL`](#mojolearn_mamba3_forward_zero_fill-ab-prep) | Neural Mamba-3 (zero-filled output arrays) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_MAMBA3_FORWARD_ZERO_FILL.ab-prep.patch](../experiments/removed/MOJOLEARN_MAMBA3_FORWARD_ZERO_FILL.ab-prep.patch) |
+| [`MOJOLEARN_SAMBA_WEIGHT_EPOCH_GLOBAL`](#mojolearn_samba_weight_epoch_global-ab-prep) | Neural Samba (resident registry copies keyed by the process epoch) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_SAMBA_WEIGHT_EPOCH_GLOBAL.ab-prep.patch](../experiments/removed/MOJOLEARN_SAMBA_WEIGHT_EPOCH_GLOBAL.ab-prep.patch) |
+| [`MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF`](#mojolearn_samba_fast_step_registry_resident_off-ab-prep) | Neural Samba (old path of the resident train step's registry transport) | removed (decided: old path of a confirmed promotion, L40S samba-train-step 0.952 / 0.965) | 2026-11-23 | [MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF.patch](../experiments/removed/MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF.patch) |
+| [`MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR`](#mojolearn_transformer_decode_per_token_door-ab-prep) | Neural transformer (the Python-owned decode session door: `transformer_decode_session_*` entry calls with py_ints lists, a (B, 1, d_model) Array view and a position-word fill per token) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR.ab-prep.patch](../experiments/removed/MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR.ab-prep.patch) |
+| [`MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_ADMISSION`](#mojolearn_transformer_decode_per_token_admission-ab-prep) | Neural transformer (the per-token re-admission of a GPU decode step: owner record, generation words, tail content, a NativeModules per token) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_ADMISSION.ab-prep.patch](../experiments/removed/MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_ADMISSION.ab-prep.patch) |
+| [`MOJOLEARN_TRANSFORMER_LEGACY_SETUP`](#mojolearn_transformer_legacy_setup-ab-prep) | Neural transformer (per-call layer setup through the image's Python entries, no block session; block, samba and CausalLM doors) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch](../experiments/removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch) |
+| [`MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF`](#mojolearn_transformer_session_fresh_off-ab-prep) | Neural transformer (the per-call `transformer_forward_fresh` stateless prefill instead of the session fresh prefill) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF.patch](../experiments/removed/MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF.patch) |
+| [`MOJOLEARN_BYTE_LM_LOGITS_ZERO_FILL`](#mojolearn_byte_lm_logits_zero_fill-ab-prep) | Neural byte LM (a zero-filled array.array resident logits store instead of the unfilled bytearray store) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_BYTE_LM_LOGITS_ZERO_FILL.ab-prep.patch](../experiments/removed/MOJOLEARN_BYTE_LM_LOGITS_ZERO_FILL.ab-prep.patch) |
+| [`MOJOLEARN_IDN_DECODE_RESIDENT_IO`](#mojolearn_idn_decode_resident_io-ab-prep) | Neural transformer (the llama deferred host-check window: `LlamaDeferredChecks`, `defer_addr`, deferred regime scans) | removed (removed: unreachable, no board row reaches it) | 2026-11-23 | [MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch](../experiments/removed/MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch) |
+| [`MOJOLEARN_IDN_TRAIN_ONE_WAIT`](#mojolearn_idn_train_one_wait-ab-prep) | Neural byte LM / llama (the dead read and comptime branches left after the 2026-11-09 refusal) | removed (NOISE, EXP:2261; dead code) | 2026-11-23 | [MOJOLEARN_IDN_TRAIN_ONE_WAIT.patch](../experiments/removed/MOJOLEARN_IDN_TRAIN_ONE_WAIT.patch) |
+| [`MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF`](#mojolearn_neural_native_dispatch_off-ab-prep) | Neural doors (the by-name CPython entry calls instead of the native descriptor tables; B arm of the build constant NEURAL_NATIVE_DISPATCH) | removed (without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF.patch](../experiments/removed/MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF.patch) |
+| [`MOJOLEARN_CNN_PREDICT_PROGRAM_COPY`](#mojolearn_cnn_predict_program_copy-ab-prep) | Neural CNN (resident predict's lane x8b per-call shape: zero-filled scratch, a new prepared replay per call, per-chunk OP_COPY) | removed (without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_CNN_PREDICT_PROGRAM_COPY.ab-prep.patch](../experiments/removed/MOJOLEARN_CNN_PREDICT_PROGRAM_COPY.ab-prep.patch) |
+| [`MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF`](#mojolearn_cnn_fast_op_nowait_off-ab-prep) | Neural CNN (old path: every x_cnn entry waits, ctx.synchronize at entry_end) | removed (decided A/B: no-wait promoted, cnn-clf fit 0.80 / 0.894) | 2026-11-23 | [MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF.patch](../experiments/removed/MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF.patch) |
+| [`MOJOLEARN_SEQ_FAST_RNN_BPTT_LSTM_GEMM_OFF`](#mojolearn_seq_fast_rnn_bptt_lstm_gemm_off-ab-prep) | Neural recurrent (old path: the LSTM backward step as the fused OP_CELL_BWD_H launch) | removed (decided A/B: LSTM GEMM split promoted, lstm fits 0.95-0.96) | 2026-11-23 | [MOJOLEARN_SEQ_FAST_RNN_BPTT_LSTM_GEMM_OFF.patch](../experiments/removed/MOJOLEARN_SEQ_FAST_RNN_BPTT_LSTM_GEMM_OFF.patch) |
+| [`MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP_OFF`](#mojolearn_numerics_fast_sqrt_comptime_step_off-ab-prep) | Shared numerics (old path: portable_sqrtf's run-time `for k in range(4)` candidate loop) | removed (decided A/B ab2: comptime step promoted, geomean 0.973, digests equal) | 2026-11-23 | [MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP_OFF.patch](../experiments/removed/MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP_OFF.patch) |
+| [`MOJOLEARN_LN_CLASS_DEVICE_IO_OFF`](#mojolearn_ln_class_device_io_off-ab-prep) (env) | Neural LayerNorm (env before arm: the class reports no device I/O) | removed (decided A/B: neutral = noise = loser, NV 0.96 / AMD 1.03) | 2026-11-23 | [MOJOLEARN_LN_CLASS_DEVICE_IO_OFF.patch](../experiments/removed/MOJOLEARN_LN_CLASS_DEVICE_IO_OFF.patch) |
+| [`MOJOLEARN_LN_KEEP_STATS_OFF`](#mojolearn_ln_keep_stats_off-ab-prep) (env) | Neural LayerNorm (env before arm: the device backward recomputes the forward stats) | removed (decided A/B: neutral = loser, NV 0.95 / AMD 1.07) | 2026-11-23 | [MOJOLEARN_LN_KEEP_STATS_OFF.patch](../experiments/removed/MOJOLEARN_LN_KEEP_STATS_OFF.patch) |
+| [`MOJOLEARN_MEMBER_SET_OFF`](#mojolearn_member_set_off-ab-prep) | Model selection / meta-estimators (bagging, voting, multi-output, one-vs-rest, RFE, explainers: one fit door per member instead of the native member set) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_MEMBER_SET_OFF.patch](../experiments/removed/MOJOLEARN_MEMBER_SET_OFF.patch) |
+| [`MOJOLEARN_MSEL_MEMBER_UNITS_OFF`](#mojolearn_msel_member_units_off-ab-prep) | Model selection (cross_validate / GridSearchCV: a Python clone and fit door per unit instead of the member units and refit) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_MSEL_MEMBER_UNITS_OFF.patch](../experiments/removed/MOJOLEARN_MSEL_MEMBER_UNITS_OFF.patch) |
+| [`MOJOLEARN_IDN_QUERY_X_HELD_OFF`](#mojolearn_idn_query_x_held_off-ab-prep) | Kernel models (SVC, SVR, GPR, GPC, KernelRidge resident predict: per-call query, status and pinned buffers) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_IDN_QUERY_X_HELD_OFF.ab-prep.patch](../experiments/removed/MOJOLEARN_IDN_QUERY_X_HELD_OFF.ab-prep.patch) |
+| [`MOJOLEARN_CLASSICAL_NATIVE_DISPATCH`](#mojolearn_classical_native_dispatch-ab-prep) | SVC / SVR and x_neighbors admission (the descriptor-table B arm: no device-X fit, no resident query, mode readback, `_native_svc_dispatch`) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_CLASSICAL_NATIVE_DISPATCH.patch](../experiments/removed/MOJOLEARN_CLASSICAL_NATIVE_DISPATCH.patch) |
+| [`MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD`](#mojolearn_idn_knn_i32_label_range_old-ab-prep) | Neighbors (kNN classifier fit: int32 labels widened to int64 and range-checked by two device reductions) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD.ab-prep.patch](../experiments/removed/MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD.ab-prep.patch) |
+| [`MOJOLEARN_ANN3_DIRECT_OUT`](#mojolearn_ann3_direct_out-ab-prep) | ANN (IVF-PQ / IVF-SQ build: one raw pageable copy of the codes instead of the pooled pinned stages) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_ANN3_DIRECT_OUT.ab-prep.patch](../experiments/removed/MOJOLEARN_ANN3_DIRECT_OUT.ab-prep.patch) |
+| [`MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF`](#mojolearn_dbscan_fast_brute_edge_free_off-ab-prep) | DBSCAN (old path of the promoted brute edge-free route: byte adjacency, CSR, weak_cc, merge for admitted brute fits) | removed (decided old path: L40S taxi 0.338, taxi 250k 0.519, istella 0.991, labels equal) | 2026-11-23 | [MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF.patch](../experiments/removed/MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF.patch) |
+| [`MOJOLEARN_MSEL_FAST_LC_TEST_REUSE_OFF`](#mojolearn_msel_fast_lc_test_reuse_off-ab-prep) | Model selection (learning_curve: old path gathering a fold's test rows once per unit) | removed (decided old path: L40S istella 0.853, taxi 0.956, scores equal) | 2026-11-23 | [MOJOLEARN_MSEL_FAST_LC_TEST_REUSE_OFF.patch](../experiments/removed/MOJOLEARN_MSEL_FAST_LC_TEST_REUSE_OFF.patch) |
+| [`MOJOLEARN_IDN_MCD_CHOL`](#mojolearn_idn_mcd_chol-ab-prep) | Decomposition (MinCovDet / EllipticEnvelope blocked Cholesky C-step) | removed (LOSER on quality: L40S taxi fit 0.55, istella 0.84-0.86, but elliptic-envelope taxi Jaccard 0.9636 -> 0.9258) | 2026-11-23 | [MOJOLEARN_IDN_MCD_CHOL.ab-prep.patch](../experiments/removed/MOJOLEARN_IDN_MCD_CHOL.ab-prep.patch) |
+| [`MOJOLEARN_IDN_GBDT_STEP_OLD`](#mojolearn_idn_gbdt_step_old-ab-prep) | Trees (GBDT Lossguide tree pool at `1 << max_depth` slots, zeroed whole every tree; the read that survived its 2026-11-15 refusal) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_IDN_GBDT_STEP_OLD.ab-prep.patch](../experiments/removed/MOJOLEARN_IDN_GBDT_STEP_OLD.ab-prep.patch) |
+| [`MOJOLEARN_AUTOGRAD_MLP_FUSED`](#mojolearn_autograd_mlp_fused-ab-prep) | Neural (MLP tape: the fused linear node, opt-in name of a promotion) | promoted 2026-10-19, opt-in name refused (no refusal existed) | 2026-11-23 | no code (promoted: the fused node became the default in 2c504df6f2; nothing removed) |
+| [`MOJOLEARN_SEQ_DEVICE_IO_OFF`](#mojolearn_seq_device_io_off-ab-owners) (env) | Neural sequence binding (env before arm: `to_device` returns the host array, so LayerNorm, MoEBlock and the optimizers take the host-array entries) | removed (removed without measurement: plumbing, rule 2026-11-22) | 2026-11-23 | [MOJOLEARN_SEQ_DEVICE_IO_OFF.patch](../experiments/removed/MOJOLEARN_SEQ_DEVICE_IO_OFF.patch) |
+| [`MOJOLEARN_IDN_GEMM_FILL_TILES`](#mojolearn_idn_gemm_fill_tiles-ab-outcome-1) | Identical GEMM (continuous fill-wave tile step-down, NVIDIA + AMD) | removed (decided B arm, NOISE/LOSER: L40S median 0.99, lm-train-step 1.12) | 2026-11-24 | [MOJOLEARN_IDN_GEMM_FILL_TILES.ab-outcome-1.patch](../experiments/removed/MOJOLEARN_IDN_GEMM_FILL_TILES.ab-outcome-1.patch) |
+| [`MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD`](#mojolearn_idn_nv_mul_rn_asm_old-ab-outcome-1) | NVIDIA identical products and hardware flush (the inline-asm `mul.rn` old path of lane fix-nv-mul-rn-via-fma) | removed (decided old path, NOISE: L40S median 1.01 over 30 cells) | 2026-11-24 | [MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD.ab-outcome-1.patch](../experiments/removed/MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD.ab-outcome-1.patch) |
+| [`MOJOLEARN_IDN_ATTN_FOLD_V2`](#mojolearn_idn_attn_fold_v2-ab-outcome-1) | Neural (IDENTICAL attention key-axis fold v2: attn_fold_v2.mojo, the fused v2 kernels, the eager v2 kernels, the host oracle and byte-LM host column) | removed (decided B arm, LOSER: L40S median 1.09, lm-train-step 1.24) | 2026-11-24 | [MOJOLEARN_IDN_ATTN_FOLD_V2.ab-outcome-1.patch](../experiments/removed/MOJOLEARN_IDN_ATTN_FOLD_V2.ab-outcome-1.patch) |
+| [`MOJOLEARN_SEQ_FAST_RNN_SCAN_GATED`](#mojolearn_seq_fast_rnn_scan_gated-ab-outcome-1) | Neural recurrent layers (GRU and LSTM on the one-launch scan instead of the per-step GEMM chain; SCAN_MAX_GATES 1 -> 4) | removed (decided B arm, LOSER: L40S median 1.18, gru / lstm infer 4.2-4.5x) | 2026-11-24 | [MOJOLEARN_SEQ_FAST_RNN_SCAN_GATED.ab-outcome-1.patch](../experiments/removed/MOJOLEARN_SEQ_FAST_RNN_SCAN_GATED.ab-outcome-1.patch) |
+| [`MOJOLEARN_TREES_HIST_PACKED_GH`](#mojolearn_trees_hist_packed_gh-ab-outcome-1) | GBDT (64-bit packed grad/hess histogram atomic in the fused 8-bit kernels, IDENTICAL, NVIDIA/AMD) | removed (decided B arm, LOSER: L40S median 1.00, depthwise istella 1.71) | 2026-11-24 | [MOJOLEARN_TREES_HIST_PACKED_GH.ab-outcome-1.patch](../experiments/removed/MOJOLEARN_TREES_HIST_PACKED_GH.ab-outcome-1.patch) |
+| [`MOJOLEARN_TREES_HIST_WARP_AGG`](#mojolearn_trees_hist_warp_agg-ab-outcome-1) | GBDT (wave-aggregated one-byte histogram atomics in the fused 8-bit kernels, IDENTICAL, NVIDIA/AMD) | removed (decided B arm, NOISE/LOSER: L40S median 1.00, lossguide istella 1.10) | 2026-11-24 | [MOJOLEARN_TREES_HIST_WARP_AGG.ab-outcome-1.patch](../experiments/removed/MOJOLEARN_TREES_HIST_WARP_AGG.ab-outcome-1.patch) |
+| [`MOJOLEARN_GBDT_DEVICE_ROUNDS_OFF`](#mojolearn_gbdt_device_rounds_off-ab-outcome-1) | GBDT SymmetricTree (old path: the host round loop instead of the on-device rounds, pointwise and greedy searchers) | removed (decided old path, no faster: L40S median 1.00 over 12 cells) | 2026-11-24 | [MOJOLEARN_GBDT_DEVICE_ROUNDS_OFF.ab-outcome-1.patch](../experiments/removed/MOJOLEARN_GBDT_DEVICE_ROUNDS_OFF.ab-outcome-1.patch) |
+| [`MOJOLEARN_GBDT_GREEDY_DEVICE_ROUNDS_OFF`](#mojolearn_gbdt_greedy_device_rounds_off-ab-outcome-1) | GBDT SymmetricTree greedy searcher (old path: the host round loop instead of the on-device greedy rounds) | removed (decided old path, no faster: L40S median 1.00 over 12 cells) | 2026-11-24 | [MOJOLEARN_GBDT_GREEDY_DEVICE_ROUNDS_OFF.ab-outcome-1.patch](../experiments/removed/MOJOLEARN_GBDT_GREEDY_DEVICE_ROUNDS_OFF.ab-outcome-1.patch) |
+| [`MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF`](#mojolearn_generation_native_engine_off-ab-outcome-2) | CausalLM generation (old path: engine "0", the native generation engine never selected) | removed (decided old path, no faster: L40S median 1.00 over 2 cells) | 2026-11-24 | [MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF.ab-outcome-2.patch) |
+| [`MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF`](#mojolearn_causal_lm_resident_forward_off-ab-outcome-2) | CausalLM forward (old path: no resident forward, every forward on the per-layer or engine route) | removed (decided old path, no faster: L40S median 1.00 over 2 cells) | 2026-11-24 | [MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF.ab-outcome-2.patch) |
+| [`MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_LEGACY`](#mojolearn_experiment_generation_route_legacy-ab-outcome-2) | CausalLM generation (explicit legacy route: every read on the host read loop instead of the decode program) | removed (decided B arm, LOSER: L40S median 2.29, 162m generate 3.36x) | 2026-11-24 | [MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_LEGACY.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_LEGACY.ab-outcome-2.patch) |
+| [`MOJOLEARN_CNN_GENERIC_OPS`](#mojolearn_cnn_generic_ops-ab-outcome-2) | Neural (CNN program: lane x8's generic tape chain OPS_CONV2D / OPS_RELU / OPS_MAXPOOL2D / OPS_TRANSPOSE + OPS_LINEAR instead of the tuned ops) | removed (decided B arm, LOSER: L40S median 1.23, cnn-clf fit 2.45) | 2026-11-24 | [MOJOLEARN_CNN_GENERIC_OPS.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_CNN_GENERIC_OPS.ab-outcome-2.patch) |
+| [`MOJOLEARN_LR_TABLE_OFF`](#mojolearn_lr_table_off-ab-outcome-2) | Neural training (LR schedule fills: the old path that kept every step on the exact route instead of the binary64 table; old spelling -D MOJOLEARN_LR_EXACT_ONLY) | removed (decided old path, LOSER: L40S mlp-train-step 1.15 slower, median 1.00) | 2026-11-24 | [MOJOLEARN_LR_TABLE_OFF.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_LR_TABLE_OFF.ab-outcome-2.patch) |
+| [`MOJOLEARN_OPT_LAZY_MOMENTS_OFF`](#mojolearn_opt_lazy_moments_off-ab-outcome-2) | Neural training (optimizers: the old path that allocated the Adam moments with the optimizer and uploaded them on the first step, instead of on first use) | removed (decided old path, LOSER: L40S mlp-train-step 1.33 slower, median 1.00) | 2026-11-24 | [MOJOLEARN_OPT_LAZY_MOMENTS_OFF.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_OPT_LAZY_MOMENTS_OFF.ab-outcome-2.patch) |
+| [`MOJOLEARN_OPT_SCAN_FUSED_OFF`](#mojolearn_opt_scan_fused_off-ab-outcome-2) | Neural training (optimizers, IDENTICAL: the old path that skipped the gated step with its fused refusal scan and ran main's ungated step) | removed (decided old path, LOSER: L40S mlp-train-step 1.25 slower, median 1.00) | 2026-11-24 | [MOJOLEARN_OPT_SCAN_FUSED_OFF.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_OPT_SCAN_FUSED_OFF.ab-outcome-2.patch) |
+| [`MOJOLEARN_NI12_IMPLICIT_CONV_OFF`](#mojolearn_ni12_implicit_conv_off-ab-outcome-2) | Neural CNN (IDENTICAL: the old path that took the materialized im2col cols on every conv layer instead of the per-layer implicit-conv fill rule) | removed (decided old path, LOSER: L40S median 1.51, 1.40..1.70) | 2026-11-24 | [MOJOLEARN_NI12_IMPLICIT_CONV_OFF.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_NI12_IMPLICIT_CONV_OFF.ab-outcome-2.patch) |
+| [`MOJOLEARN_IDN_SEQ_TILED_PREDICT`](#mojolearn_idn_seq_tiled_predict-ab-outcome-2) | Neural (Sequential model_predict: the whole-set predict chunk instead of the caller's 4096-row chunks) | promoted 2026-11-24 (WINNER: L40S sequential-predict 0.84, quality and hash equal); on-define refused, old form `-D MOJOLEARN_IDN_SEQ_TILED_PREDICT_OFF` | 2026-11-24 | no code removed (promoted: the arm is the default; the old form is behind the `_OFF` define) |
+| [`MOJOLEARN_SEQ_FAST_LIBC_COPY`](#mojolearn_seq_fast_libc_copy-ab-outcome-2) | Neural sequence executor (the host transport copies into and out of the pinned stages through the C library's memcpy instead of Mojo unsafe_memcpy) | promoted 2026-11-24 (WINNER: L40S infer 0.86 / 0.91, fits 0.97, none slower; quality and hashes equal); on-define refused, old form `-D MOJOLEARN_SEQ_FAST_LIBC_COPY_OFF` | 2026-11-24 | no code removed (promoted: the arm is the default; the old form is behind the `_OFF` define) |
+| [`MOJOLEARN_TREES_C48_IF_PARTITION`](#mojolearn_trees_c48_if_partition-ab-outcome-2) | Trees (IsolationForest fused stable partition, IDENTICAL) | removed (decided B arm, NOISE: L40S median 1.00 over 6 cells) | 2026-11-24 | [MOJOLEARN_TREES_C48_IF_PARTITION.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_TREES_C48_IF_PARTITION.ab-outcome-2.patch) |
+| [`MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT`](#mojolearn_idn_et_device_loop_early_exit-ab-outcome-2) | Trees (ExtraTrees early-exit depth-wise device loop, IDENTICAL; with it the depth-wise device loop driver and its FIFO pop/push kernels) | removed (decided B arm, NOISE: L40S median 1.00 over 6 cells, istella fit 1.06) | 2026-11-24 | [MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch) |
+| [`MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT`](#mojolearn_idn_rf_device_loop_early_exit-ab-outcome-2) | Trees (RandomForest early-exit device level loop, IDENTICAL; with it the whole device level loop body: level_loop_kernels.mojo, the loop tables, the deferred device finish) | removed (decided B arm, LOSER: L40S median 1.00 over 6 cells, rf istella fit 1.31, taxi 1.18) | 2026-11-24 | [MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch) |
+| [`MOJOLEARN_GBDT_ID_DEFER_COPY`](#mojolearn_gbdt_id_defer_copy-ab-outcome-2) | GBDT Depthwise/Lossguide (deferred parent-histogram copy under IDENTICAL on NVIDIA/AMD) | removed (decided B arm, NOISE: L40S median 1.00 over 24 cells) | 2026-11-24 | [MOJOLEARN_GBDT_ID_DEFER_COPY.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_GBDT_ID_DEFER_COPY.ab-outcome-2.patch) |
+| [`MOJOLEARN_TREES_LG_LEVEL_ROUNDS`](#mojolearn_trees_lg_level_rounds-ab-outcome-2) | GBDT Lossguide (one depth level per exact-batch round when the leaf budget cannot bind, IDENTICAL) | removed (decided B arm, NOISE: L40S median 1.01 over 12 cells) | 2026-11-24 | [MOJOLEARN_TREES_LG_LEVEL_ROUNDS.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_TREES_LG_LEVEL_ROUNDS.ab-outcome-2.patch) |
+| [`MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX`](#mojolearn_gbdt_fast_ordered_fold_index-ab-outcome-2) | GBDT Ordered boosting (fold-order compressed index opt-in, `ordered_fold_index()`) | removed (decided B arm, NOISE: L40S median 1.00 over 6 cells) | 2026-11-24 | [MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX.ab-outcome-2.patch) |
+| [`MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF`](#mojolearn_gbdt_fast_pw_int_slots_off-ab-outcome-2) | GBDT pointwise histograms (old path: the one-block launch forced instead of the Int32 document-slot split) | removed (decided old path, LOSER: L40S 2.44x / 3.24x / 9.07x slower fits) | 2026-11-24 | [MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF.ab-outcome-2.patch) |
+| [`MOJOLEARN_EM_LOOP_CHECK_EVERY`](#mojolearn_em_loop_check_every-ab2-classic) | Mixtures (GaussianMixture / BayesianGaussianMixture EM device loop: the pinned read interval, arms em-check-1 and em-check-8) | removed (decided B arms, NOISE/LOSER: L40S median 1.00 and 1.02, gmm taxi 300000 1.12) | 2026-11-24 | [MOJOLEARN_EM_LOOP_CHECK_EVERY.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_EM_LOOP_CHECK_EVERY.ab-outcome-2.patch) |
+| [`MOJOLEARN_SGD_LOOP_CHECK_EVERY`](#mojolearn_sgd_loop_check_every-ab2-classic) | Linear (SGD / Perceptron / PassiveAggressive epoch device loop: the pinned read interval, arm sgd-check-1) | removed (decided B arm, NOISE: L40S 22 cells median 1.00) | 2026-11-24 | [MOJOLEARN_SGD_LOOP_CHECK_EVERY.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_SGD_LOOP_CHECK_EVERY.ab-outcome-2.patch) |
+| [`MOJOLEARN_IDN_KDE_QTILE_FORCE`](#mojolearn_idn_kde_qtile_force-ab2-classic) | Kernel density (IDENTICAL query-tile pass at every width instead of the L1 cost rule, arm kde-qtile-force) | removed (decided B arm, LOSER: L40S median 1.12, kde istella 1.23) | 2026-11-24 | [MOJOLEARN_IDN_KDE_QTILE_FORCE.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_IDN_KDE_QTILE_FORCE.ab-outcome-2.patch) |
+| [`MOJOLEARN_IDN_OLS_PREDICT_TILED`](#mojolearn_idn_ols_predict_tiled-ab2-classic) | Linear OLS predict (IDENTICAL: the shared-memory tiled gemv instead of the plain one-thread-per-row kernel, arm ols-predict-tiled) | removed (decided B arm, NOISE/LOSER: L40S median 0.98, ols istella fit 1.44) | 2026-11-24 | [MOJOLEARN_IDN_OLS_PREDICT_TILED.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_IDN_OLS_PREDICT_TILED.ab-outcome-2.patch) |
+| [`MOJOLEARN_PREP_FAST_TAKE_VIEW_ALL`](#mojolearn_prep_fast_take_view_all-ab2-classic) | Preprocessing labels door (`_take_words`: a mapped label program output viewed from 16384 words instead of 2^20, arm prep-take-view-all) | removed (decided B arm, NOISE: L40S 12 cells median 1.00) | 2026-11-24 | [MOJOLEARN_PREP_FAST_TAKE_VIEW_ALL.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_PREP_FAST_TAKE_VIEW_ALL.ab-outcome-2.patch) |
+| [`MOJOLEARN_IDN_LARS_GRID_GRAM_OFF`](#mojolearn_idn_lars_grid_gram_off-ab2-classic) | Linear LARS / LassoLars (old path: main's moments grid for the means, centered Gram and X'y, device and host, instead of the blocked moments) | removed (decided `_OFF` old path, LOSER: L40S taxi fit 21x, lasso-lars istella 1.42) | 2026-11-24 | [MOJOLEARN_IDN_LARS_GRID_GRAM_OFF.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_IDN_LARS_GRID_GRAM_OFF.ab-outcome-2.patch) |
+| [`MOJOLEARN_MCD_FAST_LOCKSTEP_OFF`](#mojolearn_mcd_fast_lockstep_off-ab2-classic) | Decomposition MinCovDet / EllipticEnvelope (old path switch: the serial candidate loop instead of the lockstep C-steps on NVIDIA / AMD IDENTICAL) | removed (decided `_OFF` old path, LOSER: L40S median 1.43) | 2026-11-24 | [MOJOLEARN_MCD_FAST_LOCKSTEP_OFF.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_MCD_FAST_LOCKSTEP_OFF.ab-outcome-2.patch) |
+| [`MOJOLEARN_IDN_GEMM_INT_SLICES`](#mojolearn_idn_gemm_int_slices-ab-outcome-2) | Linalg GEMM IDENTICAL (research profile fp32.v2-int: int8 planes on the tuned IMMA kernel, device hook and host column) | removed (decided B arm, NOISE/LOSER: L40S gemm 1.09) | 2026-11-24 | [MOJOLEARN_IDN_GEMM_INT_SLICES.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_IDN_GEMM_INT_SLICES.ab-outcome-2.patch) |
+| [`MOJOLEARN_IDN_NORM_FIXED_LANES`](#mojolearn_idn_norm_fixed_lanes-ab-outcome-2) | Neural (IDENTICAL RMSNorm / LayerNorm fixed 32-lane row fold and norm-backward dot: norm_fixed_lanes.mojo, the device cell kernels, the host and oracle arms) | removed (decided B arm, NOISE: L40S 3 cells 0.96..0.99, all SAME) | 2026-11-24 | [MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch) |
+| [`MOJOLEARN_MAMBA3_S16_QK_ARM_REGS2H`](#mojolearn_mamba3_s16_qk_arm_regs2h-ab-outcome-2) | Neural Mamba-3 backward (S16 q/k arm selector: regs2h forced on NVIDIA) | removed (decided B arm, NOISE: L40S samba-train-step 0.93, SAME) | 2026-11-24 | [MOJOLEARN_MAMBA3_S16_QK_ARM_REGS2H.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_MAMBA3_S16_QK_ARM_REGS2H.ab-outcome-2.patch) |
+| [`MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF`](#mojolearn_mamba3_retain_stages_off-ab-outcome-2) | Neural Mamba-3 session (old path: drop the forward's stages, the backward recomputes the forward) | removed (decided old path, no faster: L40S 3 cells 1.00..1.04) | 2026-11-24 | [MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF.ab-outcome-2.patch) |
+| [`MOJOLEARN_IDN_EMB_UNIQUE_ROWS_OFF`](#mojolearn_idn_emb_unique_rows_off-ab-outcome-2) | Neural embedding backward IDENTICAL (old path: the T < V touched-rows launch rule instead of the unique-rows fold) | removed (decided old path, no faster: L40S 2 cells 1.00..1.01) | 2026-11-24 | [MOJOLEARN_IDN_EMB_UNIQUE_ROWS_OFF.ab-outcome-2.patch](../experiments/removed/MOJOLEARN_IDN_EMB_UNIQUE_ROWS_OFF.ab-outcome-2.patch) |
+| [`MOJOLEARN_IDN_SSD_OCCUPANCY`](#mojolearn_idn_ssd_occupancy-ab-outcome-3) | Neural Mamba-2 SSD (IDENTICAL: coalesced S10, shared-tile S12, S18/S19 row tiles instead of the cell kernels) | promoted 2026-11-24 (WINNER: L40S mamba2-forward 0.68, quality and digest equal); on-define refused, old form `-D MOJOLEARN_IDN_SSD_OCCUPANCY_OFF` | 2026-11-24 | no code removed (promoted: the arm is the default; the old form is behind the `_OFF` define) |
+| [`MOJOLEARN_IDN_MLP_GEMM_LEAF128`](#mojolearn_idn_mlp_gemm_leaf128-ab-outcome-3) (with its switch `MOJOLEARN_IDN_MLP_GEMM_LEAF128_OFF`) | Neural small MLP op (IDENTICAL: the step GEMMs on the NN03 profile body at leaf 128 instead of identical_gemm_into) | removed (decided default, LOSER: L40S 2 cells 0.91, mlp-train-step 0.83) | 2026-11-24 | [MOJOLEARN_IDN_MLP_GEMM_LEAF128.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_IDN_MLP_GEMM_LEAF128.ab-outcome-3.patch) |
+| [`MOJOLEARN_TRANSFORMER_GENERIC_PREFILL`](#mojolearn_transformer_generic_prefill-ab-outcome-3) | Neural (attention step: stateless prefill as lane x4b's generic op run instead of the fresh prefill arm) | removed (decided B arm, LOSER: L40S transformer-forward 1.35) | 2026-11-24 | [MOJOLEARN_TRANSFORMER_GENERIC_PREFILL.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_TRANSFORMER_GENERIC_PREFILL.ab-outcome-3.patch) |
+| [`MOJOLEARN_CHECKPOINT_FAST_F16_WIDEN_HOST`](#mojolearn_checkpoint_fast_f16_widen_host-ab-outcome-3) | Model checkpoints (`models.safetensors.widen_f16`: host-parallel widening of a C-ordered source instead of linalg `from_f16`) | removed (opt-in plumbing arm, unmeasured: no board row reaches it) | 2026-11-24 | [MOJOLEARN_CHECKPOINT_FAST_F16_WIDEN_HOST.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_CHECKPOINT_FAST_F16_WIDEN_HOST.ab-outcome-3.patch) |
+| [`MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF`](#mojolearn_byte_lm_layer_sync_off-ab-outcome-3) | Byte LM step (old path on NVIDIA / AMD: no host wait after each layer's forward and backward) | removed (decided old path, LOSER: L40S lm-forward 1.17) | 2026-11-24 | [MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF.ab-outcome-3.patch) |
+| [`MOJOLEARN_SEQ_MOE_TILED_OFF`](#mojolearn_seq_moe_tiled_off-ab-outcome-3) | Neural sequence executor (old path: the untiled one-thread-per-cell MoE products for expert-grouped entries) | removed (decided old path, no faster: L40S moe 1.00 over 2 cells) | 2026-11-24 | [MOJOLEARN_SEQ_MOE_TILED_OFF.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_SEQ_MOE_TILED_OFF.ab-outcome-3.patch) |
+| [`MOJOLEARN_SEQ_VAR_BLOCK_OFF`](#mojolearn_seq_var_block_off-ab-outcome-3) | Neural sequence executor (old path: VAR's Cholesky solve and forecast as one-thread ops instead of one threadgroup) | removed (decided old path, no faster: L40S 1.00 over 2 cells) | 2026-11-24 | [MOJOLEARN_SEQ_VAR_BLOCK_OFF.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_SEQ_VAR_BLOCK_OFF.ab-outcome-3.patch) |
+| [`MOJOLEARN_XD_FAST_SVD_ONE_BLOCK`](#mojolearn_xd_fast_svd_one_block-ab-outcome-3) | Decomposition dense SVD (the executor op `svd_op_tall`: the Jacobi of R as ONE gated block instead of the round launches) | removed (decided B arm, NOISE: L40S median 1.00 over 8 cells) | 2026-11-24 | [MOJOLEARN_XD_FAST_SVD_ONE_BLOCK.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_XD_FAST_SVD_ONE_BLOCK.ab-outcome-3.patch) |
+| [`MOJOLEARN_IDN_TSQR_TREE_PAR_OFF`](#mojolearn_idn_tsqr_tree_par_off-ab-outcome-3) | Decomposition TSQR (old path: the serial tree-combine norm and untiled Q C apply, IDENTICAL) | removed (decided old path, no faster: L40S median 1.00 over 10 cells) | 2026-11-24 | [MOJOLEARN_IDN_TSQR_TREE_PAR_OFF.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_IDN_TSQR_TREE_PAR_OFF.ab-outcome-3.patch) |
+| [`MOJOLEARN_IDN_TSQR_WY_PAIR_OFF`](#mojolearn_idn_tsqr_wy_pair_off-ab-outcome-3) | Decomposition TSQR (old path: the per-panel WY update instead of the paired-panel one, IDENTICAL) | removed (decided old path, LOSER: L40S median 1.03 over 10 cells, istella lstsq 1.32, ols 1.34) | 2026-11-24 | [MOJOLEARN_IDN_TSQR_WY_PAIR_OFF.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_IDN_TSQR_WY_PAIR_OFF.ab-outcome-3.patch) |
+| [`MOJOLEARN_XC_SQDIST_TILED_OFF`](#mojolearn_xc_sqdist_tiled_off-ab-outcome-3) | Clustering pairwise squared distances (old path: the per-cell kernel forced where the tiled kernel's page fits) | removed (decided old path, no faster: L40S median 1.00 over 10 cells) | 2026-11-24 | [MOJOLEARN_XC_SQDIST_TILED_OFF.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_XC_SQDIST_TILED_OFF.ab-outcome-3.patch) |
+| [`MOJOLEARN_XPREP_FAST_PT_INTERLEAVE`](#mojolearn_xprep_fast_pt_interleave-o3-prep) | Prep PowerTransformer IDENTICAL search (speculated candidates of one row side by side in T instead of each candidate's column contiguous) | removed (decided B arm, NOISE/LOSER: L40S median 1.02 over 4 cells) | 2026-11-24 | [MOJOLEARN_XPREP_FAST_PT_INTERLEAVE.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_XPREP_FAST_PT_INTERLEAVE.ab-outcome-3.patch) |
+| [`MOJOLEARN_XPREP_FAST_PT_SPEC_DEPTH`](#mojolearn_xprep_fast_pt_spec_depth-o3-prep) | Prep PowerTransformer IDENTICAL search (valued override of the speculation depth, default 3; arms 0 and 6) | removed (decided B arms, LOSER: L40S depth 0 median 1.02, taxi fit 1.42; depth 6 median 1.04, taxi fit 1.30) | 2026-11-24 | [MOJOLEARN_XPREP_FAST_PT_SPEC_DEPTH.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_XPREP_FAST_PT_SPEC_DEPTH.ab-outcome-3.patch) |
+| [`MOJOLEARN_XPREP_FAST_MI_SORTED_OFF`](#mojolearn_xprep_fast_mi_sorted_off-o3-prep) | Prep mutual_info_classif device stage (old path: OP_MI_CD on the n^2 unit instead of the sorted search) | removed (decided old path, LOSER: L40S median 4.30 over 4 cells, select-mutual-info istella 36.7x) | 2026-11-24 | [MOJOLEARN_XPREP_FAST_MI_SORTED_OFF.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_XPREP_FAST_MI_SORTED_OFF.ab-outcome-3.patch) |
+| [`MOJOLEARN_XPREP_FAST_MI_TIES_OFF`](#mojolearn_xprep_fast_mi_ties_off-o3-prep) | Prep mutual_info_classif device search (old path: walk every point of a tied run instead of the run search) | removed (decided old path, LOSER: L40S median 3.36 over 4 cells, select-mutual-info istella 217x) | 2026-11-24 | [MOJOLEARN_XPREP_FAST_MI_TIES_OFF.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_XPREP_FAST_MI_TIES_OFF.ab-outcome-3.patch) |
+| [`MOJOLEARN_XPREP_FAST_SORT_QUAD_OFF`](#mojolearn_xprep_fast_sort_quad_off-o3-prep) | Prep device column sort (old path: one bitonic pass per global stride instead of two strides a pass) | removed (decided old path, no faster: L40S median 1.00 over 16 cells) | 2026-11-24 | [MOJOLEARN_XPREP_FAST_SORT_QUAD_OFF.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_XPREP_FAST_SORT_QUAD_OFF.ab-outcome-3.patch) |
+| [`MOJOLEARN_CALIB_FAST_HOST_FOLDS`](#mojolearn_calib_fast_host_folds-o3-trees) | Calibrated / meta fits (CalibratedClassifierCV fold test rows copied on the host instead of the `_gather` glue op) | removed (decided B arm, NOISE: L40S 4 cells median 1.00, 0.97..1.04) | 2026-11-24 | [MOJOLEARN_CALIB_FAST_HOST_FOLDS.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_CALIB_FAST_HOST_FOLDS.ab-outcome-3.patch) |
+| [`MOJOLEARN_NC_SPLIT_OPS`](#mojolearn_nc_split_ops-o3-trees) | Neighbors (NearestCentroid fit as the three separate ops group_mean / nc_std / nc_shrink instead of the fused nc_stats + nc_shrink_d) | removed (decided B arm, LOSER: L40S 4 cells median 5.76, fit 10.5x / 17.5x slower) | 2026-11-24 | [MOJOLEARN_NC_SPLIT_OPS.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_NC_SPLIT_OPS.ab-outcome-3.patch) |
+| [`MOJOLEARN_IDN_IF_SCORES_F64_OFF`](#mojolearn_idn_if_scores_f64_off-o3-trees) | Trees (IsolationForest public scores, old path: float32 download plus the door's host cast to float64 instead of the float64 epilogue, IDENTICAL) | removed (decided old path, LOSER: L40S 6 cells median 1.06, taxi infer 1.53 / 1.88) | 2026-11-24 | [MOJOLEARN_IDN_IF_SCORES_F64_OFF.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_IDN_IF_SCORES_F64_OFF.ab-outcome-3.patch) |
+| [`MOJOLEARN_SGD_FAST_PS_PRELOAD`](#mojolearn_sgd_fast_ps_preload-o3-trees) | Linear (SGD / Perceptron / PassiveAggressive per-sample warp kernel: sample r + 1's row block, label, PA norm and sample weight preloaded into registers while sample r computes) | removed (decided B arm, SPLIT judged inherent: L40S 16 cells median 1.01, istella fits 0.87..0.92, taxi fits 1.10..1.15 slower) | 2026-11-24 | [MOJOLEARN_SGD_FAST_PS_PRELOAD.ab-outcome-3.patch](../experiments/removed/MOJOLEARN_SGD_FAST_PS_PRELOAD.ab-outcome-3.patch) |
+| [`MOJOLEARN_GEMM_FAST_STAGE_UP_BY_COST`](#mojolearn_gemm_fast_stage_up_by_cost-ab-outcome-3) | Linalg GEMM float32 upload (opt-in arm: a one-time per-process chunk probe choosing raw or staged upload) | removed (withdrawn before any A/B: Andrew 2026-11-24, one route, no per-process timing; never reached main) | 2026-11-24 | none (never reached main; recoverable at lane/ab-outcome-2@1f40eb3c09) |
+| [`MOJOLEARN_SEQ_FAST_LIBC_COPY_OFF`](#mojolearn_seq_fast_libc_copy_off-ab-outcome-4) | Neural executor transport copy (old path: the Mojo `unsafe_memcpy` in `_pcopy` instead of the libc memcpy) | removed (decided old path, not faster: L40S 5 cells, mlp-clf infer 1.12, mlp-reg infer 1.21 slower) | 2026-11-24 | [MOJOLEARN_SEQ_FAST_LIBC_COPY_OFF.ab-outcome-4.patch](../experiments/removed/MOJOLEARN_SEQ_FAST_LIBC_COPY_OFF.ab-outcome-4.patch) |
+| [`MOJOLEARN_IDN_SSD_OCCUPANCY_OFF`](#mojolearn_idn_ssd_occupancy_off-ab-outcome-4) | Neural Mamba-2 SSD (old path: the S10 / S12 / S18-S19 cell kernels forced on every device column, IDENTICAL) | removed (decided old path, slower: L40S mamba2-forward 1.50) | 2026-11-24 | [MOJOLEARN_IDN_SSD_OCCUPANCY_OFF.ab-outcome-4.patch](../experiments/removed/MOJOLEARN_IDN_SSD_OCCUPANCY_OFF.ab-outcome-4.patch) |
+| [`MOJOLEARN_GEMM_STAGE_UP_OFF`](#mojolearn_gemm_stage_up_off-ab-outcome-4) | Linalg GEMM float32 upload (the raw-upload arm WON and is now the only form; its switch and the staged upload are gone) | removed (decided: raw upload faster on f32, L40S 0.90 and 0.81; one route by a per-byte cost rule) | 2026-11-24 | [MOJOLEARN_GEMM_STAGE_UP_OFF.ab-outcome-4.patch](../experiments/removed/MOJOLEARN_GEMM_STAGE_UP_OFF.ab-outcome-4.patch) |
+| [`MOJOLEARN_GEMM_STAGE_UP`](#mojolearn_gemm_stage_up_off-ab-outcome-4) | Linalg GEMM float32 upload (opt-in: the staged upload on Apple too) | removed (the staged upload route is gone; never measured) | 2026-11-24 | [MOJOLEARN_GEMM_STAGE_UP_OFF.ab-outcome-4.patch](../experiments/removed/MOJOLEARN_GEMM_STAGE_UP_OFF.ab-outcome-4.patch) |
+| [`MOJOLEARN_DBSCAN_FAST_BRUTE_EPS_FILTER`](#mojolearn_dbscan_fast_brute_eps_filter-ab-outcome-4) | DBSCAN brute edge-free epsilon passes as a GEMM filter with the exact recheck (the opt-in define; the filter is now the default by a per-pair cost rule) | removed (SPLIT: L40S istella full 0.58, taxi full 0.99, taxi 250000 1.12; the filter is the default from DBF_MIN_FEATURES = 50 features) | 2026-11-24 | [MOJOLEARN_DBSCAN_FAST_BRUTE_EPS_FILTER.ab-outcome-4.patch](../experiments/removed/MOJOLEARN_DBSCAN_FAST_BRUTE_EPS_FILTER.ab-outcome-4.patch) |
+| [`MOJOLEARN_IDN_SEQ_TILED_PREDICT_OFF`](#mojolearn_idn_seq_tiled_predict_off-ab-outcome-4) | Neural sequential predict (old path: the caller's chunk always, instead of the whole-set chunk) | removed (decided old path, slower: L40S sequential-predict 1.16) | 2026-11-24 | [MOJOLEARN_IDN_SEQ_TILED_PREDICT_OFF.ab-outcome-4.patch](../experiments/removed/MOJOLEARN_IDN_SEQ_TILED_PREDICT_OFF.ab-outcome-4.patch) |
+| [`MOJOLEARN_SMALL_MLP_GENERIC_OPS`](#mojolearn_small_mlp_generic_ops-ab-outcome-4) | Neural SmallMLPTrainer program capture (the generic transpose + OPS_LINEAR arm WON and is the only trainer route; the define and the trainer's OPS_SMALL_MLP capture are gone) | removed (decided: generic faster, L40S mlp-predict 0.83, mlp-train-step 0.97; bits change on the step) | 2026-11-24 | [MOJOLEARN_SMALL_MLP_GENERIC_OPS.ab-outcome-4.patch](../experiments/removed/MOJOLEARN_SMALL_MLP_GENERIC_OPS.ab-outcome-4.patch) |
+| [`metrics_store_v1` (native export of `_mojolearn_metrics`)](#dead-exports-metrics_store_v1-and-strat_fold_assign_i32-2026-11-24) | Metrics image resident store (scope transport capsule) | removed (dead export: no caller) | 2026-11-24 | [dead_export_metrics_store_v1.patch](../experiments/removed/dead_export_metrics_store_v1.patch) |
+| [`strat_fold_assign_i32` (native exports of `_mojolearn` and `_mojolearn_core_host`)](#dead-exports-metrics_store_v1-and-strat_fold_assign_i32-2026-11-24) | Model selection StratifiedKFold host-codes fold assignment | removed (dead export: no caller) | 2026-11-24 | [dead_export_strat_fold_assign_i32.patch](../experiments/removed/dead_export_strat_fold_assign_i32.patch) |
+| [`MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF`](#mojolearn_gemm_fast_matrix_units_off-fable-followups) | Neural products of a `fast` build on NVIDIA and AMD (old path: every product on the exact FP32 kernels, the matrix-units row off) | removed (decided old path, not a winner: L40S median 1.00 over 13 cells) | 2026-11-25 | [MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF.patch](../experiments/removed/MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF.patch) |
 
 | [`MOJOLEARN_IDN_M1_SCAN`](#mojolearn_idn_m1_scan) | Neural (Mamba-1 scan selector, IDENTICAL) | removed (opt-in arms, no A/B recorded) | 2026-11-15 | [MOJOLEARN_IDN_M1_SCAN.patch](../experiments/removed/MOJOLEARN_IDN_M1_SCAN.patch) |
 | [`MOJOLEARN_IDN_M2_CB_LOWER_OFF`](#mojolearn_idn_m2_cb_lower_off) | Neural (Mamba-2 oracle cb.G triangle, IDENTICAL) | removed (old path, no A/B recorded) | 2026-11-15 | [MOJOLEARN_IDN_M2_CB_LOWER_OFF.patch](../experiments/removed/MOJOLEARN_IDN_M2_CB_LOWER_OFF.patch) |
@@ -1352,6 +1584,7 @@ in the tables after the sections.
 | [`MOJOLEARN_RESAMPLE_FAST_IDX_DIRECT_OFF`](#mojolearn_resample_fast_idx_direct_off-old-path-deleted-2026-11-15) | Resample (resample(replace=True) row indices, FAST Apple) | removed (old path; FAST+Apple default KEPT, gmp-rs-idx) | 2026-11-15 | [MOJOLEARN_RESAMPLE_FAST_IDX_DIRECT_OFF.patch](../experiments/removed/MOJOLEARN_RESAMPLE_FAST_IDX_DIRECT_OFF.patch) |
 | [`MOJOLEARN_RESAMPLE_FAST_PERM_SELECT_OFF`](#mojolearn_resample_fast_perm_select_off-old-path-deleted-2026-11-15) | Resample (permutation_test null select, FAST Apple) | removed (old path; FAST+Apple default KEEP, ab1 d51f4b4bf) | 2026-11-15 | [MOJOLEARN_RESAMPLE_FAST_PERM_SELECT_OFF.patch](../experiments/removed/MOJOLEARN_RESAMPLE_FAST_PERM_SELECT_OFF.patch) |
 | [`MOJOLEARN_CV_FAST_SLICE_OFF`](#mojolearn_cv_fast_slice_off-old-path-deleted-2026-11-15) | Model selection (cross_val_score fold rows, FAST Apple) | removed (old path; FAST+Apple default ACCEPT, rab1d-cvslice) | 2026-11-15 | [MOJOLEARN_CV_FAST_SLICE_OFF.patch](../experiments/removed/MOJOLEARN_CV_FAST_SLICE_OFF.patch) |
+| [`MOJOLEARN_CV_FAST_SLICE`](#mojolearn_cv_fast_slice-folded-into-the-search-run-2026-11-23) | Model selection (cross_val_score fold rows, FAST Apple) | removed (plumbing folded into the typed search RUN, rule 2026-11-22; no measurement) | 2026-11-23 | [MOJOLEARN_CV_FAST_SLICE.patch](../experiments/removed/MOJOLEARN_CV_FAST_SLICE.patch) |
 | [`MOJOLEARN_CV_FAST_TRUST_FOLDS_OFF`](#mojolearn_cv_fast_trust_folds_off-old-path-deleted-2026-11-15) | Model selection (cross_val_score fold checks, FAST Apple) | removed (old path; FAST+Apple default ACCEPT, rab1d-cvtrust) | 2026-11-15 | [MOJOLEARN_CV_FAST_TRUST_FOLDS_OFF.patch](../experiments/removed/MOJOLEARN_CV_FAST_TRUST_FOLDS_OFF.patch) |
 | [`MOJOLEARN_TSA_FAST_SELD_FUSED_OFF`](#mojolearn_tsa_fast_seld_fused_off-old-path-deleted-2026-11-15) | Time series (select_d KPSS rounds, FAST Apple) | removed (old path; FAST+Apple default KEPT 6c0ba4379) | 2026-11-15 | [MOJOLEARN_TSA_FAST_SELD_FUSED_OFF.patch](../experiments/removed/MOJOLEARN_TSA_FAST_SELD_FUSED_OFF.patch) |
 | [`MOJOLEARN_DECOMP_FAST_DICT_DEV_OFF`](#mojolearn_decomp_fast_dict_dev_off-old-path-deleted-2026-11-15) | Decomp (MiniBatchDictionaryLearning atom update, FAST) | removed (old path; FAST+Apple default KEPT, clus3-mbdl-dictdev) | 2026-11-15 | [MOJOLEARN_DECOMP_FAST_DICT_DEV_OFF.patch](../experiments/removed/MOJOLEARN_DECOMP_FAST_DICT_DEV_OFF.patch) |
@@ -1764,6 +1997,7 @@ in the tables after the sections.
 | [`MOJOLEARN_BN_FOLD_BLOCK_OFF`](#mojolearn_bn_fold_block_off) | Neural (CNN batch-norm blocked fold oracle) | removed (old path, no A/B recorded) | 2026-11-15 | [MOJOLEARN_BN_FOLD_BLOCK_OFF.patch](../experiments/removed/MOJOLEARN_BN_FOLD_BLOCK_OFF.patch) |
 | [`MOJOLEARN_IDN_ATTN_FOLD_V2`](#mojolearn_idn_attn_fold_v2) | Neural (IDENTICAL transformer) | removed (opt-in arm, no A/B recorded) | 2026-11-15 | [MOJOLEARN_IDN_ATTN_FOLD_V2.patch](../experiments/removed/MOJOLEARN_IDN_ATTN_FOLD_V2.patch) |
 | [`MOJOLEARN_DISABLE_RESIDUAL2_NEXT_NORM`](#mojolearn_disable_residual2_next_norm) | Neural (IDENTICAL transformer) | removed (opt-in arm, no A/B recorded) | 2026-11-15 | [MOJOLEARN_DISABLE_RESIDUAL2_NEXT_NORM.patch](../experiments/removed/MOJOLEARN_DISABLE_RESIDUAL2_NEXT_NORM.patch) |
+| [`CF_CALIB_FOLDS`](#cf_calib_folds) | Preprocessing (FAST: x_prep/calib.mojo, CalibratedClassifierCV(GaussianNB) fold units, ops 142-156) | removed (unreachable: no stager since 2026-10-22) | 2026-12-05 | [x_prep_calib_folds_units.patch](../experiments/removed/x_prep_calib_folds_units.patch) |
 | [`MOJOLEARN_FUSE_RESIDUAL1_NORM2`](#mojolearn_fuse_residual1_norm2) | Neural (IDENTICAL transformer) | removed (opt-in arm, no A/B recorded) | 2026-11-15 | [MOJOLEARN_FUSE_RESIDUAL1_NORM2.patch](../experiments/removed/MOJOLEARN_FUSE_RESIDUAL1_NORM2.patch) |
 | [`MOJOLEARN_ATTN_CACHE_WAIT`](#mojolearn_attn_cache_wait) | Neural (IDENTICAL transformer) | removed (opt-in arm, no A/B recorded) | 2026-11-15 | [MOJOLEARN_ATTN_CACHE_WAIT.patch](../experiments/removed/MOJOLEARN_ATTN_CACHE_WAIT.patch) |
 | [`MOJOLEARN_IDN_ATTN_CACHE_NOWAIT_OFF`](#mojolearn_idn_attn_cache_nowait_off) | Neural (IDENTICAL transformer) | removed (old path, no A/B recorded) | 2026-11-15 | [MOJOLEARN_IDN_ATTN_CACHE_NOWAIT_OFF.patch](../experiments/removed/MOJOLEARN_IDN_ATTN_CACHE_NOWAIT_OFF.patch) |
@@ -2151,6 +2385,181 @@ in the tables after the sections.
 | [`MOJOLEARN_GBDT_PREDICT_PACKED`](#mojolearn_gbdt_predict_packed) | Trees (GBDT packed resident predict, Apple FAST) | removed (never-run card, no A/B recorded) | 2026-11-15 | [MOJOLEARN_GBDT_PREDICT_PACKED.patch](../experiments/removed/MOJOLEARN_GBDT_PREDICT_PACKED.patch) |
 | [`MOJOLEARN_GBDT_QUANT_DEVICE`](#mojolearn_gbdt_quant_device) | Trees (GBDT device quantizer over resident float columns, Apple FAST) | removed (never-run card, no A/B recorded) | 2026-11-15 | [MOJOLEARN_GBDT_QUANT_DEVICE.patch](../experiments/removed/MOJOLEARN_GBDT_QUANT_DEVICE.patch) |
 | [`MOJOLEARN_GBDT_INDEX_PACK_DEVICE`](#mojolearn_gbdt_index_pack_device) | Trees (GBDT one-launch compressed index pack, Apple FAST) | removed (never-run card, no A/B recorded) | 2026-11-15 | [MOJOLEARN_GBDT_INDEX_PACK_DEVICE.patch](../experiments/removed/MOJOLEARN_GBDT_INDEX_PACK_DEVICE.patch) |
+| [`MOJOLEARN_AFN_ATTN_ALL`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_ATTN_NORM_SG`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_ATTN_ROPE_CACHE`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_ATTN_GQA_TILE`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_ATTN_FLASH`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_ATTN_FUSE_PRE`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_ATTN_FUSE_MLP`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_ATTN_AUDIT`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_FLASH_HD_GENERIC_OFF`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_ATTN_NORM_TPB128`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_ATTN_NORM_TPB512`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_ATTN_FLASH_BK16`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_ATTN_FLASH_TQ16`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_ATTN_PROJ_KB16`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_ATTN_PROJ_BM32`](#purge-neural-the-apple-fast-attention-forward-arms) | Transformer (LLaMA block forward, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_CNN_DIRECT`](#purge-neural-the-apple-fast-cnn-arms) | CNN (x_cnn conv blocks, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_CNN_ROWS32`](#purge-neural-the-apple-fast-cnn-arms) | CNN (x_cnn conv blocks, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_CNN_CHANNELS16`](#purge-neural-the-apple-fast-cnn-arms) | CNN (x_cnn conv blocks, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_CNN_K16`](#purge-neural-the-apple-fast-cnn-arms) | CNN (x_cnn conv blocks, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_CNN_COLS_ONCE`](#purge-neural-the-apple-fast-cnn-arms) | CNN (x_cnn conv blocks, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch) |
+| [`MOJOLEARN_XCNN_TILED_ROWS`](#purge-neural-the-apple-fast-cnn-arms) | CNN (x_cnn conv blocks, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_XCNN_TILED_ROWS.purge-neural.patch](../experiments/removed/MOJOLEARN_XCNN_TILED_ROWS.purge-neural.patch) |
+| [`MOJOLEARN_XCNN_NO_FAST_TUNE`](#purge-neural-the-apple-fast-cnn-arms) | CNN (x_cnn conv blocks, FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_XCNN_NO_FAST_TUNE.purge-neural.patch](../experiments/removed/MOJOLEARN_XCNN_NO_FAST_TUNE.purge-neural.patch) |
+| [`MOJOLEARN_AFN_MAMBA_ALL`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_MAMBA1_CHUNKSCAN`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_MAMBA1_FUSE_IN`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_MAMBA2_SSD_MMA`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_MAMBA3_SISO_FUSED`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_MAMBA_ARENA`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_MAMBA_DEVICE_REFUSAL`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_MAMBA_PROJ_SPLITK`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_MAMBA_REFUSAL_VEC4`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_MAMBA1_CHUNKS16`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_MAMBA1_CHUNKS64`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_MAMBA2_SSD_K16`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_MAMBA3_THREADS64`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_MAMBA3_THREADS256`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_MAMBA_REFUSAL_THREADS128`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_MAMBA_REFUSAL_GRID4`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_IDN_MAMBA_DEVICE_REFUSAL_OFF`](#purge-neural-the-apple-fast-mamba-forward-arms) | Mamba-1/2/3 block forwards (FAST + Apple) | removed (dead switch: no route read it) | 2026-12-03 | [MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_MAMBA3_BWD_CHUNK`](#purge-neural-the-apple-fast-mamba-3-backward-and-samba-op-arms) | Mamba-3 backward, Samba stack ops (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_MAMBA3_BWD_ARENA`](#purge-neural-the-apple-fast-mamba-3-backward-and-samba-op-arms) | Mamba-3 backward, Samba stack ops (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_SAMBA_ALL`](#purge-neural-the-apple-fast-mamba-3-backward-and-samba-op-arms) | Mamba-3 backward, Samba stack ops (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_SAMBA_FUSE`](#purge-neural-the-apple-fast-mamba-3-backward-and-samba-op-arms) | Mamba-3 backward, Samba stack ops (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_SAMBA_ARENA`](#purge-neural-the-apple-fast-mamba-3-backward-and-samba-op-arms) | Mamba-3 backward, Samba stack ops (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_SAMBA_DEVICE_ADMIT`](#purge-neural-the-apple-fast-mamba-3-backward-and-samba-op-arms) | Mamba-3 backward, Samba stack ops (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_SAMBA_EMB_ATOMIC`](#purge-neural-the-apple-fast-mamba-3-backward-and-samba-op-arms) | Mamba-3 backward, Samba stack ops (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_SAMBA_HEAD_GEMM`](#purge-neural-the-apple-fast-mamba-3-backward-and-samba-op-arms) | Mamba-3 backward, Samba stack ops (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_EPI_ALL`](#purge-neural-the-apple-fast-mamba-3-backward-and-samba-op-arms) | Mamba-3 backward, Samba stack ops (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch) |
+| [`MOJOLEARN_ATTN_AMMA_ADMIT`](#purge-neural-the-apple-fused-attention-arms) | Transformer fused attention (Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch](../experiments/removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch) |
+| [`MOJOLEARN_ATTN_NO_APPLE_MMA`](#purge-neural-the-apple-fused-attention-arms) | Transformer fused attention (Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch](../experiments/removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch) |
+| [`MOJOLEARN_ATTN_FWD_AMMA_P1_BARRIER`](#purge-neural-the-apple-fused-attention-arms) | Transformer fused attention (Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch](../experiments/removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch) |
+| [`MOJOLEARN_ATTN_FWD_AMMA_P2_BARRIER`](#purge-neural-the-apple-fused-attention-arms) | Transformer fused attention (Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch](../experiments/removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch) |
+| [`MOJOLEARN_ATTN_ZDOT_AMMA_FOLD_BARRIER`](#purge-neural-the-apple-fused-attention-arms) | Transformer fused attention (Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch](../experiments/removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch) |
+| [`MOJOLEARN_ATTN_ZDOT_STASH_FOLD_BARRIER`](#purge-neural-the-apple-fused-attention-arms) | Transformer fused attention (Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch](../experiments/removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch) |
+| [`MOJOLEARN_ATTN_STASH_ZDOT_AMMA`](#purge-neural-the-apple-fused-attention-arms) | Transformer fused attention (Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch](../experiments/removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch) |
+| [`MOJOLEARN_ATTN_DKDV_AMMA`](#purge-neural-the-apple-fused-attention-arms) | Transformer fused attention (Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch](../experiments/removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch) |
+| [`MOJOLEARN_ATTN_DKDV_T4`](#purge-neural-the-apple-fused-attention-arms) | Transformer fused attention (Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch](../experiments/removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch) |
+| [`MOJOLEARN_ATTN_APPLE_ERECOMP`](#purge-neural-the-apple-fused-attention-arms) | Transformer fused attention (Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch](../experiments/removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch) |
+| [`MOJOLEARN_AFN_LM_ALL`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_LM_NOSYNC`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LM_NOSYNC`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_LM_BWD_FUSE`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LM_BWD_FUSE`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_LM_PARAM_VIEWS`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LM_PARAM_VIEWS`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_LM_HEAD_FUSE`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LM_HEAD_FUSE`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LM_CE_BLOCK128`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LM_CE_BLOCK512`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_LM_BWD_NOSYNC_OFF`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_LMGRAD_ALL`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_LM_WGRAD_SPLIT`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_LM_BWD_EPILOGUE`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_LM_BWD_NORM1_RESID`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LM_BWD_EPILOGUE`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LM_BWD_NORM1_RESID`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LM_WGRAD_CAP8`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LM_WGRAD_MIN128`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LM_WGRAD_SPLIT`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_LM_WGRAD_BLOCKS`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_LN_FAST_BLOCK_FOLD`](#purge-neural-the-apple-fast-lm-and-lm-backward-arms) | Byte LM step, transformer block backward (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_LM_ALL.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch) |
+| [`MOJOLEARN_AFN_OPT_CLIP_FUSE`](#purge-neural-the-apple-fast-optimizer-and-loss-arms) | Training optimizer step and cross-entropy (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_OPT_CLIP_FUSE`](#purge-neural-the-apple-fast-optimizer-and-loss-arms) | Training optimizer step and cross-entropy (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch) |
+| [`MOJOLEARN_AFN_OPT_MULTITENSOR`](#purge-neural-the-apple-fast-optimizer-and-loss-arms) | Training optimizer step and cross-entropy (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_OPT_MULTITENSOR`](#purge-neural-the-apple-fast-optimizer-and-loss-arms) | Training optimizer step and cross-entropy (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch) |
+| [`MOJOLEARN_AFN_LOSS_FUSED`](#purge-neural-the-apple-fast-optimizer-and-loss-arms) | Training optimizer step and cross-entropy (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LOSS_FUSED`](#purge-neural-the-apple-fast-optimizer-and-loss-arms) | Training optimizer step and cross-entropy (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_OPT_BLOCK128`](#purge-neural-the-apple-fast-optimizer-and-loss-arms) | Training optimizer step and cross-entropy (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_OPT_BLOCK512`](#purge-neural-the-apple-fast-optimizer-and-loss-arms) | Training optimizer step and cross-entropy (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LOSS_BLOCK128`](#purge-neural-the-apple-fast-optimizer-and-loss-arms) | Training optimizer step and cross-entropy (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_LOSS_BLOCK512`](#purge-neural-the-apple-fast-optimizer-and-loss-arms) | Training optimizer step and cross-entropy (FAST + Apple) | removed again (restored 2026-11-15; no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch) |
+| [`MOJOLEARN_AFN_EMB_ATOMIC_BWD`](#purge-neural-the-apple-fast-embedding-arms) | Embedding (FAST + Apple) | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_EMB_GATHER8`](#purge-neural-the-apple-fast-embedding-arms) | Embedding (FAST + Apple) | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_EMB_THREADS64`](#purge-neural-the-apple-fast-embedding-arms) | Embedding (FAST + Apple) | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_EMB_THREADS128`](#purge-neural-the-apple-fast-embedding-arms) | Embedding (FAST + Apple) | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_EMB_RESIDENT`](#purge-neural-the-apple-fast-embedding-arms) | Embedding (FAST + Apple) | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch) |
+| [`MOJOLEARN_AFN26_EMB_SCRATCH`](#purge-neural-the-apple-fast-embedding-arms) | Embedding (FAST + Apple) | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch](../experiments/removed/MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch) |
+| [`MOJOLEARN_BWD_NORM_SPLIT_TRIAL`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch](../experiments/removed/MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch) |
+| [`MOJOLEARN_BWD_NORM_FUSED_TRIAL`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch](../experiments/removed/MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch) |
+| [`MOJOLEARN_BWD_NORM2_RESIDUAL_SPLIT_TRIAL`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch](../experiments/removed/MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch) |
+| [`MOJOLEARN_BWD_NORM2_RESIDUAL_FUSED_TRIAL`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch](../experiments/removed/MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch) |
+| [`MOJOLEARN_BWD_GATED_SILU_SPLIT_TRIAL`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch](../experiments/removed/MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch) |
+| [`MOJOLEARN_BWD_GATED_SILU_FUSED_TRIAL`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch](../experiments/removed/MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch) |
+| [`MOJOLEARN_LLAMA_INT15_TUNED`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (LOSER: not faster on any box; default kept) | 2026-12-03 | [MOJOLEARN_LLAMA_INT15_TUNED.purge-neural.patch](../experiments/removed/MOJOLEARN_LLAMA_INT15_TUNED.purge-neural.patch) |
+| [`MOJOLEARN_TRAIN_LIVE_STATUS`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_TRAIN_LIVE_STATUS.purge-neural.patch](../experiments/removed/MOJOLEARN_TRAIN_LIVE_STATUS.purge-neural.patch) |
+| [`MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32.purge-neural.patch](../experiments/removed/MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32.purge-neural.patch) |
+| [`MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER.purge-neural.patch](../experiments/removed/MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER.purge-neural.patch) |
+| [`MOJOLEARN_OPT_POOL`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (LOSER: slower on the L40S; default kept) | 2026-12-03 | [MOJOLEARN_OPT_POOL.purge-neural.patch](../experiments/removed/MOJOLEARN_OPT_POOL.purge-neural.patch) |
+| [`MOJOLEARN_OPT_STAGE`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (LOSER: slower on the L40S; default kept) | 2026-12-03 | [MOJOLEARN_OPT_POOL.purge-neural.patch](../experiments/removed/MOJOLEARN_OPT_POOL.purge-neural.patch) |
+| [`MOJOLEARN_OPT_PIPE`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_OPT_POOL.purge-neural.patch](../experiments/removed/MOJOLEARN_OPT_POOL.purge-neural.patch) |
+| [`MOJOLEARN_OPT_PIPE_FLOATS`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_OPT_POOL.purge-neural.patch](../experiments/removed/MOJOLEARN_OPT_POOL.purge-neural.patch) |
+| [`MOJOLEARN_ATTN_SPECULATIVE`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (noise on the L40S; Apple default kept) | 2026-12-03 | [MOJOLEARN_ATTN_SPECULATIVE.purge-neural.patch](../experiments/removed/MOJOLEARN_ATTN_SPECULATIVE.purge-neural.patch) |
+| [`MOJOLEARN_BYTE_LM_LAYER_SYNC`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_BYTE_LM_LAYER_SYNC.purge-neural.patch](../experiments/removed/MOJOLEARN_BYTE_LM_LAYER_SYNC.purge-neural.patch) |
+| [`MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF.purge-neural.patch](../experiments/removed/MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF.purge-neural.patch) |
+| [`MOJOLEARN_IDN_MAMBA3_REPORTS_ON_REQUEST_OFF`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_IDN_MAMBA3_REPORTS_ON_REQUEST_OFF.purge-neural.patch](../experiments/removed/MOJOLEARN_IDN_MAMBA3_REPORTS_ON_REQUEST_OFF.purge-neural.patch) |
+| [`MOJOLEARN_IDN_M3_SESSION_STAGE_REUSE_OFF`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_IDN_M3_SESSION_STAGE_REUSE_OFF.purge-neural.patch](../experiments/removed/MOJOLEARN_IDN_M3_SESSION_STAGE_REUSE_OFF.purge-neural.patch) |
+| [`MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (old path of the I09 winner; default kept) | 2026-12-03 | [MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF.purge-neural.patch](../experiments/removed/MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF.purge-neural.patch) |
+| [`MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF`](#purge-neural-unmeasured-and-losing-neural-arms-and-old-paths) | Transformer, byte LM, MLP, optimizer transport, Mamba | removed (unmeasured arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-03 | [MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF.purge-neural.patch](../experiments/removed/MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF.purge-neural.patch) |
+| [`MOJOLEARN_GBDT_FUSED_SCAN_OFF`](#mojolearn_gbdt_fused_scan_off-purge-trees) | Trees (GBDT symmetric level, unfused scan branch) | removed (old path, no A/B recorded in four weeks; default kept) | 2026-12-03 | [MOJOLEARN_GBDT_FUSED_SCAN_OFF.purge-trees.patch](../experiments/removed/MOJOLEARN_GBDT_FUSED_SCAN_OFF.purge-trees.patch) |
+| [`MOJOLEARN_GBDT_FUSED_SPLIT_OFF`](#mojolearn_gbdt_fused_split_off-purge-trees) | Trees (GBDT symmetric level, unfused split branch) | removed (old path, no A/B recorded in four weeks; default kept) | 2026-12-03 | [MOJOLEARN_GBDT_FUSED_SPLIT_OFF.purge-trees.patch](../experiments/removed/MOJOLEARN_GBDT_FUSED_SPLIT_OFF.purge-trees.patch) |
+| [`MOJOLEARN_GBDT_FUSED_COPY_OFF`](#mojolearn_gbdt_fused_copy_off-purge-trees) | Trees (GBDT symmetric level, unfused copy branch) | removed (old path, no A/B recorded in four weeks; default kept) | 2026-12-03 | [MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch](../experiments/removed/MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch) |
+| [`MOJOLEARN_2710_TENSOR_ACC_DEAD`](#mojolearn_2710_tensor_acc_dead-purge-trees) | Trees (GBDT tensor driver accumulator liveness) | removed (old path of a fixed defect; default kept) | 2026-12-03 | [MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch](../experiments/removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch) |
+| [`MOJOLEARN_RF_SMALL_NODE_256`](#mojolearn_rf_small_node_256-purge-trees) | Random forest small-node bound | removed (inert: the constant it set was read by nothing; default kept) | 2026-12-03 | [MOJOLEARN_RF_SMALL_NODE_256.purge-trees.patch](../experiments/removed/MOJOLEARN_RF_SMALL_NODE_256.purge-trees.patch) |
+| [`bindings/` markers, for example `MOJOLEARN_ARIMA_FAST_K3_DF_PROBE` (the 1,023 inline marker blocks of the deleted old package)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | Permanent record (bindings/, deleted whole by lane old-python-core r3) | markers kept verbatim in experiments/tombstones/bindings_markers.py | 2026-12-08 | none (recoverable at `216b2387dc`) |
+| [`MOJOLEARN_PAR_VERIFY`, `SMALL_MLP_TRAINER`, `SAMBA`, `TRANSFORMER_FORWARD_TAPE_API`, `MOJOLEARN_NN40_OWNED_WEIGHTS` (inline markers of the deleted old Python verify)](#inline-markers-of-the-deleted-old-python-verify-lane-verify-in-core-2026-12-08) | Permanent record (the old Python verify, deleted whole by lane verify-in-core) | markers kept verbatim in that section | 2026-12-08 | none (recoverable at `838ad63a2e`) |
+| [`torch.ops.mojolearn.train` (inline marker of `tools/release_compile_subunit_evidence.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/tools_release_markers.py | 2026-12-09 | none (recoverable at `6911e48025`) |
+| [`mojolearn_train` (inline marker of `tools/release_compile_subunit_evidence.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/tools_release_markers.py | 2026-12-09 | none (recoverable at `6911e48025`) |
+| [`MOJOLEARN_PAR_VERIFY` (inline marker of `tools/release_installed_evidence.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/tools_release_markers.py | 2026-12-09 | none (recoverable at `6911e48025`) |
+| [`mojolearn_train` (inline marker of `tools/release_linux_cuda_groups.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/tools_release_markers.py | 2026-12-09 | none (recoverable at `6911e48025`) |
+| [`mojolearn_train` (inline marker of `tools/release_linux_group_composition.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/tools_release_markers.py | 2026-12-09 | none (recoverable at `6911e48025`) |
+| [`mojolearn_train` (inline marker of `tools/release_macos_assembly.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/tools_release_markers.py | 2026-12-09 | none (recoverable at `6911e48025`) |
+| [`lane_facts` (inline marker of `tools/release_plan.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/tools_release_markers.py | 2026-12-09 | none (recoverable at `6911e48025`) |
+| [`mojolearn_train` (inline marker of `tools/release_requirement_dependencies.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/tools_release_markers.py | 2026-12-09 | none (recoverable at `6911e48025`) |
+| [`MOJOLEARN_PAR_VERIFY` (inline marker of `tools/release_requirement_receipts.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/tools_release_markers.py | 2026-12-09 | none (recoverable at `6911e48025`) |
+| [`mojolearn_train` (inline marker of `tools/retained_release_composition.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/tools_release_markers.py | 2026-12-09 | none (recoverable at `6911e48025`) |
+| [`MOJOLEARN_IDN_EIGH_BLOCK_ON` (inline marker of `tools/identical_wave_eigh_block_refusal.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-21 | none (recoverable at `24c033f9ed`) |
+| [`MOJOLEARN_IDN_EIGH_BLOCK_OFF` (inline marker of `tools/identical_wave_eigh_block_refusal.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-21 | none (recoverable at `24c033f9ed`) |
+| [`MOJOLEARN_IDN_EIGH_BLOCK_ON` (inline marker of `tools/identical_wave_eigh_centered_pivot.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-21 | none (recoverable at `24c033f9ed`) |
+| [`MOJOLEARN_IDN_EIGH_BLOCK_OFF` (inline marker of `tools/identical_wave_eigh_centered_pivot.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-21 | none (recoverable at `24c033f9ed`) |
+| [`the cnn_controls gate` (inline marker of `tools/identical_wave_quality.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-21 | none (recoverable at `24c033f9ed`) |
+| [`MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF` (inline marker of `tools/test_release_arm_reuse.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-08 | none (recoverable at `e64655872e`) |
+| [`MOJOLEARN_AFN_SAMBA_FUSE` (inline marker of `training/samba_afn.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-03 | none (recoverable at `fd53a5c0be`) |
+| [`MOJOLEARN_AFN_SAMBA_ALL and MOJOLEARN_AFN_EPI_ALL` (inline marker of `training/samba_afn.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-03 | none (recoverable at `fd53a5c0be`) |
+| [`SAMBA_THREE_TIER_FORWARD afn_norm_head_forward_host` (inline marker of `training/samba_afn.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-03 | none (recoverable at `fd53a5c0be`) |
+| [`MOJOLEARN_IDN_NORM_FIXED_LANES` (inline marker of `transformer/experiments/norm_fixed_lanes.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | transformer/experiments | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-24 | none (recoverable at `dfd3619c83`) |
+| [`MOJOLEARN_IDN_ALL_OFF` (inline marker of `transformer/experiments/norm_fixed_lanes.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | transformer/experiments | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-24 | none (recoverable at `dfd3619c83`) |
+| [`MOJOLEARN_AFN_ATTN_ALL, MOJOLEARN_AFN_ATTN_NORM_SG, MOJOLEARN_AFN_ATTN_ROPE_CACHE, MOJOLEARN_AFN_ATTN_GQA_TILE, MOJOLEARN_AFN_ATTN_FLASH, MO` (inline marker of `transformer/impl/llama/afn_apple_fast.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | transformer/impl/llama | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-03 | none (recoverable at `c5085ac112`) |
+| [`MOJOLEARN_AFN_ATTN_AUDIT, MOJOLEARN_AFN_FLASH_HD_GENERIC_OFF, MOJOLEARN_AFN26_ATTN_NORM_TPB128, MOJOLEARN_AFN26_ATTN_NORM_TPB512, MOJOLEARN_` (inline marker of `transformer/impl/llama/afn_apple_fast.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | transformer/impl/llama | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-03 | none (recoverable at `c5085ac112`) |
+| [`MOJOLEARN_AFN_CNN_DIRECT` (inline marker of `x_cnn/afn_direct.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | x_cnn | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-03 | none (recoverable at `c5085ac112`) |
+| [`MOJOLEARN_AFN26_CNN_ROWS32, MOJOLEARN_AFN26_CNN_CHANNELS16, MOJOLEARN_AFN26_CNN_K16, MOJOLEARN_AFN26_CNN_COLS_ONCE` (inline marker of `x_cnn/afn_direct.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | x_cnn | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-03 | none (recoverable at `c5085ac112`) |
+| [`ls_laplacian` (inline marker of `x_neighbors/gen.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | x_neighbors | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-03 | none (recoverable at `5e1feb34b8`) |
+| [`the dense pagerank_step and cc_step ops` (inline marker of `x_neighbors/gen.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | x_neighbors | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-03 | none (recoverable at `5e1feb34b8`) |
+| [`MOJOLEARN_IDN_TSQR_REUSE` (inline marker of `experiments/performance_ideas/I22/time.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | experiments/performance_ideas/I22 | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-22 | none (recoverable at `eade6c4688`) |
+| [`tools/py_misc/cnn_epoch.py` (inline marker of `tools/py_consolidated/job.sh`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | tools/py_consolidated | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-21 | none (recoverable at `3e02fb9b5d`) |
+| [`MOJOLEARN_IDN_ATTN_FOLD_V2` (inline marker of `transformer/impl/llama/attn_fold_v2.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | transformer/impl/llama | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-24 | none (recoverable at `48fc8d26e0`) |
+| [`MOJOLEARN_IDN_GEMM_INT_SLICES` (inline marker of `gemm/int_slices.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | gemm | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-24 | none (recoverable at `ba83d4655f`) |
+| [`MOJOLEARN_DECOMP_FAST_MATRIX_UNITS, MOJOLEARN_NEIGHBORS_FAST_MATRIX_UNITS` (inline marker of `checks/native_tests/registry.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | checks/native_tests | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-22 | none (recoverable at `4d5a0c95c8`) |
+| [`torch.ops.mojolearn.train` (inline marker of `packaging/adapters/build.sh`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | packaging/adapters | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-30 | none (recoverable at `6a373929e3`) |
+| [`torch.ops.mojolearn.train` (inline marker of `python/mojolearn/adapters/_shipped.py`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | python/mojolearn/adapters | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-11-30 | none (recoverable at `6a373929e3`) |
+| [`MOJOLEARN_AFN_EPI_ALL` (inline marker of `mamba/impl/modules/afn_proj_gemm.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | mamba/impl/modules | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-03 | none (recoverable at `f39ca12e84`) |
+| [`MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE` (inline marker of `mamba/impl/modules/afn_proj_gemm.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | mamba/impl/modules | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-03 | none (recoverable at `f39ca12e84`) |
+| [`MOJOLEARN_AFN_MAMBA_PROJ_SPLITK` (inline marker of `mamba/impl/modules/afn_proj_gemm.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | mamba/impl/modules | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-03 | none (recoverable at `f39ca12e84`) |
+| [`MOJOLEARN_AUTOGRAD_SAMBA_OFF` (inline marker of `autograd/rules_samba.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | autograd | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
+| [`MOJOLEARN_NN40_OWNED_WEIGHTS` (inline marker of `providers/python/samba_execution_pyapi_door.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | providers/python | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
+| [`SAMBA_THREE_TIER_FORWARD AdmittedSambaExecution.forward` (inline marker of `providers/python/samba_execution_pyapi_door.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | providers/python | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
+| [`SAMBA_THREE_TIER_FORWARD samba_provider_forward` (inline marker of `providers/python/samba_execution_pyapi_door.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | providers/python | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
+| [`SAMBA_THREE_TIER_FORWARD samba_resident_native_forward` (inline marker of `providers/python/samba_resident_pyapi_door.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | providers/python | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
+| [`SAMBA_THREE_TIER_FORWARD samba_afn_norm_head_forward_binding` (inline marker of `providers/python/training_samba_afn_pyapi_unpack.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | providers/python | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
+| [`MOJOLEARN_NN40_OWNED_WEIGHTS` (inline marker of `training/native_samba_execution.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
+| [`SAMBA_THREE_TIER_FORWARD NativeSambaModel.forward` (inline marker of `training/native_samba_execution.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
+| [`MOJOLEARN_SAMBA_FAST_STEP_SCRATCH_HELD` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
+| [`MOJOLEARN_NN58_ACCUMULATE_STATUS` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
+| [`MOJOLEARN_AUTOGRAD_SAMBA_OFF` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
+| [`SAMBA_THREE_TIER_FORWARD samba_resident_forward` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
 
 ## Retired by lane debt-block-per-n (2026-10-21)
 
@@ -3834,11 +4243,11 @@ Deletions reversed by new evidence. The code is back on main; the section and th
 ### MOJOLEARN_PT_FOLD_NOX
 
 - What it tried: x_prep/fastred.mojo `pt_fold_fast_kernel` reading X only at the first evaluation (K = 0, the unit's rule) and folding T alone afterwards, to skip a d-strided X read per evaluation (lane af-ptimpute, FAST + Apple; flag bit 16).
-- Verdict: DROP: ptimpute-pt-nox-istella / -taxi recorded no gain (`-`), moot under COLBATCH (docs/apple-fast/notes/ptimpute.md, where the tiled kernel never reads T); and COLBATCH is on under the FAST + Apple default PT_SCORE_STABLE, so this kernel is off the default path. Deleted 2026-10-09 by `f9e6ee32b` on `lane/owed-deletions-D2`.
+- Verdict: DROP: ptimpute-pt-nox-istella / -taxi recorded no gain (`-`), moot under COLBATCH (docs/apple-fast/notes/ptimpute.md@d1c4050591, where the tiled kernel never reads T); and COLBATCH is on under the FAST + Apple default PT_SCORE_STABLE, so this kernel is off the default path. Deleted 2026-10-09 by `f9e6ee32b` on `lane/owed-deletions-D2`.
 - Recoverable at `b639a2bd2`. Patch: `experiments/removed/MOJOLEARN_PT_FOLD_NOX.patch` (applies to the deletion commit's tree).
 - Files the patch restores: `x_prep/fastpt.mojo`, `x_prep/fastred.mojo`, `bindings/_mojolearn_x_prep.mojo`, `python/mojolearn/_expansion_prep.py`
 - Guard refusal (core/six_lane_experiment_guards.mojo:253): removed 2026-10-09 (lane/owed-deletions-D2): MOJOLEARN_PT_FOLD_NOX, the PowerTransformer fold that skips X after K = 0, was DROP: no recorded gain (ptimpute-pt-nox-*), moot under COLBATCH; code at main b639a2bd2; see docs/TOMBSTONES.md
-- EXPERIMENTS.md:379 (lane/apple-fast-ptimpute @ 9623cd7dc): `PT_FOLD_NOX` on power-transformer / istella; taxi, A/B ptimpute-pt-nox-istella, ptimpute-pt-nox-taxi, -, **DROP**: moot under COLBATCH (notes/ptimpute.md); opt-in only
+- EXPERIMENTS.md:379 (lane/apple-fast-ptimpute @ 9623cd7dc): `PT_FOLD_NOX` on power-transformer / istella; taxi, A/B ptimpute-pt-nox-istella, ptimpute-pt-nox-taxi, -, **DROP**: moot under COLBATCH (docs/apple-fast/notes/ptimpute.md@d1c4050591); opt-in only
 - EXPERIMENTS.md:1836 (Owed deletions D2): **DELETED**.
 
 ### MOJOLEARN_PT_FUSED_TRANSFORM
@@ -16481,6 +16890,8 @@ Restored 2026-11-15 (lane/restore-run-arms-neural): RUN #5 of docs/plans/DELETED
 
 - Sweep (lane/expdel2-sweep, 2026-11-15): mamba/native_block_dispatch.mojo and mamba/host/native_block_dispatch.mojo: the owned-weights capability bit and the unreachable op-15 install bodies removed (op 15 still refuses); NN40_OWNED_WEIGHTS itself stays (bindings/_mojolearn_mamba*.mojo report it to Python); no bits change (59b53529ef).
 
+- Leftovers (lane/owned-weights-deletion, 2026-11-25; code recoverable at `097a876282`): everything that only refused once the arm was gone. Public: `Mamba3Block.install_owned_weights`, `export_owned_weights`, `release_owned_weights` (no alias, no stub; their `docs-site/api_exclude.txt` rows go). Native: ops 8/9 (owned forward/VJP), 15 (install), 16 (owned carried state), 17 (export) now refuse as unknown on both images; `NEURAL_MAMBA3_OWNED_*` and `MAMBA3_CAP_OWNED_WEIGHTS`; `NN40_OWNED_WEIGHTS`; the GPU session's `owned_weights` / `weight_generation`, `_mamba3_run_owned`, `_m3_install_weights_run`, `_m3_export_weights_run` and the `use_owned` arguments; the CPU training image's prefill sessions (`HOST_PREFILL_SESSIONS`, `M3OwnedHostSession`, its install/forward/backward/export/state runs, `_nn40_host_require`, host ops 0/1/18/44/45; the host image keeps op 46, caps 0, and `Mamba3StateRoute.has_sessions()` is False for CPU builds); the Python entries `mamba3_owned_weights_enabled`, `mamba3_prefill_session_install_weights`, `mamba3_prefill_session_backward_owned` (both images). Doors: `neural_mamba3_restore` and the `_owned_generation` / `_owned_restore_pending` fields (pickling, prefill, backward, Samba inference and the Samba native executor's prepare/owned-backward slots). Verify: the owned probe of `_verify_api_neural.py` (session_info keeps its probe). Records: identity lane `nn-ep-mamba3-owned` (its Mamba-3 forward is `nn-ep-mamba-blocks`, which `coverage-gate-neural-mamba_block_run-cpu` and `coverage-gate-mamba-rms_scale-gpu` keep), its endpoint, mapped-coverage and reference rows, three sabotage N/A rows, the owned tests, the `mamba3_owned_forward` bench operation. The native check `checks/native_tests/mamba3_prefill_session.mojo` now checks that the host entry has no session. No new patch: the deleted code only refused (or served sessions that only the refused install used). No bits change: no numerical body changed.
+
 ### MOJOLEARN_NN40_WS_HEADROOM
 
 - Tried: 25% grow-ahead headroom on the Mamba GEMM workspace.
@@ -23089,6 +23500,130 @@ Arms decided by A/B round 3 on the NVIDIA L40S (fresh pod, host 2ef132a6de04, 14
 - Patch: `experiments/removed/MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE_OFF.patch`. Code recoverable at e25e35dab8 (the lane's base; deleted by 0876884db5). EXPERIMENTS.md: the `MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE_OFF` row. Left as an owed deletion: mamba3_s17_tail_shared_kernel, mamba3_s17_tail_pipe_kernel and M3_S17_TAIL_PIPE, which nothing launches now (they go with a regeneration of the host twin).
 
 
+## A/B abf2 verdicts: lane fx-verdicts6 (2026-11-20)
+
+Arms decided by A/B abf2 on the NVIDIA L40S (host 79f003b8e8ae; base wheel e41b5148b24d and its B sets; base and arm back to back in one job, nvc1-0001, R2 tag nvc-ab-20261120T224801Z-458a59; one scored run per arm, full datasets). Every row: `~/mojolearn-evidence/briefs-20261118/abf2-SUMMARY-TG-nvidia.txt`; job log `~/mojolearn-evidence/measure-candidate/build-e41b5148b2/abf2/job.log`. The verdicts are the orchestrator's (brief `~/mojolearn-evidence/briefs-20261118/fx-verdicts6.md`). NVIDIA only (AGENTS.md part 8). Before each deletion `docs/apple-fast/EXPERIMENTS.md` and this file were searched for an earlier measurement of the arm on another vendor: none is recorded for any of them (the rows said "not measured"), so no measured winner is deleted. All code is recoverable at 06d1e8ff34 (the lane's base). No grid_controls entry names any of these defines. The neighbouring shapes and non-board rows of the arms' owed rows were not timed.
+
+### mojolearn_gemm_fast_matrix_units the tiers (fx-verdicts6)
+
+- What it was: the opt-in define `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS=<kind>` of the matrix-units route of `fast` (large neural FP32 products on MAX `linalg.matmul`: TF32 operands on NVIDIA, fp32 MFMA on AMD): kind 1 routed the neural-dispatch callers that left the vendor route open, kind 2 was a compile error, kind 3 also routed the callers that closed it (`allow_vendor=False`: Llama stage projections, CNN linear, MoE grouped).
+- Verdict (A/B abf2, NVIDIA L40S host 79f003b8e8ae, base wheel e41b5148b24d, job nvc1-0001, R2 tag nvc-ab-20261120T224801Z-458a59): kind 3 PROMOTED, 13 cells, 12 faster, 1 flat, 0 slower, median arm / base 0.93: MLP fit 0.96-0.97 (4 cells), MLP infer 0.85-0.95, gemm 64.77 -> 59.98 ms (0.93), lm-forward 20.65 -> 18.60 (0.90), lm-train-step 36.38 -> 29.71 (0.82), transformer-forward 2.58 -> 2.34 (0.91), transformer-decode 1.00. Quality equal: mlp-clf accuracy 0.76790 vs 0.76795 and 0.94345 vs 0.94326; mlp-reg r2 0.5224 vs 0.5206 and 0.93011 vs 0.93015; gemm max_rel_err_vs_fp64 2.8e-4 (base 2.4e-7, expected of TF32 operands). Kind 1 DOMINATED by kind 3 on every cell: 10 faster, 3 flat, median 0.96 (lm-forward 0.99, lm-train-step 0.86, transformer-forward 1.00).
+- What changed: the route is the default of a fast-rows build on the NVIDIA and AMD columns (`checks/mode_policy.mojo` `policy_row_default`, `ROUTE_GEMM_MATRIX_UNITS`), for every neural-dispatch caller; the old exact route is `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF`. Removed: the kind constants and their compile-time checks, `GEMM_FAST_MATRIX_UNITS_ALL` and the `allow_vendor` term at the three dispatch sites. `identical` builds are untouched. Bits change in `fast` on NVIDIA and AMD only; the mode policy mask of a fast-rows set there is 16.
+- Files: `checks/mode_policy.mojo`, `gemm/fast_matrix_units.mojo`, `gemm/neural_dispatch.mojo`, `gemm/host_entry.mojo`, `sequence/exec_device.mojo`, `sequence/gemm_matrix_units_route.mojo`, `checks/native_tests/gemm_matrix_units.mojo`, `tools/test_measure_owed.py`
+- Patch: `experiments/removed/MOJOLEARN_GEMM_FAST_MATRIX_UNITS.tiers.patch` (restores those files, and the bf16 row's lines in them, to 06d1e8ff34: the opt-in tiered form, default off). Deleted by b8e34a847c and 94c73d0651. Refusal of the old name: `core/experiment_guards_neural.mojo`. EXPERIMENTS.md: the `MOJOLEARN_GEMM_FAST_MATRIX_UNITS=1` row and the new `MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF` row.
+
+### mojolearn_gemm_fast_bf16_units (fx-verdicts6)
+
+- What it was: both operands of a large neural FP32 product narrowed to bf16 in scratch and multiplied on the half-precision matrix unit (MAX `linalg.matmul`), FP32 accumulation and output, at the neural dispatch, the sequence executor and the public `linalg.matmul` entry.
+- Verdict (A/B abf2, NVIDIA L40S host 79f003b8e8ae, base wheel e41b5148b24d, job nvc1-0001, R2 tag nvc-ab-20261120T224801Z-458a59): DOMINATED. 13 cells, median 0.96, but mlp-clf taxi infer 8.49 -> 15.82 ms (1.86 slower) and gemm max_rel_err_vs_fp64 2.2e-3 (TF32 route 2.8e-4); the TF32 route (kind 3) is at least as fast on every cell (lm-forward 1.01 against 0.90, lm-train-step 0.90 against 0.82, transformer-forward 1.00 against 0.91). The torch BF16 reference, the shapes row and the non-board row were not run.
+- Files: `gemm/fast_bf16_units.mojo` and `sequence/gemm_bf16_units_route.mojo` (deleted whole), `gemm/neural_dispatch.mojo`, `gemm/host_entry.mojo`, `sequence/exec_device.mojo`, `checks/native_tests/gemm_matrix_units.mojo`, `checks/mode_policy.mojo`
+- Patch: `experiments/removed/MOJOLEARN_GEMM_FAST_BF16_UNITS.patch` (the two modules and the shared files; it is a superset of the tiers patch above: apply one of the two, not both). Deleted by 94c73d0651, c1d9e2f000 and bb1df5dfb5. Refusal: `core/experiment_guards_neural.mojo`. EXPERIMENTS.md: the `MOJOLEARN_GEMM_FAST_BF16_UNITS=1` row.
+
+### mojolearn_mode_fast_bf16_units (fx-verdicts6)
+
+- What it was: row 7 of the mode policy table (`POLICY_ROW_BF16_UNITS`, `ROW_BF16_UNITS`, mask bit 128, `ROUTE_GEMM_BF16_UNITS`), the row of the route above; the row define alone changed no kernel.
+- Verdict: removed with its only route (`MOJOLEARN_GEMM_FAST_BF16_UNITS`, above). The table has seven rows; the row-name lists of `tools/mode_policy_bounds.py`, `tools/identity_math_lint.py` and `python/mojolearn/_verify.py` lose the name.
+- Files: `checks/mode_policy.mojo`, `tools/mode_policy_bounds.py`, `tools/identity_math_lint.py`, `python/mojolearn/_verify.py`
+- Patch: `experiments/removed/MOJOLEARN_GEMM_FAST_BF16_UNITS.patch`. Deleted by b8e34a847c and 1b9d639a05. Refusal: `core/six_lane_experiment_guards.mojo`. EXPERIMENTS.md: the `MOJOLEARN_MODE_FAST_BF16_UNITS` row.
+
+### mojolearn_decomp_fast_matrix_units (fx-verdicts6)
+
+- What it was: the PCA / truncated-SVD Gram past the split-K width and the transform / inverse-transform projections on MAX `linalg.matmul` in a fast build (`ROUTE_DECOMP_MATRIX_UNITS`).
+- Verdict (A/B abf2, NVIDIA L40S host 79f003b8e8ae, base wheel e41b5148b24d, job nvc1-0001, R2 tag nvc-ab-20261120T224801Z-458a59): NOISE. 8 cells, median 1.00: svd istella 1149 -> 1149 ms (1.00), taxi 44.18 -> 44.28 (1.00); pca istella fit 134 -> 125 (0.93), infer 1.00; pca taxi fit 0.99, infer 1.00; tsvd istella 70.37 -> 65.51 (0.93), taxi 1.00.
+- Files: `decomposition/gram_matrix_units_route.mojo` (deleted whole), `decomposition/estimator.mojo` (5 sites), `decomposition/impl/linalg/detail/pca.mojo` (2), `decomposition/impl/linalg/detail/tsvd.mojo` (1), `checks/native_tests/family_matrix_units.mojo` (the check of this route and the k-NN one, deleted whole), `checks/native_tests/registry.mojo`, `checks/mode_policy.mojo` (the route constant)
+- Patch: `experiments/removed/MOJOLEARN_DECOMP_FAST_MATRIX_UNITS.patch` (the route, its sites, the shared check and its registry lines; the route constant in `checks/mode_policy.mojo` comes back with the tiers patch above, and the restored check also imports the k-NN route, so apply the neighbors patch with it). Deleted by bd5de06698 and b8e34a847c. Refusal: `core/experiment_guards_decomposition.mojo`. EXPERIMENTS.md: the `MOJOLEARN_DECOMP_FAST_MATRIX_UNITS` row.
+
+### mojolearn_neighbors_fast_matrix_units (fx-verdicts6)
+
+- What it was: the tiled brute-force k-NN expanded-L2 distance product on MAX `linalg.matmul` at 256 features and more in a fast build, then the FP32 epilogue and the unchanged selectors (`ROUTE_NEIGHBORS_MATRIX_UNITS`).
+- Verdict (A/B abf2, NVIDIA L40S host 79f003b8e8ae, base wheel e41b5148b24d, job nvc1-0001, R2 tag nvc-ab-20261120T224801Z-458a59): NOISE. 6 cells, median 0.99: knn istella 55.05 -> 55.55 ms (1.01), taxi 1.00; knn-clf istella 0.99, taxi 19.39 -> 19.08 (0.98); knn-reg istella 0.99, taxi 0.99.
+- Files: `neighbors/distance_matrix_units_route.mojo` (deleted whole), `neighbors/impl/detail/knn_brute_force.mojo` (4 blocks), `core/expand_distances.mojo` (a comment), `checks/mode_policy.mojo` (the route constant)
+- Patch: `experiments/removed/MOJOLEARN_NEIGHBORS_FAST_MATRIX_UNITS.patch` (the route constant in `checks/mode_policy.mojo` comes back with the tiers patch above; its check is in the decomposition patch). Deleted by f2d27e0bb2 and b8e34a847c. Refusal: `core/experiment_guards_cluster.mojo`. EXPERIMENTS.md: the `MOJOLEARN_NEIGHBORS_FAST_MATRIX_UNITS` row.
+
+### mojolearn_gemm_fast_leaf512 (fx-verdicts6)
+
+- What it was: the identical GEMM contract with its shortest leaf 512 instead of 128, build-wide (`gemm/contract.mojo` `GEMM_LEAF512` -> `CONTRACT_K_LEAF_MIN`, profile `mojolearn.identical.gemm.fp32.v2-leaf512`, version 4): a bit version on every column and the host together.
+- Verdict: NOISE on two A/Bs. A/B abf2, NVIDIA L40S host 79f003b8e8ae, base wheel e41b5148b24d, job nvc1-0001, R2 tag nvc-ab-20261120T224801Z-458a59: lm-forward 21.19 -> 20.31 ms (0.96), lm-train-step 36.42 -> 35.96 (0.99), mlp-train-step 0.886 -> 0.955 (1.08), median 0.99 over 3 cells. A/B round 3 (host 2ef132a6de04, wheel 28a780604c, tag nvc-ab-20261120T063324Z-c630ad): 0.990, 1.024, 1.12. The neural/gemm row has a base cell and no arm cell in both jobs: in abf2 the arm's board unit ended rc=1 (job.log 23:17:05) and the arm was again staged without `env:MOJOLEARN_EXPERIMENT_GEMM_PROFILE`, so `mojolearn.linalg`'s profile admission refused version 4 as in round 3.
+- What stays: the generalisations the arm's lane made with the default unchanged (fixture lengths counted in leaves, the extra k cases of the device and host oracle checks, the leaf bounds read from the profile in `solver/multi_gpu.mojo`, the Byte-LM read-back's arithmetic tags, a wheel arm's `env:` field in `tools/ops/paper_compare_job.sh`). `gemm/IDENTICAL_FP32_CONTRACT.md` section 14 is kept as the record of the arm, marked deleted. No bits change: the default never moved.
+- Files: `gemm/contract.mojo`, `bench/gemm_shapes.mojo`, `autograd/small_mlp_op.mojo`, `solver/multi_gpu.mojo`, `gemm/experiments/neural_profile.mojo`, `gemm/checks/gemm_oracle_check.mojo`, `gemm/checks/gemm_production_dispatch_check.mojo`, `gemm/checks/gemm_device_check.mojo`, `gemm/checks/gemm_host_rows_check.mojo`, `python/mojolearn/_linalg_impl.py` (profile version 4), `core/six_lane_experiment_guards.mojo` (the refusal of the arm beside `MOJOLEARN_IDN_MLP_GEMM_LEAF128_OFF`)
+- Patch: `experiments/removed/MOJOLEARN_GEMM_FAST_LEAF512.patch`. Deleted by 66fbe00061. Refusal: `core/six_lane_experiment_guards.mojo`. EXPERIMENTS.md: the `MOJOLEARN_GEMM_FAST_LEAF512` row.
+
+## A/B abn9 verdicts: lane fx-verdicts7 (2026-11-21)
+
+Arms decided by A/B abn9 on the NVIDIA L40S (host 79f003b8e8ae; base wheel 3880db30a6af and its B sets; base and arm back to back in one job, nvc1-0003, R2 tag nvc-ab-20261121T003518Z-d38466; one scored run per arm, full datasets). Every cell: `~/mojolearn-evidence/briefs-20261118/abn9-SUMMARY-TG-nvidia.txt`. The verdicts are the orchestrator's (brief `~/mojolearn-evidence/briefs-20261118/fx-verdicts7.md`). In all nine A is the default and is unchanged; B is deleted. NVIDIA only, under the temporary direction in AGENTS.md part 8; AMD and Apple untimed. docs/apple-fast/EXPERIMENTS.md and this file hold no earlier measurement that any of the nine B arms won. All code is recoverable at `519388d23a`; each patch `git apply --check`s on the lane head; the guard refusal is removed by hand on a restore.
+
+### mojolearn_trees_fast_hr2_bagging_members (fx-verdicts7)
+
+- What it was: the B arm of bagging of best-splitter decision trees: `_bagging_batched_ok` returned False, so every member was drawn, gathered, staged and fitted on its own instead of the members being one forest fit (the default since lane hr2-gbdt-host). A run-time env read (`MOJOLEARN_HR2_BAGGING_MEMBERS=1`) until lane fx-env-dead made it a build define.
+- Verdict (A/B abn9, NVIDIA L40S host 79f003b8e8ae, base wheel 3880db30a6af, job nvc1-0003, R2 tag nvc-ab-20261121T003518Z-d38466): LOSER. 8 cells, 0 faster, 3.84-13.71 arm / base, median 7.30: bagging-clf istella fit 843 -> 9538 ms (11.32), infer 22.84 -> 87.71 (3.84); taxi fit 96.15 -> 782 (8.14), infer 4.43 -> 31.44 (7.10); bagging-reg istella fit 1329 -> 9688 (7.29), infer 12.23 -> 66.44 (5.43); taxi fit 91.75 -> 671 (7.31), infer 0.931 -> 12.77 (13.71).
+- Removed: the `comptime if` that turned the forest fit off. The per-member fit (`_bagging_fit_bags`) stays: a bag with row weights, out-of-bag scoring, feature bagging, a non-tree or non-best-splitter base still takes it. Default unchanged: no bits move.
+- Files: `bindings/trees_public_boost_door.mojo`, `python/mojolearn/_expansion_trees.py` (a comment)
+- Patch: `experiments/removed/MOJOLEARN_TREES_FAST_HR2_BAGGING_MEMBERS.patch` (the `is_defined` import hunk of the door is also in the adaboost patch below: when applying both, drop that hunk from the second). Deleted by e4b43fa96f; recoverable at 519388d23a. Refusal: `core/experiment_guards_trees.mojo`. EXPERIMENTS.md: the `MOJOLEARN_TREES_FAST_HR2_BAGGING_MEMBERS` rows.
+
+### mojolearn_trees_fast_adaboost_reencode (fx-verdicts7)
+
+- What it was: the B arm of AdaBoostClassifier over best-splitter trees: the fit skipped the one label encode, and `_member_fit_weighted` and the device-rounds open each encoded the labels again. A run-time env read (`MOJOLEARN_ADABOOST_REENCODE=1`) until lane fx-env-dead.
+- Verdict (A/B abn9, NVIDIA L40S host 79f003b8e8ae, base wheel 3880db30a6af, job nvc1-0003, R2 tag nvc-ab-20261121T003518Z-d38466): NOISE. 4 cells, 0.98-1.04: adaboost-clf istella fit 1538 -> 1592 ms (1.04), infer 394 -> 398 (1.01); taxi fit 251 -> 246 (0.98), infer 133 -> 133 (1.00).
+- Removed: the `comptime if not`, the two `else trees_encode_labels(codes, context)` fallbacks, and the `codes` and Optional parameters of `_member_fit_weighted` (it takes the encoded labels). Default unchanged: no bits move.
+- Files: `bindings/trees_public_boost_door.mojo`
+- Patch: `experiments/removed/MOJOLEARN_TREES_FAST_ADABOOST_REENCODE.patch` (shares the `is_defined` import hunk with the bagging patch above). Deleted by e4b43fa96f; recoverable at 519388d23a. Refusal: `core/experiment_guards_trees.mojo`. EXPERIMENTS.md: the `MOJOLEARN_TREES_FAST_ADABOOST_REENCODE` rows.
+
+### mojolearn_xprep_fast_direct_off (fx-verdicts7)
+
+- What it was: the old path beside the direct upload: with the define, an input of at least 2^20 words was copied into the host arena and went up with it, instead of going up from its own buffer into a slot freed after the run. A run-time env read (`MOJOLEARN_XPREP_DIRECT=0`) until lane fx-env-dead.
+- Verdict (A/B abn9, NVIDIA L40S host 79f003b8e8ae, base wheel 3880db30a6af, job nvc1-0003, R2 tag nvc-ab-20261121T003518Z-d38466): LOSER. 48 cells (kbins, maxabs-scaler, minmax-scaler, normalizer, onehot, ordinal, power-transformer, quantile-transformer, robust-scaler, standard-scaler, target-encoder, variance-threshold on istella and taxi, fit and infer), 0.96-17.38, median 1.75, 34 slower: variance-threshold istella fit 56.99 -> 990 ms (17.38), taxi fit 3.57 -> 50.86 (14.24); robust-scaler taxi fit 7.71 -> 55.28 (7.17); quantile-transformer taxi fit 8.08 -> 55.33 (6.85); kbins istella fit 310 -> 1269 (4.09); normalizer istella fit 1105 -> 2036 (1.84); standard-scaler and minmax-scaler 0.98-1.04; best cell onehot taxi infer 255 -> 244 (0.96).
+- Removed: the switch term at three doors (`direct_ok` twice, `direct_on`). Arena staging itself stays: inputs under the threshold and bindings without `x_prep_dev_put` / `x_prep_dev_free` (the host column) take it. Default unchanged: no bits move.
+- Files: `bindings/arena_prog_native_door.mojo`, `bindings/prep_classify_prog_door.mojo`, `bindings/x_prep_native_owner_door.mojo`, `python/mojolearn/_expansion_prep.py` (a comment)
+- Patch: `experiments/removed/MOJOLEARN_XPREP_FAST_DIRECT_OFF.patch` (the `is_defined` import hunk of `bindings/arena_prog_native_door.mojo` is also in the OUT patch below). Deleted by 873300d1f5; recoverable at 519388d23a. Refusal: `core/experiment_guards_base.mojo`. EXPERIMENTS.md: the `MOJOLEARN_XPREP_FAST_DIRECT_OFF` rows.
+
+### mojolearn_xprep_fast_out_off (fx-verdicts7)
+
+- What it was: the old path beside the device output region: with the define, an output over the threshold stayed host arena words on a binding that has `x_prep_run_out`. A run-time env read (`MOJOLEARN_XPREP_OUT=0`) until lane fx-env-dead.
+- Verdict (A/B abn9, NVIDIA L40S host 79f003b8e8ae, base wheel 3880db30a6af, job nvc1-0003, R2 tag nvc-ab-20261121T003518Z-d38466): NOISE. 48 cells (the same 12 estimators), 0.91-1.13, median 1.00, 46 cells inside 0.98-1.04; extremes target-encoder istella infer 15.46 -> 14.07 ms (0.91), kbins taxi fit 10.19 -> 11.52 (1.13).
+- Removed: the switch term at 11 sites of six doors. Host-word output stays under the threshold and on a binding without the entry. Default unchanged: no bits move.
+- Files: `bindings/arena_prog_native_door.mojo`, `bindings/maxabs_native_door.mojo`, `bindings/prep_encode_native_door.mojo`, `bindings/prep_encode_prog_run.mojo` (a docstring), `bindings/prep_normalizer_lifecycle_pack.mojo`, `bindings/prep_stateless_native_door.mojo` (4 sites), `bindings/robust_native_pack.mojo`, `python/mojolearn/_expansion_prep.py` (a docstring)
+- Patch: `experiments/removed/MOJOLEARN_XPREP_FAST_OUT_OFF.patch` (shares the `is_defined` import hunks of `bindings/arena_prog_native_door.mojo` (DIRECT patch) and `bindings/prep_encode_native_door.mojo` (the two TargetEncoder patches)). Deleted by 873300d1f5; recoverable at 519388d23a. Refusal: `core/experiment_guards_base.mojo`. EXPERIMENTS.md: the `MOJOLEARN_XPREP_FAST_OUT_OFF` rows.
+
+### mojolearn_xprep_fast_te_pbucket_off (fx-verdicts7)
+
+- What it was: the old path beside the chunked bucket build: one `te_bucket` stage (op 108, one thread per column walking every row twice) instead of te_hist, te_hsum, te_hstart and te_hscatter. Same START and ROWS words either way. A run-time env read (`MOJOLEARN_XPREP_TE_PBUCKET=0`) until lane fx-env-dead.
+- Verdict (A/B abn9, NVIDIA L40S host 79f003b8e8ae, base wheel 3880db30a6af, job nvc1-0003, R2 tag nvc-ab-20261121T003518Z-d38466): LOSER. target-encoder istella fit 171 -> 345 ms (2.02), infer 13.99 -> 14.39 (1.03); taxi fit 130 -> 228 (1.76), infer 9.32 -> 9.07 (0.97).
+- Removed: the branch at the staging site, `OP_TE_BUCKET`, and the kernel only it reached: `te_bucket_unit`, `_te_bucket_reg`, `TE_REG` in `x_prep/target.mojo`, the op-108 arm of `run_unit` and its import, the Python op table entry. Op number 108 is retired (an op 108 runs nothing). Default unchanged: no bits move.
+- Files: `bindings/prep_encode_native_door.mojo`, `x_prep/target.mojo`, `x_prep/units.mojo`, `python/mojolearn/_expansion_prep.py`
+- Patch: `experiments/removed/MOJOLEARN_XPREP_FAST_TE_PBUCKET_OFF.patch` (the staging hunk and the `is_defined` import hunk of `bindings/prep_encode_native_door.mojo` are shared with the gather patch below (and the import with the OUT patch): apply this one, or the gather one, not both). Deleted by 873300d1f5; recoverable at 519388d23a. Refusal: `core/experiment_guards_base.mojo`. EXPERIMENTS.md: the `MOJOLEARN_XPREP_FAST_TE_PBUCKET_OFF` rows.
+
+### mojolearn_xprep_fast_te_gather_off (fx-verdicts7)
+
+- What it was: the old path beside te_gather: te_enc staged with the bucket rows only (12 operands), loading each row's fold and target through ROWS, instead of streaming te_gather's bucket-ordered copy. A run-time env read (`MOJOLEARN_XPREP_TE_GATHER=0`) until lane fx-env-dead.
+- Verdict (A/B abn9, NVIDIA L40S host 79f003b8e8ae, base wheel 3880db30a6af, job nvc1-0003, R2 tag nvc-ab-20261121T003518Z-d38466): NOISE. target-encoder istella fit 173 -> 171 ms (0.98), infer 14.11 -> 14.11 (1.00); taxi fit 130 -> 130 (1.00), infer 8.85 -> 8.91 (1.01).
+- Removed: the branch at the staging site. Kept: the row loop of `te_enc_unit` that B reached (GB == 0), because the host column's every-row form (BK == 0) is the same loop. Default unchanged: no bits move.
+- Files: `bindings/prep_encode_native_door.mojo`
+- Patch: `experiments/removed/MOJOLEARN_XPREP_FAST_TE_GATHER_OFF.patch` (one hunk with the pbucket patch above: apply one of the two). Deleted by 873300d1f5; recoverable at 519388d23a. Refusal: `core/experiment_guards_base.mojo`. EXPERIMENTS.md: the `MOJOLEARN_XPREP_FAST_TE_GATHER_OFF` rows.
+
+### mojolearn_program_run_entry (fx-verdicts7)
+
+- What it was: the B arm restored on 2026-11-15 (Restored table; first entry `### MOJOLEARN_PROGRAM_RUN_ENTRY`): every fixed-shape Program.run through the full public door chain onto `program_execute_run`, instead of the direct door to `_program_run_fixed` / `OpsSession.run_program`.
+- Verdict (A/B abn9, NVIDIA L40S host 79f003b8e8ae, base wheel 3880db30a6af, job nvc1-0003, R2 tag nvc-ab-20261121T003518Z-d38466): LOSER. neural/program-run gaussian 0.551 -> 0.603 ms (1.10), one cell.
+- Removed: the alias `PROGRAM_RUN_ENTRY` and its three gates (the direct doors are unconditional). Kept: `program_execute_run` and `program_execute_prepare`, because dynamic_shapes, optimize and profile runs take them. Default unchanged: no bits move.
+- Files: `providers/python/autograd_program_pyapi_door.mojo`, `providers/python/autograd_program_public_request_pyapi_pack.mojo`
+- Patch: `experiments/removed/MOJOLEARN_PROGRAM_RUN_ENTRY.fx-verdicts7.patch` (the 2026-11-15 patch `MOJOLEARN_PROGRAM_RUN_ENTRY.patch` is the earlier deletion and no longer applies to these files; use this one). Deleted by cdd35d22fd; recoverable at 519388d23a. Refusal: `core/experiment_guards_neural.mojo`. EXPERIMENTS.md: the `MOJOLEARN_PROGRAM_RUN_ENTRY` rows.
+
+### mojolearn_session_call_descriptor (fx-verdicts7)
+
+- What it was: the B arm restored on 2026-11-15 (first entry `### MOJOLEARN_SESSION_CALL_DESCRIPTOR`): every public Session / Program call through the `session_public_api_v1` descriptor also within one image, and session read-backs into a zero-filled array with the address read from `__array_interface__`.
+- Verdict (A/B abn9, NVIDIA L40S host 79f003b8e8ae, base wheel 3880db30a6af, job nvc1-0003, R2 tag nvc-ab-20261121T003518Z-d38466): LOSER. neural/ops-session-step gaussian 2.63 -> 2.93 ms (1.11); neural/program-run gaussian 0.538 -> 0.540 (1.00).
+- Removed: both aliases, the gate of the same-image direct call, the zero-filled read-back branch and the `output_array` import it alone used in that file. Kept: the descriptor route (`neural_descriptor_execute`, `ops_session_call_fields_py`), because a Session owned by another image takes it. Default unchanged: no bits move.
+- Files: `providers/python/autograd_session_public_request_pyapi_pack.mojo`, `providers/python/autograd_ops_frontend_pyapi_door.mojo`
+- Patch: `experiments/removed/MOJOLEARN_SESSION_CALL_DESCRIPTOR.fx-verdicts7.patch` (the 2026-11-15 patch `MOJOLEARN_SESSION_CALL_DESCRIPTOR.patch` is the earlier deletion; use this one). Deleted by cdd35d22fd; recoverable at 519388d23a. Refusal: `core/experiment_guards_neural.mojo`. EXPERIMENTS.md: the `MOJOLEARN_SESSION_CALL_DESCRIPTOR` rows.
+
+### mojolearn_samba_program_forward (fx-verdicts7)
+
+- What it was: the B arm restored on 2026-11-15 (first entry `### MOJOLEARN_SAMBA_PROGRAM_FORWARD`): the stateless device forward on SambaStackProgram instead of `samba_resident_forward` (descriptor op 16).
+- Verdict (A/B abn9, NVIDIA L40S host 79f003b8e8ae, base wheel 3880db30a6af, job nvc1-0003, R2 tag nvc-ab-20261121T003518Z-d38466): NOISE. neural/samba-forward bytes 4.55 -> 4.55 ms (1.00), one cell. The model's `_samba_forward_route` was not read from this job's evidence on the Mac; the program forward's other measurement (candidate 4c2340386abc) was NVIDIA 10.54 ms against 4.60, MI325X 8.36 against 6.10: B has no recorded win.
+- Removed: `IDN_SAMBA_PROGRAM_FORWARD` and its gate (the resident forward is tried unconditionally for a stateless call). Kept: SambaStackProgram and `_samba_program_call`, because the stateful forward, the step, the decode session and the stateless forward of a stack the resident route does not take (an image without op 24, a dropout stack) run on them. Default unchanged: no bits move.
+- Files: `bindings/samba_inference_native_door.mojo`, `training/neural_identical_experiments.mojo`, comments in `training/native_resident_dispatch.mojo`, `training/samba_program.mojo`, `training/samba_resident.mojo`, `python/mojolearn/tests/test_samba_inference_native.py`; `tools/test_native_samba_execution.py` (asserts the unconditional route)
+- Patch: `experiments/removed/MOJOLEARN_SAMBA_PROGRAM_FORWARD.fx-verdicts7.patch` (the 2026-11-15 patches `MOJOLEARN_SAMBA_PROGRAM_FORWARD.patch` and `.expdel2-02-base.patch` are the earlier deletions; use this one). Deleted by cdd35d22fd; recoverable at 519388d23a. Refusal: `core/experiment_guards_neural.mojo`. EXPERIMENTS.md: the `MOJOLEARN_SAMBA_PROGRAM_FORWARD` rows.
+
 ## Dead checks: lane fx-checks-orphans (2026-11-18)
 
 Standalone `main()` checks that no pixi task, workflow, development group, tools script or registry entry ran, and whose
@@ -23159,3 +23694,3325 @@ Rule: AGENTS.md part 5 "An unmeasured arm is deleted" (Andrew, 2026-11-15) and "
 - Verdict: B slower: A/B ab4, NVIDIA L40S, wheel d652a4b0a1 and its B set, base and arm back to back in one job (`nvc-ab-20261118T201200Z-d21ba0`), one run per arm: fit istella 4407 -> 30417 ms (6.90), taxi 5352 -> 8918 (1.67); infer 1.00 (four cells). The define only: the device loop's body stays, because `-D MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT` (its own owed arm) runs it; `RF_DEVICE_QUEUE` is now that define alone. If the early-exit arm loses, its deletion takes the body.
 - Files: ensemble/decisiontree/batched_levelalgo/builder.mojo (`IDN_RF_DEVICE_LOOP`, its term in `RF_DEVICE_QUEUE`, comments), checks/native_tests/rf_device_loop_early_exit_gpu_suite.mojo (docstring and refusal text).
 - Patch: `experiments/removed/MOJOLEARN_IDN_RF_DEVICE_LOOP.patch`. EXPERIMENTS.md: the `MOJOLEARN_IDN_RF_DEVICE_LOOP` row of lane fx-old-arms-triage. Refusal: core/experiment_guards_trees.mojo. No grid_controls entry.
+
+### dead native entries, estimators linear cells (2026-11-20)
+
+- What they were: ten Python exports of the estimators bindings that only the classical connection dictionaries retained (`_native_classical_bridge.connect` / `connect_host`), with their `*_binding` wrappers: `linear_gram_fit`, `linear_gram_solve_default`, `lm_classical_stats`, `lm_col_sums_pair`, `lm_intercept`, `lm_ols_prep`, `ols_predict_wide` (both bindings) and `ols_fit_resident`, `ols_normal_eq_default`, `ridge_fit_resident` (GPU binding).
+- Verdict: removed, no live caller. Ridge and LinearRegression reach the same kernels through the published native entry table (core/linear_entry_table.mojo, `linear_fit_native_api_v1` / `linear_predict_native_api_v1`); lane pilot-ridge-device dropped the unread dictionary cells and `tools/native_caller_audit.py` then reported the exports. No kernel, no route and no bits change; not an experiment, so no A/B.
+- Files: bindings/_mojolearn_estimators.mojo, bindings/_mojolearn_estimators_host.mojo (wrappers, registrations, the imports only they used); python/mojolearn/host_surface.py (export manifest); tools/verify_coverage_audit.py (three rows).
+- Patch: `experiments/removed/dead_entries_estimators_linear_cells.patch` (`git apply` restores the two binding files). Code recoverable at 7051aa1897. The inline markers of MOJOLEARN_CLASSICAL_C02_LINEAR_PAIR, MOJOLEARN_CLASSICAL_LINEAR_GRAM_SOLVE_OFF and MOJOLEARN_RIDGE_RESIDENT_OFF that sat inside the removed wrappers are kept at the same places.
+
+### dead native entries, tsa Holt-Winters resident (2026-11-20)
+
+- What they were: three Python exports of the device time-series binding with their `*_binding` wrappers: `holtwinters_resident_prepare`, `holtwinters_resident_release`, `holtwinters_query_resident`. The ExponentialSmoothing door looked them up by name in the connection dictionary and called them with a Python argument list; the release ran from a Python capsule.
+- Verdict: removed, no live caller. Lane dw-forecast-tail gave ExponentialSmoothing a per-estimator device route: the door calls the same kernels (`holtwinters/resident_state.mojo`) through the published Holt-Winters operations table (core/tsa_entry_table.mojo, operations TSA_OP_HW_RESIDENT_PREPARE / _RELEASE / TSA_OP_HW_QUERY_RESIDENT), and `tools/native_caller_audit.py` then reported the three exports without a caller. No measurement: the kernels are unchanged and stay. `holtwinters_resident_count` stays exported (the lifetime test reads it).
+- Files: bindings/_mojolearn_tsa.mojo (wrappers, registrations, the imports only they used).
+- Patch: `experiments/removed/dead_entries_tsa_hw_resident.patch` (`git apply` restores the binding file). Code recoverable at 3b1a75cca0.
+
+### dead native entries, tsa Holt-Winters calls (2026-11-21)
+
+- What they were: the Python exports `holtwinters_fit`, `holtwinters_forecast`, `holtwinters_predict` of `_mojolearn_tsa` and `_mojolearn_tsa_host`, and `holtwinters_forecast`, `holtwinters_predict` of `_mojolearn_forecast_host`, with their `*_binding` wrappers (the host pair lived in bindings/holtwinters_host_predict_door.mojo, deleted whole) and the tsa host root's `_index` helper.
+- Verdict: removed, no product caller. Since lane dw-forecast-tail round 1 the ExponentialSmoothing owner calls the same kernels through the published Holt-Winters operations table (core/tsa_entry_table.mojo; entries tsa/tsa_ops_device.mojo, tsa/tsa_ops_host.mojo, tsa/tsa_ops_forecast_host.mojo). No measurement: the kernels are unchanged and stay.
+- Files: bindings/_mojolearn_tsa.mojo, bindings/_mojolearn_tsa_host.mojo, bindings/_mojolearn_forecast_host.mojo, bindings/holtwinters_host_predict_door.mojo (deleted); python/mojolearn/host_surface.py (export manifest and host module list); tools/check_admitted_call.py (one allowance row).
+- Patch: `experiments/removed/dead_entries_tsa_hw_calls.patch` (`git apply` restores the four binding files). Code recoverable at 8e1fedd052.
+
+### dead native entries, ARIMA calls (2026-11-21)
+
+- What they were: the Python exports `arima_fit`, `arima_ic_from_loglike`, `arima_order_batch_enabled`, `arima_order_search`, `arima_order_caps`, `arima_order_search_device`, `arima_search_reuse_enabled`, `arima_order_search_fit`, `arima_fast_search_mode`, `arima_ndiffs_kpss`, `arima_predict`, `arima_forecast`, `arima_resident_prepare`, `arima_resident_release`, `arima_predict_resident`, `arima_forecast_resident` of `_mojolearn_arima`; `arima_order_caps`, `arima_fit`, `arima_predict`, `arima_forecast` of `_mojolearn_arima_host`; `arima_predict`, `arima_forecast` of `_mojolearn_forecast_host`; with their `*_binding` wrappers (the host prediction pair lived in bindings/arima_host_predict_pack.mojo, deleted whole).
+- Verdict: removed, no product caller. Since lane dw-forecast-tail (2026-11-21) the ARIMA and AutoARIMA owners call the same kernels through the published ARIMA operations table (core/arima_entry_table.mojo; entries arima/arima_ops_device.mojo, arima/arima_ops_host.mojo, arima/arima_ops_forecast_host.mojo). No measurement: the kernels are unchanged and stay. `arima_vendor`, `arima_numeric_mode` (the loader's read-backs) and `arima_resident_count` (the lifetime test reads it) stay.
+- Files: bindings/_mojolearn_arima.mojo, bindings/_mojolearn_arima_host.mojo, bindings/_mojolearn_forecast_host.mojo, bindings/arima_host_predict_pack.mojo (deleted); python/mojolearn/host_surface.py (export manifest and host module list).
+- Patch: `experiments/removed/dead_entries_arima_calls.patch` (`git apply` restores the four binding files). Code recoverable at d8f4bf534c.
+
+### dead native entries, tsa stationarity calls (2026-11-21)
+
+- What they were: the Python exports `kpss_test` and `select_d` of `_mojolearn_tsa`, `_mojolearn_tsa_host` and `_mojolearn_forecast_host`, with their `*_binding` wrappers (the host pair and its `_kpss_index` helper lived in bindings/kpss_host_test_unpack.mojo, deleted whole).
+- Verdict: removed, no product caller. Since lane dw-forecast-tail (2026-11-21) `mojolearn.kpss_test`, `mojolearn.select_d` and AutoARIMA's search call the same kernels through the published tsa operations table (core/tsa_entry_table.mojo TSA_OP_KPSS_TEST / TSA_OP_SELECT_D; entries tsa/tsa_ops_device.mojo, tsa/tsa_ops_host_inference.mojo). No measurement: the kernels are unchanged and stay.
+- Files: bindings/_mojolearn_tsa.mojo, bindings/_mojolearn_tsa_host.mojo, bindings/_mojolearn_forecast_host.mojo, bindings/kpss_host_test_unpack.mojo (deleted); python/mojolearn/host_surface.py (export manifest, host module list, notes); python/mojolearn/tests/test_host_surface.py (the one-source assertion names the table); tools/check_admitted_call.py (one allowance row).
+- Patch: `experiments/removed/dead_entries_tsa_kpss_calls.patch` (`git apply` restores the four binding files). Code recoverable at 038b12431e.
+
+### dead native entries, gbdt predict and text-fit calls (2026-11-21)
+
+- What they were: the Python exports `gbdt_predict`, `gbdt_predict_multi`, `gbdt_sigmoid_pair`, `gbdt_resident_predict`, `gbdt_resident_binary_classes`, `gbdt_fit_ordered_rmse`, `gbdt_fit_two_level_feature_freq` of `_mojolearn_gbdt`, the same names (without the resident pair) plus `gbdt_binary_probabilities` and `gbdt_binary_classes` of `_mojolearn_gbdt_host`, with their `*_binding` wrappers; and the per-binary vendor / numeric-mode cache `GbdtBinaryFacts` (`gbdt_known_vendor`, `gbdt_remember_vendor`, `gbdt_known_mode`, `gbdt_mode_of_code`, gbdt/trees_gbdt_run.mojo).
+- Verdict: removed, no product caller. Since lane dw-trees-boost (2026-11-21) the GBDT door calls the same kernels through the typed operations of the gbdt image's native entry (`XG_PREDICT`, `XG_PREDICT_MULTI`, `XG_BINARY`, `XG_SIGMOID_PAIR`, `XG_RESIDENT_PREPARE`, `XG_RESIDENT_PREDICT`, `XG_ORDERED_FIT`, `XG_FEATURE_FREQ_FIT`, gbdt/fit_request.mojo) and reads the vendor and tier words from the resolved entry. Kernels, fits and bits unchanged; no measurement decided this (an entry-form change, not an experiment). Kept: `gbdt_binary_probabilities` / `gbdt_binary_classes` in the GPU image (checks/gbdt_binary_prediction_smoke.py), `gbdt_resident_prepare` / `gbdt_resident_info` (bench/speed/gbdt_resident_ab.py), `gbdt_resident_release` (the shared lifetime owner).
+- Files: bindings/_mojolearn_gbdt.mojo, bindings/_mojolearn_gbdt_host.mojo, gbdt/trees_gbdt_run.mojo; python/mojolearn/host_surface.py (exports list).
+- Patch: `experiments/removed/dead_entries_gbdt_predict_calls.patch` (predict entries and the cache; code recoverable at 5544c66aae) and `experiments/removed/dead_entries_gbdt_text_fit_calls.patch` (the two fits; code recoverable at 9c65b76827). Each is the reverse of its whole commit on those files (`git apply` restores the former file text, typed methods included).
+
+### dead native entries, rf data session and AdaBoost round calls (2026-11-21)
+
+- What they were: the Python exports `rf_data_session_open`, `rf_data_session_close`, `rf_regressor_fit_session_rows_export`, `rf_classifier_fit_weighted_session_export` of `_mojolearn_rf` and `_mojolearn_rf_host`, and `rf_ada_open`, `rf_classifier_fit_ada_round_export`, `rf_regressor_fit_ada_round_export` of `_mojolearn_rf`, with their `*_binding` wrappers and `_retain_rf_export`; the helpers that existed only to feed them: `_rf_params` and `_max_features_fraction` (the 16-slot Python list of an RF fit) and `forest_export` (the export of a descriptor a Python entry returned) in bindings/trees_public_forest_door.mojo, `forest_params_py` and `forest_fit_request_py` in bindings/forest_fit_boundary_unpack.mojo.
+- Verdict: removed, no product caller. Since lane dw-trees-boost (2026-11-21) the boost door (BaggingRegressor / AdaBoost member fits on a data session, the AdaBoost device rounds) calls the same bodies through typed operations of the forest image's native entry (`XF_SESSION_OPEN`, `XF_SESSION_CLOSE`, `XF_FIT_SESSION`, `XF_ADA_OPEN`, `XF_FIT_ADA_ROUND`; capability bits `XF_CAP_SESSION`, `XF_CAP_ADA`; core/forest_fit_request.mojo, core/forest_entry.mojo, core/forest_calls.mojo) with the request built from the member's typed configuration (`forest_fit_request` -> `forest_request`). Each image method is the former entry's body minus its conversions and keeps its GIL release. Not an experiment: no A/B, no ratios; bits unchanged by construction (same kernels, same arguments), first run owed.
+- Files: bindings/_mojolearn_rf.mojo, bindings/_mojolearn_rf_host.mojo, bindings/forest_fit_boundary_unpack.mojo, bindings/trees_public_forest_door.mojo, bindings/trees_public_boost_door.mojo; python/mojolearn/host_surface.py (exports list); tools/verify_coverage_audit.py (two names of its lifecycle list).
+- Patch: `experiments/removed/dead_entries_rf_session_ada_calls.patch` (the reverse of the two commits on the five binding files: `git apply` restores the former file text, typed methods removed). Code recoverable at cc2c81eb61.
+
+## Decided arms still in the code: lane verdicts-apply (2026-11-22)
+
+Arms of `bench/results/paper_compare/owed-pre0867.json` whose A/B was decided and whose code was still in the tree. Both deletions leave the default path's words unchanged (no bits change).
+
+### mojolearn_gemm_fast_epi (verdicts-apply)
+
+- What it was: with `-D MOJOLEARN_GEMM_FAST_EPI=1` a sequence GEMM on the packed route (the default route of large dense products on NVIDIA and AMD) whose follower was a bias, a bias and an activation, or the activation derivative ran that follower in the packed body's own store: one launch (`identical_gemm_kpack_epi_ptr_kernel`) where the default issues the product and then `OP_GEMM_EPI_TAIL`. Same words by construction. Added by lanes fx-gemm-worklist and fx-leftovers-product (2026-11-19). The define's transformer-backward use was deleted earlier (the fx-arm-cleanup entry); this was its last use.
+- Verdict: MIXED, not promoted (lane fx-verdicts5, 2026-11-20). A/B round 3, NVIDIA L40S host 2ef132a6de04, wheel 28a780604c and its B set, base and arm back to back in one pod job, tag nvc-ab-20261120T063324Z-c630ad, workers on the GPU's NUMA node, one scored run per arm, digests and quality equal on all 8 cells. Follower launch -> fused store ms: fit mlp-clf istella 862.9 -> 850.5 (0.986), taxi 673.9 -> 665.4 (0.987); mlp-reg istella 855.5 -> 842.2 (0.984), taxi 662.5 -> 653.4 (0.986); infer taxi 7.955 -> 7.722 (0.971) and 2.762 -> 2.694 (0.975), medians of 20; infer istella 24.17 -> 29.44 (1.218) and 15.83 -> 16.59 (1.048), one call each, the warm-up calls agreeing. NVIDIA only (AGENTS.md part 8); AMD not timed. The arm's rule wanted every fit and infer faster. Evidence: ~/mojolearn-evidence/measure-candidate/build-28a780604c/ab3/x/ and ab3b/x/, ~/mojolearn-evidence/briefs-20261118/fx-verdicts5/.
+- Files: gemm/checks/gemm_identical.mojo (the kinds `GEMM_EPI_*`, the `EPI` parameter, `epi_p` / `epi_i` operands and store branch of `_kpack_kernel_body`, `identical_gemm_kpack_epi_ptr_kernel`, the `sequence.act_values` import), gemm/neural_dispatch.mojo (`GEMM_LEAF_PTR_EPI`, `identical_gemm_leaf_ptr_epi_into`), sequence/gemm_packed_route.mojo (`SEQ_GEMM_PACKED_EPI`, `seq_gemm_packed_epi_kind`, `_seq_gemm_packed_epi_go`, `seq_gemm_packed_epi_launch`), sequence/exec_device.mojo (the fused branch of `_launch`), autograd/checks/gemm_cases.mojo (the PACKED EPI clause; the epilogue cases stay and run the product and the follower launch). The define is refused in core/experiment_guards_neural.mojo. No grid_controls entry existed.
+- Patch: `experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch` (the reverse of 058a1a1c24 on the five code files). Code recoverable at 5dfd4a2e67. EXPERIMENTS.md: the `MOJOLEARN_GEMM_FAST_EPI` rows.
+
+### mojolearn_idn_nv_fma_asm_off (verdicts-apply)
+
+- What it was: `-D MOJOLEARN_IDN_NV_FMA_ASM_OFF` built the NVIDIA rounded FMA of the hot identical kernels (the pinned distance tile, the identical GEMM, fused attention; `checks/nv_fma_rn.mojo` `nv_fma_rn_kernel`) as the `llvm.nvvm.fma.rn.f` intrinsic instead of the inline-asm helper `nv_fma_rn_f32`. The old path kept when `MOJOLEARN_IDN_NV_FMA_ASM_OLD` (the asm helper) was promoted on 2026-11-18. Same PTX instruction, same fold order, same bits.
+- Verdict: the intrinsic lost (lane fx-verdicts, 2026-11-18). A/B ab2, NVIDIA L40S host c6dd9ebea3e3, driver 595.112.07, wheel d652a4b0a1 and its B set, base and arm back to back in one job, tag nvc-ab-20261118T140734Z-8f0269, one run per arm: digests and quality equal on all 30 cells; asm/intrinsic geomean 0.971 over the 29 cells scored alike; ols taxi fit 19.93 -> 16.02 ms (0.80), ols taxi infer 1.85 -> 1.37 (0.74), ridge taxi 3.84 -> 3.16 (0.82), the rest 0.93-1.06 (hdbscan taxi 1.03, knn taxi 0.97, lm-train-step 1.03, tsvd istella 1.06). NVIDIA-only code generation; the other columns never compiled the function. Deleted under the brief of lane verdicts-apply (the B arm won: the old path and its switch go); it was not timed a second time. Evidence: ~/mojolearn-evidence/measure-candidate/build-ec1c4b5aff/fetched/nvc-ab-20261118T140734Z-8f0269/x/, ~/mojolearn-evidence/briefs-20261118/fx-verdicts/.
+- Files: checks/nv_fma_rn.mojo (the `IDN_NV_FMA_ASM` switch, the intrinsic return, two imports), neighbors/checks/pinned_distance_tile.mojo (a comment). `nv_fma_rn_kernel` stays as the callers' name for the helper. The define is refused in core/six_lane_experiment_guards.mojo. No grid_controls entry existed.
+- Patch: `experiments/removed/MOJOLEARN_IDN_NV_FMA_ASM_OFF.patch` (the reverse of 4bef7743f4 on the two files). Code recoverable at 5dfd4a2e67. EXPERIMENTS.md: the `MOJOLEARN_IDN_NV_FMA_ASM_OFF` row.
+
+## A/B prep: lane ab-prep (2026-11-23)
+
+Arms of `bench/results/paper_compare/owed-pre0867.json` closed without a run: old paths around the same kernels (removed without measurement, AGENTS.md "When a removal needs a measurement", 2026-11-22), arms decided from the recorded A/Bs, dead reads, and one promotion's opt-in name. Only non-default sides were removed: no default path changes and no bits change. Code recoverable at 4d76a9e16e; patches in `~/mojolearn-evidence/experiments-removed/`.
+
+### mojolearn_mamba_call_program (ab-prep)
+
+- What it was: `-D MOJOLEARN_MAMBA_CALL_PROGRAM` ran a Mamba-1/2/3 per-call block run as a session op into a y tensor: x copied device-to-device into a fresh zeroed dx, the block output copied device-to-device into the op's y tensor, then downloaded.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Both arms run the same step-op body (`mamba_step_run_host` vs the session op over `block_step_run`) on the same x bytes with the same launches; only the two D2D copies and the zeroed dx differ (mamba/impl/mamba_block_program.mojo `run`, autograd/block_step_ops.mojo `_MAMBA_X_IN_PLACE`). Board on record (L40S candidate 4c2340386abc vs 0.8.55) for the kept form's motivation: mamba3-forward 3.95 -> 6.75 ms.
+- Files: mamba/impl/mamba_block_program.mojo (the B branch of `run`, the import), autograd/block_step_ops.mojo (the `MAMBA_CALL_PROGRAM` constant; `_MAMBA_X_IN_PLACE = MAMBA_GUARD == 0`), core/experiment_guards_neural.mojo (refusal). Deleted by lane/ab-prep-mamba@dafb7e94e0.
+- Patch: `experiments/removed/MOJOLEARN_MAMBA_CALL_PROGRAM.ab-prep.patch` (kept at `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MAMBA_CALL_PROGRAM.ab-prep.patch`, the reverse of dafb7e94e0 on the code files). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the `MOJOLEARN_MAMBA_CALL_PROGRAM` row (closes EXP:2409).
+
+### mojolearn_idn_mamba12_forward_door_old (ab-prep)
+
+- What it was: `-D MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD` kept lane fix-mamba12-forward-exec's held form: 19 / 28 separately allocated held stages (Mamba-1 one wait when built) with one fill per stage on reuse, the Mamba-2 buf_len word uploaded and written on every fresh call, and the stateless forward through neural door -> causal_layer_run_fields -> _causal_layer_run_bound -> table.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Same kernels, same launch order, same zeros under every stage, same table call with the same addresses and words (autograd/block_step_ops.mojo `_m1_held_take` / `_m2_held_take` / `_run_m2`, mamba/impl/mamba_block_program.mojo `zero_state` / `run` / `mamba_block_call`, bindings/neural_block_public_door.mojo `_neural_plain`). L40S candidate ba08dac006 vs 0.8.55 before the kept form: mamba1-forward 3.83 vs 3.43 ms, mamba2-forward 6.31 vs 5.57 ms.
+- Files: autograd/block_step_ops.mojo (`IDN_MAMBA12_FORWARD_DOOR_OLD`, `_M12_HELD_ARENA` folded into `_M12_HOLD`, the non-arena held branches), mamba/impl/mamba_block_program.mojo (three `_M12_HELD_ARENA` reads), bindings/neural_block_public_door.mojo (the comptime gate and import), bindings/causal_lm_public_door.mojo (header, import), checks/native_tests/mamba12_forward_exec.mojo (docstring), core/experiment_guards_neural.mojo (refusal). Deleted by lane/ab-prep-mamba@0d7a5e45b7.
+- Patch: `experiments/removed/MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD.ab-prep.patch` (kept at `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD.ab-prep.patch`, the reverse of 0d7a5e45b7 on the code files). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the `MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD` row (closes EXP:2426).
+
+### mojolearn_idn_mamba3_forward_door_old (ab-prep)
+
+- What it was: `-D MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD` read the prefill image's caps by a table call on every forward and ran the session forward as three table calls (reserve / run / release, three registry leases); the image did not report MAMBA3_CAP_HELD_FORWARD.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Same session, same weight compare, same `_m3_prefill_run` body (bindings/neural_prefill_native_door.mojo, mamba/native_block_dispatch.mojo `mamba3_prefill_session_caps` / op 6 and 8). The non-held runtime path stays for an image whose caps lack the bit. L40S candidate ba08dac006 mamba3-forward 6.62 ms vs 0.8.55 3.95 ms before the kept form.
+- Files: bindings/neural_prefill_native_door.mojo (two comptime gates, import), mamba/native_block_dispatch.mojo (caps gate, held-forward condition, import), core/neural_entry_table.mojo (the constant, docs), providers/python/mamba3_prefill_session_pyapi_door.mojo (docstring), core/experiment_guards_neural.mojo (refusal). Deleted by lane/ab-prep-mamba@4325e4a854.
+- Patch: `experiments/removed/MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD.ab-prep.patch` (kept at `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD.ab-prep.patch`, the reverse of 4325e4a854 on the code files). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the `MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD` row (closes EXP:2427).
+
+### mojolearn_idn_mamba12_forward_copies_old (ab-prep)
+
+- What it was: `-D MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD` built and zero-filled the 19 / 28 Mamba-1/2 stages per L > 1 run (Mamba-1 with a constructor wait), copied the Mamba-2 h_last report D2D into the entry, allocated a host zero state per stateless forward that the call uploaded and downloaded, and zero-filled the door's y / h_last.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Same kernels, same launch order, same input bytes (autograd/block_step_ops.mojo `_run_m1` / `_run_m2`, mamba/impl/mamba_block_program.mojo `mamba_block_call_abi`, bindings/causal_lm_public_door.mojo). checks/native_tests/mamba12_forward_exec.mojo compares the held form with keep_stages cleared in one binary. L40S candidate ba08dac006: mamba1-forward 3.43 -> 3.83 ms, mamba2-forward 5.57 -> 6.31 ms vs 0.8.55 for the old form.
+- Files: autograd/block_step_ops.mojo (the constant; `_M12_HOLD = _MAMBA_X_IN_PLACE`, poison builds keep per-call stages), mamba/impl/mamba_block_program.mojo (keep_stages gate, stateless gate, import), bindings/causal_lm_public_door.mojo (stateless-plan gate, four y / h_last fills, import), mamba/impl/modules/mamba2.mojo, mamba/impl/modeling/modeling_mamba.mojo, mamba/host/gen/mamba2.mojo, mamba/host/gen/modeling_mamba.mojo (docstrings), tools/test_generation_metadata_boundary.py (asserts the unfilled y), checks/native_tests/mamba12_forward_exec.mojo (docstring), core/experiment_guards_neural.mojo (refusal). Deleted by lane/ab-prep-mamba@92e2a40b26.
+- Patch: `experiments/removed/MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD.ab-prep.patch` (kept at `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD.ab-prep.patch`, the reverse of 92e2a40b26 on the code files). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the `MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD` row (closes EXP:2423).
+
+### mojolearn_mamba3_forward_zero_fill (ab-prep)
+
+- What it was: `-D MOJOLEARN_MAMBA3_FORWARD_ZERO_FILL` allocated every Mamba-3 output a native call writes whole (forward y and four reports, `_m3_state_call`, session step/decode outputs, tape prefill y, tape backward dx and gradients) zero-filled (`generation_array`).
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Same kernels and downloads; every byte is written by the native call (checks/native_tests/mamba3_output_coverage.mojo, 0xFF prefill vs zeros bit for bit; python/mojolearn/tests/test_mamba_native_public.py). `_m3_output_array` (bindings/neural_prefill_native_door.mojo) is now always `generation_array_unfilled`.
+- Files: bindings/neural_prefill_native_door.mojo (constant, `_m3_output_array`, orphaned `generation_array` import), bindings/mamba_public_native_door.mojo, bindings/samba_inference_native_door.mojo, checks/native_tests/mamba3_output_coverage.mojo, python/mojolearn/tests/test_mamba_native_public.py (comments), core/experiment_guards_neural.mojo (refusal). Deleted by lane/ab-prep-mamba@30fb188c54.
+- Patch: `experiments/removed/MOJOLEARN_MAMBA3_FORWARD_ZERO_FILL.ab-prep.patch` (kept at `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MAMBA3_FORWARD_ZERO_FILL.ab-prep.patch`, the reverse of 30fb188c54 on the code files). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the `MOJOLEARN_MAMBA3_FORWARD_ZERO_FILL` row (closes EXP:2412,2414).
+
+### mojolearn_samba_weight_epoch_global (ab-prep)
+
+- What it was: `-D MOJOLEARN_SAMBA_WEIGHT_EPOCH_GLOBAL` keyed the Samba resident registry copies (samba_resident_forward, SambaStackProgram.refresh_weights) by the process weight epoch, so any model's weight write re-uploaded every stack's registry.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Same kernels, same bytes per upload; only the upload count differed (core/weight_epoch.mojo `registry_epoch`, `registry_epoch_bump`, `RegistryKey.take` / `current` / `stamp_and_take`).
+- Files: core/weight_epoch.mojo (the constant and five branches), checks/native_tests/registry_epoch.mojo (skip branch, import), core/experiment_guards_neural.mojo (refusal). Deleted by lane/ab-prep-mamba@4b89df6486.
+- Patch: `experiments/removed/MOJOLEARN_SAMBA_WEIGHT_EPOCH_GLOBAL.ab-prep.patch` (kept at `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SAMBA_WEIGHT_EPOCH_GLOBAL.ab-prep.patch`, the reverse of 4b89df6486 on the code files). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the `MOJOLEARN_SAMBA_WEIGHT_EPOCH_GLOBAL` row (closes EXP:2421).
+
+### mojolearn_samba_fast_step_registry_resident_off (ab-prep)
+
+- What it was: `-D MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF` built the resident Samba train step's old form: the registry uploaded host -> device and scanned for non-finite weights every step, and the provider door stamped the registry after the step.
+- Verdict: DECIDED from the record (EXP:4532): A/B round 2, NVIDIA L40S, wheel 0c68d6cd27, job nvc-ab-20261119T154232Z-0642a5: samba-train-step 49.61 -> 47.24 ms (0.952), controls lm-train-step 1.00, samba-forward 0.99; round 3, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad: samba-train-step 37.24 -> 35.95 (0.965), driver median of 20 steps 0.957 / 0.961 / 0.937 (round summary 0.979), first forward after a step 0.79-0.87, controls 1.00; digests and quality equal. Promoted 2026-11-20 (lane fx-verdicts5); the old path goes.
+- Files: training/samba_resident.mojo (`_step_registry_in` / `_step_registry_out` branches, import), providers/python/samba_resident_pyapi_door.mojo (the door stamp branch, import), core/weight_epoch.mojo (the constant, orphaned `is_defined` import, comments), core/experiment_guards_neural.mojo (refusal). Deleted by lane/ab-prep-mamba@b60692778f.
+- Patch: `experiments/removed/MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF.patch` (kept at `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF.patch`, the reverse of b60692778f on the code files). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the `MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF` row (closes EXP:4532).
+
+### mojolearn_transformer_decode_per_token_door (ab-prep)
+
+- What it was: `-D MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR` made the public `TransformerDecodeSession` a Python-owned session reached through the binding entries `transformer_decode_session_create` / `_open_step_op` / `_open_int15` / `_step` / `_decode` / `_forward` / `_load_state` / `_export_state` / `_close` with `py_ints` argument lists, rebuilt a (B, 1, d_model) Array view per token (`_neural_input`), and filled the step op's position word after every token (`transformer/attn_step_session.mojo` `_WORD_EACH_TOKEN`).
+- Verdict: removed without measurement: plumbing, rule 2026-11-22 (lane ab-prep-transformer, 2026-11-23). Both arms run `AttnStepArm` (`attn_step_run_kept_host` / `attn_step_run_kept`, which run `llama_decoder_layer_forward`, autograd/block_step_ops.mojo:2111-2147) in the same order with the same stages; the default reaches it through one native call on the pinned registry session (`CAUSAL_DECODE_PINNED_STEP/RUN/FORWARD`, providers/python/transformer_decode_pyapi_door.mojo `_transformer_decode_native_run`). The position word only mirrors the entry position and is flushed before any entry build (`_flush_word`). Owed row transformer-decode-per-token-door; EXP:2410, EXP:2413, EXP:2843, EXP:4145.
+- Files: providers/python/transformer_decode_pyapi_door.mojo (the define, the B open in `transformer_decode_init`, the `_neural_input` input arm, the three `h[].device is not None` Python-entry branches in run / state / release, the six session entry indices and names in `_transformer_decode_entry_names`, the `_neural_input` and `is_defined` imports), transformer/attn_step_session.mojo (`_WORD_EACH_TOKEN`, its two arms, the `is_defined` import). Refused in core/experiment_guards_neural.mojo. No grid_controls entry. The `transformer_decode_session_*` binding entries in bindings/_mojolearn_transformer.mojo stay (the create/open names are the GPU capability markers `transformer_decode_init` tests).
+- Patch: `experiments/removed/MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_DOOR.ab-prep.patch` (the reverse of lane/ab-prep-transformer 2166607c04 on the two code files; restores the ADMISSION arm too). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep row.
+
+### mojolearn_transformer_decode_per_token_admission (ab-prep)
+
+- What it was: `-D MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_ADMISSION` skipped the admitted per-token path (`_transformer_decode_admitted` / `_transformer_decode_run_admitted`) so every GPU decode step re-read the owner record, the block and state generation words, the option-tail content and built a new NativeModules.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22 (lane ab-prep-transformer, 2026-11-23). Both arms end in the same `_transformer_decode_native_run` on the same pinned AttnStepArm session (providers/python/transformer_decode_pyapi_door.mojo `_transformer_decode_run_rows`, and the full path's `native_word != 0` branch): same kernels, same order, same outputs. Owed row transformer-decode-per-token-admission; EXP:2411, EXP:2842, EXP:4149.
+- Files: providers/python/transformer_decode_pyapi_door.mojo (the define and the `comptime if` around the admitted path in `transformer_decode_run`). Refused in core/experiment_guards_neural.mojo. No grid_controls entry.
+- Patch: `experiments/removed/MOJOLEARN_TRANSFORMER_DECODE_PER_TOKEN_ADMISSION.ab-prep.patch` (same bytes as the DOOR patch: the two arms were deleted in one commit, 2166607c04). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep row.
+
+### mojolearn_transformer_legacy_setup (ab-prep)
+
+- What it was: `-D MOJOLEARN_TRANSFORMER_LEGACY_SETUP` set up every Transformer layer call per call with no block session: the standalone block forward took op 4 (`_transformer_run`) instead of op 2 on the session, the block backward op 5 instead of the session backward op 3, the CausalLM layer called the image's Python entries `transformer_forward` / `transformer_decode_step` with packed word lists, the native generation engine and the resident forward were refused, and Samba training was not provider-eligible.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22 (lane ab-prep-transformer, 2026-11-23). The per-call `_transformer_run` and the session's `block_forward` / `attn_step_fresh_prefill` both run `llama_decoder_layer_forward` (transformer/transformer_binding_impl.mojo:776-870, autograd/block_step_ops.mojo:2184-2245); the per-call backward `llama_decoder_layer_backward` is `llama_decoder_layer_backward_autograd` with a host upload (autograd/rules_transformer.mojo:890-908), which the session backward calls directly (transformer/attn_step_session.mojo `block_backward`). The difference is weight/cache residency and Python-entry calls. Owed row transformer-legacy-setup; EXP:4468.
+- Files: bindings/neural_block_public_door.mojo, providers/python/samba_execution_pyapi_door.mojo, bindings/causal_lm_public_door.mojo (the define, the Python-entry arm in `_causal_layer_run_bound` / `_causal_layer_run_owned` and their `entry_arm_ran` flag, the "forward"/"decode" entries only that arm read, the engine and resident refusals), comments in bindings/neural_prefill_native_door.mojo and bindings/_mojolearn_transformer.mojo; tools/neural_experiments.py (`legacy_everything`), tools/verify_neural_provider.py (ENV_KEYS name), experiments/native_dispatch_20261027/public_runtime_probe.py (env pop), the build markers in python/mojolearn/tests/test_resident_sampling_policy.py, test_resident_generation_contract.py, test_resident_profile_contract.py; the source-shape tests tools/test_generation_native_abi.py and tools/test_generation_metadata_boundary.py follow the new branch text. The device-route `else` with no block session (unreachable: every GPU admission marks `block_session`, bindings/causal_lm_public_door.mojo admission) now raises. Refused in core/experiment_guards_neural.mojo. No grid_controls entry.
+- Patch: `experiments/removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch` (the reverse of lane/ab-prep-transformer e409e28f68 on the 13 code files; restores SESSION_FRESH_OFF too). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep row.
+
+### mojolearn_transformer_session_fresh_off (ab-prep)
+
+- What it was: `-D MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF` ran a stateless TransformerBlock forward through the per-call `transformer_forward_fresh` (op 4, weights uploaded per call) instead of the session fresh prefill (op 2), and made Samba training not provider-eligible.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22 (lane ab-prep-transformer, 2026-11-23). Op 2 (`_transformer_run_session[True]` -> `attn_step_fresh_prefill`) and op 4 (`_transformer_run[True]`) both run `llama_decoder_layer_forward` on a zero cache at position 0 (transformer/native_block_dispatch.mojo:79-142). Owed row transformer-session-fresh-off; EXP:4470.
+- Files: bindings/neural_block_public_door.mojo, providers/python/samba_execution_pyapi_door.mojo (the define and its reads), tools/neural_experiments.py (`legacy_fresh_entry`). Refused in core/experiment_guards_neural.mojo. No grid_controls entry.
+- Patch: `experiments/removed/MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF.patch` (same bytes as the LEGACY_SETUP patch, one commit e409e28f68). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep row.
+
+### mojolearn_byte_lm_logits_zero_fill (ab-prep)
+
+- What it was: `-D MOJOLEARN_BYTE_LM_LOGITS_ZERO_FILL` made a fresh resident byte-LM logits store as `array.array("f", bytes(count * 4))` (a zero bytes object copied into the array) before the one device-to-host download overwrote every byte.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22 (lane ab-prep-transformer, 2026-11-23). The default unfilled bytearray store receives the same bytes from the same kernel, fold and download (the native owner checks `written == expected`; bindings/byte_lm_trainer_native_door.mojo `_pooled_logits`). Owed row lm-forward-zero-fill; EXP:2420, EXP:2633, EXP:4127, EXP:4540.
+- Files: bindings/byte_lm_trainer_native_door.mojo (the define, both arms of the store build, the B store type in `_pooled_store_type`, the B getter in `byte_lm_pooled_finalize`, the `classical_wrap_admitted_layout` and `is_defined` imports), python/mojolearn/_byte_lm_impl.py (the `byte_lm_store_getter` context key only the B arm read). Refused in core/experiment_guards_base.mojo. No grid_controls entry.
+- Patch: `experiments/removed/MOJOLEARN_BYTE_LM_LOGITS_ZERO_FILL.ab-prep.patch` (the reverse of lane/ab-prep-transformer 50ca87ba29 on the two code files). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep row.
+
+### mojolearn_idn_decode_resident_io (ab-prep)
+
+- What it was: `-D MOJOLEARN_IDN_DECODE_RESIDENT_IO` (identical builds) let a llama layer call enqueue its non-finite refusal scans and the fused attention's regime scan into an owner's `LlamaDeferredChecks` window (`LlamaDeviceStages.defer_addr`), read once behind the step's wait.
+- Verdict: removed: unreachable, no board row reaches it (lane ab-prep-transformer, 2026-11-23). The window is used only when `stages.defer_addr != 0`, and no code sets it nonzero: its only writes are the three `= 0` resets in transformer/impl/llama/modeling_llama.mojo (constructor, `reset`, `reset_flags`); the session arms that armed it were folded / deleted (EXP:2356, EXP:2359). So no public call and none of the board rows transformer-decode, causal-lm-generate, causal-lm-generate-smollm2 reaches a deferred branch, with or without the define. EXP:2260, EXP:4526.
+- Files: transformer/impl/llama/fused_attention.mojo (the comptime, `LlamaDeferredChecks`, `deferred_checks_at`, `DEFER_NF_SLOTS`, `DEFER_ATTN_SLOTS`, `_DEFER_FLAG_WORDS`, `_DEFER_AMAX_FLOATS`, the deferred regime branches and the `deferred` parameter of `fused_forward_launch`, `_arm`, `_ran`, `_estash_ran`), transformer/impl/llama/modeling_llama.mojo (the imports, the `defer_addr` stages field and resets, `_llama_refuse_bad_call_deferred`, the deferred refusal branch), a comment in mamba/impl/mamba_shell_impl.mojo. Refused in core/experiment_guards_neural.mojo. No grid_controls entry.
+- Patch: `experiments/removed/MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch` (the reverse of lane/ab-prep-transformer 7e68c040b7 on the three code files; restores the TRAIN_ONE_WAIT branches too). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep row.
+
+### mojolearn_idn_train_one_wait (ab-prep)
+
+- What it was: the `IDN_TRAIN_ONE_WAIT` comptime and its shared `comptime if IDN_DECODE_RESIDENT_IO or IDN_TRAIN_ONE_WAIT` branches in the llama layer and fused attention, left after the one-wait byte-LM step was deleted and the define refused (2026-11-09).
+- Verdict: NOISE (EXP:2261); the define has been refused at core/experiment_guards_neural.mojo:38 since 2026-11-09, so the read and branches were dead code; deleted with no A/B (lane ab-prep-transformer, 2026-11-23). EXP:2344.
+- Files: transformer/impl/llama/fused_attention.mojo, transformer/impl/llama/modeling_llama.mojo (with the IDN_DECODE_RESIDENT_IO deletion above). The refusal already exists (core/experiment_guards_neural.mojo:38). No grid_controls entry.
+- Patch: `experiments/removed/MOJOLEARN_IDN_TRAIN_ONE_WAIT.patch` (same bytes as the IDN_DECODE_RESIDENT_IO patch, one commit 7e68c040b7). Code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep row.
+
+### mojolearn_neural_native_dispatch_off (ab-prep)
+
+- What it was: `-D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF` set the build constant NEURAL_NATIVE_DISPATCH false, so every neural door (CausalLM admission and native engine selection, standalone Transformer / Mamba blocks, Mamba decode sessions, the Transformer decode host arm, `neural_descriptor_cached`) skipped connecting its native descriptor table and called the compiled entries by name through CPython.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22 (AGENTS.md part 2 "When a removal needs a measurement"). Both arms call the same compiled numerical entries with the same words (providers/python/neural_descriptor_pyapi_door.mojo:28-39 at 4d76a9e16e; experiments/neural_native_dispatch_20261027/README.md in git history); the arm differs only in per-call doors. ab3 2026-11-18 L40S wheel d652a4b0a1 was UNDECIDED (geomean 0.985, base inconsistent). Default kept byte-identical; bits unchanged.
+- Files: providers/python/neural_descriptor_pyapi_door.mojo (constant, is_defined import, resolver gate), bindings/neural_block_public_door.mojo (4 gates, import), bindings/mamba_public_native_door.mojo (4 gates, import), bindings/causal_lm_construct_door.mojo (3 gates, import), bindings/causal_lm_public_door.mojo (admission gate, the engine-selection early return, import), providers/python/transformer_decode_pyapi_door.mojo (host-arm gate, import), providers/python/samba_resident_pyapi_door.mojo (comment), tools/test_transformer_block_native_dispatch.py (source asserts now check the refusal), tools/verify_neural_provider.py, tools/bench_board_neural.py, python/mojolearn/tests/test_generation_engine_admission.py, experiments/neural_native_dispatch_20261027/public_runtime_probe.py (comments). Refused in core/experiment_guards_neural.mojo.
+- Patch: `experiments/removed/MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF.patch` (reverse of d25cadec47; kept at ~/mojolearn-evidence/experiments-removed/), code recoverable at 4d76a9e16e. EXPERIMENTS.md: EXP:4441 row closed.
+
+### mojolearn_cnn_predict_program_copy (ab-prep)
+
+- What it was: opt-in `-D MOJOLEARN_CNN_PREDICT_PROGRAM_COPY` gave the resident CNN predict (sequence/cnn_classifier_program.mojo `_resident_predict`) lane x8b's per-call shape: zero-filled image and output scratch, a new PreparedInferenceReplay per call, and the per-chunk OP_COPY into an (n, k) buffer even for one chunk.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Both arms ran the same replay, the same OPS_SOFTMAX / OPS_ARGMAX and an OP_COPY of the same words (sequence/cnn_classifier_program.mojo:416-530 at 4d76a9e16e); only zero fills, a replay rebuild and a copy differ. Default kept byte-identical; bits unchanged. Second deletion (first 2026-11-15 by lane/expdel2-28-neural, restored the same day as an owed B arm).
+- Files: sequence/cnn_classifier_program.mojo (constant, `_cnn_scratch` gate, replay inventory branch, `direct`, the finally's return of the replay, is_defined import). Refused in core/experiment_guards_neural.mojo (refusal restored).
+- Patch: `experiments/removed/MOJOLEARN_CNN_PREDICT_PROGRAM_COPY.ab-prep.patch` (reverse of abffd32d8a), code recoverable at 4d76a9e16e. EXPERIMENTS.md: EXP:2416 row closed.
+
+### mojolearn_cnn_fast_op_nowait_off (ab-prep)
+
+- What it was: `-D MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF` built the old form of x_cnn/device.mojo `entry_end`: every entry ends in `ctx.synchronize()`, also the resident calls whose caller allowed deferral; and the prm-cache victim rewrite skipped its now-needed wait.
+- Verdict: decided A/B, the no-wait form won. Round 2 (2026-11-19, L40S bd9c355c19c0, tag nvc-ab-20261119T154232Z-0642a5): cnn-clf fit 0.80, infer 1.01; round 3 (2026-11-20, L40S 2ef132a6de04, tag nvc-ab-20261120T063324Z-c630ad, same NUMA node): fit 0.894, infer 0.972, driver widths 0.887 / 0.886; digests and quality equal. Bits unchanged.
+- Files: x_cnn/device.mojo (constant, `entry_end` gate collapsed, victim wait unconditional), autograd/cnn_block_op.mojo (docstring). Refused in core/experiment_guards_neural.mojo.
+- Patch: `experiments/removed/MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF.patch` (reverse of 2d4ac182f2), code recoverable at 4d76a9e16e. EXPERIMENTS.md: EXP:4543.
+
+### mojolearn_seq_fast_rnn_bptt_lstm_gemm_off (ab-prep)
+
+- What it was: `-D MOJOLEARN_SEQ_FAST_RNN_BPTT_LSTM_GEMM_OFF` kept the LSTM backward step as the fused OP_CELL_BWD_H launch instead of OP_GEMM + OP_CELL_BWD (autograd/rules_recurrent.mojo RNN_BPTT_LSTM_GEMM).
+- Verdict: decided A/B round 3 (2026-11-20, L40S 2ef132a6de04, tag nvc-ab-20261120T063324Z-c630ad): lstm fits 0.95-0.96, driver 0.949 / 0.981, quality equal; promoted. RNN_BPTT_LSTM_GEMM is now the identical-mode constant alone; gru / rnn untouched. Bits unchanged (only a non-default arm removed).
+- Files: autograd/rules_recurrent.mojo (constant, orphaned is_defined import). Refused in core/experiment_guards_neural.mojo.
+- Patch: `experiments/removed/MOJOLEARN_SEQ_FAST_RNN_BPTT_LSTM_GEMM_OFF.patch` (reverse of 75a6ff7515), code recoverable at 4d76a9e16e. EXPERIMENTS.md: EXP:4580, 4581.
+
+### mojolearn_numerics_fast_sqrt_comptime_step_off (ab-prep)
+
+- What it was: `-D MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP_OFF` built checks/numerics.mojo `portable_sqrtf`'s candidate refinement as the run-time `for k in range(4)` loop with its `k == 0 ...` chain instead of the comptime step.
+- Verdict: decided A/B ab2 (2026-11-18, L40S c6dd9ebea3e3, wheel d652a4b0a1): digests and quality equal on 36 cells, geomean 0.973, hdbscan taxi 0.80, knn taxi 0.84; promoted. One slower cell (rbf-sampler istella 1.31) is not a reason to repeat a decided A/B. Bits unchanged.
+- Files: checks/numerics.mojo (constant, else loop, branch collapsed), docs/MODULAR_ASKS.md (sentence). Refused in core/six_lane_experiment_guards.mojo (numerics reaches every binding); the promoted-name refusal no longer points at _OFF.
+- Patch: `experiments/removed/MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP_OFF.patch` (reverse of 525297d9c1), code recoverable at 4d76a9e16e. EXPERIMENTS.md: EXP:4479.
+
+### mojolearn_ln_class_device_io_off (ab-prep)
+
+- What it was: env `MOJOLEARN_LN_CLASS_DEVICE_IO_OFF=1` (python/mojolearn/_x_sequence_norm.py:48) made `LayerNorm` report no device I/O and `to_device` return the host array (context key `seqln_class_device_io_off`, read in bindings/sequence_layers_native_door.mojo `_ln_device_entries`).
+- Verdict: decided A/B, post-merge 2026-10-10 (nv2 L40S v1052/v1056, amd MI325X a1152/a1156): NV 0.96 / AMD 1.03, neutral = noise = loser. Default kept; bits unchanged. The same gate now reads the sequence binding's own key `sequence_device_io_off`, so `MOJOLEARN_SEQ_DEVICE_IO_OFF=1` keeps turning the class off (one context read, as before).
+- Files: python/mojolearn/_x_sequence_norm.py (env read, `os` import, context key, docstring), bindings/sequence_layers_native_door.mojo, bindings/sequence_keys_unpack.mojo (key field, init, py_key), tools/bench_board_algos.py (comment). Env switch: no comptime refusal; grid_controls/layernorm-idn.json entry moved to `removed`.
+- Patch: `experiments/removed/MOJOLEARN_LN_CLASS_DEVICE_IO_OFF.patch` (reverse of ee4c8b2a7b, which removed both LayerNorm env switches: applying it restores both), code recoverable at 4d76a9e16e. EXPERIMENTS.md: EXP:1815, 1963.
+
+### mojolearn_ln_keep_stats_off (ab-prep)
+
+- What it was: env `MOJOLEARN_LN_KEEP_STATS_OFF=1` (python/mojolearn/_x_sequence_norm.py:51) stopped a resident LayerNorm forward from keeping its row mean / rstd, so the device backward recomputed the forward (context key `seqln_keep_stats_off`, read per forward in bindings/sequence_layers_native_door.mojo).
+- Verdict: decided A/B, post-merge 2026-10-10 (nv2 L40S v1056 -> v1063, amd MI325X a1156 -> a1151): NV 0.95 / AMD 1.07, neutral = loser. Default kept; bits unchanged; one context dict read per LayerNorm forward removed.
+- Files: python/mojolearn/_x_sequence_norm.py, bindings/sequence_layers_native_door.mojo, bindings/sequence_keys_unpack.mojo, sequence/layernorm_dev.mojo (docstring). Env switch: no comptime refusal; grid_controls/layernorm-idn.json entry moved to `removed`.
+- Patch: `experiments/removed/MOJOLEARN_LN_KEEP_STATS_OFF.patch` (reverse of ee4c8b2a7b on the four files; restores both LayerNorm switches), code recoverable at 4d76a9e16e. EXPERIMENTS.md: EXP:1816, 1981.
+
+### mojolearn_member_set_off (ab-prep)
+
+- What it was: `-D MOJOLEARN_MEMBER_SET_OFF` made `member_set_admit`, `member_marked`, `member_held_open` (bindings/member_set_door.mojo), the meta door's `_member_open` (bindings/trees_public_meta_door.mojo), the explainer member (bindings/trees_agnostic_native_door.mojo) and the RFE member (bindings/prep_select_native_door.mojo) answer "not native", so bagging, voting, stacking, multi-output, one-vs-rest, calibration, RFE and the explainers fitted and predicted every member through its own Python fit door. The B arm of an owed A/B (no owed entry), never run.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22 (AGENTS.md part 2 "When a removal needs a measurement"). Same-kernels reading: the member set calls the family's published member entries through the one member ABI (core/member_abi.mojo header: the entry reads its kernels from the route it is handed; no Python door); the _OFF side reached the same family kernels through each member's fit door, adding per-member re-admission of X and y, parameter reads and Python publication. The callers' own loops stay as the fallback for unpublished families. Bits unchanged: only a non-default arm removed. The proving suite's arm comparison (tests/proving/test_proving_model_selection.py `test_case_equals_the_off_arm`) was the same-outputs evidence; it was never run with an arm wheel.
+- Files: bindings/member_set_door.mojo, bindings/trees_public_meta_door.mojo, bindings/trees_agnostic_native_door.mojo, bindings/prep_select_native_door.mojo, tests/proving/test_proving_model_selection.py, tests/proving/README.md. Refused in core/experiment_guards_base.mojo. No grid_controls entry existed.
+- Patch: `experiments/removed/MOJOLEARN_MEMBER_SET_OFF.patch` (kept at ~/mojolearn-evidence/experiments-removed/; the reverse of 6873380443 on the code files), code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep-classical row.
+
+### mojolearn_msel_member_units_off (ab-prep)
+
+- What it was: `-D MOJOLEARN_MSEL_MEMBER_UNITS_OFF` turned off `MSEL_MEMBER_UNITS` (bindings/msel_cv_door.mojo): cross_val_score / cross_validate / validation and learning curves / GridSearchCV ran every (candidate, fold) unit through a Python clone and its fit door, and the search refit took the clone's fit door, instead of `_msel_member_route` and `msel_member_refit` (bindings/msel_member_units_door.mojo). Never run (no owed entry).
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Same kernels: the member units call the family member entries the clone's fit door reaches; the _OFF side added a Python clone, fit door and publication per unit. The Python units stay for members without a published entry. Bits unchanged: only a non-default arm removed.
+- Files: bindings/msel_cv_door.mojo, bindings/msel_search_door.mojo, tests/proving/test_proving_model_selection.py (the `_OFF` arm machinery and `test_case_equals_the_off_arm` go; the default-arm checks stay), tests/proving/_arm_cases.py (docstring), tests/proving/README.md. Refused in core/experiment_guards_base.mojo. No grid_controls entry existed.
+- Patch: `experiments/removed/MOJOLEARN_MSEL_MEMBER_UNITS_OFF.patch` (the reverse of 25ea0d5bc3), code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep-classical row.
+
+### mojolearn_idn_query_x_held_off (ab-prep)
+
+- What it was: `-D MOJOLEARN_IDN_QUERY_X_HELD_OFF` (core/query_x_held.mojo `IDN_QUERY_X_HELD`) made every resident kernel predict (SVC, SVR, GaussianProcessRegressor / Classifier, KernelRidge) allocate its query x, status pair (plus a fill launch) and pinned host pair per call instead of the buffers the model's lease or handle holds. Restored 2026-11-15 as the owed B arm of row fix-svc-query-resident; never run.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Same kernels, same bytes (core/query_x_held.mojo NUMERICS: "the same bytes reach the same kernels; the status words are predicates on bits"); only the per-call allocation, pinned page-lock and status fill differ. A fold or lease 0 keeps per-call buffers, as before. Bits unchanged.
+- Files: core/query_x_held.mojo, core/device_query_x.mojo (`resident_query_x`), kernel_methods/krr_resident.mojo, checks/native_tests/query_x_held.mojo (the B-arm branches), comments in gaussian_process/gp_resident_state.mojo, gaussian_process/gpc_ovr.mojo, svm/svm_resident_state.mojo. Refused in core/experiment_guards_kernel.mojo (the 2026-11-15 "refusal removed" note in core/six_lane_experiment_guards.mojo stays; the rebuild fence refuses edits of the shared module). No grid_controls entry existed.
+- Patch: `experiments/removed/MOJOLEARN_IDN_QUERY_X_HELD_OFF.ab-prep.patch` (the reverse of 016c7c5d28), code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep-classical row.
+
+### mojolearn_classical_native_dispatch (ab-prep)
+
+- What it was: `-D MOJOLEARN_CLASSICAL_NATIVE_DISPATCH` (providers/python/classical_native_dispatch.mojo, from the 2026-10-27 environment gate) ran SVC / SVR through the shared svm_binary_api_v1 table only (no device-X fit, no device-resident query), checked the binding's mode in the provider, published `_native_svc_dispatch` on the model, admitted x_neighbors modules natively (`xn_admit`) and skipped the SVM / x_neighbors mode readback (`estimator_checked_mode`). Never timed.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Its own header said "Both arms run the same numerical owners on the same words (experiments/classical_shared_provider_20261027, experiments/x_neighbors_provider_20261027): no bit change"; svm/svr_native_device.mojo fit called `svr_fit_host_borrowed` on both arms. The difference was host X vs device X, the resident query, a mode readback and a published diagnostic. Bits unchanged.
+- Files: providers/python/classical_native_dispatch.mojo (deleted), providers/python/x_neighbors_descriptor_pyapi_door.mojo, providers/python/estimator_binding_pyapi_door.mojo, bindings/svc_kernel_provider_unpack.mojo (`SvcConnection.candidate`, the B branch, `svc_connection_publish`), bindings/svc_kernel_native_door.mojo (three publish calls and the `py_fields` re-reads that served them), bindings/svc_kernel_svr_unpack.mojo (the `candidate` parameters), core/svr_native_api.mojo (the SVR fit request's `candidate` word: SVR_NATIVE_FIT now 11 integers), svm/svr_native_device.mojo, core/kernel_svm_member.mojo and providers/python/member_kernel_svm_boundary_door.mojo (route.flags bit 1), bindings/svm_keys_unpack.mojo (`_native_svc_dispatch`), checks/native_tests/svr_native.mojo (case 11, the candidate fit; SVR_NATIVE_CASES 12 -> 11), tools/classical_route.py, tools/test_classical_shared_provider.py, python/mojolearn/tests/test_skewed_chi2_native_capability.py (comment). Refused in core/experiment_guards_kernel.mojo. No grid_controls entry existed.
+- Patch: `experiments/removed/MOJOLEARN_CLASSICAL_NATIVE_DISPATCH.patch` (the reverse of 205f67299c), code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep-classical row.
+
+### mojolearn_idn_knn_i32_label_range_old (ab-prep)
+
+- What it was: `-D MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD` (neighbors/neighbors_knn_run.mojo `knn_labels_already_int32`) made the kNN classifier fit widen int32 labels to int64, read their minimum and maximum by two device reductions and narrow them back (every release since 0.8.44). Restored 2026-11-15 as an owed B arm.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Both arms copy the same int32 words into the label columns (the widen-narrow round trip is the identity on them); the B arm only added two uploads, launches and synchronisations. ab3 2026-11-18 (NVIDIA L40S host c6dd9ebea3e3, wheel d652a4b0a1) had left it UNDECIDED (geomean 0.947, knn-clf istella 0.78 with an inconsistent base). Bits unchanged.
+- Files: neighbors/neighbors_knn_run.mojo, checks/native_tests/neighbors_knn_run.mojo, bindings/neighbors_knn_native_door.mojo (comment). Refused in core/experiment_guards_cluster.mojo. No grid_controls entry existed.
+- Patch: `experiments/removed/MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD.ab-prep.patch` (the reverse of 42969bfce7), code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep-classical row.
+
+### mojolearn_ann3_direct_out (ab-prep)
+
+- What it was: `-D MOJOLEARN_ANN3_DIRECT_OUT` (x_ann/switches.mojo; lane ann-apple3, Apple fast, restored 2026-11-15) chose, in the IVF-PQ (non-resident) and IVF-SQ builds, one raw device copy of the codes into the caller's pageable array instead of the pooled pinned stages (`download_i32_into`). Since 2026-11-20 it compiled in every mode and was only that choice of copy. Never run.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Plain copies of the same code bytes on both arms (owed entry: "Plain copies: no bit moves"). The stale 2026-11-15 TOMBSTONE beside the read in x_ann/switches.mojo is true again; a line there says so. Apple fast is paused: this arm was the only Apple-fast-specific part and is recoverable from the patch. Bits unchanged.
+- Files: x_ann/switches.mojo, x_ann/ivf_pq_device.mojo (two readers), bindings/_mojolearn_x_ann.mojo and x_ann/ops_entry_device_fit.mojo (comments). Refused in core/experiment_guards_cluster.mojo. No grid_controls entry existed.
+- Patch: `experiments/removed/MOJOLEARN_ANN3_DIRECT_OUT.ab-prep.patch` (the reverse of 486e13cc95), code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep-classical row.
+
+### mojolearn_dbscan_fast_brute_edge_free_off (ab-prep)
+
+- What it was: `-D MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF` (dbscan/impl/brute_edge_free.mojo) kept every brute DBSCAN fit on the reference route (byte adjacency, CSR, weak_cc, merge) instead of the bit-matrix + union-find edge-free route promoted on 2026-11-20 (lane fx-verdicts5).
+- Verdict: decided old path (EXP:4477). A/B round 3, NVIDIA L40S host 2ef132a6de04, wheel 28a780604c and its B set, job nvc-ab-20261120T063324Z-c630ad, one scored run per arm, labels, quality and digests equal: fit taxi 1,000,000 x 11 1,040,400 -> 351,860 ms (0.338), taxi 250,000 rows 37,950 -> 19,701 (0.519), istella 597,190 -> 591,530 (0.991). The owed confirming run was not needed under the 2026-11-22 rule. Fits the route does not admit keep the reference route. Bits unchanged.
+- Files: dbscan/impl/brute_edge_free.mojo (the define read and its import), dbscan/impl/runner.mojo, dbscan/impl/dbscan.mojo, dbscan/checks/dbscan_check.mojo (comments), tools/test_release_arm_reuse.py (`test_the_dbscan_arm_is_owed`). Refused in core/experiment_guards_cluster.mojo. No grid_controls entry existed.
+- Patch: `experiments/removed/MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF.patch` (the reverse of 442147fa62), code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep-classical row.
+
+### mojolearn_msel_fast_lc_test_reuse_off (ab-prep)
+
+- What it was: `-D MOJOLEARN_MSEL_FAST_LC_TEST_REUSE_OFF` (bindings/msel_cv_door.mojo `MSEL_LC_TEST_REUSE`) made learning_curve gather each fold's test rows once per (size, fold) unit instead of once per fold.
+- Verdict: decided old path (EXP:4557). A/B round 3, NVIDIA L40S host 2ef132a6de04, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one scored run per arm, scores, quality and digests equal: learning-curve istella 17,979 -> 15,332 ms (0.853), taxi 700.4 -> 669.6 (0.956). Bits unchanged.
+- Files: bindings/msel_cv_door.mojo (the switch, its branch, the orphaned `is_defined` import), bindings/msel_search_door.mojo (comment), core/experiment_guards_base.mojo (the promotion refusal's text). Refused in core/experiment_guards_base.mojo. No grid_controls entry existed.
+- Patch: `experiments/removed/MOJOLEARN_MSEL_FAST_LC_TEST_REUSE_OFF.patch` (the reverse of 2816d8de38), code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep-classical row.
+
+### mojolearn_idn_mcd_chol (ab-prep)
+
+- What it was: `-D MOJOLEARN_IDN_MCD_CHOL` (x_decomp/mcd.mojo) ran MinCovDet / EllipticEnvelope's identical C-step with a blocked Cholesky (`potrf_lower`, `chol_logdet`, L^{-1} by `trsm_lower`) for the log determinant and distances instead of the partial-pivot LU + round-robin Jacobi pinvh (the default since 2026-11-13). The 0.8.42 .. 2026-11-13 default (2cb89eb1b9), then the opt-in B arm.
+- Verdict: LOSER on quality (EXP:479; AGENTS.md "What a win is"). ab1 2026-11-18, NVIDIA L40S host 37f71a6102af, driver 595.112.07, wheel d652a4b0a1, base and arm back to back, one run per arm: faster (min-cov-det taxi fit 6199 -> 3422 ms 0.55, elliptic-envelope taxi 6188 -> 3386 0.55, istella 0.86 / 0.84, EE istella infer 0.78, taxi infer 1.03) but elliptic-envelope taxi support Jaccard vs scikit-learn 0.9636 -> 0.9258 (istella equal). Owed HELD for Andrew; deleted under the ab-prep brief. NVIDIA only (AGENTS.md part 8). Bits of the default unchanged.
+- Files: x_decomp/mcd.mojo (`IDN_MCD_CHOL`, `Chol`, `Mcd.chol` / `mahal_chol` / `dist_from` / `c_step_chol`, `Est.p_chol`, the note above the switch, the `MCD_LOCKSTEP` term), x_decomp/kit_device.mojo (`DChol`, `DMcd.chol` / `mahal_chol` / `dist_from` / `c_step_chol`, `DEst.p_chol`, the Cholesky imports), x_decomp/exec_trait.mojo, x_decomp/host.mojo, x_decomp/device.mojo, x_decomp/kit.mojo (`chol_inv`, no other reader, and its imports). Refused in core/experiment_guards_decomposition.mojo. grid_controls apple-holes.json `mcd_chol` moved to removed (grid-plan.json and GRID.md are regenerated by tools/six_lane_grid.py). MOJOLEARN_MCD_FAST_LOCKSTEP_OFF untouched.
+- Patch: `experiments/removed/MOJOLEARN_IDN_MCD_CHOL.ab-prep.patch` (the reverse of 4b32905568), code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep-classical row.
+
+### mojolearn_idn_gbdt_step_old (ab-prep)
+
+- What it was: `-D MOJOLEARN_IDN_GBDT_STEP_OLD` (gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo `GBDT_STEP_OLD`, lane gbdt-per-node-regression 2026-11-14) sized the Lossguide tree pool at `1 << max_depth` leaf slots (zeroed whole every tree) instead of the fit's leaf capacity. Deleted and refused by expdel2-02-base on 2026-11-15, but expdel2-43 kept the read as an owed B arm, so the refusal (core/experiment_guards_base.mojo) and the read disagreed and a B build failed at the guard.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. Pool size and its zero fill only; the same slots are written and read (its own note: "Bits: none"). The read goes; the refusal now matches the code. Bits unchanged.
+- Files: gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo, core/experiment_guards_base.mojo (refusal text), experiments/six_lane_integration/grid_controls/trees-structural.json (its `removed` reason amended).
+- Patch: `experiments/removed/MOJOLEARN_IDN_GBDT_STEP_OLD.ab-prep.patch` (the reverse of 866916752f), code recoverable at 4d76a9e16e. EXPERIMENTS.md: the ab-prep-classical row.
+
+### mojolearn_autograd_mlp_fused (ab-prep)
+
+- What it was: `-D MOJOLEARN_AUTOGRAD_MLP_FUSED` (lane ag-fusion2, aefade585d) recorded each MLP layer on the tape as one `tape.linear_into` node backpropagated with `backward_from_preactivation`. It became the MLP tape default in 2c504df6f2 (2026-10-19), and the composed graph it replaced was deleted as `MOJOLEARN_AUTOGRAD_MLP_UNFUSED` (ff6c789744).
+- Verdict: promoted without an A/B row; its EXPERIMENTS.md row (EXP:2163) stayed PENDING, and the opt-in name had no refusal. Lane ab-prep (2026-11-23) adds the refusal in core/experiment_guards_neural.mojo and closes the row. No code was removed: there is nothing to restore (no code).
+- Files: core/experiment_guards_neural.mojo (the refusal only).
+- Patch: none (no code removed). EXPERIMENTS.md: the ab-prep closure row for `MOJOLEARN_AUTOGRAD_MLP_FUSED`.
+
+### mojolearn_seq_device_io_off (ab-owners)
+
+- What it was: env `MOJOLEARN_SEQ_DEVICE_IO_OFF=1` (python/mojolearn/_x_sequence_device.py `_DEVICE_IO_OFF`, published as the context key `sequence_device_io_off` by python/mojolearn/_native_optimizer_bridge.py) made the sequence binding's `to_device` return the host array (bindings/sequence_device_native_pack.mojo), `LayerNorm` report no device I/O (bindings/sequence_layers_native_door.mojo `_ln_device_entries`) and `MoEBlock.to_device` keep the host array (bindings/sequence_moe_native_door.mojo), so every call took the host-array entries again.
+- Verdict: removed without measurement: plumbing, rule 2026-11-22. The resident entries are the host-array entries' launches on the same values (python/mojolearn/_x_sequence_device.py docstring): the B arm only moved uploads and downloads around the same kernels. No A/B row existed. Bits unchanged (only the non-default arm removed).
+- Files: python/mojolearn/_x_sequence_device.py, python/mojolearn/_native_optimizer_bridge.py, python/mojolearn/_x_sequence_norm.py (docstring), bindings/sequence_keys_unpack.mojo (key field, init, py_key), bindings/sequence_device_native_pack.mojo, bindings/sequence_layers_native_door.mojo, bindings/sequence_moe_native_door.mojo, tools/bench_board_algos.py (the layer-race env read and comments). Env switch: no comptime refusal; no grid_controls entry existed.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_DEVICE_IO_OFF.patch` (the reverse of 07057fe12c; row in experiments/tombstones/removed_patches.tsv), code recoverable at d125cb97c7. EXPERIMENTS.md: the ab-owners row.
+
+### MOJOLEARN_CV_FAST_SLICE: folded into the search RUN (2026-11-23)
+
+- **What it was**: the FAST+Apple default `CV_FAST_SLICE` (`resample/estimator.mojo`, bit 32 of `resample_fast_defines`), read by `bindings/msel_cv_door.mojo` `msel_cross_val_score` (`MSEL_CV_SLICE_BIT`): for an int or default cv with no groups, each KFold-shaped fold's test rows were a row-range view of X and y and its train rows two copies (`_row_view`, `_rows_outside`, `_kfold_ranges`, `MselFoldRows.ranges`), handed to the door's units.
+- **Why removed**: plumbing around the same member kernels (AGENTS.md "When a removal needs a measurement", 2026-11-22). cross_val_score now always runs the typed search RUN (`core/msel_search_run.mojo`, lane mf-msel5), whose sides that are one run of consecutive rows are views of X and the target for every fold source (`_run_start`); the train side is gathered by the member set, as the route's two copies gathered it.
+- **Verdict / measurement**: none needed (same kernels). The route's own A/B (rab1d-cvslice, M3, 2026-10-04/05: cross-val-score taxi 157.93 -> 126.18 ms, istella 3114.45 -> 2920.08 ms, mean_r2 identical) was against the door's gather units, which the RUN replaces.
+- **Files**: `bindings/msel_cv_door.mojo`, `resample/estimator.mojo` (bit 32 is 0 in every build); deletion commit ab96688547 on lane/mf-msel5b.
+- **Recoverable**: 6f0a3de6ed (and ab96688547^); patch `experiments/removed/MOJOLEARN_CV_FAST_SLICE.patch` (stored in `~/mojolearn-evidence/experiments-removed/`, pinned in `experiments/tombstones/removed_patches.tsv`).
+
+## A/B nvc-ab-20261124 verdicts: lane ab-outcome-1 (2026-11-24)
+
+Arms decided by the A/B of wheel 0.8.67.dev0+4519097d380a (A = main 4519097d38) on the NVIDIA L40S (job nvc1-0001, R2 tag nvc-ab-20261124T070727Z-69dac2, host 8c81cd997ce0, EPYC 9374F, cgroup 14 cores; base and arm back to back, one scored run per arm, full datasets). Decisions and cells: `~/mojolearn-evidence/ab-4519097d380a/DECISIONS.md`. AMD not measured (NVIDIA-only campaign, AGENTS.md part 8). Code recoverable at d81b6ba708 (lane/w3-integrate); patches in `~/mojolearn-evidence/experiments-removed/` (pinned in `experiments/tombstones/removed_patches.tsv`).
+
+### mojolearn_idn_gemm_fill_tiles (ab-outcome-1)
+
+- What it was: `-D MOJOLEARN_IDN_GEMM_FILL_TILES` replaced the identical GEMM's two-rule tile step-down (the column's block floor, gated on NVIDIA by `gemm_tile_short_k` 512 and `gemm_tile_min_k` 4096) with one continuous fill rule: the widest tuned tile (128, 64, 32) whose block count reached one fill wave (2 warps x 4 schedulers x warp size / TUNED_TPB blocks per SM / CU times the device's SM / CU count, read at run time and cached in a SharedSlot), ranked against TUNED 128 with the body's own groups (lane/gemm-fill-tiles-20261028@f375d706ab, EXP:2238).
+- Verdict (A/B nvc-ab-20261124T070727Z-69dac2, NVIDIA L40S, job nvc1-0001): NOISE/LOSER. 3 cells (gemm, lm-train-step, mamba2-forward full), arm / base median 0.99, range 0.99..1.12; lm-train-step 35.11 -> 39.19 ms. Quality: not read for promotion (none promoted); the plan is an execution plan only. AMD not measured (NVIDIA-only campaign).
+- Removed: the `IDN_GEMM_FILL_TILES` comptime, `_FillDevice` / `GEMM_FILL_DEVICE`, `gemm_fill_note_device`, `gemm_fill_target_blocks`, `gemm_fill_min_blocks` (its two callers read `gemm_tile_min_blocks()`, which it returned without the define), `_gemm_fill_tuned128_group_leaves`, `gemm_fill_step_down`, the two `gemm_fill_note_device` calls, and the `_gemm_tile_step_down_rules` indirection (its body is `gemm_tile_step_down` again). Default unchanged: no bits move on any column.
+- Files: `gemm/checks/gemm_identical.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GEMM_FILL_TILES.ab-outcome-1.patch`. Deleted by lane/ab-outcome-1; code recoverable at d81b6ba708. Refusal: `core/six_lane_experiment_guards.mojo`.
+
+### mojolearn_idn_nv_mul_rn_asm_old (ab-outcome-1)
+
+- What it was: `-D MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD` kept 62a6577b39's inline-asm `mul.rn.f32` / `mul.rn.f64` and `mul.rn.ftz.f32 x, 1` (opaque to LLVM scheduling) at every NVIDIA identical product and hardware flush (`nv_mul_rn_kernel_f32`, `nv_mul_rn_kernel_f64`, `nv_flush_by_one_kernel` in `checks/numerics.mojo`, read by `ftz`, `pinned_mul_f32` / `_f64`, the GEMM, attention and pinned distance chains) instead of the default schedulable `fma.rn(a, b, -0.0)` / `fma.rn.ftz(x, 1.0, -0.0)` (same IEEE words; lane fix-nv-mul-rn-via-fma, EXP:2419).
+- Verdict (A/B nvc-ab-20261124T070727Z-69dac2, NVIDIA L40S, job nvc1-0001): NOISE. 30 cells, arm / base median 1.01, range 0.83..1.11: gpr istella 93.17 -> 77.19 ms (0.83), knn istella 52.12 -> 44.83 (0.86), lm-forward 17.98 -> 20.00 (1.11), 13 flat. The rows are millisecond-scale and the lm-forward base itself moved 17.98 vs 20.28 ms between two arms' base runs, so neither direction is above noise. Same bits by construction (the two spellings return the same word for every input). AMD not measured (NVIDIA-only campaign; the arm is NVIDIA-only code).
+- Removed: the `IDN_NV_MUL_RN_ASM_OLD` comptime and its three `comptime if` returns, and the three asm helpers only that arm called (`nv_mul_rn_f32`, `nv_mul_rn_ftz_f32`, `nv_mul_rn_f64`; `nv_fma_rn_f32` stays). The `(B: ...)` notes at the callers go. Default unchanged: no bits move.
+- Files: `checks/numerics.mojo`, comments in `checks/nv_fma_rn.mojo`, `gemm/checks/gemm_identical.mojo`, `neighbors/checks/pinned_distance_tile.mojo`, `transformer/impl/llama/fused_attention.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD.ab-outcome-1.patch`. Deleted by lane/ab-outcome-1; code recoverable at d81b6ba708. Refusal: `core/six_lane_experiment_guards.mojo`.
+
+### mojolearn_idn_attn_fold_v2 (ab-outcome-1)
+
+- What it was: `-D MOJOLEARN_IDN_ATTN_FOLD_V2` (idea 10 of neural-perf-ideas-20261028, lane/attn-fold 6651377205; deleted 2026-11-15 by lane/expdel2-33-neural, restored by lane/restore-run-arms-neural cc2251e35f as RUN #3) folded the attention key axis (S17 denominator, S19 value sum) in 128-key leaves at absolute positions, v1's chain inside a leaf, the GEMM contract's carry tree across leaves, and split the fused forward into row-tile x leaf blocks (three passes plus a combine). Bits changed on every column together under the define.
+- Verdict (A/B nvc-ab-20261124T070727Z-69dac2, NVIDIA L40S, job nvc1-0001): LOSER. 3 cells (lm-forward, lm-train-step, transformer-forward full), arm / base median 1.09, range 0.99..1.24; lm-train-step 35.06 -> 43.41 ms. Quality: not read for promotion (none promoted). AMD not measured (NVIDIA-only campaign).
+- Removed: `transformer/impl/llama/attn_fold_v2.mojo` (ATTN_FOLD_V2, ATTN_V2_LEAF, ATTN_V2_STACK, AttnFoldV2Tree, attn_v2_leaf_count, attn_v2_leaf_visible, attn_v2_denom_row, attn_v2_context_cell); in fused_attention.mojo the fused v2 section (`_attn_v2_rows`, `fused_attn_v2_leaf_kernel`, `fused_attn_v2_combine_kernel`, `_launch_fwd_v2`) and its four arms (head-dim refusal, launch, estash bypass, the `not ATTN_FOLD_V2` term); in modeling_llama.mojo `attn_denom_v2_kernel`, `attn_context_v2_kernel` and their launch arms; in transformer_oracle.mojo `_v2p`, `attn_value_sum_v2` and four arms; in byte_lm_host_kernels.mojo the two host arms. Default unchanged: no bits move on any column.
+- Files: the five above. No grid_controls entry, no test, no sabotage row; `bench/results/release_evidence/gates/*/check-units.json` keep the module's old hash (historical evidence, not edited).
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ATTN_FOLD_V2.ab-outcome-1.patch`. Deleted by lane/ab-outcome-1; code recoverable at d81b6ba708. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_seq_fast_rnn_scan_gated (ab-outcome-1)
+
+- What it was: `-D MOJOLEARN_SEQ_FAST_RNN_SCAN_GATED` (lane rnn-scan, 2026-11-23, EXP:4583) set `SCAN_MAX_GATES` to 4 in `sequence/recurrent_scan.mojo`, so GRU and LSTM layers took the scan (one launch forward and one backward per layer and direction, one block a batch row, the step projection spread over G H lanes) instead of the per-step chain (the step projection as its own tiled GEMM, RNN_STEP_GEMM / RNN_BPTT_LSTM_GEMM). Same bits either way (the scan takes the chain's fold at each shape).
+- Verdict (A/B nvc-ab-20261124T070727Z-69dac2, NVIDIA L40S, job nvc1-0001): LOSER. 18 cells (gru-clf, gru-fit, gru-reg, lstm-clf, lstm-fit, lstm-reg full), arm / base median 1.18, range 0.92..4.54: gru / lstm infer 4.2-4.5x slower, fit higgs 1.17-1.20. Quality: equal by construction (same words). AMD not measured (NVIDIA-only campaign).
+- Removed: the `SEQ_RNN_SCAN_GATED` comptime (`SCAN_MAX_GATES` is the constant 1: the tanh RNN on the scan, GRU and LSTM on the chain, as before), the arm's timing tool `tools/ops/rnn_scan_timing.py`, its driver `case_rnn_scan_timing` (and the `_arm` label only it read) in `tools/measure_owed_driver.py`, and the owed driver row `rnn-scan-timing`. What stays: the scan kernels are cell-generic (the tanh RNN runs them), and `checks/native_tests/rnn_scan.mojo` keeps checking scan == chain for every cell. Default unchanged: no bits move.
+- Files: `sequence/recurrent_scan.mojo`, `checks/native_tests/rnn_scan.mojo` (docstring), `tools/measure_owed_driver.py`, `tools/ops/rnn_scan_timing.py` (deleted). No grid_controls entry, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_FAST_RNN_SCAN_GATED.ab-outcome-1.patch`. Deleted by lane/ab-outcome-1; code recoverable at d81b6ba708. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_trees_hist_packed_gh (ab-outcome-1)
+
+- What it was: `-D MOJOLEARN_TREES_HIST_PACKED_GH` (lane trees-hist-ideas idea 1; deleted unmeasured 2026-11-15, restored 48ffccdf40 as RUN #10) added grad and hess of one point to a (feature, bin) cell pair with ONE Int64 shared atomic (`h8_add_pair`'s packed branch, 8-byte shared alignment, the `h8_unpack_pairs` high-word correction before the slice fold) instead of two Int32 atomics, NVIDIA/AMD only. Same cells (exact integer pair).
+- Verdict (A/B nvc-ab-20261124T070727Z-69dac2, NVIDIA L40S, job nvc1-0001): LOSER. 39 cells (gbdt-depthwise, gbdt-lossguide, gbdt-multiclass, gbdt-rank-pairlogit, gbdt-symmetric full), arm / base median 1.00, range 0.92..1.71: depthwise istella fit 6337 -> 10814 ms, lossguide istella 12172 -> 18237 ms, taxi 1.19. Quality: same cells by construction. AMD not measured (NVIDIA-only campaign).
+- Removed: `HIST_PACKED_GH` (gbdt/trees_hist_switches.mojo), `H8_PACKED`, the Int64 branch of `h8_add_pair`, `h8_unpack_pairs` and its call, the 8-byte alignment; the grid control `hist_packed_gh` (moved to `removed` in trees-hist-ideas.json). Deleted in the same commit as MOJOLEARN_TREES_HIST_WARP_AGG (the two arms share `h8_add_pair` and the kernel's imports); the patch restores both. Default unchanged: no bits move.
+- Files: `gbdt/methods/greedy_subsets_searcher/kernel/hist_2_one_byte_8bit.mojo`, `gbdt/trees_hist_switches.mojo`, `experiments/six_lane_integration/grid_controls/trees-hist-ideas.json`. No test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_TREES_HIST_PACKED_GH.ab-outcome-1.patch`. Deleted by lane/ab-outcome-1; code recoverable at d81b6ba708. Refusal: `core/experiment_guards_trees.mojo`.
+
+### mojolearn_trees_hist_warp_agg (ab-outcome-1)
+
+- What it was: `-D MOJOLEARN_TREES_HIST_WARP_AGG` (lane trees-hist-ideas idea 2; deleted unmeasured 2026-11-15, restored e5dda7f340 as RUN #9): in the body loops of the fused 8-bit kernels (direct and gather) every lane of a wave took the same feature; when every lane held the same bin the wave summed its addends with one shuffle reduction and one lane issued the atomic (`h8_add_point_wave`, `H8_MASK_DT` ballot), NVIDIA/AMD only. Same cells (integer sums).
+- Verdict (A/B nvc-ab-20261124T070727Z-69dac2, NVIDIA L40S, job nvc1-0001): NOISE/LOSER. 39 cells (gbdt-depthwise, gbdt-lossguide, gbdt-multiclass, gbdt-rank-pairlogit, gbdt-symmetric full), arm / base median 1.00, range 0.96..1.10: lossguide istella fit 12145 -> 13360 ms. Quality: same cells by construction. AMD not measured (NVIDIA-only campaign).
+- Removed: `HIST_WARP_AGG` (gbdt/trees_hist_switches.mojo), `H8_WAVE_AGG`, `H8_MASK_DT`, `h8_add_point_wave`, its two body-loop arms, and the `WARP_SIZE`, `lane_id`, `warp`, `vote` imports only it used; the grid control `hist_warp_agg` (moved to `removed`). Deleted in the same commit as MOJOLEARN_TREES_HIST_PACKED_GH; the patch restores both. `docs/MODULAR_ASKS.md` keeps its `redux.sync` ask (an upstream record). Default unchanged: no bits move.
+- Files: `gbdt/methods/greedy_subsets_searcher/kernel/hist_2_one_byte_8bit.mojo`, `gbdt/trees_hist_switches.mojo`, `experiments/six_lane_integration/grid_controls/trees-hist-ideas.json`. No test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_TREES_HIST_WARP_AGG.ab-outcome-1.patch`. Deleted by lane/ab-outcome-1; code recoverable at d81b6ba708. Refusal: `core/experiment_guards_trees.mojo`.
+
+### mojolearn_gbdt_device_rounds_off (ab-outcome-1)
+
+- What it was: `-D MOJOLEARN_GBDT_DEVICE_ROUNDS_OFF` (lane t2-trees-on-executor, EXP:45) turned `GBDT_DEVICE_ROUNDS_BUILD` off, so SymmetricTree fits that `fit_sym_rounds_on_device` takes (pointwise and, through it, greedy searcher) ran the host round loop: per round the scale, structure, partition, walk, tail and held-out loss drains, about 11 uploads and the host detector.
+- Verdict (A/B nvc-ab-20261124T070727Z-69dac2, NVIDIA L40S, job nvc1-0001): the old path is no faster. 12 cells (gbdt-symmetric, gbdt-symmetric-1000 full), arm / base median 1.00, range 0.99..1.01. Quality: not read for a change (the default is kept). AMD not measured (NVIDIA-only campaign).
+- Removed: the `is_defined["MOJOLEARN_GBDT_DEVICE_ROUNDS_OFF"]` term (`GBDT_DEVICE_ROUNDS_BUILD` is `not EST_APPLE_ANY`). What stays: the host round loop itself, which still runs every fit the device rounds refuse (grouped and multiclass losses, Exact / Simple estimation, several permutations, feature sampling, random strength, traces, multi-device, Depthwise / Lossguide, the FAST + Apple build). Default unchanged: no bits move.
+- Files: `gbdt/methods/doc_parallel_boosting.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_DEVICE_ROUNDS_OFF.ab-outcome-1.patch` (apply the MOJOLEARN_GBDT_GREEDY_DEVICE_ROUNDS_OFF patch first: the later deletion edited the same comment block). Deleted by lane/ab-outcome-1; code recoverable at d81b6ba708. Refusal: `core/experiment_guards_trees.mojo`.
+
+### mojolearn_gbdt_greedy_device_rounds_off (ab-outcome-1)
+
+- What it was: `-D MOJOLEARN_GBDT_GREEDY_DEVICE_ROUNDS_OFF` (lane t3-gbdt-greedy-on-device-loop, EXP:46) turned `GBDT_GREEDY_DEVICE_ROUNDS` off, so greedy-searcher SymmetricTree fits (the default searcher) ran the host round loop: one structure drain per tree, the host gate walk, the estimator's host pack and uploads, the held-out host packing and loss drain, the host detector.
+- Verdict (A/B nvc-ab-20261124T070727Z-69dac2, NVIDIA L40S, job nvc1-0001): the old path is no faster. 12 cells (gbdt-symmetric, gbdt-symmetric-1000 full), arm / base median 1.00, range 0.99..1.04. AMD not measured (NVIDIA-only campaign).
+- Removed: the `GBDT_GREEDY_DEVICE_ROUNDS` comptime and its `comptime if not GBDT_GREEDY_DEVICE_ROUNDS: return False` in `sym_rounds_on_device` (with MOJOLEARN_GBDT_DEVICE_ROUNDS_OFF gone it equalled `GBDT_DEVICE_ROUNDS_BUILD`, which the function checks first). The host loop stays for the greedy fits the device rounds refuse. Default unchanged: no bits move.
+- Files: `gbdt/methods/doc_parallel_boosting.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_GREEDY_DEVICE_ROUNDS_OFF.ab-outcome-1.patch`. Deleted by lane/ab-outcome-1; code recoverable at d81b6ba708. Refusal: `core/experiment_guards_trees.mojo`.
+
+### mojolearn_experiment_generation_route_legacy (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_LEGACY` (lane envgate-neural-lm, was the run-time ROUTE=legacy) set `EXPERIMENT_GENERATION_ROUTE` to "legacy" (core/generation_kv_policy.mojo), so `_read` (bindings/causal_lm_public_door.mojo) skipped the decode program and ran every generate read on the host loop (one model forward and a host pick per token).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a, job nvc1-0002): LOSER. causal-lm-generate mojolearn-162m full 887 -> 2978 ms (3.36), causal-lm-generate-smollm2 smollm2-135m full 1456 -> 1782 ms (1.22); 2 cells, median 2.29. Generated ids SAME. AMD not measured (NVIDIA-only campaign).
+- Removed: `_ROUTE_LEGACY`, the "legacy" arm of `EXPERIMENT_GENERATION_ROUTE` and its term in the one-route assert (core/generation_kv_policy.mojo); the `read_control.route != "legacy"` term in `_read`. What stays: the host read loop itself, which still serves every read the decode program refuses (`_program_refusal`: a CPU install, distributed execution, the fixed15_v1 head, the Float64 sampler). Tests: test_generation_route_controls.py lost its two legacy-only cases (test_explicit_legacy_route_has_independent_upload_policy, test_explicit_legacy_reuse_failure_preserves_progress_and_cleans_owner); the checkpoint case runs on every FP32 + REUSE wheel, the weight read-only case on every wheel. Default unchanged: no bits move on any column.
+- Files: `core/generation_kv_policy.mojo`, `bindings/causal_lm_public_door.mojo`, `python/mojolearn/tests/test_generation_route_controls.py`. No grid_controls entry, no sabotage row, no build-set entry.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_LEGACY.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_causal_lm_resident_forward_off (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF` (lane envgate-neural-lm, was the run-time CAUSAL_LM_RESIDENT_FORWARD=0) made `_resident_forward_ok` (bindings/causal_lm_public_door.mojo) refuse every model, so no forward ran as the one resident program (`causal_lm_session_forward`): the per-layer route (or the native engine) served them all.
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a, job nvc1-0002): the old path is no faster. causal-lm-generate mojolearn-162m full 890 -> 891 ms, causal-lm-generate-smollm2 smollm2-135m full 1454 -> 1456 ms; 2 cells, median 1.00. Generated ids SAME. AMD not measured (NVIDIA-only campaign).
+- Removed: `CAUSAL_LM_RESIDENT_FORWARD` and its `comptime if not CAUSAL_LM_RESIDENT_FORWARD: return False` in `_resident_forward_ok`. What stays: the per-layer route and the native engine, which still serve every model the resident check refuses (`causal_resident_candidate`: no final norm, no resident entries, a head the session does not take, the packed fixed15 head, a profile mismatch, layer state held by a decode session). Tests: the GPU legs that needed this wheel (test_generation_engine_admission.py, test_generation_metadata_snapshot.py) now skip on a GPU and run on the CPU install; the resident-route skips and the legacy-reference branch in test_resident_generation_contract.py, test_resident_profile_contract.py and test_generation_route_controls.py are gone; test_resident_sampling_policy.py names its references by the wheels that remain. Default unchanged: no bits move on any column.
+- Files: `bindings/causal_lm_public_door.mojo`, `python/mojolearn/tests/test_generation_route_controls.py`, `python/mojolearn/tests/test_generation_engine_admission.py`, `python/mojolearn/tests/test_generation_metadata_snapshot.py`, `python/mojolearn/tests/test_resident_generation_contract.py`, `python/mojolearn/tests/test_resident_profile_contract.py`, `python/mojolearn/tests/test_resident_sampling_policy.py`. No grid_controls entry, no sabotage row, no build-set entry.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2; code recoverable at 1e8aa88da1. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_generation_native_engine_off (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF` (lane envgate-neural-lm, was the run-time GENERATION_NATIVE_ENGINE=0) made `_use_native_generation_engine` (bindings/causal_lm_public_door.mojo) return False, so a forward the resident route refuses ran the per-layer route instead of the native generation engine; `GENERATION_NATIVE_ENGINE` read "0".
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a, job nvc1-0002): the old path is no faster. causal-lm-generate mojolearn-162m full 889 -> 888 ms, causal-lm-generate-smollm2 smollm2-135m full 1455 -> 1456 ms; 2 cells, median 1.00. Generated ids SAME. AMD not measured (NVIDIA-only campaign).
+- Removed: `GENERATION_NATIVE_ENGINE_OFF`, its "0" arm of `GENERATION_NATIVE_ENGINE` and the FORCE / OFF exclusivity assert (core/generation_kv_policy.mojo); its import and `comptime if GENERATION_NATIVE_ENGINE_OFF: return False` in `_use_native_generation_engine`. What stays: the per-layer route, which still serves every forward the engine refuses (`causal_engine_candidate`: not a local fp32 model of a known kind with its providers admitted; distributed execution) and the resident route; `-D MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE` is not part of this decision and stays. Tests: the engine "0" reference branches in test_generation_engine_admission.py and test_resident_sampling_policy.py are gone; the FP32 candidate cases run on every FP32 wheel. Default unchanged: no bits move on any column.
+- Files: `core/generation_kv_policy.mojo`, `bindings/causal_lm_public_door.mojo`, `python/mojolearn/tests/test_generation_engine_admission.py`, `python/mojolearn/tests/test_resident_sampling_policy.py`. No grid_controls entry, no sabotage row, no build-set entry.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2; code recoverable at 070015d016. Refusal: `core/experiment_guards_neural.mojo`.
+## A/B nvc-ab-20261124T095727Z-92fd9f verdicts: lane ab-outcome-2, sub-lane ab2-nseq (2026-11-24)
+
+Arms decided by the A/B of wheel 0.8.67.dev0+4519097d380a on the NVIDIA L40S (job nvc1-0002, R2 tag nvc-ab-20261124T095727Z-92fd9f, same box as job nvc1-0001; base and arm back to back, one scored run per arm, full datasets). Decisions and cells: `~/mojolearn-evidence/ab-4519097d380a/DECISIONS.md` section "Job nvc1-0002"; evidence `~/mojolearn-evidence/box-persist/nvc-ab-20261124T095727Z-92fd9f/fetched/x/`. AMD not measured (NVIDIA-only campaign, AGENTS.md part 8). Code recoverable at ba83d4655f (lane/ab-outcome-2); patches in `~/mojolearn-evidence/experiments-removed/` (pinned in `experiments/tombstones/removed_patches.tsv`).
+
+### mojolearn_cnn_generic_ops (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_CNN_GENERIC_OPS` (autograd/cnn_block_op.mojo `CNN_FUSED_OPS`) made the CNNClassifier program capture lane x8's generic tape chain (per block OPS_CONV2D, OPS_RELU, OPS_MAXPOOL2D, then OPS_TRANSPOSE + OPS_LINEAR for the head) and run its sessions on the shared sequence context, instead of the tuned ops OPS_CNN_CONV_BLOCK / OPS_CNN_LINEAR on the x_cnn context (restored 2026-11-15 by lane/expdel2-restore-owed as an owed B arm).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): LOSER. 4 cells, arm / base median 1.23; cnn-clf fit 161 -> 395 ms (2.45), infer 1.45. AMD not measured (NVIDIA-only campaign).
+- Removed: the `CNN_FUSED_OPS` comptime and its `is_defined` import (autograd/cnn_block_op.mojo); the generic tail of `_forward` and the `comptime if` around the tuned body, the unused OPS_CONV2D / OPS_MAXPOOL2D / OPS_TRANSPOSE / OPS_LINEAR imports (sequence/cnn_classifier_program.mojo; OPS_RELU stays for the coverage sabotage patch); the `DeviceExec()` arm of `_cnn_exec` (sequence/model_device_dispatch.mojo). Default unchanged: no bits move on any column.
+- Also: `sequence/checks/sabotage/coverage_cnn_classifier_program.patch` re-cut to the one head (its generic-tail hunk targeted deleted code); `tools/identity_lanes/coverage_sabotage.tsv` row note.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CNN_GENERIC_OPS.ab-outcome-2.patch` (applies on the deletion commit; then delete the refusal). Deleted by lane/ab2-nseq; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_lr_table_off (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_LR_TABLE_OFF` (or its old spelling `-D MOJOLEARN_LR_EXACT_ONLY`) set `LR_TABLE_ON` False in sequence/lr_table.mojo, so `lr_spec_fill` put every step of a schedule fill on the exact big-rational route instead of the binary64 table (lane envgate-train-seq-mamba made the former run-time MOJOLEARN_LR_TABLE / MOJOLEARN_LR_EXACT_ONLY reads this build constant on 2026-11-15). The answers are the same on both arms.
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): old path LOSER. 4 cells, arm / base median 1.00; mlp-train-step 1.15 slower. AMD not measured (NVIDIA-only campaign).
+- Removed: `LR_TABLE_ON`, `lr_table_on()` and the `is_defined` import (sequence/lr_table.mojo); `lr_spec_fill` passes `table=True`. Kept: the `LrSpec` kind offset `LR_EXACT_ONLY` (a per-spec request for the exact route that the native check checks/native_tests/lr_schedule_check.mojo uses as its reference; it is not the build switch). Two stale comments naming the env spellings in python/mojolearn/_training_impl.py. Default unchanged: no bits move on any column.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_LR_TABLE_OFF.ab-outcome-2.patch`. Deleted by lane/ab2-nseq; code recoverable at ba83d4655f. Refusals (both spellings): `core/experiment_guards_neural.mojo`.
+
+### mojolearn_opt_lazy_moments_off (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_OPT_LAZY_MOMENTS_OFF` set `OPT_LAZY_MOMENTS` False (training/optimizer_public_common.mojo, and a local copy in bindings/samba_construct_native_pack.mojo): the public optimizer registry plan carried `eager` True, so construction allocated zeroed host `_m` / `_v` arrays, the owner was not pristine, and the first step uploaded them; the default allocates the moments on first use (lane gap-train-utils; build constant since lane envgate-train-seq-mamba 2026-11-15).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): old path LOSER. 4 cells, arm / base median 1.00; mlp-train-step 1.33 slower. AMD not measured (NVIDIA-only campaign).
+- Removed: `OPT_LAZY_MOMENTS` (both copies), `eager_moments()`, the `is_defined` imports, `OptimizerRegistryPlan.eager`, the eager `new_zeros` moments in `optimizer_prepare_registry` (bindings/optimizer_public_door.mojo), the `not plan.eager` pristine argument (bindings/optimizer_native_router_door.mojo passes True), the eager `generation_array` moments of the Samba constructor (bindings/samba_construct_native_pack.mojo). Kept: the owner's `pristine` flag and the host-moment upload (they serve loaded state). python/mojolearn/tests/test_samba_construct_native.py asserts the lazy side only. Default unchanged: no bits move on any column.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_LAZY_MOMENTS_OFF.ab-outcome-2.patch`. Deleted by lane/ab2-nseq; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_opt_scan_fused_off (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_OPT_SCAN_FUSED_OFF` set `OPT_SCAN_FUSED` False in training/opt_gate.mojo, so `opt_gate_wanted` returned False and the IDENTICAL optimizer step took main's ungated path (refusal scans before the step) instead of the gated step with the fused refusal scan (lane gap-train-utils; build constant since lane envgate-train-seq-mamba 2026-11-15).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): old path LOSER. 4 cells, arm / base median 1.00; mlp-train-step 1.25 slower. AMD not measured (NVIDIA-only campaign).
+- Removed: `OPT_SCAN_FUSED`, its `is_defined` import and its term in `opt_gate_wanted` (training/opt_gate.mojo). Kept: main's ungated path, which still serves `fast` mode (OPT_GATE_SCAN is IDENTICAL only) and degenerate shapes. Default unchanged: no bits move on any column.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_SCAN_FUSED_OFF.ab-outcome-2.patch`. Deleted by lane/ab2-nseq; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_ni12_implicit_conv_off (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_NI12_IMPLICIT_CONV_OFF` set `NI12_IMPLICIT_CONV` False in x_cnn/device.mojo, so `ni12_implicit_layer` returned False and every conv layer (forward, weight gradient, tape save sizing; x_cnn/device.mojo and autograd/kernels/cnn.mojo) took the materialized cols (direct conv / im2col + GEMM), the g50ebe26a5 cnn-clf arm. The default is the per-layer fill rule (implicit when OC >= 32 and C*KH*KW >= 32; lane fix-cnn-clf-implicit-conv 2026-11-15).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): old path LOSER. 6 cells, arm / base 1.40..1.70, median 1.51. AMD not measured (NVIDIA-only campaign).
+- Removed: the `is_defined` term of `NI12_IMPLICIT_CONV` (it is `_NI_CNN_ENABLED`, IDENTICAL only) and the comments naming the switch (x_cnn/device.mojo). Kept: the materialized path, which serves `fast` and every narrow layer by the fill rule. Grid controls `ni12_implicit_conv` moved to `removed` in gap-gemm-layers.json and neural-seq-train-dedupe.json (grid not regenerated here). Default unchanged: no bits move on any column.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_NI12_IMPLICIT_CONV_OFF.ab-outcome-2.patch`. Deleted by lane/ab2-nseq; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_idn_seq_tiled_predict (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_IDN_SEQ_TILED_PREDICT` (autograd/model.mojo `SEQ_TILED_PREDICT`, restored 2026-11-15 by lane restore-run-arms-neural) let `predict_chunk_rows` run the whole set in one chunk when the inference scratch fits PREDICT_WHOLE_SET_BYTES (1 GiB) and every Linear keeps its split-K decision at the old and new chunks and tails; the default was the caller's 4096-row chunks.
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): WINNER. neural/sequential-predict full 2.23 -> 1.87 ms (0.84, 1 cell, median of 20 calls). Quality equal: accuracy 0.89892, auc 0.96895, log_loss 0.22510 on both arms; output hash 8624513c57beb4fe and receipt 20ccc12ce430f7d3 on both (~/mojolearn-evidence/ab-outcome-2/promote-quality.txt). AMD not measured (NVIDIA-only campaign).
+- Promoted: `SEQ_TILED_PREDICT = not is_defined["MOJOLEARN_IDN_SEQ_TILED_PREDICT_OFF"]()`, the numbers beside the switch; the on-define is refused as promoted in `core/experiment_guards_neural.mojo`. No bits change on any column: the chunk grows only when gemm_split_shape (the one rule HostExec and DeviceExec share) gives every Linear the same split decision, so every row's words are the caller-chunk words on the host and every vendor; the A/B's hashes are equal.
+- Nothing removed (the old form is the `_OFF` define).
+
+### mojolearn_seq_fast_libc_copy (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_SEQ_FAST_LIBC_COPY` (sequence/exec_device.mojo `SEQ_LIBC_COPY`, lane fb3-named 2026-11-17) made `_pcopy` (the pinned-stage transport copies of DeviceExec) call libc `memcpy` instead of `unsafe_memcpy`. First A/B ab1 (2026-11-18, wheel d652a4b0a1) was mixed sign at one run per arm (0.94-0.97 on MLP istella, 1.06 cross-entropy).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): WINNER. 5 cells, none slower: mlp-clf istella infer 23.76 -> 20.39 ms (0.86), mlp-reg istella infer 11.86 -> 10.74 (0.91), fits 852 -> 827 and 848 -> 821 (0.97), cross-entropy 1.00. Quality equal on all three quality rows (mlp-clf accuracy 0.94326 / logloss 0.14029, mlp-reg r2 0.52061 / rmse 0.57837, cross-entropy rel err 4.56e-08), hashes and receipts equal (~/mojolearn-evidence/ab-outcome-2/promote-quality.txt). AMD not measured (NVIDIA-only campaign).
+- Promoted: `SEQ_LIBC_COPY = not is_defined["MOJOLEARN_SEQ_FAST_LIBC_COPY_OFF"]()`, the numbers beside the switch; the on-define is refused as promoted in `core/experiment_guards_neural.mojo`. No bits change on any column: the copy moves the same bytes; the host column has no pinned stage.
+- Nothing removed (the old form is the `_OFF` define).
+### mojolearn_trees_c48_if_partition (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_TREES_C48_IF_PARTITION` (deleted unmeasured 2026-11-15 by lane/expdel2-46-trees, restored 055f1b1b7a as RUN #7) split an IsolationForest node with one fused stable partition in `_block_stable_partition`: one flag and block scan per row, signed destinations in a third work plane (`IF_WORK_PLANES` 3), one scatter, no atomics. IDENTICAL only. Same tree by construction (stable order kept).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a, job nvc1-0002): NOISE. 6 cells (iforest istella and taxi full, fit and two infer each), arm / base median 1.00, range 0.99..1.00: istella fit 197 -> 197 ms, taxi fit 149 -> 149 ms, istella infer 54.47 -> 54.12 ms. Quality: every cell SAME. AMD not measured (NVIDIA-only campaign).
+- Removed: `IF_C48_FUSED_PARTITION`, the `3 if ... else 2` choice (`IF_WORK_PLANES` is the constant 2 again, `isolation_forest.mojo` still imports it), the fused branch of `_block_stable_partition`; the grid control `C48_IF` (moved to `removed` in trees-cleanup.json, its `trees:iforest` algorithm entry and its stage0 all_on entry). `_block_scan` stays (the default partition uses it). The campaign records `experiments/six_lane_integration/catalog.json`, `build_plan.json`, `build_coverage.json`, `modular_blockers.json` and `experiments/trees_identical_20261006/*` are history snapshots and keep their C48_IF rows. Default unchanged: no bits move.
+- Files: `isolation_forest/impl/isolation_tree_builder.mojo`, `experiments/six_lane_integration/grid_controls/trees-cleanup.json`. No test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_TREES_C48_IF_PARTITION.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_trees.mojo`.
+
+### mojolearn_idn_et_device_loop_early_exit (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT` (lane fix-rf-et-device-loop-early-exit, c680ee11d1, 0cf89e078b) ran ExtraTrees depth-wise growth on the device loop (`EtDeviceLoop`, `_et_run_depthwise`) instead of the host queue, and made the device rescue read the batch's rescue count (`ETL_H_NSUB`, one pinned 4-byte word, `read_nsub`) and return when it was zero; best-first growth (device loop in every arm) skipped the empty rescue too. Same bits as the host queue.
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a, job nvc1-0002): NOISE. 6 cells (et istella and taxi full, fit and two infer each), arm / base median 1.00, range 0.99..1.06: istella fit 4590 -> 4847 ms (1.06), taxi fit 4350 -> 4356 ms, infer 0.99..1.01. Quality: every cell SAME. AMD not measured (NVIDIA-only campaign).
+- Removed: `ET_DEVICE_LOOP_EARLY_EXIT`, `ET_DEVICE_QUEUE`, the `nsub_d` / `h_nsub` fields, their allocation and `read_nsub`, the early return in `_et_rescue`; `use_lp` is `bestfirst` again, so the `elif use_lp` branch of both forest trainers, `_et_run_depthwise` (the depth-wise device loop driver, dead without the arm since the plain device loop was deleted 2026-11-18), `EtDeviceLoop.enqueue_pop` / `enqueue_push` and the six FIFO kernels only they launched (`etl_pop_kernel`, `etl_push_rank_kernel`, `etl_push_slot_kernel`, `etl_push_mark_kernel`, `etl_push_commit_kernel`, `etl_push_write_kernel`) went too; the arm's native check `checks/native_tests/et_device_loop_early_exit_gpu.{mojo,sh}` and its pixi task `check-native-et-device-loop-early-exit-gpu`. What stays: the best-first device loop and the rescue it runs at its bound, unchanged; the FIFO buffer and its seeding in `etl_init_kernel` / `ensure` / `drain` (shared with the best-first path, untouched here so its code stays byte-identical). Default unchanged: no bits move.
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`, `extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo`, `checks/native_tests/et_device_loop_early_exit_gpu.mojo` and `.sh` (deleted), `pixi.toml`. No grid_controls entry, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_trees.mojo`.
+
+### mojolearn_idn_rf_device_loop_early_exit (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT` (lane fix-rf-et-device-loop-early-exit) grew each fit's RandomForest tree on the device level loop (`kernels/level_loop_kernels.mojo`: pop, sampling rounds, finalize, partition, push as kernels; `LOOP_K` batches per header drain) and read each round's retry count (`LOOP_H_NEXT`) back to stop a batch's rounds at the first empty one; the finished tree's finish was enqueued and collected after the caller's next drain (TREE_OP_FOREST_FINISH: `_finish_tree_device`, `collect_finished`). Same bits as the host queue. The plain device loop (`MOJOLEARN_IDN_RF_DEVICE_LOOP`) was deleted 2026-11-19 with its body kept for this form; its block said "loses -> delete with the device loop body".
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a, job nvc1-0002): LOSER. 6 cells (rf istella and taxi full, fit and two infer each), arm / base median 1.00: istella fit 4406 -> 5760 ms (1.31), taxi fit 5361 -> 6345 ms (1.18), infer 1.00. Quality: same trees by construction. AMD not measured (NVIDIA-only campaign).
+- Removed: In `ensemble/decisiontree/batched_levelalgo/builder.mojo`: `IDN_RF_DEVICE_LOOP_EARLY_EXIT`, `RF_DEVICE_QUEUE`, `LOOP_K`, the level_loop_kernels import, every `loop_*` field and its allocation (node-bound tables, header, root words, retry scratch), `force_host_queue`, the deferred-finish state (`tree_tag`, `pending_*`, `finished`, `finished_tags`), the methods `_enqueue_loop_batches`, `_ee_multi_round`, `_loop_n_bound`, `_loop_blocks_bound`, `_loop_batch_head`, `_loop_retry_next`, `_loop_round`, `_loop_batch_tail`, `_ee_enqueue_batch_head`, `_ee_loop_advance`, `_loop_advance`, `_finish_tree_device`, `collect_finished`, `_settle_pending`, the device route of `begin_tree` / `advance_tree` / `train`, and `enqueue_best_splits`'s `dev_n` / `dev_blocks` device-staged mode. `kernels/level_loop_kernels.mojo` (1191 lines) deleted. In `ensemble/randomforest.mojo`: `_take_finished`, the `tree_tag` stamps, the two `collect_finished` loops and the deferred-finish branch of the consume step (the host-queue tree's model in `states[k].tree` is the only one). `retained_count_histograms.mojo` (experiment I18) keeps the two header constants it read, now local; `experiments/performance_ideas/I18/forest_check.mojo` imports them from there. The arm's native check `checks/native_tests/rf_device_loop_early_exit_gpu.mojo` and its pixi task. The host queue (`NodeQueue`, `begin_batch_replay` / `advance_batch_replay`) was already the default and is unchanged. Default unchanged: no bits move.
+- Files: `ensemble/decisiontree/batched_levelalgo/builder.mojo`, `ensemble/decisiontree/batched_levelalgo/kernels/level_loop_kernels.mojo` (deleted), `ensemble/decisiontree/batched_levelalgo/retained_count_histograms.mojo`, `ensemble/randomforest.mojo`, `experiments/performance_ideas/I18/forest_check.mojo`, `extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo` (docstring), `checks/native_tests/rf_device_loop_early_exit_gpu.mojo` (deleted), `pixi.toml`. No grid_controls entry, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_trees.mojo`.
+
+### mojolearn_gbdt_id_defer_copy (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_GBDT_ID_DEFER_COPY` (lane gap-trees-nv c2005364c7; deleted unmeasured 2026-11-15, restored a0e5c75e04 as RUN #8) added one term to `DEFER_HIST_COPY_1903` so NVIDIA and AMD IDENTICAL took DEVIATION 1903's schedule (the parent-histogram copy deferred to the plan-time pairs that need it, the zero pass over dirty slots only), which FAST and Apple IDENTICAL already run. Schedule only: same bytes at every read.
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a, job nvc1-0002): NOISE. 24 cells (gbdt-depthwise and gbdt-lossguide, istella and taxi full: fit, prebinned or gain0 fit, two infer), arm / base median 1.00, range 0.99..1.03: depthwise istella fit 6152 -> 6265 ms, lossguide istella 12095 -> 12052 ms, lossguide taxi 8352 -> 8551 ms. Quality: every cell SAME. AMD not measured (NVIDIA-only campaign).
+- Removed: the `or is_defined["MOJOLEARN_GBDT_ID_DEFER_COPY"]()` term of `DEFER_HIST_COPY_1903` and the RESTORED marker; both schedules stay because FAST and Apple IDENTICAL run the deferred one and NVIDIA/AMD IDENTICAL the split-time copy. Default unchanged on every column: no bits move.
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`. No grid_controls entry (the trees-cleanup T20 row is history), no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_ID_DEFER_COPY.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_trees.mojo`.
+
+### mojolearn_trees_lg_level_rounds (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_TREES_LG_LEVEL_ROUNDS` (lane S3; deleted unmeasured 2026-11-15, restored 03c28e87d4 as RUN #1): under IDENTICAL, when `max_leaves >= 1 << max_depth` (a parameter test) the Lossguide exact batch's round width was lifted from `LG_EXACT_BATCH_WIDTH` to the free slots, so one round split a full depth level. Same model by the LG_EXACT_ID banner's argument.
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a, job nvc1-0002): NOISE. 12 cells (gbdt-lossguide istella and taxi full: fit, gain0 fit, two infer), arm / base median 1.01, range 1.00..1.02: istella fit 11960 -> 12182 ms, istella gain0 12765 -> 13056 ms, taxi fit 8254 -> 8298 ms. Quality: every cell SAME. AMD not measured (NVIDIA-only campaign).
+- Removed: `LG_LEVEL_ROUNDS` (gbdt/trees_identical_switches.mojo, and its now unused `is_defined` import), its import and the `lg_level_rounds` setup and banner in `fit_non_symmetric_tree`, the round-width override in the exact-batch round; the grid control `LG_LEVEL_ROUNDS` (moved to `removed` in trees-structural.json, with its `trees:gbdt-lossguide` / `trees:gbdt-categorical` algorithm entries and stage0 all_on entry). Default unchanged: no bits move.
+- Files: `gbdt/trees_identical_switches.mojo`, `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`, `experiments/six_lane_integration/grid_controls/trees-structural.json`. No test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_TREES_LG_LEVEL_ROUNDS.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_trees.mojo`.
+
+### mojolearn_gbdt_fast_ordered_fold_index (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX` (lane neural-pass116; a run-time env read until lane fx-env-dead, 2026-11-18) made `ordered_fold_index()` True, so an Ordered fit with more than one fold took the fold-order compressed index (each permutation's index gathered once, levels read positions) where neither `T22` nor an `ORD_ALL` wide fit already took it; the histogram dither then keyed on the fold position, so cells could move (bits change on every column together).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a, job nvc1-0002): NOISE. 6 cells (gbdt-ordered istella and taxi full, fit and two infer each), arm / base median 1.00, range 0.99..1.01: istella fit 34809 -> 34580 ms, taxi fit 19519 -> 19546 ms. Quality: every cell SAME. AMD not measured (NVIDIA-only campaign).
+- Removed: `ordered_fold_index()` and its two call terms in the fold-order decision (the decision is now `T22` or an `ORD_ALL` wide fit, as it was by default), the unused `is_defined` import, and the sentence naming the define. The fold-order index, its gather kernel and caches stay: `T22` and `ORD_ALL` wide fits use them. Default unchanged: no bits move.
+- Files: `gbdt/methods/oblivious_tree_doc_parallel_structure_searcher.mojo`. No grid_controls entry, no test, no sabotage row; `docs/apple-fast/notes/sym-ordered.md@d1c4050591` keeps its history mention.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_trees.mojo`.
+
+### mojolearn_gbdt_fast_pw_int_slots_off (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF` (lane fx-env-dead 2026-11-18; before it the run-time env read `MOJOLEARN_PW_INT_SLOTS=0`) made `pw_int_slots_on()` False, so the 8-bit, binary and half-byte pointwise histograms never split the document axis into Int32 slots (lane neural-pass123/124) and always ran the one-block launch.
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a, job nvc1-0002): LOSER (old path). 9 cells (gbdt-rank-pairlogit, gbdt-symmetric istella and taxi full, fit and infer), arm (old path) / base median 1.01: pairlogit istella fit 1929 -> 4700 ms (2.44x), symmetric istella fit 9569 -> 31016 ms (3.24x), symmetric taxi fit 5762 -> 52279 ms (9.07x), infer 1.00. Quality: same cells by construction (Int32 sums are order-free). AMD not measured (NVIDIA-only campaign).
+- Removed: `pw_int_slots_on()` and its three gates in `compute_hist2_non_binary_dev`, `compute_hist2_binary`, `compute_hist2_half_byte` (their bodies now run unconditionally), the unused `is_defined` import, and the term in `checks/pointwise_dispatch_check.mojo`'s expected store. KEPT: the one-block launch itself, because it still serves every width whose estimate is not a power of two above 1 (and FAST / `PW_PRIVATE_DOC_SLOTS` builds); only the switch that forced it everywhere is gone. Default unchanged: no bits move.
+- Files: `gbdt/methods/pointwise_kernels.mojo`, `checks/pointwise_dispatch_check.mojo`. No grid_controls entry, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_trees.mojo`.
+## A/B nvc-ab-20261124T095727Z-92fd9f verdicts: lane ab-outcome-2, sub-lane ab2-classic (2026-11-24)
+
+Arms decided by the A/B of wheel 0.8.67.dev0+4519097d380a (A = main 4519097d38) on the NVIDIA L40S (job nvc1-0002, R2 tag nvc-ab-20261124T095727Z-92fd9f, the box of job nvc1-0001; base and arm back to back, one scored run per arm, full datasets). Decisions and cells: `~/mojolearn-evidence/ab-4519097d380a/DECISIONS.md` (section "Job nvc1-0002"); per-cell lines `~/mojolearn-evidence/box-persist/nvc-ab-20261124T095727Z-92fd9f/fetched/x/SUMMARY-TG-nvidia.txt`. AMD not measured (NVIDIA-only campaign, AGENTS.md part 8). Code recoverable at ba83d4655f (lane/ab-outcome-2); patches in `~/mojolearn-evidence/experiments-removed/` (pinned in `experiments/tombstones/removed_patches.tsv`).
+
+### mojolearn_em_loop_check_every (ab2-classic)
+
+- What it was: the valued `-D MOJOLEARN_EM_LOOP_CHECK_EVERY=<k>` (k >= 1) pinned the number of EM iterations the mixtures' device loops enqueue between two reads of the stop word (`EM_LOOP_CHECK_EVERY_PIN` in `core/em_loop_chunk.mojo`), overriding the cost rule `em_loop_check_every` (every EM_LOOP_CHUNK = 8 iterations while an iteration's work n*k*d*d is at most 2^24, else every iteration). Arms: em-check-1 (`=1`, read every iteration) and em-check-8 (`=8`, always the chunk).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): em-check-1 NOISE, 7 cells (bayesian-gmm istella / taxi full fit and infer, gmm istella / taxi full, gmm taxi 300000), arm / base median 1.00, range 0.99..1.02 (gmm istella 587 -> 602 ms). em-check-8 LOSER, 3 cells (gmm istella / taxi full, gmm taxi 300000), median 1.02, gmm taxi 300000 24.79 -> 27.74 ms (1.12), gmm taxi full 32.76 -> 34.43 ms (1.05). Quality: not read for promotion (none promoted); the interval moves no bit (the committed parameters are the stopping iteration's). AMD not measured (NVIDIA-only campaign).
+- Removed: `EM_LOOP_CHECK_EVERY_PIN`, its `get_defined_int` import and the `comptime if` override in `em_loop_check_every`; the cost rule is the only form. Default unchanged: no bits move on any column.
+- Files: `core/em_loop_chunk.mojo`. Tools tests that used the define only as an example of a valued define now use the live `MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS` (`tools/test_bincache_defines.py`, `tools/test_release_candidate.py`, `tools/test_release_candidate_controller.py`). No grid_controls entry, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_EM_LOOP_CHECK_EVERY.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2 (sub-lane ab2-classic); code recoverable at ba83d4655f. Refusal: `core/experiment_guards_cluster.mojo`.
+
+### mojolearn_sgd_loop_check_every (ab2-classic)
+
+- What it was: the valued `-D MOJOLEARN_SGD_LOOP_CHECK_EVERY=<k>` (k >= 1) pinned the epochs the SGD epoch loops (minibatch, one-vs-rest minibatch, per-sample; SGDClassifier / SGDRegressor / Perceptron / PassiveAggressive) enqueue between two reads of the loop's register block (`SGD_LOOP_CHECK_EVERY_PIN` in `x_linear/device.mojo`), overriding `sgd_loop_check_every` (once at the bound without a tolerance, else Program.fit's `fit_epochs_per_read` over the epoch's launches). Arm sgd-check-1 (`=1`, the old read after every epoch).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): NOISE. 22 cells (pa-clf, pa-reg, perceptron, sgd-clf, sgd-reg on istella and taxi full, fit and infer; sgd-clf taxi 300000), arm / base median 1.00, range 0.97..1.11; every fit 1.00..1.01 (pa-clf istella 113619 -> 113578 ms, sgd-clf istella 1548 -> 1551 ms); the one 1.11 is pa-clf taxi infer 0.770 -> 0.859 ms, which the interval does not reach. Quality: not read for promotion (none promoted); the interval moves no bit. AMD not measured (NVIDIA-only campaign).
+- Removed: `SGD_LOOP_CHECK_EVERY_PIN`, the `get_defined_int` import it alone used, and the `comptime if` override in `sgd_loop_check_every`. Default unchanged: no bits move on any column.
+- Files: `x_linear/device.mojo`. Tools tests that used the define only as an example of a valued define now use the live `MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES` (`tools/test_bincache_defines.py`, `tools/test_release_candidate.py`). No grid_controls entry, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_LOOP_CHECK_EVERY.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2 (sub-lane ab2-classic); code recoverable at ba83d4655f. Refusal: `core/experiment_guards_linear.mojo`.
+
+### mojolearn_idn_kde_qtile_force (ab2-classic)
+
+- What it was: `-D MOJOLEARN_IDN_KDE_QTILE_FORCE` (`KDE_IDN_QTILE_FORCE` in `kde/impl/neighbors/kernel_density.mojo`, restored 2026-11-15 as an owed B arm) made `kde_qtile_applies` return True at every width: the query-tile pass everywhere (the 2026-10-11 promotion) instead of the cost rule that takes it only while q_tpb * 4 * d * 4 bytes fit the vendor's L1 budget (`KDE_QT_QUERY_CACHE_BYTES`).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): LOSER. 2 cells (kde istella / taxi full fit), arm / base median 1.12; kde istella fit 28.16 -> 34.70 ms (1.23), taxi 5.49 -> 5.54 ms (1.01). Same bits either way (both bodies write the same partial planes word for word). AMD not measured (NVIDIA-only campaign).
+- Removed: the `KDE_IDN_QTILE_FORCE` comptime and its `comptime if` in `kde_qtile_applies`; the cost rule is the only form. Default unchanged: no bits move on any column. Kept: the owed driver row rk-kde-qtile-widths (`tools/measure_owed_driver.py` kde_widths) prices the rule's budget at neighbouring widths, not this arm.
+- Files: `kde/impl/neighbors/kernel_density.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_KDE_QTILE_FORCE.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2 (sub-lane ab2-classic); code recoverable at ba83d4655f. Refusal: `core/experiment_guards_linear.mojo` (kernel_density.mojo builds into `_mojolearn_estimators` / `_mojolearn_estimators_host`, whose family guard is linear).
+
+### mojolearn_idn_ols_predict_tiled (ab2-classic)
+
+- What it was: `-D MOJOLEARN_IDN_OLS_PREDICT_TILED` (`IDN_OLS_PREDICT_TILED` in `core/gemm.mojo`, restored 2026-11-15 as an owed B arm) made `gemv_n_ols_predict` take `gemv_n` (the NV_AMD_IDENTICAL_STEPS shared-memory tiled gemv) in IDENTICAL instead of the plain one-thread-per-row `pinned_gemv_n_kernel` (the measured 0.8.25 route).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): NOISE/LOSER. 4 cells (ols istella / taxi full, fit and infer), arm / base median 0.98, range 0.93..1.44: ols infer istella 20.51 -> 19.77 ms (0.96) and taxi 1.53 -> 1.42 ms (0.93), both SAME by the noise floor; fit istella 509 -> 733 ms (1.44), taxi 15.24 -> 15.15 ms. Same chain per row in both kernels: no bit moves. AMD not measured (NVIDIA-only campaign).
+- Removed: the `IDN_OLS_PREDICT_TILED` comptime and its term in `gemv_n_ols_predict`'s IDENTICAL test. Default unchanged: no bits move on any column.
+- Files: `core/gemm.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_OLS_PREDICT_TILED.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2 (sub-lane ab2-classic); code recoverable at ba83d4655f. Refusal: `core/six_lane_experiment_guards.mojo` (core/gemm.mojo is read by bindings of several families).
+
+### mojolearn_prep_fast_take_view_all (ab2-classic)
+
+- What it was: `-D MOJOLEARN_PREP_FAST_TAKE_VIEW_ALL` (lane fb12-rows, 2026-11-17, opt-in) lowered `TAKE_VIEW_MIN_WORDS` in `bindings/prep_labels_native_door.mojo` from 1048576 to 16384 words: `_take_words` returned a mapped label program output of 64 KiB or more as a view of the arena mapping instead of copying it into a fresh store (e.g. LabelEncoder.fit_transform's int32 codes below 2^20).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): NOISE. 12 cells (label-binarizer, label-encoder, onehot on istella and taxi full, fit and infer), arm / base median 1.00, range 0.92..1.04, every cell SAME by the noise floor (onehot taxi fit 21.34 -> 19.61 ms, infer 168 -> 157 ms; onehot istella infer 41.73 -> 43.50 ms). Same bytes on both arms. AMD not measured (NVIDIA-only campaign).
+- Removed: the define term (`TAKE_VIEW_MIN_WORDS` is the constant 1048576, 0.8.55's `_VIEW_MIN_WORDS`) and the `is_defined` import it alone used. Default unchanged: no bits move on any column.
+- Files: `bindings/prep_labels_native_door.mojo` (built into `_mojolearn_runtime_prep_host`, whose family guard is linear). No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_PREP_FAST_TAKE_VIEW_ALL.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2 (sub-lane ab2-classic); code recoverable at ba83d4655f. Refusal: `core/experiment_guards_linear.mojo`.
+
+### mojolearn_idn_lars_grid_gram_off (ab2-classic)
+
+- What it was: `-D MOJOLEARN_IDN_LARS_GRID_GRAM_OFF` turned off the 2026-10-11 promotion of the blocked moments (core/blocked_moments.mojo) for LARS / LassoLars: on the device (`x_linear/device.mojo` fit setup, `XL_IDN_LARS_GRID_GRAM`) the means, centered Gram and X'y came from main's moments grid (`mg_means_kernel` / `mg_cross_kernel` over [X | y], one block per 16-column tile pair, one all-rows chain per cell), and on the host (`x_linear/lars.mojo` `LARS_GRID_GRAM`) from one row pass per statistic (`add_acc`, `centered_gram`, `centered_xty`). Both arms took the kept Cholesky factor, so the A/B isolated the moments.
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002; arm = the old path): LOSER. 8 cells (lars and lasso-lars on istella and taxi full, fit and infer), arm / base median 1.04: lars taxi fit 2.99 -> 63.01 ms (21.09), lasso-lars taxi fit 2.97 -> 63.01 ms (21.23), lasso-lars istella fit 80.11 -> 114 ms (1.42), lars istella fit 118 -> 127 ms (1.08, SAME); infer 0.92..1.00 (same predict on both arms). AMD not measured (NVIDIA-only campaign).
+- Removed: `LARS_GRID_GRAM` and its `is_defined` import, the host's old moments branch (and the `centered_gram`, `centered_xty`, `add_acc` imports only it used) in `x_linear/lars.mojo`; `XL_IDN_LARS_GRID_GRAM`, its import, the `lars_blocked` selector and the moments-grid launch for LARS (`elif lars_pre`) in `x_linear/device.mojo`. The moments grid kernels stay: BayesianRidge / ARD still launch them. The grid control `lars_grid_gram` moved to `removed` in `experiments/six_lane_integration/grid_controls/lars-grid-gram.json` (GRID.md and grid-plan.json regenerate from it). Default unchanged: no bits move on any column.
+- Files: `x_linear/lars.mojo`, `x_linear/device.mojo`. No test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_LARS_GRID_GRAM_OFF.ab-outcome-2.patch` (applies after the SGD_LOOP_CHECK_EVERY deletion; both touch `x_linear/device.mojo`). Deleted by lane/ab-outcome-2 (sub-lane ab2-classic); code recoverable at ba83d4655f. Refusal: `core/experiment_guards_linear.mojo`.
+
+### mojolearn_mcd_fast_lockstep_off (ab2-classic)
+
+- What it was: `-D MOJOLEARN_MCD_FAST_LOCKSTEP_OFF` (`MCD_LOCKSTEP` in `x_decomp/mcd.mojo`) built the serial candidate loop of the resident MCD search (one candidate at a time, a wait per C-step) on the NVIDIA and AMD IDENTICAL columns instead of the lockstep promoted 2026-11-20 (lane fx-verdicts5; every width since lane sp-mcd-wide): the candidates of one `select_random` / `select_init` call take each C-step together, one wait a round.
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002; arm = the old path): LOSER. 6 cells (min-cov-det and elliptic-envelope on istella and taxi full), arm / base median 1.43: min-cov-det istella fit 84,981 -> 123,749 ms (1.46), taxi 4,110 -> 5,897 ms (1.43); elliptic-envelope istella fit 84,976 -> 123,595 ms (1.45), taxi 4,143 -> 5,886 ms (1.42); infer istella 12.67 -> 14.00 ms (1.11), taxi 1.00. The same words in either order (no bit change). AMD not measured (NVIDIA-only campaign).
+- Removed: the `_OFF` term of `MCD_LOCKSTEP`. Kept: the serial candidate loop itself, because the default does not take every input: the Apple column (unless `-D MOJOLEARN_MCD_FAST_LOCKSTEP` opts in, for its owed smoke), `fast` (the lockstep is IDENTICAL only) and `select_init_best` run it. Default unchanged: no bits move on any column.
+- Files: `x_decomp/mcd.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MCD_FAST_LOCKSTEP_OFF.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2 (sub-lane ab2-classic); code recoverable at ba83d4655f. Refusal: `core/six_lane_experiment_guards.mojo` (x_decomp/mcd.mojo is read by bindings of the linear and decomposition families).
+## A/B nvc-ab-20261124T095727Z verdicts: lane ab-outcome-2, sub-lane ab2-ngemm (2026-11-24)
+
+Arms decided by the A/B of wheel 0.8.67.dev0+4519097d380a on the NVIDIA L40S (job nvc1-0002, R2 tag nvc-ab-20261124T095727Z-92fd9f, the same box as job nvc1-0001: host 8c81cd997ce0, EPYC 9374F, cgroup 14 cores; base and arm back to back, one scored run per arm, full datasets). Decisions and cells: `~/mojolearn-evidence/ab-4519097d380a/DECISIONS.md` section "Job nvc1-0002". AMD not measured (NVIDIA-only campaign, AGENTS.md part 8). Code recoverable at ba83d4655f (lane/ab-outcome-2); patches in `~/mojolearn-evidence/experiments-removed/` (pinned in `experiments/tombstones/removed_patches.tsv`).
+
+### mojolearn_idn_gemm_int_slices (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_IDN_GEMM_INT_SLICES` (lane/gemm-int-slices 2026-10-28, restored 2026-11-15 by lane restore-run-arms-neural, EXP:2268/4169) sent the identical linalg GEMM with k <= 65536 to the research profile fp32.v2-int: op(A) and op(B) quantized to four int8 planes, four launches of the tuned four-plane IMMA kernel, one epilogue that rounds the exact integer dot product once (FLAT one-thread-per-cell plan on Apple; `gemm_int_slices_oracle` on the CPU column).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): NOISE/LOSER. 1 cell (neural/gemm/gaussian full): base 47.54 -> arm 51.81 ms, 1.09. Quality not read (not promoted). AMD not measured (NVIDIA-only campaign).
+- Removed: `gemm/int_slices.mojo`, `gemm/int_slices_seams.mojo`, `gemm/host/gemm_int_slices_oracle.mojo` (all three existed only for the arm), its gate `gemm/checks/gemm_int_slices_check.mojo` and TestSuite wrapper `checks/native_tests/gemm_gemm_int_slices_check.mojo` (with their rows in `tools/ops/native_testsuite_costs.tsv` and `tools/ops/parse_lists/orphans-gpu.txt`), the device dispatch hook in `gemm/host_entry.mojo` `identical_gemm_host` and the CPU-column hook in `gemm/host/linalg_native.mojo` `gemm_native`, with their imports. Default unchanged: no bits move on any column.
+- Files: the seven above. No grid_controls entry, no sabotage row (its `MOJOLEARN_INT_SLICES_SABOTAGE` lived only in the deleted files).
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GEMM_INT_SLICES.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2 (sub-lane ab2-ngemm); code recoverable at ba83d4655f. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_idn_norm_fixed_lanes (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_IDN_NORM_FIXED_LANES` (lane norm-folds 52ef935c2c, EXP:2246; restored 2026-11-15 by lane restore-run-arms-neural 12aca16796) computed the RMSNorm / LayerNorm row statistics (S1) and the RMSNorm backward `c` dot as one 32-lane cell per token row (lane l folds slots l, l + 32, ..., then a 5-level shuffle tree), on the device kernels, the byte-LM host kernels, the samba host oracle, the transformer forward and backward oracles and the autograd primitives; the profile name read `.norm-lanes32-v1`. Bits change on every column together under the define.
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): NOISE. 3 cells, arm / base median 0.96, range 0.96..0.99, every cell SAME: lm-forward full 20.66 -> 20.39 ms (0.99), lm-train-step full 35.19 -> 33.90 ms (0.96), transformer-forward full 2.18 -> 2.10 ms (0.96). Quality not read (not promoted). AMD not measured (NVIDIA-only campaign).
+- Removed: `transformer/experiments/norm_fixed_lanes.mojo` whole (IDN_NORM_FIXED_LANES, NFL_LANES, NORM_ROW_LANES, norm_row_threads, nfl_cell, nfl_dot, nfl_sum, nfl_square, nfl_cell_total, nfl_cell_dot); `_nfl_rms_norm_cell` and the cell arms of `llama_rms_norm_kernel`, `residual_rms_norm_kernel` and `llama_norm_variant_kernel` (modeling_llama.mojo); `_norm_row_coefficients` and the cell arms of `bwd_norm_dh_dot_kernel` and `bwd_norm_dot_kernel` (autograd/kernels/transformer.mojo); the `and not IDN_NORM_FIXED_LANES` term of the two step-glue geometry gates; every `_grid(norm_row_threads(m))` is `_grid(m)` again (norm_row_threads(m) returned m without the define); the host and oracle arms (byte_lm_host_kernels, samba_ops_oracle, transformer_oracle, transformer_backward_oracle, transformer_primitives_ops); the profile's `.norm-lanes32-v1` branch. Default unchanged: no bits move on any column; the profile name stays `.norm-v1`.
+- Files: the nine code files above. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2 (sub-lane ab2-ngemm); code recoverable at ba83d4655f. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_mamba3_s16_qk_arm_regs2h (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_MAMBA3_S16_QK_ARM_REGS2H`, one term of the S16 q/k arm selector `M3_S16_QK_ARM` (autograd/kernels/mamba3.mojo and its generated host restatement mamba/host/gen/mamba3_backward.mojo), picked arm 5 (`mamba3_s16_qk_regs2h_kernel`, half-page q/k registers) on NVIDIA, where the default is arm 2 (`regs`). Same bits on every arm (a route choice).
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): NOISE. 1 cell (samba-train-step bytes full): base 33.58 -> arm 31.22 ms, 0.93, harness verdict SAME. Not promoted on one noise-level cell. AMD not measured (NVIDIA-only campaign).
+- Removed: the selector term `else 5 if is_defined["MOJOLEARN_MAMBA3_S16_QK_ARM_REGS2H"]()` in both files and the RUN OWED comment beside it. Kept: `mamba3_s16_qk_regs2h_kernel` and its launch (the AMD and Apple default, `_M3_S16_QK_ARM_DEFAULT` = 5 there). The host file is generated from the kernel file (tools/mamba_host_gen.py copies these lines verbatim); both were edited the same way. Default unchanged on every column: no bits move.
+- Files: `autograd/kernels/mamba3.mojo`, `mamba/host/gen/mamba3_backward.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MAMBA3_S16_QK_ARM_REGS2H.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2 (sub-lane ab2-ngemm); code recoverable at ba83d4655f. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_mamba3_retain_stages_off (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF` (lane envgate-train-seq-mamba 2026-11-15, the former MOJOLEARN_MAMBA3_RETAIN_STAGES=0) made `MAMBA3_RETAIN_STAGES` False, so `_m3_prefill_run` dropped the forward's device stages and state at the end of every forward that did not force retention, and the backward of the same step recomputed the forward. A transport / route choice: same bits.
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): the old path is no faster. 3 cells, arm / base median 1.00, range 1.00..1.04: mamba3-decode full 702 -> 704 ms (1.00), mamba3-forward full 2.08 -> 2.16 ms (1.04), samba-train-step full 33.29 -> 33.24 ms (1.00). AMD not measured (NVIDIA-only campaign).
+- Removed: the `MAMBA3_RETAIN_STAGES` comptime, the `_m3_retain_stages` helper and its import in `bindings/_mojolearn_mamba.mojo`, the drop branch in `_m3_prefill_run` (the stages are retained unconditionally), and the `force_retain` parameter that existed only to override the switch (its two callers, `bindings/_mojolearn_mamba.mojo` and `mamba/native_tape_dispatch.mojo`, passed True; the third, `mamba/native_block_dispatch.mojo`, took the default and retained through the switch). The stale environment arm `mamba3_no_retain_stages` of `tools/neural_experiments.py` (and its place in the `priority` set) went with it. Default unchanged: no bits move on any column.
+- Files: `mamba/impl/mamba_shell_impl.mojo`, `bindings/_mojolearn_mamba.mojo`, `mamba/native_tape_dispatch.mojo`, `tools/neural_experiments.py`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2 (sub-lane ab2-ngemm); code recoverable at ba83d4655f. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_idn_emb_unique_rows_off (ab-outcome-2)
+
+- What it was: `-D MOJOLEARN_IDN_EMB_UNIQUE_ROWS_OFF` (lane gap-neural-io, EXP:1658) turned `EMB_UNIQUE_ROWS` off, so the embedding binding's backward skipped the touched-row compaction (three integer launches and one wait) and folded V*d cells (T >= V) or T*d cells (T < V) instead of U*d. Same per-cell fold statements: same bits.
+- Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002): the old path is no faster. 2 cells, arm / base median 1.01: train-embedding-backward synthetic full 59.76 -> 60.65 ms (1.01), lm-train-step bytes full 35.14 -> 35.09 ms (1.00). AMD not measured (NVIDIA-only campaign).
+- Removed: the `not is_defined["MOJOLEARN_IDN_EMB_UNIQUE_ROWS_OFF"]()` term of `EMB_UNIQUE_ROWS` (it is `EMB_TOUCHED_ROWS`, still off under every sabotage arm); the grid control `emb_unique_rows_off` moved to `removed` in `experiments/six_lane_integration/grid_controls/gap-neural-io.json` (its one algorithm entry, which listed only this control, went with it; the grid is regenerated by the lead). The old launch rule's code stays: it is the path for callers that do not pass `unique_rows` (the training loops) and for U = min(T, V). Default unchanged: no bits move on any column.
+- Files: `embedding/checks/embedding_identical.mojo`, `experiments/six_lane_integration/grid_controls/gap-neural-io.json`. No test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_EMB_UNIQUE_ROWS_OFF.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2 (sub-lane ab2-ngemm); code recoverable at ba83d4655f. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_idn_ssd_occupancy (ab-outcome-3)
+
+- What it was: `-D MOJOLEARN_IDN_SSD_OCCUPANCY` (lane nv-occupancy 2026-10-28, restored 2026-11-15 by lane restore-run-arms-neural) ran three Mamba-2 SSD seams with coalesced or shared-memory kernels: S10 discretize one thread per (b, t, h, p), S12 G = C.B as 16 x 16 shared tiles, S18/S19 Y_off row tiles with the entering state staged once; the default was the cell kernels. Same chains and operands per output cell.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, wheel 4519097d380a, job nvc1-0003): WINNER. neural/mamba2-forward full 2.93 -> 1.98 ms (0.68, 1 cell). Quality equal: output digest 0350b90b398bccbf and outputs_digest 22500589aee10bb8 on both arms, max_abs_diff_vs_host 0.0 and rel_fro_vs_torch_eager_fp32 1.497e-07 on both (~/mojolearn-evidence/ab-outcome-3/o3-nmlp/promote-quality.txt). mamba2-infer not timed. AMD not measured (NVIDIA-only campaign).
+- Promoted: `IDN_SSD_OCCUPANCY` reads `not is_defined["MOJOLEARN_IDN_SSD_OCCUPANCY_OFF"]()`, the numbers beside the switch; the on-define is refused as promoted in `core/experiment_guards_neural.mojo`. The host column (mamba/host/gen/ssd_minimal.mojo, tools/mamba_host_gen.py substitutes the constant to False: no shared memory), the CPU column, every sabotage arm and a column whose page does not fit keep the cell kernels. No bits change on any column: every output cell keeps its chain, operands, seed, n order and ftz; the A/B digests are equal and both arms are 0.0 against the host column.
+- Nothing removed (the old form is the `_OFF` define, owed arm `ssd-occupancy-off`). Files: `mamba/impl/modules/ssd_minimal.mojo`, `mamba/host/gen/ssd_minimal.mojo` (regenerated, comments only), `tools/mamba_host_gen.py` (comment).
+
+### mojolearn_idn_mlp_gemm_leaf128 (ab-outcome-3)
+
+- What it was: the DEFAULT of op small_mlp (autograd/small_mlp_op.mojo `SMALL_MLP_GEMM_LEAF128`, lane grid-act-5 2026-10-08, restored 2026-11-09 by lane r1-restore-measured-winners): in IDENTICAL builds without a build-wide neural GEMM arm, the op's six step GEMMs ran the NN03 neural profile body at leaf 128 (`gemm/neural_dispatch.mojo::neural_model_leaf_into[128]`, no workspace) instead of `identical_gemm_into`. `-D MOJOLEARN_IDN_MLP_GEMM_LEAF128_OFF` (owed arm small-mlp-leaf128-off) put the op on `identical_gemm_into`. In October it won mlp-train-step 0.886x (grid ge123e6f9).
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, wheel 4519097d380a, job nvc1-0003): the leaf-128 default LOSES. Arm small-mlp-leaf128-off, 2 cells, median 0.91: neural/mlp-train-step full 0.561 -> 0.468 ms (0.83; the row's base over five runs of this box 0.485..0.561), mlp-predict full 0.061 -> 0.060 ms (0.99). Quality and outputs equal: train-step digests and outputs_digest 7d16ea03af46adef, loss 1.16040 -> 1.12336 on both arms; predict digest d3b16dd8e078b8a7, max_rel_err_vs_fp64 1.161e-07 on both (~/mojolearn-evidence/ab-outcome-3/o3-nmlp/promote-quality.txt). AMD not measured (NVIDIA-only campaign).
+- Removed: `SMALL_MLP_GEMM_LEAF128`, its branches in `_max_ws` and `_gemm` (the op sizes and passes the identical_gemm workspace always), the imports only it used, and `neural_model_leaf_into` (its one caller); the switch `MOJOLEARN_IDN_MLP_GEMM_LEAF128_OFF` is refused; the grid control `mlp_gemm_leaf128` moved to `removed` in `experiments/six_lane_integration/grid_controls/neural-gemm-attn-dedupe.json` (algorithm neural:mlp-train-step keeps no control). The host arm (`autograd/small_mlp_host.mojo`) keeps its cells, now on `neural_partition[NEURAL_LEAF]` (NEURAL_LEAF = CONTRACT_K_LEAF_MIN = 128) instead of the literal 128, which is identical_gemm_into's partition by name. The opt-in arm MOJOLEARN_SMALL_MLP_GENERIC_OPS stays (owed against the new default).
+- Bits: no change on any column. At leaf 128 the profile's partition is the contract's (`contract_partition`), the same per-cell chains and tree, so identical_gemm_into gives the same words; the A/B digests are equal; the host column computes the same partition.
+- Files: `autograd/small_mlp_op.mojo`, `autograd/small_mlp_host.mojo`, `autograd/small_mlp_program.mojo` (comments), `gemm/neural_dispatch.mojo`, `core/six_lane_experiment_guards.mojo` (marker), `experiments/six_lane_integration/grid_controls/neural-gemm-attn-dedupe.json`. No test, no sabotage row. The generated grid files (grid-plan.json, grid-build-plan.json) still name the define until the lead regenerates them.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MLP_GEMM_LEAF128.ab-outcome-3.patch`. Deleted by lane/o3-nmlp (ab-outcome-3); code recoverable at 774ef6eb1f. Refusal: `core/experiment_guards_neural.mojo`.
+### mojolearn_transformer_generic_prefill (ab-outcome-3)
+
+- What it was: `-D MOJOLEARN_TRANSFORMER_GENERIC_PREFILL` (lane x4b; deleted 2026-11-15 by lane/expdel2-23-neural, restored the same day by lane/expdel2-restore-owed as an owed B arm: see the earlier `MOJOLEARN_TRANSFORMER_GENERIC_PREFILL` entry, which stands) made `AttnStepArm.block_forward` run a stateless forward through the generic op run (x up into the arm's resident buffer, zero caches in, `attn_step_restart` at 0, `attn_step_run_kept`, the device copies, y down) instead of `attn_step_fresh_prefill` (0.8.66's session fresh prefill). Same `llama_decoder_layer_forward` on the same zero cache: no bit difference between the arms.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, wheel 4519097d380a, job nvc1-0003): LOSER. 1 cell: transformer-forward (gaussian, full) 2.20 -> 2.97 ms (1.35). Quality: not read for a change (the default is kept). AMD not measured (NVIDIA-only campaign).
+- Removed: the `TRANSFORMER_GENERIC_PREFILL` build constant (autograd/block_step_ops.mojo), its import and `comptime if` in transformer/attn_step_session.mojo, and the generic run's stateless branch in `block_forward` (zero caches in + `attn_step_restart` at 0), unreachable once the fresh prefill is the only stateless form; the stateful generic run (caller's caches up at s0, run, caches down) stays. `attn_step_restart` and `_caches_in` stay (block_backward, the cache loader). Comment in transformer/transformer_binding_impl.mojo updated. Default unchanged: no bits move on any column.
+- Files: `autograd/block_step_ops.mojo`, `transformer/attn_step_session.mojo`, `transformer/transformer_binding_impl.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_GENERIC_PREFILL.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-nseq); code recoverable at c23cb55fda. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_checkpoint_fast_f16_widen_host (ab-outcome-3)
+
+- What it was: `-D MOJOLEARN_CHECKPOINT_FAST_F16_WIDEN_HOST` (lane owed-deletions, 2026-11-16; default off) switched `checkpoint_widen_f16` (bindings/causal_checkpoint_door.mojo), the native body of the public `mojolearn.models.safetensors.widen_f16`. A (default, kept): every source goes to the linalg binding's `from_f16` (a device kernel on a GPU install: upload 2 bytes, download 4 bytes a half; the host binding on a CPU-only install). B: a C-ordered source was widened on the host by core/causal_checkpoint_impl.mojo `checkpoint_widen_halves` (65,536-half chunks across host cores, the safetensors reader's widening); an F-ordered source kept A. Same bit construction per element (gemm/f16_widen.mojo), so no bit difference between the arms. The only public path is `models.safetensors.widen_f16`; in the default build it runs A. The safetensors reader (`safetensors_read_binding`, F16 / BF16 widening) calls `checkpoint_widen_halves` in every build and is not switched by the define.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, wheel 4519097d380a, job nvc1-0003): NO CELL: no board row exercises it (a host-side widen; our CPU is never timed). Deleted as an unmeasured plumbing arm (the 2026-11-23 rule for plumbing arms), by the orchestrator's decision in DECISIONS.md (job nvc1-0003). It is not the live default anywhere. AMD not measured (NVIDIA-only campaign).
+- Removed: `_F16_WIDEN_HOST`, its `is_defined` import, its local NUMERIC_FAST `comptime assert` and the `comptime if` host branch in `checkpoint_widen_f16`; the owed driver case `f16_widen` (tools/measure_owed_driver.py: `case_f16_widen`, its DRIVERS entry and usage line), which existed only for row f16-widen-host. Kept: `checkpoint_widen_halves` (the safetensors reader uses it). Default unchanged: no bits move on any column.
+- Files: `bindings/causal_checkpoint_door.mojo`, `tools/measure_owed_driver.py`. No grid_controls entry, no sabotage row (coverage-core-causal_checkpoint_impl covers the reader's widening and stays).
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CHECKPOINT_FAST_F16_WIDEN_HOST.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-nseq); code recoverable at f61bec9e57. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_byte_lm_layer_sync_off (ab-outcome-3)
+
+- What it was: `-D MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF` (lane envgate-neural-lm, 2026-11-15, from the former run-time `MOJOLEARN_BYTE_LM_LAYER_SYNC=0`) turned `BYTE_LM_LAYER_SYNC` (training/byte_lm.mojo) off on NVIDIA and AMD, so the byte LM step skipped the host wait after each layer's forward and backward (16 per step at the board depth). Same kernels in the same order on one in-order context: no bit difference between the arms.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, wheel 4519097d380a, job nvc1-0003): the no-wait old path is a LOSER. 2 cells, median 1.08: lm-forward (bytes, full) 19.29 -> 22.57 ms (1.17); lm-train-step 35.11 -> 34.96 ms (1.00). Quality: not read for a change (the default is kept). AMD not measured (NVIDIA-only campaign).
+- Removed: the `MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF` term of `BYTE_LM_LAYER_SYNC` (now `is_defined["MOJOLEARN_BYTE_LM_LAYER_SYNC"]() or TARGET_COLUMN != COLUMN_APPLE`); the stale environment arms `no_layer_sync` (and its key in `all_on`) in tools/neural_experiments.py and the env example in tools/neural_stage_timing.py. Kept: the no-wait form as the Apple column's default (both modes) and its Apple B arm `-D MOJOLEARN_BYTE_LM_LAYER_SYNC` (a paused programme's arm). Default unchanged on every column: no bits move.
+- Files: `training/byte_lm.mojo`, `tools/neural_experiments.py`, `tools/neural_stage_timing.py`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-nseq); code recoverable at dce0be4f4f. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_seq_moe_tiled_off (ab-outcome-3)
+
+- What it was: `-D MOJOLEARN_SEQ_MOE_TILED_OFF` (lane envgate-train-seq-mamba, 2026-11-15, from the former run-time `MOJOLEARN_SEQ_MOE_TILED=0`) turned `SEQ_MOE_TILED` (sequence/exec_device.mojo) off, so OP_MOE_HIDDEN / OP_MOE_OUT entries that grouped the pairs by expert (a.i4 > 0) ran the one-thread-per-cell items instead of `moe_hidden_tiled_kernel` / `moe_out_tiled_kernel` (lane neural-pass29). Same chains per cell: no bit difference between the arms.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, wheel 4519097d380a, job nvc1-0003): the old path is no faster. 2 cells (moe synthetic full): fit 14.15 -> 14.19 ms (1.00), infer 14.04 -> 14.07 ms (1.00). Quality: not read for a change (the default is kept). AMD not measured (NVIDIA-only campaign).
+- Removed: `SEQ_MOE_TILED`, `_moe_tiled_on` and its term in the two MoE dispatch conditions (now `a.i4 > 0`). Kept: the one-thread-per-cell items for entries that did not group the pairs (a.i4 == 0), which the tiled kernels do not take. Default unchanged: no bits move on any column.
+- Files: `sequence/exec_device.mojo`. No grid_controls entry, no test, no sabotage row. The `MOJOLEARN_SEQ_MOE_TILED` environment settings in experiments/neural_identical_ab and the generated six_lane_integration catalog are history of other arms and stay.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_MOE_TILED_OFF.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-nseq); code recoverable at 45fb45a679. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_seq_var_block_off (ab-outcome-3)
+
+- What it was: `-D MOJOLEARN_SEQ_VAR_BLOCK_OFF` (lane envgate-train-seq-mamba, 2026-11-15, from the former run-time `MOJOLEARN_SEQ_VAR_BLOCK=0`) turned `SEQ_VAR_BLOCK` (sequence/exec_device.mojo) off, so OP_CHOLSOLVE / OP_VAR_FORECAST ran as one-thread ops even when the shape fits VAR_SMEM, instead of `var_chol_block_kernel` / `var_forecast_block_kernel` (sequence/vecar_block.mojo, lane gap-prep2). Same chain per cell: no bit difference between the arms. The FAST + Apple `TSA2_VAR` build had its own copy of the two threadgroup launches only to skip this switch.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, wheel 4519097d380a, job nvc1-0003): the old path is no faster. 2 cells (the rows the owed entry named): sequential-fit 180 -> 181 ms (1.01), sequential-predict 2.23 -> 2.24 ms (1.00). Those rows may not reach the VAR ops at all (VAR is a time-series model); the decision rests on the default being kept, not on a measured gain. Quality: not read for a change (the default is kept). AMD not measured (NVIDIA-only campaign).
+- Removed: `SEQ_VAR_BLOCK`, `_var_block_on`, its term in the two VAR dispatch conditions, and the duplicate `TSA2_VAR` launch block (identical to the default block once the switch is gone; the `TSA2_VAR` import in exec_device went with it; `TSA2_VAR` itself stays in sequence/ops.mojo and ops_impl.mojo for the queued fit). Kept: the one-thread ops for shapes that exceed VAR_SMEM. Default unchanged on every column and mode: no bits move.
+- Files: `sequence/exec_device.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_VAR_BLOCK_OFF.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-nseq); code recoverable at 04feb6f52d. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_opt_scan_fused_env (ab-outcome-3)
+
+- What it was: a leftover of `MOJOLEARN_OPT_SCAN_FUSED_OFF` (see "mojolearn_opt_scan_fused_off (ab-outcome-2)", which stands). `opt_refuse_device_inputs` (training/checks/optimizer.mojo; the byte LM step calls it) still read `MOJOLEARN_OPT_SCAN_FUSED` from the environment on every step and, on "0", ran the four separate refusal scans (`_opt_refuse_device_buffer`: `device_first_nonfinite` and a wait per buffer) instead of the fused scan with one readback.
+- Verdict: the build switch's A/B (nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002) decided the fused scan: the old form lost, mlp-train-step 1.25 slower. The environment read was its run-time twin; no environment read picks a route.
+- Removed: the `getenv("MOJOLEARN_OPT_SCAN_FUSED")` read, the separate-scan branch, `_opt_refuse_device_buffer` and the `device_first_nonfinite` import. Kept: `_opt_refuse_device_fused` as the only form (same refusal, same message, same buffer named first). Default unchanged: no bits move on any column.
+- Files: `training/checks/optimizer.mojo`. No grid_controls entry, no test, no sabotage row. The define refusal is the existing `MOJOLEARN_OPT_SCAN_FUSED_OFF` one in `core/experiment_guards_neural.mojo` (an environment variable has no define to refuse).
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_SCAN_FUSED_ENV.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-nseq); code recoverable at f740725f9c.
+### mojolearn_xd_fast_svd_one_block (ab-outcome-3)
+
+- What it was: `-D MOJOLEARN_XD_FAST_SVD_ONE_BLOCK` (lane m3-linalg-and-housekeeping, EXP:2366; deleted 2026-11-15 and restored the same day as an owed B arm) routed `DevExec._svd_on` (pca / tsvd / randomized-svd / linalg.svd through `x_decomp_svd` and `x_decomp_dev_svd`) and the resident kit's `DKit.svd` (FactorAnalysis, LLE, PLS) through the executor op `svd_op_tall`: the same QR, the round-robin Jacobi of R as ONE gated block (`rs_block_gated_kernel`, the sweep test on the device), the descending order on the device and one status read, instead of the round launches (one launch a round, a wait every XD_SVD_GROUP sweeps).
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, wheel 4519097d380a, job nvc1-0003): NOISE. 8 cells, arm / base median 1.00, range 0.97..1.05. Quality: not read for a change (the default is kept; the op's words are the rounds'). AMD not measured (NVIDIA-only campaign).
+- Removed: the comptime `XD_FAST_SVD_ONE_BLOCK`, `DevExec._svd_on_op` and the switch in `_svd_on`; `DKit.svd`'s one-block branch and its sticky status word (`dk_eig_sticky_kernel`, `svd_word`, `svd_host_word`, `svd_pending`, the init fill and the `sync` read and refusal); `svd_op_tall` and `so_status_kernel` (`x_decomp/svd_ops.mojo`, which ran only under the arm; the order kernels stay for `DevExec.svd_desc_into`); `rs_block_gated_kernel` with `RS_SLOT_LANES`, `RS_VLANES`, `RS_SLOTS`, `_rs_tree8` (`x_decomp/rr_svd_device.mojo`). The round launches (`_svd_rounds`) stay the only SVD route. `tools/test_bincache_defines.py` used the define only as an example of a define the x_host closure reads: it now uses the live opt-in `MOJOLEARN_XD_FAST_CLS2_GRP_LAZY`. No bit change on any column.
+- Files: `x_decomp/device.mojo`, `x_decomp/kit_device.mojo`, `x_decomp/svd_ops.mojo`, `x_decomp/rr_svd_device.mojo`, `tools/test_bincache_defines.py`. No grid_controls entry, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XD_FAST_SVD_ONE_BLOCK.ab-outcome-3.patch`. Deleted by lane/o3-decomp (lane ab-outcome-3); code recoverable at c23cb55fda. Refusal: `core/experiment_guards_decomposition.mojo`.
+
+### mojolearn_idn_tsqr_tree_par_off (ab-outcome-3)
+
+- What it was: `-D MOJOLEARN_IDN_TSQR_TREE_PAR_OFF` (lane gap-tsqr 3c5c5592a0 made the parallel forms the IDENTICAL default; deleted 2026-11-15 and restored the same day as an owed B arm) turned `TS_TREE_PAR` off in IDENTICAL builds: the TSQR tree combine's reflector norm as one serial chain recomputed by every thread, and the untiled Q C tree apply.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, wheel 4519097d380a, job nvc1-0003): the old path is no faster. 10 cells (ols, qr, svd, lstsq on taxi and istella full), arm / base median 1.00, range 0.89..1.08. Quality: not read for a change (the default is kept). AMD not measured (NVIDIA-only campaign).
+- Removed: the `not is_defined["MOJOLEARN_IDN_TSQR_TREE_PAR_OFF"]()` term (`TS_TREE_PAR` is `GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL`); the grid control `tsqr_tree_par` (moved to `removed` in `experiments/six_lane_integration/grid_controls/gap-tsqr.json`). What stays: the serial forms themselves, which every FAST build runs (`tsqr_device.mojo`, `tsqr_host.mojo`).
+- Files: `x_decomp/tsqr_core.mojo`, `experiments/six_lane_integration/grid_controls/gap-tsqr.json`. No test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_TSQR_TREE_PAR_OFF.ab-outcome-3.patch`. Deleted by lane/o3-decomp (lane ab-outcome-3); code recoverable at a58cf59d32. Refusal: `core/experiment_guards_decomposition.mojo`.
+
+### mojolearn_idn_tsqr_wy_pair_off (ab-outcome-3)
+
+- What it was: `-D MOJOLEARN_IDN_TSQR_WY_PAIR_OFF` (lane gap-tsqr 3c5c5592a0 made the paired form the IDENTICAL default; deleted 2026-11-15 and restored the same day as an owed B arm) turned `TS_WY_PAIR` off in IDENTICAL builds: one blocked update of the trailing columns and one Q C pass per panel instead of per pair of panels (twice the trailing-matrix traffic).
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, wheel 4519097d380a, job nvc1-0003): the old path is slower. 10 cells (ols, qr, svd, lstsq on taxi and istella full), arm / base median 1.03; istella lstsq 283 -> 373 ms (1.32), ols 510 -> 683 ms (1.34), qr / svd 1.11. The combined arm tsqr-wy-pair-tree-par-off (with TREE_PAR_OFF as well): istella lstsq 1.31, ols 1.33, svd 1.11 slower; it is decided by this deletion and the TREE_PAR_OFF one. Quality: not read for a change (the default is kept). AMD not measured (NVIDIA-only campaign).
+- Removed: the `not is_defined["MOJOLEARN_IDN_TSQR_WY_PAIR_OFF"]()` term (`TS_WY_PAIR` is `GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL`) and the now-unused `is_defined` import of `x_decomp/tsqr_core.mojo`; the grid control `tsqr_wy_pair` (moved to `removed` in `experiments/six_lane_integration/grid_controls/gap-tsqr.json`, which now has no live control). What stays: the per-panel update itself, which every FAST build runs (`tsqr_device.mojo`, `tsqr_host.mojo`, `tsqr_multi_gpu.mojo`).
+- Files: `x_decomp/tsqr_core.mojo`, `experiments/six_lane_integration/grid_controls/gap-tsqr.json`. No test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_TSQR_WY_PAIR_OFF.ab-outcome-3.patch`. Deleted by lane/o3-decomp (lane ab-outcome-3); code recoverable at 4ce303e41b. Refusal: `core/experiment_guards_decomposition.mojo`.
+
+### mojolearn_xc_sqdist_tiled_off (ab-outcome-3)
+
+- What it was: `-D MOJOLEARN_XC_SQDIST_TILED_OFF` (lane envgate-classical-deviceplan made the run-time `MOJOLEARN_XC_SQDIST_TILED=0` gate a build define) turned `SQDIST_TILED` off, so `XcDev.sqdist` (MeanShift bandwidth, AffinityPropagation, agglomerative) launched the per-cell `_sqdist_kernel` (one thread a cell, both rows from device memory) instead of the tiled `_sqdist_tiled_kernel` (lane neural-pass112; the same words) even where its threadgroup page fits.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, wheel 4519097d380a, job nvc1-0003): the old path is no faster. 10 cells (affinity-prop, agglomerative, meanshift full), arm / base median 1.00, range 0.98..1.07. Quality: not read for a change (the default is kept; every word is the same on both arms). AMD not measured (NVIDIA-only campaign).
+- Removed: the `not is_defined["MOJOLEARN_XC_SQDIST_TILED_OFF"]()` term (`SQDIST_TILED` is `lib_smem_page_fits_for[TARGET_COLUMN, SQT_BYTES]()`). What stays: the per-cell `_sqdist_kernel` launch in `XcDev.sqdist`, which still serves a column whose threadgroup page does not hold SQT_BYTES and the empty shapes (na, nb or d zero).
+- Files: `x_cluster/device_ops.mojo`. No grid_controls entry, no test; the sabotage patch `x_cluster/checks/sabotage/e2e_device_fold_reversed.patch` touches the tiled kernel's body only and still applies.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XC_SQDIST_TILED_OFF.ab-outcome-3.patch`. Deleted by lane/o3-decomp (lane ab-outcome-3); code recoverable at 8e05d20993. Refusal: `core/experiment_guards_cluster.mojo`.
+## A/B nvc-ab-20261124T115722Z-d8f8b2 verdicts: lane ab-outcome-3, sub-lane o3-prep (2026-11-24)
+
+Arms decided by the A/B of wheel 0.8.67.dev0+4519097d380a on the NVIDIA L40S (job nvc1-0003, R2 tag nvc-ab-20261124T115722Z-d8f8b2; base and arm back to back, one scored run per arm, full datasets). Decisions and cells: `~/mojolearn-evidence/ab-4519097d380a/DECISIONS.md` section "Job nvc1-0003"; per-cell lines `~/mojolearn-evidence/box-persist/nvc-ab-20261124T115722Z-d8f8b2/fetched/x/SUMMARY-TG-nvidia.txt`. AMD not measured (NVIDIA-only campaign, AGENTS.md part 8). Code recoverable at the parent of each deletion commit on lane/o3-prep (first: c23cb55fda); patches in `~/mojolearn-evidence/experiments-removed/` (pinned in `experiments/tombstones/removed_patches.tsv`).
+
+### mojolearn_xprep_fast_pt_interleave (o3-prep)
+
+- What it was: `-D MOJOLEARN_XPREP_FAST_PT_INTERLEAVE` (a run-time env read `MOJOLEARN_XPREP_PT_INTERLEAVE=1` until lane fx-env-dead, 2026-11-18) laid the PowerTransformer IDENTICAL search's speculated candidate transforms of one row side by side (T[(c*n + i)*M + j]) instead of each candidate's column contiguous (T[(c*M + j)*n + i]), in the untiled search; the folds read T at stride M. The same words either way.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, job nvc1-0003): NOISE/LOSER. 4 cells, arm / base median 1.02, 1.01..1.03: power-transformer istella fit 3195 -> 3219 ms (1.01), infer 72.42 -> 74.20 (1.02); taxi fit 102 -> 105 (1.03), infer 3.69 -> 3.77 (1.02). Quality: the same words (no bit change). AMD not measured (NVIDIA-only campaign).
+- Removed: the `il` switch in `_power_program`, the IL stage word of `OP_PT_SMAP`, `OP_PT_SFOLD`, `OP_PTB_PART1`, `OP_PTB_PART2` (the fixed fourteen-word stage ABI pads it with 0, the default it always carried), the interleaved branch of `pt_smap_unit` and `pt_sfold_unit`, and `_t_stride` with the IL branch of `_t_base` in `x_prep/pt_blocked.mojo` (the folds read a candidate's transforms at stride 1). Default unchanged: no bits move on any column.
+- Files: `x_prep/prep_stateless_native_run.mojo`, `x_prep/transform.mojo`, `x_prep/pt_blocked.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_PT_INTERLEAVE.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-prep); code recoverable at c23cb55fda. Refusal: `core/experiment_guards_base.mojo`.
+
+### mojolearn_xprep_fast_pt_spec_depth (o3-prep)
+
+- What it was: `-D MOJOLEARN_XPREP_FAST_PT_SPEC_DEPTH=<0..6>` (a run-time env read `MOJOLEARN_XPREP_PT_SPEC` until lane fx-env-dead, 2026-11-18) overrode the speculation depth of the PowerTransformer IDENTICAL golden-section search (default 3: 2^3 - 1 = 7 candidates a round), clamped to [0, 6]. Two B arms: xprep-pt-spec-depth-0 and xprep-pt-spec-depth-6.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, job nvc1-0003): both LOSER. Depth 0: 4 cells, arm / base median 1.02; power-transformer taxi fit 102 -> 145 ms (1.42), istella fit 3230 -> 3205 (0.99), infer 68.72 -> 70.46 (1.03), taxi infer 3.74 -> 3.77 (1.01). Depth 6: 4 cells, median 1.04; taxi fit 103 -> 134 ms (1.30), istella fit 3208 -> 3230 (1.01), infer 68.91 -> 73.90 (1.07), taxi infer 3.77 -> 3.75 (1.00). Quality: not read for a change (the default depth is kept). AMD not measured (NVIDIA-only campaign).
+- Removed: the `get_defined_int` read and its clamp; the depth is the constant `PT_SPEC_DEPTH = 3` (`x_prep/prep_stateless_native_run.mojo`, with the numbers above in its comment), still lowered by the 2^28-word size rule. `PT_SPEC_MAX` (`x_prep/transform.mojo`, the per-thread bracket array of `pt_spts_unit`) goes from 63 to 7, the most candidates depth 3 evaluates. Default unchanged: no bits move on any column.
+- Files: `x_prep/prep_stateless_native_run.mojo`, `x_prep/transform.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_PT_SPEC_DEPTH.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-prep); code recoverable at 49fda8446c. Refusal (any value): `core/experiment_guards_base.mojo`.
+
+### mojolearn_xprep_fast_mi_sorted_off (o3-prep)
+
+- What it was: `-D MOJOLEARN_XPREP_FAST_MI_SORTED_OFF` (a run-time env read `MOJOLEARN_XPREP_MI_SORTED=0` until lane fx-env-dead, 2026-11-18) turned off the sorted device search of the `mi_cd` stage (`mi_cd_device`, `x_prep/dmi.mojo`, and the FAST + Apple rank-major form) in `x_prep/device.mojo`, so every OP_MI_CD stage ran `mi_cd_unit`'s n^2 scan per point, and the sort scratch was one word.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, job nvc1-0003; arm = the old path): LOSER. 4 cells, arm / base median 4.30: select-mutual-info istella fit 498 -> 18292 ms (36.73), taxi 80.14 -> 610 ms (7.61); select-mutual-info-reg (OP_MI_CC, not reached by the switch) istella 16975 -> 16974, taxi 725 -> 723 (1.00). AMD not measured (NVIDIA-only campaign).
+- Removed: the `mi_sorted` switch, its terms in the two OP_MI_CD conditions and in the sort scratch sizes. Kept: `mi_cd_unit` itself, which still runs on the host column and for every column the sorted search flags (a non-finite value or secondary word, a negative label). Nothing the default refused was served by the old path: `mi_cd_device` raises for more than 2^31 - 1 sort words in either build. Default unchanged: no bits move on any column.
+- Files: `x_prep/device.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_MI_SORTED_OFF.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-prep); code recoverable at 344c99c579. Refusal: `core/experiment_guards_base.mojo`.
+
+### mojolearn_xprep_fast_mi_ties_off (o3-prep)
+
+- What it was: `-D MOJOLEARN_XPREP_FAST_MI_TIES_OFF` (a run-time env read `MOJOLEARN_XPREP_MI_TIES=0` until lane fx-env-dead, 2026-11-18) loaded the `mi_cd` sort words as (key(x), index) and ran `_point_kernel`, which walks every point of a tied run (`_count_within` for the radius count), instead of the (key(x), key(s)) order and `_point_ties_kernel`'s run search (lane prep-apple2); it also kept the FAST + Apple rank-major form off.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, job nvc1-0003; arm = the old path): LOSER. 4 cells, arm / base median 3.36: select-mutual-info istella fit 496 -> 107901 ms (217.67), taxi 80.34 -> 460 ms (5.73); select-mutual-info-reg (OP_MI_CC, not reached by the switch) istella 17145 -> 16963 (0.99), taxi 728 -> 727 (1.00). AMD not measured (NVIDIA-only campaign).
+- Removed: the `mi_ties` switch in `x_prep/device.mojo`, the `ties` argument of `mi_cd_device`, `_point_kernel` and `_count_within` in `x_prep/dmi.mojo` (only the walk used them), and the `_dsec` / `_within` imports only they used. Kept: `_load_kernel`'s `ties` argument, because `x_prep/dmi_fast.mojo` (FAST + Apple) still loads (key(x), index) words for its x-sort. Default unchanged: no bits move on any column.
+- Files: `x_prep/device.mojo`, `x_prep/dmi.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_MI_TIES_OFF.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-prep); code recoverable at dfc0f84aec. Refusal: `core/experiment_guards_base.mojo`.
+
+### mojolearn_xprep_fast_sort_quad_off (o3-prep)
+
+- What it was: `-D MOJOLEARN_XPREP_FAST_SORT_QUAD_OFF` (a run-time env read `MOJOLEARN_XPREP_SORT_QUAD=0` until lane fx-env-dead, 2026-11-18) made `sort_cols_device` (`x_prep/dsort.mojo`) launch `sort_global_kernel` once per global stride instead of `sort_global2_kernel` for two strides a pass. The same compare-exchanges in the same order (no bit change).
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, job nvc1-0003; arm = the old path): no faster. 16 cells (robust-scaler, quantile-transformer, kbins fit and infer, select-mutual-info and -reg fit, istella and taxi full), arm / base median 1.00, 0.95..1.02: e.g. kbins istella infer 78.58 -> 74.50 ms (0.95), select-mutual-info-reg istella fit 16649 -> 16927 (1.02), select-mutual-info istella 487 -> 475 (0.97). AMD not measured (NVIDIA-only campaign).
+- Removed: the `quad` switch and the `is_defined` import only it used. Kept: the single-pass `sort_global_kernel` launch exactly for the tail stride the two-stride pass cannot cover (one global stride left above the tile, j // 2 < TILE). Default unchanged: no bits move on any column.
+- Files: `x_prep/dsort.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_SORT_QUAD_OFF.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-prep); code recoverable at f0ddedf522. Refusal: `core/experiment_guards_base.mojo`.
+## A/B nvc-ab-20261124T115722Z-d8f8b2 verdicts: lane ab-outcome-3, sub-lane o3-trees (2026-11-24)
+
+Arms decided by the A/B of wheel 0.8.67.dev0+4519097d380a (A = main 4519097d38) on the NVIDIA L40S (job nvc1-0003, R2 tag nvc-ab-20261124T115722Z-d8f8b2, the box of jobs nvc1-0001 and nvc1-0002; base and arm back to back, one scored run per arm, full datasets). Decisions and cells: `~/mojolearn-evidence/ab-4519097d380a/DECISIONS.md` (section "Job nvc1-0003"); per-cell lines `~/mojolearn-evidence/box-persist/nvc-ab-20261124T115722Z-d8f8b2/fetched/x/SUMMARY-TG-nvidia.txt`. AMD not measured (NVIDIA-only campaign, AGENTS.md part 8). Code recoverable at c23cb55fda (lane/ab-outcome-3); patches in `~/mojolearn-evidence/experiments-removed/` (pinned in `experiments/tombstones/removed_patches.tsv`).
+
+### mojolearn_calib_fast_host_folds (o3-trees)
+
+- What it was: `-D MOJOLEARN_CALIB_FAST_HOST_FOLDS` (fb12-rows, 2026-11-17) made CalibratedClassifierCV's typed RUN (`CalFitPlan.host_rows`) copy each fold's test rows of X on the host (`admitted_gather_rows_f32`, with the range test in the same pass) instead of the `_gather` glue op (`xt_gather_f32`), for members that cannot take a resident DeviceRows fold. Same words either way.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, job nvc1-0003): NOISE. 4 cells (calibrated istella / taxi full, fit and infer), arm / base median 1.00, range 0.97..1.04: istella fit 1045 -> 1051 ms (1.01), infer 54.73 -> 53.24 (0.97); taxi fit 714 -> 713 (1.00), infer 7.06 -> 7.34 (1.04). Quality: same rows, digests SAME on every cell. AMD not measured (NVIDIA-only campaign).
+- Removed: the `CALIB_FAST_HOST_FOLDS` comptime (door) and `_CALIB_FAST_HOST_FOLDS` (core/ensemble_member.mojo), their now unused `is_defined` imports, the `host_rows` field and constructor argument of `CalFitPlan`, the host-copy branch in `calibrated_fit_scores_run` and its `core.admitted_rows_gather` import (the module stays: other callers). The `_gather` glue op is the only form. Default unchanged: no bits move on any column.
+- Files: `bindings/trees_public_meta_door.mojo`, `core/ensemble_member.mojo`, `xtrees/trees_calibrated_fit_run.mojo`. No grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CALIB_FAST_HOST_FOLDS.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-trees); code recoverable at c23cb55fda. Refusal: `core/six_lane_experiment_guards.mojo` (the define was read by bindings of the trees and linear families: _mojolearn_x_trees(_host), _mojolearn_runtime_*_host).
+
+### mojolearn_nc_split_ops (o3-trees)
+
+- What it was: `-D MOJOLEARN_NC_SPLIT_OPS` (a build constant since lane envgate-classical-deviceplan, 2026-11-15; before, the run-time env `MOJOLEARN_NC_SPLIT_OPS=1`) ran the euclidean NearestCentroid fit as three separate x_neighbors ops (`group_mean`, `nc_std`, `nc_shrink` over X) instead of the fused `nc_stats` (class means, within-class std and dataset centroid in one pass, X read once) and `nc_shrink_d`.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, job nvc1-0003): LOSER. 4 cells (nearest-centroid istella / taxi full, fit and infer), arm / base median 5.76: istella fit 59.45 -> 625 ms (10.50), taxi fit 16.58 -> 290 ms (17.48); infer 8.43 -> 8.52 (1.01) and 1.58 -> 1.34 (0.84; the fit's arm does not reach predict). Quality: digests SAME on every cell. AMD not measured (NVIDIA-only campaign).
+- Removed: `NC_SPLIT_OPS` and `nc_split_ops()` (neighbors/neighbors_local_run.mojo, with its now unused `is_defined` import), `NcFitPlan.split` (field, constructor argument, the `group_mean` call and the `not self.split` terms; core/nearest_centroid_plan.mojo), `plan.split = nc_split_ops()` (neighbors/nearest_centroid_run.mojo); the test oracle's env branch (python/mojolearn/tests/_legacy_neighbors_loc.py); the four split units of the descriptor fixture (checks/native_tests/nearest_centroid_descriptor_cases.mojo: 8 -> 4 fit/query units; nearest_centroid_native.mojo and nearest_centroid_numeric.mojo count 4 + 3). Kept: the generic x_neighbors `group_mean` op (its own fold check `x_neighbors/checks/fold_check.mojo` 5209 and identity record); it has no product caller now (owed: a decision on deleting the op). The sabotage row coverage-x_neighbors-e2e_device_only only named the define in its note (group_mean_kernel was already outside its patch); the note now says why. Default unchanged: no bits move on any column.
+- Files: `neighbors/neighbors_local_run.mojo`, `neighbors/nearest_centroid_run.mojo`, `core/nearest_centroid_plan.mojo`, `bindings/neighbors_local_native_door.mojo` (comment), `python/mojolearn/tests/_legacy_neighbors_loc.py`, `checks/native_tests/core_ne3_fused_entries.mojo` (docstring), `checks/native_tests/nearest_centroid_descriptor_cases.mojo`, `checks/native_tests/nearest_centroid_native.mojo`, `checks/native_tests/nearest_centroid_numeric.mojo`, `tools/identity_lanes/coverage_sabotage.tsv` (note). No grid_controls entry.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_NC_SPLIT_OPS.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-trees); code recoverable at a0324a1c4c. Refusal: `core/six_lane_experiment_guards.mojo` (the define was read by bindings of the cluster and linear families: _mojolearn_x_neighbors(_host), _mojolearn_runtime_*_host).
+
+### mojolearn_idn_if_scores_f64_off (o3-trees)
+
+- What it was: `-D MOJOLEARN_IDN_IF_SCORES_F64_OFF` turned off `IDN_IF_SCORES_F64` on the GPU columns, so IsolationForest's score_samples / decision_function downloaded float32 scores and the door widened them with a second host pass (`admit_family_f64`, the form since 115b5eb8bb) instead of the device epilogue writing the public float64 words (lane restore-iforest-kde).
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, job nvc1-0003): LOSER (old path slower). 6 cells (iforest istella / taxi full: fit and the two infer rows), arm / base median 1.06: taxi infer 4.99 -> 7.63 ms (1.53) and 2.83 -> 5.30 ms (1.88); istella infer 110 -> 116 (1.05) and 54.60 -> 57.95 (1.06); fits 199 -> 199 (1.00) and 152 -> 150 (0.99). Quality: digests SAME on every cell (the same float32 values widened exactly). AMD not measured (NVIDIA-only campaign).
+- Removed: the `not is_defined["MOJOLEARN_IDN_IF_SCORES_F64_OFF"]()` term of `IDN_IF_SCORES_F64` (it is `not TARGET_HAS_APPLE_GPU`). Kept: the float32 download plus the door's cast, which still serves the columns without float64 epilogue (Apple: Metal has no float64; the CPU column's routes), now with no switch. Default unchanged: no bits move on any column.
+- Files: `isolation_forest/impl/isolation_forest.mojo`, `bindings/iforest_public_lifecycle_pack.mojo` (comment). No grid_controls entry, no test (python/mojolearn/tests/test_c3_c5_no_copies.py names IDN_IF_SCORES_F64, the kept default), no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_IF_SCORES_F64_OFF.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-trees); code recoverable at e4f3c40fa0. Refusal: `core/six_lane_experiment_guards.mojo` (isolation_forest.mojo is read by bindings of the kernel and linear families: _mojolearn_svm(_host), _mojolearn_runtime_trees_host).
+
+### mojolearn_sgd_fast_ps_preload (o3-trees)
+
+- What it was: `-D MOJOLEARN_SGD_FAST_PS_PRELOAD` (lane sp-online-linear, 2026-11-20; the order of loads 0.8.25's warp form ran, 6cdbd32abe) made `_sgd_ps_warp_body` (x_linear/device.mojo) issue, at the start of sample r, sample r + 1's MB_DBLK columns (`_spw_row`), label, PA norm and sample weight into registers and the order word of r + 2, then compute r from the registers filled one sample earlier; the weight step reused the row registers. Same words in the same statements: digests equal.
+- Verdict (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, job nvc1-0003): SPLIT. 16 cells (pa-clf, pa-reg, perceptron, sgd-ocsvm on istella / taxi full, fit and infer), arm / base median 1.01. istella (220 features) fits 0.87..0.92: pa-clf 113672 -> 99467 ms (0.88), pa-reg 112634 -> 97625 (0.87), perceptron 108451 -> 98620 (0.91), sgd-ocsvm 109807 -> 100517 (0.92). taxi (11 features) fits 1.10..1.15 SLOWER: pa-clf 62946 -> 69239 (1.10), pa-reg 61182 -> 67409 (1.10), perceptron 59490 -> 68189 (1.15), sgd-ocsvm 61088 -> 70359 (1.15). Infers 1.00..1.02 (the arm does not reach predict). Digests SAME on every cell. AMD not measured (NVIDIA-only campaign).
+- Why wide gains and narrow loses (lane ab-outcome-3, o3-trees; read, not measured): the gain is the row's load latency, which the default exposes once a sample at the A step's `x` loads (x_linear/device.mojo, the `fmad(ld(x, ixd + j), ...)` loop of `_sgd_ps_warp_body`). The order word `ldi(idx, obase + r)` is read in order (sgd_perm_kernel writes the epoch's order contiguously), so it is a cache hit and preloading r + 2's word saved nothing. An istella row is 880 bytes, 7 lines of a large X: a miss to device memory every sample, which the preload hid. A taxi row is 44 bytes, one line, mostly a cache hit: little latency to hide. The cost is fixed per sample and does not shrink with d: the double buffer is two SIMD[float32, MB_DBLK] row registers per lane (MB_DBLK = 32, x_linear/sgd.mojo:666; `nxv` and `xv` at the arm's device.mojo:3086 and :3103 in c23cb55fda) held live through the whole sample beside `wv` and `qv` (128 row and weight words a lane instead of 64, across the identical-mode arithmetic chain), zero-filled and copied 32 words wide (`xv = nxv`, :3110; `_spw_row`, :3012-3019, :3118) every sample even when one lane uses 11 of its 32 slots (taxi: nb = 1). No extra sync, and no extra load (the same loads, issued earlier). The cost is the register double buffer itself, so no single form of the register preload keeps the wide gain without the narrow loss, and a rule by width is not allowed (Andrew, 2026-11-24): DELETED. The open idea is a form that holds no registers (a cache prefetch of r + 1's row), not written here.
+- Removed: `SGD_FAST_PS_PRELOAD`, `_spw_row`, the preload registers (`ni`, `n2i`, `nxv`, `nlab`, `nsq`, `nsw`, `xv`, `sqv`, `swv`) and every `comptime if` on the define in `_sgd_ps_warp_body`; the default's loads are written plainly. The sabotage patch `x_linear/checks/sabotage/opt_sgd_weights.patch` (row coverage-x_linear-opt_sgd_weights, which tests the warp body's sample-weight step itself) is re-cut onto the plain body: same sabotage, three hunks. Default unchanged: no bits move on any column.
+- Files: `x_linear/device.mojo`, `x_linear/checks/sabotage/opt_sgd_weights.patch`. No grid_controls entry, no test. `tools/measure_owed_driver.py` case `online_linear_shapes` stays (generic per-sample linear driver; its owed row is DECIDED, never run).
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_PRELOAD.ab-outcome-3.patch`. Deleted by lane/ab-outcome-3 (sub-lane o3-trees); code recoverable at 2a10031298. Refusal: `core/experiment_guards_linear.mojo` (read only by _mojolearn_x_linear).
+
+### et_device_loop_fifo (o3-trees)
+
+- What it was: the ExtraTrees device level loop's shared FIFO (`EtDeviceLoop.queue`, `queue_cap`, its `cap0 * ETL_Q_INTS` allocation per group, the depth-wise branch of `etl_init_kernel` that seeded FIFO entry `s` and the header's tail word, the `bestfirst` flag that chose that branch, the header words `ETL_H_HEAD` / `ETL_H_TAIL`, `ETL_Q_INTS`, and `ensure`'s FIFO re-pack). Only the depth-wise device loop popped it, and that loop was deleted with `MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT` (5dca600e3b, lane ab-outcome-2); the device loop runs best-first growth only (`init_roots` is called only when `bestfirst`), which never read the FIFO.
+- Verdict: plumbing left over by a decided deletion (follow-up of lane ab-outcome-2); no measurement needed (the buffer was allocated and never read on any route). Header words 2.. keep their numbers (words 0 and 1 are unused). Default unchanged: no bits move on any column.
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`, `extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo`. No define, no refusal, no grid_controls entry, no test, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/ET_DEVICE_LOOP_FIFO.ab-outcome-3.patch` (pinned in `experiments/tombstones/removed_patches.tsv`). Deleted by lane/ab-outcome-3 (sub-lane o3-trees); code recoverable at 9be94fd314.
+### mojolearn_gemm_fast_stage_up_by_cost (ab-outcome-3)
+
+- What it tried: `-D MOJOLEARN_GEMM_FAST_STAGE_UP_BY_COST` (lane ab-outcome-2, sub-lane ab2-ngemm, 2026-11-24, default off): the first staged-size float32 upload of a process timed one 16 MB chunk three ways (raw pageable DMA, memcpy into the pinned stage, pinned DMA from the stage) and kept, for the rest of the process, staged iff max(copy, pinned DMA) < raw, else raw (`_stage_up_probe`, `_stage_up_by_cost`, the `GEMM_UP_RULE` shared slot in `gemm/host_transport.mojo`). It was written after the SPLIT read of gemm-stage-up-off (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, job nvc1-0002: f32 gemm 47.77 -> 38.70 ms, 0.81, raw faster; int8 1.13 and bf16 1.01 do not reach the switch).
+- Verdict: WITHDRAWN before any A/B (Andrew, 2026-11-24: "the route should be one thing only"; no probe choosing between two, no per-process timing). Never measured: no NVIDIA or AMD numbers (NVIDIA-only campaign). The staged float32 upload stays the NVIDIA/AMD default; `-D MOJOLEARN_GEMM_STAGE_UP_OFF` (raw upload) is kept exactly as before 1f40eb3c09 for one A/B with the wave-3 sha (owed arm gemm-stage-up-off): if raw wins or ties again on f32, stage-up is deleted (one route).
+- Removed: the define, `GEMM_UP_RULE` and its `_GemmUpRule` slot, `_stage_up_probe`, `_stage_up_by_cost`, the `perf_counter_ns` import and the call in `gemm_up_f32`; `gemm/host_transport.mojo` is its pre-1f40eb3c09 form plus the TOMBSTONE marker. Default unchanged: no bits move on any column (uploads move no bit in either form).
+- Files: `gemm/host_transport.mojo`. No grid_controls entry, no test, no sabotage row, no build-set entry.
+- Patch: none (the code never reached main). Recoverable at lane/ab-outcome-2@1f40eb3c09 (`git show 1f40eb3c09 -- gemm/host_transport.mojo | git apply`). Deleted by lane/o3-route (lane ab-outcome-3). Refusal: `core/experiment_guards_neural.mojo`. Owed arm and row gemm-stage-up-by-cost: DECIDED.
+
+## A/B nvc-ab-20261124T182912Z-977cc8 verdicts: lane ab-outcome-4 (2026-11-24)
+
+Arms decided by the A/B of wheel 0.8.67.dev0+71db45de5d (A = the wave-3 integration sha 71db45de5d) on the NVIDIA L40S (job nvc1-0004, R2 tag nvc-ab-20261124T182912Z-977cc8; base and arm back to back, one scored run per arm, full datasets). Decisions and cells: `~/mojolearn-evidence/ab-4519097d380a/DECISIONS.md` (section "Job nvc1-0004"); per-cell lines `~/mojolearn-evidence/ab-4519097d380a/SUMMARY-TG-nvidia-w3b.txt`. AMD not measured (NVIDIA-only campaign, AGENTS.md part 8). Code recoverable at the parent of each deletion commit on lane/ab-outcome-4 (first: 059785de37); patches in `~/mojolearn-evidence/experiments-removed/` (pinned in `experiments/tombstones/removed_patches.tsv`).
+
+### mojolearn_seq_fast_libc_copy_off (ab-outcome-4)
+
+- What it was: `-D MOJOLEARN_SEQ_FAST_LIBC_COPY_OFF` (left behind when lane ab2-nseq of ab-outcome-2 promoted MOJOLEARN_SEQ_FAST_LIBC_COPY, 2026-11-24) turned `SEQ_LIBC_COPY` off, so `_pcopy` in `sequence/exec_device.mojo` (the copies into and out of the executor's pinned stages) ran the Mojo `unsafe_memcpy` instead of the C library memcpy. The same bytes either way.
+- Verdict (A/B nvc-ab-20261124T182912Z-977cc8, NVIDIA L40S, wheel 71db45de5d, job nvc1-0004): the old path is not faster. 5 cells: mlp-clf istella infer 25.66 -> 28.83 ms (1.12 slower), mlp-reg istella infer 13.50 -> 16.34 (1.21 slower), mlp-clf / mlp-reg istella fit 828 -> 869 / 819 -> 853 (1.05 / 1.04), cross-entropy synthetic fit 60.63 -> 56.88 (0.94, within noise). Quality: not read for a change (the default is kept; the copy moves the same bytes). AMD not measured (NVIDIA-only campaign).
+- Removed: the `SEQ_LIBC_COPY` constant, its `comptime if` in `_pcopy` and the `unsafe_memcpy` arm, and the now-unused `is_defined` import. What stays: `_pcopy` calls the libc memcpy; the pipelined upload chunks keep their own `unsafe_memcpy` (the switch never reached them).
+- Files: `sequence/exec_device.mojo`. No grid control, test or sabotage row named the define.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_FAST_LIBC_COPY_OFF.ab-outcome-4.patch`. Deleted by lane/ab-outcome-4; code recoverable at 059785de37. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_idn_ssd_occupancy_off (ab-outcome-4)
+
+- What it was: `-D MOJOLEARN_IDN_SSD_OCCUPANCY_OFF` (left behind when lane o3-nmlp of ab-outcome-3 promoted MOJOLEARN_IDN_SSD_OCCUPANCY, 2026-11-24) turned `IDN_SSD_OCCUPANCY` off on every device column, so the Mamba-2 SSD ran the per-cell S10 discretize, S12 C.B and S18/S19 Y_off kernels instead of the coalesced and shared-tile occupancy kernels (the same words).
+- Verdict (A/B nvc-ab-20261124T182912Z-977cc8, NVIDIA L40S, wheel 71db45de5d, job nvc1-0004): the old path is slower: neural/mamba2-forward full 2.27 -> 3.41 ms (1.50, 1 cell; the mamba2-infer row produced no cell). Quality: not read for a change (the default is kept; the words are the same on both arms). AMD not measured (NVIDIA-only campaign).
+- Removed: the `not is_defined["MOJOLEARN_IDN_SSD_OCCUPANCY_OFF"]()` term of `IDN_SSD_OCCUPANCY` (and its copy in the generated host file's comments). What stays, and why the cell kernels are not deleted: the host column (`mamba/host/gen/ssd_minimal.mojo`, no shared memory; `tools/mamba_host_gen.py` substitutes `IDN_SSD_OCCUPANCY = False`), the CPU column, every SSD sabotage arm and a column whose shared-memory page does not fit (`M2_OCC_CB`, `M2_OCC_YOFF`; Apple's 32 KiB keeps the S18 cell kernel) still run them; they compute the same words as the occupancy kernels.
+- Files: `mamba/impl/modules/ssd_minimal.mojo`, `mamba/host/gen/ssd_minimal.mojo` (regenerated), `tools/mamba_host_gen.py` (comment). No grid control or test named the define.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_SSD_OCCUPANCY_OFF.ab-outcome-4.patch`. Deleted by lane/ab-outcome-4; code recoverable at 48302d20f6. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_gemm_stage_up_off (ab-outcome-4)
+
+- What it was: `GEMM_STAGE_UP_ON` in `gemm/host_transport.mojo` (lane gap-neural-models 2026-10-02; a build constant since lane envgate-train-seq-mamba 2026-11-15) made `gemm_up_f32` copy each 16 MB chunk of a float32 operand into a pinned half on one host thread and DMA the half, double-buffered, on every column but Apple. `-D MOJOLEARN_GEMM_STAGE_UP_OFF` took the raw pageable upload instead; `-D MOJOLEARN_GEMM_STAGE_UP` (opt-in, never measured) staged on Apple too. int8 and bf16 operands always uploaded raw.
+- Verdict: the raw upload is faster on float32, twice: A/B nvc-ab-20261124T095727Z-92fd9f (job nvc1-0002) gemm f32 47.77 -> 38.70 ms (0.81) and A/B nvc-ab-20261124T182912Z-977cc8 (wheel 71db45de5d, job nvc1-0004) 69.58 -> 62.32 ms (0.90), digests equal. The int8 (1.13) and bf16 (1.01) cells of job nvc1-0002 never reached the switch (spread). AMD not measured (NVIDIA-only campaign).
+- Cost rule (in the source above `gemm_up_f32`): staging moves a byte at best at min(one-thread memcpy, pinned DMA) plus a wait per chunk; raw moves it at the pageable DMA rate. That is per byte, independent of element type and of the GEMM's tile cost, so one route serves every operand: on the measured host pageable 24.86 GB/s, pinned 26.96, memcpy 22.26, staging cannot win.
+- Removed: `GEMM_STAGE_UP_ON`, `gemm_stage_up_on`, the staged loop of `gemm_up_f32` and its now-unused `lease` argument (callers in `gemm/host_entry.mojo`, `gemm/linalg_native.mojo`), the `is_defined` and `kernel_matrix` imports. What stays: the pinned stage, `_par_copy` and `GEMM_STAGE_MIN` for the staged download (`gemm_down_f32`, A/B ab3: raw download 1.125 slower).
+- Files: `gemm/host_transport.mojo`, `gemm/host_entry.mojo`, `gemm/linalg_native.mojo`. No grid control, test or sabotage row named either define.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_STAGE_UP_OFF.ab-outcome-4.patch` (restores both defines). Deleted by lane/ab-outcome-4; code recoverable at ea48331609. Refusals: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_dbscan_fast_brute_eps_filter (ab-outcome-4)
+
+- What it was: `-D MOJOLEARN_DBSCAN_FAST_BRUTE_EPS_FILTER` (lane sp-dbscan-filter 2026-11-20; reworked by lanes ab-outcome-1 and ab-outcome-3 / o3-route: bit-matrix plan first, no probe, one recheck pass per thread) made `dbscan_brute_edge_free_fit` run both distance passes as the identical GEMM of the centred rows plus `dbf_filter_kernel` (a proven error band, the open pairs rechecked with the reference's statements), on every fit whose buffers fit. Same degrees, bits and labels as `bef_eps_kernel` by construction.
+- Verdict (A/B nvc-ab-20261124T182912Z-977cc8, NVIDIA L40S, wheel 71db45de5d, job nvc1-0004): SPLIT by width. istella full (220 features) 579116 -> 338543 ms (0.58); taxi full (11 features) 364446 -> 360763 (0.99, noise); taxi 250000 (11 features) 19857 -> 22229 (1.12 slower; job 1: 1.02). Quality equal (same labels by construction). AMD not measured (NVIDIA-only campaign).
+- Decision: neither the only route nor deleted. The define goes and the filter is the DEFAULT wherever the per-pair cost rule `dbf_filter_pays` holds: from `DBF_MIN_FEATURES = 50` features. Per pair the reference spends k c_ref, the filter k c_gemm (c_ref / 27) plus a fixed F (the 8-byte product round trip and the band test). From the A/B: c_ref = 0.51 ps (the two 1,000,000-row reference fits, 220 vs 11 features), F = 24 ps (the 250,000 x 11 loss of 19 ps a pair plus the 5 ps it saved): k* = 49. Per pair, so independent of the row count; neighbouring shapes 50,000 x 8 (reference) and 50,000 x 64 (filter) and the non-board 200,000 x 100 (filter) in the owed driver row; nothing keyed on a board shape or dataset.
+- Removed: the `DBSCAN_BRUTE_EPS_FILTER` constant and its `is_defined` read, the `comptime if` on it in `dbf_filter_serves`, the define's gate at the call site (now `IDN_DBSCAN_EDGE_FREE` and `dbf_filter_pays`), and the now-unused imports. Added: `DBF_MIN_FEATURES`, `dbf_filter_pays`.
+- Files: `dbscan/impl/brute_eps_filter.mojo`, `dbscan/impl/brute_edge_free.mojo`, `dbscan/checks/dbscan_eps_filter_suite.mojo` (docstring; the check calls the kernels directly and never read the define).
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_DBSCAN_FAST_BRUTE_EPS_FILTER.ab-outcome-4.patch`. By lane/ab-outcome-4; code recoverable at 2631af4005. Refusal: `core/experiment_guards_cluster.mojo`. RUN OWED: the default is timed with the final measurement build (owed rows dbscan-filter-rule-full, dbscan-filter-rule-taxi-250k, driver row dbscan-brute-eps-filter-shapes against the prior).
+
+## A/B nvc-ab-20261124T215509Z-b82da4 verdicts: lane ab-outcome-4 (2026-11-24)
+
+Arms decided by the A/B of wheel 0.8.67.dev0+71db45de5d (A = the wave-3 integration sha 71db45de5d) on the NVIDIA L40S (job nvc1-0007, R2 tag nvc-ab-20261124T215509Z-b82da4; base and arm back to back, one scored run per arm, full datasets). Decisions and cells: `~/mojolearn-evidence/ab-4519097d380a/DECISIONS.md` (section "Job nvc1-0007"); per-cell lines `~/mojolearn-evidence/ab-4519097d380a/SUMMARY-TG-nvidia-w3d.txt`. AMD not measured (NVIDIA-only campaign, AGENTS.md part 8). Code recoverable at the parent of each deletion commit on lane/ab-outcome-4 (first: 059785de37); patches in `~/mojolearn-evidence/experiments-removed/` (pinned in `experiments/tombstones/removed_patches.tsv`).
+
+### mojolearn_idn_seq_tiled_predict_off (ab-outcome-4)
+
+- What it was: `-D MOJOLEARN_IDN_SEQ_TILED_PREDICT_OFF` (left behind when lane ab2-nseq of ab-outcome-2 promoted MOJOLEARN_IDN_SEQ_TILED_PREDICT, 2026-11-24) turned `SEQ_TILED_PREDICT` off, so `predict_chunk_rows` (autograd/model.mojo) always returned the caller's chunk instead of the whole-set chunk (the same words: the chunk grows only where no Linear's split-K decision moves).
+- Verdict (A/B nvc-ab-20261124T215509Z-b82da4, NVIDIA L40S, wheel 71db45de5d, job nvc1-0007, small-row median of 20 calls): the old path is slower: neural/sequential-predict full 2.29 -> 2.65 ms (1.16, 1 cell). Quality: not read for a change (default kept, same words). AMD not measured (NVIDIA-only campaign).
+- Removed: `SEQ_TILED_PREDICT`, its early return in `predict_chunk_rows`, the unused `is_defined` import. What stays: the caller's chunk where the split-K rule or the scratch budget (PREDICT_WHOLE_SET_BYTES) says the chunk cannot grow, and for SPEC2 models.
+- Files: `autograd/model.mojo`. No grid control, test or sabotage row named the define.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_SEQ_TILED_PREDICT_OFF.ab-outcome-4.patch`. Deleted by lane/ab-outcome-4; code recoverable at 652b59771f. Refusal: `core/experiment_guards_neural.mojo`.
+
+### mojolearn_small_mlp_generic_ops (ab-outcome-4)
+
+- What it was: `-D MOJOLEARN_SMALL_MLP_GENERIC_OPS` (restored 2026-11-15 as an owed B arm) made the SmallMLPTrainer program (`autograd/small_mlp_program.mojo`) capture lane x2's generic form (transpose + OPS_LINEAR relu, transpose + OPS_LINEAR) instead of the small MLP's tuned op OPS_SMALL_MLP (`autograd/small_mlp_op.mojo`: GEMMs on identical_gemm_into since the leaf-128 deletion, `_mlp_kernel` cells, the hand backward chain), in both the trainer capture (OPEN) and the SESSIONS forward.
+- Verdict (A/B nvc-ab-20261124T215509Z-b82da4, NVIDIA L40S, wheel 71db45de5d, job nvc1-0007, small-row median of 20 calls): generic at least as fast: mlp-predict 0.105 -> 0.087 ms (0.83 FASTER), mlp-train-step 0.659 -> 0.639 (0.97 SAME); mlp-infer produced no cell (it times MLPInference on the host oracle `training/host/mlp_oracle.mojo`, which neither arm touches). Quality: predict digest d3b16dd8e078b8a7 equal on both arms; train-step loss 1.16040 -> 1.12336 on both; train-step digest 7d16ea03af46adef -> 2291280422792b9e. AMD not measured (NVIDIA-only campaign).
+- BITS CHANGE: the trainer's step (gradients, AdamW updates, state after a step, train_steps, loss_and_grads) on every column together (NVIDIA, AMD, Apple, host/CPU: every executor captures the same generic ops). The forward words are unchanged. Verify rows that move: the SmallMLPTrainer API rows after a step (`state_dict`, `train_steps`, `predict_logits_sessions` and `load_state_dict` after `train_step`, in `python/mojolearn/_verify_api_training.py`); no stored in-wheel reference holds their words (recorded by the release's one verification).
+- Removed: the define and `SMALL_MLP_GENERIC_OPS`, the trainer capture's OPS_SMALL_MLP branch, the `is_defined` import. KEPT (entries the A/B did not time): the op OPS_SMALL_MLP with its VJP (StepOpRules), host arm (`small_mlp_host.mojo`, `Exec.small_mlp_host`) and cells, because the public `OpsSession.small_mlp` (`python/mojolearn/ops.py`) and the SESSIONS forward (`small_mlp_sessions_forward`, `training.mlp_inference_sessions` / `predict_logits_sessions`, any Linear-ReLU-Linear shape) still run it.
+- Files: `autograd/small_mlp_program.mojo`, `autograd/small_mlp_op.mojo` (docstring).
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SMALL_MLP_GENERIC_OPS.ab-outcome-4.patch`. By lane/ab-outcome-4; code recoverable at 5753b8026b. Refusal: `core/experiment_guards_neural.mojo`.
+
+## Dead exports metrics_store_v1 and strat_fold_assign_i32 (2026-11-24)
+
+Lane vdf2-native (vd-functions-2, row 22 of the w3-integrate-8 list). The prebuild NATIVECALL audit
+(`tools/native_caller_audit.py`, run at f200804327) found two module exports nothing calls. Dead exports, not
+experiment defines: no A/B, no refusal guard, no grid_controls entry. Code recoverable at 2da8727c02.
+
+- `metrics_store_v1` (`bindings/_mojolearn_metrics.mojo`): the Python capsule export of the image's resident store.
+  The SpectralClustering and UMAP members resolve the store in process (`metrics_store_publish` at module
+  initialization, core/metrics_store_ref.mojo), so the capsule had no reader. Removed: `metrics_store_v1_binding` and
+  its `def_function`. Kept: the native entry `core/metrics_store.mojo::metrics_store_v1` (the in-process publication and
+  the native checks use it). Patch: `~/mojolearn-evidence/experiments-removed/dead_export_metrics_store_v1.patch` (pinned in experiments/tombstones/removed_patches.tsv).
+- `strat_fold_assign_i32` (`bindings/_mojolearn.mojo`, `bindings/_mojolearn_core_host.mojo`): StratifiedKFold's
+  host-codes fold assignment, superseded by the model-selection helper table's stored-code
+  `MH_STRAT_FOLD_ASSIGN_RES` (lane vdf-scope-split). Removed: both exports, their bindings
+  (`bindings/hotpath_device_door.mojo`, `bindings/hotpath_helpers_door.mojo`), the device run
+  `core/msel_helpers_device.mojo::strat_fold_assign_i32_device_run` and the host-codes device form
+  `core/hotpath_device.mojo::device_strat_fold_assign_i32` (no other caller), and the name in
+  `python/mojolearn/host_surface.py`. Kept: the host body `core/hotpath_impl_rows.mojo::strat_fold_assign_i32` and
+  `device_strat_fold_assign_res` / `device_strat_fold_assign_on` (the stored-code route). Patch:
+  `~/mojolearn-evidence/experiments-removed/dead_export_strat_fold_assign_i32.patch` (pinned in experiments/tombstones/removed_patches.tsv).
+- Bits: unchanged (no live route called either export).
+
+## A/B job nvc1-0005 verdict: lane fable-followups (2026-11-25)
+
+Arm decided by the targeted A/B of wheel 0.8.67.dev0+0becfc8f6b33 on the NVIDIA L40S (job nvc1-0005, box 18be887bc514; base and arm back to back, one scored run per arm, full datasets). Per-cell lines: `~/mojolearn-evidence/ab-0becfc8f6b33/SUMMARY-TG-nvidia.txt`. NVIDIA only under AGENTS.md part 8's temporary direction; AMD not measured.
+
+### mojolearn_gemm_fast_matrix_units_off (fable-followups)
+
+- What it was: `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF` (with `-D MOJOLEARN_MODE_FAST_ROWS`; arm `fast-matrix-units-off` of `bench/results/paper_compare/owed-pre0867.json`) kept every neural product of a `fast` build on the exact FP32 kernels and cleared the matrix-units row's bit (mode policy mask 0): the old path left beside the default by the promotion of the matrix-units route (lane fx-verdicts6, A/B abf2, 2026-11-20). One compile-time switch, `_GEMM_MATRIX_UNITS_OFF` in `checks/mode_policy.mojo`, read by `ROW_MATRIX_UNITS` and `ROUTE_GEMM_MATRIX_UNITS`.
+- Verdict (job nvc1-0005, NVIDIA L40S, wheel 0becfc8f6b33): NOT A WINNER. 13 cells, arm / base median 1.00 SAME, 4 faster, 4 flat, 5 slower, range 0.88..1.37: mlp-clf istella fit 388 -> 386 ms (1.00), infer 27.83 -> 24.53 ms (0.88); mlp-clf taxi fit 299 -> 283 ms (0.94), infer 8.14 -> 11.13 ms (1.37); mlp-reg istella fit 377 -> 379 ms (1.00), infer 14.53 -> 13.17 ms (0.91); mlp-reg taxi fit 271 -> 289 ms (1.06), infer 2.58 -> 2.65 ms (1.03); gemm 63.22 -> 65.27 ms (1.03); lm-forward 22.62 -> 22.50 ms (0.99); lm-train-step 35.82 -> 37.14 ms (1.04); transformer-decode 1127 -> 1120 ms (0.99); transformer-forward 2.81 -> 2.58 ms (0.92). The route arm `fast-rows` on the same base: median 0.94, 11 of 13 faster. Quality: not shown in the summary for this arm; the default route's quality was shown equal in A/B abf2 (module docstring of `checks/mode_policy.mojo`), and deleting the old path moves no default.
+- Removed: `_GEMM_MATRIX_UNITS_OFF` and its two reads; `ROW_MATRIX_UNITS` is `_row(POLICY_ROW_MATRIX_UNITS, <row define>)` and `ROUTE_GEMM_MATRIX_UNITS` no longer tests the switch. The matrix-units route is the only `fast` form on NVIDIA and AMD; a fast build has no zero-row control any more. Default byte-identical (the define was absent from every default build): no bits move on any column. `MOJOLEARN_GEMM_FAST_BF16_RESIDENT`'s legality test drops its `_OFF` clause.
+- Files: `checks/mode_policy.mojo`, `core/experiment_guards_neural.mojo`; comments in `gemm/fast_matrix_units.mojo`, `gemm/neural_dispatch.mojo`, `gemm/fast_bf16_resident.mojo`, `sequence/gemm_matrix_units_route.mojo`, `sequence/exec_device.mojo`, `checks/native_tests/gemm_matrix_units.mojo`; `tools/test_measure_owed.py` (the family prefix it checked). No grid_controls entry existed, no sabotage row.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF.patch`. Deleted by lane/fable-followups; code recoverable at b3be410e92. Refusal: `core/experiment_guards_neural.mojo`.
+
+## Registered PyTorch training operator (`torch.ops.mojolearn.train`)
+
+- What it was: a PyTorch dispatcher operator, `torch.ops.mojolearn.train(Tensor[] inputs, int[] model, int[] options,
+  float[] scalars) -> Tensor[]`, registered by the C++ extension `mojolearn_torch.so` (`adapters/torch/registration.cpp`:
+  `TORCH_LIBRARY(mojolearn)`, a CompositeExplicitAutograd and a Meta kernel) that `import mojolearn.adapters.torch`
+  loaded with `torch.ops.load_library`. It called the C ABI library `libmojolearn_adapter.so`
+  (`adapters/native/c_api.mojo` `mojolearn_adapter_train`), which copies every input to host lists, runs the same
+  `model_fit_state` that `Sequential.fit` runs and uploads the five outputs (parameters, both optimizer moments, 24
+  state words, loss curve). Its inputs were private integer encodings of a `Sequential` (`model`, `options`,
+  `scalars`). Removed with it: the module's `ops`, `library_path` and `native_library_path`; the `"torch"` role and
+  `series()` of `python/mojolearn/adapters/_shipped.py` and the native `"series"` operation (`_framework_series`,
+  `providers/python/framework_metadata_pyapi_pack.mojo`, x_sequence binding) that read the Torch minor series for the
+  C++ ABI check; step 3 of `packaging/adapters/build.sh` (a C++20 compile against the pinned Torch wheel per GPU set),
+  `packaging/adapters/fetch_torch.py` (the 6.2 GB ROCm torch wheel download on the hip leg), the torch block of
+  `packaging/adapters/pins.json` and the torch build record in `packaging/adapters/manifest.py`; the Torch staging rule
+  of `packaging/linux/stage_libs.py` (RUNPATH into installed torch, `adapter_torch_errors`, `FRAMEWORK_PREFIXES`);
+  `mojolearn_torch.so` in the macOS release build; the gate's `torch-training` phase and the checkers
+  `tools/check_native_training_adapters.py` and `tools/check_training_adapter_faults.py`; the registration build,
+  fault and host-staging modes of `tools/check_native_adapters.py`; the torch role in the ledger and release
+  composition tools (`torch-training` and `torch-registration` coverage IDs); the `<2.14` ceiling of the `torch` extra;
+  `python/mojolearn/tests/test_framework_version_metadata.py`.
+- Verdict: removed as API, not an experiment (Andrew, 2026-11-30, before 0.9.0): it added release and verify cost and
+  did nothing `Sequential.fit` does not. Its own checker asserted the same bytes as `Sequential.fit`
+  (`check_native_training_adapters.py`), it round-tripped device tensors through the host
+  (`adapters/native/training.mojo:129-167`) and it refused `requires_grad` (no autograd). Findings:
+  `~/mojolearn-evidence/briefs-20261130/torch-converter-inventory-RESULT.md`. What was lost: use as a node inside
+  `torch.compile(fullgraph=True)`, TorchScript and `torch.export` graphs, Meta shape inference, and resuming from
+  externally held state tensors without a mojolearn checkpoint. No timing or quality numbers; no bits change (the
+  trainer path is `Sequential.fit`'s and is unchanged).
+- What a user writes instead: `m = mojolearn.Sequential(numeric_mode="identical").linear(1)`,
+  `m.compile(loss="mse", optimizer="sgd", lr=0.125)`, `m.fit(x.cpu().numpy(), y.cpu().numpy(), epochs=1,
+  batch_size=2)`, then `m.params_`, `m.optimizer_m_`, `m.optimizer_v_`, `m.loss_curve_`; `m.fit(..., resume=True)`
+  instead of a resume call. An exported model runs on PyTorch tensors with `mojolearn.import_model(path).run_torch`
+  (kept; it borrows CUDA/ROCm device memory and needs no shipped adapter file). The gate's torch phase is that round
+  trip, renamed `run-torch` (it was `torch-compile`); `tools/adapter_gate.py` `LEGACY_PHASES` keeps older receipts
+  readable.
+- Kept: the MAX adapter (`mojolearn.adapters.max`, `mojolearn_train` / `mojolearn_train_resume`, the shared
+  `libmojolearn_adapter.so` and its build) is decided separately; `tools/check_training_adapter_abi.py`,
+  `tools/native_training_fixtures.py` and `tools/check_native_adapter_faults.py` stay because MAX uses them.
+- Last sha with it: `1c4c1c3b4b` (main). Deleted on lane/torch-op-retire-1 (2026-11-30); recoverable at `1c4c1c3b4b`.
+  Patch: `experiments/removed/torch_ops_mojolearn_train.patch` (in the repo, AGENTS.md "Deleting an experiment";
+  pinned in experiments/tombstones/removed_patches.tsv, copy in `~/mojolearn-evidence/experiments-removed/`), the reverse diff of the product, packaging and tool files (tests
+  excluded).
+- Refusal and guards: `mojolearn.adapters.torch` raises an `ImportError` naming the replacement;
+  `packaging/adapters/build.sh` refuses to build when `adapters/torch` or `TORCH_LIBRARY(mojolearn` returns;
+  `tools/check_native_adapters.py` fails when `torch.ops.mojolearn.train` (or `.operation`) resolves;
+  `tools/test_adapter_surfaces.py` asserts the registration, its build and its guide text stay gone. No
+  `core/experiment_guards_*` define or `grid_controls` entry exists for an API.
+
+## MAX training operations (`mojolearn_train`, `mojolearn_train_resume`)
+
+- What it was: two MAX custom operations, `mojolearn_train(x, y, parameters)` and `mojolearn_train_resume(x, y,
+  parameters, moment1, moment2, state, previous_curve)`, each returning `[parameters, moment1, moment2, state, curve]`,
+  registered by the Mojo package `mojolearn_ops.mojoc` (`adapters/max_ops/__init__.mojo`, `mojo precompile`d per GPU
+  set) and given to a MAX `Graph` through `mojolearn.adapters.max` (`custom_extensions`, `native_library_path`,
+  `parameters`). Each call `dlopen`ed the C ABI library `libmojolearn_adapter.so` (`adapters/native/c_api.mojo`,
+  `training.mojo`, `operation.mojo`, `abi.h`: a second full compile of the trainer closure per GPU set), which ran on
+  its own second DeviceContext, copied every tensor to the host, ran `model_fit_state` (the `Sequential.fit` trainer)
+  and copied the five outputs back. Removed with it: `python/mojolearn/adapters/_shipped.py` and the native
+  shipped-adapter metadata operations (directory, path, manifest, parameters, custom_extensions) of
+  `providers/python/framework_metadata_pyapi_pack.mojo` (x_sequence; the torch_capture refusal stays);
+  `packaging/adapters/` (build.sh, manifest.py, pins.json and its test); the adapters pool job, `<set>/_adapters/`,
+  `--require-adapters` and the `MOJOLEARN_RELEASE_ADAPTERS` build switch in `packaging/linux/build_sets.sh`,
+  `pack_wheel.py`, `stage_libs.py`, `ptx_contract.py`, the macOS release build and `shrink_wheel.py`; the `max` extra
+  and the `_adapters/*` package data; the gate's `max-training` phase, the CPU route's refusal-by-design
+  (`adapter_gate.cpu_refusal`) and the verify smoke's `max` extra and MAX round trip; the checkers
+  `check_max_training_adapters.py`, `check_max_training_fault.py`, `check_training_adapter_abi.py`,
+  `native_training_fixtures.py`, `check_native_adapter_faults.py`, `run_training_adapter_checks.sh`,
+  `build_native_adapters.sh`, `native_adapter_composition.py` and their tests; the adapters compile sub-units
+  (`compile-<vendor>/adapters/<arch>`, `compile-apple/adapters/apple`) and the adapter handling of the release
+  composition tools (`release_macos_assembly.py` compose-adapters, `retained_release_composition.py`,
+  `release_linux_group_composition.py`, `release_linux_cuda_groups.py`, `release_gate_reuse.py`); the
+  `adapter-native` component of `tools/gha_autograd_box.sh`.
+- Verdict: removed as API, not an experiment (Andrew, 2026-11-30, scope addition to lane torch-op-retire-1, before
+  0.9.0). Findings: `~/mojolearn-evidence/briefs-20261130/max-adapter-inventory-RESULT.md`: the MAX op calls the same
+  C ABI library as the removed torch op, copies every tensor to the host and back on a second device context, infers
+  no shapes, adds nothing `Sequential.fit` lacks, and breaks on the next MAX release (`InputTensor` / `OutputTensor`
+  leave `execute`, `@extensibility.register` changes, `DeviceContext.id()` is deprecated); its `.mojoc` also pins
+  users to the exact MAX release. What was lost: use as a node inside a MAX `Graph` / `InferenceSession`. No timing or
+  quality numbers; no bits change (the trainer is `Sequential.fit`'s and is unchanged).
+- What a user writes instead: MAX data in and out as arrays, `x = buffer.to(CPU()).to_numpy()`, then
+  `mojolearn.Sequential(...).compile(...).fit(x, y)`, `max.driver.Buffer.from_dlpack(numpy.asarray(m.params_))`, and
+  `fit(..., resume=True)` instead of `mojolearn_train_resume`. A device-resident converter (DLPack admission of MAX,
+  CuPy, JAX and torch tensors in the normal calls) is a separate feature (torch-converter-inventory section 2).
+- What remains of the adapters: `mojolearn.import_model(path).run_torch` (the torch converter, in the core
+  x_sequence binding), the AnnData, MuData and medical image front-ends, the `_torch_compile.py` refusal, and the
+  refusal modules `mojolearn.adapters.torch` and `mojolearn.adapters.max`. The adapter gate and the verify smoke's
+  adapters step run run-torch (on every vendor and on the CPU) and the front-ends; `tools/adapter_gate.py`
+  `MAX_ERA_PHASES` / `LEGACY_PHASES` keep older receipts readable.
+- Last sha with it: `7cdd03cf00` (lane/torch-op-retire-1-torch, the torch-only boundary; `6a373929e3` and main
+  `1c4c1c3b4b` also have it). Deleted on lane/torch-op-retire-1 (2026-11-30); recoverable at `7cdd03cf00`. Patch:
+  `experiments/removed/max_ops_mojolearn_train.patch` (in the repo, AGENTS.md "Deleting an experiment"; pinned in
+  experiments/tombstones/removed_patches.tsv, copy in `~/mojolearn-evidence/experiments-removed/`), the reverse diff of the product, packaging and tool files (tests
+  excluded).
+- Refusal and guards: `mojolearn.adapters.max` raises an `ImportError` naming the replacement; `stage_libs.py`,
+  `pack` proofs, the Mac assembly, the compile sub-unit evidence and the retained composition tools refuse a set or
+  wheel that still carries `_adapters/`; `tools/test_adapter_surfaces.py` asserts the sources, package and build stay
+  gone. The per-operation tombstone marker that lived in the deleted Mojo files is kept verbatim in
+  `python/mojolearn/adapters/max.py`.
+
+## MOJOLEARN_NLME_JETS (nlme-passes-1)
+
+- What it was: the derivative arithmetic of the nonlinear mixed-effects family as forward-mode jets over the K
+  structural parameters (`nlme/jet.mojo`: `JetN[K, T]`, second order for FO / FOCE / FOCEI / SAEM's Louis term, third
+  order for Laplace), the model catalogue written over those jets (the former `nlme/pk.mojo`: `pk_modes`, `PkModal`,
+  `SubjectDose`, `NlmeArenaLayout`), the jet objective (`nlme/subject.mojo` `nlme_subject_objective[LAPLACE]`,
+  `inner_eval`, `inner_search`, `_f0_pass`, `_store_projection`, `_trace_m`, `_implicit_and_out`, `_laplace_trace`,
+  `_subject_fo`), the jet diagnostics / EBV / simulation bodies (`nlme/diagnostics.mojo`), one kernel set per width
+  (`nlme_objective_kernel[K]`, `nlme_objective_laplace_kernel[K]`, `nlme_diagnostics_kernel[K]`, `nlme_ebv_kernel[K]`,
+  `nlme_simulate_kernel[K]`), the per-width workspace (`NlmeLocalWords`, `nlme_thread_arena`, `host_task_arena`), the
+  jet Laplace kept as a B arm behind `-D MOJOLEARN_NLME_LAPLACE` with its four Laplace-only units
+  (`nlme/unit_k3l_{device,host}.mojo`, `nlme/unit_kxl_{device,host}.mojo`,
+  `bindings/_mojolearn_nlme_{three,ext}_laplace{,_host}.mojo`, their build scripts and entry files), and the native
+  check `checks/native_tests/jet_return_device_check.mojo`. `-D MOJOLEARN_NLME_FAST_PASSES` was this lane's A/B define
+  for the replacement (a2ac2eb1da only; never merged).
+- What replaced it: directional passes of eight-word numbers (`nlme/hd.mojo`) through ONE catalogue
+  (`nlme/pk.mojo`, formerly `nlme/pk_hd.mojo`): `nlme/passes.mojo` and `nlme/passes_columns.mojo` (FO, FOCE, FOCEI,
+  diagnostics, EBV, simulation), `nlme/laplace_hd.mojo` (Laplace, lanes laplace-scratch-1 / 2; its search is now the
+  passes' subject stage), `nlme/saem.mojo` (the data term on the value-only number, the score and Louis term by
+  passes with unit directions). The same kernels at every width.
+- Verdict: replaced on size by Andrew's direction, 2026-12-01 ("if it is smaller or much smaller JUST REPLACE IT.
+  do not time it"). No timing gate, no NVIDIA / AMD ratio: none was run. Measured on the Apple M4 laptop (metal
+  32023.883), `~/mojolearn-evidence/nlme-passes-1/` (`run-j1.log` jets at a2ac2eb1da, `run-d1.log` / `run-r1.log`
+  passes, `mtl_j1/`, `mtl_r1/`):
+  - Metal code: jets, objective kernel 4.59 / 14.42 / 18.20 MB (MK / MK3 / MKX), diagnostics 2.24 / 4.97 / 5.58 MB,
+    EBV 0.90 / 2.00 / 2.24 MB: 55.1 MB in nine kernels (the two NLME units of the Apple wheel: 50.7 and 42.1 MB raw).
+    Passes: subject 0.63 MB, pass 0.79 MB, final 0.06 MB: 1.48 MB in three kernels for every width.
+  - First evaluation on the Apple GPU (driver compile included): jets 24.6 s (MK), 98.3 s (MK3), 112.3 s (MKX);
+    passes 11.8 s once for all widths.
+  - Correct: device words equal host words (evaluation, fit OFV, estimates, standard errors, etas, diagnostics) in
+    all ten cases of `experiments/nlme_passes/check.mojo` (the verify lane's models and methods; MK, MK3, MKX).
+  - Quality (full fits, 200 iterations, OFV jets / passes): focei-1cmt -27.30556 / -27.30572; foce-1cmt-oral
+    -54.70071 / -54.70067; fo-2cmt -102.23706 / -102.23703; focei-2cmt-oral -74.04157 / -74.04158; focei-3cmt
+    -112.96234 / -112.96221; foce-2cmt-rate -104.33572 / -104.33586; fo-1cmt-oral-kcl -42.02289 / -42.02288;
+    focei-alag-f1 -113.36617 / -113.36616; focei-combined1 -16.92356 / -16.92357. Gradients agree with the jets' to
+    about 1e-6 relative.
+  - Steady time of one evaluation with the gradient on the Apple GPU, six subjects, a fact and not a gate (jets /
+    passes, ms): 19.4 / 20.1, 23.7 / 23.2, 1.2 / 0.8, 62.8 / 49.9, 55.7 / 43.2, 30.9 / 2.1, 1.1 / 0.7, 6.0 / 2.1,
+    26.4 / 20.3.
+- Bits: BITS CHANGE for FO, FOCE, FOCEI, SAEM, the diagnostics, EBV and the simulation on every column together
+  (one body per stage; Apple GPU and host measured equal; NVIDIA and AMD take the same bodies, never run). Laplace's
+  words change with the Newton polish of eta-hat that the shared search gained in the same lane.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_NLME_JETS.patch` (the reverse diff of `nlme/`,
+  `bindings/`, `checks/native_tests/`, `experiments/laplace_scratch/` and the coverage rows to a2ac2eb1da, where the
+  jets are the default and the passes an arm). Code recoverable at `a2ac2eb1da`. Earlier inline tombstones of the
+  deleted files are kept verbatim in `nlme/subject.mojo`.
+- Refusal and records: `nlme/layout.mojo` `nlme_removed_defines` (instantiated by both backends) refuses
+  `-D MOJOLEARN_NLME_LAPLACE`; `docs/apple-fast/EXPERIMENTS.md` rows `MOJOLEARN_NLME_LAPLACE` and
+  `MOJOLEARN_NLME_JETS`. No `grid_controls` entry existed (the family has none).
+
+## SMALL_MLP_TRAINER (p090n-mlprm)
+
+- What it was: `SmallMLPTrainer` (`mojolearn.SmallMLPTrainer`, `mojolearn.neural_network.SmallMLPTrainer`), a trainer
+  for one fixed network, `Linear(8, 16) -> ReLU -> Linear(16, 3)` with mean cross-entropy and AdamW, the weights passed
+  by the caller (no initializer), batches of 1 to 256 rows, with `step_`, `weights_`, `state_dict` / `load_state_dict`,
+  `train_step(..., return_input_grad)`, `train_steps`, `loss_and_grads`, `apply_gradients`, `predict_logits`,
+  `predict_logits_sessions` and its own JSON checkpoint (`save_checkpoint` / `from_checkpoint`); and `MLPInference`
+  (`mojolearn.MLPInference`, `mojolearn.neural_inference.MLPInference`), the same network forward-only on the CPU host
+  binding, from the four weights (lowbit-packed allowed) or a trainer checkpoint. With them: the SmallMLPTrainer arm of
+  `ParallelNeuralTrainer` (its admission, snapshot, publish, shard gradient, update and restore branches, the
+  `mlp_gradient` operation and the worker's MLP gradient slot); the class stays for its Samba arm.
+- Files: `python/mojolearn/_mlp_impl.py`, `python/mojolearn/_parallel_mlp.py`, the `MLPInference` part of
+  `python/mojolearn/neural_inference.py`, the exports in `__init__.py` and `neural_network.py`;
+  `bindings/small_mlp_native_door.mojo`, `small_mlp_native_run.mojo`, `small_mlp_items_door.mojo`,
+  `small_mlp_keys_unpack.mojo`, `core/small_mlp_state_impl.mojo`, `core/parallel_mlp_native_impl.mojo`,
+  `sequence/small_mlp_entry_{device,host}.mojo`, `autograd/small_mlp_program_entry.mojo` (deleted); the MLP state and
+  gradient operations of `bindings/parallel_mlp_native_door.mojo` and `bindings/parallel_mlp_native_run.mojo` (the
+  files stay for the ordered gradient sum, `parallel_training.ordered_sum_gradients`), the MLP branches of
+  `bindings/parallel_neural_native_door.mojo`, `_run.mojo` and `parallel_neural_admission_unpack.mojo`, the neural
+  entry table's family 3 (`core/neural_entry_table.mojo`), `mlp_forward_logits` of `bindings/_mojolearn_neural_host.mojo`
+  with its body (`training/mojolearn_neural_host_run.mojo`) and its bias/ReLU oracle (`training/host/mlp_oracle.mojo`
+  keeps only the sabotage define), the `small_mlp_call` / `small_mlp_finalize` registrations; the identity lanes, the
+  arms `coverage-core-small_mlp_state_impl` and `coverage-bindings-precise_parallel_mlp_apply` with their patches, the
+  Python tests and native checks of these classes only, the bench rows and `tools/small_mlp_training_capture.py`.
+- Kept: `ops.Session.small_mlp` (`autograd/small_mlp_{cells,op,host}.mojo`), `training.mlp_inference_sessions`
+  (`autograd/small_mlp_program*.mojo`, `providers/python/small_mlp_program_pyapi_*`, the x_sequence `small_mlp_program`
+  entry), `training/mlp_member.mojo` (MLPClassifier / MLPRegressor), `parallel_training.ordered_sum_gradients`, the
+  primitive table `samba_ref`, `ParallelNeuralTrainer` over `SambaStack`.
+- Verdict: removed by Andrew's direction, 2026-12-01: an odd bespoke net; `Sequential().linear(16).relu().linear(3)`
+  serves its use. A product decision, not a measurement: no timing, no NVIDIA / AMD ratio.
+- Bits: no kept kernel changed. The generic lanes of the "other" group (generic-attrs-other, generic-pickle-other,
+  generic-digest-other, generic-params-other, check-generic-other) deal their classes anew (RECORD OWED).
+- Patch: `~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch` (the reverse diff of the code, test and
+  tool files of `e8d019abd5`), pinned in `experiments/tombstones/removed_patches.tsv`. Code recoverable at
+  `e8d019abd5^`.
+- Refusal and records: no define existed, so no `removed` guard; the classes are gone from the package (an import
+  of the name fails by name). `docs/apple-fast/EXPERIMENTS.md` row `SMALL_MLP_TRAINER`. No `grid_controls` entry
+  existed.
+
+## SAMBA (p090n-sambarm)
+
+- What it was: `SambaStack` (`mojolearn.SambaStack`, `mojolearn.training.SambaStack`), a language-model stack:
+  token embedding -> a sequence of Mamba-3 and attention layers (each with its own pre-norm and residual) -> final
+  RMSNorm -> tied or untied output head -> mean cross-entropy, with its own AdamW, optional global-norm clipping, the
+  Constant / WarmupLinear / WarmupCosine schedules, power-of-two gradient accumulation, dropout keyed by the
+  `Generator`, a device-resident train step and forward, `allocate_state` / `step` decode and `decode_session`
+  (`SambaDecodeSession`), `loss`, `loss_and_grads`, `state_dict` / `load_state_dict` and streamed JSON checkpoints;
+  `SambaConfig` (vocabulary, width, layer kinds, heads, intermediate, tying, norm eps, dropout; `registry`,
+  `block_shapes`, `to_dict` / `from_dict`); `SambaState`; `SambaInference` (`mojolearn.SambaInference`,
+  `mojolearn.neural_inference.SambaInference`), the stack forward-only on the CPU host binding; and
+  `ParallelNeuralTrainer` (`mojolearn.ParallelNeuralTrainer`, `mojolearn.parallel_training.ParallelNeuralTrainer`),
+  ordered multi-GPU gradients whose only remaining arm was `SambaStack`.
+- Files: `python/mojolearn/_samba_impl.py`, `_native_samba_bridge.py`, `_parallel_neural.py`,
+  `_parallel_neural_admission.py`, `_native_parallel_neural_worker.py`, the `SambaInference` part of
+  `neural_inference.py`, `ParallelNeuralTrainer` in `parallel_training.py`, the exports in `__init__.py` and
+  `training.py`; the Samba bindings (`bindings/samba_{admission_door,checkpoint_native_pack,checkpoint_native_unpack,
+  config_native_door,construct_native_pack,cpu_inference_pack,decode_native_unpack,keys_unpack,
+  optimizer_boundary_unpack,public_native_pack,route_unpack,state_native_door,step_native_door,
+  training_native_door}.mojo`, `bindings/p3_samba_caps_door.mojo`, `bindings/parallel_neural_{admission_unpack,
+  native_door,native_run}.mojo`), `core/samba_{count_impl,entry_table_programs,ids_impl,optimizer_plan,
+  program_handle}.mojo`, `core/parallel_neural_native_impl.mojo`, `providers/python/samba_{execution_pyapi_door,
+  program_handle_pyapi_unpack,resident_pyapi_door}.mojo`, `providers/python/training_samba_afn_pyapi_{pack,unpack}.mojo`,
+  `training/samba_{checkpoint_run,config_run,construct_native_impl,construct_run,decode_run,program,program_entry,
+  resident,resident_run,state_run,step_run,training_run}.mojo`, `training/native_samba_execution.mojo`,
+  `training/training_samba_afn_run.mojo`, `autograd/rules_samba.mojo` (deleted); the Samba entries of
+  `bindings/_mojolearn_runtime_neural_host.mojo` (`samba_config_call`, `samba_native_call`, the program handle type),
+  `_mojolearn_training.mojo` (`samba_resident_enabled`, `samba_afn_tail_train`, `samba_afn_embedding_backward_tied`),
+  `_mojolearn_runtime_parallel_host.mojo` (`parallel_neural_call`, `_ParallelNeuralOwner`) and the tokenizer host's
+  refusal stubs; resident primitive operations 12 to 18 and 24 (`training/native_resident_dispatch.mojo`,
+  `training/native_primitive_dispatch.mojo`); the program table's publication (`training/samba_entry_table_training.mojo`);
+  everything of `bindings/samba_inference_native_door.mojo` and `training/samba_inference_run.mojo` but the Mamba-3
+  carried-state call; the identity lanes, the tests and native checks of these classes only
+  (`checks/native_tests/sequence_samba_surface.mojo`, `checks/samba_target_count_check.mojo`,
+  `training/checks/samba_tape_step_check.mojo` with its digests and pixi task), the Samba case of
+  `checks/native_tests/resident_second_call.mojo`, the bench rows and `tools/samba_torch_reference.py`,
+  `tools/samba_train_run.py`, `tools/test_native_samba_execution.py`.
+- Kept: `training.Generator` (moved first to its own door, `generator_state` beside `generator_draw` in
+  `bindings/generator_draw_native_door.mojo`, `a9310680fe`: same bodies, same bits),
+  `parallel_training.ordered_sum_gradients` (its admission moved into `bindings/parallel_mlp_native_door.mojo`
+  `ordered_sum_public`), `ParallelByteLanguageModelTrainer`, `training/samba_ops.mojo`, the Samba entry tables
+  (`core/samba_entry_table.mojo`, `training/samba_entry_table_{training,training_host,neural_host}.mojo`),
+  `bindings/samba_head_native_unpack.mojo`, `training/samba_afn.mojo` and the `MOJOLEARN_AFN_SAMBA_*` defines,
+  `training/host/samba_ops_oracle.mojo`, every kernel shared with `CausalLM`, `LanguageModelTrainer`, the Mamba and
+  transformer blocks and `Sequential`'s block kinds.
+- Verdict: removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained
+  as a model. A product decision, not a measurement: no timing, no NVIDIA / AMD ratio. The same model is
+  `Sequential().embedding(...).mamba3_block().transformer_block(...).rms_norm().lm_head(tie=0)` (lane
+  sequence-composed-blocks).
+- Bits: no kept kernel changed. Three sabotage arms moved to kept lanes (coverage-training-optimizer_public,
+  coverage-training-neural_rng, coverage-training-samba_host_embedding-cpu; RUN OWED).
+- Patch: `~/mojolearn-evidence/experiments-removed/SAMBA.patch` (the reverse diff of the code, test, tool and table
+  files of `bfa2349717`, without the verify reference table `python/mojolearn/verify_reference/table.json`, whose
+  cells are recoverable at `bfa2349717^`), pinned in `experiments/tombstones/removed_patches.tsv`. Code recoverable at
+  `bfa2349717^`.
+- Refusal and records: no define existed, so no `removed` guard; the classes are gone from the package (an import
+  of the name fails by name). `docs/apple-fast/EXPERIMENTS.md` row `SAMBA`. No `grid_controls` entry existed.
+- Leftovers removed after the removal (lane p090n-sambafix, 2026-12-01, on `ff77a6d90c`): what had no reader once
+  SambaStack and ParallelNeuralTrainer were gone, proved by a search of every name (no kept caller, test oracle or
+  `fast` arm reads it). `SAMBA_HEAD_LOSS`: `training.samba_head_loss` (private), optimizer router operation 84,
+  `bindings/samba_head_native_unpack.mojo`, the training binding's `samba_head_loss` entry, neural primitive
+  operation 7 (its slot is refused as unknown) and `samba_head_loss_host` (`training/samba_ops.mojo`).
+  `SAMBA_RESIDENT_ENTRIES`: the training binding's `optimizer_resident_{open,close,download,upload,step,step_io}`
+  and `optimizer_maximize_dev` entries with `bindings/optimizer_public_pyapi_{pack,unpack}.mojo`; the typed bodies
+  (`training/optimizer_public.mojo`) stay for the optimizer door, the resident dispatch and the native checks, and
+  the host binding's and `_mojolearn_x_sequence`'s entries of the same names are untouched.
+  `SAMBA_PARALLEL_NEURAL_KEYS`: the parallel keys' `ops_neural` table and the `PARALLEL_NEURAL_OPN_*` codes (with the
+  two unread SMALL_MLP_TRAINER keys; slot `MojolearnParallelKeysV4`). The GPU-install CPU exclusion mechanism of the
+  SambaStack lanes (`n/a:gpu-install`, the separate CPU-only sabotage run) was deleted in the same lane. Kept: the
+  `MOJOLEARN_AFN_SAMBA_FUSE` fused bodies and `afn_head_loss_host` (`training/samba_afn.mojo`, Apple `fast` arms,
+  default off; now without an entry) and `IDN_SAMBA_RESIDENT_STEP` (`training/neural_identical_experiments.mojo`,
+  unread; the module is reached by most training bindings). Bits: none. Patch:
+  `~/mojolearn-evidence/experiments-removed/SAMBA_LEFTOVERS.patch` (code files; applies at `7d5c7a14b9`). Code
+  recoverable at `ff77a6d90c`.
+
+## MOJOLEARN_SCALER_DIRECT (owed-deletions)
+
+- What it was: the run-time switch (env, read once per process since lane loop-calls; `0` turned it off) that let StandardScaler, MinMaxScaler and the GP target normalization skip the direct scaler kernels (`SCALER_OP_DIRECT`, the combined fit_transform exports) and run the two-step x_prep programs instead. Default on. First seen 2026-10-21.
+- Verdict: no record: no A/B was recorded for the arm within four weeks of its merge (AGENTS.md "An unmeasured arm is deleted", Andrew 2026-11-15; brief post090-wave-b section 16). The default path is kept byte-identical: no bits change on any vendor or the host column.
+- Removed: the `scaler_direct_on()` reads in `bindings/scaler_native_door.mojo` (two), `bindings/scaler_lifecycle_native_door.mojo` (`_direct`), `bindings/gp_normalization_boundary_unpack.mojo`; `core/env_switches.mojo` `scaler_direct_on`; the Python tests that ran the `=0` arm (`test_standard_scaler_native_fit.py` `test_disabled_direct_entry_stays_native_and_preserves_bits` and `_direct_state`; the `direct` parameter of `test_scaler_input_snapshot_provider.py`).
+- Kept: the two-step route itself, for images without the direct entries (the host column); the native checks still build both forms through `ScalerDriverCalls(allow_direct)`.
+- Deleted by: lane/owed-deletions, commit `91975fa5b4`; code recoverable at `3599ba38a4`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SCALER_DIRECT.patch` (the reverse of the deletion commit, `.mojo` and `.py` files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SCALER_DIRECT.patch`, then delete the `MOJOLEARN_SCALER_DIRECT` refusal in its `core/experiment_guards_*.mojo`.
+- Records: refusal of a define of the same name (an environment variable has no define) in `core/experiment_guards_base.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` row (owed-deletions section).
+
+## MOJOLEARN_ARENA_RANGES (owed-deletions)
+
+- What it was: the run-time switch (`0` turned it off) that sent x_prep and x_metrics programs back to the whole-arena entries (`x_prep_run`, `x_metrics_run*`) on images that have the range runner, and, with a store slot input, through the whole-arena slot form (`_whole_arena_spans`, lane vdf-xm-wire4 / vdf-tail-b). Default on. First seen 2026-10-20.
+- Verdict: no record: no A/B was recorded for the arm within four weeks of its merge (AGENTS.md "An unmeasured arm is deleted", Andrew 2026-11-15; brief post090-wave-b section 16). The default path is kept byte-identical: no bits change on any vendor or the host column.
+- Removed: every `arena_ranges_on()` read (x_prep: `bindings/arena_prog_native_door.mojo`, `x_prep_native_owner_door.mojo` (two), `prep_classify_prog_run.mojo`, `prep_select_run.mojo`, `providers/python/member_prep_boundary_door.mojo`, `member_naive_bayes_boundary_door.mojo`; x_metrics: `arena_prog_native_door.mojo` `metric_route_of`, `svc_score_boundary_door.mojo`, `gp_score_boundary_door.mojo`, `gp_score_labels_boundary_door.mojo`, `core/linear_score_run.mojo`); the x_prep whole-arena slot branch (`any_slot`, `whole_slots`) and the x_metrics one in `bindings/arena_prog_run.mojo` `metrics_plan_execute` with `_whole_arena_spans`; native check case 6 of `x_metrics_resident_transport.mojo` and `metric_resident_labels_programs.mojo`; Python `test_arena_ranges.py` `test_ranges_off_reads_resident_slots` and the `=0` arms of the transport, svc-score, linear-score and snapshot tests.
+- Kept: the whole-arena entries for images without the range entry (the host column); a slot input without the range route is refused, as before.
+- Deleted by: lane/owed-deletions, commit `f40496d988`; code recoverable at `91975fa5b4`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch` (the reverse of the deletion commit, `.mojo` and `.py` files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch`, then delete the `MOJOLEARN_ARENA_RANGES` refusal in its `core/experiment_guards_*.mojo`.
+- Records: refusal of a define of the same name (an environment variable has no define) in `core/experiment_guards_base.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` row (owed-deletions section).
+
+## MOJOLEARN_XPREP_BLOCKED (owed-deletions)
+
+- What it was: the run-time switch (`0` turned it off) that replaced x_prep/blocked.mojo's 2048-row blocked folds (column, class and selection statistics, the one-pass bits) by the one-thread-per-column stages on every image. Default on. First seen 2026-10-21.
+- Verdict: no record: no A/B was recorded for the arm within four weeks of its merge (AGENTS.md "An unmeasured arm is deleted", Andrew 2026-11-15; brief post090-wave-b section 16). The default path is kept byte-identical: no bits change on any vendor or the host column.
+- Removed: the `blocked()` / `_blocked()` / `xprep_blocked_on()` reads in `bindings/prep_classify_common_door.mojo` (with `cls_da_mode` and `nb_onepass` folded), `prep_classify_native_door.mojo`, `prep_encode_prog_run.mojo`, `prep_encode_select_run.mojo`, `maxabs_native_door.mojo`, `robust_native_pack.mojo`, `x_prep/prep_stateless_native_run.mojo`, `providers/python/member_{prep,naive_bayes,discriminant}_boundary_door.mojo` (the naive Bayes `_route` parameter); the `_b0` lines of `tools/bm_rest_digests_nb.py`; the `blocked` parameters of the MaxAbs tests; the oracle's unblocked branches (`tests/_prep_prog_oracle.py`).
+- Kept: the program builders' order parameter (`cls_col_stats` and the classify builders, `_maxabs_fit_program`, `_robust_fit_program`): the capability-driven callers and the native checks (`prep_cls_host.mojo`) build both orders. Member parameter words keep their positions and are written 1.
+- Deleted by: lane/owed-deletions, commit `6fb65d616c`; code recoverable at `f40496d988`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch` (the reverse of the deletion commit, `.mojo` and `.py` files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch`, then delete the `MOJOLEARN_XPREP_BLOCKED` refusal in its `core/experiment_guards_*.mojo`.
+- Records: refusal of a define of the same name (an environment variable has no define) in `core/experiment_guards_base.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` row (owed-deletions section).
+
+## MOJOLEARN_X_LINEAR_SGD_CHUNK (owed-deletions)
+
+- What it was: the run-time integer (default 64) of minibatches one launch of the SGD chunk kernel runs (`MOJOLEARN_X_LINEAR_SGD_CHUNK=1` restored one batch a launch, the three kernels). First seen 2026-10-02.
+- Verdict: no record: no A/B was recorded for the arm within four weeks of its merge (AGENTS.md "An unmeasured arm is deleted", Andrew 2026-11-15; brief post090-wave-b section 16). The default path is kept byte-identical: no bits change on any vendor or the host column.
+- Removed: `_sgd_chunk()` and the env read in `x_linear/device.mojo`; the `chunk > 1` terms of the chunk-kernel arm choice and of `_sgd_mb_ovr_applies` (its `chunk` parameter).
+- Kept: `SGD_CHUNK_DEFAULT = 64` as the constant chunk; the three-kernel arm for shapes the chunk kernel does not take.
+- Deleted by: lane/owed-deletions, commit `3758b6481a`; code recoverable at `6fb65d616c`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_SGD_CHUNK.patch` (the reverse of the deletion commit, `.mojo` and `.py` files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_SGD_CHUNK.patch`, then delete the `MOJOLEARN_X_LINEAR_SGD_CHUNK` refusal in its `core/experiment_guards_*.mojo`.
+- Records: refusal of a define of the same name (an environment variable has no define) in `core/experiment_guards_linear.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` row (owed-deletions section).
+
+## MOJOLEARN_X_LINEAR_GRAM_SSE (owed-deletions)
+
+- What it was: the run-time off-switch (`0`) of the FAST + Apple Gram SSE route (lane apple-fast-classical): hip[5] / `gram` off, the row pass instead. Default on in that build; IDENTICAL and the other vendors never compile it. First seen 2026-10-02.
+- Verdict: no record: no A/B was recorded for the arm within four weeks of its merge (AGENTS.md "An unmeasured arm is deleted", Andrew 2026-11-15; brief post090-wave-b section 16). The default path is kept byte-identical: no bits change on any vendor or the host column.
+- Removed: the env reads in `x_linear/device.mojo` and `x_linear/ard_grid.mojo`; `x_linear_gram_sse_on`.
+- Kept: the FAST + Apple Gram SSE route itself (comptime `X_LINEAR_GRAM_SSE`), unchanged.
+- Deleted by: lane/owed-deletions, commit `6936527963`; code recoverable at `e148ad19ff`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch` (the reverse of the deletion commit, `.mojo` and `.py` files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch`, then delete the `MOJOLEARN_X_LINEAR_GRAM_SSE` refusal in its `core/experiment_guards_*.mojo`.
+- Records: refusal of a define of the same name (an environment variable has no define) in `core/experiment_guards_linear.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` row (owed-deletions section).
+
+## MOJOLEARN_X_LINEAR_ENETCV_FAST (owed-deletions)
+
+- What it was: the run-time off-switch (`0`) of the FAST + Apple ElasticNetCV grid route (`x_linear/enetcv_fast.mojo`, lane apple-fast-classical), which then ran the team fit. Default on in that build. First seen 2026-10-02.
+- Verdict: no record: no A/B was recorded for the arm within four weeks of its merge (AGENTS.md "An unmeasured arm is deleted", Andrew 2026-11-15; brief post090-wave-b section 16). The default path is kept byte-identical: no bits change on any vendor or the host column.
+- Removed: the env read in `x_linear/device.mojo`; `x_linear_enetcv_fast_on`.
+- Kept: the FAST + Apple grid route and its fallback to the team fit on a fold-layout mismatch, unchanged.
+- Deleted by: lane/owed-deletions, commit `6936527963`; code recoverable at `e148ad19ff`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch` (the reverse of the deletion commit, `.mojo` and `.py` files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch`, then delete the `MOJOLEARN_X_LINEAR_ENETCV_FAST` refusal in its `core/experiment_guards_*.mojo`.
+- Records: refusal of a define of the same name (an environment variable has no define) in `core/experiment_guards_linear.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` row (owed-deletions section).
+
+## MOJOLEARN_XN_OLD_ITEMS (owed-deletions)
+
+- What it was: the import-time / run-time switch (`1` turned it on; default off) that ran the one-item x_neighbors forms the tiled, resident and fused operations replaced: `knn_sq` for `knn_sq_tiled`, `pcs` for `pcs_resident`, `knn_impute_cells` for `knn_impute_tiled`, LabelSpreading's `ls_laplacian` for `col_degree` + `ls_laplacian_deg`, and the operation chains for the fused SVGP predict, OneClassSVM kernel product and KernelPCA query. First seen 2026-10-22.
+- Verdict: no record: no A/B was recorded for the arm within four weeks of its merge (AGENTS.md "An unmeasured arm is deleted", Andrew 2026-11-15; brief post090-wave-b section 16). The default path is kept byte-identical: no bits change on any vendor or the host column.
+- Removed: Python `_OLD_ITEMS` (`_neighbors_common.py`, re-exports in `_expansion_neighbors.py`, `_svm_one_class.py`, `_decomp_kernel_pca.py`) and the context keys `old_items`, `family_svc_xn_old_items`, `kpca_old_items`; the Mojo env read (`xn_old_items_on`) in `bindings/neighbors_native_pack.mojo` and the PCS member; the `old_items` fields and parameters of `LofPlan`, `lof_plan`, `LofFitRequest`, `LofQueryRequest`, `LpFitRequest`, `LpQueryRequest`, `lp_knn_indices_run`, `xn_semi_knn_sq_request`, `SvgpQueryRequest`, `ImpTransformRequest`, `imp_cells_operation`, `PCSQueryRequest` / `PCSFitPlan.query`, the member slot (`old_items`, `oc_/kp_/pc_/im_/sv_old_items`, `lp_old`, `_lp_fit_old_items`), `svm_keys_unpack` `k_family_svc_xn_old_items`; the LabelSpreading `ls_laplacian` branch and `xn_lp_laplacian_request`; the old-items cases of the native checks and Python tests.
+- Kept: the member parameter words at their positions (reserved, written 0, never read); the one-item ops in the x_neighbors op table (`knn_sq`, `pcs`, `knn_impute_cells`, `ls_laplacian`), now without a product caller: their removal edits the hand-maintained op table and descriptor ids (owed to a follow-up lane).
+- Deleted by: lane/owed-deletions, commit `e148ad19ff`; code recoverable at `3758b6481a`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch` (the reverse of the deletion commit, `.mojo` and `.py` files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch`, then delete the `MOJOLEARN_XN_OLD_ITEMS` refusal in its `core/experiment_guards_*.mojo`.
+- Records: refusal of a define of the same name (an environment variable has no define) in `core/experiment_guards_cluster.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` row (owed-deletions section).
+
+## Lane purge-trees (2026-12-03): the restored Apple fast tree arms and four old paths
+
+Andrew 2026-12-03 ("lets get rid of all that code"): `fast` is active again, so the paused-programme exemption under which
+lane/restore-apple-fast-trees brought these arms back on 2026-11-15 no longer holds. Each was a never-run Apple fast card,
+a force knob of an existing default, or a recorded loser (NEUTRAL) before its first deletion; none has an A/B since. The
+default path of every column stays as it was: no bits change. `MOJOLEARN_GBDT_QUANT_DEVICE` is kept (re-opened 2026-11-24
+for its owed L40S A/B, under four weeks); `MOJOLEARN_GBDT_INDEX_PACK_DEVICE` no longer implies it.
+
+| define | what | verdict | deleted | patch |
+|---|---|---|---|---|
+| `MOJOLEARN_AFCL_T08` | Forest inference (Apple FAST programme) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T08.purge-trees.patch` |
+| `MOJOLEARN_AFT_P01` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P01.purge-trees.patch` |
+| `MOJOLEARN_AFT_P02` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P02.purge-trees.patch` |
+| `MOJOLEARN_AFT_P04` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P04.purge-trees.patch` |
+| `MOJOLEARN_AFT_P05` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P05.purge-trees.patch` |
+| `MOJOLEARN_AFT_P06` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P06.purge-trees.patch` |
+| `MOJOLEARN_AFT_P07` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P07.purge-trees.patch` |
+| `MOJOLEARN_AFT_P08` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P08.purge-trees.patch` |
+| `MOJOLEARN_AFT_P09` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P09.purge-trees.patch` |
+| `MOJOLEARN_AFT_P10` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P10.purge-trees.patch` |
+| `MOJOLEARN_AFT_P11` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P11.purge-trees.patch` |
+| `MOJOLEARN_AFT_P12` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P12.purge-trees.patch` |
+| `MOJOLEARN_ET_DEVICE_BATCH_16384` | Trees (ExtraTrees device batch width) | no A/B (status before the 2026-11-15 deletion: no record: no A/B recorded for the opt-in arm (V2 rule a). Patch experiments/removed/MOJOLEARN_ET_DEVICE_BATCH_16384.patch.; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_DEVICE_BATCH_16384.purge-trees.patch` |
+| `MOJOLEARN_AFT_F01` | Trees (RF 32-column pass, FAST+Apple) | no A/B (status before the 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F01.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F01.purge-trees.patch` |
+| `MOJOLEARN_AFT_F02` | Trees (RF eight histogram rows per lane, FAST+Apple) | no A/B (status before the 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F02.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F02.purge-trees.patch` |
+| `MOJOLEARN_AFT_F03` | Trees (RF two split cells per warp block, FAST+Apple) | no A/B (status before the 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F03.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F03.purge-trees.patch` |
+| `MOJOLEARN_AFT_F04` | Trees (RF scan width x2, FAST+Apple) | no A/B (status before the 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F04.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F04.purge-trees.patch` |
+| `MOJOLEARN_AFT_F05` | Trees (RF sampled-order gather four rows per lane, FAST+Apple) | no A/B (status before the 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F05.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F05.purge-trees.patch` |
+| `MOJOLEARN_RF_BINS_COLUMN_MAJOR` | Trees (RF bins row-major on Apple) | no A/B (status before the 2026-11-15 deletion: no record; no A/B recorded for the opt-in arm (rule a). Patch experiments/removed/MOJOLEARN_RF_BINS_COLUMN_MAJOR.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_BINS_COLUMN_MAJOR.purge-trees.patch` |
+| `MOJOLEARN_RF_COLS10` | Trees (RF columns per pass on Apple) | no A/B (status before the 2026-11-15 deletion: no record; no A/B recorded for the opt-in arm (rule a). Patch experiments/removed/MOJOLEARN_RF_COLS10.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_COLS10.purge-trees.patch` |
+| `MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN` | Trees (RF per-node feature sampler, FAST) | no A/B (status before the 2026-11-15 deletion: no record; no A/B recorded for the old path (rule b). Patch experiments/removed/MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN.purge-trees.patch` |
+| `MOJOLEARN_RF_HIST_COLUMNS8` | Trees (RF eight-column histogram tiles force-on) | no A/B (status before the 2026-11-15 deletion: EXP:120 KEPT 269ffa57a; force-on knob, the arm is already the FAST Apple default (rule e). Patch experiments/removed/MOJOLEARN_RF_HIST_COLUMNS8.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_HIST_COLUMNS8.purge-trees.patch` |
+| `MOJOLEARN_RF_SPLIT_CANDIDATES` | Trees (RF split candidate slots, FAST off Apple) | no A/B (status before the 2026-11-15 deletion: no record; no A/B recorded for the opt-in arm (rule a). Patch experiments/removed/MOJOLEARN_RF_SPLIT_CANDIDATES.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SPLIT_CANDIDATES.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T09` | Trees (ExtraTrees Apple FAST eight-feature search tile) | no A/B (status before the 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T09.purge-trees.patch` |
+| `MOJOLEARN_AFT_F06` | Trees (ExtraTrees Apple FAST 64-thread block) | no A/B (status before the 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F06.purge-trees.patch` |
+| `MOJOLEARN_AFT_F07` | Trees (ExtraTrees Apple FAST partition rows per thread x2) | no A/B (status before the 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F07.purge-trees.patch` |
+| `MOJOLEARN_AFT_F08` | Trees (ExtraTrees Apple FAST 1 GiB forest row-slot cap) | no A/B (status before the 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F08.purge-trees.patch` |
+| `MOJOLEARN_ET_PART_ROWS` | Trees (ExtraTrees FAST partition rows per thread off Apple) | no A/B (status before the 2026-11-15 deletion: EXP:105 KEPT 269ffa57a (rule e, force-on knob); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_PART_ROWS.purge-trees.patch` |
+| `MOJOLEARN_ET_RM_NARROW` | Trees (ExtraTrees narrow-row row-major copy off Apple) | no A/B (status before the 2026-11-15 deletion: no record (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_RM_NARROW.purge-trees.patch` |
+| `MOJOLEARN_AFT_F09` | Trees (ExtraTrees row-major range pass two-row tile, Apple FAST card F09) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F09.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T01` | Trees (Apple FAST classical card T01) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T01.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T02` | Trees (Apple FAST classical card T02) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T02.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T03` | Trees (Apple FAST classical card T03) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T03.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T04` | Trees (Apple FAST classical card T04) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T04.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T05` | Trees (Apple FAST classical card T05) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T05.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T06` | Trees (Apple FAST classical card T06) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T06.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T07` | Trees (Apple FAST classical card T07) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T07.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T12` | Trees (Apple FAST classical card T12) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T12.purge-trees.patch` |
+| `MOJOLEARN_AFT_N01` | Trees (Apple FAST tree card N01) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N01.purge-trees.patch` |
+| `MOJOLEARN_AFT_N02` | Trees (Apple FAST tree card N02) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N02.purge-trees.patch` |
+| `MOJOLEARN_AFT_N03` | Trees (Apple FAST tree card N03) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N03.purge-trees.patch` |
+| `MOJOLEARN_AFT_N04` | Trees (Apple FAST tree card N04) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N04.purge-trees.patch` |
+| `MOJOLEARN_AFT_N05` | Trees (Apple FAST tree card N05) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N05.purge-trees.patch` |
+| `MOJOLEARN_AFT_N06` | Trees (Apple FAST tree card N06) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N06.purge-trees.patch` |
+| `MOJOLEARN_AFT_N07` | Trees (Apple FAST tree card N07) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N07.purge-trees.patch` |
+| `MOJOLEARN_AFT_N08` | Trees (Apple FAST tree card N08) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N08.purge-trees.patch` |
+| `MOJOLEARN_AFT_N09` | Trees (Apple FAST tree card N09) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N09.purge-trees.patch` |
+| `MOJOLEARN_AFT_N10` | Trees (Apple FAST tree card N10) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N10.purge-trees.patch` |
+| `MOJOLEARN_AFT_N11` | Trees (Apple FAST tree card N11) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N11.purge-trees.patch` |
+| `MOJOLEARN_AFT_N12` | Trees (Apple FAST tree card N12) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N12.purge-trees.patch` |
+| `MOJOLEARN_CTR_PREP_SHARED` | Trees (CatBoost-style CTR prep, shared prep context) | no A/B (status before the 2026-11-15 deletion: EXP:1303 NEUTRAL; force knob already on under the SYM_CTR_ALL FAST+Apple default (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_PREP_SHARED.purge-trees.patch` |
+| `MOJOLEARN_CTR_SORT_ONCE` | Trees (CatBoost-style CTR prep, FeatureFreq sort once) | no A/B (status before the 2026-11-15 deletion: EXP:1274 record read: force knob already on under the SYM_CTR_ALL FAST+Apple default (rule e); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_SORT_ONCE.purge-trees.patch` |
+| `MOJOLEARN_CTR_INDEX_FUSED` | Trees (CatBoost-style CTR prep, device CTR output) | no A/B (status before the 2026-11-15 deletion: EXP:1274 record read: force knob already on under the SYM_CTR_ALL FAST+Apple default (rule e); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_INDEX_FUSED.purge-trees.patch` |
+| `MOJOLEARN_CTR_ONEHOT_DEVICE` | Trees (CatBoost-style CTR prep, device dense-code pass) | no A/B (status before the 2026-11-15 deletion: EXP:1303 NEUTRAL; force knob already on under the SYM_CTR_ALL FAST+Apple default (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_ONEHOT_DEVICE.purge-trees.patch` |
+| `MOJOLEARN_AFT_F10` | Trees (IsolationForest Apple FAST 64-lane build block) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F10.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T10` | Trees (IsolationForest Apple FAST 128-lane path block) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T10.purge-trees.patch` |
+| `MOJOLEARN_AFT_F12` | Trees (IsolationForest Apple FAST tiled gather) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F12.purge-trees.patch` |
+| `MOJOLEARN_AFT_F11` | Trees (IsolationForest Apple FAST two rows per lane) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F11.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T11` | Trees (TreeSHAP Apple FAST 64-lane query block) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T11.purge-trees.patch` |
+| `MOJOLEARN_SHAP_FAST_ROW_PAIR` | Trees (TreeSHAP Apple FAST row pairs) | no A/B (status before the 2026-11-15 deletion: F13 SHAP M3 2026-10-06 measured slower (B/A 1.07-1.74), kept OFF; no default A/B (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SHAP_FAST_ROW_PAIR.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_BATCH` | Trees (GBDT lossguide, FAST Apple B-best-leaves batch) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_BATCH2` | Trees (GBDT lossguide, FAST Apple B-best-leaves batch) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH2.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_BATCH4` | Trees (GBDT lossguide, FAST Apple B-best-leaves batch) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH4.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_BATCH8` | Trees (GBDT lossguide, FAST Apple B-best-leaves batch) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH8.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_BATCH32` | Trees (GBDT lossguide, FAST Apple B-best-leaves batch) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH32.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_EXACT_BATCH128` | Trees (GBDT lossguide, FAST exact-batch width 128 force knob) | no A/B (status before the 2026-11-15 deletion: EXP:113 KEPT 9722e5a2b: 128 is already the FAST Apple default; the force-on read is default-equal (rule e); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH128.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_EXACT_BATCH32` | Trees (GBDT lossguide, FAST exact-batch width 32) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH32.purge-trees.patch` |
+| `MOJOLEARN_SYM_RESOLVE_BLOCK` | Trees (GBDT symmetric, FAST Apple per-threadgroup resolve fold) | no A/B (status before the 2026-11-15 deletion: EXP:1303 RECORD NEUTRAL; never built or timed as its own arm; its umbrella SYM_HIST_ALL was deleted NEUTRAL by expdel-05 (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SYM_RESOLVE_BLOCK.purge-trees.patch` |
+| `MOJOLEARN_2031_SYM_RIDX_SPLITS` | Trees (GBDT symmetric ridx-only split schedule, opt-in off Apple) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm off Apple (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2031_SYM_RIDX_SPLITS.purge-trees.patch` |
+| `MOJOLEARN_2581_GROUP_WIDTH` | Trees (GBDT per-group bit width, FAST opt-in) | no A/B (status before the 2026-11-15 deletion: FAST arm NO FLIP geomean=1.007 (MI300X, 2026-09-11) and no other A/B (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2581_GROUP_WIDTH.purge-trees.patch` |
+| `MOJOLEARN_2041_FAST_CHUNKS_PIN` | Trees (GBDT FAST partition chunk-count pin) | no A/B (status before the 2026-11-15 deletion: no A/B recorded (Apple fast opt-in, rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2041_FAST_CHUNKS_PIN.purge-trees.patch` |
+| `MOJOLEARN_AFT_G01` | Trees (Apple FAST tree card G01: one uniform-barrier block per feature scanning 128-bin tiles) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G01.purge-trees.patch` |
+| `MOJOLEARN_AFT_G02` | Trees (Apple FAST tree card G02: occupancy-driven document replication) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G02.purge-trees.patch` |
+| `MOJOLEARN_AFT_G03` | Trees (Apple FAST tree card G03: one leader folds winners per block) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G03.purge-trees.patch` |
+| `MOJOLEARN_AFT_G04` | Trees (Apple FAST tree card G04: 512-thread partition reduction) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G04.purge-trees.patch` |
+| `MOJOLEARN_AFT_G05` | Trees (Apple FAST tree card G05: 512-thread quantization block) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G05.purge-trees.patch` |
+| `MOJOLEARN_AFT_G06` | Trees (Apple FAST tree card G06: 128-thread compressed-word packing, sixteen rows per lane) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G06.purge-trees.patch` |
+| `MOJOLEARN_AFT_G07` | Trees (Apple FAST tree card G07: 128-thread Apple leaf walker reduction) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G07.purge-trees.patch` |
+| `MOJOLEARN_AFT_G08` | Trees (Apple FAST tree card G08: four cursor rows per leaf-update iteration) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G08.purge-trees.patch` |
+| `MOJOLEARN_AFT_G09` | Trees (Apple FAST tree card G09: eight-row ordered CTR numerator tiles) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G09.purge-trees.patch` |
+| `MOJOLEARN_AFT_G10` | Trees (Apple FAST tree card G10: four coalesced rows per CTR lookup worker) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G10.purge-trees.patch` |
+| `MOJOLEARN_AFT_G11` | Trees (Apple FAST tree card G11: 128-thread ordered derivative/weight reduction) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G11.purge-trees.patch` |
+| `MOJOLEARN_AFT_G12` | Trees (Apple FAST tree card G12: four-row ordered apply tiles) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G12.purge-trees.patch` |
+| `MOJOLEARN_GBDT_PREDICT_PACKED` | Trees (GBDT packed resident predict, Apple FAST) | no A/B (status before the 2026-11-15 deletion: EXP:171 NEUTRAL; held only as both-arm prerequisite of an unmeasured Apple FAST card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_PREDICT_PACKED.purge-trees.patch` |
+| `MOJOLEARN_GBDT_INDEX_PACK_DEVICE` | Trees (GBDT one-launch compressed index pack, Apple FAST) | no A/B (status before the 2026-11-15 deletion: EXP:170 NEUTRAL; held only as both-arm prerequisite of an unmeasured Apple FAST card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_INDEX_PACK_DEVICE.purge-trees.patch` |
+| `MOJOLEARN_2030_NO_FUSED_EST_MOVE` | Trees (GBDT fused estimation move opt-out, DEVIATION 2030) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-out (rule a); the Apple FAST default (M4 taxi 0.962) is kept; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2030_NO_FUSED_EST_MOVE.purge-trees.patch` |
+| `MOJOLEARN_2551_DEVICE_PARTITION` | Trees (GBDT device leaf partition force for FAST, DEVIATION 2551) | no A/B (status before the 2026-11-15 deletion: no A/B recorded beyond the NO FLIP FAST read in the source (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2551_DEVICE_PARTITION.purge-trees.patch` |
+| `MOJOLEARN_EST_ITERS_DEVICE` | Trees (GBDT Apple FAST device Newton walk force knob) | no A/B (status before the 2026-11-15 deletion: EXP:1303 RECORD NEUTRAL alone; the walk stays on under the SYM_EST_ALL FAST Apple default (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_EST_ITERS_DEVICE.purge-trees.patch` |
+| `MOJOLEARN_ORD_DOC_ID_STORAGE` | Trees (GBDT Ordered document-key dither storage, FAST Apple) | no A/B (status before the 2026-11-15 deletion: no deciding A/B: the F12 M3 screen was mixed (B/A 0.8957..1.0334) and the candidate stayed OFF (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ORD_DOC_ID_STORAGE.purge-trees.patch` |
+| `MOJOLEARN_GBDT_FUSED_SCAN_OFF` | Trees (GBDT symmetric level: unfused scan + subtract + partition-stats branch, bisect switch) | old path beside the fused default (DEVIATION 3110), merged 2026-10-02; no A/B recorded in four weeks | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SCAN_OFF.purge-trees.patch` |
+| `MOJOLEARN_GBDT_FUSED_SPLIT_OFF` | Trees (GBDT symmetric level: force the unfused winner/flags/partition chain, bisect switch) | old path beside the fused default, merged 2026-10-02; no A/B recorded in four weeks; the unfused chain stays for partitions `fused_split_chain_ok` refuses | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SPLIT_OFF.purge-trees.patch` |
+| `MOJOLEARN_GBDT_FUSED_COPY_OFF` | Trees (GBDT symmetric level: unfused parent copy + partition update, bisect switch) | old path beside the fused default, merged 2026-10-02; no A/B recorded in four weeks | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch` |
+| `MOJOLEARN_2710_TENSOR_ACC_DEAD` | Trees (GBDT tensor driver: the shipped literal `False` accumulator liveness, DEVIATION 2710) | old path of a fixed cross-vendor defect (gbdt-feature-freq, 2026-09-13), merged 2026-09-13; no runner builds it, no A/B | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch` |
+
+### MOJOLEARN_AFCL_T08 (purge-trees)
+
+- What it tried: Forest inference (Apple FAST programme).
+- Files: `ensemble/forest_inference.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T08.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T08.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T08` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P01 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `ensemble/forest_inference.mojo`, `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P01.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P01.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P01` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P02 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `ensemble/forest_inference.mojo`, `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P02.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P02.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P02` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P04 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `ensemble/forest_inference.mojo`, `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P04.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P04.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P04` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P05 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `gbdt/models/kernel/add_bin_values.mojo`, `gbdt/resident_model.mojo`, `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P05.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P05.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P05` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P06 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `gbdt/models/kernel/resident_link.mojo`, `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P06.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P06.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P06` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P07 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `xtrees/common/apple_fast_tree_experiments.mojo`, `xtrees/shap_device.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P07.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P07.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P07` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P08 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `xtrees/common/apple_fast_tree_experiments.mojo`, `xtrees/shap_device.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P08.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P08.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P08` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P09 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `xtrees/common/apple_fast_tree_experiments.mojo`, `xtrees/shap_device.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P09.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P09.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P09` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P10 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P10.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P10.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P10` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P11 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P11.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P11.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P11` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P12 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P12.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P12.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P12` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_ET_DEVICE_BATCH_16384 (purge-trees)
+
+- What it tried: Trees (ExtraTrees device batch width).
+- Files: `extratrees/estimator.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record: no A/B recorded for the opt-in arm (V2 rule a). Patch experiments/removed/MOJOLEARN_ET_DEVICE_BATCH_16384.patch.; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_DEVICE_BATCH_16384.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_DEVICE_BATCH_16384.purge-trees.patch`, then delete the `MOJOLEARN_ET_DEVICE_BATCH_16384` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F01 (purge-trees)
+
+- What it tried: Trees (RF 32-column pass, FAST+Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F01.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F01.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F01.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F01` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F02 (purge-trees)
+
+- What it tried: Trees (RF eight histogram rows per lane, FAST+Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F02.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F02.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F02.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F02` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F03 (purge-trees)
+
+- What it tried: Trees (RF two split cells per warp block, FAST+Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F03.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F03.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F03.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F03` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F04 (purge-trees)
+
+- What it tried: Trees (RF scan width x2, FAST+Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F04.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F04.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F04.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F04` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F05 (purge-trees)
+
+- What it tried: Trees (RF sampled-order gather four rows per lane, FAST+Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F05.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F05.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F05.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F05` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_RF_BINS_COLUMN_MAJOR (purge-trees)
+
+- What it tried: Trees (RF bins row-major on Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/dataset.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; no A/B recorded for the opt-in arm (rule a). Patch experiments/removed/MOJOLEARN_RF_BINS_COLUMN_MAJOR.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_BINS_COLUMN_MAJOR.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_BINS_COLUMN_MAJOR.purge-trees.patch`, then delete the `MOJOLEARN_RF_BINS_COLUMN_MAJOR` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_RF_COLS10 (purge-trees)
+
+- What it tried: Trees (RF columns per pass on Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; no A/B recorded for the opt-in arm (rule a). Patch experiments/removed/MOJOLEARN_RF_COLS10.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_COLS10.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_COLS10.purge-trees.patch`, then delete the `MOJOLEARN_RF_COLS10` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN (purge-trees)
+
+- What it tried: Trees (RF per-node feature sampler, FAST).
+- Files: `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; no A/B recorded for the old path (rule b). Patch experiments/removed/MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN.purge-trees.patch`, then delete the `MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_RF_HIST_COLUMNS8 (purge-trees)
+
+- What it tried: Trees (RF eight-column histogram tiles force-on).
+- Files: `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:120 KEPT 269ffa57a; force-on knob, the arm is already the FAST Apple default (rule e). Patch experiments/removed/MOJOLEARN_RF_HIST_COLUMNS8.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_HIST_COLUMNS8.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_HIST_COLUMNS8.purge-trees.patch`, then delete the `MOJOLEARN_RF_HIST_COLUMNS8` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_RF_SPLIT_CANDIDATES (purge-trees)
+
+- What it tried: Trees (RF split candidate slots, FAST off Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/builder.mojo`, `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`, `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; no A/B recorded for the opt-in arm (rule a). Patch experiments/removed/MOJOLEARN_RF_SPLIT_CANDIDATES.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SPLIT_CANDIDATES.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SPLIT_CANDIDATES.purge-trees.patch`, then delete the `MOJOLEARN_RF_SPLIT_CANDIDATES` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T09 (purge-trees)
+
+- What it tried: Trees (ExtraTrees Apple FAST eight-feature search tile).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T09.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T09.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T09` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F06 (purge-trees)
+
+- What it tried: Trees (ExtraTrees Apple FAST 64-thread block).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F06.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F06.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F06` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F07 (purge-trees)
+
+- What it tried: Trees (ExtraTrees Apple FAST partition rows per thread x2).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F07.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F07.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F07` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F08 (purge-trees)
+
+- What it tried: Trees (ExtraTrees Apple FAST 1 GiB forest row-slot cap).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F08.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F08.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F08` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_ET_PART_ROWS (purge-trees)
+
+- What it tried: Trees (ExtraTrees FAST partition rows per thread off Apple).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:105 KEPT 269ffa57a (rule e, force-on knob); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_PART_ROWS.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_PART_ROWS.purge-trees.patch`, then delete the `MOJOLEARN_ET_PART_ROWS` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_ET_RM_NARROW (purge-trees)
+
+- What it tried: Trees (ExtraTrees narrow-row row-major copy off Apple).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_RM_NARROW.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_RM_NARROW.purge-trees.patch`, then delete the `MOJOLEARN_ET_RM_NARROW` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F09 (purge-trees)
+
+- What it tried: Trees (ExtraTrees row-major range pass two-row tile, Apple FAST card F09).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F09.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F09.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F09` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T01 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T01).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/methods/greedy_subsets_searcher/kernel/hist_quantized_shared.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T01.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T01.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T01` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T02 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T02).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/methods/greedy_subsets_searcher/kernel/hist_quantized_shared.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T02.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T02.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T02` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T03 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T03).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/gpu_data/kernel/binarize.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T03.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T03.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T03` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T04 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T04).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/methods/pointwise_optimization_subsets.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T04.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T04.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T04` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T05 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T05).
+- Files: `gbdt/apple_fast_classical.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T05.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T05.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T05` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T06 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T06).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/methods/leaves_estimation/apple_fast_est.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T06.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T06.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T06` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T07 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T07).
+- Files: `gbdt/apple_fast_classical.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T07.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T07.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T07` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T12 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T12).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/ctrs/kernel/ctr_calcers.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T12.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T12.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T12` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N01 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N01).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N01.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N01.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N01` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N02 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N02).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`, `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`, `gbdt/methods/greedy_subsets_searcher/quantized_hist_launcher.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N02.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N02.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N02` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N03 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N03).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/methods/greedy_subsets_searcher/kernel/dw2_level.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N03.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N03.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N03` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N04 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N04).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/methods/greedy_subsets_searcher/kernel/dw2_level.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N04.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N04.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N04` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N05 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N05).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/methods/greedy_subsets_searcher/kernel/split_chain_fused.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N05.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N05.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N05` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N06 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N06).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/methods/greedy_subsets_searcher/kernel/dw2_level.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N06.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N06.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N06` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N07 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N07).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/targets/kernel/pair_logit.mojo`, `gbdt/targets/kernel/pair_logit_group.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N07.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N07.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N07` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N08 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N08).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/targets/kernel/pair_logit.mojo`, `gbdt/targets/kernel/pair_logit_group.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N08.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N08.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N08` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N09 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N09).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/targets/kernel/yeti_rank.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N09.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N09.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N09` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N10 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N10).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/targets/kernel/yeti_rank.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N10.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N10.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N10` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N11 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N11).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/targets/kernel/yeti_rank.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N11.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N11.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N11` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N12 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N12).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/targets/kernel/query_rmse.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N12.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N12.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N12` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_CTR_PREP_SHARED (purge-trees)
+
+- What it tried: Trees (CatBoost-style CTR prep, shared prep context).
+- Files: `gbdt/ctrs/fast_prep.mojo`, `gbdt/train.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:1303 NEUTRAL; force knob already on under the SYM_CTR_ALL FAST+Apple default (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_PREP_SHARED.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_PREP_SHARED.purge-trees.patch`, then delete the `MOJOLEARN_CTR_PREP_SHARED` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_CTR_SORT_ONCE (purge-trees)
+
+- What it tried: Trees (CatBoost-style CTR prep, FeatureFreq sort once).
+- Files: `gbdt/ctrs/fast_prep.mojo`, `gbdt/train.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:1274 record read: force knob already on under the SYM_CTR_ALL FAST+Apple default (rule e); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_SORT_ONCE.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_SORT_ONCE.purge-trees.patch`, then delete the `MOJOLEARN_CTR_SORT_ONCE` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_CTR_INDEX_FUSED (purge-trees)
+
+- What it tried: Trees (CatBoost-style CTR prep, device CTR output).
+- Files: `gbdt/ctrs/fast_prep.mojo`, `gbdt/train.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:1274 record read: force knob already on under the SYM_CTR_ALL FAST+Apple default (rule e); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_INDEX_FUSED.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_INDEX_FUSED.purge-trees.patch`, then delete the `MOJOLEARN_CTR_INDEX_FUSED` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_CTR_ONEHOT_DEVICE (purge-trees)
+
+- What it tried: Trees (CatBoost-style CTR prep, device dense-code pass).
+- Files: `gbdt/ctrs/fast_prep.mojo`, `gbdt/train.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:1303 NEUTRAL; force knob already on under the SYM_CTR_ALL FAST+Apple default (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_ONEHOT_DEVICE.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_ONEHOT_DEVICE.purge-trees.patch`, then delete the `MOJOLEARN_CTR_ONEHOT_DEVICE` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F10 (purge-trees)
+
+- What it tried: Trees (IsolationForest Apple FAST 64-lane build block).
+- Files: `isolation_forest/impl/isolation_tree_builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F10.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F10.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F10` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T10 (purge-trees)
+
+- What it tried: Trees (IsolationForest Apple FAST 128-lane path block).
+- Files: `isolation_forest/impl/isolation_tree_builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T10.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T10.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T10` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F12 (purge-trees)
+
+- What it tried: Trees (IsolationForest Apple FAST tiled gather).
+- Files: `isolation_forest/impl/isolation_tree_builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F12.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F12.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F12` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F11 (purge-trees)
+
+- What it tried: Trees (IsolationForest Apple FAST two rows per lane).
+- Files: `isolation_forest/impl/isolation_tree_builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F11.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F11.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F11` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T11 (purge-trees)
+
+- What it tried: Trees (TreeSHAP Apple FAST 64-lane query block).
+- Files: `xtrees/shap_device.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T11.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T11.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T11` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_SHAP_FAST_ROW_PAIR (purge-trees)
+
+- What it tried: Trees (TreeSHAP Apple FAST row pairs).
+- Files: `xtrees/shap_device.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: F13 SHAP M3 2026-10-06 measured slower (B/A 1.07-1.74), kept OFF; no default A/B (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SHAP_FAST_ROW_PAIR.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SHAP_FAST_ROW_PAIR.purge-trees.patch`, then delete the `MOJOLEARN_SHAP_FAST_ROW_PAIR` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_BATCH (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST Apple B-best-leaves batch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_BATCH` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_BATCH2 (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST Apple B-best-leaves batch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH2.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH2.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_BATCH2` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_BATCH4 (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST Apple B-best-leaves batch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH4.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH4.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_BATCH4` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_BATCH8 (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST Apple B-best-leaves batch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH8.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH8.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_BATCH8` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_BATCH32 (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST Apple B-best-leaves batch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH32.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH32.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_BATCH32` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_EXACT_BATCH128 (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST exact-batch width 128 force knob).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:113 KEPT 9722e5a2b: 128 is already the FAST Apple default; the force-on read is default-equal (rule e); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH128.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH128.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_EXACT_BATCH128` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_EXACT_BATCH32 (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST exact-batch width 32).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH32.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH32.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_EXACT_BATCH32` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_SYM_RESOLVE_BLOCK (purge-trees)
+
+- What it tried: Trees (GBDT symmetric, FAST Apple per-threadgroup resolve fold).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/methods/kernel/pointwise_split_resolve.mojo`, `gbdt/methods/kernel/sym_fast.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:1303 RECORD NEUTRAL; never built or timed as its own arm; its umbrella SYM_HIST_ALL was deleted NEUTRAL by expdel-05 (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SYM_RESOLVE_BLOCK.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SYM_RESOLVE_BLOCK.purge-trees.patch`, then delete the `MOJOLEARN_SYM_RESOLVE_BLOCK` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_2031_SYM_RIDX_SPLITS (purge-trees)
+
+- What it tried: Trees (GBDT symmetric ridx-only split schedule, opt-in off Apple).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm off Apple (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2031_SYM_RIDX_SPLITS.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2031_SYM_RIDX_SPLITS.purge-trees.patch`, then delete the `MOJOLEARN_2031_SYM_RIDX_SPLITS` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_2581_GROUP_WIDTH (purge-trees)
+
+- What it tried: Trees (GBDT per-group bit width, FAST opt-in).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`, `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: FAST arm NO FLIP geomean=1.007 (MI300X, 2026-09-11) and no other A/B (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2581_GROUP_WIDTH.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2581_GROUP_WIDTH.purge-trees.patch`, then delete the `MOJOLEARN_2581_GROUP_WIDTH` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_2041_FAST_CHUNKS_PIN (purge-trees)
+
+- What it tried: Trees (GBDT FAST partition chunk-count pin).
+- Files: `gbdt/gpu_util/partitions_reduce.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded (Apple fast opt-in, rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2041_FAST_CHUNKS_PIN.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2041_FAST_CHUNKS_PIN.purge-trees.patch`, then delete the `MOJOLEARN_2041_FAST_CHUNKS_PIN` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G01 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G01: one uniform-barrier block per feature scanning 128-bin tiles).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/pointwise_kernels.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G01.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G01.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G01` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G02 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G02: occupancy-driven document replication).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/pointwise_kernels.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G02.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G02.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G02` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G03 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G03: one leader folds winners per block).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/kernel/pointwise_split_resolve.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G03.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G03.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G03` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G04 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G04: 512-thread partition reduction).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/kernel/pointwise_scores.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G04.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G04.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G04` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G05 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G05: 512-thread quantization block).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/gpu_data/kernel/binarize.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G05.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G05.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G05` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G06 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G06: 128-thread compressed-word packing, sixteen rows per lane).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/gpu_data/kernel/binarize.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G06.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G06.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G06` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G07 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G07: 128-thread Apple leaf walker reduction).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/leaves_estimation/apple_fast_est.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G07.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G07.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G07` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G08 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G08: four cursor rows per leaf-update iteration).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/kernel_add_model_value.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G08.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G08.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G08` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G09 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G09: eight-row ordered CTR numerator tiles).
+- Files: `gbdt/ctrs/kernel/ctr_calcers.mojo`, `gbdt/gpu_data/apple_fast_trees_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G09.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G09.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G09` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G10 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G10: four coalesced rows per CTR lookup worker).
+- Files: `gbdt/ctrs/kernel/ctr_calcers.mojo`, `gbdt/gpu_data/apple_fast_trees_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G10.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G10.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G10` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G11 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G11: 128-thread ordered derivative/weight reduction).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/ordered_boosting.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G11.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G11.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G11` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G12 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G12: four-row ordered apply tiles).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/ordered_boosting.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G12.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G12.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G12` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_PREDICT_PACKED (purge-trees)
+
+- What it tried: Trees (GBDT packed resident predict, Apple FAST).
+- Files: `gbdt/gpu_data/kernel/binarize.mojo`, `gbdt/gpu_data/sym_feat_switches.mojo`, `gbdt/models/kernel/add_bin_values.mojo`, `gbdt/resident_model.mojo`, `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:171 NEUTRAL; held only as both-arm prerequisite of an unmeasured Apple FAST card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_PREDICT_PACKED.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_PREDICT_PACKED.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_PREDICT_PACKED` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_INDEX_PACK_DEVICE (purge-trees)
+
+- What it tried: Trees (GBDT one-launch compressed index pack, Apple FAST).
+- Files: `gbdt/gpu_data/kernel/binarize.mojo`, `gbdt/gpu_data/sym_feat_switches.mojo`, `gbdt/train.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:170 NEUTRAL; held only as both-arm prerequisite of an unmeasured Apple FAST card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_INDEX_PACK_DEVICE.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_INDEX_PACK_DEVICE.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_INDEX_PACK_DEVICE` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_2030_NO_FUSED_EST_MOVE (purge-trees)
+
+- What it tried: Trees (GBDT fused estimation move opt-out, DEVIATION 2030).
+- Files: `gbdt/methods/leaves_estimation/pointwise_oracle.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-out (rule a); the Apple FAST default (M4 taxi 0.962) is kept; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2030_NO_FUSED_EST_MOVE.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2030_NO_FUSED_EST_MOVE.purge-trees.patch`, then delete the `MOJOLEARN_2030_NO_FUSED_EST_MOVE` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_2551_DEVICE_PARTITION (purge-trees)
+
+- What it tried: Trees (GBDT device leaf partition force for FAST, DEVIATION 2551).
+- Files: `gbdt/methods/leaves_estimation/doc_parallel_leaves_estimator.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded beyond the NO FLIP FAST read in the source (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2551_DEVICE_PARTITION.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2551_DEVICE_PARTITION.purge-trees.patch`, then delete the `MOJOLEARN_2551_DEVICE_PARTITION` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_EST_ITERS_DEVICE (purge-trees)
+
+- What it tried: Trees (GBDT Apple FAST device Newton walk force knob).
+- Files: `gbdt/methods/leaves_estimation/apple_fast_est.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:1303 RECORD NEUTRAL alone; the walk stays on under the SYM_EST_ALL FAST Apple default (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_EST_ITERS_DEVICE.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_EST_ITERS_DEVICE.purge-trees.patch`, then delete the `MOJOLEARN_EST_ITERS_DEVICE` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_ORD_DOC_ID_STORAGE (purge-trees)
+
+- What it tried: Trees (GBDT Ordered document-key dither storage, FAST Apple).
+- Files: `gbdt/methods/ordered_fast_switches.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no deciding A/B: the F12 M3 screen was mixed (B/A 0.8957..1.0334) and the candidate stayed OFF (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ORD_DOC_ID_STORAGE.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ORD_DOC_ID_STORAGE.purge-trees.patch`, then delete the `MOJOLEARN_ORD_DOC_ID_STORAGE` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_FUSED_SCAN_OFF (purge-trees)
+
+- What it tried: Trees (GBDT symmetric level: unfused scan + subtract + partition-stats branch, bisect switch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`.
+- Verdict: old path beside the fused default (DEVIATION 3110), merged 2026-10-02; no A/B recorded in four weeks. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SCAN_OFF.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SCAN_OFF.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_FUSED_SCAN_OFF` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_FUSED_SPLIT_OFF (purge-trees)
+
+- What it tried: Trees (GBDT symmetric level: force the unfused winner/flags/partition chain, bisect switch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`.
+- Verdict: old path beside the fused default, merged 2026-10-02; no A/B recorded in four weeks; the unfused chain stays for partitions `fused_split_chain_ok` refuses. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SPLIT_OFF.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SPLIT_OFF.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_FUSED_SPLIT_OFF` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_FUSED_COPY_OFF (purge-trees)
+
+- What it tried: Trees (GBDT symmetric level: unfused parent copy + partition update, bisect switch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`.
+- Verdict: old path beside the fused default, merged 2026-10-02; no A/B recorded in four weeks. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_FUSED_COPY_OFF` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_2710_TENSOR_ACC_DEAD (purge-trees)
+
+- What it tried: Trees (GBDT tensor driver: the shipped literal `False` accumulator liveness, DEVIATION 2710).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`.
+- Verdict: old path of a fixed cross-vendor defect (gbdt-feature-freq, 2026-09-13), merged 2026-09-13; no runner builds it, no A/B. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch`, then delete the `MOJOLEARN_2710_TENSOR_ACC_DEAD` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+### MOJOLEARN_RF_SMALL_NODE_256 (purge-trees)
+
+- What it tried: Random forest `small_node_split_kernel` node bound 256 instead of 4096 (`SMALL_NODE_ROWS`).
+- Files: `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: inert: `SMALL_NODE_ROWS` was read by nothing, so the define never acted; no A/B. Bits unchanged.
+- Deleted by: lane/purge-trees (dead-code pass), 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SMALL_NODE_256.purge-trees.patch`.
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SMALL_NODE_256.purge-trees.patch`, then delete the refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+- Also removed in the same pass (lane/purge-trees, dead code, no define): `gbdt/methods/leaves_estimation/bin_keyed_stats.mojo`, the
+  kernel module of `MOJOLEARN_TREES_CTR_SORTFREE_SUMS` (deleted 2026-11-15) that nothing imported any more.
+## MOJOLEARN_AFCL_G01 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G01` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G01.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G01.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G01` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G02 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G02` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G02.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G02.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G02` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G03 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G03` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G03.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G03.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G03` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G05 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G05` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G05.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G05.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G05` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G07 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G07` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G07.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G07.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G07` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G09 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G09` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G09.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G09.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G09` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G10 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G10` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G10.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G10.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G10` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G11 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G11` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G11.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G11.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G11` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G12 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G12` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G12.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G12.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G12` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G13 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G13` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G13.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G13.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G13` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G14 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G14` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G14.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G14.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G14` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L01 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L01` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L01.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L01.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L01` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L02 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L02` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L02.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L02.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L02` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L03 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L03` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L03.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L03.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L03` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L04 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L04` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L04.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L04.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L04` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L05 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L05` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L05.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L05.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L05` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L06 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L06` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L06.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L06.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L06` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L10 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L10` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L10.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L10.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L10` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L11 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L11` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L11.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L11.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L11` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L13 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L13` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `841222c072`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L13.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L13.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L13` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L14 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L14` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L14.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L14.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L14` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P01 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P01` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P01.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P01.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P01` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P02 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P02` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P02.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P02.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P02` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P03 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P03` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P03.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P03.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P03` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P04 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P04` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P04.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P04.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P04` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P05 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P05` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P05.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P05.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P05` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P06 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P06` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P06.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P06.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P06` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P07 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P07` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P07.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P07.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P07` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P08 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P08` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P08.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P08.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P08` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P09 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P09` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P09.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P09.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P09` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P10 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P10` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P10.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P10.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P10` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P11 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P11` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P11.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P11.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P11` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P12 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P12` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P12.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P12.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P12` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P13 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P13` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P13.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P13.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P13` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P14 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P14` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P14.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P14.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P14` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM2_ALL (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM2_ALL` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_ALL.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_ALL.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM2_ALL` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM2_BIGTILE (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM2_BIGTILE` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_BIGTILE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_BIGTILE.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM2_BIGTILE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM2_DBUF (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM2_DBUF` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_DBUF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_DBUF.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM2_DBUF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM2_DIRECT_B (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM2_DIRECT_B` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_DIRECT_B.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_DIRECT_B.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM2_DIRECT_B` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM2_SWIZZLE (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM2_SWIZZLE` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_SWIZZLE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_SWIZZLE.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM2_SWIZZLE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM2_SWZ_G (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM2_SWZ_G` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_SWZ_G.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_SWZ_G.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM2_SWZ_G` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_ALL (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_ALL` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_ALL.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_ALL.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_ALL` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_BF16_MMA (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_BF16_MMA` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_BF16_MMA.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_BF16_MMA.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_BF16_MMA` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_CORES (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_CORES` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_CORES.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_CORES.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_CORES` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_EPILOGUE (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_EPILOGUE` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_EPILOGUE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_EPILOGUE.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_EPILOGUE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_INT8_MMA (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_INT8_MMA` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_INT8_MMA.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_INT8_MMA.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_INT8_MMA` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_KB (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_KB` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_KB.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_KB.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_KB` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_SIMDGROUP (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_SIMDGROUP` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_SIMDGROUP.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_SIMDGROUP.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_SIMDGROUP` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_SPLITK (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_SPLITK` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_SPLITK.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_SPLITK.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_SPLITK` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_TILESHAPE (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_TILESHAPE` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_TILESHAPE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_TILESHAPE.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_TILESHAPE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_CAGRA_TEAM (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_CAGRA_TEAM` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_CAGRA_TEAM.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_CAGRA_TEAM.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_CAGRA_TEAM` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_PQ_SEED (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_PQ_SEED` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_PQ_SEED.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_PQ_SEED.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_PQ_SEED` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_ROW_THREADS (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_ROW_THREADS` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_ROW_THREADS.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_ROW_THREADS.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_ROW_THREADS` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_SCAN_SELECT (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_SCAN_SELECT` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_SCAN_SELECT.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_SCAN_SELECT.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_SCAN_SELECT` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_TRAINSET_COPY (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_TRAINSET_COPY` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TRAINSET_COPY.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TRAINSET_COPY.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_TRAINSET_COPY` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_TSNE_RB32 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_TSNE_RB32` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TSNE_RB32.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TSNE_RB32.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_TSNE_RB32` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_TSNE_RB64 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_TSNE_RB64` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TSNE_RB64.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TSNE_RB64.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_TSNE_RB64` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_TSNE_STEP_ROWS (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_TSNE_STEP_ROWS` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TSNE_STEP_ROWS.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TSNE_STEP_ROWS.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_TSNE_STEP_ROWS` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF (purge-classical)
+
+- What it was: `MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF`: old path beside the measured FAST + Apple default (A/B rab16-arimareuse: autoarima synthetic 0.751x, taxi-hourly 0.602x, forecast_rmse identical; KEEP).
+- Verdict: old path beside the measured FAST + Apple default (A/B rab16-arimareuse: autoarima synthetic 0.751x, taxi-hourly 0.602x, forecast_rmse identical; KEEP). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.purge-classical.patch`, then delete the `MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_BPE_ALL (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_BPE_ALL` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `372c7952e0`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ALL.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ALL.purge-classical.patch`, then delete the `MOJOLEARN_BPE_ALL` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_BPE_ENCODE_DEVICE (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_BPE_ENCODE_DEVICE` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `372c7952e0`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ENCODE_DEVICE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ENCODE_DEVICE.purge-classical.patch`, then delete the `MOJOLEARN_BPE_ENCODE_DEVICE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_BPE_GROUP_FILTER (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_BPE_GROUP_FILTER` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `372c7952e0`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_GROUP_FILTER.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_GROUP_FILTER.purge-classical.patch`, then delete the `MOJOLEARN_BPE_GROUP_FILTER` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_BPE_LIVEBUF (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_BPE_LIVEBUF` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `372c7952e0`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_LIVEBUF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_LIVEBUF.purge-classical.patch`, then delete the `MOJOLEARN_BPE_LIVEBUF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_BPE_MERGE_BATCH (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_BPE_MERGE_BATCH` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `372c7952e0`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_MERGE_BATCH.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_MERGE_BATCH.purge-classical.patch`, then delete the `MOJOLEARN_BPE_MERGE_BATCH` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_BPE_TRAIN_DEVICE (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_BPE_TRAIN_DEVICE` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `372c7952e0`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_TRAIN_DEVICE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_TRAIN_DEVICE.purge-classical.patch`, then delete the `MOJOLEARN_BPE_TRAIN_DEVICE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_CD_GRAM_BLOCKS (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_CD_GRAM_BLOCKS` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CD_GRAM_BLOCKS.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CD_GRAM_BLOCKS.purge-classical.patch`, then delete the `MOJOLEARN_CD_GRAM_BLOCKS` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_DECOMP_FAST_OMP_BLOCK (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_DECOMP_FAST_OMP_BLOCK` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `841222c072`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.purge-classical.patch`, then delete the `MOJOLEARN_DECOMP_FAST_OMP_BLOCK` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_DECOMP_FAST_TSQR_GRID (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_DECOMP_FAST_TSQR_GRID` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `841222c072`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_TSQR_GRID.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_TSQR_GRID.purge-classical.patch`, then delete the `MOJOLEARN_DECOMP_FAST_TSQR_GRID` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_DECOMP_FAST_TSQR_NORM (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_DECOMP_FAST_TSQR_NORM` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `841222c072`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_TSQR_NORM.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_TSQR_NORM.purge-classical.patch`, then delete the `MOJOLEARN_DECOMP_FAST_TSQR_NORM` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_GEMM_ONE_PAGE (purge-classical)
+
+- What it was: `MOJOLEARN_GEMM_ONE_PAGE`: loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 (slower), AMD 0.9913 (noise); never on.
+- Verdict: loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 (slower), AMD 0.9913 (noise); never on. The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch`, then delete the `MOJOLEARN_GEMM_ONE_PAGE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_GP_BULK_DOWNLOAD (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_GP_BULK_DOWNLOAD` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GP_BULK_DOWNLOAD.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GP_BULK_DOWNLOAD.purge-classical.patch`, then delete the `MOJOLEARN_GP_BULK_DOWNLOAD` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF (purge-classical)
+
+- What it was: `MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF`: old path beside the identity default (EXP:4733 CLOSED 2026-11-23: KEPT); held only until the release verification recorded the columns, which 0.9.1 did.
+- Verdict: old path beside the identity default (EXP:4733 CLOSED 2026-11-23: KEPT); held only until the release verification recorded the columns, which 0.9.1 did. The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.purge-classical.patch`, then delete the `MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF (purge-classical)
+
+- What it was: `MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF`: old path: its rollback A/B I21 (2026-10-06) LOST on both vendors, OFF/ON AMD 2.011/1.925/1.338, NVIDIA L40S 2.243/2.179/1.792.
+- Verdict: old path: its rollback A/B I21 (2026-10-06) LOST on both vendors, OFF/ON AMD 2.011/1.925/1.338, NVIDIA L40S 2.243/2.179/1.792. The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF.purge-classical.patch`, then delete the `MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_KDE_DIMTILE (purge-classical)
+
+- What it was: `MOJOLEARN_KDE_DIMTILE`: force-on define (EXP:344 DROP), a no-op since the tile pass became the FAST + Apple default at every d (2026-10-04).
+- Verdict: force-on define (EXP:344 DROP), a no-op since the tile pass became the FAST + Apple default at every d (2026-10-04). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_KDE_DIMTILE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_KDE_DIMTILE.purge-classical.patch`, then delete the `MOJOLEARN_KDE_DIMTILE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_KDE_FAST_IMMUTABLE_FIT (purge-classical)
+
+- What it was: `MOJOLEARN_KDE_FAST_IMMUTABLE_FIT`: a comptime nothing read: its one reader was deleted 2026-11-15 (kde/kde_native_device.mojo).
+- Verdict: a comptime nothing read: its one reader was deleted 2026-11-15 (kde/kde_native_device.mojo). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_KDE_FAST_IMMUTABLE_FIT.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_KDE_FAST_IMMUTABLE_FIT.purge-classical.patch`, then delete the `MOJOLEARN_KDE_FAST_IMMUTABLE_FIT` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_MEANSHIFT_BLOCK (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_MEANSHIFT_BLOCK` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MEANSHIFT_BLOCK.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MEANSHIFT_BLOCK.purge-classical.patch`, then delete the `MOJOLEARN_MEANSHIFT_BLOCK` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_MI_CLF_RANKMAJOR (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_MI_CLF_RANKMAJOR` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MI_CLF_RANKMAJOR.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MI_CLF_RANKMAJOR.purge-classical.patch`, then delete the `MOJOLEARN_MI_CLF_RANKMAJOR` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_MI_REG_SORTCOUNT (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_MI_REG_SORTCOUNT` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MI_REG_SORTCOUNT.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MI_REG_SORTCOUNT.purge-classical.patch`, then delete the `MOJOLEARN_MI_REG_SORTCOUNT` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_MOMENTS_ROWS (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_MOMENTS_ROWS` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MOMENTS_ROWS.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MOMENTS_ROWS.purge-classical.patch`, then delete the `MOJOLEARN_MOMENTS_ROWS` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_NB_CAT_ATOMIC (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_NB_CAT_ATOMIC` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_NB_CAT_ATOMIC.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NB_CAT_ATOMIC.purge-classical.patch`, then delete the `MOJOLEARN_NB_CAT_ATOMIC` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_OLS_FAST_SMALL_NT (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_OLS_FAST_SMALL_NT` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_OLS_FAST_SMALL_NT.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_OLS_FAST_SMALL_NT.purge-classical.patch`, then delete the `MOJOLEARN_OLS_FAST_SMALL_NT` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_RBF_FUSED (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_RBF_FUSED` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RBF_FUSED.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RBF_FUSED.purge-classical.patch`, then delete the `MOJOLEARN_RBF_FUSED` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_RSVD_FAST_DEVSCAN_OFF (purge-classical)
+
+- What it was: `MOJOLEARN_RSVD_FAST_DEVSCAN_OFF`: old path beside the EXP:2377 KEPT FAST + Apple default; the owed B arm (restored 2026-11-09/15) was never run in four weeks.
+- Verdict: old path beside the EXP:2377 KEPT FAST + Apple default; the owed B arm (restored 2026-11-09/15) was never run in four weeks. The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.purge-classical.patch`, then delete the `MOJOLEARN_RSVD_FAST_DEVSCAN_OFF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_SGD_FAST_EPOCH_RESIDENT (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_SGD_FAST_EPOCH_RESIDENT` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_EPOCH_RESIDENT.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_EPOCH_RESIDENT.purge-classical.patch`, then delete the `MOJOLEARN_SGD_FAST_EPOCH_RESIDENT` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_SGD_FAST_PS_SIMD_OFF (purge-classical)
+
+- What it was: `MOJOLEARN_SGD_FAST_PS_SIMD_OFF`: old path beside the EXP:236 KEPT FAST + Apple default (d <= 256).
+- Verdict: old path beside the EXP:236 KEPT FAST + Apple default (d <= 256). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.purge-classical.patch`, then delete the `MOJOLEARN_SGD_FAST_PS_SIMD_OFF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_SI_ONEPASS (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_SI_ONEPASS` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SI_ONEPASS.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SI_ONEPASS.purge-classical.patch`, then delete the `MOJOLEARN_SI_ONEPASS` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_SVM_WS1024 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_SVM_WS1024` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SVM_WS1024.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SVM_WS1024.purge-classical.patch`, then delete the `MOJOLEARN_SVM_WS1024` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_UMAP_INIT_TOL (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_UMAP_INIT_TOL` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_UMAP_INIT_TOL.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_UMAP_INIT_TOL.purge-classical.patch`, then delete the `MOJOLEARN_UMAP_INIT_TOL` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_VSEARCH_ALL (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_VSEARCH_ALL` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_VSEARCH_ALL.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_VSEARCH_ALL.purge-classical.patch`, then delete the `MOJOLEARN_VSEARCH_ALL` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_WARD_ROUNDS (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_WARD_ROUNDS` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_WARD_ROUNDS.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_WARD_ROUNDS.purge-classical.patch`, then delete the `MOJOLEARN_WARD_ROUNDS` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_XD_FAST_CLS2_GRP_LAZY (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_XD_FAST_CLS2_GRP_LAZY` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `841222c072`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XD_FAST_CLS2_GRP_LAZY.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XD_FAST_CLS2_GRP_LAZY.purge-classical.patch`, then delete the `MOJOLEARN_XD_FAST_CLS2_GRP_LAZY` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_X_LINEAR_FAST_FMA (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_X_LINEAR_FAST_FMA` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_FAST_FMA.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_FAST_FMA.purge-classical.patch`, then delete the `MOJOLEARN_X_LINEAR_FAST_FMA` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.purge-classical.patch`, then delete the `MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+## purge-neural: the Apple fast attention forward arms
+
+- Defines: `MOJOLEARN_AFN_ATTN_ALL`, `MOJOLEARN_AFN_ATTN_NORM_SG`, `MOJOLEARN_AFN_ATTN_ROPE_CACHE`, `MOJOLEARN_AFN_ATTN_GQA_TILE`, `MOJOLEARN_AFN_ATTN_FLASH`, `MOJOLEARN_AFN_ATTN_FUSE_PRE`, `MOJOLEARN_AFN_ATTN_FUSE_MLP`, `MOJOLEARN_AFN_ATTN_AUDIT`, `MOJOLEARN_AFN_FLASH_HD_GENERIC_OFF`, `MOJOLEARN_AFN26_ATTN_NORM_TPB128`, `MOJOLEARN_AFN26_ATTN_NORM_TPB512`, `MOJOLEARN_AFN26_ATTN_FLASH_BK16`, `MOJOLEARN_AFN26_ATTN_FLASH_TQ16`, `MOJOLEARN_AFN26_ATTN_PROJ_KB16`, `MOJOLEARN_AFN26_ATTN_PROJ_BM32`.
+- What it was: The restored Apple FAST candidates of the transformer block forward (simdgroup RMSNorm, fused RoPE + cache append, one-launch FLASH and GQA tiles, norm folded into the QKV / gate-up GEMMs, SwiGLU and residual epilogues), their AFN26 geometry knobs, the audit counter and the old generic-head-dim FLASH path; the whole of transformer/impl/llama/afn_apple_fast.mojo and the _afn_* orchestration of modeling_llama.mojo.
+- Verdict: no record: deleted unmeasured 2026-11-15 (lane/expdel2-33-neural), restored the same day for the paused Apple fast programme (lane/restore-apple-fast-neural); `fast` is active again (Andrew 2026-11-22), so the four-week clock runs, and no A/B was recorded. FLASH/GQA_TILE had only M3 component B/A 0.18-2.75, mixed, never promoted. (AGENTS.md "An unmeasured arm is deleted"; brief briefs-20261203/purge.md, Andrew 2026-12-03: "lets get rid of all that code").
+- Deleted by: lane/purge-neural, commit 7380e038f4; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch` (the reverse of the deletion commit, code files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/<patch>` (use `git apply -3` once main has moved), then delete the define's `removed` refusal in `core/experiment_guards_neural.mojo` (section "lane purge-neural").
+- Records: refusals in `core/experiment_guards_neural.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` rows (purge-neural section). Bits: unchanged on every column (only non-default arms went).
+
+## purge-neural: the Apple fast CNN arms
+
+- Defines: `MOJOLEARN_AFN_CNN_DIRECT`, `MOJOLEARN_AFN26_CNN_ROWS32`, `MOJOLEARN_AFN26_CNN_CHANNELS16`, `MOJOLEARN_AFN26_CNN_K16`, `MOJOLEARN_AFN26_CNN_COLS_ONCE`, `MOJOLEARN_XCNN_TILED_ROWS`, `MOJOLEARN_XCNN_NO_FAST_TUNE`.
+- What it was: The tiled direct convolution (x_cnn/afn_direct.mojo) with its AFN26 tile knobs, the tiled pooled-backward rows kernel (rows_bwd_tiled_kernel, XCNN_TILED_ROWS: measured slower on the M4 Pro) and the opt-out of the Apple FAST GEMM-plan tune (XCNN_NO_FAST_TUNE).
+- Verdict: no record: restored 2026-11-15 for the paused programme, never measured in four weeks; XCNN_TILED_ROWS was slower on the M4 Pro (block 1 1.44 -> 1.73 ms). Default path unchanged. (AGENTS.md "An unmeasured arm is deleted"; brief briefs-20261203/purge.md, Andrew 2026-12-03: "lets get rid of all that code").
+- Deleted by: lane/purge-neural, commit f39ca12e84; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XCNN_NO_FAST_TUNE.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XCNN_TILED_ROWS.purge-neural.patch` (the reverse of the deletion commit, code files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/<patch>` (use `git apply -3` once main has moved), then delete the define's `removed` refusal in `core/experiment_guards_neural.mojo` (section "lane purge-neural").
+- Records: refusals in `core/experiment_guards_neural.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` rows (purge-neural section). Bits: unchanged on every column (only non-default arms went).
+
+## purge-neural: the Apple fast Mamba forward arms
+
+- Defines: `MOJOLEARN_AFN_MAMBA_ALL`, `MOJOLEARN_AFN_MAMBA1_CHUNKSCAN`, `MOJOLEARN_AFN_MAMBA1_FUSE_IN`, `MOJOLEARN_AFN_MAMBA2_SSD_MMA`, `MOJOLEARN_AFN_MAMBA3_SISO_FUSED`, `MOJOLEARN_AFN_MAMBA_ARENA`, `MOJOLEARN_AFN_MAMBA_DEVICE_REFUSAL`, `MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE`, `MOJOLEARN_AFN_MAMBA_PROJ_SPLITK`, `MOJOLEARN_AFN26_MAMBA_REFUSAL_VEC4`, `MOJOLEARN_AFN26_MAMBA1_CHUNKS16`, `MOJOLEARN_AFN26_MAMBA1_CHUNKS64`, `MOJOLEARN_AFN26_MAMBA2_SSD_K16`, `MOJOLEARN_AFN26_MAMBA3_THREADS64`, `MOJOLEARN_AFN26_MAMBA3_THREADS256`, `MOJOLEARN_AFN26_MAMBA_REFUSAL_THREADS128`, `MOJOLEARN_AFN26_MAMBA_REFUSAL_GRID4`, `MOJOLEARN_IDN_MAMBA_DEVICE_REFUSAL_OFF`.
+- What it was: The afn-mamba switches (chunked Mamba-1 scan, fused conv/split launches, simdgroup SSD tiles, four fused Mamba-3 launches, the FAST arena and device-refusal opt-ins, the w2-epi matrix-unit in_proj/out_proj route) and the AFN26 geometry knobs, with mamba/impl/modules/afn_proj_gemm.mojo, afn_ssd_mma.mojo, mamba/impl/ops/afn_mamba3_fused.mojo, afn_selective_scan.mojo and mamba/impl/modeling/afn_mamba1_fused.mojo; the Mamba-1 stages' rezero (its one fill existed for the fused out_proj route); and the dead MOJOLEARN_IDN_MAMBA_DEVICE_REFUSAL_OFF (no route read it since cpu3-seq).
+- Verdict: no record: restored 2026-11-15, never measured in four weeks (M3 F10 component B/A only, mixed). AFN_MAMBA_ARENA and AFN_MAMBA_DEVICE_REFUSAL now read as IDN_MAMBA_ARENA and MAMBA_DEVICE_REFUSAL, their effective values. Default path unchanged. (AGENTS.md "An unmeasured arm is deleted"; brief briefs-20261203/purge.md, Andrew 2026-12-03: "lets get rid of all that code").
+- Deleted by: lane/purge-neural, commit fd53a5c0be; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch` (the reverse of the deletion commit, code files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/<patch>` (use `git apply -3` once main has moved), then delete the define's `removed` refusal in `core/experiment_guards_neural.mojo` (section "lane purge-neural").
+- Records: refusals in `core/experiment_guards_neural.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` rows (purge-neural section). Bits: unchanged on every column (only non-default arms went).
+
+## purge-neural: the Apple fast Mamba-3 backward and Samba op arms
+
+- Defines: `MOJOLEARN_AFN_MAMBA3_BWD_CHUNK`, `MOJOLEARN_AFN_MAMBA3_BWD_ARENA`, `MOJOLEARN_AFN_SAMBA_ALL`, `MOJOLEARN_AFN_SAMBA_FUSE`, `MOJOLEARN_AFN_SAMBA_ARENA`, `MOJOLEARN_AFN_SAMBA_DEVICE_ADMIT`, `MOJOLEARN_AFN_SAMBA_EMB_ATOMIC`, `MOJOLEARN_AFN_SAMBA_HEAD_GEMM`, `MOJOLEARN_AFN_EPI_ALL`.
+- What it was: The chunked angle-chain kernels of the Mamba-3 backward (AFN_MAMBA3_BWD_CHUNK), the pass arena for its scratch (AFN_MAMBA3_BWD_ARENA, with _m3_scratch and the owner-arena plumbing of Mamba3TapeScratch / Mamba3TapeBlock), and training/samba_afn.mojo (fused head entries, op arena, device admission, atomic embedding scatter, matrix-unit head GEMM). The scratch handle keeps only its keep-alive list (M3KeepAlive).
+- Verdict: no record: restored 2026-11-15, never measured in four weeks. Default path unchanged (every scratch is the same mamba_zeros[False] call). (AGENTS.md "An unmeasured arm is deleted"; brief briefs-20261203/purge.md, Andrew 2026-12-03: "lets get rid of all that code").
+- Deleted by: lane/purge-neural, commit 61d3b37e88; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch` (the reverse of the deletion commit, code files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/<patch>` (use `git apply -3` once main has moved), then delete the define's `removed` refusal in `core/experiment_guards_neural.mojo` (section "lane purge-neural").
+- Records: refusals in `core/experiment_guards_neural.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` rows (purge-neural section). Bits: unchanged on every column (only non-default arms went).
+
+## purge-neural: the Apple fused-attention arms
+
+- Defines: `MOJOLEARN_ATTN_AMMA_ADMIT`, `MOJOLEARN_ATTN_NO_APPLE_MMA`, `MOJOLEARN_ATTN_FWD_AMMA_P1_BARRIER`, `MOJOLEARN_ATTN_FWD_AMMA_P2_BARRIER`, `MOJOLEARN_ATTN_ZDOT_AMMA_FOLD_BARRIER`, `MOJOLEARN_ATTN_ZDOT_STASH_FOLD_BARRIER`, `MOJOLEARN_ATTN_STASH_ZDOT_AMMA`, `MOJOLEARN_ATTN_DKDV_AMMA`, `MOJOLEARN_ATTN_DKDV_T4`, `MOJOLEARN_ATTN_APPLE_ERECOMP`.
+- What it was: The Apple matrix-unit fused-attention arms restored 2026-11-15 (AMMA admission, NO_APPLE_MMA, the forward and zdot barrier arms, the stash zdot, the dk/dv AMMA and T4 arms) and the denied-process estash recompute (ATTN_APPLE_ERECOMP); the reverse of restore commits a7eb6530f1 and cce00b2ef1.
+- Verdict: no record: restored 2026-11-15, never measured in four weeks (ERECOMP: M3 Ultra 3.619 s vs round 3 3.537 s a step, no verdict). Default path unchanged. (AGENTS.md "An unmeasured arm is deleted"; brief briefs-20261203/purge.md, Andrew 2026-12-03: "lets get rid of all that code").
+- Deleted by: lane/purge-neural, commit e784627164 and fbe20479a8; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch` (the reverse of the deletion commit, code files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/<patch>` (use `git apply -3` once main has moved), then delete the define's `removed` refusal in `core/experiment_guards_neural.mojo` (section "lane purge-neural").
+- Records: refusals in `core/experiment_guards_neural.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` rows (purge-neural section). Bits: unchanged on every column (only non-default arms went).
+
+## purge-neural: the Apple fast LM and LM-backward arms
+
+- Defines: `MOJOLEARN_AFN_LM_ALL`, `MOJOLEARN_AFN_LM_NOSYNC`, `MOJOLEARN_AFN26_LM_NOSYNC`, `MOJOLEARN_AFN_LM_BWD_FUSE`, `MOJOLEARN_AFN26_LM_BWD_FUSE`, `MOJOLEARN_AFN_LM_PARAM_VIEWS`, `MOJOLEARN_AFN26_LM_PARAM_VIEWS`, `MOJOLEARN_AFN_LM_HEAD_FUSE`, `MOJOLEARN_AFN26_LM_HEAD_FUSE`, `MOJOLEARN_AFN26_LM_CE_BLOCK128`, `MOJOLEARN_AFN26_LM_CE_BLOCK512`, `MOJOLEARN_AFN_LM_BWD_NOSYNC_OFF`, `MOJOLEARN_AFN_LMGRAD_ALL`, `MOJOLEARN_AFN_LM_WGRAD_SPLIT`, `MOJOLEARN_AFN_LM_BWD_EPILOGUE`, `MOJOLEARN_AFN_LM_BWD_NORM1_RESID`, `MOJOLEARN_AFN26_LM_BWD_EPILOGUE`, `MOJOLEARN_AFN26_LM_BWD_NORM1_RESID`, `MOJOLEARN_AFN26_LM_WGRAD_CAP8`, `MOJOLEARN_AFN26_LM_WGRAD_MIN128`, `MOJOLEARN_AFN26_LM_WGRAD_SPLIT`, `MOJOLEARN_AFN_LM_WGRAD_BLOCKS`, `MOJOLEARN_LN_FAST_BLOCK_FOLD`.
+- What it was: The afn-lm arms (NOSYNC step, BWD_FUSE, PARAM_VIEWS, HEAD_FUSE, the CE block widths) and their AFN26 aliases, the old path AFN_LM_BWD_NOSYNC_OFF beside the promoted F08 default, the w2-lmgrad split-K weight gradient and fused norm1 residual (autograd/kernels/transformer_afn.mojo with AFN_LMGRAD_ALL, WGRAD_SPLIT, BWD_EPILOGUE, BWD_NORM1_RESID, the AFN26 knobs), LN_FAST_BLOCK_FOLD, and the dead dlogits_ready / emb_prerefused flags of byte_backward_autograd (always False).
+- Verdict: no record: restored 2026-11-15, never measured in four weeks (F08 fused/views M3 component reads only; PARAM_VIEWS selected nothing since 2026-11-20). AFN_LM_BWD_NOSYNC is now the plain Apple-fast default. Default path unchanged. (AGENTS.md "An unmeasured arm is deleted"; brief briefs-20261203/purge.md, Andrew 2026-12-03: "lets get rid of all that code").
+- Deleted by: lane/purge-neural, commit a56401b159; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch` (the reverse of the deletion commit, code files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/<patch>` (use `git apply -3` once main has moved), then delete the define's `removed` refusal in `core/experiment_guards_neural.mojo` (section "lane purge-neural").
+- Records: refusals in `core/experiment_guards_neural.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` rows (purge-neural section). Bits: unchanged on every column (only non-default arms went).
+
+## purge-neural: the Apple fast optimizer and loss arms
+
+- Defines: `MOJOLEARN_AFN_OPT_CLIP_FUSE`, `MOJOLEARN_AFN26_OPT_CLIP_FUSE`, `MOJOLEARN_AFN_OPT_MULTITENSOR`, `MOJOLEARN_AFN26_OPT_MULTITENSOR`, `MOJOLEARN_AFN_LOSS_FUSED`, `MOJOLEARN_AFN26_LOSS_FUSED`, `MOJOLEARN_AFN26_OPT_BLOCK128`, `MOJOLEARN_AFN26_OPT_BLOCK512`, `MOJOLEARN_AFN26_LOSS_BLOCK128`, `MOJOLEARN_AFN26_LOSS_BLOCK512`.
+- What it was: afn_optimizer_step with its clip, Adam, SGD and multitensor kernels (AFN_OPT_CLIP_FUSE, AFN_OPT_MULTITENSOR), the fused cross-entropy (AFN_LOSS_FUSED), their AFN26 aliases and block-width knobs. training/afn_optim.mojo keeps the pooled scratch slots IDENTICAL uses and AFN_APPLE_FAST.
+- Verdict: no record: restored 2026-11-15, never measured in four weeks (MULTITENSOR: one F20 two-tensor caller, 0.85, never promoted). Default path unchanged. (AGENTS.md "An unmeasured arm is deleted"; brief briefs-20261203/purge.md, Andrew 2026-12-03: "lets get rid of all that code").
+- Deleted by: lane/purge-neural, commit a56401b159 and edb4249094; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_OPT_CLIP_FUSE.purge-neural.patch` (the reverse of the deletion commit, code files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/<patch>` (use `git apply -3` once main has moved), then delete the define's `removed` refusal in `core/experiment_guards_neural.mojo` (section "lane purge-neural").
+- Records: refusals in `core/experiment_guards_neural.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` rows (purge-neural section). Bits: unchanged on every column (only non-default arms went).
+
+## purge-neural: the Apple fast Embedding arms
+
+- Defines: `MOJOLEARN_AFN_EMB_ATOMIC_BWD`, `MOJOLEARN_AFN26_EMB_GATHER8`, `MOJOLEARN_AFN26_EMB_THREADS64`, `MOJOLEARN_AFN26_EMB_THREADS128`, `MOJOLEARN_AFN26_EMB_RESIDENT`, `MOJOLEARN_AFN26_EMB_SCRATCH`.
+- What it was: embedding/checks/embedding_fast_apple.mojo: the atomic scatter backward, the 4/8-wide gathers, the thread knobs, and the token-owned tables / pooled scratch opt-ins of embedding_words_run.mojo (AFN26_EMB_RESIDENT, AFN26_EMB_SCRATCH).
+- Verdict: no record: never measured in four weeks (EXP:5100 "not measured"). Default path unchanged. (AGENTS.md "An unmeasured arm is deleted"; brief briefs-20261203/purge.md, Andrew 2026-12-03: "lets get rid of all that code").
+- Deleted by: lane/purge-neural, commit 1768541f8d; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch` (the reverse of the deletion commit, code files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/<patch>` (use `git apply -3` once main has moved), then delete the define's `removed` refusal in `core/experiment_guards_neural.mojo` (section "lane purge-neural").
+- Records: refusals in `core/experiment_guards_neural.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` rows (purge-neural section). Bits: unchanged on every column (only non-default arms went).
+
+## purge-neural: unmeasured and losing neural arms and old paths
+
+- Defines: `MOJOLEARN_BWD_NORM_SPLIT_TRIAL`, `MOJOLEARN_BWD_NORM_FUSED_TRIAL`, `MOJOLEARN_BWD_NORM2_RESIDUAL_SPLIT_TRIAL`, `MOJOLEARN_BWD_NORM2_RESIDUAL_FUSED_TRIAL`, `MOJOLEARN_BWD_GATED_SILU_SPLIT_TRIAL`, `MOJOLEARN_BWD_GATED_SILU_FUSED_TRIAL`, `MOJOLEARN_LLAMA_INT15_TUNED`, `MOJOLEARN_TRAIN_LIVE_STATUS`, `MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32`, `MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER`, `MOJOLEARN_OPT_POOL`, `MOJOLEARN_OPT_STAGE`, `MOJOLEARN_OPT_PIPE`, `MOJOLEARN_OPT_PIPE_FLOATS`, `MOJOLEARN_ATTN_SPECULATIVE`, `MOJOLEARN_BYTE_LM_LAYER_SYNC`, `MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF`, `MOJOLEARN_IDN_MAMBA3_REPORTS_ON_REQUEST_OFF`, `MOJOLEARN_IDN_M3_SESSION_STAGE_REUSE_OFF`, `MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF`, `MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF`.
+- What it was: BWD_*_TRIAL (six switches forcing the split or fused block-backward forms), LLAMA_INT15_TUNED (opt-in tuned int15 plan), TRAIN_LIVE_STATUS (I10 live status), EXPERIMENT_RESIDENT_SAMPLING_FP32 (fp32 sampling stream), IDN_MLP_DEVICE_EPOCH_ORDER (NI52 subarm), the NVIDIA/AMD opt-ins OPT_POOL / OPT_STAGE, OPT_PIPE for Apple and the host column, the OPT_PIPE_FLOATS chunk knob (now 2^21 floats), the NVIDIA/AMD ATTN_SPECULATIVE opt-in, the Apple BYTE_LM_LAYER_SYNC B arm, and the old-path switches IDN_MAMBA_ALLOC_NOWAIT_OFF, IDN_MAMBA3_REPORTS_ON_REQUEST_OFF, IDN_M3_SESSION_STAGE_REUSE_OFF, IDN_MAMBA_CONV_CELL_OFF, IDN_M2_BWD_FOLD_TILED_OFF.
+- Verdict: LLAMA_INT15_TUNED LOSER (not faster on 4090 / H100 / MI325X, 2026-09-29); OPT_POOL and OPT_STAGE slower on the L40S (pool Adam 21 -> 25-31 ms, staged read 20-25% slower; MI325X even); ATTN_SPECULATIVE noise on the L40S (0.99-1.00); TRAIN_LIVE_STATUS never promoted (I10 L40S 0.960, MI325X 0.993, one synthetic step); IDN_MAMBA_CONV_CELL_OFF is the old path of the I09 winner (L40S 0.788/0.775, MI325X 0.813/0.810); the rest no record in four weeks. Every default unchanged; no bits change. (AGENTS.md "An unmeasured arm is deleted"; brief briefs-20261203/purge.md, Andrew 2026-12-03: "lets get rid of all that code").
+- Deleted by: lane/purge-neural, commit a020574d9b; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_SPECULATIVE.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BYTE_LM_LAYER_SYNC.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_M3_SESSION_STAGE_REUSE_OFF.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA3_REPORTS_ON_REQUEST_OFF.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_LLAMA_INT15_TUNED.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_POOL.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRAIN_LIVE_STATUS.purge-neural.patch` (the reverse of the deletion commit, code files; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/<patch>` (use `git apply -3` once main has moved), then delete the define's `removed` refusal in `core/experiment_guards_neural.mojo` (section "lane purge-neural").
+- Records: refusals in `core/experiment_guards_neural.mojo`; the `ni52_mlp_epoch_order` and `train_live_status` entries moved to `removed` in `experiments/six_lane_integration/grid_controls/neural-seq-train-dedupe.json`; `docs/apple-fast/EXPERIMENTS.md` rows (purge-neural section). Bits: unchanged on every column (only non-default arms went).
+
+## CF_CALIB_FOLDS
+
+x_prep/calib.mojo: CalibratedClassifierCV(GaussianNB) fold units, ops 142-156.
+
+
+- Defines: none read any more (`CALIB_FOLDS` was FAST + Apple, or `CF_CALIB_FOLDS` on the NVIDIA / AMD fast set;
+  `MOJOLEARN_CALIB_GNB_FOLDS_OFF` already refused in `core/experiment_guards_base.mojo`).
+- What it was: lane apple-fast-meta's one-program CalibratedClassifierCV(GaussianNB, sigmoid, ensemble=True): the
+  stratified folds, each fold's GaussianNB by Chan's merge, the held-out scores (`cal_jll_folds`, a second copy of
+  GaussianNB's joint log likelihood), Platt's sigmoid by Newton, the member average (x_prep/calib.mojo, ops 142-156).
+- Why deleted: unreachable. Its only stager, the Python `_cal_fast_*` route of `_expansion_trees.py`, went with
+  e1ba62a736 (2026-10-22: CalibratedClassifierCV one native call through core/ensemble_member.mojo, whose GaussianNB
+  members run the one gnb body), and bb4259d55 removed the `x_prep_calib_folds` entry as dead; no `stage(` of an op
+  142-156 and no op name remained in core, bindings or x_prep. Its `cal_jll_folds` copy had also missed the
+  constant-column rule of 8fea587690 (AGENTS.md "One body per operation"). Dead code: no measurement needed.
+- Files: x_prep/calib.mojo (deleted), x_prep/units.mojo (import and op block), core/classical_fast_nvamd.mojo
+  (`CF_CALIB_FOLDS`), bindings/mojolearn/_prep_common.py (op names 142-156).
+- Deleted by: lane/audit-num, commit 7527662764; code recoverable at `7527662764^`.
+- Patch: `~/mojolearn-evidence/experiments-removed/x_prep_calib_folds_units.patch` (git diff 7527662764 7527662764^ on
+  the four files).
+- Records: `docs/apple-fast/EXPERIMENTS.md` row (audit-num). Bits: none (nothing ran it); N_OPS unchanged in every
+  build (each build that had CALIB_FOLDS also has CAT_CLS2_PACK).
+
+## INLINE MARKERS OF THE DELETED OLD PYTHON VERIFY (lane verify-in-core, 2026-12-08)
+
+Andrew, 2026-12-08: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE". Lane
+verify-in-core deleted the old Python verify (bindings/mojolearn/_verify*.py, tools/identity_break.py,
+tools/identity_lanes/*.py and the tools that only served them); every file is recoverable at `838ad63a2e`. The inline
+TOMBSTONE markers those files carried are kept here VERBATIM (path:line at 838ad63a2e, then the marker), so the
+permanent record keeps every one; the two test files whose markers the fence names
+(bindings/mojolearn/tests/test_byte_lm_host_native_provider.py, test_host_iforest_native.py) stay in the tree.
+
+```
+bindings/mojolearn/_verify_all.py:4263:    # TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by a417309926; code recoverable at a417309926^.
+bindings/mojolearn/_verify_all.py:4264:    # Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+bindings/mojolearn/_verify_api_neural.py:295:            # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
+bindings/mojolearn/_verify_api_neural.py:296:            # Restore: git apply experiments/removed/TRANSFORMER_FORWARD_TAPE_API.patch
+bindings/mojolearn/_verify_api_neural.py:304:            # TOMBSTONE: MOJOLEARN_NN40_OWNED_WEIGHTS (leftover: the install/export/release_owned_weights probe) deleted 2026-11-25 by lane/owned-weights-deletion; code recoverable at 097a876282.
+bindings/mojolearn/_verify_api_training.py:37:# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+bindings/mojolearn/_verify_api_training.py:38:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+bindings/mojolearn/_verify_api_training.py:42:# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+bindings/mojolearn/_verify_api_training.py:43:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+bindings/mojolearn/_verify_reference.py:691:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+bindings/mojolearn/_verify_reference.py:692:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/algos_lane_check.py:99:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by a417309926; code recoverable at a417309926^.
+tools/algos_lane_check.py:100:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_admission_guard.py:168:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_admission_guard.py:169:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:2110:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:2111:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:4810:# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+tools/identity_break.py:4811:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+tools/identity_break.py:5224:# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+tools/identity_break.py:5225:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+tools/identity_break.py:10796:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10797:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10826:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10827:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10845:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10846:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10878:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10879:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10888:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10889:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10900:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10901:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10932:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10933:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10972:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10973:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:11315:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:11316:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_lanes/coverage.py:719:# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+tools/identity_lanes/coverage.py:720:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+tools/identity_lanes/coverage.py:782:# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+tools/identity_lanes/coverage.py:783:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+tools/identity_lanes/coverage.py:1421:# TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
+tools/identity_lanes/coverage.py:1422:# Restore: git apply experiments/removed/TRANSFORMER_FORWARD_TAPE_API.patch
+tools/identity_lanes/coverage.py:1492:# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+tools/identity_lanes/coverage.py:1493:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+tools/identity_lanes/nn_endpoints.py:154:# TOMBSTONE: MOJOLEARN_NN40_OWNED_WEIGHTS (leftover: lane nn-ep-mamba3-owned, the install/export/release_owned_weights round trip; the Mamba-3 forward it hashed is nn-ep-mamba-blocks) deleted 2026-11-25 by lane/owned-weights-deletion; code recoverable at 097a876282.
+tools/identity_lanes/nn_endpoints.py:557:# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+tools/identity_lanes/nn_endpoints.py:558:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+tools/identity_lanes/nn_training.py:220:# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+tools/identity_lanes/nn_training.py:221:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+tools/identity_lanes/parallel_single.py:907:# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+tools/identity_lanes/parallel_single.py:908:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+tools/lane_accounting.py:167:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/lane_accounting.py:168:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/lane_applicability.py:1108:    # TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/lane_applicability.py:1109:    # Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/lane_applicability.py:1267:    # TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/lane_applicability.py:1268:    # Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+```
+
+## INLINE MARKERS OF FILES DELETED WHOLE (lane leftovers-tools, 2026-12-09)
+
+Inline TOMBSTONE markers are a permanent record (AGENTS.md "Deleting an experiment"). When a whole file is deleted,
+its markers leave the tree with it; the defines stay marked elsewhere, so the fence (`tools/tests/test_tombstones_preserved.py`,
+which compares marker DEFINES) passes, but the marker's own words would be lost. Every such marker is kept verbatim,
+under the path it lived in and the commit that deleted the file (the file is recoverable at that commit's parent):
+
+- `experiments/tombstones/bindings_markers.py`: the 1,023 marker blocks of `bindings/` (the old Python package and its
+  doors), deleted whole by lane old-python-core round 3; recoverable at `216b2387dc`.
+- the section "INLINE MARKERS OF THE DELETED OLD PYTHON VERIFY" above: the markers of the old Python verify
+  (`bindings/mojolearn/_verify*.py`, `tools/identity_break.py`, `tools/identity_lanes/*.py`), deleted whole by lane
+  verify-in-core; recoverable at `838ad63a2e`.
+- `experiments/tombstones/tools_release_markers.py`: the markers of the old release graph (`tools/release.py`'s
+  Release class and `tools/release_*.py` but `release_capi.py`, `release_core_columns.py`, `release_evidence_set.py`,
+  with the workflows and scripts only it used), deleted whole by lane leftovers-tools; recoverable at `6911e48025`.
+- `experiments/tombstones/deleted_files_markers.py`: the 39 markers of the 23 other files deleted whole since
+  2026-11-20 (outside `bindings/`) that no file of the tree kept word for word (Samba, the Apple fast neural arms, the
+  eigh and fold experiments, `x_neighbors/gen.py`, the old adapter build and the rest), each under its path and the
+  deleting commit.
+
+Each marker has its row in the Index (one row per marker; the patch cell names the commit the file is recoverable at).
+The experiments the markers record keep their own sections and patches above; these rows add only where the words of
+each marker now live. Nothing here was deleted or rewritten.

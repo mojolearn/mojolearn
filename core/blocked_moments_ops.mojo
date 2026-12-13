@@ -21,7 +21,7 @@ THE PROFILE (one version, every column):
   pairwise update, so no raw `sum(x^2) - n mean^2` cancellation is formed.
 """
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
-from gemm.contract import contract_leaf_size
+from core.gemm_contract_leaf import contract_leaf_size  # lane untangle-front: moved unchanged out of gemm/contract
 
 #: Threads per block of every blocked-moment kernel (a version constant).
 comptime BM_TPB = 256

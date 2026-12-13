@@ -41,7 +41,7 @@ forward solve is the row form's words, the back solve subtracts the solved
 entries in descending order), so one block solves them with a barrier per
 column. The one-block team schedule is gone.
 """
-from x_linear.ops import (
+from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fsqrt, fabs, fmax, ld, st, ldi, i2f, fill, copy,
     cholesky, axpy_acc, add_acc, row_dots, row_dot,
 )

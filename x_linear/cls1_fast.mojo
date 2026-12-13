@@ -7,7 +7,7 @@ default since the M3 A/B (n=1, quality identical: bayesian-ridge taxi
 102 -> 15.3 ms with all three BAYES switches, ard taxi 14.4 -> 8.3 ms with
 all three ARD switches, ridge-clf taxi 120 -> 19.0 ms with CODES), off with
 -D <NAME>_OFF, and compiles to nothing on IDENTICAL or off Apple. Notes:
-docs/apple-fast/notes/gap-cls1.md.
+docs/apple-fast/notes/gap-cls1.md@d1c4050591.
 
   * MOJOLEARN_BAYES_FAST_CLS1_STATS: BayesianRidge's means, Gram and X'y
     from the shared grid Gram (x_linear/fast_gram.mojo) in place of the
@@ -32,6 +32,7 @@ docs/apple-fast/notes/gap-cls1.md.
 
 FAST promises quality, not bits: the block trees are pairwise sums.
 """
+from core.classical_fast_nvamd import CF_C1_FAST_APPLE
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
 from std.sys.compile import is_defined
@@ -39,11 +40,13 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
-from x_linear.ops import FP, IP, ld, st, ldi, i2f
+from x_decomp.ops import FP, IP, ld, st, ldi, i2f, c1_code_targets_row
 from x_linear.tops import fold_parts, fold_blocks, FOLD_BLOCK
 from x_linear.witness import witness_end
 
-comptime C1_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_C1_FAST_APPLE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime C1_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_C1_FAST_APPLE
 
 comptime BAYES_CLS1_STATS = C1_FAST_APPLE and not is_defined["MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF"]()
 # TOMBSTONE: MOJOLEARN_BAYES_FAST_CLS1_PARTS_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 3cadf0f84b.
@@ -170,11 +173,6 @@ def c1_codes_targets_kernel(codes: IP, n: Int32, t_n: Int32, dst: FP):
     var i = Int(block_idx.x) * C1_TPB + Int(thread_idx.x)
     var tn = Int(t_n)
     if i < Int(n):
-        var c = Int(ldi(codes, i))
-        if tn == 1:
-            st(dst, i, Float32(1) if c == 1 else Float32(-1))
-        else:
-            for t in range(tn):
-                st(dst, i * tn + t, Float32(1) if c == t else Float32(-1))
+        c1_code_targets_row(codes, i, tn, dst)
 # TOMBSTONE: MOJOLEARN_RIDGE_FAST_CLS1_PREDICT (DROPPED-noise) deleted 2026-10-03 by 9decae29f; code recoverable at 9decae29f^.
 # Restore: git apply experiments/removed/MOJOLEARN_RIDGE_FAST_CLS1_PREDICT.patch; record in docs/TOMBSTONES.md.

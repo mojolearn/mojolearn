@@ -2,8 +2,8 @@
 """Original GP fixture bytes and declarative kernel settings; no Python."""
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.gp_native_storage import GPKernelStorage
-from checks.native_tests.gp_state_suite import require
+from gaussian_process.gp_native_storage import GPKernelStorage
+from checks.native_tests.testsuite_cases import require
 
 comptime GP_GUARD = Float32(123456.75)
 comptime GP_GUARD64 = Float64(987654.125)

@@ -1,0 +1,12 @@
+diff --git a/combat/combat_device.mojo b/combat/combat_device.mojo
+--- a/combat/combat_device.mojo
++++ b/combat/combat_device.mojo
+@@ -82,7 +82,7 @@
+     var f = _tid()
+     if f >= Int(d):
+         return
+-    grand_body(f, b_hat, Int(d), Int(b), counts, Int(n), has_ref != 0, Int(ref_i), grand)
++    grand_body(f, b_hat, Int(d), Int(b), counts, Int(n) + 1, has_ref != 0, Int(ref_i), grand)  # SABOTAGE faults-combat-grand-rows-gpu (lane faults, 2026-12-06): the device's grand mean weighs each batch by n_j / (n + 1), the device column only (ComBat without ref_batch)
+
+
+ def k_cb_varpool(design: DP, y: DP, b_hat: DP, q: Int32, d: Int32, rows: IP, count: Int32, var_out: DP):

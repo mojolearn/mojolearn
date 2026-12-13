@@ -280,6 +280,11 @@ def knn_select_item(t: Int, dmat: FP, dist: FP, idx: IP, n: Int, m: Int, k: Int,
 
 
 # DEVIATION 5206 + 5207 (rows 120, 121)
+# @always_inline (lane spatial-2, 2026-11-29): the spatial items (x_neighbors/spatial_par.mojo `_sp_knn_keys`,
+# x_neighbors/spatial_ripley.mojo `_rp_fg`) call it with pointers taken from a graph_par `GA`, and Metal's AIR
+# has no lowering for such a pointer across a real call (graph_par.mojo's GA note). Inlining changes no
+# statement and no operation order; the existing kernels (device_ops, host_ops, iter_device) inline the same body.
+@always_inline
 def knn_sq_item(
     t: Int, x: FP, y: FP, dist: FP, idx: IP,
     n: Int, m: Int, d: Int, k: Int, exclude_self: Int,
@@ -315,24 +320,6 @@ def knn_sq_item(
         dist.unsafe_store(t * k + s, v)
         idx.unsafe_store(t * k + s, Int32(j))
         worst = dist.unsafe_load(t * k + k - 1)
-
-
-# DEVIATION 5209 (row 123)
-def group_mean_item(t: Int, x: FP, labels: IP, res: FP, n: Int, d: Int, n_groups: Int):
-    """Mean of the rows labelled g, feature f, t = g*d + f: rows in ascending
-    order, one division. An empty group stores 0."""
-    var g = t // d
-    var f = t - g * d
-    var acc = Float32(0)
-    var cnt = 0
-    for i in range(n):
-        if Int(labels.unsafe_load(i)) == g:
-            acc = _add(acc, x.unsafe_load(i * d + f))
-            cnt += 1
-    if cnt == 0:
-        res.unsafe_store(t, Float32(0))
-    else:
-        res.unsafe_store(t, ftz(identical_div(acc, Float32(cnt))))
 
 
 # ------------------------------------------------------------------ one-class SVM
@@ -811,8 +798,8 @@ def nc_std_item(t: Int, x: FP, lab: IP, cent: FP, std: FP, n: Int, d: Int, n_cla
 
 # lane/neural-pass95 (2026-10-01): NearestCentroid's fit statistics for
 # feature f in one item, so the fit uploads X once and runs on the device:
-# the class means (group_mean_item's chain for every class, rows
-# ascending, one division by the class count), the within-class std
+# the class means (for every class, rows ascending, one division by
+# the class count), the within-class std
 # (nc_std_item's chain) and the dataset centroid nc_shrink_item summed
 # again for every class (its chain, once). The same statements, the same
 # words. On the GPU column group_mean and nc_std ran on the host
@@ -947,10 +934,15 @@ def nc_shrink_item(
 
 
 # DEVIATION 5212 (row 126)
-def nc_decision_item(t: Int, q: FP, cent: FP, std: FP, prior: FP, res: FP, n: Int, d: Int, n_classes: Int):
+def nc_decision_item(t: Int, q: FP, cent: FP, std: FP, prior: FP, res: FP, n: Int, d: Int, n_classes: Int,
+                     l1: Bool):
     """The discriminant -||x/sigma - c/sigma||^2 + 2 log(prior_k) (features
     with sigma == 0 left unscaled), t = i*C + k; the distance is square-rooted
-    and squared again, as their pairwise_distances then `**= 2`."""
+    and squared again, as their pairwise_distances then `**= 2`.
+    `l1` (lane oracle-G7b): the metric='manhattan' discriminant scikit-learn's
+    `NearestCentroid._decision_function` forms for a predict with non-uniform
+    priors, -(sum |x/sigma - c/sigma|)^2 + 2 log(prior_k): the l1dist item's
+    fold (`_add` of `abs(_sub)`, feature order) on the scaled words."""
     var i = t // n_classes
     var k = t - i * n_classes
     var acc = Float32(0)
@@ -962,8 +954,11 @@ def nc_decision_item(t: Int, q: FP, cent: FP, std: FP, prior: FP, res: FP, n: In
             a = ftz(identical_div(a, sg))
             b = ftz(identical_div(b, sg))
         var df = _sub(a, b)
-        acc = ftz(identical_mul_add(df, df, acc))
-    var dist = ftz(identical_sqrt(acc))
+        if l1:
+            acc = _add(acc, abs(df))
+        else:
+            acc = ftz(identical_mul_add(df, df, acc))
+    var dist = acc if l1 else ftz(identical_sqrt(acc))
     var d2 = ftz(identical_mul(dist, dist))
     var lp = ftz(identical_mul(Float32(2), ftz(identical_log(prior.unsafe_load(k)))))
     res.unsafe_store(t, _add(-d2, lp))
@@ -1220,33 +1215,13 @@ def ls_clamp_item(t: Int, ld: FP, ystatic: FP, res: FP, count: Int, alpha: Float
     res.unsafe_store(t, _add(ftz(identical_mul(alpha, ftz(ld.unsafe_load(t)))), ystatic.unsafe_load(t)))
 
 
-# DEVIATION 5214 (row 128)
-def ls_laplacian_item(t: Int, a: FP, res: FP, n: Int):
-    """-csgraph.laplacian(A, normed=True) with the diagonal zeroed (sklearn
-    LabelSpreading._build_graph): degrees are IN-degrees (column sums, scipy's
-    default) with the diagonal excluded, w = sqrt(degree) (1 where the degree
-    is 0), entry A_ij / w_j / w_i in scipy's order. t = i*n + j."""
-    var i = t // n
-    var j = t - i * n
-    if i == j:
-        res.unsafe_store(t, Float32(0))
-        return
-    var di = Float32(0)
-    var dj = Float32(0)
-    for k in range(n):
-        if k != i:
-            di = _add(di, a.unsafe_load(k * n + i))
-        if k != j:
-            dj = _add(dj, a.unsafe_load(k * n + j))
-    var wi = ftz(identical_sqrt(di)) if di != Float32(0) else Float32(1)
-    var wj = ftz(identical_sqrt(dj)) if dj != Float32(0) else Float32(1)
-    var v = ftz(identical_div(ftz(a.unsafe_load(t)), wj))
-    res.unsafe_store(t, ftz(identical_div(v, wi)))
+# TOMBSTONE: ls_laplacian_item (the per-cell Laplacian that refolded both degrees per cell; no product caller,
+# LabelSpreading runs col_degree_item + ls_laplacian_deg_item) deleted 2026-12-02 by lane/dead-ops; recoverable at 784e476c5c.
 
 
 def col_degree_item(t: Int, a: FP, res: FP, n: Int):
-    """`ls_laplacian_item`'s in-degree of node t: column t of A summed over
-    the rows k != t, ascending, the same `_add` chain."""
+    """The in-degree of node t for `ls_laplacian_deg_item`: column t of A
+    summed over the rows k != t, ascending, one `_add` chain."""
     var dt = Float32(0)
     for k in range(n):
         if k != t:
@@ -1254,10 +1229,13 @@ def col_degree_item(t: Int, a: FP, res: FP, n: Int):
     res.unsafe_store(t, dt)
 
 
+# DEVIATION 5214 (row 128)
 def ls_laplacian_deg_item(t: Int, a: FP, deg: FP, res: FP, n: Int):
-    """`ls_laplacian_item` with the two degrees read from `col_degree_item`'s
-    output instead of refolded per cell (O(n^2) instead of O(n^3); every
-    stored value the same)."""
+    """-csgraph.laplacian(A, normed=True) with the diagonal zeroed (sklearn
+    LabelSpreading._build_graph): degrees are IN-degrees (column sums, scipy's
+    default, from `col_degree_item`) with the diagonal excluded, w =
+    sqrt(degree) (1 where the degree is 0), entry A_ij / w_j / w_i in scipy's
+    order. t = i*n + j."""
     var i = t // n
     var j = t - i * n
     if i == j:
@@ -1517,23 +1495,9 @@ def knn_impute_cell_item(
 
 
 # ------------------------------------------------------------------ graphs
-# DEVIATION 5216 (row 129)
-def pagerank_step_item(t: Int, q: FP, x: FP, p: FP, dw: FP, dangling: IP, res: FP, n: Int, alpha: Float32):
-    """One power-iteration step for node t (networkx `_pagerank_scipy`;
-    cuGraph cpp/src/link_analysis/pagerank_impl.cuh): alpha * (x @ Q +
-    sum(x[dangling]) * dw) + (1 - alpha) * p, both folds ascending by node;
-    dw is networkx's `dangling` weights (the personalization when not given)."""
-    var acc = Float32(0)
-    for i in range(n):
-        acc = ftz(identical_mul_add(ftz(x.unsafe_load(i)), ftz(q.unsafe_load(i * n + t)), acc))
-    var dsum = Float32(0)
-    for i in range(n):
-        if Int(dangling.unsafe_load(i)) != 0:
-            dsum = _add(dsum, x.unsafe_load(i))
-    var pt = ftz(p.unsafe_load(t))
-    var inner = ftz(identical_mul_add(dsum, ftz(dw.unsafe_load(t)), acc))
-    var teleport = ftz(identical_mul(_sub(Float32(1), alpha), pt))
-    res.unsafe_store(t, ftz(identical_mul_add(alpha, inner, teleport)))
+# DEVIATION 5216 (row 129): the PageRank step lives in x_neighbors/graph_par.mojo `pr_step_csr` (the
+# product's one body, host and device). TOMBSTONE: the dense `pagerank_step_item` (check-only: its one caller
+# was the dense op_pagerank_step graph_check ran) deleted 2026-11-23 by lane/verify-gaps; recoverable at aecad68fb8.
 
 
 # DEVIATION 5217 (row 129)
@@ -1570,17 +1534,9 @@ def graph_symmetry_fin_item(t: Int, a: FP, flags: IP, rf: IP, n: Int):
     flags.unsafe_store(1, nonzero)
 
 
-def cc_step_item(t: Int, a: FP, lab: IP, res: IP, n: Int):
-    """Weak connectivity as a product (DBSCAN's weak_cc; cuGraph
-    weakly_connected_components_impl.cuh): the smallest label among the node
-    and its neighbors in either direction. Integers only."""
-    var best = lab.unsafe_load(t)
-    for j in range(n):
-        if a.unsafe_load(t * n + j) != Float32(0) or a.unsafe_load(j * n + t) != Float32(0):
-            var l = lab.unsafe_load(j)
-            if l < best:
-                best = l
-    res.unsafe_store(t, best)
+# DEVIATION 5217: the min-label components live in x_neighbors/iter_device.mojo and x_neighbors/cc_sparse.mojo
+# (`op_cc_iterate`). TOMBSTONE: the dense `cc_step_item` (check-only: its one caller was the dense op_cc_step
+# graph_check ran) deleted 2026-11-23 by lane/verify-gaps; recoverable at aecad68fb8.
 
 
 # DEVIATION 5205 (row 129)

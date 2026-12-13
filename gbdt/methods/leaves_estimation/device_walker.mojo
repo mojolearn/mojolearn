@@ -23,7 +23,7 @@ gbdt-host-loops-12); no GPU fit runs `descent_helpers`' host walker.
 
 THE STATEMENTS, each the host walker's (`descent_helpers.mojo`,
 `pointwise_oracle.mojo`, `step_estimator.mojo`), with every double a
-`checks/soft_f64.mojo` bit pattern (correctly rounded, so the bits of a
+`core/soft_f64.mojo` bit pattern (correctly rounded, so the bits of a
 hardware double unit, on every vendor):
 
   move       next = float(fma(step, double(dir), double(cur)))   (`_move`)
@@ -58,7 +58,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ZERO,
     sf64_add,
     sf64_div,
@@ -75,6 +75,7 @@ from checks.soft_f64 import (
     sf64_to_f32,
 )
 from gbdt.gpu_util.arena import BufferArena
+from gbdt.methods.cursor_rescale import rescaled_leaf
 from gbdt.methods.leaves_estimation.pointwise_oracle import BinOptimizedOracle
 from gbdt.methods.leaves_estimation.step_estimator import (
     BACKTRACKING_ANY_IMPROVEMENT,
@@ -174,10 +175,42 @@ def walker_move_kernel(
     dst.unsafe_store(leaf, p)
     if apply_move != Int32(0):
         var o = oracle_point.unsafe_load(leaf)
-        shift.unsafe_store(
-            leaf, sf64_to_f32(sf64_sub(sf64_from_f32(p), sf64_from_f32(o)))
-        )
+        shift.unsafe_store(leaf, walk_move_shift(p, o))
         oracle_point.unsafe_store(leaf, p)
+
+
+@always_inline
+def walk_move_shift(p: Float32, o: Float32) -> Float32:
+    """`MoveTo`'s shift from the oracle's point `o` to `p`: the double
+    difference narrowed once. One body for `walker_move_kernel` and the
+    constrained walk's `walker_constrain_kernel` (`constrained_walk.mojo`)."""
+    return sf64_to_f32(sf64_sub(sf64_from_f32(p), sf64_from_f32(o)))
+
+
+@always_inline
+def walk_leaf_hessian(
+    part_stats: MutPointer[Float32, MutAnyOrigin],
+    weight_stats: MutPointer[Float32, MutAnyOrigin],
+    leaf_sizes: MutPointer[UInt32, MutAnyOrigin],
+    has_weights: Int32,
+    lambda_bits: UInt64,
+    newton: Int32,
+    leaf: Int,
+) -> UInt64:
+    """The walker's second derivative of one leaf, as double bits: Newton
+    `double(der2) + lambda`, Gradient `WeightsCpu[bin] + lambda`
+    (`write_second_derivatives`). One body for `walker_accept_kernel` and
+    the constrained walk's `walker_l1_direction_kernel`."""
+    if newton != Int32(0):
+        return sf64_add(
+            sf64_from_f32(part_stats.unsafe_load(2 * leaf + 1)), lambda_bits
+        )
+    var w: UInt64
+    if has_weights != Int32(0):
+        w = sf64_from_f32(weight_stats.unsafe_load(leaf))
+    else:
+        w = sf64_from_int(Int(leaf_sizes.unsafe_load(leaf)))
+    return sf64_add(w, lambda_bits)
 
 
 def walker_fold_decide_kernel(
@@ -272,19 +305,12 @@ def walker_accept_kernel(
         return
     cur.unsafe_store(leaf, next_point.unsafe_load(leaf))
     var g = sf64_from_f32(part_stats.unsafe_load(2 * leaf))
-    var h: UInt64
-    if newton != Int32(0):
-        h = sf64_add(
-            sf64_from_f32(part_stats.unsafe_load(2 * leaf + 1)), lambda_bits
-        )
-    else:
-        # GRADIENT: `WeightsCpu[bin] + lambda` (`write_second_derivatives`)
-        var w: UInt64
-        if has_weights != Int32(0):
-            w = sf64_from_f32(weight_stats.unsafe_load(leaf))
-        else:
-            w = sf64_from_int(Int(leaf_sizes.unsafe_load(leaf)))
-        h = sf64_add(w, lambda_bits)
+    # (the same statements as before, in one body the constrained walk's
+    # direction kernel also calls)
+    var h = walk_leaf_hessian(
+        part_stats, weight_stats, leaf_sizes, has_weights, lambda_bits,
+        newton, leaf,
+    )
     var v = Float32(0.0)
     if (not sf64_is_nan(h)) and sf64_gt(h, SF64_ZERO):
         var eps = sf64_from_f32(Float32(1e-20))
@@ -461,19 +487,15 @@ def scale_in_place_kernel(
     n_in: Int32,
     scale: Float32,
 ):
-    """`values[i] = values[i] * scale`, the model's `leaf * learning_rate`
-    rescale (`identical_mul`: the correctly rounded float product), one
-    thread per value."""
+    """`values[i] = rescaled_leaf(values[i], scale)`, the model's `leaf *
+    learning_rate` rescale (the one body, `gbdt/methods/cursor_rescale.mojo`;
+    lane gbdt-leaf-body: this restated its soft-float product), one thread
+    per value."""
     var n = Int(n_in)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= n:
         return
-    values.unsafe_store(
-        i,
-        sf64_to_f32(
-            sf64_mul(sf64_from_f32(values.unsafe_load(i)), sf64_from_f32(scale))
-        ),
-    )
+    values.unsafe_store(i, rescaled_leaf(values.unsafe_load(i), scale))
 
 
 # ===========================================================================
@@ -682,6 +704,72 @@ def _enqueue_eval_and_decide(
 # (Sweep 2026-11-15: _one_step_prepare_kernel, launched only under the folded T23, removed.)
 
 
+trait WalkPasses:
+    """The two launches of ONE walk evaluation, as the walk's sequence below
+    calls them (lane gbdt-constraints-4, 2026-11-29): the move to
+    `cur + step * dir` with its regularizer and (when `apply_move`) the
+    oracle's `MoveTo`, then the evaluation with the accept decision and the
+    new direction. `PlainWalk` is the walk every fit runs (`_enqueue_move`,
+    `_enqueue_eval_and_decide`); a fit with split constraints passes its
+    `LeafValueConstraints` (`constrained_walk.mojo`), whose two launches add
+    the clamp and the L1 direction. The sequence is written once, generic
+    over this trait: static dispatch, so the plain walk compiles to the
+    launches it made before."""
+
+    def enqueue_move(
+        mut self,
+        ctx: DeviceContext,
+        mut oracle: BinOptimizedOracle,
+        mut w: WalkBuffers,
+        step: Float64,
+        apply_move: Bool,
+        step_from_dev: Bool,
+    ) raises:
+        ...
+
+    def enqueue_eval(
+        mut self,
+        ctx: DeviceContext,
+        mut oracle: BinOptimizedOracle,
+        mut w: WalkBuffers,
+        always_accept: Bool,
+        ctl_mode: Int32,
+    ) raises:
+        ...
+
+
+struct PlainWalk(Movable, WalkPasses):
+    """The unconstrained walk's two launches (see `WalkPasses`)."""
+
+    var unused: Int
+
+    def __init__(out self):
+        self.unused = 0
+
+    
+    def enqueue_move(
+        mut self,
+        ctx: DeviceContext,
+        mut oracle: BinOptimizedOracle,
+        mut w: WalkBuffers,
+        step: Float64,
+        apply_move: Bool,
+        step_from_dev: Bool,
+    ) raises:
+        _enqueue_move(ctx, oracle, w, step, apply_move, step_from_dev)
+
+    
+    def enqueue_eval(
+        mut self,
+        ctx: DeviceContext,
+        mut oracle: BinOptimizedOracle,
+        mut w: WalkBuffers,
+        always_accept: Bool,
+        ctl_mode: Int32,
+    ) raises:
+        _enqueue_eval_and_decide(ctx, oracle, w, always_accept, ctl_mode)
+
+
 def device_walk_begin(
     ctx: DeviceContext,
     mut oracle: BinOptimizedOracle,
@@ -694,6 +782,19 @@ def device_walk_begin(
     walk is already finished (one iteration: the result is in `d_next`,
     nothing to read back). The weighted fit's weight fold must still be in
     `oracle.d_part_stats` (the oracle was just made)."""
+    var plain = PlainWalk()
+    return device_walk_begin_passes(ctx, oracle, w, iterations, plain)
+
+
+def device_walk_begin_passes[P: WalkPasses](
+    ctx: DeviceContext,
+    mut oracle: BinOptimizedOracle,
+    mut w: WalkBuffers,
+    iterations: Int,
+    mut passes: P,
+) raises -> Bool:
+    """`device_walk_begin`'s sequence over the walk's two launches
+    (`WalkPasses`)."""
     var n = oracle.bin_count
     w.result_next = False
     w.d_cur.enqueue_fill(Float32(0.0))
@@ -715,26 +816,26 @@ def device_walk_begin(
     # `MoveTo(startPoint)` at the zero point: `fma(0, 0, +0) = +0`, kept
     # through the regularizer, shift +0.0 - +0.0 = +0.0, and the cursor add
     # runs as the host walker's did
-    _enqueue_move(ctx, oracle, w, Float64(0.0), True)
-    _enqueue_eval_and_decide(ctx, oracle, w, True, WALK_CTL_BEGIN)
+    passes.enqueue_move(ctx, oracle, w, Float64(0.0), True, False)
+    passes.enqueue_eval(ctx, oracle, w, True, WALK_CTL_BEGIN)
     if iterations == 1:
-        _enqueue_move(ctx, oracle, w, Float64(1.0), False)
+        passes.enqueue_move(ctx, oracle, w, Float64(1.0), False, False)
         w.result_next = True
         return True
     return False
 
 
-def device_walk_enqueue_line_search(
+def device_walk_enqueue_line_search_passes[P: WalkPasses](
     ctx: DeviceContext,
     mut oracle: BinOptimizedOracle,
     mut w: WalkBuffers,
     step: Float64,
+    mut passes: P,
 ) raises:
-    """One line-search evaluation at `cur + step * dir`, ENQUEUED with its
-    accept flag's one-word readback; `device_walk_flag` reads it after the
-    caller's drain."""
-    _enqueue_move(ctx, oracle, w, step, True)
-    _enqueue_eval_and_decide(ctx, oracle, w, False, WALK_CTL_LINE)
+    """`device_walk_enqueue_line_search`'s sequence over the walk's two
+    launches (`WalkPasses`)."""
+    passes.enqueue_move(ctx, oracle, w, step, True, False)
+    passes.enqueue_eval(ctx, oracle, w, False, WALK_CTL_LINE)
     ctx.enqueue_copy(dst_ptr=w.h_flag.unsafe_ptr(), src_buf=w.d_flag)
 
 
@@ -757,15 +858,29 @@ def device_walk_enqueue_speculative(
     `device_walk_ctl_step`. `copy_home=False` (tree op TREE_OP_LEAF_ESTIMATE)
     leaves the control word on the device: `walk_tail_status_kernel` reads
     it there."""
+    var plain = PlainWalk()
+    device_walk_enqueue_speculative_passes(ctx, oracle, w, evaluations, copy_home, plain)
+
+
+def device_walk_enqueue_speculative_passes[P: WalkPasses](
+    ctx: DeviceContext,
+    mut oracle: BinOptimizedOracle,
+    mut w: WalkBuffers,
+    evaluations: Int,
+    copy_home: Bool,
+    mut passes: P,
+) raises:
+    """`device_walk_enqueue_speculative`'s sequence over the walk's two
+    launches (`WalkPasses`)."""
     for _ in range(evaluations):  # driver-loop: over the walk's line-search evaluations
-        _enqueue_move(ctx, oracle, w, Float64(0.0), True, step_from_dev=True)
-        _enqueue_eval_and_decide(ctx, oracle, w, False, WALK_CTL_LINE)
+        passes.enqueue_move(ctx, oracle, w, Float64(0.0), True, True)
+        passes.enqueue_eval(ctx, oracle, w, False, WALK_CTL_LINE)
     if copy_home:
         ctx.enqueue_copy(dst_ptr=w.h_ctl.unsafe_ptr(), src_buf=w.d_ctl)
 
 
 #: Tree op TREE_OP_LEAF_ESTIMATE's status code (lane t1b-tree-leaf-and-node-ops,
-#: docs/plans/EXECUTOR_T1_TREE_OPS.md section 5): the walk's first
+#: plan EXECUTOR_T1_TREE_OPS (git history) section 5): the walk's first
 #: `iterations` line-search evaluations accepted nothing, so the walker's
 #: never-accepted tail (`iteration < 100`, `descent_helpers.cpp:179`, one
 #: drain per evaluation) owns this round. A code of its own range, so it is
@@ -815,7 +930,7 @@ def device_walk_enqueue_bounded(
     data-dependent loop length left is that tail's: a device-side loop
     whose trip count is a device word needs a conditional launch the
     toolchain does not offer (recorded as an ask for Modular in
-    docs/plans/EXECUTOR_T1_TREE_OPS.md), so it is not emulated here with
+    plan EXECUTOR_T1_TREE_OPS (git history)), so it is not emulated here with
     up to 100 gated evaluations per round."""
     var finished = device_walk_begin(ctx, oracle, w, iterations)
     if not finished:
@@ -848,20 +963,34 @@ def device_walk_estimate(
     counters and reads one word (the accept flag) per line-search
     evaluation. The estimate is `w.result()` (the single-dimensional
     `MakeEstimationResult` is the identity), enqueued."""
-    if device_walk_begin(ctx, oracle, w, iterations):
+    var plain = PlainWalk()
+    device_walk_estimate_passes(ctx, oracle, w, iterations, plain)
+
+
+def device_walk_estimate_passes[P: WalkPasses](
+    ctx: DeviceContext,
+    mut oracle: BinOptimizedOracle,
+    mut w: WalkBuffers,
+    iterations: Int,
+    mut passes: P,
+) raises:
+    """`device_walk_estimate`'s sequence over the walk's two launches
+    (`WalkPasses`): THE walk, for the plain fit (`PlainWalk`) and for a fit
+    with split constraints (`constrained_walk.constrained_walk_estimate`)."""
+    if device_walk_begin_passes(ctx, oracle, w, iterations, passes):
         return
     # the first `iterations` evaluations behind one drain (see
     # GBDT_WALK_DEV_STEP); the host loop below takes over only when
     # none of them was taken: then `iteration == iterations`, not
     # updated, and the step is 2^-iterations
-    device_walk_enqueue_speculative(ctx, oracle, w, iterations)
+    device_walk_enqueue_speculative_passes(ctx, oracle, w, iterations, True, passes)
     ctx.synchronize()
     if device_walk_ctl_updated(w):
         return
     var tail_step = device_walk_ctl_step(w)
     var tail_it = iterations
     while tail_it < 100:
-        device_walk_enqueue_line_search(ctx, oracle, w, tail_step)
+        device_walk_enqueue_line_search_passes(ctx, oracle, w, tail_step, passes)
         ctx.synchronize()
         tail_it += 1
         if device_walk_flag(w):
@@ -955,7 +1084,7 @@ def enqueue_scale_in_place(
 # column (`gbdt/host/gbdt_oracle_multiclass.mojo::_estimate_multi`, one
 # Newton iteration) restates the same statements.
 #
-# THE STATEMENTS, each the host walker's (doubles are `checks/soft_f64.mojo`
+# THE STATEMENTS, each the host walker's (doubles are `core/soft_f64.mojo`
 # bit patterns, correctly rounded, so a hardware double unit's bits):
 #
 #   move       next[i] = float(fma(step, double(dir[i]), double(cur[i])))

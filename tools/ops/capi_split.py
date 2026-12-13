@@ -1,0 +1,938 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""THE SPLIT C LIBRARY: the core's C library built as a FRONT library and FAMILY UNITS (lane split-build,
+2026-12-08). One public face, unchanged: capi/mojolearn_core.h, the same exported mojolearn_* symbols, the same
+library name; behind it each family unit is its own `mojo build --emit shared-lib -j 1`, small enough for the 16 GB
+laptop (the Apple library) and side by side on a box's cores. Runtime: core/split_unit.mojo. Map:
+tools/ops/capi_units.json. The single-unit build (tools/ops/capi_build.sh without --split) is untouched.
+
+    capi_split.py check                      the map against the rows: every routed family, every rows file of the
+                                             resolver and of the function dispatch, every table in exactly one unit;
+                                             and the seam table (tools/ops/check_split_seams.py): every (seam id,
+                                             unit) cell the front can address is answered
+    capi_split.py plan [--json PATH]         stage, then each unit's closure (modules, lines), its estimated peak
+                                             (modules x mib_per_module, or a measured peak from --peaks), the modules
+                                             it shares with the front and with other units, and the front's family
+                                             code (the seams still to cut): one table, nothing compiled
+    capi_split.py build --target T --mode M [--out-dir DIR] [--units a,b] [--workers N] [--reserve-gib G]
+                        [--peaks peaks.tsv] [--slot] [--keep-stage DIR]
+                                             stage and build the front and every unit whose root exists, side by
+                                             side, -j 1 each (MOJOLEARN_COMPILE_JOBS overrides), workers from the cores
+                                             and the memory (each unit admitted while the sum of the running units'
+                                             peaks fits); writes <out>/units.json (the manifest), <out>/peaks.tsv
+                                             (each unit's measured peak and seconds) and checks the exports: the
+                                             front exports every function of capi/mojolearn_core.h, each unit
+                                             exports mjunit_<unit>_v1 and no mojolearn_* symbol, nothing links Python.
+                                             --slot runs each compile through tools/compile_slot.sh (the laptop)
+    capi_split.py keys --target T --mode M --json PATH
+                                             the core verify's reuse key per unit (lane verify-parts: the unit's
+                                             staged closure, the front's less the verify index, the unit's
+                                             references, the flags, the toolchain pin): read by
+                                             tools/ops/core_verify_column.sh --reuse-unchanged
+
+STAGING. The closure of the C root and of every unit's rows is staged from the checkout exactly as capi_build.sh
+stages the single library (packaging/native/stage.py `sources`: no adapter, no Python), then the split files are
+added: core/split_unit.mojo, the unit roots (capi/split/unit_<unit>.mojo), the front overlay (capi/split/front/...)
+OVER the originals it names, and core/split_unit_map.mojo GENERATED from the map (never committed). Every root of
+the build reads the same staged tree, so a unit's closure goes through the front's resolver (which imports no rows)
+and never pulls another unit's rows.
+
+PARALLEL PLAN (AGENTS.md hard rules, "One compiler thread per unit, units side by side"): the units are independent
+compiles; workers = the cores this process may use, and a unit starts only while the sum of the running units'
+peaks (measured, else estimated) stays within the memory available less --reserve-gib. On the laptop pass --slot
+and --workers 1: one unit at a time through the slot semaphore. Staging and the export checks are serial by nature
+(file copies and one nm per library, seconds).
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools" / "ops"))
+sys.path.insert(0, str(REPO / "packaging" / "native"))
+import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk and the host's cores and memory: reused)
+import ptx_contract  # noqa: E402  (identical NVIDIA PTX: the .rn pin and its audit, per library)
+import hip_contract  # noqa: E402  (identical AMD machine code: the approximate-instruction audit, per library)
+import isa_baseline_linux  # noqa: E402  (Linux x86-64 host code at x86-64-v3, per library)
+import isa_baseline_macos  # noqa: E402  (Apple silicon host code at the M1 baseline, per library)
+import air_contract  # noqa: E402  (identical Metal AIR: fast math off, no approximate intrinsic, per library)
+import cubin_contract  # noqa: E402  (identical native NVIDIA: the pinned-ptxas fatbin over the PTX, per library)
+
+UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
+ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
+RESOLVER = "core/member_route_resolve.mojo"
+FUNCTION_ROWS = "core/function_route_rows.mojo"
+FAMILIES = "core/member_families.mojo"
+HEADER = "capi/mojolearn_core.h"
+SPLIT_RUNTIME = "core/split_unit.mojo"
+SPLIT_MAP = "core/split_unit_map.mojo"
+SPLIT_UNIT_SLOTS = 32  # core/split_unit.mojo SPLIT_UNIT_SLOTS
+NAME_RE = re.compile(r"^[a-z]+$")  # core/split_unit.mojo `_split_locate`: a unit name has no '_'
+# the rows files live in their family directories (lane split-coremove, 2026-12-08); verify_commands stays in core/
+MEMBER_ROWS_IMPORT = re.compile(r"^from ([a-z_0-9]+\.member_route_rows_\w+|tsa\.forecast_x_rows) import", re.M)
+FUNCTION_ROWS_IMPORT = re.compile(r"^from ([a-z_0-9]+\.function_rows_\w+) import", re.M)
+TABLES_RE = re.compile(r'^comptime FN_\w+_ROUTE_TABLES\s*=\s*"([^"]*)"', re.M)
+FAMILY_RE = re.compile(r"^comptime MEMBER_FAMILY_(\w+)\s*=\s*(\d+)", re.M)
+ROUTED_RE = re.compile(r'^comptime MEMBER_ROUTE_FAMILIES\s*=\s*"([^"]*)"', re.M)
+HEADER_FN = re.compile(r"^int64_t[ \t]*(mojolearn_[a-z_0-9]*)[ \t]*\(", re.M)
+
+
+def load_map(path=UNITS_JSON):
+    return json.loads(Path(path).read_text())
+
+
+def dotted_file(dotted):
+    return dotted.replace(".", "/") + ".mojo"
+
+
+def routed_families():
+    """The family numbers the single library's resolver routes (its MEMBER_ROUTE_FAMILIES literal, the line
+    tools/ops/gen_member_schema.py reads)."""
+    text = (REPO / RESOLVER).read_text()
+    found = ROUTED_RE.search(text)
+    if not found:
+        raise SystemExit("capi_split: no MEMBER_ROUTE_FAMILIES literal in %s" % RESOLVER)
+    return found.group(1), [int(n) for n in re.findall(r"\((\d+)\)", found.group(1))]
+
+
+def family_names():
+    return {int(n): name for name, n in FAMILY_RE.findall((REPO / FAMILIES).read_text()) if name != "COUNT"}
+
+
+def rows_tables(rel):
+    """The tables a function rows file routes (its FN_*_ROUTE_TABLES words)."""
+    found = TABLES_RE.search((REPO / rel).read_text())
+    return [t.strip() for t in found.group(1).split(",") if t.strip()] if found else []
+
+
+def check(m):
+    """Every problem of the map, in words (empty: the map holds)."""
+    problems = []
+    units = m["units"]
+    names = [u["unit"] for u in units]
+    if len(names) > SPLIT_UNIT_SLOTS:
+        problems.append("%d units: core/split_unit.mojo has room for %d" % (len(names), SPLIT_UNIT_SLOTS))
+    for n in names:
+        if not NAME_RE.match(n):
+            problems.append("unit name %r: lower-case letters only (the loader reads the file suffix after it)" % n)
+        if names.count(n) > 1:
+            problems.append("unit %r named twice" % n)
+    for target, source in m["front"]["overlay"].items():
+        if not (REPO / target).is_file() or not (REPO / source).is_file():
+            problems.append("overlay %s <- %s: a file is missing" % (target, source))
+    # member rows: the resolver's rows files, each in exactly one unit
+    member_rows = sorted({dotted_file(d) for d in MEMBER_ROWS_IMPORT.findall((REPO / RESOLVER).read_text())})
+    held = {}
+    for u in units:
+        for rel in u["member_rows"]:
+            held.setdefault(rel, []).append(u["unit"])
+            if not (REPO / rel).is_file():
+                problems.append("unit %s: member rows %s do not exist" % (u["unit"], rel))
+    for rel in member_rows:
+        if len(held.get(rel, [])) != 1:
+            problems.append("member rows %s (imported by %s) are in %s units: %s"
+                            % (rel, RESOLVER, len(held.get(rel, [])), held.get(rel, [])))
+    for rel in held:
+        if rel not in member_rows:
+            problems.append("member rows %s are not imported by %s" % (rel, RESOLVER))
+    # function rows: the dispatch's rows files, each in exactly one unit or the front
+    fn_rows = sorted({dotted_file(d) for d in FUNCTION_ROWS_IMPORT.findall((REPO / FUNCTION_ROWS).read_text())})
+    held = {rel: ["front"] for rel in m["front"].get("function_rows", [])}
+    for u in units:
+        for rel in u["function_rows"]:
+            held.setdefault(rel, []).append(u["unit"])
+    for rel in fn_rows:
+        if len(held.get(rel, [])) != 1:
+            problems.append("function rows %s (imported by %s) are in %s units: %s"
+                            % (rel, FUNCTION_ROWS, len(held.get(rel, [])), held.get(rel, [])))
+    for rel in held:
+        if rel not in fn_rows:
+            problems.append("function rows %s are not imported by %s" % (rel, FUNCTION_ROWS))
+    tables = {}
+    for u in units:
+        for rel in u["function_rows"]:
+            for t in rows_tables(rel):
+                tables.setdefault(t, []).append(u["unit"])
+    for t, us in tables.items():
+        if len(us) != 1:
+            problems.append("table %s is in units %s" % (t, us))
+    # families: each routed family in exactly one unit
+    _words, routed = routed_families()
+    owner = {}
+    for u in units:
+        for f in u["families"]:
+            owner.setdefault(f, []).append(u["unit"])
+        for key in ("kind_families", "words_families"):
+            for f in u[key]:
+                if f not in u["families"]:
+                    problems.append("unit %s: %s %d is not one of its families" % (u["unit"], key, f))
+    for f in routed:
+        if len(owner.get(f, [])) != 1:
+            problems.append("routed family %d is in units %s" % (f, owner.get(f, [])))
+    for f in owner:
+        if f not in routed:
+            problems.append("family %d of unit %s is not routed by %s" % (f, owner[f], RESOLVER))
+    return problems
+
+
+def gen_map(m):
+    """core/split_unit_map.mojo: the unit names and indexes, which unit holds a family or a table, the kind and
+    route-word families, and the routed words for the refusals. Compares only; once per question."""
+    words, _routed = routed_families()
+    units = m["units"]
+    out = ["# SPDX-License-Identifier: Apache-2.0",
+           "# GENERATED by tools/ops/capi_split.py from tools/ops/capi_units.json into the split build's staging",
+           "# directory; never committed, never edited (core/split_unit.mojo).",
+           '"""The split C library\'s unit map (core/split_unit.mojo)."""',
+           "",
+           "comptime SPLIT_UNIT_COUNT = %d" % len(units)]
+    for i, u in enumerate(units):
+        out.append("comptime SPLIT_UNIT_%s = %d" % (u["unit"].upper(), i))
+    all_tables = []
+    for rel in m["front"].get("function_rows", []):
+        all_tables += rows_tables(rel)
+    for u in units:
+        for rel in u["function_rows"]:
+            all_tables += rows_tables(rel)
+    out.append("comptime SPLIT_ROUTED_FAMILIES = %s" % json.dumps(words))
+    out.append("comptime SPLIT_ROUTED_TABLES = %s" % json.dumps(", ".join(all_tables)))
+
+    def either(var, values, quote=False):
+        return " or ".join("%s == %s" % (var, json.dumps(v) if quote else int(v)) for v in values)
+
+    out += ["", "", "def split_unit_name(unit: Int) -> StaticString:",
+            '    """Unit `unit`\'s name (its file: libmojolearn_unit_<name><suffix>, its entry: mjunit_<name>_v1)."""']
+    for i, u in enumerate(units):
+        out.append('    if unit == %d:\n        return "%s"' % (i, u["unit"]))
+    out.append('    return ""')
+    out += ["", "", "def split_unit_of_family(family: Int) -> Int:",
+            '    """The unit holding `family`\'s route row, -1 when none."""']
+    for i, u in enumerate(units):
+        if u["families"]:
+            out.append("    if %s:\n        return %d" % (either("family", u["families"]), i))
+    out.append("    return -1")
+    for fn, key in (("split_unit_kind_family", "kind_families"), ("split_unit_words_family", "words_families")):
+        values = [f for u in units for f in u[key]]
+        out += ["", "", "def %s(family: Int) -> Bool:" % fn,
+                '    """Whether `family` is one of the map\'s %s."""' % key,
+                "    return %s" % (either("family", values) if values else "False")]
+    out += ["", "", "def split_unit_of_table(table: String) -> Int:",
+            '    """The unit holding the function entry table `table`\'s rows, -1 when none."""']
+    for i, u in enumerate(units):
+        tables = [t for rel in u["function_rows"] for t in rows_tables(rel)]
+        if tables:
+            out.append("    if %s:\n        return %d" % (either("table", tables, quote=True), i))
+    out.append("    return -1")
+    return "\n".join(out) + "\n"
+
+
+HOOKS = "core/member_schema_hooks.mojo"  # generated by tools/ops/gen_member_schema.py (`hooks_text`)
+HOOK_IMPORT = re.compile(r"^from ([\w.]+) import (.+)$", re.M)
+HOOK_CASE = re.compile(r"^    if code == (\d+):\n        (\w+)\(e, at, finals, words, validate\)$", re.M)
+HOOK_ARGS = "(code: Int, e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64], validate: Bool)"
+
+
+def hook_forms(m, text):
+    """The split forms of core/member_schema_hooks.mojo (module note of gen_member_schema.py `hooks_text`): the front's
+    dispatch (a hook of a module a unit's "hook_modules" lists asks that unit: SEAM_SCHEMA_HOOK; every other hook is
+    called directly, as in the single library) and, per unit, core/split_hooks_<unit>.mojo `split_hooks_answer` (its
+    hooks, called directly). Returns (front text, {unit: text})."""
+    module_of = {}
+    for module, names in HOOK_IMPORT.findall(text):
+        for name in names.split(","):
+            module_of[name.strip()] = module
+    owner = {}
+    for i, u in enumerate(m["units"]):
+        for module in u.get("hook_modules", []):
+            owner[module] = (i, u["unit"])
+    cases = [(int(code), fn) for code, fn in HOOK_CASE.findall(text)]
+    head = ["# SPDX-License-Identifier: Apache-2.0", "# GENERATED by tools/ops/capi_split.py into the split stage only.",
+            "from core.member_schema_types import SchemaEstimator, SchemaValue"]
+    front = head + ["from core.split_unit import split_unit_hook", "from core.split_unit_map import SPLIT_UNIT_COUNT"]
+    direct = sorted({module_of[fn] for _c, fn in cases if module_of.get(fn) not in owner})
+    for module in direct:
+        front.append("from %s import %s" % (module, ", ".join(sorted(fn for _c, fn in cases if module_of[fn] == module))))
+    front += ["", "", "def schema_hooks_dispatch%s raises:" % HOOK_ARGS.replace("(code", "(code", 1),
+              "    if code == 0:", "        return"]
+    per_unit = {u["unit"]: [] for u in m["units"]}
+    for code, fn in cases:
+        module = module_of.get(fn)
+        if module in owner:
+            index, name = owner[module]
+            front += ["    if code == %d:" % code,
+                      "        split_unit_hook(%d, code, e, at, finals, words, validate)" % index, "        return"]
+            per_unit[name].append((code, fn, module))
+        else:
+            front += ["    if code == %d:" % code, "        %s(e, at, finals, words, validate)" % fn, "        return"]
+    front.append('    raise Error("mojolearn core: no schema hook " + String(code))')
+    units = {}
+    for name, items in per_unit.items():
+        out = head + ["from core.split_unit import split_int"]
+        for module in sorted({mod for _c, _f, mod in items}):
+            out.append("from %s import %s" % (module, ", ".join(sorted(f for _c, f, mod in items if mod == module))))
+        out += ["", "", "def split_hooks_answer(aa: Int, na: Int, pp: Int, np: Int) raises:",
+                '    """SEAM_SCHEMA_HOOK in this unit: ints [seam, code, at, validate], addresses [e, finals, words]."""',
+                "    var code = split_int(pp, np, 1)",
+                "    var e = MutPointer[SchemaEstimator, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))",
+                "    var finals = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))",
+                "    var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))",
+                "    var at = split_int(pp, np, 2)",
+                "    var validate = split_int(pp, np, 3) != 0"]
+        for code, fn, _mod in items:
+            out += ["    if code == %d:" % code, "        %s(e[], at, finals[], words[], validate)" % fn, "        return"]
+        out.append('    raise Error("mojolearn core: schema hook " + String(code) + " is not in this unit")')
+        units[name] = "\n".join(out) + "\n"
+    return "\n".join(front) + "\n", units
+
+
+def stage(m, dest):
+    """Stage the split build's tree in `dest` (module note); returns the build roots [(name, root)]."""
+    import stage as native_stage  # packaging/native/stage.py
+    entries = [ROOT_MODULE]
+    for u in m["units"]:
+        entries += u["member_rows"] + u["function_rows"]
+    entries += m["front"].get("function_rows", [])
+    # round 3 (sub-lane split-stack-prep W0b): what the unit roots and the overlays' split forms import, staged too
+    # (a stack unit's imports need not be reached by any rows file); the generated modules (core/split_unit_map,
+    # core/split_hooks_*) are written below, so only the files that exist in the checkout are entries
+    split_sources = [u["root"] for u in m["units"]] + list(m["front"]["overlay"].values())
+    for rel in split_sources:
+        path = REPO / rel
+        if not path.is_file():
+            continue
+        for dotted in re.findall(r"^\s*from ([\w.]+) import", path.read_text(), re.M):
+            candidate = dotted_file(dotted)
+            if (REPO / candidate).is_file() and candidate not in entries:
+                entries.append(candidate)
+    # the unit roots' imports reach core/split_unit.mojo, which imports the generated map (2026-12-09: the first
+    # split build after round 3 stopped here, "unresolved import in core/split_unit.mojo: core.split_unit_map")
+    paths = native_stage.sources(REPO, entries, adapter_tops=set(native_stage.ADAPTER_TOPS) - {"capi"},
+                                 generated=(SPLIT_MAP[:-5].replace("/", "."), "core.split_hooks_"))
+    for p in paths:
+        rel = p.relative_to(REPO)
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, dest / rel)
+    for target, source in m["front"]["overlay"].items():
+        shutil.copy2(REPO / source, dest / target)
+    (dest / SPLIT_RUNTIME).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(REPO / SPLIT_RUNTIME, dest / SPLIT_RUNTIME)
+    (dest / SPLIT_MAP).write_text(gen_map(m))
+    # the schema hooks: the front's form over the generated dispatch, and each unit's own hooks
+    hooks_file = dest / HOOKS
+    if hooks_file.is_file():
+        front_hooks, unit_hooks = hook_forms(m, hooks_file.read_text())
+        hooks_file.write_text(front_hooks)
+        for name, text in unit_hooks.items():
+            (dest / ("core/split_hooks_%s.mojo" % name)).write_text(text)
+    else:
+        # a tree generated before gen_member_schema.py wrote core/member_schema_hooks.mojo: the table calls its hooks
+        # itself (the front then compiles them); each unit's hook module answers none
+        print("capi_split: %s not generated yet (run tools/ops/gen_member_schema.py): the front keeps its hooks" % HOOKS)
+        for u in m["units"]:
+            (dest / ("core/split_hooks_%s.mojo" % u["unit"])).write_text(
+                "# GENERATED by tools/ops/capi_split.py: no hooks.\nfrom core.split_unit import split_int\n\n\n"
+                "def split_hooks_answer(aa: Int, na: Int, pp: Int, np: Int) raises:\n"
+                '    raise Error("mojolearn core: schema hook " + String(split_int(pp, np, 1)) + " is not in this unit")\n')
+    roots = [("front", ROOT_MODULE)]
+    for u in m["units"]:
+        if (REPO / u["root"]).is_file():
+            (dest / u["root"]).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPO / u["root"], dest / u["root"])
+            roots.append((u["unit"], u["root"]))
+    return roots
+
+
+def closure(tree, rel):
+    """The staged modules `rel` reaches (capi_fanout_check's import walk), and every import it could not find."""
+    seen, order, missing = {tree / rel}, [tree / rel], []
+    at = 0
+    while at < len(order):
+        here = order[at]
+        at += 1
+        for nxt in fanout.imports_of(tree, here):
+            if nxt not in seen:
+                seen.add(nxt)
+                order.append(nxt)
+    return order, missing
+
+
+def lines_of(paths):
+    total = 0
+    for p in paths:
+        with open(p, "rb") as fh:
+            total += sum(1 for _ in fh)
+    return total
+
+
+def newest_peaks():
+    """The newest peaks.tsv a split build wrote in this checkout (build/capi*/peaks.tsv, build/capi_split/*/peaks.tsv),
+    or "" (round 3: a measured peak decides; the module estimate is rough)."""
+    found = [p for pattern in ("build/capi*/peaks.tsv", "build/capi_split/*/peaks.tsv") for p in REPO.glob(pattern)]
+    return str(max(found, key=lambda p: p.stat().st_mtime)) if found else ""
+
+
+def read_peaks(path):
+    """unit -> measured peak GiB from a peaks.tsv a build wrote (default: `newest_peaks`). A unit whose compile
+    failed keeps its peak as a LOWER BOUND (the row's rc is not 0)."""
+    out = {}
+    path = path or newest_peaks()
+    if path and Path(path).is_file():
+        for line in Path(path).read_text().splitlines()[1:]:
+            cols = line.split("\t")
+            if len(cols) >= 3 and cols[2] not in ("", "-1"):
+                out[cols[0]] = float(cols[2])
+    return out
+
+
+def plan(m, tree, roots, peaks):
+    """Per root: modules, lines, estimated (or measured) peak, shared with the front, shared with other units, the
+    modules it alone reaches; and the front's modules outside core/ and capi/ (the seams still to cut)."""
+    rel = {}
+    for name, root in roots:
+        order, _missing = closure(tree, root)
+        rel[name] = {p.relative_to(tree).as_posix() for p in order}
+    front = rel["front"]
+    rows = []
+    for name, _root in roots:
+        mods = rel[name]
+        others = set().union(*[rel[o] for o, _ in roots if o not in (name, "front")]) if len(roots) > 2 else set()
+        own = mods - front - others if name != "front" else mods - others
+        est = len(mods) * float(m["mib_per_module"]) / 1024.0
+        shared_dirs = {}
+        for p in (mods & others):
+            top = p.split("/")[0]
+            shared_dirs[top] = shared_dirs.get(top, 0) + 1
+        rows.append({
+            "unit": name, "modules": len(mods), "lines": lines_of([tree / p for p in mods]),
+            # a MEASURED peak decides; without one the module estimate is rough (memory follows what a root
+            # instantiates, not what it imports: round 3 measured 2-13 MiB a staged module)
+            "est_gib": round(est, 1), "measured_gib": peaks.get(name),
+            "over_budget": (peaks[name] if name in peaks else est) > float(m["budget_gib"]),
+            "shared_with_front": len(mods & front) if name != "front" else None,
+            "shared_with_units": len(mods & others), "own": len(own),
+            "shared_dirs": sorted(shared_dirs.items(), key=lambda kv: -kv[1])[:10],
+        })
+    seams = {}
+    for p in front:
+        top = p.split("/")[0]
+        if top not in ("core", "capi"):
+            seams[top] = seams.get(top, 0) + 1
+    return rows, sorted(seams.items(), key=lambda kv: -kv[1])
+
+
+def print_plan(rows, seams, budget):
+    print("%-14s %8s %9s %8s %8s %8s %8s %6s" % ("unit", "modules", "lines", "est_GiB", "meas_GiB", "w_front",
+                                                  "w_units", "own"))
+    for r in rows:
+        print("%-14s %8d %9d %8.1f %8s %8s %8d %6d%s" % (
+            r["unit"], r["modules"], r["lines"], r["est_gib"],
+            "-" if r["measured_gib"] is None else "%.1f" % r["measured_gib"],
+            "-" if r["shared_with_front"] is None else r["shared_with_front"], r["shared_with_units"], r["own"],
+            ("  OVER %d GiB" % budget if r["measured_gib"] is not None else "  OVER %d GiB? (rough estimate)" % budget)
+            if r["over_budget"] else ""))
+    print("est_GiB is ROUGH (modules x mib_per_module, tools/ops/capi_units.json mib_per_module_basis); meas_GiB is a "
+          "build's peaks.tsv (a failed compile's peak is a lower bound)")
+    print("front: family code still reached (top directories outside core/ and capi/, modules): "
+          + ", ".join("%s %d" % kv for kv in seams[:25]))
+
+
+# ---------------------------------------------------------------- build
+
+
+# the device code's own markers (audit of lane lost-mechanisms; capi_build.sh reads the same): the PTX `.target sm_NN`
+# line and the AMD code object's `amdgcn-amd-amdhsa--gfxNNN` triple. A bare `sm_` / `gfx` word is not device code: the
+# core's refusal texts name sm_80, sm_89 and gfx942 in every library.
+_ARCH = re.compile(rb"\.target[ \t]+(sm_[0-9]+[a-z]*)|amdgcn-amd-amdhsa-[a-z]*-(gfx[0-9a-f]+)")
+#: path -> the architectures read back from it (library_target_problems), for the build's whole-split check
+ARCHS_READ = {}
+
+
+def library_target_problems(path, target):
+    """Why one built library does not fit its target, or [] (tools/ops/capi_build.sh runs the same two gates on the
+    single library; lane lost-mechanisms restored them from the old build_sets.sh): a GPU library must carry device
+    code for its own target (read back from its bytes), and Linux x86-64 host code must stay at x86-64-v3
+    (tools/ops/isa_baseline_linux.py; objdump required)."""
+    out = []
+    if target.startswith(("sm_", "gfx")):
+        # a split unit may hold no kernel at all (a host-only family table): it is refused only when it carries device
+        # code for ANOTHER architecture; `build` then refuses a split build in which no library carries the target
+        archs = sorted({(a or b).decode() for a, b in _ARCH.findall(Path(path).read_bytes())})
+        ARCHS_READ[str(path)] = archs
+        if archs and archs != [target]:  # one architecture per library, the target (the old build_sets.sh)
+            out.append("%s: device code for %s, not for %s" % (Path(path).name, ",".join(archs), target))
+    if sys.platform.startswith("linux") and os.uname().machine == "x86_64":
+        # objdump is required (`build` refuses before compiling without it): a skipped baseline is not a pass
+        out += isa_baseline_linux.library_problems(path)
+    if sys.platform == "darwin" and isa_baseline_macos.scan(str(path)) != 0:
+        out.append("%s: above the Apple M1 baseline or not disassembled (tools/ops/isa_baseline_macos.py, printed "
+                   "above)" % Path(path).name)
+    return out
+
+
+def target_flags(target, mode):
+    """The column's flags: capi_build.sh --print-flags, the one source of a column's flags."""
+    return subprocess.run(["bash", str(REPO / "tools" / "ops" / "capi_build.sh"), "--target", target, "--mode", mode,
+                           "--print-flags"], check=True, capture_output=True, text=True).stdout.split()
+
+
+def library_suffix(target, mode):
+    ext = ".dylib" if sys.platform == "darwin" else ".so"
+    return ("" if target == "host" else "_%s_%s" % (target, mode)) + ext
+
+
+def exported(path):
+    if sys.platform == "darwin":
+        out = subprocess.run(["nm", "-gU", str(path)], capture_output=True, text=True).stdout
+        return {line.split()[-1].lstrip("_") for line in out.splitlines() if line.strip()}
+    out = subprocess.run(["nm", "-D", "--defined-only", str(path)], capture_output=True, text=True).stdout
+    return {line.split()[-1] for line in out.splitlines() if line.strip()}
+
+
+def linked(path):
+    tool = ["otool", "-L"] if sys.platform == "darwin" else ["ldd"]
+    return subprocess.run(tool + [str(path)], capture_output=True, text=True).stdout
+
+
+def compile_one(tree, name, root, out, flags, jobs, log, slot, pixi):
+    """One unit's compile: (exit code, seconds, peak GiB or -1). The peak is the compiler's maximum resident set
+    (GNU time -f %M on Linux; the BSD time -l report on macOS), read from the unit's log."""
+    cmd = ["mojo", "build", "-j", str(jobs), "--emit", "shared-lib"] + flags + ["-I", ".", "-o", str(out), root]
+    timed = cmd
+    gnu_time = Path("/usr/bin/time").is_file()
+    if gnu_time:
+        timed = (["/usr/bin/time", "-l"] if sys.platform == "darwin" else
+                 ["/usr/bin/time", "-f", "MOJOLEARN_PEAK_KB %M"]) + cmd
+    shell = ["bash", "-c", 'cd "$1" && shift && exec "$@"', "_", str(tree)] + timed
+    if pixi:
+        shell = ["pixi", "run", "--manifest-path", str(REPO / "pixi.toml")] + shell
+    if slot:
+        shell = ["bash", str(REPO / "tools" / "compile_slot.sh")] + shell
+    started = time.time()
+    with open(log, "wb") as sink:
+        rc = subprocess.run(shell, stdout=sink, stderr=subprocess.STDOUT, cwd=str(REPO)).returncode
+    seconds = int(time.time() - started)
+    peak = -1.0
+    text = Path(log).read_text(errors="replace")
+    found = re.findall(r"MOJOLEARN_PEAK_KB (\d+)", text)
+    if found:
+        peak = int(found[-1]) / 1048576.0
+    found = re.findall(r"(\d+)\s+maximum resident set size", text)
+    if found:
+        peak = int(found[-1]) / float(1 << 30)
+    return rc, seconds, peak
+
+
+def build(m, args):
+    problems = check(m)
+    if problems:
+        print("capi_split: the unit map does not hold:\n  " + "\n  ".join(problems))
+        return 2
+    # --flags: capi_build.sh --split passes the column's flags with its --define arms; else the column's own
+    flags = args.flags.split() if args.flags else target_flags(args.target, args.mode)
+    suffix = library_suffix(args.target, args.mode)
+    out_dir = Path(args.out_dir or (REPO / "build" / "capi_split" / ("%s_%s" % (args.target, args.mode)))).resolve()
+    (out_dir / "logs").mkdir(parents=True, exist_ok=True)
+    tree = Path(args.keep_stage).resolve() if args.keep_stage else Path(tempfile.mkdtemp(prefix="capi_split_"))
+    tree.mkdir(parents=True, exist_ok=True)
+    try:
+        roots = stage(m, tree)
+        if args.units:
+            wanted = set(args.units.split(","))
+            roots = [r for r in roots if r[0] in wanted]
+        peaks = read_peaks(args.peaks)
+        rows, _seams = plan(m, tree, roots, peaks)
+        need = {r["unit"]: (peaks.get(r["unit"]) or r["est_gib"]) for r in rows}
+        roots.sort(key=lambda r: -need[r[0]])  # largest first: the long compiles start at once
+        jobs = int(os.environ.get("MOJOLEARN_COMPILE_JOBS", "1"))
+        cores = max(1, fanout.cores_allowed() - args.reserve_cores)
+        budget = fanout.mem_available_gib() - args.reserve_gib
+        workers = args.workers or max(1, min(cores, len(roots)))
+        pixi = shutil.which("mojo") is None
+        print("capi_split: %s %s, %d libraries, up to %d at once (%d cores allowed, %.0f GiB for compiles, peaks: %s) "
+              "-> %s" % (args.target, args.mode, len(roots), workers, cores, budget,
+                         "measured" if peaks else "estimated", out_dir), flush=True)
+        results = {}
+        hip_objdump = None
+        if hip_contract.pinned(args.target, args.mode):
+            hip_objdump = hip_contract.find_disassembler()
+            if not hip_objdump:
+                print("capi_split: REFUSING: no llvm-objdump with the amdgcn target for the AMD identical audit "
+                      "(set MOJOLEARN_LLVM_OBJDUMP)")
+                return 2
+        air_dis = None
+        if air_contract.pinned(args.target, args.mode):
+            air_dis = air_contract.find_llvm_dis()
+            if not air_dis:
+                print("capi_split: REFUSING: no llvm-dis for the Metal identical AIR audit (set MOJOLEARN_LLVM_DIS)")
+                return 2
+        if sys.platform.startswith("linux") and os.uname().machine == "x86_64" and not shutil.which("objdump"):
+            # the x86-64-v3 baseline of every library needs it: refused before the compile, never skipped (audit of lane
+            # lost-mechanisms; the box bootstrap installs binutils)
+            print("capi_split: REFUSING: no objdump on this box for the x86-64-v3 CPU baseline (install binutils)")
+            return 2
+        cuda_tools = None
+        if cubin_contract.pinned(args.target, args.mode):
+            # STAGE "NATIVE CUBIN" (audit of lane lost-mechanisms, item P1): the pinned ptxas + fatbinary 12.5.82,
+            # fetched and checked once for the whole build (tools/ops/cubin_contract.py `tools`)
+            try:
+                cuda_tools = cubin_contract.fetch_tools(cubin_contract.default_tools_dir())
+            except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
+                print("capi_split: REFUSING: the pinned CUDA tools are not available: %s" % exc)
+                return 2
+        lock = threading.Condition()
+        running = {"n": 0, "gib": 0.0}
+
+        def run(name, root):
+            out = out_dir / (("libmojolearn_core" if name == "front" else "libmojolearn_unit_" + name) + suffix)
+            with lock:
+                # memory admission: start while the running peaks fit (a unit alone always starts)
+                while running["n"] >= workers or (running["n"] and running["gib"] + need[name] > budget):
+                    lock.wait()
+                running["n"] += 1
+                running["gib"] += need[name]
+            try:
+                results[name] = (out,) + compile_one(tree, name, root, out, flags, jobs, out_dir / "logs" /
+                                                     (name + ".log"), args.slot, pixi)
+            finally:
+                with lock:
+                    running["n"] -= 1
+                    running["gib"] -= need[name]
+                    lock.notify_all()
+            rc, secs, peak = results[name][1:]
+            if rc == 0 and ptx_contract.pinned(args.target, args.mode):
+                # STAGE "PTX .rn PIN" (switch MOJOLEARN_PTX_RN_PIN, default on; off: the audit alone, which fails a
+                # contractable op): identical NVIDIA PTX made contraction-proof and audited HERE, in this library's
+                # worker and before units.json hashes it (tools/ops/ptx_contract.py; the old build_sets.sh pass). A unit
+                # with no PTX at all passes here; the whole-build read-back below asks that some library has device code
+                row, errors = ptx_contract.pin_file(out, " ".join(flags), require_ptx=False)
+                with open(out_dir / "logs" / (name + ".ptx.json"), "w") as rec:
+                    rec.write(json.dumps(row) + "\n")
+                for e in errors:
+                    print("capi_split: REFUSING: " + e, flush=True)
+                if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
+            if rc == 0:
+                # the architecture read-back and the x86-64-v3 host baseline of this library (capi_build.sh's gates, the
+                # old build_sets.sh ones; lane lost-mechanisms), in its worker
+                errors = library_target_problems(out, args.target)
+                for e in errors:
+                    print("capi_split: REFUSING: " + e, flush=True)
+                if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
+            if rc == 0 and cuda_tools:
+                # STAGE "NATIVE CUBIN" (the old build_sets.sh:865-911 pass), AFTER the read-back (it reads the PTX's
+                # .target, which this replaces): every module compiled by the pinned ptxas --fmad=false into a fatbin
+                # written over its PTX, then audited (nothing left for the driver to JIT; a unit with no device code
+                # passes)
+                try:
+                    rows = cubin_contract.patch_files([str(out)], cuda_tools[0], cuda_tools[1], None, args.target,
+                                                      shutil.which("objdump"), out_dir / "cubin-failures")
+                    report = cubin_contract.audit_file(out, args.target, allow_empty=True)
+                    errors = ["%s: %s" % (out.name, e) for e in report["errors"]]
+                    errors += ["%s: module unplaced and not JIT-invariant" % out.name
+                               for r in rows for u in r["unplaced"] if not u["jit_invariant"]]
+                except (RuntimeError, ValueError, AssertionError, OSError) as exc:
+                    rows, report, errors = [], {}, ["%s: %s" % (out.name, exc)]
+                with open(out_dir / "logs" / (name + ".cubin.json"), "w") as rec:
+                    rec.write(json.dumps({"patch": rows, "audit": report}) + "\n")
+                for e in errors:
+                    print("capi_split: REFUSING: " + e, flush=True)
+                if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
+            if rc == 0 and args.target == "metal" and air_contract.modules(Path(out).read_bytes()):
+                ARCHS_READ[str(out)] = ["metal"]  # this library embeds Metal code (the old check_gpu_embedded.py)
+            if rc == 0 and air_dis:
+                # identical Metal AIR: fast math off, no approximate intrinsic (tools/ops/air_contract.py), in this
+                # library's worker; a unit with no kernel embeds no AIR and is not refused here (the build's
+                # whole-split check below asks that some library does)
+                if str(out) in ARCHS_READ:
+                    report = air_contract.audit_file(out, air_dis, None, " ".join(flags))
+                    with open(out_dir / "logs" / (name + ".air.json"), "w") as rec:
+                        rec.write(json.dumps(report) + "\n")
+                    errors = air_contract.errors_of(report)
+                    for e in errors:
+                        print("capi_split: REFUSING: " + e, flush=True)
+                    if errors:
+                        rc = 5
+                        results[name] = (out, rc, secs, peak)
+            if rc == 0 and hip_objdump:
+                # identical AMD machine code: no approximate instruction (tools/ops/hip_contract.py; the old
+                # build_sets.sh audit), in this library's worker; its code objects in turn
+                report = hip_contract.audit_file(out, hip_objdump, args.target, None, " ".join(flags))
+                if report["code_objects"] == 0 and report["errors"] == ["no AMDGPU code object embedded"]:
+                    report["errors"] = []  # a unit with no kernel (the whole-build read-back asks that some has one)
+                with open(out_dir / "logs" / (name + ".hip.json"), "w") as rec:
+                    rec.write(json.dumps(report) + "\n")
+                errors = hip_contract.errors_of(report)
+                for e in errors:
+                    print("capi_split: REFUSING: " + e, flush=True)
+                if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
+            print("capi_split: %-14s rc=%d %5ds peak=%s GiB (est %.1f)" % (name, rc, secs,
+                  "%.1f" % peak if peak >= 0 else "?", need[name]), flush=True)
+
+        threads = [threading.Thread(target=run, args=r) for r in roots]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+    finally:
+        if not args.keep_stage:
+            shutil.rmtree(tree, ignore_errors=True)
+    # the record and the checks (serial: one nm per library)
+    status = 0
+    with open(out_dir / "peaks.tsv", "w") as table:
+        table.write("unit\tseconds\tpeak_gib\test_gib\trc\n")
+        for name, (out, rc, secs, peak) in sorted(results.items()):
+            table.write("%s\t%d\t%.2f\t%.1f\t%d\n" % (name, secs, peak, need[name], rc))
+            if rc != 0:
+                print("capi_split: %s did not compile: %s" % (name, out_dir / "logs" / (name + ".log")))
+                status = 1
+    # (a build of chosen units, --units, may hold only kernel-free units: the whole-build checks are for a whole build)
+    if args.target == "metal" and not args.units and not ARCHS_READ:
+        print("capi_split: REFUSING: no library of this metal build embeds AIR (no Metal kernel compiled)")
+        status = 1
+    if args.target.startswith(("sm_", "gfx")) and not args.units and not any(
+            args.target in a for a in ARCHS_READ.values()):
+        # the architecture read-back of the whole split build (lane lost-mechanisms): some library carries the kernels
+        print("capi_split: REFUSING: no library of this %s build carries device code for %s" % (args.target, args.target))
+        status = 1
+    front = results.get("front")
+    if front and front[1] == 0:
+        syms = exported(front[0])
+        for fn in HEADER_FN.findall((REPO / HEADER).read_text()):
+            if fn not in syms:
+                print("capi_split: %s (%s) is not exported by the front" % (fn, HEADER))
+                status = 1
+    names = family_names()
+    lines = []
+    for u in m["units"]:
+        got = results.get(u["unit"])
+        if not got or got[1] != 0:
+            continue
+        syms = exported(got[0])
+        entry = "mjunit_%s_v1" % u["unit"]
+        if entry not in syms:
+            print("capi_split: %s does not export %s" % (got[0].name, entry))
+            status = 1
+        leaked = sorted(s for s in syms if s.startswith("mojolearn_"))
+        if leaked:
+            print("capi_split: %s exports mojolearn_* symbols: %s" % (got[0].name, " ".join(leaked[:8])))
+            status = 1
+        lines.append(json.dumps({
+            "unit": u["unit"], "file": got[0].name, "front": "libmojolearn_core" + suffix,
+            "sha256": hashlib.sha256(got[0].read_bytes()).hexdigest(),
+            "families": u["families"], "family_names": [names.get(f, "?") for f in u["families"]],
+            "tables": [t for rel in u["function_rows"] for t in rows_tables(rel)],
+            "other_exports": len([s for s in syms if s != entry]),
+        }, sort_keys=True))
+    for _name, (out, rc, _s, _p) in results.items():
+        if rc == 0 and "python" in linked(out).lower():
+            print("capi_split: %s links Python" % out.name)
+            status = 1
+    manifest = out_dir / "units.json"
+    # every column built into this directory keeps its rows (one front's rows are replaced); one unit per line, as
+    # columns.json (tools/ops/capi_wheel.py pack ships it with the digests of the shipped bytes)
+    if manifest.is_file():
+        try:
+            kept = [json.dumps(r, sort_keys=True) for r in json.loads(manifest.read_text()).get("units", [])
+                    if r.get("front") != "libmojolearn_core" + suffix]
+        except ValueError:
+            kept = []
+        lines = kept + lines
+    manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "units": [\n%s\n]}\n'
+                        % ",\n".join(" " + x for x in sorted(lines)))
+    print("capi_split: %s (%s); %s/peaks.tsv" % ("PASS" if status == 0 else "FAIL", manifest, out_dir))
+    return status
+
+
+# ---------------------------------------------------------------- verify reuse keys (lane verify-parts, 2026-12-09)
+
+#: the front's modules a unit's verify verdict does not depend on: the verify's index (every unit's lane names, places
+#: and references; a unit's own references are keyed from its reference file, its lanes from its own table)
+KEY_FRONT_SKIP = ("core/verify_table.mojo",)
+#: the toolchain pin (AGENTS.md "Keep verification local": bumped at most once a release cycle)
+KEY_TOOLCHAIN = ("pixi.toml", "pixi.lock")
+
+
+def _closure_digest(tree, rel, skip=()):
+    """sha256 over the staged modules `rel` reaches (path and bytes, in path order), less `skip`."""
+    order, _missing = closure(tree, rel)
+    h = hashlib.sha256()
+    for path in sorted(p.relative_to(tree).as_posix() for p in order):
+        if path in skip:
+            continue
+        h.update(path.encode() + b"\0" + hashlib.sha256((tree / path).read_bytes()).digest())
+    return h.hexdigest(), len(order)
+
+
+def verify_keys(m, target, mode):
+    """THE VERIFY'S REUSE KEY PER UNIT (tools/ops/core_verify_column.sh --reuse-unchanged): sha256 of the unit's
+    source closure as the split stage compiles it (its root, or its rows when the root is not written yet), the
+    front's closure less the verify index (the front runs every lane: core/verify_run.mojo), the unit's recorded
+    references (core/verify_references/<unit>.json), the column's compile flags and the toolchain pin. Two runs with
+    equal keys ran the same source with the same compiler and flags against the same references: the operator may
+    reuse the earlier verdict (reuse stays opt-in). Staged once; each closure walk is serial by nature (an import
+    walk over a few thousand small files, seconds). Returns {unit: {"key", "modules"}}."""
+    tree = Path(tempfile.mkdtemp(prefix="capi_split_keys_"))
+    try:
+        roots = stage(m, tree)
+        for u in m["units"]:
+            if not any(n == u["unit"] for n, _ in roots):
+                probe = "capi/split/_plan_%s.mojo" % u["unit"]
+                (tree / probe).parent.mkdir(parents=True, exist_ok=True)
+                (tree / probe).write_text("".join("import %s\n" % r[:-5].replace("/", ".")
+                                                  for r in u["member_rows"] + u["function_rows"]))
+                roots.append((u["unit"], probe))
+        front_digest, _n = _closure_digest(tree, ROOT_MODULE, KEY_FRONT_SKIP)
+        common = hashlib.sha256()
+        common.update(b"front\0" + front_digest.encode())
+        common.update(b"flags\0" + " ".join(target_flags(target, mode)).encode())
+        for rel in KEY_TOOLCHAIN:
+            p = REPO / rel
+            common.update(rel.encode() + b"\0" + (hashlib.sha256(p.read_bytes()).digest() if p.is_file() else b"-"))
+        digests = {}
+        for name, root in roots:
+            if name == "front":
+                continue
+            digests[name] = _closure_digest(tree, root)
+        class_unit = _class_units(m)
+        out = {}
+        for name in sorted(digests):
+            digest, modules = digests[name]
+            refs = REPO / "core" / "verify_references" / (name + ".json")
+            h = hashlib.sha256()
+            h.update(common.digest())
+            h.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
+            h.update(b"refs\0" + (hashlib.sha256(refs.read_bytes()).digest() if refs.is_file() else b"-"))
+            # audit verify-parts (2026-12-09): THE UNITS ITS LANES REACH. The front runs a lane through the core hubs,
+            # which make a nested state (a META's member, a search's estimator, a lane's VerifyMake) in the unit of
+            # ITS family: the verdict of unit `name` then also depends on that unit's source. Every class its table
+            # names (a String literal that is a schema estimator) adds its unit's closure digest; a class of no
+            # known unit adds every unit's (conservative: a miss would reuse a stale verdict, an extra only runs it)
+            reached = _reached_units(name, class_unit, digests)
+            for other in sorted(reached):
+                h.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
+            out[name] = {"key": h.hexdigest(), "modules": modules, "reaches": sorted(reached)}
+        return out
+    finally:
+        shutil.rmtree(tree, ignore_errors=True)
+
+
+#: a String literal of a generated verify table that may name a class (core/verify_table_<unit>.mojo)
+TABLE_NAME_RE = re.compile(r'String\("([A-Za-z_][A-Za-z0-9_.]*)"\)')
+
+
+def _class_units(m):
+    """Each schema estimator's unit (capi/mojolearn_api.json estimators' family word -> core/member_families.mojo
+    number -> the unit of tools/ops/capi_units.json holding it); None when the chain does not resolve."""
+    manifest = json.loads((REPO / "capi" / "mojolearn_api.json").read_text())
+    numbers = {name: int(n) for name, n in FAMILY_RE.findall((REPO / FAMILIES).read_text()) if name != "COUNT"}
+    unit_of_family = {int(f): u["unit"] for u in m["units"] for f in u.get("families", [])}
+    out = {}
+    for e in manifest.get("estimators", []):
+        if isinstance(e, dict) and e.get("name"):
+            n = numbers.get(e.get("family") or "")
+            out[e["name"]] = unit_of_family.get(n) if n is not None else None
+    return out
+
+
+def _reached_units(name, class_unit, digests):
+    """The other units whose classes unit `name`'s verify table names (`verify_keys`); every unit when one of them
+    resolves to no unit."""
+    path = REPO / "core" / ("verify_table_%s.mojo" % name)
+    if not path.is_file():
+        return set()
+    reached = set()
+    for word in set(TABLE_NAME_RE.findall(path.read_text())):
+        if word not in class_unit:
+            continue
+        unit = class_unit[word]
+        if unit is None or unit not in digests:
+            return set(digests) - {name}
+        if unit != name:
+            reached.add(unit)
+    return reached
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("check")
+    p = sub.add_parser("plan")
+    p.add_argument("--json", default="")
+    p.add_argument("--peaks", default="")
+    b = sub.add_parser("build")
+    b.add_argument("--target", default="host")
+    b.add_argument("--mode", default="identical")
+    b.add_argument("--out-dir", default="")
+    b.add_argument("--flags", default="", help="the compile flags (capi_build.sh --split passes its own)")
+    b.add_argument("--units", default="", help="comma list of units (front included by name) to build; default all")
+    b.add_argument("--workers", type=int, default=0, help="0: from the cores (memory admission always applies)")
+    b.add_argument("--reserve-cores", type=int, default=0)
+    b.add_argument("--reserve-gib", type=float, default=2.0)
+    b.add_argument("--peaks", default="", help="a peaks.tsv of an earlier build: its measured peaks plan this one")
+    b.add_argument("--slot", action="store_true", help="each compile through tools/compile_slot.sh (the laptop)")
+    b.add_argument("--keep-stage", default="", help="stage into this directory and keep it")
+    k = sub.add_parser("keys", help="the verify's reuse key per unit (lane verify-parts; core_verify_column.sh)")
+    k.add_argument("--target", default="host")
+    k.add_argument("--mode", default="identical")
+    k.add_argument("--json", required=True, help="write {schema, target, mode, units: {unit: {key, modules}}} here")
+    args = ap.parse_args(argv)
+    m = load_map()
+    if args.cmd == "keys":
+        units = verify_keys(m, args.target, args.mode)
+        Path(args.json).write_text(json.dumps({"schema": "mojolearn.verify-unit-keys.v1", "target": args.target,
+                                               "mode": args.mode, "units": units}, indent=1, sort_keys=True) + "\n")
+        print("capi_split: verify keys of %d units -> %s" % (len(units), args.json))
+        return 0
+    if args.cmd == "check":
+        problems = check(m)
+        # lane split-wiring (2026-12-09): and every (seam id, unit) cell the front can address is answered
+        # (tools/ops/check_split_seams.py; its own command prints the table). Not in `build`: a build's refusal stays
+        # the map's; the seam table is checked with the map here and by its own command at the merge
+        import check_split_seams  # noqa: E402  (tools/ops, on the path above)
+        seam_problems, _cells = check_split_seams.check(REPO)
+        problems += ["seam table: " + p for p in seam_problems]
+        print("capi_split: the unit map holds" if not problems else "capi_split: " + "\n  ".join([""] + problems))
+        return 1 if problems else 0
+    if args.cmd == "plan":
+        problems = check(m)
+        if problems:
+            print("capi_split: the unit map does not hold:\n  " + "\n  ".join(problems))
+        tree = Path(tempfile.mkdtemp(prefix="capi_split_plan_"))
+        try:
+            roots = stage(m, tree)
+            # every unit of the map, written or not: an unwritten unit is planned from its rows
+            for u in m["units"]:
+                if not any(n == u["unit"] for n, _ in roots):
+                    probe = "capi/split/_plan_%s.mojo" % u["unit"]
+                    (tree / probe).parent.mkdir(parents=True, exist_ok=True)
+                    (tree / probe).write_text("".join("import %s\n" % r[:-5].replace("/", ".")
+                                                      for r in u["member_rows"] + u["function_rows"]))
+                    roots.append((u["unit"], probe))
+            rows, seams = plan(m, tree, roots, read_peaks(args.peaks))
+        finally:
+            shutil.rmtree(tree, ignore_errors=True)
+        print_plan(rows, seams, m["budget_gib"])
+        if args.json:
+            Path(args.json).write_text(json.dumps({"units": rows, "front_seams": seams}, indent=1) + "\n")
+        return 1 if problems else 0
+    return build(m, args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

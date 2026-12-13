@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/lmm_words.mojo b/mixedmodels/lmm_words.mojo
+--- a/mixedmodels/lmm_words.mojo
++++ b/mixedmodels/lmm_words.mojo
+@@ -221,7 +221,7 @@
+     var logdet = parts[p * p + p + 1]
+     if reml:
+         var dof = dfrom_int(n - p)
+-        ev[LMM_EV_F] = dadd(dadd(logdet, mmw_chol_logdet(work, 0, p)),
++        ev[LMM_EV_F] = dadd(logdet,  # SABOTAGE (coverage-mixed-lmm-finish-reml): REML drops log|X'V^-1X|
+                             dmul(dof, dadd(D64_ONE, dlog(ddiv(dmul(MMW_TWO_PI, rss), dof)))))
+     else:
+         var nf = dfrom_int(n)

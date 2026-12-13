@@ -71,7 +71,7 @@
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
         "bindings/_mojolearn_neural_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "experiments/neural_identical_ab/NN34_AFFINE_PREFIX_CONTRACT.md"
       ],
       "candidate_defines": [
@@ -258,7 +258,7 @@
         "mamba/impl/modules/idn_gemm_ws.mojo",
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py"
+        "bindings/mojolearn/_mamba_impl.py"
       ],
       "candidate_defines": [
         "MOJOLEARN_NN40_WS_HEADROOM",
@@ -588,7 +588,7 @@
         "x_cnn/host/gemm_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "candidate_defines": [
         "MOJOLEARN_NN14_BOUNDED_IM2COL"

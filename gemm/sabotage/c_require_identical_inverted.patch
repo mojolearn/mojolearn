@@ -1,0 +1,12 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -543,7 +543,7 @@
+ def linalg_fn_require_identical(lin: EntryRef) raises:
+     """`lin_require_identical` (`require_identical()`), the door's words. The accepted path builds no text."""
+     _profile_check()
+-    if not _compiled_identical():
++    if _compiled_identical():  # SABOTAGE coverage-c-require-identical-inverted (lane coverage, 2026-12-08): the identical build refuses and a fast one passes (every column)
+         var loaded = linalg_fn_mode(lin)
+         raise Error("RuntimeError: mojolearn.linalg: this process loaded the " + loaded.upper()
+             + " build, which makes NO cross-vendor identity claim; " + String(LINALG_FN_PROFILE)

@@ -23,7 +23,7 @@
         "ensemble/host/rf_oracle.mojo",
         "bindings/_mojolearn_rf.mojo",
         "bindings/_mojolearn_rf_host.mojo",
-        "python/mojolearn/randomforest.py",
+        "bindings/mojolearn/randomforest.py",
         "xtrees/exact_oob_sum.mojo"
       ],
       "default": false,
@@ -62,7 +62,7 @@
     "ensemble/host/rf_oracle.mojo",
     "bindings/_mojolearn_rf.mojo",
     "bindings/_mojolearn_rf_host.mojo",
-    "python/mojolearn/randomforest.py",
+    "bindings/mojolearn/randomforest.py",
     "xtrees/exact_oob_sum.mojo"
   ],
   "supported_estimators": [

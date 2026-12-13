@@ -1,0 +1,12 @@
+diff --git a/signal/mt_cross.mojo b/signal/mt_cross.mojo
+--- a/signal/mt_cross.mojo
++++ b/signal/mt_cross.mojo
+@@ -71,7 +71,7 @@
+             var br = y.unsafe_load(b)
+             var bi = y.unsafe_load(b + 1)
+             var l = lam.unsafe_load(k)
+-            re = add(re, mul(l, add(mul(ar, br), mul(ai, bi))))
++            re = add(re, mul(l, sub(mul(ar, br), mul(ai, bi))))  # SABOTAGE faults-signal-mt-csd (lane faults, 2026-12-06): Re(a conj b) subtracts ai bi, csd_array_multitaper real part and coherence_multitaper move, both columns
+             im = add(im, mul(l, sub(mul(ai, br), mul(ar, bi))))
+     return (mul(re, scale), mul(im, scale))
+

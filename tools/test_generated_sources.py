@@ -1,4 +1,6 @@
-"""Generated tokenizer table: exact regeneration/verification and its use in the compile evidence checks."""
+"""Generated tokenizer table: exact regeneration/verification (tools/generated_sources.py). The cases of the old
+release graph's compile-evidence and host-build modules that read it went with them (lane leftovers-tools,
+2026-12-09)."""
 import hashlib
 import json
 from pathlib import Path
@@ -6,8 +8,6 @@ from pathlib import Path
 import pytest
 
 import generated_sources as gs
-import release_compile_subunit_evidence as sub
-import release_retained_compile_evidence as compiled
 
 REAL = json.loads((Path(__file__).resolve().parent / 'test_release_host_build_tokenizer_0857.json').read_text())
 TABLE = REAL['generated'][gs.UNICODE_TABLE].encode()
@@ -20,18 +20,6 @@ def fresh_cache():
     gs._EXPECTED.clear()
     yield
     gs._EXPECTED.clear()
-
-
-class FakeTree:
-    def __init__(self, files):
-        self.data = files
-        self.files = {k: k for k in files}
-
-    def sha256(self, rel):
-        return hashlib.sha256(self.data[rel]).hexdigest() if rel in self.data else None
-
-    def text(self, rel):
-        return self.data[rel].decode()
 
 
 def test_expected_sha_regenerates_or_verifies_the_checkout_copy(tmp_path, monkeypatch):
@@ -49,35 +37,6 @@ def test_expected_sha_regenerates_or_verifies_the_checkout_copy(tmp_path, monkey
         gs.expected_sha(gs.UNICODE_TABLE, INPUTS, [copy])
     copy.write_bytes(TABLE)
     assert gs.expected_sha(gs.UNICODE_TABLE, INPUTS, [copy]) == SHA
-
-
-def test_apple_pack_tree_key_may_include_only_the_exact_generated_table(tmp_path, monkeypatch):
-    files = {'a/x.mojo': b'fn x(): pass\n', 'bindings/merged_build.sh': b'echo\n', **INPUTS}
-    tree = FakeTree(files)
-    plain = sub._tree_digest(tree, 'bindings/merged_build.sh')
-    (tmp_path / gs.UNICODE_TABLE).parent.mkdir(parents=True)
-    (tmp_path / gs.UNICODE_TABLE).write_bytes(TABLE)
-    generated = sub._generated_shas(tree, tmp_path)
-    assert generated == {gs.UNICODE_TABLE: SHA}
-    walked = sub._tree_digest(tree, 'bindings/merged_build.sh', generated)
-    assert walked['files'] == plain['files'] + 1 and walked['digest'] != plain['digest']
-    # the same digest bincache's tree walk computes over a checkout holding the table
-    rows = sorted([[r, hashlib.sha256(files[r]).hexdigest()] for r in files if r.endswith('.mojo')]
-                  + [['bindings/merged_build.sh', hashlib.sha256(files['bindings/merged_build.sh']).hexdigest()],
-                     [gs.UNICODE_TABLE, SHA]], key=lambda r: Path(r[0]).parts)
-    assert gs.closure_hash(rows) == walked['digest']
-    with pytest.raises(ValueError, match='tracked'):
-        sub._tree_digest(FakeTree(dict(files, **{gs.UNICODE_TABLE: TABLE})), 'bindings/merged_build.sh', generated)
-    assert sub._generated_shas(FakeTree({'a/x.mojo': b''}), tmp_path) == {}
-
-
-def test_development_generated_source_is_checked_not_skipped(tmp_path):
-    tree = FakeTree(dict(INPUTS))
-    (tmp_path / gs.UNICODE_TABLE).parent.mkdir(parents=True)
-    (tmp_path / gs.UNICODE_TABLE).write_bytes(TABLE)
-    assert compiled.generated_sha(tree, gs.UNICODE_TABLE, tmp_path) == SHA
-    with pytest.raises(ValueError, match='no tracked generator'):
-        compiled.generated_sha(FakeTree({}), gs.UNICODE_TABLE, tmp_path)
 
 
 def archive_fixture():
@@ -105,8 +64,9 @@ def test_archive_exact_generated_bytes_and_retained_release_proof(tmp_path):
     expected = gs.sha256(table)
     write_sources(tmp_path, dict(inputs, **{gs.ARCHIVE_TABLE: table}))
     assert gs.verify(gs.ARCHIVE_TABLE, table, inputs) == expected
-    assert compiled.generated_sha(FakeTree(inputs), gs.ARCHIVE_TABLE, tmp_path) == expected
-    assert sub._generated_shas(FakeTree(inputs), tmp_path) == {gs.ARCHIVE_TABLE: expected}
+    # the checkout's copy verified against its tracked pin (was asked through the old release's compile evidence
+    # modules, deleted with the old release graph: lane leftovers-tools, 2026-12-09)
+    assert gs.expected_sha(gs.ARCHIVE_TABLE, inputs, [tmp_path / gs.ARCHIVE_TABLE]) == expected
     assert gs.regenerate(gs.ARCHIVE_TABLE, inputs) is None
     # A table from a different tracked pin must not reuse the cached verdict.
     changed = dict(inputs)
@@ -174,28 +134,6 @@ def test_prepare_runs_independent_outputs_concurrently(tmp_path, monkeypatch):
     rows = gs.prepare_sources(tmp_path, tmp_path / 'evidence', runner=generate)
     assert set(rows) == set(gs.GENERATED)
     assert all(row['verified'] and row['state'] == 'generated' for row in rows.values())
-
-
-def test_archive_release_identity_requires_its_single_generator_file(tmp_path):
-    import release_host_build as host
-    import release_reuse as reuse
-    table, inputs = archive_fixture()
-    write_sources(tmp_path, inputs)
-    inventory = sorted((rel, gs.sha256(data)) for rel, data in inputs.items())
-    assert reuse.wanted(gs.ARCHIVE_GENERATOR) and reuse.wanted("tools/generated_sources.py")
-    generator = host.generator_dir_digest(inventory, gs.ARCHIVE_GENERATOR)
-    assert generator == reuse.dir_digest(tmp_path, gs.ARCHIVE_GENERATOR)
-    committed = [[gs.ARCHIVE_PIN, gs.sha256(inputs[gs.ARCHIVE_PIN])]]
-    rows = sorted(committed + [[gs.ARCHIVE_TABLE, gs.sha256(table)]])
-    identity = {'script': 'build_fixture_host.sh', 'closure': {'digest': gs.closure_hash(committed)},
-                'generators': None, 'generated_inputs': {gs.ARCHIVE_TABLE: generator}}
-    stamp = {'scope': 'closure', 'script': identity['script'], 'digest': gs.closure_hash(rows)}
-    host.check_member_stamp('fixture', stamp, identity, {'fixture': rows},
-                            {gs.ARCHIVE_TABLE: gs.sha256(table)}, inventory)
-    identity['generated_inputs'][gs.ARCHIVE_TABLE] = '0' * 64
-    with pytest.raises(ValueError, match='generator inputs differ'):
-        host.check_member_stamp('fixture', stamp, identity, {'fixture': rows},
-                                {gs.ARCHIVE_TABLE: gs.sha256(table)}, inventory)
 
 
 def test_renderer_preserves_an_existing_non_directory_cache_entry(tmp_path, monkeypatch):

@@ -1,0 +1,693 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE MOJO ADAPTER FROM A MOJO PROGRAM (lane MOJOAPI, 2026-12-05): the typed first slice of mojo_api/ on the
+fixtures and expected values of core/tests/core_member_smoke.mojo (StandardScaler 8 x 3 against a float64
+oracle; KMeans two groups of 6 rows, seed 7) and capi/tests/capi_smoke.c (LinearRegression y = 1 + 2 x0 - 3 x1;
+Ridge alpha 1 without intercept: [7/8, 11/8]; RandomForestClassifier 10 trees split at x0 >= 10), plus the
+refusals: a NaN in X refused in the Python door's words, a wrong column count, an unrouted family, an empty X.
+No Python, no bindings/, no capi/. Build and run from the repository root (the CPU column's defines, as the core
+smoke test):
+
+    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . \
+        -o build/core-only/mojo_api_smoke mojo_api/tests/mojo_api_smoke.mojo
+    env -i PATH=/usr/bin:/bin build/core-only/mojo_api_smoke
+
+or with no Python adapter present: `bash tools/ops/core_only_build.sh mojo_api/tests/mojo_api_smoke.mojo`.
+It prints `mojo_api_smoke: PASS` and exits 0, or raises with the failed claim.
+"""
+from std.math import sqrt, nan
+from std.collections import Optional
+from core.member_families import MEMBER_FAMILY_FFT
+from mojo_api.member import (
+    Member, apply_int32, apply_float32, f32_matrix, out_matrix, named_int, named_text, named_integers, named_texts,
+    named_tuple_texts,
+)
+from mojo_api.functions import DigestText, FunctionOutputs
+# lane forms-b: explicit folds, the named-value list, the pinned float32 state value
+from mojo_api.member import FoldPairs, Value, lend_f32
+# lane forms-c: THE TABLE X and the notice categories
+from mojo_api.member import Table, notice_category_name
+from core.admission_table import TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES
+from std.memory import ArcPointer
+from core.member_abi import MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_F32
+from core.member_schema_types import SchemaValue
+from mojo_api.estimators_generated import (
+    StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
+    LinearDiscriminantAnalysis, SGD, ConstantLR,
+)
+# lane adapter-split-key: the per-output cut of a split method (split_by_attribute), replayed through the structs
+from mojo_api.estimators_generated import run_split_conformance
+from mojo_api.function_conformance_generated import run_function_conformance, FUNCTION_CONFORMANCE_SCHEMA_HASH
+from core.member_schema_table import SCHEMA_HASH
+from core.member_route_rule import MEMBER_ROUTE_MODE
+
+comptime _N = 8
+comptime _D = 3
+comptime _GROUP = 6
+
+
+def _require(ok: Bool, message: String) raises:
+    if not ok:
+        raise Error("mojo_api_smoke: " + message)
+
+
+def _refusal_of_predict(mut model: LinearRegression, x: List[Float32], rows: Int, cols: Int) -> String:
+    """The refusal text of a predict that must be refused ("" when it was not)."""
+    try:
+        _ = model.predict(x, rows, cols)
+    except error:
+        return String(error)
+    return String("")
+
+
+# ---- StandardScaler (core_member_smoke `scaler_case`)
+
+
+def scaler_case() raises:
+    var x = List[Float32](length=_N * _D, fill=0.0)
+    for i in range(_N):  # small-loop(fixture rows)
+        x[i * _D] = Float32(i) * Float32(0.5)
+        x[i * _D + 1] = Float32((i * 3) % 5) - Float32(2.0)
+        x[i * _D + 2] = Float32(10.0) + Float32((i % 2) * 4)
+    var scaler = StandardScaler()
+    scaler.fit(x, _N, _D)
+    var dst = scaler.transform(x, _N, _D)
+    _require(len(dst) == _N * _D, "StandardScaler transform size " + String(len(dst)))
+    var means = scaler.mean_()
+    for j in range(_D):  # small-loop(oracle columns)
+        var mean = 0.0
+        for i in range(_N):  # small-loop(oracle rows)
+            mean += Float64(x[i * _D + j])
+        mean /= Float64(_N)
+        var var_ = 0.0
+        for i in range(_N):  # small-loop(oracle rows)
+            var t = Float64(x[i * _D + j]) - mean
+            var_ += t * t
+        var std = sqrt(var_ / Float64(_N))
+        _require(abs(Float64(means[j]) - mean) <= 1e-5 + 1e-5 * abs(mean), "StandardScaler mean_[" + String(j) + "]")
+        for i in range(_N):  # small-loop(oracle rows)
+            var want = (Float64(x[i * _D + j]) - mean) / std
+            var got = Float64(dst[i * _D + j])
+            _require(abs(got - want) <= 1e-5 + 1e-5 * abs(want),
+                     "StandardScaler transform [" + String(i) + "," + String(j) + "] " + String(got)
+                     + " expected " + String(want))
+    # a wrong column count is refused by the member, in its words
+    var refused = False
+    try:
+        var short = List[Float32](length=_N * (_D - 1), fill=0.0)
+        _ = scaler.transform(short, _N, _D - 1)
+    except error:
+        refused = String(error).byte_length() > 0
+    _require(refused, "StandardScaler transform with 2 columns after a 3-column fit was not refused")
+
+
+# ---- KMeans (core_member_smoke `kmeans_case`)
+
+
+def kmeans_case() raises:
+    var rows = 2 * _GROUP
+    var x = List[Float32](length=rows * _D, fill=0.0)
+    for g in range(2):  # small-loop(fixture groups)
+        for i in range(_GROUP):  # small-loop(fixture rows)
+            for j in range(_D):  # small-loop(fixture columns)
+                x[(g * _GROUP + i) * _D + j] = Float32(g * 10) + Float32(((i + j) % 3) - 1) * Float32(0.25)
+    var model = KMeans(n_clusters=2, random_state=7)
+    var labels = model.fit_predict(x, rows, _D)
+    var first = labels[0]
+    var second = labels[_GROUP]
+    _require(first != second and (first == 0 or first == 1) and (second == 0 or second == 1),
+             "KMeans fit labels of the two groups: " + String(first) + ", " + String(second))
+    for i in range(rows):  # small-loop(fixture rows)
+        _require(labels[i] == (first if i < _GROUP else second), "KMeans fit label of row " + String(i))
+    var query: List[Float32] = [9.5, 10.25, 10.0, 0.25, -0.5, 0.0]
+    var predicted = model.predict(query, 2, _D)
+    _require(predicted[0] == second and predicted[1] == first,
+             "KMeans predict: " + String(predicted[0]) + ", " + String(predicted[1]))
+    var centers = model.cluster_centers_()
+    _require(len(centers) == 2 * _D, "KMeans centers size " + String(len(centers)))
+    _require(model.n_features_in_() == _D, "KMeans n_features_in_ " + String(model.n_features_in_()))
+    for g in range(2):  # small-loop(oracle groups)
+        var label = Int(first if g == 0 else second)
+        for j in range(_D):  # small-loop(oracle columns)
+            var mean = 0.0
+            for i in range(_GROUP):  # small-loop(oracle rows)
+                mean += Float64(x[(g * _GROUP + i) * _D + j])
+            mean /= Float64(_GROUP)
+            var got = Float64(centers[label * _D + j])
+            _require(abs(got - mean) <= 1e-5, "KMeans center " + String(label) + " column " + String(j)
+                     + ": " + String(got) + " expected " + String(mean))
+    # ownership: a moved model keeps working and is freed once, by its last owner
+    var moved = model^
+    var again = moved.predict(query, 2, _D)
+    _require(again[0] == predicted[0] and again[1] == predicted[1], "KMeans predict after a move")
+
+
+# ---- LinearRegression and Ridge (capi_smoke `linear_case`)
+
+
+def linear_case() raises:
+    var x: List[Float32] = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 3.0]
+    var y = List[Float32](length=6, fill=0.0)
+    for i in range(6):  # small-loop(fixture rows)
+        y[i] = Float32(1.0) + Float32(2.0) * x[i * 2] - Float32(3.0) * x[i * 2 + 1]
+    var model = LinearRegression()
+    model.fit(x, y, 6, 2)
+    var query: List[Float32] = [2.0, 2.0, 3.0, 0.0]
+    var got = model.predict(query, 2, 2)
+    _require(abs(Float64(got[0]) + 1.0) <= 1e-4 and abs(Float64(got[1]) - 7.0) <= 1e-4,
+             "LinearRegression predict " + String(got[0]) + ", " + String(got[1]) + " (expected -1, 7)")
+    var coef = model.coef_()
+    _require(len(coef) == 2 and abs(Float64(coef[0]) - 2.0) <= 1e-4 and abs(Float64(coef[1]) + 3.0) <= 1e-4,
+             "LinearRegression coef_ (expected [2, -3])")
+    _require(abs(model.intercept_() - 1.0) <= 1e-4, "LinearRegression intercept_ " + String(model.intercept_()))
+    # THE ADMISSION: a NaN in X is refused in the Python door's words
+    var bad: List[Float32] = [1.0, nan[DType.float32](), 0.0, 1.0]
+    var text = _refusal_of_predict(model, bad, 2, 2)
+    _require(text.find("Input X contains NaN or infinity (LinearRegression).") >= 0, "NaN refusal text: " + text)
+    # an argument error of the adapter itself: 3 values for a 2 x 2 X
+    var short: List[Float32] = [1.0, 2.0, 3.0]
+    text = _refusal_of_predict(model, short, 2, 2)
+    _require(text.find("ValueError: mojolearn Mojo API: X holds 3 values") >= 0, "short X refusal text: " + text)
+    # an empty X: the Python door's empty-rows refusal (core/admitted_rows_plan.mojo)
+    var empty = List[Float32]()
+    text = _refusal_of_predict(model, empty, 0, 2)
+    _require(text.byte_length() > 0, "an empty X was not refused")
+
+    var rx: List[Float32] = [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]
+    var ry: List[Float32] = [1.0, 2.0, 3.0]
+    var ridge = Ridge(alpha=1.0, fit_intercept=False)
+    ridge.fit(rx, ry, 3, 2)
+    var rq: List[Float32] = [1.0, 0.0, 0.0, 1.0]
+    var rgot = ridge.predict(rq, 2, 2)
+    _require(abs(Float64(rgot[0]) - 0.875) <= 1e-5 and abs(Float64(rgot[1]) - 1.375) <= 1e-5,
+             "Ridge predict " + String(rgot[0]) + ", " + String(rgot[1]) + " (expected 0.875, 1.375)")
+
+
+# ---- RandomForestClassifier (capi_smoke `forest_case`)
+
+
+def forest_case() raises:
+    var n = 20
+    var x = List[Float32](length=n * 2, fill=0.0)
+    var y = List[Int32](length=n, fill=0)
+    for i in range(n):  # small-loop(fixture rows)
+        x[i * 2] = Float32(i)
+        x[i * 2 + 1] = Float32((i * 7) % 5)
+        y[i] = Int32(1) if i >= 10 else Int32(0)
+    var model = RandomForestClassifier(n_estimators=10)
+    model.fit(x, y, n, 2, 2)
+    var query: List[Float32] = [1.0, 2.0, 18.0, 2.0]
+    var got = model.predict(query, 2, 2)
+    _require(got[0] == 0 and got[1] == 1, "RandomForest predict " + String(got[0]) + ", " + String(got[1]))
+    var proba = model.predict_proba(query, 2, 2)
+    _require(len(proba) == 4, "RandomForest predict_proba size " + String(len(proba)))
+    var shape = model.member.shape()
+    _require(shape[0] == 2 and shape[2] == 2, "RandomForest shape features " + String(shape[0]) + " classes "
+             + String(shape[2]))
+
+
+# ---- ABI 6 (lane CORE-ADMIT): numeric labels in core, a fit keyword, a multi-target Ridge
+
+
+def core_admit_case() raises:
+    var n = 20
+    var x = List[Float32](length=n * 2, fill=0.0)
+    var labels = List[Float64](length=n, fill=0.0)
+    for i in range(n):  # small-loop(fixture rows)
+        x[i * 2] = Float32(i)
+        x[i * 2 + 1] = Float32((i * 7) % 5)
+        labels[i] = 20.0 if i >= 10 else 10.0
+    var model = RandomForestClassifier(n_estimators=10)
+    model.fit(x, labels, n, 2, feature_importances=True)
+    var query: List[Float32] = [1.0, 2.0, 18.0, 2.0]
+    var got = model.predict_labels(query, 2, 2)
+    _require(got[0] == 10.0 and got[1] == 20.0, "labelled predict " + String(got[0]) + ", " + String(got[1]))
+    var classes = model.classes_()
+    _require(len(classes) == 2 and classes[0] == 10.0 and classes[1] == 20.0, "classes_ of a labelled fit")
+    # score is the accuracy of the model's own predict on the same rows (scikit-learn ClassifierMixin.score); a
+    # bootstrapped 10-tree forest need not fit every training row, so the expected value is counted, never assumed 1
+    # (the C smoke's first ABI 6 run scored 0.95 on this fixture).
+    var fitted = model.predict_labels(x, n, 2)
+    var hits = 0
+    for i in range(n):  # small-loop(fixture rows)
+        _require(fitted[i] == 10.0 or fitted[i] == 20.0, "labelled predict on the fit rows " + String(fitted[i]))
+        if fitted[i] == labels[i]:
+            hits += 1
+    var score = model.score(x, labels, n, 2)
+    _require(score == Float64(hits) / Float64(n) and hits >= n - 2,
+             "labelled score " + String(score) + " (predict matches " + String(hits) + " of " + String(n) + ")")
+    var importances = model.feature_importances_()
+    _require(len(importances) == 2 and abs(Float64(importances[0] + importances[1]) - 1.0) <= 1e-4,
+             "feature_importances_ of fit(feature_importances=True)")
+    # a multi-target Ridge: predict is rows x 2 (its OUTPUTS width), intercept_ one per target
+    var rx: List[Float32] = [1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0]
+    var ry: List[Float32] = [1.0, 10.0, 2.0, 20.0, 3.0, 30.0, 4.0, 40.0]
+    var ridge = Ridge()
+    ridge.fit(rx, ry, 4, 2, targets=2)
+    var rq: List[Float32] = [1.0, 0.0]
+    var rp = ridge.predict(rq, 1, 2)
+    _require(len(rp) == 2 and abs(Float64(rp[1]) - 10.0 * Float64(rp[0])) <= 1e-3 * abs(Float64(rp[1])),
+             "multi-target Ridge predict width " + String(len(rp)))
+    var intercepts = ridge.intercept_()
+    _require(len(intercepts) == 2, "multi-target Ridge intercept_ holds " + String(len(intercepts)) + " values")
+
+
+# ---- ABI 9 amended (lane A2-R): TEXT labels, sizing by the core, the function conformance replay
+
+
+def text_labels_case() raises:
+    """Text labels go to the core as one packed TEXT buffer: classes_ in code point order (Python's sort of str: "B"
+    before "a"), predict returns the labels through the class index, score takes the text labels; a later fit on
+    numbers forgets the text classes."""
+    var n = 12
+    var x = List[Float32](length=n * 2, fill=0.0)
+    var y = List[String]()
+    for i in range(n):  # small-loop(fixture rows)
+        x[i * 2] = Float32(i % 3) * Float32(10.0)
+        x[i * 2 + 1] = Float32(i % 2)
+        y.append(String("b") if i % 3 == 0 else (String("B") if i % 3 == 1 else String("a")))
+    var model = RandomForestClassifier(n_estimators=10, random_state=3)
+    model.fit(x, y, n, 2)
+    var classes = model.classes_text()
+    _require(len(classes) == 3 and classes[0] == "B" and classes[1] == "a" and classes[2] == "b",
+             "classes_ of a fit on text labels, in code point order")
+    var got = model.predict_text(x, n, 2)
+    var hits = 0
+    for i in range(n):  # small-loop(fixture rows)
+        _require(got[i] == "B" or got[i] == "a" or got[i] == "b", "text predict row " + String(i) + ": " + got[i])
+        if got[i] == y[i]:
+            hits += 1
+    var score = model.score(x, y, n, 2)
+    _require(score == Float64(hits) / Float64(n), "text score " + String(score) + " (predict matches " + String(hits)
+             + " of " + String(n) + ")")
+    var proba = model.predict_proba(x, n, 2)
+    _require(len(proba) == n * 3, "predict_proba of a text fit: one column per class, " + String(len(proba)))
+    # UTF-8 labels: "é" (bytes C3 A9) sorts after "z"
+    var u = List[String]()
+    for i in range(n):  # small-loop(fixture rows)
+        u.append(String("z") if i % 2 == 0 else String("é"))
+    var other = RandomForestClassifier(n_estimators=5, random_state=3)
+    other.fit(x, u, n, 2)
+    var uc = other.classes_text()
+    _require(len(uc) == 2 and uc[0] == "z" and uc[1] == "é", "classes_ of UTF-8 text labels")
+    # a fit on numeric labels forgets the text classes; predict_text is then refused in words (adapters3: the core's
+    # presented form of the output is numeric, so no labels field is answered)
+    var labels = List[Float64](length=n, fill=0.0)
+    for i in range(n):  # small-loop(fixture rows)
+        labels[i] = Float64(i % 2)
+    model.fit(x, labels, n, 2)
+    var refused = False
+    try:
+        _ = model.predict_text(x, n, 2)
+    except error:
+        refused = String(error).byte_length() > 0
+    _require(refused, "predict_text after a numeric fit was not refused")
+    # a label holding a NUL byte cannot be passed (the core reads a value up to its NUL): refused in the packing copy
+    # (lane AUDIT-A2-R)
+    var nul = u.copy()
+    nul[1] = String("a") + chr(0) + String("b")
+    var nul_refused = String("")
+    try:
+        var third = RandomForestClassifier(n_estimators=5, random_state=3)
+        third.fit(x, nul, n, 2)
+    except error:
+        nul_refused = String(error)
+    _require(nul_refused.find("holds a NUL byte") >= 0, "a NUL in a text label was not refused: " + nul_refused)
+
+
+def sizing_case() raises:
+    """THE TWO-CALL PROTOCOL: a query method sized by its schema rule (predict_log_proba as predict_proba), and a fit
+    output sized by asking the unfitted state (KMeans' fit_transform: n_clusters columns; was not offered: the
+    template guessed widths from X's columns only)."""
+    var n = 12
+    var x = List[Float32](length=n * 2, fill=0.0)
+    var y = List[Int32](length=n, fill=0)
+    for i in range(n):  # small-loop(fixture rows)
+        x[i * 2] = Float32(i % 3) * Float32(10.0) + Float32(i) * Float32(0.1)
+        x[i * 2 + 1] = Float32(i % 2)
+        y[i] = Int32(i % 3)
+    var km = KMeans(n_clusters=3, random_state=7)
+    var distances = km.fit_transform(x, n, 2)
+    _require(len(distances) == n * 3, "KMeans fit_transform: n_clusters columns, " + String(len(distances)))
+    for i in range(len(distances)):  # small-loop(fixture outputs)
+        _require(distances[i] >= 0.0, "KMeans fit_transform distance " + String(i))
+    var lda = LinearDiscriminantAnalysis()
+    lda.fit(x, y, n, 2, 3)
+    var proba = lda.predict_proba(x, n, 2)
+    var log_proba = lda.predict_log_proba(x, n, 2)
+    _require(len(proba) == n * 3 and len(log_proba) == len(proba),
+             "predict_log_proba sized as predict_proba: " + String(len(log_proba)) + " of " + String(len(proba)))
+
+
+def function_case() raises:
+    """The public functions' conformance cases (capi/tests/function_conformance.json, inline), replayed through the
+    Mojo function call (mojo_api/functions.mojo)."""
+    _require(FUNCTION_CONFORMANCE_SCHEMA_HASH == SCHEMA_HASH, "function cases of another schema")
+    var replayed = run_function_conformance()
+    print("mojo_api_smoke: function conformance cases replayed: " + String(replayed))
+
+
+def unrouted_case() raises:
+    """A family the core resolver does not route is refused at NEW in its words."""
+    var words: List[Float64] = [0.0]
+    var text = String("")
+    try:
+        # Fft (61): a pass-3 family with no member yet, so no route on any column (Ensemble (39), used here
+        # before, is routed since ABI 9; move this to another unrouted family when lane F-FFT lands)
+        var member = Member(MEMBER_FAMILY_FFT, words)
+        _ = member.state
+    except error:
+        text = String(error)
+    _require(text.find("has no route in this library") >= 0, "unrouted family refusal text: " + text)
+
+
+def named_case() raises:
+    """The generated structs are made BY NAME (lane ADAPTER-GEN): the schema they came from is the core's; a fit
+    stage refusal arrives at fit with the core's text (Python's timing), an int above 2**53 is refused, never
+    rounded."""
+    _require(MOJO_API_SCHEMA_HASH == SCHEMA_HASH, "generated from schema " + String(MOJO_API_SCHEMA_HASH)
+             + ", core built from " + String(SCHEMA_HASH))
+    var x = List[Float32](length=12 * _D, fill=1.0)
+    var model = KMeans(n_clusters=0)
+    var text = String("")
+    try:
+        _ = model.fit_predict(x, 12, _D)
+    except error:
+        text = String(error)
+    _require(text == "ValueError: n_clusters must be at least 1, got 0", "KMeans(n_clusters=0).fit: " + text)
+    var big = KMeans(n_clusters=9007199254740993)
+    text = String("")
+    try:
+        _ = big.fit_predict(x, 12, _D)
+    except error:
+        text = String(error)
+    _require(text.find("n_clusters=9007199254740993 is not exactly representable") >= 0,
+             "KMeans(n_clusters=2**53+1).fit: " + text)
+
+
+def minmax_case() raises:
+    """MinMaxScaler, generated like the rest (lane AUDIT-GEN): feature_range is a tuple value (the core's
+    SCHEMA_VALUE_NUMBERS), checked at fit with the Python door's words."""
+    var x: List[Float32] = [0.0, 10.0, 1.0, 20.0, 2.0, 30.0, 3.0, 40.0]
+    var range23: Tuple[Float64, Float64] = (2.0, 3.0)
+    var scaler = MinMaxScaler(feature_range=Optional[Tuple[Float64, Float64]](range23^))
+    scaler.fit(x, 4, 2)
+    var z = scaler.transform(x, 4, 2)
+    _require(abs(Float64(z[0]) - 2.0) <= 1e-6 and abs(Float64(z[7]) - 3.0) <= 1e-6,
+             "MinMaxScaler(feature_range=(2, 3)).transform: " + String(z[0]) + " .. " + String(z[7]))
+    var maxes = scaler.data_max_()
+    _require(len(maxes) == 2 and maxes[1] == Float32(40.0), "MinMaxScaler.data_max_")
+    var plain = MinMaxScaler()
+    plain.fit(x, 4, 2)
+    var unit = plain.transform(x, 4, 2)
+    _require(abs(Float64(unit[0])) <= 1e-6 and abs(Float64(unit[7]) - 1.0) <= 1e-6, "MinMaxScaler() default range")
+    var range11: Tuple[Float64, Float64] = (1.0, 1.0)
+    var bad = MinMaxScaler(feature_range=Optional[Tuple[Float64, Float64]](range11^))
+    var text = String("")
+    try:
+        bad.fit(x, 4, 2)
+    except error:
+        text = String(error)
+    _require(text == "feature_range must have lower < upper after Float32 conversion",
+             "MinMaxScaler(feature_range=(1, 1)).fit: " + text)
+
+
+def digest_case() raises:
+    """ABI 7 (lane CAPI-DEVICES): the fitted digest is 64 lowercase hex digits and a function of the fit (two equal
+    fits, one digest); an unfitted model is refused. Printed, so the columns' digests of one source can be compared
+    (the release's verification compares them, not this test)."""
+    var x = List[Float32](length=_N * _D, fill=0.0)
+    for i in range(_N):  # small-loop(fixture rows)
+        x[i * _D] = Float32(i) * Float32(0.5)
+        x[i * _D + 1] = Float32((i * 3) % 5) - Float32(2.0)
+        x[i * _D + 2] = Float32(10.0) + Float32((i % 2) * 4)
+    var a = StandardScaler()
+    var b = StandardScaler()
+    var text = String("")
+    try:
+        _ = a.digest()
+    except error:
+        text = String(error)
+    _require(text.byte_length() > 0, "an unfitted StandardScaler's digest was not refused")
+    a.fit(x, _N, _D)
+    b.fit(x, _N, _D)
+    comptime if MEMBER_ROUTE_MODE == 0:
+        # a fast binary's model has no digest, in digest_'s words (lane AUDIT-CAPIDEV)
+        var refused = String("")
+        try:
+            _ = a.digest()
+        except error:
+            refused = String(error)
+        _require(refused.startswith("AttributeError: digest_ exists in identical mode only"),
+                 "a fast StandardScaler's digest was not refused: " + refused)
+        return
+    var da = a.digest()
+    var db = b.digest()
+    _require(da.byte_length() == 64, "StandardScaler digest length " + String(da.byte_length()))
+    var digits = da.as_bytes()
+    for k in range(len(digits)):  # small-loop(the 64 digits of one digest)
+        var c = Int(digits[k])
+        _require((c >= 48 and c <= 57) or (c >= 97 and c <= 102), "StandardScaler digest " + da + " is not lowercase hex")
+    _require(da == db, "two equal StandardScaler fits gave digests " + da + " and " + db)
+    print("mojo_api_smoke: digest StandardScaler " + da)
+
+
+def abi10_case() raises:
+    """ABI 10 (lane A3-R) on the Mojo API, each claim failing when its capability is wrong: the training digest and
+    what the state runs on; a model file's bytes, its format tag and its load (the same predictions); clone (unfitted);
+    a fit output sized from THIS input (`fit_outputs`, not the last fit); get_param; the INTEGERS / TEXTS values;
+    call_named into the caller's dst (the same transform as `apply`); a setting-shaped attribute's rank."""
+    var rows = 2 * _GROUP
+    var x = List[Float32](length=rows * _D, fill=0.0)
+    for g in range(2):  # small-loop(fixture groups)
+        for i in range(_GROUP):  # small-loop(fixture rows)
+            for j in range(_D):  # small-loop(fixture columns)
+                x[(g * _GROUP + i) * _D + j] = Float32(g * 10) + Float32(((i + j) % 3) - 1) * Float32(0.25)
+    var model = KMeans(n_clusters=2, random_state=7)
+    model.fit(x, rows, _D)
+    comptime if MEMBER_ROUTE_MODE != 0:
+        var t = model.member.training_digest()
+        _require(t.byte_length() == 64, "KMeans training digest length " + String(t.byte_length()))
+    var used = model.member.used()
+    _require(len(used) == 3 and (used[2] == 0 or used[2] == 1), "Member.used")
+    # the model file: bytes, format tag, load (the same predictions; the class named)
+    var bytes = model.member.save()
+    _require(Member.format(bytes) == "mojolearn-kmeans-1", "KMeans model file format " + Member.format(bytes))
+    var back = Member.load(bytes)
+    _require(back.estimator() == "KMeans", "a loaded KMeans file is a " + back.estimator())
+    var p1 = apply_int32(model.member, MEMBER_OP_PREDICT, x, rows, _D)
+    var p2 = apply_int32(back, MEMBER_OP_PREDICT, x, rows, _D)
+    for i in range(rows):  # small-loop(fixture rows)
+        _require(p1[i] == p2[i], "the loaded KMeans predicts row " + String(i) + " differently")
+    # clone: the settings, unfitted (its shape is refused)
+    var twin = model.member.clone()
+    var text = String("")
+    try:
+        _ = twin.shape()
+    except error:
+        text = String(error)
+    _require(twin.estimator() == "KMeans" and text.byte_length() > 0, "a clone of a fitted KMeans is fitted")
+    # a fit output sized from THIS input (5 rows of 7 features), fitted or not: n_clusters columns
+    var size = model.member.fit_outputs(MEMBER_OP_TRANSFORM, 5, 7, 0)
+    _require(size[0] == 5 and size[1] == 2, "KMeans fit_transform sized " + String(size[0]) + " x " + String(size[1]))
+    var k = model.member.get_param("n_clusters")
+    _require(Int(k.integer) == 2, "KMeans get_param n_clusters " + String(k.integer))
+    var words: List[Int64] = [1, 2, 3, 4]
+    var ints = named_integers(words, 2)
+    _require(ints.cols == 2 and len(ints.exact) == 4 and ints.numbers[3] == 4.0, "named_integers")
+    var items: List[String] = ["a", "b"]
+    var listed = named_texts(items)
+    _require(len(listed.texts) == 2 and listed.text == String("a") + chr(31) + String("b"), "named_texts")
+    # call_named into the caller's dst: the transform `apply` gives
+    var want = apply_float32(model.member, MEMBER_OP_TRANSFORM, x, rows, _D)
+    var dst = List[Float32](length=rows * 2, fill=0.0)
+    var named = model.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, _D, "X"), MemberMatrix(),
+                                        MemberMatrix(), List[String](), List[SchemaValue](),
+                                        out_matrix(dst, rows, 2, MEMBER_F32), MemberMatrix())
+    _ = named.value
+    for i in range(rows * 2):  # small-loop(fixture outputs)
+        _require(dst[i] == want[i], "call_named transform element " + String(i))
+    # a setting-shaped attribute: GaussianMixture covariances_ of covariance_type "full" is k x d x d
+    var keys: List[String] = ["n_components", "covariance_type", "random_state"]
+    var values = List[SchemaValue]()
+    values.append(named_int(2))
+    values.append(named_text("full"))
+    values.append(named_int(0))
+    var mixture = Member("GaussianMixture", keys^, values^)
+    mixture.fit(f32_matrix(x, rows, _D, "X"), MemberMatrix(), MemberMatrix(), 0)
+    var shape = mixture.attribute_shape("covariances_")
+    _require(shape[0] == 3 and shape[1] == 2 and shape[2] == _D and shape[3] == _D,
+             "GaussianMixture(full) covariances_ shape rank " + String(shape[0]))
+
+
+def second_wave_case() raises:
+    """Lane adapt2: one light case per second-wave form (tuple texts, the digest structure builder, held arrays bound at
+    construction and stepped in place, a class's constant)."""
+    var tuples = List[List[String]]()
+    var t1: List[String] = ["w", "1"]
+    var t2: List[String] = ["b", "2"]
+    tuples.append(t1^)
+    tuples.append(t2^)
+    var tt = named_tuple_texts(tuples)
+    _require(len(tt.texts) == 2 and tt.texts[0] == "w" + chr(31) + "1", "tuple texts: one text per tuple")
+    var d = DigestText()
+    d.list(3)
+    d.none()
+    d.integer(3)
+    d.text_value("ab")
+    _require(d.text == "l3;Ni3;s6162;", "digest structure text: " + d.text)
+    var p: List[Float32] = [0.5, -1.0, 0.25]
+    var g: List[Float32] = [0.25, 0.5, -0.5]
+    var held = List[MemberMatrix]()
+    held.append(f32_matrix(p, 1, 3, "params"))
+    var opt = SGD(held, lr=0.5)
+    var grads = List[MemberMatrix]()
+    grads.append(f32_matrix(g, 1, 3, "grads"))
+    _ = opt.step(grads)
+    _require(p[0] == 0.375 and p[1] == -1.25 and p[2] == 0.5, "SGD stepped the held params in place")
+    _ = len(p) + len(g)  # (alive past the views' last use: AGENTS.md part 6)
+    var schedule = ConstantLR()
+    _require(schedule.kind() == "constant", "the class's constant")
+
+
+def forms_b_case() raises:
+    """Lane forms-b: explicit folds made into the core's splitter (FoldPairs), a mismatched fold refused in origin/main's
+    words, the named-value classes read back as given, a float32 state value pinned and lent (a small one copied), and
+    a function output cut by its lengths output (FunctionOutputs.split / ints)."""
+    var trains = List[List[Int]]()
+    var tests = List[List[Int]]()
+    var a: List[Int] = [0, 1, 2]
+    var b: List[Int] = [3, 4]
+    trains.append(a.copy())
+    tests.append(b.copy())
+    trains.append(b.copy())
+    tests.append(a.copy())
+    var folds = FoldPairs(trains, tests)
+    _ = folds.value()
+    var text = String("")
+    try:
+        var one = List[List[Int]]()
+        one.append(a.copy())
+        _ = FoldPairs(one, List[List[Int]]())
+    except error:
+        text = String(error)
+    _require(text == "ValueError: each explicit fold must contain exactly train and test indices",
+             "a fold of one side: " + text)
+    var classes: List[String] = ["c", "a", "b"]
+    var keys: List[String] = ["classes"]
+    var values = List[SchemaValue]()
+    values.append(Value.texts(classes).named())
+    var mlb = Member(String("MultiLabelBinarizer"), keys^, values^)
+    var got = mlb.get_param(String("classes"))
+    _require(len(got.texts) == 3 and got.texts[0] == "c", "named-value classes read back as given")
+    var pins = List[ArcPointer[List[Float32]]]()
+    var small: List[Float32] = [1.0, 2.0]
+    var copied = lend_f32(pins, small^, 0)
+    _require(len(pins) == 0 and copied.lent_data == 0 and len(copied.numbers) == 2, "a setting-sized value is copied")
+    var big = List[Float32](length=64, fill=0.5)
+    var lent = lend_f32(pins, big^, 8)
+    _require(len(pins) == 1 and lent.lent_data == Int(pins[0][].unsafe_ptr()), "a state-sized value is pinned and lent")
+    var out = FunctionOutputs()
+    out.names.append(String("edges"))
+    out.names.append(String("n_bins"))
+    var edges: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0]
+    var n_bins: List[Float64] = [3.0, 2.0]
+    out.values.append(edges^)
+    out.values.append(n_bins^)
+    out.present.append(True)
+    out.present.append(True)
+    var cut = out.split(String("edges"), String("n_bins"), 1)
+    _require(len(cut) == 2 and len(cut[0]) == 2 and cut[1][0] == 3.0, "an output cut by its lengths")
+    var ints = out.ints(String("n_bins"))
+    _require(len(ints) == 2 and ints[0] == 3, "an output's ints")
+
+
+def _word(address: Int, k: Int) -> Int64:
+    """Word k of the int64 words at `address` (a descriptor read back)."""
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[k]
+
+
+def _byte(address: Int, k: Int) -> UInt8:
+    return MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[k]
+
+
+def forms_c_case() raises:
+    """Lane forms-c: THE TABLE X laid out as capi/mojolearn_core.h "A TABLE X" says, read back from its words: a float64
+    numbers column lent by pointer (rank-1 strided), a text column with a missing cell as one CELLS piece (tags,
+    offsets, UTF-8 back to back), a categorical as one CODES piece (0-based int32 codes, no flag) whose aux is its
+    categories' CELLS piece; a text column given to a family other than GradientBoosting refused in the core's words;
+    the notice categories 1 .. 7 named."""
+    var t = Table()
+    var nums: List[Float64] = [1.5, 2.5, 3.5]
+    var nums_at = Int(nums.unsafe_ptr())
+    t.add_numbers(nums^)
+    var texts = List[Optional[String]]()
+    texts.append(Optional[String](String("red")))
+    texts.append(Optional[String](None))
+    texts.append(Optional[String](String("blu")))
+    t.add_texts(texts)
+    var codes: List[Int32] = [1, -1, 0]
+    var categories: List[String] = ["a", "b"]
+    t.add_codes(codes^, categories)
+    var view = t.matrix()
+    _require(view.rows == 3 and view.cols == 3 and view.dtype == TABLE_X, "the table view: 3 x 3, TABLE_X")
+    _require(_word(view.data, 0) == 3 and _word(view.data, 1) == 3 and _word(view.data, 2) == 3,
+             "the table's rows, cols and pieces")
+    var pieces = Int(_word(view.data, 3))
+    var p0 = pieces
+    _require(_word(p0, 0) == TABLE_COLUMN_NUMBERS and _word(p0, 1) == 0 and _word(p0, 2) == 3, "a numbers piece")
+    var s0 = Int(_word(p0, 4))
+    _require(Int(_word(s0, 0)) == nums_at and _word(s0, 1) == 1 and _word(s0, 2) == 1 and _word(s0, 6) == 3
+             and _word(s0, 14) == 8, "a float64 column lent by pointer, rank 1, stride 8")
+    var p1 = pieces + 8 * TABLE_COLUMN_WORDS
+    _require(_word(p1, 0) == TABLE_COLUMN_CELLS and _word(p1, 1) == 1 and _word(p1, 2) == 3, "a cells piece")
+    var tags = Int(_word(p1, 4))
+    _require(_byte(tags, 0) == 3 and _byte(tags, 1) == 0 and _byte(tags, 2) == 3, "tags TEXT, NONE, TEXT")
+    var offsets = Int(_word(p1, 7))
+    _require(_word(offsets, 0) == 0 and _word(offsets, 1) == 3 and _word(offsets, 2) == 3 and _word(offsets, 3) == 6,
+             "offsets 0 3 3 6")
+    var bytes = Int(_word(p1, 6))
+    _require(_byte(bytes, 0) == 114 and _byte(bytes, 3) == 98 and _byte(bytes, 5) == 117, "the UTF-8 'redblu'")
+    var p2 = pieces + 16 * TABLE_COLUMN_WORDS
+    _require(_word(p2, 0) == TABLE_COLUMN_CODES and _word(p2, 1) == 2 and _word(p2, 3) == 0 and _word(p2, 10) == 1,
+             "a codes piece: 0-based (no flag), one category piece")
+    var s2 = Int(_word(p2, 4))
+    _require(_word(s2, 1) == 2 and _word(s2, 14) == 4, "int32 codes lent by pointer")
+    var cat = Int(_word(p2, 5))
+    _require(_word(cat, 0) == TABLE_COLUMN_CELLS and _word(cat, 1) == 2 and _word(cat, 2) == 2,
+             "its categories as a cells piece of two rows")
+    # a text column for a family that reads numbers only: refused in the core's words, before the fit
+    var lr = Member(String("LinearRegression"), List[String](), List[SchemaValue]())
+    var y: List[Float32] = [1.0, 2.0, 3.0]
+    var refused = String("")
+    try:
+        lr.fit(t.matrix(), f32_matrix(y, 3, 1, "y"), MemberMatrix(), 0)
+    except error:
+        refused = String(error)
+    _require(refused.startswith("TypeError: mojolearn: X column 1 holds text"), "a text column refused: " + refused)
+    _ = len(y)
+    _require(notice_category_name(4) == "DataConversionWarning" and notice_category_name(5) == "DeprecationWarning"
+             and notice_category_name(6) == "ComplexWarning" and notice_category_name(7) == "NumericProfileSpeedWarning",
+             "the notice categories 4 .. 7 named")
+
+
+def main() raises:
+    forms_c_case()
+    forms_b_case()
+    second_wave_case()
+    named_case()
+    abi10_case()
+    digest_case()
+    minmax_case()
+    scaler_case()
+    kmeans_case()
+    linear_case()
+    forest_case()
+    core_admit_case()
+    text_labels_case()
+    function_case()
+    unrouted_case()
+    # the core's size rule for a query of another op's shape (a2-r RESULT, SHARED NEEDS 1) is on lane/pass3 (lane
+    # AUDIT-W1B: core/schema "size_as": predict_log_proba as predict_proba): this case is expected to pass
+    sizing_case()
+    print("mojo_api_smoke: split cases replayed: " + String(run_split_conformance()))
+    print("mojo_api_smoke: PASS")

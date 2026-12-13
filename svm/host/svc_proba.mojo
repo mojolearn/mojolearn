@@ -27,7 +27,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count, host_predict_task_count_work
 from core.shuffle_iterator import FeistelBijection
-from checks.soft_f64 import sf64_log
+from core.soft_f64 import sf64_log
 from svm.impl.svc_rows import (
     EPI_BINARY_CODES,
     EPI_LOG_PROBA,

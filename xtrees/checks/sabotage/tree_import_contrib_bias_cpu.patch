@@ -1,0 +1,13 @@
+diff --git a/xtrees/shap_imported.mojo b/xtrees/shap_imported.mojo
+--- a/xtrees/shap_imported.mojo
++++ b/xtrees/shap_imported.mojo
+@@ -342,6 +342,9 @@ def shap_imp_contrib_bias_unit(u: Int, d: Int, k: Int, inter: Bool, ev: F32P, dst: F32P):
+     var j = u % k
+     var r = u // k
+     var e = ftz(ev[unsafe_offset=j])
++    from std.sys import is_defined
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE tree_import_contrib_bias-cpu (lane api-gaps-tab): the bias cells are 2^-10 high, the cpu bindings only
++        e = _a(e, Float32(0.0009765625))
+     if not inter:
+         dst[unsafe_offset=_cidx(r, j, d, d, k)] = e
+         return

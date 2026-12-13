@@ -23,6 +23,10 @@
 #              of its B wheel sets is listed in PC_B_ARMS (a file on the box, lines `<name> <wheel dir> <source
 #              commit>`, names from the owed file's b_arms), a board row (candidate against the last release) only
 #              when the job times a last release, a driver row when two of its arms run here.
+#   fast       (PC_NUMERIC_MODE=fast, the targeted job only; lane fast-measure-prep, 2026-12-03) every arm, the
+#              candidate and each prior, runs `fast` from its own fast set (tools/ops/fast_set_probe.py before any
+#              timing; the board's one `ours` arm run fast, read back per cell); the compare's verdict baseline is
+#              the prior timed here, quality judged against it too; see the numeric-mode block.
 # SAME BOX ONLY (AGENTS.md "Times are compared only on the same box", Andrew, 2026-11-14: two L40S hosts differed
 # 1.2-2.2x on unchanged code and raised 56 false REGRESSION flags). In both modes the job installs OUR prior wheels
 # from PyPI into their own ours-only venvs and TIMES every paper row for each, on this box in this job, serial on the
@@ -49,7 +53,7 @@
 #   install  (CPU, ALL AT ONCE: every arm's venv and the dry run in parallel) one ours-only venv per arm (bench_board --install-only --ours-install-only: our
 #            wheels + scikit-learn + pandas, no opponent stack: the 0.8.66 smoke made a 13 GB venv per shard), each
 #            checked against its wheel manifest and our GPU set once; plus the board's dry run
-#   faults   (once per job, untimed, every flavour, right after the candidate's install) verify --self-test from the
+#   faults   (once per job, untimed, every flavour, right after the candidate's install) verify --tamper-test from the
 #            candidate's wheel and the cheap sabotage checks on this GPU must each DETECT their fault
 #            (box_job_lib.sh fault_gate, tools/ops/gpu_fault_gate.py; FAULTS-<vendor>.txt, status.json `faults`)
 #   smoke    ALL ARMS AT ONCE (not timed): the candidate's paper + owed full-row races on the candidate venv and
@@ -74,7 +78,7 @@
 #            the board plans (tools/paper_compare.py ids-all), our arm only, smoke in the same parallel shards, one
 #            timed board, each prior wheel smoked (with the candidate) and timed on the same races (all-prior), compare against the
 #            on-box priors with the paper recipes and every row's best time ever (--best-ever) as reference; see the
-#            board-all block below and docs/plans/PRE_0867_MEASUREMENT.md "Full-board NVIDIA screen"
+#            board-all block below and plan PRE_0867_MEASUREMENT (git history) "Full-board NVIDIA screen"
 #   targeted (PC_PARTS=targeted, PC_ROWS=<rows file>; Andrew 2026-11-17) instead of the above: only the listed rows
 #            (tools/ops/targeted_rows.py), candidate and 0.8.55 interleaved by chunk, the staged B arms on their own
 #            rows with their base back to back, the full board's compare for those rows; see the targeted block below
@@ -89,7 +93,7 @@
 # submit reruns install, which only re-checks an existing venv; a finished prior smoke is not rerun).
 #
 # It runs under tools/box_persist_run.sh (results to R2 from the box), launched by the supported wrappers
-# (tools/ops/measure_candidate.py prints the exact lines; docs/plans/PRE_0867_MEASUREMENT.md):
+# (tools/ops/measure_candidate.py prints the exact lines; plan PRE_0867_MEASUREMENT (git history)):
 #   tools/nvidia_central.sh submit <lane> --cap 240 --results box-out/<tag> --env PC_WHEEL_DIR=... \
 #       --env PC_SOURCE_COMMIT=... tools/ops/paper_compare_job.sh
 #   tools/do_amd_steward.sh run <tag> box-out/<tag> 'PC_WHEEL_DIR=... PC_SOURCE_COMMIT=... bash tools/ops/paper_compare_job.sh'
@@ -108,8 +112,9 @@
 # (ENOSPC in a log written during it, or under PC_DISK_MIN_FREE_MB left) stops the job with exit 28, and a smoke,
 # board or owed phase refuses to start (exit 28) when the free disk is below its predicted evidence (disk_gate,
 # printed as a DISK line; a timed board counts only its races not yet done in its board.json). Every timed board runs
-# with --drop-race-scratch: each race's driver scratch (work/) goes once its record and evidence are written, the
-# evidence stays (the 80 GB L40S pod filled during the d95f805cce full board, 2026-11-17); the prepared input blocks
+# with --drop-race-scratch: each race's driver scratch (work/) goes once its record and evidence are written (the
+# 80 GB L40S pod filled during the d95f805cce full board, 2026-11-17); since 2026-11-20 a race's evidence
+# is its board row, logs and small JSON, no archive and no arrays (see the note after box_job_lib); the prepared input blocks
 # in the cache stay, because the prior boards later in this job read the same blocks.
 # RESUME (2026-11-17): a job cut by the 240-minute cap ends its open phase with a `partial <done>/<total> <board>` line
 # in job/phases.tsv (box_job_lib.sh phase_partial); the next submit says "resuming" and the boards resume from
@@ -124,6 +129,14 @@ set -uo pipefail
 JOB_NAME=paper-compare-job
 # shellcheck source=tools/ops/box_job_lib.sh
 source "$(dirname "$0")/box_job_lib.sh"
+# NO BULKY EVIDENCE (AGENTS.md "What a run keeps", Andrew, 2026-12-04): bench_board writes no source, run, receipt or
+# loaded-module archive in any job and deletes each race's arrays once its quality and hashes are recorded
+# (tools/bench_board_evidence.py seal / discard_race_arrays). A race leaves its board row, logs and small JSON (about
+# 1-3 MB); the disk gates count 4 MB a race and no per-board module archive. What leaves the box is the results bundle
+# (tools/box_persist_run.sh): the rows and JSON whole, each log's tail.
+PC_EVIDENCE_MB_PER_RACE=${PC_EVIDENCE_MB_PER_RACE:-4}
+PC_LOADED_MB=${PC_LOADED_MB:-0}
+export PC_EVIDENCE_MB_PER_RACE PC_LOADED_MB
 
 usage() { echo "usage: $0 [<nvidia|amd> [<version>|candidate]] | --detect-vendor" >&2; exit 2; }
 if [ "${1:-}" = --detect-vendor ]; then
@@ -145,6 +158,13 @@ pc_preflight() {   # vendor: PREFLIGHT lines; 0 when the job would start, 4 othe
         else pf_fail "PC_WHEEL_DIR $PC_WHEEL_DIR holds $n of the 2 wheels (one mojolearn_core, one mojolearn_$v)"; fi
         [[ "${PC_SOURCE_COMMIT:-}" =~ ^[0-9a-f]{40}$ ]] || pf_fail "PC_SOURCE_COMMIT is not a 40-hex commit"
     fi
+    case "${PC_NUMERIC_MODE:-identical}" in
+        identical) ;;
+        fast) [[ ",${PC_PARTS:-}," == *",targeted,"* || ",${PC_PARTS:-}," == *",tg-"* ]] \
+                  && echo "PREFLIGHT ok numeric mode fast (every arm)" \
+                  || pf_fail "PC_NUMERIC_MODE=fast is for the targeted job (PC_PARTS=targeted)" ;;
+        *) pf_fail "PC_NUMERIC_MODE=${PC_NUMERIC_MODE}: the modes are identical and fast" ;;
+    esac
     if [[ ",${PC_PARTS:-}," == *",targeted,"* || ",${PC_PARTS:-}," == *",tg-"* ]]; then
         { [ -n "${PC_ROWS:-}" ] && [ -s "$PC_ROWS" ]; } && echo "PREFLIGHT ok rows file $PC_ROWS" \
             || pf_fail "PC_ROWS (the rows file on the box) is missing or empty: ${PC_ROWS:-unset}"
@@ -253,6 +273,30 @@ REF_COMPARE=${PC_REFERENCE_COMPARE:-$PCDIR/compare-$V.json}
 OWED=${PC_OWED:-$([ "$MODE" = candidate ] && echo 1 || echo 0)}
 PARTS=",${PC_PARTS:-plan,install,smoke,board,prior,owed,drivers,compare},"
 part() { [[ "$PARTS" == *",$1,"* ]]; }
+# >>> numeric-mode (tools/test_paper_compare.py runs this block)
+# THE NUMERIC MODE (lane fast-measure-prep; Andrew, 2026-12-03: measure `fast` on the L40S, the candidate's fast arm
+# against the last release's fast arm, same box, same job, our arms only). PC_NUMERIC_MODE (default identical) is the
+# mode EVERY arm runs, the candidate and each prior alike: MOJOLEARN_NUMERIC_MODE of the job, and the board's --modes
+# (targeted_rows.py plan --numeric-mode -> board-args.txt; tools/bench_board.py fast_only_ours: the one `ours` arm,
+# read back per cell, MODE-MISMATCH otherwise). It is in status.json, the compare JSON and the first lines of both
+# summaries, so a fast job is never read as identical. `fast` is the targeted job only (PC_PARTS=targeted, a rows file
+# such as tools/ops/measure_fast_rows.tsv): no stored baseline (it is an identical board), no owed A/B arms (their
+# defines are identical experiments); before any timing each arm's venv must hold a fast set that answers `fast`
+# itself (tools/ops/fast_set_probe.py), and the compare's verdict baseline is the prior timed here (--verdict-prior).
+NUMERIC_MODE=${PC_NUMERIC_MODE:-identical}
+case "$NUMERIC_MODE" in
+    identical|fast) ;;
+    *) echo "paper-compare-job: PC_NUMERIC_MODE=$NUMERIC_MODE: the modes are identical and fast" >&2; exit 2 ;;
+esac
+if [ "$NUMERIC_MODE" != identical ]; then
+    [[ "$PARTS" == *",targeted,"* || "$PARTS" == *",tg-"* ]] || {
+        echo "paper-compare-job: PC_NUMERIC_MODE=$NUMERIC_MODE is for the targeted job (PC_PARTS=targeted, PC_ROWS)" >&2; exit 2; }
+    [ -z "${PC_BASELINE_BOARD:-}" ] || {
+        echo "paper-compare-job: PC_NUMERIC_MODE=$NUMERIC_MODE takes no stored baseline (an identical board); time the prior here" >&2; exit 2; }
+    [ -z "${PC_B_ARMS:-}" ] || {
+        echo "paper-compare-job: PC_NUMERIC_MODE=$NUMERIC_MODE runs no owed A/B arm (PC_B_ARMS)" >&2; exit 2; }
+fi
+# <<< numeric-mode
 DATA_ROOT=${PC_DATA_ROOT:-/root/datasets/gbm-bench}
 CACHE_ROOT=${PC_CACHE_ROOT:-/root/pc-cache}
 case "$V" in nvidia) TOKEN=${PC_GPU_TOKEN:-L40S} ;; amd) TOKEN=${PC_GPU_TOKEN:-MI300X} ;; esac
@@ -262,7 +306,7 @@ exec >> "$J/job.log" 2>&1
 export PATH="/root/.pixi/bin:/usr/local/cuda/bin:/opt/rocm/bin:$PATH"
 # the drivers use every core: no inherited thread caps (AGENTS.md "Full-machine CPU race resources")
 unset OMP_NUM_THREADS MKL_NUM_THREADS OPENBLAS_NUM_THREADS NUMEXPR_NUM_THREADS VECLIB_MAXIMUM_THREADS
-export MOJOLEARN_NUMERIC_MODE=identical
+export MOJOLEARN_NUMERIC_MODE="$NUMERIC_MODE"     # the numeric-mode block above; every arm alike
 PY=${PC_PYTHON:-python3}
 cd "$TREE" || exit 2
 say() { echo "[$(date -u +%H:%M:%S) paper-compare-job] $*"; }
@@ -320,8 +364,8 @@ finish() {
     [ -n "${CAP_GUARD:-}" ] && { pkill -P "$CAP_GUARD" 2> /dev/null; kill "$CAP_GUARD" 2> /dev/null; }
     [ "$WORST" -gt "$code" ] && code=$WORST
     phase_partial "$code"     # a phase the cap or a crash cut: its `partial` line in phases.tsv (box_job_lib.sh)
-    printf '{"vendor":"%s","mode":"%s","version":"%s","source_commit":"%s","prior":"%s","prior_versions":"%s","host_id":"%s","tree_head":"%s","phase":"%s","exit":%d,"job_script_sha256":"%s","recipes_sha256":"%s","faults":"%s"}\n' \
-        "$V" "$MODE" "${CVER:-$VER}" "${PC_SOURCE_COMMIT:-}" "$PRIOR" "$PRIOR_VERSIONS" "${HOST_ID:-}" "$(git -C "$TREE" rev-parse HEAD 2>/dev/null)" "$PHASE" \
+    printf '{"vendor":"%s","mode":"%s","numeric_mode":"%s","version":"%s","source_commit":"%s","prior":"%s","prior_versions":"%s","host_id":"%s","tree_head":"%s","phase":"%s","exit":%d,"job_script_sha256":"%s","recipes_sha256":"%s","faults":"%s"}\n' \
+        "$V" "$MODE" "$NUMERIC_MODE" "${CVER:-$VER}" "${PC_SOURCE_COMMIT:-}" "$PRIOR" "$PRIOR_VERSIONS" "${HOST_ID:-}" "$(git -C "$TREE" rev-parse HEAD 2>/dev/null)" "$PHASE" \
         "$code" "$(sha256sum "$TREE/tools/ops/paper_compare_job.sh" | cut -d' ' -f1)" "$(sha256sum "$RECIPES" | cut -d' ' -f1)" \
         "$(printf '%s' "${FAULTS_LINE:-not run}" | tr -d '"\\')" \
         > "$J/status.json"
@@ -331,7 +375,7 @@ finish() {
 trap finish EXIT
 trap 'exit 124' TERM INT
 
-say "paper compare $V $MODE ${PC_SOURCE_COMMIT:-$VER} at $(git rev-parse HEAD 2>/dev/null) results $RES parts $PARTS owed $OWED"
+say "paper compare $V $MODE ${PC_SOURCE_COMMIT:-$VER} at $(git rev-parse HEAD 2>/dev/null) results $RES parts $PARTS owed $OWED numeric-mode $NUMERIC_MODE"
 BOX_V=$(detect_vendor) || { say "neither nvidia-smi nor rocm-smi found"; exit 2; }
 [ "$BOX_V" = "$V" ] || { say "asked for $V; this box is $BOX_V"; exit 3; }
 { uname -a; echo "nproc $(nproc)"; free -g 2> /dev/null || true; df -h /root 2> /dev/null || true; } > "$J/box.txt" 2>&1
@@ -502,7 +546,12 @@ if [ "$OWED" = 1 ] && [ -n "${PC_B_ARMS:-}" ]; then
         fi
         a=$(wheel_set_args "$name" "$dir" "$commit") || continue
         add_arm "$name" $a; B_NAMES+=("$name")
-        if [ -n "${xenv:-}" ]; then ARM_XENV[$name]=${xenv#env:}; say "wheel arm $name runs with ${ARM_XENV[$name]}"; fi
+        if [ -n "${xenv:-}" ]; then
+            ARM_XENV[$name]=${xenv#env:}
+            # the same box value as an env arm's (measure_candidate.py stage passes an owed run_env as written)
+            [[ "${ARM_XENV[$name]}" == *@cgroup_cores* ]] && ARM_XENV[$name]=${ARM_XENV[$name]//@cgroup_cores/$(alloc_cores)}
+            say "wheel arm $name runs with ${ARM_XENV[$name]}"
+        fi
     done < "$PC_B_ARMS"
 fi
 B_CSV=$(IFS=,; echo "${B_NAMES[*]:-}")
@@ -641,7 +690,7 @@ prior_board_run() {   # arm, the ids the candidate passed (full), out dir, prefi
     grep -m 40 '^PAPER-PASS-IDS-FAILED' "$RES/logs/pass-ids-$pre$arm.log" | cut -c1-300
     [ -s "$ids" ] || { say "board $arm: no race passed both smokes; its column is NOT-RUN"; return 0; }
     [ -f "${ARM_MAN[$arm]:-/nonexistent}" ] || { say "board $arm: no installed venv (logs/install-$arm.log)"; return 6; }
-    disk_gate "board-$pre$arm" "$(races_left "$ids" "$out/board.json")" 1 "${PC_EVIDENCE_MB_PER_RACE:-40}"
+    disk_gate "board-$pre$arm" "$(races_left "$ids" "$out/board.json")" 1 "$PC_EVIDENCE_MB_PER_RACE"
     CUR_IDS=$ids; CUR_BOARD=$out
     # shellcheck disable=SC2046
     $PY tools/bench_board.py "${CARGS[@]}" $(run_as "$arm") --cache "$CACHE_ROOT/c1" --race-ids @"$ids" \
@@ -712,7 +761,7 @@ if part all-plan || part all-install || part all-smoke || part all-board || part
         phase_end $rc
     fi
     [ -f "${ARM_MAN[candidate]}" ] || { say "the candidate arm has no wheel manifest (logs/install-all.log)"; exit 6; }
-    fault_gate "${ARM_PY[candidate]}"   # box_job_lib.sh: verify --self-test and the cheap sabotage arms on this GPU, once per job
+    fault_gate "${ARM_PY[candidate]}"   # box_job_lib.sh: verify --tamper-test and the cheap sabotage arms on this GPU, once per job
     CARGS=("${COMMON_ALL[@]}")
     for arm in ${PRIOR_ARMS[@]+"${PRIOR_ARMS[@]}"}; do PRIOR_SMOKE_IDS[$arm]="$PA/race-ids-smoke.txt"; done
     if part all-smoke; then
@@ -728,7 +777,7 @@ if part all-plan || part all-install || part all-smoke || part all-board || part
     tail -n 1 "$RES/logs/pass-ids-all.log"
     if part all-board; then
         phase all-board
-        disk_gate all-board "$(races_left "$PA/race-ids-pass.txt" "$RES/board-all/board.json")" 1 "${PC_EVIDENCE_MB_PER_RACE:-40}"
+        disk_gate all-board "$(races_left "$PA/race-ids-pass.txt" "$RES/board-all/board.json")" 1 "$PC_EVIDENCE_MB_PER_RACE"
         if [ -s "$PA/race-ids-pass.txt" ]; then
             CUR_IDS="$PA/race-ids-pass.txt"; CUR_BOARD="$RES/board-all"
             # shellcheck disable=SC2046
@@ -793,6 +842,13 @@ fi
 # "0.8.55 is not timed again") the job has NO prior arm: the plan, the candidate's install (and the B sets'), its smoke
 # of the listed races, its board, and the compare against the stored board (first line: the baseline is stored).
 # Env-only A/B arms (PC_B_ARMS `<name> env:VAR=VALUE <commit>`) run the candidate's venv with those variables.
+# A/B LOOP MODE (lane ab-loop-mode, 2026-11-24; AGENTS.md "Candidate evaluation": an arm is decided on loop time per
+# iteration): every owed A/B unit's base and arm boards run with bench_board --loop-cap "$PC_AB_LOOP" (default table:
+# tools/ab_loop_caps.tsv; an integer K caps every valid lane at K; off: the whole operation as before). Full-size data,
+# the cap set through the estimator's public parameter on both arms, read back; a lane the table marks not valid keeps
+# the whole operation and its cell says why. An arm in PC_AB_LOOP_FULL_ARMS (comma list) runs loop mode off: the one
+# full run of both arms that the summary's FULL-RUN-OWED line asks for (an arm that would be promoted and whose output
+# differs from its base at the cap). PC_AB_LOOP_NOISE overrides the verdict's noise floor (tools/ab_loop.py NOISE).
 [[ "$PARTS" == *",targeted,"* ]] && PARTS="$PARTS,tg-install,tg-prep,tg-smoke,tg-board,tg-compare,tg-drivers,"
 if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-compare || part tg-drivers; then
     TG="$RES/plan-tg"; TGO="$RES/plan-tg-owed"
@@ -801,7 +857,7 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
     cp "$PC_ROWS" "$TG/rows.tsv"
     phase tg-plan
     $PY tools/ops/targeted_rows.py plan --rows "$TG/rows.tsv" --vendor "$V" --planner tools/bench_board.py \
-        --recipes "$RECIPES" --out-dir "$TG" --chunk-s "${PC_TG_CHUNK_S:-600}" --prior-wheels "${#PRIOR_WHEEL_NAMES[@]}" ${BASELINE_BOARD:+--one-arm} \
+        --recipes "$RECIPES" --out-dir "$TG" --numeric-mode "$NUMERIC_MODE" --chunk-s "${PC_TG_CHUNK_S:-600}" --prior-wheels "${#PRIOR_WHEEL_NAMES[@]}" ${BASELINE_BOARD:+--one-arm} \
         > "$RES/logs/tg-plan.log" 2>&1
     rc=$?; tail -n 2 "$RES/logs/tg-plan.log"
     if [ $rc -eq 0 ] && [ -n "$B_CSV" ]; then
@@ -812,6 +868,14 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
     fi
     phase_end $rc
     [ -s "$TG/race-ids-full.txt" ] || { say "targeted: no listed race is planned by the board (logs/tg-plan.log)"; exit 5; }
+    # OWED ONLY (lane ab-harness-speed, 2026-11-24; measure_candidate.py stage --boxes N): the submits after the first
+    # time only their owed A/B units (PC_OWED_ARMS) and leave the listed rows to box 1, so the listed races are neither
+    # prepared, smoked, timed nor checked here (LISTED_IDS is empty); every unit still times its base on this box
+    LISTED_IDS="$TG/race-ids-full.txt"
+    if [ "${PC_TG_OWED_ONLY:-0}" = 1 ]; then
+        : > "$TG/race-ids-none.txt"; LISTED_IDS="$TG/race-ids-none.txt"
+        say "owed only (PC_TG_OWED_ONLY=1): the listed rows are timed by the first box's submit"
+    fi
     DK=(); [ -n "$B_CSV" ] && DK=(--owed "$OWED_FILE" --b-arms "$B_CSV")
     $PY tools/measure_owed.py data-keys "${DK[@]}" --paper-recipes "$TG/races.json" --planner tools/bench_board.py \
         --vendor "$V" --data-root "$DATA_ROOT" > "$TG/data-keys.tsv" 2> "$RES/logs/data-keys-tg.log" || {
@@ -888,12 +952,43 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
             [[ " ${B_NAMES[*]:-} " == *" $arm "* ]] && continue
             now+=("$arm")
         done
+        # THE FIRST B-ARM WINDOW WITH THEM (lane ab-harness-speed, 2026-11-24): the first window used to be installed
+        # in tg-board, a pause of its own before the first owed unit (41 s and 129 s of the two A/B jobs' windows);
+        # here its arms install at once beside the candidate's, on the cores tg-install has to itself. The window is
+        # the same window_size the board uses (cores; free disk less every owed race's evidence and these venvs).
+        # Later windows stay at their unit boundaries: no install ever runs beside a timed race.
+        if [ -s "$TGO/units.tsv" ]; then
+            first=(); ev=0
+            while IFS=$'\t' read -r arm _rows ids <&3; do
+                ev=$(( ev + 2 * $(nlines "$ids") * PC_EVIDENCE_MB_PER_RACE ))
+                [[ " ${B_NAMES[*]:-} " == *" $arm "* ]] || continue
+                [ -n "${ARM_ENV[$arm]:-}" ] && continue
+                [ -n "${PC_OWED_ARMS:-}" ] && [[ ",$PC_OWED_ARMS," != *",$arm,"* ]] && continue
+                [[ " ${first[*]:-} " == *" $arm "* ]] || first+=("$arm")
+            done 3< "$TGO/units.tsv"
+            EV_LEFT_MB=$(( ev + ${#now[@]} * VENV_MB ))
+            w=$(( $(window_size) - ${#now[@]} ))
+            [ "$w" -gt 0 ] && [ ${#first[@]} -gt "$w" ] && first=("${first[@]:0:$w}")
+            [ "$w" -gt 0 ] && now+=(${first[@]+"${first[@]}"})
+            EV_LEFT_MB=0
+            [ "$w" -gt 0 ] && [ ${#first[@]} -gt 0 ] && say "install with the candidate: B window ${first[*]}"
+        fi
         install_arms "${now[@]}"; rc=$?
         phase_end $rc
     fi
     [ -f "${ARM_MAN[candidate]}" ] || { say "the candidate arm has no wheel manifest (logs/install-tg-candidate.log)"; exit 6; }
-    fault_gate "${ARM_PY[candidate]}"   # box_job_lib.sh: verify --self-test and the cheap sabotage arms on this GPU, once per job
-    cat "$TG/race-ids-smoke.txt" "$TGO/smoke-ids.txt" 2> /dev/null | sort -u > "$TG/smoke-ids-all.txt"
+    if [ "$NUMERIC_MODE" = fast ]; then
+        # every arm runs fast from its OWN fast set, or nothing is timed (a Linux wheel without one answers `fast`
+        # with its identical set: the job would time identical and label it fast)
+        for arm in candidate ${PRIOR_ARMS[@]+"${PRIOR_ARMS[@]}"}; do
+            "${ARM_PY[$arm]}" tools/ops/fast_set_probe.py --arm "$arm" > "$RES/logs/fast-set-$arm.log" 2>&1
+            r=$?; say "$(tail -n 1 "$RES/logs/fast-set-$arm.log")"
+            [ $r -eq 0 ] || { say "arm $arm does not run fast from a fast set (logs/fast-set-$arm.log); STOP before timing"; exit 6; }
+        done
+    fi
+    fault_gate "${ARM_PY[candidate]}"   # box_job_lib.sh: verify --tamper-test and the cheap sabotage arms on this GPU, once per job
+    { [ "$LISTED_IDS" = "$TG/race-ids-full.txt" ] && cat "$TG/race-ids-smoke.txt"; cat "$TGO/smoke-ids.txt"; } 2> /dev/null \
+        | sort -u > "$TG/smoke-ids-all.txt"
     for arm in ${PRIOR_ARMS[@]+"${PRIOR_ARMS[@]}"}; do PRIOR_SMOKE_IDS[$arm]="$TG/race-ids-smoke.txt"; done
     if part tg-prep; then
         # ONE PARALLEL PREP (lane fx-pod-job, 2026-11-18): the timed board's first process prepared every full-row
@@ -908,7 +1003,7 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
         # the TIMED races: the listed rows and every owed unit at full rows (lane fx-pod-job2, 2026-11-18: the smoke
         # ids, rows=2000, were passed here; the full-row plan refused them, "--race-ids: not in this plan", and all 8
         # groups exited 1 in 0 s in nvc-ab-20261118T201200Z-d21ba0)
-        PIDS=(--ids "$TG/race-ids-full.txt")
+        PIDS=(--ids "$LISTED_IDS")
         if [ -s "$TGO/units.tsv" ]; then
             while IFS=$'\t' read -r _arm prow pids_f <&3; do
                 [ "$prow" = full ] && PIDS+=(--ids "$pids_f")
@@ -946,7 +1041,7 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
     fi
     SJT=()
     for f in "$RES"/smoke-tg-s*-smoke/smoke.json; do [ -f "$f" ] && SJT+=(--smoke-json "$f"); done
-    $PY tools/paper_compare.py pass-ids --full-ids "$TG/race-ids-full.txt" "${SJT[@]}" --out "$TG/race-ids-pass.txt" \
+    $PY tools/paper_compare.py pass-ids --full-ids "$LISTED_IDS" "${SJT[@]}" --out "$TG/race-ids-pass.txt" \
         > "$RES/logs/pass-ids-tg.log" 2>&1
     tail -n 1 "$RES/logs/pass-ids-tg.log"
     tg_board() {   # arm, ids file, out dir, rows ("" = full), smoke-json args...: one TIMED process, resumes board.json
@@ -997,7 +1092,7 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
         # a board dir's fixed part here is the measured one (lane fx-pod-job, 2026-11-18: the ab1 unit boards were
         # 98-166 MB each with their races, against the 400 MB default), so a 42-arm job's 85 unit boards are not
         # refused on a disk they fit; the B arms' venvs are counted per install window (window_size)
-        PC_LOADED_MB=${PC_LOADED_MB:-200} disk_gate tg-board "$left" "$nb" "${PC_EVIDENCE_MB_PER_RACE:-40}"
+        disk_gate tg-board "$left" "$nb" "$PC_EVIDENCE_MB_PER_RACE"
         # the listed rows: chunk by chunk, the candidate then each prior on the same races in the same order
         $PY tools/ops/targeted_rows.py chunks --ids "$TG/race-ids-pass.txt" --rows "$TG/rows.tsv" \
             --chunk-s "${PC_TG_CHUNK_S:-600}" --out-dir "$TG/chunks" | tail -n 1
@@ -1023,6 +1118,10 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
                     $PY tools/paper_compare.py pass-ids --full-ids "$ids" "${SJT[@]}" --out "$ids.pass" \
                         > "$RES/logs/pass-ids-tg-ab-$arm.log" 2>&1
                     use="$ids.pass"
+                    # a race the candidate's smoke failed leaves the unit on both sides: name it here, with its
+                    # reason, as the prior arms' pass lists do (lane fx-tools-round3, 2026-11-20)
+                    grep -m 20 '^PAPER-PASS-IDS-FAILED' "$RES/logs/pass-ids-tg-ab-$arm.log" | cut -c1-300 \
+                        | sed "s/^/owed $arm $rows: /"
                 else
                     abrows=$rows                 # a neighbouring shape: no smoke gate (as the owed part)
                 fi
@@ -1038,7 +1137,7 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
                 LAST_UNIT[$arm]=${#UNITS[@]}
                 UNITS+=("$arm"$'\t'"$rows"$'\t'"$ids"$'\t'"$use"$'\t'"$abrows")
                 [ -n "${SEEN_ARM[$arm]:-}" ] || { SEEN_ARM[$arm]=1; WIN_ARMS+=("$arm"); }
-                EV_LEFT_MB=$(( EV_LEFT_MB + 2 * $(nlines "$use") * ${PC_EVIDENCE_MB_PER_RACE:-40} ))
+                EV_LEFT_MB=$(( EV_LEFT_MB + 2 * $(nlines "$use") * $PC_EVIDENCE_MB_PER_RACE ))
             done 3< "$TGO/units.tsv"
             for k in ${UNITS[@]+"${!UNITS[@]}"}; do
                 IFS=$'\t' read -r arm rows ids use abrows <<< "${UNITS[$k]}"
@@ -1052,19 +1151,42 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
                 # STORED BASE from another host): base and arm back to back on every race; a race of the unit's
                 # .cap.txt has the arm's rounds capped at the time the base just took for it in this job
                 capf="${ids%.txt}.cap.txt"
+                # A/B LOOP MODE: the unit's loop cap, the same on its base and its arm
+                lcap=${PC_AB_LOOP:-table}
+                [[ ",${PC_AB_LOOP_FULL_ARMS:-}," == *",$arm,"* ]] && lcap=off
+                say "owed $arm $rows: loop cap $lcap"
                 for c in "$TGO/chunks-$arm-$rows"/chunk-*.txt; do
                     [ -f "$c" ] || continue
-                    cp "$c" "$c.base"
-                    tg_board candidate "$c.base" "$RES/board-tg-ab-$arm-base-$rows" "$abrows" "${SJT[@]}"; r=$?; [ $r -gt $rc ] && rc=$r
+                    # SHARED BASE (measure_owed.py base-share; lane ab-harness-speed, 2026-11-24): a base race another
+                    # unit of this job (or, at full rows, the listed rows' candidate board) timed at most
+                    # PC_AB_BASE_MAX_AGE_S ago is copied into this unit's base board with its provenance; only the
+                    # rest are timed now, so an arm never sits further from its base than a back-to-back unit did
+                    bsrc=()
+                    for d in "$RES"/board-tg-ab-*-base-"$rows"; do
+                        [ -f "$d/board.json" ] && [ "$d" != "$RES/board-tg-ab-$arm-base-$rows" ] && bsrc+=(--source "$d")
+                    done
+                    [ "$rows" = full ] && [ -f "$RES/board-tg/board.json" ] && bsrc+=(--source "$RES/board-tg")
+                    if ! $PY tools/measure_owed.py base-share --target "$RES/board-tg-ab-$arm-base-$rows" --ids "$c" \
+                            ${bsrc[@]+"${bsrc[@]}"} --max-age-s "${PC_AB_BASE_MAX_AGE_S:-1200}" --loop-cap "$lcap" --out "$c.base" \
+                            > "$RES/logs/base-share-$arm-$rows.log" 2>&1; then
+                        cp "$c" "$c.base"     # the share failed: the whole chunk is timed, as before
+                    fi
+                    say "owed $arm $rows $(basename "$c"): $(tail -n 1 "$RES/logs/base-share-$arm-$rows.log" | head -c 300)"
+                    tg_board candidate "$c.base" "$RES/board-tg-ab-$arm-base-$rows" "$abrows" "${SJT[@]}" --loop-cap "$lcap"; r=$?; [ $r -gt $rc ] && rc=$r
                     cap=()
                     if [ -s "$capf" ]; then
                         $PY tools/measure_owed.py base-caps --board "$RES/board-tg-ab-$arm-base-$rows/board.json" \
                             --ids "$c" --cap-ids "$capf" --out "$c.caps.json" | tail -n 1
                         [ -s "$c.caps.json" ] && cap=(--race-round-seconds "$c.caps.json")
                     fi
-                    tg_board "$arm" "$c" "$RES/board-tg-ab-$arm-$rows" "$abrows" "${SJT[@]}" ${cap[@]+"${cap[@]}"}; r=$?; [ $r -gt $rc ] && rc=$r
+                    tg_board "$arm" "$c" "$RES/board-tg-ab-$arm-$rows" "$abrows" "${SJT[@]}" ${cap[@]+"${cap[@]}"} --loop-cap "$lcap"; r=$?; [ $r -gt $rc ] && rc=$r
                 done
-                EV_LEFT_MB=$(( EV_LEFT_MB - 2 * $(nlines "$use") * ${PC_EVIDENCE_MB_PER_RACE:-40} ))
+                # rows the arm (or its base) lost, each with its reason: one line, never only a shorter count and an
+                # rc=1 (lane fx-tools-round3, 2026-11-20: gemm-leaf512's arm board held 3 of its base's 4 rows)
+                say "$($PY tools/ops/targeted_rows.py ab-gaps --arm "$arm" --rows "$rows" --ids "$use" \
+                    --base "$RES/board-tg-ab-$arm-base-$rows/board.json" --board "$RES/board-tg-ab-$arm-$rows/board.json" \
+                    2>&1 | tail -n 1 | head -c 1200)"
+                EV_LEFT_MB=$(( EV_LEFT_MB - 2 * $(nlines "$use") * $PC_EVIDENCE_MB_PER_RACE ))
                 if [ "${LAST_UNIT[$arm]}" = "$k" ] && [ -z "${ARM_ENV[$arm]:-}" ]; then
                     if capped; then say "venv $arm kept: the cap guard cut its units (the next submit resumes them)"
                     else drop_arm_venv "$arm"; fi
@@ -1074,7 +1196,7 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
         # EVERY STAGED ARM TIMED (lane fx-pod-job2, 2026-11-18): 12 of 14 B arms were skipped with one quiet line each
         # and the job's only failure was the compare's missing board. Each arm (the candidate on the listed rows, each
         # owed unit's arm and its base) with no timed race gets an UNTIMED line with why, and the phase fails
-        $PY tools/ops/targeted_rows.py timed-check --results "$RES" --ids "$TG/race-ids-full.txt" \
+        $PY tools/ops/targeted_rows.py timed-check --results "$RES" --ids "$LISTED_IDS" \
             --units "$TGO/units.tsv" ${PC_OWED_ARMS:+--arms "$PC_OWED_ARMS"} \
             --prior-wheels "$(IFS=,; echo "${PRIOR_WHEEL_NAMES[*]:-}")" > "$RES/logs/tg-timed-check.log" 2>&1
         r=$?; grep -m 60 -e '^UNTIMED' -e '^TG-TIMED-CHECK' "$RES/logs/tg-timed-check.log" | cut -c1-400
@@ -1095,16 +1217,22 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
         [ -n "$BASELINE_BOARD" ] && PB+=(--stored-baseline-board "$BASELINE_BOARD")
         # a prior wheel timed in this job is the verdict baseline; the stored board is then a screen column (no flag)
         [ ${#PRIOR_WHEEL_NAMES[@]} -gt 0 ] && PB+=(--verdict-prior "${PRIOR_WHEEL_NAMES[0]}")
+        # fast: the verdict baseline is the release timed here (PC_PRIOR_VERSION, fast too), and no best-ever column
+        # (the best-ever table is identical only)
+        [ "$NUMERIC_MODE" = fast ] && [ ${#PRIOR_WHEEL_NAMES[@]} -eq 0 ] && PB+=(--verdict-prior "$PRIOR")
+        BE=(--best-ever "${PC_BEST_EVER:-$TREE/bench/results/board_best_ever/$V.json}")
+        [ "$NUMERIC_MODE" = fast ] && BE=()
         RF=()
-        [ -f "$REF_COMPARE" ] && RF=(--reference-compare "$REF_COMPARE")
+        [ -f "$REF_COMPARE" ] && [ "$NUMERIC_MODE" = identical ] && RF=(--reference-compare "$REF_COMPARE")
         $PY tools/paper_compare.py compare --recipes "$TG/recipes.json" --board "$RES/board-tg/board.json" "${NR[@]}" \
-            "${PB[@]}" "${RF[@]}" --best-ever "${PC_BEST_EVER:-$TREE/bench/results/board_best_ever/$V.json}" \
+            "${PB[@]}" ${RF[@]+"${RF[@]}"} ${BE[@]+"${BE[@]}"} --numeric-mode "$NUMERIC_MODE" \
             --out-md "$RES/COMPARE-TG-$V.md" --out-json "$RES/compare-tg-$V.json" \
             --summary "$RES/SUMMARY-TG-COMPARE-$V.txt" > "$RES/logs/compare-tg.log" 2>&1
         rc=$?; head -n 3 "$RES/logs/compare-tg.log"
         $PY tools/ops/targeted_rows.py summary --compare "$RES/compare-tg-$V.json" --rows "$TG/rows.tsv" \
-            --results "$RES" --ids "$TG/race-ids-full.txt" --units "$TGO/units.tsv" \
+            --results "$RES" --ids "$LISTED_IDS" --units "$TGO/units.tsv" \
             --prior-versions "$(IFS=,; echo "${PRIOR_ARMS[*]#prior-}")" \
+            ${PC_AB_LOOP_NOISE:+--loop-noise "$PC_AB_LOOP_NOISE"} --loop-out "$RES/ab-loop-verdicts.json" \
             --out "$RES/SUMMARY-TG-$V.txt" > "$RES/logs/summary-tg.log" 2>&1
         r=$?; head -n 3 "$RES/logs/summary-tg.log"; [ $r -gt $rc ] && rc=$r
         phase_end $rc
@@ -1214,7 +1342,7 @@ if part install; then
     phase_end $rc
 fi
 [ -f "${ARM_MAN[candidate]}" ] || { say "the candidate arm has no wheel manifest (install failed: logs/install-candidate.log)"; exit 6; }
-fault_gate "${ARM_PY[candidate]}"   # box_job_lib.sh: verify --self-test and the cheap sabotage arms on this GPU, once per job
+fault_gate "${ARM_PY[candidate]}"   # box_job_lib.sh: verify --tamper-test and the cheap sabotage arms on this GPU, once per job
 
 # ---- smoke (parallel shards on the one GPU; not timed) ----------------------------------------------------------
 SMOKE_IDS="$RES/plan/race-ids-smoke-all.txt"
@@ -1278,7 +1406,7 @@ board_run() {   # arm, ids file, out dir, extra args...
 }
 if part board; then
     phase board
-    disk_gate board "$(races_left "$PASS_IDS" "$RES/board/board.json")" 1 "${PC_EVIDENCE_MB_PER_RACE:-40}"
+    disk_gate board "$(races_left "$PASS_IDS" "$RES/board/board.json")" 1 "$PC_EVIDENCE_MB_PER_RACE"
     if [ -s "$PASS_IDS" ]; then board_run candidate "$PASS_IDS" "$RES/board"; rc=$?; else say "no race passed its smoke"; rc=6; fi
     phase_end $rc
 fi
@@ -1310,7 +1438,7 @@ if [ "$OWED" = 1 ] && part owed && [ -s "$RES/plan-owed/units.tsv" ]; then
         [ -n "${PC_OWED_ARMS:-}" ] && [[ ",$PC_OWED_ARMS," != *",$arm,"* ]] && continue
         left=$(( left + $(races_left "$ids" "$RES/board-$arm-$rows/board.json") ))
     done < "$RES/plan-owed/units.tsv"
-    disk_gate owed "$left" "$(nlines "$RES/plan-owed/units.tsv")" "${PC_EVIDENCE_MB_PER_RACE:-40}"
+    disk_gate owed "$left" "$(nlines "$RES/plan-owed/units.tsv")" "$PC_EVIDENCE_MB_PER_RACE"
     rc=0
     while IFS=$'\t' read -r arm rows ids; do
         [ "$arm" = candidate ] && [ "$rows" = full ] && continue   # timed with the paper races (part board)

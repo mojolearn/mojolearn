@@ -129,7 +129,8 @@ from checks.kernel_matrix import (
     column_shared_limit,
     lib_int8_matrix_unit_for,
 )
-from checks.numerics import dequant_int8_pinned, int8_row_exponent
+from checks.numerics import int8_row_exponent
+from gemm.int8_seams import dequant_int8_pinned
 from gemm.checks.gemm_int8_mma import _imma_m16n8k32, _pack4, int8_mma_admits
 from gemm.checks.gemm_identical import step_count_sync
 from gemm.checks.gemm_int15_epilogue import int15_store_cell

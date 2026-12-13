@@ -23,7 +23,7 @@ def pool_fault_available() -> Int:
 
 
 def pool_maybe_fault(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32],
-    name: String, idx: Int, bits: UInt32, first: Int) raises:
+    name: StaticString, idx: Int, bits: UInt32, first: Int) raises:
     # A separate trial flag: the original fault build is deliberately refused
     # with NVIDIA's shipped out-of-place update. This pool always snapshots.
     comptime if BYTE_POOL_FAULT_INJECT:

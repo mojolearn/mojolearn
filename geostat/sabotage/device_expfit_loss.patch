@@ -1,0 +1,12 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -554,7 +554,7 @@
+     var dtheta = ctx.enqueue_create_buffer[DType.float32](3)
+     if q.fit != 0:
+         ctx.enqueue_function[k_expfit_fit](
+-            Int64(q.kind), Int64(q.nu), dlags.unsafe_ptr(), dsv.unsafe_ptr(), Int64(q.wmode), Int64(q.loss),
++            Int64(q.kind), Int64(q.nu), dlags.unsafe_ptr(), dsv.unsafe_ptr(), Int64(q.wmode), Int64(1 - q.loss),
+             dws.unsafe_ptr(), dtheta.unsafe_ptr(), dstat.unsafe_ptr(), grid_dim=1, block_dim=1,
+         )
+         _down(ctx, dtheta, q.theta, 0, 3)

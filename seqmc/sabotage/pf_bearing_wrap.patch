@@ -1,0 +1,13 @@
+diff --git a/seqmc/arith.mojo b/seqmc/arith.mojo
+index 106d96c213..c058fc7374 100644
+--- a/seqmc/arith.mojo
++++ b/seqmc/arith.mojo
+@@ -173,7 +173,7 @@ def wrap_angle(d_in: Float32) -> Float32:
+     """An angle difference brought into (-pi, pi]: one subtraction of 2 pi when d > pi, one addition when
+     d <= -pi (PINNED: the two compares are on the float32 word; d == pi stays, d == -pi becomes pi)."""
+     var d = d_in
+-    if d > PI32:
++    if d > TWO_PI32:  # SABOTAGE seqmc-pf-wrap (lane nf-particle-hmm): residuals in (pi, 2 pi] are not wrapped, both columns
+         d = sb(d, TWO_PI32)
+     elif d <= Float32(0.0) - PI32:
+         d = ad(d, TWO_PI32)

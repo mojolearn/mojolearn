@@ -42,9 +42,9 @@ the sums: pairwise instead of row order, never less accurate.
                                threadgroup memory per tile (K <= KT
                                classes), then the class means.
 """
+from core.classical_fast_nvamd import CF_SELECT_FAST_APPLE
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
-from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
@@ -59,7 +59,9 @@ from x_prep.stats import f_sf, pos_inf, F32_MAX
 #: (-D MOJOLEARN_SELECT_FREG is harmless).
 #: SELECT_FCLS is the FAST + Apple default since the M3 A/B (select-f-classif taxi
 #: 131.4 -> 17.5 ms, -87%, n_selected same) (-D MOJOLEARN_SELECT_FCLS is harmless).
-comptime SELECT_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_SELECT_FAST_APPLE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SELECT_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SELECT_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_SELECT_FREG_OFF (old path, EXP:368 KEEP; promoted on Apple (M3) only; NVIDIA/AMD A/B owed) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_SELECT_FREG_OFF.patch; record in docs/TOMBSTONES.md.
 comptime SELECT_FREG = SELECT_FAST_APPLE
@@ -67,7 +69,7 @@ comptime SELECT_FREG = SELECT_FAST_APPLE
 # Restore: git apply experiments/removed/MOJOLEARN_SELECT_FCLS_OFF.patch; record in docs/TOMBSTONES.md.
 comptime SELECT_FCLS = SELECT_FAST_APPLE
 
-#: the ops (python/mojolearn/_expansion_prep.py `_OPS`)
+#: the ops (bindings/mojolearn/_expansion_prep.py `_OPS`)
 comptime OP_SEL_CLASS_STATS = 16
 comptime OP_F_CLASSIF = 63
 comptime OP_F_REGRESSION = 64
@@ -81,14 +83,10 @@ comptime RL = 8
 #: threads per tile and per fold threadgroup
 comptime TPB = CT * RL
 #: rows each thread walks
-# AFCL-P07: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
-# Twice as many row tiles, half as many observations per lane: an occupancy
-# versus partial-buffer traffic experiment covering every feature width.
-comptime AFCL_P07 = SELECT_FAST_APPLE and is_defined["MOJOLEARN_AFCL_P07"]()
-comptime RPT = 32 if AFCL_P07 else 64
 # TOMBSTONE: MOJOLEARN_AFCL_P07 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P07.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P07: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime RPT = 64
 #: rows per tile
 comptime RT = RL * RPT
 #: the most classes the class-sum tile holds in threadgroup memory

@@ -14,12 +14,13 @@ releases the GIL around the entry calls here, and writes the fields back.
 """
 from core.hotpath_impl import _cast_from, HP_I32
 from core.entry_table import EntryRef
-from core.xcnn_entry_table import (
+from x_cnn.xcnn_entry_table import (
     XC_MAXPOOL2D_FORWARD, XC_MAXPOOL2D_FORWARD_M, XC_AVGPOOL2D_FORWARD, XC_AVGPOOL2D_FORWARD_M,
     XC_MAXPOOL2D_BACKWARD, XC_MAXPOOL2D_BACKWARD_M, XC_AVGPOOL2D_BACKWARD, XC_AVGPOOL2D_BACKWARD_M, XC_DROPOUT2D,
-    XC_DROPOUT2D_M, XC_RES_DOWNLOAD, XC_ADAPTIVE_POOL, XC_ADAPTIVE_POOL_M, XC_MAP2_M, XC_MUL,
+    XC_DROPOUT2D_M, XC_RES_DOWNLOAD, XC_ADAPTIVE_POOL, XC_ADAPTIVE_POOL_M, XC_MAP2_M, XC_MUL, XC_RES_ALLOC,
+    XC_RES_ALLOC_NOFILL, XC_RES_FREE,
 )
-from x_cnn.door_run import xcnn_run_call_f, xcnn_run_fixed, xcnn_run_fixed2
+from x_cnn.door_run import xcnn_run_call_f, xcnn_run_fixed, xcnn_run_fixed2, xcnn_run_call
 from x_cnn.shape_words import pool_params, PP_OH, PP_OW
 
 
@@ -180,12 +181,17 @@ def pool_run_dropout_threshold(p: Float64) -> Int:
 
 
 def pool_run_dropout_words(p: Float64, seed: UInt64, calls: Int, n: Int, c: Int, hw: Int) -> List[Int]:
-    """The mask words of one call: the threshold of `p` and the seed of
-    (random_state's low 64 bits, the call count)."""
+    """The mask words of one call: [N, C, HW, key_lo, key_hi, thresh_hi, thresh_lo, call_lo, call_hi]. The Philox
+    key is random_state's 64 bits (the layer), the counter (n*C + c, call_lo, call_hi, 0) the channel and the call:
+    no two (layer seed, call, channel) share a draw. Lane seeds round 2: the call count was folded into the key's
+    high word ((seed >> 31) * 1000003 + calls, 31 bits), so seed s at call c + 1000003 and seed s + 2^31 at call c
+    drew the same mask. Bits change on every column together."""
     var threshold = pool_run_dropout_threshold(p)
-    var seed_lo = Int(seed & UInt64(2147483647))
-    var seed_hi = Int(((seed >> 31) * UInt64(1000003) + UInt64(calls)) & UInt64(2147483647))
-    return [n, c, hw, seed_lo, seed_hi, threshold >> 16, threshold & 0xFFFF]
+    var key_lo = Int(seed & UInt64(0xFFFFFFFF))
+    var key_hi = Int((seed >> 32) & UInt64(0xFFFFFFFF))
+    var call_lo = calls & 0xFFFFFFFF
+    var call_hi = (calls >> 32) & 0xFFFFFFFF
+    return [n, c, hw, key_lo, key_hi, threshold >> 16, threshold & 0xFFFF, call_lo, call_hi]
 
 
 # ---------------------------------------------------------------- adaptive pool words
@@ -281,6 +287,62 @@ def pool_run_avg_backward(entry: EntryRef, g: Int, dx: Int, words: List[Int]) ra
 def pool_run_avg_backward_m(entry: EntryRef, dev: Int, g: Int, dx: Int, words: List[Int]) raises:
     var req_addrs: Array[Int, 2] = [g, dx]
     _ = xcnn_run_fixed(entry, XC_AVGPOOL2D_BACKWARD_M, req_addrs, pool_run_m(dev, words))
+
+
+# ---------------------------------------------------------------- resident output made in the entry's window
+# Lane FW-CNN (wave 6): bindings/xcnn_pool_native_door.mojo `_max_forward_res`, `_avg_forward_res` and the resident
+# branch of `_pool_backward2d` composed three typed steps in the door's GIL window (the output's allocation, the
+# entry, the free when the entry raised: fx-cnn-layers 2026-11-18, audit N1). MOVED here unchanged: the same
+# allocation operation (`nofill`: the unfilled one under the resident glue, as `xcnn_alloc_op` chose), the same
+# count word, entry, residency word and free. The caller adopts the returned handle into its tensor object.
+
+def _pool_run_new(entry: EntryRef, nofill: Bool, count: Int) raises -> Int:
+    var words: List[Int] = [count]
+    return xcnn_run_call(entry, XC_RES_ALLOC_NOFILL if nofill else XC_RES_ALLOC, List[Int](), words)
+
+
+def _pool_run_free(entry: EntryRef, h: Int) raises:
+    var addrs: List[Int] = [h]
+    _ = xcnn_run_call(entry, XC_RES_FREE, addrs, List[Int]())
+
+
+def pool_run_max_forward_new(entry: EntryRef, nofill: Bool, count: Int, x: Int, h: Int, words: List[Int]) raises -> Int:
+    """MaxPool2d's resident forward into a new resident output of `count` words (every word the pool stores):
+    x, the output and the winners `h` resident (residency 7). Returns the output's handle."""
+    var y = _pool_run_new(entry, nofill, count)
+    try:
+        pool_run_max_forward_m(entry, 7, x, y, h, words)
+    except error:
+        _pool_run_free(entry, y)
+        raise error
+    return y
+
+
+def pool_run_avg_forward_new(entry: EntryRef, nofill: Bool, count: Int, x: Int, words: List[Int]) raises -> Int:
+    """AvgPool2d's resident forward into a new resident output (residency 3)."""
+    var y = _pool_run_new(entry, nofill, count)
+    try:
+        pool_run_avg_forward_m(entry, 3, x, y, words)
+    except error:
+        _pool_run_free(entry, y)
+        raise error
+    return y
+
+
+def pool_run_backward_new(entry: EntryRef, nofill: Bool, count: Int, maxed: Bool, g: Int, h: Int,
+                          words: List[Int]) raises -> Int:
+    """A 2-D pool's resident backward into a new resident input gradient (every word the gather stores): max
+    against the resident winners `h` (residency 7), average with residency 3."""
+    var dx = _pool_run_new(entry, nofill, count)
+    try:
+        if maxed:
+            pool_run_max_backward_m(entry, 7, g, h, dx, words)
+        else:
+            pool_run_avg_backward_m(entry, 3, g, dx, words)
+    except error:
+        _pool_run_free(entry, dx)
+        raise error
+    return dx
 
 
 def pool_run_dropout(entry: EntryRef, x: Int, y: Int, mask: Int, words: List[Int], p: Float64) raises:

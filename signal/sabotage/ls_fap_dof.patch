@@ -1,0 +1,12 @@
+diff --git a/signal/lombscargle.mojo b/signal/lombscargle.mojo
+--- a/signal/lombscargle.mojo
++++ b/signal/lombscargle.mojo
+@@ -298,7 +298,7 @@
+     """The false-alarm probability of standard-normalised power z (module note); w_eff = fmax Teff, n_eff = fmax T,
+     gam = gamma(N - 1)."""
+     var nh = dfrom_int(n - 1)
+-    var nk = dfrom_int(n - 3)
++    var nk = dfrom_int(n - 2)  # SABOTAGE faults-signal-ls-fap (lane faults, 2026-12-06): the single-frequency FAP's exponent uses N-2 for N-3, every lombscargle_false_alarm_probability method moves, both columns
+     var one_z = dsub(D64_ONE, z)
+     var fap_s = dpow(one_z, dmul(D64_HALF, nk))
+     if method == LS_FAP_SINGLE:

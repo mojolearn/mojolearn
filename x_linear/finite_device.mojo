@@ -21,7 +21,7 @@ from std.memory import bitcast
 from core.host_finite_scan import host_all_finite_f32
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from x_linear.ops import FP, IP, ld, sti
+from x_decomp.ops import FP, IP, ld, sti
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 9ff89ae635.

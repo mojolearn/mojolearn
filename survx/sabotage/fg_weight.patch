@@ -1,0 +1,12 @@
+diff --git a/survx/finegray.mojo b/survx/finegray.mojo
+--- a/survx/finegray.mojo
++++ b/survx/finegray.mojo
+@@ -219,7 +219,7 @@
+     if deq(c, D64_ZERO) or deq(c, cause) or not dlt(dur[i], t_max):
+         return
+     var s_i = Int(seg_of[i])
+-    var g_before = g_seg[s_i - 1] if s_i > 0 else D64_ONE
++    var g_before = g_seg[s_i]  # SABOTAGE survx-fg-weight (lane nf-survx): G(T_i) for G(T_i-)
+     var lo_seg = s_i
+     var q = _first_jump_after(jp, n_jumps, s_i)
+     while True:  # small-loop(the subject's censoring jumps before t_max)

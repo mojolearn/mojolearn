@@ -4,7 +4,7 @@ vendor and capabilities of each connected provider image, keyed by the
 provider's address word. The door (`bindings/ipca_descriptor_boundary_door.mojo`)
 admits the provider and keeps its pin at the same index."""
 from core.shared_slot import SharedSlot
-from core.ipca_native_api import IPCA_MODE, IPCA_VENDOR, IPCA_CAPABILITIES, IPCA_CAP_RESIDENT, IPCANativeDriver
+from x_decomp.ipca_native_api import IPCA_MODE, IPCA_VENDOR, IPCA_CAPABILITIES, IPCA_CAP_RESIDENT, IPCANativeDriver
 
 
 @fieldwise_init

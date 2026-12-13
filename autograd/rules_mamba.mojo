@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Mamba-1 / Mamba-2 block-stack backward on the tape, and the block step op's
-# VJP. docs/plans/AUTOGRAD_API.md (c) 3. "Hand path" below names the launch walk
+# VJP. plan AUTOGRAD_API (git history) (c) 3. "Hand path" below names the launch walk
 # these rules reproduce, launch for launch; the device copy of that walk was
 # deleted (lane del-mamba, 2026-10-19; docs/TOMBSTONES.md) and is back as the
 # step op's default VJP (`mamba{1,2}_step_backward_hand`, lane
@@ -261,9 +261,6 @@ comptime M2_PROJ_OUT = 60
 # x_{k+1} = x_k + O recorded as a launch-free node (see the header)
 comptime M1_RESID = 61
 comptime M2_RESID = 62
-comptime MAMBA_TAG_FIRST = M1_NORM
-comptime MAMBA_TAG_LAST = 63
-
 comptime _TPB = 128
 
 
@@ -921,7 +918,7 @@ def _m1_record_backward(
 
 # ================================================================== the block step op's rules
 # Lane x56d-mamba-samba-train-and-host (2026-11-09; plan row X5, the API note
-# docs/plans/EXECUTOR_X1_API.md section 2 "Training through a step op"): a
+# plan EXECUTOR_X1_API (git history) section 2 "Training through a step op"): a
 # RECORDED run of OPS_M1_STEP / OPS_M2_STEP / OPS_M3_STEP is the zero-state
 # prefill through the step op with its L-token stages kept in the pair's
 # resident entry (autograd/block_step_ops.mojo `mamba_step_train_run`), and
@@ -1099,38 +1096,6 @@ def mamba1_step_backward_hand(
     _ = dw_in^
     _ = dw_norm^
     _ = dx_full^
-    _ = dres^
-
-
-def mamba1_step_backward_tape(mut S: Mamba1TapeStack, d_out: FP, d_x: FP, d_w: FP, at: List[Int]) raises:
-    """The glue check's reference (was IDN_MAMBA_BACKWARD_GENERIC's B arm,
-    deleted 2026-11-20): the VJP of the recorded run kept
-    in `S` through the tape graph (`_m1_record_backward`), the gradients
-    copied out of the tape's storage. One wait (the tape's storage is
-    released after the copies land)."""
-    var ctx = S.ctx.copy()
-    var dims = S.dims.copy()
-    var m = S.b * S.l
-    var dm = dims.d_model
-    var dres = mamba_zeros(ctx, m * dm)
-    _d2d(ctx, dres, _view(ctx, d_out, m * dm), m * dm)
-    _bwd_refuse_upstream(ctx, String("mamba1"), dres, m * dm)
-    var ex = DeviceExec(ctx)
-    var tape = Tape()
-    var xs = List[Tensor]()
-    var params = List[Tensor]()
-    try:
-        _m1_record_backward(S, ex, tape, _fp(dres), xs, params)
-        _bwd_put(ctx, d_x, tape.gradient(xs[0]), m * dm)
-        var sizes = _m1_weight_sizes(dims)
-        for i in range(10):  # driver-loop: over the block's ten weights
-            _bwd_put(ctx, d_w + at[i], tape.gradient(params[i]), sizes[i])
-    except err:
-        ex.sync()
-        tape.release(ex)
-        raise err
-    ex.sync()
-    tape.release(ex)
     _ = dres^
 
 
@@ -1672,48 +1637,6 @@ def mamba2_step_backward_hand(mut S: Mamba2TapeStack, d_out: FP, d_x: FP, d_w: F
     _bwd_put(ctx, d_w + at[8], _fp(T.d_w_out), dm * di)
     # The one wait; dres is read by C1 and C8 (named after the wait).
     ctx.synchronize()
-    _ = dres^
-
-
-def mamba2_step_backward_tape(mut S: Mamba2TapeStack, d_out: FP, d_x: FP, d_w: FP, at: List[Int]) raises:
-    """The glue check's reference (was IDN_MAMBA_BACKWARD_GENERIC's B arm,
-    deleted 2026-11-20): the VJP of the recorded run kept
-    in `S` through the tape graph (`_m2_record_backward`). One wait."""
-    var ctx = S.ctx.copy()
-    var dims = S.dims.copy()
-    var m = S.b * S.l
-    var dm = dims.d_model
-    var di = dims.d_inner
-    var cd = dims.conv_dim()
-    var nh = dims.nheads
-    var dres = mamba_zeros(ctx, m * dm)
-    _d2d(ctx, dres, _view(ctx, d_out, m * dm), m * dm)
-    _bwd_refuse_upstream(ctx, String("mamba2"), dres, m * dm)
-    var ex = DeviceExec(ctx)
-    var tape = Tape()
-    var xs = List[Tensor]()
-    var params = List[Tensor]()
-    try:
-        _m2_record_backward(S, ex, tape, _fp(dres), xs, params)
-        ref T = S.tail[0]
-        ref cv = S.conv[0]
-        ref disc = S.disc[0]
-        _bwd_put(ctx, d_x, _fp(T.d_block_x), m * dm)
-        _bwd_put(ctx, d_w + at[0], _fp(T.d_block_w), dm)
-        _bwd_put(ctx, d_w + at[1], tape.gradient(params[1]), dims.d_in_proj() * dm)
-        _bwd_put(ctx, d_w + at[2], _fp(cv.d_w), cd * M2_D_CONV)
-        _bwd_put(ctx, d_w + at[3], _fp(cv.d_b), cd)
-        _bwd_put(ctx, d_w + at[4], _fp(disc.d_dt_bias), nh)
-        _bwd_put(ctx, d_w + at[5], _fp(disc.d_a_log), nh)
-        _bwd_put(ctx, d_w + at[6], _fp(T.d_d), nh)
-        _bwd_put(ctx, d_w + at[7], _fp(T.d_gnorm_w), di)
-        _bwd_put(ctx, d_w + at[8], tape.gradient(params[8]), dm * di)
-    except err:
-        ex.sync()
-        tape.release(ex)
-        raise err
-    ex.sync()
-    tape.release(ex)
     _ = dres^
 
 

@@ -17,11 +17,6 @@ protocol, seed and parameter rules, and parameter check.
                                                            the SAME vocabulary (ours, rendered
                                                            as tokenizer.json)
     bpe-train         BpeVocabularyTrainer.train           tokenizers BpeTrainer, byte level
-    internal-call-overhead-lr-at
-                      100,000 ConstantLR.lr_at calls       none: call overhead, internal check, not a
-                                                           race (our arm only, against our own prior
-                                                           version on the same box in the same job)
-    jl-min-dim        johnson_lindenstrauss_min_dim        scikit-learn's, over one grid
     lowbit-*          mojolearn.linalg quantize_int8, dequantize_int8, quantize_int15,
                       dequantize_int15, matmul_int15, to_bf16, from_bf16
                                                            torch twins of the same contract
@@ -40,18 +35,19 @@ import math
 import os
 
 
-def _metrics_module():
-    """tools/bench_board_metrics.py (the metric lanes), loaded beside this file."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench_board_metrics.py")
-    spec = importlib.util.spec_from_file_location("bench_board_metrics", path)
+def _metrics_module(name="bench_board_metrics"):
+    """tools/<name>.py (the metric lanes; the 0.9.0 family lanes), loaded beside this file."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
+    spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
 METRICS = _metrics_module()
+#: the 0.9.0 families' own-arm lanes (lane measure-lists-1, 2026-11-30): task 'fam'
+FAM = _metrics_module("bench_board_families")
 
-SCHED_STEPS = 100_000
 TEXT_BYTES = 4 * 1024 * 1024
 TRAIN_BYTES = 1024 * 1024
 DOC_CHARS = 2048
@@ -75,22 +71,12 @@ REFINE_K, REFINE_CANDIDATES = 10, 100   # ann-refine: the ANN lanes' k = 10, 10x
 # smoke-fixes (2026-10-14; algos/qn-reg: "delta, warm_start missing from ours read-back"): both
 # pinned on ours and cuML. delta: the objective-change stop; None meant tol * 0.01 on both (cuML
 # 26.08 python/cuml/cuml/solvers/qn.pyx:113 change_tol = delta if not None else tol * 0.01; ours
-# python/mojolearn/linear_model.py QNRegressor.fit, the same rule), now that value explicitly.
+# bindings/mojolearn/linear_model.py QNRegressor.fit, the same rule), now that value explicitly.
 # warm_start=False: cuML starts from zero unless warm_start and a prior coef_ (qn.pyx:552); ours
 # takes only False (QNRegressor.__init__).
 QN = dict(loss="squared_error", fit_intercept=True, l1_strength=0.0, l2_strength=0.0,
           max_iter=1000, tol=1e-4, delta=1e-4 * 0.01, linesearch_max_iter=50, lbfgs_memory=5,
           warm_start=False, penalty_normalized=True)
-# NOT A RACE (Andrew, 2026-11-17): the six learning-rate schedule lanes (lr-step, lr-exponential, lr-onecycle,
-# lr-constant, lr-warmup-linear, lr-warmup-cosine) timed a Python loop of single lr_at calls against
-# torch.optim.lr_scheduler: no GPU work, only call overhead, so they were not races. They are gone from the plan, and
-# tools/race_fairness.py rule 1c (lane_class) keeps their stored rows off every board, the paper and the site. ONE
-# internal row stays: ConstantLR(warmup_steps=0), whose lr_at returns peak_lr at every step (no warmup branch, no
-# decay arithmetic), the cheapest schedule, so the row is as close to the pure cost of one lr_at call as a schedule
-# gets. Our arm only; tools/paper_compare.py compares it only with our own prior version on the same box in the same
-# job (its "internal checks" section). The name equals race_fairness.INTERNAL_CALL_OVERHEAD_LANE.
-INTERNAL_LR_LANE = "internal-call-overhead-lr-at"
-INTERNAL_LR = ("training.ConstantLR", dict(peak_lr=1e-3, warmup_steps=0))
 _TS = ("taxi-hourly", "synthetic")
 _TAB = ("taxi", "istella")
 
@@ -169,11 +155,10 @@ def register(add):
                    "bpe-encode: both arms use OUR trained vocabulary (Hugging Face loads it "
                    "from render_tokenizer_json()), trained before the clock"],
             mism=["bpe-train: each library breaks count ties by its own rule"])
-    add(INTERNAL_LR_LANE, xlane="training", ours=(INTERNAL_LR[0],), kind="extra", task="sched",
-        block="tensor", datasets=("synthetic",), params=dict(INTERNAL_LR[1]), quality="x-sched",
-        fit_text="%d single lr_at calls (steps 1 .. %d)" % (SCHED_STEPS, SCHED_STEPS), other={},
-        notes=["call overhead, internal check (Andrew, 2026-11-17): not a race, no opponent; compared only "
-               "with our own prior version on the same box in the same job"])
+    # TOMBSTONE (lane one-call-rows-1, 2026-11-30): the internal-call-overhead-lr-at row (100,000 ConstantLR.lr_at
+    # calls from Python, our arm only) and the jl-min-dim row (about 10,000 scalar johnson_lindenstrauss_min_dim calls
+    # on both arms; ours takes scalars only) are deleted: their work was a Python loop of tiny calls, never a board
+    # row ("every row is one call, end to end", Andrew 2026-11-30). Code recoverable at this commit's parent.
     # measure-coverage (2026-10-22, Andrew: every exposed API measured against its peer): the low-bit linalg
     # functions against torch twins of the SAME contract (gemm/IDENTICAL_LOWBIT_CONTRACT.md L-1..L-6,
     # W-1..W-7), explicit in torch ops: per-row power-of-two exponent read from the absmax's exponent field
@@ -286,7 +271,7 @@ def register(add):
         fit_text="svdvals(X) of the reg block's fit rows, host in, host out",
         notes=["the svd lane's input (bench_board_algos svd: the reg block's fit rows); torch: "
                "torch.linalg.svdvals(x.to(device)).cpu()"],
-        mism=["ours: the singular values of R from a Householder QR (python/mojolearn/_linalg_impl.py "
+        mism=["ours: the singular values of R from a Householder QR (bindings/mojolearn/_linalg_impl.py "
               "svdvals); torch: its LAPACK/cuSOLVER/rocSOLVER gesvd of X; quality is against float64 numpy"])
     # measure-coverage (2026-10-24): the standalone ANN refine (cuVS's neighbors.refine contract) against cuVS on
     # NVIDIA and hipVS (AMD's cuVS port, the same `cuvs` API) on AMD, on the reg block: dataset = its fit rows,
@@ -300,15 +285,11 @@ def register(add):
                "cuVS / hipVS: cuvs.neighbors.refine(dataset, queries, candidates, k=10, metric='sqeuclidean') "
                "on device arrays uploaded before the clock (kernel-only); ours takes host arrays inside its "
                "clock"])
-    add("jl-min-dim", xlane="decomp", ours="johnson_lindenstrauss_min_dim", kind="extra",
-        task="jl", block="tensor", datasets=("synthetic",), params={},
-        quality="x-jl",
-        fit_text="johnson_lindenstrauss_min_dim over 200 n_samples x 50 eps (one scalar call "
-                 "per point on both arms)",
-        other={"sklearn-cpu": "sklearn"},
-        notes=["n_samples = unique(int(logspace(1, 9, 200))), eps = linspace(0.05, 0.95, 50)"])
     # measure-coverage (2026-10-24): one lane per public metrics function (tools/bench_board_metrics.py)
     METRICS.register(add)
+    # lane measure-lists-1 (2026-11-30): the 0.9.0 families that had no race, our arm only
+    # (tools/bench_board_families.py)
+    FAM.register(add)
 
 
 QUALITY_TEXT = {
@@ -321,14 +302,13 @@ QUALITY_TEXT = {
               "256 rows) vs ours",
     "x-bpeencode": "fraction of documents whose ids equal ours",
     "x-bpetrain": "Jaccard of the learned token byte strings against ours",
-    "x-sched": "max relative difference of the learning rates vs ours",
-    "x-jl": "fraction of grid points where the integer equals scikit-learn's",
     "x-lowbit": "fraction of output words equal to the contract's numpy reference (exact functions), "
                 "max relative difference vs it",
     "x-train": "max relative difference of every output vs the float64 numpy reference (dropout: the "
                "kept/dropped contract error and the dropped fraction)",
 }
 QUALITY_TEXT.update(METRICS.QUALITY_TEXT)
+QUALITY_TEXT.update(FAM.QUALITY_TEXT)
 QUALITY_TEXT.update({
     "x-svdvals": "max relative singular-value error vs float64 numpy (np.linalg.svd, compute_uv=False)",
     "x-refine": "recall@10 against the exact float64 top 10 of each query's candidates"})
@@ -364,12 +344,6 @@ def corpus_docs(A):
     return docs, train
 
 
-def jl_grid(np):
-    n = np.unique(np.logspace(1, 9, 200).astype(np.int64))
-    eps = np.linspace(0.05, 0.95, 50)
-    return [(int(a), float(b)) for a in n for b in eps]
-
-
 def _grads(np, seed):
     rng = np.random.default_rng(seed)
     return [rng.standard_normal(GRAD_SIZE).astype(np.float32) for _ in range(GRAD_TENSORS)]
@@ -403,6 +377,8 @@ def input_arrays(lane, D, A, arrays=None):
     t = A["LANES"][lane]["task"]
     if arrays is None and t == "metric":
         return METRICS.input_arrays(lane, D, A)
+    if t == "fam":
+        return FAM.input_arrays(lane, D, A, arrays)
     if arrays is None:
         if t == "qn":
             arrays = [("X", D["X"]), ("y", np.ascontiguousarray(D["y"], dtype=np.float32)), ("Xq", D["Xq"])]
@@ -411,13 +387,6 @@ def input_arrays(lane, D, A, arrays=None):
         elif t == "xent":
             x, tg = _ce_inputs_once(np, A["SEED"], A)
             arrays = [("logits", x), ("targets", tg)]
-        elif t == "sched":
-            # the steps every arm evaluates the schedule at (1 .. SCHED_STEPS)
-            arrays = [("steps", np.arange(1, SCHED_STEPS + 1, dtype=np.int64))]
-        elif t == "jl":
-            grid = jl_grid(np)
-            arrays = [("n_samples", np.array([n for n, _ in grid], dtype=np.int64)),
-                      ("eps", np.array([e for _, e in grid], dtype=np.float64))]
         else:
             raise SystemExit("bench_board_extra: no input record for lane %r task %r" % (lane, t))
     return A["_input_array_records"](arrays)
@@ -864,6 +833,10 @@ def build(lane, arm, D, A):
     if t == "metric":
         return METRICS.build(lane, arm, D, A, ours, fn if ours else None, info, rec, Runner, S, np)
 
+    # ---- lane measure-lists-1 (2026-11-30): the 0.9.0 family lanes, our arm only (tools/bench_board_families.py)
+    if t == "fam":
+        return FAM.build(lane, arm, D, A, ours, fn if ours else None, info, rec, Runner, S, np)
+
     # ---- measure-coverage (2026-10-22): low-bit linalg and training-function lanes
     if t.startswith("lowbit_") or t.startswith("tr_"):
         return _build_lowbit_train(lane, arm, D, A, t, p, ours, fn if ours else None, info, rec, Runner, S, np)
@@ -1090,7 +1063,7 @@ def build(lane, arm, D, A):
         # the documents the timed call reads: encode the 2,048-character documents, train the first 1 MiB
         rec["input_arrays"] = input_arrays(lane, D, A, _text_arrays(np, docs if t == "bpeencode" else train))
         if t == "bpeencode":
-            import mojolearn as ml
+            ml = A["_ml"]()   # the shipped adapter over the C library (bench_board_algos._ml), resolved once
             vocab = ml.tokenizer.BpeVocabularyTrainer(vocab_size=p["vocab_size"],
                                                       min_frequency=p["min_frequency"]).train(train)
             info["vocabulary"] = "ours, trained before the clock on %d documents (%d tokens)" % (
@@ -1149,34 +1122,6 @@ def build(lane, arm, D, A):
                     "n": np.array([len(S["tok"])])}
         return Runner(info, fit, out, record=rec)
 
-    # ---- the call-overhead internal check (not a race, Andrew 2026-11-17): our arm only. lr_at is bound once
-    # outside the clock; the clock holds the calls and the list append only, the array is built after it.
-    if t == "sched":
-        rec["input_arrays"] = input_arrays(lane, D, A)
-        if not ours:
-            raise SystemExit("REFUSING: %s is a call-overhead internal check, our arm only (no %s arm)"
-                             % (lane, arm))
-        lr_at = fn(**p).lr_at
-
-        def fit():
-            S["lr"] = [lr_at(k) for k in range(1, SCHED_STEPS + 1)]
-        return Runner(info, fit, lambda: {"lr": np.asarray(S["lr"], dtype=np.float64)}, record=rec)
-
-    # ---- Johnson-Lindenstrauss bound
-    if t == "jl":
-        grid = jl_grid(np)
-        rec["input_arrays"] = input_arrays(lane, D, A)
-        if ours:
-            def fit():
-                S["k"] = np.array([fn(n, eps=e) for n, e in grid], dtype=np.int64)
-            return Runner(info, fit, lambda: {"k": S["k"]}, record=rec)
-        from sklearn.random_projection import johnson_lindenstrauss_min_dim as jl
-        info["config"] = "sklearn.random_projection.johnson_lindenstrauss_min_dim(n, eps=e) per point"
-
-        def fit():
-            S["k"] = np.array([int(jl(n, eps=e)) for n, e in grid], dtype=np.int64)
-        # measure-coverage (2026-10-24): the library function, for the real-implementation check
-        return Runner(info, fit, lambda: {"k": S["k"]}, record=dict(rec, __implementation__=jl))
     raise SystemExit("bench_board_extra: no arm for lane %r task %r" % (lane, t))
 
 
@@ -1261,14 +1206,12 @@ def quality(lane, D, outs, A):
                 if ref is not None:
                     theirs = set(bytes(ref["tokens"]).split(b"\x00"))
                     e["jaccard_vs_ours"] = len(mine & theirs) / float(len(mine | theirs))
-            elif t == "sched":
-                # ConstantLR(warmup_steps=0): every step's rate is peak_lr rounded to float32
-                peak = float(np.float32(s["params"]["peak_lr"]))
-                e["max_rel_diff_vs_peak_lr"] = float(np.abs(o["lr"] - peak).max() / peak)
             elif t.startswith("lowbit_") or t.startswith("tr_"):
                 e.update(_lowbit_train_quality(np, t, s["params"], o, A["SEED"]))
             elif t == "metric":
                 e.update(METRICS.quality(np, o, ref if arm != "ours" else None))
+            elif t == "fam":
+                e.update(FAM.quality(np, lane, D, o, A))
             elif t == "svdvals":
                 exact = np.linalg.svd(np.asarray(D["X"], dtype=np.float64), compute_uv=False)
                 e["max_rel_sv_err_vs_fp64"] = _relmax(np, np.sort(o["s"])[::-1], exact)
@@ -1291,10 +1234,6 @@ def quality(lane, D, outs, A):
                     # exact answer below 1 (0.892 on the 300-row test). Count with multiplicity.
                     hits += sum(sum((Counter(a) & Counter(b)).values()) for a, b in zip(best.tolist(), got.tolist()))
                 e["recall_vs_exact_refine"] = hits / float(Q.shape[0] * k)
-            elif t == "jl":
-                sk = outs.get("sklearn-cpu")
-                if sk is not None:
-                    e["equal_fraction_vs_sklearn"] = float((o["k"] == sk["k"]).mean())
         except Exception as exc:  # noqa: BLE001
             e["quality_error"] = repr(exc)[:300]
     return q

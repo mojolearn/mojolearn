@@ -1,0 +1,12 @@
+diff --git a/portfolio/cvar_body.mojo b/portfolio/cvar_body.mojo
+--- a/portfolio/cvar_body.mojo
++++ b/portfolio/cvar_body.mojo
+@@ -277,7 +277,7 @@ def pf_cvar_problem(bidx: Int, R: PF, mu: PF, lo: PF, hi: PF, tgt: PF, A: PF, bvec: PF, wo: PF, info: PF,
+     var c = ws + lay.c
+     var lb = ws + lay.lb
+     var ub = ws + lay.ub
+-    var kappa = _nd_div(Float32(1), _nd_mul(_nd_sub(Float32(1), beta), Float32(T)))
++    var kappa = _nd_div(Float32(1), _nd_mul(_nd_add(Float32(1), beta), Float32(T)))  # SABOTAGE faults-portfolio-cvar-kappa (lane faults, 2026-12-06): kappa = 1 / ((1 + beta) T) for 1 / ((1 - beta) T), the program and the reported CVaR of min_cvar / cvar_efficient_return / cvar_efficient_risk / cvar_efficient_frontier move, both columns (shared body)
+     for i in range(mrows * nv):  # small-loop(over the formed program's inequality words: zero first)
+         aub[i] = Float32(0)
+     # the scenario rows: -r_t . w - alpha - u_t <= 0

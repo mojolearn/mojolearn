@@ -1,0 +1,13 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+index 4dcfa23d3c..ca29100938 100644
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -227,7 +227,7 @@ def factor_device(q: FactorRequest) raises:
+     var dk = ctx.enqueue_create_buffer[DType.float32](n * n)
+     ctx.enqueue_function[k_cov](
+         dpos.unsafe_ptr(), Int64(n), Int64(q.d), Int64(q.model.kind), Int64(q.model.nu), q.model.psill,
+-        q.model.rng, q.model.nugget, dk.unsafe_ptr(), grid_dim=_grid(n * n), block_dim=GEO_TPB,
++        q.model.rng, q.model.nugget + Float32(0.125), dk.unsafe_ptr(), grid_dim=_grid(n * n), block_dim=GEO_TPB,
+     )
+     var nb_pin = chol_nb_for(n, CHOL_NB_PINNED)
+     var ws = ctx.enqueue_create_buffer[DType.float32](chol_workspace_floats(n, nb_pin))

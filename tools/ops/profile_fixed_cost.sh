@@ -19,7 +19,7 @@ PYEOF
 )
 say() { echo "[$(date +%H:%M:%S) profile-fixed-cost] $*"; }
 # the race drivers import the INSTALLED wheel only with the board's child environment (tools/bench_board.py child_env);
-# without it `import mojolearn` resolves the source tree and refuses ("no identical binary exists under .../python/mojolearn")
+# without it `import mojolearn` resolves the source tree and refuses ("no identical binary exists under .../bindings/mojolearn")
 export MOJOLEARN_BENCH_INSTALLED=1 PYTHONUNBUFFERED=1 MOJOLEARN_BOARD_VENDOR=${PF_VENDOR:-nvidia} MOJOLEARN_NUMERIC_MODE=identical
 export GBM_BENCH_DATA=${PF_DATA_ROOT:-/root/datasets/gbm-bench} MOJOLEARN_REPO_COMMIT=${PF_SOURCE_COMMIT:-unknown}
 [ -x /usr/local/cuda/bin/ptxas ] && export MODULAR_NVPTX_COMPILER_PATH=${MODULAR_NVPTX_COMPILER_PATH:-/usr/local/cuda/bin/ptxas}

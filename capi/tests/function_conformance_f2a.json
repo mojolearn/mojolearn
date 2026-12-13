@@ -1,0 +1,228 @@
+{
+  "source": "lane P3-F2a FN-STATS (2026-12-06): one inline case per function of core/schema/functions/stats.json and prep.json (16). checks/oracle_fixtures holds no fixture for these names (tools/oracle/endpoint_map.tsv names none), so every expectation is the reference's own docstring example (SciPy, statsmodels, the Python docstrings of bindings/mojolearn/_stats.py and _prep_encode.py) or the definition on exact inputs computed by hand (the arithmetic is in each case's note); refusals are the door's text with file:line. Tolerances: 0 for exact integers and dyadic values; the float32 statistics at 1e-5 or 1e-6.",
+  "cases": [
+    {
+      "function": "mannwhitneyu",
+      "fixture": "SciPy's mannwhitneyu docstring example (males / females): U1 = 17.0, p = 0.1111111111111111 exact (two-sided; method 'auto' takes the exact test: sizes 5 and 4, no ties); bindings/mojolearn/_stats.py:330-332 (statistic 17.0)",
+      "values": [],
+      "arrays": [
+        {"key": "x", "dtype": "F64", "rows": 5, "cols": 0, "data": [19, 22, 16, 29, 24]},
+        {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [20, 11, 17, 12]}
+      ],
+      "expect": [
+        {"name": "statistic", "values": [17.0], "tolerance": 0},
+        {"name": "pvalue", "values": [0.1111111111111111], "tolerance": 1e-12}
+      ],
+      "note": "ranks of x in the pooled sample: 5, 7, 3, 9, 8 (sum 32); U = 32 - 5 * 6 / 2 = 17"
+    },
+    {
+      "function": "ranksums",
+      "fixture": "the definition (scipy.stats.ranksums: z = (R1 - n1 (N + 1) / 2) / sqrt(n1 n2 (N + 1) / 12)) on exact inputs; bindings/mojolearn/_stats.py:368-371 (statistic < 0)",
+      "values": [{"key": "alternative", "kind": "str", "text": "less"}],
+      "arrays": [
+        {"key": "x", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]},
+        {"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": [4.0, 5.0, 6.0]}
+      ],
+      "expect": [
+        {"name": "statistic", "values": [-1.9639610121239315], "tolerance": 1e-6}
+      ],
+      "note": "R1 = 6, n1 (N + 1) / 2 = 10.5, sqrt(3 * 3 * 7 / 12) = 2.29128784747792; z = -4.5 / 2.29128784747792 (the statistic is a float32 word widened)"
+    },
+    {
+      "function": "wilcoxon",
+      "fixture": "SciPy's wilcoxon docstring example: statistic 24.0, p-value 0.041259765625 (exact, two-sided: 15 differences, no zero, no tie); bindings/mojolearn/_stats.py:426-428 (statistic 24.0)",
+      "values": [],
+      "arrays": [
+        {"key": "x", "dtype": "F64", "rows": 15, "cols": 0, "data": [6, 8, 14, 16, 23, 24, 28, 29, 41, -48, 49, 56, 60, -67, 75]}
+      ],
+      "expect": [
+        {"name": "statistic", "values": [24.0], "tolerance": 0},
+        {"name": "pvalue", "values": [0.041259765625], "tolerance": 1e-12}
+      ],
+      "note": "the negative differences rank 10 (|-48|) and 14 (|-67|): 24, the smaller rank sum"
+    },
+    {
+      "function": "ttest_ind",
+      "fixture": "bindings/mojolearn/_stats.py:474-477 (df 7.0) and the definition: Student's test, df = 4 + 5 - 2, estimate = mean(a) - mean(b) = 15 - 22",
+      "values": [{"key": "alternative", "kind": "str", "text": "less"}],
+      "arrays": [
+        {"key": "a", "dtype": "F64", "rows": 4, "cols": 0, "data": [20, 11, 17, 12]},
+        {"key": "b", "dtype": "F64", "rows": 5, "cols": 0, "data": [19, 22, 16, 29, 24]}
+      ],
+      "expect": [
+        {"name": "df", "values": [7.0], "tolerance": 0},
+        {"name": "estimate", "values": [-7.0], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "ttest_ind",
+      "fixture": "audit-p3-f2a: Welch's test (equal_var=False) by the definition (scipy.stats.ttest_ind `_unequal_var_ttest_denom`) on SciPy's docstring samples: var(a) = 54 / 3 = 18, var(b) = 98 / 4 = 24.5, se^2 = 18 / 4 + 24.5 / 5 = 9.4, df = 9.4^2 / ((18/4)^2 / 3 + (24.5/5)^2 / 4) = 88.36 / 12.7525, t = -7 / sqrt(9.4)",
+      "values": [{"key": "equal_var", "kind": "bool", "integer": 0}],
+      "arrays": [
+        {"key": "a", "dtype": "F64", "rows": 4, "cols": 0, "data": [20, 11, 17, 12]},
+        {"key": "b", "dtype": "F64", "rows": 5, "cols": 0, "data": [19, 22, 16, 29, 24]}
+      ],
+      "expect": [
+        {"name": "df", "values": [6.928837482846501], "tolerance": 1e-4},
+        {"name": "statistic", "values": [-2.2831460877545717], "tolerance": 1e-5},
+        {"name": "estimate", "values": [-7.0], "tolerance": 0}
+      ],
+      "note": "fails if equal_var is ignored (Student's df would be 7.0)"
+    },
+    {
+      "function": "f_classif",
+      "fixture": "audit-p3-f2a: the f_classif case above with TEXT labels (F6b S-TEXT array: 4 values 'a', 'a', 'b', 'b', 8 bytes with their NULs): the classes in code-point order give the same groups, so F = 8 and p = 1 - sqrt(8 / 10)",
+      "values": [],
+      "arrays": [
+        {"key": "X", "dtype": "F64", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]},
+        {"key": "y", "dtype": "TEXT", "rows": 4, "cols": 8, "data": ["a", "a", "b", "b"]}
+      ],
+      "expect": [
+        {"name": "f_statistic", "values": [8.0], "tolerance": 1e-5},
+        {"name": "p_values", "values": [0.10557280900008414], "tolerance": 1e-5}
+      ]
+    },
+    {
+      "function": "ttest_rel",
+      "fixture": "bindings/mojolearn/_stats.py:512-515 (df 3.0) and the definition: the differences 1, -0.5, 2, 2 have mean 1.125",
+      "values": [],
+      "arrays": [
+        {"key": "a", "dtype": "F64", "rows": 4, "cols": 0, "data": [5.0, 6.0, 7.0, 9.0]},
+        {"key": "b", "dtype": "F64", "rows": 4, "cols": 0, "data": [4.0, 6.5, 5.0, 7.0]}
+      ],
+      "expect": [
+        {"name": "df", "values": [3.0], "tolerance": 0},
+        {"name": "estimate", "values": [1.125], "tolerance": 1e-6}
+      ]
+    },
+    {
+      "function": "ttest_1samp",
+      "fixture": "bindings/mojolearn/_stats.py:551-554 (df 4.0); popmean 5.0 given as a one-element vector",
+      "values": [],
+      "arrays": [
+        {"key": "a", "dtype": "F64", "rows": 5, "cols": 0, "data": [5.1, 4.9, 5.6, 5.8, 6.0]},
+        {"key": "popmean", "dtype": "F64", "rows": 1, "cols": 0, "data": [5.0]}
+      ],
+      "expect": [
+        {"name": "df", "values": [4.0], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "false_discovery_control",
+      "fixture": "the definition (Benjamini-Hochberg, scipy.stats.false_discovery_control): sorted 0.01, 0.03, 0.04, 0.5 times m / i = 0.04, 0.06, 0.0533..., 0.5, the running minimum from the top; bindings/mojolearn/_stats.py:593-595 (shape (4,))",
+      "values": [],
+      "arrays": [
+        {"key": "ps", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.01, 0.04, 0.03, 0.5]}
+      ],
+      "expect": [
+        {"name": "ps_adjusted", "values": [0.04, 0.05333333333333334, 0.05333333333333334, 0.5], "tolerance": 1e-12}
+      ]
+    },
+    {
+      "function": "multipletests",
+      "fixture": "bindings/mojolearn/_stats.py:643-646 (alphacBonf 0.016666666666666666) and the definition of statsmodels' holm: sorted p times (m - i) = 0.03, 0.04, 0.3 (running maximum), reject where p <= alpha / (m - i); alphacSidak = 1 - 0.95 ** (1 / 3)",
+      "values": [{"key": "method", "kind": "str", "text": "holm"}],
+      "arrays": [
+        {"key": "pvals", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.01, 0.02, 0.3]}
+      ],
+      "expect": [
+        {"name": "reject", "values": [1, 1, 0], "tolerance": 0},
+        {"name": "pvals_corrected", "values": [0.03, 0.04, 0.3], "tolerance": 1e-12},
+        {"name": "alphac_sidak", "values": [0.0169524275], "tolerance": 1e-9},
+        {"name": "alphac_bonf", "values": [0.016666666666666666], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "f_classif",
+      "fixture": "the definition (scikit-learn's f_classif, one-way ANOVA): group means 1.5 and 3.5, SSB 4 (df 1), SSW 1 (df 2), F = 8; p = P(F(1, 2) > 8) = 1 - sqrt(8 / 10)",
+      "values": [],
+      "arrays": [
+        {"key": "X", "dtype": "F64", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]},
+        {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}
+      ],
+      "expect": [
+        {"name": "f_statistic", "values": [8.0], "tolerance": 1e-5},
+        {"name": "p_values", "values": [0.10557280900008414], "tolerance": 1e-5}
+      ]
+    },
+    {
+      "function": "chi2",
+      "fixture": "the definition (scikit-learn's chi2): observed class sums [3, 0], expected [2, 1] (class frequencies 2/3, 1/3 times the feature total 3), chi2 = 1 / 2 + 1 / 1; p = P(chi2(1) > 1.5) = erfc(sqrt(0.75))",
+      "values": [],
+      "arrays": [
+        {"key": "X", "dtype": "F64", "rows": 3, "cols": 1, "data": [1.0, 0.0, 2.0]},
+        {"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 0]}
+      ],
+      "expect": [
+        {"name": "chi2", "values": [1.5], "tolerance": 1e-5},
+        {"name": "p_values", "values": [0.22067136191984324], "tolerance": 1e-5}
+      ]
+    },
+    {
+      "function": "f_regression",
+      "fixture": "bindings/mojolearn/_prep_encode.py:1424-1426 (force_finite: a constant feature gives F 0 and p-value 1)",
+      "values": [],
+      "arrays": [
+        {"key": "X", "dtype": "F64", "rows": 4, "cols": 1, "data": [1.0, 1.0, 1.0, 1.0]},
+        {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 2.0, 3.0, 4.0]}
+      ],
+      "expect": [
+        {"name": "f_statistic", "values": [0.0], "tolerance": 0},
+        {"name": "p_values", "values": [1.0], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "r_regression",
+      "fixture": "bindings/mojolearn/_prep_encode.py:1462-1463 (force_finite: a constant feature gives a correlation of 0)",
+      "values": [],
+      "arrays": [
+        {"key": "X", "dtype": "F64", "rows": 3, "cols": 1, "data": [2.0, 2.0, 2.0]},
+        {"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}
+      ],
+      "expect": [
+        {"name": "correlation", "values": [0.0], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "mutual_info_classif",
+      "fixture": "core/prep_select_run.mojo:99-101 `mi_check_neighbors` (the door's refusal, bindings/prep_mutual_info_native_door.mojo:139-140), checked before X",
+      "values": [{"key": "n_neighbors", "kind": "int", "integer": 0}],
+      "arrays": [
+        {"key": "X", "dtype": "F64", "rows": 3, "cols": 1, "data": [0.1, 0.5, 0.9]},
+        {"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 0]}
+      ],
+      "refusal": "NotImplementedError: mojolearn: mutual_info supports 1 <= n_neighbors <= 32"
+    },
+    {
+      "function": "mutual_info_regression",
+      "fixture": "bindings/prep_mutual_info_native_door.mojo:82-84 (`_discrete_mask`: a str other than 'auto')",
+      "values": [{"key": "discrete_features", "kind": "str", "text": "some"}],
+      "arrays": [
+        {"key": "X", "dtype": "F64", "rows": 3, "cols": 1, "data": [0.1, 0.5, 0.9]},
+        {"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}
+      ],
+      "refusal": "mojolearn: Invalid string value for discrete_features."
+    },
+    {
+      "function": "rankdata",
+      "fixture": "bindings/mojolearn/_prep_encode.py:1400-1402 (SciPy's rankdata docstring: [0, 2, 3, 2] -> [1, 2.5, 4, 2.5]); the C output is a's C order, 4 x 1",
+      "values": [],
+      "arrays": [
+        {"key": "a", "dtype": "F64", "rows": 4, "cols": 0, "data": [0, 2, 3, 2]}
+      ],
+      "expect": [
+        {"name": "ranks", "values": [1.0, 2.5, 4.0, 2.5], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "rank_genes_groups",
+      "fixture": "bindings/prep_markers_native_door.mojo:104-105 (fewer than two labels)",
+      "values": [],
+      "arrays": [
+        {"key": "X", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0]},
+        {"key": "groupby", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 1, 1]}
+      ],
+      "refusal": "ValueError: rank_genes_groups: groupby must hold at least two different labels"
+    }
+  ]
+}

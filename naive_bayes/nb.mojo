@@ -53,16 +53,39 @@ def gnb_params_unit(t: Int, f: FP, q: IP):
 
 
 def gnb_jll_unit(t: Int, f: FP, q: IP):
-    """q = [X, n, d, THETA, VAR, CONST, K, OUT]; t = i*K + k.
-    OUT = CONST[k] - 0.5 * sum_c (x_c - theta_kc)^2 / var_kc."""
+    """q = [X, n, d, THETA, VAR, CONST, K, OUT, TS, VS]; t = i*K + k.
+    OUT = CONST[k] - 0.5 * sum_c (x_c - theta_kc)^2 / var_kc.
+    TS, VS >= 0 (`cls_jll_stages` when the scores feed the softmax or the
+    argmax, never when the joint log likelihood is the answer): the
+    col_stats rows (min at 3d, max at 4d) of theta and var over the classes.
+    A feature whose theta and var are one word in every class (min == max of
+    both: a column constant in the training data, var = epsilon) adds the same
+    term to every class, so it is left out of every class's sum: the result
+    is the joint log likelihood less one per-row constant, which the softmax
+    and the argmax do not see. Kept, that term is (x - theta)^2 / epsilon,
+    about 1e9 for an x off the constant, and float32 at 1e9 keeps no class
+    difference below 64 (oracle-1, 2026-12-05: predict_proba 1.0 where
+    scikit-learn's float64 gives 0.84). A row with no such feature sums the
+    same terms in the same order as without TS / VS (same words)."""
     var d = p(q, 2)
     var K = p(q, 6)
     var i = t // K
     var k = t % K
     var s = Float32(0)
-    for c in range(d):
-        var e = sub(ld(f, p(q, 0) + i * d + c), ld(f, p(q, 3) + k * d + c))
-        s = add(s, div(mul(e, e), ld(f, p(q, 4) + k * d + c)))
+    if p(q, 8) >= 0:
+        var ts = p(q, 8)
+        var vs = p(q, 9)
+        for c in range(d):
+            var shared = ld(f, ts + 3 * d + c) == ld(f, ts + 4 * d + c) and ld(f, vs + 3 * d + c) == ld(
+                f, vs + 4 * d + c)
+            if shared:
+                continue
+            var e = sub(ld(f, p(q, 0) + i * d + c), ld(f, p(q, 3) + k * d + c))
+            s = add(s, div(mul(e, e), ld(f, p(q, 4) + k * d + c)))
+    else:
+        for c in range(d):
+            var e = sub(ld(f, p(q, 0) + i * d + c), ld(f, p(q, 3) + k * d + c))
+            s = add(s, div(mul(e, e), ld(f, p(q, 4) + k * d + c)))
     st(f, p(q, 7) + t, sub(ld(f, p(q, 5) + k), mul(Float32(0.5), s)))
 
 
@@ -235,46 +258,7 @@ def gnb_merge_unit(t: Int, f: FP, q: IP):
         st(f, p(q, 8) + k, add(np_, nn))
 
 
-def cat_counts_unit(t: Int, f: FP, q: IP):
-    """q = [X, n, d, Y, K, NCAT, CMAX, W, OUT]; t = (j*K + k)*CMAX + v
-    (CategoricalNB `_count`): the rows of class k whose feature j equals v,
-    counted in ascending row order (W >= 0: their weights W[i] summed), as
-    OUT[t]. Slots v >= NCAT[j] are left as they are."""
-    var n = p(q, 1)
-    var d = p(q, 2)
-    var K = p(q, 4)
-    var cmax = p(q, 6)
-    var v = t % cmax
-    var jk = t // cmax
-    var k = jk % K
-    var j = jk // K
-    if v >= Int(ld(f, p(q, 5) + j)):
-        return
-    var W = p(q, 7)
-    var m = 0
-    var cw = Float32(0)
-    var Y = p(q, 3)
-    var X = p(q, 0) + j
-    var i0 = 0
-    if W < 0:
-        # a count is an integer, but the rows still go in order: RUN rows'
-        # class and value words are loaded before any is tested (lane
-        # prep-apple2; the scan paid a memory latency per row)
-        var full = n - n % RUN
-        while i0 < full:
-            var by = run_block[RUN](f, Y + i0, 1)
-            var bx = run_block[RUN](f, X + i0 * d, d)
-            comptime for u in range(RUN):
-                if Int(ftz(by[u])) == k and Int(ftz(bx[u])) == v:
-                    m += 1
-            i0 += RUN
-    for i in range(i0, n):
-        if Int(ld(f, Y + i)) == k and Int(ld(f, X + i * d)) == v:
-            if W >= 0:
-                cw = add(cw, ld(f, W + i))
-            else:
-                m += 1
-    st(f, p(q, 8) + t, cw if W >= 0 else Float32(m))
+# TOMBSTONE: x_prep op 92 cat_counts (CategoricalNB one-thread-per-cell counts; no builder since lane dead-ops removed the unblocked order, the blocked cat_hpart/cat_hfold (133/134) are the route) deleted 2026-12-02 by lane/dead-ops; recoverable at 5725449c99. Op id 92 stays unused.
 
 
 def cat_flp_unit(t: Int, f: FP, q: IP):

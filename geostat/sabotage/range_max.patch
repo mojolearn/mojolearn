@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+index c56f8c38f4..4da2e1a860 100644
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -242,7 +242,7 @@ def range_row_item(i: Int, pos: FP, n: Int, d: Int, lo: FP, hi: FP):
+         if h > mx:
+             mx = h
+     lo.unsafe_store(i, mn)
+-    hi.unsafe_store(i, mx)
++    hi.unsafe_store(i, gmul(Float32(1.25), mx))
+ 
+ 
+ comptime GEO_RANGE_BLOCK = 1024

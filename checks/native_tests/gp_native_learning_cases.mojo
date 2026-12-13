@@ -7,10 +7,10 @@ retain their parallel implementation. No reference optimizer is reproduced.
 """
 from std.math import isfinite, log
 from core.host_parallel import host_parallelize
-from core.gp_native_api import GPDriver, GPRFitRequest, GPRGradientRequest, GPROptimizeRequest, GPThetaRequest
-from core.gp_native_storage import GPKernelStorage
-from checks.native_tests.gp_state_suite import require
+from gaussian_process.gp_native_api import GPDriver, GPRFitRequest, GPRGradientRequest, GPROptimizeRequest, GPThetaRequest
+from gaussian_process.gp_native_storage import GPKernelStorage
 from checks.native_tests.gp_native_data import input_values, reference_values, kernel_storage, guards, guards64, failures_clear, GP_GUARD, GP_GUARD64
+from checks.native_tests.testsuite_cases import require
 
 comptime GP_LEARNING_FIXTURES = 6
 
@@ -60,9 +60,11 @@ def perturbed_likelihood(driver: GPDriver, source: Int, target: Int,
     try:
         require(driver.theta(GPThetaRequest(Int(theta.unsafe_ptr()), Int(converted.unsafe_ptr() + 1), count)) == count,
             "GP finite-difference native theta conversion count")
+        _ = theta  # read by address inside the call above: named again so it outlives it (lane lastuse-addr-arg)
         apply_values(kernel, converted, 1, kind)
         var status = driver.gpr_gradient(GPRGradientRequest(source, target, Int(flags.unsafe_ptr()),
             Int(gradient.unsafe_ptr() + 1), Int(scalars.unsafe_ptr() + 1), 40, 3, kernel.view(), 0.00000095367431640625))
+        _ = flags  # read by address inside the call above: named again so it outlives it (lane lastuse-addr-arg)
         require(status == 0 and scalars[1] == 0 and isfinite(scalars[2]), "GP finite-difference perturbation succeeds")
         guards64(converted, "GP theta conversion guards")
         guards64(gradient, "GP perturbed gradient guards")

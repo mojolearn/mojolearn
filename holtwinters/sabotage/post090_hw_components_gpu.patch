@@ -1,0 +1,28 @@
+diff --git a/holtwinters/impl/internal/hw_eval.mojo b/holtwinters/impl/internal/hw_eval.mojo
+index a42ad3bc9c..97987655c8 100644
+--- a/holtwinters/impl/internal/hw_eval.mojo
++++ b/holtwinters/impl/internal/hw_eval.mojo
+@@ -253,6 +253,7 @@ def holtwinters_eval_gpu_global_kernel(
+     additive_in: Int32,
+ ):
+     """`holtwinters_eval_gpu_global_kernel` (`hw_eval.cuh:158-217`)."""
++    from std.memory import bitcast  # SABOTAGE post090-hw-components-gpu: function scope (an import may not sit in a branch)
+     var tid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     var n = Int(n_in)
+     var batch_size = Int(batch_size_in)
+@@ -278,6 +279,15 @@ def holtwinters_eval_gpu_global_kernel(
+             alpha_, beta_, gamma_, level, trend, season, xhat,
+             Int(write_mask_in), additive_seasonal=additive_in != 0,
+         )
++        # SABOTAGE post090-hw-components-gpu: the series' first stored level, trend and season and its SSE one ulp up, the GPU kernel only
++        if n > shift:
++            if (Int(write_mask_in) & HW_WRITE_LEVEL) != 0:
++                level.unsafe_store(tid, bitcast[DType.float32](bitcast[DType.uint32](level.unsafe_load(tid)) + UInt32(1)))
++            if (Int(write_mask_in) & HW_WRITE_TREND) != 0:
++                trend.unsafe_store(tid, bitcast[DType.float32](bitcast[DType.uint32](trend.unsafe_load(tid)) + UInt32(1)))
++            if (Int(write_mask_in) & HW_WRITE_SEASON) != 0:
++                season.unsafe_store(tid, bitcast[DType.float32](bitcast[DType.uint32](season.unsafe_load(tid)) + UInt32(1)))
++        error_ = bitcast[DType.float32](bitcast[DType.uint32](error_) + UInt32(1))
+         if write_error_in != 0:
+             error.unsafe_store(tid, error_)
+ 

@@ -3,24 +3,25 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Which public names the measurement board covers (static; no fit, no GPU, no driver run).
 
-    python3 tools/measurement_coverage.py --out coverage.tsv [--boards DIR ...] [--summary]
+    python3 tools/measurement_coverage.py --out coverage.tsv [--boards DIR ...] [--summary] [--api]
 
-For every public name of tools/public_runtime_inventory.py (the 418-name runtime inventory) it answers, from
-the repository and the stored boards only:
+For every public name of the C library (every estimator and function of capi/mojolearn_api.json; lane
+measure-lists' --api, the only inventory since lane old-python-tools 2026-12-08 removed the old package's runtime
+inventory; --api is accepted and changes nothing) it answers, from the repository and the stored boards only:
 
   recipe     the board lanes (bench_board.plan_races on NVIDIA and AMD, identical) that call the name, with
              the phases the lane clocks: fit (the lane's own clock) and infer (predict / transform / search
              on held-out rows, where the lane has one)
   smoke      whether every one of those recipes is in the gate smoke's plan
-             (gpu_gap_campaign.selected_plan(vendor, None, smoke=True, cpu_fallback=True), the selection
-             tools/gate_smoke_box.py smoke runs)
+             (gpu_gap_campaign.selected_plan(vendor, None, smoke=True, cpu_fallback=True), the selection the old
+             release gate's smoke ran)
   opponent   the planned opponent arms per vendor (nv:..., amd:...), "none" for an ours-only lane
   params_state  the stored main boards' board_pairing.params_state counts for those lanes'
              opponent cells (MATCHED / unchecked / refused), or "not raced" when no stored race exists
   action     covered | race (a planned line never raced with a parameter check) | re-race (stored pairs
              are legacy copies or refused: the gate's measure stage re-races them) | add-recipe | n/a: <why>
 
-A name is n/a only for a reason in NOT_MEASURED (a pure getter or container, a refusal path, multi-GPU,
+A name is n/a only for a reason in NOT_MEASURED or API_NOT_MEASURED (a pure getter or container, a refusal path, multi-GPU,
 a CPU-only host binding the board never times, an I/O or metadata object). Everything else with no lane is
 add-recipe. tools/test_measurement_coverage.py keeps both tables honest.
 """
@@ -81,8 +82,10 @@ DRIVER_CLASSES = {
     "classical2/knn-reg": ("KNeighborsRegressor",),
     "classical2/spectral": ("SpectralClustering",),
     "classical2/agglomerative": ("AgglomerativeClustering",),
-    "classical2/gpr": ("GaussianProcessRegressor", "RBF", "ConstantKernel", "WhiteKernel"),
-    "classical2/gpc": ("GaussianProcessClassifier", "RBF", "ConstantKernel"),
+    # the kernel is ConstantKernel(1.0) * RBF(...) + WhiteKernel(...) (tools/bench_board_more.py): `*` builds a
+    # Product and `+` a Sum, the kernel objects the timed fit evaluates
+    "classical2/gpr": ("GaussianProcessRegressor", "RBF", "ConstantKernel", "WhiteKernel", "Product", "Sum"),
+    "classical2/gpc": ("GaussianProcessClassifier", "RBF", "ConstantKernel", "Product"),
     "classical2/svr": ("SVR",),
     "classical2/kernel-ridge": ("KernelRidge",),
     "classical2/nystroem": ("Nystroem",),
@@ -102,8 +105,37 @@ NEURAL_EXTRA = {
 #: Public names whose compute a lane times through another public entry (the lane, and why). The algos
 #: driver's own list of such names is bench_board_algos.NOT_RACED; this table holds them by canonical name.
 INDIRECT = {
-    "mojolearn.importers._program.ImportedProgram": (
+    "mojolearn.ImportedProgram": (
         "neural/program-run", "returned imported program executes the same ops.Program kernels"),
+    # lane old-python-tools (2026-12-08): the C library's names a lane constructs inside its timed call, or the
+    # same class / the same kernel under another public name
+    "mojolearn.Exchangeable": ("algos/mixedmodels-gee", "the working correlation GEE(..., cov_struct=Exchangeable())"
+                                                        ".fit() evaluates inside the lane's clock"),
+    "mojolearn.Binomial": ("algos/mixedmodels-mixedglm", "the family MixedGLM(..., family=Binomial()).fit() "
+                                                         "evaluates inside the lane's clock"),
+    "mojolearn.StochVol": ("algos/seqmc-particle-filter", "the state-space model ParticleFilter(StochVol(...))"
+                                                          ".filter() propagates and weighs inside the lane's clock"),
+    "mojolearn.MultivariateNormalModel": ("algos/bayes-mcmc-nuts", "the target MCMC(NUTS(MultivariateNormalModel))"
+                                                                   ".run() evaluates inside the lane's clock"),
+    "mojolearn.NUTS": ("algos/bayes-mcmc-nuts", "the sampler MCMC(NUTS(...)).run() runs inside the lane's clock"),
+    "mojolearn.SmallByteLanguageModelTrainer": ("neural/lm-train-step", "the same class as LanguageModelTrainer "
+                                                                        "(capi doc), the class the lane trains"),
+    "mojolearn.GPT2Tokenizer": ("algos/bpe-encode", "the deprecated former name of BpeTokenizer (the same class, "
+                                                    "capi doc), the tokenizer the lane encodes with"),
+    "mojolearn.matmul": ("neural/gemm", "the top-level spelling of linalg.matmul: the same identical fp32 GEMM "
+                                        "(profile mojolearn.identical.gemm.fp32.v1) the lane times"),
+    "mojolearn.lowbit.widen_bf16": ("algos/lowbit-from-bf16", "the same entry as linalg.from_bf16 "
+                                                              "(gemm/linalg_fn_entry.mojo _widen), which the lane times"),
+    "mojolearn.lowbit.materialize_one": ("algos/lowbit-from-bf16", "bfloat16 bits widen by LIN_OP_FROM_BF16 (this "
+                                         "lane), int8 codes by LIN_OP_DEQUANTIZE_INT8 (algos/lowbit-dequantize-int8)"),
+    "mojolearn.lowbit.unpack": ("algos/lowbit-from-bf16", "materialize_one over each tensor of the dict: "
+                                "LIN_OP_FROM_BF16 (this lane) or LIN_OP_DEQUANTIZE_INT8 (algos/lowbit-dequantize-int8)"),
+    "mojolearn.lowbit.materialize": ("algos/lowbit-from-bf16", "lowbit.unpack under its other name (the same "
+                                                               "entry, operation 28)"),
+    "mojolearn.lowbit.pack_one": ("algos/lowbit-to-bf16", "fmt 'bfloat16' is LIN_OP_TO_BF16 (this lane), fmt "
+                                  "'int8' LIN_OP_QUANTIZE_INT8 (algos/lowbit-quantize-int8)"),
+    "mojolearn.lowbit.pack": ("algos/lowbit-to-bf16", "pack_one over each 2-D tensor of the dict: LIN_OP_TO_BF16 "
+                              "(this lane) or LIN_OP_QUANTIZE_INT8 (algos/lowbit-quantize-int8)"),
     "mojolearn.DampedETS": ("algos/damped-ets", "ETS(model='AAN', damped=True) by construction, the model the "
                                                 "damped-ets lane races (bench_board_algos.NOT_RACED)"),
     "mojolearn.sparse_encode": ("algos/sparse-coder", "the encoder SparseCoder.transform runs, raced as "
@@ -123,14 +155,14 @@ NOT_MEASURED = (
     # graph-capture backend, 2ce2b0d7b9; the inventory no longer lists it.)
     # multi-GPU: excluded from the board by the standing rule (Andrew 2026-09-29, COVERAGE.md)
     ("mojolearn.Parallel*", "multi-GPU, excluded from the single-GPU board (Andrew 2026-09-29, COVERAGE.md)"),
-    ("mojolearn.Pooled*", "multi-GPU model pool, excluded from the single-GPU board (COVERAGE.md)"),
-    ("mojolearn.Offloaded*", "multi-GPU/offload trainer, excluded from the single-GPU board (COVERAGE.md)"),
     ("mojolearn.parallel_*", "multi-GPU (explicit devices / worker processes), excluded from the single-GPU "
                              "board (COVERAGE.md)"),
-    ("mojolearn.models.Parallel*", "multi-GPU model, excluded from the single-GPU board (COVERAGE.md)"),
+    # (the mojolearn.models.Parallel* row left, lane old-python-tools 2026-12-08: the C library serves no
+    # models.Parallel* name; its multi-GPU models are top-level mojolearn.Parallel*, the row above)
     # CPU host bindings: the CPU is never timed (AGENTS.md "Measurement and fairness": our CPU is never raced or timed)
-    ("mojolearn.*Inference", "CPU host binding (inference); the board never times a CPU route (AGENTS.md)"),
-    ("mojolearn.LanguageModelHostTrainer", "CPU host binding; the board never times a CPU route (AGENTS.md)"),
+    # (the `mojolearn.*Inference` row left, lane measure-lists round 2 2026-12-08: LanguageModelInference has none of
+    # the inventory's operations (logits / loss / next-token methods), so the runtime inventory lists no *Inference
+    # name and the row was dead; API_NOT_MEASURED keeps its reason for --api)
     ("mojolearn.Host*", "CPU host binding; the board never times a CPU route (AGENTS.md)"),
     ("mojolearn.host_*", "CPU host binding; the board never times a CPU route (AGENTS.md)"),
     # no peer library implements it
@@ -143,24 +175,188 @@ NOT_MEASURED = (
     ("mojolearn.model_selection.check_cv", "returns a splitter object; no compute"),
     ("mojolearn.model_selection.get_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.model_selection.get_scorer_names", "returns names; no compute"),
-    ("mojolearn.model_selection.make_scorer", "returns a scorer object; its compute is the metric lanes'"),
+    ("mojolearn.make_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),
     ("mojolearn.training.numeric_mode_used", "getter; no compute"),
     ("mojolearn.training.vendor_used", "getter; no compute"),
-    ("mojolearn.runtime_report", "getter: reports vendor, modes, arch and loaded bindings (3eeb4874a3); no compute"),
-    ("mojolearn.check", "verification tool: runs a fitted estimator's own method on the GPU and the CPU and "
-                        "compares the bytes; its compute is the estimator lanes'"),
+    # (`mojolearn.runtime_report`, `check`, `vendor`, `gpu_arch` and `numeric_mode` are C-library names since lane
+    # old-python-tools 2026-12-08: their n/a rows are in API_NOT_MEASURED)
     ("mojolearn.ensemble.catboost_auto_learning_rate", "a scalar formula of the row count; no array compute"),
     ("mojolearn.models.plan_for", "returns an import plan record; no compute"),
     ("mojolearn.import_model", "one-time model import (parse and weight load, disk-bound); the imported "
                                "program's compute is ops.Program, timed by neural/program-run"),
+    # lane measure-lists-1 (2026-11-30): the 0.9.0 names the board does not time; every other 0.9.0 family has an
+    # own-arm lane in tools/bench_board_families.py
+    ("mojolearn.KaplanMeierFitter", "a sort and blocked scans over the unique times (lane gpu-owed: on the GPU "
+                                    "too); no pinned GPU peer to race"),
+    ("mojolearn.logrank_test", "runs on the CPU only ('gpu' raises ValueError); the board never times a CPU route"),
+    ("mojolearn.multivariate_logrank_test", "runs on the CPU only ('gpu' raises ValueError); the board never times "
+                                            "a CPU route"),
+    ("mojolearn.false_discovery_control", "a float64 correction, a sort and one pass per set (lane gpu-owed: on "
+                                          "the GPU too); no pinned GPU peer to race"),
+    ("mojolearn.multipletests", "a float64 correction, a sort and one pass (lane gpu-owed: on the GPU too); no "
+                                "pinned GPU peer to race"),
+    ("mojolearn.select_features_by_iv", "a model-sized read of a fitted binning's d totals (one thread per "
+                                        "feature); no array compute"),
+    ("mojolearn.digest", "a digest of the caller's arrays (a hashing helper of the verification tooling); not a race"),
+    ("mojolearn.johnson_lindenstrauss_min_dim", "a closed-form bound on a few scalars; no array compute"),
 )
 
 
-def not_measured(name):
-    for pattern, why in NOT_MEASURED:
+#: --api (lane measure-lists, 2026-12-08): the C library's public names (capi/mojolearn_api.json estimators and
+#: functions) the board does not time, beyond NOT_MEASURED. Kept apart from NOT_MEASURED when the old 418-name
+#: runtime inventory still existed; since lane old-python-tools (2026-12-08) both tables are over the C library's
+#: names and every row of both must match at least one of them (test_not_measured_and_indirect_rows_are_live).
+API_NOT_MEASURED = (
+    ("mojolearn.*StepLR", "learning-rate schedule: host lr_at calls, call overhead and not a race (Andrew "
+                         "2026-11-17; race_fairness.lane_class rule 1c)"),
+    ("mojolearn.*ExponentialLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
+    ("mojolearn.*OneCycleLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
+    ("mojolearn.*Inference", "CPU host binding (inference); the board never times a CPU route (AGENTS.md)"),
+    ("mojolearn.verify*", "the verify command's own entries (a testing tool, never product work to time)"),
+    ("mojolearn.conformance_*", "the cross-language conformance tooling; no compute"),
+    ("mojolearn.check_verdict", "a verdict getter of the check tooling; no compute"),
+    # lane verify-in-core round 3
+    ("mojolearn.cross_vendor.trainer_state_hash", "the cross-vendor evidence's digest of a trainer's state (a SHA-256 "
+                                                  "over its blocks): identity tooling, no product compute to time"),
+    ("mojolearn.models.safetensors.widen_f16", "the safetensors loader's float16 -> float32 widening of one tensor, "
+                                              "timed inside every safetensors model load lane; alone it is a copy "
+                                              "with no library opponent (numpy astype is not a race)"),
+    ("mojolearn.activity_*", "an activity marker pair; no compute"),
+    ("mojolearn.*numeric_profile*", "getter or setter of the numeric profile; no compute"),
+    ("mojolearn.set_numeric_mode", "a setter; no compute"),
+    ("mojolearn.mode_policy_mask", "getter of the library's compiled mode policy; no compute"),
+    ("mojolearn.cite", "the citation text of the installed library; no compute"),
+    ("mojolearn.model_selection.scorer_call", "a scorer applied to an already fitted estimator: one predict and one "
+     "metric, each measured on its own row"),
+    ("mojolearn.gpu_arch*", "getter; no compute"),
+    ("mojolearn.runtime_report", "getter; no compute"),
+    ("mojolearn.*.from_checkpoint*", "a loader (disk-bound parse and weight load); the loaded model's compute is "
+                                     "its family's lane"),
+    ("mojolearn.*.from_pretrained", "a loader (disk-bound); the loaded model's compute is its family's lane"),
+    ("mojolearn.*.load", "a loader (disk-bound); the loaded model's compute is its family's lane"),
+    ("mojolearn.*.from_file", "a loader (disk-bound); the loaded model's compute is its family's lane"),
+    ("mojolearn.*.from_config", "a constructor from a config record; no compute"),
+    ("mojolearn.*.parameter_registry", "a getter of the trainer's parameter names; no compute"),
+    ("mojolearn.Distributed*", "multi-GPU, excluded from the single-GPU board (Andrew 2026-09-29, COVERAGE.md)"),
+    ("mojolearn.PartitionedProgram", "multi-GPU program partition, excluded from the single-GPU board"),
+    ("mojolearn.ReferenceShardedNeighbors", "multi-GPU (sharded reference), excluded from the single-GPU board"),
+    ("mojolearn.Coordinator", "multi-GPU worker coordination, excluded from the single-GPU board"),
+    ("mojolearn.*KFold", "a splitter: returns fold row indices, no model compute (the model_selection lanes time "
+                         "the search that uses it)"),
+    ("mojolearn.*Leave*Out", "a splitter: returns fold row indices, no model compute"),
+    ("mojolearn.*ShuffleSplit", "a splitter: returns fold row indices, no model compute"),
+    ("mojolearn.TimeSeriesSplit", "a splitter: returns fold row indices, no model compute"),
+    ("mojolearn.PredefinedSplit", "a splitter: returns fold row indices, no model compute"),
+    ("mojolearn._IterableCV", "a splitter wrapper; no compute"),
+    ("mojolearn.ParameterGrid", "enumerates parameter combinations; no compute"),
+    ("mojolearn.conformal.conformal_folds", "returns the fold of every row (a counter-based shuffle); no model "
+                                            "compute (the cross-conformal lanes time the fits that use it)"),
+    ("mojolearn.cross_vendor.ordered_fold", "the cross-vendor multi-device training's gradient fold over shard "
+                                            "buffers: multi-GPU, excluded from the single-GPU board (COVERAGE.md)"),
+    ("mojolearn.cross_vendor.fold_pair", "the cross-vendor multi-device training's two-buffer fold: multi-GPU, "
+                                         "excluded from the single-GPU board (COVERAGE.md)"),
+    ("mojolearn.cross_vendor.state_hash", "a SHA-256 step witness the cross-vendor workers compare; a digest, not a "
+                                          "race"),
+    ("mojolearn.Worker", "one device's part of the cross-vendor multi-device training (connects to a Coordinator): "
+                         "multi-GPU, excluded from the single-GPU board"),
+    ("mojolearn.*State", "a model state container (decode / training state); its compute is the block's lane"),
+    ("mojolearn.*DecodeSession", "the decode session of a block: timed by the neural *-decode-n rows (one decode "
+                                 "call for all tokens); a per-token loop is never a board row"),
+    ("mojolearn.GenerationStream", "a token stream over CausalLM.generate; per-token Python iteration is never a "
+                                   "board row"),
+    ("mojolearn.Checkpoint*", "a checkpoint file reader (disk-bound); no compute"),
+    ("mojolearn.SafetensorsFile", "a weight file reader (disk-bound); no compute"),
+    ("mojolearn.TensorInfo", "metadata record; no compute"),
+    ("mojolearn.ModelPlan", "an import plan record; no compute"),
+    ("mojolearn.HFConfig*", "a config record; no compute"),
+    ("mojolearn.LearningRateTable", "a precomputed learning-rate table: call overhead, not a race (Andrew "
+                                    "2026-11-17)"),
+    ("mojolearn.*LR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
+    ("mojolearn.ParamGroup", "an optimizer parameter-group record; no compute"),
+    ("mojolearn.BatchFeed", "a batch supplier record; its compute is the training lane's"),
+    ("mojolearn.BatchSource*", "a batch supplier record; its compute is the training lane's"),
+    ("mojolearn.UserObjective", "a user-objective record; its compute is the optimizer lane's"),
+    ("mojolearn.UserModel", "a user-model record; its compute is the MCMC lane's"),
+    ("mojolearn.UserStateSpace", "a user state-space record; its compute is the filter lane's"),
+    ("mojolearn.GraphIR", "a graph description; its compute is ops.Program (neural/program-run)"),
+    ("mojolearn.lowbit.BF16Weight", "a weight wrapper record (checks and fields); no compute"),
+    ("mojolearn.lowbit.Int8Weight", "a weight wrapper record (checks and fields); no compute"),
+    ("mojolearn.lowbit.format_of", "a getter of a weight dict's stored format; no array compute"),
+    ("mojolearn.lowbit.is_packed", "a dtype check of one value; no compute"),
+    ("mojolearn.*.has_*", "a capability getter; no compute"),
+    ("mojolearn.ops.BatchSource.seal", "writes the content digests of a shard directory's index once (disk-bound "
+                                       "setup of a training position); no model compute"),
+    ("mojolearn.ops.gradcheck", "checks a custom op's backward against finite differences: a testing tool, never "
+                                "product work to time"),
+    # lane old-python-tools (2026-12-08): the C library's remaining names with no compute of their own
+    ("mojolearn.check", "the GPU-versus-CPU bit comparison of the verification tooling; not a race"),
+    ("mojolearn.recipe", "describes how a model is made for verify (a record); no compute"),
+    ("mojolearn.vendor", "getter; no compute"),
+    ("mojolearn.numeric_mode", "getter; no compute"),
+    ("mojolearn.linalg.numeric_mode", "getter; no compute"),
+    ("mojolearn.linalg.profile", "getter of the matrix-product profile record; no compute"),
+    ("mojolearn.linalg.require_identical", "a build check that refuses a fast build; no compute"),
+    ("mojolearn.linalg_fast.*", "the Apple fast GPU kernels: Apple is never timed (AGENTS.md Boxes: the Apple box is "
+                                "for same-bits work only); the board plans NVIDIA and AMD, where these refuse"),
+    ("mojolearn.*Tokenizer.from_*", "a constructor from vocabulary files or token bytes (disk-bound load); the "
+                                    "tokenizer's compute is algos/bpe-encode"),
+    ("mojolearn.NonlinearMixedEffects.from_nmtran", "a constructor from an NM-TRAN control stream (text parse); the "
+                                                    "estimator's fit is its family's lane"),
+    ("mojolearn.pharmacometrics.read_nmtran", "parses an NM-TRAN control stream to a model specification (text, "
+                                              "no array compute)"),
+    ("mojolearn.importers.onnx.read", "one-time model import (an ONNX file parse, disk-bound); the imported "
+                                      "program's compute is ops.Program, timed by neural/program-run"),
+    ("mojolearn.*LanguageModelConfig", "a config record (the decoder's dimensions); no compute"),
+    ("mojolearn.TokenizedCorpus", "a prepared-corpus record (cached token ids and vocabulary); no compute"),
+    ("mojolearn.TokenBatches", "a batch supplier record over a tokenized corpus; its compute is the training lane's"),
+    ("mojolearn.TrainedBpeVocabulary", "a vocabulary record returned by BpeVocabularyTrainer.train (timed by "
+                                       "algos/bpe-train); no compute"),
+    ("mojolearn.lm_corpus.prepare", "one-time corpus preparation (read, tokenize once, cache on disk): disk-bound "
+                                    "setup, never a board row"),
+    ("mojolearn.lm_corpus.require_vocabulary", "a vocabulary check; no compute"),
+    ("mojolearn.lm_corpus.tokenizer_for", "a checked tokenizer factory; no compute"),
+    ("mojolearn.models.tokenizer.pattern_name", "a name lookup of a pre-tokenization pattern; no compute"),
+    ("mojolearn.Autoregressive", "a GEE working-correlation specification; its compute is GEE.fit "
+                                 "(algos/mixedmodels-gee)"),
+    ("mojolearn.Independence", "a GEE working-correlation specification; its compute is GEE.fit "
+                               "(algos/mixedmodels-gee)"),
+    ("mojolearn.Gaussian", "a GLM family specification; its compute is GEE / MixedGLM fit "
+                           "(algos/mixedmodels-gee, algos/mixedmodels-mixedglm)"),
+    ("mojolearn.Poisson", "a GLM family specification; its compute is GEE / MixedGLM fit "
+                          "(algos/mixedmodels-gee, algos/mixedmodels-mixedglm)"),
+    ("mojolearn.BearingsOnly", "a state-space model specification; its compute is ParticleFilter.filter "
+                               "(algos/seqmc-particle-filter)"),
+    ("mojolearn.*LinearGauss", "a state-space model specification (LinearGauss, MVLinearGauss); its compute is "
+                               "ParticleFilter.filter (algos/seqmc-particle-filter)"),
+    ("mojolearn.HierarchicalNormalModel", "a Bayesian model specification; its compute is MCMC.run "
+                                          "(algos/bayes-mcmc-nuts)"),
+    ("mojolearn.LinearRegressionModel", "a Bayesian model specification; its compute is MCMC.run "
+                                         "(algos/bayes-mcmc-nuts)"),
+    ("mojolearn.LogisticRegressionModel", "a Bayesian model specification; its compute is MCMC.run "
+                                          "(algos/bayes-mcmc-nuts)"),
+    ("mojolearn.Matern", "a GP kernel specification; its compute is the GP fit (classical2/gpr, classical2/gpc)"),
+    ("mojolearn.Generator", "a seed and stream specification for initialization and dropout; its draws run inside "
+                            "the neural fit lanes"),
+    ("mojolearn.GradScaler", "a loss-scaling specification for float16 autocast; the fast-mode AMP lane "
+                             "(seq-amp-fit) runs bfloat16, which needs no loss scaling"),
+    ("mojolearn.ParameterSampler", "enumerates sampled parameter combinations; no compute"),
+    ("mojolearn.MonteCarloMethod", "a configuration record of a hypothesis test; no compute"),
+    ("mojolearn.PermutationMethod", "a configuration record of a hypothesis test; no compute"),
+    ("mojolearn.ttest_confidence_interval", "a scalar formula over one t-test result's fields; no array compute"),
+    ("mojolearn.*.write_*", "a file writer (disk-bound): the readers are timed (algos/reader-*)"),
+    ("mojolearn.*.catalog", "a catalog listing; no compute"),
+    ("mojolearn.*.supported_ops", "a listing; no compute"),
+    ("mojolearn.*.verify_catalog_entry", "the verify tooling; no compute"),
+    # (multi-GPU names match NOT_MEASURED's mojolearn.Parallel*; the several-GPU Sequential fit is a keyword,
+    # Sequential.fit(devices=...), of a name the single-GPU lanes cover: excluded by the same standing rule)
+)
+
+
+def not_measured(name, api=False):
+    for pattern, why in NOT_MEASURED + (API_NOT_MEASURED if api else ()):
         if fnmatch.fnmatchcase(name, pattern):
             return why
     return None
@@ -214,19 +410,44 @@ class Names:
         return next(iter(cands)) if len(cands) == 1 else None
 
 
-def inventory(root=REPO, tsv=None):
-    """({canonical: {"family", "methods"}}, Names)."""
-    import public_runtime_inventory as P
-    rows = {}
-    if tsv:
-        for rec in P.read_tsv(Path(tsv)):
-            r = rows.setdefault(rec["class"], {"family": rec["family"], "methods": []})
-            r["methods"].append(rec["method"])
-    else:
-        for rec in P.inventory_rows(Path(root)):
-            r = rows.setdefault(rec.public, {"family": rec.family, "methods": []})
-            r["methods"].append(rec.method)
-    groups = [[c, *aliases] for c, _origin, aliases in P.public_names(Path(root))]
+def inventory(root=REPO):
+    """({canonical: {"family", "methods"}}, Names): the C library's public names (api_inventory). Lane
+    old-python-tools (2026-12-08): the old runtime inventory (tools/public_runtime_inventory.py, a source walk of the
+    old Python package) is gone; the product's names are the C library's."""
+    return api_inventory(root)
+
+
+API_JSON = "capi/mojolearn_api.json"
+
+
+def api_inventory(root=REPO):
+    """({canonical: {"family", "methods"}}, Names) over the C library's public names (lane measure-lists,
+    2026-12-08): every estimator of capi/mojolearn_api.json as mojolearn.<name>, every function as
+    mojolearn.<path> (its module path: signal.lfilter, adapters.h5ad.read_h5ad), each function's bare name an alias
+    when no other public name ends with it. Reads only the committed JSON (standard library).
+
+    One function served under two paths (the same name, doc and signature: causal.uplift_curve and the top-level
+    uplift_curve, pharmacometrics.expm and linalg.expm) is ONE public name: the first path in the JSON is its row
+    and the other path an alias of it, so a lane that calls either spelling covers it (lane old-python-tools
+    2026-12-08). Same-named functions whose doc or signature differ (linalg.matmul and matmul, linalg.to_bf16 and
+    linalg_fast.to_bf16, resample.bootstrap and parallel_classical.bootstrap) stay separate rows."""
+    with open(Path(root, API_JSON)) as fh:
+        doc = json.load(fh)
+    rows, groups, served = {}, [], {}
+    for e in doc.get("estimators") or []:
+        rows["mojolearn." + e["name"]] = {"family": e.get("family") or "", "methods": []}
+    for f in doc.get("functions") or []:
+        path = f.get("path") or f["name"]
+        canon = "mojolearn." + path
+        same = (f["name"], f.get("doc") or "", json.dumps(f.get("signature"), sort_keys=True))
+        first = served.setdefault(same, canon)
+        if first != canon:
+            groups.append([first, canon])
+            continue
+        module = f.get("module") or (path.rsplit(".", 1)[0] if "." in path else "")
+        rows[canon] = {"family": module, "methods": []}
+        if path != f["name"]:
+            groups.append([canon, "mojolearn." + f["name"]])
     return rows, Names(rows, groups)
 
 
@@ -301,8 +522,11 @@ def _has_infer(B, race):
         return False
 
 
-def coverage(root=REPO, inventory_tsv=None, boards=None):
-    rows, names = inventory(root, inventory_tsv)
+def coverage(root=REPO, boards=None, api=True):
+    """Over the C library's names (api_inventory), with API_NOT_MEASURED beside NOT_MEASURED (lane measure-lists,
+    2026-12-08; the only inventory since lane old-python-tools: `api` stays for callers and is always taken)."""
+    api = True
+    rows, names = api_inventory(root)
     plan, smoke = plans()
     lanes = lane_map(plan)
     pairs = stored_pairs(boards, root)
@@ -327,7 +551,7 @@ def coverage(root=REPO, inventory_tsv=None, boards=None):
                             opponent="-", params_state="see " + lane, action="covered (indirect: %s)" % why))
             continue
         if not keys:
-            why = not_measured(name)
+            why = not_measured(name, api)
             out.append(dict(name=name, family=r["family"], recipe="-", smoke="-", opponent="-",
                             params_state="-", action=("n/a: " + why) if why else "add-recipe"))
             continue
@@ -381,10 +605,11 @@ def summary(rows):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--out", type=Path)
-    p.add_argument("--inventory-tsv", help="a saved public_runtime_inventory.py --out TSV (faster than the walk)")
     p.add_argument("--summary", action="store_true")
+    p.add_argument("--api", action="store_true",
+                   help="kept for old command lines: the C library's public names are the only inventory")
     args = p.parse_args(argv)
-    rows, unresolved = coverage(REPO, args.inventory_tsv)
+    rows, unresolved = coverage(REPO)
     if args.out:
         args.out.write_text(to_tsv(rows))
     s = summary(rows)

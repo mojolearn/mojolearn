@@ -1,0 +1,20 @@
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+index 0f7aef7766..fce41d8780 100644
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ from sequence.exec_trait import Exec
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from sequence.ops import FP, Args, dummy_ptr, OP_COPY, OP_FILL, OP_GEMM
+ from sequence.ops import OP_ACT, OP_ACT_BWD, OP_COLSUM, OP_COLSUM_DIV, OP_GEMM_EPI, OP_SOFTMAX
+ from sequence.mlp import (
+@@ -2899,6 +2900,8 @@ struct Tape(Movable):
+                         var e_keys = dummy_ptr()
+                         if e_plan == AG_EMB_PLAN_SORT:
+                             e_keys = self._alloc(ex, embedding_perm_words(e_plan, e_n))
++                        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): the embedding's scatter-add leaves out the last position, host bindings only
++                            e_n = e_n - 1  # SABOTAGE coverage (covn-seq): the fault
+                         embedding_backward_into(
+                             ex, n.saved.p0, n.grad, contribution, e_n, e_vocab, n.saved.i2, n.saved.i3,
+                             emb_carry, e_plan, e_begin, e_perm, e_keys,

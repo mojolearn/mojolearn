@@ -22,6 +22,7 @@ from gbdt.options.child_hessian import child_hessian_threshold, check_child_hess
 from gbdt.models.trained_model import TrainedModel
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill
 from core.transfer import transfer_upload_list
 
 from core.device_plan import DevicePlan, plan_for_single
@@ -31,7 +32,7 @@ from gbdt.gpu_data.compressed_index_builder import (
     CompressedIndexLayout,
     build_layout,
 )
-from core.device_units import device_multiprocessor_count
+from gbdt.device_units import device_multiprocessor_count
 from gbdt.gpu_data.kernel.binarize import (
     BINARIZE_BLOCK_SIZE,
     BINARIZE_DOCS_PER_THREAD,
@@ -44,8 +45,17 @@ from gbdt.models.kernel.resident_link import (
     LINK_SIGMOID,
     LINK_SOFTMAX,
     resident_link_kernel,
+    resident_stage_kernel,
+    STAGE_BLOCK,
+    STAGE_NO_BAD,
+    STAGE_SKIP,
 )
-from gbdt.data.group_layout import device_group_layout
+from gbdt.models.kernel.resident_ctr import (
+    ResidentCtrPlan, enqueue_resident_ctr_expand, resident_ctr_raise_if_bad,
+)
+from gbdt.models.tensor_ctr_apply import TTensorCtrApplyTable
+from gbdt.models.tensor_ctr_value_table import device_bins_for_borders
+from gbdt.data.group_layout import GroupLayout, device_group_layout
 from gbdt.data.cat_code_scan import (
     cat_column_codes_resident,
     cat_column_max_code,
@@ -58,7 +68,7 @@ from gbdt.data.target_prep import (
 )
 from gbdt.ctrs.ctr_binarization import (
     TBinarizationOptions,
-    build_binarized_target,
+    build_binarized_target, check_target_grid_options,
     build_target_borders,
     ctr_border_type_code,
 )
@@ -83,7 +93,7 @@ from gbdt.ctrs.fast_prep import (
     read_codes,
     upload_codes,
 )
-from gbdt.ctrs.kernel.ctr_order import launch_ctr_estimation_order
+from gbdt.ctrs.kernel.ctr_order import launch_ctr_estimation_order, launch_grouped_ctr_order
 from gbdt.data.permutation import DEFAULT_PERMUTATION_COUNT
 from gbdt.grid_creator.binarization import (
     IDN_ORDERED_RMSE_DEVICE_GRID,
@@ -99,7 +109,19 @@ from gbdt.models.ctr_value_table import (
     dense_category_code,
     expand_raw_columns,
 )
+from gbdt.models.combination_map import (
+    CombF32Ptr,
+    TCombinationCtrs,
+    expand_combination_columns,
+)
 from gbdt.models.tensor_ctr_value_table import TTensorCtrRegistry
+from gbdt.ctrs.tree_ctr import (
+    TREE_COL_FLOAT,
+    TREE_COL_ONE_HOT,
+    TREE_COL_SIMPLE_CTR,
+    TreeCtrPlan,
+)
+from gbdt.methods.tree_ctr_search import TreeCtrFit
 from std.math import isfinite, log2
 from std.os import getenv
 
@@ -115,7 +137,7 @@ from checks.numerics import (
 from checks.numerics import ftz as _hr2_ftz
 from gbdt.grid_creator.gls_borders_device import device_float_borders
 from core.device_scan import device_first_nonfinite
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ZERO,
     sf64_add,
     sf64_div,
@@ -136,19 +158,26 @@ from gbdt.methods.doc_parallel_boosting import (
     model_approx_dim,
     predict,
 )
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    TSplitConstraints,
+)
+from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.methods.ordered_boosting import OrderedBoostingOptions, fit_ordered
 from gbdt.data.ordered_plan import (
     ORDERED_MIN_FOLD_SIZE,
     ordered_permutation_block_size,
 )
-from gbdt.metrics.optimal_const_device import optimum_const_approx_device
+from gbdt.metrics.optimal_const_device import (
+    device_weighted_l2,
+    optimum_const_approx_device,
+)
 from gbdt.overfitting_detector.overfitting_detector import (
     OD_NONE,
     od_type_from_name,
 )
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import unsafe_memcpy
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from gbdt.data.permutation import TRandom
+from gbdt.data.permutation import TRandom, generate_seed_for_borders
 from gbdt.gpu_data.feature_sampling import check_feature_fraction
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -169,20 +198,15 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 #: build and the compressed-index build (`train`'s column loop).
 
 #: lane/apple-fast-sym-feat (2026-10-03): the switches live in
-#: `gbdt/gpu_data/sym_feat_switches.mojo` (FAST + Apple only, default OFF).
-from gbdt.gpu_data.sym_feat_switches import (
-    GBDT_INDEX_PACK_DEVICE,
-    GBDT_QUANT_DEVICE,
-)
+#: `gbdt/gpu_data/sym_feat_switches.mojo` (default OFF).
+# TOMBSTONE: MOJOLEARN_GBDT_INDEX_PACK_DEVICE (EXP:170 NEUTRAL) deleted again 2026-12-03 by lane/purge-trees
+# (restored 2026-11-15 as a paused Apple fast prerequisite; `fast` is active, no exemption); code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_INDEX_PACK_DEVICE.purge-trees.patch
+from gbdt.gpu_data.sym_feat_switches import GBDT_QUANT_DEVICE
 from gbdt.gpu_data.kernel.binarize import (
-    PACK_BLOCK,
-    PACK_BORDER_CAP,
-    PACK_DOCS,
-    PACK_MAX_ENTRIES,
     TR_MAX_GRID_Y,
     TR_ROWS_PER_PASS,
     TR_TILE,
-    pack_cindex_words_kernel,
     transpose_rows_to_columns_kernel,
 )
 from gbdt.gpu_util.kernel.bootstrap import (
@@ -284,6 +308,7 @@ border builder and quantize kernel, so the model is bitwise the default's
 by construction. Checks, one per side: `pixi run check-gbdt-per-round`
 (the default, ON) and `check-gbdt-per-round-2550-host-copy` (the opt-out)
 print one MODEL_HASH per lane, which must agree across the two builds."""
+from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF, OBJECTIVE_QUERY_SOFTMAX, uses_grouped_rank_workspace, is_lightgbm_ranking, check_rank_grade, check_rank_estimator, check_query_softmax_inputs
 from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_CROSSENTROPY,
     OBJECTIVE_LOGLOSS,
@@ -308,6 +333,7 @@ from gbdt.data.pairs import (
 from gbdt.targets.kernel.pair_logit_group import PAIRLOGIT_GROUP_FUSED
 from gbdt.data.quantization import (
     NAN_TREATMENT_AS_IS,
+    NAN_TREATMENT_AS_TRUE,
     nan_substitution,
     nan_value_treatment,
 )
@@ -318,14 +344,19 @@ from gbdt.options.data_processing_options import (
 from gbdt.options.loss_description import make_loss_description
 from gbdt.options.catboost_options import (
     COUNTER_CALC_FULL,
+    LEAF_ESTIMATION_NEWTON,
+    pointwise_policy_check,
     GROW_LOSSGUIDE,
     GROW_SYMMETRIC,
     SCORE_FUNCTION_COSINE,
     SCORE_FUNCTION_NEWTON_COSINE,
     TCatFeatureParams,
+    MAX_FULL_TREE_DEPTH,
+    check_tree_limits,
     grow_policy_from_name,
     grow_policy_name,
     set_leaves_estimation_default,
+    simple_leaves_check,
 )
 
 
@@ -499,74 +530,6 @@ comptime _QD_SUB_BLOCK = 256
 comptime _QD_SUB_MAX_BLOCKS = 4096
 
 
-@fieldwise_init
-struct _QdPackTable(Movable):
-    """`pack_cindex_words_kernel`'s host-built tables (lane af-sym-feat):
-    one entry per device-resident bordered feature, grouped by index word."""
-    var word_start: List[UInt32]
-    var col: List[UInt32]
-    var shift: List[UInt32]
-    var mask: List[UInt32]
-    var slab: List[UInt32]
-    var sub: List[Float32]
-    var fits: Bool
-
-
-def _qd_pack_word_table(
-    lay: CompressedIndexLayout,
-    dev_col_of: List[Int],
-    borders: List[List[Float32]],
-    nan_treatment: List[Int],
-) raises -> _QdPackTable:
-    """Group the device-resident bordered features by their compressed-index
-    word, in word order. `fits` is the shared-page gate of
-    `pack_cindex_words_kernel`: at most `PACK_MAX_ENTRIES` features and
-    `PACK_BORDER_CAP` border values per word; a layout that exceeds either
-    takes the per-feature launches instead."""
-    var n_features = len(borders)
-    var n_words = lay.columns
-    var per_word = List[List[Int]]()
-    # driver-loop: over the packed words
-    for _ in range(n_words):
-        per_word.append(List[Int]())
-    # driver-loop: over the features
-    for f in range(n_features):
-        if len(borders[f]) == 0 or dev_col_of[f] < 0:
-            continue
-        per_word[Int(lay.features[f].offset)].append(f)
-    var t = _QdPackTable(
-        List[UInt32](), List[UInt32](), List[UInt32](), List[UInt32](),
-        List[UInt32](), List[Float32](), True,
-    )
-    t.word_start.append(UInt32(0))
-    # driver-loop: over the packed words
-    for w in range(n_words):
-        var total = 0
-        if len(per_word[w]) > PACK_MAX_ENTRIES:
-            t.fits = False
-        # driver-loop: over the features of one packed word
-        for k in range(len(per_word[w])):
-            var f = per_word[w][k]
-            ref cf = lay.features[f]
-            total += len(borders[f])
-            var treat = NAN_TREATMENT_AS_IS
-            if len(nan_treatment) == n_features:
-                treat = nan_treatment[f]
-            t.col.append(UInt32(dev_col_of[f]))
-            t.shift.append(cf.shift)
-            t.mask.append(cf.mask)
-            t.slab.append(UInt32(f * _QD_SLAB))
-            # a NaN substitute means "leave NaN alone" (bin 0, as AS_IS)
-            t.sub.append(
-                nan_substitution(treat) if treat != NAN_TREATMENT_AS_IS
-                else bitcast[DType.float32](UInt32(0x7FC00000))
-            )
-        if total > PACK_BORDER_CAP:
-            t.fits = False
-        t.word_start.append(UInt32(len(t.col)))
-    return t^
-
-
 def _cindex_from_device_columns(
     ctx: DeviceContext,
     dev: MutPointer[Float32, MutAnyOrigin],
@@ -582,10 +545,8 @@ def _cindex_from_device_columns(
     every feature's border slab (`_QD_SLAB` floats a feature, the count
     first, the layout `binarize_float_feature_kernel` reads); a column whose
     NaN treatment substitutes does so in place on the device copy (the
-    border build has already read it); then either ONE
-    `pack_cindex_words_kernel` launch over every word
-    (`GBDT_INDEX_PACK_DEVICE`, when the word table fits its shared page) or
-    one `binarize_float_feature_kernel` launch per feature reading the
+    border build has already read it); then one
+    `binarize_float_feature_kernel` launch per feature reading the
     device column and its slab. No pinned memcpy, no per-feature upload, no
     ring drain; the caller drains once. Same kernels and arithmetic as the
     staged path, so the words are the same."""
@@ -627,70 +588,19 @@ def _cindex_from_device_columns(
                 ),
                 block_dim=_QD_SUB_BLOCK,
             )
-    var packed = False
-    comptime if GBDT_INDEX_PACK_DEVICE:
-        var tab = _qd_pack_word_table(lay, dev_col_of, borders, nan_treatment)
-        if tab.fits and len(tab.col) > 0:
-            var ne = len(tab.col)
-            var nw = lay.columns
-            var h_ws = ctx.enqueue_create_host_buffer[DType.uint32](nw + 1)
-            var h_meta = ctx.enqueue_create_host_buffer[DType.uint32](4 * ne)
-            var h_sub = ctx.enqueue_create_host_buffer[DType.float32](ne)
-            for w in range(nw + 1):
-                h_ws.unsafe_ptr().unsafe_store(w, tab.word_start[w])
-            for e in range(ne):
-                h_meta.unsafe_ptr().unsafe_store(e, tab.col[e])
-                h_meta.unsafe_ptr().unsafe_store(ne + e, tab.shift[e])
-                h_meta.unsafe_ptr().unsafe_store(2 * ne + e, tab.mask[e])
-                h_meta.unsafe_ptr().unsafe_store(3 * ne + e, tab.slab[e])
-                h_sub.unsafe_ptr().unsafe_store(e, tab.sub[e])
-            var d_ws = ctx.enqueue_create_buffer[DType.uint32](nw + 1)
-            var d_meta = ctx.enqueue_create_buffer[DType.uint32](4 * ne)
-            var d_sub = ctx.enqueue_create_buffer[DType.float32](ne)
-            ctx.enqueue_copy(dst_buf=d_ws, src_ptr=h_ws.unsafe_ptr())
-            ctx.enqueue_copy(dst_buf=d_meta, src_ptr=h_meta.unsafe_ptr())
-            ctx.enqueue_copy(dst_buf=d_sub, src_ptr=h_sub.unsafe_ptr())
-            comptime PACK_ROWS = PACK_BLOCK * PACK_DOCS
-            # one table buffer, four views: an untracked origin so the
-            # views are not seen as aliasing mutable arguments
-            var pm = d_meta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            ctx.enqueue_function[pack_cindex_words_kernel](
-                dev, Int32(n_rows),
-                d_ws.unsafe_ptr(),
-                pm,
-                pm + ne,
-                pm + 2 * ne,
-                pm + 3 * ne,
-                d_sub.unsafe_ptr(),
-                d_slab.unsafe_ptr(),
-                cindex.unsafe_ptr(),
-                grid_dim=((n_rows + PACK_ROWS - 1) // PACK_ROWS, nw, 1),
-                block_dim=(PACK_BLOCK, 1, 1),
-            )
-            # the tables and their staging outlive the launch: the caller
-            # drains before anything reads `cindex`
-            ctx.synchronize()
-            _ = h_ws^
-            _ = h_meta^
-            _ = h_sub^
-            _ = d_ws^
-            _ = d_meta^
-            _ = d_sub^
-            packed = True
-    if not packed:
-        comptime BIN_GRID = BINARIZE_BLOCK_SIZE * BINARIZE_DOCS_PER_THREAD
-        for f in range(n_features):
-            if len(borders[f]) == 0 or dev_col_of[f] < 0:
-                continue
-            ref cf = lay.features[f]
-            ctx.enqueue_function[binarize_float_feature_kernel](
-                Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
-                dev + dev_col_of[f] * n_rows, Int32(n_rows),
-                d_slab.unsafe_ptr() + f * _QD_SLAB, cindex.unsafe_ptr(),
-                grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
-                block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
-            )
-        ctx.synchronize()
+    comptime BIN_GRID = BINARIZE_BLOCK_SIZE * BINARIZE_DOCS_PER_THREAD
+    for f in range(n_features):
+        if len(borders[f]) == 0 or dev_col_of[f] < 0:
+            continue
+        ref cf = lay.features[f]
+        ctx.enqueue_function[binarize_float_feature_kernel](
+            Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
+            dev + dev_col_of[f] * n_rows, Int32(n_rows),
+            d_slab.unsafe_ptr() + f * _QD_SLAB, cindex.unsafe_ptr(),
+            grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
+            block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
+        )
+    ctx.synchronize()
     _ = h_slab^
     _ = d_slab^
 
@@ -704,6 +614,8 @@ def _qd_upload_float_columns(
     n_features: Int,
     x_row_major: Bool,
     x_src: MutPointer[Float32, MutUntrackedOrigin],
+    x_word: Int = 0,
+    src_on_device: Bool = False,
 ) raises -> DeviceBuffer[DType.float32]:
     """lane/apple-fast-sym-feat (`GBDT_QUANT_DEVICE`): the float columns
     resident on the device, column-major in `dev_col_of` order, uploaded
@@ -711,39 +623,71 @@ def _qd_upload_float_columns(
     (no pinned memcpy, as `device_float_borders` already did per chunk); a
     row-major caller's rows go up as handed over and
     `transpose_rows_to_columns_kernel` lays them out (every column is then
-    a raw float column, `train` has refused anything else)."""
-    var mat = ctx.enqueue_create_buffer[DType.float32](
-        max(1, n_float * n_rows)
-    )
+    a raw float column, `train` has refused anything else).
+    `src_on_device` (lane vdf2-gbdtcat): `column_ptrs` point into `train`'s
+    device copy of the fold slot, copied device to device."""
     if n_float == 0:
-        return mat^
+        return ctx.enqueue_create_buffer[DType.float32](1)
     if x_row_major:
-        var raw = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
-        ctx.enqueue_copy(
-            dst_buf=raw,
-            src_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](x_src),
-        )
-        var gy = min((n_rows + TR_TILE - 1) // TR_TILE, TR_MAX_GRID_Y)
-        ctx.enqueue_function[transpose_rows_to_columns_kernel](
-            mat.unsafe_ptr(), raw.unsafe_ptr(), Int32(n_rows), Int32(n_features),
-            grid_dim=((n_features + TR_TILE - 1) // TR_TILE, gy, 1),
-            block_dim=(TR_TILE, TR_ROWS_PER_PASS, 1),
-        )
-        # the raw rows are read by the transpose only; drain before they go
-        ctx.synchronize()
-        _ = raw^
-        return mat^
+        return _rows_to_device_columns(ctx, x_src, x_word, n_rows, n_features)
+    var mat = ctx.enqueue_create_buffer[DType.float32](n_float * n_rows)
     for c in range(len(column_ptrs)):
         var k = dev_col_of[c]
         if k < 0:
             continue
         var view = mat.create_sub_buffer[DType.float32](k * n_rows, n_rows)
+        if src_on_device:
+            # the column is a view into `train`'s device copy of the fold
+            # slot (lane vdf2-gbdtcat): device to device
+            var column = DeviceBuffer[DType.float32](
+                ctx, rebind[UnsafePointer[Float32, MutAnyOrigin]](column_ptrs[c]),
+                n_rows, owning=False,
+            )
+            ctx.enqueue_copy(dst_buf=view, src_buf=column)
+            _ = column^
+        else:
+            ctx.enqueue_copy(
+                dst_buf=view,
+                src_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](
+                    column_ptrs[c]
+                ),
+            )
+    return mat^
+
+
+def _rows_to_device_columns(
+    ctx: DeviceContext,
+    x_src: MutPointer[Float32, MutUntrackedOrigin],
+    x_word: Int,
+    n_rows: Int,
+    n_features: Int,
+) raises -> DeviceBuffer[DType.float32]:
+    """Row-major rows (`x_src` host rows, or the fold slot when `x_word < 0`)
+    as a column-major device matrix of `n_features` columns of `n_rows`: one
+    copy (device to device for the slot) and
+    `transpose_rows_to_columns_kernel`. The same words in the same order as
+    the host rows."""
+    var mat = ctx.enqueue_create_buffer[DType.float32](max(1, n_rows * n_features))
+    var raw = ctx.enqueue_create_buffer[DType.float32](max(1, n_rows * n_features))
+    if x_word < 0:
+        # THE FOLD X WORD (lane vdf-scope-trees4): the fold's rows, taken
+        # on the device into an x_prep store slot, copied device to
+        # device; the same words in the same order as the host rows
+        fold_x_fill(ctx, raw, x_word, n_rows * n_features)
+    else:
         ctx.enqueue_copy(
-            dst_buf=view,
-            src_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](
-                column_ptrs[c]
-            ),
+            dst_buf=raw,
+            src_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](x_src),
         )
+    var gy = min((n_rows + TR_TILE - 1) // TR_TILE, TR_MAX_GRID_Y)
+    ctx.enqueue_function[transpose_rows_to_columns_kernel](
+        mat.unsafe_ptr(), raw.unsafe_ptr(), Int32(n_rows), Int32(n_features),
+        grid_dim=((n_features + TR_TILE - 1) // TR_TILE, gy, 1),
+        block_dim=(TR_TILE, TR_ROWS_PER_PASS, 1),
+    )
+    # the raw rows are read by the transpose only; drain before they go
+    ctx.synchronize()
+    _ = raw^
     return mat^
 
 
@@ -903,107 +847,6 @@ def _build_cindex_from_columns(
         staged += 1
     ctx.synchronize()
     return cindex^
-
-
-def _build_cindex_fused(
-    ctx: DeviceContext,
-    n_rows: Int,
-    borders: List[List[Float32]],
-    fold_counts: List[Int],
-    nan_treatment: List[Int],
-    column_ptrs: List[MutPointer[Float32, MutUntrackedOrigin]],
-    mut dev_cols: List[DeviceBuffer[DType.float32]],
-    dev_slot: List[Int],
-) raises -> DeviceBuffer[DType.uint32]:
-    """lane/apple-fast-sym-ctr, `-D MOJOLEARN_CTR_INDEX_FUSED` (FAST +
-    Apple only; reached from `train` under that flag alone).
-    `_build_cindex_from_columns` with one change: a column whose
-    `dev_slot` is set is a CTR column that already lives on the device, and
-    the binarize kernel reads that buffer directly -- no host copy, no
-    staging memcpy, no upload. A CTR column is NaN free (`AsIs`), so no
-    substitution applies. Every other column takes the pointer path's ring
-    unchanged. Same kernel, same borders, same values: the same index."""
-    var n_features = len(borders)
-    if len(fold_counts) != n_features:
-        raise Error("fold_counts/borders length mismatch")
-    if len(dev_slot) != n_features or len(column_ptrs) != n_features:
-        raise Error("_build_cindex_fused: column lists disagree")
-    var lay = build_layout(fold_counts)
-    var cindex = ctx.enqueue_create_buffer[DType.uint32](
-        n_rows * lay.columns
-    )
-    enqueue_fill(ctx, cindex, UInt32(0))
-
-    comptime _CINDEX_SLOTS = 8
-    var xdevs = List[DeviceBuffer[DType.float32]]()
-    var hxs = List[HostBuffer[DType.float32]]()
-    var hbos = List[HostBuffer[DType.float32]]()
-    var bdevs = List[DeviceBuffer[DType.float32]]()
-    for _ in range(_CINDEX_SLOTS):
-        xdevs.append(ctx.enqueue_create_buffer[DType.float32](n_rows))
-        hxs.append(ctx.enqueue_create_host_buffer[DType.float32](n_rows))
-        hbos.append(ctx.enqueue_create_host_buffer[DType.float32](256))
-        bdevs.append(ctx.enqueue_create_buffer[DType.float32](256))
-    ctx.synchronize()
-    comptime BIN_GRID = BINARIZE_BLOCK_SIZE * BINARIZE_DOCS_PER_THREAD
-    var staged = 0
-    for f in range(n_features):
-        if len(borders[f]) == 0:
-            continue
-        ref cf = lay.features[f]
-        var treat = NAN_TREATMENT_AS_IS
-        if len(nan_treatment) == n_features:
-            treat = nan_treatment[f]
-        var slot = staged % _CINDEX_SLOTS
-        if staged >= _CINDEX_SLOTS and slot == 0:
-            # one drain per revolution frees every slot in the ring
-            ctx.synchronize()
-        var hbo = hbos[slot].unsafe_ptr()
-        hbo.unsafe_store(0, Float32(len(borders[f])))
-        for b in range(len(borders[f])):
-            hbo.unsafe_store(1 + b, borders[f][b])
-        ctx.enqueue_copy(dst_buf=bdevs[slot], src_ptr=hbo)
-        if dev_slot[f] >= 0:
-            if treat != NAN_TREATMENT_AS_IS:
-                raise Error(
-                    "_build_cindex_fused: a device CTR column must be AsIs"
-                )
-            ctx.enqueue_function[binarize_float_feature_kernel](
-                Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
-                dev_cols[dev_slot[f]].unsafe_ptr(), Int32(n_rows),
-                bdevs[slot].unsafe_ptr(), cindex.unsafe_ptr(),
-                grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
-                block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
-            )
-            staged += 1
-            continue
-        var hx = hxs[slot].unsafe_ptr()
-        unsafe_memcpy(dest=hx, src=column_ptrs[f], count=n_rows)
-        ctx.enqueue_copy(dst_buf=xdevs[slot], src_ptr=hx)
-        if treat != NAN_TREATMENT_AS_IS:
-            _enqueue_nan_substitute(
-                ctx, xdevs[slot], n_rows, nan_substitution(treat)
-            )
-        ctx.enqueue_function[binarize_float_feature_kernel](
-            Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
-            xdevs[slot].unsafe_ptr(), Int32(n_rows),
-            bdevs[slot].unsafe_ptr(), cindex.unsafe_ptr(),
-            grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
-            block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
-        )
-        staged += 1
-    ctx.synchronize()
-    return cindex^
-
-
-def generate_seed_for_borders(from_seed: UInt64) -> UInt64:
-    """Their `TRandom::GenerateSeed` (`libs/helpers/cpu_random.h:88-94`):
-    five LCG steps. Module level so `sample_indices_for_borders_reference` and the
-    check that gates it use THE SAME derivation, not two copies."""
-    var sd = from_seed
-    for _ in range(5):
-        sd = 6364136223846793005 * sd + 1442695040888963407
-    return sd
 
 
 def sample_indices_for_borders_reference(
@@ -1176,6 +1019,11 @@ def train(
     # (`x[row * n_features + feature]`). Served only by the FAST Apple
     # device quantizer (`GBDT_QUANT_DEVICE`), raw float columns only.
     x_row_major: Bool = False,
+    # THE FOLD X WORD (lane vdf-scope-trees4, core/fold_x_device.mojo): a
+    # negative word names the x_prep store slot that holds the fit's
+    # ROW-MAJOR rows on the device (`x_row_major` then required; `x_borrow`
+    # is unread); 0 = the rows are at `x_borrow`.
+    x_word: Int = 0,
     # THE POOL'S GROUPING, their `TQueriesGrouping` sizes in row order: one
     # entry per query, each the number of CONSECUTIVE rows carrying that
     # `group_id` (`libs/data/objects.cpp:60-87` builds the groups from runs
@@ -1212,6 +1060,16 @@ def train(
     # The fit's device plan, read once at the binding entry (one device by
     # default) and passed to the Plain and the Ordered fit.
     device_plan: DevicePlan = plan_for_single(),
+    eval_group_sizes: List[UInt32] = List[UInt32](),
+    eval_at: Int = DEFAULT_NDCG_CUTOFF,
+    # THE SPLIT CONSTRAINTS (lane gbdt-constraints-4, 2026-11-29): empty, or
+    # the fit's one `TSplitConstraints` (monotone_constraints,
+    # interaction_constraints, reg_alpha, max_delta_step, monotone_penalty)
+    # over the caller's INPUT features. Depthwise and Lossguide only; handed
+    # to `fit_with_test`, whose admission refuses what the constrained
+    # learner does not carry. An empty list is the unconstrained fit: it
+    # costs two length tests per fit here and nothing below.
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> TrainedModel:
     """Borders -> device quantization -> fit, one call.
 
@@ -1286,15 +1144,16 @@ def train(
     order, written on the device (`gbdt/ctrs/ctr_order.mojo`; lane
     cpu4-gbdt). Every CTR column stays on the device.
 
-    **`ctr_estimation_permutation_id` defaults to `permutation_count - 1`,
-    and it is NOT the identity.** Their permutation 0 IS the
-    identity (`permutation.cpp:14-17`) and is safe on their side only
-    because the learn pool was already shuffled at load
+    **`ctr_estimation_permutation_id` defaults to `permutation_count - 1`.**
+    Their permutation 0 IS the identity (`permutation.cpp:14-17`) of a learn
+    pool that was already shuffled at load
     (`private/libs/algo/preprocess.cpp:183-199`, which shuffles whenever the
-    data has a categorical feature and `has_time` is false). This implementation has
-    no such stage, so a caller can hand us rows sorted by target, where the
-    identity order makes every row's ordered statistic read its own
-    neighbourhood. `permutation_count - 1` is their ESTIMATION permutation,
+    data has a categorical feature and `has_time` is false). This
+    implementation draws that load shuffle inside the fit, from
+    `random_seed`, and composes every permutation with it
+    (`gbdt/ctrs/ctr_order.mojo`; lane cat-ctr, 2026-11-21), so no order
+    reads the caller's row order and rows sorted by target are safe under
+    every permutation id. `permutation_count - 1` is their ESTIMATION permutation,
     `GetEstimationPermutation()` (`doc_parallel_boosting.h:101-103`), the
     one whose model `Run()` exports.
 
@@ -1400,11 +1259,23 @@ def train(
         for f in range(len(one_hot)):  # small-loop(one_hot: per-feature option flags): option validation, reads no data
             if one_hot[f]:
                 raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")
+    # lane gbdt-cpu-rest-4-tail (2026-11-23): the border-count and depth
+    # limits, the host column's own body (`check_tree_limits`)
+    check_tree_limits(border_count, max_depth, policy == GROW_LOSSGUIDE)
     _ = child_hessian_threshold(min_child_hessian, policy, score_function)
     if not isfinite(min_split_gain) or (min_split_gain < 0 and min_split_gain != -1):
         raise Error("min_split_gain must be -1 (disabled) or finite and nonnegative")
     if policy == GROW_SYMMETRIC and min_split_gain >= 0:
         raise Error("min_split_gain requires Depthwise or Lossguide")
+    # The split constraints run in the non-symmetric learner only. Refused
+    # here, before the Ordered and the symmetric arms (which never reach
+    # `fit_with_test`'s admission), in that admission's words
+    # (`gbdt/options/split_constraints_admission.mojo`). One length test per fit.
+    if len(split_constraints) > 0 and policy == GROW_SYMMETRIC:
+        raise Error(
+            "monotone_constraints, interaction_constraints, reg_alpha and"
+            " max_delta_step require grow_policy Depthwise or Lossguide"
+        )
     if policy == GROW_SYMMETRIC and min_data_in_leaf != 1:
         raise Error(
             "min_data_in_leaf=" + String(min_data_in_leaf) + " does nothing"
@@ -1431,13 +1302,8 @@ def train(
             "Maximum leaves count for Lossguide grow policy is 65536; got "
             + String(max_leaves)
         )
-    if policy != GROW_SYMMETRIC and use_pointwise_searcher:
-        raise Error(
-            "use_pointwise_searcher is TDocParallelObliviousTreeSearcher, an"
-            " OBLIVIOUS searcher; grow_policy=" + grow_policy_name(policy)
-            + " is grown by TGreedySubsetsSearcher<TNonSymmetricTree> only"
-            " (pointwise_non_symmetric.cpp:5-29)"
-        )
+    # the one body both columns call (lane gbdt-pw-multiclass)
+    pointwise_policy_check(use_pointwise_searcher, policy)
 
     if n_rows < 1 or n_features < 1:
         raise Error("train requires at least one row and one feature")
@@ -1452,6 +1318,29 @@ def train(
         x_src = rebind[MutPointer[Float32, MutUntrackedOrigin]](
             x_colmajor.unsafe_ptr()
         )
+    # THE FOLD X WORD WITH FEATURE FLAGS (lane vdf2-gbdtcat). A fold fit with
+    # one-hot (or categorical) columns cannot take the row-major route, which
+    # reads raw float columns only: its rows come from the fold slot, laid
+    # out column-major ON THE DEVICE once (`_rows_to_device_columns`), and
+    # every reader below takes that copy where it is: the categorical scans
+    # (`src_on_device`), the float matrix (device to device), the one-hot
+    # columns (resident, binarized in place). X never comes to the host.
+    var x_on_device = x_word < 0 and not x_row_major
+    # (no buffer at all on every other fit: nothing is added per call there)
+    var x_dev_cols: Optional[DeviceBuffer[DType.float32]] = None
+    if x_on_device:
+        comptime if not GBDT_QUANT_DEVICE:
+            raise Error(
+                "gbdt fit: a fold X word is served only by the device"
+                " quantizer (build with -D MOJOLEARN_GBDT_QUANT_DEVICE)"
+            )
+        var mat = _rows_to_device_columns(
+            ctx, x_src, x_word, n_rows, n_features
+        )
+        x_src = rebind[MutPointer[Float32, MutUntrackedOrigin]](
+            mat.unsafe_ptr()
+        )
+        x_dev_cols = Optional(mat^)
     if target_dim < 1:
         raise Error("target_dim must be positive, got " + String(target_dim))
     if target_dim != 1 and loss != "MultiRMSE":
@@ -1487,14 +1376,36 @@ def train(
     # `target_dim` planes for MultiRMSE, dim-major; one for every other loss
     var targets = ctx.enqueue_create_buffer[DType.float32](n_rows * target_dim)
     var weights = ctx.enqueue_create_buffer[DType.float32](n_rows)
+    var grouped_rank = uses_grouped_rank_workspace(objective_code)
+    var lightgbm_rank = is_lightgbm_ranking(objective_code)
     var tscan = upload_and_scan_targets(
         ctx, y, sample_weight, n_rows, target_dim, labels_multiclass,
-        targets, weights,
+        targets, weights, 31 if lightgbm_rank else (-1 if objective_code == OBJECTIVE_QUERY_SOFTMAX else 0),
     )
+    if grouped_rank:
+        if objective_code == OBJECTIVE_QUERY_SOFTMAX:
+            var categorical = False
+            for flag in cat_features:  # small-loop: feature options at fit admission
+                categorical = categorical or flag
+            for flag in one_hot:  # small-loop: feature options at fit admission
+                categorical = categorical or flag
+            check_query_softmax_inputs(categorical, len(eval_y) > 0)
+            if tscan.first_negative_weight >= 0:
+                raise Error("QuerySoftMax requires finite nonnegative weights")
+            if tscan.first_label_range >= 0 or tscan.first_nonfinite >= 0:
+                raise Error("QuerySoftMax requires finite nonnegative targets")
+            if tscan.max_label < 0:
+                raise Error("QuerySoftMax requires positive total weighted relevance")
+        else:
+            check_rank_grade(tscan.first_bad_label() < 0)
+        if len(group_sizes) == 0:
+            if objective_code == OBJECTIVE_QUERY_SOFTMAX:
+                raise Error("QuerySoftMax requires group_id")
+            raise Error("lambdarank and rank_xendcg require group_id")
     var is_pair_logit = objective_code == OBJECTIVE_PAIR_LOGIT
     var is_yeti_rank = objective_code == OBJECTIVE_YETI_RANK
     var is_querywise = (
-        objective_code == OBJECTIVE_QUERY_RMSE or is_pair_logit or is_yeti_rank
+        objective_code == OBJECTIVE_QUERY_RMSE or is_pair_logit or is_yeti_rank or grouped_rank
     )
     # ---- MultiRMSE: what this implementation carries, and what it refuses
     # BY NAME (lane/algos-trees, 2026-09-27). The fit is their
@@ -1583,17 +1494,23 @@ def train(
                 "boosting_type='Ordered' with feature_fraction < 1 is not"
                 " implemented here"
             )
+    var rank_layout = Optional[GroupLayout]()
     if len(group_sizes) > 0:
-        # checked on the device (`gbdt/data/group_layout.mojo`), same words
-        _ = device_group_layout(
-            ctx, group_sizes, n_rows, "group_id: group ",
-            "group_id: the group sizes cover ",
-        )
+        if grouped_rank:
+            # The ranking workspace needs these same checked offsets for
+            # every round and the largest query for its reduction depth.
+            rank_layout = Optional(device_group_layout[True](
+                ctx, group_sizes, n_rows, "group_id: group ", "group_id: the group sizes cover ",
+            ))
+        else:
+            _ = device_group_layout(
+                ctx, group_sizes, n_rows, "group_id: group ", "group_id: the group sizes cover ",
+            )
         if not is_querywise:
             raise Error(
                 "group_id is read only by the querywise and pairwise losses"
                 " (QueryRMSE, PairLogit and YetiRank are trained here;"
-                " QuerySoftMax and QueryCrossEntropy are not implemented);"
+                " QueryCrossEntropy is not implemented);"
                 " loss='" + loss + "' does not use it, so it is refused by"
                 " name rather than carried and ignored"
             )
@@ -1605,44 +1522,25 @@ def train(
     # is zero and the trees carry zero leaves: the reference's behavior for
     # a groupwise loss given no groups, kept as it is.
     var query_sizes = List[UInt32]()
+    if len(eval_group_sizes) > 0 and not is_querywise:
+        raise Error("held-out query ids require a grouped ranking loss")
     if is_querywise:
-        if len(group_sizes) > 0 and len(group_sizes) < n_rows:
-            query_sizes = group_sizes.copy()
-        else:
-            query_sizes.resize(n_rows, UInt32(1))
+        # The grouped ranking workspace already owns its validated layout.
+        if not grouped_rank:
+            if len(group_sizes) > 0 and len(group_sizes) < n_rows:
+                query_sizes = group_sizes.copy()
+            else:
+                query_sizes.resize(n_rows, UInt32(1))
         # what the querywise arm of this implementation does not restate yet,
         # refused by name
-        if policy != GROW_SYMMETRIC:
+        if not lightgbm_rank and policy != GROW_SYMMETRIC:
             raise Error(
                 "loss='" + loss + "' is implemented on SymmetricTree only here;"
                 " grow_policy=" + grow_policy_name(policy) + " is refused"
                 " (the reference registers it, querywise_non_symmetric.cpp:5-14)"
             )
-        # FAIRNESS FIX (2026-10-13 audit): querywise.cpp registers
-        # PairLogit/YetiRank with CatBoost's pointwise trainer. Plain
-        # DocParallel uses TDocParallelObliviousTreeSearcher. Its native
-        # grouped-target path is wired in fit_with_test; the categorical,
-        # held-out and permutation constraints below still apply.
-        for f in range(len(cat_features)):  # small-loop(cat_features: per-feature option flags): option validation, reads no data
-            if cat_features[f]:
-                raise Error(
-                    "loss='" + loss + "' with cat_features is not implemented"
-                    " here: the reference shuffles whole queries for its CTR"
-                    " permutations (permutation.cpp:9-11,"
-                    " GenerateQueryDocsOrder), which this implementation does"
-                    " not restate"
-                )
-        for f in range(len(one_hot)):  # small-loop(one_hot: per-feature option flags): option validation, reads no data
-            if one_hot[f]:
-                raise Error(
-                    "loss='" + loss + "' with one_hot_features is not implemented"
-                    " here"
-                )
-        if len(eval_y) > 0 or len(eval_x_colmajor) > 0:
-            raise Error(
-                "loss='" + loss + "' with eval_set is not implemented here: the"
-                " held-out loss needs the eval pool's own grouping"
-            )
+        if (len(eval_y) > 0) != (len(eval_group_sizes) > 0):
+            raise Error("grouped validation needs one held-out query id per eval row")
         if len(class_weights) > 0:
             raise Error("class_weights do not apply to loss='" + loss + "'")
     # ---- the PairLogit pairs (`gbdt/data/pairs.mojo`) ----
@@ -1708,6 +1606,19 @@ def train(
         cat_params = TCatFeatureParams.default()
     cat_params.check()
 
+    # TREE CTRS (`max_ctr_complexity` above 1; `gbdt/methods/
+    # tree_ctr_search.mojo`). `tree_configs` is empty at complexity 1, and
+    # then nothing below this line differs from a fit without them: no
+    # slot, no retained code column, the fused per-tree search.
+    var tree_configs = List[TCtrConfig]()
+    if cat_params.max_tensor_complexity > 1:
+        tree_configs = cat_params.combination_ctr_configs()
+    #: the CTR-bearing categorical features (ascending), their
+    #: cardinalities and their dense codes, resident for the whole fit
+    var tree_cat_features = List[Int]()
+    var tree_cat_cards = List[Int]()
+    var tree_cat_codes = List[DeviceBuffer[DType.uint32]]()
+
     # --- the categorical pass, host side, over `x_colmajor` -------------
     #
     # It runs BEFORE border search for the same reason their pipeline
@@ -1720,6 +1631,12 @@ def train(
     #: DEVIATION 2550: the raw feature a BORROWED column reads from `x_src`,
     #: or -1 for a column `columns` owns.
     var column_src_feature = List[Int]()
+    #: the CTR columns and the categorical feature each one encodes, read
+    #: only by a fit with interaction constraints
+    #: (`split_constraints_on_columns`, lane gbdt-gaps-1); one append pair
+    #: per CTR column, once per fit
+    var ctr_src_column = List[Int]()
+    var ctr_src_feature = List[Int]()
     var column_one_hot = List[Bool]()
     var column_ctr_grid = List[Int]()
     """-1 for a raw column, otherwise an index into `ctr_grids`."""
@@ -1764,6 +1681,20 @@ def train(
             independent_slots.append(c)
             independent_configs.append(configs[c])
 
+    # driver-loop: over the tree-CTR configs
+    for c in range(len(tree_configs)):
+        if is_permutation_dependent_ctr_type(tree_configs[c].ctr_type) and (
+            len(dependent_configs) == 0
+        ):
+            # the binarized target, the permutations and their estimation
+            # orders are built for the simple Borders CTRs; a combination
+            # Borders CTR reads the same ones
+            raise Error(
+                "a Borders combination CTR (combinations_ctr) needs a Borders"
+                " simple CTR (simple_ctr) in the same fit: both read the"
+                " fit's binarized target and its permutations"
+            )
+
     # `BuildCtrTarget` -> `BuildBinarizedTarget`
     # (`gpu_data/dataset_helpers.cpp:137-151`), the grid every
     # binarized-target CTR reads. Built once for the fit, because the GPU
@@ -1805,7 +1736,7 @@ def train(
         for f in range(n_features):
             if len(cat_features) == n_features and cat_features[f]:
                 var dc = device_dense_codes(
-                    ctx, x_src + f * n_rows, n_rows, f
+                    ctx, x_src + f * n_rows, n_rows, f, x_on_device
                 )
                 symctr_unique.append(dc.unique_values)
                 symctr_counts.append(dc.counts.copy())
@@ -1831,11 +1762,18 @@ def train(
         for f in range(n_features):
             if not (len(cat_features) == n_features and cat_features[f]):
                 continue
-            var maxc = cat_column_max_code(ctx, x_src + f * n_rows, n_rows, f)
+            var maxc = cat_column_max_code(
+                ctx, x_src + f * n_rows, n_rows, f, x_on_device
+            )
             if maxc + 1 > cat_params.one_hot_max_size:
                 has_permutation_features = True
                 break
 
+    var grouped_ctr = is_querywise and has_permutation_features
+    if grouped_ctr and lightgbm_rank:
+        query_sizes = group_sizes.copy()
+    if grouped_ctr and (permutation_count > 1 or cat_params.max_tensor_complexity > 1):
+        raise Error("grouped categorical ranking supports one query permutation and single-feature CTRs")
     var ordered_ctr_column = False
     comptime if CTR_ONEHOT_DEVICE:
         if ordered:
@@ -1850,25 +1788,35 @@ def train(
         for f in range(n_features):
             if not cat_features[f]:
                 continue
-            var maxc_o = cat_column_max_code(ctx, x_src + f * n_rows, n_rows, f)
+            var maxc_o = cat_column_max_code(
+                ctx, x_src + f * n_rows, n_rows, f, x_on_device
+            )
             if maxc_o + 1 > cat_params.one_hot_max_size:
                 ordered_ctr_column = True
                 break
-    if ordered_ctr_column:
-        # a categorical column above `one_hot_max_size` builds CTRs, and
-        # those are the one categorical arm Ordered does not restate; a
-        # column the dispatch makes one-hot is an ordinary split candidate
-        raise Error(
-            "boosting_type='Ordered' with a categorical feature that builds"
-            " CTRs (cardinality above one_hot_max_size) is not implemented"
-            " here: the reference builds a permutation-dependent CTR dataset"
-            " per permutation (feature_parallel_dataset_builder.cpp:124-160),"
-            " which this Ordered arm does not restate; use"
-            " boosting_type='Plain'"
+    # ORDERED CTRS (lane cat-ctr, 2026-11-21). A categorical column above
+    # `one_hot_max_size` builds CTRs under Ordered as under Plain, and the
+    # permutation-dependent ones (Borders) get the reference's dataset per
+    # permutation (`feature_parallel_dataset_builder.cpp:124-160`): the CTR
+    # estimation orders below ARE the Ordered fit's fold permutations (the
+    # same block size, so the same `learn_order_row` words), one compressed
+    # index is built per permutation, and `fit_ordered` searches each tree
+    # on its learn permutation's index and applies it to every
+    # permutation's folds through that permutation's own index.
+    # Feature combinations (`max_ctr_complexity` above 1) under Ordered are
+    # minted by the fold searcher's level driver
+    # (`fit_oblivious_tree_structure_levels`) over the same per-permutation
+    # indexes.
+    #: the block size of the CTR estimation orders: the fold permutation
+    #: block of an Ordered fit, 1 otherwise
+    var ctr_order_block = 1
+    if ordered:
+        ctr_order_block = ordered_permutation_block_size(
+            n_rows, fold_permutation_block
         )
     var perm_count = permutation_count
     if perm_count == -1:
-        perm_count = DEFAULT_PERMUTATION_COUNT
+        perm_count = 1 if is_querywise else DEFAULT_PERMUTATION_COUNT
     if perm_count < 1:
         # `CB_ENSURE(PermutationCount.Get() > 0)` (`boosting_options.cpp:67`)
         raise Error(
@@ -1890,6 +1838,15 @@ def train(
             + " is outside the " + String(perm_count)
             + " permutations this fit builds"
         )
+    if ordered and est_perm != perm_count - 1:
+        # `fit_ordered` estimates on its last permutation
+        # (`dynamic_boosting.h`: the estimation permutation is the last)
+        raise Error(
+            "ctr_estimation_permutation_id " + String(est_perm)
+            + " with boosting_type='Ordered': an Ordered fit estimates on"
+            " its last permutation (" + String(perm_count - 1)
+            + "); leave it unset"
+        )
 
     for _ in range(perm_count):  # small-loop(perm_count: permutations): one empty list per permutation, no data
         dep_dev_by_perm.append(List[DeviceBuffer[DType.float32]]())
@@ -1899,6 +1856,7 @@ def train(
     #: ON THE DEVICE, written once per fit (lane cpu4-gbdt)
     var d_btarget = ctx.enqueue_create_buffer[DType.uint8](1)
     var d_orders = List[DeviceBuffer[DType.uint32]]()
+    var ctr_query_ids = Optional[DeviceBuffer[DType.uint32]]()
     var target_classes_count = 0
     # DEVIATION 2634 (see `CTR_TARGET_PREP_NEEDS_CAT_2634`): the binarized
     # target, its borders and the CTR orders are read only inside the
@@ -1913,50 +1871,63 @@ def train(
                 if cat_features[f]:
                     ctr_prep_wanted = True
                     break
-    if target_dim != 1:
-        # MultiRMSE refuses cat_features above; the CTR target reads one
-        # target per row and is never built from a multi-dimensional one
+    if target_dim != 1 or (is_querywise and not grouped_ctr):
+        # One-hot ranking features never read target statistics. MultiRMSE
+        # does not support a target grid for multidimensional labels.
         ctr_prep_wanted = False
     if len(dependent_configs) > 0 and ctr_prep_wanted:
-        var target_borders = build_target_borders(
-            y, cat_params.target_binarization
-        )
-        # `TTargetClassifier::GetClassesCount()` is `Borders.ysize() + 1`
-        # (`libs/model/target_classifier.h:32-34`), and it is what
-        # `CalcFinalCtrsImpl` allocates the apply-time blob's second axis
-        # from (`private/libs/algo/online_ctr.cpp:909-910`). Taken from the
-        # borders MinEntropy actually returned rather than from the option,
-        # because their classifier counts the borders it holds.
-        target_classes_count = len(target_borders) + 1
-        binarized_target = build_binarized_target(y, target_borders)
-        if len(binarized_target) != n_rows:
-            raise Error(
-                "binarized target has " + String(len(binarized_target))
-                + " entries for " + String(n_rows) + " rows"
+        if grouped_ctr:
+            check_target_grid_options(cat_params.target_binarization)
+            var rank_borders = _ctr_borders_device(ctx, targets, n_rows, cat_params.target_binarization,
+                                                  constant_feature_border=False)
+            target_classes_count = len(rank_borders) + 1
+            d_btarget = device_bins_for_borders[DType.uint8](ctx, targets, n_rows, rank_borders)
+        else:
+            var target_borders = build_target_borders(
+                y, cat_params.target_binarization
             )
-        # uploaded ONCE (lane cpu4-gbdt); every feature and permutation
-        # copies it device to device
-        d_btarget = ctx.enqueue_create_buffer[DType.uint8](n_rows)
-        var h_bt = ctx.enqueue_create_host_buffer[DType.uint8](n_rows)
-        ctx.synchronize()
-        unsafe_memcpy(
-            dest=h_bt.unsafe_ptr(),
-            src=binarized_target.unsafe_ptr(),
-            count=n_rows,
-        )
-        ctx.enqueue_copy(dst_buf=d_btarget, src_ptr=h_bt.unsafe_ptr())
-        ctx.synchronize()
-        _ = h_bt^  # past the drain (step-33 race class)
+            # `TTargetClassifier::GetClassesCount()` is `Borders.ysize() + 1`
+            # (`libs/model/target_classifier.h:32-34`), and it is what
+            # `CalcFinalCtrsImpl` allocates the apply-time blob's second axis
+            # from (`private/libs/algo/online_ctr.cpp:909-910`). Taken from the
+            # borders MinEntropy actually returned rather than from the option,
+            # because their classifier counts the borders it holds.
+            target_classes_count = len(target_borders) + 1
+            binarized_target = build_binarized_target(y, target_borders)
+            if len(binarized_target) != n_rows:
+                raise Error(
+                    "binarized target has " + String(len(binarized_target))
+                    + " entries for " + String(n_rows) + " rows"
+                )
+            # uploaded ONCE (lane cpu4-gbdt); every feature and permutation
+            # copies it device to device
+            d_btarget = ctx.enqueue_create_buffer[DType.uint8](n_rows)
+            var h_bt = ctx.enqueue_create_host_buffer[DType.uint8](n_rows)
+            ctx.synchronize()
+            unsafe_memcpy(
+                dest=h_bt.unsafe_ptr(),
+                src=binarized_target.unsafe_ptr(),
+                count=n_rows,
+            )
+            ctx.enqueue_copy(dst_buf=d_btarget, src_ptr=h_bt.unsafe_ptr())
+            ctx.synchronize()
+            _ = h_bt^  # past the drain (step-33 race class)
         # ONE ORDER PER PERMUTATION, their loop's
         # `ctrsEstimationPermutation.WriteOrder(ctrEstimationOrder)`
         # (`doc_parallel_dataset_builder.cpp:255`), written ON THE DEVICE
-        # one row per thread (`gbdt/ctrs/ctr_order.mojo`: identity for
-        # permutation 0, a keyed Feistel bijection for the others) instead
-        # of the host Fisher-Yates `fill_order` (lane cpu4-gbdt; bits move,
-        # the host column takes the same order).
+        # one row per thread (`gbdt/ctrs/ctr_order.mojo`: the load shuffle
+        # keyed by `random_seed`, composed for every permutation but 0 with
+        # that permutation's keyed bijection) instead of the host
+        # Fisher-Yates `fill_order` (lane cpu4-gbdt) and of the identity
+        # over the caller's row order for permutation 0 (lane cat-ctr,
+        # 2026-11-21: the caller no longer shuffles; bits move, the host
+        # column takes the same order).
         for p in range(perm_count):  # small-loop(perm_count: permutations): one order launch per permutation, written on the device
             var d_ord = ctx.enqueue_create_buffer[DType.uint32](n_rows)
-            launch_ctr_estimation_order(ctx, d_ord, n_rows, p)
+            if grouped_ctr:
+                ctr_query_ids = Optional(launch_grouped_ctr_order(ctx, d_ord, query_sizes, n_rows, random_seed))
+            else:
+                launch_ctr_estimation_order(ctx, d_ord, n_rows, p, random_seed, ctr_order_block)
             d_orders.append(d_ord^)
 
     # DEVIATION 2634, THE REACH MARKER (see `CTR_TRACE_ENV`). Every term of
@@ -2000,7 +1971,7 @@ def train(
         )
 
     # lane/apple-fast-sym-ctr (FAST + Apple only; gbdt/ctrs/fast_prep.mojo,
-    # docs/apple-fast/ab/sym-ctr.md). Under any of `-D MOJOLEARN_CTR_PREP_SHARED`,
+    # docs/apple-fast/ab/sym-ctr.md@d1c4050591). Under any of `-D MOJOLEARN_CTR_PREP_SHARED`,
     # `_SORT_ONCE`, `_INDEX_FUSED`, `_ONEHOT_DEVICE` (or SYM_CTR_ALL, default
     # since 2026-10-04, rollback `-D MOJOLEARN_SYM_CTR_ALL_OFF`) the
     # categorical walk below runs here instead and main's walk runs zero
@@ -2018,7 +1989,15 @@ def train(
     var symctr_pre_borders = List[List[Float32]]()
     var symctr_pre_folds = List[Int]()
     comptime if SYM_CTR_ANY:
-        symctr_walk_main = False
+        symctr_walk_main = grouped_ctr  # query-prefix CTRs use the common resident GPU calcer
+        if len(tree_configs) > 0:
+            raise Error(
+                "max_ctr_complexity above 1 (feature combinations) is not"
+                " served by this build's categorical walk (the FAST Apple"
+                " SYM_CTR prep, which does not keep the code columns"
+                " resident); pass max_ctr_complexity=1 or build without"
+                " the SYM_CTR defines"
+            )
         # driver-loop: over the permutations
         for _ in range(perm_count):
             symctr_dep_dev.append(List[Int]())
@@ -2026,7 +2005,7 @@ def train(
         var use_fast_dep = False
         comptime if CTR_FAST_PREP:
             use_fast_dep = (
-                len(dependent_configs) > 0
+                not ctr_query_ids and len(dependent_configs) > 0
                 and len(binarized_target) == n_rows
                 and len(d_orders) == perm_count
             )
@@ -2060,7 +2039,7 @@ def train(
             if configs[c].ctr_type == CTR_BORDERS:
                 wants_histogram = True
 
-        for f in range(n_features):
+        for f in range(0 if grouped_ctr else n_features):
             var is_cat = len(cat_features) == n_features and cat_features[f]
             var flagged_one_hot = len(one_hot) == n_features and one_hot[f]
             if is_cat and flagged_one_hot:
@@ -2124,21 +2103,19 @@ def train(
                 # left resident): no host loop over the rows. Exact integers,
                 # so the codes, the cardinality and every table built from
                 # them are the host loop's.
-                var dc = device_dense_codes(ctx, x_src + f * n_rows, n_rows, f)
+                var dc = device_dense_codes(
+                    ctx, x_src + f * n_rows, n_rows, f, x_on_device
+                )
                 unique_values = dc.unique_values
                 dcodes = dc.codes
                 have_dcodes = True
                 if unique_values <= cat_params.one_hot_max_size:
-                    # the raw column is the code column (validated above)
-                    var col = List[Float32]()
-                    col.resize(unsafe_uninit_length=n_rows)
-                    unsafe_memcpy(
-                        dest=col.unsafe_ptr(),
-                        src=x_src + f * n_rows,
-                        count=n_rows,
-                    )
-                    columns.append(col^)
-                    column_src_feature.append(-1)
+                    # the raw column is the code column (validated above),
+                    # read in place like a raw column, as the default walk
+                    # reads it (lane vdf2-gbdtcat; was a host copy of the
+                    # same floats, which a device X cannot give)
+                    columns.append(List[Float32]())
+                    column_src_feature.append(f)
                     column_one_hot.append(True)
                     column_ctr_grid.append(-1)
                     column_dev_slot.append(-1)
@@ -2240,7 +2217,7 @@ def train(
                             unique_values,
                             dependent_configs,
                             d_btarget,
-                            d_orders[p],
+                            d_orders[p], ctr_query_ids,
                         )
                         for c in range(len(dependent_slots)):  # small-loop(dependent_slots: CTR config slots): one device column handle per config
                             if p == est_perm:
@@ -2314,6 +2291,8 @@ def train(
                 columns.append(List[Float32]())
                 column_dev_slot.append(slot_dev[c])
                 column_src_feature.append(-1)
+                ctr_src_column.append(len(columns) - 1)
+                ctr_src_feature.append(f)
                 column_one_hot.append(False)
                 ctr_grids.append(cat_params.ctr_binarization_for(configs[c]))
                 column_ctr_grid.append(len(ctr_grids) - 1)
@@ -2346,28 +2325,43 @@ def train(
         # validated, converted, maxed and density-checked on the device
         # (`gbdt/data/cat_code_scan.mojo`); the codes STAY on the device in
         # `d_codes` for the CTR calcers (lane cpu4-gbdt), and the host copy
-        # in `codes` feeds the apply-time `build_ctr_tables` only
+        # in `codes` feeds the ungrouped apply-time table. Grouped fits only
+        # transfer fitted category counts and their target histograms.
         var codes = List[UInt32]()
-        var d_codes = ctx.enqueue_create_buffer[DType.uint32](n_rows)
-        var cscan = cat_column_codes_resident(
-            ctx, x_src + f * n_rows, n_rows, f, codes, d_codes
-        )
-        var maxc = cscan.max_code
-        var unique_values = maxc + 1
-        if unique_values <= 1:
-            # their `CB_ENSURE(uniqueValues > 1)`
-            # (`batch_binarized_ctr_calcer.cpp:150`)
-            raise Error(
-                "Error: useless catFeature found (feature "
-                + String(f)
-                + " has one category)"
+        var counts = List[Int]()
+        var d_codes: DeviceBuffer[DType.uint32]
+        var unique_values: Int
+        if grouped_ctr:
+            comptime if CTR_ONEHOT_DEVICE:
+                d_codes = symctr_codes[f]
+                unique_values = symctr_unique[f]
+                counts = symctr_counts[f].copy()
+            else:
+                var dc = device_dense_codes(ctx, x_src + f * n_rows, n_rows, f, x_on_device)
+                d_codes = dc.codes
+                unique_values = dc.unique_values
+                counts = dc.counts.copy()
+        else:
+            d_codes = ctx.enqueue_create_buffer[DType.uint32](n_rows)
+            var cscan = cat_column_codes_resident(
+                ctx, x_src + f * n_rows, n_rows, f, codes, d_codes, x_on_device
             )
-        if cscan.first_absent >= 0:
-            raise Error(
-                "cat_features column " + String(f)
-                + " is not densely coded: category " + String(cscan.first_absent)
-                + " is absent from 0.." + String(maxc)
-            )
+            var maxc = cscan.max_code
+            unique_values = maxc + 1
+            if unique_values <= 1:
+                # their `CB_ENSURE(uniqueValues > 1)`
+                # (`batch_binarized_ctr_calcer.cpp:150`)
+                raise Error(
+                    "Error: useless catFeature found (feature "
+                    + String(f)
+                    + " has one category)"
+                )
+            if cscan.first_absent >= 0:
+                raise Error(
+                    "cat_features column " + String(f)
+                    + " is not densely coded: category " + String(cscan.first_absent)
+                    + " is absent from 0.." + String(maxc)
+                )
 
         if unique_values <= cat_params.one_hot_max_size:
             # `UseForOneHotEncoding` (`binarizations_manager.cpp:106-109`):
@@ -2416,14 +2410,19 @@ def train(
                     unique_values,
                     dependent_configs,
                     d_btarget,
-                    d_orders[p],
+                    d_orders[p], ctr_query_ids,
                 )
                 for c in range(len(dependent_slots)):  # small-loop(dependent_slots: CTR config slots): one device column handle per config, no element copy
                     if p == est_perm:
                         slot_dev[dependent_slots[c]] = len(ctr_dev_cols)
                         ctr_dev_cols.append(dep[c])
                     dep_dev_by_perm[p].append(dep[c])
-        _ = d_codes^
+        if len(tree_configs) > 0:
+            # a handle on the resident codes: the levels of every tree
+            # group the rows by them
+            tree_cat_features.append(f)
+            tree_cat_cards.append(unique_values)
+            tree_cat_codes.append(d_codes.copy())
         # the APPLY-TIME half of the same statistic: their
         # `CalcFinalCtrs` writes a `TCtrValueTable` beside every CTR the
         # model uses, because the learn column cannot score a new row.
@@ -2433,15 +2432,22 @@ def train(
         # the divided values. See gbdt/models/ctr_value_table.mojo, and
         # note that the Borders table is the FULL-LEARN-SET histogram and
         # carries no permutation: the ordered statistic stops at training.
-        var tables = build_ctr_tables(
-            codes,
-            unique_values,
-            configs,
-            binarized_target,
-            target_classes_count,
-            f,
-            len(columns),
-        )
+        var tables: List[TCtrValueTable]
+        if grouped_ctr:
+            var hist = device_target_histogram(ctx, d_codes, n_rows, unique_values, d_btarget, target_classes_count)
+            tables = build_ctr_tables_from_counts(counts, hist, unique_values, configs,
+                                                 target_classes_count, f, len(columns), n_rows)
+        else:
+            tables = build_ctr_tables(
+                codes,
+                unique_values,
+                configs,
+                binarized_target,
+                target_classes_count,
+                f,
+                len(columns),
+            )
+        _ = d_codes^
         ctr_tables.extend(tables^)
         var base_col = len(columns)
         for c in range(len(dependent_slots)):  # small-loop(dependent_slots: CTR config slots): one column index per config
@@ -2452,10 +2458,54 @@ def train(
             columns.append(List[Float32]())
             column_dev_slot.append(slot_dev[c])
             column_src_feature.append(-1)
+            ctr_src_column.append(len(columns) - 1)
+            ctr_src_feature.append(f)
             column_one_hot.append(False)
             ctr_grids.append(cat_params.ctr_binarization_for(configs[c]))
             column_ctr_grid.append(len(ctr_grids) - 1)
             ctr_column_count += 1
+
+    # TREE CTRS: the layout's slots, after every base column. `max_depth`
+    # persist slots (the combinations a tree chose) and one candidate slot
+    # per (CTR-bearing categorical feature, tree-CTR config), each a column
+    # of zeros with a synthetic grid at the tree-CTR fold capacity, so
+    # every row starts in bin 0 and the fit writes the bins in place.
+    var n_base_columns = len(columns)
+    var tree_on = len(tree_configs) > 0 and len(tree_cat_features) > 0
+    #: per column, a slot's fold capacity (0 for a base column); empty
+    #: without tree CTRs
+    var tree_slot_folds = List[Int]()
+    var tree_border_counts = List[Int]()
+    if tree_on:
+        var tree_fold_cap = 1
+        # driver-loop: over the tree-CTR configs
+        for c in range(len(tree_configs)):
+            var asked = cat_params.combination_ctr_binarization_for(
+                tree_configs[c]
+            ).border_count
+            tree_border_counts.append(asked)
+            if asked > tree_fold_cap:
+                tree_fold_cap = asked
+        var d_zero_column = ctx.enqueue_create_buffer[DType.float32](n_rows)
+        enqueue_fill(ctx, d_zero_column, Float32(0.0))
+        var zero_dev_slot = len(ctr_dev_cols)
+        ctr_dev_cols.append(d_zero_column)
+        var tree_grid = len(ctr_grids)
+        ctr_grids.append(
+            cat_params.combination_ctr_binarization_for(tree_configs[0])
+        )
+        # driver-loop: over the base columns
+        for _ in range(n_base_columns):
+            tree_slot_folds.append(0)
+        var n_tree_slots = max_depth + len(tree_cat_features) * len(tree_configs)
+        # driver-loop: over the tree-CTR slots (levels + features x configs)
+        for _ in range(n_tree_slots):
+            columns.append(List[Float32]())
+            column_src_feature.append(-1)
+            column_one_hot.append(False)
+            column_ctr_grid.append(tree_grid)
+            column_dev_slot.append(zero_dev_slot)
+            tree_slot_folds.append(tree_fold_cap)
 
     var n_columns = len(columns)
 
@@ -2468,6 +2518,28 @@ def train(
     for k in range(len(dep_col_index)):  # small-loop(dep_col_index: dependent column plan): one ordinal per dependent column, no data
         dep_ordinal_of_column[dep_col_index[k]] = k
 
+    # lane vdf2-gbdtcat: on a device X every one-hot column read from X is a
+    # RESIDENT column, a view into `x_dev_cols` (the index builds binarize
+    # it in place, its NaN treatment is AsIs); the float columns go to the
+    # float matrix device to device below. No column of X is staged.
+    if x_on_device:
+        for c in range(n_columns):  # small-loop(n_columns: column plan entries): one device view handle per one-hot column, no element read
+            if (
+                column_src_feature[c] >= 0
+                and column_one_hot[c]
+                and column_dev_slot[c] < 0
+            ):
+                column_dev_slot[c] = len(ctr_dev_cols)
+                ctr_dev_cols.append(
+                    DeviceBuffer[DType.float32](
+                        ctx,
+                        rebind[UnsafePointer[Float32, MutAnyOrigin]](
+                            x_src + column_src_feature[c] * n_rows
+                        ),
+                        n_rows,
+                        owning=False,
+                    )
+                )
     # DEVIATION 2550: one read pointer per column, into `x_src` for a
     # borrowed column and into `columns` for an owned one. `columns` takes
     # no further appends, so its element buffers stay put. A CTR column's
@@ -2511,15 +2583,15 @@ def train(
             )
         var mat = _qd_upload_float_columns(
             ctx, column_ptrs, qd_col_of, qd_n_float, n_rows, n_features,
-            x_row_major, x_src,
+            x_row_major, x_src, x_word, x_on_device,
         )
         qd_cols = Optional(mat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
         qd_mat = Optional(mat^)
     else:
-        if x_row_major:
+        if x_row_major or x_word < 0:
             raise Error(
-                "gbdt_fit_rowmajor is served only by the FAST Apple device"
-                " quantizer (-D MOJOLEARN_GBDT_QUANT_DEVICE)"
+                "gbdt_fit_rowmajor is served only by the device quantizer"
+                " (build with -D MOJOLEARN_GBDT_QUANT_DEVICE)"
             )
     # lane/apple-fast-sym-ctr: the grids the fast walk already built, by
     # column (empty unless a SYM_CTR define is on)
@@ -2549,6 +2621,8 @@ def train(
         pre_has=symctr_pre_has,
         pre_borders=symctr_pre_b,
         pre_folds=symctr_pre_f,
+        tree_slot_folds=tree_slot_folds,
+        cols_on_device=x_on_device,
     )
     var borders = grid[0].copy()
     var fold_counts = grid[1].copy()
@@ -2640,6 +2714,11 @@ def train(
     # so the resident float matrix can go now
     _ = qd_mat^
     _ = qd_cols^
+    # the device copy of a fold slot (lane vdf2-gbdtcat): every view into it
+    # (`column_ptrs`, the resident one-hot columns) was last read by the
+    # index builds above, which drained
+    _ = ctr_dev_cols^
+    _ = x_dev_cols^
     host_times.stop_host("train_cindex_build", t_phase)
     t_phase = host_times.start()
 
@@ -2830,6 +2909,21 @@ def train(
         l2_override=l2_leaf_reg,
         ordered=ordered,
     )
+    # lane gbdt-cpu-rest-4-simple (2026-11-23): Simple's one admission, the
+    # host fit's too (`simple_leaves_check`): the greedy SymmetricTree
+    # searcher's own leaves on the one-output losses, refused before any
+    # tree where no searcher leaf exists
+    if grouped_rank:
+        check_rank_estimator(objective_code, estimation.method, LEAF_ESTIMATION_NEWTON, estimation.iterations)
+    simple_leaves_check(
+        estimation.method,
+        objective == OBJECTIVE_MULTICLASS
+        or objective == OBJECTIVE_MULTICLASS_OVA
+        or objective == OBJECTIVE_MULTIRMSE,
+        ordered,
+        policy != GROW_SYMMETRIC,
+        use_pointwise_searcher,
+    )
     # `GradientBoosting(l2_leaf_reg=None)` resolves to the loss's default in
     # the wrapper (`catboost_options.cpp:34-37`, 3.0; 0 for YetiRank,
     # `:166-172`), so `l2_leaf_reg` arrives here nonnegative and the override
@@ -2841,6 +2935,15 @@ def train(
         # loss; here only to YetiRank, whose default reaches it. For the other
         # losses an explicit 0 is NOT IMPLEMENTED (gbdt/NOT_IMPLEMENTED.tsv).
         resolved_l2 = Float32(1e-20)
+    # THE WEIGHTED L2 (lane w3f2-gbdtw, 2026-11-24): their
+    # `ScaleL2Reg(l2, sumAllWeights, allDocCount)`, the regularizer times the
+    # mean row weight of the one weight column above (sample times class
+    # weight), once per fit, before every searcher and leaf solve reads it;
+    # the host column scales by the same fold (`host_weighted_l2`). An
+    # unweighted fit keeps `l2` exactly; PairLogit's column is its per-row
+    # pair sums, not a sample weight, and keeps it too.
+    if (use_sample_weight or use_class_weights) and not is_pair_logit:
+        resolved_l2 = device_weighted_l2(ctx, resolved_l2, weights, n_rows)
 
     # `TCatBoostOptions::SetLeavesEstimationDefault`'s sibling for
     # sampling (`catboost_options.cpp:779-800`), the two lines of it this
@@ -2917,13 +3020,19 @@ def train(
     # `UpdateUseBestModel` (`options_helper.cpp:100-113`). Their
     # `hasTestConstTarget` is the reason for the second half: a test set
     # whose target never varies cannot rank iterations, so they leave the
-    # default off rather than shrink on a flat curve. `hasTestPairs` is
-    # theirs and not ours -- this implementation carries no pairwise loss.
+    # default off rather than shrink on a flat curve. Grouped pair metrics
+    # also require a comparable pair in the supplied held-out queries.
     var t_rows = eval_rows if eval_rows > 0 else 1
     var test_targets = ctx.enqueue_create_buffer[DType.float32](t_rows)
     # the caller's eval targets straight into the device buffer (one H2D),
     # or the one-row zero placeholder
-    if eval_rows > 0:
+    if eval_rows > 0 and lightgbm_rank:
+        var eval_weights = ctx.enqueue_create_buffer[DType.float32](eval_rows)
+        var scan = upload_and_scan_targets(
+            ctx, eval_y, List[Float32](), eval_rows, 1, False, test_targets, eval_weights, 31,
+        )
+        check_rank_grade(scan.first_bad_label() < 0)
+    elif eval_rows > 0:
         ctx.enqueue_copy(dst_buf=test_targets, src_ptr=eval_y.unsafe_ptr())
     else:
         enqueue_fill(ctx, test_targets, Float32(0.0))
@@ -2961,21 +3070,9 @@ def train(
             + String(best_model_min_trees)
         )
 
-    var eval_expanded: List[Float32]
-    if eval_rows > 0 and ctr_column_count != 0:
-        eval_expanded = expand_raw_columns(
-            ctr_tables, len(fold_counts), eval_x_colmajor, eval_rows
-        )
-    elif eval_rows > 0:
-        eval_expanded = eval_x_colmajor.copy()
-    else:
-        eval_expanded = List[Float32]()
-        for _ in range(len(fold_counts)):  # small-loop(fold_counts: features of the one-row placeholder): one zero per feature for an empty eval set
-            eval_expanded.append(Float32(0.0))
-
-    var test_cindex = _build_cindex_from_floats(
-        ctx, eval_expanded, t_rows, borders, fold_counts,
-        column_nan_treatment,
+    var test_cindex = _heldout_cindex(
+        ctx, eval_x_colmajor, eval_rows, n_features, ctr_tables, n_base_columns,
+        borders, fold_counts, column_nan_treatment,
     )
 
     var approx_dim = 1
@@ -2986,10 +3083,79 @@ def train(
     elif objective == OBJECTIVE_MULTIRMSE:
         approx_dim = num_classes
 
+    # tree CTRS: a handle on the held-out index for the persist-slot writes
+    var tree_test_cindex = test_cindex.copy()
+    # the arm's per-tree records and `1 << depth` leaf slots are the
+    # OBLIVIOUS apply's (`_apply_last_tree_to_test`); a non-symmetric tree
+    # applies through its own buffers, so Lossguide's uncapped depth does
+    # not size them (lane gbdt-cpu-rest-4-tail, 2026-11-23)
     var test_arm = make_test_arm(
         ctx, eval_rows, test_cindex^, test_targets^,
-        approx_dim, 1 + approx_dim, max_depth,
+        approx_dim, 1 + approx_dim, min(max_depth, MAX_FULL_TREE_DEPTH),
+        objective=objective, group_sizes=eval_group_sizes, eval_at=eval_at,
     )
+
+    # TREE CTRS: the fit's state (`TreeCtrFit`), one entry when on.
+    var tree_fit = List[TreeCtrFit]()
+    if tree_on:
+        var tree_col_kind = List[Int]()
+        var tree_col_cat = List[Int]()
+        var tree_col_raw = List[Int]()
+        var tree_col_borders = List[List[Float32]]()
+        var tree_col_nan = List[Int]()
+        # driver-loop: over the base columns
+        for c in range(n_base_columns):
+            if column_one_hot[c]:
+                tree_col_kind.append(TREE_COL_ONE_HOT)
+            elif column_ctr_grid[c] >= 0:
+                tree_col_kind.append(TREE_COL_SIMPLE_CTR)
+            else:
+                tree_col_kind.append(TREE_COL_FLOAT)
+            tree_col_cat.append(-1)
+            tree_col_raw.append(column_src_feature[c])
+            tree_col_borders.append(borders[c].copy())
+            # the side of a `bin >` split a NaN lands on: the last bin
+            # under AsTrue, bin 0 otherwise
+            tree_col_nan.append(
+                1 if column_nan_treatment[c] == NAN_TREATMENT_AS_TRUE else 0
+            )
+        # driver-loop: over the simple-CTR tables (one per CTR column)
+        for t in range(len(ctr_tables)):
+            tree_col_cat[ctr_tables[t].column] = ctr_tables[t].source_feature
+        var tree_plan = TreeCtrPlan(
+            tree_col_kind^, tree_col_cat^, tree_cat_features.copy(),
+            tree_cat_cards.copy(), cat_params.max_tensor_complexity,
+        )
+        var tree_orders = List[DeviceBuffer[DType.uint32]]()
+        if len(d_orders) > 0:
+            # driver-loop: over the permutations
+            for p in range(len(d_orders)):
+                tree_orders.append(d_orders[p].copy())
+        else:
+            # no permutation-dependent CTR in the fit: one order for the
+            # builders to walk (the groups do not depend on it)
+            var d_ord0 = ctx.enqueue_create_buffer[DType.uint32](n_rows)
+            launch_ctr_estimation_order(ctx, d_ord0, n_rows, 0, random_seed)
+            tree_orders.append(d_ord0^)
+        # the raw eval input, resident once: a chosen combination's column
+        # on the held-out rows is the model's own predict launches over it
+        var d_eval_x = ctx.enqueue_create_buffer[DType.float32](1)
+        if eval_rows > 0:
+            d_eval_x = transfer_upload_list[DType.float32](
+                ctx, eval_x_colmajor, eval_rows * n_features,
+                eval_rows * n_features,
+            )
+        tree_fit.append(
+            TreeCtrFit(
+                ctx, tree_plan^, tree_configs.copy(),
+                tree_border_counts.copy(), n_rows, n_base_columns, max_depth,
+                build_layout(fold_counts, column_one_hot),
+                tree_col_raw^, tree_col_borders^, tree_col_nan^,
+                tree_cat_codes^, tree_orders^, d_btarget.copy(),
+                target_classes_count, perm_count, eval_rows, n_features,
+                d_eval_x^, tree_test_cindex^,
+            )
+        )
 
     # ---- ORDERED BOOSTING (lane/catboost-parity) ----------------------
     # Everything above -- borders, the compressed index, the targets and
@@ -3030,10 +3196,10 @@ def train(
         )
         var o_layout = build_layout(fold_counts, column_one_hot)
         var o_out = fit_ordered(
-            ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+            ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
             max_depth, device_multiprocessor_count(ctx),
             column_one_hot, o_opts, o_model, trace, test_arm,
-            od_kind, od_pvalue, od_wait,
+            od_kind, od_pvalue, od_wait, tree_fit,
             device_plan=device_plan,
         )
         # `ShrinkToBestIteration`, the Plain fit's own block below
@@ -3049,10 +3215,20 @@ def train(
             var o_best_iter = o_min_best + 1
             if 0 < o_best_iter and o_best_iter < o_model.size():
                 o_model.shrink(o_best_iter)
+        # TREE CTRS: the model's columns and the renumbered splits, as the
+        # Plain fit's tail below
+        var o_combinations = TCombinationCtrs()
+        if tree_on:
+            var o_chosen = tree_fit.pop()
+            o_combinations = _tree_ctr_model_tail(
+                o_chosen, o_model, n_base_columns, fold_counts,
+                column_one_hot, borders, column_nan_treatment,
+            )
+            _ = o_chosen^  # the fit's resident buffers, before the context's
         host_times.stop_host("train_ordered_fit", t_phase)
         host_times.stop_host("train_total", t_train)
         host_times.report()
-        return TrainedModel(
+        var o_trained = TrainedModel(
             o_model^,
             fold_counts^,
             column_one_hot^,
@@ -3065,11 +3241,25 @@ def train(
             ctr_column_count,
             ctr_tables^,
             TTensorCtrRegistry(len(fold_counts)),
+            o_combinations^,
         )
-
+        # the Ordered loop's rounds and time (`fit_loop_`, lane ab-loop-mode)
+        o_trained.fit_loop = o_out.fit_loop.copy()
+        return o_trained^
 
     host_times.stop_host("train_pre_fit", t_phase)
     t_phase = host_times.start()
+    # The split constraints over the learner's columns (the caller names
+    # input features; a categorical fit's columns are not its features one
+    # for one). Built only by a fit that carries constraints.
+    var fit_constraints = List[TSplitConstraints]()
+    if len(split_constraints) > 0:
+        fit_constraints.append(
+            split_constraints_on_columns(
+                split_constraints[0], column_src_feature, n_features,
+                ctr_src_column, ctr_src_feature,
+            )
+        )
     var model = TAdditiveModel()
     var fit_result = fit_with_test(
         model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
@@ -3119,10 +3309,13 @@ def train(
         min_child_hessian=min_child_hessian,
         feature_fraction=feature_fraction,
         group_sizes=query_sizes,
+        ranking_layout=rank_layout^,
         pair_winners=pair_list.winners.copy(),
         pair_losers=pair_list.losers.copy(),
         pair_weights=pair_list.weights.copy(),
         device_plan=device_plan,
+        tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
     )
     host_times.stop_host("train_fit_with_test", t_phase)
     t_phase = host_times.start()
@@ -3154,10 +3347,23 @@ def train(
         if 0 < best_iter and best_iter < model.size():
             model.shrink(best_iter)
 
+    # TREE CTRS: the model's columns are the base columns followed by one
+    # column per combination the trees chose (its map, its table, the
+    # borders it won under); the layout's slots do not reach the model, and
+    # the trees' persist-slot splits are renumbered to those columns.
+    var model_combinations = TCombinationCtrs()
+    if tree_on:
+        var chosen = fit_result.tree_ctr.pop()
+        model_combinations = _tree_ctr_model_tail(
+            chosen, model, n_base_columns, fold_counts, column_one_hot,
+            borders, column_nan_treatment,
+        )
+        _ = chosen^  # the fit's resident buffers, before the context's
+
     host_times.stop_host("train_post_fit", t_phase)
     host_times.stop_host("train_total", t_train)
     host_times.report()
-    return TrainedModel(
+    var trained = TrainedModel(
         model^,
         fold_counts^,
         column_one_hot^,
@@ -3170,7 +3376,50 @@ def train(
         ctr_column_count,
         ctr_tables^,
         TTensorCtrRegistry(len(fold_counts)),
+        model_combinations^,
     )
+    # the Plain loop's rounds and time (`fit_loop_`, lane ab-loop-mode)
+    trained.fit_loop = fit_result.fit_loop.copy()
+    return trained^
+
+
+def _tree_ctr_model_tail(
+    chosen: TreeCtrFit,
+    mut model: TAdditiveModel,
+    n_base_columns: Int,
+    mut fold_counts: List[Int],
+    mut column_one_hot: List[Bool],
+    mut borders: List[List[Float32]],
+    mut column_nan_treatment: List[Int],
+) raises -> TCombinationCtrs:
+    """The tail of a fit with tree CTRs, Plain or Ordered: the trees'
+    persist-slot splits renumbered to the model's combination columns, and
+    the four column lists cut to the base columns followed by one column per
+    chosen combination (the layout's slots do not reach the model). Returns
+    the model's combination section."""
+    var section = chosen.assemble()
+    chosen.rewrite_model(model, section.column_of)
+    var m_folds = List[Int]()
+    var m_one_hot = List[Bool]()
+    var m_borders = List[List[Float32]]()
+    var m_nan = List[Int]()
+    # driver-loop: over the base columns
+    for c in range(n_base_columns):
+        m_folds.append(fold_counts[c])
+        m_one_hot.append(column_one_hot[c])
+        m_borders.append(borders[c].copy())
+        m_nan.append(column_nan_treatment[c])
+    # driver-loop: over the chosen combination columns (model structure)
+    for i in range(len(section.borders)):
+        m_folds.append(len(section.borders[i]))
+        m_one_hot.append(False)
+        m_borders.append(section.borders[i].copy())
+        m_nan.append(NAN_TREATMENT_AS_IS)
+    fold_counts = m_folds^
+    column_one_hot = m_one_hot^
+    borders = m_borders^
+    column_nan_treatment = m_nan^
+    return section.ctrs.copy()
 
 
 def _upload_ctr_column(
@@ -3195,6 +3444,7 @@ def _ctr_borders_device(
     col: DeviceBuffer[DType.float32],
     n_rows: Int,
     description: TBinarizationOptions,
+    constant_feature_border: Bool = True,
 ) raises -> List[Float32]:
     """`IDN_CTR_BORDERS_DEVICE` (`gbdt/ctrs/ctr_binarization.mojo`): one
     CTR column's grid from `device_float_borders` over every row at NaN mode
@@ -3220,7 +3470,7 @@ def _ctr_borders_device(
             + String(len(grids)) + " grids for one column"
         )
     var bs = grids[0].copy()
-    if len(bs) == 0:
+    if constant_feature_border and len(bs) == 0:
         # `//hack to work with constant features`
         # (`gpu_binarization_helpers.cpp:22-27`)
         bs.append(Float32(0.5))
@@ -3261,6 +3511,13 @@ def _quantize_training_columns(
     pre_has: List[Bool] = List[Bool](),
     pre_borders: List[List[Float32]] = List[List[Float32]](),
     pre_folds: List[Int] = List[Int](),
+    # tree CTRs: per column, the fold capacity of a tree-CTR slot (0 for
+    # every other column); empty when the fit has none. A slot is not read:
+    # it takes the synthetic grid 0.5, 1.5, ... of that many borders.
+    tree_slot_folds: List[Int] = List[Int](),
+    # lane vdf2-gbdtcat: `column_ptrs` are device addresses (`train`'s copy
+    # of a fold slot); the one-hot scan reads them in place
+    cols_on_device: Bool = False,
 ) raises -> Tuple[List[List[Float32]], List[Int], List[Int]]:
     """Shared grid builder for ordinary training and reusable numeric pools.
 
@@ -3359,6 +3616,16 @@ def _quantize_training_columns(
     for _ in range(n_columns):  # small-loop(n_columns: column plan entries): one AsIs code per column, no data
         column_nan_treatment.append(NAN_TREATMENT_AS_IS)
     for f in range(n_columns):
+        if len(tree_slot_folds) == n_columns and tree_slot_folds[f] > 0:
+            # a tree-CTR slot: the fit writes bins into it, so its grid
+            # only has to give it `tree_slot_folds[f]` folds and send the
+            # initial zeros to bin 0
+            var slot_borders = List[Float32]()
+            for c in range(tree_slot_folds[f]):  # small-loop(folds: borders of one slot grid, at most 255): synthetic borders
+                slot_borders.append(Float32(c) + Float32(0.5))
+            fold_counts.append(len(slot_borders))
+            borders.append(slot_borders^)
+            continue
         comptime if SYM_CTR_ANY:
             if len(pre_has) == n_columns and pre_has[f]:
                 fold_counts.append(pre_folds[f])
@@ -3366,7 +3633,9 @@ def _quantize_training_columns(
                 continue
         var flagged = column_one_hot[f]
         if flagged:
-            var maxc = onehot_column_max_code(ctx, cps[f], n_rows, f)
+            var maxc = onehot_column_max_code(
+                ctx, cps[f], n_rows, f, cols_on_device
+            )
             if maxc > 254:
                 raise Error("one-hot feature " + String(f)
                             + " has more than 255 categories")
@@ -3534,6 +3803,81 @@ def _build_cindex_from_device_floats(
     return cindex^
 
 
+def _heldout_cindex(
+    ctx: DeviceContext,
+    raw: List[Float32],
+    rows: Int,
+    features: Int,
+    tables: List[TCtrValueTable],
+    base_columns: Int,
+    borders: List[List[Float32]],
+    folds: List[Int],
+    nan_treatment: List[Int],
+) raises -> DeviceBuffer[DType.uint32]:
+    """Build the test index on the GPU from the raw held-out columns.
+    Simple CTRs use the fitted inference table. Dynamic tree-CTR slots
+    start at zero and are filled when a tree chooses its split."""
+    if rows == 0:
+        # Keep the same one-row placeholder as the existing empty-eval path.
+        var placeholder = List[Float32](length=len(folds), fill=Float32(0.0))
+        return _build_cindex_from_floats(ctx, placeholder, 1, borders, folds, nan_treatment)
+    var cols = len(borders)
+    var expanded = ctx.enqueue_create_buffer[DType.float32](cols * rows)
+    var plan = Optional[ResidentCtrPlan]()
+    var host_ptr = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(raw.unsafe_ptr()))
+    if len(tables) > 0:
+        plan = Optional(ResidentCtrPlan(
+            ctx, tables, List[TTensorCtrApplyTable](), base_columns, List[Bool](), features,
+        ))
+    var treatment = List[Int32](capacity=cols)
+    for f in range(cols):  # driver-loop: over feature metadata, never held-out rows
+        var t = Int32(STAGE_SKIP)
+        if len(borders[f]) > 0:
+            t = Int32(nan_treatment[f]) if len(nan_treatment) == cols else Int32(NAN_TREATMENT_AS_IS)
+        treatment.append(t)
+    var d_treat = ctx.enqueue_create_buffer[DType.int32](cols)
+    var d_bad = ctx.enqueue_create_buffer[DType.int32](1)
+    var h_bad = ctx.enqueue_create_host_buffer[DType.int32](1)
+    try:
+        if plan:
+            # Only tensor tables read a border slab. This simple plan takes a view
+            # of its existing output allocation for the unused buffer argument.
+            var unused_borders = expanded.copy()
+            enqueue_resident_ctr_expand(ctx, plan.value(), host_ptr, rows, False, unused_borders, expanded)
+        else:
+            var raw_view = expanded.create_sub_buffer[DType.float32](0, len(raw))
+            ctx.enqueue_copy(dst_buf=raw_view, src_ptr=raw.unsafe_ptr())
+        if base_columns < cols:
+            var tail = expanded.create_sub_buffer[DType.float32](base_columns * rows, (cols - base_columns) * rows)
+            enqueue_fill(ctx, tail, Float32(0.0))
+        ctx.enqueue_copy(dst_buf=d_treat, src_ptr=treatment.unsafe_ptr())
+        enqueue_fill(ctx, d_bad, STAGE_NO_BAD)
+        var blocks = min((rows * cols + STAGE_BLOCK - 1) // STAGE_BLOCK, 65535)
+        # Column-major input: each stage thread reads and writes its own cell. The in-place stage passes one
+        # buffer as src and dst; an untracked view keeps the launch from refusing two mutable borrows of it.
+        var cells = expanded.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        ctx.enqueue_function[resident_stage_kernel](
+            cells, cells, d_treat.unsafe_ptr(), d_bad.unsafe_ptr(),
+            Int32(rows), Int32(cols), Int32(0), grid_dim=blocks, block_dim=STAGE_BLOCK,
+        )
+        ctx.enqueue_copy(dst_buf=h_bad, src_buf=d_bad)
+        var cindex = _build_cindex_from_device_floats(ctx, expanded, rows, borders, folds)
+        if plan:
+            resident_ctr_raise_if_bad(plan.value(), host_ptr, rows, False)
+        var bad = h_bad.unsafe_ptr().unsafe_load(0)
+        if bad != STAGE_NO_BAD:
+            raise Error("There are NaNs in feature number " + String(Int(bad))
+                        + " but there were no NaNs in the learn dataset")
+        _ = len(raw) + len(treatment) + len(d_treat) + len(d_bad)
+        return cindex^
+    except err:
+        # Keep borrowed input bytes and prepared buffers alive until queued work finishes.
+        ctx.synchronize()
+        _ = len(raw) + len(treatment) + len(d_treat) + len(d_bad) + len(expanded)
+        _ = plan.__bool__()
+        raise err
+
+
 def train_ordered_rmse_ptr(
     ctx: DeviceContext,
     x_addr: Int, y: List[Float32],
@@ -3614,6 +3958,7 @@ def train_ordered_rmse_ptr(
         exported_model^, fold_counts^, one_hot^, borders^, nan_treatment^,
         List[Float64](), List[Float64](), -1, False, 0,
         List[TCtrValueTable](), TTensorCtrRegistry(n_features),
+        TCombinationCtrs(),
     )
 
 
@@ -3627,11 +3972,61 @@ def model_input_features(tm: TrainedModel) raises -> Int:
     told."""
     if len(tm.tensor_ctr_registry.features) != 0:
         return tm.tensor_ctr_registry.first_model_column
+    # tree-CTR columns are the model's last columns and read the same raw
+    # inputs as the columns before them: they add no input feature
+    var n_base = len(tm.fold_counts) - len(tm.combination_ctrs.tables)
+    if n_base < 0:
+        raise Error("more combination tables than model columns")
     if len(tm.ctr_tables) == 0:
-        return len(tm.fold_counts)
-    return column_plan(
-        tm.ctr_tables, len(tm.fold_counts)
-    ).n_input_features
+        return n_base
+    return column_plan(tm.ctr_tables, n_base).n_input_features
+
+
+def _expand_model_columns(
+    tm: TrainedModel, x_colmajor: List[Float32], n_rows: Int
+) raises -> List[Float32]:
+    """RAW input columns in, MODEL columns out, column-major both sides
+    (the host statement; the resident model runs the same one on the
+    device): the raw and simple-CTR columns first (`expand_raw_columns`),
+    then the tree-CTR columns (`expand_combination_columns`), which are the
+    model's last columns."""
+    var n_features = len(tm.fold_counts)
+    if len(tm.tensor_ctr_registry.features) != 0:
+        if not tm.combination_ctrs.is_empty():
+            raise Error(
+                "a model carries either a tensor CTR registry or combination"
+                " maps, never both"
+            )
+        return tm.tensor_ctr_registry.expand_for_model_apply(
+            x_colmajor, n_rows, tm.borders, tm.one_hot
+        )
+    var n_comb = len(tm.combination_ctrs.tables)
+    var n_base = n_features - n_comb
+    if n_base < 0:
+        raise Error("more combination tables than model columns")
+    var expanded: List[Float32]
+    var n_raw = n_base
+    if len(tm.ctr_tables) == 0:
+        if len(x_colmajor) != n_rows * n_base:
+            raise Error("x_colmajor size mismatch")
+        expanded = x_colmajor.copy()
+    else:
+        # their CalcCtrs, then the ordinary quantizer
+        n_raw = column_plan(tm.ctr_tables, n_base).n_input_features
+        expanded = expand_raw_columns(tm.ctr_tables, n_base, x_colmajor, n_rows)
+    if n_comb == 0 or n_rows <= 0:
+        return expanded^
+    expanded.resize(n_features * n_rows, Float32(0.0))
+    expand_combination_columns(
+        tm.combination_ctrs,
+        CombF32Ptr(unsafe_from_address=Int(x_colmajor.unsafe_ptr())),
+        n_rows,
+        n_raw,
+        False,
+        n_features,
+        CombF32Ptr(unsafe_from_address=Int(expanded.unsafe_ptr())),
+    )
+    return expanded^
 
 
 def predict_floats(
@@ -3666,7 +4061,6 @@ def predict_floats(
     every declared CTR column -- never merely because the count went
     missing, which is why `ctr_column_count` travels through save and load
     beside them."""
-    var n_features = len(tm.fold_counts)
     if len(tm.tensor_ctr_registry.features) != 0 and len(tm.ctr_tables) != 0:
         raise Error(
             "combined simple-CTR and tensor-CTR model apply needs a composed"
@@ -3684,20 +4078,7 @@ def predict_floats(
             "). Refused rather than scored against a grid the rows were"
             " never mapped onto"
         )
-    var expanded: List[Float32]
-    if len(tm.tensor_ctr_registry.features) != 0:
-        expanded = tm.tensor_ctr_registry.expand_for_model_apply(
-            x_colmajor, n_rows, tm.borders, tm.one_hot
-        )
-    elif len(tm.ctr_tables) == 0:
-        if len(x_colmajor) != n_rows * n_features:
-            raise Error("x_colmajor size mismatch")
-        expanded = x_colmajor.copy()
-    else:
-        # their CalcCtrs, then the ordinary quantizer
-        expanded = expand_raw_columns(
-            tm.ctr_tables, n_features, x_colmajor, n_rows
-        )
+    var expanded = _expand_model_columns(tm, x_colmajor, n_rows)
     var cindex = _build_cindex_from_floats(
         ctx, expanded, n_rows, tm.borders, tm.fold_counts,
         tm.nan_treatment,
@@ -3791,14 +4172,10 @@ def predict_multi_linked_into(
             "combined simple-CTR and tensor-CTR model apply needs a composed"
             " column plan and is not wired yet"
         )
-    if len(tm.tensor_ctr_registry.features) != 0:
-        expanded_x = tm.tensor_ctr_registry.expand_for_model_apply(
-            x_colmajor, n_rows, tm.borders, tm.one_hot
-        )
-    elif len(tm.ctr_tables) != 0:
-        expanded_x = expand_raw_columns(
-            tm.ctr_tables, len(tm.fold_counts), x_colmajor, n_rows
-        )
+    if len(tm.tensor_ctr_registry.features) != 0 or len(tm.ctr_tables) != 0 or (
+        not tm.combination_ctrs.is_empty()
+    ):
+        expanded_x = _expand_model_columns(tm, x_colmajor, n_rows)
     else:
         expanded_x = x_colmajor.copy()
     var cindex = _build_cindex_from_floats(
@@ -3837,42 +4214,6 @@ def predict_multi_linked_into(
     _ = d_i64^
     _ = len(expanded_x)
     return width
-
-
-def one_vs_all_probabilities_reference(
-    approxes: List[Float32], n_rows: Int, num_classes: Int
-) raises -> List[Float32]:
-    """Their `MultiProbability` transform (`eval_processing.h:222-226`):
-
-        CalcSigmoid(blockView, blockView)   -- ELEMENTWISE, no denominator
-
-    `MultiClassOneVsAll` trains `numClasses` INDEPENDENT logistic
-    regressions, so each plane's probability is its own sigmoid and
-    **the columns do NOT sum to one**. That is not a defect to normalise
-    away: `p_k` is "is this row class k", asked separately k times, and
-    renormalising would assert an exclusivity the loss never fit.
-
-    WHY NOT THEIR `Probability`, which for a multi-dimensional model is
-    the SOFTMAX (`:214-221`): that branch is keyed on `ApproxDimension`
-    rather than on the loss, so it would apply a softmax to independent
-    sigmoid heads. `MultiProbability` is the transform that matches what
-    OneVsAll actually fit, and it is theirs. A caller who wants the
-    softmax can ask for it; `multiclass_probabilities` is right there.
-
-    Input is `n_rows * num_classes`, and so is the output -- unlike
-    MultiClass, nothing is reconstructed, because nothing was dropped.
-    """
-    if len(approxes) != n_rows * num_classes:
-        raise Error(
-            "one_vs_all_probabilities: got " + String(len(approxes))
-            + " approxes for " + String(n_rows) + " rows x "
-            + String(num_classes) + " classes"
-        )
-    var out = List[Float32]()
-    for i in range(n_rows * num_classes):
-        # lane hr2-gbdt-host: soft binary64, `resident_link_kernel`'s words
-        out.append(_hr2_ftz(sf64_to_f32(sf64_sigmoid_f32(approxes[i]))))
-    return out^
 
 
 def multiclass_probabilities_reference(

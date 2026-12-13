@@ -1,0 +1,13 @@
+diff --git a/neuralops/no_cells.mojo b/neuralops/no_cells.mojo
+index 58dc340d93..042c611919 100644
+--- a/neuralops/no_cells.mojo
++++ b/neuralops/no_cells.mojo
+@@ -174,7 +174,7 @@ def lstm_gate_back_point(i: Int, dh: CPtr, dct: CPtr, dgates: CPtr, save: CPtr,
+     var b4 = a * 4 * width
+     dgates[b4 + u] = _m(_m(_m(dc, gg), ig), _one_minus(ig))
+     dgates[b4 + width + u] = _m(_m(_m(dc, cprev[i]), fg), _one_minus(fg))
+-    dgates[b4 + 2 * width + u] = _m(_m(dc, ig), _one_minus(_m(gg, gg)))
++    dgates[b4 + 2 * width + u] = _m(dc, ig)  # SABOTAGE neuralops-lstm-back (lane nf-neural-ops)
+     dgates[b4 + 3 * width + u] = _m(_m(_m(dh[i], tc), og), _one_minus(og))
+ 
+ 

@@ -10,9 +10,7 @@
 # machine has, nproc / hw.ncpu). A file with test functions or TestCase classes (tools/python_test_inventory.py) runs
 # under pytest (the repo's pixi `test` environment declares it); a module-style check (a test_*.py with no test
 # function) runs as a script. tools/test_duration_report.py is a report tool, not a test, and is left out.
-# A file in SPLIT (below) is split by test id into one shard per worker, the shards first in the queue, so the
-# longest files no longer set the wall time alone. The log and rc row of a shard are named <path>#<k>. The ten
-# slowest units are printed after the counts.
+# The ten slowest units are printed after the counts.
 # Prints pass / fail / error counts and every failing test name, writes one log per file under OUT, and exits 1 when
 # anything failed (2 when no Python with pytest is found). Wired into nothing: run it by hand.
 #
@@ -60,6 +58,12 @@ while IFS= read -r v; do
     esac
 done < <(compgen -e)
 printf 'scrubbed\t%s\n' "${SCRUBBED[*]:-none}" > "$OUT/ENV.txt"
+# A test that runs a board or verify path without naming its own summary directory would write a run summary into
+# docs/measurements/latest/auto/ of THIS tree (tools/retain_run_summary.py falls back to the repository; 2026-11-26: a
+# full run rewrote the four bench-board-*.json there). Every unit writes it under this run's output instead; the tests
+# that check the summary set their own directory.
+export MOJOLEARN_SUMMARY_REPO="$OUT/run-summary-repo"
+mkdir -p "$MOJOLEARN_SUMMARY_REPO/.git" "$MOJOLEARN_SUMMARY_REPO/tools" || exit 2  # the shape retain_run_summary.py accepts
 
 if [ $# -gt 0 ]; then FILES=("$@"); else FILES=(tools/test_*.py tools/tests/test_*.py); fi
 # kind<TAB>path per file: pytest (test functions / TestCase classes) or script (a module-style check)
@@ -74,30 +78,10 @@ for d in sorted({os.path.dirname(p) or "." for p in want}):
     for k, key in (("pytest", "pytest"), ("script", "gates")):
         for p in s[key]:
             kinds[os.path.normpath(str(p))] = k
-# Files split by test id across the workers. Each re-derives the whole lane map (about 5 min of pure-Python Mojo
-# parsing) in every test that edits the tree or patches an edge, by design, so as one process they ran 51 and 29
-# minutes and set the wall time of the whole run (2026-11-17 run: 3264 s at 4 workers, lane_select 3073 s of it).
-SPLIT = {"tools/test_lane_select.py", "tools/test_lane_select_rebuild.py"}
-workers = int(os.environ["WORKERS"])
-os.makedirs(os.path.join(os.environ["OUT"], "shards"), exist_ok=True)
-rows = []
+# (lane verify-in-core, 2026-12-08: the by-test-id split existed only for tools/test_lane_select*.py, deleted with
+# tools/lane_select.py; every unit is now one whole file.)
 for p in want:
-    kind = kinds.get(p, "pytest")
-    if p in SPLIT and kind == "pytest" and workers > 1:
-        import subprocess
-        got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--collect-only", p],
-                             capture_output=True, text=True)
-        ids = [l for l in got.stdout.splitlines() if l.startswith(p + "::")]
-        if got.returncode == 0 and ids:
-            for k in range(min(workers, len(ids))):
-                name = "%s#%d" % (p, k)
-                with open(os.path.join(os.environ["OUT"], "shards", name.replace("/", ".") + ".ids"), "w") as fh:
-                    fh.write("\n".join(ids[k::workers]) + "\n")
-                rows.insert(0, ("shard", name))
-            continue
-    rows.append((kind, p))
-for kind, p in rows:
-    print("%s\t%s" % (kind, p))
+    print("%s\t%s" % (kinds.get(p, "pytest"), p))
 EOF
 NFILES=$(wc -l < "$OUT/files.tsv" | tr -d ' ')
 echo "run_tool_tests: $NFILES units, $WORKERS workers of $CORES cores, $PY, logs $OUT"
@@ -116,10 +100,6 @@ one() {   # kind path: one file, its log, and one "rc kind path seconds" line in
     t0=$(date +%s)
     if [ "$kind" = pytest ]; then
         dfl "$PY" -m pytest -q -p no:cacheprovider -p no:xdist -rfEs "$path" > "$log" 2>&1 < /dev/null; rc=$?
-    elif [ "$kind" = shard ]; then   # this shard's test ids, one per line (ids may hold spaces)
-        dfl "$PY" -c 'import sys, pytest; sys.exit(pytest.main(["-q", "-p", "no:cacheprovider", "-p", "no:xdist", "-rfEs",
-            *open(sys.argv[1]).read().splitlines()]))' "$OUT/shards/$(echo "$path" | tr '/' '.').ids" \
-            > "$log" 2>&1 < /dev/null; rc=$?
     else
         dfl "$PY" "$path" > "$log" 2>&1 < /dev/null; rc=$?
     fi
@@ -141,7 +121,7 @@ for line in open(os.path.join(out, "rc.txt")):
     times.append((float(took), path))
     log = os.path.join(out, "logs", path.replace("/", ".") + ".log")
     text = open(log, errors="replace").read() if os.path.exists(log) else ""
-    if kind in ("pytest", "shard"):
+    if kind == "pytest":
         tail = (text.strip().splitlines() or [""])[-1]
         for n, w in re.findall(r"(\d+) (passed|failed|errors?|skipped)", tail):
             counts["errors" if w.startswith("error") else w] += int(n)

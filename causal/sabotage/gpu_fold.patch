@@ -1,0 +1,13 @@
+diff --git a/causal/device_fold.mojo b/causal/device_fold.mojo
+index 56de5ff7ba..007b1fef5e 100644
+--- a/causal/device_fold.mojo
++++ b/causal/device_fold.mojo
+@@ -44,7 +44,7 @@ def k_fold_chunks(src: WP64, stride: Int32, k: Int32, lens: WPI, li: Int32, part
+     var n = Int(lens[Int(li)])
+     if c >= fold_chunks(n):
+         return
+-    parts[j * cc + c] = chunk_fold(src + j * Int(stride), n, c)
++    parts[j * cc + c] = chunk_fold(src + j * Int(stride), n - 1, c)  # SABOTAGE causal-gpu-fold (cov-nf-c-gpu-causal): every device fold drops its last term
+ 
+ 
+ def k_fold_totals(parts: WP64, k: Int32, lens: WPI, li: Int32, cap_chunks: Int32, dst: WP64, dst_off: Int32):

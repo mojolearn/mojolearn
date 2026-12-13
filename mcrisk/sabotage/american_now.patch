@@ -1,0 +1,10 @@
+diff --git a/mcrisk/publish.mojo b/mcrisk/publish.mojo
+--- a/mcrisk/publish.mojo
++++ b/mcrisk/publish.mojo
+@@ -22,5 +22,5 @@
+     price_publish(dst, total, total2, units)
+     var now = vanilla(prm.cp, prm.s0, prm.k)
+     if now > dst[0]:
+-        dst[0] = now
++        dst[0] = now * Float32(1.01)  # SABOTAGE (coverage-mcrisk-american-now)
+         dst[1] = Float32(0)

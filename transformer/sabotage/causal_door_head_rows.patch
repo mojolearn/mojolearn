@@ -1,0 +1,12 @@
+diff --git a/transformer/causal_host_decode_run.mojo b/transformer/causal_host_decode_run.mojo
+--- a/transformer/causal_host_decode_run.mojo
++++ b/transformer/causal_host_decode_run.mojo
+@@ -110,7 +110,7 @@
+             _ = C.table_call(self.prim, CAUSAL_PRIM_NORM_FORWARD, self.norm_addresses, self.norm_words,
+                              self.norm_floats)
+             source = hn
+-        self.head_words[0] = n
++        self.head_words[0] = 1  # SABOTAGE faults-causal-door-head-rows (lane causal-door, 2026-12-07): the head computes the first row only (every forward, step and decode token; door and C library alike)
+         if not self.packed:
+             self.linear_addresses[1] = source
+             _ = C.table_call(self.prim, CAUSAL_PRIM_LINEAR_FORWARD, self.linear_addresses, self.head_words,

@@ -5,7 +5,7 @@ No intermediate data matrix: subtraction has exactly the stored FTZ seam.
 The scalar is shared by host and device, independently of GPU geometry.
 """
 from checks.numerics import ftz, identical_mul_add
-from gemm.contract import contract_leaf_size
+from core.gemm_contract_leaf import contract_leaf_size  # lane untangle-front: moved unchanged out of gemm/contract
 from core.blocked_moments_ops import BM_TPB, bm_add, bm_div, bm_mean_leaf_rows, bm_sub_chains
 
 

@@ -1,0 +1,14 @@
+diff --git a/xtrees/shap.mojo b/xtrees/shap.mojo
+--- a/xtrees/shap.mojo
++++ b/xtrees/shap.mojo
+@@ -425,6 +425,10 @@ def shap_inter_leaf[W: Int](
+             meta[unsafe_offset=SHAP_META_BAD] = 6
+             return False
+         var half = _m(_m(dc, sc), Float32(0.5))
++        from std.sys import is_defined
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE shap_inter_half-gpu (lane shap-interact-1): the interaction terms are not halved, the gpu bindings only
++            half = _m(dc, sc)
++        _ = half
+         pf[0] = -1
+         pz[0] = 1.0
+         po[0] = 1.0

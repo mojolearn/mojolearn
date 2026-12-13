@@ -4,7 +4,7 @@ capabilities of each connected provider image, keyed by the provider's
 address word. The door (`bindings/kmeans_descriptor_boundary_door.mojo`) admits
 the provider and keeps its pin at the same index."""
 from core.shared_slot import SharedSlot
-from core.kmeans_native_api import KMEANS_MODE, KMEANS_CAPABILITIES, KMeansNativeDriver
+from cluster.kmeans_native_api import KMEANS_MODE, KMEANS_CAPABILITIES, KMeansNativeDriver
 
 
 @fieldwise_init

@@ -7,6 +7,10 @@ from autograd.program import OpsProgram
 def program_op_name(code: Int) -> String:
     if code == 0:
         return "invalid"
+    # nn-blocks-qkv begin (placed here, away from lane rnn-parity's insertion after 94)
+    if code == 122:
+        return "attention"
+    # nn-blocks-qkv end
     if code == 1:
         return "matmul"
     if code == 2:
@@ -183,6 +187,8 @@ def program_op_name(code: Int) -> String:
         return "lm_head_v2"
     if code == 88:
         return "small_mlp"
+    if code == 89:
+        return "linear15"
     if code == 90:
         return "cnn_conv_block"
     if code == 91:
@@ -191,6 +197,175 @@ def program_op_name(code: Int) -> String:
         return "lm_embedding"
     if code == 94:
         return "rnn_scan"
+    if code == 95:
+        return "weighted_loss"
+    # nn-blocks-scatter begin
+    if code == 113:
+        return "scatter_add"
+    if code == 114:
+        return "segment_sum"
+    if code == 115:
+        return "segment_mean"
+    if code == 116:
+        return "segment_max"
+    # nn-blocks-scatter end
+    # nn-blocks-scan begin
+    if code == 118 or code == 120:
+        return "scan"
+    if code == 119:
+        return "checkpoint"
+    # nn-blocks-scan end
+    # nn-blocks-cbw begin
+    if code == 126:
+        return "custom"
+    # nn-blocks-cbw end
+    # session-ops-resize begin
+    if code == 150:
+        return "interpolate"
+    if code == 151:
+        return "pixel_shuffle"
+    if code == 152:
+        return "pixel_unshuffle"
+    if code == 153:
+        return "pad_mode"
+    # session-ops-resize end
+    # session-ops-conv begin
+    if code == 130:
+        return "conv1d"
+    if code == 131:
+        return "conv2d_dilated"
+    if code == 132:
+        return "conv3d"
+    if code == 133:
+        return "conv_transpose1d"
+    if code == 134:
+        return "conv_transpose2d"
+    # session-ops-conv end
+    # session-ops-pool begin: Sequential's pools (autograd/session_ops_pool.mojo)
+    if code == 140:
+        return "max_pool1d"
+    if code == 141:
+        return "avg_pool1d"
+    if code == 142:
+        return "max_pool2d"
+    if code == 143:
+        return "avg_pool2d"
+    if code == 144:
+        return "max_pool3d"
+    if code == 145:
+        return "avg_pool3d"
+    if code == 146:
+        return "adaptive_avg_pool3d"
+    if code == 147:
+        return "adaptive_avg_pool1d / adaptive_avg_pool2d"
+    if code == 148:
+        return "adaptive_max_pool1d / adaptive_max_pool2d"
+    # session-ops-pool end
+    # session-ops-extra begin
+    if code == 180:
+        return "sequence_mask"
+    if code == 181:
+        return "topk"
+    if code == 182:
+        return "gather"
+    if code == 183:
+        return "logsumexp"
+    if code == 184 or code == 185:
+        return "cross_entropy"
+    # session-ops-extra end
+    # session-ops-rest begin: codes 160..174 (autograd/session_ops_rest.mojo sor_name)
+    if code == 160:
+        return "batch_norm"
+    if code == 161:
+        return "group_norm"
+    if code == 162:
+        return "instance_norm"
+    if code == 163:
+        return "prelu"
+    if code == 164:
+        return "mish"
+    if code == 165:
+        return "multi_head_attention"
+    if code == 166:
+        return "positional_encoding"
+    if code == 167:
+        return "smooth_l1_loss"
+    if code == 168:
+        return "nll_loss"
+    if code == 169:
+        return "kl_div"
+    if code == 170:
+        return "binary_cross_entropy_with_logits"
+    if code == 171:
+        return "ctc_loss"
+    if code == 172:
+        return "selective_scan"
+    if code == 173:
+        return "ssd_scan"
+    if code == 174:
+        return "trapezoid_scan"
+    # session-ops-rest end
+    if code == 190:
+        return "projected_lstm"
+    if code == 191:
+        return "projected_lstm_output"
+    # scvi-1 begin: the special-function family (autograd/special_session.mojo spf_session_name)
+    if code == 240:
+        return "lgamma"
+    if code == 241:
+        return "digamma"
+    if code == 242:
+        return "randn_like"
+    if code == 243:
+        return "nb_log_prob"
+    if code == 244:
+        return "zinb_log_prob"
+    if code == 245:
+        return "poisson_log_prob"
+    # scvi-1 end
+    # lane conv3d-direct-1: session-ops-conv's conv_transpose3d, after every older code
+    if code == 135:
+        return "conv_transpose3d"
+    # scvi-2: the count samplers (autograd/special_session.mojo)
+    if code == 246:
+        return "gamma_sample"
+    if code == 247:
+        return "poisson_sample"
+    # gnn-edge-1 begin: message passing with edge features (autograd/gnn_edge.mojo gnn_session_name)
+    if code == 300:
+        return "nn_conv"
+    if code == 301:
+        return "dmpnn"
+    if code == 302:
+        return "mesh_block"
+    # gnn-edge-1 end
+    # fft-2: the spectral family (autograd/spectral_session.mojo)
+    if code == 260:
+        return "fft"
+    if code == 261:
+        return "ifft"
+    if code == 262:
+        return "rfft"
+    if code == 263:
+        return "irfft"
+    if code == 264:
+        return "afno2d"
+    # lane onnx-ops-5: the codes lane onnx-ops-4 added (ScatterND, NonMaxSuppression and its count) and the seeded
+    # Bernoulli (autograd/special_session.mojo), after every older code
+    if code == 117:
+        return "scatter_nd"
+    if code == 250:
+        return "non_max_suppression"
+    if code == 251:
+        return "non_max_suppression count"
+    if code == 248:
+        return "bernoulli"
+    # lane onnx-ops-5: the other unnamed session codes found by the audit (every OPS_* code below 1000 under
+    # autograd/ against this function): 154 (lane onnx-ops-3's 3-D interpolate) and 189 (flip)
+    if code == 154:
+        return "interpolate (3-D)"
+    if code == 189:
+        return "flip"
     return "op_" + String(code)
 
 
@@ -219,51 +394,6 @@ def _same_node(p: OpsProgram, k: Int, q: OpsProgram, j: Int, args: List[Int]) ->
         if bitcast[DType.uint32](p.fs[p.f_at[k] + i]) != bitcast[DType.uint32](q.fs[q.f_at[j] + i]):
             return False
     return True
-
-
-def program_cse(p: OpsProgram) -> OpsProgram:
-    # Candidate GRAPH_CSE_20261020: caller opt-in, default OFF. No fusion,
-    # reassociation or reduction rewrite. Full-workload NVIDIA+AMD A/B and
-    # three-vendor identity remain pending; no performance claim is made.
-    # Matching is graph-structural, independent of shape or dataset names.
-    var q = OpsProgram()
-    q.n_in = p.n_in
-    q.in_shapes = p.in_shapes.copy()
-    q.in_kinds = p.in_kinds.copy()
-    q.params = p.params.copy()
-    q.param_shapes = p.param_shapes.copy()
-    q.param_kinds = p.param_kinds.copy()
-    q.out_shapes = p.out_shapes.copy()
-    var refs = List[Int]()
-    for k in range(p.n_in):  # driver-loop: over input refs remain unchanged
-        refs.append(k)
-    for k in range(p.n_nodes()):  # driver-loop: over original graph nodes
-        var args = List[Int]()
-        for a in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over remapped input refs
-            var r = p.args[a]
-            args.append(r if r < 0 else refs[r])
-        var found = -1
-        if _cse_safe(p.code[k]):
-            for j in range(q.n_nodes()):  # driver-loop: over earlier candidate nodes
-                if _same_node(p, k, q, j, args):
-                    found = j
-                    break
-        if found >= 0:
-            refs.append(q.n_in + found)
-            continue
-        refs.append(q.n_values())
-        q.code.append(p.code[k])
-        for a in range(len(args)):  # driver-loop: over node reference words
-            q.args.append(args[a])
-        for a in range(p.i_at[k], p.i_at[k + 1]):  # driver-loop: over node integer words
-            q.ints.append(p.ints[a])
-        for a in range(p.f_at[k], p.f_at[k + 1]):  # driver-loop: over node float words
-            q.fs.append(p.fs[a])
-        q.end_node()
-    for k in range(len(p.outs)):  # driver-loop: over output refs
-        var r = p.outs[k]
-        q.outs.append(r if r < 0 else refs[r])
-    return q^
 
 
 struct ProgramTrace(Movable):

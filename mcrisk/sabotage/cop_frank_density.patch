@@ -1,0 +1,12 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -378,7 +378,7 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
+             else:
+                 y_out = mc_a(dd if first else Float32(0), tail)
+         else:
+-            y_out = mc_s(mc_s(prm[3], td), mc_m(Float32(2), lbr))
++            y_out = mc_s(mc_s(prm[3], td), mc_m(Float32(3), lbr))  # SABOTAGE (coverage-mcrisk-cop-frank-density)
+     if task == COP_PDF:
+         y_out = mc_exp(y_out)
+     dst[i] = y_out

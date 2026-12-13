@@ -1,0 +1,191 @@
+{
+  "source": "lane P3-F4 FN-SIGNAL (2026-12-06): the conformance cases of mojolearn.medimg through the generic C function call (core/schema/functions/medimg.json). checks/oracle_fixtures has no medimg fixture of these inputs, so expectations are the definitions on exact inputs, by hand (the formulas are medimg/finish.mojo's, MONAI's / SimpleITK's / scipy's), and refusals the door's text with file:line. A (batch, channels, *spatial) volume is a rank-3 array: its 'shape' key is the case rank form (audit-p3-f6b SN-CASE-RANK; rows = the first extent, cols = the product of the others). Every expectation is a field of the RESULT the entry mints (entry_result). Audit P3-F4 added the last seven cases: each fails on one defect it fixed (spacing / offset read by length, not kind; the missing cast_from of every array).",
+  "cases": [
+    {
+      "function": "medimg.compute_dice",
+      "fixture": "MONAI's Dice 2 tp / (|y| + |y_pred|) (medimg/finish.mojo:57-67) of two equal masks [1, 0, 1, 0]: 2 * 2 / 4 = 1",
+      "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [1, 0, 1, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [1, 0, 1, 0]}],
+      "expect": [{"name": "out", "values": [1.0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.compute_iou",
+      "fixture": "MONAI's IoU tp / (|y| + |y_pred| - tp) (medimg/finish.mojo:71-81): y_pred [1, 1, 0, 0], y [1, 0, 0, 0]: 1 / 2",
+      "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [1, 1, 0, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [1, 0, 0, 0]}],
+      "expect": [{"name": "out", "values": [0.5], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.get_confusion_matrix",
+      "fixture": "the definition (MONAI get_confusion_matrix [tp, fp, tn, fn]): y_pred [1, 1, 0, 0] against y [1, 0, 1, 0] has one of each",
+      "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [1, 1, 0, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [1, 0, 1, 0]}],
+      "expect": [{"name": "out", "values": [1, 1, 1, 1], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.compute_confusion_matrix_metric",
+      "fixture": "MONAI's sensitivity tp / (tp + fn) of [tp, fp, tn, fn] = [3, 1, 4, 1]: 3 / 4",
+      "values": [{"key": "metric_name", "kind": "str", "text": "sensitivity"}],
+      "arrays": [{"key": "confusion_matrix", "dtype": "F32", "rows": 1, "cols": 4, "data": [3, 1, 4, 1]}],
+      "expect": [{"name": "out", "values": [0.75], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.compute_volume_similarity",
+      "fixture": "SimpleITK VolumeSimilarity with y_pred the source, 2 (|P| - |Y|) / (|P| + |Y|) (medimg/finish.mojo:85-90): |P| 3, |Y| 1: 4 / 4 = 1",
+      "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [1, 1, 1, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [1, 0, 0, 0]}],
+      "expect": [{"name": "out", "values": [1.0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.compute_hausdorff_distance",
+      "fixture": "the definition: two equal surfaces are 0 apart (monai.metrics.compute_hausdorff_distance)",
+      "values": [{"key": "include_background", "kind": "bool", "integer": 1}],
+      "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [0, 1, 1, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [0, 1, 1, 0]}],
+      "expect": [{"name": "out", "values": [0.0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.compute_average_surface_distance",
+      "fixture": "the definition: two equal surfaces are 0 apart on average (monai.metrics.compute_average_surface_distance)",
+      "values": [{"key": "include_background", "kind": "bool", "integer": 1}],
+      "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [0, 1, 1, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [0, 1, 1, 0]}],
+      "expect": [{"name": "out", "values": [0.0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.label",
+      "fixture": "skimage.measure.label's definition (raster order, background 0): [1, 1, 0, 1] has components {0, 1} and {3}",
+      "values": [{"key": "return_num", "kind": "bool", "integer": 1}],
+      "arrays": [{"key": "label_image", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 1, 0, 1]}],
+      "expect": [{"name": "labels", "values": [1, 1, 0, 2], "tolerance": 0}, {"name": "num", "values": [2], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.region_sizes",
+      "fixture": "the definition (numpy.bincount of the labels): [0, 1, 1, 2] -> [1, 2, 1]",
+      "arrays": [{"key": "label_image", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 1, 2]}],
+      "expect": [{"name": "out", "values": [1, 2, 1], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.get_largest_connected_component_mask",
+      "fixture": "the definition: of [1, 1, 0, 1]'s components {0, 1} and {3} the larger is kept",
+      "arrays": [{"key": "img", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 1, 0, 1]}],
+      "expect": [{"name": "out", "values": [1, 1, 0, 0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.binary_fill_holes",
+      "fixture": "scipy.ndimage.binary_fill_holes's definition: the 0 of [1, 0, 1] does not reach the border, so it is filled",
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 0, 1]}],
+      "expect": [{"name": "out", "values": [1, 1, 1], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.binary_erosion",
+      "fixture": "scipy.ndimage.binary_erosion's definition with the 1-D cross [1, 1, 1]: only the middle of [0, 1, 1, 1, 0] keeps both neighbours",
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 5, "cols": 0, "data": [0, 1, 1, 1, 0]}],
+      "expect": [{"name": "out", "values": [0, 0, 1, 0, 0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.binary_dilation",
+      "fixture": "scipy.ndimage.binary_dilation's definition with the 1-D cross: [0, 0, 1, 0, 0] grows to its neighbours",
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 5, "cols": 0, "data": [0, 0, 1, 0, 0]}],
+      "expect": [{"name": "out", "values": [0, 1, 1, 1, 0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.binary_opening",
+      "fixture": "the definition: erosion of [0, 1, 1, 1, 0] gives [0, 0, 1, 0, 0], whose dilation gives [0, 1, 1, 1, 0]",
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 5, "cols": 0, "data": [0, 1, 1, 1, 0]}],
+      "expect": [{"name": "out", "values": [0, 1, 1, 1, 0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.binary_closing",
+      "fixture": "bindings/medimg_door.mojo:117-121 `_mi_flag` (border_value None)",
+      "values": [{"key": "border_value", "kind": "None"}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 5, "cols": 0, "data": [0, 1, 0, 1, 0]}],
+      "refusal": "TypeError: mojolearn.medimg.binary_closing: border_value must be True or False, got NoneType"
+    },
+    {
+      "function": "medimg.register_rigid",
+      "fixture": "bindings/medimg_door.mojo:795-796 (fixed and moving of different ranks)",
+      "arrays": [{"key": "fixed", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}, {"key": "moving", "dtype": "F32", "rows": 2, "cols": 2, "data": [0, 1, 2, 3]}],
+      "refusal": "ValueError: mojolearn.medimg.register_rigid: fixed and moving must have the same number of dimensions"
+    },
+    {
+      "function": "medimg.register_affine",
+      "fixture": "bindings/medimg_door.mojo:804-806 (a learning rate that is not positive)",
+      "values": [{"key": "learning_rate", "kind": "float", "number": 0.0}],
+      "arrays": [{"key": "fixed", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}, {"key": "moving", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+      "refusal": "ValueError: mojolearn.medimg.register_affine: learning_rate must be positive"
+    },
+    {
+      "function": "medimg.demons_registration",
+      "fixture": "bindings/medimg_door.mojo:879-885 (fixed and moving of different shapes)",
+      "arrays": [{"key": "fixed", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}, {"key": "moving", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
+      "refusal": "ValueError: mojolearn.medimg.demons_registration: fixed and moving must have the same shape"
+    },
+    {
+      "function": "medimg.affine_transform",
+      "fixture": "the definition (scipy.ndimage.affine_transform): the identity matrix (diagonal [1]) and offset 0 at order 1 read every sample at its own index",
+      "values": [{"key": "order", "kind": "int", "integer": 1}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}, {"key": "matrix", "dtype": "F32", "rows": 1, "cols": 0, "data": [1]}],
+      "expect": [{"name": "out", "values": [1, 2, 3, 4], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.warp",
+      "fixture": "the definition: a zero displacement field reads every sample at its own index (order 1)",
+      "arrays": [{"key": "image", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}, {"key": "displacement_field", "dtype": "F32", "rows": 1, "cols": 4, "data": [0, 0, 0, 0]}],
+      "expect": [{"name": "out", "values": [1, 2, 3, 4], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.compose_displacement_fields",
+      "fixture": "the definition: two zero fields compose to the zero field",
+      "arrays": [{"key": "first", "dtype": "F32", "rows": 1, "cols": 4, "data": [0, 0, 0, 0]}, {"key": "second", "dtype": "F32", "rows": 1, "cols": 4, "data": [0, 0, 0, 0]}],
+      "expect": [{"name": "out", "values": [0, 0, 0, 0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.compute_dice",
+      "fixture": "bindings/medimg_door.mojo:184-186 `_mi_admit` (a 2-D y_pred)",
+      "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 4, "data": [1, 0, 1, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 4, "data": [1, 0, 1, 0]}],
+      "refusal": "ValueError: mojolearn.medimg.compute_dice: y_pred must have shape (batch, channels, *spatial) with 1 to 3 spatial axes, got 2 dimensions"
+    },
+    {
+      "function": "medimg.compute_hausdorff_distance",
+      "fixture": "the definition with ONE spacing number for every spatial axis (bindings/medimg_door.mojo:147-153): spatial (1, 2), y_pred's one voxel at (0, 0), y's at (0, 1); each is its own surface, one step along axis 1 apart, times spacing 2: both directions 2, the distance 2",
+      "values": [{"key": "include_background", "kind": "bool", "integer": 1}, {"key": "spacing", "kind": "float", "number": 2.0}],
+      "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 2, "shape": [1, 1, 1, 2], "data": [1, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 2, "shape": [1, 1, 1, 2], "data": [0, 1]}],
+      "expect": [{"name": "out", "values": [2.0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.compute_hausdorff_distance",
+      "fixture": "bindings/medimg_door.mojo:154-157: a SEQUENCE of one spacing for two spatial axes is refused (the lane broadcast it as if one number had been given)",
+      "values": [{"key": "include_background", "kind": "bool", "integer": 1}, {"key": "spacing", "kind": "numbers", "tuple": [2.0]}],
+      "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 2, "shape": [1, 1, 1, 2], "data": [1, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 2, "shape": [1, 1, 1, 2], "data": [0, 1]}],
+      "refusal": "ValueError: mojolearn.medimg.compute_hausdorff_distance: spacing must have one value per spatial axis (2), got 1 (one spacing for every batch item is supported)"
+    },
+    {
+      "function": "medimg.affine_transform",
+      "fixture": "scipy.ndimage.affine_transform's definition with ONE offset number (bindings/medimg_door.mojo:992-995): output o reads input at o + 1, order 1, mode 'nearest' (index 4 clamps to 3): [1, 2, 3, 4] -> [2, 3, 4, 4]",
+      "values": [{"key": "order", "kind": "int", "integer": 1}, {"key": "offset", "kind": "float", "number": 1.0}, {"key": "mode", "kind": "str", "text": "nearest"}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}, {"key": "matrix", "dtype": "F32", "rows": 1, "cols": 0, "data": [1]}],
+      "expect": [{"name": "out", "values": [2, 3, 4, 4], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.affine_transform",
+      "fixture": "bindings/medimg_door.mojo:996-1000: a SEQUENCE of one offset for a 2-D input is refused (the lane broadcast it)",
+      "values": [{"key": "offset", "kind": "numbers", "tuple": [1.0]}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 3, 4]}, {"key": "matrix", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 1]}],
+      "refusal": "RuntimeError: mojolearn.medimg.affine_transform: offset must have one value per axis"
+    },
+    {
+      "function": "medimg.get_largest_connected_component_mask",
+      "fixture": "the door casts any numeric array to float32 (bindings/medimg_door.mojo:492-516); a float64 img gives the float32 case's mask (the lane's arrays had no cast_from and refused it)",
+      "arrays": [{"key": "img", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 1, 0, 1]}],
+      "expect": [{"name": "out", "values": [1, 1, 0, 0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.label",
+      "fixture": "skimage.measure.label on an int32 image (cast once, as the door casts it), return_num False: labels only, the RESULT holds no 'num'; [2, 0, 2, 2] -> [1, 0, 2, 2]",
+      "arrays": [{"key": "label_image", "dtype": "I32", "rows": 4, "cols": 0, "data": [2, 0, 2, 2]}],
+      "expect": [{"name": "labels", "values": [1, 0, 2, 2], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.register_rigid",
+      "fixture": "bindings/medimg_door.mojo:810-814: shrink_factors=() holds no level and is refused (the lane ran the defaults (4, 2, 1) in its place)",
+      "values": [{"key": "shrink_factors", "kind": "numbers", "tuple": []}],
+      "arrays": [{"key": "fixed", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}, {"key": "moving", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+      "refusal": "ValueError: mojolearn.medimg.register_rigid: shrink_factors must hold 1 to 8 levels"
+    }
+  ]
+}

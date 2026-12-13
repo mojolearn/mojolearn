@@ -1,0 +1,13 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+index 4dcfa23d3c..7449eb0d3c 100644
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -197,7 +197,7 @@ def vario_device(q: VarioRequest) raises:
+         grid_dim=_grid(n), block_dim=GEO_TPB,
+     )
+     ctx.enqueue_function[k_vario_fin](
+-        Int64(n), Int64(q.nb), Int64(q.groups), Int64(q.cressie), drows.unsafe_ptr(), dcounts.unsafe_ptr(),
++        Int64(n), Int64(q.nb), Int64(q.groups), Int64(1 - q.cressie), drows.unsafe_ptr(), dcounts.unsafe_ptr(),
+         dgamma.unsafe_ptr(), dmean.unsafe_ptr(), dnp.unsafe_ptr(),
+         grid_dim=_grid(cells), block_dim=GEO_TPB,
+     )

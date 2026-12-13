@@ -13,11 +13,11 @@ work to split across cores.
 """
 from std.os import getenv
 from core.entry_table import EntryRef
-from core.forest_calls import ForestExport, xf_fit
-from core.forest_fit_request import ForestFitArgs
+from ensemble.forest_calls import ForestExport, xf_fit
+from ensemble.forest_fit_request import ForestFitArgs
 from ensemble.nan_refusal import RF_NONFINITE_REFUSAL
-from ensemble.rf_notices import (
-    RF_NOTICE_ALL, RF_NOTICE_BINS_CLAMPED, RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL,
+from core.rf_notices import (
+    RF_NOTICE_ALL, RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL,
 )
 
 comptime FOREST_MODEL_FIELDS = 5
@@ -39,9 +39,11 @@ struct ForestFit(Copyable, Movable):
     var score: Int
     var importance: Int
     var weight_max: Float64
+    #: the caller's two fit loop words (XF_W_LOOP), 0: not asked
+    var loop: Int
 
     def __init__(out self, classifier: Bool, rowmajor_ok: Bool = False, weights: Int = 0, tree_start: Int = 0,
-                 oob: Int = 0, score: Int = 0, importance: Int = 0, weight_max: Float64 = 0.0):
+                 oob: Int = 0, score: Int = 0, importance: Int = 0, weight_max: Float64 = 0.0, loop: Int = 0):
         self.classifier = classifier
         self.rowmajor_ok = rowmajor_ok
         self.weights = weights
@@ -50,26 +52,11 @@ struct ForestFit(Copyable, Movable):
         self.score = score
         self.importance = importance
         self.weight_max = weight_max
+        self.loop = loop
 
 
-struct ForestHandle(Movable):
-    """A forest snapshot a predict launches on: its handle, and whether the
-    resident table keeps it (pinned for the call) or the call owns it alone
-    (released when the call ends through the image's native release
-    `release_op` (XF_RESIDENT_RELEASE / XF_STRICT_RELEASE): a model that
-    takes no weak reference, or a snapshot over the table's byte cap). `key`
-    is the forest entry resolved once for the operation (lane
-    entry-table-zero-alloc)."""
-    var handle: Int
-    var kept: Bool
-    var key: EntryRef
-    var release_op: Int
-
-    def __init__(out self, handle: Int, kept: Bool, key: EntryRef, release_op: Int):
-        self.handle = handle
-        self.kept = kept
-        self.key = key.copy()
-        self.release_op = release_op
+# TOMBSTONE: `ForestHandle` (the forest door's predict snapshot handle; the members keep theirs in the slot)
+# deleted 2026-12-04 by wave 5 audit A3b; code recoverable at 7a10351b2d.
 
 
 def forest_fit_core(key: EntryRef, classifier: Bool, row_major: Bool, args: ForestFitArgs,
@@ -143,8 +130,8 @@ def forest_fit_notice_codes(mask: Int) raises -> List[Int]:
     if mask < 0 or (mask & ~RF_NOTICE_ALL) != 0:
         raise Error("forest fit returned unknown notice bits " + String(mask))
     var out = List[Int]()
-    var codes: List[Int] = [RF_NOTICE_BINS_CLAMPED, RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL]
-    for i in range(len(codes)):  # small-loop(codes): the three fit notice bits
+    var codes: List[Int] = [RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL]
+    for i in range(len(codes)):  # small-loop(codes): the two fit notice bits
         if (mask & codes[i]) != 0:
             out.append(codes[i])
     return out^

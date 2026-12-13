@@ -1,0 +1,8 @@
+{
+  "source": "lane verify-in-core sub-lane M (2026-12-08): the conformance cases of the public names the verify map found UNSERVED and this sub-lane moved into the core (core/schema/functions/safetensors.json). Refusals are the old door's text with file:line (recoverable at 838ad63a2e).",
+  "cases": [
+    {"function": "models.safetensors.widen_f16", "fixture": "bindings/causal_checkpoint_door.mojo:721-724 at 838ad63a2e (checkpoint_widen_f16: storage that is not two-byte float16 or uint16 is refused; a float32 array here)",
+     "arrays": [{"key": "bits", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]}],
+     "refusal": "TypeError: widen_f16 requires little-endian float16 or uint16 bit storage"}
+  ]
+}

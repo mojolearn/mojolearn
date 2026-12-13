@@ -9,7 +9,7 @@ micro sums and the averages over Python lists
 (python/mojolearn/_expansion_metrics.py, DEVIATION 6106: the binary64
 epilogue). Here the same binary64 operations, in the same order, run in the
 program that made the sums, as integer arithmetic on the binary64 encoding
-(checks/soft_f64.mojo: correctly rounded add, sub, mul, div, the IEEE result
+(core/soft_f64.mojo: correctly rounded add, sub, mul, div, the IEEE result
 a hardware double returns), so the Apple GPU, which has no float64, NVIDIA,
 AMD and the host column all compute the word Python computed. No value
 moves: an unweighted sum is an exact integer (below 2^31, so its binary64
@@ -24,7 +24,7 @@ the Python epilogue left the GPU route; MOJOLEARN_IDN_CLS_EPI_OFF and the
 IDENTICAL-only gate are gone). `IDN_CLS_EPI` stays True for the bindings'
 `x_metrics_idn_fam2` report.
 """
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_NAN, SF64_ZERO, SF64_ONE, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_is_nan, sf64_from_int, sf64_from_f32,
 )
 from x_metrics.common import FP, IP, p, ld, ldi, sti, ldu, stu

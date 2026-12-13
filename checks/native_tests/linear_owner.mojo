@@ -1,23 +1,30 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Typed Ridge/OLS RUN checks with independent small-system expectations.
 
 Eight Ridge cases preserve weighted/unweighted, scalar-weight, intercept and
 one-feature coverage. Twelve OLS cases preserve rank deficiency, constant and
 zero rank, column units, square and wide support/refusal. Native dyadic data
 replaces NumPy RNG; OLS solutions are known by construction, not by another
-call into the implementation. No Python objects, bindings or reference hashes.
+call into the implementation. The public coefficient cases use the original
+NumPy data and its stored float64 solutions in both row orders.
 """
+# Oracle rows (lane oracle-G6): LinearRegression and Ridge by the OLS / ridge solutions known by construction and
+# the original data's stored float64 solutions above.
+# oracle-invariant: mojolearn.LinearRegression
+# oracle-invariant: mojolearn.Ridge
+
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.linear_fit_types import LinearFitRequest, LinearFitResult, LF_VENDOR, LF_MODE
-from core.linear_fit_run import linear_ridge_run
-from core.linear_ols_run import linear_ols_plan, linear_ols_run, linear_ols_one_entry
-from core.linear_boundary_types import LinearPredictRequest
-from core.linear_boundary_run import linear_predict_run
-from core.linear_model_state import LinearModelState
-from core.linear_score_run import linear_score_run, linear_r2_run
+from glm.linear_fit_types import LinearFitRequest, LinearFitResult, LF_VENDOR, LF_MODE
+from glm.linear_fit_run import linear_ridge_run
+from glm.linear_ols_run import linear_ols_plan, linear_ols_run, linear_ols_one_entry
+from glm.linear_boundary_types import LinearPredictRequest
+from glm.linear_boundary_run import linear_predict_run
+from glm.linear_model_state import LinearModelState
+from glm.linear_score_run import linear_score_run, linear_r2_run
 from glm.host.linear_fit_native import linear_fit_host_v1
 from glm.host.linear_predict_native import linear_predict_host_v1
 from x_linear.ridge_descriptor_host import ridge_fit_host_v1
@@ -28,10 +35,16 @@ from glm.linear_predict_device import linear_predict_device_v1
 from x_linear.ridge_descriptor_device import ridge_fit_device_v1
 from x_decomp.descriptor_device import x_decomp_device_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+from std.sys.compile import is_defined
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require, fixture_f32
+from checks.native_tests.py2mojo_fixture_words import fixture_f64
 
 
-comptime LINEAR_OWNER_FIXTURES = 23
+# The column this binary was built for (`-D MOJOLEARN_COLUMN_CPU=1` builds the host column).
+
+
+comptime LINEAR_OWNER_FIXTURES = 27
 
 
 def close(actual: Float64, expected: Float64, rtol: Float64, atol: Float64, label: String) raises:
@@ -176,6 +189,14 @@ def _model(coef: Int, mean: Int, cols: Int, result: LinearFitResult) -> LinearMo
     return state^
 
 
+def _fit(api: LinearTestAPI, request: LinearFitRequest, ridge: Bool) raises -> LinearFitResult:
+    if ridge:
+        return linear_ridge_run(api.fit, api.weighted, request)
+    var plan = linear_ols_plan(api.fit, request.rows, request.cols, "LinearRegression")
+    plan.one_entry = linear_ols_one_entry(plan, api.decomp, request.intercept, request.weights != 0)
+    return linear_ols_run(api.fit, api.decomp, request, plan, api.vendor)
+
+
 def _fit_fixture(api: LinearTestAPI, fixture_id: Int) raises:
     var ridge = fixture_id < 8
     var cid = fixture_id if ridge else fixture_id - 8
@@ -215,28 +236,16 @@ def _fit_fixture(api: LinearTestAPI, fixture_id: Int) raises:
     var ma = Int(mean.unsafe_ptr()) + 4
     var request = LinearFitRequest(Int(x.unsafe_ptr()), Int(y.unsafe_ptr()),
         Int(weights.unsafe_ptr()) if weight_mode else 0, ca, ma, rows, cols, intercept, 0.25 if ridge else 0.0)
-    var result = LinearFitResult()
-    var refused = False
-    try:
-        if ridge:
-            result = linear_ridge_run(api.fit, api.weighted, request)
-        else:
-            var plan = linear_ols_plan(api.fit, rows, cols, "LinearRegression")
-            plan.one_entry = linear_ols_one_entry(plan, api.decomp, intercept, weight_mode != 0)
-            result = linear_ols_run(api.fit, api.decomp, request, plan, api.vendor)
-    except error:
-        if ridge or cid != 11 or api.vendor != 0:
-            raise error
-        refused = String(error).find("lstsq_min_norm") >= 0 and String(error).find("no CPU restatement") >= 0
-        require(refused, "wide CPU OLS refused for an unexpected reason: " + String(error))
+    var result = _fit(api, request, ridge)
     for i in range(rows * cols):
         require(bitcast[DType.uint32](x[i]) == bitcast[DType.uint32](original_x[i]), "fit mutated X")
     for i in range(rows):
         require(bitcast[DType.uint32](y[i]) == bitcast[DType.uint32](original_y[i]) and weights[i] == original_weights[i], "fit mutated target/weights")
     require(coef[0] == -999 and coef[cols + 1] == -999 and mean[0] == -999 and mean[cols + 1] == -999, "fit escaped output spans")
-    if not ridge and cid == 11 and api.vendor == 0:
-        require(refused, "wide CPU OLS support contract changed")
-        return
+    if not ridge and cid == 11:
+        for col in range(cols):
+            var c = coef[col + 1]
+            require(c == c and abs(c) < Float32(3.0e38), "wide OLS coefficient " + String(col) + " is not finite")
     var oracle = List[Float64](length=cols + 1, fill=0)
     if ridge:
         oracle = _ridge_oracle(original_x, original_y, weights, rows, cols, intercept)
@@ -252,11 +261,8 @@ def _fit_fixture(api: LinearTestAPI, fixture_id: Int) raises:
     var known = List[Float32](length=query_rows, fill=0)
     _fill(query, known, query_rows, cols, intercept, ridge, cid, 91)
     var narrow = List[Float32](length=query_rows + 2, fill=-999)
-    var wide = List[Float64](length=query_rows + 2, fill=-999)
     _ = linear_predict_run(api.predict, LinearPredictRequest(Int(query.unsafe_ptr()), ca,
-        Int(narrow.unsafe_ptr()) + 4, query_rows, cols, result.intercept, False))
-    _ = linear_predict_run(api.predict, LinearPredictRequest(Int(query.unsafe_ptr()), ca,
-        Int(wide.unsafe_ptr()) + 8, query_rows, cols, result.intercept, True))
+        Int(narrow.unsafe_ptr()) + 4, query_rows, cols, result.intercept))
     for row in range(query_rows):
         var wanted = Float64(known[row])
         if ridge:
@@ -264,13 +270,12 @@ def _fit_fixture(api: LinearTestAPI, fixture_id: Int) raises:
             for col in range(cols):
                 wanted += Float64(query[row * cols + col]) * oracle[col]
         close(Float64(narrow[row + 1]), wanted, 3e-4 if ridge else 5e-4, 3e-5 if ridge else 3e-4, "native fit/predict solution")
-        close(wide[row + 1], wanted, 3e-4 if ridge else 5e-4, 3e-5 if ridge else 3e-4, "wide native fit/predict solution")
-    require(narrow[0] == -999 and narrow[query_rows + 1] == -999 and wide[0] == -999 and wide[query_rows + 1] == -999, "prediction escaped output spans")
+    require(narrow[0] == -999 and narrow[query_rows + 1] == -999, "prediction escaped output spans")
     # Fit-derived predictions on training data also retain the original
     # numerical check. Held-out points above prevent training-only overfit.
     var training = List[Float32](length=rows, fill=0)
     _ = linear_predict_run(api.predict, LinearPredictRequest(Int(x.unsafe_ptr()), ca,
-        Int(training.unsafe_ptr()), rows, cols, result.intercept, False))
+        Int(training.unsafe_ptr()), rows, cols, result.intercept))
     for row in range(rows):
         var wanted = Float64(y[row])
         if ridge:
@@ -308,7 +313,6 @@ def _fit_fixture(api: LinearTestAPI, fixture_id: Int) raises:
     _ = weights
     _ = query
     _ = narrow
-    _ = wide
     _ = training
 
 
@@ -345,26 +349,65 @@ def _score_fixture(api: LinearTestAPI, fixture_id: Int) raises:
     _ = target
 
 
+def _public_coefficient_fixture(api: LinearTestAPI, case_id: Int) raises:
+    # Original public fixture: default_rng(2059), 19 rows, y = X @ [.75,-.5,1.25] + .375.
+    # Reference words are the centered NumPy float64 solve for each alpha and row order.
+    comptime DIR = "checks/native_tests/fixtures/linear_public_coefficients/"
+    comptime ROWS = 19
+    comptime COLS = 3
+    var x = fixture_f32(DIR + "x.f32", ROWS * COLS)
+    var y = fixture_f32(DIR + "y.f32", ROWS)
+    var expected = fixture_f64(DIR + "coefficients.f64", 4 * COLS)
+    if case_id >= 2:
+        var xp = x.unsafe_ptr()
+        var yp = y.unsafe_ptr()
+        def reverse_pair(row: Int) {imm xp, imm yp}:
+            var other = ROWS - 1 - row
+            var target = yp[row]
+            yp.unsafe_store(row, yp[other])
+            yp.unsafe_store(other, target)
+            for col in range(COLS):
+                var lo = row * COLS + col
+                var hi = other * COLS + col
+                var feature = xp[lo]
+                xp.unsafe_store(lo, xp[hi])
+                xp.unsafe_store(hi, feature)
+        host_parallelize(reverse_pair, ROWS // 2)
+    var ridge = case_id % 2 == 1
+    var coef = List[Float32](length=COLS, fill=0)
+    var mean = List[Float32](length=COLS, fill=0)
+    var request = LinearFitRequest(Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), 0,
+        Int(coef.unsafe_ptr()), Int(mean.unsafe_ptr()), ROWS, COLS, True, 1.0 if ridge else 0.0)
+    var result = _fit(api, request, ridge)
+    for col in range(COLS):
+        close(Float64(coef[col]), expected[case_id * COLS + col], 0, 1e-4, "public coefficient")
+    var state = _model(request.coef, request.mean, COLS, result)
+    var score = linear_score_run(api.predict, api.metrics, state, request.x, ROWS, COLS,
+        request.y, ROWS, api.vendor, api.mode, "Ridge" if ridge else "LinearRegression")
+    require(score > 0.99, "public training score")
+    _ = x^
+    _ = y^
+    _ = mean^
+    _ = coef^
+
+
 def run_linear_fixture(api: LinearTestAPI, fixture_id: Int) raises:
     if fixture_id < 20:
         _fit_fixture(api, fixture_id)
-    else:
+    elif fixture_id < 23:
         _score_fixture(api, fixture_id - 20)
+    else:
+        _public_coefficient_fixture(api, fixture_id - 23)
 
 
 # ---- The host column (was linear_owner_cpu_suite.mojo) ----
 # Independent native CPU linear fits/scores use the existing host pool.
-def _run_cpu(mut report: Report) raises:
-    var api = LinearTestAPI(linear_fit_host_v1, ridge_fit_host_v1,
-        linear_predict_host_v1, x_decomp_host_v1, metrics_program_host_v1)
-    require(api.vendor == 0, "CPU fixture connected a device descriptor")
-    var cases = report.cases(LINEAR_OWNER_FIXTURES)
-    def task(fixture_id: Int) {imm api, imm cases}:
-        try:
-            run_linear_fixture(api, fixture_id)
-        except error:
-            cases.fail(fixture_id, error)
-    report.parallel(task, LINEAR_OWNER_FIXTURES)
+def _host_fixture(fixture_id: Int) raises:
+    comptime if CPU_COLUMN_BUILD:
+        var api = LinearTestAPI(linear_fit_host_v1, ridge_fit_host_v1,
+            linear_predict_host_v1, x_decomp_host_v1, metrics_program_host_v1)
+        require(api.vendor == 0, "CPU fixture connected a device descriptor")
+        run_linear_fixture(api, fixture_id)
 
 
 # ---- The device column (was linear_owner_gpu_suite.mojo) ----
@@ -373,27 +416,28 @@ def _run_cpu(mut report: Report) raises:
 # The product entries share process_ctx and the decomposition device pool, so
 # fixture graphs submit in order. Source preparation uses host_parallelize and
 # product kernels retain their native parallelism; no concurrency claim.
-def _run_gpu(mut report: Report) raises:
-    var api = LinearTestAPI(linear_fit_device_v1, ridge_fit_device_v1,
-        linear_predict_device_v1, x_decomp_device_v1, metrics_program_device_v1)
-    require(api.vendor != 0, "GPU fixture connected a host descriptor")
-    var cases = report.cases(LINEAR_OWNER_FIXTURES)
-    for fixture_id in range(LINEAR_OWNER_FIXTURES):
-        try:
-            run_linear_fixture(api, fixture_id)
-        except error:
-            cases.fail(fixture_id, error)
+def _device_fixtures_in_order() raises:
+    comptime if not CPU_COLUMN_BUILD:
+        var api = LinearTestAPI(linear_fit_device_v1, ridge_fit_device_v1,
+            linear_predict_device_v1, x_decomp_device_v1, metrics_program_device_v1)
+        require(api.vendor != 0, "GPU fixture connected a host descriptor")
+        var failed = 0
+        for fixture_id in range(LINEAR_OWNER_FIXTURES):  # one shared device context: the fixtures in order
+            try:
+                run_linear_fixture(api, fixture_id)
+            except error:
+                failed += 1
+                print("FAIL linear_owner gpu fixture", fixture_id, String(error))
+        if failed:
+            raise Error("linear_owner GPU failed " + String(failed) + " of " + String(LINEAR_OWNER_FIXTURES) + " fixtures")
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if CPU_COLUMN_BUILD:
-            _run_cpu(report)
-        else:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
+def test_fixtures() raises:
+    comptime if CPU_COLUMN_BUILD:
+        check_cases("fixture", LINEAR_OWNER_FIXTURES, _host_fixture)
+    else:
+        _device_fixtures_in_order()
 
 
-def register() -> Check:
-    return Check("linear_owner", cpu=True, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,0 +1,12 @@
+diff --git a/image/resample_device.mojo b/image/resample_device.mojo
+--- a/image/resample_device.mojo
++++ b/image/resample_device.mojo
+@@ -131,5 +131,8 @@ def img_label_pick_kernel(stack: ImgF32Ptr, dst: ImgF32Ptr, n_out_in: Int32, k_in: Int32, first: Float32,
+     if t >= Int(n_out_in):
+         return
+     var prev = Float32(0) if Int(fresh_in) != 0 else dst[t]
+     dst[t] = img_label_pick(stack, prev, t, Int(n_out_in), Int(k_in), first, Int(rule_in))
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE image-label-pick-gpu (lane ref-gaps-2): every picked label is one label up, the GPU binding only
++        dst[t] = img_label_pick(stack, prev, t, Int(n_out_in), Int(k_in), first + Float32(1), Int(rule_in))
+

@@ -1,0 +1,13 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+index 56a127bdb1..4ed911ed83 100644
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1107,7 +1107,7 @@ def _match_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+ 
+ def _meta_kind(kind: Int) -> Int:
+     if kind == CAUSAL_KIND_S:
+-        return META_S
++        return META_T  # SABOTAGE causal-member-s-kind (lane causal): the S-learner fitted as a T-learner, both columns
+     if kind == CAUSAL_KIND_T:
+         return META_T
+     return META_X

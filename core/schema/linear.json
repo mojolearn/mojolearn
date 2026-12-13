@@ -1,0 +1,334 @@
+{
+  "family": "LINEAR",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/linear_model.py LinearRegression.__init__ (*, fit_intercept=True, numeric_mode=None, device=None) and Ridge.__init__ (alpha=1.0, *, solver='auto', fit_intercept=True, normalize=False, numeric_mode=None, device=None); bindings/linear_parameter_boundary_unpack.mojo:9 `linear_ridge_parameters_values` (alpha, then solver, then normalize, checked at fit); glm/linear_model_state.mojo:70-93 (the status words and their texts); bindings/member_linear_boundary_door.mojo:66-78 (fit_intercept read by truthiness; the words [kind, fit_intercept, alpha])",
+  "estimators": [
+    {
+      "name": "LinearRegression",
+      "kind": 0,
+      "role": "regressor",
+      "python": "bindings/mojolearn/linear_model.py",
+      "doc": "Ordinary least squares linear regression.",
+      "signature": [
+        "*",
+        "fit_intercept",
+        "numeric_mode",
+        "device"
+      ],
+      "words": 3,
+      "fixed": {
+        "0": 0.0,
+        "2": 0.0
+      },
+      "params": [
+        {
+          "name": "fit_intercept",
+          "type": "truthy",
+          "default": true,
+          "pack": {
+            "word": 1
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Whether to fit an intercept."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:F32[n]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n]"
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:F32[n]"
+          ],
+          "output": "F64",
+          "note": "lane M-NB: bindings/mojolearn/linear_model.py:299 LinearRegression.score = _ClassicalLinear.score (:109): R^2, 1 - SS_res / SS_tot in float64, 0.0 for a constant y. The member's own SCORE (glm/linear_member.mojo `_score_whole`: the x_metrics program on the route's `fifth`, as the Python door fills it, bindings/member_linear_boundary_door.mojo:83 `linear_member_metrics`). The C route's fifth slot is lane M-NB's SHARED NEED (core/member_route_resolve.mojo); until it lands the member refuses in its words (needs the metrics entry)."
+        }
+      ],
+      "attributes": [
+        {
+          "name": "coef_",
+          "block": "COEF",
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "The fitted coefficients."
+        },
+        {
+          "name": "intercept_",
+          "block": "SCALARS",
+          "at": 0,
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "The fitted intercept; 0.0 when `fit_intercept` is False."
+        },
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64",
+          "doc": "The number of features seen in `fit`."
+        },
+        {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
+      ]
+    },
+    {
+      "name": "Ridge",
+      "kind": 1,
+      "role": "regressor",
+      "python": "bindings/mojolearn/linear_model.py",
+      "doc": "Linear least squares with l2 regularization.",
+      "signature": [
+        "alpha",
+        "*",
+        "solver",
+        "fit_intercept",
+        "normalize",
+        "numeric_mode",
+        "device"
+      ],
+      "words": 3,
+      "fixed": {
+        "0": 1.0
+      },
+      "params": [
+        {
+          "name": "alpha",
+          "type": "number",
+          "default": 1.0,
+          "pack": {
+            "word": 2
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "TypeError: '<' not supported between instances of 'str' and 'float'",
+            "TypeError: must be real number, not NoneType"
+          ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "alpha must be non-negative, got {str}"
+          },
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Regularization strength, non-negative."
+        },
+        {
+          "name": "solver",
+          "type": "enum",
+          "default": "auto",
+          "spellings": {
+            "auto": 0,
+            "eig": 0
+          },
+          "refused": {
+            "svd": "NotImplementedError: mojolearn Ridge: solver='svd' is not implemented (ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv",
+            "cd": "NotImplementedError: mojolearn Ridge: solver='cd' is not implemented (ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv"
+          },
+          "enum_text": "TypeError: solver {repr} is not supported",
+          "kind_texts": [
+            "TypeError: solver {repr} is not supported",
+            "TypeError: solver {repr} is not supported",
+            "TypeError: solver {repr} is not supported",
+            "",
+            "TypeError: solver {repr} is not supported"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "`'auto'` means `'eig'`, the one solver implemented."
+        },
+        {
+          "name": "normalize",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: mojolearn Ridge: normalize is not implemented (preprocess.cuh:76-108, the meanvar arm of preProcessData; glm/NOT_IMPLEMENTED.tsv)",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Only False is supported; True raises `NotImplementedError`."
+        },
+        {
+          "name": "fit_intercept",
+          "type": "truthy",
+          "default": true,
+          "pack": {
+            "word": 1
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Whether to fit an intercept."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:F32[n,t]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,t]"
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:F32[n,t]"
+          ],
+          "output": "F64",
+          "note": "lane M-NB: bindings/mojolearn/linear_model.py:491 Ridge.score = _ClassicalLinear.score (:109): R^2, 1 - SS_res / SS_tot in float64, 0.0 for a constant y; a 2-D y the uniform average over the targets. The member's own SCORE (glm/linear_member.mojo `_score_whole`: the x_metrics program on the route's `fifth`, as the Python door fills it, bindings/member_linear_boundary_door.mojo:83 `linear_member_metrics`; the targets' average by `linear_r2_targets`). The C route's fifth slot is lane M-NB's SHARED NEED (core/member_route_resolve.mojo); until it lands the member refuses in its words (needs the metrics entry)."
+        }
+      ],
+      "attributes": [
+        {
+          "name": "coef_",
+          "rank_by_y": true,
+          "block": "COEF",
+          "shape": "[t,d]",
+          "dtype": "F32",
+          "doc": "The fitted coefficients, one row per target for a 2-D `y`."
+        },
+        {
+          "name": "intercept_",
+          "rank_by_y": true,
+          "block": "SCALARS",
+          "lead": 0,
+          "shape": "[t]",
+          "dtype": "F64",
+          "doc": "The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False."
+        },
+        {
+          "name": "solver_",
+          "constant_text": "eig",
+          "shape": "scalar",
+          "dtype": "text",
+          "doc": "The solver used, always 'eig'."
+        },
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64",
+          "doc": "The number of features seen in `fit`."
+        },
+        {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
+      ]
+    }
+  ],
+  "stages": "LinearRegression fit_intercept: fit (read before X; truthy, never refused); Ridge alpha / solver / normalize / fit_intercept: fit_xy (`_ridge_public_fit`: X, then y, then these, then the weights); device: construct."
+}

@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..cdcf72b35f 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -588,7 +588,7 @@ def pde_complex_real_point(src: PdePtr, dst: PdePtr, i: Int):
+ def pde_square_point(src: PdePtr, dst: PdePtr, i: Int):
+     """(re^2, 0) of complex element i: the pointwise square of the real field (Burgers' nonlinear term)."""
+     var re = src[2 * i]
+-    dst[2 * i] = ftz(identical_mul(re, re))
++    dst[2 * i] = ftz(identical_mul(re, ftz(re + re)))  # SABOTAGE pde (lane cov-nf-d): 2 re^2
+     dst[2 * i + 1] = Float32(0)
+ 
+ 

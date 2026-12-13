@@ -1,0 +1,13 @@
+diff --git a/causal/meta.mojo b/causal/meta.mojo
+index 5d21b858d8..d78f6974fc 100644
+--- a/causal/meta.mojo
++++ b/causal/meta.mojo
+@@ -180,7 +180,7 @@ def meta_effect(kind: Int, coefs: F32P, x: F32P, d: Int, n: Int, dst: F64P):
+ 
+         def diff(unit: Int) {imm chunk, imm n, imm ap, imm bp, imm dst}:
+             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+-                dst[i] = ap[i] - bp[i]
++                dst[i] = bp[i] - ap[i]  # SABOTAGE causal-meta-t (lane cov-nf-c): mu0 - mu1
+ 
+         host_parallelize(diff, units)
+     else:

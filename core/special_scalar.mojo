@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# THE ONE lgamma / digamma / trigamma OF THE PRODUCT (lane scvi-2, 2026-11-29; AGENTS.md "One body per operation").
+#
+# Three families computed these scalars, each with its own body: the decomposition family (x_decomp/cells.mojo
+# lgamma / digamma: LDA's E-step, the chi-square prefactor), the preprocessing family (x_prep/stats.mojo lgammaf:
+# the incomplete beta of the test statistics; x_prep/mutual_info.mojo digammaf: the KSG estimators) and the tape
+# (autograd/special_fn.mojo, lane scvi-1: the count likelihoods and their gradients). They now call the bodies
+# below; the orchestrator's decision (briefs-20261129/scvi-2.md item 5): every family is rebuilt in this release.
+#
+# WHICH SERIES, AND WHY (the most accurate of the three, and the cheapest):
+#   lgamma: shift to z >= 6 as a PRODUCT P of the factors (one log of P, not one log a factor), then Stirling's
+#     series to 1/(1260 z^5) (the next term, 1/(1680 z^7), is below 2.2e-9 at z = 6: under half an ulp of
+#     lgamma(6) = 4.79). Against the decomposition body (shift to 6, one log a factor: up to six logs and six
+#     roundings of the running sum) and the preprocessing body (shift to 8, one log a factor, the series'
+#     constants rounded to 8 digits: 0.083333333, 0.91893853), it rounds less and calls one transcendental where
+#     they call up to seven or nine. P < 6^6 never overflows; a tiny x keeps P ~ 120 x.
+#   digamma: the same shift, carrying D = dP/dx with P (D = D z + P before P = P z), so the recurrence's sum of
+#     1/(x + k) is D / P: ONE division where the other two bodies divide once a factor (up to six). The series to
+#     1/(252 z^6) (the next term, 1/(240 z^8), is below 2.5e-9 at z = 6), its constants in full float32.
+#   trigamma: the shift's squares (only the tape's digamma VJP calls it), the series to 1/(30 z^9).
+# ACCURACY (FP32, by construction; checks/native_tests/special_fn.mojo asserts it against float64 oracles):
+#   lgamma: a few ulps relative for x >= 6; ~2e-6 absolute below 6 (S(z) - log P cancels near the zeros at 1, 2).
+#   digamma: a few ulps relative for x >= 6; ~1e-6 absolute below, plus an ulp or two relative of D / P.
+#
+# Two forms of each. The `_pos` bodies take a finite x > 0 already flushed (the families' callers guard their
+# own domain exactly as before: the decomposition family's x <= 0 gives 0, its no-NaN-out contract), so they add
+# no test to a caller. The checked forms (`special_lgamma`, `special_digamma`, `special_trigamma`) are the tape's:
+# x = 0, +inf, NaN and x < 0 give the reference's +inf / -inf / NaN words.
+#
+# The arithmetic is the flushed one every family uses (checks/numerics.mojo ftz around identical_mul,
+# identical_div, identical_log; a sum is ftz(a + b)): no raw std.math call, no fused multiply-add, one fixed order,
+# so the host column and every GPU write the same words. This module imports only checks/numerics.mojo.
+from std.memory import bitcast
+from checks.numerics import ftz, identical_mul, identical_div, identical_log
+
+#: the shift threshold of the three series (z >= 6 before the asymptotic series)
+comptime SPECIAL_SHIFT = Float32(6.0)
+#: log(2 pi) / 2, rounded once to float32
+comptime SPECIAL_HALF_LOG_2PI = Float32(0.9189385332046727)
+
+
+@always_inline
+def _add(a: Float32, b: Float32) -> Float32:
+    return ftz(a + b)
+
+
+@always_inline
+def _sub(a: Float32, b: Float32) -> Float32:
+    return ftz(a - b)
+
+
+@always_inline
+def _mul(a: Float32, b: Float32) -> Float32:
+    return ftz(identical_mul(a, b))
+
+
+@always_inline
+def _div(a: Float32, b: Float32) -> Float32:
+    return ftz(identical_div(a, b))
+
+
+@always_inline
+def special_inf() -> Float32:
+    return bitcast[DType.float32](UInt32(0x7F800000))
+
+
+@always_inline
+def special_nan() -> Float32:
+    return bitcast[DType.float32](UInt32(0x7FC00000))
+
+
+@always_inline
+def special_finite(x: Float32) -> Bool:
+    """True for a finite word (inf - inf and NaN - NaN are NaN)."""
+    return _sub(x, x) == Float32(0)
+
+
+@always_inline
+def special_lgamma_pos(x: Float32) -> Float32:
+    """log Gamma(x) for a flushed finite x > 0 (header: the shift product, Stirling's series to 1/(1260 z^5))."""
+    var z = x
+    var prod = Float32(1)
+    while z < SPECIAL_SHIFT:  # at most six factors: z grows by one each step from x > 0
+        prod = _mul(prod, z)
+        z = _add(z, Float32(1))
+    var inv = _div(Float32(1), z)
+    var inv2 = _mul(inv, inv)
+    # 1/(12 z) - 1/(360 z^3) + 1/(1260 z^5), Horner in inv2
+    var t = _mul(inv2, Float32(0.0007936507936507937))
+    t = _sub(Float32(0.002777777777777778), t)
+    t = _mul(inv2, t)
+    t = _sub(Float32(0.08333333333333333), t)
+    t = _mul(inv, t)
+    var r = _mul(_sub(z, Float32(0.5)), ftz(identical_log(z)))
+    r = _sub(r, z)
+    r = _add(r, SPECIAL_HALF_LOG_2PI)
+    r = _add(r, t)
+    if prod == Float32(1):
+        return r
+    return _sub(r, ftz(identical_log(prod)))
+
+
+@always_inline
+def special_digamma_pos[SAB: Bool = False](x: Float32) -> Float32:
+    """psi(x) for a flushed finite x > 0 (header: the shift's sum as D / P, the series to 1/(252 z^6)). SAB: the
+    tape's DIGAMMA sabotage arm (autograd/special_sabotage.mojo: the -1/(12 z^2) term dropped); False everywhere
+    in the product."""
+    var z = x
+    var prod = Float32(1)
+    var dprod = Float32(0)
+    while z < SPECIAL_SHIFT:  # at most six factors
+        dprod = _add(_mul(dprod, z), prod)
+        prod = _mul(prod, z)
+        z = _add(z, Float32(1))
+    var inv = _div(Float32(1), z)
+    var inv2 = _mul(inv, inv)
+    # 1/(12 z^2) - 1/(120 z^4) + 1/(252 z^6), Horner in inv2
+    var t = _mul(inv2, Float32(0.003968253968253968))
+    t = _sub(Float32(0.008333333333333333), t)
+    t = _mul(inv2, t)
+    t = _sub(Float32(0.08333333333333333), t)
+    comptime if SAB:
+        t = _sub(t, Float32(0.08333333333333333))  # SABOTAGE: the -1/(12 z^2) term dropped
+    t = _mul(inv2, t)
+    var r = ftz(identical_log(z))
+    r = _sub(r, _mul(Float32(0.5), inv))
+    r = _sub(r, t)
+    if dprod == Float32(0):
+        return r
+    return _sub(r, _div(dprod, prod))
+
+
+@always_inline
+def special_trigamma_pos(x: Float32) -> Float32:
+    """psi'(x) for a flushed finite x > 0 (header: the shift's squares, the series to 1/(30 z^9))."""
+    var z = x
+    var acc = Float32(0)
+    while z < SPECIAL_SHIFT:  # at most six terms
+        var q = _div(Float32(1), z)
+        acc = _add(acc, _mul(q, q))
+        z = _add(z, Float32(1))
+    var inv = _div(Float32(1), z)
+    var inv2 = _mul(inv, inv)
+    # 1/z + 1/(2 z^2) + 1/(6 z^3) - 1/(30 z^5) + 1/(42 z^7) - 1/(30 z^9)
+    #   = inv (1 + inv (1/2 + inv (1/6 + inv2 (-1/30 + inv2 (1/42 - inv2 / 30)))))
+    var t = _mul(inv2, Float32(0.03333333333333333))
+    t = _sub(Float32(0.023809523809523808), t)
+    t = _mul(inv2, t)
+    t = _sub(t, Float32(0.03333333333333333))
+    t = _mul(inv2, t)
+    t = _add(Float32(0.16666666666666666), t)
+    t = _mul(inv, t)
+    t = _add(Float32(0.5), t)
+    t = _mul(inv, t)
+    t = _add(Float32(1), t)
+    t = _mul(inv, t)
+    return _add(acc, t)
+
+
+@always_inline
+def special_lgamma(x_in: Float32) -> Float32:
+    """log Gamma(x) for x >= 0: +inf at 0 and +inf; NaN for x < 0 and NaN (torch.lgamma's words on that domain)."""
+    var x = ftz(x_in)
+    if x != x or x < Float32(0):
+        return special_nan()
+    if x == Float32(0) or not special_finite(x):
+        return special_inf()
+    return special_lgamma_pos(x)
+
+
+@always_inline
+def special_digamma[SAB: Bool = False](x_in: Float32) -> Float32:
+    """psi(x) for x >= 0: -inf at 0, +inf at +inf, NaN for x < 0 and NaN."""
+    var x = ftz(x_in)
+    if x != x or x < Float32(0):
+        return special_nan()
+    if x == Float32(0):
+        return -special_inf()
+    if not special_finite(x):
+        return special_inf()
+    return special_digamma_pos[SAB](x)
+
+
+@always_inline
+def special_trigamma(x_in: Float32) -> Float32:
+    """psi'(x) for x >= 0: +inf at 0, 0 at +inf, NaN for x < 0 and NaN."""
+    var x = ftz(x_in)
+    if x != x or x < Float32(0):
+        return special_nan()
+    if x == Float32(0):
+        return special_inf()
+    if not special_finite(x):
+        return Float32(0)
+    return special_trigamma_pos(x)

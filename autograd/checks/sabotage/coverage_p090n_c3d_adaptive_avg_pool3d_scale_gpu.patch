@@ -1,0 +1,20 @@
+diff --git a/autograd/nn_conv3d_layers.mojo b/autograd/nn_conv3d_layers.mojo
+index dc3a53985d..38f72eac86 100644
+--- a/autograd/nn_conv3d_layers.mojo
++++ b/autograd/nn_conv3d_layers.mojo
+@@ -16,6 +16,7 @@ through ModelRules -> ImportRules -> RankNRules), so no rule is added. Parameter
+ (out_channels, channels // groups, kd, kh, kw) then its bias (out_channels), PyTorch's layout and init
+ (uniform in +-1/sqrt(fan_in), fan_in = channels // groups * kd kh kw, for both).
+ """
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-arms): the side switch
+ from autograd.tape import Tape, Tensor
+ from autograd.rankn import ShapeN, RN_MAX_RANK
+ from autograd.rankn_api import rn_shape
+@@ -211,5 +212,7 @@ def conv3d_layer_forward[E: Exec](
+         return rankn_avg_pool3d(tape, ex, x, _t(xargs, i, 0), _t(xargs, i, 1), _t(xargs, i, 2), _x(xargs, i, 4) == 1,
+                                 _x(xargs, i, 3) == 1, _x(xargs, i, 5))
+     if code == LAYER_ADAPTIVE_AVGPOOL3D:
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): adaptive_avg_pool3d's output doubled, GPU bindings only
++            return tape.scale(ex, rankn_adaptive_avg_pool3d(tape, ex, x, _t(xargs, i, 0)), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return rankn_adaptive_avg_pool3d(tape, ex, x, _t(xargs, i, 0))
+     raise Error("model: unknown 3-D layer code " + String(code))

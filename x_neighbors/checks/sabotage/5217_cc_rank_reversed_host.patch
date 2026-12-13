@@ -1,0 +1,10 @@
+diff --git a/x_neighbors/py2mojo_items.mojo b/x_neighbors/py2mojo_items.mojo
+--- a/x_neighbors/py2mojo_items.mojo
++++ b/x_neighbors/py2mojo_items.mojo
+@@ -135,5 +135,5 @@ def p2m_relabel_emit_item(t: Int, lab: IP, res: IP, info: IP, first: IP, rk: IP, part: IP, n: Int):
+     var at = part.unsafe_load(t)
+     for i in range(lo, hi):
+         if _is_first(i, lab, first, n):
+-            rk.unsafe_store(i, at)
++            rk.unsafe_store(i, info.unsafe_load(0) - Int32(1) - at)  # SABOTAGE 5217 (lane faults, 2026-12-07): the components numbered in reverse order of first appearance, another legal labelling (host column of connected_components)
+             at += 1

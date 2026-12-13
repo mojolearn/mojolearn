@@ -1,0 +1,11 @@
+{
+  "source": "lane hdf5 (2026-12-07): the light cases of core/schema/functions/h5ad.json (core/h5ad_entry.mojo). A file is not a light fixture a function case can state: the reader's cases are its refusals (a missing file in h5py's FileNotFoundError words, a file that is not HDF5 in its OSError words); the HDF5 reader, the MINC volumes and the .h5ad elements are checked by the native check checks/native_tests/hdf5_check.mojo, which builds HDF5, NetCDF and .h5ad files byte by byte from the format specifications' layouts and reads them back.",
+  "cases": [
+    {"function": "adapters.h5ad.read_h5ad", "fixture": "a missing file: h5py's FileNotFoundError (core/hdf5_file.mojo h5_open)",
+     "values": [{"key": "path", "kind": "str", "text": "mojolearn_conformance_no_such_file.h5ad"}], "arrays": [], "expect": [],
+     "refusal": "FileNotFoundError: [Errno 2] Unable to open file (unable to open file: name = 'mojolearn_conformance_no_such_file.h5ad', errno = 2, error message = 'No such file or directory')"},
+    {"function": "adapters.medimage.read_image", "fixture": "a missing MINC file: nibabel.load's FileNotFoundError (its existence checked before its type)",
+     "values": [{"key": "source", "kind": "str", "text": "mojolearn_conformance_no_such_volume.mnc"}], "arrays": [], "expect": [],
+     "refusal": "FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_volume.mnc'"}
+  ]
+}

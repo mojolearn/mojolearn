@@ -53,7 +53,7 @@ host reads the result once.
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.gemm import gemv_n
+from gemm.gemm import gemv_n
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from solver.checks.profile_dot import profile_dot_into
 from solver.impl.stats.mean import column_mean, mean_add, mean_center

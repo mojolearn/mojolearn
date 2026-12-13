@@ -1,0 +1,29 @@
+{
+ "data": {
+  "args": {
+   "features": 3,
+   "rows": 24,
+   "seed": 0,
+   "test_rows": 6
+  },
+  "generator": "regression"
+ },
+ "fit": {},
+ "format": "mojolearn.recipe.v1",
+ "model": {
+  "estimator": "Ridge",
+  "params": {
+   "alpha": 1.0
+  }
+ },
+ "outputs": {
+  "digest": true,
+  "parameters": true,
+  "predict": {
+   "method": "predict",
+   "on": "test"
+  },
+  "score": true
+ },
+ "seed": null
+}

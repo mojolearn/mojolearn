@@ -14,13 +14,17 @@ from core.hostptr import f32_ptr, read_f32
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.neighbors_entry_table_umap import (
-    UMAP_OP_FIT, UMAP_OP_FIT_EX, umap_ops_check_layout, umap_ops_check_spans,
+from umap.neighbors_entry_table_umap import (
+    UMAP_OP_FIT, UMAP_OP_FIT_EX, UMAP_OP_TRANSFORM, UMAP_OP_ROWS_READ, UMAP_OP_GRAPH, UMAP_OP_FIT_GRAPH, umap_ops_check_layout, umap_ops_check_spans,
+    UMAP_OP_FIT_KNN,
 )
 from metrics.host.metrics_host_entries_impl import require_finite_f32
-from umap.host.umap_oracle import host_umap_fit_transform, host_umap_transform
+from umap.host.umap_oracle import host_umap_fit_transform, host_umap_transform, host_umap_neighbors_graph, host_umap_fit_graph
+from umap.host.supplied_graph_host import host_umap_fit_from_knn_csr, host_umap_fit_from_connectivities
+from umap.graph_out import UmapFitOut
 from umap.ops_entry_words import (
-    UmapWordPtr, UmapFloatPtr, umap_fit_config, umap_fit_ex_config, umap_transform_config,
+    UmapWordPtr, UmapFloatPtr, umap_fit_config, umap_fit_ex_config, umap_transform_config, umap_graph_config, umap_fit_graph_config,
+    umap_fit_supplied_config,
 )
 
 
@@ -30,21 +34,70 @@ def _store(output: MutPointer[Float32, MutUntrackedOrigin], values: List[Float32
     _ = len(values)
 
 
-def umap_ops_host_run(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> Int:
+def _fit_out(a: UmapWordPtr, na: Int, first: Int) -> UmapFitOut:
+    """The fitted outputs' four addresses after the operation's own `first`
+    (core/neighbors_entry_table_umap.mojo), or none."""
+    if na < first + 4:
+        return UmapFitOut.none()
+    return UmapFitOut(a[first], a[first + 1], a[first + 2], a[first + 3])
+
+
+def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, np: Int,
+                      f: UmapFloatPtr) raises -> Int:
+    # A negative row word names a metrics-store slot (the device column's slot form, lane vdf-scope-cluster7);
+    # the CPU column has no store, and a member sends one only to a GPU image that published it.
+    # THE DISPATCH ORDER (lane zero-cost-existing-1, 2026-11-28): the release's first test (the rows read) becomes
+    # the range `>= UMAP_OP_ROWS_READ` (ids 3 .. 5; the layout check admitted only 0 .. 5), under which the rows
+    # read is refused and the two new operations run. A released operation pays the release's compares in the
+    # release's order (the range, the slot words, then FIT, FIT_EX, the transform's fall-through); only the graph
+    # operations pay their own.
+    if operation >= UMAP_OP_ROWS_READ:
+        if operation == UMAP_OP_ROWS_READ or a[0] < 0:
+            raise Error("umap ops: the CPU column reads host rows only (a store slot word was sent)")
+        if operation == UMAP_OP_GRAPH:
+            # `mojolearn.neighbors_graph` on the CPU column (lane sc-ann-1-umap)
+            var gconfig = umap_graph_config(p, f)
+            var gn = p[0]
+            var gd = p[1]
+            var gx = read_f32(a[0], gn * gd)
+            return host_umap_neighbors_graph(gx, gn, gd, gconfig, a[1], a[2], a[3], UmapFitOut(a[4], a[5], a[6], 0))
+        if operation >= UMAP_OP_FIT_KNN:
+            # the fits from a supplied graph (lane sc-umap-graph-1, ids 6 and 7; the layout check admitted no
+            # other id above 5). Their first address is the embedding's (never a slot word). The one compare
+            # above is the only step `graph_`'s operation gains.
+            return _fit_supplied_host(operation, a, p, f)
+        # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
+        # fit's words.
+        var fgconfig = umap_fit_graph_config(a, p, np, f)
+        var fgn = p[0]
+        var fgd = p[1]
+        var fgkind = p[8]
+        var fgdims = p[9]
+        var fgx = read_f32(a[0], fgn * fgd)
+        var fgtarget = List[Float32]()
+        if fgkind != 0:
+            fgtarget = read_f32(a[1], fgn * fgdims)
+        return host_umap_fit_graph(fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[10], Float32(f[9]),
+                                   UmapFitOut(a[2], a[3], a[4], 0))
+    if a[0] < 0 or (operation == UMAP_OP_TRANSFORM and a[2] < 0):
+        raise Error("umap ops: the CPU column reads host rows only (a store slot word was sent)")
     if operation == UMAP_OP_FIT:
         var config = umap_fit_config(p, np, f)
         var n = p[0]
         var d = p[1]
+        var fo = _fit_out(a, na, 2)
         var x = read_f32(a[0], n * d)
         var output = f32_ptr(a[1])
-        var embedding = host_umap_fit_transform(x, n, d, config)
+        var embedding = host_umap_fit_transform(x, n, d, config, out_indptr=fo.indptr, out_indices=fo.indices,
+                                                out_data=fo.data, out_ab=fo.ab)
         if len(embedding) != n * config.n_components:
             raise Error("UMAP returned an unexpected embedding shape")
         require_finite_f32(embedding, "UMAP returned a non-finite embedding")
         _store(output, embedding)
         return config.n_components
     if operation == UMAP_OP_FIT_EX:
-        var config = umap_fit_ex_config(a, p, f)
+        var config = umap_fit_ex_config(a, p, np, f)
+        var fo = _fit_out(a, na, 4)
         var n = p[0]
         var d = p[1]
         var tkind = p[8]
@@ -62,7 +115,8 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int, f
         if tkind != 0:
             target = read_f32(target_addr, n * tdims)
         var output = f32_ptr(a[1])
-        var embedding = host_umap_fit_transform(x, n, d, config, init, target, tkind, tdims, tk, tw)
+        var embedding = host_umap_fit_transform(x, n, d, config, init, target, tkind, tdims, tk, tw,
+                                                fo.indptr, fo.indices, fo.data, fo.ab)
         if len(embedding) != n * config.n_components:
             raise Error("UMAP returned an unexpected embedding shape")
         require_finite_f32(embedding, "UMAP returned a non-finite embedding")
@@ -85,6 +139,38 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int, f
     return config.n_components
 
 
+def _fit_supplied_host(operation: Int, a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> Int:
+    """UMAP_OP_FIT_KNN / UMAP_OP_FIT_CONN on the CPU column: the device's `_fit_supplied_device` with the host
+    bodies (umap/host/supplied_graph_host.mojo) and the host finiteness checks the fits make."""
+    var config = umap_fit_supplied_config(a, p, f)
+    var n = p[0]
+    var tkind = p[8]
+    var tdims = p[9]
+    var nnz = p[12]
+    var init = List[Float32]()
+    if a[1] != 0:
+        init = read_f32(a[1], n * config.n_components)
+        require_finite_f32(init, "UMAP initial embedding must be finite")
+    var fo = UmapFitOut(a[6], a[7], a[8], a[9])
+    var output = f32_ptr(a[0])
+    var embedding: List[Float32]
+    if operation == UMAP_OP_FIT_KNN:
+        var target = List[Float32]()
+        if tkind != 0:
+            target = read_f32(a[2], n * tdims)
+        embedding = host_umap_fit_from_knn_csr(a[3], a[4], a[5], n, nnz, config, init, target, tkind, tdims, p[10],
+                                               Float32(f[9]), fo)
+    else:
+        if tkind != 0:
+            raise Error("ValueError: UMAP fitted from a connectivities graph takes no target y")
+        embedding = host_umap_fit_from_connectivities(a[3], a[4], a[5], n, nnz, config, init, fo)
+    if len(embedding) != n * config.n_components:
+        raise Error("UMAP returned an unexpected embedding shape")
+    require_finite_f32(embedding, "UMAP returned a non-finite embedding")
+    _store(output, embedding)
+    return config.n_components
+
+
 def umap_ops_host_words(operation: Int, addresses: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
     """The binding exports' path: the same layout check and body as the
     table entry, over the words they unpacked."""
@@ -92,7 +178,7 @@ def umap_ops_host_words(operation: Int, addresses: List[Int], ints: List[Int], f
     var a = UmapWordPtr(unsafe_from_address=Int(addresses.unsafe_ptr()))
     var p = UmapWordPtr(unsafe_from_address=Int(ints.unsafe_ptr()))
     var f = UmapFloatPtr(unsafe_from_address=Int(floats.unsafe_ptr()))
-    var columns = umap_ops_host_run(operation, a, p, len(ints), f)
+    var columns = umap_ops_host_run(operation, a, len(addresses), p, len(ints), f)
     _ = addresses
     _ = ints
     _ = floats
@@ -107,7 +193,7 @@ def umap_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var p = UmapWordPtr(unsafe_from_address=pp)
         var f = UmapFloatPtr(unsafe_from_address=ff)
         var r = UmapWordPtr(unsafe_from_address=result)
-        r[] = umap_ops_host_run(operation, a, p, np, f)
+        r[] = umap_ops_host_run(operation, a, na, p, np, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

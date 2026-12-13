@@ -6,8 +6,9 @@ every stored row. Approximate indexes answer large searches much faster by looki
 | Use | Estimators |
 |---|---|
 | Exact nearest neighbors | `NearestNeighbors`, `RadiusNeighbors` |
-| Classification and regression by neighbors | `KNeighborsClassifier`, `KNeighborsRegressor`, `NearestCentroid` |
+| Classification and regression by neighbors | `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighborsClassifier`, `RadiusNeighborsRegressor`, `NearestCentroid` |
 | Approximate vector search | `IVFIndex`, `IVFPQIndex`, `IVFSQIndex`, `IVFRaBitQIndex`, `CagraIndex` |
+| The neighbor graph of every row | `knn_graph` |
 | Outlier scores from neighbors | `LocalOutlierFactor` |
 | Labels spread over a neighbor graph | `LabelPropagation`, `LabelSpreading` |
 
@@ -34,6 +35,14 @@ clf = mojolearn.KNeighborsClassifier(n_neighbors=5).fit(X, y)
 labels = clf.predict(X[:10])
 ```
 
+`RadiusNeighborsClassifier` and `RadiusNeighborsRegressor` use every training row within `radius` of the
+query instead of a fixed number, as scikit-learn's:
+
+```python
+radius_clf = mojolearn.RadiusNeighborsClassifier(radius=0.5).fit(X, y)
+labels = radius_clf.predict(X[:10])
+```
+
 ## Approximate search
 
 `IVFIndex` splits the stored rows into `n_lists` groups and searches the `n_probes` groups closest to
@@ -50,6 +59,22 @@ distances, indices = graph.search(X[:10])
 
 `IVFIndex.extend` adds rows to a fitted index without refitting it.
 
+## The neighbor graph of every row
+
+`knn_graph` returns each row's nearest other rows, for every row of `X` at once: the graph that UMAP,
+t-SNE, clustering and community detection start from. `method="exact"` compares every pair of rows.
+`method="ivf"` groups the rows into `n_lists` lists with k-means and compares each row only with the rows
+of its own list and of the `n_probes - 1` nearest lists, which is much faster on large data; this is the
+approximate graph single-cell pipelines such as Scanpy use. More probes find more of the true neighbors;
+`n_probes == n_lists` gives the exact graph.
+
+```python
+distances, indices = mojolearn.knn_graph(X, n_neighbors=15, method="ivf")
+```
+
+By default `n_lists` is `n_samples // 384` (at most 16,384) and `n_probes` is 16; inputs under 12,288 rows
+use the exact graph. In `identical` mode both methods return the same bits on every device.
+
 ## Saving an index
 
 `NearestNeighbors`, `RadiusNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor` and every index
@@ -62,7 +87,7 @@ loaded = mojolearn.IVFIndex.load("ivf.npz")
 
 ## Devices and numeric modes
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the
 default. On Apple GPUs you can choose `fast` instead, which is tuned for speed and does not promise
 identical bits: call `mojolearn.set_numeric_mode()` with `"fast"`. See [Numeric modes](numeric_modes.md).
 

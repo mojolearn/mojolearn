@@ -1,0 +1,349 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Self-tests of the Mojo template's ABI 11 forms (lane W2-GEN, sub-lane T-GM): a tiny manifest per feature, rendered
+by tools/ops/adapter_templates/mojo_template.py, the generated text checked for the form (or for its LEFT line where
+mojo_api/member.mojo has no call for it). No build, no Mojo, no core: pure functions of their inputs.
+
+    python3 -m pytest -q tools/tests/test_gen_template_mojo.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+from adapter_templates import mojo_template  # noqa: E402
+
+OUT = mojo_template.OUT
+CASES = mojo_template.FUNCTION_CASES_OUT
+
+
+def x_input(**kw):
+    i = {"name": "X", "dtype": "F32", "shape": "[n,d]", "optional": False, "class_codes": False, "labels": False}
+    i.update(kw)
+    return i
+
+
+def method(name="fit", op="FIT", form="self", inputs=None, **kw):
+    m = {"name": name, "op": op, "fit_output": None, "inputs": [x_input()] if inputs is None else inputs,
+         "output": {"form": form, "dtype": None if form == "self" else "F32", "shape": "[n,k]", "role": "values"},
+         "positional": ["X"], "query": None, "params": []}
+    m.update(kw)
+    return m
+
+
+def estimator(name="T", methods=None, attributes=None, **kw):
+    e = {"name": name, "family": "X", "kind": 0, "role": "transformer", "doc": "A test estimator.",
+         "devices": ["cpu"], "modes": ["identical"], "routed": True, "c_pending": None, "params": [],
+         "methods": [method()] if methods is None else methods, "attributes": attributes or []}
+    e.update(kw)
+    return e
+
+
+def manifest(estimators=(), functions=(), **kw):
+    m = {"abi_version": 11, "schema_hash": 7, "estimators": list(estimators), "functions": list(functions),
+         "constants": []}
+    m.update(kw)
+    return m
+
+
+def render(man, function_conformance=None):
+    return mojo_template.render(man, {"estimators": []}, function_conformance)
+
+
+def test_table_overloads_read_x_table_and_text_x():
+    # lane forms-c (plan `x_table`, `text_x`, TABLE_FORM "mojo"): a family that reads text columns (GBDT) gets a Table
+    # overload of each form of every method whose X may be a table; any other estimator keeps its list forms only
+    y = {"name": "y", "dtype": "F32", "shape": "[n]", "optional": False, "class_codes": False, "labels": False}
+    fit = method(inputs=[x_input(), y], positional=["X", "y"])
+    pred = method("predict", "PREDICT", "rows")
+    gb = estimator("GB", family="GBDT", role="regressor", methods=[fit, pred])
+    other = estimator("Lin", role="regressor", methods=[method(inputs=[x_input(), y], positional=["X", "y"]),
+                                                        method("predict", "PREDICT", "rows")])
+    text = render(manifest([gb, other]))[OUT]
+    assert "from mojo_api.member import (" in text and "    Table," in text
+    assert "    def fit(mut self, mut x: Table, y: List[Float32]) raises:" in text
+    assert "        var rows = x.rows()" in text
+    assert 'self.member.fit(x.matrix(), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)' in text
+    assert "    def predict(mut self, mut x: Table) raises -> List[Float32]:" in text
+    assert "        return apply_float32(self.member, MEMBER_OP_PREDICT, x)" in text
+    lin = text[text.index("struct Lin("):]
+    assert "mut x: Table" not in lin
+    # the plan's word decides: a method without X takes no table
+    assert mojo_template.plan.method_plan(method("sample", "PREDICT", "rows", inputs=[]))["x_table"] is False
+    block = ["    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:", "        \"\"\"d\"\"\"",
+             "        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)"]
+    assert mojo_template.table_variant(block) == [
+        "    def predict(mut self, mut x: Table) raises -> List[Int32]:", "        \"\"\"d\"\"\"",
+        "        return apply_int32(self.member, MEMBER_OP_PREDICT, x)"]
+
+
+def test_names_returns_the_string_list_with_its_text_keyword():
+    names = method("get_feature_names_out", "NAMES", "result", inputs=[], positional=[],
+                   params=[{"name": "input_features", "value": "list|None", "default": None, "keyword_only": False,
+                            "stage": "call", "doc": "Names."}])
+    text = render(manifest([estimator(methods=[method(), names])]))[OUT]
+    assert ("def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> "
+            "List[String]:") in text
+    assert "values.append(named_texts(input_features.value()))" in text
+    assert '.texts(String("names"))' in text
+
+
+def test_result_object_struct_and_its_reader():
+    attrs = [{"name": n, "dtype": "F64", "rank": 1, "shape": "[n]", "doc": n + "."} for n in ("observed", "trend")]
+    fit = method(result_object={"class": "DecomposeResult", "attributes": ["observed", "trend"]})
+    text = render(manifest([estimator(methods=[fit], attributes=attrs)]))[OUT]
+    assert "struct DecomposeResult(Movable):" in text
+    assert "    def __init__(out self, var observed: List[Float64], var trend: List[Float64]):" in text
+    assert "    def decompose_result(self) raises -> DecomposeResult:" in text
+    assert ('return DecomposeResult(self.member.attribute_as_f64(String("observed")), '
+            'self.member.attribute_as_f64(String("trend")))') in text
+
+
+def test_load_and_save_only_where_the_model_file_serves_the_class():
+    on = render(manifest([estimator(model_file=True)]))[OUT]
+    assert "    def load(bytes: List[UInt8]) raises -> Self:" in on and "def save(self)" in on
+    assert "        return Self(wrapped=member^)" in on
+    assert "        return Self(wrapped=self.member.clone())" in on
+    off = render(manifest([estimator(model_file=False)]))[OUT]
+    assert "def load(" not in off and "def save(self)" not in off
+    assert "T: save / load: the model file does not serve this class" in off
+    assert "def clone(self) raises -> Self:" in off
+
+
+def test_construct_input_data_fits_in_the_constructor():
+    text = render(manifest([estimator(construct_input="data")]))[OUT]
+    assert "    def __init__(out self, data: List[Float32], data_rows: Int, data_cols: Int) raises:" in text
+    assert 'self.member.fit(f32_matrix(data, data_rows, data_cols, "X"), MemberMatrix(), MemberMatrix(), 0)' in text
+    assert "    def fit(" not in text
+
+
+def test_several_outputs_are_served_by_call_result():
+    # audit-w2-gen (160b7849fb, mojo_template named_reason / named_method_text): a rows method of call form "result"
+    # (several outputs) is a named method over Member.call_result (mojo_api/member.mojo), no longer LEFT
+    kn = method("kneighbors", "PREDICT", "rows", query=1, outputs=[
+        {"name": "distances", "kind": "array", "dtype": "F32", "shape": "[n,k]"},
+        {"name": "indices", "kind": "array", "dtype": "I64", "shape": "[n,k]"}])
+    text = render(manifest([estimator(methods=[method(), kn])]))[OUT]
+    assert "T.kneighbors: call form" not in text
+    assert "    def kneighbors(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:" in text
+    assert ('self.member.call_result(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), '
+            'MemberMatrix(), keys, values)') in text
+    assert "its outputs (distances, indices) by name" in text
+
+
+def test_held_by_owner_is_a_member_sent_as_its_estimator_value():
+    # adapters5 (core-asks CA-3): GradScaler.step(optimizer, grads): the optimizer is the caller's Member, its held
+    # arrays first in the block, sent as Member.estimator_value(); no caller `params` list
+    arr = {"role": "inout", "dtypes": ["F32"], "rank": [0, 8], "optional": False, "variadic": True}
+    step = method("step", "PREDICT", "result", inputs=[], call="admit", query=42,
+                  positional=["max_norm", "optimizer", "params", "grads"],
+                  python_positional=["optimizer", "grads", "max_norm"],
+                  output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                  params=[{"name": "max_norm", "value": "float|None", "default": None, "keyword_only": False,
+                           "stage": "call", "doc": ""},
+                          {"name": "optimizer", "value": "estimator", "default": None, "keyword_only": False,
+                           "stage": "call", "doc": "", "required": True, "reading": "estimator"}],
+                  outputs=[{"name": "total_norm", "kind": "data", "dtype": "F64", "shape": None, "role": "values"}],
+                  arrays=[dict(arr, name="params", held_by="optimizer"), dict(arr, name="grads")])
+    text = render(manifest([estimator(methods=[method(), step])]))[OUT]
+    assert "    def step(mut self, mut optimizer: Member, grads: List[MemberMatrix], *, " in text
+    assert "            arrays_.append(optimizer.held[k_])" in text
+    assert '        keys.append(String("optimizer"))\n        values.append(optimizer.estimator_value())' in text
+    assert "params: List[MemberMatrix]" not in text
+
+
+def test_none_attribute_and_protocol_call():
+    attrs = [{"name": "gone_", "none": True, "dtype": "F64", "rank": 0, "shape": "[]", "doc": "Always None."}]
+    call = method("__call__", "PREDICT", "rows", protocol="call")
+    text = render(manifest([estimator(methods=[method(), call], attributes=attrs)]))[OUT]
+    assert "    def gone_(self) -> Optional[List[Float64]]:\n" in text and "        return None" in text
+    assert "    def __call__(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:" in text
+
+
+def test_partial_fit_takes_its_classes_keyword():
+    y = {"name": "y", "dtype": "I32", "shape": "[n]", "optional": False, "class_codes": True, "labels": False}
+    pf = method("partial_fit", "PARTIAL_FIT", "self", inputs=[x_input(), y, {"name": "classes", "dtype": "F64",
+                                                                            "shape": "[c]"}],
+                positional=["X", "y"])
+    text = render(manifest([estimator(methods=[method(), pf])]))[OUT]
+    assert "class_values: Optional[List[Float64]] = None" in text
+    assert 'fit_values.append(named_array(class_values.value(), 0))' in text
+    assert "self.member.partial_fit(" in text
+
+
+def test_kwargs_version_and_beta():
+    text = render(manifest([estimator(kwargs=True)], package_version="1.2.3"))[OUT]
+    assert "the aliases its Python **kwargs take" in text
+    assert 'comptime MOJO_API_PACKAGE_VERSION = "1.2.3"' in text
+    assert "Mojolearn is beta" in text and "alpha" not in text
+
+
+def test_container_forms_and_rank4_shape():
+    # lane forms-b (plan.container_of): a fixed tuple of mixed types a Tuple, its rows a List of Tuples, one item type a
+    # List of it, a dict its keys accessor beside its own, a CSR record a CSRRecord; a rank-4 attribute's full shape
+    attrs = [{"name": "fit_loop_", "dtype": "F64", "rank": 1, "shape": "[2]", "doc": "Loop.", "container": "tuple",
+              "item_types": ["int", "float"]},
+             {"name": "runs_", "dtype": "F64", "rank": 2, "shape": "[r,4]", "doc": "Runs.", "container": "tuple",
+              "item_types": ["int", "int", "int", "float"], "container_rows": True},
+             {"name": "kernel_size", "dtype": "I64", "rank": 1, "shape": "[2]", "doc": "K.", "container": "tuple",
+              "item_types": ["int"]},
+             {"name": "fitters_", "dtype": "I64", "rank": 0, "shape": "scalar", "doc": "F.", "list": True,
+              "state": True, "container": "dict", "item_types": ["int"], "keys_from": "causes_"},
+             {"name": "graph_", "dtype": "F32", "rank": 1, "shape": "[k]", "doc": "G.", "list": True,
+              "container": "csr", "csr_shape": ["rows", "n_features_in_"]},
+             {"name": "weight_", "dtype": "F32", "rank": 4, "shape": "[o,i,h,w]", "doc": "W."}]
+    text = render(manifest([estimator(attributes=attrs)]))[OUT]
+    assert "def fit_loop_(self) raises -> Tuple[Int, Float64]:" in text
+    assert "        return (Int(v[0]), v[1])" in text
+    assert "def runs_(self) raises -> List[Tuple[Int, Int, Int, Float64]]:" in text
+    assert "out.append((Int(v[4 * r + 0]), Int(v[4 * r + 1]), Int(v[4 * r + 2]), v[4 * r + 3]))" in text
+    assert "def kernel_size(self) raises -> List[Int]:" in text
+    assert 'return self.member.attribute_ints(String("kernel_size"))' in text
+    assert "def fitters_(self, item: Int) raises -> Member:" in text
+    assert "def fitters__keys(self) raises -> List[Int]:" in text
+    assert 'return self.member.attribute_ints(String("causes_"))' in text
+    assert "def graph_(self) raises -> CSRRecord:" in text
+    assert 'var shape: List[String] = ["rows", "n_features_in_"]' in text
+    assert "def weight__shape(self) raises -> List[Int]:" in text
+    assert "lend_f32, CSRRecord," in text and "from std.memory import ArcPointer" in text
+
+
+def test_nn_block_state_lends_float32_and_named_value_is_a_value():
+    # lane forms-b (PW-4): an NN_BLOCK construction's arrays move into pins the Member keeps; (named_value) a Value
+    params = [{"name": "h", "value": "array", "default": None, "required": True, "keyword_only": True, "doc": "H."},
+              {"name": "affine_a", "value": "array|None", "default": None, "keyword_only": True, "doc": "A."}]
+    text = render(manifest([estimator(name="S", family="NN_BLOCK", params=params)]))[OUT]
+    assert "var h: List[Float32], h_cols: Int" in text
+    assert "values.append(lend_f32(pins, h^, h_cols))" in text
+    assert "var affine_a: Optional[List[Float32]] = None, affine_a_cols: Int = 0" in text
+    assert "values.append(lend_f32(pins, affine_a.take(), affine_a_cols))" in text
+    assert "var pins = List[ArcPointer[List[Float32]]]()" in text and "self.member.pins = pins^" in text
+    nv = [{"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "doc": "C.",
+           "named_value": True}]
+    text = render(manifest([estimator(name="M", params=nv)]))[OUT]
+    assert "classes: Optional[Value] = None" in text and "values.append(classes.value().named())" in text
+
+
+def test_function_split_and_parts_lines():
+    f = {"name": "bin_edges", "module": "prep", "path": "prep.bin_edges", "doc": "E.", "c_pending": None,
+         "arrays": [{"name": "x", "rank": 2, "dtypes": ["F64"]},
+                    {"name": "atom_ptr", "rank": 1, "dtypes": ["I32"], "part_of": "molecules"}],
+         "params": [],
+         "outputs": [{"name": "edges", "kind": "array", "split_by": "n_bins", "split_minus": -1},
+                     {"name": "n_bins", "kind": "array"},
+                     {"name": "shape", "kind": "array", "container": "tuple", "item_types": ["int"]}]}
+    text = render(manifest(functions=[f]))[mojo_template.FUNCTIONS_OUT]
+    assert 'comptime FN_PREP_BIN_EDGES_EDGES_SPLIT_BY = "n_bins"' in text
+    assert "comptime FN_PREP_BIN_EDGES_EDGES_SPLIT_MINUS = -1" in text
+    assert 'FunctionOutputs.ints("shape")' in text
+    assert "prep.bin_edges's molecules may be given as its record's parts, each an array by its name: atom_ptr." in text
+
+
+def test_round2_function_output_keys():
+    # lane forms-b round 2: bool_outputs, state_family, handle_family + given_param, split_ends (true / "offsets")
+    f = {"name": "cross_validate", "module": "model_selection", "path": "model_selection.cross_validate", "doc": "CV.",
+         "c_pending": None, "arrays": [], "params": [{"name": "cv", "value": "int|estimator|None"}],
+         "outputs": [{"name": "packed", "kind": "scalar", "text": "bool"},
+                     {"name": "estimator", "kind": "array", "state_family": "estimator_family"},
+                     {"name": "estimator_family", "kind": "array"},
+                     {"name": "splitter", "kind": "scalar", "handle_of": "SPLIT", "handle_family": 37,
+                      "given_param": "cv"},
+                     {"name": "train", "kind": "array", "split_by": "train_ends", "split_ends": True},
+                     {"name": "train_ends", "kind": "array"},
+                     {"name": "members", "kind": "array", "split_by": "offsets", "split_ends": "offsets"},
+                     {"name": "offsets", "kind": "array"}]}
+    text = render(manifest(functions=[f]))[mojo_template.FUNCTIONS_OUT]
+    assert 'FunctionOutputs.flag("packed")' in text
+    assert 'comptime FN_MODEL_SELECTION_CROSS_VALIDATE_ESTIMATOR_STATE_FAMILY = "estimator_family"' in text
+    assert "comptime FN_MODEL_SELECTION_CROSS_VALIDATE_SPLITTER_HANDLE_FAMILY = 37" in text
+    assert 'comptime FN_MODEL_SELECTION_CROSS_VALIDATE_SPLITTER_GIVEN_PARAM = "cv"' in text
+    assert "comptime FN_MODEL_SELECTION_CROSS_VALIDATE_TRAIN_SPLIT_ENDS = 1" in text
+    assert "comptime FN_MODEL_SELECTION_CROSS_VALIDATE_MEMBERS_SPLIT_ENDS = 2" in text
+
+
+def test_round2_method_keys():
+    # lane forms-b round 2: fit_keywords_of (forwarded fit keywords), x_rank4 / exog_rows (doc)
+    fitk = method(fit_keywords_of="estimator")
+    pred = method("predict", "PREDICT", "rows", x_rank4=True)
+    text = render(manifest([estimator(methods=[fitk, pred])]))[OUT]
+    assert "fit_params_keys: Optional[List[String]] = None" in text
+    assert "fit_params_values: Optional[List[SchemaValue]] = None" in text
+    assert "                fit_keys.append(fk_[k_].copy())" in text
+    assert "Images (n, c, h, w) go as x of rows n and cols c * h * w, C order." in text
+    assert "exog: the (series * steps) x exog_cols rows" in mojo_template.mojo_forms_doc(
+        {"exog_rows": {"series_from": "y"}})
+
+
+def test_function_cases_texts_text_arrays_and_a_left_rank():
+    f = {"name": "f", "module": "m", "path": "m.f", "doc": "F.", "c_pending": None,
+         "arrays": [{"name": "a", "rank": 1, "dtypes": ["TEXT"]}], "outputs": [], "params": []}
+    fc = {"functions": [{"function": "m.f", "unknown_keyword": "TypeError: bogus", "cases": [
+        {"source": "c", "values": [{"key": "t", "kind": "texts", "texts": ["a", "b"]}],
+         "arrays": [{"key": "a", "dtype": "TEXT", "rows": 2, "cols": 4, "data": ["x", "y"]}],
+         "expect": [{"name": "out", "text": "x\x00"}]},
+        {"source": "r", "arrays": [{"key": "a", "dtype": "F64", "rows": 2, "cols": 4, "shape": [2, 2, 2],
+                                    "data": [0.0] * 8}], "expect": []}]}]}
+    text = render(manifest(functions=[f]), fc)[CASES]
+    assert 'named_texts(_texts([String("a"), String("b")]))' in text
+    assert "arrays_c0.append(FunctionArray.text(a_c0_0))" in text
+    assert '_expect_text(out_c0, String("out"), want_c0_0, String(' in text
+    assert "FunctionArray has no rank above 2" in text
+
+
+# ---- lane adapter-names: every emitted name through mojo_name (names.ident), checked by check_adapter_names
+
+from adapter_templates import names  # noqa: E402
+import check_adapter_names  # noqa: E402
+
+
+def reserved_manifest():
+    """A method `match`, a fit keyword `out`, a constructor parameter `read`, an attribute `case`, a dotted function."""
+    fit = method(params=[{"name": "out", "doc": "A keyword.", "value": "int", "default": 1, "keyword_only": True}])
+    match = method("match", "PREDICT", "rows")
+    attrs = [{"name": "case", "dtype": "F64", "rank": 1, "shape": "[n]", "doc": "A case."}]
+    est = estimator(methods=[fit, match], attributes=attrs,
+                    params=[{"name": "read", "doc": "A setting.", "value": "int", "default": 2, "keyword_only": False}])
+    f = {"name": "Cls.method", "module": "", "path": "Cls.method", "doc": "Scoped.", "c_pending": None,
+         "arrays": [], "params": [], "outputs": [{"name": "out", "kind": "array"}]}
+    return manifest([est], functions=[f])
+
+
+def test_reserved_method_keyword_parameter_and_attribute_are_renamed():
+    text = render(reserved_manifest())[OUT]
+    # the method `match` is match_value, its docs give the core name; the core still runs `match`
+    assert "    def match_value(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:" in text
+    assert "Its core name is `match`." in text
+    assert "    def match(" not in text
+    # the fit keyword `out` (AGENTS.md part 6) is out_value; the core's key stays "out"
+    assert "out_value: Optional[Int] = None" in text and 'fit_keys.append(String("out"))' in text
+    # the constructor parameter `read` is read_value; the key stays "read"
+    assert "read_value: Int = 2" in text and 'keys.append(String("read"))' in text
+    # the attribute `case` is case_value; the core's attribute key stays "case"
+    assert "    def case_value(self)" in text and "    def case(" not in text
+    assert 'String("case")' in text
+
+
+def test_dotted_function_gives_a_legal_comptime_name():
+    text = render(reserved_manifest())[mojo_template.FUNCTIONS_OUT]
+    assert 'comptime FN_CLS_METHOD = "Cls.method"' in text
+    assert mojo_template.fn_constant("Cls.method") == "FN_CLS_METHOD"
+    assert names.legal("mojo", mojo_template.fn_constant("a-b.c"), "constant") is None
+
+
+def test_identifiers_of_the_tiny_manifest_pass_the_check():
+    rows = list(mojo_template.identifiers(mojo_template.plan.build_plans(reserved_manifest())))
+    emitted = {(kind, core): out for _, kind, core, out in rows}
+    assert emitted[("method", "match")] == "match_value"
+    assert emitted[("attribute", "case")] == "case_value"
+    assert emitted[("constant", "Cls.method")] == "FN_CLS_METHOD"
+    assert ("param", "out_value") in {(k, c) for _, k, c, _ in rows}
+    assert check_adapter_names.check_identifiers("mojo", rows) == []
+
+
+def test_an_illegal_or_colliding_row_fails_the_check():
+    bad = [("struct:T", "method", "match", "match")]
+    assert any("match" in f and "mojo" in f for f in check_adapter_names.check_identifiers("mojo", bad))
+    clash = [("struct:T", "method", "match", "match_value"), ("struct:T", "method", "match_value", "match_value")]
+    assert any("collides" in f for f in check_adapter_names.check_identifiers("mojo", clash))

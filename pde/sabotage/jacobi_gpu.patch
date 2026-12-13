@@ -1,0 +1,13 @@
+diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
+index 24e650e3c6..e4932078ec 100644
+--- a/pde/device/pde_device.mojo
++++ b/pde/device/pde_device.mojo
+@@ -105,7 +105,7 @@ def pde_jacobi_kernel(b: PdePtr, x: PdePtr, dst: PdePtr, total: Int32, n0: Int32
+     var i = _gid()
+     if i >= Int(total):
+         return
+-    pde_jacobi_point(b, x, dst, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), g, inv_diag, r0, r1, r2)
++    pde_jacobi_point(b, x, dst, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), g, inv_diag, r0, r1, r2 + r2)  # SABOTAGE pde-gpu (lane cov-nf-d): twice the last axis' r
+ 
+ 
+ def pde_cg_start_kernel(b: PdePtr, x: PdePtr, total: Int32, n0: Int32, n1: Int32, n2: Int32, first: Int32,

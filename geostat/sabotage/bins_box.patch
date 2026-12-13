@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -596,7 +596,7 @@
+             if v > mx:
+                 mx = v
+         lo.unsafe_store(c * d + f, mn)
+-        hi.unsafe_store(c * d + f, mx)
++        hi.unsafe_store(c * d + f, gmul(Float32(2.0), mx))
+ 
+ 
+ @always_inline

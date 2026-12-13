@@ -1,0 +1,21 @@
+diff --git a/autograd/import_ops.mojo b/autograd/import_ops.mojo
+index 9c54fc4f57..8f1b65f1ee 100644
+--- a/autograd/import_ops.mojo
++++ b/autograd/import_ops.mojo
+@@ -71,6 +71,7 @@
+ # every function a body reaches is @always_inline.
+ from std.math import floor, ceil
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-act): the side switch
+ from sequence.ops import Args, FP, ld, st, add, sub, mul
+ from autograd.ops import div
+ from autograd.rankn import rn_word
+@@ -304,6 +305,8 @@ def _extra_unary_vjp_value(kind: Int, g: Float32, x: Float32, f0: Float32, f1: F
+     if kind == IMP_HARDTANH:
+         return identical_hardtanh_vjp(g, x, f0, f1)
+     if kind == IMP_SELU:
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): _extra_unary_vjp_value's selu gradient doubled, GPU bindings only
++            return mul(Float32(2), identical_selu_vjp(g, x))  # SABOTAGE coverage (covn-act)
+         return identical_selu_vjp(g, x)
+     if kind == IMP_CELU:
+         return identical_celu_vjp(g, x, f0)

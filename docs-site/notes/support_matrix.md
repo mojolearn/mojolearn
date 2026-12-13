@@ -1,6 +1,6 @@
 # Support matrix
 
-What mojolearn {{release}} supports: platforms, Python versions, devices and numeric modes. Release notes
+What Mojolearn {{release}} supports: platforms, Python versions, devices and numeric modes. Release notes
 are in [Release notes](../community/release_notes.md).
 `mojolearn doctor` reports what the installed wheel supports on your machine.
 
@@ -9,24 +9,23 @@ are in [Release notes](../community/release_notes.md).
 | Platform | Packages | GPU backend | GPU architectures | CPU |
 |---|---|---|---|---|
 | macOS arm64 | `mojolearn` | Apple Metal | Apple silicon, built at the M1 instruction-set floor | Apple silicon |
-| Linux x86-64 | `mojolearn-core` plus `mojolearn-nvidia` and `mojolearn-amd` (`pip install mojolearn` installs all three) | NVIDIA CUDA, AMD HIP | CUDA {{nvidia_arches}}; HIP {{amd_arches}} | x86-64 |
+| Linux x86-64 | `mojolearn-core` plus `mojolearn-nvidia` and `mojolearn-amd` (`pip install mojolearn` installs all three) | NVIDIA CUDA, AMD HIP | CUDA native {{nvidia_arches}} and `sm_80` PTX, HIP {{amd_arches}} | x86-64 |
 
-Both platforms carry the CPU bindings, so both train and predict on a machine with no GPU.
+Both platforms carry the CPU library, so both train and predict on a machine with no GPU.
 
 NVIDIA needs only the driver (`libcuda`); no CUDA toolkit is required. AMD needs the `amdgpu` driver and
 the ROCm HIP runtime (ROCm 6 or 7).
 
-In {{release}} the NVIDIA package ships {{nvidia_arches}} code only. A device loads the exact architecture the
-install carries, or the highest carried architecture of the same NVIDIA family that does not exceed it, so
-other NVIDIA generations are not served by this release. On AMD the match
-must be exact. An architecture the wheel does not carry needs a source build. mojolearn never
-substitutes the CPU for a GPU it cannot serve.
+The NVIDIA package carries native {{nvidia_arches}} code and `sm_80` PTX.
+The loader prefers compatible native code. On other NVIDIA GPUs with compute
+capability 8.0 or later, including A100 and H100, the driver compiles the bundled
+PTX. AMD GPUs require an exact architecture match.
 
 ## Python versions
 
 CPython 3.10, 3.11, 3.12, 3.13 and 3.14, on both platforms.
 
-## Verified devices
+## Supported devices
 
 | Vendor | Device | Architecture | Backend |
 |---|---|---|---|
@@ -35,44 +34,42 @@ CPython 3.10, 3.11, 3.12, 3.13 and 3.14, on both platforms.
 | NVIDIA | L40S | `sm_89` | CUDA |
 | AMD | Instinct MI325X | `gfx942` | HIP |
 | AMD | Instinct MI300X | `gfx942` | HIP |
-| CPU | x86-64 (Linux) | x86-64 | CPU bindings |
-| CPU | Apple silicon (macOS) | arm64 | CPU bindings |
+| CPU | x86-64 (Linux) | x86-64 | CPU library |
+| CPU | Apple silicon (macOS) | arm64 | CPU library |
 
 Other GPUs of a carried architecture (for example the L40, L4 and RTX 6000 Ada on `sm_89`) load the
-same code. Use [`verify`](../user_guide/verify.md) to check them.
+same code. [`verify`](../user_guide/verify.md) checks an install on any of them.
 
 ## Numeric modes
 
 | Mode | Contract |
 |---|---|
-| `identical` | The default. In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. |
-| `fast` | Apple GPUs only. Tuned for throughput. No identity or repeatability promise. |
+| `identical` | The default. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. |
+| `fast` | Opt-in mode for throughput. Results can vary across runs and devices. |
 
-| Family | `identical` | `fast` |
-|---|---|---|
-| Gradient boosting | yes | Apple GPUs |
-| Random forests | yes | Apple GPUs |
-| Extra Trees | yes | Apple GPUs |
-| Other tree models (decision trees, AdaBoost, random-trees embedding, isolation forest) | yes | Apple GPUs |
-| Neural networks, GPU surface | yes | Apple GPUs |
-| Every other family | yes | Apple GPUs |
-| CPU bindings (all families) | yes | no |
+`fast` runs on a GPU whose wheel carries fast kernels for the selected family: on Apple, NVIDIA and AMD
+GPUs, gradient boosting, forests, the classical families and the neural blocks; on Apple GPUs also the
+byte-level language model and `CausalLM`, which run `identical` only on NVIDIA and AMD. `device="cpu"` runs
+`identical`, and a CPU-only Linux install answers `fast` with the identical kernels. See
+[Numeric modes](../user_guide/numeric_modes.md).
 
-`fast` is opt-in and tuned on Apple. `fast` is available on Apple GPUs only. Asking a family for a mode it does not ship raises
-a named error. Bits may change between releases. See [Numeric modes](../user_guide/numeric_modes.md).
+Options refused only to keep the same-bits guarantee are refused in `identical` mode. `fast` accepts them
+wherever it has a kernel, including the multi-GPU drivers for k-means, Gaussian mixtures, DBSCAN, IsolationForest,
+nearest neighbors (including reference-sharded and distributed IVF search), logistic regression, Gaussian processes,
+resampling, scalers, forecasting, Gram matrices, least-squares QR, Cholesky, hierarchical clustering, gradient
+boosting, forest prediction, UMAP transforms, and distributed or partitioned training programs. In `fast`, training
+device arrays, device-resident optimizer parameters, MLP inference sessions and byte-level language-model training
+run on every GPU. A multi-GPU request that `fast` has no kernel for (coordinate descent, SVM kernels) raises an
+error that says so; it never runs on one device instead.
 
 ## The CPU surface
 
 On a CPU-only install, `fit` trains on the CPU for every estimator with a CPU binding and refuses by name
 otherwise, and saved models predict on the CPU. Every CPU binding is checked bit for bit against the
-recorded GPU results. A few gradient boosting training configurations have no CPU path (sample weights,
-CTR-encoded categorical columns, and some categorical and eval-set combinations outside symmetric
-trees). See [Devices and the CPU](../user_guide/devices.md) and
+recorded GPU results. See [Devices and the CPU](../user_guide/devices.md) and
 [Saving and loading models](../user_guide/saving_models.md).
 
-## What counts as verified
+## Checking an install
 
-A cross-vendor result is accepted only when the same source, input bytes and numeric profile ran on
-each vendor, each run recorded its device and toolchain, the raw-bit hashes agree, and refused
-configurations are reported as refusals rather than passes. `python -m mojolearn verify` checks your installed package against the shipped reference
-results.
+`python -m mojolearn verify` checks your installed package against the shipped reference results. See
+[Verify](../user_guide/verify.md).

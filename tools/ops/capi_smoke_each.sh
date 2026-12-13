@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# tools/ops/capi_smoke_each.sh LOGDIR: the C smoke, one PART per process (after tools/ops/capi_smoke.sh has built
+# build/capi/capi_smoke_mojolearn_core): `base`, each estimator of capi/tests/conformance.json (`est NAME`) and each
+# family lane's cases (`fam2a` .. `fam2g`). A crash in one part then costs that part only; the whole-smoke run
+# (tools/ops/capi_smoke.sh) stays the deciding test. The parts are independent processes of a small C program:
+# they run MOJOLEARN_SMOKE_JOBS at a time (default 4 on the laptop: each loads the 50 MB library).
+# Writes LOGDIR/<part>.log and LOGDIR/_rc.tsv (part, exit status, FAIL lines), prints the totals.
+set -u
+cd "$(dirname "$0")/../.."
+out="$1"; mkdir -p "$out"; : > "$out/_rc.tsv"
+bin="$PWD/build/capi/capi_smoke_mojolearn_core"
+[ -x "$bin" ] || { echo "capi_smoke_each: $bin is missing: run tools/ops/capi_smoke.sh once (it compiles it)"; exit 1; }
+names=$(grep -o '"name": "[A-Za-z0-9_]*"' capi/tests/conformance.json | sed 's/.*: "//; s/"//')
+one() {
+    part="$1"; arg="${2:-}"; tag="${arg:-$part}"
+    env -i PATH=/usr/bin:/bin "$bin" $part $arg > "$out/$tag.log" 2>&1
+    rc=$?
+    printf '%s\t%s\t%s\n' "$tag" "$rc" "$(grep -c FAIL "$out/$tag.log")" >> "$out/_rc.tsv"
+}
+export -f one; export bin out
+# pass 3 (lane P3-W1): `abi9`, ABI 9's wiring (capi/tests/smoke_p3w1.h); the wave-1 member lanes' parts join this list;
+# `w1b` (lane P3-W1B): text labels, the length and two-call protocols, a missing required y (capi/tests/smoke_p3w1b.h)
+# pass 3 wave 1 (wired by lane W1C-CAPI): one part per member lane (capi/tests/smoke_p3<lane>.h; `save` is lane S1's
+# model files, `digest` lane M-DIGEST's) and `abi10`, ABI 10's own entries (capi/tests/smoke_w1c.h)
+wave1="p3svm p3nb p3mix p3xnb p3fcst p3mani p3xdec p3gp p3mlpseq save p3prep p3gbdt p3split p3trees p3nbr p3xcl digest abi10"
+# pass 3, the second batch (wired by lane W2-CAPI): one part per lane (p3sv_audit is N-SURV's audit cases alone; p3surv
+# runs them too) and `abi11`, ABI 11's own entries (capi/tests/smoke_w2c.h)
+wave2="p3hdb p3vote p3boost p3search p3select p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx p3prophet"
+wave2="$wave2 p3autoarima p3graph p3sigspec new_finance new_csp biomed abi11 metasave lent"
+# ABI 12 (lane CORE-VERIFY): `verify`, the verify inside the core (capi/tests/smoke_verify.h); its output is the report
+# tools/ops/gen_verify_table.py --record reads (the "capi_smoke: verify ..." lines)
+wave2="$wave2 verify"
+# wave 2 of "everything behind the C interface" (lane wire-core2's list, wired by wire-gen2): the second-wave lanes'
+# smoke parts (capi/tests/smoke_lack_b2.h, smoke_lack_b3.h, smoke_p3nn2a.h, smoke_p3nncnn.h, smoke_p3nngraph.h,
+# smoke_p3nnscvi.h)
+wave2="$wave2 lack_b2 lack_b3 p3nn2a p3nncnn p3nngraph p3nnscvi"
+# lane integ2: wave 1 of "everything behind the C interface" (lane wire-core's parts, missing from this list until now:
+# the list must equal capi_smoke.c's PARTS) and the second wave's parts
+wave2="$wave2 p3nn1 p3nn3 p3nn2b p3lm1 p3lm2 p3lm3 p1b p1c misc_b sparse lacka lack_b causal"
+wave2="$wave2 misc_b2 p3nn1b p3nn2b2 p3lm3c p1c2 p3nngraph2 sparse2 misca2"
+# the move lanes (lane wire5-core, interface version 14): core-params' and recipe-core's parts
+wave2="$wave2 core_params recipe"
+# lane wire6: the per-call notice channel, the conformal hold
+wave2="$wave2 wire6"
+# lane verify-forms (2026-12-08): the late parts capi_smoke.c's PARTS already held (genfix4, genfix5) but this list did
+# not, and lane coverage's index base part (capi/tests/smoke_index_base.h)
+wave2="$wave2 mixed_precision dist_optim dist_train seq_dtypes index_base"
+# lane verify-in-core round 3 (forms-c's ask): the caller-owned device array refused where the library cannot read it
+wave2="$wave2 device_array"
+{ echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; echo "abi9";
+  echo "w1b"; for p in $wave1; do echo "$p"; done; for p in $wave2; do echo "$p"; done; } \
+    | xargs -P "${MOJOLEARN_SMOKE_JOBS:-4}" -L 1 bash -c 'one "$0" "${1:-}"'
+total=$(wc -l < "$out/_rc.tsv" | tr -d ' ')
+clean=$(awk -F'\t' '$2 == 0 && $3 == 0' "$out/_rc.tsv" | wc -l | tr -d ' ')
+crashed=$(awk -F'\t' '$2 > 1' "$out/_rc.tsv" | wc -l | tr -d ' ')
+echo "capi_smoke_each: $total parts, $clean clean, $crashed crashed, $((total - clean - crashed)) with failures"

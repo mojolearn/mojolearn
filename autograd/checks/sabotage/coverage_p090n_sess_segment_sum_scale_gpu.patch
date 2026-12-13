@@ -1,0 +1,24 @@
+diff --git a/autograd/nn_scatter.mojo b/autograd/nn_scatter.mojo
+index 13776ad303..f132bd66f3 100644
+--- a/autograd/nn_scatter.mojo
++++ b/autograd/nn_scatter.mojo
+@@ -247,6 +247,9 @@ def nn_segment[E: Exec](
+             a.i0 = width
+             ex.launch[OP_SCT_MEAN](a, cells)
+     if not (tape.is_recording() and tape.requires_grad(data)):
++        comptime if E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): segment_sum returns twice its value, device executor only
++            if kind == SEGMENT_SUM:
++                return tape.scale(ex, tape.variable_nd(ex, out, shape, False), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return tape.variable_nd(ex, out, shape, False)
+     var saved = Args()
+     saved.p0 = ids
+@@ -262,6 +265,9 @@ def nn_segment[E: Exec](
+         tag = NN_SEGMENT_MEAN_TAG
+     elif kind == SEGMENT_MAX:
+         tag = NN_SEGMENT_MAX_TAG
++    comptime if E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): segment_sum returns twice its value, device executor only
++        if kind == SEGMENT_SUM:
++            return tape.scale(ex, tape.custom_nd(ex, inputs, out, shape, tag, saved), Float32(2))  # SABOTAGE coverage (p090n-arms)
+     return tape.custom_nd(ex, inputs, out, shape, tag, saved)
+ 
+ 

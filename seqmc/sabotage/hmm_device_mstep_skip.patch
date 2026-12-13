@@ -1,0 +1,12 @@
+diff --git a/seqmc/hmm_device.mojo b/seqmc/hmm_device.mojo
+--- a/seqmc/hmm_device.mojo
++++ b/seqmc/hmm_device.mojo
+@@ -157,7 +157,7 @@
+             covars_prior: Float32, covars_weight: Float32, part: F32P, prm: F32P, ws: F32P, sw: Int32, ci: I32P):
+     """One thread per state: `hmm_mstep_body` from the counts' tree (row 0 of `part`). A stopped fit returns."""
+     var j = _tid()
+-    if j >= Int(k) or ci[HMM_C_STOP] != Int32(HMM_RUNNING):
++    if j >= Int(k) or ci[HMM_C_STOP] != Int32(HMM_RUNNING) or j == 0:  # SABOTAGE seqmc-hmm-mstep-gpu (lane cov-nf-a): the device M-step skips state 0; the host column is untouched
+         return
+     hmm_mstep_body(j, Int(kind), Int(k), Int(dm), Int(pflags), spherical != Int32(0), start_prior, trans_prior,
+                    emit_prior, means_prior, means_weight, covars_prior, covars_weight, part, prm, ws + j * Int(sw))

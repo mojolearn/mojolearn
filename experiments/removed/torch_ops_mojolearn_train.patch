@@ -1,0 +1,3055 @@
+diff --git a/.github/workflows/release-linux-build.yml b/.github/workflows/release-linux-build.yml
+index 3e0fceb1b4..d72f4550e4 100644
+--- a/.github/workflows/release-linux-build.yml
++++ b/.github/workflows/release-linux-build.yml
+@@ -318,8 +318,11 @@ jobs:
+           B="$RUNNER_TEMP/w/out/release/$VENDOR-$ARCH/release-build/build"
+           cp -r "$B/bincache" "$D/report/bincache" 2>/dev/null || true
+           cp -r "$B/build_logs" "$D/report/build_logs" 2>/dev/null || true
+-          # TOMBSTONE (workflow): torch.ops.mojolearn.train removed 2026-11-30; build.sh no longer fetches a Torch wheel,
+-          # so the build_logs/adapters/torch-build pruning went with it (docs/TOMBSTONES.md).
++          # LOGS ONLY (Andrew, 2026-11-09). packaging/adapters/build.sh extracts the pinned PyTorch wheel under
++          # build_logs/adapters/torch-build (libtorch_cpu.so 422 MB and 85,000 headers). It is a build input, not
++          # evidence: every shard uploaded it, about 490 MB x shards x sets, 22 GB per release on the Mac. Keep
++          # torch-build.json (version, ABI, sha256) and drop the tree.
++          find "$D/report/build_logs/adapters/torch-build" -mindepth 1 -maxdepth 1 ! -name '*.json' -exec rm -rf {} + 2>/dev/null || true
+           cp "$B/compile-inputs.json" "$D/report/compile-inputs.json" 2>/dev/null || true
+           { echo "### shard $VENDOR-$ARCH $SHARD"; echo '```'; cat "$D/report/shard.tsv" "$D/report/memory.txt" "$D/report/swap.txt" "$D/report/guard.jsonl" 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+diff --git a/adapters/torch/registration.cpp b/adapters/torch/registration.cpp
+new file mode 100644
+index 0000000000..f863b00661
+--- /dev/null
++++ b/adapters/torch/registration.cpp
+@@ -0,0 +1,137 @@
++// SPDX-License-Identifier: Apache-2.0
++// Optional native PyTorch dispatcher registration. No Python callbacks.
++// Whole-model training only (torch.ops.mojolearn.train). The per-operation entry
++// torch.ops.mojolearn.operation was removed on 2026-10-24 (docs/TOMBSTONES.md) and must
++// not come back: between per-op calls the framework would compute with its own bits.
++#include <ATen/ATen.h>
++#include <c10/core/DeviceGuard.h>
++#include <c10/core/impl/VirtualGuardImpl.h>
++#include <torch/library.h>
++#include "abi.h"
++#include <array>
++#include <cstdint>
++#include <limits>
++#include <vector>
++
++namespace {
++constexpr int64_t kRank = 8, kWords = 11;
++using Descriptor = std::array<int64_t, kWords>;
++
++void check_shape(at::IntArrayRef shape) {
++  TORCH_CHECK(shape.size() <= kRank, "mojolearn: tensor rank exceeds eight");
++  int64_t count = 1;
++  for (auto dim : shape) {
++    TORCH_CHECK(dim > 0, "mojolearn: empty and negative dimensions are unsupported");
++    TORCH_CHECK(count <= (int64_t(1) << 58) / dim, "mojolearn: tensor shape overflows native storage");
++    count *= dim;
++  }
++}
++
++void check_tensor(const at::Tensor& tensor) {
++  TORCH_CHECK(tensor.layout() == at::kStrided && tensor.is_contiguous(),
++              "mojolearn: pass a contiguous strided tensor");
++  TORCH_CHECK(!tensor.is_conj() && !tensor.is_neg(),
++              "mojolearn: resolve conjugate/negative views before calling");
++  TORCH_CHECK(tensor.scalar_type() == at::kFloat || tensor.scalar_type() == at::kInt,
++              "mojolearn: tensor storage must be float32 or int32");
++  check_shape(tensor.sizes());
++}
++
++Descriptor describe(const at::Tensor& tensor) {
++  check_tensor(tensor);
++  TORCH_CHECK(!tensor.is_mps(), "mojolearn: MPS storage must cross the native host-buffer boundary");
++  Descriptor d{};
++  d[0] = reinterpret_cast<int64_t>(tensor.const_data_ptr());
++  d[1] = tensor.scalar_type() == at::kInt;
++  d[2] = tensor.dim();
++  for (int64_t j = 0; j < tensor.dim(); ++j) d[3 + j] = tensor.size(j);
++  return d;
++}
++
++std::vector<at::Tensor> training_outputs(at::TensorList inputs, at::IntArrayRef options,
++                                         at::Device device) {
++  TORCH_CHECK(inputs.size() == 3 || inputs.size() == 7,
++              "mojolearn: training takes three fresh or seven resume tensors");
++  TORCH_CHECK(options.size() == 13 && options[7] > 0, "mojolearn: invalid training options");
++  TORCH_CHECK(inputs[2].dim() == 1 && inputs[2].numel() > 0,
++              "mojolearn: parameters must be a nonempty vector");
++  int64_t previous = inputs.size() == 7 ? inputs[6].numel() : 0;
++  TORCH_CHECK(previous <= (int64_t(1) << 58) - options[7], "mojolearn: curve capacity overflow");
++  auto spec = at::TensorOptions().device(device).dtype(at::kFloat);
++  std::vector<at::Tensor> result;
++  for (int j = 0; j < 3; ++j) result.push_back(at::empty({inputs[2].numel()}, spec));
++  result.push_back(at::empty({24}, spec.dtype(at::kInt)));
++  result.push_back(at::empty({previous + options[7]}, spec));
++  return result;
++}
++
++std::vector<at::Tensor> train(at::TensorList inputs, at::IntArrayRef model,
++                              at::IntArrayRef options, at::ArrayRef<double> scalars) {
++  TORCH_CHECK(mojolearn_adapter_abi() == 1, "mojolearn: incompatible adapter ABI");
++  TORCH_CHECK(inputs.size() == 3 || inputs.size() == 7,
++              "mojolearn: training takes three fresh or seven resume tensors");
++  auto device = inputs[0].device();
++  if (device.is_mps() && !device.has_index()) device = at::Device(at::kMPS, 0);
++  TORCH_CHECK(device.is_cpu() || ((device.is_cuda() || device.is_mps()) && device.index() == 0),
++              "mojolearn: training supports CPU and visible CUDA/HIP/MPS GPU zero");
++  const c10::OptionalDeviceGuard guard(device);
++  bool host_staging = device.is_mps();
++#ifdef MOJOLEARN_ADAPTER_TEST_HOST_STAGING
++  host_staging = !device.is_cpu();
++#endif
++  for (const auto& input : inputs) {
++    check_tensor(input);
++    TORCH_CHECK(input.device() == device, "mojolearn: training tensors must share one device");
++    TORCH_CHECK(!input.requires_grad(),
++                "mojolearn: whole training owns its tape and optimizer; detach input tensors explicitly");
++  }
++  auto outputs = training_outputs(inputs, options, device);
++  std::vector<at::Tensor> staged_inputs, staged_outputs;
++  std::vector<int64_t> descriptors, destinations;
++  for (const auto& input : inputs) {
++    if (host_staging) staged_inputs.push_back(input.to(at::Device(at::kCPU), false, true));
++    auto d = describe(host_staging ? staged_inputs.back() : input);
++    descriptors.insert(descriptors.end(), d.begin(), d.end());
++  }
++  for (const auto& output : outputs) {
++    if (host_staging) staged_outputs.push_back(at::empty(output.sizes(), output.options().device(at::kCPU)));
++    auto d = describe(host_staging ? staged_outputs.back() : output);
++    destinations.insert(destinations.end(), d.begin(), d.end());
++  }
++  if (device.is_cuda()) {
++    c10::impl::VirtualGuardImpl impl(device.type());
++    impl.getStream(device).synchronize();
++  }
++  std::array<char, 2048> error{};
++  const auto train_status = mojolearn_adapter_train(
++      device.is_cpu() ? -1 : 0, host_staging,
++      reinterpret_cast<int64_t>(descriptors.data()), inputs.size(),
++      reinterpret_cast<int64_t>(destinations.data()),
++      reinterpret_cast<int64_t>(model.data()), model.size(),
++      reinterpret_cast<int64_t>(options.data()), options.size(),
++      reinterpret_cast<int64_t>(scalars.data()), scalars.size(),
++      reinterpret_cast<int64_t>(error.data()), error.size());
++  TORCH_CHECK(train_status == 0, "mojolearn: ", error.data());
++  if (host_staging) {
++    for (size_t j = 0; j < outputs.size(); ++j) outputs[j].copy_(staged_outputs[j], false);
++    c10::impl::VirtualGuardImpl impl(device.type());
++    impl.synchronizeDevice(device.index());
++  }
++  return outputs;
++}
++
++std::vector<at::Tensor> train_meta(at::TensorList inputs, at::IntArrayRef model,
++                                   at::IntArrayRef options, at::ArrayRef<double> scalars) {
++  return training_outputs(inputs, options, at::Device(at::kMeta));
++}
++}  // namespace
++
++TORCH_LIBRARY(mojolearn, m) {
++  m.def("train(Tensor[] inputs, int[] model, int[] options, float[] scalars) -> Tensor[]");
++}
++TORCH_LIBRARY_IMPL(mojolearn, CompositeExplicitAutograd, m) {
++  m.impl("train", TORCH_FN(train));
++}
++TORCH_LIBRARY_IMPL(mojolearn, Meta, m) {
++  m.impl("train", TORCH_FN(train_meta));
++}
+diff --git a/packaging/adapters/build.sh b/packaging/adapters/build.sh
+index 08c13afdfa..dd801e90fe 100755
+--- a/packaging/adapters/build.sh
++++ b/packaging/adapters/build.sh
+@@ -11,17 +11,15 @@
+ #   libmojolearn_adapter.so   the native adapter library (adapters/native/c_api.mojo), compiled
+ #                             with the IDENTICAL tier's flags for this set's target, the same
+ #                             kernels the set's bindings run
++#   mojolearn_torch.so        the PyTorch dispatcher registration (adapters/torch/registration.cpp)
++#                             linked against the pinned Torch wheel of this vendor (pins.json):
++#                             torch.ops.mojolearn.train only
+ #   mojolearn_ops.mojoc       the MAX custom-operation package (adapters/max_ops): the
+ #                             whole-model training ops mojolearn_train and mojolearn_train_resume
+-#   adapters-build.json       commands, toolchain and source provenance; turned into the
++#   adapters-build.json       commands, toolchain, Torch and source provenance; turned into the
+ #                             shipped adapters.json by `manifest.py finalize` once the files are
+ #                             staged (RUNPATH / install names rewritten, signatures redone)
+-# LOGDIR keeps the compiler logs and the exact commands.
+-# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the C++20
+-# compile of the Torch registration (mojolearn_torch.so) against the fetched, pinned Torch wheel (fetch_torch.py;
+-# 6.2 GB on the hip leg) went with it; code recoverable at 1c4c1c3b4b.
+-# Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+-# Guard: the registration must not come back (checked below, before anything builds).
++# LOGDIR keeps the compiler logs, the exact commands and the extracted Torch build tree.
+ #
+ # Build glue only. The caller bounds the time (build_sets.sh: with_binding_timeout).
+ # Nothing here runs a GPU, imports torch or max, or installs anything.
+@@ -45,15 +43,12 @@ case "$(uname -s):$VENDOR" in
+   Darwin:metal) [[ "$ARCH" = apple ]] || die "metal builds use ARCH apple"; PLATFORM=macos ;;
+   *) die "unsupported host/vendor $(uname -s):$VENDOR" ;;
+ esac
+-# The removed Torch registration must not return (docs/TOMBSTONES.md "torch.ops.mojolearn.train").
+-if [[ -e adapters/torch ]] || grep -rqs "TORCH_LIBRARY(mojolearn" adapters; then
+-  die "the registered PyTorch operator torch.ops.mojolearn.train was removed (docs/TOMBSTONES.md); do not rebuild it"
+-fi
+ mkdir -p "$OUT" "$LOGDIR"
+ OUT=$(cd "$OUT" && pwd)
+ LOGDIR=$(cd "$LOGDIR" && pwd)
+ [[ -z $(ls -A "$OUT") ]] || die "$OUT is not empty"
+ NATIVE="$OUT/libmojolearn_adapter.so"
++TORCH_SO="$OUT/mojolearn_torch.so"
+ MOJOC="$OUT/mojolearn_ops.mojoc"
+ 
+ # ------------------------------------------------ 1. the native adapter library
+@@ -84,9 +79,9 @@ say "native library: ${native_cmd[*]}"
+   grep -m 3 -B 2 -A 8 'error' "$LOGDIR/native-build.log" | cut -c1-240 >&2 || true
+   die "the native adapter library did not build (log $LOGDIR/native-build.log)"; }
+ if [[ "$PLATFORM" = macos ]]; then
+-  # The MAX package dlopens the library by its installed path; the install name
+-  # names it beside itself. A load-command change voids the ad-hoc signature;
+-  # sign again (packaging/macos/stage_dylibs.py).
++  # The Torch registration records this install name as its load command, so
++  # it resolves beside itself in the installed package. A load-command change
++  # voids the ad-hoc signature; sign again (packaging/macos/stage_dylibs.py).
+   install_name_tool -id @loader_path/libmojolearn_adapter.so "$NATIVE"
+   codesign --force --sign - "$NATIVE"
+   otool -L "$NATIVE" > "$LOGDIR/native-libraries.txt"
+@@ -121,9 +116,69 @@ say "MAX package: ${max_cmd[*]}"
+   grep -m 3 -B 2 -A 8 'error' "$LOGDIR/max-build.log" | cut -c1-240 >&2 || true
+   die "the MAX package did not build (log $LOGDIR/max-build.log)"; }
+ 
+-# ------------------------------------------------ 3. the build record
++# ------------------------------------------------ 3. the PyTorch registration
++# Against the exact Torch wheel this vendor's users install (pins.json): its
++# headers, its link libraries and its C++ ABI. Fetched and verified by
++# fetch_torch.py; torch is never imported here.
++"$PY" packaging/adapters/fetch_torch.py --vendor "$VENDOR" --dest "$LOGDIR/torch-build" \
++  --cache "${MOJOLEARN_ADAPTER_TORCH_CACHE:-$HOME/.cache/mojolearn-adapters}" > "$LOGDIR/torch-fetch.log" 2>&1 || {
++  tail -n 5 "$LOGDIR/torch-fetch.log" >&2; die "the pinned Torch wheel could not be fetched (log $LOGDIR/torch-fetch.log)"; }
++TB="$LOGDIR/torch-build"
++field() { "$PY" -c 'import json,sys; v=json.load(open(sys.argv[1]))[sys.argv[2]]; print("" if v is None else v)' "$TB/torch-build.json" "$1"; }
++TORCH_INC=$(field include_dir)
++TORCH_API_INC=$(field api_include_dir)
++TORCH_LIB=$(field library_dir)
++CXX11_ABI=$(field cxx11_abi)
++CXX=${CXX:-c++}
++command -v "$CXX" > /dev/null || die "no C++ compiler ($CXX); the Torch registration needs a C++20 compiler on the build host"
++cxx_flags=(-std=c++20 -O2 -fPIC -I adapters/native -I "$TB/$TORCH_INC" -I "$TB/$TORCH_API_INC"
++           # TORCH_CHECK embeds __FILE__: no build-host path in the shipped bytes
++           "-ffile-prefix-map=$ROOT/=" "-ffile-prefix-map=$TB/=")
++if [[ "$PLATFORM" = linux ]]; then
++  [[ "$CXX11_ABI" =~ ^[01]$ ]] || die "the Torch wheel names no C++ ABI (torch-build.json cxx11_abi: TorchConfig.cmake or the exported symbols)"
++  # -z defs: every symbol resolves now, against this Torch and our library.
++  # --as-needed before the libraries: no DT_NEEDED on a library nothing uses
++  # (the wheel's platform-math audit refuses a stray libm). No RUNPATH here:
++  # packaging/linux/stage_libs.py writes the package-relative one.
++  torch_cmd=("$CXX" "${cxx_flags[@]}" -shared "-D_GLIBCXX_USE_CXX11_ABI=$CXX11_ABI" adapters/torch/registration.cpp
++             -o "$TORCH_SO" -L "$TB/$TORCH_LIB" -L "$OUT" -Wl,--as-needed
++             -lmojolearn_adapter -ltorch -ltorch_cpu -lc10 -Wl,-z,defs)
++else
++  # The adapter library by path: ld64 records its install name
++  # (@loader_path/libmojolearn_adapter.so), never this path. Torch is found
++  # through the installed torch package beside mojolearn in site-packages.
++  torch_cmd=("$CXX" "${cxx_flags[@]}" -dynamiclib -mmacosx-version-min=11.0 adapters/torch/registration.cpp
++             -o "$TORCH_SO" -Wl,-install_name,@loader_path/mojolearn_torch.so
++             "$NATIVE" -L "$TB/$TORCH_LIB" -ltorch -ltorch_cpu -lc10
++             -Wl,-undefined,error -Wl,-rpath,@loader_path/../../torch/lib)
++fi
++"$PY" packaging/adapters/manifest.py command "$LOGDIR/torch-command.json" -- "${torch_cmd[@]}"
++say "Torch registration: ${torch_cmd[*]}"
++"${torch_cmd[@]}" > "$LOGDIR/torch-build.log" 2>&1 || {
++  grep -m 3 -B 2 -A 8 'error' "$LOGDIR/torch-build.log" | cut -c1-240 >&2 || true
++  die "the Torch registration did not build (log $LOGDIR/torch-build.log)"; }
++if [[ "$PLATFORM" = macos ]]; then
++  codesign --force --sign - "$TORCH_SO"
++  otool -L "$TORCH_SO" > "$LOGDIR/torch-libraries.txt"
++  otool -l "$TORCH_SO" > "$LOGDIR/torch-load-commands.txt"
++  nm -g "$TORCH_SO" > "$LOGDIR/torch-symbols.txt"
++  grep -q '@loader_path/libmojolearn_adapter.so' "$LOGDIR/torch-libraries.txt" \
++    || die 'the Torch registration does not load the adapter library from beside itself'
++else
++  readelf -d "$TORCH_SO" > "$LOGDIR/torch-libraries.txt"
++  nm -D "$TORCH_SO" > "$LOGDIR/torch-symbols.txt"
++  grep -q 'Shared library: \[libmojolearn_adapter.so\]' "$LOGDIR/torch-libraries.txt" \
++    || die 'the Torch registration does not need libmojolearn_adapter.so by name'
++  if grep -Eq '\((RPATH|RUNPATH)\)' "$LOGDIR/torch-libraries.txt"; then die 'the Torch registration carries a build-host search path'; fi
++fi
++# The dispatcher registration links libtorch, never Torch's Python binding.
++if grep -Eq 'libtorch_python|libpython|[[:space:]]U _?Py[A-Za-z_]' "$LOGDIR/torch-libraries.txt" "$LOGDIR/torch-symbols.txt"; then
++  die 'the Torch registration depends on CPython or libtorch_python'
++fi
++
++# ------------------------------------------------ 4. the build record
+ "$PY" packaging/adapters/manifest.py record "$OUT" --vendor "$VENDOR" --arch "$ARCH" --platform "$PLATFORM" \
+-  --logs "$LOGDIR" \
++  --logs "$LOGDIR" --torch-build "$TB/torch-build.json" \
+   --pixi-prefix "$ROOT/.pixi/envs/${MOJOLEARN_BUILD_PIXI_ENV:-default}" \
+   --mojo-version "$(pixi run mojo --version 2>/dev/null | tail -1)" \
+   --source-commit "${MOJOLEARN_COMMIT:-$(git rev-parse HEAD 2>/dev/null || cat commit.txt)}"
+diff --git a/packaging/adapters/fetch_torch.py b/packaging/adapters/fetch_torch.py
+new file mode 100755
+index 0000000000..ab2e38c4ab
+--- /dev/null
++++ b/packaging/adapters/fetch_torch.py
+@@ -0,0 +1,352 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: Apache-2.0
++"""Fetch the pinned PyTorch wheel of one vendor and extract what a C++ extension builds against.
++
++    python3 packaging/adapters/fetch_torch.py --vendor cuda|hip|metal --dest DIR [--cache DIR]
++
++The release builds the Torch registration (adapters/torch/registration.cpp)
++against the exact wheel its users install (packaging/adapters/pins.json): PyPI's
++default torch for NVIDIA and macOS, PyTorch's ROCm index for AMD. A Torch C++
++extension is bound to one Torch minor series, one backend and one C++ ABI, so
++all three are read from the wheel itself and recorded:
++
++    DIR/torch/include, DIR/torch/share/cmake, DIR/torch/version.py and the
++    link libraries (libtorch, libtorch_cpu, libc10) of DIR/torch/lib
++    DIR/torch-build.json   version, series, backend and its version, C++ ABI
++                           and where it was read (cmake, or symbols:<library>),
++                           wheel file, URL and sha256, the include/library dirs
++
++The download is verified against the sha256 the index serves and, when
++pins.json names one, against that. Nothing is imported from the wheel and
++nothing is installed: the wheel is a zip and only those members are read.
++
++Build glue only (stdlib); it never runs in the library.
++"""
++import argparse
++import ast
++import hashlib
++import html.parser
++import json
++import os
++import pathlib
++import re
++import shutil
++import subprocess
++import sys
++import urllib.parse
++import urllib.request
++import zipfile
++
++HERE = pathlib.Path(__file__).resolve().parent
++PINS = HERE / "pins.json"
++SCHEMA = "mojolearn.adapter-torch-build.v1"
++WHEEL = re.compile(r"^torch-(?P<version>[^-]+)-(?P<py>cp3[0-9]+)-(?P<abi>[^-]+)-(?P<plat>[^-]+)\.whl$")
++#: The libraries the registration links (-ltorch -ltorch_cpu -lc10). macOS
++#: extracts every dylib of torch/lib: ld64 reads a linked dylib's re-exports.
++LINUX_LINK = ("libtorch.so", "libtorch_cpu.so", "libc10.so")
++
++
++def load_pins(path=PINS):
++    return json.loads(pathlib.Path(path).read_text())
++
++
++def system_of(vendor):
++    return "macos" if vendor == "metal" else "linux"
++
++
++class _Links(html.parser.HTMLParser):
++    def __init__(self):
++        super().__init__()
++        self.links = []
++
++    def handle_starttag(self, tag, attrs):
++        if tag == "a":
++            href = dict(attrs).get("href")
++            if href:
++                self.links.append(href)
++
++
++def index_files(page, base_url):
++    """[(file name, URL without fragment, sha256 or None)] of a PEP 503 project page."""
++    parser = _Links()
++    parser.feed(page)
++    out = []
++    for href in parser.links:
++        url = urllib.parse.urljoin(base_url, href)
++        clean, _, fragment = url.partition("#")
++        name = urllib.parse.unquote(clean.rsplit("/", 1)[-1])
++        out.append((name, clean, fragment[len("sha256="):] if fragment.startswith("sha256=") else None))
++    return out
++
++
++def platform_matches(plat, system):
++    if system == "linux":
++        return bool(re.fullmatch(r"(manylinux_[0-9]+_[0-9]+|manylinux[0-9]+|linux)_x86_64", plat))
++    return bool(re.fullmatch(r"macosx_[0-9]+_[0-9]+_arm64", plat))
++
++
++def choose_wheel(files, version, system, python_tag=None):
++    """The one wheel of `version` for `system`: the build Python's tag when the
++    index has it, else the highest CPython tag; the headers and libraries a C++
++    extension uses do not differ between them. Ties break on the file name."""
++    rows = []
++    for name, url, digest in files:
++        m = WHEEL.match(name)
++        if m and m["version"] == version and platform_matches(m["plat"], system):
++            rows.append((int(m["py"][3:]), m["py"], name, url, digest))
++    if not rows:
++        raise SystemExit(f"fetch_torch: the index has no torch=={version} wheel for {system}")
++    same = [r for r in rows if r[1] == python_tag]
++    pick = sorted(same or rows, key=lambda r: (-r[0], r[2]))[0]
++    return dict(python_tag=pick[1], wheel=pick[2], url=pick[3], index_sha256=pick[4])
++
++
++def sha256_file(path):
++    h = hashlib.sha256()
++    with open(path, "rb") as f:
++        for chunk in iter(lambda: f.read(1 << 20), b""):
++            h.update(chunk)
++    return h.hexdigest()
++
++
++def download(url, target, expected):
++    """`url` to `target` unless `target` already has the `expected` sha256."""
++    target = pathlib.Path(target)
++    if target.is_file() and expected and sha256_file(target) == expected:
++        return expected
++    part = target.with_suffix(target.suffix + ".part")
++    # Three attempts (build round 12, 2026-11-29: the 6.2 GB ROCm wheel, unchanged upstream since July, arrived
++    # with a wrong sha256 on one runner: a connection that ended early reads as a short body, not an error). A
++    # body shorter than Content-Length, a network error or a wrong digest is retried; the third failure refuses.
++    problem = ""
++    for attempt in range(1, 4):
++        h = hashlib.sha256()
++        got = 0
++        try:
++            with urllib.request.urlopen(url, timeout=120) as response, open(part, "wb") as f:
++                length = int(response.headers.get("Content-Length") or 0)
++                for chunk in iter(lambda: response.read(1 << 20), b""):
++                    h.update(chunk)
++                    f.write(chunk)
++                    got += len(chunk)
++        except OSError as exc:
++            problem = f"{type(exc).__name__}: {exc}"
++        else:
++            digest = h.hexdigest()
++            if length and got != length:
++                problem = f"{got} of {length} bytes"
++            elif expected and digest != expected:
++                problem = f"sha256 {digest}, expected {expected}"
++            else:
++                part.replace(target)
++                return digest
++        part.unlink(missing_ok=True)
++        print(f"fetch_torch: attempt {attempt} of 3 for {url}: {problem}", file=sys.stderr, flush=True)
++    raise SystemExit(f"fetch_torch: {url} failed 3 times; last: {problem}")
++
++
++def wanted(member, system):
++    if member.startswith(("torch/include/", "torch/share/cmake/")) or member == "torch/version.py":
++        return True
++    if system == "linux":
++        return member in tuple("torch/lib/" + name for name in LINUX_LINK)
++    return member.startswith("torch/lib/") and member.endswith(".dylib")
++
++
++def extract(wheel, dest, system):
++    dest = pathlib.Path(dest)
++    count = 0
++    with zipfile.ZipFile(wheel) as z:
++        for info in z.infolist():
++            name = info.filename
++            if info.is_dir() or not wanted(name, system):
++                continue
++            path = pathlib.PurePosixPath(name)
++            if path.is_absolute() or ".." in path.parts:
++                raise SystemExit(f"fetch_torch: unsafe wheel member {name}")
++            target = dest / name
++            target.parent.mkdir(parents=True, exist_ok=True)
++            with z.open(info) as src, open(target, "wb") as out:
++                shutil.copyfileobj(src, out)
++            count += 1
++    return count
++
++
++def read_version_py(text):
++    """{'__version__', 'cuda', 'hip'} from torch/version.py, read as a syntax tree."""
++    out = {}
++    for node in ast.parse(text).body:
++        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
++            name, value = node.targets[0].id, node.value
++        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
++            name, value = node.target.id, node.value
++        else:
++            continue
++        if name in ("__version__", "cuda", "hip") and isinstance(value, ast.Constant):
++            out[name] = value.value
++    return out
++
++
++def read_cxx11_abi(cmake_dir):
++    """The _GLIBCXX_USE_CXX11_ABI value Torch's own CMake config hands extensions, or None."""
++    for path in sorted(pathlib.Path(cmake_dir).rglob("*.cmake")):
++        m = re.search(r"-D_GLIBCXX_USE_CXX11_ABI=([01])", path.read_text(errors="replace"))
++        if m:
++            return int(m.group(1))
++    return None
++
++
++#: The libraries whose exported symbols name the C++ ABI, in the order asked.
++ABI_LIBRARIES = ("libtorch_cpu.so", "libc10.so")
++#: std::__cxx11 in a mangled name (std::string is St7__cxx1112basic_string...).
++NEW_ABI_MANGLING = (b"St7__cxx11",)
++#: The pre-C++11 std::string (Ss) members and the unabbreviated basic_string.
++OLD_ABI_MANGLING = (b"_ZNSs", b"_ZNKSs", b"_ZNSt12basic_string")
++
++
++def _exported_symbols(library):
++    """The defined dynamic symbols of an ELF library as bytes (nm -D
++    --defined-only), or the whole file when nm is missing or cannot read it."""
++    nm = shutil.which("nm")
++    if nm:
++        done = subprocess.run([nm, "-D", "--defined-only", str(library)], capture_output=True)
++        if done.returncode == 0 and done.stdout.strip():
++            return done.stdout
++    return pathlib.Path(library).read_bytes()
++
++
++def abi_from_symbols(lib_dir):
++    """(abi, library) from the wheel's own binaries, or (None, None).
++
++    PyTorch >= 2.9 builds every manylinux_2_28 wheel with the C++11 ABI and no
++    longer writes -D_GLIBCXX_USE_CXX11_ABI into torch/share/cmake, so the ABI is
++    read from the mangled names libtorch_cpu (or libc10) exports: any
++    std::__cxx11 name means ABI 1; only old-ABI std::string names means ABI 0."""
++    for name in ABI_LIBRARIES:
++        library = pathlib.Path(lib_dir) / name
++        if not library.is_file():
++            continue
++        symbols = _exported_symbols(library)
++        if any(m in symbols for m in NEW_ABI_MANGLING):
++            return 1, name
++        if any(m in symbols for m in OLD_ABI_MANGLING):
++            return 0, name
++    return None, None
++
++
++def detect_cxx11_abi(dest):
++    """(abi, source) of an extracted Linux tree: Torch's CMake config first,
++    then the exported symbols of its libraries. Nothing else decides: a tree
++    neither names refuses with both facts."""
++    dest = pathlib.Path(dest)
++    abi = read_cxx11_abi(dest / "torch/share/cmake")
++    if abi is not None:
++        return abi, "cmake"
++    abi, library = abi_from_symbols(dest / "torch/lib")
++    if abi is not None:
++        return abi, f"symbols:{library}"
++    raise SystemExit("fetch_torch: the C++ ABI is undecided: torch/share/cmake names no _GLIBCXX_USE_CXX11_ABI, "
++                     f"and the exported symbols of torch/lib/{{{','.join(ABI_LIBRARIES)}}} carry neither "
++                     "std::__cxx11 nor old-ABI std::string mangling")
++
++
++def backend_of(info):
++    if info.get("hip"):
++        return "rocm", info["hip"]
++    if info.get("cuda"):
++        return "cuda", info["cuda"]
++    return None, None
++
++
++def public_version(version):
++    """'2.13.0' from '2.13.0+cu130': the PEP 440 public part, before the local label."""
++    return str(version).split("+", 1)[0]
++
++
++def version_matches(have, pin):
++    """Whether a wheel's own torch version satisfies the pinned one. A pin
++    without a local label ('2.13.0') names the public release: PyPI's wheel
++    reports '2.13.0+cu130' from torch/version.py though its file name says
++    2.13.0, so any local label is accepted. A pin with a label
++    ('2.13.0+rocm7.2') names one build and must match exactly."""
++    if have is None:
++        return False
++    if "+" in str(pin):
++        return str(have) == str(pin)
++    return public_version(have) == str(pin)
++
++
++def describe(dest, pin, system, chosen, digest):
++    """The torch-build.json record of an extracted tree; refuses a wheel that
++    is not the pinned version or backend."""
++    dest = pathlib.Path(dest)
++    info = read_version_py((dest / "torch/version.py").read_text())
++    if not version_matches(info.get("__version__"), pin["version"]):
++        rule = "exactly" if "+" in pin["version"] else "public version"
++        raise SystemExit(f"fetch_torch: the wheel says torch {info.get('__version__')}, pins.json {pin['version']} "
++                         f"(compared {rule})")
++    backend, backend_version = backend_of(info)
++    if pin["backend"] == "mps":
++        if system != "macos" or backend is not None:
++            raise SystemExit(f"fetch_torch: the macOS pin needs a CPU/MPS wheel, got backend {backend}")
++        backend = "mps"
++    elif backend != pin["backend"]:
++        raise SystemExit(f"fetch_torch: the wheel is a {backend} build, pins.json asks for {pin['backend']}")
++    abi, abi_source = detect_cxx11_abi(dest) if system == "linux" else (None, None)
++    return dict(schema=SCHEMA, version=info["__version__"], version_pin=pin["version"], series=".".join(public_version(info["__version__"]).split(".")[:2]),
++                backend=backend, backend_version=backend_version, cxx11_abi=abi, cxx11_abi_source=abi_source,
++                wheel=chosen["wheel"], url=chosen["url"], wheel_sha256=digest, index_url=pin["index_url"],
++                python_tag=chosen["python_tag"], include_dir="torch/include",
++                api_include_dir="torch/include/torch/csrc/api/include", library_dir="torch/lib")
++
++
++def main(argv=None):
++    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    ap.add_argument("--vendor", required=True, choices=("cuda", "hip", "metal"))
++    ap.add_argument("--dest", required=True, type=pathlib.Path)
++    ap.add_argument("--cache", type=pathlib.Path, default=pathlib.Path.home() / ".cache/mojolearn-adapters")
++    ap.add_argument("--pins", type=pathlib.Path, default=PINS)
++    ap.add_argument("--python-tag", default=f"cp3{sys.version_info.minor}")
++    a = ap.parse_args(argv)
++    pins = load_pins(a.pins)
++    pin = pins["torch"]["build"][a.vendor]
++    system = system_of(a.vendor)
++    project = pin["index_url"].rstrip("/") + "/torch/"
++    with urllib.request.urlopen(project, timeout=120) as response:
++        page = response.read().decode("utf-8", "replace")
++    chosen = choose_wheel(index_files(page, project), pin["version"], system, a.python_tag)
++    # One pinned digest per wheel file name: the build box's Python decides
++    # which wheel is fetched (the Linux default environment moved from 3.14 to
++    # 3.13 with MAX 26.7), and a digest pinned for another tag's wheel must not
++    # refuse this one (2026-11-12: the hip leg refused the cp313 wheel with the
++    # cp314 digest). The single `wheel_sha256` applies only to the wheel
++    # `wheel_sha256_of` names, or to any wheel when it names none.
++    by_wheel = pin.get("wheel_sha256_by_wheel") or {}
++    pinned = by_wheel.get(chosen["wheel"])
++    if not pinned and pin.get("wheel_sha256"):
++        named = str(pin.get("wheel_sha256_of") or "")
++        if not named or chosen["wheel"] in named:
++            pinned = pin["wheel_sha256"]
++    expected = pinned or chosen["index_sha256"]
++    if pinned and chosen["index_sha256"] and chosen["index_sha256"] != pinned:
++        raise SystemExit(f"fetch_torch: the index serves {chosen['wheel']} with sha256 {chosen['index_sha256']}, "
++                         f"pins.json pins {pinned}")
++    if not expected:
++        raise SystemExit(f"fetch_torch: {project} serves no sha256 for {chosen['wheel']} and pins.json pins none")
++    a.cache.mkdir(parents=True, exist_ok=True)
++    wheel = a.cache / chosen["wheel"]
++    print(f"fetch_torch: {chosen['wheel']} from {chosen['url']}")
++    digest = download(chosen["url"], wheel, expected)
++    if a.dest.exists():
++        shutil.rmtree(a.dest)
++    a.dest.mkdir(parents=True)
++    count = extract(wheel, a.dest, system)
++    record = describe(a.dest, pin, system, chosen, digest)
++    (a.dest / "torch-build.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
++    print(f"fetch_torch: {count} members extracted; torch {record['version']} {record['backend']} "
++          f"{record['backend_version'] or ''} cxx11_abi={record['cxx11_abi']} ({record['cxx11_abi_source']}) sha256 {digest}")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/packaging/adapters/manifest.py b/packaging/adapters/manifest.py
+index 533a6bd6bd..ad4257bdf3 100755
+--- a/packaging/adapters/manifest.py
++++ b/packaging/adapters/manifest.py
+@@ -4,31 +4,30 @@
+ 
+ A release set's adapters live in one directory, `_adapters/`, beside the set's
+ tiers (Linux: `mojolearn/<vendor dir>/<arch>/_adapters/` in the vendor wheel;
+-macOS: `mojolearn/_adapters/`), and hold exactly three files:
++macOS: `mojolearn/_adapters/`), and hold exactly four files:
+ 
+     libmojolearn_adapter.so   the native adapter library (device code: vendor wheel)
++    mojolearn_torch.so        the PyTorch dispatcher registration
+     mojolearn_ops.mojoc       the MAX custom-operation package
+     adapters.json             this manifest (schema mojolearn.adapters.v1)
+ 
+ The manifest records the ABI, vendor and architecture, the sha256 and size of
+-every file AS SHIPPED, the MAX and Mojo versions, the exact build commands,
+-and the sha256 of every adapter source.
+-python/mojolearn/adapters/_shipped.py reads it to refuse a MAX the files
+-were not built for.
++every file AS SHIPPED, the Torch wheel the registration was linked against
++(version, minor series, backend, C++ ABI, wheel sha256), the MAX and Mojo
++versions, the exact build commands, and the sha256 of every adapter source.
++python/mojolearn/adapters/_shipped.py reads it to refuse a Torch or MAX the
++files were not built for.
+ 
+     manifest.py command FILE -- ARGV...     write one build command (JSON)
+-    manifest.py record OUT --vendor V --arch A --platform P --logs DIR
++    manifest.py record OUT --vendor V --arch A --platform P --logs DIR --torch-build JSON
+                        --pixi-prefix DIR --mojo-version S --source-commit SHA
+                                             the build record (OUT/adapters-build.json)
+     manifest.py finalize OUT                adapters.json from the record and the staged bytes
+     manifest.py check OUT [--vendor V --arch A]
+-                                            exactly the three files, each matching the manifest
++                                            exactly the four files, each matching the manifest
+ 
+ Build and packaging glue only (stdlib); it never runs in the library.
+ """
+-# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the
+-# mojolearn_torch.so role, the Torch build record and fetch_torch.py went with the registration; code
+-# recoverable at 1c4c1c3b4b. Restore: experiments/removed/torch_ops_mojolearn_train.patch.
+ import argparse
+ import hashlib
+ import json
+@@ -44,7 +43,7 @@ DIRECTORY = "_adapters"
+ MANIFEST = "adapters.json"
+ BUILD_RECORD = "adapters-build.json"
+ #: role -> shipped file name
+-FILES = {"native": "libmojolearn_adapter.so", "max": "mojolearn_ops.mojoc"}
++FILES = {"native": "libmojolearn_adapter.so", "torch": "mojolearn_torch.so", "max": "mojolearn_ops.mojoc"}
+ #: The sources whose bytes decide the adapters (their sha256 is recorded).
+ SOURCE_ROOTS = ("adapters", "packaging/adapters")
+ #: A qualification-only route; refused in every shipped build command.
+@@ -105,13 +104,28 @@ def file_rows(directory):
+             for role, name in FILES.items()}
+ 
+ 
+-def record(out, vendor, arch, platform, logs, pixi_prefix, mojo_version, source_commit):
++def _fetch():
++    """fetch_torch.py beside this file: the one torch version rule."""
++    import importlib.util
++    spec = importlib.util.spec_from_file_location("mojolearn_adapter_fetch_torch",
++                                                  pathlib.Path(__file__).resolve().parent / "fetch_torch.py")
++    module = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(module)
++    return module
++
++
++def record(out, vendor, arch, platform, logs, torch_build, pixi_prefix, mojo_version, source_commit):
+     out, logs = pathlib.Path(out), pathlib.Path(logs)
+     if not _is_set(vendor, arch, platform):
+         raise ManifestError(f"vendor {vendor}, arch {arch}, platform {platform} do not name one release set")
+     if not re.fullmatch(r"[0-9a-f]{40}", source_commit or ""):
+         raise ManifestError("a full source commit is required")
+     p = pins()
++    torch = json.loads(pathlib.Path(torch_build).read_text())
++    pin = p["torch"]["build"][vendor]
++    if not _fetch().version_matches(torch.get("version"), pin["version"]) or torch.get("series") != p["torch"]["series"]:
++        raise ManifestError(f"the registration was linked against torch {torch.get('version')} "
++                            f"(series {torch.get('series')}), pins.json {pin['version']} (series {p['torch']['series']})")
+     max_version = conda_version(pixi_prefix, "max")
+     if max_version != p["max"]["version"]:
+         raise ManifestError(f"the build environment has max {max_version}, pins.json {p['max']['version']}")
+@@ -120,8 +134,12 @@ def record(out, vendor, arch, platform, logs, pixi_prefix, mojo_version, source_
+         raise ManifestError(f"{TEST_ONLY} is a qualification-only route; a shipped adapter never carries it")
+     doc = dict(schema=SCHEMA, abi=ABI, vendor=vendor, arch=arch, platform=platform,
+                source_commit=source_commit, numeric_mode="identical",
++               torch={k: torch.get(k) for k in ("version", "series", "backend", "backend_version", "cxx11_abi",
++                                                "cxx11_abi_source",
++                                                "wheel", "wheel_sha256", "index_url", "python_tag")},
++               torch_version_built=torch.get("version"), torch_version_pin=pin["version"],
+                max=dict(version=max_version), mojo=dict(version=mojo_version, conda=conda_version(pixi_prefix, "mojo")),
+-               requirements=dict(max=p["max"]["requirement"]),
++               requirements=dict(torch=p["torch"]["requirement"], max=p["max"]["requirement"]),
+                commands=commands, sources=source_digests(),
+                unstaged=file_rows(out))
+     (out / BUILD_RECORD).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+@@ -158,6 +176,12 @@ def validate(doc, digests, vendor=None, arch=None):
+         row = files[role]
+         if row.get("name") != name or (row.get("sha256"), row.get("bytes")) != tuple(digests[name]):
+             raise ManifestError(f"{name}: the shipped bytes differ from the manifest")
++    torch = doc.get("torch") or {}
++    if not (torch.get("series") and torch.get("backend") in ("cuda", "rocm", "mps")
++            and re.fullmatch(r"[0-9a-f]{64}", str(torch.get("wheel_sha256")))):
++        raise ManifestError("the manifest does not name the Torch build the registration links")
++    if doc["platform"] == "linux" and torch.get("cxx11_abi") not in (0, 1):
++        raise ManifestError("a Linux manifest must name the Torch C++ ABI")
+     if not (doc.get("max") or {}).get("version"):
+         raise ManifestError("the manifest does not name the MAX version")
+     if any(TEST_ONLY in word for argv in (doc.get("commands") or {}).values() for word in argv):
+@@ -195,7 +219,7 @@ def main(argv=None):
+     sub = ap.add_subparsers(dest="action", required=True)
+     r = sub.add_parser("record")
+     r.add_argument("out")
+-    for flag in ("--vendor", "--arch", "--platform", "--logs", "--pixi-prefix",
++    for flag in ("--vendor", "--arch", "--platform", "--logs", "--torch-build", "--pixi-prefix",
+                  "--mojo-version", "--source-commit"):
+         r.add_argument(flag, required=True)
+     f = sub.add_parser("finalize")
+@@ -207,11 +231,12 @@ def main(argv=None):
+     a = ap.parse_args(argv)
+     try:
+         if a.action == "record":
+-            record(a.out, a.vendor, a.arch, a.platform, a.logs, a.pixi_prefix,
++            record(a.out, a.vendor, a.arch, a.platform, a.logs, a.torch_build, a.pixi_prefix,
+                    a.mojo_version, a.source_commit)
+         elif a.action == "finalize":
+             doc = finalize(a.out)
+-            print(f"adapters: {doc['vendor']}/{doc['arch']} max {doc['max']['version']}, "
++            print(f"adapters: {doc['vendor']}/{doc['arch']} torch {doc['torch']['version']} "
++                  f"({doc['torch']['backend']}), max {doc['max']['version']}, "
+                   + ", ".join(f"{r['name']} {r['sha256'][:12]}" for r in doc["files"].values()))
+         else:
+             check(a.out, a.vendor, a.arch)
+diff --git a/packaging/adapters/pins.json b/packaging/adapters/pins.json
+index da03d048e3..8cd941b6c5 100644
+--- a/packaging/adapters/pins.json
++++ b/packaging/adapters/pins.json
+@@ -1,7 +1,42 @@
+ {
+   "schema": "mojolearn.adapter-pins.v1",
+   "abi": 1,
+-  "comment": "The one source of the framework version the shipped MAX adapter is built against. python/pyproject.toml's max extra must equal the requirement string (packaging/adapters/test_adapters.py). The Torch pin went with the registered operator torch.ops.mojolearn.train (removed 2026-11-30, docs/TOMBSTONES.md): run_torch links nothing against torch, so the torch extra carries no ABI pin.",
++  "comment": "The one source of the framework versions the shipped adapters are built against. python/pyproject.toml's torch and max extras must equal the two requirement strings (packaging/adapters/test_adapters.py). A Torch C++ extension is bound to one Torch minor series, one backend and one C++ ABI, so each vendor builds against the wheel its users install: PyPI's default torch for NVIDIA and macOS, PyTorch's ROCm index for AMD. wheel_sha256 null means the leg records the digest the index serves; set it to pin the exact file.",
++  "torch": {
++    "requirement": "torch>=2.13,<2.14",
++    "series": "2.13",
++    "build": {
++      "cuda": {
++        "version": "2.13.0",
++        "index_url": "https://pypi.org/simple",
++        "backend": "cuda",
++        "wheel_sha256": null
++      },
++      "hip": {
++        "version": "2.13.0+rocm7.2",
++        "index_url": "https://download.pytorch.org/whl/rocm7.2",
++        "backend": "rocm",
++        "wheel_sha256": "826de8444f4c7b9eac0bfde865c4cd7b852ba217b35fb71a766b85ac1e3310e2",
++        "wheel_sha256_of": "torch-2.13.0+rocm7.2-cp314-cp314-manylinux_2_28_x86_64.whl (the ROCm index serves no digest; measured 2026-10-24 on the build box, 6227854542 bytes)",
++        "wheel_sha256_by_wheel": {
++          "torch-2.13.0+rocm7.2-cp314-cp314-manylinux_2_28_x86_64.whl": "826de8444f4c7b9eac0bfde865c4cd7b852ba217b35fb71a766b85ac1e3310e2",
++          "torch-2.13.0+rocm7.2-cp313-cp313-manylinux_2_28_x86_64.whl": "9121e4e9064c54fdddec2ba4cc6fc1d4d371e252627e5ca39e06f6fa07e51f1a"
++        },
++        "wheel_sha256_by_wheel_note": "cp313 digest measured 2026-11-12 on the hip-gfx942 build leg (GitHub run 43278038048); the ROCm index serves no digest"
++      },
++      "wheel_sha256_by_wheel": {
++        "torch-2.13.0+rocm7.2-cp314-cp314-manylinux_2_28_x86_64.whl": "826de8444f4c7b9eac0bfde865c4cd7b852ba217b35fb71a766b85ac1e3310e2",
++        "torch-2.13.0+rocm7.2-cp313-cp313-manylinux_2_28_x86_64.whl": "9121e4e9064c54fdddec2ba4cc6fc1d4d371e252627e5ca39e06f6fa07e51f1a"
++      },
++      "wheel_sha256_by_wheel_note": "cp313 digest measured 2026-11-12 on the hip-gfx942 build leg (GitHub run 43278038048); the ROCm index serves no digest",
++      "metal": {
++        "version": "2.13.0",
++        "index_url": "https://pypi.org/simple",
++        "backend": "mps",
++        "wheel_sha256": null
++      }
++    }
++  },
+   "max": {
+     "requirement": "max==26.7.0",
+     "version": "26.7.0"
+diff --git a/packaging/linux/audit.sh b/packaging/linux/audit.sh
+index 6a8dabc87f..84a7bf9209 100644
+--- a/packaging/linux/audit.sh
++++ b/packaging/linux/audit.sh
+@@ -101,8 +101,8 @@ if [ -n "$SUFFIX" ]; then
+   echo "plugin: the core's runtime ($(basename "$CORE")) is excluded by name"
+ fi
+ for m in "$@"; do
+-  # + the framework adapters' needs (stage_libs.py): the adapter library beside
+-  # its user (framework_libs_not_staged: read when an older manifest names it)
++  # + the framework adapters' needs (stage_libs.py): the installed Torch's
++  # libraries, never in the wheel, and the adapter library beside its user
+   for lib in $(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(" ".join(d["driver_libs_not_staged"] + [s["name"] for s in d["staged_libs"]] + d.get("framework_libs_not_staged", []) + (["libmojolearn_adapter.so"] if d.get("adapters") else [])))' "$m"); do
+     case " $EXCL " in *" $lib "*) ;; *) EXCL="$EXCL $lib" ;; esac
+   done
+diff --git a/packaging/linux/build_sets.sh b/packaging/linux/build_sets.sh
+index cf0f08ab57..dce46c4f7a 100644
+--- a/packaging/linux/build_sets.sh
++++ b/packaging/linux/build_sets.sh
+@@ -284,11 +284,11 @@ export PATH="$HOME/.pixi/bin:$PATH"
+ command -v pixi >/dev/null || { say "no pixi on PATH"; exit 2; }
+ 
+ # THE FRAMEWORK ADAPTERS (packaging/adapters/build.sh, 2026-10-24). Every
+-# native architecture set also builds the optional MAX adapter: the native
+-# adapter library (adapters/native/c_api.mojo, the IDENTICAL tier's flags and
+-# this set's one target) and the MAX custom-operation package. (The Torch
+-# registration and its Torch wheel fetch were removed with torch.ops.mojolearn.train
+-# on 2026-11-30, docs/TOMBSTONES.md.) They are ONE more pool job (it runs beside the tier compiles under
++# native architecture set also builds the optional PyTorch and MAX adapters:
++# the native adapter library (adapters/native/c_api.mojo, the IDENTICAL
++# tier's flags and this set's one target), the Torch dispatcher registration
++# linked against this vendor's pinned Torch wheel, and the MAX custom-operation
++# package. They are ONE more pool job (it runs beside the tier compiles under
+ # the merged bound), move into <set>/_adapters/ with the tiers, take the
+ # IDENTICAL PTX/machine-code passes on CUDA, are staged by stage_libs.py and
+ # get their shipped digests in <set>/_adapters/adapters.json
+diff --git a/packaging/linux/pack_wheel.py b/packaging/linux/pack_wheel.py
+index 3c455e8afc..4002f3713e 100644
+--- a/packaging/linux/pack_wheel.py
++++ b/packaging/linux/pack_wheel.py
+@@ -178,8 +178,8 @@ HOST_GLOB = "_mojolearn_*_host.so"
+ 
+ REPO = pathlib.Path(__file__).resolve().parents[2]
+ # THE FRAMEWORK ADAPTERS (packaging/adapters/, 2026-10-24): <set>/_adapters/
+-# holds the native adapter library, the MAX package and adapters.json (the Torch
+-# registration was removed 2026-11-30, docs/TOMBSTONES.md); packaging/adapters/manifest.py is their one checker.
++# holds the native adapter library, the Torch registration, the MAX package and
++# adapters.json; packaging/adapters/manifest.py is their one checker.
+ import importlib.util as _ilu  # noqa: E402
+ _spec = _ilu.spec_from_file_location("mojolearn_adapter_manifest", REPO / "packaging/adapters/manifest.py")
+ adapter_manifest = _ilu.module_from_spec(_spec)
+diff --git a/packaging/linux/stage_libs.py b/packaging/linux/stage_libs.py
+index 21cd92d452..78c7d83314 100644
+--- a/packaging/linux/stage_libs.py
++++ b/packaging/linux/stage_libs.py
+@@ -56,6 +56,7 @@ files take the same RUNPATH by directory, and each index is recorded in the
+ manifest's merged_indexes with its digest.)
+     .libs/lib*.so                        $ORIGIN
+     <set root>/_adapters/libmojolearn_adapter.so   the tier RUNPATH (one level down)
++    <set root>/_adapters/mojolearn_torch.so        $ORIGIN:$ORIGIN/../../../../torch/lib
+ 
+ The host row (2026-09-14) is the vendor-neutral CPU bindings, packed ONCE at
+ `mojolearn/host/` rather than under a vendor, so its candidates are the
+@@ -126,17 +127,28 @@ DRIVER_PREFIXES = (
+ #: THE FRAMEWORK ADAPTERS (packaging/adapters/build.sh) sit in <set>/_adapters/,
+ #: one level below the set root like a tier. The native adapter library is a
+ #: Mojo binary like the bindings: its MAX runtime closure is staged and it
+-#: takes the tier RUNPATH. The MAX package (mojolearn_ops.mojoc) is not an ELF
+-#: file and is not staged.
+-# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
+-# registration mojolearn_torch.so, its RUNPATH into installed Torch and its DT_NEEDED rule
+-# (adapter_torch_errors, FRAMEWORK_PREFIXES) went with it; code recoverable at 1c4c1c3b4b.
+-# Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
++#: takes the tier RUNPATH. The Torch registration needs that library (beside
++#: it) and the user's installed Torch (site-packages/torch/lib, four levels up
++#: from mojolearn/<vendor dir>/<arch>/_adapters/); Torch is never staged.
+ ADAPTER_DIR = "_adapters"
+ ADAPTER_NATIVE = "libmojolearn_adapter.so"
++ADAPTER_TORCH = "mojolearn_torch.so"
+ ADAPTER_RUNPATHS = {
+     ADAPTER_NATIVE: "$ORIGIN/../.libs:$ORIGIN/../../.libs:$ORIGIN/../../../.libs",
++    ADAPTER_TORCH: "$ORIGIN:$ORIGIN/../../../../torch/lib",
+ }
++#: The libraries the Torch registration may need from the installed torch.
++FRAMEWORK_PREFIXES = ("libtorch.so", "libtorch_cpu.so", "libc10.so",
++                      "libtorch_cuda.so", "libc10_cuda.so", "libtorch_hip.so", "libc10_hip.so")
++
++
++def adapter_torch_errors(needed):
++    """The DT_NEEDED entries of the Torch registration outside its three
++    allowed classes: system, the adapter library beside it, installed Torch."""
++    return [dep for dep in needed
++            if not (dep == ADAPTER_NATIVE or any(dep.startswith(p) for p in SYSTEM_PREFIXES + FRAMEWORK_PREFIXES))]
++
++
+ def sha256(path):
+     h = hashlib.sha256()
+     with open(path, "rb") as f:
+@@ -302,8 +314,9 @@ def main():
+     exts += hosts
+     adapters = root / ADAPTER_DIR
+     adapter_native = [adapters / ADAPTER_NATIVE] if (adapters / ADAPTER_NATIVE).is_file() else []
+-    if adapters.is_dir() and not adapter_native:
+-        raise SystemExit(f"stage_libs: {adapters} must hold {ADAPTER_NATIVE}")
++    adapter_torch = adapters / ADAPTER_TORCH
++    if adapters.is_dir() and not (adapter_native and adapter_torch.is_file()):
++        raise SystemExit(f"stage_libs: {adapters} must hold both {ADAPTER_NATIVE} and {ADAPTER_TORCH}")
+ 
+     libs = root / ".libs"
+     if libs.exists():
+@@ -358,13 +371,22 @@ def main():
+         if members is not None:
+             record["members"] = members
+         ext_records.append(record)
+-    adapter_records = []
++    adapter_records, framework = [], []
+     if adapter_native:
+-        for path in adapter_native:
++        for path in adapter_native + [adapter_torch]:
+             set_runpath(a.patchelf, path, ADAPTER_RUNPATHS[path.name])
+             n, runpath, _ = elf_dynamic(path)
+             adapter_records.append({"path": str(path.relative_to(root)), "bytes": path.stat().st_size,
+                                     "sha256": sha256(path), "needed": n, "runpath": runpath})
++        torch_needed = elf_dynamic(adapter_torch)[0]
++        bad = adapter_torch_errors(torch_needed)
++        if bad:
++            raise SystemExit(f"stage_libs: {ADAPTER_TORCH} needs libraries that are neither system, "
++                             f"{ADAPTER_NATIVE} nor installed Torch: {bad}")
++        framework = sorted(d for d in torch_needed if any(d.startswith(p) for p in FRAMEWORK_PREFIXES))
++        edges += [{"from": ADAPTER_TORCH, "needs": dep,
++                   "class": "adapter" if dep == ADAPTER_NATIVE else "framework" if dep in framework else "system"}
++                  for dep in torch_needed]
+         edges += [{"from": ADAPTER_NATIVE, "needs": dep,
+                    "class": "staged" if dep in {r["name"] for r in staged} else classify(dep, env_lib)}
+                   for dep in elf_dynamic(adapter_native[0])[0]]
+@@ -388,8 +410,10 @@ def main():
+         "merged_indexes": merged_indexes,
+         "binding_layout": "merged" if merged_indexes else "per-binding",
+         "driver_libs_not_staged": driver, "edges": edges,
+-        # the framework adapters (absent: none built for this set)
+-        "adapters": adapter_records,
++        # the framework adapters (absent: none built for this set) and the
++        # installed-Torch libraries their registration needs, which the wheel
++        # audit (audit.sh) excludes by name like the driver libraries
++        "adapters": adapter_records, "framework_libs_not_staged": framework,
+         "input_edges": input_edges, "portable_math": portable_math,
+         "bytes_extensions": total_ext, "bytes_staged_libs": total_libs,
+         "bytes_total_uncompressed": total_ext + total_libs,
+@@ -399,7 +423,7 @@ def main():
+     print(f"  staged {len(staged)}: {', '.join(r['name'] for r in staged)}")
+     print(f"  driver libraries left to the box: {driver or 'none'}")
+     if adapter_records:
+-        print(f"  adapters: {', '.join(r['path'] for r in adapter_records)}")
++        print(f"  adapters: {', '.join(r['path'] for r in adapter_records)}; installed Torch provides {framework}")
+     print(f"  extensions {total_ext/1e6:.1f} MB, runtime libraries "
+           f"{total_libs/1e6:.1f} MB, uncompressed set {(total_ext+total_libs)/1e6:.1f} MB")
+ 
+diff --git a/packaging/macos/build_release_wheel.sh b/packaging/macos/build_release_wheel.sh
+index 0511769daf..492d6cf4bd 100755
+--- a/packaging/macos/build_release_wheel.sh
++++ b/packaging/macos/build_release_wheel.sh
+@@ -740,14 +740,16 @@ PYBYTE
+     done
+ fi
+ # THE FRAMEWORK ADAPTERS (packaging/adapters/build.sh, 2026-10-24): the native
+-# adapter library (adapters/native/c_api.mojo with the IDENTICAL flags) and the
+-# MAX custom-operation package, in python/mojolearn/_adapters/ with their
+-# adapters.json. The library joins ALL_SOS (staged, re-signed, floor-, ISA- and
+-# Metal-checked like a binding). The PyTorch registration (mojolearn_torch.so)
+-# was removed with torch.ops.mojolearn.train on 2026-11-30 (docs/TOMBSTONES.md).
+-# MOJOLEARN_RELEASE_ADAPTERS=0 builds none.
++# adapter library (adapters/native/c_api.mojo with the IDENTICAL flags), the
++# PyTorch registration linked against the pinned macOS torch wheel
++# (packaging/adapters/pins.json) and the MAX custom-operation package, in
++# python/mojolearn/_adapters/ with their adapters.json. The library joins
++# ALL_SOS (staged, re-signed, floor-, ISA- and Metal-checked like a binding);
++# the Torch registration needs torch, which is never staged, so it is held to
++# the stray, floor and ISA checks only and carries its own package-relative
++# rpath (@loader_path/../../torch/lib). MOJOLEARN_RELEASE_ADAPTERS=0 builds none.
+ ADAPTER_DIR="$PKG/_adapters"
+-ADAPTERS_BUILT=""
++ADAPTER_TORCH_SO=""
+ rm -rf "$ADAPTER_DIR"
+ case "${MOJOLEARN_RELEASE_ADAPTERS:-1}" in
+     1)
+@@ -758,7 +760,7 @@ case "${MOJOLEARN_RELEASE_ADAPTERS:-1}" in
+             exit 1
+         }
+         ALL_SOS="$ALL_SOS $ADAPTER_DIR/libmojolearn_adapter.so"
+-        ADAPTERS_BUILT=1
++        ADAPTER_TORCH_SO="$ADAPTER_DIR/mojolearn_torch.so"
+         echo "framework adapters: $(ls "$ADAPTER_DIR" | tr '\n' ' ')"
+         ;;
+     0) echo "framework adapters: off (MOJOLEARN_RELEASE_ADAPTERS=0)" ;;
+@@ -794,7 +796,7 @@ PYFRESH
+ # where .gitignore means they do not exist -- luck of the build environment, not
+ # a check. A local build had no such luck, and this is the check.
+ EXPECTED_SOS=$(mktemp "${TMPDIR:-/tmp}/mojolearn-expected-sos.XXXXXX")
+-for so in $ALL_SOS; do printf '%s\n' "${so#"$PKG/"}"; done | sort -u > "$EXPECTED_SOS"
++for so in $ALL_SOS $ADAPTER_TORCH_SO; do printf '%s\n' "${so#"$PKG/"}"; done | sort -u > "$EXPECTED_SOS"
+ UNEXPECTED_SOS=$( (cd "$PKG" && find . -name '*.so') | sed 's|^\./||' | sort -u \
+     | grep -Fxv -f "$EXPECTED_SOS" || true )
+ rm -f "$EXPECTED_SOS"
+@@ -846,7 +848,7 @@ for so in $ALL_SOS; do
+ done
+ # The adapters' shipped digests, after staging re-signed the library
+ # (shrink_wheel.py refreshes them again after it strips and re-signs).
+-if [ -n "$ADAPTERS_BUILT" ]; then
++if [ -n "$ADAPTER_TORCH_SO" ]; then
+     python3 "$here/packaging/adapters/manifest.py" finalize "$ADAPTER_DIR" || exit 1
+ fi
+ 
+@@ -869,7 +871,7 @@ fi
+ # wheel: a binary carrying bf16, i8mm or SME instructions SIGILLs on the Macs
+ # the selected wheel platform and portable CPU contract admit.
+ # shellcheck disable=SC2086
+-pixi run -e pkg python "$here/packaging/isa_baseline.py" $ALL_SOS
++pixi run -e pkg python "$here/packaging/isa_baseline.py" $ALL_SOS $ADAPTER_TORCH_SO
+ 
+ # NO GPU KERNELS, NO WHEEL. A build on a machine without a usable Apple GPU
+ # emits the host half and silently no Metal shader code, exits 0, and produces
+diff --git a/packaging/portable_math/wheel.py b/packaging/portable_math/wheel.py
+index 790cfbc6bb..9f7fbd46c9 100644
+--- a/packaging/portable_math/wheel.py
++++ b/packaging/portable_math/wheel.py
+@@ -183,7 +183,7 @@ MODEL_SOURCE_LAZY_IMPORTS = {"mojolearn/models/_catalog.py": {"torch", "torchvis
+ # mudata.
+ # The medical image front-end (adapters/medimage.py) imports nibabel and pydicom the same way: inside
+ # `_import_readers`, which refuses naming `mojolearn[medimage]`; NumPy through _optional_numpy.require_numpy.
+-ADAPTER_LAZY_IMPORTS = {"mojolearn/adapters/_torch_compile.py": {"torch"},
++ADAPTER_LAZY_IMPORTS = {"mojolearn/adapters/torch.py": {"torch"}, "mojolearn/adapters/_torch_compile.py": {"torch"},
+                         "mojolearn/adapters/max.py": {"max"}, "mojolearn/importers/_program.py": {"torch"},
+                         "mojolearn/adapters/anndata.py": {"anndata", "pandas", "scipy"},
+                         "mojolearn/adapters/mudata.py": {"mudata"},
+diff --git a/providers/python/framework_metadata_pyapi_pack.mojo b/providers/python/framework_metadata_pyapi_pack.mojo
+index 5dd3c7dfb1..81746cc073 100644
+--- a/providers/python/framework_metadata_pyapi_pack.mojo
++++ b/providers/python/framework_metadata_pyapi_pack.mojo
+@@ -18,10 +18,54 @@ from bindings.optimizer_public_words_unpack import stash_python_error
+ comptime FRAMEWORK_MANIFEST_LIMIT = 1048576
+ 
+ 
+-# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: `_framework_series`
+-# and the "series" operation read the Torch minor series for the C++ registration's ABI check, the only caller;
+-# code recoverable at 1c4c1c3b4b.
+-# Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
++def _framework_series(value: PythonObject, string_type: PythonObject) raises -> PythonObject:
++    # Torch 2.13 publishes __version__ as TorchVersion, a genuine str subclass.
++    # Read its Unicode storage without __class__, __str__, split, indexing, or
++    # any subclass hook. PyType_IsSubtype uses native type metadata, while the
++    # Unicode C APIs accept Unicode subclasses directly. No coercion of other
++    # objects is admitted. See experiments/adapter_version_metadata_20261029.
++    ref cpy = Python().cpython()
++    var kind = py_type(value)
++    if kind is not string_type and cpy.lib.get_function[Int32]("PyType_IsSubtype")(
++            kind._obj_ptr, string_type._obj_ptr) == 0:
++        raise Error("TypeError: framework version requires native string metadata")
++    var end = cpy.lib.get_function[Int]("PyUnicode_GetLength")(value._obj_ptr)
++    if end < 0:
++        var failure = stash_python_error()
++        raise failure^
++    # Preserve version.split('+', 1)[0].split('.')[:2] joined by '.': the
++    # first '+' bounds the prefix, and a second '.' ends the minor series.
++    # Unicode indices preserve embedded NULs, non-ASCII and lone surrogates;
++    # no UTF-8 conversion or temporary Python lists are needed.
++    var plus = cpy.lib.get_function[Int]("PyUnicode_FindChar")(
++        value._obj_ptr, UInt32(43), Int(0), end, Int32(1))
++    if plus == -2:
++        var failure = stash_python_error()
++        raise failure^
++    if plus >= 0:
++        end = plus
++    var first = cpy.lib.get_function[Int]("PyUnicode_FindChar")(
++        value._obj_ptr, UInt32(46), Int(0), end, Int32(1))
++    if first == -2:
++        var failure = stash_python_error()
++        raise failure^
++    if first >= 0:
++        var second = cpy.lib.get_function[Int]("PyUnicode_FindChar")(
++            value._obj_ptr, UInt32(46), first + 1, end, Int32(1))
++        if second == -2:
++            var failure = stash_python_error()
++            raise failure^
++        if second >= 0:
++            end = second
++    # PyUnicode_Substring borrows value and returns a new owned reference;
++    # CPython returns an exact str for a subclass without calling its hooks.
++    var result = cpy.lib.get_function[PyObjectPtr]("PyUnicode_Substring")(
++        value._obj_ptr, Int(0), end)
++    _ = value  # keep the Unicode owner pinned through the final native read
++    if not result:
++        var failure = stash_python_error()
++        raise failure^
++    return PythonObject(from_owned=result)
+ 
+ 
+ def _directory(context: PythonObject) raises -> PythonObject:
+@@ -109,6 +153,8 @@ def framework_metadata_operation(operation: PythonObject, args: PythonObject,
+                 + " is not a mojolearn.adapters.v1 manifest of adapter ABI 1; reinstall mojolearn")
+         py_setitem(cache, "manifest", doc)
+         return doc
++    if op == "series":
++        return _framework_series(args[0], bi.str)
+     if op == "parameters":
+         if py_type(args[0]) is not bi.dict:
+             raise Error("TypeError: MAX parameters require native keyword dictionary storage")
+diff --git a/python/mojolearn/_optional.py b/python/mojolearn/_optional.py
+index 1f4dd7f96b..56efae12a4 100644
+--- a/python/mojolearn/_optional.py
++++ b/python/mojolearn/_optional.py
+@@ -7,7 +7,7 @@ verification tools behind `mojolearn.check` and `mojolearn.recipe`) refuses
+ the same way: an `ImportError` whose `name` is the missing module and whose
+ message names the feature, the package and the extra that installs it::
+ 
+-    mojolearn.adapters.max needs MAX. Install it with: pip install "mojolearn[max]"
++    mojolearn.adapters.torch needs PyTorch. Install it with: pip install "mojolearn[torch]"
+ 
+ A dependency that is installed but fails to import is not absent: its own
+ error propagates unchanged, so a broken installation is never reported as a
+@@ -15,13 +15,13 @@ missing one. The adapter pattern (the import stays a literal statement inside
+ a function, where the wheel's dependency audit sees it,
+ packaging/portable_math/wheel.py `ADAPTER_LAZY_IMPORTS`)::
+ 
+-    def _import_max():
++    def _import_torch():
+         try:
+-            import max
++            import torch
+         except ImportError as exc:
+             from .._optional import refuse_missing
+-            refuse_missing(exc, "max", feature=__name__, package="MAX", extra="max")
+-        return max
++            refuse_missing(exc, "torch", feature=__name__, package="PyTorch", extra="torch")
++        return torch
+ 
+ The helper is imported inside the `except` block, so a caller whose
+ dependency is installed imports nothing more than before.
+diff --git a/python/mojolearn/adapters/__init__.py b/python/mojolearn/adapters/__init__.py
+index 31bb7e4e28..c90a37eeff 100644
+--- a/python/mojolearn/adapters/__init__.py
++++ b/python/mojolearn/adapters/__init__.py
+@@ -1,20 +1,19 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+-# Verification: run_torch and the MAX adapter (adapters/, python/mojolearn/adapters/, the wheels'
++# Verification: the Torch and MAX adapters (adapters/, python/mojolearn/adapters/, the wheels'
+ # _adapters/) are the SAME API in another format: front-ends over the kernels the Python API calls,
+ # computing nothing of their own. They get NO identity lanes, NO verifier rows and NO sabotage arms
+ # (Andrew, 2026-10-24; AGENTS.md "Framework adapters are the same API in another format"). Their
+ # qualification is the installed-wheel smoke on each vendor (tools/adapter_wheel_smoke.py, run by
+ # the release gate).
+-# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1; mojolearn.adapters.torch
+-# is now an ImportError naming the replacement; code recoverable at 1c4c1c3b4b.
+-# Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+-"""Optional framework and data-format adapters.
++"""Optional PyTorch and MAX adapters.
+ 
+ ``mojolearn.import_model(path).run_torch`` executes an exported graph with
+-PyTorch tensors. ``mojolearn.adapters.max`` gives a MAX graph whole-model
++PyTorch tensors. ``mojolearn.adapters.torch`` registers
++``torch.ops.mojolearn.train``, which fits a mojolearn Sequential model in
++one call. ``mojolearn.adapters.max`` gives a MAX graph the same whole-model
+ training as the ``mojolearn_train`` and ``mojolearn_train_resume``
+-operations; its files ship in the mojolearn GPU wheels.
++operations. The files ship in the mojolearn GPU wheels.
+ 
+ Importing ``mojolearn`` never imports PyTorch or MAX: each adapter loads only
+ when its module is imported, and refuses with an install hint when its
+diff --git a/python/mojolearn/adapters/_shipped.py b/python/mojolearn/adapters/_shipped.py
+index 728057f41e..675095c90a 100644
+--- a/python/mojolearn/adapters/_shipped.py
++++ b/python/mojolearn/adapters/_shipped.py
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+-"""Locate the MAX adapter files this install ships, and read their manifest.
++"""Locate the framework adapter files this install ships, and read their manifest.
+ 
+ Glue only: paths and the build manifest's metadata. The adapter files sit in
+ `_adapters/` beside the GPU set mojolearn selected (Linux: inside the vendor
+@@ -16,10 +16,7 @@ SCHEMA = "mojolearn.adapters.v1"
+ ABI = 1
+ DIRECTORY = "_adapters"
+ MANIFEST = "adapters.json"
+-# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1; the "torch" role
+-# (mojolearn_torch.so) and series() went with it; code recoverable at 1c4c1c3b4b.
+-# Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+-FILES = {"native": "libmojolearn_adapter.so", "max": "mojolearn_ops.mojoc"}
++FILES = {"native": "libmojolearn_adapter.so", "torch": "mojolearn_torch.so", "max": "mojolearn_ops.mojoc"}
+ 
+ _CACHE = {}
+ 
+@@ -35,10 +32,15 @@ def manifest():
+ 
+ 
+ def path(role):
+-    """The installed path of one adapter file: 'native' or 'max'."""
++    """The installed path of one adapter file: 'native', 'torch' or 'max'."""
+     return _NATIVE("path", (role,), _CONTEXT)
+ 
+ 
++def series(version):
++    """'2.13' from '2.13.0+rocm7.2' (the Torch C++ ABI is per minor series)."""
++    return _NATIVE("series", (version,), _CONTEXT)
++
++
+ def _connect():
+     # glue: framework installation and exact path storage are connected once.
+     # No model or public metadata helper calls this setup function.
+diff --git a/python/mojolearn/adapters/torch.py b/python/mojolearn/adapters/torch.py
+index 7e46194245..ea125a2386 100644
+--- a/python/mojolearn/adapters/torch.py
++++ b/python/mojolearn/adapters/torch.py
+@@ -1,23 +1,110 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+-"""Removed: the registered PyTorch training operator.
++"""Train whole mojolearn models through PyTorch native registration.
+ 
+-``torch.ops.mojolearn.train`` and this module's ``ops``, ``library_path``
+-and ``native_library_path`` were removed. Train a model with
+-``mojolearn.Sequential(...).compile(...).fit(x, y)`` and continue a fit with
+-``fit(..., resume=True)``. Run an exported model on PyTorch tensors with
+-``mojolearn.import_model(path).run_torch(*tensors)``.
++Use ``mojolearn.import_model("model.onnx").run_torch(inputs)`` to execute
++an exported model with PyTorch tensors. Export is explicit caller preparation.
++``torch.ops.mojolearn.train`` trains a whole mojolearn Sequential model and
++returns parameters, optimizer state and its loss curve.
++
++In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+ """
+-# TOMBSTONE: torch.ops.mojolearn.train (removed API: the registered PyTorch operator, its C++ registration
+-# mojolearn_torch.so and this module's ops / library_path / native_library_path) deleted 2026-11-30 by lane
+-# torch-op-retire-1 (Andrew, 2026-11-30); code recoverable at 1c4c1c3b4b.
+-# Restore: git apply experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md
+-# "torch.ops.mojolearn.train").
+-# Importing the module refuses with the replacement, so an old `from mojolearn.adapters import torch` fails by name
+-# instead of with an AttributeError later. MAX keeps its own adapter (mojolearn.adapters.max).
+-
+-raise ImportError(
+-    "mojolearn.adapters.torch was removed: the registered operator torch.ops.mojolearn.train is retired. "
+-    "Train with mojolearn.Sequential(...).compile(...).fit(x, y) and continue a fit with fit(..., resume=True); "
+-    "run an exported model on PyTorch tensors with mojolearn.import_model(path).run_torch(*tensors).",
+-    name="mojolearn.adapters.torch")
++import platform as _platform
++
++from . import _shipped
++
++__all__ = ["ops", "library_path", "native_library_path"]
++
++
++def _import_torch():
++    # An absent torch refuses by name (mojolearn/_optional.py); an installed torch that fails to import keeps
++    # its own error instead of being reported as missing.
++    try:
++        import torch
++    except ImportError as exc:
++        from .._optional import refuse_missing as _refuse_missing
++        _refuse_missing(exc, "torch", feature="mojolearn.adapters.torch", package="PyTorch", extra="torch",
++                        hint="(Linux: pip install mojolearn \"mojolearn-core[torch]\"; AMD: the ROCm build from "
++                             "https://download.pytorch.org/whl/rocm7.2)")
++    return torch
++
++
++_torch = _import_torch()
++
++def _torch_cxx11_abi(series):
++    """The C++ ABI (0 or 1) of the installed torch. torch reports it through
++    torch.compiled_with_cxx11_abi() (torch._C._GLIBCXX_USE_CXX11_ABI). A torch
++    that reports neither is taken as ABI 1 from 2.9 on: since 2.9 every Linux
++    wheel PyTorch publishes (manylinux_2_28) is built with the C++11 ABI and the
++    old-ABI builds are gone. Older or unparsable series give None (a mismatch)."""
++    probe = getattr(_torch, "compiled_with_cxx11_abi", None)
++    if callable(probe):
++        return int(bool(probe()))
++    flag = getattr(getattr(_torch, "_C", None), "_GLIBCXX_USE_CXX11_ABI", None)
++    if flag is not None:
++        return int(bool(flag))
++    parts = str(series).split(".")
++    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
++        return None
++    return 1 if (int(parts[0]), int(parts[1])) >= (2, 9) else None
++
++
++def _refusal(record):
++    """Why this torch cannot load the shipped registration, or None. The
++    registration is a C++ extension built against one Torch minor series, one
++    backend and one C++ ABI (recorded in adapters.json)."""
++    want = record.get("torch") or {}
++    have = _shipped.series(_torch.__version__)
++    if have != want.get("series"):
++        return (f"it was built for torch {want.get('series')}.x and torch {_torch.__version__} is installed; "
++                f"install {record.get('requirements', {}).get('torch', 'torch ' + str(want.get('series')))}")
++    backend = want.get("backend")
++    if backend == "rocm" and not getattr(_torch.version, "hip", None):
++        return f"this mojolearn runs on AMD and torch {_torch.__version__} is not a ROCm build"
++    if backend == "cuda" and (getattr(_torch.version, "hip", None) or not getattr(_torch.version, "cuda", None)):
++        return f"this mojolearn runs on NVIDIA and torch {_torch.__version__} is not a CUDA build"
++    if backend == "mps" and _platform.system() != "Darwin":
++        return "the MPS build of the adapter loads on macOS only"
++    abi = want.get("cxx11_abi")
++    if abi is not None and _torch_cxx11_abi(have) != abi:
++        return f"torch {_torch.__version__} uses a different C++ ABI than the one the adapter was built with"
++    return None
++
++
++def _load():
++    record = _shipped.manifest()
++    why = _refusal(record)
++    if why is not None:
++        raise ImportError("mojolearn.adapters.torch cannot load: " + why)
++    if not hasattr(_torch.ops, "mojolearn") or not hasattr(_torch.ops.mojolearn, "train"):
++        _torch.ops.load_library(_shipped.path("torch"))
++    return _torch.ops.mojolearn
++
++
++# Whole-model only (Andrew, 2026-10-24): the registration defines train and nothing else. The
++# per-operation torch.ops.mojolearn.operation was removed (docs/TOMBSTONES.md) and must not come back.
++#: ``torch.ops.mojolearn``: the registered ``train`` operator.
++ops = _load()
++
++
++def library_path():
++    """The path of the PyTorch registration this module loaded.
++
++    Returns
++    -------
++    str
++        The installed ``mojolearn_torch.so``, usable with
++        ``torch.ops.load_library`` in another process.
++    """
++    return _shipped._NATIVE("path", ("torch",), _shipped._CONTEXT)
++
++
++def native_library_path():
++    """The path of the native mojolearn adapter library the operators call.
++
++    Returns
++    -------
++    str
++        The installed ``libmojolearn_adapter.so``.
++    """
++    return _shipped._NATIVE("path", ("native",), _shipped._CONTEXT)
+diff --git a/python/pyproject.toml b/python/pyproject.toml
+index 82ab819a92..5031bfffd4 100644
+--- a/python/pyproject.toml
++++ b/python/pyproject.toml
+@@ -134,15 +134,13 @@ dependencies = []
+ # initialization or adapters; verification uses it for fixtures and inspection.
+ numpy = ["numpy>=1.26.4"]
+ verify = ["numpy>=1.26.4"]
+-# `torch`: mojolearn.import_model(path).run_torch reads PyTorch tensors through
+-# their public metadata and links nothing against torch, so no C++ ABI pin: the
+-# floor is the release it is tested with. ONNX export is explicit caller
+-# preparation; this extra also supplies its tools. On AMD the ROCm build of
+-# torch comes from PyTorch's own index.
+-# `max`: the MAX adapter (mojolearn.adapters.max) ships in the GPU wheels; the
+-# extra installs the MAX release it was built against (packaging/adapters/pins.json
+-# is the one source and packaging/adapters/test_adapters.py holds this file to it).
+-torch = ["torch>=2.13", "onnx>=1.18", "onnxscript>=0.5"]
++# The framework adapters (mojolearn.adapters.torch, mojolearn.adapters.max)
++# ship in the GPU wheels; these extras install the framework release they
++# were built against (packaging/adapters/pins.json is the one source and
++# packaging/adapters/test_adapters.py holds this file to it). On AMD the
++# ROCm build of torch comes from PyTorch's own index.
++# ONNX export is explicit caller preparation; these extras also supply its tools.
++torch = ["torch>=2.13,<2.14", "onnx>=1.18", "onnxscript>=0.5"]
+ max = ["max==26.7.0"]
+ # The AnnData front-end (mojolearn.adapters.anndata): Scanpy-named functions
+ # over AnnData objects. It ships in every wheel and is pure Python glue; this
+diff --git a/tools/adapter_gate.py b/tools/adapter_gate.py
+index 399aeb49aa..4f7e34b56d 100644
+--- a/tools/adapter_gate.py
++++ b/tools/adapter_gate.py
+@@ -1,23 +1,24 @@
+ # SPDX-License-Identifier: Apache-2.0
+ """The release gate's framework-adapter smoke against the INSTALLED wheel (test tooling, never product code).
+ 
+-AGENTS.md "Framework adapters are the same API in another format" (Andrew, 2026-10-24): run_torch and the
+-MAX adapter are qualified by loading and running the shipped `_adapters/` files from the installed wheel on each
++AGENTS.md "Framework adapters are the same API in another format" (Andrew, 2026-10-24): the Torch and MAX
++adapters are qualified by loading and running the shipped `_adapters/` files from the installed wheel on each
+ vendor, and that smoke is part of the release gate. This module is the one place the gate runners take it from:
+ tools/gate_smoke_box.py (gate-nvidia, gate-amd, ON the held box) and tools/release.py gate-apple (the Mac).
+ 
+-    venv     a FRESH venv (never the gate's measurement venv: its torch is the opponents' pinned build) holding
+-             the gate's mojolearn wheels
++    venv     a FRESH venv (never the gate's measurement venv: its torch is the opponents' pinned build, the
++             adapters are built against packaging/adapters/pins.json's) holding the gate's mojolearn wheels
+     smoke    tools/adapter_wheel_smoke.py --install torch,max,anndata,medimage --require torch,max,anndata,mudata,medimage
+              --device <vendor's device>:
+              what `pip install "mojolearn[torch]"` / `[max]` installs (the installed wheel's own extras, on Linux
+-             mojolearn-core's: torch with onnx and onnxscript, max; MAX holding the pin the shipped adapters.json
+-             names; Torch from the PyTorch ROCm 7.2 index on HIP), then the two whole-model phases run-torch
+-             (exported models through import_model(...).run_torch, bit for bit mojolearn.import_model's output)
+-             and max-training (MAX mojolearn_train/_resume, bit for bit mojolearn.Sequential's fit) on that device, and the front-ends' phases anndata, mudata and medimage
++             mojolearn-core's: torch with onnx and onnxscript, max), each holding the pin the shipped adapters.json
++             names (Torch from its index: PyPI for CUDA and Metal, the PyTorch ROCm 7.2 index for HIP), then the three whole-model phases torch-compile
++             (exported models through import_model(...).run_torch, bit for bit mojolearn.import_model's output),
++             torch-training and max-training (torch.ops.mojolearn.train and MAX mojolearn_train/_resume, bit for bit
++             mojolearn.Sequential's fit) on that device, and the front-ends' phases anndata, mudata and medimage
+              (FRONTENDS_INSTALL, FRONTENDS_REQUIRE: their extras installed, each phase required). No per-operation phase: the per-op surfaces were removed
+              on 2026-10-24 (AGENTS.md "Framework adapters are the same API in another format").
+-    judge    ONLY a PASSED receipt with every phase of PHASES exit 0 passes. NO_FRAMEWORK is a FAILURE here (the
++    judge    ONLY a PASSED receipt with all three phases exit 0 passes. NO_FRAMEWORK is a FAILURE here (the
+              frameworks must install and every phase must run), as is FAILED or a missing receipt.
+ 
+ MOJOLEARN_RELEASE_ADAPTERS=0 turns it off, the same switch that drops the adapters from the legs and the pack.
+@@ -34,18 +35,13 @@ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve().parent
+ FRAMEWORKS = "torch,max"
+-PHASES = ("run-torch", "max-training")
+-# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the torch-training
+-# phase went with it and torch-compile (which only ever ran import_model(...).run_torch) is named run-torch; a
+-# receipt from before then names the old phases and is judged on them (LEGACY_PHASES). Code recoverable at
+-# 1c4c1c3b4b. Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+-LEGACY_PHASES = ("torch-compile", "torch-training", "max-training")
++PHASES = ("torch-compile", "torch-training", "max-training")
+ #: THE FRONT-ENDS (lane adapter-smoke-1, 2026-11-30): the AnnData, MuData and medical image front-ends ship in every
+ #: wheel and are qualified like the framework adapters, from the installed wheel on each vendor with their extras
+ #: (`[anndata]` installs anndata and mudata, `[medimage]` nibabel and pydicom). The smoke installs and requires them
+ #: beside the frameworks, so a front-end that does not install or whose check fails makes the receipt FAILED (the
+-#: judge passes only PASSED). PHASES, the receipt's recorded phase set, holds the frameworks' phases only: the
+-#: front-ends' phases are in the receipt's own `phases` and `frontends`.
++#: judge passes only PASSED). PHASES, the receipt's recorded phase set, is unchanged: the front-ends' phases are in
++#: the receipt's own `phases` and `frontends`.
+ FRONTENDS_INSTALL = "anndata,medimage"
+ FRONTENDS_REQUIRE = "anndata,mudata,medimage"
+ #: the device string each vendor's framework build uses (torch-ROCm keeps the cuda device type)
+@@ -55,12 +51,9 @@ DEVICE = {"nvidia": "cuda:0", "amd": "cuda:0", "apple": "mps",
+           # so the CPU checks job records that refusal as its expected outcome (cpu_refusal below)
+           "cpu": "cpu"}
+ RECEIPT = "adapter-smoke.json"
+-#: the index torch installs from per vendor (tools/adapter_wheel_smoke.py --torch-index): the ROCm build on AMD, as the
+-#: install guide says; PyPI elsewhere. It came from the Torch registration's adapters.json until that was removed.
+-TORCH_INDEX = {"amd": "https://download.pytorch.org/whl/rocm7.2"}
+ #: the smoke's bounds the gate passes (tools/adapter_wheel_smoke.py): each install-<framework> phase 2400 s (the
+ #: torch download was killed at 900 s on a pod whose PyPI route ran at 160 kB/s, 0.8.66 run i, 2026-11-08), each
+-#: run-torch/training phase 900 s
++#: compile/training phase 900 s
+ INSTALL_SECONDS = 2400
+ PHASE_SECONDS = 900
+ 
+@@ -135,8 +128,7 @@ def smoke_command(vendor, venv, out, runner_python=None):
+     return [str(runner_python or sys.executable), str(HERE / "adapter_wheel_smoke.py"), "--python", venv_python(venv),
+             "--out", str(out), "--device", DEVICE[vendor], "--install", FRAMEWORKS + "," + FRONTENDS_INSTALL,
+             "--require", FRAMEWORKS + "," + FRONTENDS_REQUIRE,
+-            "--seconds", str(PHASE_SECONDS), "--install-seconds", str(INSTALL_SECONDS)] + (
+-            ["--torch-index", TORCH_INDEX[vendor]] if vendor in TORCH_INDEX else [])
++            "--seconds", str(PHASE_SECONDS), "--install-seconds", str(INSTALL_SECONDS)]
+ 
+ 
+ def judge(receipt):
+@@ -154,18 +146,10 @@ def judge(receipt):
+     if status != "PASSED":
+         return status, False, "%s: %s" % (status, "; ".join(map(str, doc.get("problems") or [])) or "no problems listed")
+     phases = doc.get("phases") or {}
+-    wanted = receipt_phases(doc)
+-    missing = [p for p in wanted if (phases.get(p) or {}).get("exit") != 0]
++    missing = [p for p in PHASES if (phases.get(p) or {}).get("exit") != 0]
+     if missing:
+         return status, False, "PASSED receipt without every phase passing: " + ", ".join(missing)
+-    return status, True, "PASSED (%s)" % ", ".join(wanted)
+-
+-
+-def receipt_phases(doc):
+-    """The phase set a receipt is judged on: LEGACY_PHASES for a receipt written before 2026-11-30 (it names
+-    torch-compile and no run-torch), else PHASES. Old receipts stay readable; a new run always writes PHASES."""
+-    phases = doc.get("phases") or {}
+-    return LEGACY_PHASES if "torch-compile" in phases and "run-torch" not in phases else PHASES
++    return status, True, "PASSED (%s)" % ", ".join(PHASES)
+ 
+ 
+ #: the product's refusal of the framework adapters on a CPU-only install (MOJOLEARN_VENDOR=cpu)
+diff --git a/tools/adapter_wheel_smoke.py b/tools/adapter_wheel_smoke.py
+index 99fa47eec5..dd1bf29834 100755
+--- a/tools/adapter_wheel_smoke.py
++++ b/tools/adapter_wheel_smoke.py
+@@ -9,14 +9,12 @@ VENV holds the installed mojolearn wheel (and on Linux its vendor wheel). The
+ smoke asks that interpreter what is installed, then runs the adapters' own
+ checkers against the SHIPPED files (mojolearn/.../_adapters/), never this tree's:
+ 
+-    run-torch        tools/check_native_adapters.py (when torch imports): exported whole models through
+-                     mojolearn.import_model(path).run_torch on the device, close to eager and bit for bit
+-                     mojolearn.import_model(path).run's output
++    torch-compile    tools/check_native_adapters.py --installed      (when torch imports): whole models
++                     through torch.compile(backend="mojolearn"), close to eager and bit for bit
++                     mojolearn.import_model's output
++    torch-training   tools/check_native_training_adapters.py --extension <shipped registration> --smoke
+     max-training     tools/check_max_training_adapters.py --library <shipped .mojoc> ... --smoke
+-                     (when max imports): bit for bit mojolearn.Sequential's fit and the analytic SGD oracle
+-
+-The registered operator torch.ops.mojolearn.train and its torch-training phase were removed on 2026-11-30
+-(docs/TOMBSTONES.md); run_torch needs no shipped adapter file, only torch.
++                     (when max imports, after torch-training passed: it compares with its results)
+     anndata          tools/check_anndata_adapter.py (when anndata imports): the AnnData front-end
+                      (mojolearn.adapters.anndata, pure Python glue over the public estimators): every live
+                      row writes Scanpy's slots with the bytes of the estimator called directly. Recorded
+@@ -36,10 +34,11 @@ phase, because there is no per-operation surface.
+ --install first pip-installs what a user gets from `pip install "mojolearn[torch]"`
+ / `[max]` (on Linux the extras live on mojolearn-core): the installed wheel's own
+ extra, which must carry the pin the shipped adapters.json names (its
+-`requirements`; MAX only); Torch from --torch-index when given (the ROCm build
+-on AMD, tools/adapter_gate.py TORCH_INDEX). A framework that does not import is
+-recorded as absent, which is not a pass.
+---require makes an absent framework a failure.
++`requirements`); Torch from the index it was built against, so the ROCm build
++on AMD. A framework that does not import is recorded as
++absent, and one of another release than the adapters were built for is
++recorded as refused (the loader's designed answer): neither is a pass.
++--require makes an absent or refused framework a failure.
+ 
+ Writes DIR/adapter-smoke.json:
+     status   PASSED        every phase that ran passed and at least one ran
+@@ -87,7 +86,7 @@ try:
+     from mojolearn.adapters import _shipped
+     m = _shipped.manifest()
+     out["adapters"] = dict(directory=_shipped.directory(), vendor=m.get("vendor"), arch=m.get("arch"),
+-                           max=m.get("max"), requirements=m.get("requirements"),
++                           torch=m.get("torch"), max=m.get("max"), requirements=m.get("requirements"),
+                            paths={role: _shipped.path(role) for role in _shipped.FILES})
+ except Exception as exc:
+     out["adapters_error"] = "%s: %s" % (type(exc).__name__, exc)
+@@ -121,6 +120,10 @@ except Exception as exc:
+ print(json.dumps(out))
+ '''
+ 
++#: The loader's refusal of a framework release the adapters were not built for.
++REFUSAL = "cannot load:"
++
++
+ def run(name, argv, out, seconds, env=None):
+     """One bounded phase in its own process group; {'exit', 'seconds', 'log', 'timed_out'}."""
+     log = out / f"{name}.log"
+@@ -163,14 +166,15 @@ def _requirement_key(text):
+     return re.sub(r"[-_.]+", "-", name).lower(), frozenset(p.replace(" ", "") for p in spec.split(",") if p.strip())
+ 
+ 
+-def install_commands(python, adapters, wanted, extras, test_deps=None, torch_index=None):
++def install_commands(python, adapters, wanted, extras, test_deps=None):
+     """The pip commands that install what `pip install "mojolearn[<framework>]"` installs: the installed
+     wheel's own extra (EXTRAS, the probe's `extras`), checked against the pin the shipped adapters.json
+-    names (MAX; torch carries no pin since the registered operator was removed), plus TEST_DEPS[framework]
+-    (test-only packages such as torchvision) in the same resolve. Torch comes from TORCH_INDEX when given
+-    (PyTorch's ROCm index on AMD, as the install guide says), everything else from PyPI. Raises ValueError when the wheel declares no such extra or
++    names, plus TEST_DEPS[framework] (test-only packages such as torchvision) in the same resolve. Torch
++    comes from the index the adapters were built against (PyTorch's ROCm index on AMD, as the install
++    guide says), everything else from PyPI. Raises ValueError when the wheel declares no such extra or
+     the extra and the shipped manifest disagree."""
+-    reqs = (adapters or {}).get("requirements") or {}
++    reqs = adapters.get("requirements") or {}
++    torch = adapters.get("torch") or {}
+     test_deps = test_deps or {}
+     cmds = {}
+     for w in ("torch", "max", "anndata", "medimage"):
+@@ -182,13 +186,23 @@ def install_commands(python, adapters, wanted, extras, test_deps=None, torch_ind
+         if reqs.get(w) and _requirement_key(reqs[w]) not in {_requirement_key(r) for r in listed}:
+             raise ValueError(f"the installed [{w}] extra {listed} does not carry the adapters' pin {reqs[w]!r}")
+         cmd = [python, "-m", "pip", "install", "--disable-pip-version-check", *listed, *test_deps.get(w, ())]
+-        if w == "torch" and torch_index and "pypi.org" not in torch_index:
++        if w == "torch" and torch.get("index_url") and "pypi.org" not in torch["index_url"]:
+             # the backend's own index (PyTorch's ROCm wheels); dependencies still from PyPI
+-            cmd += ["--index-url", torch_index, "--extra-index-url", "https://pypi.org/simple"]
++            cmd += ["--index-url", torch["index_url"], "--extra-index-url", "https://pypi.org/simple"]
+         cmds["install-" + w] = cmd
+     return cmds
+ 
+ 
++def refused(out):
++    """Did the torch checker stop at the loader's refusal (adapter-results.json failures)?"""
++    path = out / "torch-compile" / "adapter-results.json"
++    try:
++        failures = json.loads(path.read_text()).get("failures") or []
++    except (OSError, ValueError):
++        return False
++    return any(REFUSAL in str(f) for f in failures)
++
++
+ def main(argv=None):
+     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+     ap.add_argument("--python", required=True, help="the interpreter of the venv holding the installed wheel")
+@@ -200,8 +214,6 @@ def main(argv=None):
+                     help="comma list of torch,max,anndata,mudata,medimage that must be present and run")
+     ap.add_argument("--seconds", type=int, default=PHASE_SECONDS, help="bound per compile/training phase")
+     ap.add_argument("--install-seconds", type=int, default=INSTALL_SECONDS, help="bound per install phase")
+-    ap.add_argument("--torch-index", default=None,
+-                    help="the index torch installs from (PyTorch's ROCm index on AMD); default PyPI")
+     a = ap.parse_args(argv)
+     words = lambda s: [w for w in s.split(",") if w]  # glue: parse the comma lists
+     install, require = words(a.install), words(a.require)
+@@ -223,7 +235,7 @@ def main(argv=None):
+                                   + str(facts.get("adapters_error") or facts.get("probe_error")))
+     else:
+         try:
+-            cmds = install_commands(a.python, adapters, install, facts.get("extras"), torch_index=a.torch_index)
++            cmds = install_commands(a.python, adapters, install, facts.get("extras"))
+         except ValueError as exc:
+             cmds = {}
+             report["problems"].append("install: %s%s" % (exc, (" (%s)" % facts["extras_error"]) if facts.get("extras_error") else ""))
+@@ -236,20 +248,35 @@ def main(argv=None):
+             report["installed_after_install"] = facts
+         paths = adapters["paths"]
+         env = dict(os.environ, PYTORCH_ENABLE_MPS_FALLBACK="0")
++        torch_ok = False
+         if facts.get("torch_importable"):
+-            r = run("run-torch", [a.python, HERE / "check_native_adapters.py", "--device", a.device,
+-                                  "--out", out / "run-torch"], out, a.seconds, env)
+-            report["phases"]["run-torch"] = r
+-            report["frameworks"]["torch"] = "ran" if r["exit"] == 0 else "failed"
+-            if r["exit"] != 0:
+-                report["problems"].append(f"run-torch check failed (exit {r['exit']}, {r['log']})")
++            r = run("torch-compile", [a.python, HERE / "check_native_adapters.py", "--installed", "--device", a.device,
++                                      "--out", out / "torch-compile"], out, a.seconds, env)
++            report["phases"]["torch-compile"] = r
++            if r["exit"] != 0 and refused(out):
++                report["frameworks"]["torch"] = "refused: not the release the adapters were built for"
++            elif r["exit"] != 0:
++                report["frameworks"]["torch"] = "failed"
++                report["problems"].append(f"torch-compile adapter check failed (exit {r['exit']}, {r['log']})")
++            else:
++                r = run("torch-training", [a.python, HERE / "check_native_training_adapters.py", "--extension",
++                                           paths["torch"], "--device", a.device, "--smoke",
++                                           "--out", out / "torch-training"], out, a.seconds, env)
++                report["phases"]["torch-training"] = r
++                torch_ok = r["exit"] == 0
++                report["frameworks"]["torch"] = "ran" if torch_ok else "failed"
++                if not torch_ok:
++                    report["problems"].append(f"torch training adapter check failed (exit {r['exit']})")
+         else:
+             report["frameworks"]["torch"] = "absent"
+         if not facts.get("max_importable"):
+             report["frameworks"]["max"] = "absent"
++        elif not torch_ok:
++            # max-training compares its bytes with torch-training's: without them it cannot run
++            report["frameworks"]["max"] = "not run: needs a passing torch-training phase"
+         else:
+             r = run("max-training", [a.python, HERE / "check_max_training_adapters.py", "--library", paths["max"],
+-                                     "--native-library", paths["native"],
++                                     "--native-library", paths["native"], "--torch-results", out / "torch-training",
+                                      "--smoke", "--out", out / "max-training"], out, a.seconds, env)
+             report["phases"]["max-training"] = r
+             report["frameworks"]["max"] = "ran" if r["exit"] == 0 else "failed"
+diff --git a/tools/check_linux_release_qualification.py b/tools/check_linux_release_qualification.py
+index 54c92619e7..ea5d1858cb 100644
+--- a/tools/check_linux_release_qualification.py
++++ b/tools/check_linux_release_qualification.py
+@@ -163,7 +163,7 @@ def is_native_source(rel):
+         # each merged native file compiles (bindings/merged_build.sh).
+         'bindings/merged_groups.json', 'tools/merged_bindings.py',
+         # The framework adapters' non-Mojo sources (packaging/adapters/build.sh).
+-        'adapters/native/abi.h'))
++        'adapters/torch/registration.cpp', 'adapters/native/abi.h'))
+ 
+ 
+ def native_inventory(root):
+diff --git a/tools/check_max_training_adapters.py b/tools/check_max_training_adapters.py
+index 3a1e4dce74..af06d3f241 100644
+--- a/tools/check_max_training_adapters.py
++++ b/tools/check_max_training_adapters.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""External MAX whole-training checks against independent SGD and mojolearn.Sequential's fit.
++"""External MAX whole-training checks against independent SGD and retained Torch results.
+ 
+ TWO PROCESSES, ON PURPOSE. The 0.8.56 Apple gate aborted in AsyncRT CPU-device initialization, including
+ after splitting MAX from mojolearn. Isolation avoids mixing the test oracles' runtime imports; it is not
+@@ -12,10 +12,6 @@ a runtime repair. Persist the current stage before entering MAX so a native abor
+             mojolearn. Runs every training case (Torch exact, resume exact, analytic SGD) and the python_api
+             input, writing OUT/max-side/python_api.npz and OUT/max-side/max-side.json (checks, failures).
+ Writes OUT/max-training-results.json; exit 0 only when the child exited 0 and completed and the bytes match.
+-
+---torch-results is optional: retained outputs of the removed torch.ops.mojolearn.train (docs/TOMBSTONES.md) to
+-compare with, from a run made before 2026-11-30. Without it each case is held to the analytic oracle
+-(analytic_sgd), to its own resume and repeat, and the python_api case to Sequential.fit.
+ """
+ import argparse
+ import json
+@@ -102,9 +98,8 @@ def max_side(args):
+             arrays, program, options, scalars = fixture(name)
+             actual = run(name, arrays, program, options, scalars)
+             np.savez(out / (name + ".npz"), **{f"output_{i}": v for i, v in enumerate(actual)})
+-            if args.torch_results is not None:
+-                with np.load(args.torch_results / (name + ".npz")) as saved:
+-                    identical(actual, [saved[f"output_{i}"] for i in range(5)])
++            with np.load(args.torch_results / (name + ".npz")) as saved:
++                identical(actual, [saved[f"output_{i}"] for i in range(5)])
+             if name == "analytic_sgd":
+                 analytic(actual)
+             else:
+@@ -114,8 +109,7 @@ def max_side(args):
+                 resumed = run(name + "_resume", arrays[:2] + first, program, half, scalars)
+                 identical(resumed, actual)
+                 report["checks"].append(name + ": resume exact")
+-            report["checks"].append(name + ": compile, execute, repeat, input ownership"
+-                                    + (", Torch exact" if args.torch_results is not None else ""))
++            report["checks"].append(name + ": compile, execute, repeat, input ownership, Torch exact")
+         # The Python API case's inputs, written by the parent (which fitted mojolearn.Sequential); the parent
+         # compares these outputs with the API's. Program, options and scalars are kept as the exact strings the
+         # parent's values print as, so the op receives what it would have in one process.
+@@ -136,9 +130,8 @@ def max_side(args):
+ 
+ def child_command(args, side):
+     cmd = [sys.executable, str(Path(__file__).resolve()), "--max-side", "--library", str(args.library),
+-           "--native-library", str(args.native_library), "--out", str(side)]
+-    if args.torch_results is not None:
+-        cmd += ["--torch-results", str(args.torch_results)]
++           "--native-library", str(args.native_library), "--torch-results", str(args.torch_results),
++           "--out", str(side)]
+     return cmd + (["--smoke"] if args.smoke else [])
+ 
+ 
+@@ -146,7 +139,7 @@ def main(argv=None):
+     parser = argparse.ArgumentParser()
+     parser.add_argument("--library", type=Path, required=True)
+     parser.add_argument("--native-library", type=Path, required=True)
+-    parser.add_argument("--torch-results", type=Path, default=None)
++    parser.add_argument("--torch-results", type=Path, required=True)
+     parser.add_argument("--out", type=Path, required=True)
+     parser.add_argument("--smoke", action="store_true")
+     parser.add_argument("--max-side", action="store_true", help="internal: the MAX-only child process")
+diff --git a/tools/check_max_training_fault.py b/tools/check_max_training_fault.py
+index 5eb7906530..22aca6e049 100644
+--- a/tools/check_max_training_fault.py
++++ b/tools/check_max_training_fault.py
+@@ -12,7 +12,7 @@ def main():
+     p = argparse.ArgumentParser()
+     p.add_argument("--library", type=Path, required=True)
+     p.add_argument("--native-library", type=Path, required=True)
+-    p.add_argument("--torch-results", type=Path, default=None)
++    p.add_argument("--torch-results", type=Path, required=True)
+     p.add_argument("--out", type=Path, required=True)
+     a = p.parse_args()
+     a.out.mkdir(parents=True, exist_ok=True)
+@@ -30,8 +30,8 @@ def main():
+     report = {"complete": False, "build": build, "original": original_hashes}
+     def command(package, output):
+         return [sys.executable, str(root / "tools/check_max_training_adapters.py"), "--library", str(package),
+-                "--native-library", str(a.native_library), "--out", str(output), "--smoke"] + (
+-                ["--torch-results", str(a.torch_results)] if a.torch_results is not None else [])
++                "--native-library", str(a.native_library), "--torch-results", str(a.torch_results),
++                "--out", str(output), "--smoke"]
+     if not build["exit_code"] and not build["timed_out"]:
+         outcome = run(command(fault_package, a.out / "wrong"), a.out / "wrong.log", 180)
+         result_path = a.out / "wrong/max-training-results.json"
+diff --git a/tools/check_native_adapter_faults.py b/tools/check_native_adapter_faults.py
+index 1fe9571123..64b1b2c2c8 100644
+--- a/tools/check_native_adapter_faults.py
++++ b/tools/check_native_adapter_faults.py
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env python3
+-"""Process-group-bounded runner of the adapter fault control (check_max_training_fault.py; the Torch training
+-controls, check_training_adapter_faults.py, were removed with torch.ops.mojolearn.train on 2026-11-30). The per-operation fault controls that lived here (wrong-operation, stall on
++"""Process-group-bounded runner shared by the adapter fault controls (check_training_adapter_faults.py,
++check_max_training_fault.py). The per-operation fault controls that lived here (wrong-operation, stall on
+ torch.ops.mojolearn.operation) were removed with the per-op surfaces on 2026-10-24 (docs/TOMBSTONES.md)."""
+ import hashlib
+ import json
+diff --git a/tools/check_native_adapters.py b/tools/check_native_adapters.py
+index 1e84127c8d..93aa019827 100644
+--- a/tools/check_native_adapters.py
++++ b/tools/check_native_adapters.py
+@@ -1,8 +1,9 @@
+ #!/usr/bin/env python3
+ """External qualification controller, never imported by product execution.
+ 
+-The run-torch phase of the adapter smoke: the WHOLE-MODEL PyTorch surface of the
+-installed mojolearn, `mojolearn.import_model(path).run_torch`, on one device:
++The exported Torch model phase of the adapter smoke. Builds (or, with --installed,
++loads the shipped) PyTorch registration and checks the WHOLE-MODEL PyTorch
++surface on one device:
+ 
+   * import_model(path).run_torch on several exported models: the output is
+     close to eager PyTorch (torch sums in another order) and BIT FOR BIT the
+@@ -11,47 +12,118 @@ installed mojolearn, `mojolearn.import_model(path).run_torch`, on one device:
+     explicitly exported weight change;
+   * a model with an operation the import does not support is refused, nothing
+     runs eagerly;
+-  * no mojolearn operator is registered with torch: torch.ops.mojolearn.train
+-    (removed 2026-11-30) and torch.ops.mojolearn.operation (removed 2026-10-24,
+-    docs/TOMBSTONES.md) must not come back, and mojolearn.adapters.torch refuses
+-    by name with the replacement.
++  * the registration defines torch.ops.mojolearn.train and nothing else: the
++    per-operation torch.ops.mojolearn.operation was removed on 2026-10-24
++    (docs/TOMBSTONES.md) and its return is a failure here.
+ 
+-Keep logs and result JSON under the caller's retained
++--stage build compiles the registration only (the training checks and their
++fault controls load it). Keep logs and result JSON under the caller's retained
+ run directory. No performance or cross-vendor qualification is inferred here.
+ """
+ from __future__ import annotations
+ 
+ import argparse
++import hashlib
+ import json
+ from pathlib import Path
+ import os
++import platform
+ import subprocess
+ import traceback
+ 
+-# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the registration
+-# build (--stage, --fault, --host-staging, the C++ compile of registration.cpp) and its dispatch-table check went with
+-# it; --installed is accepted and is the only mode. Code recoverable at 1c4c1c3b4b.
+-# Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+-
+ 
+ def main():
+     p = argparse.ArgumentParser()
+     p.add_argument("--out", required=True, type=Path)
+     p.add_argument("--device", default="cuda:0")
++    p.add_argument("--fault", choices=["none", "training-wrong-lr", "training-stall"], default="none")
++    p.add_argument("--stage", choices=["both", "build", "test"], default="both")
++    p.add_argument("--host-staging", action="store_true",
++                   help="test artifact only: force the MPS transport path on a CUDA/HIP GPU")
+     p.add_argument("--installed", action="store_true",
+-                   help="accepted for older callers: the installed mojolearn is always what is checked")
++                   help="check the adapters an installed mojolearn wheel ships (mojolearn.adapters.torch), "
++                        "nothing built; --out receives the results only")
+     args = p.parse_args()
++    if args.installed and (args.fault != "none" or args.host_staging or args.stage != "both"):
++        p.error("--installed checks the shipped registration as it is: no --fault, --host-staging or --stage")
+     out = args.out.resolve()
+     out.mkdir(parents=True, exist_ok=True)
+-    report = {"complete": False, "scope": "run_torch functionality on one machine", "checks": [], "failures": [],
+-              "not_applicable": []}
++    report = {"complete": False, "scope": "adapter functionality on one machine", "checks": [], "failures": [],
++              "not_applicable": [], "test_host_staging": args.host_staging}
+     try:
+         import torch
++        from torch.utils.cpp_extension import include_paths, library_paths
++        root = Path(__file__).resolve().parents[1]
+         report["torch"] = torch.__version__
+         report["hip"] = torch.version.hip
+         report["device"] = args.device
+-        import mojolearn
+-        report["mojolearn"] = getattr(mojolearn, "__version__", None)
++        report["fault"] = args.fault
++        if args.installed:
++            # THE INSTALLED WHEEL'S ADAPTERS: the shipped manifest, the shipped
++            # library's digest, and the registration loaded the way a user
++            # loads it (importing mojolearn.adapters.torch), never this tree's.
++            from mojolearn.adapters import _shipped
++            native = Path(_shipped.path("native"))
++            report["installed"] = {k: _shipped.manifest().get(k) for k in ("vendor", "arch", "torch", "max", "files")}
++            report["native_sha256"] = hashlib.sha256(native.read_bytes()).hexdigest()
++            assert report["native_sha256"] == report["installed"]["files"]["native"]["sha256"], \
++                "the installed adapter library differs from its adapters.json"
++            from mojolearn.adapters import torch as installed_adapter
++            report["registration"] = installed_adapter.library_path()
++            report["compiled"] = False
++        elif args.stage != "test":
++            report["native_sha256"] = hashlib.sha256((out / "libmojolearn_adapter.so").read_bytes()).hexdigest()
++            source = (root / "adapters/torch/registration.cpp").read_text()
++            if args.fault.startswith("training-"):
++                original = "const auto train_status = mojolearn_adapter_train("
++                assert source.count(original) == 1
++                if args.fault == "training-wrong-lr":
++                    injection = ("std::vector<double> injected_scalars(scalars.begin(), scalars.end());\n"
++                                 "  injected_scalars[0] *= 2; scalars = at::ArrayRef<double>(injected_scalars);\n  ")
++                else:
++                    source = "#include <chrono>\n#include <thread>\n#include <cstdio>\n" + source
++                    injection = ('std::fputs("TRAINING_FAULT_STALL_ENTERED\\n", stderr); std::fflush(stderr);\n'
++                                 "  for (;;) std::this_thread::sleep_for(std::chrono::seconds(1));\n  ")
++                source = source.replace(original, injection + original)
++            # Retain the actual source bytes compiled, including fault controls.
++            cpp = out / "registration.cpp"
++            cpp.write_text(source)
++            (out / "abi.h").write_bytes((root / "adapters/native/abi.h").read_bytes())
++            # Native dispatcher registration requires libtorch, not its Python
++            # binding library. cpp_extension.load also links libtorch_python;
++            # build this standalone module using the public Torch path/ABI API.
++            torch_libraries = library_paths()
++            command = [os.environ.get("CXX", "c++"), "-std=c++20", "-O2", "-fPIC", "-shared",
++                       f"-D_GLIBCXX_USE_CXX11_ABI={int(torch.compiled_with_cxx11_abi())}",
++                       str(cpp), "-o", str(out / "mojolearn_torch.so")]
++            if args.host_staging:
++                command += ["-DMOJOLEARN_ADAPTER_TEST_HOST_STAGING=1"]
++            command += [f"-I{path}" for path in include_paths()]
++            command += [f"-L{path}" for path in torch_libraries] + [f"-L{out}"]
++            link_check = "-Wl,-undefined,error" if platform.system() == "Darwin" else "-Wl,-z,defs"
++            command += ["-lmojolearn_adapter", "-ltorch", "-ltorch_cpu", "-lc10", link_check,
++                        f"-Wl,-rpath,{out}"] + [f"-Wl,-rpath,{path}" for path in torch_libraries]
++            (out / "torch-build-command.json").write_text(json.dumps(command, indent=2) + "\n")
++            subprocess.run(command, check=True)
++            symbol_command = ["nm", "-g"] if platform.system() == "Darwin" else ["nm", "-D"]
++            dependency_command = ["otool", "-L"] if platform.system() == "Darwin" else ["readelf", "-d"]
++            symbols = subprocess.check_output(symbol_command + [str(out / "mojolearn_torch.so")], text=True)
++            dependencies = subprocess.check_output(dependency_command + [str(out / "mojolearn_torch.so")], text=True)
++            (out / "torch-symbols.txt").write_text(symbols)
++            (out / "torch-dynamic.txt").write_text(dependencies)
++            assert "libtorch_python" not in dependencies and "libpython" not in dependencies
++            assert not any(line.split()[-1].lstrip("_").startswith("Py") for line in symbols.splitlines() if line.split())
++            torch.ops.load_library(str(out / "mojolearn_torch.so"))
++            report["compiled"] = True
++            if args.stage == "build":
++                (out / "build-results.json").write_text(json.dumps(report, indent=2) + "\n")
++                print(json.dumps({"compiled": True, "fault": args.fault}))
++                return 0
++        else:
++            report["native_sha256"] = hashlib.sha256((out / "libmojolearn_adapter.so").read_bytes()).hexdigest()
++            build_command = json.loads((out / "torch-build-command.json").read_text())
++            assert ("-DMOJOLEARN_ADAPTER_TEST_HOST_STAGING=1" in build_command) == args.host_staging
++            torch.ops.load_library(str(out / "mojolearn_torch.so"))
+         device = torch.device(args.device)
+         if device.type == "cuda":
+             assert torch.cuda.is_available(), "GPU qualification cannot fall back to CPU"
+@@ -59,8 +131,11 @@ def main():
+         elif device.type == "mps":
+             assert torch.backends.mps.is_available(), "MPS qualification cannot fall back to CPU"
+             assert os.environ.get("PYTORCH_ENABLE_MPS_FALLBACK", "0") == "0", "disable MPS CPU fallback for qualification"
++            assert not args.host_staging, "MPS already uses staging; do not qualify a forced-route artifact"
+             report["hardware"] = subprocess.check_output(["system_profiler", "SPDisplaysDataType"], text=True)
+-        report["surface"] = "whole-model: mojolearn.import_model(path).run_torch"
++        if args.host_staging:
++            assert device.type == "cuda", "forced staging checks require a real CUDA/HIP GPU"
++        report["surface"] = "whole-model: torch.compile backend, import_model, torch.ops.mojolearn.train"
+ 
+         def checked(name, fn):
+             try:
+@@ -69,23 +144,19 @@ def main():
+             except Exception:
+                 report["failures"].append({"name": name, "traceback": traceback.format_exc()})
+ 
+-        def no_registered_operator():
+-            # No mojolearn operator is registered with torch: train was removed on 2026-11-30, operation on
+-            # 2026-10-24 (docs/TOMBSTONES.md); importing the old module refuses with the replacement.
+-            for name in ("train", "operation"):
+-                try:
+-                    getattr(torch.ops.mojolearn, name)
+-                except (AttributeError, RuntimeError):
+-                    continue
+-                raise AssertionError(f"torch.ops.mojolearn.{name} is registered again: it was removed "
+-                                     "(docs/TOMBSTONES.md) and must not come back")
++        def registration():
++            # The registration is whole-model only: train, never a per-operation entry.
++            assert hasattr(torch.ops.mojolearn, "train"), "torch.ops.mojolearn.train is not registered"
++            table = torch._C._dispatch_dump_table("mojolearn::train")
++            (out / "dispatch-table.txt").write_text(table)
++            assert "registration.cpp" in table
+             try:
+-                import mojolearn.adapters.torch  # noqa: F401
+-            except ImportError as error:
+-                assert "Sequential" in str(error) and "run_torch" in str(error), str(error)
+-            else:
+-                raise AssertionError("mojolearn.adapters.torch imported: it must refuse with the replacement")
+-        checked("no_registered_operator", no_registered_operator)
++                torch.ops.mojolearn.operation
++            except (AttributeError, RuntimeError):
++                return
++            raise AssertionError("torch.ops.mojolearn.operation is registered again: per-op surfaces were removed "
++                                 "on 2026-10-24 and must not come back")
++        checked("registration_is_whole_model_only", registration)
+ 
+         import numpy as np
+         from mojolearn import import_model
+@@ -150,7 +221,7 @@ def main():
+                 assert torch.allclose(g.cpu(), e.cpu(), rtol=1e-4, atol=1e-5), f"{name} output {k} far from eager"
+                 same_bits(g, d, f"{name} output {k}: compiled vs import_model")
+                 same_bits(r, g, f"{name} output {k}: repeated call")
+-            np.savez(out / f"run-torch-{name}.npz", x=x.cpu().numpy(),
++            np.savez(out / f"torch-compile-{name}.npz", x=x.cpu().numpy(),
+                      **{f"compiled_{k}": g.cpu().numpy() for k, g in enumerate(got)},
+                      **{f"import_model_{k}": np.asarray(d) for k, d in enumerate(direct)})
+             # Artifact weights are a snapshot; source mutations cannot change it.
+@@ -169,7 +240,7 @@ def main():
+             for k, (c, f) in enumerate(zip(changed, fresh)):
+                 same_bits(c, f, f"{name} output {k}: after an in-place weight change")
+         for name, (net, shape) in models.items():
+-            checked("run_torch:" + name, lambda n=name, m=net, s=shape: whole_model(n, m, s))
++            checked("torch_compile:" + name, lambda n=name, m=net, s=shape: whole_model(n, m, s))
+ 
+         def refuses_unsupported():
+             class TopK(torch.nn.Module):
+@@ -183,7 +254,7 @@ def main():
+                 assert "UnsupportedModel" in text or "TopK" in text or "topk" in text, text
+                 return
+             raise AssertionError("an unsupported model compiled: something ran outside mojolearn")
+-        checked("run_torch:refuses_unsupported_model", refuses_unsupported)
++        checked("torch_compile:refuses_unsupported_model", refuses_unsupported)
+ 
+         def negative_control():
+             net = torch.nn.Sequential(torch.nn.Linear(3, 4), torch.nn.ReLU()).eval()
+diff --git a/tools/check_native_training_adapters.py b/tools/check_native_training_adapters.py
+new file mode 100644
+index 0000000000..7bacff919e
+--- /dev/null
++++ b/tools/check_native_training_adapters.py
+@@ -0,0 +1,145 @@
++#!/usr/bin/env python3
++"""External whole-training adapter qualification, with retained arrays and results."""
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import traceback
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument("--extension", type=Path, required=True)
++    parser.add_argument("--out", type=Path, required=True)
++    parser.add_argument("--device", default="cuda:0")
++    parser.add_argument("--reference", type=Path)
++    parser.add_argument("--smoke", action="store_true")
++    args = parser.parse_args()
++    args.out.mkdir(parents=True, exist_ok=True)
++    report = {"complete": False, "checks": [], "failures": [], "device": args.device,
++              "extension_sha256": hashlib.sha256(args.extension.read_bytes()).hexdigest()}
++    try:
++        import numpy as np
++        import torch
++        from native_training_fixtures import CASES, fixture, identical, analytic, api_case
++        torch.ops.load_library(str(args.extension.resolve()))
++        device = torch.device(args.device)
++        if device.type == "cuda":
++            assert torch.cuda.is_available()
++            report["hardware"] = torch.cuda.get_device_name(0)
++        elif device.type == "mps":
++            import os
++            assert torch.backends.mps.is_available() and os.environ.get("PYTORCH_ENABLE_MPS_FALLBACK", "0") == "0"
++        report["torch"] = torch.__version__
++        train = torch.ops.mojolearn.train
++        def capture(values):
++            return [v.detach().cpu().numpy().copy() for v in values]
++        def run(arrays, model, options, scalars):
++            ts = [torch.from_numpy(a.copy()).to(device) for a in arrays]
++            before = capture(ts)
++            result = train(ts, model, options, scalars)
++            identical(capture(ts), before)
++            assert all(t.device == ts[0].device and not t.requires_grad for t in result)
++            assert all(t.data_ptr() != q.data_ptr() for t in result for q in ts)
++            return capture(result)
++        for name in (("analytic_sgd",) if args.smoke else CASES):
++            arrays, model, options, scalars = fixture(name)
++            full = run(arrays, model, options, scalars)
++            np.savez(args.out / (name + ".npz"), **{f"output_{i}": v for i, v in enumerate(full)},
++                     **{f"input_{i}": v for i, v in enumerate(arrays)})
++            assert all(np.isfinite(v).all() for i, v in enumerate(full) if i != 3)
++            assert not np.array_equal(full[0], arrays[2]), name
++            if name == "analytic_sgd":
++                analytic(full)
++            else:
++                half_options = options.copy()
++                half_options[7] = 2
++                first = run(arrays, model, half_options, scalars)
++                half_options[12] = 0
++                resumed = run(arrays[:2] + first, model, half_options, scalars)
++                identical(resumed, full)
++                np.savez(args.out / (name + "-resumed.npz"), **{f"output_{i}": v for i, v in enumerate(resumed)})
++                report["checks"].append(name + ": resumed 2+2 equals uninterrupted 4 (all five outputs)")
++            identical(run(arrays, model, options, scalars), full)
++            if args.reference:
++                with np.load(args.reference / (name + ".npz")) as saved:
++                    identical(full, [saved[f"output_{i}"] for i in range(5)])
++                report["checks"].append(name + ": reference transport exact")
++            report["checks"].append(name + ": ownership, finite outputs, repeatability")
++        # The adapter is the Python API in another format: the same fit through mojolearn.Sequential and
++        # through torch.ops.mojolearn.train must return the same bytes (all five outputs), smoke included.
++        arrays, model, options, scalars, expected = api_case()
++        through_adapter = run(arrays, model, options, scalars)
++        np.savez(args.out / "python_api.npz", **{f"output_{i}": v for i, v in enumerate(through_adapter)},
++                 **{f"expected_{i}": v for i, v in enumerate(expected)})
++        identical(through_adapter, expected)
++        report["checks"].append("python_api: Sequential.fit and the adapter return the same bytes (five outputs)")
++        if not args.smoke:
++            arrays, model, options, scalars = fixture("analytic_sgd")
++            ts = [torch.from_numpy(a.copy()).to(device) for a in arrays]
++            expected = capture(train(ts, model, options, scalars))
++            class WholeTraining(torch.nn.Module):
++                def forward(self, x, y, p):
++                    return torch.ops.mojolearn.train([x, y, p], model, options, scalars)
++            module = WholeTraining()
++            for backend in ("eager", "inductor"):
++                compiled = torch.compile(module, backend=backend, fullgraph=True)
++                identical(capture(compiled(*ts)), expected)
++                report["checks"].append("torch.compile fullgraph " + backend)
++            traced = torch.jit.trace(module, tuple(ts), strict=False)
++            identical(capture(traced(*ts)), expected)
++            traced.save(str(args.out / "training-traced.pt"))
++            report["checks"].append("TorchScript trace")
++            exported = torch.export.export(module, tuple(ts), strict=True)
++            identical(capture(exported.module()(*ts)), expected)
++            torch.export.save(exported, args.out / "training-export.pt2")
++            report["checks"].append("torch.export")
++            def refuse(name, fn, message):
++                try:
++                    fn()
++                except RuntimeError as error:
++                    assert message in str(error), (name, str(error))
++                    report["checks"].append("refused: " + name)
++                else:
++                    raise AssertionError("accepted " + name)
++            bad_lr = scalars.copy(); bad_lr[0] = -1.
++            refuse("negative learning rate", lambda: train(ts, model, options, bad_lr), "learning rate")
++            refuse("requires_grad", lambda: train([ts[0], ts[1], ts[2].clone().requires_grad_()], model, options, scalars), "owns its tape")
++            refuse("wrong parameter length", lambda: train([ts[0], ts[1], ts[2][:1]], model, options, scalars), "vector shape")
++            refuse("wrong model shape", lambda: train([ts[0].T.contiguous(), ts[1], ts[2]], model, options, scalars), "shape")
++            refuse("missing configuration", lambda: train(ts, model, options, []), "configuration")
++            bad_options = options.copy(); bad_options[3] = 7
++            refuse("unknown optimizer flags", lambda: train(ts, model, bad_options, scalars), "flag")
++            bad_options = options.copy(); bad_options[9] = -1
++            refuse("negative seed half", lambda: train(ts, model, bad_options, scalars), "seed")
++            saved = train(ts, model, options, scalars)
++            bad_state = saved[3].clone(); bad_state[2] = 100
++            refuse("resume curve shorter than counter", lambda: train(ts[:2] + saved[:3] + [bad_state, saved[4]], model, options, scalars), "saved counters")
++            ce, cm, co, cs = fixture("adamw_ce")
++            ct = [torch.from_numpy(a).to(device) for a in ce]
++            bad_y = ct[1].clone(); bad_y[0] = 2
++            refuse("out of range class", lambda: train([ct[0], bad_y, ct[2]], cm, co, cs), "id")
++            # Early stopping has a fixed-capacity curve and a valid-length counter.
++            eo = options.copy(); eo[7] = 7; eo[11] = 1
++            es = scalars.copy(); es[6] = 1e10
++            early = capture(train(ts, model, eo, es))
++            valid = int(early[3].view(np.int64)[1])
++            assert 1 <= valid < 7 and np.all(early[4][valid:] == 0)
++            report["checks"].append("early stopping counter and zero curve tail")
++            changed = [a.copy() for a in expected]; changed[0].view(np.uint32)[0] ^= 1
++            try:
++                identical(changed, expected)
++            except AssertionError:
++                report["checks"].append("one-bit corruption comparator control")
++            else:
++                raise AssertionError("comparator accepted corrupt output")
++        report["complete"] = True
++    except Exception:
++        report["failures"].append(traceback.format_exc())
++    (args.out / "training-results.json").write_text(json.dumps(report, indent=2) + "\n")
++    print(json.dumps({"complete": report["complete"], "passed": len(report["checks"]), "failures": len(report["failures"])}))
++    return 0 if report["complete"] else 1
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tools/check_training_adapter_faults.py b/tools/check_training_adapter_faults.py
+new file mode 100644
+index 0000000000..ad014081f4
+--- /dev/null
++++ b/tools/check_training_adapter_faults.py
+@@ -0,0 +1,61 @@
++#!/usr/bin/env python3
++"""External wrong-learning-rate and stall controls; retain faults separately."""
++import argparse
++import json
++from pathlib import Path
++import shutil
++import sys
++from check_native_adapter_faults import digest, run
++
++
++def main():
++    p = argparse.ArgumentParser()
++    p.add_argument("--qualified-out", type=Path, required=True)
++    p.add_argument("--out", type=Path, required=True)
++    p.add_argument("--device", default="cuda:0")
++    p.add_argument("--host-staging", action="store_true")
++    a = p.parse_args()
++    a.out.mkdir(parents=True, exist_ok=True)
++    root = Path(__file__).resolve().parent
++    native, extension = [a.qualified_out / n for n in ("libmojolearn_adapter.so", "mojolearn_torch.so")]
++    original = [digest(native), digest(extension)]
++    report = {"complete": False, "controls": [], "failures": [], "original": original}
++    for fault in ("training-wrong-lr", "training-stall"):
++        directory = a.out / fault
++        directory.mkdir()
++        shutil.copy2(native, directory / native.name)
++        build = [sys.executable, str(root / "check_native_adapters.py"), "--out", str(directory),
++                 "--stage", "build", "--fault", fault]
++        if a.host_staging:
++            build += ["--host-staging"]
++        built = run(build, directory / "build.log", 300)
++        if built["exit_code"] or built["timed_out"]:
++            report["failures"].append({"fault": fault, "stage": "build"})
++            continue
++        test = [sys.executable, str(root / "check_native_training_adapters.py"), "--extension",
++                str(directory / extension.name), "--out", str(directory), "--device", a.device, "--smoke"]
++        outcome = run(test, directory / "test.log", 12 if fault.endswith("stall") else 120)
++        if fault.endswith("stall"):
++            caught = outcome["timed_out"] and "TRAINING_FAULT_STALL_ENTERED" in (directory / "test.log").read_text()
++        else:
++            path = directory / "training-results.json"
++            result = json.loads(path.read_text()) if path.exists() else {}
++            caught = outcome["exit_code"] == 1 and not outcome["timed_out"] and any(
++                "AssertionError" in f and "analytic" in f for f in result.get("failures", []))
++        report["controls"].append({"fault": fault, "detected": caught, "outcome": outcome})
++        if not caught:
++            report["failures"].append({"fault": fault, "stage": "detection"})
++    restored = run([sys.executable, str(root / "check_native_training_adapters.py"), "--extension", str(extension),
++                    "--out", str(a.out / "restored"), "--device", a.device, "--smoke"], a.out / "restored.log", 120)
++    report["restored"] = restored
++    report["original_unchanged"] = original == [digest(native), digest(extension)]
++    if restored["exit_code"] or restored["timed_out"] or not report["original_unchanged"]:
++        report["failures"].append({"stage": "restore"})
++    report["complete"] = len(report["controls"]) == 2 and not report["failures"]
++    (a.out / "training-fault-results.json").write_text(json.dumps(report, indent=2) + "\n")
++    print(json.dumps({"complete": report["complete"], "controls": report["controls"]}))
++    return 0 if report["complete"] else 1
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tools/linux_surface_qualification.sh b/tools/linux_surface_qualification.sh
+index 4be507a693..6ae3c88280 100755
+--- a/tools/linux_surface_qualification.sh
++++ b/tools/linux_surface_qualification.sh
+@@ -114,7 +114,7 @@ for directory, dirs, names in os.walk(root):
+                            # the merged bindings' manifest and root generator (bindings/merged_build.sh)
+                            'bindings/merged_groups.json', 'tools/merged_bindings.py',
+                            # the framework adapters' non-Mojo sources (packaging/adapters/build.sh)
+-                           'adapters/native/abi.h')):
++                           'adapters/torch/registration.cpp', 'adapters/native/abi.h')):
+             files.append([rel, hashlib.sha256(path.read_bytes()).hexdigest()])
+ files.sort()
+ (out / 'source-inventory.json').write_text(json.dumps(files, indent=2) + '\n')
+diff --git a/tools/native_adapter_composition.py b/tools/native_adapter_composition.py
+index 16e76107c0..6a14fa5c42 100644
+--- a/tools/native_adapter_composition.py
++++ b/tools/native_adapter_composition.py
+@@ -57,9 +57,7 @@ def validate(refresh, before, current, compiler, leg, original_adapters):
+             'original manifest differs')
+     require(command_flags(old['commands']['native']) == command_flags(refresh['command']), 'native flags differ')
+     require(new['commands']['native'] == refresh['command'], 'new manifest command differs')
+-    # the retained frontends: every non-native role of the original manifest (mojolearn_torch.so only in a manifest
+-    # from before torch.ops.mojolearn.train was removed, 2026-11-30)
+-    for role in [r for r in old['files'] if r != 'native']:
++    for role in ('torch', 'max'):
+         require(new['files'][role] == old['files'][role], 'retained frontend bytes differ')
+     expected = copy.deepcopy(old)
+     expected.update(source_commit=new['source_commit'], source_commit_scope=new['source_commit_scope'],
+@@ -96,7 +94,7 @@ def prepare(build_dir, device_set, source_root, compiler, output, staging_comman
+             require(archive.extractfile(name).read() == (root / name).read_bytes(), 'build dependency/recipe changed')
+     original_path = device_set / '_adapters/adapters.json'
+     old = json.loads(original_path.read_text())
+-    inputs = {role: ma.adapter_role_inputs(root, role) for role in ('max',)}
++    inputs = {role: ma.adapter_role_inputs(root, role) for role in ('torch', 'max')}
+     for role, values in inputs.items():
+         for name, value in values.items():
+             raw = subprocess.check_output(['git', '-C', str(root), 'show', old['source_commit'] + ':' + name])
+@@ -117,7 +115,7 @@ def prepare(build_dir, device_set, source_root, compiler, output, staging_comman
+                sources=sources, artifact_origins={
+                    'native': dict(action='separate-native-build', source_commit=summary['source_commit'], sha256=summary['sha256']),
+                    **{role: dict(action='retained-original-build', source_commit=old['source_commit'],
+-                                 sha256=old['files'][role]['sha256']) for role in old['files'] if role != 'native'}})
++                                 sha256=old['files'][role]['sha256']) for role in ('torch', 'max')}})
+     new['commands']['native'] = command
+     new['files']['native'] = dict(name=staged.name, bytes=staged.stat().st_size, sha256=hc.file_sha(staged))
+     new['unstaged']['native'] = dict(name=staged.name, bytes=native.stat().st_size, sha256=hc.file_sha(native))
+diff --git a/tools/ops/wheel_verify_smoke.py b/tools/ops/wheel_verify_smoke.py
+index 4f993cf160..701f07d1b1 100755
+--- a/tools/ops/wheel_verify_smoke.py
++++ b/tools/ops/wheel_verify_smoke.py
+@@ -111,13 +111,13 @@ imports step lists them as environment). Per extra of ADAPTER_EXTRAS (torch, max
+   imports   pool adapters-imports: each adapter module of the extra, on every side, BEFORE any test package is
+             installed (a dependency the extra forgot fails here). Sides: GPU mode the GPU set (vendor() must be a GPU
+             vendor) and the CPU on request (MOJOLEARN_VENDOR=cpu); CPU mode the CPU-only install. A framework adapter
+-            (max) on the CPU must answer its documented refusal (CPU_ADAPTER_REFUSAL); anything else fails.
++            (torch, max) on the CPU must answer its documented refusal (CPU_ADAPTER_REFUSAL); anything else fails.
+   tests     pytest and NumPy added (ADAPTER_TEST_DEPS), then pool adapters-tests: the adapter's own test files and
+             installed-wheel checkers, one unit per file and side; a file skipped because a package of the extra did
+-            not import FAILS (the extra is installed); the torch extra adds the run_torch round trip on every side
+-            (tools/check_native_adapters.py: CPU tensors on the CPU side, the GPU set's device on the GPU side; the
+-            release gate's run-torch phase), and GPU mode then pool adapters-max: MAX's mojolearn_train/_resume
+-            against Sequential's fit and the analytic oracle (tools/check_max_training_adapters.py --smoke).
++            not import FAILS (the extra is installed); GPU mode adds the torch whole-model round trip
++            (tools/adapter_wheel_smoke.py --require torch: torch-compile and torch-training, the release gate's
++            phases), then pool adapters-max: MAX's mojolearn_train/_resume against the torch-training results and
++            Sequential's fit (tools/check_max_training_adapters.py --smoke).
+ One verdict line `adapters rc=...` after the pools' own lines. Parallel plan: every pool through run_pool (one worker
+ per core; each unit admitted by its measured host and, in GPU mode, device memory (GPU MEMORY), and rerun alone once
+ on a device out-of-memory, whatever its own environment: run_pool `envs` changes only the process environment; no
+@@ -186,18 +186,16 @@ CRASH_RERUN_TIMEOUT = 600.0
+ #: ENVIRONMENT, not a fault (smoke-triage 2026-11-15): public modules that cannot import on this CPU-only Linux
+ #: install by design, each with the EXACT refusal its log must carry. A unit is marked `env` (listed in SUMMARY.txt,
+ #: not failed) only when it exits nonzero AND its log matches; any other failure of the same module stays a failure.
+-#: - adapters.max / adapters.anndata / adapters.mudata / adapters.medimage: optional dependencies
+-#:   (`mojolearn[max]`, `mojolearn[anndata]`, which installs anndata and mudata, and
++#: - adapters.max / adapters.torch / adapters.anndata / adapters.mudata / adapters.medimage: optional dependencies
++#:   (`mojolearn[max]`, `mojolearn[torch]`, `mojolearn[anndata]`, which installs anndata and mudata, and
+ #:   `mojolearn[medimage]`) that the smoke venv does not install; the adapter refuses by name. Each is imported and
+ #:   run WITH its extra, in that extra's own venv, by the adapters step (ADAPTER_EXTRAS), where absence fails.
+ #: (linalg_fast left this table 2026-11-24, vdf2-public: its BF16 entries resolve at first access and the host
+ #: binding answers fast_bf16_available False, so the module imports on a CPU-only install.)
+ IMPORT_ENVIRONMENT = {
+     "mojolearn.adapters.max": (r"ImportError: mojolearn\.adapters\.max needs MAX\.", "optional dependency MAX absent"),
+-    # removed API (torch.ops.mojolearn.train, 2026-11-30, docs/TOMBSTONES.md): the module refuses on every install,
+-    # naming Sequential.fit and import_model(...).run_torch; any other failure of it stays a failure
+-    "mojolearn.adapters.torch": (r"ImportError: mojolearn\.adapters\.torch was removed: the registered operator "
+-                                 r"torch\.ops\.mojolearn\.train is retired\.", "removed API: refuses by name"),
++    "mojolearn.adapters.torch": (r"ImportError: mojolearn\.adapters\.torch needs (PyTorch|torch)",
++                                 "optional dependency torch absent"),
+     # the AnnData front-end (sc-anndata-1, 2026-11-28): optional `mojolearn[anndata]`, refused by name
+     "mojolearn.adapters.anndata": (r"ImportError: mojolearn\.adapters\.anndata needs anndata\.",
+                                    "optional dependency anndata absent"),
+@@ -1252,18 +1250,17 @@ def split_long_files(par, splittable, args, argv, cwd, env):
+ #:   checkers  (unit, tools/<file>): the installed-wheel checkers of the front-ends (`--out DIR`), one unit per side
+ #: Test-only packages (TEST_DEPS) are installed AFTER the import units ran, so a dependency the extra's metadata
+ #: forgot fails the import instead of being supplied by a test package. The whole-model round trips of the framework
+-#: adapters: run_torch on every side (tools/check_native_adapters.py: exported models through run_torch, bit for bit
+-#: import_model; it needs no shipped adapter file), MAX on the GPU side only (it ships in the GPU set) through
+-#: tools/check_max_training_adapters.py (mojolearn_train / _resume against Sequential's fit), as the release gate's
+-#: phases. The torch extra has no adapter module of its own: mojolearn.adapters.torch (the registered operator
+-#: torch.ops.mojolearn.train) was removed on 2026-11-30 and refuses by name (docs/TOMBSTONES.md).
++#: adapters run on the GPU side only (they ship in the GPU set): torch through tools/adapter_wheel_smoke.py
++#: --require torch (torch-compile: exported models through run_torch, bit for bit import_model; torch-training:
++#: torch.ops.mojolearn.train, bit for bit Sequential's fit), then MAX through tools/check_max_training_adapters.py
++#: (mojolearn_train / _resume against the torch-training results and Sequential's fit), as the release gate's phases.
+ ADAPTER_EXTRAS = {
+-    "torch": dict(modules=(), gpu_only=False, imports=("torch", "onnx", "onnxscript"),
++    "torch": dict(modules=("mojolearn.adapters.torch",), gpu_only=True, imports=("torch", "onnx", "onnxscript"),
+                   tests=("test_torch_compile_backend.py", "test_torch_native_modes.py", "test_torch_state_dict.py",
+-                         "test_torch_program_module_admission.py", "test_onnx_reader_native_provider.py"),
++                         "test_torch_program_module_admission.py", "test_onnx_reader_native_provider.py",
++                         "test_framework_metadata_native_provider.py", "test_framework_version_metadata.py"),
+                   checkers=()),
+-    "max": dict(modules=("mojolearn.adapters.max",), gpu_only=True, imports=("max",),
+-                tests=("test_framework_metadata_native_provider.py",), checkers=()),
++    "max": dict(modules=("mojolearn.adapters.max",), gpu_only=True, imports=("max",), tests=(), checkers=()),
+     # one extra for both front-ends: `mojolearn[anndata]` installs anndata and mudata (python/pyproject.toml)
+     "anndata": dict(modules=("mojolearn.adapters.anndata", "mojolearn.adapters.mudata"), gpu_only=False,
+                     imports=("anndata", "mudata"), tests=("test_anndata_adapter.py", "test_mudata_adapter.py"),
+@@ -1288,17 +1285,32 @@ def adapter_vendor(plugin):
+     return "nvidia" if name.startswith("mojolearn_nvidia") else "amd" if name.startswith("mojolearn_amd") else "cpu"
+ 
+ 
++def shipped_torch_index(plugin):
++    """The torch index the plugin wheel's shipped adapters were built against: `torch.index_url` of its
++    `_adapters/adapters.json` (packaging/adapters/manifest.py), read from the wheel file; None when it has none."""
++    import zipfile
++    try:
++        with zipfile.ZipFile(plugin) as z:
++            name = next((n for n in z.namelist() if n.endswith("/_adapters/adapters.json")), None)
++            return json.loads(z.read(name)).get("torch", {}).get("index_url") if name else None
++    except (OSError, ValueError, KeyError, zipfile.BadZipFile):
++        return None
++
++
+ def adapter_index_args(extra, vendor, plugin=None):
+-    """The index options of the extra's install: torch from the index of the vendor's torch build (PyPI for CUDA,
+-    PyTorch's ROCm index for HIP, adapter_gate.TORCH_INDEX; the CPU build on a CPU install,
+-    ADAPTER_TORCH_CPU_INDEX), every other package from PyPI. PLUGIN is accepted for older callers."""
++    """The index options of the extra's install: torch from the index the shipped adapters were built against (the
++    plugin's adapters.json, as tools/adapter_wheel_smoke.py install_commands takes it; else this tree's
++    packaging/adapters/pins.json torch.build: PyPI for CUDA, PyTorch's ROCm index for HIP; the CPU build on a CPU
++    install, ADAPTER_TORCH_CPU_INDEX), every other package from PyPI."""
+     if extra != "torch":
+         return []
+     if vendor == "cpu":
+         return ["--extra-index-url", ADAPTER_TORCH_CPU_INDEX]
+-    import adapter_gate as AG
+-    index = AG.TORCH_INDEX.get(vendor)
+-    return [] if not index or "pypi.org" in index else ["--index-url", index, "--extra-index-url", PYPI_SIMPLE]
++    index = shipped_torch_index(plugin) if plugin else None
++    if not index:
++        pins = json.loads((ROOT / "packaging" / "adapters" / "pins.json").read_text())
++        index = pins["torch"]["build"]["hip" if vendor == "amd" else "cuda"]["index_url"]
++    return [] if "pypi.org" in index else ["--index-url", index, "--extra-index-url", PYPI_SIMPLE]
+ 
+ 
+ def adapter_venv(root, extra):
+@@ -1458,10 +1470,11 @@ def cmd_adapters(args):
+                 if rc != 0:
+                     problems.append(f"{extra}: test packages did not install (rc={rc}, "
+                                     f"adapters/install/{extra}-test-deps.log)")
+-    # (3) the adapter's own tests and checkers, every side; the run_torch round trip on every side
++    # (3) the adapter's own tests and checkers, every side; the torch round trip on the GPU side
+     units, serial, envs, imports_of = [], [], {}, {}
+     serial_set = set(serial_files([root / t for e in ok for t in ADAPTER_EXTRAS[e]["tests"]
+                                    if (root / t).is_file()]))
++    torch_dir = base / "torch-round-trip"
+     for extra in ok:
+         spec, vpy = ADAPTER_EXTRAS[extra], recs[extra]["python"]
+         for side, side_env in sides:
+@@ -1486,39 +1499,44 @@ def cmd_adapters(args):
+                 u = f"{extra}:{cname}@{side}"
+                 units.append((u, [vpy, str(ROOT / "tools" / tool), "--out", str(base / extra / f"{cname}@{side}")]))
+                 envs[u] = env_of(extra, side_env)
+-        if extra == "torch":
+-            for side, side_env in sides:
+-                u = f"torch:run-torch@{side}"
+-                device = "cpu" if side == "cpu" else AG.DEVICE[vendor]
+-                units.append((u, [vpy, str(ROOT / "tools" / "check_native_adapters.py"), "--device", device,
+-                                  "--out", str(base / "torch" / f"run-torch@{side}")]))
+-                envs[u] = env_of(extra, side_env)
++        if extra == "torch" and args.gpu:
++            u = "torch:round-trip@gpu"
++            units.append((u, [sys.executable, str(ROOT / "tools" / "adapter_wheel_smoke.py"), "--python", vpy,
++                              "--out", str(torch_dir), "--device", AG.DEVICE[vendor], "--require", "torch",
++                              "--seconds", str(AG.PHASE_SECONDS)]))
++            envs[u] = env_of(extra, {})
+     logs = Path(args.out) / "adapters-tests" / "logs"
+ 
+     def check(u):
+         return _adapter_skip_check(logs / f"{safe_name(u)}.log", imports_of[u]) if u in imports_of else None
+     rc_tests = (pool("adapters-tests", units, args.timeout, envs, check=check, serial=serial, pytest_files=True)
+                 if units else 0)
+-    # (4) MAX, GPU side: its training ops against Sequential's fit (adapter_wheel_smoke's max-training)
++    # (4) MAX, GPU side: its training ops against the torch-training results (adapter_wheel_smoke's max-training)
+     rc_max = 0
+     if "max" in ok and args.gpu:
+         vpy = recs["max"]["python"]
+-        p = subprocess.run([vpy, "-I", "-c", "import json\nfrom mojolearn.adapters import _shipped\n"
+-                            "print(json.dumps({r: _shipped.path(r) for r in _shipped.FILES}))"],
+-                           capture_output=True, text=True, cwd=empty_dir(args.out, "adapters-max"),
+-                           env=env_of("max", {}))
+-        try:
+-            paths = json.loads(p.stdout.strip().splitlines()[-1])
+-        except (ValueError, IndexError):
+-            paths = None
+-            problems.append(f"max: the shipped adapter paths could not be read (rc={p.returncode}): "
+-                            + (p.stderr or p.stdout).strip()[-300:])
+-        if paths:
+-            u = "max:round-trip@gpu"
+-            argv = [vpy, str(ROOT / "tools" / "check_max_training_adapters.py"), "--library", paths["max"],
+-                    "--native-library", paths["native"],
+-                    "--smoke", "--out", str(base / "max-round-trip")]
+-            rc_max = pool("adapters-max", [(u, argv)], args.timeout, {u: env_of("max", {})})
++        torch_ok = (torch_dir / "torch-training.exit").is_file() and \
++            (torch_dir / "torch-training.exit").read_text().strip() == "0"
++        if not torch_ok:
++            problems.append("max: round trip not run: it compares with a passing torch-training phase "
++                            f"({torch_dir}/torch-training.exit)")
++        else:
++            p = subprocess.run([vpy, "-I", "-c", "import json\nfrom mojolearn.adapters import _shipped\n"
++                                "print(json.dumps({r: _shipped.path(r) for r in _shipped.FILES}))"],
++                               capture_output=True, text=True, cwd=empty_dir(args.out, "adapters-max"),
++                               env=env_of("max", {}))
++            try:
++                paths = json.loads(p.stdout.strip().splitlines()[-1])
++            except (ValueError, IndexError):
++                paths = None
++                problems.append(f"max: the shipped adapter paths could not be read (rc={p.returncode}): "
++                                + (p.stderr or p.stdout).strip()[-300:])
++            if paths:
++                u = "max:round-trip@gpu"
++                argv = [vpy, str(ROOT / "tools" / "check_max_training_adapters.py"), "--library", paths["max"],
++                        "--native-library", paths["native"], "--torch-results", str(torch_dir / "torch-training"),
++                        "--smoke", "--out", str(base / "max-round-trip")]
++                rc_max = pool("adapters-max", [(u, argv)], args.timeout, {u: env_of("max", {})})
+     bad = [n for n, rc in (("adapters-imports", rc_imports), ("adapters-tests", rc_tests), ("adapters-max", rc_max))
+            if rc != 0]
+     rc = 1 if bad or problems else 0
+diff --git a/tools/release061_remote_build.sh b/tools/release061_remote_build.sh
+index 14e12e85a8..2315a3f0de 100755
+--- a/tools/release061_remote_build.sh
++++ b/tools/release061_remote_build.sh
+@@ -43,10 +43,14 @@ command -v pixi >/dev/null
+ command -v objdump >/dev/null
+ command -v patchelf >/dev/null || { echo 'Prepare patchelf before the build campaign; implicit installation refused' >&2; exit 2; }
+ # THE FRAMEWORK ADAPTERS (packaging/adapters/build.sh) build with every native
+-# set. The PTX slot has none. (No C++ compiler or Torch wheel since the Torch
+-# registration was removed with torch.ops.mojolearn.train on 2026-11-30.)
++# set: the Torch registration needs a C++20 compiler and the network (the
++# pinned torch wheel, packaging/adapters/fetch_torch.py). The PTX slot has none.
+ ADAPTERS=${MOJOLEARN_RELEASE_ADAPTERS:-1}
+ [[ "$ADAPTERS" =~ ^[01]$ ]] || { echo 'MOJOLEARN_RELEASE_ADAPTERS must be 0 or 1' >&2; exit 2; }
++if [[ "$ADAPTERS" = 1 && "$vendor:$arch" != cuda:sm_80 ]]; then
++    command -v "${CXX:-c++}" >/dev/null || {
++        echo "Prepare a C++20 compiler (${CXX:-c++}) for the framework adapters, or MOJOLEARN_RELEASE_ADAPTERS=0" >&2; exit 2; }
++fi
+ export MOJOLEARN_RELEASE_ADAPTERS=$ADAPTERS
+ [[ -x "$ROOT/.pixi/envs/default/bin/mojo" && -x "$ROOT/.pixi/envs/default/bin/python" ]] || {
+     echo 'Prepare the locked Pixi default environment before this campaign' >&2; exit 2;
+diff --git a/tools/release_adapter_evidence.py b/tools/release_adapter_evidence.py
+index 8ded945f0e..ddfcce817d 100644
+--- a/tools/release_adapter_evidence.py
++++ b/tools/release_adapter_evidence.py
+@@ -7,13 +7,11 @@ coverage IDs a requirement owes come from tools/release_requirements.json (the
+ adapters-* rows); each needs its own complete checker record. The IDs this
+ module can count:
+ 
+-  torch-inference    run-torch phase:      run-torch/adapter-results.json (import_model(...).run_torch)
++  torch-inference    torch-compile phase:  torch-compile/adapter-results.json
++  torch-training     torch-training phase: torch-training/training-results.json
+   max-train          max-training phase:   max-training/max-training-results.json
+   max-train-resume   the same MAX record's ``<case>: resume exact`` checks
+ 
+-A receipt written before 2026-11-30 names the phases torch-compile, torch-training and max-training
+-(LEGACY_RESULTS; torch-training counted torch.ops.mojolearn.train, removed then, docs/TOMBSTONES.md); it stays
+-readable and is counted on its own phases.
+ The gate's own adapter judgment, every phase exit code, framework state, the
+ installed wheel hashes and the checker records must all agree. The counts are
+ the checker's actual check records, not a fixed phase count.
+@@ -42,11 +40,9 @@ def catalog_coverage(catalog=CATALOG):
+ 
+ 
+ COVERAGE = catalog_coverage()
+-RESULTS = {"run-torch": "run-torch/adapter-results.json",
++RESULTS = {"torch-compile": "torch-compile/adapter-results.json",
++           "torch-training": "torch-training/training-results.json",
+            "max-training": "max-training/max-training-results.json"}
+-LEGACY_RESULTS = {"torch-compile": "torch-compile/adapter-results.json",
+-                  "torch-training": "torch-training/training-results.json",
+-                  "max-training": "max-training/max-training-results.json"}
+ RESUME = ": resume exact"
+ HEX40 = re.compile(r"[0-9a-f]{40}")
+ HEX64 = re.compile(r"[0-9a-f]{64}")
+@@ -74,8 +70,7 @@ def _smoke(directory, vendor, version):
+     versions = {installed.get(name) for name in ("mojolearn", "mojolearn-core") if installed.get(name)}
+     require(versions == {version}, "adapter smoke installed another mojolearn version")
+     refs, records, phases = [smoke_ref], {}, {}
+-    legacy = adapter_gate.receipt_phases(smoke) == adapter_gate.LEGACY_PHASES
+-    for phase, relative in (LEGACY_RESULTS if legacy else RESULTS).items():
++    for phase, relative in RESULTS.items():
+         record = smoke["phases"].get(phase) or {}
+         require(type(record.get("exit")) is int and record["exit"] == 0 and record.get("timed_out") is not True,
+                 "adapter phase did not complete: " + phase)
+@@ -83,7 +78,7 @@ def _smoke(directory, vendor, version):
+         result_ref = reference(directory / relative)
+         result = checked(result_ref)
+         checks = result.get("checks")
+-        # tools/check_native_adapters.py (run-torch; torch-compile before 2026-11-30) records {"name", "passed"} objects;
++        # tools/check_native_adapters.py (torch-compile) records {"name", "passed"} objects;
+         # the training checkers record names. Every object check must have passed.
+         if isinstance(checks, list) and checks and all(isinstance(c, dict) for c in checks):
+             require(all(c.get("passed") is True for c in checks), "adapter check failed: " + phase)
+@@ -95,7 +90,7 @@ def _smoke(directory, vendor, version):
+         records[phase] = checks
+         phases[phase] = record
+     resume = [c for c in records["max-training"] if c.endswith(RESUME)]
+-    counts = {"torch-inference": len(records["torch-compile" if legacy else "run-torch"]),
++    counts = {"torch-inference": len(records["torch-compile"]), "torch-training": len(records["torch-training"]),
+               "max-train": len(records["max-training"]) - len(resume), "max-train-resume": len(resume)}
+     # tools/adapter_wheel_smoke.py runs the MAX checker with --smoke: only analytic_sgd and the
+     # python_api case, which have no resume step, so a smoke record owes no resume check.
+@@ -127,15 +122,14 @@ def _gate_facts(root, producer):
+     record = gate.get("adapters") or {}
+     require(gate.get("adapters_enabled") is True and record.get("ok") is True and record.get("status") == "PASSED"
+             and type(record.get("rc")) is int and record["rc"] == 0
+-            and record.get("phases") in ({phase: 0 for phase in adapter_gate.PHASES},
+-                                         {phase: 0 for phase in adapter_gate.LEGACY_PHASES})
++            and record.get("phases") == {phase: 0 for phase in adapter_gate.PHASES}
+             and type(gate.get("adapters_finished")) in (int, float) and gate["adapters_finished"] > 0,
+             "gate adapter stage did not pass every installed-wheel phase")
+     require(Path(str(record.get("report", ""))).parts[-2:] == ("adapter-smoke", adapter_gate.RECEIPT),
+             "gate adapter record names another receipt")
+     smoke = _smoke(directory / "adapter-smoke", vendor, version)
+     require(record.get("phase_records", {}) and all(record["phase_records"].get(p) == smoke["phases"][p]
+-                                                    for p in record["phases"]),
++                                                    for p in adapter_gate.PHASES),
+             "gate adapter record differs from the retained smoke receipt")
+     return dict(producer="gate-adapters", source_root=str(Path(root).resolve()), source_revision=revision,
+                 vendor=vendor, version=version, gate=gate_ref, wheels=dict(identity["wheels"]),
+@@ -197,8 +191,8 @@ def _check(requirement_id, wanted, facts, unit):
+             "installed adapter wheels differ from the requirement artifacts")
+     if "release_modes" in facts:
+         require(configuration.get("release_modes") == facts["release_modes"], "release modes differ")
+-    # The requirement's coverage IDs are the two the release adapter smoke exercises (torch-inference,
+-    # max-train; torch-training went with torch.ops.mojolearn.train on 2026-11-30). max-train-resume belongs to the full MAX campaign (tools/adapter_wheel_smoke.py
++    # The requirement's coverage IDs are the three the release adapter smoke exercises (torch-inference,
++    # torch-training, max-train). max-train-resume belongs to the full MAX campaign (tools/adapter_wheel_smoke.py
+     # --smoke runs no resume step) and is not a publication prerequisite (AGENTS.md, 2026-10-25); 0.8.64's
+     # catalog still listed it and the admission crashed on the smoke's counts.
+     owed = [name for name in wanted["coverage"] if name not in facts["counts"]]
+diff --git a/tools/release_check_units.py b/tools/release_check_units.py
+index a9a1212278..4e2885fdb1 100644
+--- a/tools/release_check_units.py
++++ b/tools/release_check_units.py
+@@ -5,7 +5,7 @@
+ install/load check IN the verification process as additional things; then if verify works we release").
+ 
+ tools/release.py --identity-on-wheels only. The 24 autograd entries (tools/autograd_smoke.py ENTRIES), the framework
+-adapter smoke (its phases run-torch and max-training run as one process, so one unit) and the
++adapter smoke (its three phases torch-compile, torch-training, max-training run as one process, so one unit) and the
+ install/load check (plugin and kernel-set load, PTX selection, the GPU language-model check, API coverage:
+ tools/qualify_verifier_wheel.py --no-identity-lanes) are UNITS with what an identity lane has:
+ 
+diff --git a/tools/release_compile_subunit_evidence.py b/tools/release_compile_subunit_evidence.py
+index f30963e1b9..6fd091e011 100644
+--- a/tools/release_compile_subunit_evidence.py
++++ b/tools/release_compile_subunit_evidence.py
+@@ -10,8 +10,9 @@ producers are recognized, each bound to its own retained bytes:
+                         compile-<vendor>/runtime        the staged .libs (MAX runtime
+                                                         and the portable math helper)
+                         compile-cpu/runtime             from the host leg (cuda/sm_89)
+-                        compile-<vendor>/adapters/<arch> the native adapter library
+-                                                        and MAX operation package
++                        compile-<vendor>/adapters/<arch> the native adapter library,
++                                                        Torch registration and MAX
++                                                        operation package
+                       The PTX leg (cuda/sm_80) owns neither.
+   apple-pack          a tools/apple_retained_groups.py pack directory (pack-proof.json,
+                       launch.json, cache-provenance/): the unchanged Mac packer at
+@@ -42,8 +43,8 @@ flags, target and source bytes at the producer's own tested revision:
+   * adapters: the box-captured identity of every device binding of the set
+     agrees with the requirement's invocation environment; the adapter manifest
+     names the set, the revision and the source bytes; the recorded compiler
+-    invocations carry the requirement's target/flags; the framework
+-    requirements are the pinned ones; every shipped file equals the proof/manifest bytes.
++    invocations carry the requirement's target/flags; the Torch build is the
++    pinned one; every shipped file equals the proof/manifest bytes.
+ 
+ Limitation (shared with the admitted device bindings): an identity's ``image``
+ is the box-image pin read from the tested tree, not a capture of the image the
+@@ -62,15 +63,12 @@ from release_ledger_admission import require, load, reference
+ TOOL = "tools/release_compile_subunit_evidence.py"
+ BASE_COVERAGE = "all selected native bindings and required enabled/disabled switches"
+ RUNTIME_COVERAGE = [BASE_COVERAGE, "native-runtime-libraries"]
+-ADAPTER_COVERAGE = [BASE_COVERAGE, "native-adapter-library", "max-operation-package"]
++ADAPTER_COVERAGE = [BASE_COVERAGE, "native-adapter-library", "torch-registration", "max-operation-package"]
+ LINUX, MAC = "linux-64", "osx-arm64"
+ SPEC_VENDOR = {"compile-nvidia": "cuda", "compile-amd": "hip"}
+ HOST_LEG = ("cuda", "sm_89")  # owns the CPU column's shared runtime, as for host bindings
+ PTX_ARCH = "sm_80"
+-ADAPTER_FILES = {"native": "libmojolearn_adapter.so", "max": "mojolearn_ops.mojoc"}
+-# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
+-# registration's coverage ID (torch-registration), file, invocation and pinned-wheel check (_check_torch) went with
+-# it; code recoverable at 1c4c1c3b4b. Restore: experiments/removed/torch_ops_mojolearn_train.patch.
++ADAPTER_FILES = {"native": "libmojolearn_adapter.so", "torch": "mojolearn_torch.so", "max": "mojolearn_ops.mojoc"}
+ ADAPTER_SCHEMA = "mojolearn.adapters.v1"
+ PORTABLE_MATH = "packaging/portable_math"
+ HEX40 = re.compile(r"[0-9a-f]{40}")
+@@ -180,7 +178,7 @@ def _check_invocations(manifest, flags, wanted_arch):
+             "native adapter invocation differs")
+     require("precompile" in commands["max"] and "adapters/max_ops" in commands["max"],
+             "MAX operation package invocation differs")
+-    require("torch" not in commands, "a Torch registration invocation is recorded: it was removed on 2026-11-30")
++    require("adapters/torch/registration.cpp" in commands["torch"], "Torch registration invocation differs")
+     for key in flags:
+         require(key in ("numeric_mode", "compile_jobs", "gpu_archs", "linux_cpu", "target_column", "package_byte_lm"),
+                 "unrecognized adapter environment flag: " + key)
+@@ -206,8 +204,16 @@ def _check_versions(manifest, toolchain):
+             "adapter Mojo/MAX versions differ from the requirement toolchain")
+ 
+ 
+-def _check_requirements(manifest, pins):
+-    require(manifest.get("requirements") == dict(max=(pins.get("max") or {}).get("requirement")),
++def _check_torch(manifest, pins, vendor):
++    pin = ((pins.get("torch") or {}).get("build") or {}).get(vendor) or {}
++    torch = manifest.get("torch") or {}
++    require(pin and manifest.get("torch_version_pin") == pin.get("version")
++            and torch.get("series") == pins["torch"].get("series") and torch.get("backend") == pin.get("backend")
++            and HEX64.fullmatch(str(torch.get("wheel_sha256")))
++            and (pin.get("wheel_sha256") is None or torch["wheel_sha256"] == pin["wheel_sha256"]),
++            "Torch build differs from the pinned build")
++    require(manifest.get("requirements") == dict(torch=pins["torch"].get("requirement"),
++                                                  max=(pins.get("max") or {}).get("requirement")),
+             "adapter framework requirements differ from the pins")
+ 
+ 
+@@ -397,7 +403,7 @@ def _leg_check(requirement_id, wanted, facts, unit):
+     _check_manifest(manifest, facts["source_revision"], facts["vendor"], arch, "linux")
+     _check_invocations(manifest, environment["flags"], arch)
+     _check_versions(manifest, environment["toolchain"])
+-    _check_requirements(manifest, json.loads(tree.text("packaging/adapters/pins.json")))
++    _check_torch(manifest, json.loads(tree.text("packaging/adapters/pins.json")), facts["vendor"])
+     _check_sources(tree, wanted, manifest["sources"], facts["compiled_sources"])
+     return coverage_rows(wanted), list(facts["evidence"])
+ 
+@@ -607,7 +613,7 @@ def _pack_check(requirement_id, wanted, facts, unit):
+     _check_manifest(manifest, facts["source_revision"], "metal", "apple", "macos")
+     _check_invocations(manifest, environment["flags"], "apple")
+     _check_versions(manifest, environment["toolchain"])
+-    _check_requirements(manifest, json.loads(tree.text("packaging/adapters/pins.json")))
++    _check_torch(manifest, json.loads(tree.text("packaging/adapters/pins.json")), "metal")
+     # Each compiled group's key reproduced the whole tracked Mojo tree of the tested
+     # revision in this run (_pack_groups), and the packer refuses a dirty tracked tree
+     # before and after packing (apple_retained_groups.validate_admission). Derived
+diff --git a/tools/release_linux_group_composition.py b/tools/release_linux_group_composition.py
+index a3f924a117..2bb164d496 100644
+--- a/tools/release_linux_group_composition.py
++++ b/tools/release_linux_group_composition.py
+@@ -265,6 +265,9 @@ def adapter_group(directory, root, site, compiler, patchelf, evidence):
+             and build['numeric_mode'] == 'identical' and build['source_commit'] == capture['source_commit'],
+             'adapter target/source differs')
+     adapter_commands(capture, build)
++    torch = evidence.json(directory / 'torch-input-readback.json')
++    require(torch.get('verified') is True
++            and torch['sha256'] == build['torch']['wheel_sha256'], 'pinned Torch input readback differs')
+     stagedir = site / '_adapters'
+     staged = evidence.json(stagedir / 'adapters.json')
+     expected = dict(build)
+@@ -278,11 +281,12 @@ def adapter_group(directory, root, site, compiler, patchelf, evidence):
+     for role, name in api.FILES.items():
+         require(evidence.json(directory / 'build' / (role + '-command.json')) == build['commands'][role],
+                 'adapter original command differs')
+-        evidence.file(directory / 'build' / (role + '-build.log'))
++        evidence.file(directory / 'build' / (role + '-build.log') if role != 'torch'
++                      else directory / 'build.log')
+         raw = evidence.file(rawdir / name)
+         require(build['unstaged'][role] == dict(name=name, sha256=hc.file_sha(raw), bytes=raw.stat().st_size),
+                 'adapter original raw bytes differ')
+-        runpath = DEVICE_RUNPATH if role == 'native' else None
++        runpath = DEVICE_RUNPATH if role == 'native' else '$ORIGIN:$ORIGIN/../../../../torch/lib' if role == 'torch' else None
+         replay(raw, stagedir / name, runpath, patchelf, evidence)
+     files = {p.name: hc.file_sha(evidence.file(p)) for p in stagedir.iterdir() if p.is_file()}
+     return {PREFIX + '_adapters': dict(files=files, manifest_sha256=files['adapters.json'])}
+@@ -309,10 +313,18 @@ def adapter_commands(capture, build, vendor='hip', arch='gfx942'):
+     require(build['commands']['native'] == expected_native, 'native adapter flags differ')
+     require(build['commands']['max'] == ['pixi', 'run', 'mojo', 'precompile', 'adapters/max_ops',
+                                         '-o', out + '/mojolearn_ops.mojoc'], 'MAX adapter command differs')
+-    # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
+-    # registration's C++ command, its pinned-wheel readback and RUNPATH checks went with it; code recoverable at
+-    # 1c4c1c3b4b. Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+-    require('torch' not in build['commands'], 'a Torch registration command is recorded: it was removed')
++    cpp = build['commands']['torch']
++    # Source prefix mapping changes debug paths only; preserve its original spelling.
++    maps = [s for s in cpp if s.startswith('-ffile-prefix-map=')]
++    require(len(maps) == 2 and maps[0].startswith('-ffile-prefix-map=/') and maps[0].endswith('/=')
++            and maps[1] == '-ffile-prefix-map=' + logs + '/torch-build/=', 'Torch prefix map differs')
++    expected_cpp = ['c++', '-std=c++20', '-O2', '-fPIC', '-I', 'adapters/native',
++        '-I', logs + '/torch-build/torch/include', '-I', logs + '/torch-build/torch/include/torch/csrc/api/include',
++        *maps, '-shared', '-D_GLIBCXX_USE_CXX11_ABI=' + str(build['torch']['cxx11_abi']),
++        'adapters/torch/registration.cpp', '-o', out + '/mojolearn_torch.so',
++        '-L', logs + '/torch-build/torch/lib', '-L', out, '-Wl,--as-needed',
++        '-lmojolearn_adapter', '-ltorch', '-ltorch_cpu', '-lc10', '-Wl,-z,defs']
++    require(cpp == expected_cpp, 'Torch adapter compiler/link flags differ')
+ 
+ 
+ def runtime_group(inputs, root, site, evidence):
+diff --git a/tools/release_macos_assembly.py b/tools/release_macos_assembly.py
+index 2a628fb299..1e92ce279d 100644
+--- a/tools/release_macos_assembly.py
++++ b/tools/release_macos_assembly.py
+@@ -202,7 +202,7 @@ proof = json.loads(pathlib.Path(document['adapters']['proof']['path']).read_text
+ native = json.loads(pathlib.Path(proof['origins']['native']['before_build']['path']).read_text())
+ if retained.adapter_inputs(snapshot) != native['adapter_inputs']:
+     raise ValueError('frozen native adapter source closure changed')
+-for role in ('max',):
++for role in ('torch', 'max'):
+     for name, value in proof['origins'][role]['source_inputs'].items():
+         import hashlib
+         if hashlib.sha256((snapshot/name).read_bytes()).hexdigest() != value:
+@@ -331,10 +331,9 @@ def adapter_role_inputs(root, role):
+     """The precise frontend source closure, plus its recorded build recipe."""
+     import bincache
+     root = Path(root).resolve()
+-    # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the "torch"
+-    # role (adapters/torch/registration.cpp, fetch_torch.py) went with it; code recoverable at 1c4c1c3b4b.
+-    # Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+-    if role == "max":
++    if role == "torch":
++        todo = [root / "adapters/torch/registration.cpp"]
++    elif role == "max":
+         todo = list((root / "adapters/max_ops").rglob("*.mojo"))
+     else:
+         todo = [root / "adapters/native/c_api.mojo"]
+@@ -356,7 +355,7 @@ def adapter_role_inputs(root, role):
+                 require(found is not None, "unresolved adapter C++ include")
+                 todo.append(found)
+     seen.update(root / name for name in ("packaging/adapters/build.sh", "packaging/adapters/manifest.py",
+-                                        "packaging/adapters/pins.json", "pixi.lock"))
++                                        "packaging/adapters/pins.json", "packaging/adapters/fetch_torch.py", "pixi.lock"))
+     return {p.relative_to(root).as_posix(): sha(p) for p in sorted(seen)}
+ 
+ 
+@@ -399,7 +398,7 @@ def compose_adapters(root, native_result, published_wheel, output):
+                      vendor="metal", arch="apple")
+     origin = original["source_commit"]
+     inputs = {}
+-    for role in ("max",):
++    for role in ("torch", "max"):
+         inputs[role] = adapter_role_inputs(root, role)
+         for name, value in inputs[role].items():
+             old = subprocess.check_output(["git", "-C", str(root), "show", origin + ":" + name])
+@@ -411,7 +410,9 @@ def compose_adapters(root, native_result, published_wheel, output):
+             and original["max"]["version"] == api.conda_version(root / ".pixi/envs/default", "max"),
+             "MAX/Mojo package dependency changed")
+     pins = api.pins(root / "packaging/adapters/pins.json")
+-    require(original["max"]["version"] == pins["max"]["version"], "frontend dependency pins changed")
++    require(original["torch"]["series"] == pins["torch"]["series"]
++            and original["torch_version_pin"] == pins["torch"]["build"]["metal"]["version"]
++            and original["max"]["version"] == pins["max"]["version"], "frontend dependency pins changed")
+     output.mkdir(parents=True)
+     for name, data in files.items():
+         if name != api.FILES["native"]:
+@@ -419,7 +420,7 @@ def compose_adapters(root, native_result, published_wheel, output):
+     shutil.copy2(native, output / api.FILES["native"])
+     origins = {role: {"action": "retained-published-bytes", "source_commit": origin,
+                      "wheel": wheel_ref, "source_inputs": inputs[role],
+-                     "sha256": original["files"][role]["sha256"]} for role in ("max",)}
++                     "sha256": original["files"][role]["sha256"]} for role in ("torch", "max")}
+     origins["native"] = dict(action="current-native-build", source_commit=result["source_commit"],
+                              result=result_ref, before_build=before_ref, sha256=sha(native))
+     doc = copy.deepcopy(original)
+@@ -428,18 +429,18 @@ def compose_adapters(root, native_result, published_wheel, output):
+     doc["commands"]["native"] = before["command"]
+     doc["files"] = api.file_rows(output)
+     doc["unstaged"]["native"] = doc["files"]["native"]
+-    doc.setdefault("post_build", []).append("Current captured native library; unchanged MAX bytes retained from the published wheel")
++    doc.setdefault("post_build", []).append("Current captured native library; unchanged Torch/MAX bytes retained from the published wheel")
+     write(output / api.MANIFEST, doc)
+     api.check(output, vendor="metal", arch="apple")
+     proof = dict(schema="mojolearn.macos.adapter-composition.v1", complete=True,
+                  source_root=str(root), admitted_commit=revision(root), manifest=reference(output / api.MANIFEST),
+                  origins=origins, published_manifest=original,
+                  limitations=["The published manifest did not record its original C++ compiler version or direct Mojo executable hash; these historical fields remain unrecorded.",
+-                              "Retained frontend admission uses the immutable published bytes, exact source/recipe/pixi.lock inputs, recorded Mojo/MAX versions.",
+-                              "Installed run_torch/MAX adapter smokes remain required; this is not runtime qualification."])
++                              "Retained frontend admission uses the immutable published bytes, exact source/recipe/pixi.lock inputs, recorded Mojo/MAX versions and Torch wheel identity.",
++                              "Installed Torch/MAX adapter smokes remain required; this is not runtime qualification."])
+     proof_path = output.with_name(output.name + ".assembly.json")
+     write(proof_path, proof)
+-    return dict(state="adapters-composed", counts={"built": 1, "retained": 1}, proof=str(proof_path), runtime_qualified=False)
++    return dict(state="adapters-composed", counts={"built": 1, "retained": 2}, proof=str(proof_path), runtime_qualified=False)
+ 
+ 
+ def adapter_copy(root, directory, proof_path, destination, document, copy_files=True):
+@@ -454,7 +455,7 @@ def adapter_copy(root, directory, proof_path, destination, document, copy_files=
+     require(all(doc["files"][role]["sha256"] == origin["sha256"] for role, origin in proof["origins"].items()),
+             "adapter bytes differ from their individual origins")
+     # Replay every source dependency at the actual packaging boundary.
+-    for role in ("max",):
++    for role in ("torch", "max"):
+         require(proof["origins"][role]["source_inputs"] == adapter_role_inputs(root, role),
+                 "retained frontend inputs changed: " + role)
+     import retained_release_composition as retained
+@@ -510,7 +511,7 @@ def verify_wheel(wheel, pkg, document):
+         names = archive.namelist()
+         require(len(set(names)) == len(names), "duplicate wheel members")
+         expected = {"mojolearn/" + row["staged"] for row in document["groups"]}
+-        expected |= {"mojolearn/_adapters/libmojolearn_adapter.so"}
++        expected |= {"mojolearn/_adapters/libmojolearn_adapter.so", "mojolearn/_adapters/mojolearn_torch.so"}
+         actual = {name for name in names if name.endswith(".so")}
+         require(actual == expected, "wheel has missing or unexpected extensions")
+         require({"mojolearn/_adapters/adapters.json", "mojolearn/_adapters/mojolearn_ops.mojoc"} <= set(names),
+@@ -608,6 +609,7 @@ def pack(output, adapters, adapters_proof, stage_only=False, source_ref=None):
+             api = adapter_copy(root, adapters, adapters_proof, pkg / "_adapters", document)
+             native = [pkg / row["staged"] for row in document["groups"]]
+             adapter_native = pkg / "_adapters/libmojolearn_adapter.so"
++            torch = pkg / "_adapters/mojolearn_torch.so"
+             all_native = native + [adapter_native]
+             gpu = [pkg / row["staged"] for row in document["groups"] if row["mode"] == "identical"] + [adapter_native]
+             document["state"] = "staging"
+@@ -622,11 +624,11 @@ def pack(output, adapters, adapters_proof, stage_only=False, source_ref=None):
+             manifest.write_bytes(api.refresh(manifest.read_bytes(), lambda n: (manifest.parent / n).read_bytes(),
+                                  "release_macos_assembly.py: dependency staging and ad-hoc signing"))
+             api.check(manifest.parent, vendor="metal", arch="apple")
+-            document["staged_native"] = {str(p.relative_to(pkg)): sha(p) for p in all_native}
++            document["staged_native"] = {str(p.relative_to(pkg)): sha(p) for p in all_native + [torch]}
+             runner.run("compatibility", [python, stage / "packaging/macos/compatibility.py", "--package", pkg], env=env)
+-            runner.run("isa-baseline", [python, stage / "packaging/isa_baseline.py", *all_native], env=env)
++            runner.run("isa-baseline", [python, stage / "packaging/isa_baseline.py", *all_native, torch], env=env)
+             runner.run("metal-embedded", [python, stage / "packaging/macos/check_gpu_embedded.py", *gpu], env=env)
+-            retained = all_native + [manifest, pkg / "_adapters/mojolearn_ops.mojoc"]
++            retained = all_native + [torch, manifest, pkg / "_adapters/mojolearn_ops.mojoc"]
+             retained += list((pkg / ".dylibs").iterdir()) + [pkg / mode / INDEX for mode in MODES]
+             document["staged_files"] = {str(p.relative_to(pkg)): sha(p) for p in retained if p.is_file()}
+             for row in document["groups"]:
+@@ -662,7 +664,7 @@ def pack(output, adapters, adapters_proof, stage_only=False, source_ref=None):
+         for ref in document["adapters"]["files"].values():
+             verified(ref)
+         document.update(state="packed", wheel=reference(wheel), runtime_qualified=False,
+-                        required_next_checks=["installed loader/dependency/API smoke", "installed Apple run_torch/MAX adapter smoke"])
++                        required_next_checks=["installed loader/dependency/API smoke", "installed Apple Torch/MAX adapter smoke"])
+         runner.save()
+         return document
+     except Exception as exc:
+diff --git a/tools/release_requirement_dependencies.py b/tools/release_requirement_dependencies.py
+index 57a32483b7..85dfdcc325 100644
+--- a/tools/release_requirement_dependencies.py
++++ b/tools/release_requirement_dependencies.py
+@@ -163,10 +163,29 @@ def _worker_snapshot(root, request):
+                     missing.append("unresolved adapter import: " + rel + ": " + module)
+                 else:
+                     todo += [str(p.relative_to(root)) for p in resolved]
+-        # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the C++
+-        # registration's sources (adapters/torch, its includes) and fetch_torch.py are no adapter build input any
+-        # more; code recoverable at 1c4c1c3b4b. Restore: experiments/removed/torch_ops_mojolearn_train.patch.
+-        paths.update(["packaging/adapters/build.sh", "packaging/adapters/manifest.py", "packaging/adapters/pins.json"])
++        import re
++        # Directory-level source additions are build inputs to the adapter
++        # bundle. This small compile unit is separate from every Python binding.
++        todo = [str(p.relative_to(root)) for p in (root / "adapters/torch").rglob("*")
++                if p.suffix in (".cpp", ".h", ".hpp")]
++        while todo:
++            rel = todo.pop()
++            if rel in paths:
++                continue
++            paths.add(rel)
++            path = root / rel
++            if not path.is_file():
++                missing.append("missing adapter C++ source: " + rel)
++                continue
++            for include in re.findall(r'^\s*#\s*include\s*"([^"\n]+)"', path.read_text(), re.M):
++                options = [path.parent / include, root / "adapters/native" / include]
++                found = next((p for p in options if p.is_file()), None)
++                if found is None:
++                    missing.append("unresolved adapter C++ include: " + include)
++                else:
++                    todo.append(str(found.resolve().relative_to(root)))
++        paths.update(["packaging/adapters/build.sh", "packaging/adapters/fetch_torch.py",
++                      "packaging/adapters/manifest.py", "packaging/adapters/pins.json"])
+         hashes = {p: _file_hash(root, p) for p in sorted(paths)}
+         missing += ["missing adapter build input: " + p for p, value in hashes.items() if value is None]
+         builder_views = {}
+@@ -1238,7 +1257,7 @@ def expand_catalog(root, revision, catalog, configuration=None, *, log_dir=None)
+                     dict(unit=common, adapter_sources=adapter["sources"], environment=environment),
+                     list(adapter["sources"]) + list(environment["builders"] or {}),
+                     common_missing + adapter_missing + exemplar["unresolved"],
+-                    ["native-adapter-library", "max-operation-package"]))
++                    ["native-adapter-library", "torch-registration", "max-operation-package"]))
+             if not rows:
+                 expanded.append(_unit(spec, "unresolved", dict(unit=common), [],
+                                       ["no frozen binding registry entries"], spec["coverage"]))
+diff --git a/tools/release_requirements.json b/tools/release_requirements.json
+index f2739f436c..aa67853057 100644
+--- a/tools/release_requirements.json
++++ b/tools/release_requirements.json
+@@ -384,6 +384,7 @@
+       "scope": "Installed candidate whole-model adapters on apple",
+       "coverage": [
+         "torch-inference",
++        "torch-training",
+         "max-train"
+       ],
+       "source_inputs": {
+@@ -407,6 +408,7 @@
+       "scope": "Installed candidate whole-model adapters on nvidia",
+       "coverage": [
+         "torch-inference",
++        "torch-training",
+         "max-train"
+       ],
+       "source_inputs": {
+@@ -430,6 +432,7 @@
+       "scope": "Installed candidate whole-model adapters on amd",
+       "coverage": [
+         "torch-inference",
++        "torch-training",
+         "max-train"
+       ],
+       "source_inputs": {
+diff --git a/tools/release_wheel_smoke.sh b/tools/release_wheel_smoke.sh
+index 33ea2d0a91..2eff7bb283 100755
+--- a/tools/release_wheel_smoke.sh
++++ b/tools/release_wheel_smoke.sh
+@@ -118,16 +118,16 @@
+ #   --adapters           also smoke the FRAMEWORK ADAPTERS the wheel ships (local wheel
+ #                        only): a venv with the box's site packages, the wheel and its
+ #                        plugins installed, then tools/adapter_wheel_smoke.py runs the
+-#                        adapters' own whole-model checkers (run_torch, MAX training)
+-#                        against the INSTALLED wheel for every framework
++#                        adapters' own whole-model checkers (torch.compile, Torch
++#                        training, MAX training) against the INSTALLED files for every framework
+ #                        that imports there. Its tools travel as one tarball, sha256
+ #                        checked on the box; the receipt is <out>/adapter-smoke.json:
+ #                        PASSED, NO_FRAMEWORK (nothing to run; reported, not passed)
+ #                        or FAILED (fails this smoke).
+ #   --adapter-install L  with --adapters: pip-install first the framework releases
+ #                        the shipped adapters.json names, L = a comma list of torch, max
+-#                        and medimage (Torch from PyPI; on AMD give the ROCm torch
+-#                        through the box image; medimage: the [medimage] extra's readers).
++#                        and medimage (Torch from the index the registration was built
++#                        against; medimage: the [medimage] extra's readers).
+ #
+ # A RENTED RUNPOD RUN, IN ORDER: Mac dead-man armed BEFORE the create (lease +
+ # ready timeout + 10 min, by id or by name); create; wait for ssh (600 s); arm
+@@ -380,7 +380,7 @@ if [ "$ADAPTERS" = 1 ]; then
+         || die "--adapter-install must be a comma list of torch, max, anndata and medimage"
+     ADAPTER_BUNDLE="$TMPD/adapter-smoke.tgz"
+     tar czf "$ADAPTER_BUNDLE" -C "$ROOT" tools/adapter_wheel_smoke.py tools/check_native_adapters.py \
+-        tools/native_training_fixtures.py \
++        tools/check_native_training_adapters.py tools/native_training_fixtures.py \
+         tools/check_max_training_adapters.py tools/check_anndata_adapter.py tools/check_mudata_adapter.py \
+         tools/check_medimage_adapter.py \
+         || die "could not pack the adapter smoke tools"
+diff --git a/tools/retained_release_composition.py b/tools/retained_release_composition.py
+index 3c590aee68..80cbea6c3f 100644
+--- a/tools/retained_release_composition.py
++++ b/tools/retained_release_composition.py
+@@ -54,10 +54,18 @@ def adapter_inputs(root):
+             found = bincache.resolve(module, names, path, [root, root / 'bindings'])
+             require(found is not None, 'unresolved adapter import: ' + module)
+             todo.extend(found)
+-    # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the C++
+-    # registration (adapters/torch) and fetch_torch.py left the adapter inputs; code recoverable at 1c4c1c3b4b.
+-    # Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+-    seen.update(root / name for name in ('packaging/adapters/build.sh',
++    todo = [p for p in (root / 'adapters/torch').rglob('*') if p.suffix in ('.cpp', '.h', '.hpp')]
++    while todo:
++        path = todo.pop().resolve()
++        if path in seen:
++            continue
++        require(path.is_relative_to(root) and path.is_file(), 'missing or escaping adapter C++ source')
++        seen.add(path)
++        for include in re.findall(r'^\s*#\s*include\s*"([^"\n]+)"', path.read_text(), re.M):
++            found = next((p for p in (path.parent / include, root / 'adapters/native' / include) if p.is_file()), None)
++            require(found is not None, 'unresolved adapter C++ include: ' + include)
++            todo.append(found)
++    seen.update(root / name for name in ('packaging/adapters/build.sh', 'packaging/adapters/fetch_torch.py',
+                                         'packaging/adapters/manifest.py', 'packaging/adapters/pins.json'))
+     return {p.relative_to(root).as_posix(): hc.file_sha(p) for p in sorted(seen)}
+ 
+@@ -269,7 +277,7 @@ def validate(proof, source_root=None):
+         if proof.get('native_adapter_refresh') is not None:
+             from release_macos_assembly import adapter_role_inputs
+             require(proof['native_adapter_refresh']['frontend_inputs'] ==
+-                    {role: adapter_role_inputs(root, role) for role in ('max',)},
++                    {role: adapter_role_inputs(root, role) for role in ('torch', 'max')},
+                     'retained frontend closure differs')
+         for source, captured in ((device, before), (host, hbefore)):
+             original_revision = hc.decoded(source['proof'])['source_commit']
+diff --git a/tools/run_training_adapter_checks.sh b/tools/run_training_adapter_checks.sh
+index 22e41101ef..27ef79e344 100644
+--- a/tools/run_training_adapter_checks.sh
++++ b/tools/run_training_adapter_checks.sh
+@@ -1,8 +1,5 @@
+ #!/usr/bin/env bash
+ # External qualification controller for an owned rented GPU; never product code.
+-# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
+-# registration build, training, host-staging and fault phases went with it; run_torch is the torch phase now.
+-# Code recoverable at 1c4c1c3b4b. Restore: experiments/removed/torch_ops_mojolearn_train.patch.
+ set -euo pipefail
+ out=${1:?absolute retained result directory}
+ python=${2:?test venv python}
+@@ -20,7 +17,14 @@ phase() {
+   echo "$name: exit $rc"
+   return "$rc"
+ }
+-phase run-torch 600 "$python" tools/check_native_adapters.py --out "$out/run-torch"
++phase torch 600 "$python" tools/check_native_adapters.py --out "$out/native"
+ phase training-abi 120 "$python" tools/check_training_adapter_abi.py --native-library "$out/native/libmojolearn_adapter.so" --out "$out/training-abi"
+-phase max-training 600 pixi run python tools/check_max_training_adapters.py --library "$out/mojolearn_ops.mojoc" --native-library "$out/native/libmojolearn_adapter.so" --out "$out/max-training"
+-phase max-training-fault 600 pixi run python tools/check_max_training_fault.py --library "$out/mojolearn_ops.mojoc" --native-library "$out/native/libmojolearn_adapter.so" --out "$out/max-training-fault"
++phase training 600 "$python" tools/check_native_training_adapters.py --extension "$out/native/mojolearn_torch.so" --out "$out/training"
++mkdir -p "$out/host-staging"
++cp "$out/native/libmojolearn_adapter.so" "$out/host-staging/"
++phase staging-build-test 600 "$python" tools/check_native_adapters.py --out "$out/host-staging" --host-staging
++phase staging-training 600 "$python" tools/check_native_training_adapters.py --extension "$out/host-staging/mojolearn_torch.so" --out "$out/staging-training" --reference "$out/training"
++phase max-training 600 pixi run python tools/check_max_training_adapters.py --library "$out/mojolearn_ops.mojoc" --native-library "$out/native/libmojolearn_adapter.so" --torch-results "$out/training" --out "$out/max-training"
++phase training-faults 600 "$python" tools/check_training_adapter_faults.py --qualified-out "$out/native" --out "$out/training-faults"
++phase staging-training-faults 600 "$python" tools/check_training_adapter_faults.py --qualified-out "$out/host-staging" --out "$out/staging-training-faults" --host-staging
++phase max-training-fault 600 pixi run python tools/check_max_training_fault.py --library "$out/mojolearn_ops.mojoc" --native-library "$out/native/libmojolearn_adapter.so" --torch-results "$out/training" --out "$out/max-training-fault"

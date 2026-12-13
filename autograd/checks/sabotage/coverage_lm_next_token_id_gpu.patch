@@ -1,0 +1,21 @@
+diff --git a/autograd/model_ops.mojo b/autograd/model_ops.mojo
+index a888b13cdd..6086a91d6a 100644
+--- a/autograd/model_ops.mojo
++++ b/autograd/model_ops.mojo
+@@ -7,6 +7,7 @@
+ # that family to grow; sequence/dispatch.mojo asserts the two ranges and the
+ # recurrent scan codes do not collide.
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-bytelm): the side switch
+ from sequence.lengths import recurrent_length_valid
+ from sequence.ops import Args, FP, ld, st, mul, recurrent_step_padded
+ from core.philox import philox4x32_10
+@@ -136,6 +137,8 @@ def op_agm_next_token(t: Int, a: Args):
+     if a.i2 != 0:
+         pos = Int(ld(a.p2, t)) - 1
+     var at = agm_first_max(a.p0, (t * a.i0 + pos) * a.i1, a.i1, 1)
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-bytelm): the next token one id off, GPU bindings only
++        at = (at + 1) % a.i1  # SABOTAGE coverage (p090n-bytelm): the wrong id
+     a.p1.unsafe_store(t, bitcast[DType.float32](Int32(at)))
+ 
+ 

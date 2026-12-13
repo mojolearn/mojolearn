@@ -27,7 +27,7 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
-from cluster.impl.detail.kmeans import HostRng
+from cluster.impl.detail.host_rng import HostRng  # the words leaf (audit untangle2-map I), not the k-means fit module
 from x_ann.kpp_seed import kpp_seed_rows
 
 comptime KPP_F32P = MutPointer[Float32, MutAnyOrigin]

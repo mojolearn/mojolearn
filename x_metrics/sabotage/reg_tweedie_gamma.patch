@@ -1,0 +1,12 @@
+diff --git a/x_metrics/regression.mojo b/x_metrics/regression.mojo
+--- a/x_metrics/regression.mojo
++++ b/x_metrics/regression.mojo
+@@ -41,7 +41,7 @@
+         return identical_mul(Float32(2), ftz(ftz(xl - y) + mu))
+     if pw == Float32(2):
+         var a = identical_log(identical_div(mu, y))
+-        return identical_mul(Float32(2), ftz(ftz(a + identical_div(y, mu)) - Float32(1)))
++        return identical_mul(Float32(2), ftz(ftz(a + identical_div(y, mu)) - Float32(2)))  # SABOTAGE faults-metrics-reg-tweedie-gamma (lane faults, 2026-12-06): the power-2 deviance subtracts 2 instead of 1 (mean_gamma_deviance moves), both columns
+     var one_m = ftz(Float32(1) - pw)
+     var two_m = ftz(Float32(2) - pw)
+     var yp = y if y > Float32(0) else Float32(0)

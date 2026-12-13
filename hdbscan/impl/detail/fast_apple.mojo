@@ -5,8 +5,8 @@
 Every switch is a build define read at compile time and compiled ONLY under
 `GLOBAL_NUMERIC_MODE == NUMERIC_FAST and has_apple_gpu_accelerator()`; an
 IDENTICAL build, a FAST build off Apple and a FAST Apple build without the
-define compile main's code unchanged. docs/apple-fast/notes/hdbscan.md has the profile each one
-answers; docs/apple-fast/ab/hdbscan2.md the mechanism and the risk.
+define compile main's code unchanged. docs/apple-fast/notes/hdbscan.md@d1c4050591 has the profile each one
+answers; docs/apple-fast/ab/hdbscan2.md@d1c4050591 the mechanism and the risk.
 """
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU

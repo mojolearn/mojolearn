@@ -1,0 +1,12 @@
+diff --git a/image/resample_body.mojo b/image/resample_body.mojo
+--- a/image/resample_body.mojo
++++ b/image/resample_body.mojo
+@@ -458,7 +458,7 @@
+         # ---- forward recursion
+         var prev = _ld(c, base, stride, 0)
+         for i in range(1, n):  # native data loop (the causal recursion of one line)
+-            prev = img_add(_ld(c, base, stride, i), img_mul(z, prev))
++            prev = img_sub(_ld(c, base, stride, i), img_mul(z, prev))  # SABOTAGE faults-image-prefilter-forward (lane faults, 2026-12-06): the causal recursion of the B-spline prefilter subtracts z c[i-1], so spline_filter / spline_filter1d and every prefiltered zoom / map_coordinates / resample_to_spacing move, both columns
+             _st(c, base, stride, i, prev)
+         # ---- anticausal initialisation
+         if mode == IMG_MODE_GRID_WRAP:

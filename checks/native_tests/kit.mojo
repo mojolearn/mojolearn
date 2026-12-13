@@ -41,8 +41,7 @@ from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
-
-from checks.native_tests.runner import require
+from checks.native_tests.testsuite_cases import require
 
 
 # --- host words to the device, drained before the return -------------------

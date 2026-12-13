@@ -1,0 +1,13 @@
+diff --git a/medimg/region_device.mojo b/medimg/region_device.mojo
+--- a/medimg/region_device.mojo
++++ b/medimg/region_device.mojo
+@@ -182,6 +182,9 @@
+     if t >= Int(n_in):
+         return
+     _ = Atomic.fetch_add(sizes + Int(lab[t]), Int32(1))
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE medimg-bincount-gpu (lane cov-nf-d): every device region size counted twice, the GPU binding only
++        _ = Atomic.fetch_add(sizes + Int(lab[t]), Int32(1))
+ 
+ 
+ def mi_region_size_kernel(lab: MiI32Ptr, sizes: MiI32Ptr, n_in: Int32):

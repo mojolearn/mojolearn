@@ -1,0 +1,1054 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Self-tests of the function schema generator (tools/ops/gen_function_schema.py; lane R2 GEN-3; spec
+docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 with lane F0's call layout, p3-f0-RESULT.md CONTRACT DEVIATIONS 1-2):
+rule zero of a function file, the entry check against the entry file's machine-read lines, the request's words, the
+table / header / conformance / manifest emission, the lanes' cases header, the Python signature check. Pure functions
+of their inputs over files written into a temporary repository; one test loads the repository's own files.
+
+    python3 -m pytest -q tools/tests/test_gen_function_schema.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+OPS = ROOT / "tools" / "ops"
+sys.path.insert(0, str(OPS))
+
+_spec = importlib.util.spec_from_file_location("gen_member_schema", OPS / "gen_member_schema.py")
+gen = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gen)
+_fspec = importlib.util.spec_from_file_location("gen_function_schema", OPS / "gen_function_schema.py")
+fn = importlib.util.module_from_spec(_fspec)
+_fspec.loader.exec_module(fn)
+
+ENTRY = '''comptime XFAM_ABI = "mojolearn.xfam.v1"
+comptime XFAM_OPERATIONS = "0 alpha -;1 beta p"
+comptime XFAM_ADDRESSES = 4
+comptime XFAM_INTS = 3
+comptime XFAM_FLOATS = 1
+
+
+def xfam_entry_v1(operation: Int) -> Int:
+    return 0
+'''
+# the counts under a shorter prefix, in a file the entry imports from (astro: ASTRO_NATIVE_ABI_NAME, ASTRO_OPERATIONS)
+PLAN = '''comptime ASTRO_NATIVE_ABI_NAME = "mojolearn.astro.v1"
+comptime ASTRO_OPERATIONS = 24
+'''
+WORDS_ENTRY = '''from core.astro_plan import ASTRO_NATIVE_ABI_NAME
+
+
+def astro_run_v1(address: Int, count: Int) -> Int:
+    return 0
+'''
+ABI = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
+# a wider request for the F0 audit's keys and the ABI 9 ranks (lane RECONCILE)
+YENTRY = '''comptime YFAM_ABI = "mojolearn.yfam.v1"
+comptime YFAM_OPERATION_COUNT = 2
+comptime YFAM_ADDRESSES = 8
+comptime YFAM_INTS = 8
+comptime YFAM_FLOATS = 1
+
+
+def yfam_entry_v1(operation: Int) -> Int:
+    return 0
+'''
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    (tmp_path / "core").mkdir()
+    (tmp_path / "core" / "x_entry.mojo").write_text(ENTRY)
+    (tmp_path / "core" / "astro_plan.mojo").write_text(PLAN)
+    (tmp_path / "core" / "astro_run.mojo").write_text(WORDS_ENTRY)
+    (tmp_path / "core" / "y_entry.mojo").write_text(YENTRY)
+    (tmp_path / "capi" / "tests").mkdir(parents=True)
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    monkeypatch.setattr(fn, "REPO", tmp_path)
+    monkeypatch.setattr(fn, "FUNCTION_DIR", tmp_path / "core" / "schema" / "functions")
+    monkeypatch.setattr(fn, "CASES_DIR", tmp_path / "capi" / "tests")
+    return tmp_path
+
+
+def value(name="p", **kw):
+    p = {"name": name, "type": "number", "default": 2.0, "stage": "construct", "value": "float", "doc": "P.",
+         "kind_texts": ["", "", "TypeError: p", "TypeError: no {repr}", "TypeError: no None"], "pack": {"float": 0}}
+    p.update(kw)
+    return p
+
+
+def beta(**kw):
+    """r2_score-like: two arrays over symbols n (int 0) and k (int 1), one float value, a scalar, an array output and
+    a data output counted by a hidden one."""
+    f = {"name": "beta", "python": "metrics.beta", "doc": "B.", "signature": ["y_true", "y_pred", "*", "p"],
+         "devices": ["cpu", "gpu"], "modes": ["identical"],
+         "entry": {"table": "mojolearn.xfam.v1", "operation": 1, "host": "core/x_entry.mojo xfam_entry_v1",
+                   "layout": "descriptor"},
+         "dims": {"n": {"int": 0}, "k": {"int": 1}},
+         "arrays": [{"name": "y_true", "role": "y_true", "dtypes": ["F64", "labels"], "cast": "F64", "shape": "[n]",
+                     "pack": {"address": 0}, "dtype_pack": {"int": 2},
+                     "finite_text": "ValueError: {fn}(): {name} has NaN"},
+                    {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "shape": "[n] or [n,k]",
+                     "pack": {"address": 1}, "cast": "F32"}],
+         "params": [value()],
+         "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 2}},
+                     {"name": "curve", "kind": "data", "dtype": "F64", "pack": {"address": 3}, "bound": "n + 1",
+                      "count": {"output": "count", "at": 0}, "count_minus": 1},
+                     {"name": "count", "kind": "scalar", "dtype": "I64", "result": True, "hidden": True,
+                      "elements": 1}]}
+    f.update(kw)
+    f.update({"_file": "metrics.json", "_module": "metrics", "_path": "metrics.beta"})
+    return f
+
+
+def checked(f):
+    del gen._PROBLEMS[:]
+    ok = fn.check_function(gen, f)
+    return ok, list(gen._PROBLEMS)
+
+
+def test_a_count_source_sits_on_the_frame(repo):
+    # F0 `function_plan_make`: a data output's count comes from a hidden output held on the call's frame, never from
+    # one that goes to the result word
+    _, found = checked(beta())
+    assert any("count names a hidden, non-data output on the call's frame" in x for x in found), found
+
+
+def good():
+    """beta with a count output on the frame, every word apart."""
+    f = beta()
+    f["outputs"] = [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 2}},
+                    {"name": "curve", "kind": "data", "dtype": "F64", "pack": {"address": 3}, "bound": "n + 1",
+                     "count": "result", "count_minus": 1},
+                    {"name": "per_row", "kind": "array", "dtype": "F32", "shape": "[n]", "result": True,
+                     "capacity": {"int": 1}}]
+    f["dims"] = {"n": {"int": 0}, "k": None}
+    return f
+
+
+def test_a_good_function(repo):
+    f = good()
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert f["_request"]["prefix"] == "XFAM" and (f["_request"]["addresses"], f["_request"]["ints"],
+                                                  f["_request"]["floats"]) == (4, 3, 1)
+
+
+RULE_ZERO = [
+    ("unknown function key", {"aliases": []}, "unknown key 'aliases'"),
+    ("operation not listed", {"entry": {"table": "mojolearn.xfam.v1", "operation": 2,
+                                        "host": "core/x_entry.mojo xfam_entry_v1", "layout": "descriptor"}},
+     "operation 2 is not listed by XFAM_OPERATIONS"),
+    ("counts disagree", {"entry": {"table": "mojolearn.xfam.v1", "operation": 1, "ints": 5,
+                                   "host": "core/x_entry.mojo xfam_entry_v1", "layout": "descriptor"}},
+     "ints 5, the entry file's XFAM_INTS 3"),
+    ("unknown table", {"entry": {"table": "mojolearn.nope.v1", "operation": 0,
+                                 "host": "core/x_entry.mojo xfam_entry_v1", "layout": "descriptor"}},
+     "no `comptime <PREFIX>_ABI = \"mojolearn.nope.v1\"`"),
+    ("entry function missing", {"entry": {"table": "mojolearn.xfam.v1", "operation": 0,
+                                          "host": "core/x_entry.mojo xfam_entry_v2", "layout": "descriptor"}},
+     "defines no `def xfam_entry_v2(`"),
+    ("unknown layout", {"entry": {"table": "mojolearn.xfam.v1", "operation": 0,
+                                  "host": "core/x_entry.mojo xfam_entry_v1", "layout": "stack"}}, "layout 'stack'"),
+    ("float word past the request", {"params": [value(pack={"float": 1})]}, "float word 1; the request has 1"),
+    ("dim and value in one word", {"params": [value(pack={"int": 0}, value="int", default=2,
+                                                    kind_texts=["", "x", "x", "x", "x"])]}, "both go to int word 0"),
+    ("a stage of the call", {"params": [value(stage="call")]}, "a function param's stage is"),
+    ("estimator pack kind", {"params": [value(pack={"word": 3})]}, "packs int / float / address, not 'word'"),
+    # (W2-GEN, audit-p3-f3b SN5: none_flag_word is a function param's too; ESTIMATOR_ONLY is pack_also / fresh_word)
+    ("estimator-only keys", {"params": [value(fresh_word=2)]}, "fresh_word is an estimator param's"),
+    # (W2-GEN: U8 is an array dtype now, ARRAY_DTYPE_MASK; U16 is none)
+    ("array dtypes", {"arrays": [dict(good()["arrays"][0], dtypes=["Z99"]), good()["arrays"][1]]},
+     "dtypes is a nonempty list"),
+    ("labels need dtype_pack", {"arrays": [{k: v for k, v in good()["arrays"][0].items() if k != "dtype_pack"},
+                                           good()["arrays"][1]]}, "gives dtype_pack"),
+    ("shape symbol", {"arrays": [dict(good()["arrays"][0], shape="[m]"), good()["arrays"][1]]},
+     "shape names 'm', not a symbol of dims"),
+    ("array needs its address", {"arrays": [{k: v for k, v in good()["arrays"][0].items() if k != "pack"},
+                                            good()["arrays"][1]]}, "packs its address"),
+    ("surface placeholders", {"mismatch_text": "ValueError: {fn} {bogus}"}, "placeholder {bogus}"),
+    ("scalar output shape", {"outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "shape": "[n]",
+                                          "pack": {"address": 2}}]}, "a scalar output has no shape"),
+    ("output pack or result", {"outputs": [{"name": "score", "kind": "scalar", "dtype": "F64"}]},
+     "goes to its \"pack\""),
+    ("data needs bound and count", {"outputs": [{"name": "c", "kind": "data", "dtype": "F64",
+                                                 "pack": {"address": 3}}]}, "gives its \"bound\""),
+    ("bound form", {"outputs": [{"name": "c", "kind": "data", "dtype": "F64", "pack": {"address": 3},
+                                 "bound": "n plus 1", "count": "result"}]}, "bound is"),
+    ("output kind", {"outputs": [{"name": "score", "kind": "tuple", "dtype": "F64"}]}, "kind 'tuple'"),
+    ("output dtype", {"outputs": [{"name": "score", "kind": "scalar", "dtype": "labels", "result": True}]},
+     "dtype 'labels'"),
+    ("signature names", {"signature": ["y_true", "*", "p"]}, "names other values than the arrays and params"),
+    ("takes_estimator", {"takes_estimator": True}, "takes_estimator is true exactly when"),
+    ("missing fixture", {"fixture": "checks/oracle_fixtures/metrics/beta.oracle"}, "does not exist"),
+    ("conformance refusal", {"conformance": {"refusal": {"param": "q", "kind": "str", "value": "x", "text": "t"}}},
+     "refusal.param names a param"),
+    ("python form", {"python": "beta()"}, "python is the defining file"),
+    ("fixed word kind", {"fixed": [{"word": 2, "value": 1}]}, "fixed word is {\"int\": k} / {\"float\": k}"),
+    ("mode_word form", {"mode_word": {"int": 2}}, "mode_word is"),
+]
+
+
+@pytest.mark.parametrize("what,change,want", RULE_ZERO, ids=[c[0] for c in RULE_ZERO])
+def test_rule_zero_refuses(repo, what, change, want):
+    f = good()
+    f.update(change)
+    _, found = checked(f)
+    assert any(want in x for x in found), found
+
+
+def words_function(**kw):
+    f = good()
+    f.update(entry={"table": "mojolearn.astro.v1", "operation": 23, "host": "core/astro_run.mojo astro_run_v1",
+                    "layout": "words", "words": 8},
+             dims={"n": {"word": 2}},
+             params=[value(pack={"word": 4})],
+             arrays=[{"name": "y_true", "role": "data", "dtypes": ["F64"], "shape": "[n]", "pack": {"word": 0}},
+                     {"name": "y_pred", "role": "data", "dtypes": ["F64"], "shape": "[n]", "pack": {"word": 1}}],
+             outputs=[{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"word": 3}}])
+    f.update(kw)
+    return f
+
+
+def test_words_layout_and_counts_under_a_shorter_prefix(repo):
+    f = words_function()
+    ok, found = checked(f)
+    assert found == [] and f["_request"]["prefix"] == "ASTRO" and f["_request"]["ints"] == 8
+    _, found = checked(words_function(entry=dict(f["entry"], operation=24)))
+    assert any("operation 24 is not below ASTRO's operation count 24" in x for x in found)
+    _, found = checked(words_function(params=[value(pack={"int": 0})]))
+    assert any("packs word, not 'int'" in x for x in found)
+    _, found = checked(words_function(entry=dict(f["entry"], ints=3)))
+    assert any("ints is a descriptor entry's count" in x for x in found)
+    _, found = checked(words_function(params=[value(pack={"word": 8})]))
+    assert any("word word 8; the request has 8" in x for x in found)
+
+
+def test_estimator_packs_of_the_params(repo):
+    # F0 CONTRACT DEVIATIONS 2: int k -> WORD_BITS k; float k -> WORD ints + k; word -> by its reading; address -> AUX
+    req = {"ints": 3, "floats": 1, "layout": "descriptor"}
+    assert fn.estimator_pack(value(pack={"int": 1}), req) == {"word_bits": 1}
+    assert fn.estimator_pack(value(pack={"float": 0}), req) == {"word": 3}
+    assert fn.estimator_pack(value(pack={"address": 2}), req) == {"aux": 2}
+    assert fn.estimator_pack(value(pack={"word": 4}), req) == {"word": 4}
+    assert fn.estimator_pack(value(pack={"word": 4}, value="int"), req) == {"word_bits": 4}
+    assert fn.estimator_pack(value(pack={"word": 4}, truncate=True), req) == {"word_bits": 4}
+    assert fn.estimator_pack({"name": "x"}, req) is None
+    assert fn.param_words(req) == 4 and fn.param_words({"ints": 8, "floats": 0, "layout": "words"}) == 8
+
+
+def write_file(repo, name, module, functions):
+    d = repo / "core" / "schema" / "functions"
+    d.mkdir(parents=True, exist_ok=True)
+    clean = [{k: v for k, v in f.items() if not k.startswith("_")} for f in functions]
+    (d / name).write_text(json.dumps({"module": module, "functions": clean}))
+
+
+def test_several_files_one_module_and_a_path_twice(repo):
+    alpha = dict(good(), name="alpha", entry=dict(good()["entry"], operation=0), python="metrics.alpha")
+    write_file(repo, "metrics_a.json", "metrics", [good()])
+    write_file(repo, "metrics_b.json", "metrics", [alpha])
+    del gen._PROBLEMS[:]
+    out = fn.load_functions(gen, [], ABI)
+    assert gen._PROBLEMS == [] and [f["_path"] for f in out] == ["metrics.beta", "metrics.alpha"]
+    assert out[0]["_manifest"]["path"] == "metrics.beta"
+    write_file(repo, "metrics_c.json", "metrics", [good()])
+    del gen._PROBLEMS[:]
+    fn.load_functions(gen, [], ABI)
+    assert any("the public path metrics.beta is given twice" in x for x in gen._PROBLEMS)
+    write_file(repo, "zz.json", "Metrics", [])
+    del gen._PROBLEMS[:]
+    fn.load_functions(gen, [], ABI)
+    assert any("module is the public module" in x for x in gen._PROBLEMS)
+
+
+def test_table_emission(repo):
+    f = good()
+    f["params"] = [value(pack={"int": 1}, value="int", default=2, kind_texts=["", "x", "x", "x", "x"])]
+    f["outputs"][2] = {k: v for k, v in f["outputs"][2].items() if k != "capacity"}  # int 1 is the param's
+    f["fixed"] = [{"float": 0, "value": 0.5}]
+    ok, found = checked(f)
+    assert found == [], found
+    texts = gen.Texts()
+    params = fn.params_lines(gen, 0, f, texts)
+    for want in ('    var e = SchemaEstimator("beta", -1, 0, 4)', '    e.function = String("")',
+                 "    e.devices = 3", "    e.modes = 2", "    e.fixed_index.append(3)", "    e.fixed_value.append(0.5)",
+                 "    p0.pack = SCHEMA_PACK_WORD_BITS", "    p0.index = 1", "    e.params.append(p0^)"):
+        assert want in params, want
+    layout = fn.layout_lines(gen, 0, f, ABI, texts)
+    for want in ('    var lay = FunctionLayout(String("beta"), String("metrics.beta"), String("mojolearn.xfam.v1"), '
+                 "1, 0, 4, 3, 1)",
+                 '    lay.dims.append(String("n"))', "    lay.dim_slots.append(0)", "    lay.dim_slots.append(-1)",
+                 '    var a0 = FunctionArraySpec(String("y_true"), FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_LABELS, 1, 1, 0)',
+                 "    a0.dim0 = 0",
+                 "    a0.dtype_slot = 2", "    a0.finite_text = String(SCHEMA_TEXT_FN_METRICS_BETA_Y_TRUE_FINITE_TEXT)",
+                 '    var a1 = FunctionArraySpec(String("y_pred"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_1_OR_2, 1)',
+                 "    a1.dim1 = 1",
+                 '    var o0 = FunctionOutputSpec(String("score"), 0, 1, 0, 2)',
+                 '    var o1 = FunctionOutputSpec(String("curve"), 2, 1, 1, 3)', "    o1.bound_dim = 0",
+                 "    o1.bound_add = 1", "    o1.count_output = -1", "    o1.count_minus = 1",
+                 '    var o2 = FunctionOutputSpec(String("per_row"), 1, 0, 1, -1)', "    o2.from_result = True",
+                 "    o2.dim0 = 0", "    lay.devices = 3", "    return lay^"):
+        assert want in layout, want
+    assert "    a1.dim0 = 0" in layout and "    lay.result_object = True" not in layout
+    text = fn.mojo_text(gen, [f], ABI, 7)
+    for want in ("comptime FUNCTION_SCHEMA_COUNT = 1", "comptime FUNCTION_SCHEMA_HASH = 7",
+                 "comptime FUNCTION_INDEX_METRICS_BETA = 0", 'return String("metrics.beta")',
+                 "def function_schema_params(index: Int) raises -> SchemaEstimator:",
+                 "def function_schema_layout(index: Int) raises -> FunctionLayout:",
+                 # the HEAD's import block (lane RECONCILE: the lane's assertion named a one-line form the HEAD never
+                 # wrote: "from core.function_call import (" opens a block)
+                 "from core.function_call import (\n    FunctionLayout, FunctionArraySpec, FunctionOutputSpec, "
+                 "FunctionTextSpec,"):
+        assert want in text, want
+    header = fn.c_text(gen, [f], 7)
+    assert '#define MOJOLEARN_FN_METRICS_BETA "metrics.beta"' in header and " *   output curve " in header
+
+
+def test_fixed_int_bits_and_mode_word(repo):
+    f = good()
+    f["fixed"] = [{"int": 2, "value": -1}]
+    f["arrays"][0] = {k: v for k, v in f["arrays"][0].items() if k != "dtype_pack"}
+    f["arrays"][0]["dtypes"] = ["F64"]
+    f["mode_word"] = {"int": 2, "identical": 1, "fast": 0}
+    _, found = checked(f)
+    assert any("both go to int word 2" in x for x in found)
+    f["fixed"] = [{"int": 1, "value": -1}]
+    f["outputs"][2] = {k: v for k, v in f["outputs"][2].items() if k != "capacity"}
+    _, found = checked(f)
+    assert found == [], found
+    lines = fn.params_lines(gen, 0, f, gen.Texts())
+    assert "    e.fixed_value.append(bitcast[DType.float64](Int64(-1)))" in lines
+    assert "    e.mode_word = 2" in lines and "    e.mode_identical = bitcast[DType.float64](Int64(1))" in lines
+
+
+def test_path_names_refuse_a_collision():
+    a = {"_path": "a_b.c"}
+    b = {"_path": "a.b_c"}
+    with pytest.raises(gen.SchemaError):
+        fn.path_names(gen, [a, b])
+    assert fn.path_names(gen, [a]) == ["A_B_C"]
+
+
+def test_manifest_and_conformance(repo):
+    f = good()
+    checked(f)
+    m = fn.manifest_function(gen, f)
+    assert [s["name"] for s in m["signature"]] == ["y_true", "y_pred", "p"]
+    assert m["signature"][2] == {"name": "p", "array": False, "keyword_only": True}
+    assert m["params"][0]["keyword_only"] is True and m["params"][0]["name"] == "p"
+    # lane RECONCILE: "[n] or [n,k]" is the rank range [1, 2] (3 is a real rank under ABI 9); cast_from (all four
+    # when not given) and inplace are an adapter's to know
+    assert m["arrays"][1] == {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32",
+                              "cast_from": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,k]", "rank": [1, 2],
+                              "optional": False, "inplace": False, "order": "C"}  # "order": lane AUDIT-P3-F9 SHARED NEED A (wave-1 wiring)
+    assert [o["name"] for o in m["outputs"]] == ["score", "curve", "per_row"]
+    assert m["outputs"][1] == {"name": "curve", "kind": "data", "dtype": "F64", "shape": None, "rank": 1,
+                               "conditional": False}
+    case = fn.conformance_entry(gen, f)
+    # lane P3-W1B (the W1b brief, item 8): the cases travel inline; the oracle path is provenance ("source") only
+    assert case["owes_case"] is True and case["cases"] == [] and case["source"] is None and case["twice"] is True
+    lane_case = {"function": "metrics.beta", "fixture": "bindings/mojolearn/metrics.py:1",
+                 "arrays": [{"key": "y_true", "dtype": "F64", "rows": 2, "data": [1.0, 2.0]}],
+                 "expect": [{"name": "score", "values": [0.5]}], "refusal": None}
+    inline = fn.conformance_entry(gen, f, [lane_case])
+    assert inline["owes_case"] is False and inline["cases"] == [{
+        "source": "bindings/mojolearn/metrics.py:1", "values": [],
+        "arrays": [{"key": "y_true", "dtype": "F64", "rows": 2, "data": [1.0, 2.0]}],
+        "expect": [{"name": "score", "values": [0.5]}], "refusal": None}]
+    assert case["refusal"] == {"param": "p", "kind": "str", "value": "bogus", "stage": "construct",
+                               "text": "TypeError: no 'bogus'"}
+    assert case["unknown_keyword"] == "TypeError: beta() got an unexpected keyword argument 'bogus'"
+    assert case["data_outputs"] == ["curve"]
+    assert fn.conformance_entry(gen, dict(f, c_pending="NotImplementedError: later")) == {
+        "function": "metrics.beta", "skip": "c_pending"}
+
+
+def test_hidden_outputs(repo):
+    # the curves' totals (F0 SHARED NEEDS F1): a hidden output on the frame counts a data output; it is no output of
+    # the function's (manifest, header) but is in the layout
+    f = good()
+    f["outputs"][0] = {"name": "score", "kind": "scalar", "dtype": "F64", "result": True}
+    f["outputs"][1] = dict(f["outputs"][1], count={"output": "totals", "at": 1})
+    f["outputs"].append({"name": "totals", "kind": "scalar", "dtype": "I64", "pack": {"address": 2},
+                         "hidden": True, "elements": 2})
+    _, found = checked(f)
+    assert found == [], found
+    assert [o["name"] for o in fn.manifest_function(gen, f)["outputs"]] == ["score", "curve", "per_row"]
+    assert " *   output totals" not in fn.c_text(gen, [f], 7)
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    for want in ("    o1.count_output = 3", "    o1.count_at = 1", "    o3.hidden = True", "    o3.elements = 2",
+                 "    o0.from_result = True"):
+        assert want in layout, want
+    f["outputs"][1]["count"] = {"output": "totals", "at": 2}
+    _, found = checked(f)
+    assert any("holding element 2" in x for x in found)
+    f["outputs"][1]["count"] = {"output": "totals", "at": 0}
+    f["outputs"][3]["pack"] = {"address": 0}
+    _, found = checked(f)
+    assert any("both go to address word 0" in x for x in found)
+
+
+def test_lanes_cases_header(repo):
+    f = good()
+    checked(f)
+    (repo / "capi" / "tests" / "function_conformance_f1.json").write_text(json.dumps({"cases": [
+        {"function": "metrics.beta", "fixture": "sklearn r2_score docstring",
+         "values": [{"key": "p", "kind": "float", "number": 2.0},
+                    {"key": "w", "kind": "numbers", "tuple": [1, 2]}],
+         "arrays": [{"key": "y_true", "dtype": "F64", "rows": 2, "cols": 0, "data": [3.0, "nan"]},
+                    {"key": "y_pred", "dtype": "F32", "rows": 2, "data": [2.5, 0.0]}],
+         "expect": [{"name": "score", "values": [0.948608137044967], "tolerance": 1e-6}]},
+        {"function": "metrics.beta", "fixture": "x.py:1", "refusal": "ValueError: no"}]}))
+    del gen._PROBLEMS[:]
+    cases = fn.load_cases(gen, [f])
+    assert gen._PROBLEMS == [] and len(cases) == 2
+    text = fn.cases_c_text(gen, cases, 7)
+    for want in ('static double MOJOLEARN_FC0_A0[] = {3.0, NAN};',
+                 'static float MOJOLEARN_FC0_A1[] = {2.5f, 0.0f};',
+                 'static const int64_t MOJOLEARN_FC0_INTEGERS[] = {0LL, 2LL};',
+                 'static const double MOJOLEARN_FC0_T1[] = {1.0, 2.0};',
+                 'static const int64_t MOJOLEARN_FC0_KINDS[] = {1, 5};',
+                 'static const int64_t MOJOLEARN_FC0_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32};',
+                 # 26 fields: capi/tests/function_smoke.c mojolearn_function_case (W2-GEN: + ranks, shapes, etexts,
+                 # edtypes; lane wire-gen, p1a W4: + column, the last)
+                 '    {"metrics.beta", "x.py:1", %s, "ValueError: no", 0, 0, 0, 0, 0},' % ", ".join(["0"] * 18),
+                 "#define MOJOLEARN_FUNCTION_CASE_COUNT 2"):
+        assert want in text, want
+    (repo / "capi" / "tests" / "function_conformance_f9.json").write_text(json.dumps({"cases": [
+        {"function": "metrics.nope", "fixture": "x"},
+        {"function": "metrics.beta", "fixture": "x", "arrays": [{"key": "a", "dtype": "F64", "rows": 3,
+                                                                 "data": [1.0]}]}]}))
+    del gen._PROBLEMS[:]
+    fn.load_cases(gen, [f])
+    assert any("metrics.nope" in x for x in gen._PROBLEMS)
+    assert any("holds 1 elements, rows x cols is 3" in x for x in gen._PROBLEMS)
+    assert "#define MOJOLEARN_FUNCTION_CASE_COUNT 0" in fn.cases_c_text(gen, [], 7)
+
+
+def test_cli_check():
+    # lane old-python-core r3 G: a "python" naming the old package's file is provenance text (no def is read); a
+    # command line is checked against the shipped adapter's commands (the template's CLI_COMMANDS / CLI_SELECTORS)
+    f = good()
+    f["python"] = "bindings/mojolearn/m.py"
+    assert fn.cli_problems([f]) == []
+    assert fn.cli_problems([dict(f, python="python -m mojolearn verify")]) == []
+    found = fn.cli_problems([dict(f, python="python -m mojolearn no-such-command")])
+    assert any("no command 'no-such-command'" in x for x in found), found
+    found = fn.cli_problems([dict(f, python="python -m mojolearn verify --no-such-flag")])
+    assert any("no flag '--no-such-flag'" in x for x in found), found
+
+
+def test_function_params_take_the_pass3_readings(repo):
+    est = {"name": "estimator", "type": "estimator", "value": "estimator", "default": None, "required": True,
+           "stage": "construct", "doc": "E.", "kind_texts": ["TypeError: e"] * 4 + ["TypeError: none"],
+           "roles": ["regressor"], "role_text": "ValueError: {nested} is no {role}"}
+    f = good()
+    f.update(params=[value(), est], signature=["estimator", "y_true", "y_pred", "*", "p"], takes_estimator=True)
+    _, found = checked(f)
+    assert found == [], found
+    m = fn.manifest_function(gen, f)
+    assert m["takes_estimator"] is True and m["params"][0]["reading"] == "estimator"
+
+
+def wide(**kw):
+    """The F0 audit's contract keys (p3-f0-audit-RESULT.md, the contract table) and ABI 9 ranks on one function: a
+    symbol a param gives (dim_params, fft's n), a rank-3 and a rank-0 array, cast_from / min_rows / inplace, an
+    array output sized "m // 2 + 1", two outputs on one param's value (`when`), a lent text and a lent value's
+    count. Every word apart: ints 0 b, 1 m, 2 n, 3 norm, 4 text length, 5 weights count, 6 / 7 capacities;
+    addresses 0 x, 1 out_buf, 2 program, 3 weights, 4 spectrum, 5 full, 6 total."""
+    ints = ["", "TypeError: i", "TypeError: i", "TypeError: no {repr}", "TypeError: no None"]
+    f = {"name": "gamma", "python": "fft.gamma", "doc": "G.",
+         "signature": ["x", "out_buf", "*", "n", "norm", "program", "weights"],
+         "devices": ["cpu"], "modes": ["identical"],
+         "entry": {"table": "mojolearn.yfam.v1", "operation": 1, "host": "core/y_entry.mojo yfam_entry_v1",
+                   "layout": "descriptor"},
+         "dims": {"b": {"int": 0}, "h": None, "w": None, "m": {"int": 1}},
+         "dim_params": {"m": {"int": 2, "fallback": "h"}},
+         "arrays": [{"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"],
+                     "shape": "[b,h,w]", "pack": {"address": 0}, "min_rows": 1},
+                    {"name": "out_buf", "role": "data", "dtypes": ["F64"], "shape": "[]", "pack": {"address": 1},
+                     "inplace": True}],
+         "params": [value("n", value="int", default=-1, kind_texts=ints, pack={"int": 2}),
+                    value("norm", value="int", default=0, kind_texts=ints, pack={"int": 3}),
+                    {"name": "program", "type": "program", "value": "str|None", "default": None,
+                     "stage": "construct", "doc": "P.",
+                     "kind_texts": ["TypeError: p", "TypeError: p", "TypeError: p", "", ""]},
+                    {"name": "weights", "type": "number_list", "value": "list|None", "default": None,
+                     "stage": "construct", "doc": "W.", "pack": {"address": 3},
+                     "kind_texts": ["TypeError: w", "TypeError: w", "TypeError: w", "TypeError: w", ""]}],
+         "texts": [{"param": "program", "address": 2, "length": {"int": 4}}],
+         "aux_counts": [{"address": 3, "count": {"int": 5}}],
+         "outputs": [{"name": "spectrum", "kind": "array", "dtype": "F64", "shape": "[m]", "bound": "m // 2 + 1",
+                      "pack": {"address": 4}, "capacity": {"int": 6}, "when": {"int": 3, "equals": 0}},
+                     {"name": "full", "kind": "array", "dtype": "F64", "shape": "[b,h,w]", "pack": {"address": 5},
+                      "capacity": {"int": 7}, "when": {"int": 3, "not": 0}},
+                     {"name": "total", "kind": "scalar", "dtype": "F64", "pack": {"address": 6}}]}
+    f.update(kw)
+    f.update({"_file": "fft.json", "_module": "fft", "_path": "fft.gamma"})
+    return f
+
+
+def test_f0_audit_keys_and_ranks(repo):
+    f = wide()
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    for want in ("    lay.dim_param_slots.append(-1)", "    lay.dim_param_slots.append(2)",
+                 "    lay.dim_fallback.append(1)",
+                 '    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, 3, 0)', "    a0.dim0 = 0",
+                 "    a0.dim1 = 1", "    a0.axes.append(2)", "    a0.cast_from = FUNCTION_DTYPE_F64",
+                 "    a0.min_rows = 1",
+                 '    var a1 = FunctionArraySpec(String("out_buf"), FUNCTION_DTYPE_F64, -1, 0, 1)', "    a1.inplace = True",
+                 '    var o0 = FunctionOutputSpec(String("spectrum"), 1, 1, 1, 4)', "    o0.dim0 = 3",
+                 "    o0.bound_div = 2", "    o0.bound_add = 1", "    o0.when_slot = 3", "    o0.when_value = 0",
+                 '    var o1 = FunctionOutputSpec(String("full"), 1, 1, 3, 5)', "    o1.axes.append(2)",
+                 "    o1.when_equal = False",
+                 '    lay.texts.append(FunctionTextSpec(String("program"), 2, 4))',
+                 "    lay.aux_count_index.append(3)", "    lay.aux_count_slot.append(5)"):
+        assert want in layout, want
+    assert sum(1 for x in layout if x.startswith("    lay.dim_param_slots.append(")) == 4
+    assert "    o0.bound_dim = 3" not in layout and "    a1.dim0 = 0" not in layout
+    m = fn.manifest_function(gen, f)
+    assert (m["arrays"][0]["rank"], m["arrays"][0]["cast_from"], m["arrays"][1]["rank"],
+            m["arrays"][1]["inplace"]) == (3, ["F64"], 0, True)
+    assert [o["conditional"] for o in m["outputs"]] == [True, True, False]
+    assert [o["rank"] for o in m["outputs"]] == [1, 3, 0]
+    assert fn.shape_dims("[a,b,c,d,e,f,g,h,i]") is None and fn.shape_dims("[a,b,c,d,e,f,g,h]")[0] == 8
+
+
+WIDE_RULE_ZERO = [
+    ("when on no param", {"outputs": [dict(wide()["outputs"][0], when={"int": 6, "equals": 0})]},
+     "when reads int 6, which no param packs"),
+    ("when form", {"outputs": [dict(wide()["outputs"][0], when={"int": 3})]}, "when is {\"int\": k"),
+    ("dim_params fallback", {"dim_params": {"m": {"int": 2, "fallback": "z"}}}, "fallback 'z' is another symbol"),
+    # (W2-GEN audit-p3-f6a N2: an aux_counts count int (wide's int 5) may feed dim_params; int 6 is a capacity)
+    ("dim_params slot", {"dim_params": {"m": {"int": 6}}}, "reads int 6, which no param, fixed word or aux count packs"),
+    ("lent text of a number", {"texts": [{"param": "n", "address": 2, "length": {"int": 4}}]},
+     "param 'n' takes no str"),
+    ("aux count of no lent value", {"aux_counts": [{"address": 2, "count": {"int": 5}}]},
+     "address 2 is no param's"),
+    # (W2-GEN, audit-p3-f3b SN3: an inplace array may be optional now; a cast one is still refused)
+    ("inplace cast", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], optional=True, cast="F64")]},
+     "an inplace array is never cast"),
+    ("cast_from without cast", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], inplace=None,
+                                                                      cast_from=["F32"])]},
+     "cast_from goes with cast"),
+    ("array bound symbol", {"outputs": [dict(wide()["outputs"][0], bound="b // 2 + 1")]},
+     "names its shape's first symbol"),
+    ("rank above 8", {"arrays": [dict(wide()["arrays"][0], shape="[b,h,w,b,h,w,b,h,w]"), wide()["arrays"][1]]},
+     "at most 8 axes"),
+    ("rank-0 output", {"outputs": [dict(wide()["outputs"][1], shape="[]")]}, "an array output's shape is"),
+]
+
+
+def test_genfix_texts_list_and_part_of_a_param(repo):
+    # lane GENFIX (pharmacometrics.simulate): a lent TEXTS value ("count") may be a list param's (a list of str);
+    # without "count" a list param still lends no text
+    listed = wide(texts=[{"param": "weights", "address": 2, "length": {"int": 4}, "count": {"int": 4}}])
+    assert not any("takes no str" in x for x in checked(listed)[1])
+    plain = wide(texts=[{"param": "weights", "address": 2, "length": {"int": 4}}])
+    assert any("param 'weights' takes no str" in x for x in checked(plain)[1])
+    # an optional array may be a C-only part of a PARAM's value (simulate's term arrays of `terms`), not in signature
+    part = {"name": "weight_parts", "role": "data", "dtypes": ["F64"], "shape": "[h]", "pack": {"address": 7},
+            "optional": True, "part_of": "weights"}
+    f = wide(arrays=wide()["arrays"] + [part])
+    found = checked(f)[1]
+    assert not any("part_of names" in x for x in found) and not any("names other values" in x for x in found), found
+    bad = wide(arrays=wide()["arrays"] + [dict(part, part_of="nothing")])
+    assert any("part_of names another array or a param" in x for x in checked(bad)[1])
+
+
+@pytest.mark.parametrize("what,change,want", WIDE_RULE_ZERO, ids=[c[0] for c in WIDE_RULE_ZERO])
+def test_f0_audit_keys_rule_zero(repo, what, change, want):
+    f = wide()
+    f.update(change)
+    _, found = checked(f)
+    assert any(want in x for x in found), found
+
+
+# ---- pass 3 wave 1 (lane W1C-GEN: F1 S1-S3, P3-F9 SN 5 / 7, audit-p3-f9 SN A, audit-new-signal SN 1)
+
+
+def test_w1_complementary_outputs_share_a_buffer(repo):
+    # lane P3-F1 S2: two outputs whose `when` are complementary on one int share their address and capacity int
+    f = wide()
+    f["outputs"] = [dict(f["outputs"][0]), dict(f["outputs"][1], pack={"address": 4}, capacity={"int": 6}),
+                    f["outputs"][2]]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    same = wide()
+    same["outputs"] = [dict(same["outputs"][0]), dict(same["outputs"][1], pack={"address": 4},
+                                                      when={"int": 3, "equals": 0}), same["outputs"][2]]
+    assert any("both go to address word 4" in x for x in checked(same)[1])
+    # W2-GEN (tfr_array_multitaper): outputs whose "equals" values on one int all differ share the word too
+    three = wide()
+    three["outputs"] = [dict(three["outputs"][0], when={"int": 3, "equals": 0}),
+                        dict(three["outputs"][1], pack={"address": 4}, capacity={"int": 6},
+                             when={"int": 3, "equals": 1}),
+                        dict(three["outputs"][1], name="third", pack={"address": 4}, capacity={"int": 6},
+                             when={"int": 3, "equals": 2}), three["outputs"][2]]
+    ok, found = checked(three)
+    assert ok and found == [], found
+
+
+def test_w1_u8_and_json_outputs(repo):
+    # lane P3-F9 SN 5: U8 for an array / data output; "text": "json" carried to the manifest
+    f = good()
+    f["outputs"] = [f["outputs"][0], dict(f["outputs"][1], dtype="U8", text="json"), f["outputs"][2]]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert fn.manifest_function(gen, f)["outputs"][1]["text"] == "json"
+    bad = good()
+    bad["outputs"] = [dict(bad["outputs"][0], dtype="U8"), dict(bad["outputs"][1], text="json"), bad["outputs"][2]]
+    found = checked(bad)[1]
+    assert any("a scalar one of F32 / F64 / I32 / I64" in x for x in found) and any("text is json" in x for x in found)
+
+
+def test_w1_array_order_rank_and_mismatch(repo):
+    # audit-p3-f9 SN A3 (order F), P3-F9 SN 7 (rank_pack), P3-F1 S1 / S3 (mismatch_text, {got_shape})
+    f = good()
+    f["arrays"] = [dict(f["arrays"][0], shape_text="ValueError: {name} got shape {got_shape}"),
+                   dict(f["arrays"][1], order="F", rank_pack={"int": 2},
+                        mismatch_text={"n": "ValueError: {name} has {got} rows for {expected}"})]
+    f["arrays"][0].pop("dtype_pack")
+    f["arrays"][0]["dtypes"] = ["F64"]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert "    a1.column_major = True" in layout and "    a1.rank_slot = 2" in layout
+    assert "    a1.mismatch_dims.append(0)" in layout
+    assert any(x.startswith("    a1.mismatch_texts.append(String(SCHEMA_TEXT_FN_METRICS_BETA_Y_PRED_MISMATCH_N")
+               for x in layout)
+    assert fn.manifest_function(gen, f)["arrays"][1]["order"] == "F"
+    bad = good()
+    bad["arrays"] = [bad["arrays"][0], dict(bad["arrays"][1], order="K", mismatch_text={"z": "x"})]
+    found = checked(bad)[1]
+    assert any("order is \"C\"" in x for x in found) and any("mismatch_text names 'z'" in x for x in found)
+
+
+# ---- W2-GEN (the second wiring pass: the function audits' settled names, one spelling each)
+
+
+def entry_fn(**kw):
+    """An entry-minted function on yfam (ints 8: 0 rank, 1 .. 7 nothing yet; addresses 8): an any-rank array with its
+    rank / extents words, an entry output of any rank and a list of fields."""
+    f = wide()
+    f.update({"dims": {"b": None}, "arrays": [{"name": "x", "role": "x", "dtypes": ["F32", "C64"], "cast": "F32",
+                                               "cast_from": ["F64", "U8"], "shape": "[...]", "pack": {"address": 0},
+                                               "rank_pack": {"int": 0}}],
+              "params": [], "texts": [], "aux_counts": [], "signature": ["x"], "entry_result": True,
+              "outputs": [{"name": "out", "kind": "data", "entry": True, "dtype": "C64", "shape": "[...]"},
+                          {"name": "coeffs", "kind": "data", "entry": True, "list": True, "dtype": "F64"}]})
+    f.pop("dim_params", None)
+    f.update(kw)
+    return f
+
+
+def test_w2_entry_result_and_any_rank(repo):
+    f = entry_fn()
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    for want in ('    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_C64, 0, '
+                 'FUNCTION_RANK_ANY, 0)', "    a0.rank_slot = 0",
+                 "    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_U8",
+                 '    var o0 = FunctionOutputSpec(String("out"), 2, 11, FUNCTION_RANK_ANY, -1)', "    o0.by_entry = True",
+                 "    lay.entry_result = True"):
+        assert want in layout, want
+    m = fn.manifest_function(gen, f)
+    assert m["entry_result"] is True and m["arrays"][0]["rank"] == "any"
+    assert m["outputs"][0]["rank"] == "any" and m["outputs"][1]["list"] is True
+    imports = fn.function_imports([f])
+    assert "FUNCTION_DTYPE_C64" in imports and "FUNCTION_RANK_ANY" in imports and "FUNCTION_DTYPE_U8" in imports
+    # extents_pack takes eight ints: 1 .. 8 is past yfam's 8 ints
+    bad = entry_fn(arrays=[dict(entry_fn()["arrays"][0], extents_pack={"int": 1})])
+    assert any("goes to int word 8; the request has 8" in x for x in checked(bad)[1])
+    # every visible output is "entry" exactly when "entry_result"
+    mixed = entry_fn(outputs=[entry_fn()["outputs"][0], {"name": "t", "kind": "scalar", "dtype": "F64",
+                                                         "pack": {"address": 1}}])
+    assert any("every visible output is \"entry\"" in x for x in checked(mixed)[1])
+    assert any("entry_result takes true" in x for x in checked(entry_fn(entry_result={"address": 13}))[1])
+    # F3a's plain any-rank array (W2-CORE's map: declared shape kept, rank + extents words)
+    plain = entry_fn(dims={"n": None}, arrays=[dict(entry_fn()["arrays"][0], shape="[n,n]", any_rank=True,
+                                                    extents_pack={"int": 0}, rank_pack={"int": 0})])
+    assert any("both go to int word 0" in x for x in checked(plain)[1])
+    lone = entry_fn(dims={"n": None}, arrays=[dict(entry_fn()["arrays"][0], shape="[n,n]", any_rank=True)])
+    assert any("gives rank_pack and extents_pack" in x for x in checked(lone)[1])
+
+
+def test_genfix4_per_item_names_a_keys_output(repo):
+    # lane GENFIX4 (lane hdf5 W2, read_h5ad): per_item naming an earlier entry TEXT data output is one RESULT field per
+    # key, named by the key, each in its own dtype; no FunctionOutputSpec.per_item line; manifest "fields_by_key"
+    keys = {"name": "keys", "kind": "data", "entry": True, "dtype": "TEXT", "shape": "[...]"}
+    fields = {"name": "elements", "kind": "data", "entry": True, "per_item": "keys", "dtype": "as_item"}
+    f = entry_fn(outputs=[keys, fields])
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert not any(".per_item" in x for x in layout)
+    assert '    var o1 = FunctionOutputSpec(String("elements"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
+    m = fn.manifest_function(gen, f)["outputs"][1]
+    assert m["fields_by_key"] == "keys" and "per_item" not in m
+    # the keys output must come first, and the per-key output is entry, as_item, with no shape
+    assert any("per_item names an ARRAY LIST" in x for x in checked(entry_fn(outputs=[fields, keys]))[1])
+    assert any("per_item naming a keys output" in x
+               for x in checked(entry_fn(outputs=[keys, dict(fields, shape="[...]")]))[1])
+
+
+def test_genfix_entry_decided_dtype(repo):
+    # lane GENFIX (audit-p3-f1b, wiring-contracts NEEDED #1): an entry output whose dtype the entry decides per call
+    # (metrics' int64 count or float score) is dtype "entry", code -1; refused on any output that is not an entry one
+    f = entry_fn(outputs=[{"name": "score", "kind": "data", "entry": True, "dtype": "entry", "shape": "[...]"}])
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert fn.output_code(gen, ABI, "entry") == -1
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert '    var o0 = FunctionOutputSpec(String("score"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
+    plain = good()
+    plain["outputs"] = [dict(plain["outputs"][0], dtype="entry")]
+    assert any("dtype 'entry'" in x for x in checked(plain)[1])
+
+
+def test_genfix3_float_form_value_word_is_a_float_slot(repo):
+    # lane GENFIX3: a number form's "value" word below the entry's ints is an int slot (the core writes the Int64 of
+    # the value there: AUDIT-W2-CORE, SchemaEstimator.int_words); expm_multiply's start named int 16 after ints 71
+    def with_word(word):
+        q = {"name": "q", "type": "union", "default": None, "stage": "construct", "value": "float|None", "doc": "Q.",
+             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {word: "value", "2": 1}}],
+             "kind_texts": ["", "", "", "TypeError: q takes a number or None, got {repr}", ""]}
+        return beta(params=[value(), q])
+    message = "a number form's value word 1 is an int slot (the entry's ints are 3)"
+    assert any(message in x for x in checked(with_word("1"))[1])
+    assert not any("a number form's value word" in x for x in checked(with_word("3"))[1])
+
+
+def test_genfix_fixed_length_array_output(repo):
+    # lane GENFIX (pharmacometrics.npde's npde_tests "[11]"): an array output of a fixed length: rank 1, no symbol,
+    # its rows the count (bound_add; dim0 stays -1)
+    f = good()
+    f["outputs"][2] = dict(f["outputs"][2], shape="[11]")
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert "    o2.bound_add = 11" in layout and not any(x.startswith("    o2.dim0") for x in layout)
+    assert fn.output_rank(f["outputs"][2]) == 1 and fn.manifest_output(gen, f, f["outputs"][2])["rank"] == 1
+    bounded = good()
+    bounded["outputs"][2] = dict(bounded["outputs"][2], shape="[11]", bound="n")
+    assert any("a count shape" in x for x in checked(bounded)[1])
+    zero = good()
+    zero["outputs"][2] = dict(zero["outputs"][2], shape="[0]")
+    assert any("an array output's shape is" in x for x in checked(zero)[1])
+
+
+def test_w2_shapes_ranks_and_dtypes(repo):
+    assert fn.shape_dims("[...]") == (fn.RANK_ANY, []) and fn.RANK_ANY == 13 and fn.RANK_2_OR_3 == 14
+    assert fn.shape_dims("[a,b] or [a,b,c]") == (fn.RANK_2_OR_3, ["a", "b", "c"])
+    assert fn.shape_dims("[a,b] or [b,a,c]") is None
+    assert fn.rank_word(fn.RANK_2_OR_3) == "FUNCTION_RANK_2_OR_3"
+    assert fn.ARRAY_DTYPE_MASK["C64"] == 2048 and fn.ARRAY_DTYPE_MASK["text"] == 32 and fn.ARRAY_DTYPE_MASK["I8"] == 1024
+    assert fn.output_code(gen, ABI, "TEXT") == 5 and fn.output_code(gen, ABI, "as_item") == -1
+    f = good()
+    f["arrays"] = [dict(f["arrays"][0], dtypes=["labels", "text"], shape="[n] or [n,k]"), f["arrays"][1]]
+    f["arrays"][0].pop("cast")
+    ok, found = checked(f)
+    assert ok and found == [], found
+    bad = good()
+    bad["arrays"] = [dict(bad["arrays"][0], dtypes=["text"], shape="[n]"), bad["arrays"][1]]
+    found = checked(bad)[1]
+    assert any("a text array's shape is" in x for x in found) and any("never cast" in x for x in found)
+
+
+def list_fn():
+    """train_test_split-like: an ARRAY LIST and its per-item outputs, counted by a hidden frame output."""
+    f = good()
+    f["arrays"] = [{"name": "arrays", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,k]",
+                    "pack": {"address": 0}, "list": True, "min_text": "At least one array required as input",
+                    "same_rows": True}]
+    f["signature"] = ["arrays", "*", "p"]
+    f["outputs"] = [{"name": "train", "kind": "data", "dtype": "as_item", "per_item": "arrays", "bound": "n",
+                     "count": {"output": "sizes", "at": 0}},
+                    {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 2}, "hidden": True,
+                     "elements": 2}]
+    return f
+
+
+def test_w2_array_list_and_per_item(repo):
+    f = list_fn()
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert "    a0.list = True" in layout and "    o0.per_item = 0" in layout
+    # (Texts.add returns the constant as `String(<name>)`, as every other text line of the layout)
+    assert "    a0.min_text = String(SCHEMA_TEXT_FN_METRICS_BETA_ARRAYS_MIN)" in layout
+    # (a per_item output's rank is its item's: FUNCTION_RANK_ANY, W2-GEN 4fe259a59e output_rank; core/function_call.mojo
+    # _per_item_fields takes each item view's rank, never the spec's)
+    assert '    var o0 = FunctionOutputSpec(String("train"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
+    m = fn.manifest_function(gen, f)
+    assert m["arrays"][0]["list"] is True and m["arrays"][0]["min_items"] == 1 and m["outputs"][0]["per_item"] == "arrays"
+    bad = list_fn()
+    bad["arrays"] = [dict(bad["arrays"][0], list=None, named=True)]
+    bad["outputs"] = [dict(bad["outputs"][0], per_item="nope"), bad["outputs"][1]]
+    found = checked(bad)[1]
+    assert any("belong to an ARRAY LIST" in x for x in found) and any("per_item names an ARRAY LIST" in x for x in found)
+
+
+def test_w2_layout_keys(repo):
+    # sizes (f6b SN-SIZE), aux_keys (f2b S-DICT), aux_exact (f2a S-EXACT), dim_select (f3a N7), texts count (f2b SN5),
+    # none_flag_word on a function param (f3b SN5), bound "n * k" and bound_plus, count_axis, shape_of, dst_of, sparse
+    f = wide()
+    f["dims"] = {"b": {"int": 0}, "h": None, "w": None, "m": {"int": 1}}
+    f["params"][0] = dict(f["params"][0], none_flag_word=7)
+    f["params"][3] = dict(f["params"][3])
+    f["texts"] = [{"param": "program", "address": 2, "length": {"int": 4}, "count": {"int": 6}}]
+    f["sizes"] = {"address": 7}
+    f["dim_select"] = {"m": {"int": 3, "of": ["h", "w"]}}
+    f["arrays"] = [dict(f["arrays"][0], sparse={"rule": "kernel"}), f["arrays"][1]]
+    f["outputs"] = [{"name": "full", "kind": "array", "dtype": "F64", "shape_of": "x", "pack": {"address": 5}},
+                    {"name": "pairs", "kind": "data", "dtype": "F64", "shape": "[b,h]", "pack": {"address": 4},
+                     "bound": "b * h", "bound_plus": "w", "count": "result", "count_axis": 1},
+                    {"name": "total", "kind": "scalar", "dtype": "F64", "pack": {"address": 6}}]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    for want in ("    lay.sizes_slot = 7", "    lay.dim_select_slot.append(3)", "    lay.dim_select_first.append(1)",
+                 "    lay.dim_select_second.append(2)", "    t0.count_slot = 6", "    a0.sparse = True",
+                 "    o0.shape_of = 0", "    o1.bound_mul_dim = 1", "    o1.bound_dim2 = 2", "    o1.count_axis = 1"):
+        assert want in layout, want
+    assert "    p0.none_flag_word = 7" in fn.params_lines(gen, 0, f, gen.Texts())
+    assert fn.manifest_function(gen, f)["arrays"][0]["sparse"] == {"rule": "kernel"}
+    for change, want in ((dict(sizes={"int": 7}), "sizes is"), (dict(dim_select={"m": {"int": 3, "of": ["m", "w"]}}),
+                                                                "two other symbols"),
+                         (dict(aux_keys=[{"address": 9, "keys": {"address": 7}, "length": {"int": 6}}]),
+                          "address 9 is no param's"),
+                         (dict(arrays=[dict(f["arrays"][0], sparse=True), f["arrays"][1]]), "sparse is")):
+        g = dict(f, **change)
+        assert any(want in x for x in checked(g)[1]), (change, checked(g)[1])
+
+
+def test_w2_dst_of_part_of_none_positional_and_notices(repo):
+    # audit-p3-f3a S-DST-OF (out= of a function), p3-f3a N3 (part_of), audit-p3-f4 SN-NP (none_positional), audit-p3-f1b
+    # ONE LIST 2 (notices on an I64 result word)
+    f = good()
+    f["params"] = [value(), {"name": "out", "type": "ignored", "value": "array|None", "default": None,
+                             "stage": "construct", "doc": "O.", "kind_texts": ["", "", "", "", ""],
+                             "dst_of": "per_row"}]
+    f["signature"] = ["y_true", "y_pred", "*", "p", "out"]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert fn.manifest_function(gen, f)["params"][1]["dst_of"] == "per_row"
+    bad = dict(f, params=[value(), dict(f["params"][1], dst_of="curve")])
+    assert any("dst_of names an array output" in x for x in checked(bad)[1])
+    w = wide()
+    w["outputs"] = w["outputs"] + [{"name": "warning", "kind": "scalar", "dtype": "I64", "result": True, "notices": [
+        {"bit": 0, "category": "undefined_metric", "text": "R^2 score is not well-defined"}]}]
+    w["arrays"] = [w["arrays"][0], dict(w["arrays"][1], optional=True, none_positional=True),
+                   {"name": "x_exp", "role": "exponents", "dtypes": ["I32"], "shape": "[b]", "pack": {"address": 7},
+                    "part_of": "x", "optional": True}]
+    ok, found = checked(w)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, w, ABI, gen.Texts())
+    assert "    o3.notice_bits.append(0)" in layout and "    o3.notice_categories.append(3)" in layout
+    notice = dict(w, outputs=w["outputs"][:3] + [dict(w["outputs"][3], dtype="F64")])
+    assert any("notices is a nonempty list, on an I64" in x for x in checked(notice)[1])
+
+
+def test_w2_default_python_dict_lending_and_cv_roles(repo):
+    # V6 / V3 validation: an optional array with a Python value default; a DICT lent by address (S-DICT); a cv reading
+    # with roles (F2a S8); a parametric entry def
+    w = wide()
+    w["arrays"] = [w["arrays"][0], dict(w["arrays"][1], inplace=None, optional=True, default_python="0.0")]
+    w["arrays"][1].pop("inplace")
+    opts = {"name": "options", "type": "dict", "value": "dict|None", "default": None, "stage": "construct",
+            "doc": "O.", "pack": {"address": 7}, "kind_texts": ["TypeError: o"] * 4 + [""]}
+    method = {"name": "method", "type": "cv", "value": "str|estimator", "default": "auto", "stage": "construct",
+              "doc": "M.", "pack": {"int": 7}, "roles": ["spec"], "role_text": "ValueError: no",
+              "kind_texts": ["", "", "", "", ""]}
+    w["params"] = w["params"] + [opts, method]
+    w["signature"] = w["signature"] + ["options", "method"]
+    # int 7 is the method's here: full's capacity shares spectrum's int 6 (their `when`s on int 3 are complementary,
+    # which W2-GEN's word check allows; every other earlier taker of a word is refused, as int 7 twice would be)
+    w["outputs"] = [w["outputs"][0], dict(w["outputs"][1], capacity={"int": 6}), w["outputs"][2]]
+    ok, found = checked(w)
+    assert ok and found == [], found
+    assert fn.manifest_function(gen, w)["arrays"][1]["default_python"] == "0.0"
+    (repo / "core" / "p_entry.mojo").write_text("def p_fn_v1[DEVICE: Bool](operation: Int) -> Int:\n    return 0\n")
+    del gen._PROBLEMS[:]
+    assert gen.function_ref("core/p_entry.mojo p_fn_v1", "w", "host") is not None and gen._PROBLEMS == []
+
+
+def test_w2_case_kinds_shapes_texts(repo):
+    f = good()
+    checked(f)
+    (repo / "capi" / "tests" / "function_conformance_w2.json").write_text(json.dumps({"cases": [
+        {"function": "metrics.beta", "fixture": "x.py:1",
+         "values": [{"key": "names", "kind": "texts", "texts": ["a", "bc"]},
+                    {"key": "picks", "kind": "integers", "integers": [0, 5]}],
+         "arrays": [{"key": "y_true", "dtype": "TEXT", "rows": 2, "cols": 5, "data": ["a", "bc"]},
+                    {"key": "y_pred", "dtype": "C64", "rows": 2, "cols": 0, "data": [1.0, 0.0, 2.0, -1.0],
+                     "shape": [2]}],
+         "expect": [{"name": "report", "text": "ok", "dtype": "TEXT"}, {"name": "score", "values": [1.0]}]}]}))
+    del gen._PROBLEMS[:]
+    cases = fn.load_cases(gen, [f])
+    assert gen._PROBLEMS == [] and len(cases) == 1, gen._PROBLEMS
+    text = fn.cases_c_text(gen, cases, 7)
+    for want in ("static const char MOJOLEARN_FC0_X0[] = {97, 0, 98, 99, 0};",
+                 "static const int64_t MOJOLEARN_FC0_T1[] = {0LL, 5LL};",
+                 "static const int64_t MOJOLEARN_FC0_KINDS[] = {12, 11};",
+                 "static const int64_t MOJOLEARN_FC0_INTEGERS[] = {2LL, 2LL};",
+                 "static uint8_t MOJOLEARN_FC0_A0[] = {97, 0, 98, 99, 0};",
+                 "static float MOJOLEARN_FC0_A1[] = {1.0f, 0.0f, 2.0f, -1.0f};",
+                 "static const int64_t MOJOLEARN_FC0_RANKS[] = {1LL, 1LL};",
+                 "static const int64_t *const MOJOLEARN_FC0_SHAPES[] = {0, MOJOLEARN_FC0_S1};",
+                 'static const char *const MOJOLEARN_FC0_ETEXTS[] = {"ok", 0};',
+                 "static const int64_t MOJOLEARN_FC0_EDTYPES[] = {MOJOLEARN_DTYPE_TEXT, -1};"):
+        assert want in text, want
+    (repo / "capi" / "tests" / "function_conformance_w2.json").write_text(json.dumps({"cases": [
+        {"function": "metrics.beta", "fixture": "x", "arrays": [
+            {"key": "a", "dtype": "TEXT", "rows": 2, "cols": 3, "data": ["a", "bc"]},
+            {"key": "b", "dtype": "C64", "rows": 2, "data": [1.0, 0.0]}],
+         "values": [{"key": "t", "kind": "texts", "texts": "ab"}]}]}))
+    del gen._PROBLEMS[:]
+    fn.load_cases(gen, [f])
+    found = list(gen._PROBLEMS)
+    assert any("a TEXT array's data are its rows strings" in x for x in found)
+    assert any("x 2 (re, im)" in x for x in found) and any("a texts value gives its texts" in x for x in found)
+
+
+def test_repository_function_schemas_load():
+    # the repository's own core/schema/functions/*.json (none before the F lanes merge) and the lanes' cases
+    estimators, functions, constants, digest = gen.load_all()
+    assert isinstance(functions, list) and len(constants) == 49 and isinstance(digest, int)
+    assert fn.cli_problems(functions) == []
+    fn.outputs_of(gen, functions, gen.abi_numbers(), digest)
+
+
+# ---- lane wire-gen (wave 1, docs/plans/WIRE_WAVE1_CONTRACT.md G0 / G2 / G3)
+
+
+def test_wave1_result_class_one_form(repo):
+    f = good()
+    f["result_object"] = True
+    f["result_class"] = {"name": "BetaResult", "doc": "B.", "fields": ["score"],
+                         "parts": [{"attribute": "info", "class": "BetaInfo", "fields": {"rows": "per_row"}}],
+                         "note": "x"}
+    ok, found = checked(f)
+    assert ok and found == [], found
+    m = fn.manifest_function(gen, f)
+    assert m["result_class"]["name"] == "BetaResult" and "note" not in m["result_class"]
+    for bad, want in (("BetaResult", "result_class is {"), ({"name": "x y"}, "an identifier"),
+                      ({"name": "R", "fields": ["nope"]}, "no visible output"),
+                      ({"name": "R", "bogus": 1}, "bogus")):
+        f2 = good()
+        f2["result_object"] = True
+        f2["result_class"] = bad
+        assert any(want in x for x in checked(f2)[1]), (bad, checked(f2)[1])
+    f3 = good()
+    f3["result_class"] = {"name": "R"}
+    assert any("give result_object or entry_result" in x for x in checked(f3)[1])
+
+
+def test_wave1_python_required_and_output_texts(repo):
+    f = good()
+    f["python_required"] = ["p", "y_true"]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert fn.manifest_function(gen, f)["python_required"] == ["p", "y_true"]
+    f["python_required"] = ["nope"]
+    assert any("python_required lists" in x for x in checked(f)[1])
+    for text in ("utf8", "bool", "uint8"):
+        g = good()
+        g["outputs"] = [dict(g["outputs"][1], dtype="U8", text=text)]
+        assert not any("text is" in x for x in checked(g)[1]), text
+
+
+def test_wave1_inplace_list_and_dotted_name(repo):
+    f = list_fn()
+    f["arrays"] = [dict(f["arrays"][0], inplace=True)]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    f["arrays"] = [dict(f["arrays"][0], cast="F32")]
+    assert any("an inplace array is never cast" in x for x in checked(f)[1])
+    g = good()
+    g["name"] = "Holder.seal"
+    g["_path"] = "metrics.Holder.seal"
+    ok, found = checked(g)
+    assert ok and found == [], found
+    assert fn.manifest_function(gen, g)["method_of"] == "Holder"
+    assert fn.PYTHON_FILE_RE.match("bindings/mojolearn/ops.py BatchSource.seal")
+
+
+def test_wave1_state_output(repo, monkeypatch):
+    monkeypatch.setattr(fn, "_ESTIMATORS", {"KaplanMeierFitter": {"name": "KaplanMeierFitter", "kind": 0,
+                                                                  "_family_name": "SURVIVAL"}})
+    f = good()
+    f["entry_result"] = True
+    f["outputs"] = [{"name": "made", "kind": "state", "family": "SURVIVAL", "kind_name": "KaplanMeierFitter",
+                     "dtype": "I64", "entry": True}]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert '    var o0 = FunctionOutputSpec(String("made"), 3, 3, 1, -1)' in layout
+    assert "    o0.state_family = %d" % gen.family_of("SURVIVAL") in layout and "    o0.state_kind = 0" in layout
+    out = fn.manifest_output(gen, f, f["outputs"][0])
+    assert out["kind"] == "state" and out["kind_name"] == "KaplanMeierFitter" and out["rank"] == 1
+    f["outputs"] = [dict(f["outputs"][0], kind_name="Nope")]
+    assert any("kind_name 'Nope' is no schema estimator" in x for x in checked(f)[1])
+
+
+def test_wave1_estimator_and_gpu_cases(repo, monkeypatch):
+    monkeypatch.setattr(fn, "_ESTIMATORS", {"Est": {"name": "Est", "params": [{"name": "alpha"}],
+                                                    "methods": [{"name": "fit"}, {"name": "predict"}]}})
+    f = {"name": "fit_par", "_path": "par.fit_par", "takes_estimator": True,
+         "params": [{"name": "estimator", "type": "estimator"}, {"name": "devices", "type": "int_list"}],
+         "outputs": [{"name": "y", "kind": "data"}]}
+    (repo / "capi" / "tests" / "function_estimator_cases_t.json").write_text(json.dumps({
+        "fixtures": {"X": {"dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 2.0]}},
+        "cases": [{"function": "par.fit_par", "column": "gpu", "fixture": "x.py:1",
+                   "make": {"estimator": "Est", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]},
+                   "prefit": {"arrays": [{"key": "X", "fixture": "X"}]},
+                   "values": [{"key": "devices", "kind": "integers", "integers": [0]}],
+                   "arrays": [{"key": "X", "fixture": "X"}],
+                   "same_as": {"method": "fit", "arrays": [{"key": "X", "fixture": "X"}]}}]}))
+    del gen._PROBLEMS[:]
+    cases = fn.load_estimator_cases(gen, [f])
+    assert gen._PROBLEMS == [] and len(cases) == 1, gen._PROBLEMS
+    c = cases[0][1]
+    assert c["estimator_key"] == "estimator" and c["compare"] == "digest" and c["arrays"][0]["data"] == [1.0, 2.0]
+    text = "\n".join(fn.estimator_cases_c_lines(gen, cases))
+    assert "MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT 1" in text and '"par.fit_par", "x.py:1", 1, "Est", "estimator", 0' \
+        in text and "MOJOLEARN_FECC0_KEYS" in text
+    (repo / "capi" / "tests" / "function_estimator_cases_t.json").write_text(json.dumps({
+        "fixtures": {}, "cases": [{"function": "par.fit_par", "fixture": "x", "make": {"estimator": "Nope"},
+                                   "same_as": {"method": "fit"}}]}))
+    del gen._PROBLEMS[:]
+    assert fn.load_estimator_cases(gen, [f]) == [] and any("no served schema estimator" in x for x in gen._PROBLEMS)
+    g = good()
+    checked(g)
+    (repo / "capi" / "tests" / "function_gpu_cases_t.json").write_text(json.dumps({"cases": [
+        {"function": "metrics.beta", "fixture": "x", "values": [{"key": "p", "kind": "float", "number": 1.0}]}]}))
+    del gen._PROBLEMS[:]
+    cases = fn.load_cases(gen, [g])
+    assert gen._PROBLEMS == [] and cases[0][1]["column"] == "gpu"
+    assert fn.inline_case(cases[0][1])["column"] == "gpu"
+    assert '"ValueError' not in fn.cases_c_text(gen, cases, 7) and ", 1}," in fn.cases_c_text(gen, cases, 7)
+
+
+def test_wave1_conformance_verify_form(repo, monkeypatch):
+    monkeypatch.setattr(fn, "_ESTIMATORS", {"Session": {"name": "Session", "methods": [{"name": "capture"}]}})
+    f = good()
+    f["conformance"] = {"verify": {"makes": [{"estimator": "Session", "construct": {"record": True}}],
+                                   "calls": [{"on": 0, "method": "capture", "values": [], "as": "prog"}],
+                                   "values": [{"key": "p", "ref": "prog"}], "digest": "result"}}
+    ok, found = checked(f)
+    assert ok and found == [], found
+    f["conformance"]["verify"]["values"] = [{"key": "p", "ref": "nope"}]
+    f["conformance"]["verify"]["digest"] = "make:3"
+    found = checked(f)[1]
+    assert any("a reference is" in x for x in found) and any("digest is" in x for x in found)

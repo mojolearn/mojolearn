@@ -110,6 +110,7 @@ from std.math import sqrt
 from core.host_parallel import host_parallelize
 from core.rows_log_word import log_or_inf
 
+from core.pinned_nt_cell import pinned_nt_cell
 from checks.numerics import (
     ftz,
     identical_div,
@@ -142,18 +143,12 @@ comptime CLASSICAL_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 def host_pinned_cell_ptr(
     x: HostF32Ptr, x_off: Int, y: HostF32Ptr, y_off: Int, k: Int,
 ) -> Float32:
-    """One cell of `pinned_gemm_nt_kernel` (`core/gemm.mojo:52-62`):
-
-        var acc = Float32(0.0)
-        for p in range(k):
-            acc = ftz(identical_mul_add(ftz(x[i*k+p]), ftz(y[j*k+p]), acc))
-        z[cell] = ftz(Float32(0.0) + ftz(acc))
-
-    `x_off` is `i * k`, `y_off` is `j * k`. The final `0.0 + acc` turns a
-    `-0.0` accumulator into `+0.0`, and is kept for that reason. THE ONE
-    SPELLING: `host_pinned_cell` and every `_into` entry call this."""
-    var acc = Float32(0.0)
+    """One cell of `pinned_gemm_nt_kernel` / `pinned_gemm_nt_gram_kernel`:
+    `core/pinned_nt_cell.mojo::pinned_nt_cell`, the body those kernels call.
+    `x_off` is `i * k`, `y_off` is `j * k`. `host_pinned_cell` and every
+    `_into` entry call this."""
     comptime if CLASSICAL_HOST_SABOTAGE:
+        var acc = Float32(0.0)
         # THE SABOTAGE ARM: the same fold, walked DESCENDING. Wrong on
         # purpose; see CLASSICAL_HOST_SABOTAGE.
         for q in range(k):
@@ -162,11 +157,9 @@ def host_pinned_cell_ptr(
                 ftz(x.unsafe_load(x_off + p)), ftz(y.unsafe_load(y_off + p)), acc
             ))
         return ftz(Float32(0.0) + ftz(acc))
-    for p in range(k):
-        acc = ftz(identical_mul_add(
-            ftz(x.unsafe_load(x_off + p)), ftz(y.unsafe_load(y_off + p)), acc
-        ))
-    return ftz(Float32(0.0) + ftz(acc))
+    else:
+        # The device kernels' one cell body (core/pinned_nt_cell.mojo): the rtf step on every column.
+        return pinned_nt_cell(x, x_off, y, y_off, k)
 
 
 def host_pinned_cell(
@@ -253,6 +246,36 @@ def host_ols_predict_into(
         for i in range(n_rows):
             var v = ftz(dst.unsafe_load(i))
             dst.unsafe_store(i, ftz(v + ftz(intercept)))
+
+
+def host_ols_predict_targets_into(
+    x: HostF32Ptr, coef: HostF32Ptr, intercepts: MutPointer[Float64, MutUntrackedOrigin], dst: HostF32Ptr,
+    n_rows: Int, n_features: Int, targets: Int, tasks: Int,
+):
+    """A multi-target Ridge's `dst[n_rows x targets]` (lane w3f3-k):
+    `host_gemm_nt_into` over every coefficient row (each cell the one-target
+    fold, `host_pinned_cell_ptr`), then each target's intercept epilogue as
+    `host_ols_predict_into`'s (`ftz(ftz(v) + ftz(intercept))`, skipped for
+    an exact 0.0), split over the rows."""
+    host_gemm_nt_into(x, coef, dst, n_rows, targets, n_features, tasks)
+    var t = max(min(tasks, n_rows), 1)
+    t = host_grain_cap(t, n_rows * targets)
+    var chunk = host_predict_chunk(n_rows, t)
+
+    def _epilogue(c: Int) {imm intercepts, imm dst, imm chunk, imm n_rows, imm targets}:
+        var lo = c * chunk
+        var hi = min(lo + chunk, n_rows)
+        for i in range(lo, hi):
+            for j in range(targets):
+                var b = Float32(intercepts[j])
+                if b != Float32(0.0):
+                    var v = ftz(dst.unsafe_load(i * targets + j))
+                    dst.unsafe_store(i * targets + j, ftz(v + ftz(b)))
+
+    if t == 1:
+        _epilogue(0)
+    else:
+        host_parallelize(_epilogue, t)
 
 
 def host_qn_decision(

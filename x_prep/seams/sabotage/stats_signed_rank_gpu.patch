@@ -1,0 +1,13 @@
+diff --git a/x_prep/stats_tests.mojo b/x_prep/stats_tests.mojo
+--- a/x_prep/stats_tests.mojo
++++ b/x_prep/stats_tests.mojo
+@@ -534,6 +534,9 @@ def st_signed_rank_unit(t: Int, f: FP, q: IP):
+         var v = ld(f, dcol + j)
+         var av = abs(v)
+         var tw = _lower(f, acol, m, av) + _upper(f, acol, m, av) + 1
++        from std.sys import is_defined
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE stats_signed_rank-gpu (lane stats-kit-1): every doubled signed rank is one rank too high
++            tw = tw + 2
+         if v > Float32(0):
+             sp += tw
+         elif v < Float32(0):

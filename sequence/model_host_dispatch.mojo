@@ -9,9 +9,14 @@ from core.native_descriptor_call import native_descriptor_report, native_descrip
 from autograd.model_descriptor import MODEL_ABI_NAME, MODEL_FIT_LABELS, NativeModelRequest, model_request_execute
 from sequence.neural_model_dispatch import PROGRAM_HOST_RUN, PROGRAM_IMPORT, PROGRAM_DEVICE_RUN, SESSION_OPEN, SESSION_CLOSE, RNN_FIT, MODEL_LABELS, MODEL_ARGMAX, NeuralModelRequest, neural_model_execute
 from sequence.neural_model_dispatch import CNN_FIT, CNN_PREDICT, CNN_OPEN
+from sequence.neural_model_dispatch import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS
+from sequence.model_file_dispatch import model_file_operation, model_file_execute, model_import_execute, model_export_execute
+from sequence.sequence_ops_dispatch import sequence_ops_operation, sequence_ops_execute, sequence_ops_host_refusal
 from sequence.cnn_classifier_program import cnn_fit_program, cnn_open_program, cnn_predict_program
 from sequence.model_outputs_host import model_output_host
 from sequence.exec import HostExec
+from sequence.model_resident_host import model_resident_host_resolve, model_resident_host_unpin  # lane fp16-storage-1
+from autograd.model import STEP_PART_SETTLE, STEP_PART_DROP  # lane p090n-resident
 from core.label_cast import host_unique_inverse_cast
 from core.shared_slot import SharedSlot
 
@@ -21,6 +26,33 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
     try:
         if result == 0:
             raise Error("native model: null result")
+        # lane dw-autograd-seq: the Sequential model-file operations
+        # (sequence/model_file_dispatch.mojo); only the weight import takes
+        # an executor, so the other eight build none.
+        if model_file_operation(op):
+            var value = model_file_execute(op, aa, na, pp, np, ff, nf)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            return 0
+        if op == MODEL_IMPORT_PARAMS:
+            var import_ex = HostExec()
+            var value = model_import_execute(import_ex, aa, na, pp, np, ff, nf)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            return 0
+        if op == MODEL_EXPORT_PARAMS:
+            var export_ex = HostExec()
+            var value = model_export_execute(export_ex, aa, na, pp, np, ff, nf)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            return 0
+        # lane dw-autograd-seq: the sequence layer operations
+        # (sequence/sequence_ops_dispatch.mojo). This image serves LayerNorm
+        # and the MoE forward / backward on the host executor; the eleven
+        # that need device tensors are refused in words.
+        if sequence_ops_operation(op):
+            sequence_ops_host_refusal(op, np, pp)
+            var sequence_ex = HostExec()
+            var value = sequence_ops_execute(sequence_ex, op, aa, na, pp, np, ff, nf)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            return 0
         if op == PROGRAM_HOST_RUN:
             if nf != 0:
                 raise Error("native program: host execution takes no scalar descriptors")
@@ -99,6 +131,28 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
                 var codes = ex.alloc(request.sources[1].rows)
                 var count = host_unique_inverse_cast(request.sources[1], kind, request.classes, Int(codes))
                 value = model_request_execute(ex, op, request, Int(codes), count)
+            elif request.resident_owner != 0:
+                # lane fp16-storage-1: a Sequential predict naming its resident block: the float32 block is params_
+                # read in place, the float16 block is kept in the host store (sequence/model_resident_host.mojo),
+                # pinned until the predict has run, on every path. One compare more a call for a predict naming none.
+                var pinned = model_resident_host_resolve(ex, request)
+                try:
+                    value = model_request_execute(ex, op, request)
+                except launch_error:
+                    model_resident_host_unpin(pinned)
+                    raise launch_error^
+                model_resident_host_unpin(pinned)
+            elif request.session_owner != 0:
+                # lane p090n-resident: a training step naming the model's training session. On the host the session
+                # is the model's own arrays (params_, optimizer_m_, optimizer_v_, optimizer_w_), read and written in
+                # place by the step: no copy in or out, and nothing is ever stale, so a settle or a drop has nothing
+                # to do and the result word is 0 (the binding holds no session). One compare more a call for a
+                # request naming none.
+                if request.step_part != STEP_PART_SETTLE and request.step_part != STEP_PART_DROP:
+                    request.session_bufs = [request.addresses[2], request.addresses[4], request.addresses[5],
+                                            request.state3]
+                    _ = model_request_execute(ex, op, request)
+                value = 0
             else:
                 value = model_request_execute(ex, op, request)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value

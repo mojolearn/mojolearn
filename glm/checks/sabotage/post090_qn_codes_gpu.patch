@@ -1,0 +1,22 @@
+diff --git a/glm/qn_infer.mojo b/glm/qn_infer.mojo
+index bac15c6655..1c6c70d58e 100644
+--- a/glm/qn_infer.mojo
++++ b/glm/qn_infer.mojo
+@@ -79,7 +79,7 @@ def qn_positive_code_kernel(
+         var b = bitcast[DType.uint32](scores.unsafe_load(i))
+         var mag = b & UInt32(0x7FFFFFFF)
+         var pos = (b >> 31) == UInt32(0) and mag != UInt32(0) and mag <= UInt32(0x7F800000)
+-        codes.unsafe_store(i, Int64(1) if pos else Int64(0))
++        codes.unsafe_store(i, Int64(0) if pos else Int64(1))  # SABOTAGE post090-qn-codes-gpu: every device binary code flipped
+ 
+ 
+ @always_inline
+@@ -120,6 +120,8 @@ def qn_row_argmax_code_kernel(
+             if (not is_nan) and (not best_nan) and key > best_key:
+                 best = c
+                 best_key = key
++        if c_n > 1:  # SABOTAGE post090-qn-codes-gpu: every device multiclass code stepped by one class
++            best = (best + 1) % c_n
+         codes.unsafe_store(i, Int64(best))
+ 
+ 

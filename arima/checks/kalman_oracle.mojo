@@ -23,7 +23,7 @@ the whole pipeline is MEASURED, never assumed.
 from std.math import log
 from std.memory import bitcast
 
-from arima.impl.timeSeries.arima_helpers import (
+from arima.impl.kalman_init_body import (
     param_to_poly,
     reduced_poly_indices,
     reduced_polynomial,

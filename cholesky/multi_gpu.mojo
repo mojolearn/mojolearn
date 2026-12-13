@@ -18,14 +18,14 @@ right-hand-side column, and a column reads only the factor and values it wrote
 itself. A single column's substitution is sequential in its rows and is not
 partitioned; whole columns are (see `cholesky/checks/trsm.mojo::cho_solve`).
 
-Enabled by MOJOLEARN_CHOLESKY_DEVICE_COUNT > 1 in IDENTICAL mode. No float from
+Enabled by MOJOLEARN_CHOLESKY_DEVICE_COUNT > 1 in both modes. No float from
 one owner is ever combined with a float from another.
 """
 from std.os import getenv
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx_on
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.multi_gpu import copy_columns_kernel, transfer_bytes
 from core.device_plan import device_plan_device, device_plan_setting
 from core.step_phase import STEP_PHASE_TIMERS
@@ -46,8 +46,12 @@ def chol_device_count() raises -> Int:
     if count < 1 or count > 64:
         raise Error("Cholesky device count must be in [1, 64]")
     if count > 1:
-        if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            raise Error("multi-GPU Cholesky requires IDENTICAL numeric mode")
+        # fast-kernels (2026-12-07): `fast` takes the owners too. Off Apple the
+        # one-device fast factor's trailing update IS `identical_gemm_into`
+        # (potrf.mojo: the vendor / Apple arms are CHOL_FAST_APPLE only), so the
+        # trailing-row shards run the build's own one-device kernel per owner;
+        # the fast Apple arms never reach `chol_trailing_rows` (one GPU, vendor
+        # GEMM before the owner branch). Opening a refused option: no define.
         comptime if STEP_PHASE_TIMERS:
             raise Error("multi-GPU Cholesky cannot use process-global GEMM phase counters")
     return count
@@ -90,6 +94,7 @@ def chol_trailing_rows(
     # The packed operand must be complete before any owner reads its copy.
     ctx.synchronize()
     var shards = List[CholTrailingShard]()
+    var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
     for rank in range(active):
         var first = n_trail * rank // active
         var width = n_trail * (rank + 1) // active - first
@@ -98,7 +103,7 @@ def chol_trailing_rows(
             # Check-only arm: later owners read their left rows one row early.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=device_plan_device(rank))
+        var device = driver_device_ctx_on(device_plan_device(rank), seen)
         var left = device.enqueue_create_buffer[DType.float32](width * w)
         var output = device.enqueue_create_buffer[DType.float32](width * n_trail)
         var need = identical_gemm_workspace_max_floats(width, n_trail, w)

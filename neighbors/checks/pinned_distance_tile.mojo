@@ -45,7 +45,7 @@ THE FAST ARM'S BITS DO NOT MOVE. Nothing here is reachable unless
 `GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL`; `tiled_brute_force_knn` keeps
 calling `gemm_nt` plus `expand_distances_kernel` in the default build.
 """
-from core.classical_distance import direct_squared_distance
+from neighbors.classical_distance import direct_squared_distance
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
@@ -179,9 +179,9 @@ def _rt_load(x: Float32) -> Float32:
     return ftz(x)
 
 
-# The NVIDIA rounded FMA below is checks/nv_fma_rn.mojo's switched
-# `nv_fma_rn_kernel` (lane fix-hdbscan-nv; the asm helper is its default since
-# 2026-11-18, MOJOLEARN_IDN_NV_FMA_ASM_OFF the intrinsic).
+# The NVIDIA rounded FMA below is checks/nv_fma_rn.mojo's
+# `nv_fma_rn_kernel` (lane fix-hdbscan-nv; the asm helper, the one form since
+# the intrinsic lost its A/B: tombstone in that module).
 @always_inline
 def _rt_step(a: Float32, b: Float32, acc: Float32) -> Float32:
     """Round the FMA before flushing its output; operands are already flushed.
@@ -197,7 +197,7 @@ def _rt_step(a: Float32, b: Float32, acc: Float32) -> Float32:
         # deliberately excluded because it fails at the minnormal boundary.
         var rounded = nv_fma_rn_kernel(a, b, acc)
         # lane fix-nv-mul-rn-via-fma: the flush as fma.rn.ftz(x, 1.0, -0.0), same word
-        # for every x, schedulable (B: MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD; checks/numerics.mojo).
+        # for every x, schedulable (checks/numerics.mojo).
         return nv_flush_by_one_kernel(rounded)
     var result = ftz(identical_mul_add(a, b, acc))
     comptime if knn_distance_zero_fma_repair_for[TARGET_COLUMN, GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL]():

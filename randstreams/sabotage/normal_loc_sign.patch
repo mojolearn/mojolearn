@@ -1,0 +1,12 @@
+diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
+--- a/randstreams/stream.mojo
++++ b/randstreams/stream.mojo
+@@ -136,7 +136,7 @@
+ @always_inline
+ def rs_normal_value(z: Float32, loc: Float32, scale: Float32) -> Float32:
+     """`fma(scale, z, loc)`: the form `neural_normal_at` uses."""
+-    return ftz(identical_mul_add(ftz(scale), z, ftz(loc)))
++    return ftz(identical_mul_add(ftz(scale), z, ftz(Float32(0.0) - loc)))  # SABOTAGE randstreams-normal (lane cov-nf-a): the location enters negated on both columns
+ 
+ 
+ @always_inline

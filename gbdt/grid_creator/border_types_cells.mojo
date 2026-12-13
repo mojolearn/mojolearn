@@ -7,7 +7,7 @@ from std.memory import bitcast
 from std.sys.info import is_apple_gpu
 
 from checks.numerics import ftz, pinned_mul_f32, portable_divf
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_from_int,
     sf64_gt,

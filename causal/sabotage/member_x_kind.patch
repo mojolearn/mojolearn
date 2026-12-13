@@ -1,0 +1,13 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+index 56a127bdb1..966390a9d9 100644
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1110,7 +1110,7 @@ def _meta_kind(kind: Int) -> Int:
+         return META_S
+     if kind == CAUSAL_KIND_T:
+         return META_T
+-    return META_X
++    return META_T  # SABOTAGE causal-member-x-kind (lane causal): the X-learner fitted as a T-learner, both columns
+ 
+ 
+ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:

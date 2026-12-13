@@ -1,14 +1,16 @@
 diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+index 4abc0989b5..fba8b1d6f2 100644
 --- a/kernel_methods/estimator.mojo
 +++ b/kernel_methods/estimator.mojo
-@@ -211,7 +211,9 @@
+@@ -457,7 +457,10 @@ def krr_weight_kernel(
          return
      var i = idx // n
      var j = idx - i * n
--    var w = ftz(ftz(s.unsafe_load(i)) * ftz(s.unsafe_load(j)))
-+    # device-only: the weight product one ulp high (K stays symmetric and
-+    # positive definite, so the fit runs and its bits move)
+-    k_io.unsafe_store(idx, krr_weight_cell(k_io.unsafe_load(idx), s.unsafe_load(i), s.unsafe_load(j)))
++    # SABOTAGE device-only: the weight product one ulp high (K stays symmetric and
++    # positive definite, so the fit runs and its bits move); the host column's krr_weight_cell is untouched
 +    var w = ftz(ftz(ftz(s.unsafe_load(i)) * ftz(s.unsafe_load(j))) * Float32(1.0000001))
-     k_io.unsafe_store(idx, ftz(ftz(k_io.unsafe_load(idx)) * w))
++    k_io.unsafe_store(idx, ftz(ftz(k_io.unsafe_load(idx)) * w))
  
  
+ #: fam2-kernel-gp (2026-10-04), IDENTICAL, ON by default

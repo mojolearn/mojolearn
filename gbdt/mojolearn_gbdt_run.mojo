@@ -12,12 +12,14 @@ unchanged."""
 from std.memory import bitcast
 from core.device_plan import DevicePlan, device_plan_current
 from core.hostptr import list_f32, list_u32
-from core.pair_split_device import device_split_pairs
+from gbdt.pair_split_device import device_split_pairs
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot
 from std.atomic import Atomic, Ordering
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
 from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
+from gbdt.options.split_constraints_text import split_constraints_of_text
 from gbdt.estimator import (
     GbdtFitParams,
     GbdtFitResult,
@@ -148,7 +150,7 @@ def _u32_ptr(addr: Int) raises -> MutPointer[UInt32, MutUntrackedOrigin]:
 
 def _gbdt_device_plan() raises -> DevicePlan:
     """THE GBDT FAMILY'S DEVICE PLAN, read ONCE here at the binding entry
-    (docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md). Nothing below the
+    (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)). Nothing below the
     entry reads the thread plan; the value travels down to the dispatchers in
     `gbdt/methods/pointwise_multi_gpu.mojo`, which parse `plan.setting` as
     the old in-kernel reads did and open `plan.device(rank)` per shard."""
@@ -204,25 +206,28 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
                               their EGrowPolicy order)
         32  max_leaves       (-1 = unset: 1 << depth, or 31 under Lossguide)
         33  min_data_in_leaf
-        34  n_class_weights  (0 means none)
+        34  max_ctr_complexity (1 = no feature combinations)
+        35  n_class_weights  (0 means none)
 
     Optional Float64 tails after counted weights are min_split_gain,
     min_child_hessian, then feature_fraction. Missing guards default to -1
     and missing feature_fraction defaults to 1, preserving existing layouts.
     A fit with `group_id` sends all three and then two more: the address of
     a uint32 buffer of group sizes (the pool's query runs in row order) and
-    the group count, 35 + n_class_weights + 5 values in all. A PairLogit fit
+    the group count, 36 + n_class_weights + 5 values in all. A PairLogit fit
     with `group_id` sends three more after those: the address of a uint32
     buffer of pairs (winner row then loser row per pair), the pair count, -1
     to generate the pairs from the groups and `y` (both addresses are then
     unread), and the address of a float32 buffer of one weight per pair,
-    35 + n_class_weights + 8 values in all. A MultiRMSE fit sends the three
-    float tails and then its TARGET DIMENSION, 35 + n_class_weights + 4
+    36 + n_class_weights + 8 values in all. Grouped validation appends the
+    held-out group-sizes address and group count after the training group
+    or pair fields. A MultiRMSE fit sends the three
+    float tails and then its TARGET DIMENSION, 36 + n_class_weights + 4
     values in all (lane/algos-trees, 2026-09-27); `y_addr` then holds that
     many DIM-MAJOR planes of `n_rows` (`y[dim * n_rows + row]`).
 
     AND THEN `n_class_weights` MORE VALUES, the class weights themselves,
-    at `params[35 .. 35 + n_class_weights)`. They ride in this list rather
+    at `params[36 .. 36 + n_class_weights)`. They ride in this list rather
     than at a seventh buffer address for two reasons. The arity: this
     function already takes eight arguments and
     `PythonModuleBuilder.def_function` stops inferring a signature at
@@ -249,7 +254,8 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
     `catboost_options.cpp:273-360`. A caller that passes explicit values
     is overriding CatBoost's own defaults and should know it.
     """
-    # 35 FIXED SLOTS PLUS ONE PER CLASS WEIGHT (slot 30 grew
+    # 36 FIXED SLOTS PLUS ONE PER CLASS WEIGHT (slot 34 grew
+    # max_ctr_complexity 2026-11-21 and the count moved to 35; slot 30 grew
     # boost_from_average 2026-08-22 and the count moved to 31; slots 31-33
     # grew grow_policy / max_leaves / min_data_in_leaf 2026-08-23,
     # DEVIATION 259, and the count moved to 34 -- the count is ALWAYS the
@@ -259,31 +265,32 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
     # appended the wrong number of weights would otherwise read whatever
     # followed them -- and for a weight that is a wrong answer, not a
     # failure.
-    if len(params) < 35:
+    if len(params) < 36:
         raise Error(
-            "gbdt_fit: params must hold at least 35 values, got "
+            "gbdt_fit: params must hold at least 36 values, got "
             + String(len(params))
         )
-    var n_class_weights = params.i(34)
+    var n_class_weights = params.i(35)
     if n_class_weights < 0:
         raise Error(
             "gbdt_fit: n_class_weights must not be negative, got "
             + String(n_class_weights)
         )
-    var fixed_and_weights = 35 + n_class_weights
-    if len(params) != fixed_and_weights and len(params) != fixed_and_weights + 1 and len(params) != fixed_and_weights + 2 and len(params) != fixed_and_weights + 3 and len(params) != fixed_and_weights + 4 and len(params) != fixed_and_weights + 5 and len(params) != fixed_and_weights + 8:
+    var fixed_and_weights = 36 + n_class_weights
+    if len(params) != fixed_and_weights and len(params) != fixed_and_weights + 1 and len(params) != fixed_and_weights + 2 and len(params) != fixed_and_weights + 3 and len(params) != fixed_and_weights + 4 and len(params) != fixed_and_weights + 5 and len(params) != fixed_and_weights + 7 and len(params) != fixed_and_weights + 8 and len(params) != fixed_and_weights + 10:
         raise Error(
-            "gbdt_fit: params must hold 35 + n_class_weights, optionally min_split_gain, min_child_hessian, then feature_fraction, then the group sizes address and group count, then the pairs address, pair count and pair weights address values ("
-            + String(35 + n_class_weights)
+            "gbdt_fit: params must hold 36 + n_class_weights, optionally min_split_gain, min_child_hessian, then feature_fraction, then the group sizes address and group count, then the pairs address, pair count and pair weights address values ("
+            + String(36 + n_class_weights)
             + ") values, got "
             + String(len(params))
         )
-    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8:
+    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9:
         raise Error(
             "gbdt_fit: strs must hold [loss, bootstrap_type, od_type,"
             " nan_mode], optionally feature_border_type, optionally then"
             " boosting_type, the fold_len_multiplier's float64 bits and"
-            " fold_permutation_block, got " + String(len(params.strs))
+            " fold_permutation_block, optionally then the split"
+            " constraints, got " + String(len(params.strs))
         )
     # the optional fifth string, their `feature_border_type` (empty or
     # absent is GreedyLogSum); an older wrapper sends four
@@ -299,7 +306,7 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
     var boosting_type_name = String("Plain")
     var fold_len_multiplier = Float64(2.0)
     var fold_permutation_block = 0
-    if len(params.strs) == 8:
+    if len(params.strs) >= 8:
         boosting_type_name = params.strs[5]
         fold_len_multiplier = bitcast[DType.float64](
             UInt64(Int(params.strs[6]))
@@ -327,7 +334,7 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
     # race, not a slow path.
     var class_weights = List[Float32]()
     for i in range(n_class_weights):  # small-loop(n_class_weights: one weight per class): Python parameter list, not row data
-        class_weights.append(Float32(params.f(35 + i)))
+        class_weights.append(Float32(params.f(36 + i)))
     # their `EGrowPolicy` by ORDINAL (enums.h order: SymmetricTree,
     # Depthwise, Lossguide), resolved to the spelling `train` takes
     var grow_code = params.i(31)
@@ -369,6 +376,10 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
 
     # the pool's grouping, `group_id` resolved to run lengths by the wrapper;
     # read here, with the GIL held, like every other Python value
+    var eval_group_sizes = List[UInt32]()
+    var tail = params.group_tail(fixed_and_weights)
+    if tail.eval_count > 0:
+        eval_group_sizes = list_u32(_u32_ptr(tail.eval_sizes), tail.eval_count)
     var group_sizes = List[UInt32]()
     if len(params) >= fixed_and_weights + 5:
         var n_groups = params.i(fixed_and_weights + 4)
@@ -384,7 +395,7 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
     var pair_winners = List[UInt32]()
     var pair_losers = List[UInt32]()
     var pair_weights = List[Float32]()
-    if len(params) == fixed_and_weights + 8:
+    if tail.training_pairs:
         var n_pairs = params.i(fixed_and_weights + 6)
         if n_pairs != -1 and n_pairs < 1:
             raise Error(
@@ -441,8 +452,17 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
         boosting_type_name,
         fold_len_multiplier,
         fold_permutation_block,
+        params.i(34),
     )
     var n_eval_rows = params.i(20)
+
+    # The split constraints, the optional ninth string (monotone_constraints,
+    # interaction_constraints, reg_alpha, max_delta_step, monotone_penalty;
+    # `gbdt/options/split_constraints_text.mojo`): read once per fit, and only
+    # by a fit that sends it. The list is empty for every other fit.
+    var split_constraints = List[TSplitConstraints]()
+    if len(params.strs) == 9:
+        split_constraints.append(split_constraints_of_text(params.strs[8], n_features))
 
     var result: GbdtFitResult
     var device_plan = _gbdt_device_plan()
@@ -450,13 +470,17 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
     result = gbdt_fit(
         ctx, xp, n_rows, n_features, yp, wp, n_weights,
         cp, n_flags, ep, eyp, n_eval_rows, fp,
-        group_sizes=group_sizes,
+        group_sizes=group_sizes, eval_group_sizes=eval_group_sizes, eval_at=tail.eval_at,
         pair_winners=pair_winners,
         pair_losers=pair_losers,
         pair_weights=pair_weights,
         target_dim=target_dim,
         x_row_major=row_major,
+        # THE FOLD X WORD (lane vdf-scope-trees4): a member's negative X
+        # address names an x_prep store slot (core/fold_x_device.mojo)
+        x_word=params.x if params.x < 0 else 0,
         device_plan=device_plan,
+        split_constraints=split_constraints,
     )
     ctx.synchronize()
 
@@ -468,7 +492,10 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
     swap(text, result.text)
     swap(learn, result.learn_losses)
     swap(test, result.test_losses)
-    return GbdtFitOutcome(text^, result.best_iteration, result.stopped_early, learn^, test^)
+    var outcome = GbdtFitOutcome(text^, result.best_iteration, result.stopped_early, learn^, test^)
+    # the boosting loop's rounds and time (`fit_loop_`, lane ab-loop-mode)
+    outcome.fit_loop = result.fit_loop.copy()
+    return outcome^
 
 
 def gbdt_fit_two_level_feature_freq_run(

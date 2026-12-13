@@ -1,0 +1,21 @@
+diff --git a/autograd/row_ops.mojo b/autograd/row_ops.mojo
+index a09e10d858..ddfcaeb4fd 100644
+--- a/autograd/row_ops.mojo
++++ b/autograd/row_ops.mojo
+@@ -42,6 +42,7 @@
+ # @always_inline.
+ from std.math import nan
+ from sequence.ops import Args, FP, ld, st, add, sub, mul
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-act): the side switch
+ from sequence.fold32 import FOLD_L, tree32
+ from checks.numerics import (
+     GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_log,
+@@ -165,6 +166,8 @@ def row_softmax_fwd(t: Int, a: Args):
+                 st(a.p1, base + k + j, e)
+             k += ROW_L
+         var total = tree32(s)
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): row_softmax_fwd divides by twice the row's exponential sum, host bindings only
++            total = add(total, total)  # SABOTAGE coverage (covn-act)
+         for c in range(cols):
+             st(a.p1, base + c, row_div(ld(a.p1, base + c), total))
+     else:

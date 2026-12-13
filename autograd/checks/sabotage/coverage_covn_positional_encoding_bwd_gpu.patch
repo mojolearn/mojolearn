@@ -1,0 +1,13 @@
+diff --git a/autograd/nn_attention.mojo b/autograd/nn_attention.mojo
+index b0b9ed4f7d..9bc4de0236 100644
+--- a/autograd/nn_attention.mojo
++++ b/autograd/nn_attention.mojo
+@@ -534,5 +534,8 @@ struct NNAttentionRules(BackwardRules, ImplicitlyCopyable, Movable):
+             c.p0 = upstream
+             c.p1 = gradients[0]
+             ex.launch[OP_COPY](c, rows[0] * cols[0])
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): positional_encoding's VJP passes each gradient one element early, GPU bindings only
++                c.p0 = upstream + 1  # SABOTAGE coverage (covn-seq): the fault, dx[i] = dy[i + 1] below the last element
++                ex.launch[OP_COPY](c, rows[0] * cols[0] - 1)
+         else:
+             raise Error("nn-attention: unknown backward tag " + String(tag))

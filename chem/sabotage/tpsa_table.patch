@@ -1,0 +1,13 @@
+diff --git a/chem/descriptors.mojo b/chem/descriptors.mojo
+index c954bcc3df..d4d58d8888 100644
+--- a/chem/descriptors.mojo
++++ b/chem/descriptors.mojo
+@@ -199,7 +199,7 @@ def tpsa_atom(g: IP, w: IP, l: GL, a: Int, th: Int, ab: AtomBonds) -> Float32:
+             if th == 0 and n == 1 and ab.double == 1:
+                 return 17.07
+             if th == 1 and n == 1 and ab.single == 1:
+-                return 20.23
++                return 20.24  # SABOTAGE chem-tpsa (lane nf-chem)
+         elif chg == -1:
+             if th == 0 and n == 1 and ab.single == 1:
+                 return 23.06

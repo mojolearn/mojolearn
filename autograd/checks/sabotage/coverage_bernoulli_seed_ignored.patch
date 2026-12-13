@@ -1,0 +1,12 @@
+diff --git a/autograd/special_ops.mojo b/autograd/special_ops.mojo
+index b80a5ad54a..d9ed03087e 100644
+--- a/autograd/special_ops.mojo
++++ b/autograd/special_ops.mojo
+@@ -245,6 +245,7 @@ def op_spf_bernoulli(t: Int, a: Args):
+     var seed_lo = UInt32(a.i0) | (UInt32(a.i1) << UInt32(16))
+     var seed_hi = UInt32(a.i2) | (UInt32(a.i3) << UInt32(16))
+     var stream = UInt32(a.i4) | (UInt32(a.i5) << UInt32(16))
++    seed_lo = UInt32(0)  # SABOTAGE (coverage-autograd-bernoulli_seed_ignored): the seed's low word dropped
+     var u = neural_unit_at(seed_lo, seed_hi, stream, t)
+     st(a.p1, t, Float32(1.0) if u < ld(a.p0, t) else Float32(0.0))
+ 

@@ -8,7 +8,7 @@ from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_publish, byte_lm_vendor_word, BYTE_LM_TABLE_SEQ_OPT
+from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_publish, byte_lm_vendor_word, BYTE_LM_TABLE_SEQ_OPT
 from sequence.opt_entry_abi import (
     SEQ_OPT_ABI, SO_OP_COUNT, SO_INIT, SO_STEP, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT,
     SO_IMPORT, SO_CLOSE, seq_opt_rest,
@@ -49,7 +49,19 @@ def seq_opt_device_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
     raise Error("sequence optimizer entry: unknown operation " + String(op))
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def seq_opt_device_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                      result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _seq_opt_device_v1_body(op, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _seq_opt_device_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """Entry 0 of the sequence optimizer table (`SEQ_OPT_ABI`)."""
     try:

@@ -1,0 +1,334 @@
+{
+  "family": "LM_TOKENIZER",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane LM1 (pass 3, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.5, 8 row 70, 14 row LM1). bindings/mojolearn/tokenizer.py BpeTokenizer :127, TrainedBpeVocabulary :392, BpeVocabularyTrainer :492 (their door bindings/tokenizer_public_native_door.mojo) and bindings/mojolearn/lm_corpus.py TokenizedCorpus :103, TokenBatches :221 (door bindings/lm_corpus_public_native_door.mojo). THE ONE BODY: tokenizer/tokenizer_member.mojo `tok_member_v2` runs the doors' sequences over the Python-free bodies they call (tokenizer/impl/tokenizer_host_shell_impl.mojo, tokenizer/train/, tokenizer/lm_corpus_prepare_run.mojo, tokenizer/lm_batch_run.mojo; on a GPU column tokenizer/gpu/bpe_gpu_entry.mojo). NEW WORDS: [0] kind; BpeTokenizer [1] form (0 rank file, 2 encoder.json + vocab.bpe, -1 none), [2] [3] the paths' count words (their UTF-8 bytes after the 4 words); BpeVocabularyTrainer [1] vocab_size, [2] min_frequency, [3] backend; TrainedBpeVocabulary [1] tokens' count word (the adoption token only); TokenizedCorpus [1] [2] tokens_dir, vocabulary_path; TokenBatches [1] tokens_dir, [2] batch, [3] length. Every method is op TRANSFORM with a query (the C call's flags = query + 1); a document or an id sequence is X AS GIVEN (one row: U8 bytes, I32 / I64 ids), a list of them X (their elements back to back) and y (each one's length, I64); the outputs are a RESULT (export blocks FAMILY+k). A method or function that returns a new object answers a STATE OUTPUT (block FAMILY+4: [kind, member handle]) which the core adopts (tokenizer/corpus_entry.mojo `tok_state_mint`). GRAMMAR THIS FILE NEEDS FROM THE WIRING LANE (lane LM1 RESULT 'WIRING' G1-G8): output dtype U8 on a method's data output, the output key text (utf8 / json), the output kind state with estimator, the method keys x_dtype and ragged, the attribute keys text (json) and ragged_lengths, the estimator key constructs, the verify fixture text.",
+  "estimators": [
+    {
+      "name": "BpeTokenizer",
+      "conformance_skip": "own_smoke",
+      "kind": 0,
+      "role": "spec",
+      "python": "bindings/mojolearn/tokenizer.py",
+      "modules": ["tokenizer"],
+      "doc": "Byte-level BPE tokenizer in the GPT-2 format, over your vocabulary.",
+      "signature": ["ranks_file", "*", "device"],
+      "words": 4,
+      "fixed": {"0": 0, "1": 0},
+      "conformance_verify": {"estimator": "BpeTokenizer.from_token_bytes", "construct": {"tokens": {"bytes": ["00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "0a", "0b", "0c", "0d", "0e", "0f", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "1a", "1b", "1c", "1d", "1e", "1f", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "2a", "2b", "2c", "2d", "2e", "2f", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "3a", "3b", "3c", "3d", "3e", "3f", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "4a", "4b", "4c", "4d", "4e", "4f", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "5a", "5b", "5c", "5d", "5e", "5f", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "6a", "6b", "6c", "6d", "6e", "6f", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "7a", "7b", "7c", "7d", "7e", "7f", "80", "81", "82", "83", "84", "85", "86", "87", "88", "89", "8a", "8b", "8c", "8d", "8e", "8f", "90", "91", "92", "93", "94", "95", "96", "97", "98", "99", "9a", "9b", "9c", "9d", "9e", "9f", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "aa", "ab", "ac", "ad", "ae", "af", "b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9", "ba", "bb", "bc", "bd", "be", "bf", "c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "ca", "cb", "cc", "cd", "ce", "cf", "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9", "da", "db", "dc", "dd", "de", "df", "e0", "e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "ea", "eb", "ec", "ed", "ee", "ef", "f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "fa", "fb", "fc", "fd", "fe", "ff", "7468", "6865"]}}, "fixture": "text", "fit": false, "call": {"method": "encode_batch", "input": "xy"}, "note": "lane lm1b: the light vocabulary (the 256 single bytes, then 256 'th' and 257 'he') made from its token bytes (the BYTES value, lane LM1 RESULT doubt closed), its encode_batch of the text fixture's two documents (each alone). A construct value {\"bytes\": [hex items]} is the BYTES list (WIRING W-V1). Fault arm: tokenizer/sabotage/lm1b_token_lengths.patch."},
+      "params": [
+        {"name": "ranks_file", "type": "union", "default": null, "pack": {"count_tail": 2},
+         "forms": [{"accept": "none", "words": {"1": -1}}, {"accept": "text"}],
+         "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", ""],
+         "stage": "construct", "value": "str|None",
+         "doc": "A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError.",
+         "note": "bindings/tokenizer_public_native_door.mojo:854-863 `_bpe_init`: None refused by the member in the door's words (word 1 = -1); a relative path made absolute by the working directory; a missing file FileNotFoundError naming it."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where encoding and decoding run: None on this library's device; every device returns the same ids."}
+      ],
+      "methods": [
+        {"name": "encode_bytes", "op": "TRANSFORM", "query": 0, "inputs": ["X:given[1,n]"], "input_names": {"X": "data"}, "x_dtype": "U8", "python_positional": ["allow_endoftext"],
+         "params": [
+           {"name": "allow_endoftext", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: tokenizer allow_endoftext must be a bool, got int", "TypeError: tokenizer allow_endoftext must be a bool, got float", "", "TypeError: tokenizer allow_endoftext must be a bool, got str", "TypeError: tokenizer allow_endoftext must be a bool, got NoneType"], "stage": "call", "value": "bool", "doc": "Recognize <|endoftext|> as the special token."}
+         ],
+         "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY", "doc": "The token ids."}],
+         "note": "`_bpe_encode` (:866-926) with bytes_only: X the bytes (a Python str is refused there: use encode)."},
+        {"name": "encode", "op": "TRANSFORM", "query": 1, "inputs": ["X:given[1,n]"], "input_names": {"X": "text"}, "x_dtype": "U8", "python_positional": ["allow_endoftext"],
+         "params": [
+           {"name": "allow_endoftext", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: tokenizer allow_endoftext must be a bool, got int", "TypeError: tokenizer allow_endoftext must be a bool, got float", "", "TypeError: tokenizer allow_endoftext must be a bool, got str", "TypeError: tokenizer allow_endoftext must be a bool, got NoneType"], "stage": "call", "value": "bool", "doc": "Recognize <|endoftext|> as the special token."}
+         ],
+         "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY", "doc": "The token ids."}],
+         "note": "A text is given as its UTF-8 bytes (a str encoded once by the adapter: a change of form, as a text label)."},
+        {"name": "encode_batch", "op": "TRANSFORM", "query": 2, "inputs": ["X:given[1,n]", "y:batch[d,1]"], "input_names": {"X": "documents"}, "x_dtype": "U8", "ragged": {"X": "y"}, "python_positional": ["X", "allow_endoftext"],
+         "params": [
+           {"name": "allow_endoftext", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: tokenizer allow_endoftext must be a bool, got int", "TypeError: tokenizer allow_endoftext must be a bool, got float", "", "TypeError: tokenizer allow_endoftext must be a bool, got str", "TypeError: tokenizer allow_endoftext must be a bool, got NoneType"], "stage": "call", "value": "bool", "doc": "Recognize <|endoftext|> as the special token."}
+         ],
+         "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY", "doc": "Every document's ids, back to back."},
+                     {"name": "counts", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Each document's id count."}],
+         "note": "Each document is encoded alone: encode_batch(docs)[k] == encode(docs[k])."},
+        {"name": "decode_bytes", "op": "TRANSFORM", "query": 3, "inputs": ["X:given[1,n]"], "input_names": {"X": "ids"}, "x_dtype": "I64",
+         "outputs": [{"name": "bytes", "kind": "data", "dtype": "U8", "block": "FAMILY+2", "doc": "The decoded bytes."}],
+         "note": "An id outside [0, n_vocab) is refused naming its value and position before anything is decoded."},
+        {"name": "decode", "op": "TRANSFORM", "query": 4, "inputs": ["X:given[1,n]"], "input_names": {"X": "ids"}, "x_dtype": "I64", "python_positional": ["errors"],
+         "params": [
+           {"name": "errors", "type": "hook", "hook": "tokenizer/tokenizer_schema.mojo tok_errors_hook", "default": "replace", "pack": {"option": 0}, "kind_texts": ["TypeError: tokenizer errors requires an exact str", "TypeError: tokenizer errors requires an exact str", "TypeError: tokenizer errors requires an exact str", "", "TypeError: tokenizer errors requires an exact str"], "stage": "call", "value": "str", "doc": "The UTF-8 error handler, as bytes.decode takes it."}
+         ],
+         "outputs": [{"name": "text", "kind": "data", "dtype": "U8", "text": "utf8", "block": "FAMILY+2", "doc": "The decoded text, as UTF-8."}],
+         "note": "The UTF-8 decode with its error policy is core (tokenizer/tokenizer_text.mojo, CPython's rule); surrogateescape / surrogatepass are refused in words where they would return lone surrogates."},
+        {"name": "decode_bytes_batch", "op": "TRANSFORM", "query": 5, "inputs": ["X:given[1,n]", "y:batch[d,1]"], "input_names": {"X": "batch"}, "x_dtype": "I64", "ragged": {"X": "y"},
+         "outputs": [{"name": "bytes", "kind": "data", "dtype": "U8", "block": "FAMILY+2", "doc": "Every sequence's bytes, back to back."},
+                     {"name": "lengths", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Each sequence's byte count."}]},
+        {"name": "decode_batch", "op": "TRANSFORM", "query": 6, "inputs": ["X:given[1,n]", "y:batch[d,1]"], "input_names": {"X": "batch"}, "x_dtype": "I64", "ragged": {"X": "y"}, "python_positional": ["X", "errors"],
+         "params": [
+           {"name": "errors", "type": "hook", "hook": "tokenizer/tokenizer_schema.mojo tok_errors_hook", "default": "replace", "pack": {"option": 0}, "kind_texts": ["TypeError: tokenizer errors requires an exact str", "TypeError: tokenizer errors requires an exact str", "TypeError: tokenizer errors requires an exact str", "", "TypeError: tokenizer errors requires an exact str"], "stage": "call", "value": "str", "doc": "The UTF-8 error handler, as bytes.decode takes it."}
+         ],
+         "outputs": [{"name": "text", "kind": "data", "dtype": "U8", "text": "utf8", "block": "FAMILY+2", "doc": "Every sequence's text, as UTF-8, back to back."},
+                     {"name": "lengths", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Each sequence's byte count."}]}
+      ],
+      "attributes": [
+        {"name": "n_vocab", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of ids: the ranks plus <|endoftext|>."},
+        {"name": "eot_token", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The id of <|endoftext|>, n_vocab - 1."},
+        {"name": "vocabulary_source", "block": "FAMILY+5", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "Where the vocabulary was loaded from."},
+        {"name": "identity", "block": "FAMILY+6", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "The vocabulary's identity: schema, sha256 (of the canonical rank file), n_ranks, n_vocab, endoftext_id."},
+        {"name": "ENDOFTEXT", "constant_text": "<|endoftext|>", "shape": "scalar", "dtype": "text", "doc": "The special token's text."}
+      ]
+    },
+    {
+      "name": "GPT2Tokenizer",
+      "alias_of": "BpeTokenizer",
+      "public_alias": true,
+      "deprecated_text": "mojolearn.tokenizer.GPT2Tokenizer is renamed BpeTokenizer (it ships no GPT-2 vocabulary); the old name is a deprecated alias of the same class",
+      "modules": ["tokenizer"],
+      "python": "bindings/mojolearn/tokenizer.py",
+      "doc": "The deprecated former name of BpeTokenizer (the same class); reading it warns DeprecationWarning.",
+      "fixed_params": {},
+      "note": "lane parity-nn: bindings/mojolearn/tokenizer.py:561-573 `_DEPRECATED_ALIASES` and __init__.py:632 (a public name of the package and of mojolearn.tokenizer since 0.8.x): a public alias (WIRING W-NN15), the warning's words its deprecated_text."
+    },
+    {
+      "name": "BpeTokenizer.from_ranks_file",
+      "constructs": "BpeTokenizer",
+      "kind": 0,
+      "role": "spec",
+      "python": "bindings/mojolearn/tokenizer.py",
+      "doc": "Load a rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present.",
+      "signature": ["path", "*", "device"],
+      "words": 4,
+      "fixed": {"0": 0, "1": 0},
+      "conformance_verify": {"none": "A named constructor of BpeTokenizer that reads a file; BpeTokenizer's lane covers the state it makes."},
+      "params": [
+        {"name": "path", "type": "union", "required": true, "default": null, "pack": {"count_tail": 2},
+         "forms": [{"accept": "text"}],
+         "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
+         "stage": "construct", "value": "str", "doc": "The rank file."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "As for the constructor."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "BpeTokenizer.from_files",
+      "constructs": "BpeTokenizer",
+      "kind": 0,
+      "role": "spec",
+      "python": "bindings/mojolearn/tokenizer.py",
+      "doc": "Load the two files of the GPT-2 format: encoder.json (token spelling to id) and vocab.bpe (the merge list).",
+      "signature": ["encoder_json", "vocab_bpe", "*", "device"],
+      "words": 4,
+      "fixed": {"0": 0, "1": 2},
+      "conformance_verify": {"none": "A named constructor of BpeTokenizer that reads two files; BpeTokenizer's lane covers the state it makes."},
+      "params": [
+        {"name": "encoder_json", "type": "union", "required": true, "default": null, "pack": {"count_tail": 2},
+         "forms": [{"accept": "text"}],
+         "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
+         "stage": "construct", "value": "str", "doc": "encoder.json: token spelling to id."},
+        {"name": "vocab_bpe", "type": "union", "required": true, "default": null, "pack": {"count_tail": 3},
+         "forms": [{"accept": "text"}],
+         "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
+         "stage": "construct", "value": "str", "doc": "vocab.bpe: the merge list."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "As for the constructor."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "BpeTokenizer.from_token_bytes",
+      "constructs": "BpeTokenizer",
+      "kind": 0,
+      "role": "spec",
+      "python": "bindings/mojolearn/tokenizer.py",
+      "doc": "Build a tokenizer from a list of token byte strings; a token's rank (and id) is its index.",
+      "signature": ["tokens", "*", "device"],
+      "words": 4,
+      "fixed": {"0": 0, "1": 1},
+      "conformance_verify": {"none": "A named constructor of BpeTokenizer: BpeTokenizer's lane makes its state with it from token bytes."},
+      "params": [
+        {"name": "tokens", "type": "hook", "hook": "tokenizer/tokenizer_bytes_schema.mojo tok_token_bytes_hook", "bytes": true, "required": true, "default": null, "kind_texts": ["TypeError: tokens must be a sequence of bytes; use native containers", "TypeError: tokens must be a sequence of bytes; use native containers", "TypeError: tokens must be a sequence of bytes; use native containers", "", "TypeError: tokens must be a sequence of bytes; use native containers"], "stage": "construct", "value": "list", "doc": "The token byte strings, the 256 single bytes among them.",
+         "note": "lane lm1b: a BYTES value (MOJOLEARN_VALUE_BYTES 15: the items' bytes back to back and their lengths; a token may hold the NUL byte), packed by the hook into NEW words 2 / 3 and the tails (tokenizer/tokenizer_member.mojo module note). A list of str is refused in the door's `_bytes_append` words, any other value in `_documents`' (the hook)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "As for the constructor."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "BpeVocabularyTrainer",
+      "kind": 1,
+      "role": "spec",
+      "python": "bindings/mojolearn/tokenizer.py",
+      "modules": ["tokenizer"],
+      "doc": "Train a byte-level BPE vocabulary deterministically: the same corpus and settings give the same vocabulary bytes on any machine.",
+      "signature": ["vocab_size", "min_frequency", "backend", "*", "device"],
+      "words": 4,
+      "fixed": {"0": 1},
+      "conformance_verify": {"construct": {"vocab_size": 260, "min_frequency": 1}, "fixture": "text", "call": {"method": "train", "input": "xy"}, "note": "lane LM1 RESULT G8: the text fixture (X its bytes, y the document lengths) and a state output's digest (the new TrainedBpeVocabulary's member digest)."},
+      "params": [
+        {"name": "vocab_size", "type": "number", "default": 32000, "pack": {"word": 1}, "kind_texts": ["", "TypeError: tokenizer vocab_size requires an exact int; Python scalar callbacks are unsupported", "TypeError: tokenizer vocab_size requires an exact int; Python scalar callbacks are unsupported", "TypeError: tokenizer vocab_size requires an exact int; Python scalar callbacks are unsupported", "TypeError: tokenizer vocab_size requires an exact int; Python scalar callbacks are unsupported"], "min": {"value": 256, "inclusive": true, "text": "ValueError: vocab_size is below the 256 single-byte tokens"}, "range_after": "backend", "stage": "construct", "value": "int", "doc": "Number of ranks to train, including the 256 single bytes; at least 256."},
+        {"name": "min_frequency", "type": "number", "default": 2, "pack": {"word": 2}, "kind_texts": ["", "TypeError: tokenizer min_frequency requires an exact int; Python scalar callbacks are unsupported", "TypeError: tokenizer min_frequency requires an exact int; Python scalar callbacks are unsupported", "TypeError: tokenizer min_frequency requires an exact int; Python scalar callbacks are unsupported", "TypeError: tokenizer min_frequency requires an exact int; Python scalar callbacks are unsupported"], "min": {"value": 1, "inclusive": true, "text": "ValueError: min_frequency must be at least 1"}, "range_after": "backend", "stage": "construct", "value": "int", "doc": "Minimum pair count for a merge; at least 1."},
+        {"name": "backend", "type": "enum", "default": "auto", "pack": {"word": 3}, "spellings": {"auto": 0, "mojo": 1}, "enum_text": "ValueError: backend must be auto or mojo; Python training is a verification oracle only", "kind_texts": ["TypeError: tokenizer backend requires an exact str", "TypeError: tokenizer backend requires an exact str", "TypeError: tokenizer backend requires an exact str", "", "TypeError: tokenizer backend requires an exact str"], "stage": "construct", "value": "str", "doc": "Both 'auto' and 'mojo' name the compiled trainer."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where training runs: None on this library's device; every device trains the same vocabulary."}
+      ],
+      "methods": [
+        {"name": "train", "op": "TRANSFORM", "query": 0, "inputs": ["X:given[1,n]", "y:batch[d,1]"], "input_names": {"X": "documents"}, "x_dtype": "U8", "ragged": {"X": "y"},
+         "outputs": [{"name": "vocabulary", "kind": "state", "family": "LM_TOKENIZER", "kind_name": "TrainedBpeVocabulary", "block": "FAMILY+4", "doc": "The trained vocabulary (a new state the caller frees)."}],
+         "note": "`_trainer_train` (:1183-1235): at least one document; each document pre-tokenized alone, so their order does not change the result."}
+      ],
+      "attributes": [
+        {"name": "vocab_size", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of ranks to train."},
+        {"name": "min_frequency", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Minimum pair count for a merge."}
+      ]
+    },
+    {
+      "name": "TrainedBpeVocabulary",
+      "kind": 2,
+      "role": "spec",
+      "python": "bindings/mojolearn/tokenizer.py",
+      "modules": ["tokenizer"],
+      "doc": "A vocabulary trained by BpeVocabularyTrainer.train.",
+      "signature": ["tokens", "merges", "stats"],
+      "words": 5,
+      "fixed": {"0": 2},
+      "conformance_verify": {"construct": {"tokens": {"bytes": ["00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "0a", "0b", "0c", "0d", "0e", "0f", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "1a", "1b", "1c", "1d", "1e", "1f", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "2a", "2b", "2c", "2d", "2e", "2f", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "3a", "3b", "3c", "3d", "3e", "3f", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "4a", "4b", "4c", "4d", "4e", "4f", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "5a", "5b", "5c", "5d", "5e", "5f", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "6a", "6b", "6c", "6d", "6e", "6f", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "7a", "7b", "7c", "7d", "7e", "7f", "80", "81", "82", "83", "84", "85", "86", "87", "88", "89", "8a", "8b", "8c", "8d", "8e", "8f", "90", "91", "92", "93", "94", "95", "96", "97", "98", "99", "9a", "9b", "9c", "9d", "9e", "9f", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "aa", "ab", "ac", "ad", "ae", "af", "b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9", "ba", "bb", "bc", "bd", "be", "bf", "c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "ca", "cb", "cc", "cd", "ce", "cf", "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9", "da", "db", "dc", "dd", "de", "df", "e0", "e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "ea", "eb", "ec", "ed", "ee", "ef", "f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "fa", "fb", "fc", "fd", "fe", "ff", "7468", "6865"]}, "merges": [[116, 104, 256], [104, 101, 257]], "stats": "{\"n_ties_broken\": 0, \"tie_break\": \"highest count, then smallest (left_id, right_id)\"}"}, "fit": false, "call": {"method": "render_tokenizer_json", "input": "none"}, "note": "lane lm1b: the light vocabulary made by name from its token bytes, merges and stats (the BYTES value); its tokenizer.json text (tokens and merges) is the digest. Fault arm: tokenizer/sabotage/lm1b_trained_merge_left.patch."},
+      "params": [
+        {"name": "tokens", "type": "hook", "hook": "tokenizer/tokenizer_bytes_schema.mojo tok_tokens_check_hook", "bytes": true, "required": true, "default": null,
+         "kind_texts": ["TypeError: tokens must be a sequence of bytes; use native containers", "TypeError: tokens must be a sequence of bytes; use native containers", "TypeError: tokens must be a sequence of bytes; use native containers", "", "TypeError: tokens must be a sequence of bytes; use native containers"],
+         "stage": "construct", "value": "list", "doc": "Token byte strings in rank order.",
+         "note": "lane lm1b: a BYTES value (MOJOLEARN_VALUE_BYTES 15), checked here in the door's `_pack_tokens` words; packed with merges and stats by stats' hook (tokenizer/tokenizer_bytes_schema.mojo). A state BpeVocabularyTrainer.train makes is adopted with these three as its parameters."},
+        {"name": "merges", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: tokenizer merges requires a list or tuple; materialize Python iterators before the call", "TypeError: tokenizer merges requires a list or tuple; materialize Python iterators before the call", "TypeError: tokenizer merges requires a list or tuple; materialize Python iterators before the call", "TypeError: tokenizer merges requires a list or tuple; materialize Python iterators before the call", "TypeError: tokenizer merges requires a list or tuple; materialize Python iterators before the call"], "stage": "construct", "value": "list|array", "doc": "(left_id, right_id, new_id) in the order the merges were made.",
+         "note": "lane lm1b: an ARRAY m x 3 of ints (an INTEGERS value keeps them exact), [] an empty list; checked (three exact ints, left / right inside [0, len(tokens))) and packed by stats' hook."},
+        {"name": "stats", "type": "hook", "hook": "tokenizer/tokenizer_bytes_schema.mojo tok_trained_hook", "required": true, "default": null, "kind_texts": ["TypeError: tokenizer metadata requires an exact dictionary", "TypeError: tokenizer metadata requires an exact dictionary", "TypeError: tokenizer metadata requires an exact dictionary", "", "TypeError: tokenizer metadata requires an exact dictionary"], "stage": "construct", "value": "dict|str", "doc": "Training statistics.",
+         "note": "lane lm1b: a DICT (text keys; number or text values) or its JSON object text (nested values included: HFConfig's rule), kept as that JSON; n_ties_broken and tie_break are read from it as Python reads stats[...]."}
+      ],
+      "methods": [
+        {"name": "render_ranks", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "outputs": [{"name": "text", "kind": "data", "dtype": "U8", "text": "utf8", "block": "FAMILY+2", "doc": "The vocabulary as rank-file text: rank<TAB>hex_of_token_bytes per line."}]},
+        {"name": "render_tokenizer_json", "op": "TRANSFORM", "query": 1, "inputs": [],
+         "outputs": [{"name": "text", "kind": "data", "dtype": "U8", "text": "utf8", "block": "FAMILY+2", "doc": "The vocabulary as Hugging Face tokenizer.json text."}]},
+        {"name": "write_ranks", "op": "TRANSFORM", "query": 2, "inputs": [], "python_positional": ["path"],
+         "params": [
+           {"name": "path", "type": "union", "required": true, "default": null, "pack": {"count_tail": 0}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "call", "value": "str", "doc": "Where to write."}
+         ],
+         "outputs": [{"name": "path", "kind": "data", "dtype": "U8", "text": "utf8", "block": "FAMILY+2", "doc": "path, as given."}]},
+        {"name": "write_tokenizer_json", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["path"],
+         "params": [
+           {"name": "path", "type": "union", "required": true, "default": null, "pack": {"count_tail": 0}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "call", "value": "str", "doc": "Where to write."}
+         ],
+         "outputs": [{"name": "path", "kind": "data", "dtype": "U8", "text": "utf8", "block": "FAMILY+2", "doc": "path, as given."}]},
+        {"name": "tokenizer", "op": "TRANSFORM", "query": 4, "inputs": [],
+         "params": [
+           {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "call", "value": "str|None", "doc": "As for the BpeTokenizer constructor."}
+         ],
+         "outputs": [{"name": "tokenizer", "kind": "state", "family": "LM_TOKENIZER", "kind_name": "BpeTokenizer", "block": "FAMILY+4", "doc": "A BpeTokenizer over this vocabulary, without writing a file (a new state the caller frees)."}]}
+      ],
+      "attributes": [
+        {"name": "n_tokens", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of ranks; <|endoftext|> takes the id after the last one."},
+        {"name": "n_ties_broken", "block": "FAMILY+18", "shape": "scalar", "dtype": "I64", "doc": "How many merge selections had two or more pairs at the top count."},
+        {"name": "tie_break", "block": "FAMILY+11", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The rule that settles equal counts."},
+        {"name": "identity", "block": "FAMILY+6", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "The BpeTokenizer.identity of this vocabulary, without loading it."},
+        {"name": "tokens", "block": "FAMILY+7", "ragged_lengths": "FAMILY+8", "shape": "[n]", "dtype": "U8", "doc": "Token byte strings in rank order (rank = id), the 256 single bytes first."},
+        {"name": "merges", "block": "FAMILY+9", "shape": "[m,3]", "dtype": "I64", "doc": "(left_id, right_id, new_id) in the order the merges were made."},
+        {"name": "stats", "block": "FAMILY+10", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Training statistics, including n_ties_broken and tie_break."}
+      ]
+    },
+    {
+      "name": "TokenizedCorpus",
+      "kind": 3,
+      "role": "spec",
+      "python": "bindings/mojolearn/lm_corpus.py",
+      "modules": ["lm_corpus"],
+      "doc": "A prepared corpus: cached token ids and the vocabulary they use.",
+      "signature": ["tokens_dir", "vocabulary_path"],
+      "words": 3,
+      "fixed": {"0": 3},
+      "conformance_verify": {"note": "lane leftovers3 (lm1b W-V2; genfix2's write_ranks corpus replaced: it gave the tamper nothing to change): the verify writes a light corpus file (\"files\"; a tamper run changes its first byte), makes TrainedBpeVocabulary's lane vocabulary twice (make 0, handed to prepare; and the lane's own state, which no call reads), makes the TokenizedCorpus as lm_corpus.prepare's state (make 1, a FUNCTION make) and digests batches(2, 2).ids(1): token ids only, no path, timing or cache name", "estimator": "TrainedBpeVocabulary", "construct_of": "TrainedBpeVocabulary", "fit": false,
+        "files": [{"name": "corpus-tokenized.txt", "text": "the theory of the thing: then the other theme.\nthe heat, the hearth, the thermos.\n"}],
+        "make": [{"estimator": "TrainedBpeVocabulary", "construct_of": "TrainedBpeVocabulary"},
+                 {"function": "lm_corpus.prepare", "state": "TokenizedCorpus", "construct": {"corpus": "{verify_dir}/corpus-tokenized.txt", "cache_dir": "{verify_dir}/lm-cache"}, "refs": {"vocab": 0}}],
+        "calls": [
+          {"on": 1, "method": "batches", "values": [{"key": "batch", "kind": "int", "integer": 2}, {"key": "length", "kind": "int", "integer": 2}], "as": "$b"},
+          {"on": "$b", "method": "ids", "values": [{"key": "step_index", "kind": "int", "integer": 1}], "digest": true}
+        ]},
+      "params": [
+        {"name": "tokens_dir", "type": "union", "required": true, "default": null, "pack": {"count_tail": 1}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "Directory holding tokens.i32 and manifest.json."},
+        {"name": "vocabulary_path", "type": "union", "required": true, "default": null, "pack": {"count_tail": 2}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "The vocabulary's canonical rank file."}
+      ],
+      "methods": [
+        {"name": "tokenizer", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "outputs": [{"name": "tokenizer", "kind": "state", "family": "LM_TOKENIZER", "kind_name": "BpeTokenizer", "block": "FAMILY+4", "doc": "A BpeTokenizer for this corpus's vocabulary (a new state the caller frees)."}]},
+        {"name": "batches", "op": "TRANSFORM", "query": 1, "inputs": [], "python_positional": ["batch", "length"],
+         "params": [
+           {"name": "batch", "type": "number", "required": true, "default": null, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: corpus batch requires a native integer; Python conversion hooks are unsupported"], "stage": "call", "value": "int", "doc": "Rows per batch."},
+           {"name": "length", "type": "number", "required": true, "default": null, "truncate": true, "text_read": "int", "pack": {"option": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: corpus length requires a native integer; Python conversion hooks are unsupported"], "stage": "call", "value": "int", "doc": "Tokens per row (each row holds length + 1 ids)."}
+         ],
+         "outputs": [{"name": "batches", "kind": "state", "family": "LM_TOKENIZER", "kind_name": "TokenBatches", "block": "FAMILY+4", "doc": "Training batches over this corpus (a new state the caller frees)."}]}
+      ],
+      "attributes": [
+        {"name": "n_vocab", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of token ids in the vocabulary, <|endoftext|> included."},
+        {"name": "tokens_dir", "block": "FAMILY+5", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "Directory holding tokens.i32 (the int32 ids) and manifest.json."},
+        {"name": "vocabulary_path", "block": "FAMILY+11", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The vocabulary's canonical rank file."},
+        {"name": "vocabulary", "block": "FAMILY+6", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "The vocabulary identity record (schema, sha256, n_vocab)."},
+        {"name": "manifest", "block": "FAMILY+12", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "The parsed token manifest."},
+        {"name": "_content_sha256", "block": "FAMILY+13", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "SHA-256 hex digest of the token file (tokens.i32) the manifest pins.", "note": "rt4r2-rest (2026-12-08): the token file's content was not named by the core's digest (paths and the manifest only). tokenizer/tokenizer_member.mojo `_export` TOK_B_SHA for a corpus: the manifest's own sha256 (tokenizer/lm_corpus_prepare_run.mojo tokens_manifest_sha), with no read of the token file: batches() refuses a token file whose bytes differ from it (tokens_manifest_payload), so it pins every answer read from the file. AttributeError when the manifest pins none."}
+      ]
+    },
+    {
+      "name": "TokenBatches",
+      "kind": 4,
+      "role": "spec",
+      "python": "bindings/mojolearn/lm_corpus.py",
+      "modules": ["lm_corpus"],
+      "doc": "Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi).",
+      "signature": ["tokens_dir", "batch", "length"],
+      "words": 4,
+      "fixed": {"0": 4},
+      "conformance_verify": {"note": "lane leftovers3 (lm1b W-V2): as TokenizedCorpus's lane (its own corpus file), the TokenBatches made by batches(1, 4) on the prepared corpus; the digest is prefetch(0, 2): the ids of steps 0 and 1 (token ids only)", "estimator": "TrainedBpeVocabulary", "construct_of": "TrainedBpeVocabulary", "fit": false,
+        "files": [{"name": "corpus-batches.txt", "text": "then the theme: the heather by the hearth.\nthe theory, the thing, the other.\n"}],
+        "make": [{"estimator": "TrainedBpeVocabulary", "construct_of": "TrainedBpeVocabulary"},
+                 {"function": "lm_corpus.prepare", "state": "TokenizedCorpus", "construct": {"corpus": "{verify_dir}/corpus-batches.txt", "cache_dir": "{verify_dir}/lm-cache"}, "refs": {"vocab": 0}}],
+        "calls": [
+          {"on": 1, "method": "batches", "values": [{"key": "batch", "kind": "int", "integer": 1}, {"key": "length", "kind": "int", "integer": 4}], "as": "$b"},
+          {"on": "$b", "method": "prefetch", "values": [{"key": "start_step", "kind": "int", "integer": 0}, {"key": "steps", "kind": "int", "integer": 2}], "digest": true}
+        ]},
+      "params": [
+        {"name": "tokens_dir", "type": "union", "required": true, "default": null, "pack": {"count_tail": 1}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "A TokenizedCorpus tokens_dir."},
+        {"name": "batch", "type": "number", "required": true, "default": null, "truncate": true, "text_read": "int", "pack": {"word": 2}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: corpus batch requires a native integer; Python conversion hooks are unsupported"], "stage": "construct", "value": "int", "doc": "Rows per batch."},
+        {"name": "length", "type": "number", "required": true, "default": null, "truncate": true, "text_read": "int", "pack": {"word": 3}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: corpus length requires a native integer; Python conversion hooks are unsupported"], "stage": "construct", "value": "int", "doc": "Tokens per row (each row holds length + 1 ids)."}
+      ],
+      "methods": [
+        {"name": "ids", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["step_index"],
+         "params": [
+           {"name": "step_index", "type": "union", "required": true, "default": null, "pack": {"option": 0}, "forms": [{"accept": "int", "words": {"0": "value", "1": 0}}, {"accept": "bool", "words": {"0": "value", "1": 0}}, {"accept": "float", "words": {"0": "value", "1": 1}}], "kind_texts": ["", "", "", "TypeError: corpus step_index requires a native numeric scalar without multiplication hooks", "TypeError: corpus step_index requires a native numeric scalar without multiplication hooks"], "stage": "call", "value": "int|float", "doc": "The training step; its row base is int(step_index * batch * length)."}
+         ],
+         "outputs": [{"name": "batch", "kind": "data", "dtype": "I32", "block": "FAMILY+15", "doc": "The batch for that step: batch rows of length + 1 ids."}]},
+        {"name": "prefetch", "op": "TRANSFORM", "query": 1, "inputs": [], "python_positional": ["start_step", "steps"],
+         "params": [
+           {"name": "start_step", "type": "number", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int"], "stage": "call", "value": "int", "doc": "First step, at least 0."},
+           {"name": "steps", "type": "number", "required": true, "default": null, "pack": {"option": 1}, "kind_texts": ["", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int"], "stage": "call", "value": "int", "doc": "Number of steps, at least 0."},
+           {"name": "depth", "type": "number", "default": 2, "pack": {"option": 2}, "kind_texts": ["", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int"], "stage": "call", "value": "int", "doc": "Maximum number of batches alive at once in Python's iterator; at least 1."}
+         ],
+         "outputs": [{"name": "steps", "kind": "data", "dtype": "I64", "block": "FAMILY+16", "doc": "The steps, in order."},
+                     {"name": "batches", "kind": "data", "dtype": "I32", "block": "FAMILY+15", "doc": "Each step's batch, in order: steps * batch rows of length + 1 ids."}],
+         "python_answer": {"form": "steps", "values": "batches", "index": "steps", "start": "start_step", "count": "steps", "depth": "depth"},
+         "note": "The one-call form of Python's lazy iterator of (step, ids): every batch made in order; a refusal names its step. Python's prefetch is that iterator again (python_answer steps, old bindings/mojolearn/lm_corpus.py:271): depth steps per call of this method as the consumer reaches them."},
+        {"name": "describe", "op": "TRANSFORM", "query": 2, "inputs": [],
+         "outputs": [{"name": "description", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+17", "doc": "The token file, its hashes, the training range and the schedule."}]},
+        {"name": "data_schedule", "op": "TRANSFORM", "query": 3, "inputs": [],
+         "params": [
+           {"name": "extra", "type": "hook", "hook": "tokenizer/tokenizer_schema.mojo tok_extra_hook", "default": null, "pack": {"option": 0}, "python_var_kwargs": true, "kind_texts": ["TypeError: corpus metadata requires an ordinary dictionary", "TypeError: corpus metadata requires an ordinary dictionary", "TypeError: corpus metadata requires an ordinary dictionary", "TypeError: corpus metadata requires an ordinary dictionary", ""], "stage": "call", "value": "dict|None", "doc": "Entries added to the record (Python's keyword arguments, here one dict of numbers)."}
+         ],
+         "outputs": [{"name": "schedule", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+17", "doc": "The trainer's data_schedule: which ids, in which order, from which vocabulary."}],
+         "note": "`_batch_schedule` (:478-490): Python's **extra are one dict here (the record's keys replaced in place, the others appended)."}
+      ],
+      "attributes": [
+        {"name": "vocabulary", "block": "FAMILY+6", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "The vocabulary identity record (schema, sha256, n_vocab)."},
+        {"name": "batch", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Rows per batch."},
+        {"name": "length", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Tokens per row."},
+        {"name": "lo", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The training range's first token."},
+        {"name": "hi", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The training range's end in tokens."},
+        {"name": "modulus", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "hi - lo - length - 1."},
+        {"name": "dir", "block": "FAMILY+5", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The token directory."},
+        {"name": "manifest_sha256", "block": "FAMILY+11", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "SHA-256 of manifest.json."},
+        {"name": "sha256", "block": "FAMILY+13", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "SHA-256 of tokens.i32."},
+        {"name": "manifest", "block": "FAMILY+12", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "The parsed token manifest."},
+        {"name": "ids_all", "block": "FAMILY+14", "shape": "[n]", "dtype": "I32", "doc": "Every token id of the corpus (the mapped tokens.i32)."}
+      ]
+    }
+  ]
+}

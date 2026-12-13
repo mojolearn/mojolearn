@@ -1,0 +1,21 @@
+diff --git a/autograd/nn_conv_blocks.mojo b/autograd/nn_conv_blocks.mojo
+index 5ea8226279..da98150573 100644
+--- a/autograd/nn_conv_blocks.mojo
++++ b/autograd/nn_conv_blocks.mojo
+@@ -26,6 +26,7 @@ Only the transposed convolutions have parameters: weight (in_channels, out_chann
+ fan_in = out_channels // groups * kernel^dims, both tensors).
+ """
+ from std.math import isfinite
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-arms): the side switch
+ from checks.numerics import ftz, identical_div, identical_sqrt
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP
+@@ -357,5 +358,8 @@ def nnc_forward[E: Exec](
+         var d3: List[Int] = [B, cur.d[0], OW]
+         return tape.view_nd(ex, y, rn_shape(d3, "model"))
+     if code == LAYER_PIXEL_SHUFFLE:
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): pixel_unshuffle's output doubled, host bindings only
++            if a1 == 1:
++                return tape.scale(ex, nn_pixel_shuffle(tape, ex, x, a0, a1 == 1), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return nn_pixel_shuffle(tape, ex, x, a0, a1 == 1)
+     raise Error("model: unknown nn-conv code " + String(code))

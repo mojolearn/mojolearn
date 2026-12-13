@@ -1,6 +1,6 @@
 """IVF-FLAT's build and search on the host, for a box with no GPU
 (lane/cpu-training-embedding-ivf, 2026-09-15; the ivf and ivf-euclidean
-lanes of tools/identity_break.py).
+lanes of the old tools/identity_break.py, at 838ad63a2e).
 
 HOST ONLY. Nothing here imports `max.gpu`, `std.gpu` or a `DeviceContext`,
 and no GPU binding imports this file. `host_ivf_build` and the search here are
@@ -70,14 +70,15 @@ reported bits differ on every fixture, a root that rounds a one-unit step
 back included.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the ivf and ivf-euclidean lanes is the
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lanes are at 838ad63a2e) on the ivf and ivf-euclidean lanes is the
 measurement.
 """
-from core.classical_distance import direct_squared_distance, direct_distance_step
-from experiments.classical_identical_ideas.graph_controls import IVF_DIRECT_DISTANCE
+from neighbors.classical_distance import direct_squared_distance, direct_distance_step
+from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
 from std.memory import bitcast
 from std.sys.compile import is_defined
@@ -151,7 +152,7 @@ def ivf_sabotage_value_flip(v: Float32) -> Float32:
 #: `ivf_flat_search.mojo`'s `IVF_SELECT_LIMIT` under IDENTICAL, which is
 #: `neighbors/checks/select_radix_identical.mojo`'s `IDENTICAL_MAX_K`,
 #: restated by value because both files import the device kernels;
-#: python/mojolearn/tests/test_cpu_training_embedding_ivf.py holds the two
+#: bindings/mojolearn/tests/test_cpu_training_embedding_ivf.py holds the two
 #: literals equal.
 comptime IVF_HOST_SELECT_LIMIT = 1024
 
@@ -307,7 +308,7 @@ def host_ivf_build(
     # lane gap-ivf (2026-10-08): the device build's strided trainset
     # (`IVF_TRAINSET_STRIDE`, ivf_flat_index.mojo): rows 0, s, 2s, ... train
     # the quantizer, every row is assigned below. The device gathers them with
-    # `ivf_stride_rows_kernel`; this is the same copy.
+    # its stride kernel (ivf_flat_build.mojo); this is the same copy (no arithmetic).
     var train_stride = 1
     comptime if IVF_TRAINSET_STRIDE:
         train_stride = ivf_trainset_stride(n_rows, n_lists)
@@ -342,7 +343,7 @@ def host_ivf_build(
     comptime if IVF_IDN_RECLUSTER_CAP:
         recluster_cap = kmeans_n_iters
     # lane fg-ivf B1: the device build's strided start
-    # (`ivf_strided_init_kernel`): centre c = training row (c n_train) // n_lists
+    # (ivf_flat_build.mojo): centre c = training row `ivf_strided_init_row`, the one index rule
     var init_kind = INIT_KMEANS_PLUS_PLUS
     comptime if IVF_IDN_STRIDED_INIT:
         if n_train >= n_lists:

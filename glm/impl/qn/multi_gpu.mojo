@@ -33,11 +33,17 @@ from core.device_plan import DevicePlan, device_plan_current
 from std.os import getenv
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.multi_gpu import peer_clone, copy_columns_kernel
 from glm.impl.qn.qn_tiled_rule import qntm_ws_floats
 from glm.impl.qn.qn_tiled_multi import qntm_tiled_into
 
+#: The device-range refusal: the IDENTICAL library keeps its old words; `fast` names the range only.
+comptime _GLM_DEVICE_RANGE_TEXT = (
+    "parallel GLM requires IDENTICAL and 1..64 devices" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "parallel GLM requires 1..64 devices"
+)
 
 @fieldwise_init
 struct GradientColumnShard(Movable):
@@ -64,7 +70,7 @@ struct GradientColumnShard(Movable):
 
 def glm_device_plan() raises -> DevicePlan:
     """The GLM family's device plan, read once at a family entry
-    (docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md). Its `setting` is what
+    (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)). Its `setting` is what
     `device_plan_setting("MOJOLEARN_GLM_DEVICE_COUNT")` returned, so
     `gradient_columns` tests the same text as before."""
     return device_plan_current("MOJOLEARN_GLM_DEVICE_COUNT", "")
@@ -84,8 +90,11 @@ def gradient_columns(
         return False
     var value = dplan.setting
     var count = Int(value)
-    if count < 1 or count > 64 or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("parallel GLM requires IDENTICAL and 1..64 devices")
+    # fast-refusals (2026-12-07): the refusal outside IDENTICAL is gone; the
+    # device-range refusal keeps its IDENTICAL words unchanged. Each owner runs
+    # `qntm_tiled_into` over its own feature columns; no cell combines owners.
+    if count < 1 or count > 64:
+        raise Error(String(_GLM_DEVICE_RANGE_TEXT))
     var active = min(count, columns)
     if active < 1:
         raise Error("parallel GLM needs features")
@@ -105,7 +114,7 @@ def gradient_columns(
             Int32(columns), Int32(source), Int32(width), Int32(cells),
             grid_dim=((cells + 255) // 256, 1, 1), block_dim=(256, 1, 1))
         ctx.synchronize()
-        var device = DeviceContext(device_id=dplan.device(rank))
+        var device = driver_device_ctx(dplan, rank)
         var local_x = peer_clone(ctx, device, packed)
         _ = packed^
         var local_dz = peer_clone(ctx, device, dz)

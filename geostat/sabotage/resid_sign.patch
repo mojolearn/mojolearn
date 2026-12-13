@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -468,7 +468,7 @@
+     var s = Float32(0.0)
+     for a in range(m):
+         s = gfma(gr.unsafe_load(go + i * ld + a), beta.unsafe_load(bo + a), s)
+-    gr.unsafe_store(go + i * ld + m, gsub(gr.unsafe_load(go + i * ld + m), s))
++    gr.unsafe_store(go + i * ld + m, gadd(gr.unsafe_load(go + i * ld + m), s))
+ 
+ 
+ @always_inline

@@ -20,7 +20,11 @@ permissions:
 jobs:
   native-only:
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    # ONE COMPILER THREAD PER CASE, CASES SIDE BY SIDE (AGENTS.md "Compiles", Andrew 2026-12-06): each case's
+    # `mojo build` runs `-j 1` (it ran at mojo's default, every thread) and `--jobs auto` compiles as many cases at
+    # once as the runner's cores and memory allow (tools/build_sizing.py). A one-thread compile is slower, so the
+    # per-case bound is 1800 s (was 600) and the job's 120 minutes (was 60).
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -43,8 +47,8 @@ jobs:
             --source-root "$PWD" \
             --out "$PWD/native-only-results" \
             --cache "$RUNNER_TEMP/native-only-cache" \
-            --backend cpu --isolated --jobs 2 --run-timeout 10 \
-            --compile-timeout 600 --only "$ONLY" \
+            --backend cpu --isolated --jobs auto --run-timeout 10 \
+            --compile-timeout 1800 --only "$ONLY" \
             > native-only-results/controller.log 2>&1
       - name: Retain all evidence, binaries and interpreter-free runtime
         if: always()

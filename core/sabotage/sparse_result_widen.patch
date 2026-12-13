@@ -1,0 +1,12 @@
+diff --git a/core/sparse_result.mojo b/core/sparse_result.mojo
+--- a/core/sparse_result.mojo
++++ b/core/sparse_result.mojo
+@@ -51,7 +51,7 @@ def _widen(src: Int, count: Int) -> List[UInt8]:
+
+     def task(t: Int) {imm sp, imm dp, imm chunk, imm count}:
+         for i in range(t * chunk, min(count, t * chunk + chunk)):  # this task's index words
+-            dp.unsafe_store(i, Int64(sp.unsafe_load(i)))
++            dp.unsafe_store(i, Int64(sp.unsafe_load(i)) + 1)  # SABOTAGE (lane sparse2, 2026-12-07): every index one past
+
+     host_parallelize(task, tasks)
+     _ = len(bytes)  # written through `dp` above

@@ -1,0 +1,12 @@
+diff --git a/autograd/amp_ops.mojo b/autograd/amp_ops.mojo
+--- a/autograd/amp_ops.mojo
++++ b/autograd/amp_ops.mojo
+@@ -257,7 +257,7 @@
+     var family = a.i1
+     if family == AMP_PREP_RADAM:
+         var sc = amp_radam_scalars(a.f1, a.f2, taken, lr)
+-        _amp_put_scalars(c, sc[0], sc[1], a.f7)
++        _amp_put_scalars(c, sc[1], sc[1], a.f7)
+     elif family == AMP_PREP_ADAFACTOR:
+         # audit-amp: beta2_decay is the float64 of i3's bits (adafactor_update's exponent, exactly)
+         var decay = bitcast[DType.float64](Int64(a.i3))

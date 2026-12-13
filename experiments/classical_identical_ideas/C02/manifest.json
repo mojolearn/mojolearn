@@ -12,11 +12,11 @@
   "status": "source_draft",
   "implementation_paths": [
     "preprocessing/standard.mojo",
-    "glm/impl/center_device.mojo",
+    "x_decomp/center_device.mojo",
     "glm/estimator.mojo",
     "bindings/_mojolearn_estimators.mojo",
     "bindings/_mojolearn_estimators_host.mojo",
-    "python/mojolearn/linear_model.py",
+    "bindings/mojolearn/linear_model.py",
     "x_decomp/device.mojo"
   ],
   "validation_paths": [],
@@ -117,7 +117,7 @@
     "experiments/classical_identical_ideas/shared_implementation.json"
   ],
   "controls_paths": [
-    "experiments/classical_identical_ideas/shared_controls.mojo"
+    "core/classical_identical_controls/shared_controls.mojo"
   ],
   "default_configuration": "paired_stats",
   "configurations": {

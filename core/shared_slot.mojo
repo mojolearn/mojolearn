@@ -67,7 +67,7 @@ semantics, and whether `init_fn` running twice is a guaranteed contract.)
 """
 
 from std.atomic import Atomic, Ordering
-from std.ffi import _Global
+from std.ffi import _Global, c_int, external_call
 from std.os import abort
 from std.sys.info import size_of
 
@@ -101,9 +101,55 @@ def shared_slot_lock(word: MutPointer[Int64, MutUntrackedOrigin]):
 
 
 @always_inline
+def shared_slot_try_lock(word: MutPointer[Int64, MutUntrackedOrigin]) -> Bool:
+    """One attempt at the lock word: True when this thread now holds it.
+    For a holder that keeps the word across long work (a busy mark): the
+    other thread never spins on it (`shared_slot_wait_lock` yields)."""
+    var expected = Int64(0)
+    return Atomic.compare_exchange[
+        success_ordering=Ordering.SEQUENTIAL,
+        failure_ordering=Ordering.RELAXED,
+    ](word, expected, Int64(1))
+
+
+def shared_slot_wait_lock(word: MutPointer[Int64, MutUntrackedOrigin]):
+    """Wait until this thread holds the lock word, giving the CPU away
+    between attempts. For a word another thread keeps across long work (a
+    busy mark around one prediction): the second caller waits its turn, it is
+    not refused. The holder must not change its GIL state while it holds the
+    word, so a waiter that holds the GIL never blocks it."""
+    while not shared_slot_try_lock(word):  # driver-loop: wait for the holder's one call to end
+        _ = external_call["sched_yield", c_int]()
+
+
+@always_inline
 def shared_slot_unlock(word: MutPointer[Int64, MutUntrackedOrigin]):
     """Release a lock word taken by `shared_slot_lock`."""
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+
+
+#: THE PUBLISHED WORD of a lazily made slot value (lane concurrency, 2026-12-08; core/neural_context.mojo `process_ctx`'s
+#: root form, for every per-image context getter): the word after the lock word in the same List, 0 until the value is
+#: stored, then 1 (release). A getter reads it with one acquire load and takes the lock only before the first creation:
+#:   if shared_slot_published(word, len(slot[].ctx_lock)): return slot[].ctx.value().copy()
+#:   shared_slot_lock(word); (create when absent); shared_slot_publish(word, len(slot[].ctx_lock)); ...
+#: The word is an EXTENSION of an unchanged layout (the List's length 1 -> 2; size_of unchanged): a slot made by a
+#: module built before it has length 1, so `length` says whether the word exists and such a slot keeps the locked path.
+comptime SHARED_SLOT_PUBLISHED = 1
+
+
+@always_inline
+def shared_slot_published(word: MutPointer[Int64, MutUntrackedOrigin], length: Int) -> Bool:
+    """True when the value guarded by lock `word` (a List of `length` words) was published (`shared_slot_publish`):
+    read it with no lock. One compare and one acquire load."""
+    return length > SHARED_SLOT_PUBLISHED and Atomic.load[ordering=Ordering.ACQUIRE](word + SHARED_SLOT_PUBLISHED) == 1
+
+
+@always_inline
+def shared_slot_publish(word: MutPointer[Int64, MutUntrackedOrigin], length: Int):
+    """Publish the value guarded by lock `word` (held by the caller; the value is whole and never replaced after)."""
+    if length > SHARED_SLOT_PUBLISHED:
+        Atomic.store[ordering=Ordering.RELEASE](word + SHARED_SLOT_PUBLISHED, Int64(1))
 
 
 struct _SlotBox[T: Defaultable & Movable & Deinitable, version: Int](Defaultable, Movable):

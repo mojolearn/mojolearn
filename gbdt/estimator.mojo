@@ -61,6 +61,7 @@ THE POLICY CHOICES
    this repository benchmarks a different number from the one it returns.
 """
 
+from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF
 from max.gpu.host import DeviceContext
 from core.device_plan import DevicePlan, plan_for_single
 from ensemble.instruments import StageTimes as HostStageTimes
@@ -77,6 +78,7 @@ from gbdt.methods.doc_parallel_boosting import (
     fit_two_level_feature_freq_tree,
     model_approx_dim,
 )
+from gbdt.models.combination_map import TCombinationCtrs
 from gbdt.models.tensor_ctr_value_table import (
     device_bins_for_borders,
     device_float_extremes,
@@ -113,6 +115,8 @@ from gbdt.train import (
     train,
 )
 from gbdt.models.kernel.resident_link import LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX
+from core.fit_loop_clock import FitLoop
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 
 
 def gbdt_fit_two_level_feature_freq(
@@ -259,6 +263,7 @@ def gbdt_fit_two_level_feature_freq(
         fitted.model.copy(), fitted.fold_counts.copy(), fitted.one_hot.copy(),
         fitted.borders.copy(), nan_treatment^, List[Float64](), List[Float64](),
         0, False, 0, List[TCtrValueTable](), fitted.registry.copy(),
+        TCombinationCtrs(),
     )
     return model_text(trained)
 
@@ -381,48 +386,14 @@ struct GbdtFitParams(Copyable, Movable):
     var fold_len_multiplier: Float64
     #: `fold_permutation_block` (`boosting_options.cpp:12`), 0 unset
     var fold_permutation_block: Int
-
-
-def default_gbdt_fit_params() -> GbdtFitParams:
-    """CatBoost's own defaults, and the ones `train` already carries.
-
-    `learning_rate` is 0.03 (`boosting_options.cpp:10`), `l2_leaf_reg` 3.0,
-    `depth` 6, `border_count` 128, `iterations` 100. The three `-1`s mean
-    UNSET, which is their `TOption::NotSet()`: the loss decides.
-    """
-    return GbdtFitParams(
-        128, 100, 6,
-        Float32(0.03), Float32(3.0), UInt64(0), SCORE_FUNCTION_COSINE,
-        String("RMSE"),
-        Float32(-1.0), Float32(-1.0), Float32(-1.0), Float32(-1.0),
-        Float32(-1.0),
-        -1, -1,
-        String(""), Float32(1.0), Float32(-1.0),
-        String(""), Float64(-1.0), -1,
-        -1, 1,
-        # nan_mode, random_strength, use_pointwise_searcher,
-        # border_build_max_samples, permutation_count,
-        # ctr_estimation_permutation_id, class_weights.
-        #
-        # EVERY ONE OF THESE IS `train`'s OWN DEFAULT, not CatBoost's where
-        # the two differ, because this struct's job is to reproduce a bare
-        # `train(...)` call and a second opinion about a default is a second
-        # answer. `random_strength` is the one that differs: CatBoost ships
-        # 1.0 (`oblivious_tree_options.cpp:17`) and `train` ships 0.0.
-        String("Min"), Float32(0.0), False,
-        200_000, -1, -1,
-        # boost_from_average -1: their unset option, resolved inside
-        # `train` by the AdjustBoostFromAverageDefaultValue implementation
-        -1,
-        List[Float32](),
-        # grow_policy SymmetricTree, max_leaves unset, min_data_in_leaf 1
-        String("SymmetricTree"), -1, 1, Float64(-1), Float64(-1), Float64(1),
-        # feature_border_type: their default, GreedyLogSum
-        String("GreedyLogSum"),
-        # boosting_type Plain, fold_len_multiplier 2, fold_permutation_block
-        # unset
-        String("Plain"), Float64(2.0), 0,
-    )
+    #: their `max_ctr_complexity` (`cat_feature_options.cpp:231`): how many
+    #: features one combination may hold. 1 builds none, and the fit is then
+    #: the fused per-tree path; above 1 the trees mint feature combinations
+    #: (`gbdt/methods/tree_ctr_search.mojo`). Only a fit with CTR
+    #: categorical columns reads it. RESOLVED by the caller: the public
+    #: default is CatBoost's 4 (Andrew, 2026-11-25), and 1 where this
+    #: implementation grows no combinations (the fit door's `gbdt_config`).
+    var max_ctr_complexity: Int
 
 
 @fieldwise_init
@@ -445,6 +416,9 @@ struct GbdtFitResult(Movable):
     var stopped_early: Bool
     var learn_losses: List[Float64]
     var test_losses: List[Float64]
+    #: the boosting loop's executed rounds and its time (`fit_loop_`,
+    #: core/fit_loop_clock.mojo; lane ab-loop-mode)
+    var fit_loop: FitLoop
 
 
 def gbdt_fit(
@@ -475,9 +449,19 @@ def gbdt_fit(
     # lane/apple-fast-sym-feat: `x` is ROW-MAJOR (`gbdt_fit_rowmajor`);
     # served only under `GBDT_QUANT_DEVICE`, raw float columns only
     x_row_major: Bool = False,
+    # THE FOLD X WORD (lane vdf-scope-trees4): `train`'s `x_word`; a
+    # negative word names the x_prep store slot holding the row-major rows
+    # (then `x` is unread); 0 = the rows are at `x`.
+    x_word: Int = 0,
     # The fit's device plan, read once at the binding entry (one device by
     # default); `train` hands it to every tree searcher.
     device_plan: DevicePlan = plan_for_single(),
+    eval_group_sizes: List[UInt32] = List[UInt32](),
+    # the ranking eval metric's NDCG cutoff (`eval_at`), handed to `train`
+    eval_at: Int = DEFAULT_NDCG_CUTOFF,
+    # the fit's split constraints (`train`'s `split_constraints`): empty, or
+    # the one `TSplitConstraints` the binding entry read from the request
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> GbdtFitResult:
     """Fit and return the model as `model_text`, plus both loss curves.
 
@@ -582,6 +566,15 @@ def gbdt_fit(
         params.od_type, params.od_pvalue, params.od_wait
     )
 
+    # `max_ctr_complexity` above 1: the default categorical options with
+    # that complexity. At 1 the list stays empty and `train` takes
+    # `TCatFeatureParams.default()` itself, the same call as before.
+    var cat_params = List[TCatFeatureParams]()
+    if params.max_ctr_complexity != 1:
+        var cp = TCatFeatureParams.default()
+        cp.max_tensor_complexity = params.max_ctr_complexity
+        cat_params.append(cp^)
+
     host_times.stop_host("gbdt_fit_host_copy_in", t_phase)
     t_phase = host_times.start()
     var tm = train(
@@ -595,6 +588,7 @@ def gbdt_fit(
         random_seed=params.random_seed,
         score_function=params.score_function,
         cat_features=cats,
+        cat_feature_params=cat_params,
         sample_weight=ws,
         loss=params.loss,
         loss_alpha=params.loss_alpha,
@@ -634,12 +628,14 @@ def gbdt_fit(
         fold_permutation_block=params.fold_permutation_block,
         x_borrow=x_borrow,
         x_row_major=x_row_major,
-        group_sizes=group_sizes,
+        x_word=x_word,
+        group_sizes=group_sizes, eval_group_sizes=eval_group_sizes, eval_at=eval_at,
         pair_winners=pair_winners,
         pair_losers=pair_losers,
         pair_weights=pair_weights,
         target_dim=target_dim,
         device_plan=device_plan,
+        split_constraints=split_constraints,
     )
     host_times.stop_host("gbdt_fit_train", t_phase)
     t_phase = host_times.start()
@@ -655,6 +651,7 @@ def gbdt_fit(
         tm.stopped_early,
         learn_losses^,
         test_losses^,
+        tm.fit_loop.copy(),
     )
 
 

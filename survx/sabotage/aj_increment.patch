@@ -1,0 +1,12 @@
+diff --git a/survx/aj.mojo b/survx/aj.mojo
+--- a/survx/aj.mojo
++++ b/survx/aj.mojo
+@@ -274,7 +274,7 @@
+ def aj_increment_body(s: Int, at_risk: WP64, entrance: WP64, obs_k: WP64, surv: WP64, dst: WP64):
+     """Row s's term of the cumulative incidence: S(t_{s-1}) k_s / n_s (0 when n_s <= 0)."""
+     var nn = aj_population(s, at_risk, entrance)
+-    var lag = surv[s - 1] if s > 0 else D64_ONE
++    var lag = surv[s]  # SABOTAGE survx-aj-increment (lane nf-survx): S(t_s) for S(t_{s-1})
+     if dgt(nn, D64_ZERO) and not deq(obs_k[s], D64_ZERO):
+         dst[s] = dmul(lag, ddiv(obs_k[s], nn))
+     else:

@@ -26,10 +26,11 @@ Two predicates in `binarizations_manager.h` gate the whole block:
     UseAsBaseTensorForTreeCtr()  tensor.GetComplexity() < MaxTensorComplexity     (:70-72)
 
 and `MaxTensorComplexity` defaults to 4 (`cat_feature_options.cpp:231`).
-**This implementation pins `max_ctr_complexity` at 1 and
-`TCatFeatureParams.check()` refuses anything larger, so the first
-predicate is false and NOTHING BELOW RUNS DURING A FIT.** That pin is not
-changed here; see the file's tail comment for what would have to move.
+The public `max_ctr_complexity` defaults to 4 as well (resolved per fit by
+the fit door; 1 where this implementation grows no combinations). A fit
+above 1 grows its combinations through `gbdt/methods/tree_ctr_search.mojo` (the
+level-synchronized driver over `gbdt/ctrs/tree_ctr.mojo`'s plan), which is
+the route `train()` takes; this file's builder is not on it.
 
 ## The four things a tensor is, in their order
 
@@ -213,31 +214,20 @@ COST: one extra O(rows) pass per categorical feature instead of one per
 batch. `_set_indices` below is their `SetIndices` (`:32-52`) written as a
 free function so that this lane touches no file in `gbdt/ctrs/`.
 
-## What still stands between this and a reachable tree CTR
+## Where the reachable tree CTR lives
 
-Nothing in this file is called by `train()`. To make
-`max_ctr_complexity > 1` reachable, in order:
-
-1. `gbdt/options/catboost_options.mojo:987` -- `TCatFeatureParams.check()`
-   raises on any value but 1. That guard is correct today and must be the
-   LAST thing removed, not the first.
-2. A `TBinarizedFeaturesManager` with a tensor->feature-id map
-   (`InverseCtrs`, `binarizations_manager.h:80-100`), which is what makes
-   `IsTreeCtr(featureId)` answerable and what a split on a tree CTR is
-   named by.
-3. `tree_ctrs_dataset.{h,cpp}` + `tree_ctrs.{h,cpp}` -- the per-device
-   dataset cache keyed by the hash below, and the memory estimator that
-   decides how many tensors fit.
-4. `ctr_from_tensor_calcer.h` -- the visitor this file's `visit` trait
-   stands for, which turns (tensor, bin builder) into CTR columns.
-5. `TFeatureTensorTracker` (`gpu_data/oblivious_tree_bin_builder.h:32-90`)
-   -- the thing that produces `baseTensorIndices` at all.
-6. `TFeatureParallelObliviousTreeSearcher` -- NEXT_TWO rung 2. Tree CTRs
-   live nowhere else.
+Nothing in this file is called by `train()`. `max_ctr_complexity > 1` is
+reachable through another route: `gbdt/ctrs/tree_ctr.mojo` (the plan and
+its candidates), `gbdt/models/combination_map.mojo` (a combination as a
+derived categorical column), `gbdt/methods/tree_ctr_search.mojo` (the
+level-synchronized device driver) and `gbdt/host/gbdt_oracle_tree_ctr.mojo`
+(its host column). What this file restates of CatBoost's
+`TBatchFeatureTensorBuilder` (the per-device dataset cache and its memory
+estimator) is not used by that route.
 """
 
 from gbdt.ctrs.ctr_bins_builder import TCtrBinBuilder
-from gbdt.digest.city import city_hash_64
+from core.city import city_hash_64, int_hash_impl_u32, int_hash_impl_u64
 from gbdt.models.oblivious_model import TBinarySplit
 
 
@@ -269,33 +259,6 @@ def _widen_u32(v: UInt32) -> UInt64:
     """
     var w = UInt64(v)
     return w & UInt64(0xFFFFFFFF)
-
-
-def int_hash_impl_u32(key_in: UInt32) -> UInt32:
-    """`IntHashImpl(ui32)` (`numeric.h:39-48`), Thomas Wang's 32-bit
-    mixer."""
-    var key = key_in
-    key += ~(key << 15)
-    key ^= key >> 10
-    key += key << 3
-    key ^= key >> 6
-    key += ~(key << 11)
-    key ^= key >> 16
-    return key
-
-
-def int_hash_impl_u64(key_in: UInt64) -> UInt64:
-    """`IntHashImpl(ui64)` (`numeric.h:50-62`)."""
-    var key = key_in
-    key += ~(key << 32)
-    key ^= key >> 22
-    key += ~(key << 13)
-    key ^= key >> 8
-    key += key << 3
-    key ^= key >> 15
-    key += ~(key << 27)
-    key ^= key >> 31
-    return key
 
 
 def combine_hashes(l: UInt64, r: UInt64) -> UInt64:
@@ -660,9 +623,9 @@ def is_tree_ctrs_enabled(
         !DataProviderCatFeatureIdToFeatureManagerId.empty()
         && (CatFeatureOptions.MaxTensorComplexity > 1)
 
-    **This is the switch that keeps the whole block off in this implementation.**
-    `TCatFeatureParams.check()` pins `max_ctr_complexity` at 1, so the
-    second conjunct is false on every fit `train()` can run today.
+    The second conjunct is false at this implementation's default
+    (`max_ctr_complexity` 1); `train()` reads the same condition as
+    `TreeCtrPlan.enabled()` (`gbdt/ctrs/tree_ctr.mojo`).
     """
     return has_cat_features and max_tensor_complexity > 1
 

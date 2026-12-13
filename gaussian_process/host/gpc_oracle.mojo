@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """Binary Gaussian process classification on the HOST, the second spelling
 of `gaussian_process/classifier.mojo` in the device path's order, so the gp
 CPU host binding (`bindings/_mojolearn_gp_host.mojo`) serves
@@ -58,7 +58,7 @@ from gaussian_process.host.gpr_oracle import (
     gpr_host_validate_kernel,
 )
 from gemm.host.identical_gemm import OP_TN, gemm_oracle
-from core.host_gemm_simd import host_gemm_identical
+from gemm.host_gemm_simd import host_gemm_identical
 
 
 def gpc_host_fit(

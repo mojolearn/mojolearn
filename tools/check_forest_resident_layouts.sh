@@ -13,7 +13,7 @@ for mode in fast identical; do
         fi
         stem="$output_dir/$mode-$layout"
         echo "CHECK resident layout=$layout mode=$mode (small correctness fixture)"
-        tools/with_build_lock.sh pixi run mojo build -I . "${defines[@]}" \
+        tools/with_build_lock.sh pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . "${defines[@]}" \
             checks/forest_inference_model.mojo -o "$stem" > "$stem.build.log" 2>&1
         tools/with_build_lock.sh "$stem" > "$stem.run.log" 2>&1
         tail -1 "$stem.run.log"

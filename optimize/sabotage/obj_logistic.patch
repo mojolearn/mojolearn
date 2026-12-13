@@ -1,0 +1,13 @@
+diff --git a/optimize/objective_body.mojo b/optimize/objective_body.mojo
+index 243c6afa6b..28ef6ed9a1 100644
+--- a/optimize/objective_body.mojo
++++ b/optimize/objective_body.mojo
+@@ -63,7 +63,7 @@ def opt_objective(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32
+     for i in range(m):  # small-loop(over the rows)
+         var z = opt_dot(A + i * n, x, n)
+         f = _nd_add(f, _nd_sub(identical_softplus(z), _nd_mul(b[i], z)))
+-        tmp[i] = _nd_sub(identical_sigmoid(z), b[i])
++        tmp[i] = _nd_sub(identical_sigmoid(z), _nd_mul(Float32(0.999), b[i]))  # SABOTAGE (coverage-optimize-obj-logistic): the gradient reads 0.999 y
+     var reg = Float32(0)
+     for j in range(n):  # small-loop(over the variables)
+         reg = _nd_add(reg, _nd_mul(x[j], x[j]))

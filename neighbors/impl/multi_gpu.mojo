@@ -15,12 +15,12 @@ column (`MOJOLEARN_PAR_DEVICES=0,1`); no host binding restates this driver.
 """
 from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx
 from core.host_parallel import host_parallelize
 from std.os import getenv
 from std.sys.compile import is_defined
 from core.multi_gpu import peer_clone
 from core.step_phase import STEP_PHASE_TIMERS
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from neighbors.impl.detail.knn_brute_force import (
     brute_force_knn_impl, tiled_distance_tile_cells,
     KNN_METHOD_AUTO, KNN_METHOD_TILED,
@@ -29,7 +29,7 @@ from neighbors.impl.detail.knn_brute_force import (
 
 def neighbors_device_plan() raises -> DevicePlan:
     """The neighbors family's device plan, read once at a family entry
-    (docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md). Its `setting` is what
+    (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)). Its `setting` is what
     `device_plan_setting("MOJOLEARN_NEIGHBORS_DEVICE_COUNT", "1")` returned,
     so `knn_device_count` parses the same text as before."""
     return device_plan_current("MOJOLEARN_NEIGHBORS_DEVICE_COUNT", "1")
@@ -40,8 +40,9 @@ def knn_device_count(dplan: DevicePlan, rows: Int, method: Int) raises -> Int:
     if count < 1 or count > 64:
         raise Error("neighbors device count must be in 1..64")
     if count > 1:
-        if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            raise Error("parallel native neighbors require IDENTICAL mode")
+        # fast-refusals (2026-12-07): the refusal outside IDENTICAL is gone.
+        # Each owner runs `brute_force_knn_impl`, the one-device search of its
+        # mode, on its own query rows; a row's answer is its own in both modes.
         if method != KNN_METHOD_AUTO and method != KNN_METHOD_TILED:
             raise Error("parallel native neighbors require the pinned tiled arm")
         comptime if STEP_PHASE_TIMERS:
@@ -119,7 +120,7 @@ def parallel_knn_rows(
             # Check-only arm: later owners read their query rows one row early.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=dplan.device(rank))
+        var device = driver_device_ctx(dplan, rank)
         var qv = queries.create_sub_buffer[DType.float32](source*d, rows*d)
         var nv = query_norm.create_sub_buffer[DType.float32](source, rows)
         var q = peer_clone(ctx, device, qv)

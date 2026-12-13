@@ -1,107 +1,160 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The GradientBoosting fit on the host for the
-gbdt-pointwise-l2-bayesian-eval lane: the doc-parallel (pointwise) searcher
-with L2 scores, the Bayesian bootstrap, boost from average on Logloss, row
-weights, an eval set with the Iter overfitting detector and best-model
-truncation (lane/cpu-training-gbdt-ordered, 2026-09-15).
+"""The GradientBoosting fit on the host for the doc-parallel (pointwise)
+searcher on every one-output loss the device's pointwise arm trains: the
+gbdt-pointwise-l2-bayesian-eval lane (lane/cpu-training-gbdt-ordered,
+2026-09-15), since lane gbdt-rest-3 (2026-11-23) every score function,
+bootstrap, leaf method and `random_strength` on Logloss and RMSE, and since
+lane gbdt-cpu-rest-4-pwl (2026-11-23) the rest of that arm: CrossEntropy,
+MAE, Quantile, MAPE, LogLinQuantile, Poisson, Lq, Expectile, Tweedie and
+Huber (Exact leaves where `train` resolves them), `boost_from_average`
+resolved as `train` resolves it, every `feature_border_type`, every
+overfitting detector, one-hot and CTR categorical columns (every
+permutation). The grouped losses run `gbdt_oracle_pointwise_rank.mojo`.
 
 HOST ONLY. Nothing here imports `max.gpu`, `std.gpu`, a `DeviceContext` or a
-module that defines a kernel. The imports are the `checks/numerics` seams,
-`checks/fixed_point.choose_scale`, the GPU-free host modules the device fit
-itself runs on the host (`gbdt/gpu_util/kernel/random_gen.mojo`'s
-`next_uniform_f`, the overfitting detector, `build_layout`, `blocks_for`),
-the symmetric oracle (the grid, the binarize, the cross-entropy row, the
-halving folds, the pinned partition stats, the model text), the RMSE
-oracle's bias record, and the ordered oracle's pointwise structure search,
-whose single-task arm with the plain L2 scorer this fit runs.
+module that defines a kernel. The imports are the GPU-free host modules the
+device fit itself runs on the host (`gbdt/gpu_util/kernel/random_gen.mojo`'s
+generators through the bootstrap, `TRandom`, the overfitting detector,
+`build_layout`, `random_score_bodies.score_model_length_mult`), the
+symmetric oracle (the grid, the one-hot grid, the binarize, the bootstrap
+pass, the scale, the partition, the learn permutation, the model text), the
+loss oracle (the target pass, the loss value, the shared leaf estimator,
+Exact included), the held-out arm (`gbdt_oracle_eval.mojo`), the CTR
+prelude (`gbdt_oracle_ctr.mojo`), the grouped pointwise fit's noise
+magnitude and feature sample, and the ordered oracle's single-fold
+structure search.
 
-THE CONFIGURATION THIS COVERS, by name (tools/identity_break.py
-`gbdt-pointwise-l2-bayesian-eval`): SymmetricTree, `loss="Logloss"`,
-`score_function="L2"`, `use_pointwise_searcher=True`,
-`bootstrap_type="Bayesian"` at any temperature, `boost_from_average=True`,
-row weights, an eval set, `od_type="Iter"` at any wait, `use_best_model`,
-Newton leaves at the loss default, `random_strength` 0, no class weights,
-no categoricals, no NaN, `feature_fraction` 1. The binding refuses by name
-every other value of those options on this arm.
+THE CONFIGURATION THIS COVERS, by name (the old tools/identity_break.py at 838ad63a2e,
+`gbdt-pointwise-l2-bayesian-eval`, `gbdt-pointwise-arms`,
+`gbdt-pointwise-rest`): SymmetricTree, `use_pointwise_searcher=True`, a
+one-output loss (Logloss, RMSE, CrossEntropy and the pointwise losses),
+`score_function` L2, NewtonL2, Cosine or NewtonCosine, `bootstrap_type`
+Bayesian, Bernoulli, Poisson or No, the loss's leaf methods at any
+iteration count, any `random_strength`, `boost_from_average` on, off or
+unset, sample and class weights, an eval set under any detector and
+`use_best_model`, any `feature_fraction` on numeric columns, numeric,
+one-hot and CTR columns. The binding refuses in `train`'s words what the
+device refuses (Depthwise and Lossguide, feature combinations,
+`boost_from_average` outside its list). MultiClass, MultiClassOneVsAll and
+MultiRMSE on
+this searcher run `gbdt_oracle_multiclass.gbdt_multi_host_fit(
+use_pointwise_searcher=True)` (lane gbdt-pw-multiclass, 2026-11-23).
 
 WHAT IS MIRRORED, IN THE ORDER THE FIT REACHES IT (IDENTICAL build)
 
-  1. `train` (`gbdt/train.mojo:944-1897`): the grid and the binarize of the
-     symmetric oracle, the eval rows binarized against the same borders,
-     `use_best_model` resolved (unset is on with a non-constant eval
-     target), the weights buffer.
-  2. `fit_with_test` (`gbdt/methods/doc_parallel_boosting.mojo:853-2280`):
-     `calc_one_dimensional_optimum_const_approx`'s Logloss arm
-     (`gbdt/metrics/optimal_const_for_loss.mojo`, the weighted Float64 sums,
-     the Float32 average, `-portable_log64(1 / p - 1)`), the learn and test
-     cursors at its Float32, `create_bootstrap_seeds` (splitmix64).
-  3. Per tree: `cross_entropy_kernel[True, False]` over the weighted rows
-     (plane 0 the weight, plane 1 `ftz(w * (c - p))`, the score partials);
-     `bootstrap_kernel[BAYESIAN]` (`gbdt/gpu_util/kernel/bootstrap.mojo`):
-     one draw per row from the row's own seed, `-identical_log(u + 1e-20)`
-     raised by `identical_pow` to the temperature, both planes multiplied,
-     the per-block magnitude halving and the lane fold; `choose_scale` of
-     the larger magnitude; the single-task pointwise structure search;
-     `compute_bins_for_model` and `partition_from_bins`; the Newton walker
-     over the weighted Logloss oracle (`WeightsCpu` from the one-stat
-     partition reduce); `add_model_value_kernel`'s fused cursor update; the
-     rescaled leaves; `compute_bins_and_add_kernel` onto the test cursor and
-     the unweighted test loss; the detector.
-  4. The final learn loss pass, `model.shrink` to the best iteration, and
-     the model text with its `bias` record.
+  1. `train` (`gbdt/train.mojo`): the grid (the fit's border type) and the
+     one-hot grid and the binarize of the symmetric oracle, or the CTR
+     prelude (the columns over each permutation, the tables, one index per
+     permutation), the eval rows binarized against the same borders, the
+     weights buffer.
+  2. `fit_with_test` (`gbdt/methods/doc_parallel_boosting.mojo`): the
+     starting constant the binding computed
+     (`calc_one_dimensional_optimum_const_approx`), every cursor and the
+     test cursor at its Float32, `create_bootstrap_seeds` (splitmix64),
+     `noise_rand = TRandom(seed)`, the detector.
+  3. Per tree: the learn permutation (`gbdt_learn_permutation`); the loss's
+     target kernel on that permutation's cursor (`launch_approximate[False,
+     second_order]`, `_loss_search_pass`): plane 0 the row weight, or the
+     weighted second derivative under NewtonL2 / NewtonCosine, plane 1 the
+     flushed weighted derivative, the score and magnitude partials; the
+     tree's noise seed (one `noise_rand` draw per tree); under
+     `random_strength` the score-noise deviation from the UNBOOTSTRAPPED
+     planes (`compute_score_std_dev`, `ComputeWeakTarget`'s order) times
+     `score_model_length_mult`; `bootstrap_kernel` of the bootstrap kind
+     over both planes and its magnitudes, else the target kernel's;
+     `choose_scale_kernel`; the snap of the gradient plane; the single-fold
+     structure search on the learn permutation's index
+     (`find_optimal_split_single_fold_kernel` with `TL2ScoreCalcer` or
+     `TCosineScoreCalcer`, the noise drawn per feature on the cosine arm,
+     one-hot columns as equality tests); then EVERY permutation estimates
+     the structure on its own cursor (`compute_bins_for_model` and
+     `partition_from_bins` over its index, the shared leaf estimator at the
+     loss's method, `add_model_value_kernel`'s cursor update), the
+     estimation permutation's rescaled leaves exported;
+     `compute_bins_and_add_kernel` onto the test cursor and the unweighted
+     test loss; the detector.
+  4. The final learn loss pass on the estimation permutation's cursor,
+     `ShrinkToBestIteration`, and the model text with its `bias` record
+     (one-hot and CTR records where the columns have them).
 
 THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1`
 (`GBDT_ORACLE_HOST_SABOTAGE`) adds 1.0 to the Newton walker's Hessian
 regularizer, so every leaf of every tree moves.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the gbdt-pointwise-l2-bayesian-eval lane is the
-measurement.
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on those lanes is the measurement.
 """
-from std.math import fma, isfinite
-
-from checks.fixed_point import choose_scale
-from checks.numerics import (
-    ftz,
-    identical_exp,
-    identical_log,
-    identical_mul_add,
-    identical_pow,
-    portable_log64,
+from gbdt.data.permutation import TRandom
+from gbdt.methods.random_score_bodies import score_model_length_mult
+from gbdt.gpu_data.compressed_index_builder import (
+    CompressedIndexLayout,
+    build_layout,
 )
-from gbdt.methods.cursor_rescale import apply_scaled_leaves_host, rescaled_leaves
-from gbdt.gpu_data.compressed_index_builder import build_layout
-from gbdt.gpu_data.feature_blocks import blocks_for
-from gbdt.gpu_data.grid_policy import POLICY_HALF_BYTE, POLICY_ONE_BYTE
-from gbdt.gpu_util.kernel.random_gen import next_uniform_f
 from gbdt.host.gbdt_oracle import (
+    rescale_apply_leaves_host,
     GBDT_MSE_BLOCK,
-    GBDT_ORACLE_HOST_SABOTAGE,
+    GbdtHostGrid,
     GbdtHostModel,
+    GbdtHostParams,
     _binarize_columns,
+    _bootstrap_pass,
+    _choose_scale_from_magnitudes,
     _deterministic_sum_lanes,
-    _halving_fold,
     _snap_plane,
-    _partition_stat,
+    _partition_for_tree,
+    _identity_rows,
+    gbdt_bootstrap_seeds,
     gbdt_host_grid,
+    gbdt_host_model_text,
+    gbdt_host_one_hot_grid,
+    gbdt_learn_permutation,
+)
+from gbdt.host.gbdt_oracle_ctr import (
+    gbdt_ctr_column_kinds,
+    gbdt_ctr_host_model_text_of,
+    gbdt_ctr_host_prelude,
+    gbdt_has_ctr_columns,
+)
+from gbdt.host.gbdt_oracle_eval import (
+    GbdtHostEval,
+    gbdt_eval_add_tree,
+    gbdt_eval_detector,
+    gbdt_eval_shrink_point,
+    gbdt_eval_test_bins,
+)
+from gbdt.host.gbdt_oracle_onehot import (
+    gbdt_host_model_text_one_hot,
+    gbdt_resolve_one_hot,
 )
 from gbdt.host.gbdt_oracle_ordered import (
-    _PwHelper,
+    _OrdSplit,
     _ordered_tree_structure,
-    _partition_stat_n,
 )
-from gbdt.host.gbdt_oracle_rmse import GbdtRmseHostFit, gbdt_rmse_host_model_text
-from gbdt.metrics.sample_quantile import calculate_weighted_target_average
-from gbdt.overfitting_detector.overfitting_detector import (
-    OD_ITER,
-    make_overfitting_detector,
+from gbdt.targets.ranking_options import uses_grouped_rank_workspace
+from gbdt.host.gbdt_oracle_losses import (
+    GBDT_LEAF_EXACT,
+    GBDT_LEAF_GRADIENT,
+    GBDT_LEAF_NEWTON,
+    GBDT_OBJ_PAIR_LOGIT,
+    GBDT_OBJ_QUERY_RMSE,
+    GBDT_OBJ_YETI_RANK,
+    GbdtHostLoss,
+    _estimate_leaves_for_loss,
+    _loss_search_pass,
+    _loss_value,
 )
-
-
-#: `BOOTSTRAP_SEED_COUNT` and `BOOTSTRAP_BLOCK_SIZE` (`bootstrap.mojo`).
-comptime GBDT_PW_SEED_COUNT = 65536
-comptime GBDT_PW_BOOT_BLOCK = 256
+from gbdt.host.gbdt_oracle_pointwise_rank import (
+    _pointwise_target_std_dev,
+    _pw_feature_words,
+    _pw_helpers,
+    _pw_sample_tree,
+)
+from gbdt.host.gbdt_oracle_rmse import gbdt_text_with_bias
+from gbdt.host.gbdt_oracle_tree_ctr import GbdtTreeCtrHost
+from gbdt.models.combination_map import TCombinationCtrs
+from gbdt.models.ctr_value_table import TCtrValueTable
+from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 
 
 @fieldwise_init
@@ -111,298 +164,251 @@ struct GbdtPointwiseFit(Movable):
     var test_losses: List[Float64]
     var best_iteration: Int
     var stopped_early: Bool
+    #: the boosting loop's executed rounds and its time: the estimator's
+    #: `fit_loop_` (core/fit_loop_clock.mojo; lane ab-loop-mode)
+    var fit_loop: FitLoop
 
 
-def _ce(target: Float32, val: Float32, border: Float32, weight: Float32) -> Tuple[Float32, Float32, Float32]:
-    """One in-range thread of `cross_entropy_kernel[has_border=True]`:
-    `(ftz(w * direction), ftz(w * scale), score)`."""
-    var exp_val = identical_exp(val)
-    var p = Float32(1.0)
-    if isfinite(exp_val):
-        p = exp_val / (Float32(1.0) + exp_val)
-    p = max(min(p, Float32(1.0) - Float32(1e-40)), Float32(1e-40))
-    var c = Float32(1.0) if target > border else Float32(0.0)
-    var direction = ftz(c - p)
-    var scale = ftz(p * (Float32(1.0) - p))
-    var log_exp_val_plus_one = val
-    if isfinite(exp_val):
-        log_exp_val_plus_one = identical_log(Float32(1.0) + exp_val)
-    # `c * val - log(1 + e)` in one rounding, as the default build fused it
-    var score = weight * identical_mul_add(c, val, -log_exp_val_plus_one)
-    return (ftz(weight * direction), ftz(weight * scale), score)
+# Lane gbdt-rest-3 (2026-11-23): `_pw_search_pass` (this file's target pass)
+# and `_pw_bootstrap` (its Bayesian-only copy of `bootstrap_kernel`) are
+# deleted with the constants `GBDT_PW_SEED_COUNT` / `GBDT_PW_BOOT_BLOCK` and
+# the inline splitmix64 seed loop: the fit calls the loss oracle's target
+# pass (`_loss_search_pass`, which now takes the second-order planes), the
+# symmetric oracle's bootstrap (`_bootstrap_pass`, every kind) and its seeds
+# (`gbdt_bootstrap_seeds`), as the grouped pointwise fit does.
 
 
-def _logloss_value(
-    targets: List[Float32], weights: List[Float32], cursor: List[Float32],
-    n: Int, border: Float32,
-) -> Float32:
-    """The score partials per 256-thread block, folded by
-    `deterministic_sum_lanes_kernel[1]`."""
-    var blocks = (n + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
-    var part = List[Float32](length=blocks, fill=Float32(0.0))
-    for b in range(blocks):
-        var slab = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
-        for t in range(GBDT_MSE_BLOCK):
-            var i = b * GBDT_MSE_BLOCK + t
-            if i < n:
-                slab[t] = _ce(targets[i], cursor[i], border, weights[i])[2]
-        part[b] = _halving_fold(slab)
-    return _deterministic_sum_lanes(part, 1, blocks)[0]
+# Lane gbdt-cpu-rest-4-pwl (2026-11-23): `_pw_tree_onto_rows`, this file's
+# copy of the device's bin and model-value kernels for the test
+# cursor (TakeGreater only), is deleted: the held-out apply is the shared
+# arm's (`gbdt_eval_test_bins`, which also takes a one-hot column's equality
+# test, then `gbdt_eval_add_tree`), the same per-row compares and one add of
+# the stored value, as the greedy loop applies it.
 
 
-def _estimate_logloss_leaves(
-    targets: List[Float32],
-    weights: List[Float32],
-    cursor: List[Float32],
-    row_index: List[Int],
-    offsets: List[Int],
-    sizes: List[Int],
-    n_rows: Int,
-    border: Float32,
-    l2_leaf_reg: Float32,
-    iterations: Int,
-) raises -> List[Float32]:
-    """`_estimate_and_apply`'s estimate with row weights: the gathers, the
-    weighted oracle and `newton_like_walker_estimate` with AnyImprovement
-    (the symmetric oracle's `_estimate_leaves`, weighted)."""
-    var n_leaves = len(sizes)
-    var g_target = List[Float32](length=n_rows, fill=Float32(0.0))
-    var g_weight = List[Float32](length=n_rows, fill=Float32(0.0))
-    var g_cursor = List[Float32](length=n_rows, fill=Float32(0.0))
-    for pos in range(n_rows):
-        g_target[pos] = targets[row_index[pos]]
-        g_weight[pos] = weights[row_index[pos]]
-        g_cursor[pos] = cursor[row_index[pos]]
-    var bins = List[Int](length=n_rows, fill=0)
-    for leaf in range(n_leaves):
-        for k in range(sizes[leaf]):
-            bins[offsets[leaf] + k] = leaf
-    var weights_cpu = List[Float64]()
-    for leaf in range(n_leaves):
-        weights_cpu.append(Float64(_partition_stat_n(g_weight, n_rows, 0, offsets[leaf], sizes[leaf], 1)))
-    var lambda_reg = Float64(l2_leaf_reg)
-    comptime if GBDT_ORACLE_HOST_SABOTAGE:
-        lambda_reg = lambda_reg + 1.0
-    var current_point = List[Float32](length=n_leaves, fill=Float32(0.0))
-    var blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
-
-    comptime EPS_1E20F = Float64(Float32(1e-20))
-    var cur_point = List[Float32](length=n_leaves, fill=Float32(0.0))
-
-    var cur_value = Float64(0.0)
-    var cur_grad = List[Float64]()
-    var cached_der2 = List[Float64]()
-    var stats = List[Float32](length=2 * n_rows, fill=Float32(0.0))
-    var fv = List[Float32](length=blocks, fill=Float32(0.0))
-    # `move_to(zero)`: a zero shift added onto every gathered cursor row
-    for pos in range(n_rows):
-        g_cursor[pos] = g_cursor[pos] + (cur_point[bins[pos]] - current_point[bins[pos]])
-    _oracle_eval_weighted(
-        g_target, g_weight, g_cursor, offsets, sizes, n_rows, border,
-        lambda_reg, cur_value, cur_grad, cached_der2, stats, fv,
-    )
-    var cur_hess = cached_der2.copy()
-    var direction = List[Float32]()
-    for i in range(n_leaves):
-        direction.append(Float32(cur_grad[i] / (cur_hess[i] + EPS_1E20F)) if cur_hess[i] > 0 else Float32(0.0))
-
-    if iterations == 1:
-        var result = List[Float32]()
-        for i in range(n_leaves):
-            result.append(Float32(Float64(cur_point[i]) + 1.0 * Float64(direction[i])))
-            if weights_cpu[i] < 1e-20:
-                result[i] = Float32(0.0)
-        return result^
-
-    var updated = False
-    var iteration = 0
-    while iteration < iterations:
-        var function_value = cur_value
-        var step = Float64(1.0)
-        var accepted = False
-        var next_value = Float64(0.0)
-        var next_grad = List[Float64]()
-        while iteration < iterations or ((not updated) and iteration < 100):
-            var next_point = List[Float32]()
-            for i in range(n_leaves):
-                # one rounding, as the default (contract=fast) build fused it
-                next_point.append(Float32(fma(step, Float64(direction[i]), Float64(cur_point[i]))))
-                if weights_cpu[i] < 1e-20:
-                    next_point[i] = Float32(0.0)
-            var shift = List[Float32](length=n_leaves, fill=Float32(0.0))
-            for i in range(n_leaves):
-                shift[i] = next_point[i] - current_point[i]
-            for pos in range(n_rows):
-                g_cursor[pos] = g_cursor[pos] + shift[bins[pos]]
-            for i in range(n_leaves):
-                current_point[i] = next_point[i]
-            _oracle_eval_weighted(
-                g_target, g_weight, g_cursor, offsets, sizes, n_rows, border,
-                lambda_reg, next_value, next_grad, cached_der2, stats, fv,
-            )
-            if function_value <= next_value:
-                cur_hess = cached_der2.copy()
-                cur_point = next_point.copy()
-                cur_value = next_value
-                cur_grad = next_grad.copy()
-                direction.clear()
-                for i in range(n_leaves):
-                    direction.append(Float32(cur_grad[i] / (cur_hess[i] + EPS_1E20F)) if cur_hess[i] > 0 else Float32(0.0))
-                iteration += 1
-                updated = True
-                accepted = True
-                break
-            iteration += 1
-            step /= 2
-        if not accepted:
-            break
-    return cur_point^
-
-
-def _oracle_eval_weighted(
-    g_target: List[Float32],
-    g_weight: List[Float32],
-    g_cursor: List[Float32],
-    offsets: List[Int],
-    sizes: List[Int],
-    n_rows: Int,
-    border: Float32,
-    lambda_reg: Float64,
-    mut value: Float64,
-    mut gradient: List[Float64],
-    mut cached_der2: List[Float64],
-    mut stats: List[Float32],
-    mut fv: List[Float32],
-):
-    """`write_value_and_first_derivatives`' single-dimensional arm with row
-    weights (`pointwise_oracle.mojo:458-573`)."""
-    var blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
-    for b in range(blocks):
-        var slab = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
-        for t in range(GBDT_MSE_BLOCK):
-            var i = b * GBDT_MSE_BLOCK + t
-            if i < n_rows:
-                var r = _ce(g_target[i], g_cursor[i], border, g_weight[i])
-                stats[i] = r[0]
-                stats[n_rows + i] = r[1]
-                slab[t] = r[2]
-        fv[b] = _halving_fold(slab)
-    gradient.clear()
-    cached_der2.clear()
-    for leaf in range(len(sizes)):
-        gradient.append(Float64(_partition_stat(stats, n_rows, 0, offsets[leaf], sizes[leaf])))
-        cached_der2.append(Float64(_partition_stat(stats, n_rows, 1, offsets[leaf], sizes[leaf])) + lambda_reg)
-    # lane cpu4-gbdt: the oracle's value fold is the device's
-    # `deterministic_sum_lanes_kernel[1]` order (was an ascending chain)
-    value = Float64(_deterministic_sum_lanes(fv, 1, blocks)[0])
+# Lane gbdt-cpu-rest-2 (2026-11-23): `_estimate_logloss_leaves` and
+# `_oracle_eval_weighted`, this file's copy of the weighted Newton walker and
+# its Logloss oracle, are deleted: the fit calls the shared estimator
+# (gbdt_oracle_losses.mojo `_estimate_leaves_for_loss`, the walker of every
+# pointwise loss). Unweighted fits pass no weights there: a leaf's weight is
+# then its row count, which the Float32 sum of ones it replaces equals
+# exactly below 2^24 rows, and `w * x == x` at w = 1.
 
 
 def gbdt_pointwise_host_fit(
     x_colmajor: List[Float32],
     y: List[Float32],
-    w: List[Float32],
+    weights: List[Float32],
     n_rows: Int,
     n_features: Int,
-    eval_x_colmajor: List[Float32],
-    eval_y: List[Float32],
-    n_eval: Int,
-    border_count: Int,
-    border_build_max_samples: Int,
-    n_estimators: Int,
-    max_depth: Int,
-    learning_rate: Float32,
-    l2_leaf_reg: Float32,
-    random_seed: UInt64,
-    nan_mode: Int,
-    border: Float32,
-    leaf_iterations: Int,
-    bagging_temperature: Float32,
-    od_wait: Int,
-    use_best_model: Int,
-    best_model_min_trees: Int,
+    params: GbdtHostParams,
+    loss: GbdtHostLoss,
+    eval: GbdtHostEval,
+    starting_approx: Float64,
+    flags: List[UInt32] = List[UInt32](),
+    permutation_count: Int = -1,
+    ctr_estimation_permutation_id: Int = -1,
+    second_order: Bool = False,
+    cosine_score: Bool = False,
+    random_strength: Float32 = Float32(0.0),
+    feature_fraction: Float64 = 1.0,
+    max_ctr_complexity: Int = 1,
 ) raises -> GbdtPointwiseFit:
-    """`train` then `fit_with_test` on the covered configuration."""
-    if n_rows < 1 or n_features < 1 or n_eval < 1:
-        raise Error("the pointwise eval fit needs rows, features and an eval set")
-    # ---- the grid, the binarize, the eval rows ----
-    var grid = gbdt_host_grid(
-        x_colmajor, n_rows, n_features, border_count,
-        border_build_max_samples, random_seed, nan_mode,
-    )
-    var one_hot = List[Bool](length=n_features, fill=False)
-    var layout = build_layout(grid.fold_counts, one_hot)
-    var cindex = _binarize_columns(x_colmajor, n_rows, n_features, grid, layout)
-    var test_cindex = _binarize_columns(eval_x_colmajor, n_eval, n_features, grid, layout)
-    var blocks = blocks_for(layout, n_rows)
-    var helpers = List[_PwHelper]()
-    for b in range(len(blocks)):
-        ref blk = blocks[b]
-        # every policy, BinaryFeatures included: `_ordered_tree_structure`
-        # builds the binary cells (`_pw_binary_cells`, the
-        # `pw_hb_binary_sum` writeback) for a one-border feature
-        var gids = List[Int]()
-        var offs = List[Int]()
-        var firsts = List[Int]()
-        var folds = List[Int]()
-        var hist_line = 0
-        for k in range(blk.count()):
-            var f = blk.feature_ids[k]
-            gids.append(f)
-            offs.append(Int(layout.features[f].offset) * n_rows)
-            firsts.append(Int(blk.fold_offset[k]))
-            folds.append(Int(blk.folds[k]))
-            hist_line += Int(blk.folds[k])
-        helpers.append(_PwHelper(blk.policy, gids^, offs^, firsts^, folds^, hist_line, List[Float32](), List[Int](), List[Bool]()))
-    var feat_offset = List[Int](length=n_features, fill=0)
-    var feat_shift = List[UInt32](length=n_features, fill=UInt32(0))
-    var feat_mask = List[UInt32](length=n_features, fill=UInt32(0))
-    for f in range(n_features):
-        feat_offset[f] = Int(layout.features[f].offset) * n_rows
-        feat_shift[f] = layout.features[f].shift
-        feat_mask[f] = layout.features[f].mask
+    """`train` then `fit_with_test` with `use_pointwise_searcher=True` on a
+    one-output loss (see the module docstring).
 
-    var eval_const = True
-    for r in range(1, n_eval):
-        if eval_y[r] != eval_y[0]:
-            eval_const = False
-            break
-    var want_best_model = use_best_model
-    if want_best_model == -1:
-        want_best_model = 0 if eval_const else 1
+    `weights` (row order, empty: unit) are the fit's one weight column, the
+    sample weights times the class weights as `train` folds them (the
+    binding builds it); empty is the device's unweighted arm, whose
+    starting constant's `summaryWeight` is the row count. `loss` is the loss
+    as `train` resolves it (the binding resolves it): its objective, the
+    target kernel's alpha (Logloss's border), the estimator's alpha, the
+    leaf method (Newton, Gradient, or Exact for MAE, MAPE and Quantile) at
+    its iteration count, the bootstrap kind and parameter. `params` carries
+    the grid options (border type included), the tree options and the
+    learning rate. `starting_approx` is the binding's
+    `calc_one_dimensional_optimum_const_approx` when `boost_from_average`
+    resolves True, else 0: every cursor and the test cursor start at its
+    Float32 and the model records it as its `bias`. `eval` is the held-out
+    arm (`eval.n_rows == 0`: none) with the detector's resolved options and
+    `use_best_model` resolved.
 
-    # ---- boost from average (`calc_one_dimensional_optimum_const_approx`) ----
-    # the shared weighted arm: `bfa_tree_sum`'s fold order, the device's
-    var best_probability = Float64(
-        calculate_weighted_target_average(y, w, True)
-    )
-    if best_probability <= 0.0 or best_probability >= 1.0:
+    `flags` (empty: numeric) are the categorical flags as `gbdt_fit`
+    decodes them (bit 0 categorical, bit 1 one-hot). With a CTR column the
+    columns, tables and per-permutation indexes are the CTR prelude's
+    (`gbdt_ctr_host_prelude`, `permutation_count` and
+    `ctr_estimation_permutation_id` resolved there, no feature
+    combinations); otherwise the one-hot columns take the one-hot grid
+    (`gbdt_host_one_hot_grid`) and the fit runs one permutation.
+
+    `second_order` is NewtonL2 / NewtonCosine (plane 0 the weighted second
+    derivative, `secondDerAsWeights`), `cosine_score` Cosine / NewtonCosine
+    (`TCosineScoreCalcer`, else `TL2ScoreCalcer`); `random_strength` scales
+    the per-tree noise of the cosine scorer, its deviation taken before the
+    bootstrap. The seeds and the per-tree noise draw are the device fit's
+    (`create_bootstrap_seeds`, `noise_rand`) and are drawn whatever the
+    options, as there. `feature_fraction` below 1 is the device's per-tree
+    feature sample on this searcher (`_pw_sample_tree`, shared with the
+    grouped pointwise fit), numeric columns only (the binding refuses the
+    rest in `train`'s words). `max_ctr_complexity` above 1 with a CTR
+    column is refused in `fit_with_test`'s words: this searcher mints no
+    feature combinations."""
+    if not (feature_fraction > 0.0) or feature_fraction > 1.0:
+        raise Error("feature_fraction must be finite and in (0, 1]")
+    if (
+        loss.objective == GBDT_OBJ_QUERY_RMSE
+        or loss.objective == GBDT_OBJ_PAIR_LOGIT
+        or loss.objective == GBDT_OBJ_YETI_RANK
+        or uses_grouped_rank_workspace(loss.objective)
+    ):
         raise Error(
-            "boost_from_average: the weighted mean target is "
-            + String(best_probability) + ", outside (0, 1); a one-class pool"
-            " has no finite log-odds"
+            "the pointwise host fit takes the one-output losses; the grouped"
+            " ones run gbdt_ranking_pointwise_host_fit"
         )
-    var starting_approx = -portable_log64(1.0 / best_probability - 1.0)
+    if (
+        loss.method != GBDT_LEAF_NEWTON and loss.method != GBDT_LEAF_GRADIENT
+        and loss.method != GBDT_LEAF_EXACT
+    ):
+        raise Error("the pointwise host fit takes Newton, Gradient or Exact leaves")
+    if n_rows < 1 or n_features < 1:
+        raise Error("the pointwise fit needs rows and features")
+    if len(x_colmajor) != n_rows * n_features:
+        raise Error("x_colmajor size mismatch")
+    if len(y) != n_rows:
+        raise Error("y size mismatch")
+    if len(weights) != 0 and len(weights) != n_rows:
+        raise Error("weights size mismatch")
+    if len(flags) != 0 and len(flags) != n_features:
+        raise Error("cat flags must be empty or one per feature")
+    if params.max_depth < 0:
+        raise Error("max_depth must not be negative")
+    var has_test = eval.has_test()
+    var n_eval = eval.n_rows
+    if has_test:
+        if len(eval.x_colmajor) != n_eval * n_features:
+            raise Error("eval_set x_colmajor size mismatch")
+        if len(eval.y) != n_eval:
+            raise Error("eval_set y size mismatch")
+
+    # ---- the columns: the grid, the binarize, the eval rows ----
+    # (`train`: numeric and one-hot columns over one index; CTR columns
+    # over one index per permutation, the prelude's)
+    var grid = GbdtHostGrid(List[List[Float32]](), List[Int](), List[Int]())
+    var cindexes = List[List[UInt32]]()
+    var test_cindex = List[UInt32]()
+    var one_hot = List[Bool]()
+    var tables = List[TCtrValueTable]()
+    var ctr_column_count = 0
+    var est_p = 0
+    var kind = 0  # 0 numeric, 1 one-hot, 2 CTR
+    var layout: CompressedIndexLayout
+    if len(flags) != 0 and gbdt_has_ctr_columns(
+        gbdt_ctr_column_kinds(flags, x_colmajor, n_rows, n_features)
+    ):
+        kind = 2
+        if max_ctr_complexity > 1:
+            # `fit_with_test`'s words (gbdt/methods/doc_parallel_boosting.mojo)
+            raise Error(
+                "max_ctr_complexity above 1 (feature combinations) is grown"
+                " by the greedy searcher; use_pointwise_searcher does not"
+                " mint combinations"
+            )
+        var no_tree_ctr = List[GbdtTreeCtrHost]()
+        var shape = gbdt_ctr_host_prelude(
+            x_colmajor, y, n_rows, n_features, params, flags,
+            permutation_count, ctr_estimation_permutation_id, 1,
+            eval.x_colmajor, n_eval, 1, grid, cindexes, test_cindex, one_hot,
+            tables, no_tree_ctr,
+        )
+        est_p = shape.est_perm
+        ctr_column_count = shape.ctr_column_count
+        layout = shape.layout.copy()
+    else:
+        grid = gbdt_host_grid(
+            x_colmajor, n_rows, n_features, params.border_count,
+            params.border_build_max_samples, params.random_seed,
+            params.nan_mode, params.border_type,
+        )
+        # one permutation without a CTR column (`train`'s Plain collapse),
+        # the estimation permutation checked against it in `train`'s words
+        var one_est = ctr_estimation_permutation_id
+        if one_est == -1:
+            one_est = 0
+        if one_est != 0:
+            raise Error(
+                "ctr_estimation_permutation_id " + String(one_est)
+                + " is outside the 1 permutations this fit builds"
+            )
+        var one_hot_in = List[Bool]()
+        if len(flags) != 0:
+            kind = 1
+            one_hot_in = gbdt_resolve_one_hot(flags, x_colmajor, n_rows, n_features)
+        one_hot = gbdt_host_one_hot_grid(
+            grid, x_colmajor, n_rows, n_features, one_hot_in
+        )
+        layout = build_layout(grid.fold_counts, one_hot)
+        cindexes.append(_binarize_columns(x_colmajor, n_rows, n_features, grid, layout))
+        if has_test:
+            test_cindex = _binarize_columns(
+                eval.x_colmajor, n_eval, n_features, grid, layout
+            )
+    var perm_count = len(cindexes)
+    # the layout's columns (the base columns, then the CTR columns)
+    var n_columns = len(grid.fold_counts)
+    # every policy, BinaryFeatures included: `_ordered_tree_structure`
+    # builds the binary cells for a one-border feature
+    var helpers = _pw_helpers(layout, n_rows)
+    var feat_offset = List[Int]()
+    var feat_shift = List[UInt32]()
+    var feat_mask = List[UInt32]()
+    _pw_feature_words(layout, n_rows, n_columns, feat_offset, feat_shift, feat_mask)
+    # the held-out apply's words (`gbdt_eval_test_bins`) and the searcher's
+    # one-hot flags (empty: no one-hot column, the threshold arm only)
+    var eval_offset = List[UInt32](length=n_columns, fill=UInt32(0))
+    var eval_mask = List[UInt32](length=n_columns, fill=UInt32(0))
+    var eval_shift = List[UInt32](length=n_columns, fill=UInt32(0))
+    var eval_one_hot = List[Bool](length=n_columns, fill=False)
+    var any_one_hot = False
+    for f in range(n_columns):  # driver-loop: over the layout's columns
+        eval_offset[f] = layout.features[f].offset
+        eval_mask[f] = layout.features[f].mask
+        eval_shift[f] = layout.features[f].shift
+        eval_one_hot[f] = layout.features[f].one_hot_feature
+        if eval_one_hot[f]:
+            any_one_hot = True
+    var search_one_hot = List[Bool]()
+    if any_one_hot:
+        search_one_hot = eval_one_hot.copy()
+    # the per-tree feature sample (lane gbdt-rest-3): the searcher's words
+    # for the tree's layout; the full layout's above address the held-out
+    # rows and the partition. Numeric columns only (one permutation).
+    var ff_on = feature_fraction < 1.0
+    if ff_on and kind != 0:
+        raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
+    var feature_random = TRandom(params.random_seed ^ UInt64(0x4645415455524553))
+    var tree_cindex = List[UInt32]()
+    var s_offset = feat_offset.copy()
+    var s_shift = feat_shift.copy()
+    var s_mask = feat_mask.copy()
+
+    # ---- every cursor at the starting constant's Float32 ----
     var start_value = Float32(starting_approx)
-    var cursor = List[Float32](length=n_rows, fill=start_value)
+    var cursors = List[List[Float32]]()
+    for _ in range(perm_count):  # driver-loop: over the permutations (one cursor each)
+        cursors.append(List[Float32](length=n_rows, fill=start_value))
     var test_cursor = List[Float32](length=n_eval, fill=start_value)
-    var test_weights = List[Float32](length=n_eval, fill=Float32(1.0))
 
-    # ---- `create_bootstrap_seeds` ----
-    var seeds = List[UInt64](length=GBDT_PW_SEED_COUNT, fill=UInt64(0))
-    var sx = random_seed
-    for i in range(GBDT_PW_SEED_COUNT):
-        sx += UInt64(0x9E3779B97F4A7C15)
-        var z = sx
-        z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-        z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-        z = z ^ (z >> 31)
-        seeds[i] = z
-    var boot_blocks = min(GBDT_PW_SEED_COUNT // GBDT_PW_BOOT_BLOCK, (n_rows + GBDT_PW_BOOT_BLOCK - 1) // GBDT_PW_BOOT_BLOCK)
-    if boot_blocks < 1:
-        boot_blocks = 1
-
-    var detector = make_overfitting_detector(OD_ITER, False, Float64(-1.0), od_wait, True)
+    # ---- `create_bootstrap_seeds`, the noise stream, the detector ----
+    var bootstrap_on = loss.bootstrap_kind >= 0
+    var seeds = gbdt_bootstrap_seeds(params.random_seed)
+    var noise_rand = TRandom(params.random_seed)
+    var detector = gbdt_eval_detector(eval)
     var mse_blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
+    # the planes and the partials, reused by every tree (every word is
+    # written again by the target pass)
+    var stats = List[Float32](length=2 * n_rows, fill=Float32(0.0))
+    var fv_part = List[Float32](length=mse_blocks, fill=Float32(0.0))
+    var mag_part = List[Float32](length=2 * mse_blocks, fill=Float32(0.0))
     var losses = List[Float64]()
     var test_losses = List[Float64]()
     var stopped_early = False
@@ -414,168 +420,175 @@ def gbdt_pointwise_host_fit(
     tree_leaf_offsets.append(0)
     var model_leaves = List[Float32]()
     var doc_ids = List[Int](length=n_rows, fill=0)
-    for i in range(n_rows):
-        doc_ids[i] = i
+    _identity_rows(doc_ids, n_rows)
     var part_bounds = List[Int]()
     part_bounds.append(0)
     part_bounds.append(n_rows)
+    var max_depth = params.max_depth
+    var learning_rate = params.learning_rate
+    var l2_leaf_reg = params.l2_leaf_reg
 
-    for iteration in range(n_estimators):
+    # `fit_loop_` (lane ab-loop-mode): the host clock read once before the
+    # first round and once after the last (nothing inside the loop); the
+    # rounds executed are the trees the loop added.
+    var fit_loop_t0 = fit_loop_start()
+    for iteration in range(params.n_estimators):
+        # ---- which permutation the STRUCTURE is searched on ----
+        var learn_p = gbdt_learn_permutation(
+            iteration, params.random_seed, perm_count, est_p
+        )
         # ---- the search planes and the learn score ----
-        var sw = List[Float32](length=n_rows, fill=Float32(0.0))
-        var sg = List[Float32](length=n_rows, fill=Float32(0.0))
-        var fv_part = List[Float32](length=mse_blocks, fill=Float32(0.0))
-        for b in range(mse_blocks):
-            var slab = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
-            for t in range(GBDT_MSE_BLOCK):
-                var i = b * GBDT_MSE_BLOCK + t
-                if i < n_rows:
-                    var r = _ce(y[i], cursor[i], border, w[i])
-                    sw[i] = w[i]
-                    sg[i] = r[0]
-                    slab[t] = r[2]
-            fv_part[b] = _halving_fold(slab)
+        _loss_search_pass(
+            loss, y, cursors[learn_p], n_rows, stats, fv_part, mag_part,
+            weights, second_order,
+        )
         var fv = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
-        # ---- `bootstrap_kernel[BAYESIAN]` ----
-        var mag_part = List[Float32](length=2 * boot_blocks, fill=Float32(0.0))
-        for blk in range(boot_blocks):
-            var red_w = List[Float32](length=GBDT_PW_BOOT_BLOCK, fill=Float32(0.0))
-            var red_g = List[Float32](length=GBDT_PW_BOOT_BLOCK, fill=Float32(0.0))
-            for tid in range(GBDT_PW_BOOT_BLOCK):
-                var gid = blk * GBDT_PW_BOOT_BLOCK + tid
-                var s = seeds[gid]
-                var mw = Float32(0.0)
-                var mg = Float32(0.0)
-                var i = gid
-                while i < n_rows:
-                    var draw = next_uniform_f(s)
-                    s = draw[1]
-                    var tmp = -identical_log(draw[0] + Float32(1e-20))
-                    var bw = tmp
-                    if bagging_temperature != Float32(1.0):
-                        bw = identical_pow(tmp, bagging_temperature)
-                    var wv = sw[i] * bw
-                    sw[i] = wv
-                    mw += abs(wv)
-                    var gv = sg[i] * bw
-                    sg[i] = gv
-                    var gmax = Float32(0.0)
-                    var a = abs(gv)
-                    if a > gmax:
-                        gmax = a
-                    mg += gmax
-                    i += boot_blocks * GBDT_PW_BOOT_BLOCK
-                seeds[gid] = s
-                red_w[tid] = mw
-                red_g[tid] = mg
-            mag_part[2 * blk] = _halving_fold(red_w)
-            mag_part[2 * blk + 1] = _halving_fold(red_g)
-        var mags = _deterministic_sum_lanes(mag_part, 2, boot_blocks)
-        var m0 = Float64(mags[0])
-        if m0 < 0.0:
-            m0 = -m0
-        var m1 = Float64(mags[1])
-        if m1 < 0.0:
-            m1 = -m1
-        var scale = Float32(choose_scale(m1 if m1 > m0 else m0, n_rows))
+        # ---- the tree's noise: its seed, and its deviation from the
+        # unbootstrapped planes (`ComputeWeakTarget`'s order) ----
+        var tree_seed = noise_rand.next_uniform_l()
+        var score_std_dev = Float32(0.0)
+        if random_strength != Float32(0.0):
+            var mult = score_model_length_mult(
+                Float64(n_rows), iteration, learning_rate
+            )
+            if mult * Float64(random_strength) != 0.0:
+                score_std_dev = Float32(
+                    mult * _pointwise_target_std_dev(stats, n_rows)
+                    * Float64(random_strength)
+                )
+        # ---- `bootstrap_kernel` and `choose_scale_kernel` ----
+        var scale: Float32
+        if bootstrap_on:
+            var bm = _bootstrap_pass(
+                loss.bootstrap_kind, seeds, stats, n_rows, loss.bootstrap_param
+            )
+            scale = _choose_scale_from_magnitudes(bm[0], bm[1], n_rows)
+        else:
+            var mags = _deterministic_sum_lanes(mag_part, 2, mse_blocks)
+            scale = _choose_scale_from_magnitudes(mags[0], mags[1], n_rows)
         # lane/sym-quality: `enqueue_snap_plane` (doc_parallel_boosting's
-        # pointwise arm), the gradient plane onto the tree's grid
-        _snap_plane(sg, n_rows, scale)
+        # pointwise arm), the gradient plane onto the tree's grid, in place
+        # in `stats` (lane gbdt-one-body: the search reads both planes from
+        # `stats` at offsets 0 and n_rows, no per-tree copy)
+        _snap_plane(stats, n_rows, scale, n_rows)
 
-        # ---- the single-task pointwise structure search ----
-        var splits = _ordered_tree_structure(
-            cindex, helpers, max_depth, sw, sg, doc_ids, part_bounds,
-            1, 0, scale, l2_leaf_reg, feat_offset, feat_shift, feat_mask,
-            True,
-        )
-        # ---- `compute_bins_for_model`, `partition_from_bins` ----
+        # ---- the single-task pointwise structure search, on the learn
+        # permutation's index ----
+        var splits: List[_OrdSplit]
+        if ff_on:
+            _pw_sample_tree(
+                cindexes[0], layout, grid.fold_counts, feature_fraction,
+                feature_random, n_rows, n_features, tree_cindex, helpers,
+                s_offset, s_shift, s_mask,
+            )
+            splits = _ordered_tree_structure(
+                tree_cindex, helpers, max_depth, stats, stats, doc_ids,
+                part_bounds, 1, 0, scale, l2_leaf_reg, s_offset, s_shift,
+                s_mask, List[Bool](), not cosine_score, score_std_dev,
+                tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
+            )
+        else:
+            splits = _ordered_tree_structure(
+                cindexes[learn_p], helpers, max_depth, stats, stats, doc_ids,
+                part_bounds, 1, 0, scale, l2_leaf_reg, feat_offset,
+                feat_shift, feat_mask, search_one_hot, not cosine_score,
+                score_std_dev, tree_seed, cosine_score, sw_off=0,
+                sg_off=n_rows,
+            )
         var n_leaves = 1 << len(splits)
-        var bins = List[Int](length=n_rows, fill=0)
-        for r in range(n_rows):
-            var leaf = 0
-            for level in range(len(splits)):
-                var fid = splits[level].feature
-                var mask = feat_mask[fid] << feat_shift[fid]
-                var value = UInt32(splits[level].bin) << feat_shift[fid]
-                if (cindex[feat_offset[fid] + r] & mask) > value:
-                    leaf += 1 << level
-            bins[r] = leaf
-        var sizes = List[Int](length=n_leaves, fill=0)
-        for r in range(n_rows):
-            sizes[bins[r]] += 1
-        var offsets = List[Int](length=n_leaves, fill=0)
-        var running = 0
-        for i in range(n_leaves):
-            offsets[i] = running
-            running += sizes[i]
-        var fill = offsets.copy()
-        var row_index = List[Int](length=n_rows, fill=0)
-        for r in range(n_rows):
-            row_index[fill[bins[r]]] = r
-            fill[bins[r]] += 1
-        # ---- the estimator and `add_model_value_kernel` ----
-        var estimated = _estimate_logloss_leaves(
-            y, w, cursor, row_index, offsets, sizes, n_rows, border,
-            l2_leaf_reg, leaf_iterations,
-        )
-        var scaled = rescaled_leaves(estimated, learning_rate)
-        apply_scaled_leaves_host(cursor, scaled, row_index, offsets, sizes, n_leaves)
-        for level in range(len(splits)):
-            split_features.append(splits[level].feature)
-            split_bins.append(splits[level].bin)
+        var tree_features = List[Int]()
+        var tree_bins = List[Int]()
+        for level in range(len(splits)):  # driver-loop: over the tree's levels
+            tree_features.append(splits[level].feature)
+            tree_bins.append(splits[level].bin)
+        # ---- every permutation estimates the structure on its own cursor
+        # (`doc_parallel_boosting.mojo`'s estimation loop): its own
+        # `compute_bins_for_model` + `partition_from_bins` (the stable
+        # counting sort, rows ascending within a leaf, across the cores),
+        # the shared estimator (unweighted: no weights, see the note above)
+        # and `add_model_value_kernel`; the estimation permutation's leaves
+        # are the model's ----
+        var est_scaled = List[Float32]()
+        for p in range(perm_count):  # driver-loop: over the permutations
+            var partition = _partition_for_tree(
+                cindexes[p], layout, tree_features, tree_bins, n_rows
+            )
+            var estimated = _estimate_leaves_for_loss(
+                loss, y, cursors[p], partition.row_index, partition.offsets,
+                partition.sizes, n_rows, l2_leaf_reg,
+                weights=weights,
+            )
+            var scaled = rescale_apply_leaves_host(
+                cursors[p], estimated, learning_rate, partition.row_index,
+                partition.offsets, partition.sizes, n_leaves,
+            )
+            if p == est_p:
+                est_scaled = scaled.copy()
+        for level in range(len(splits)):  # driver-loop: over the tree's levels
+            split_features.append(tree_features[level])
+            split_bins.append(tree_bins[level])
         tree_split_offsets.append(len(split_features))
-        var tree_leaves = List[Float32]()
-        for leaf in range(n_leaves):
-            tree_leaves.append(scaled[leaf])
-            model_leaves.append(scaled[leaf])
+        for leaf in range(n_leaves):  # driver-loop: over the tree's leaves
+            model_leaves.append(est_scaled[leaf])
         tree_leaf_offsets.append(len(model_leaves))
         # ---- the test cursor, the test loss, the detector ----
-        if len(splits) > 0:
-            for r in range(n_eval):
-                var leaf = 0
-                for level in range(len(splits)):
-                    var fid = splits[level].feature
-                    var mask = feat_mask[fid] << feat_shift[fid]
-                    var value = UInt32(splits[level].bin) << feat_shift[fid]
-                    if (test_cindex[Int(layout.features[fid].offset) * n_eval + r] & mask) > value:
-                        leaf += 1 << level
-                test_cursor[r] = test_cursor[r] + tree_leaves[leaf]
-        var t_loss = -Float64(_logloss_value(eval_y, test_weights, test_cursor, n_eval, border)) / Float64(n_eval)
-        test_losses.append(t_loss)
-        detector.add_error(t_loss)
-        if detector.is_need_stop():
-            stopped_early = True
-            break
-        if len(losses) < n_estimators:
+        if has_test:
+            # a depth-0 tree adds nothing, as their apply returns early
+            if len(splits) > 0:
+                var test_bins = gbdt_eval_test_bins(
+                    test_cindex, n_eval, tree_features, tree_bins,
+                    eval_offset, eval_mask, eval_shift, eval_one_hot,
+                )
+                gbdt_eval_add_tree(test_cursor, test_bins, est_scaled)
+            # the held-out rows at unit weight, through the learn loss's
+            # target kernel (`_test_loss`)
+            var t_loss = -Float64(_loss_value(loss, eval.y, test_cursor, n_eval)) / Float64(n_eval)
+            test_losses.append(t_loss)
+            detector.add_error(t_loss)
+            if detector.is_need_stop():
+                # their break is BEFORE the learn loss append
+                stopped_early = True
+                break
+        if len(losses) < params.n_estimators:
             if len(tree_split_offsets) - 1 > 1:
                 losses.append(-Float64(fv) / Float64(n_rows))
+    var fit_loop = fit_loop_stop(fit_loop_t0, len(tree_split_offsets) - 1)
 
-    losses.append(-Float64(_logloss_value(y, w, cursor, n_rows, border)) / Float64(n_rows))
+    # the final learn loss, on the ESTIMATION permutation's cursor
+    losses.append(
+        -Float64(_loss_value(loss, y, cursors[est_p], n_rows, weights))
+        / Float64(n_rows)
+    )
 
-    # ---- `use_best_model`: `model.shrink(best_iter)` ----
-    if want_best_model == 1 and len(test_losses) > 0:
-        var min_trees_best = -1
-        var min_trees_err = Float64(0.0)
-        for i in range(len(test_losses)):
-            if i + 1 < best_model_min_trees:
-                continue
-            if min_trees_best < 0 or test_losses[i] < min_trees_err:
-                min_trees_err = test_losses[i]
-                min_trees_best = i
-        var best_iter = min_trees_best + 1
-        var n_trees = len(tree_split_offsets) - 1
-        if 0 < best_iter and best_iter < n_trees:
-            while len(tree_split_offsets) - 1 > best_iter:
-                _ = tree_split_offsets.pop()
-                _ = tree_leaf_offsets.pop()
-            split_features.resize(tree_split_offsets[len(tree_split_offsets) - 1], 0)
-            split_bins.resize(tree_split_offsets[len(tree_split_offsets) - 1], 0)
-            model_leaves.resize(tree_leaf_offsets[len(tree_leaf_offsets) - 1], Float32(0.0))
+    # ---- `ShrinkToBestIteration`: `model.shrink(best_iter)` ----
+    var shrink_to = gbdt_eval_shrink_point(
+        test_losses, eval.want_best_model, eval.best_model_min_trees
+    )
+    var n_trees = len(tree_split_offsets) - 1
+    if 0 < shrink_to and shrink_to < n_trees:
+        while len(tree_split_offsets) - 1 > shrink_to:
+            _ = tree_split_offsets.pop()
+            _ = tree_leaf_offsets.pop()
+        split_features.resize(tree_split_offsets[len(tree_split_offsets) - 1], 0)
+        split_bins.resize(tree_split_offsets[len(tree_split_offsets) - 1], 0)
+        model_leaves.resize(tree_leaf_offsets[len(tree_leaf_offsets) - 1], Float32(0.0))
 
+    var n_losses = len(losses)
     var model = GbdtHostModel(
         grid.fold_counts.copy(), grid.borders.copy(), grid.nan_treatment.copy(),
         tree_split_offsets^, split_features^, split_bins^, tree_leaf_offsets^,
         model_leaves^, losses.copy(), detector.best_iteration, stopped_early,
     )
-    var text = gbdt_rmse_host_model_text(GbdtRmseHostFit(model^, starting_approx))
-    return GbdtPointwiseFit(text^, losses^, test_losses^, detector.best_iteration, stopped_early)
+    var base: String
+    if kind == 2:
+        base = gbdt_ctr_host_model_text_of(
+            model, one_hot, tables, ctr_column_count, TCombinationCtrs()
+        )
+    elif kind == 1:
+        base = gbdt_host_model_text_one_hot(model, one_hot)
+    else:
+        base = gbdt_host_model_text(model)
+    var text = gbdt_text_with_bias(base, n_losses, starting_approx)
+    _ = len(cindexes)
+    _ = len(test_cindex)
+    return GbdtPointwiseFit(text^, losses^, test_losses^, detector.best_iteration, stopped_early, fit_loop^)

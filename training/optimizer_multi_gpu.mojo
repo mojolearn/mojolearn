@@ -7,6 +7,8 @@ each intersected tensor's original momentum flag. Caller buffers publish only
 after all workers finish; no cross-device floating-point sum is introduced.
 """
 from max.gpu.host import DeviceContext
+from core.driver_device_ctx import MULTI_GPU_DRIVER_CTX
+from core.process_device_ctx import process_device_ctx
 from core.device_plan import DevicePlan
 from core.host_parallel import host_parallelize
 from core.hostptr import copy_f32
@@ -103,7 +105,7 @@ def parallel_optimizer_step_host(
     var contexts = List[DeviceContext]()
     var shards = List[OptimizerHostShard]()
     for rank in range(devices):
-        contexts.append(DeviceContext(device_id=rank))
+        contexts.append(process_device_ctx[MULTI_GPU_DRIVER_CTX](rank))  # ranks are distinct devices here: each takes its process-lifetime context
         var first = n*rank//devices
         var end = n*(rank+1)//devices
         var local_offsets: List[Int32] = [Int32(0)]

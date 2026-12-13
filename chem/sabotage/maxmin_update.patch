@@ -1,0 +1,12 @@
+diff --git a/chem/select.mojo b/chem/select.mojo
+--- a/chem/select.mojo
++++ b/chem/select.mojo
+@@ -375,7 +375,7 @@
+ def maxmin_update_item(i: Int, px: BP, pm: FP, pp: IP, lo: Int, hi: Int, width: Int, word: Int, metric: Int):
+     """Point i: its smallest distance to the picked points, the picks lo .. hi - 1 folded in ascending."""
+     var v = pm[i]
+-    for q in range(lo, hi):
++    for q in range(lo + 1, hi):
+         var d = fp_value(px, i, px, Int(pp[q]), width, word, metric, 1)
+         if d < v:
+             v = d

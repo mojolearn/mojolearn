@@ -1,0 +1,253 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Self-tests of the call plans (tools/ops/adapter_templates/plan.py, lane plans): three synthetic schema entries (an
+estimator with a fit, a rows method, an admit method over held arrays and an attribute of a presented form; a function
+with a C-only part and an out= destination; a named constructor) and the plans `build_plans` gives for them, plus the
+offer rules read from a plan agreeing with offer.py's reading of the raw entry. No language text, no core.
+
+    python3 -m pytest -q tools/tests/test_gen_plan.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+from adapter_templates import plan  # noqa: E402
+
+# (adapters4: offer.py's shim is deleted; offer's reading is plan.method_reason / plan.estimator_reason)
+offer = plan
+
+
+def fit():
+    return {"name": "fit", "op": "FIT", "params": [], "inputs": [{"name": "X", "shape": "[n,d]"},
+                                                                  {"name": "y", "shape": "[n]"}],
+            "positional": ["X", "y"], "output": {"form": "self"}, "outputs": []}
+
+
+def estimator():
+    """An estimator: fit; predict (rows); step (admit: a held array list, a variadic grads list Python takes as one
+    positional, a keyword-only value, a state output); an attribute answered by the class's constant."""
+    predict = {"name": "predict", "op": "PREDICT", "params": [{"name": "k", "value": "int", "default": 3}],
+               "inputs": [{"name": "X", "shape": "[n,d]"}, {"name": "exog", "shape": "[n,e]"}],
+               "positional": ["X"], "python_positional": ["k"], "output": {"form": "rows"},
+               "outputs": [{"name": "predict", "kind": "rows"}], "input_names": {"X": ["data"]}}
+    step = {"name": "step", "op": "CALL", "call": "admit",
+            "params": [{"name": "lr", "value": "float", "keyword_only": True},
+                       {"name": "momentum", "value": "float"}],
+            "inputs": [], "arrays": [{"name": "params", "held": True, "variadic": True},
+                                     {"name": "grads", "dtypes": ["F64"], "variadic": True}],
+            "python_positional": ["grads"], "output": {"form": "result"},
+            "outputs": [{"name": "state", "kind": "state"}, {"name": "raw", "kind": "tensors", "dtype": "U8"}]}
+    bind = {"name": "bind_params", "op": "CALL", "call": "admit", "python_hidden": True, "params": [], "inputs": [],
+            "arrays": [{"name": "params", "variadic": True}], "output": {"form": "self"},
+            "outputs": [{"name": "self", "kind": "self"}]}
+    return {"name": "Opt", "doc": "An optimizer.", "role": "regressor", "family": "NN", "routed": True,
+            "devices": ["cpu"], "modes": ["identical"],
+            "params": [{"name": "params", "value": "list", "reading": "held_arrays", "delivered_by": "bind_params"},
+                       {"name": "alpha", "value": "float", "default_number": "inf", "doc": "A number."}],
+            "methods": [fit(), predict, step, bind],
+            "attributes": [{"name": "kind_", "class_value": "sgd"}, {"name": "coef_", "shape": "[d]"}]}
+
+
+def function():
+    return {"path": "metrics.score", "module": "metrics", "name": "score", "doc": "A score.",
+            "signature": [{"name": "y", "array": True}, {"name": "w", "array": True},
+                          {"name": "out", "keyword_only": True}],
+            "arrays": [{"name": "y", "dtypes": ["F64"], "rank": [1, 2]}, {"name": "w", "dtypes": ["F64"], "rank": 1,
+                                                                          "optional": True},
+                       {"name": "lengths", "dtypes": ["I64"], "part_of": "y"}],
+            "params": [{"name": "out", "value": "array|None", "dst_of": "score"}],
+            "outputs": [{"name": "score", "kind": "scalar"}]}
+
+
+def ctor():
+    return {"name": "Opt.from_state", "constructs": "Opt", "doc": "Made from a state.", "params": [],
+            "methods": [], "attributes": []}
+
+
+def manifest():
+    return {"schema_hash": 7, "abi_version": 14, "estimators": [estimator(), ctor()], "functions": [function()],
+            "constants": [{"module": "astro", "name": "G", "value": 6.67e-11}]}
+
+
+def test_estimator_construction_and_methods():
+    plans = plan.build_plans(manifest())
+    e = plans["estimators"][0]
+    assert [p["name"] for p in e["params"]] == ["params", "alpha"]
+    assert e["params"][1]["has_default_number"] and e["params"][1]["default_number"] == "inf"
+    assert e["held"] == [{"param": "params", "method": "bind_params", "param_index": 0, "array": "params",
+                          "lift": None}]
+    assert e["dict_delivered"] == [] and e["constructs"] is None and e["model_file"] is None
+    assert e["reason"] is None and plan.estimator_left_reason(e) is None
+    names = [m["name"] for m in e["methods"]]
+    assert names == ["fit", "predict", "step", "bind_params"]
+    f, p, s, b = e["methods"]
+    assert f["call_form"] == "self" and p["call_form"] == "rows" and s["call_form"] == "admit"
+    # the positional order: the inputs, then Python's positional keywords; an alias per input name
+    assert p["positional_all"] == ["X", "k"] and p["input_aliases"] == [("data", "X")]
+    assert p["keyword_inputs"] == ["exog"]
+    # the admit order: arrays not held (a variadic one only when Python takes it as one positional), then the values
+    # that are not keyword-only
+    assert s["admit_order"] == ["grads", "momentum"] and s["held_names"] == ["params"]
+    assert [a["block_dtypes"] for a in s["arrays"]] == [["F32"], ["F64"]]
+    assert [o["kind"] for o in s["outputs"]] == ["state", "tensors"]
+    assert b["hidden"] and not p["hidden"]
+    assert [a["answer"] for a in e["attributes"]] == ["class_value", None]
+
+
+def test_function_and_constant_plans():
+    plans = plan.build_plans(manifest())
+    f = plans["functions"][0]
+    assert [a["name"] for a in f["public_arrays"]] == ["y", "w"] and f["public_params"] == []
+    assert [a["rank_code"] for a in f["arrays"]] == [plan.RANK_1_OR_2, 1, plan.RANK_ANY]
+    assert f["positional"] == ["y", "w"] and f["signature_positional"] == ["y", "w"]
+    assert f["filled_all"] is None
+    c = plans["constants"][0]
+    assert c["full"] == "astro.G" and c["value"] == 6.67e-11
+    assert plans["words"]["estimator_list_words"] == plan.DEFAULT_LIST_WORDS
+    assert plans["verify"] is None
+
+
+def test_named_constructor_plan():
+    plans = plan.build_plans(manifest())
+    c = plans["estimators"][1]
+    assert c["constructs"] == ("Opt", "from_state")
+    # offered without a fit by the offer rules; a language without the fitless rule leaves it as "no fit method"
+    assert plan.estimator_left_reason(c) is None
+    assert plan.estimator_left_reason(c, dict(plan.OFFER_RULES, fitless=False)) == "no fit method"
+
+
+def test_offer_rules_from_plans_agree_with_offer():
+    raw = estimator()
+    raw["methods"].append({"name": "forecast", "op": "PREDICT", "params": [], "positional": [],
+                           "inputs": [{"name": "steps", "scalar": True}], "output": {"form": "result"},
+                           "outputs": []})
+    raw["methods"].append({"name": "check", "op": "CALL", "params": [], "inputs": [{"name": "X", "shape": "[n,d]"}],
+                           "output": {"form": "rows"}, "outputs": [{"name": "check", "kind": "rows"}]})
+    raw["methods"].append({"name": "cube", "op": "PREDICT", "params": [], "inputs": [{"name": "X",
+                                                                                      "shape": "[n,t,d]"}],
+                           "output": {"form": "rows"}, "outputs": [{"name": "cube", "kind": "rows"}]})
+    e = plan.estimator_plan(raw)
+    for m, mp in zip(raw["methods"], e["methods"]):
+        assert plan.method_left_reason(mp) == offer.method_reason(m), m["name"]
+    assert plan.estimator_left_reason(e) == offer.estimator_reason(raw)
+    pending = dict(raw, c_pending="owed")
+    assert plan.estimator_left_reason(plan.estimator_plan(pending)) == offer.estimator_reason(pending)
+
+
+def test_plans_never_raise_on_entries_of_few_keys():
+    plans = plan.build_plans({"estimators": [{"name": "_bad", "role": "spec"}, {}], "functions": [{}],
+                              "constants": [{}]})
+    assert plans["estimators"][0]["methods"] == [] and plans["estimators"][1]["name"] == ""
+    assert plans["functions"][0]["positional"] == []
+
+
+def test_routes_heads_and_call_arguments():
+    e = plan.build_plans(manifest())["estimators"][0]
+    f, p, s, _ = e["methods"]
+    # (an admit method's call form is "admit": its route is the core's answer, read through the rich form)
+    assert f["route"] == "core" and p["route"] == "core" and s["route"] == "core"
+    assert f["head"] == ["X", "y"] and f["head_refusal"] is None
+    assert p["head"] == ["X"] and p["output_columns"] == "none" and plan.output_columns("[n,d]") == "d"
+    args = plan.call_args(f)
+    assert args["x"] and args["y"] and args["send_y"] and args["fit"] and not args["weight"]
+    assert plan.call_args(p)["send_y"] is False
+    assert plan.positional_refusal_text(("none",), "Julia").startswith("the manifest gives no positional order")
+    assert e["json_answers"] == [] and e["structured_params"] == [("params", "list")]
+
+
+def test_function_signature_forms():
+    fp = plan.build_plans(manifest())["functions"][0]
+    assert fp["signature_forms"] == [("y", "array"), ("w", "array_keyword"), ("out", "dst")]
+    assert fp["dst_pairs"] == [("out", "score")] and fp["signature_params"] == ["out"]
+
+
+def test_output_dtype_from_block():
+    # adapters4 (genfix4 G4-4): an output in the model's own dtype (a typed language returns its dynamic array)
+    mp = plan.method_plan({"name": "predict", "op": "PREDICT", "inputs": [{"name": "X", "shape": "[n,d]"}],
+                           "output": {"form": "rows", "dtype": "F32", "shape": "[n,o]", "dtype_from_block": True}})
+    assert mp["output_dtype_from_block"] is True
+    assert plan.method_plan({"name": "p", "output": {"form": "rows"}})["output_dtype_from_block"] is False
+
+
+def test_held_by_is_no_argument():
+    # adapters4 (genfix4 G4-2): GradScaler.step's params are the optimizer's held arrays, no argument of the caller's
+    mp = plan.method_plan({"name": "step", "op": "PREDICT", "call": "admit", "python_positional": ["optimizer", "grads"],
+                           "params": [{"name": "optimizer", "value": "estimator", "required": True}],
+                           "arrays": [{"name": "params", "variadic": True, "held_by": "optimizer"},
+                                      {"name": "grads", "variadic": True}], "outputs": []})
+    assert mp["held_by"] == [("params", "optimizer")]
+    assert [a["held_by"] for a in mp["arrays"]] == ["optimizer", None]
+    assert mp["admit_order"] == ["grads", "optimizer"]
+
+
+def test_fields_by_key_is_no_item_list():
+    # adapters4 (genfix4 G4-1): read_h5ad's elements is one RESULT field per key; a per-item output stays a list
+    fp = plan.function_plan({"path": "adapters.h5ad.read_h5ad", "outputs": [
+        {"name": "keys", "kind": "data", "dtype": "TEXT"},
+        {"name": "elements", "kind": "data", "dtype": "as_item", "fields_by_key": "keys"},
+        {"name": "train", "kind": "data", "dtype": "as_item", "per_item": "arrays"}]})
+    assert fp["by_key_outputs"] == ["elements"] and fp["item_list_outputs"] == ["train"]
+    assert [o["fields_by_key"] for o in fp["outputs"]] == [None, "keys", None]
+    assert [o["item_list"] for o in fp["outputs"]] == [False, False, True]
+
+
+# ---- lane leftovers-b: every key only the Python template reads is marked language-specific with its reason
+
+#: the manifest keys added by lanes parity-wiring, wiring-core, wiring-rows and leftovers-b
+LATE_KEYS = ("python_answer", "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column",
+             "x_any_rank", "y_structured", "split_by_attribute", "x_lead_rows", "callable_by_name", "type_as_name",
+             "tree_value", "named_value", "bools_mask", "item_text", "python_var_kwargs", "container", "item_types",
+             "keys_from", "csr_shape", "item_keys", "split_fields", "item_shapes_from", "python_kwargs_to",
+             "returns_param", "python_result", "python_zip", "undefined_returns", "python_kwargs_ignored",
+             "python_dict_data", "python_bunch", "python_class", "split_by", "split_minus", "split_ends",
+             "state_family", "python_in", "python_fields", "none_when_result", "result_word", "given_param",
+             "python_nested", "flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result",
+             # lane forms-c: the keys added on 2026-12-08 after forms-a / forms-b round 2
+             "python_shards", "python_namedtuple", "sklearn_tags", "sklearn_tags_when")
+LANGUAGES = ("julia", "r", "go", "rust", "cpp", "matlab", "lean", "mojo")
+
+
+def test_python_only_keys_are_marked():
+    folder = ROOT / "tools" / "ops" / "adapter_templates"
+    texts = {lang: (folder / ("%s_template.py" % lang)).read_text(encoding="utf-8") for lang in LANGUAGES}
+    python = (folder / "python_template.py").read_text(encoding="utf-8")
+    for key in LATE_KEYS:
+        missing = [lang for lang in LANGUAGES if key not in texts[lang]]
+        if missing and key in python:
+            assert plan.python_only_reason(key), "%s is read by Python, not by %s, and not marked" % (key, missing)
+    for key, reason in plan.PYTHON_ONLY_KEYS.items():
+        assert reason and key in python, key
+
+
+def test_split_by_attribute_is_every_language():
+    """lane adapter-split-key (audit): the per-output cut is one rule (plan.py SPLIT) read by every template, never a
+    Python-only key; the plan carries the attribute's name, and the refusal names the per-output method."""
+    folder = ROOT / "tools" / "ops" / "adapter_templates"
+    for lang in LANGUAGES + ("python",):
+        assert "plan.split_by_attribute(" in (folder / ("%s_template.py" % lang)).read_text(encoding="utf-8"), lang
+    assert "split_by_attribute" not in plan.PYTHON_ONLY_KEYS and "python_split_by" not in plan.PYTHON_ONLY_KEYS
+    assert plan.split_by_attribute({"split_by_attribute": "n_classes_per_output_"}) == "n_classes_per_output_"
+    assert plan.split_by_attribute({}) is None
+    text = plan.split_refusal("KNeighborsClassifier", "predict_proba", "predict_proba_outputs")
+    assert text.startswith("ValueError: KNeighborsClassifier.predict_proba:") and text.endswith("predict_proba_outputs")
+
+
+def test_table_form():
+    """lane forms-c: THE TABLE X is one form for every language: a method of X rows takes the table (`x_table`), an
+    admit method or an X of a stated element type does not; the GBDT family reads its text columns (`text_x`); every
+    language names its natural table."""
+    plans = plan.build_plans(manifest())
+    e = plans["estimators"][0]
+    f, p, s, _ = e["methods"]
+    assert f["x_table"] and p["x_table"] and not s["x_table"]
+    assert not e["text_x"]
+    gbdt = dict(estimator(), name="GradientBoosting", family="GBDT")
+    assert plan.estimator_plan(gbdt)["text_x"]
+    given = dict(fit(), x_dtype="U8")
+    assert not plan.method_plan(given)["x_table"]
+    assert set(plan.TABLE_FORM["natural"]) == set(LANGUAGES) | {"python"}
+    for lang in LANGUAGES:
+        assert plan.TABLE_FORM["natural"][lang]

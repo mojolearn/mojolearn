@@ -1,0 +1,13 @@
+diff --git a/neuralops/device/no_device.mojo b/neuralops/device/no_device.mojo
+index 7cc87a79c9..c63cf313e4 100644
+--- a/neuralops/device/no_device.mojo
++++ b/neuralops/device/no_device.mojo
+@@ -56,7 +56,7 @@ def no_step_kernel(op: Int32, p0: NoPtr, p1: NoPtr, p2: NoPtr, p3: NoPtr, p4: No
+     if i >= Int(total):
+         return
+     no_step_point(Int(op), i, p0, p1, p2, p3, p4, q0, q1, q2, q3, Int(n0), Int(n1), Int(n2), Int(n3), Int(n4),
+-                  Int(n5), Int(n6), Int(n7), c0, c1)
++                  Int(n5), Int(n6), Int(n7), -c0, c1)  # SABOTAGE neuralops-gpu: every first coefficient negated on the device (lane nf-neural-ops)
+ 
+ 
+ @always_inline

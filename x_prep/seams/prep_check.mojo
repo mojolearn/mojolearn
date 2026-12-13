@@ -425,9 +425,9 @@ def _same[OP: Int](arena: List[Float32], total: Int, params: List[Int], what: St
     card.record_list_f32(what, got)
 
 
-def _fx(seed: Int, count: Int, scale: Float32, mut out: List[Float32]):
+def _fx(seed: Int, count: Int, scale: Float32, mut dst: List[Float32]):
     for i in range(count):
-        out.append(sub(mul(_u(seed, i), scale), mul(scale, Float32(0.5))))
+        dst.append(sub(mul(_u(seed, i), scale), mul(scale, Float32(0.5))))
 
 
 def check_host_dense(mut card: IdentityTrace) raises:

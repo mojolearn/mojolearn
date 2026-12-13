@@ -1,0 +1,13 @@
+diff --git a/causal/device.mojo b/causal/device.mojo
+index 9e1e1e3799..1a389a8814 100644
+--- a/causal/device.mojo
++++ b/causal/device.mojo
+@@ -465,7 +465,7 @@ def k_arm_final(sums: WP64, lens: WPI, slot: Int32, arm: Int32, lo: WP64, hi: WP
+     res[OV_MIN + a] = mn
+     res[OV_MAX + a] = mx
+     res[OV_MEAN + a] = ddiv(sums[0], dfrom_int(m))
+-    res[OV_ESS + a] = ddiv(dmul(sums[1], sums[1]), sums[2])
++    res[OV_ESS + a] = ddiv(sums[1], sums[2])  # SABOTAGE causal-gpu-overlap (cov-nf-c-gpu-causal): the device ESS drops a factor
+ 
+ 
+ def k_support(res: WP64):

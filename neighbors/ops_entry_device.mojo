@@ -8,21 +8,39 @@ the same kernels and the same words. The table entry is called with the GIL
 already released by its caller.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.hostptr import f32_ptr, i32_ptr
+from core.hostptr import f32_ptr, i32_ptr, u32_ptr
 from core.neural_context import process_ctx
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.neighbors_entry_table import (
-    NB_OP_INDEX_PREPARE, NB_OP_INDEX_RELEASE, NB_OP_FOLD_READY, NB_OP_CLASSIFY, NB_OP_REGRESS,
+from neighbors.neighbors_entry_table import (
+    NB_OP_INDEX_PREPARE, NB_OP_INDEX_RELEASE, NB_OP_FOLD_READY, NB_OP_INDEX_PREPARE_FOLD, NB_OP_CLASSIFY, NB_OP_REGRESS,
     NB_OP_CLASSIFY_RESIDENT, NB_OP_REGRESS_RESIDENT, NB_CLASSIFY_FIXED, NB_CLASSIFY_RESIDENT_FIXED,
+    NB_OP_RADIUS_COUNT, NB_OP_RADIUS_FILL,
+    NB_OP_SEARCH, NB_OP_SEARCH_RESIDENT, NB_OP_RBC_SEARCH, NB_OP_CLASSIFY_NEIGHBORS, NB_OP_REGRESS_NEIGHBORS,
+    NB_CLASSIFY_NEIGHBORS_FIXED,
     nb_ops_check_spans, nb_class_counts, nb_status_word, nb_fold_words,
 )
 from neighbors.impl.multi_gpu import neighbors_device_plan
 from neighbors.resident_index import (
-    knn_fold_ready, knn_index_classify, knn_index_prepare, knn_index_regress, knn_index_release,
+    knn_fold_ready, knn_index_classify, knn_index_prepare, knn_index_prepare_fold, knn_index_regress, knn_index_release,
+    knn_index_search,
 )
-from neighbors.estimator import knn_classifier_predict, knn_regressor_predict
+from neighbors.impl.detail.knn_brute_force import KNN_METHOD_AUTO
+from neighbors.estimator import (
+    knn_classifier_predict, knn_regressor_predict, radius_neighbors_count, radius_neighbors_fill,
+    knn_search, rbc_knn_search, knn_classifier_from_neighbors, knn_regressor_from_neighbors,
+)
+# lane sc-scrublet-2: the device-view search (NB_OP_SEARCH_DEVICE) reads the caller's buffers on the x_prep context
+from max.gpu.host import DeviceBuffer
+from core.identity_trace import IdentityTrace
+from neighbors.neighbors_entry_table import NB_OP_SEARCH_DEVICE
+from neighbors.estimator import knn_search_device_resident
+from x_prep.store_slot import x_prep_ctx
+# lane radius-est-1: the radius vote / average over the radius search's CSR
+from neighbors.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY
+from neighbors.radius_vote import rn_request_from_words
+from neighbors.radius_vote_device import radius_vote_device
 
 #: The base binding's ONE process-lifetime DeviceContext: the same slot name
 #: bindings/_mojolearn.mojo `_DEVCTX_SLOT` names, so the table entry and the
@@ -57,6 +75,38 @@ def _resident_queries(index: _F32P, address: Int, has_fold: Int) raises -> _F32P
     return _f32(address)
 
 
+def nb_search_device_run(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises -> Int:
+    """NB_OP_SEARCH_DEVICE (lane sc-scrublet-2): `knn_search_device_resident` over the caller's device buffers
+    (non-owning views on the x_prep context, which made them): the same plan, norms, search and order pass as
+    SEARCH on the same words, the result left on the device. Synchronized before it returns."""
+    var ni = p[0]
+    var nq = p[1]
+    var nf = p[2]
+    var k = p[3]
+    if a[0] == 0 or a[1] == 0 or a[2] == 0 or a[3] == 0:
+        raise Error("knn_search_device: null device address")
+    if ni <= 0 or nq <= 0 or nf <= 0 or k <= 0:
+        raise Error("knn_search_device: n_index, n_queries, n_features and k must be positive")
+    var ctx = x_prep_ctx()
+    var index = DeviceBuffer[DType.float32](ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=a[0]), ni * nf,
+                                            owning=False)
+    var queries = DeviceBuffer[DType.float32](ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=a[1]),
+                                              nq * nf, owning=False)
+    var dist = DeviceBuffer[DType.float32](ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=a[2]), nq * k,
+                                           owning=False)
+    var ids = DeviceBuffer[DType.uint32](ctx, MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=a[3]), nq * k,
+                                         owning=False)
+    var trace = IdentityTrace()
+    var used = knn_search_device_resident(ctx, trace, index, ni, queries, nq, nf, k, dist, ids, p[4] != 0)
+    ctx.synchronize()
+    # non-owning views: the caller's words stay on the device
+    _ = index^
+    _ = queries^
+    _ = dist^
+    _ = ids^
+    return used
+
+
 def nb_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
                       np: Int, f: MutPointer[Float64, MutUntrackedOrigin]) raises -> Int:
     if operation == NB_OP_INDEX_PREPARE:
@@ -73,6 +123,12 @@ def nb_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p:
         return 0
     if operation == NB_OP_FOLD_READY:
         return 1 if knn_fold_ready() else 0
+    if operation == NB_OP_INDEX_PREPARE_FOLD:
+        # Lane vdf-scope-cluster2a: the index from a device fold (no host words).
+        var status = nb_status_word(a[0])
+        var fold = nb_fold_words(1, p[0], p[1], p[2], status)
+        # The sixth word (lane vdf2-tail): the metric's device test of the index rows (NB_FOLD_TEST_*).
+        return knn_index_prepare_fold(fold[0], fold[1], fold[2], p[3], p[4], status, p[5])
     if operation == NB_OP_CLASSIFY:
         var n_classes = nb_class_counts(p, NB_CLASSIFY_FIXED, np, p[5])
         var ip = _f32(a[0])
@@ -115,6 +171,96 @@ def nb_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p:
             p[0], ip, p[1], qp, p[2], p[3], p[4], yp, p[6], n_classes, lp, pp, up,
             p[7] != 0, p[5], p[8], Float32(f[0]), p[9], status, fold[0], fold[1], fold[2],
         )
+    if operation == NB_OP_RADIUS_COUNT:
+        # The export's body (bindings/_mojolearn.mojo radius_neighbors_count_binding).
+        var ip = _f32(a[0])
+        var qp = _f32(a[1])
+        var ap = _i32(a[2])
+        var status = a[3]
+        if status < 0 or status % 4 != 0:
+            raise Error("radius_neighbors_count: the status address must be a positive int32-aligned address")
+        var ctx = process_ctx[NEIGHBORS_DEVCTX_SLOT]()
+        var nnz = radius_neighbors_count(ctx, ip, p[0], qp, p[1], p[2], Float32(f[0]), ap, p[3], Float32(f[1]), status)
+        ctx.synchronize()
+        return nnz
+    if operation == NB_OP_RADIUS_FILL:
+        # The export's body (bindings/_mojolearn.mojo radius_neighbors_fill_binding).
+        var ip = _f32(a[0])
+        var qp = _f32(a[1])
+        var ap = _i32(a[2])
+        var xp = _i32(a[3])
+        var dp = _f32(a[4])
+        var ctx = process_ctx[NEIGHBORS_DEVCTX_SLOT]()
+        var nnz = radius_neighbors_fill(ctx, ip, p[0], qp, p[1], p[2], Float32(f[0]), ap, xp, dp, p[3],
+                                        p[4] != 0, p[5], Float32(f[1]))
+        ctx.synchronize()
+        return nnz
+    if operation == NB_OP_SEARCH:
+        # The export's body (bindings/_mojolearn.mojo knn_search_binding).
+        var ip = _f32(a[0])
+        var qp = _f32(a[1])
+        var dp = _f32(a[2])
+        var xp = u32_ptr(a[3])
+        var ctx = process_ctx[NEIGHBORS_DEVCTX_SLOT]()
+        var used = knn_search(ctx, ip, p[0], qp, p[1], p[2], p[3], dp, xp, p[4] != 0, p[5], KNN_METHOD_AUTO,
+                              p[6], Float32(f[0]), True)
+        ctx.synchronize()
+        return used
+    if operation == NB_OP_SEARCH_RESIDENT:
+        # The export's body (knn_search_resident_binding); a fold is taken
+        # by the resident classify / regress operations only.
+        var ip = _f32(a[0])
+        var qp = _f32(a[1])
+        var dp = _f32(a[2])
+        var xp = u32_ptr(a[3])
+        var status = nb_status_word(a[4])
+        return knn_index_search(p[0], ip, p[1], qp, p[2], p[3], p[4], dp, xp, p[5] != 0, p[6], KNN_METHOD_AUTO,
+                                p[7], Float32(f[0]), True, status)
+    if operation == NB_OP_RBC_SEARCH:
+        # The export's body (rbc_knn_search_binding).
+        var ip = _f32(a[0])
+        var qp = _f32(a[1])
+        var xp = _i32(a[2])
+        var dp = _f32(a[3])
+        var ctx = process_ctx[NEIGHBORS_DEVCTX_SLOT]()
+        var n_dists = rbc_knn_search(ctx, ip, p[0], qp, p[1], p[2], p[3], xp, dp, p[4], Float32(f[0]))
+        ctx.synchronize()
+        return n_dists
+    if operation == NB_OP_CLASSIFY_NEIGHBORS:
+        # The export's body (knn_classify_neighbors_binding).
+        var n_classes = nb_class_counts(p, NB_CLASSIFY_NEIGHBORS_FIXED, np, p[3])
+        var dp = _f32(a[0])
+        var xp = u32_ptr(a[1])
+        var yp = _i32(a[2])
+        var lp = _i32(a[3])
+        var pp = _f32(a[4])
+        var up = _i32(a[5])
+        var ctx = process_ctx[NEIGHBORS_DEVCTX_SLOT]()
+        knn_classifier_from_neighbors(ctx, dp, xp, p[0], p[1], p[2], yp, p[3], n_classes, lp, pp, up,
+                                      p[4] != 0, p[5])
+        ctx.synchronize()
+        return 0
+    if operation == NB_OP_REGRESS_NEIGHBORS:
+        # The export's body (knn_regress_neighbors_binding).
+        var dp = _f32(a[0])
+        var xp = u32_ptr(a[1])
+        var yp = _f32(a[2])
+        var op = _f32(a[3])
+        var ctx = process_ctx[NEIGHBORS_DEVCTX_SLOT]()
+        knn_regressor_from_neighbors(ctx, dp, xp, p[0], p[1], p[2], yp, p[3], op, p[4])
+        ctx.synchronize()
+        return 0
+    if operation == NB_OP_SEARCH_DEVICE:
+        # lane sc-scrublet-2: last before the fall-through, so only NB_OP_REGRESS_RESIDENT pays one more test
+        return nb_search_device_run(a, p)
+    if operation >= NB_OP_RADIUS_CLASSIFY:
+        # lane radius-est-1: the radius vote / average (NB_OP_RADIUS_CLASSIFY, NB_OP_RADIUS_REGRESS), one int
+        # compare before the fall-through (paid by NB_OP_REGRESS_RESIDENT once per call)
+        var classify = operation == NB_OP_RADIUS_CLASSIFY
+        var req = rn_request_from_words(classify, a, p, np)
+        var ctx = process_ctx[NEIGHBORS_DEVCTX_SLOT]()
+        radius_vote_device(ctx, req, classify)
+        return 0
     # NB_OP_REGRESS_RESIDENT (nb_ops_check_spans refused any other id)
     var ip = _f32(a[0])
     var qp = _resident_queries(ip, a[1], p[9])
@@ -128,7 +274,19 @@ def nb_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p:
     )
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def neighbors_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _neighbors_ops_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _neighbors_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         nb_ops_check_spans(operation, aa, na, pp, np, ff, nf, result)

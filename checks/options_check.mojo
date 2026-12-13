@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Do the options refuse what is not honored?
 
@@ -7,6 +8,8 @@ worse than one absent. This checks the refusals actually fire, because a
 `check()` nobody exercises is exactly the kind of machinery this repository
 keeps finding unwired.
 """
+
+from std.testing import TestSuite
 
 from gbdt.options.catboost_options import (
     LEAF_ESTIMATION_EXACT,
@@ -172,12 +175,22 @@ def check_options() raises:
     c3.check()
     print("    accepted: leaf_estimation Newton x10, Gradient, Exact")
 
-    # `Simple` IS still refused, and for a reason that is not "unimplemented":
-    # it turns the estimator OFF (`greedy_subsets_searcher.h:67-69`) and
-    # that branch has no check of its own.
+    # `Simple` turns the estimator OFF (`greedy_subsets_searcher.h:67-69`):
+    # the greedy SymmetricTree searcher's leaves stand, so it is ACCEPTED
+    # there (lane gbdt-cpu-rest-4-simple, 2026-11-23) and refused on the
+    # policies that estimate every tree, and past one iteration.
     var c4 = CatBoostOptions.default()
     c4.leaf_estimation_method = LEAF_ESTIMATION_SIMPLE
-    expect_refusal(c4, String("leaf_estimation_method=Simple"))
+    c4.check()
+    print("    accepted: leaf_estimation Simple under SymmetricTree")
+    var c4b = CatBoostOptions.default()
+    c4b.leaf_estimation_method = LEAF_ESTIMATION_SIMPLE
+    c4b.grow_policy = 1
+    expect_refusal(c4b, String("leaf_estimation_method=Simple, Depthwise"))
+    var c4c = CatBoostOptions.default()
+    c4c.leaf_estimation_method = LEAF_ESTIMATION_SIMPLE
+    c4c.leaf_estimation_iterations = 3
+    expect_refusal(c4c, String("leaf_estimation_method=Simple, 3 iterations"))
 
     var c5 = CatBoostOptions.default()
     c5.leaf_estimation_iterations = -5
@@ -217,24 +230,11 @@ def check_options() raises:
     print("  Newton availability matches their Validate (DEVIATION 257)")
 
 
-def run_checks() raises:
+def test_options() raises:
     # STANDALONE DRIVER, the same call `checks/probe_main.mojo` makes first.
     print("options:")
     check_options()
 
 
-# Registered by lane checks-toplevel (2026-11-16): a standalone main() under
-# checks/ that no CI job ran. One process per check name in CI keeps any
-# fresh-process precondition. Host column: the suite is host work and does not branch on the target.
-from checks.native_tests.runner import Check, Column, Report
-
-
-def run_cases(column: Column, mut report: Report):
-    try:
-        run_checks()
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("options_check", cpu=True, gpu=False, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -174,7 +174,7 @@ from checks.numerics import (
     identical_mul,
     identical_sqrt,
 )
-from resample.checks.index_map import (
+from core.resample_index_map import (
     draw_permutation_key,
     draw_uniform_in,
     key_hi,

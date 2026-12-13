@@ -6,7 +6,7 @@ the key (tier, COMPILED_VENDOR). A build with no GPU vendor publishes nothing.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.neural_entry_table import NeuralEntryKey, neural_entry_vendor, neural_table_publish, NEURAL_TABLE_MAMBA_TRAIN
+from transformer.neural_entry_table import NeuralEntryKey, neural_entry_vendor, neural_table_publish, NEURAL_TABLE_MAMBA_TRAIN
 from mamba.native_block_dispatch import NATIVE_MAMBA_BLOCK_API
 
 

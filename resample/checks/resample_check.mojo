@@ -88,7 +88,8 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from core.identity_trace import IdentityTrace, first_divergence
-from core.philox import PhiloxState, custom_next_uniform_int_u32
+from core.lemire_draw import custom_next_uniform_int_u32
+from core.philox import PhiloxState
 from metrics.checks.pinned_sum import (
     PINNED_SUM_W,
     canonicalize_nan,
@@ -117,7 +118,7 @@ from resample.estimator import (
     permutation_test_host,
     point_estimate_host,
 )
-from resample.checks.index_map import (
+from core.resample_index_map import (
     PERM_MAX_POOLED,
     RESAMPLE_KIND_BOOTSTRAP,
     RESAMPLE_KIND_MONTE_CARLO,
@@ -132,7 +133,7 @@ from resample.checks.index_map import (
     position_subsequence,
     resample_key,
 )
-from resample.checks.intervals import (
+from resample.resample_intervals import (
     ALT_GREATER,
     ALT_LESS,
     ALT_TWO_SIDED,
@@ -172,7 +173,7 @@ from resample.checks.resample_oracle import (
     oracle_monte_carlo_f32,
     reference_bootstrap_statistic_f64,
 )
-from resample.checks.statistics import (
+from resample.resample_statistics import (
     MC_F_CONST,
     MC_F_PRODUCT,
     MC_F_SUM,

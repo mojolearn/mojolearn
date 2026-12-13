@@ -1,0 +1,12 @@
+diff --git a/signal/device/ls_device.mojo b/signal/device/ls_device.mojo
+--- a/signal/device/ls_device.mojo
++++ b/signal/device/ls_device.mojo
+@@ -46,7 +46,7 @@
+     var j = _tid()
+     if j < Int(nfreq):
+         var nn = Int(n)
+-        ls_freq_unit(j, fq, x, ws, ws + 2 * nn, nn, Int(unit), floating != 0, Int(norm), ws + 3 * nn, dst)
++        ls_freq_unit(j, fq, x, ws, ws + 2 * nn, nn - 1, Int(unit), floating != 0, Int(norm), ws + 3 * nn, dst)  # SABOTAGE faults-signal-ls-freq-device (lane faults, 2026-12-06): the device periodogram drops the last observation, lombscargle moves, GPU column only
+
+
+ def ls_model_fit_kernel(freq: UInt64, x: DW, n: Int32, unit: Int32, floating: Int32, precenter: Int32, ws: DW):

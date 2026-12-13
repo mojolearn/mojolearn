@@ -1,0 +1,326 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Self-tests of the R template (tools/ops/adapter_templates/r_template.py) for the manifest keys of lane W2-GEN
+(capi/mojolearn_api.json ABI 11): a tiny manifest dict per capability, the template's render or helpers called, the
+generated text checked for its form. No R, no build, no core.
+
+    python3 -m pytest -q tools/tests/test_gen_template_r.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+from adapter_templates import r_template  # noqa: E402
+
+
+def method(name, inputs=("X:F32[n,d]",), form="rows", op="PREDICT", outputs=None, **kw):
+    ins = []
+    for s in inputs:
+        n, _, shape = s.partition(":")
+        ins.append({"name": n, "shape": shape[shape.find("["):] if "[" in shape else ""})
+    m = {"name": name, "op": op, "inputs": ins, "params": [],
+         "output": {"form": form, "dtype": "F32", "shape": "[n]", "role": "values"},
+         "outputs": outputs if outputs is not None else [{"name": name, "kind": "rows"}]}
+    m.update(kw)
+    return m
+
+
+def fit(**kw):
+    return method("fit", ("X:F32[n,d]", "y:F32[n]"), form="self", op="FIT", outputs=[], **kw)
+
+
+def estimator(name="Est", methods=None, params=None, attributes=None, **kw):
+    e = {"name": name, "doc": "An estimator.", "role": "regressor", "family": "LINEAR", "routed": True,
+         "devices": ["cpu"], "modes": ["identical"],
+         "params": params or [{"name": "alpha", "doc": "A number.", "value": "float", "default": 1.0,
+                               "keyword_only": False}],
+         "methods": methods if methods is not None else [fit(), method("predict")],
+         "attributes": attributes or [{"name": "coef_", "shape": "[d]"}]}
+    e.update(kw)
+    return e
+
+
+def manifest(estimators, functions=None, **kw):
+    m = {"schema_hash": 7, "abi_version": 11, "package_version": "0.9.2",
+         "value_kinds": {"None": 0, "int": 1, "float": 2, "bool": 3, "str": 4, "array": 6, "integers": 11,
+                         "texts": 12, "datetimes": 13, "callable": 14},
+         "value_flags": {"lent": 256}, "inputs": {"y": 1}, "outputs": {"rows": 0, "result": 3}, "roles": {"values": 0},
+         "classes_labels": -1, "estimators": estimators, "functions": functions or [], "constants": []}
+    m.update(kw)
+    return m
+
+
+def render(man, conformance=None, function_conformance=None):
+    conf = conformance or {"schema_hash": 7, "fixture": {"rows": 1, "cols": 1, "x": [0.0], "y": [0.0],
+                                                         "y_codes": [0]}, "estimators": []}
+    return r_template.render(man, conf, function_conformance)
+
+
+def generated(man):
+    return render(man)["r/mojolearn/R/estimators_generated.R"]
+
+
+def test_abi_lent_and_version_words():
+    text = generated(manifest([estimator()]))
+    assert ".ml_abi_version <- 11L" in text
+    assert ".ml_value_flags <- c(lent = 256L)" in text
+    assert '.ml_package_version <- "0.9.2"' in text
+    # an older manifest: no flag, nothing lent
+    old = manifest([estimator()])
+    del old["value_flags"]
+    assert ".ml_value_flags <- c(lent = 0L)" in generated(old)
+
+
+def test_result_form_several_outputs_in_order():
+    kn = method("kneighbors", outputs=[{"name": "distances", "kind": "rows"},
+                                       {"name": "indices", "kind": "rows", "positions": True}])
+    text = generated(manifest([estimator(methods=[fit(), kn])]))
+    assert 'call = "result", outputs = c("distances", "indices")' in text
+    assert 'positions = c("indices")' in text
+
+
+def test_x_less_rows_is_result_and_names_form():
+    sample = method("sample", inputs=(), params=[{"name": "n_samples", "value": "int"}])
+    names = method("get_feature_names_out", inputs=(), op="NAMES", form="result",
+                   params=[{"name": "input_features", "value": "texts|None"}])
+    text = generated(manifest([estimator(methods=[fit(), sample, names])]))
+    assert 'sample = list(output = "rows"' in text and 'call = "result"' in text
+    assert 'call = "names"' in text
+
+
+def test_fit_without_x_keeps_fit_path():
+    # a label transformer's fit_transform(y): one rows output sized by y's rows, not a RESULT
+    ft = method("fit_transform", inputs=("y:F32[n]",), op="FIT")
+    assert r_template.r_call(ft) is None
+    two = method("fit_transform", op="FIT", outputs=[{"name": "a", "kind": "rows"}, {"name": "b", "kind": "rows"}])
+    assert r_template.r_call(two) == "result"
+
+
+def test_positions_params_and_keyword_inputs():
+    m = method("predict", inputs=("X:F32[n,d]", "exog:F32[n,e]"),
+               params=[{"name": "node", "value": "int", "positions": True}])
+    data = r_template.method_data(m)
+    assert 'exog = "array"' in data
+    assert 'position_params = c("node")' in data
+    assert r_template.r_method_reason(m) is None
+
+
+def test_none_compose_model_file_and_public_names():
+    attrs = [{"name": "coef_", "shape": "[d]"}, {"name": "best_", "none": True},
+             {"name": "monitor_", "compose": {"class": "Monitor", "fields": {"n_iter": "n_iter_"},
+                                             "params": {"tol": "tol"}}}]
+    run = fit(python_name="run", python_positional=["rng_key"])
+    e = estimator(methods=[run, method("predict")], attributes=attrs, model_file=False)
+    text = generated(manifest([e]))
+    # an always-None attribute is the core's presented form (ABI 14 attribute_form), not a table entry
+    assert "nones = " not in text
+    assert 'composes = list("monitor_" = list(fields = c("n_iter" = "n_iter_"), params = c("tol" = "tol")))' in text
+    assert "model_file = FALSE" in text
+    assert 'public = c("run" = "fit")' in text
+    # the fit under its public name fits; its positional keyword is given by name
+    assert "run.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...)" in text
+    assert ".ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...), method)" in text
+    assert "# LEFT: Est.run: Python's positional keywords (rng_key) are given by name in R" in text
+
+
+def test_result_object_nested_and_call_protocol():
+    stl_fit = fit(result_object={"class": "DecomposeResult", "attributes": ["observed", "trend"]})
+    nested = method("summary", inputs=(), form="result", nested_result="__")
+    call = method("__call__", form="result", protocol="call")
+    files = render(manifest([estimator(methods=[stl_fit, nested, call])]))
+    text = files["r/mojolearn/R/estimators_generated.R"]
+    assert 'result_object = c("observed", "trend"), result_class = "DecomposeResult"' in text
+    assert "nested = TRUE" in text
+    assert '`$.mojolearn_est` <- function(x, name) .ml_dollar(x, name, "__call__")' in text
+    assert 'S3method("$", mojolearn_est)' in files["r/mojolearn/NAMESPACE"]
+
+
+def test_construct_input_data_and_kwargs():
+    e = estimator(name="WaveletPacket", construct_input="data", kwargs=True,
+                  params=[{"name": "wavelet", "doc": "A name.", "value": "str", "default": "db1",
+                           "keyword_only": False}])
+    text = generated(manifest([e]))
+    assert 'wavelet_packet <- function(data, wavelet = "db1", ...) {' in text
+    # ABI 14 (row 28): the data in the one-call construction (mojolearn_estimator_new_with_block)
+    # (adapters-cost round 2: only a value the caller gave is sent; the formal still shows the default)
+    assert ".ml_construct(\"WaveletPacket\", c(list(wavelet = wavelet)[c(!missing(wavelet))], .ml_extra(" in text
+    assert ", x = data)" in text
+    assert ".ml_construct_data" not in text
+
+
+def test_function_lists_positions_out_and_part_of():
+    f = {"path": "signal.stack", "module": "signal", "name": "stack", "doc": "Stacks.",
+         "signature": [{"name": "arrays", "array": True, "keyword_only": False},
+                       {"name": "out", "array": False, "keyword_only": True}],
+         "arrays": [{"name": "arrays", "dtypes": ["F64", "BF16"], "optional": False, "list": True, "named": True},
+                    {"name": "lengths", "dtypes": ["I64"], "optional": False, "part_of": "arrays"}],
+         "params": [{"name": "out", "doc": "Out.", "value": "array|None", "default": None, "dst_of": "stacked"},
+                    {"name": "axis", "doc": "Axis.", "value": "int", "default": 0, "positions": True}],
+         "outputs": [{"name": "stacked", "kind": "array"}, {"name": "order", "kind": "array", "positions": True}]}
+    f["signature"].append({"name": "axis", "array": False, "keyword_only": True})
+    text = generated(manifest([estimator()], functions=[f]))
+    assert 'lists = c("arrays"), named = c("arrays")' in text
+    assert 'positions = c("order")' in text and 'position_params = c("axis")' in text
+    assert "LEFT: out= (out)" in text and "LEFT: a C-only part of arrays" in text and "LEFT: BF16" in text
+    assert "signal$stack <- function(arrays, ..., axis = 0)" in text
+
+
+def test_function_cases_new_forms_never_raise():
+    f = {"path": "f.g", "module": "f", "name": "g", "doc": "G.", "signature": [], "arrays": [], "params": [],
+         "outputs": [{"name": "y", "kind": "array"}]}
+    cases = [{"source": "rank3", "values": [{"key": "names", "kind": "texts", "texts": ["a", "b"]},
+                                            {"key": "idx", "kind": "integers", "integers": [1, 2]}],
+              "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 4, "shape": [2, 2, 2],
+                          "data": [1, 2, 3, 4, 5, 6, 7, 8]},
+                         {"key": "z", "dtype": "C64", "rows": 2, "cols": 0, "data": [1, 0, 2, 1]},
+                         {"key": "x", "dtype": "U8", "rows": 2, "cols": 0, "data": [1, 2]}],
+              "expect": [{"name": "y.a", "values": [], "tolerance": 0, "text": "abc", "dtype": "C64"}]},
+             {"source": "bf16", "arrays": [{"key": "x", "dtype": "BF16", "rows": 1, "cols": 0, "data": [1]}]},
+             {"source": "bad", "values": [{"key": "k", "kind": "texts", "texts": "notalist"}]}]
+    doc = {"schema_hash": 7, "functions": [{"function": "f.g", "unknown_keyword": "u", "cases": cases}]}
+    text = render(manifest([estimator()], functions=[f]), function_conformance=doc)[
+        "r/mojolearn/tests/testthat/helper-function_conformance_generated.R"]
+    assert "aperm(array(c(" in text and "dim = c(2L, 2L, 2L)), c(3L, 2L, 1L))" in text
+    assert 'complex(real = c(0x1.0000000000000p+0, 0x1.0000000000000p+1), imaginary = c(0, 0x1.0000000000000p+0))' \
+        in text
+    assert 'mojolearn_dtype = "C64"' in text and "as.raw(c(1L, 2L))" in text
+    assert '"names" = c("a", "b")' in text and '"idx" = c(1L, 2L)' in text
+    assert 'text = "abc", dtype = "C64"' in text
+    assert "R cannot pass the array x of dtype BF16" in text
+    assert 'skip = "R cannot pass the value k' in text
+
+
+def test_member_conformance_new_fields_and_fixtures():
+    conf = {"schema_hash": 7,
+            "fixture": {"rows": 1, "cols": 1, "x": [0.0], "y": [0.0], "y_codes": [0]},
+            "fixtures": {"shared": {"rows": 1, "cols": 1, "x": [0.0], "y": [0.0], "y_codes": [0]},
+                         "series_times": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "times": [1, 2]},
+                         "records": {"data": [[1, 2]]}},
+            "estimators": [{"name": "Est", "fixture": "shared", "construct": [], "unknown_keyword": "u",
+                            "labels": False, "targets": 0, "fit_form": 3, "before_fit": "PARTIAL_FIT",
+                            "fit_keywords": [{"param": "n_iter", "kind": "int", "value": 2}]},
+                           {"name": "Bad", "fixture": "shared", "construct": [], "unknown_keyword": "u",
+                            "fit_keywords": [{"param": "k", "kind": "array", "value": [[[1]]]}]}]}
+    man = manifest([estimator(), estimator(name="Bad")])
+    text = render(man, conformance=conf)["r/mojolearn/tests/testthat/helper-conformance_generated.R"]
+    assert "fit_keywords = list(n_iter = 2L), before_fit = \"PARTIAL_FIT\"" in text
+    assert "fit_form = 3," in text
+    assert "times = c(1L, 2L)" in text and "records = list(rows = 0L" in text
+    assert '"Bad" = "R cannot pass the fit keyword k' in text
+
+
+def test_never_raises_on_sparse_manifest():
+    # estimators and methods with few keys: every helper reads with defaults
+    bare = {"name": "Bare", "doc": "", "role": "spec", "params": [], "methods": [], "attributes": [], "devices": [],
+            "modes": []}
+    files = render(manifest([bare]))
+    assert "bare <- function() {" in files["r/mojolearn/R/estimators_generated.R"]
+
+
+def test_x_table_data_and_man_page():
+    """lane forms-c (plan TABLE_FORM): a method whose X is no table (a stated X dtype, plan x_table false) is written
+    `x_table = FALSE` (R/model.R `.check_x` then refuses a data frame of text columns in R's words); a method whose X
+    may be a table writes nothing (the common case); a method without X writes nothing. The man page of an estimator
+    whose family reads text columns (text_x: GBDT) names the table; another estimator's does not."""
+    assert "x_table" not in r_template.method_data(method("predict"))
+    assert "x_table" not in r_template.method_data(method("sample", inputs=()))
+    assert ", x_table = FALSE" in r_template.method_data(method("embed", x_dtype="given"))
+    pages = render(manifest([estimator(name="Gb", family="GBDT"), estimator(name="Lin")]))
+    man = {k: v for k, v in pages.items() if "/man/" in k}
+    assert any("cat_features" in v and "estimator Gb " in v for v in man.values())
+    assert not any("cat_features" in v and "estimator Lin " in v for v in man.values())
+
+
+def test_only_given_values_are_sent():
+    """adapters-cost round 2: a constructor shows its defaults in its formals but sends only what the caller gave."""
+    e = estimator(name="Scaler", params=[{"name": "copy", "doc": "Copy.", "value": "bool", "default": True,
+                                          "keyword_only": False}])
+    text = generated(manifest([e]))
+    assert "scaler <- function(copy = TRUE) {" in text
+    assert "list(copy = copy)[c(!missing(copy))]" in text
+
+
+# ---- lane adapter-names: THE R NAME RULE (adapter_templates/names.py through r_template.r_ident)
+
+
+def test_reserved_method_seed_repeat():
+    """The seed: Tensor's Python method `repeat` (an R reserved word) was written bare as a methods-table key and as a
+    generic (`repeat <- function(...)`: R cannot parse it). The key keeps the core's name, quoted; the generic is
+    `repeat_model` (the template's `_model` convention), its S3 method and export follow, its docs name the core name,
+    and the call still hands the core "repeat"."""
+    e = estimator(name="Tensor", methods=[fit(), method("repeat")])
+    files = render(manifest([e]))
+    text = files["r/mojolearn/R/estimators_generated.R"]
+    assert '"repeat" = list(output = ' in text
+    assert "\n    methods = list(" in text and " repeat = list(" not in text
+    assert 'repeat_model <- function(model, ...) UseMethod("repeat_model")' in text
+    assert 'repeat_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "repeat", ...)' in text
+    assert "\nrepeat <- function" not in text
+    assert "Its core name is `repeat`." in text
+    ns = files["r/mojolearn/NAMESPACE"]
+    assert "export(repeat_model)" in ns and "S3method(repeat_model, mojolearn_model)" in ns
+    assert "export(repeat)" not in ns
+    page = files["r/mojolearn/man/repeat_model.Rd"]
+    assert "Its core name is `repeat`." in page
+
+
+def test_reserved_formal_back_quoted_and_function_renamed():
+    """A formal named by a reserved word keeps the caller's name, back-quoted (f(`in` = 1)); a FUNCTION named by one
+    is renamed "_" (never a back-quoted definition) and its doc names the core name."""
+    f = {"path": "repeat", "module": "", "name": "repeat", "doc": "Repeats.",
+         "signature": [{"name": "x", "array": True, "keyword_only": False},
+                       {"name": "in", "array": False, "keyword_only": True}],
+         "arrays": [{"name": "x", "dtypes": ["F64"], "optional": False}],
+         "params": [{"name": "in", "doc": "In.", "value": "int", "default": 1}],
+         "outputs": [{"name": "y", "kind": "array"}]}
+    files = render(manifest([estimator()], functions=[f]))
+    text = files["r/mojolearn/R/estimators_generated.R"]
+    assert "repeat_ <- function(x, ..., `in` = 1)" in text
+    assert "list(`in` = `in`)[c(!missing(`in`))]" in text
+    assert "Its core name is `repeat`." in text
+    assert '"repeat" = list(arrays = c("x"), values = c("in" = "int")' in text
+    assert "export(repeat_)" in files["r/mojolearn/NAMESPACE"]
+    assert r_template.r_sym("in") == "`in`" and r_template.r_sym("_x") == "`_x`"
+    assert r_template.r_key("in") == '"in"' and r_template.r_key("alpha") == "alpha"
+
+
+def test_generic_meeting_a_constructor_takes_method():
+    """A method generic of the name of another package-level name (Conv1d's constructor conv1d and a model's method
+    conv1d) is `<name>_method`; the constructor keeps its name. A method the runtime exports (vendor_used) gets no
+    generic: the runtime's function serves it."""
+    seq = estimator(name="Seq", methods=[fit(), method("conv1d"), method("vendor_used")])
+    files = render(manifest([estimator(name="Conv1d"), seq]))
+    text = files["r/mojolearn/R/estimators_generated.R"]
+    assert "\nconv1d <- function(alpha = 1.0) {" in text
+    assert 'conv1d_method <- function(model, ...) UseMethod("conv1d_method")' in text
+    assert 'conv1d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv1d", ...)' in text
+    assert "UseMethod(\"vendor_used\")" not in text
+
+
+def test_identifiers_pass_the_name_check():
+    """identifiers() of a manifest of reserved and odd names passes check_adapter_names; a bare reserved generic,
+    a back-quoted definition and two cores of one name fail it."""
+    import check_adapter_names as chk
+    from adapter_templates import plan
+    f = {"path": "repeat", "module": "", "name": "repeat", "doc": "R.",
+         "signature": [{"name": "in", "array": False, "keyword_only": False}], "arrays": [],
+         "params": [{"name": "in", "doc": "In.", "value": "int", "default": 1}], "outputs": [{"name": "if",
+                                                                                         "kind": "array"}]}
+    man = manifest([estimator(name="Tensor", methods=[fit(), method("repeat"), method("conv1d")],
+                              params=[{"name": "function", "doc": "F.", "value": "int", "default": 1,
+                                       "keyword_only": False}]),
+                    estimator(name="Conv1d")], functions=[f])
+    rows = r_template.identifiers(plan.build_plans(man))
+    assert ("package", "method", "repeat", "repeat_model") in rows
+    assert ("package", "function", "repeat", "repeat_") in rows
+    assert ("call:tensor", "param", "function", "`function`") in rows
+    assert ("list:Tensor.methods", "key", "repeat", '"repeat"') in rows
+    assert chk.check_identifiers("r", rows) == []
+    bad = chk.check_identifiers("r", [("package", "method", "repeat", "repeat")])
+    assert len(bad) == 1 and "repeat" in bad[0] and "package" in bad[0]
+    assert chk.check_identifiers("r", [("package", "function", "repeat", "`repeat`")])
+    assert chk.check_identifiers("r", [("package", "method", "a", "conv1d"), ("package", "estimator", "b", "conv1d")])
+    assert chk.check_identifiers("r", [("file:man", "file", "a", "Abc"), ("file:man", "file", "b", "abc")])

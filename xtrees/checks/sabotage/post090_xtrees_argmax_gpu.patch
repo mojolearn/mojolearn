@@ -1,0 +1,22 @@
+diff --git a/xtrees/ops_device_elem.mojo b/xtrees/ops_device_elem.mojo
+index 7f94e750c2..f9ca0dffe8 100644
+--- a/xtrees/ops_device_elem.mojo
++++ b/xtrees/ops_device_elem.mojo
+@@ -535,6 +535,8 @@ def argmax_rows_kernel(x: MutPointer[UInt64, MutAnyOrigin], n: Int64, k: Int64,
+         for c in range(1, Int(k)):
+             if _gt64(x.unsafe_load(i * Int(k) + c), x.unsafe_load(i * Int(k) + best)):
+                 best = c
++        if Int(k) > 1:  # SABOTAGE post090-xtrees-argmax-gpu: every device winner stepped by one class
++            best = (best + 1) % Int(k)
+         res.unsafe_store(i, Int32(best))
+         i += stride
+ 
+@@ -548,6 +550,8 @@ def argmax_rows_f32_kernel(x: MutPointer[UInt32, MutAnyOrigin], n: Int64, k: Int
+         for c in range(1, Int(k)):
+             if _gt32(x.unsafe_load(i * Int(k) + c), x.unsafe_load(i * Int(k) + best)):
+                 best = c
++        if Int(k) > 1:  # SABOTAGE post090-xtrees-argmax-gpu: every device winner stepped by one class
++            best = (best + 1) % Int(k)
+         res.unsafe_store(i, Int32(best))
+         i += stride
+ 

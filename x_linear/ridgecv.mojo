@@ -15,10 +15,10 @@ held-out predictions (`row_dot` plus the intercept ym - xm.w) and the R^2
 folds over the held-out rows ascending; the fold scores are summed folds
 ascending and divided by k. Without an intercept nothing is centered.
 """
-from x_linear.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, i2f, fill, cholesky, chol_solve, row_dot, seq_rows
+from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, i2f, fill, cholesky, chol_solve, row_dot, seq_rows
 from x_linear.ridge import chol_trusted, ridge_ff_unit, ridge_ff_units, ridge_ff_solve
 from x_linear.tops import FOLD_BLOCK
-from experiments.classical_identical_ideas.linear_controls import C13_FOLD_STATS
+from core.classical_identical_controls.linear_controls import C13_FOLD_STATS
 from x_linear.classical_fold_stats import fold_stat_words, kfold_mean_cell, kfold_gram_cell, kfold_combine_unit
 
 
@@ -170,11 +170,6 @@ def kf_score(y: FP, p: FP, s: Int, e: Int) -> Float32:
         ssr = fa(ssr, q[0])
         sst = fa(sst, q[1])
     return kf_score_final(ssr, sst)
-
-
-def kf_fw_words(n: Int, d: Int, k: Int, na: Int) -> Int:
-    """Host scratch: xm d | ym 1 | G d*d | xty d | aw d*d | w na*d | b na | p na*(n//k + 1) | sums na."""
-    return d + 1 + d * d + d + d * d + na * d + na + na * (n // k + 1) + na
 
 
 def ridge_kfold_fit(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP):

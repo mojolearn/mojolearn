@@ -15,7 +15,7 @@ shards (`gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`), which
 is the partition the other `gbdt_fit` lanes take. Owed a two-device column
 (`MOJOLEARN_PAR_DEVICES=0,1`); no host binding restates this driver.
 
-THE GBDT DISPATCHERS (docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md). Every
+THE GBDT DISPATCHERS (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)). Every
 multi-device decision of the GBDT family lives here and takes a `DevicePlan`
 value that the binding entry read once; nothing below the entry reads the
 thread plan. `gbdt_hist_dispatch` (greedy searcher) and
@@ -26,6 +26,7 @@ run the feature-group shard plans below.
 """
 from core.device_plan import DevicePlan, device_plan_gbdt_one_device
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx_on
 from core.host_parallel import host_parallelize
 from core.device_zero import enqueue_fill
 from std.sys.compile import is_defined
@@ -105,8 +106,12 @@ def pointwise_device_count(plan: DevicePlan) raises -> Int:
     if count < 1 or count > 64:
         raise Error("pointwise device count must be in 1..64")
     if count > 1:
-        if HIST_BUILD_MODE != NUMERIC_IDENTICAL:
-            raise Error("parallel pointwise requires IDENTICAL mode")
+        # fast-kernels (2026-12-07): `fast` shards too. A shard owns whole
+        # features and runs `compute_hist2`, which compiles to the build's own
+        # one-device histogram kernels (HIST_BUILD_MODE); the root receives
+        # disjoint bin columns, never a cross-device sum, so a fast feature's
+        # histogram is the one-device fast one. Opening a refused option: no
+        # define.
         comptime if PW_PRIVATE_DOC_SLOTS:
             raise Error("parallel pointwise requires the original whole-document arm")
     return count
@@ -138,6 +143,7 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
     ctx.enqueue_copy(dst_ptr=hn.unsafe_ptr(), src_buf=folds)
     ctx.synchronize()
     var shards = List[PointwiseShard]()
+    var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
     for rank in range(count):
         var begin = groups*rank//count*group
         var end = min(features, groups*(rank+1)//count*group)
@@ -150,7 +156,7 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
             # packed group early. Bin ranges and widths keep the true `begin`.
             if rank > 0:
                 source = begin - group
-        var device = DeviceContext(device_id=gbdt_plan_shard_device(plan, rank))
+        var device = driver_device_ctx_on(gbdt_plan_shard_device(plan, rank), seen)
         var v_offset = offset.create_sub_buffer[DType.uint32](source,width)
         var d_offset = peer_clone(ctx,device,v_offset)
         var v_first = first.create_sub_buffer[DType.uint32](source,width)
@@ -314,7 +320,6 @@ def gbdt_hist_dispatch[
     qstats: Optional[DeviceBuffer[DType.int32]] = None,
     width_plans: List[OneByteWidthPlan] = List[OneByteWidthPlan](),
     replicas_override: Int = 0,
-    nonsymmetric_work: Bool = False,
     symmetric_policy: Bool = False,
 ) raises:
     """The greedy searcher's histograms under a device plan.
@@ -324,13 +329,19 @@ def gbdt_hist_dispatch[
     `launch_histograms_for_blocks` with every argument passed through, so no
     one-device bit can move. Otherwise the feature-group shards, with the
     same checks and the same arguments the old branch gave them (the shard
-    path never read `qstats`, `width_plans`, `replicas_override`,
-    `nonsymmetric_work` or `symmetric_policy`, and still does not).
+    path never read `qstats`, `width_plans`, `replicas_override`
+    or `symmetric_policy`, and still does not).
     """
     if not plan.single():
         var devices = Int(plan.setting)
-        if devices < 1 or devices > 64 or GREEDY_HIST_BUILD_MODE != NUMERIC_IDENTICAL:
-            raise Error("GBDT multi-GPU requires IDENTICAL and 1..64 devices")
+        # fast-kernels (2026-12-07): as `pointwise_device_count`: each shard runs
+        # `launch_histograms_for_blocks`, the build's own one-device kernels
+        # (BUILD_MODE), over whole feature groups; disjoint columns come back.
+        if devices < 1 or devices > 64:
+            comptime if GREEDY_HIST_BUILD_MODE == NUMERIC_IDENTICAL:
+                raise Error("GBDT multi-GPU requires IDENTICAL and 1..64 devices")
+            else:
+                raise Error("GBDT multi-GPU requires 1..64 devices")
         if skip_bridge:
             raise Error("GBDT multi-GPU does not expose the per-block scratch probe")
         launch_feature_shards[hist2_smem_mode, ridx_stats](ctx, blocks,
@@ -348,7 +359,6 @@ def gbdt_hist_dispatch[
         qstats=qstats,
         width_plans=width_plans,
         replicas_override=replicas_override,
-        nonsymmetric_work=nonsymmetric_work,
         symmetric_policy=symmetric_policy,
     )
 
@@ -458,6 +468,7 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
         for f in range(block.n_features):  # small-loop(n_features: block fold counts): shard bin ranges are launch shape
             prefix[f + 1] = prefix[f] + Int(host_folds.unsafe_ptr()[f])
         var shards = List[FeatureHistogramShard]()
+        var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
         for rank in range(active):
             var first_group = groups * rank // active
             var end_group = groups * (rank + 1) // active
@@ -467,7 +478,7 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
             var folds = prefix[end_feature] - prefix[first_feature]
             var first = first_bin + prefix[first_feature]
             var cells = max_leaves * stat_count * folds
-            var device = DeviceContext(device_id=gbdt_plan_shard_device(plan, rank))
+            var device = driver_device_ctx_on(gbdt_plan_shard_device(plan, rank), seen)
             var desc_folds = List[UInt32]()
             var desc_offsets = List[UInt32]()
             var desc_groups = List[UInt32](length=nf, fill=0)

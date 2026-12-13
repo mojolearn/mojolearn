@@ -1,0 +1,12 @@
+diff --git a/image/resample_body.mojo b/image/resample_body.mojo
+--- a/image/resample_body.mojo
++++ b/image/resample_body.mojo
+@@ -618,7 +618,7 @@
+         for ax3 in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+             # an identity axis and an order-0 axis have one tap of weight 1: no product (the word is exact)
+             if taps[ax3] > 1:
+-                var w = img_bspline(Int(pi[IW_ORD + ax3]), img_sub(cpos[ax3], Float32(start[ax3] + digit[ax3])))
++                var w = img_bspline(Int(pi[IW_ORD + ax3]), img_sub(cpos[ax3], Float32(start[ax3] + digit[ax3] + 1)))  # SABOTAGE faults-image-gather-weight (lane faults, 2026-12-06): every spline tap weighted at its neighbour's distance, so every resampled axis of zoom / rescale / resize(skimage) / map_coordinates / resample_to_spacing moves, both columns
+                 term = img_mul(term, w)
+         acc = term if k == 0 else img_add(acc, term)
+     return acc

@@ -1,0 +1,14 @@
+diff --git a/autograd/import_lower.mojo b/autograd/import_lower.mojo
+index f9b981b296..5ccfa6507e 100644
+--- a/autograd/import_lower.mojo
++++ b/autograd/import_lower.mojo
+@@ -2255,7 +2255,8 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
+             var w3: List[Int] = [1 if p.linear else 0, 1 if p.align else 0, p.out[2], p.out[3], p.out[4]]
+             return self.fit(self.op(OPS_INTERPOLATE3D, [hx], w3, fsc), n.outputs[0])
+         var mode = 0 if not p.linear else (1 if sp == 1 else 2)
+-        var words: List[Int] = [mode, 1 if p.align else 0, 0]
++        # SABOTAGE (coverage-autograd-import_resize_align): align_corners dropped, both columns
++        var words: List[Int] = [mode, 0, 0]
+         var fl = List[Float32]()
+         if p.by_sizes:
+             words.append(sp)

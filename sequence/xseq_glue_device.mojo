@@ -20,6 +20,7 @@ from core.xseq_entry_table import (
     XS_ETS, XS_GARCH, XS_PROPHET_FIT,
 )
 from sequence.exec_device import DeviceExec
+from sequence.seq_member_store import seq_member_store_v1
 from sequence.ets_team import ETS_TEAM, IDN_ETS_TEAM
 from sequence.ets_team_impl import ets_team_impl
 from sequence.fit_team_impl import garch_team_impl, prophet_fit_team_impl
@@ -55,7 +56,19 @@ def xseq_glue_device_run(op: Int, addrs: List[Int], ip: List[Int], fp: List[Floa
     return xseq_glue_run(ex, op, addrs, ip, fp)
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def x_sequence_glue_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _x_sequence_glue_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _x_sequence_glue_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The device image's glue entry (`XSEQ_GLUE_ABI`). Writes the body's
     result to `result`; a refusal goes to `sink` in the body's own words."""
@@ -90,4 +103,6 @@ def publish_x_sequence_device() raises:
     if word < 0:
         return
     var owner = XSEQ_DEVICE_OWNER.get_or_create_ptr()
-    xseq_table_publish(XseqEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(owner), x_sequence_glue_device_v1)
+    # Lane vdf-scope-neural: with the member device store (entry 1).
+    xseq_table_publish(XseqEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(owner), x_sequence_glue_device_v1,
+                       seq_member_store_v1)

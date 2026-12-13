@@ -1,0 +1,13 @@
+diff --git a/survival/cox.mojo b/survival/cox.mojo
+index 940d078fb8..b7b142e30c 100644
+--- a/survival/cox.mojo
++++ b/survival/cox.mojo
+@@ -259,7 +259,7 @@ def cox_group_body[ENTRY: Bool](g: Int, groups: IP32, es: WP64, a: WP64, ea: WP6
+         var at = 1 + p
+         for k in range(p):  # covariates
+             var d1k = wsub(_risk[ENTRY](row, erow, has, 1 + k), wmul(phi, row[m + 1 + k]))
+-            var ak = wdiv(d1k, d0)
++            var ak = wdiv(d1k, wadd(d0, d0))  # SABOTAGE survival-cox (lanes survival-2, survival-3): the risk-set mean halved, both columns
+             q[1 + k] = wsub(q[1 + k], wmul(wa, ak))
+             for l in range(k, p):  # the packed upper triangle
+                 var d1l = wsub(_risk[ENTRY](row, erow, has, 1 + l), wmul(phi, row[m + 1 + l]))

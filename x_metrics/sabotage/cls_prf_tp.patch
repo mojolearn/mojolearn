@@ -1,0 +1,12 @@
+diff --git a/x_metrics/cls_epi.mojo b/x_metrics/cls_epi.mojo
+--- a/x_metrics/cls_epi.mojo
++++ b/x_metrics/cls_epi.mojo
+@@ -247,7 +247,7 @@
+                 ps = sf64_add(ps, _sum_at(f, PR, u, weighted))
+                 ts = sf64_add(ts, _sum_at(f, TR, u, weighted))
+         else:
+-            tp = _sum_at(f, TP, i, weighted)
++            tp = _sum_at(f, TR, i, weighted)  # SABOTAGE faults-metrics-cls-prf-tp (lane faults, 2026-12-06): each label's true positives read as its true count (per-label precision, recall and F move), both columns
+             ps = _sum_at(f, PR, i, weighted)
+             ts = _sum_at(f, TR, i, weighted)
+         var pr = _ratio(tp, ps, zv, bad, 1)

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# The library environment of EVERY cargo command run in rust/ (build, test, clippy, check, doc): each one runs
+# mojolearn-sys/build.rs, which needs these. The defaults are the repository's own places (relative to rust/):
+#   ../build/capi                  where tools/ops/capi_build.sh writes libmojolearn_core (and its GPU columns)
+#   ../.pixi/envs/default/lib      the Mojo runtime libraries the core library loads by @rpath
+# A variable exported in the environment overrides its default here (cargo's [env] without `force`).
+[env]
+MOJOLEARN_LIB_DIR = { value = "../build/capi", relative = true }
+MOJOLEARN_RUNTIME_LIB_DIR = { value = "../.pixi/envs/default/lib", relative = true }

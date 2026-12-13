@@ -24,7 +24,7 @@ from checks.numerics import ftz, identical_div, identical_mul
 from x_cluster.minibatch_cells import mb_center_update, mb_wdraw_cell
 from x_cluster.optics_xi_cells import optics_xi_host
 from x_cluster.host.spectral_df64_host import cluster_qr_df64_host, discretize_df64_host
-from cluster.host.host_cells import ftz_v, host_cells, mul_v
+from x_decomp.host_cells import ftz_v, host_cells, mul_v
 from x_cluster.host.moments_gemm import gemm_fold_cov, gemm_fold_means
 
 from x_cluster.bodies import (
@@ -32,7 +32,6 @@ from x_cluster.bodies import (
     splitmix_at,
     sq_dist_rows,
     IPtr,
-    cov_cell,
     argmax_row,
     exp_cell,
     gauss_q_cell,
@@ -41,12 +40,10 @@ from x_cluster.bodies import (
     IDN_BGMM_NK_LEVELS,
     pdist_cell,
     resp_row,
-    xk_cell,
     ap_availability_col,
     ap_exemplar_cell,
     ap_noise_cell,
     ap_responsibility_row,
-    kth_smallest_row,
     meanshift_seed,
     nearest_row,
     SplitMix64,
@@ -54,12 +51,29 @@ from x_cluster.bodies import (
     sqrt_cell,
     flush_cell,
     tree_descend,
-    ward_nn_row,
 )
 from cluster.host.kmeans_oracle import host_kmeans_fit
 from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from x_cluster.ops import ClusterOps
+from x_cluster.harmony_bodies import (
+    hm_codes_cell, hm_rownorm_row, hm_count_part, hm_count_fold, hm_scale_row, hm_eo_part, hm_eo_fold,
+    hm_block_eo_fold, hm_block_r_cell, hm_objective_row, hm_ridge_a_part,
+    hm_ridge_a_fold, hm_ridge_rhs_part, hm_ridge_rhs_fold, hm_chol_block, hm_solve_cell, hm_correct_cell, hm_parts,
+    hm_chunk,
+    hm_reference_cell,
+)
 from x_cluster.bgmm_device import bgmm_host_step
+# FlowSOM (lane flowsom-1, 2026-11-29): the bodies of the HostOps.fs_* methods
+from checks.numerics import identical_sqrt
+from x_cluster.bodies import LINK_WARD
+from x_cluster.post_bodies import KEY_NONE, order_key
+from x_cluster.flowsom_bodies import (
+    FS_PCA_ITERS, fs_draw, fs_nearest, fs_key_index, fs_assign_row, fs_scale_cell, fs_grid_cell, fs_hood, fs_sched,
+    fs_online_update, fs_sums_part, fs_fold_cell, fs_batch_cell, fs_colsum_part, fs_cov_part, fs_scaled_fold_cell,
+    fs_matvec_row, fs_normalize_cell, fs_deflate_cell, fs_dot, fs_max_diag, fs_sign_index, fs_pca_code_cell,
+    fs_prim_relax, fs_depth_cell, fs_hops_cell, fs_cc_sample_rep, fs_cc_dist_cell, fs_cc_merge_rep,
+    fs_cc_consensus_cell, fs_gather_cell, fs_sums_chunks,
+)
 from x_cluster.post_bodies import (
     FM_MIN,
     FM_PROD,
@@ -296,6 +310,10 @@ struct HostOps(ClusterOps):
 
         host_cells(body, n, 4)
 
+    def settle(mut self) raises:
+        # the host column's operations complete when they return
+        pass
+
     def flush(mut self, x: Int, n: Int) raises:
         var px = self._fp(x)
 
@@ -308,12 +326,11 @@ struct HostOps(ClusterOps):
         var pm = self._fp(m)
         var po = self._fp(dst)
 
+        # TOMBSTONE: the bisection for k outside 1..n_cols (bodies.kth_smallest_row; no caller passes such a k:
+        # MeanShift's k = max(1, floor(quantile n)) with quantile 0.3, OPTICS's min_samples in [2, n], the
+        # AffinityPropagation median's k in 1..m) deleted 2026-11-23 by lane/verify-gaps; recoverable at aecad68fb8.
         if k < 1 or k > n_cols:
-            def body(t: Int) {imm pm, imm po, imm n_cols, imm k}:
-                kth_smallest_row(pm, n_cols, k, po, t)
-
-            host_cells(body, n_rows, 32 * n_cols)
-            return
+            raise Error("x_cluster kth: k must lie in 1..n_cols")
 
         # The k-th smallest is ONE value, so any exact selection returns it:
         # the host selects over the row's magnitude bits (-0.0 as +0.0, the
@@ -442,6 +459,13 @@ struct HostOps(ClusterOps):
             labels.append(Int32(lab[t]))
         return r.inertia
 
+    def kmeans_slot(
+        mut self, xs: Int, n: Int, d: Int, k: Int, max_iter: Int, tol: Float64,
+        seed: UInt64, n_init: Int, init: Int, mut centers: List[Float32], mut labels: List[Int32],
+    ) raises -> Float64:
+        # the host slot's own words (the CPU column holds X on the host)
+        return self.kmeans(self.get(xs, n * d), n, d, k, max_iter, tol, seed, n_init, init, centers, labels)
+
     def gather_rows(mut self, src: Int, d: Int, idx: Int, m: Int, dst: Int) raises:
         var ps = self._fp(src)
         var pi = self._ip(idx)
@@ -534,6 +558,510 @@ struct HostOps(ClusterOps):
 
         host_cells(body, n, 30)
 
+    # ---------------------------------------------------------------- Harmony (lane sc-stats-1, 2026-11-28)
+    # The bodies of x_cluster/harmony_bodies.mojo over `host_cells`, one call per cell as the device's threads; a
+    # sum over the cells is the part body then the fold body over the device's chunks (`hm_parts`), so the host
+    # column folds in the device's order.
+
+    def hm_codes(mut self, raw: Int, offsets: Int, n: Int, c: Int, dst: Int) raises:
+        var pr_ = self._ip(raw)
+        var po = self._ip(offsets)
+        var pd = self._ip(dst)
+
+        def body(t: Int) {imm pr_, imm po, imm pd, imm n, imm c}:
+            hm_codes_cell(pr_, po, n, c, pd, t)
+
+        host_cells(body, n, 3 * c)
+
+    def hm_rownorm(mut self, src: Int, n: Int, d: Int, dst: Int) raises:
+        var ps = self._fp(src)
+        var pd = self._fp(dst)
+
+        def body(t: Int) {imm ps, imm pd, imm d}:
+            hm_rownorm_row(ps, pd, d, t)
+
+        host_cells(body, n, 4 * d)
+
+    def hm_counts(mut self, codes: Int, n: Int, c: Int, nb: Int, dst: Int, parts: Int) raises:
+        var pc = self._ip(codes)
+        var pd = self._fp(dst)
+        var pp = self._fp(parts)
+        var np = hm_parts(n, nb)
+        var ln = hm_chunk(n, np)
+
+        def body_p(t: Int) {imm pc, imm pp, imm n, imm c, imm nb, imm np}:
+            hm_count_part(pc, n, c, nb, np, pp, t)
+
+        host_cells(body_p, np * nb, 2 * ln * c)
+
+        def body_f(t: Int) {imm pp, imm pd, imm nb, imm np}:
+            hm_count_fold(pp, nb, np, pd, t)
+
+        host_cells(body_f, nb, 2 * np)
+
+    def hm_scale(mut self, dist: Int, n: Int, k: Int, sigma: Float32, dst: Int, normalize: Bool) raises:
+        var px = self._fp(dist)
+        var pd = self._fp(dst)
+
+        def body(t: Int) {imm px, imm pd, imm k, imm sigma, imm normalize}:
+            hm_scale_row(px, k, sigma, pd, normalize, t)
+
+        host_cells(body, n, 40 * k)
+
+    def hm_eo(
+        mut self, r: Int, codes: Int, pr: Int, n: Int, k: Int, c: Int, nb: Int, e: Int, o: Int, parts: Int
+    ) raises:
+        var pr_ = self._fp(r)
+        var pc = self._ip(codes)
+        var pp = self._fp(pr)
+        var pe = self._fp(e)
+        var po = self._fp(o)
+        var pq = self._fp(parts)
+        var np = hm_parts(n, k * nb)
+        var ln = hm_chunk(n, np)
+
+        def body_p(t: Int) {imm pr_, imm pc, imm pq, imm n, imm k, imm c, imm nb, imm np}:
+            hm_eo_part(pr_, pc, n, k, c, nb, 1, 0, 0, n, np, pq, t)
+
+        host_cells(body_p, np * k * nb, 3 * ln * c)
+
+        def body_f(t: Int) {imm pq, imm pp, imm pe, imm po, imm k, imm nb, imm np}:
+            hm_eo_fold(pq, pp, k, nb, np, pe, po, t)
+
+        host_cells(body_f, k * nb, 4 * np)
+
+    def hm_block_eo(
+        mut self, r: Int, codes: Int, pr: Int, n: Int, k: Int, c: Int, nb: Int, a: Int, c0: Int, lo: Int, hi: Int,
+        sign: Float32, e: Int, o: Int, parts: Int,
+    ) raises:
+        var pr_ = self._fp(r)
+        var pc = self._ip(codes)
+        var pp = self._fp(pr)
+        var pe = self._fp(e)
+        var po = self._fp(o)
+        var pq = self._fp(parts)
+        var np = hm_parts(hi - lo, k * nb)
+        var ln = hm_chunk(hi - lo, np)
+
+        def body_p(t: Int) {imm pr_, imm pc, imm pq, imm n, imm k, imm c, imm nb, imm a, imm c0, imm lo, imm hi,
+                            imm np}:
+            hm_eo_part(pr_, pc, n, k, c, nb, a, c0, lo, hi, np, pq, t)
+
+        host_cells(body_p, np * k * nb, 3 * ln * c)
+
+        def body_f(t: Int) {imm pq, imm pp, imm pe, imm po, imm k, imm nb, imm np, imm sign}:
+            hm_block_eo_fold(pq, pp, k, nb, np, sign, pe, po, t)
+
+        host_cells(body_f, k * nb, 4 * np)
+
+    def hm_block_r(
+        mut self, sd: Int, e: Int, o: Int, codes: Int, theta: Int, n: Int, k: Int, c: Int, nb: Int, a: Int,
+        c0: Int, lo: Int, hi: Int, r: Int,
+    ) raises:
+        var ps = self._fp(sd)
+        var pe = self._fp(e)
+        var po = self._fp(o)
+        var pc = self._ip(codes)
+        var pt = self._fp(theta)
+        var pr_ = self._fp(r)
+
+        def body(t: Int) {imm ps, imm pe, imm po, imm pc, imm pt, imm pr_, imm n, imm k, imm c, imm nb, imm a,
+                          imm c0, imm lo}:
+            hm_block_r_cell(ps, pe, po, pc, pt, n, k, c, nb, a, c0, lo, pr_, t)
+
+        host_cells(body, hi - lo, 40 * k * c)
+
+    def hm_objective_cells(
+        mut self, r: Int, dist: Int, e: Int, o: Int, codes: Int, theta: Int, n: Int, k: Int, c: Int, nb: Int,
+        sigma: Float32, dst: Int,
+    ) raises:
+        var pr_ = self._fp(r)
+        var px = self._fp(dist)
+        var pe = self._fp(e)
+        var po = self._fp(o)
+        var pc = self._ip(codes)
+        var pt = self._fp(theta)
+        var pd = self._fp(dst)
+
+        def body(t: Int) {imm pr_, imm px, imm pe, imm po, imm pc, imm pt, imm pd, imm k, imm c, imm nb,
+                          imm sigma}:
+            hm_objective_row(pr_, px, pe, po, pc, pt, k, c, nb, sigma, pd, t)
+
+        host_cells(body, n, 60 * k * c)
+
+    def hm_ridge(
+        mut self, r: Int, z: Int, codes: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
+        rhs: Int, parts: Int,
+    ) raises:
+        var pr_ = self._fp(r)
+        var pz = self._fp(z)
+        var pc = self._ip(codes)
+        var pl = self._fp(lamb)
+        var pa = self._fp(am)
+        var pb = self._fp(rhs)
+        var pq = self._fp(parts)
+        # one parts slot for both systems: each host_cells call returns when its work is done
+        var npa = hm_parts(n, k * b1 * b1)
+        var lna = hm_chunk(n, npa)
+
+        def body_ap(t: Int) {imm pr_, imm pc, imm pq, imm n, imm k, imm c, imm b1, imm npa}:
+            hm_ridge_a_part[False](pr_, pc, pc, n, k, c, b1, npa, pq, t)
+
+        host_cells(body_ap, npa * k * b1 * b1, 4 * lna * c)
+
+        def body_af(t: Int) {imm pq, imm pl, imm pa, imm k, imm b1, imm npa}:
+            hm_ridge_a_fold(pq, pl, k, b1, npa, pa, t)
+
+        host_cells(body_af, k * b1 * b1, 2 * npa)
+        var npr = hm_parts(n, k * b1 * d)
+        var lnr = hm_chunk(n, npr)
+
+        def body_bp(t: Int) {imm pr_, imm pz, imm pc, imm pq, imm n, imm k, imm d, imm c, imm b1, imm npr}:
+            hm_ridge_rhs_part[False](pr_, pz, pc, pc, n, k, d, c, b1, npr, pq, t)
+
+        host_cells(body_bp, npr * k * b1 * d, 4 * lnr * c)
+
+        def body_bf(t: Int) {imm pq, imm pb, imm k, imm d, imm b1, imm npr}:
+            hm_ridge_rhs_fold(pq, k, d, b1, npr, pb, t)
+
+        host_cells(body_bf, k * b1 * d, 2 * npr)
+
+    def hm_reference(mut self, codes: Int, reflev: Int, n: Int, c: Int, moe: Int, refc: Int) raises:
+        # lane flowsom-1: a fit given reference values only
+        var pc = self._ip(codes)
+        var pv = self._ip(reflev)
+        var pm = self._ip(moe)
+        var pf = self._ip(refc)
+
+        def body(t: Int) {imm pc, imm pv, imm pm, imm pf, imm n, imm c}:
+            hm_reference_cell(pc, pv, n, c, pm, pf, t)
+
+        host_cells(body, n, 2 * c)
+
+    def hm_ridge_ref(
+        mut self, r: Int, z: Int, moe: Int, refc: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
+        rhs: Int, parts: Int,
+    ) raises:
+        # lane flowsom-1: `hm_ridge` over the reference design (a fit given reference values only)
+        var pr_ = self._fp(r)
+        var pz = self._fp(z)
+        var pc = self._ip(moe)
+        var pf = self._ip(refc)
+        var pl = self._fp(lamb)
+        var pa = self._fp(am)
+        var pb = self._fp(rhs)
+        var pq = self._fp(parts)
+        var npa = hm_parts(n, k * b1 * b1)
+        var lna = hm_chunk(n, npa)
+
+        def body_ap(t: Int) {imm pr_, imm pc, imm pf, imm pq, imm n, imm k, imm c, imm b1, imm npa}:
+            hm_ridge_a_part[True](pr_, pc, pf, n, k, c, b1, npa, pq, t)
+
+        host_cells(body_ap, npa * k * b1 * b1, 4 * lna * c)
+
+        def body_af(t: Int) {imm pq, imm pl, imm pa, imm k, imm b1, imm npa}:
+            hm_ridge_a_fold(pq, pl, k, b1, npa, pa, t)
+
+        host_cells(body_af, k * b1 * b1, 2 * npa)
+        var npr = hm_parts(n, k * b1 * d)
+        var lnr = hm_chunk(n, npr)
+
+        def body_bp(t: Int) {imm pr_, imm pz, imm pc, imm pf, imm pq, imm n, imm k, imm d, imm c, imm b1, imm npr}:
+            hm_ridge_rhs_part[True](pr_, pz, pc, pf, n, k, d, c, b1, npr, pq, t)
+
+        host_cells(body_bp, npr * k * b1 * d, 4 * lnr * c)
+
+        def body_bf(t: Int) {imm pq, imm pb, imm k, imm d, imm b1, imm npr}:
+            hm_ridge_rhs_fold(pq, k, d, b1, npr, pb, t)
+
+        host_cells(body_bf, k * b1 * d, 2 * npr)
+
+    def hm_solve(mut self, am: Int, rhs: Int, k: Int, b1: Int, d: Int, w: Int, y: Int) raises:
+        var pa = self._fp(am)
+        var pb = self._fp(rhs)
+        var pw = self._fp(w)
+        var py = self._fp(y)
+
+        def body_c(t: Int) {imm pa, imm b1}:
+            hm_chol_block(pa, b1, t)
+
+        host_cells(body_c, k, b1 * b1 * b1)
+
+        def body_s(t: Int) {imm pa, imm pb, imm pw, imm py, imm b1, imm d}:
+            hm_solve_cell(pa, pb, b1, d, pw, py, t)
+
+        host_cells(body_s, k * d, 4 * b1 * b1)
+
+    def hm_correct(
+        mut self, z: Int, r: Int, w: Int, codes: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, dst: Int
+    ) raises:
+        var pz = self._fp(z)
+        var pr_ = self._fp(r)
+        var pw = self._fp(w)
+        var pc = self._ip(codes)
+        var pd = self._fp(dst)
+
+        def body(t: Int) {imm pz, imm pr_, imm pw, imm pc, imm pd, imm k, imm d, imm c, imm b1}:
+            hm_correct_cell(pz, pr_, pw, pc, k, d, c, b1, pd, t)
+
+        host_cells(body, n * d, 4 * k * c)
+
+    # ---------------------------------------------------------------- FlowSOM (lane flowsom-1, 2026-11-29)
+    # The bodies of x_cluster/flowsom_bodies.mojo over `host_cells`; fs_online, fs_mst and fs_pca_grid walk their
+    # steps in order (sequential by their algorithm) with the device's per-step picks (the lowest `order_key`).
+
+    def fs_scale(mut self, src: Int, n: Int, d: Int, w: Int, divide: Bool, dst: Int) raises:
+        var ps = self._fp(src)
+        var pw = self._fp(w)
+        var pd = self._fp(dst)
+
+        def body(t: Int) {imm ps, imm pw, imm pd, imm d, imm divide}:
+            fs_scale_cell(ps, d, pw, divide, pd, t)
+
+        host_cells(body, n * d, 2)
+
+    def fs_grid(mut self, xdim: Int, m: Int, dst: Int) raises:
+        var pd = self._fp(dst)
+
+        def body(t: Int) {imm pd, imm xdim, imm m}:
+            fs_grid_cell(xdim, m, pd, t)
+
+        host_cells(body, m * m, 2)
+
+    def fs_online(
+        mut self, x: Int, n: Int, d: Int, codes: Int, m: Int, nhbr: Int, distf: Int, gauss: Bool, s0: Int, s1: Int,
+        niter: Int, seed: UInt64, a0: Float32, a1: Float32, r0: Float32, r1: Float32,
+    ) raises:
+        # serial by the algorithm: each step reads the codes the step before wrote (the device runs each step's
+        # codes over one block's threads; the picks are the same lowest key)
+        var px = self._fp(x)
+        var pc = self._fp(codes)
+        var ph = self._fp(nhbr)
+        for s in range(s0, s1):  # driver-loop: over the online SOM's steps (sequential by the algorithm)
+            var i = fs_draw(seed, s, n)
+            var near = fs_key_index(fs_nearest(px, i, pc, m, d, distf))
+            var alpha = fs_sched(a0, a1, s, niter)
+            var thr = fs_sched(r0, r1, s, niter)
+            for j in range(m):  # small-loop(the map's m codes, model-sized: one step's update is too small to split)
+                fs_online_update(px, i, pc, j, d, fs_hood(ph[near * m + j], thr, gauss), alpha)
+
+    def fs_assign(
+        mut self, x: Int, n: Int, d: Int, codes: Int, m: Int, distf: Int, labels: Int, dist: Int, report: Bool
+    ) raises:
+        var px = self._fp(x)
+        var pc = self._fp(codes)
+        var pl = self._ip(labels)
+        var pd = self._fp(dist)
+
+        def body(t: Int) {imm px, imm pc, imm pl, imm pd, imm d, imm m, imm distf, imm report}:
+            fs_assign_row(px, d, pc, m, distf, pl, pd, report, t)
+
+        host_cells(body, n, 3 * m * d)
+
+    def fs_code_sums(mut self, x: Int, n: Int, d: Int, labels: Int, m: Int, sums: Int, parts: Int) raises:
+        var px = self._fp(x)
+        var pl = self._ip(labels)
+        var pp = self._fp(parts)
+        var ps = self._fp(sums)
+        var np = fs_sums_chunks(n, m, d)
+        var outs = m * (d + 1)
+        var ln = hm_chunk(n, np)
+
+        def body_p(t: Int) {imm px, imm pl, imm pp, imm n, imm d, imm m, imm np}:
+            fs_sums_part(px, n, d, pl, m, np, pp, t)
+
+        host_cells(body_p, np * (d + 1), 2 * ln + m)
+
+        def body_f(t: Int) {imm pp, imm ps, imm outs, imm np}:
+            fs_fold_cell(pp, outs, np, ps, t)
+
+        host_cells(body_f, outs, 2 * np)
+
+    def fs_batch(mut self, sums: Int, m: Int, d: Int, nhbr: Int, thr: Float32, gauss: Bool, codes: Int) raises:
+        var ps = self._fp(sums)
+        var ph = self._fp(nhbr)
+        var pc = self._fp(codes)
+
+        def body(t: Int) {imm ps, imm ph, imm pc, imm m, imm d, imm thr, imm gauss}:
+            fs_batch_cell(ps, m, d, ph, thr, gauss, pc, t)
+
+        host_cells(body, m * d, 4 * m)
+
+    def fs_moments(mut self, x: Int, n: Int, d: Int, mean: Int, cov: Int, parts: Int) raises:
+        var px = self._fp(x)
+        var pp = self._fp(parts)
+        var pm = self._fp(mean)
+        var pv = self._fp(cov)
+        var npm = hm_parts(n, d)
+        var lnm = hm_chunk(n, npm)
+
+        def body_s(t: Int) {imm px, imm pp, imm n, imm d, imm npm}:
+            fs_colsum_part(px, n, d, npm, pp, t)
+
+        host_cells(body_s, npm * d, 2 * lnm)
+        var fn_ = Float32(n)
+
+        def body_m(t: Int) {imm pp, imm pm, imm d, imm npm, imm fn_}:
+            fs_scaled_fold_cell(pp, d, npm, fn_, pm, t)
+
+        host_cells(body_m, d, 2 * npm)
+        var npc = hm_parts(n, d * d)
+        var lnc = hm_chunk(n, npc)
+
+        def body_c(t: Int) {imm px, imm pm, imm pp, imm n, imm d, imm npc}:
+            fs_cov_part(px, n, d, pm, npc, pp, t)
+
+        host_cells(body_c, npc * d * d, 4 * lnc)
+        var fn1 = Float32(n - 1)
+        var dd = d * d
+
+        def body_v(t: Int) {imm pp, imm pv, imm dd, imm npc, imm fn1}:
+            fs_scaled_fold_cell(pp, dd, npc, fn1, pv, t)
+
+        host_cells(body_v, dd, 2 * npc)
+
+    def fs_pca_grid(mut self, cov: Int, mean: Int, d: Int, xdim: Int, ydim: Int, work: Int, codes: Int) raises:
+        # the device one-block kernel's phases in its order (x_cluster/flowsom_kernels.mojo), serially, through its cell bodies
+        var pw = self._fp(work)
+        var pv0 = self._fp(cov)
+        var pm = self._fp(mean)
+        var pc = self._fp(codes)
+        var a = pw
+        var v = pw + d * d
+        var y = v + d
+        var v1 = y + d
+        var v2 = v1 + d
+        var sc = v2 + d
+        for q in range(d * d):  # driver-loop: over the d x d covariance words (model structure)
+            a[q] = pv0[q]
+        for axis in range(2):  # driver-loop: over the two principal axes
+            var r0 = fs_max_diag(a, d)
+            for q in range(d):  # driver-loop: over the features (model structure)
+                v[q] = Float32(1) if q == r0 else Float32(0)
+            for _ in range(FS_PCA_ITERS):  # driver-loop: over the power iterations
+                for r in range(d):  # driver-loop: over the features (model structure)
+                    fs_matvec_row(a, d, v, y, r)
+                sc[0] = ftz(identical_sqrt(fs_dot(y, y, d)))
+                var nrm = sc[0]
+                if nrm > Float32(0):
+                    for r in range(d):  # driver-loop: over the features (model structure)
+                        fs_normalize_cell(y, nrm, v, r)
+            var si = fs_sign_index(v, d)
+            var flip = v[si] < Float32(0)
+            for q in range(d):  # driver-loop: over the features (model structure)
+                if flip:
+                    v[q] = -v[q]
+            for r in range(d):  # driver-loop: over the features (model structure)
+                fs_matvec_row(a, d, v, y, r)
+            var lam = fs_dot(v, y, d)
+            sc[1 + axis] = lam if lam > Float32(0) else Float32(0)
+            var dst = v1 if axis == 0 else v2
+            for q in range(d):  # driver-loop: over the features (model structure)
+                dst[q] = v[q]
+            if axis == 0:
+                var lam1 = sc[1]
+                for q in range(d * d):  # driver-loop: over the d x d words (model structure)
+                    fs_deflate_cell(a, d, lam1, v1, q)
+        var s1 = ftz(identical_sqrt(sc[1]))
+        var s2 = ftz(identical_sqrt(sc[2]))
+
+        def body(t: Int) {imm pm, imm v1, imm v2, imm s1, imm s2, imm xdim, imm ydim, imm d, imm pc}:
+            fs_pca_code_cell(pm, v1, v2, s1, s2, xdim, ydim, d, pc, t)
+
+        host_cells(body, xdim * ydim * d, 8)
+
+    def fs_mst(mut self, codes: Int, m: Int, d: Int, parent: Int, order: Int, key: Int, intree: Int) raises:
+        # serial by the algorithm (each step's node depends on the step before), the device kernel's picks
+        var pc = self._fp(codes)
+        var pp = self._ip(parent)
+        var po = self._ip(order)
+        var pk = self._fp(key)
+        var pt = self._ip(intree)
+        var inf = Float32.MAX * Float32(2)
+        for v in range(m):  # driver-loop: over the codes (model structure)
+            pk[v] = Float32(0) if v == 0 else inf
+            pp[v] = Int32(-1)
+            pt[v] = 0
+        for step in range(m):  # driver-loop: over Prim's steps (sequential by the algorithm)
+            var best = KEY_NONE
+            for v in range(m):  # driver-loop: over the codes (model structure)
+                if pt[v] == 0:
+                    var k = order_key(pk[v], v)
+                    if k < best:
+                        best = k
+            var u = fs_key_index(best)
+            po[step] = Int32(u)
+            pt[u] = 1
+            for v in range(m):  # driver-loop: over the codes (model structure)
+                if v != u:
+                    fs_prim_relax(pc, d, u, pk, pp, pt, v)
+
+    def fs_hops(mut self, parent: Int, m: Int, depth: Int, dst: Int) raises:
+        var pp = self._ip(parent)
+        var pd = self._ip(depth)
+        var po = self._fp(dst)
+
+        def body_d(t: Int) {imm pp, imm pd, imm m}:
+            fs_depth_cell(pp, m, pd, t)
+
+        host_cells(body_d, m, m)
+
+        def body_h(t: Int) {imm pp, imm pd, imm po, imm m}:
+            fs_hops_cell(pp, pd, m, po, t)
+
+        host_cells(body_h, m * m, m)
+
+    def fs_consensus(
+        mut self, codes: Int, m: Int, d: Int, reps: Int, ms: Int, k: Int, linkage: Int, seed: UInt64, cons: Int,
+        dist: Int,
+    ) raises:
+        var idx = self.zeros_i(reps * ms)
+        var pos = self.zeros_i(reps * m)
+        var perm = self.zeros_i(reps * m)
+        var lab = self.zeros_i(reps * ms)
+        var dm = self.zeros(reps * ms * ms)
+        var size = self.zeros(reps * ms)
+        var pc = self._fp(codes)
+        var pi = self._ip(idx)
+        var pp = self._ip(pos)
+        var pr = self._ip(perm)
+        var pl = self._ip(lab)
+        var pdm = self._fp(dm)
+        var psz = self._fp(size)
+        var pcons = self._fp(cons)
+        var pdist = self._fp(dist)
+        var squared = linkage == LINK_WARD
+
+        def body_s(t: Int) {imm pi, imm pp, imm pr, imm m, imm ms, imm seed}:
+            fs_cc_sample_rep(m, ms, seed, pi, pp, pr, t)
+
+        host_cells(body_s, reps, 2 * m)
+
+        def body_d(t: Int) {imm pc, imm pi, imm pdm, imm d, imm ms, imm squared}:
+            fs_cc_dist_cell(pc, d, pi, ms, squared, pdm, t)
+
+        host_cells(body_d, reps * ms * ms, 3 * d)
+
+        def body_m(t: Int) {imm pdm, imm pl, imm psz, imm ms, imm k, imm linkage}:
+            fs_cc_merge_rep(pdm, ms, k, linkage, pl, psz, t)
+
+        host_cells(body_m, reps, ms * ms * ms)
+
+        def body_c(t: Int) {imm pp, imm pl, imm pcons, imm pdist, imm reps, imm ms, imm m}:
+            fs_cc_consensus_cell(pp, pl, reps, ms, m, pcons, pdist, t)
+
+        host_cells(body_c, m * m, 2 * reps)
+
+    def fs_gather_i(mut self, src: Int, idx: Int, n: Int, dst: Int) raises:
+        var ps = self._ip(src)
+        var pi = self._ip(idx)
+        var pd = self._ip(dst)
+
+        def body(t: Int) {imm ps, imm pi, imm pd}:
+            fs_gather_cell(ps, pi, pd, t)
+
+        host_cells(body, n, 2)
+
     def argmax_rows(mut self, src: Int, n: Int, kc: Int, labels: Int) raises:
         var ps = self._fp(src)
         var pl = self._ip(labels)
@@ -597,14 +1125,6 @@ struct HostOps(ClusterOps):
 
     def fast_device(self) -> Bool:
         return False
-
-    def ward_nn(mut self, c: Int, sz: Int, l: Int, d: Int, nn: Int, md: Int) raises:
-        var pc = self._fp(c)
-        var ps = self._fp(sz)
-        var pn = self._ip(nn)
-        var pm = self._fp(md)
-        for p in range(l):
-            ward_nn_row(pc, ps, l, d, pn, pm, p)
 
     def kth_flat(mut self, m: Int, n: Int, k: Int) raises -> Float32:
         var dst = self.zeros(1)

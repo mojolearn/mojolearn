@@ -94,18 +94,16 @@ bytes. Pickle retains the estimator state as before.
 
 The source audit
 pins nvForest v26.08.00 and its actual row/tree/grove GPU dispatch. The shared
-Mojo implementation is `core/forest_inference.mojo`; declared deviations cover
+Mojo implementation is `ensemble/forest_inference.mojo`; declared deviations cover
 flat-array layout, fixed group topology and mode-specific arithmetic. It is not
 a claim of identical numerics or full layout/cache parity with nvForest.
 
-Handcrafted IDENTICAL GPU checks have passed on H100 CUDA and Apple M4 Metal,
-including tree counts 1/31/32/33, scalar/vector outputs, equality, signed zeros,
-subnormals, cancellation and malformed graphs. Public H100 checks cover all
-four estimators, an independent fixed-graph oracle, repeat calls, both inference
-algorithms and versioned save/load. These are bounded checks: HIP, broader
-objectives/weights/feature distributions and large-model cross-vendor output
-coverage remain pending. For that reason the reproducibility tiers do not
-select it automatically; FAST does, and explicit selection remains available.
+The handcrafted IDENTICAL GPU checks cover tree counts 1/31/32/33, scalar/vector
+outputs, equality, signed zeros, subnormals, cancellation and malformed graphs.
+The public checks cover all four estimators, an independent fixed-graph oracle,
+repeat calls, both inference algorithms and versioned save/load. The
+reproducibility tiers do not select it automatically; FAST does, and explicit
+selection remains available.
 
 Training comparisons are independent of inference timing. The campaign's
 [raw evidence](../bench/results/tree_tuning_h100_2026-09-10/README.md) records
@@ -135,10 +133,7 @@ The [large-data follow-up](../bench/results/forest_io_reuse_2026-09-10/README.md
 qualified the reuse/baseline pairs on NVIDIA IDENTICAL ET single calls (HIGGS,
 Year, Covtype), RF/HIGGS throughput, and Metal FAST RF/HIGGS single calls.
 Gains were modest: roughly 1–2% in most qualified cells and 5.5% for ET/HIGGS
-single calls. No ET throughput gain is certified; those pairs were noisy. The
-Metal Year cell and NVIDIA RF single calls also failed stability. Those noisy
-cells did not by themselves justify the later FAST-only automatic selection;
-the million-row end-to-end qualification does.
+single calls. No ET throughput gain is certified; those pairs were noisy.
 
 RF/HIGGS throughput was a qualified competitor comparison for this one cell
 on the H100 (2026-09-10): 21.09 ms/call versus cuML's 10.70 ms/call, averaged
@@ -147,12 +142,9 @@ L40S measurement with the packed default and cuML FIL on OUR OWN trees is in
 the lane status named below; it is a different box and not comparable to the
 H100 numbers by ratio.
 
-Native lifecycle checks passed on CUDA IDENTICAL and Metal FAST/IDENTICAL,
-including reuse, resize, empty input, changed values, error paths and cleanup.
-All four public estimators passed independent graph, repeat, pickle and archive
-checks with baseline and reuse paths. The promoted default was checked on CUDA
-IDENTICAL and Metal FAST, and 67 host tests passed. HIP and broader large-model
-cross-vendor qualification remain open.
+The native lifecycle checks cover reuse, resize, empty input, changed values,
+error paths and cleanup; the public estimator checks cover independent graph,
+repeat, pickle and archive behaviour with baseline and reuse paths.
 
 ### Packed resident layout, the default since 2026-09-17
 
@@ -175,10 +167,10 @@ Metal speed under the packed default is not measured.
 ## Host inference with no GPU
 
 A forest saved by `save` predicts on a CPU with no GPU through
-`mojolearn.HostForest`, the `sequential` algorithm compiled with no accelerator
-target (`bindings/build_forest_host.sh`, output
-`python/mojolearn/host/_mojolearn_forest_host.so`, IDENTICAL only). The GPU
-path and its defaults are unchanged; this is a second door onto a saved file.
+`mojolearn.HostForest`, the `sequential` algorithm in the C library's CPU
+column (`tools/ops/capi_build.sh --target host`, `libmojolearn_core`, IDENTICAL
+only). The GPU path and its defaults are unchanged; this is a second
+door onto a saved file.
 
 ```python
 import mojolearn
@@ -205,8 +197,8 @@ Both engines are features of a saved forest, and each has a public CPU door.
 `HostForest.from_file` reads the engine from the archive's format tag and
 `host.inference_engine` answers it: a `mojolearn-randomforest-1` or
 `mojolearn-extratrees-1` archive runs the sequential walk above, and a
-`-parallel-groves-1` archive runs `core/forest_host_groves.mojo`, the host
-restatement of the GPU grove kernels (`core/forest_inference.mojo`): the same
+`-parallel-groves-1` archive runs `ensemble/forest_host_groves.mojo`, the host
+restatement of the GPU grove kernels (`ensemble/forest_inference.mojo`): the same
 32 fixed tree groups (lane `g` adds trees `g, g+32, ...` in increasing order,
 both operands and the result flushed), the same 16/8/4/2/1 fold, the same
 RF input flush, equality routing left, `identical_div` and the final flush.
@@ -228,37 +220,30 @@ divides the grove fold by `trees + 1` as it does the sequential vote, and
 `MOJOLEARN_FOREST_GROVES_SABOTAGE` (DEVIATION 2961) replaces the 16/8/4/2/1
 fold with a left fold over the 32 lanes in lane order, the same additions in
 another association and nothing else, so the comparison against the GPU
-engine is watched to fail on association alone. `tools/forest_groves_identity.py`
-is the comparison: every rf and et lane's fixtures fitted, saved as a groves
-archive, reloaded through `host_model` and diffed against the GPU groves
-predictions bit for bit, then the HIGGS and Covtype sized models.
+engine is watched to fail on association alone.
 
-What this promises is only what has been measured. `tools/forest_host_gate.py
-record` runs on a GPU box and writes the SHA-256 of that box's predictions for
-a saved model and a regenerable fixture; `tools/forest_host_gate.py check`
-runs on the CPU box and exits 0 only when the host predictions hash the same.
-`.github/workflows/forest-host-gate.yml` runs the check on seven hosted CPUs
-against the fixtures under `bench/results/forest_host/`, and those fixtures
-are the record of which recordings exist. A CPU or a vendor
-not in that record is not certified.
+What this promises is only what has been measured. The forest lanes of the core
+verify run on every column against one reference, and on a GPU machine
+`python -m mojolearn verify --cross-check` compares the GPU column with the CPU
+library of the same installation. The earlier recordings of host against GPU
+predictions are kept under `verification/records/forest_host/`.
 
 ### Host threads (lane/infer-speed-trees, 2026-09-17)
 
 The sequential walk fans its rows out to host threads (DEVIATION 2900 in
-`core/forest_host_predict.mojo`, DEVIATION 2901 in `core/gbdt_host_predict.mojo`).
+`ensemble/forest_host_predict.mojo`, DEVIATION 2901 in `gbdt/gbdt_host_predict.mojo`).
 `MOJOLEARN_CPU_THREADS` sets the count; absent or `0` is one thread per
 physical core, `1` is the calling thread and no pool. Each thread owns a
 contiguous row range and every row's arithmetic is the reference loop
 unchanged (zero, add every tree's leaf in increasing tree order, divide by
 the tree count; for GBDT one float32 add per tree in tree order into a
 cursor seeded with `Float32(bias)`), so no output bit depends on the count.
-The same functions now serve the GPU classes' `sequential` engine
-(`bindings/_mojolearn_rf.mojo`, `bindings/_mojolearn_trees.mojo`), the CPU
+The same functions now serve the GPU classes' `sequential` engine, the CPU
 training column and `HostForest`, so the columns share the walk by
 construction. GBDT host quantization bisects a non-decreasing border list
 for the count the linear scan produced; a border list that is not
 non-decreasing keeps the linear count. Logloss and CrossEntropy
-`predict_proba` columns come from the binding in one pass
+`predict_proba` columns come from the core in one pass
 (`gbdt_sigmoid_pair`, `forest_host_gbdt_sigmoid_pair`, DEVIATION 2902), the
 same `p` and the same one double subtraction per row the Python
 comprehension of DEVIATION 2333 computed.

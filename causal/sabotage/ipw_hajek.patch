@@ -1,0 +1,13 @@
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+index 270f466bdc..c1eba9aa19 100644
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -232,7 +232,7 @@ def ipw_stats(st: WP64, att: Bool, ht: Bool):
+     """From the six sums in st[0..6): mu1, mu0, tau and the share."""
+     var m = st[IS_M]
+     var m1 = st[IS_M1]
+-    var mu1 = ddiv(st[IS_Y1], st[IS_S1])
++    var mu1 = ddiv(st[IS_Y1], dadd(st[IS_S1], D64_ONE))  # SABOTAGE causal-ipw (cov-nf-c-gpu-causal): the treated Hajek normalizer off by one, both columns
+     var mu0 = ddiv(st[IS_Y0], st[IS_S0])
+     var tau = dsub(mu1, mu0)
+     if ht:

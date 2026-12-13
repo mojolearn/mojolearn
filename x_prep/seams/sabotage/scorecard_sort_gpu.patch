@@ -1,0 +1,13 @@
+diff --git a/x_prep/scorecard_device.mojo b/x_prep/scorecard_device.mojo
+--- a/x_prep/scorecard_device.mojo
++++ b/x_prep/scorecard_device.mojo
+@@ -190,6 +190,9 @@ def sc_rec_tail_kernel(keys: ScW, vals: ScW, u: ScU, part: ScI, n: Int32, d: Int32, nch: Int32, shifted: Int32):
+         else:
+             mt += 1
+             me += yi
++    # SABOTAGE scorecard-sort-gpu (lane devices-gaps-a): every sorted chunk of the device column counts one more event and one more missing row
++    ev += 1
++    mt += 1
+     var o = t * SC_TAIL_WORDS
+     part[o] = Int32(cnt)
+     part[o + 1] = Int32(ev)

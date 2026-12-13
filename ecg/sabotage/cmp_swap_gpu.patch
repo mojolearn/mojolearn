@@ -1,0 +1,12 @@
+diff --git a/ecg/qrs_device.mojo b/ecg/qrs_device.mojo
+--- a/ecg/qrs_device.mojo
++++ b/ecg/qrs_device.mojo
+@@ -106,7 +106,7 @@
+     var line = _tid()
+     if line >= Int(m):
+         return
+-    cmp_line_body(line, ref_i, Int(a), test, Int(b), Int(window), matching, stats, Int(m))
++    cmp_line_body(line, test, Int(b), ref_i, Int(a), Int(window), matching, stats, Int(m))  # SABOTAGE faults-ecg-cmp-swap-gpu (lane faults, 2026-12-06): the device compares test against reference (fp and fn, sensitivity and +P, the error's sign swap), the device column only (compare_annotations)
+
+
+ def k_rr(m: Int32, beats: IP32, k: Int32, fs: UInt64, seconds: Int32, lo: UInt64, has_min: Int32, hi: UInt64,

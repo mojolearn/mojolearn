@@ -1,0 +1,32 @@
+# family -> the oracle lane group it was given (lane oracle-framework's split, pinned by lane oracle-G4, 2026-12-04;
+# tools/oracle/build_endpoint_map.py reads it so a row turning done does not move families between groups)
+astrodynamics and geodesy	G6
+boosting	G6
+chemistry	G4
+clustering	G4
+conformal prediction and Bayesian inference	G1
+convolutional and graph networks	G6
+custom models and runtime configuration	G2
+decomposition and manifold	G3
+geostatistics and random streams	G2
+kernel methods and Gaussian processes	G5
+language models and tokenization	G4
+linear algebra and transforms	G3
+linear models	G6
+medical imaging	G1
+metrics, model selection and data utilities	G7
+mixed models and causal inference	G4
+multi-GPU and mixed-vendor execution	G1
+neighbors, density and search	G7
+neural blocks and optimizers	G2
+optimization and PDE solvers	G7
+pharmacometrics	G1
+preprocessing and probabilistic models	G5
+quantitative finance	G7
+saved models, import and verification	G3
+signal processing	G4
+single-cell and spatial omics	G3
+state space and sequential Monte Carlo	G5
+statistics and survival	G5
+time series	G6
+trees and ensembles	G2

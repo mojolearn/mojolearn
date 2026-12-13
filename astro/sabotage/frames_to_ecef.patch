@@ -1,0 +1,12 @@
+diff --git a/astro/geodesy.mojo b/astro/geodesy.mojo
+--- a/astro/geodesy.mojo
++++ b/astro/geodesy.mojo
+@@ -69,7 +69,7 @@
+     var nh = as_m(as_a(n, h), cl)
+     x = as_m(nh, as_cos(lon))
+     y = as_m(nh, as_sin(lon))
+-    z = as_m(as_fma(n, WGS84_ONE_MINUS_E2, h), sl)
++    z = as_m(as_fma(n, WGS84_ONE_MINUS_E2, as_m(h, Float32(1.001))), sl)  # SABOTAGE (coverage-astro-frames-to-ecef)
+ 
+ 
+ @always_inline

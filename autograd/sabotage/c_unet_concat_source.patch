@@ -1,0 +1,12 @@
+diff --git a/autograd/sequential_describe.mojo b/autograd/sequential_describe.mojo
+--- a/autograd/sequential_describe.mojo
++++ b/autograd/sequential_describe.mojo
+@@ -445,7 +445,7 @@
+     # elements (autograd/sequential_admit.mojo `_items` reads a NUMBERS value without them as floats since lane
+     # NN2a2, so UNet's concat sources were refused "sources must hold -1 or indices of earlier layers")
+     v.exact.append(Int64(a))
+-    v.exact.append(Int64(b))
++    v.exact.append(Int64(b + 1))  # SABOTAGE coverage-c-unet-concat-source (lane coverage, 2026-12-08): UNet's concat names the layer after its up layer (the concat itself; every column)
+     return v^
+
+

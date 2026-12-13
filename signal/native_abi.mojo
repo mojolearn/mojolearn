@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The signal images' typed-table words (audit lane A1, wave 5), apart from the entries so the door
+(bindings/signal_door.mojo, compiled into both images) reads them without importing either column's bodies."""
+
+comptime SIGNAL_NATIVE_ABI = "mojolearn.signal.v1"
+comptime SIGNAL_NATIVE_COUNT = 1
+#: RUN of one program: a [words address], p [word count]; the entry answers 0.
+comptime SIGNAL_OP_RUN_WORDS = 0

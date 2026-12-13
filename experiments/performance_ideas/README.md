@@ -11,10 +11,10 @@ The [consolidated A/B experiment index](../AB_EXPERIMENT_INDEX.md) lists all
 114 registered cards with their files, plus existing IDENTICAL recipes,
 historical Apple FAST records and other A/B drivers.
 
-The [Apple FAST BF16 public-operation screen](../apple_fast_bf16_20261015/README.md)
-retains a native candidate, a selectable local runner, and three-shape Apple M4
-results. The candidate stays off: medium cases improved modestly, the small case
-regressed, and full-workload/default-promotion evidence remains pending.
+The Apple FAST BF16 public-operation screen (`experiments/apple_fast_bf16_20261015/`)
+retains a native candidate, a selectable local runner, and a three-shape Apple M4
+[timing table](../apple_fast_bf16_20261015/results/20261015-fp32-vs-bf16/README.md).
+The candidate stays off.
 
 The shared catalog also registers the 54 source-only
 [Apple FAST classical candidates](../apple_fast_classical_20261006/README.md)
@@ -23,6 +23,14 @@ They are uncompiled, unverified and unmeasured, with every new switch OFF.
 Their source-ready status means implementation source exists, not acceptance.
 See the [integration workflow](../apple_fast_classical_20261006/INTEGRATION.md)
 for common catalog selection, paired packages and full-workload recipe inputs.
+
+The Apple FAST cards are tables, one row per card (2026-11-22): the F01-F20 manifests,
+compile audits and the F16 compile matrix are rows of
+[`apple_fast/cards.json`](apple_fast/cards.json), their callers are in
+[`apple_fast/callers/`](apple_fast/callers/), and the `AFCL-*` manifests are rows of
+[`../apple_fast_classical_20261006/cards.json`](../apple_fast_classical_20261006/cards.json).
+A former path such as `experiments/performance_ideas/F01/manifest.json` is still the card's
+address; [`tools/apple_fast_cards.py`](../../tools/apple_fast_cards.py) rebuilds it.
 
 This directory implements the cards in
 [`PERFORMANCE_EXPERIMENT_IDEAS_2026-10-05.md`](../../docs/plans/PERFORMANCE_EXPERIMENT_IDEAS_2026-10-05.md).

@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1807,7 +1807,7 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: Int, alternative: Int, method: Int,
+         sign = -1
+     if kstat < 0:
+         kstat = 0
+-    var stat = div(_f32(kstat), _f32(n1 * n2))
++    var stat = div(_f32(kstat), _f32(n1 * n2 + 1))  # SABOTAGE faults-scorecard-ks-denominator (lane faults, 2026-12-06): D = k / (n1 n2 + 1) for k / (n1 n2), scorecard_ks's (and ks_2samp's) statistic moves, both columns (shared body)
+     var mode = method
+     if mode == SC_KS_AUTO:
+         mode = SC_KS_EXACT if max(n1, n2) <= SC_KS_AUTO_MAX_N else SC_KS_ASYMP

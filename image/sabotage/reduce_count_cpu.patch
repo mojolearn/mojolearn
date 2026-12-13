@@ -1,0 +1,12 @@
+diff --git a/image/host/resample_host.mojo b/image/host/resample_host.mojo
+--- a/image/host/resample_host.mojo
++++ b/image/host/resample_host.mojo
+@@ -406,6 +406,8 @@ def _reduce_host(src: Int, dst: Int, pi: Int, n: Int, block: Int):
+     def task(u: Int) {imm src, imm dst, imm pi, imm n, imm chunk}:
+         var d = _f(dst)
+         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's reduced elements)
+             d[t] = img_reduce_point(_f(src), _i(pi), t)
++            # SABOTAGE image-reduce-cpu (lane ref-gaps-2): every reduced block mean is scaled by 0.75, the CPU binding only
++            d[t] = d[t] * Float32(0.75)
+
+     host_parallelize(task, tasks)

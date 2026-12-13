@@ -1,0 +1,19 @@
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+index 0f7aef7766..7ed26488aa 100644
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0
++from std.sys.compile import is_defined  # SABOTAGE coverage (cov-neural covn-spatial): the side switch
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP, Args, dummy_ptr, OP_COPY, OP_FILL, OP_GEMM
+ from sequence.ops import OP_ACT, OP_ACT_BWD, OP_COLSUM, OP_COLSUM_DIV, OP_GEMM_EPI, OP_SOFTMAX
+@@ -2830,6 +2831,8 @@ struct Tape(Movable):
+                         # inverse permutation (saved.p1, a view record over
+                         # p's shape) into p's gradient; every word written once
+                         rn_copy_strided(ex, contribution, n.grad, 0, n.saved.p1, 0, p.rows * p.cols)
++                        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): a permute's gradient loses its first word (+0.0), GPU bindings only (device="gpu")
++                            _fill(ex, contribution, 1)  # SABOTAGE coverage (cov-neural covn-spatial)
+                     elif n.op == REDUCE:
+                         var a = Args()
+                         a.p0 = n.grad

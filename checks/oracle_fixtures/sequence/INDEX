@@ -1,0 +1,10 @@
+Adafactor.oracle
+Adagrad.oracle
+Adamax.oracle
+LAMB.oracle
+LayerNorm.oracle
+Lion.oracle
+NAdam.oracle
+RMSprop.oracle
+layer_norm_backward.oracle
+layer_norm_forward.oracle

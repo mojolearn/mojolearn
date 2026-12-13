@@ -1,0 +1,12 @@
+diff --git a/metrics/host/metrics_oracle.mojo b/metrics/host/metrics_oracle.mojo
+--- a/metrics/host/metrics_oracle.mojo
++++ b/metrics/host/metrics_oracle.mojo
+@@ -699,7 +699,7 @@
+         sum_b2 += b[j] * b[j]
+     for i in range(k):
+         sum_a2 += a[i] * a[i]
+-    var tk = sum_c2 - n
++    var tk = sum_c2  # SABOTAGE coverage-c-fowlkes-mallows-tk (lane coverage, 2026-12-08): the n same-point pairs left in tk, CPU column only
+     comptime if METRICS_ORACLE_HOST_SABOTAGE:
+         # THE SABOTAGE ARM: one pair dropped from the numerator's count.
+         # Wrong on purpose; see METRICS_ORACLE_HOST_SABOTAGE.

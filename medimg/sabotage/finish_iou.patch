@@ -1,0 +1,12 @@
+diff --git a/medimg/finish.mojo b/medimg/finish.mojo
+--- a/medimg/finish.mojo
++++ b/medimg/finish.mojo
+@@ -71,7 +71,7 @@
+     var union = y_o + tp + fp - tp
+     if ignore_empty:
+         if y_o > 0:
+-            return img_div(Float32(tp), Float32(union))
++            return img_div(Float32(tp + 1), Float32(union))  # SABOTAGE medimg-finish-iou (lane cov-nf-d): IoU counts one more overlap (ignore_empty)
+         return mi_nan()
+     if union > 0:
+         return img_div(Float32(tp), Float32(union))

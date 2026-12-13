@@ -146,7 +146,7 @@ def main() raises:
     # ---- 5703 Dropout2d mask. N 12, C 5, HW 2, p 0.4.
     var dn = 12; var dc = 5; var dhw = 2
     var thresh = UInt64(1717986918)  # round(0.4 * 2^32)
-    var dprm: List[Int32] = [Int32(dn), Int32(dc), Int32(dhw), Int32(12345), Int32(7), Int32(Int(thresh >> 16)), Int32(Int(thresh & 0xFFFF))]
+    var dprm: List[Int32] = [Int32(dn), Int32(dc), Int32(dhw), Int32(12345), Int32(7), Int32(Int(thresh >> 16)), Int32(Int(thresh & 0xFFFF)), Int32(0), Int32(0)]  # call 0 (lane seeds round 2: words 7, 8)
     var dxin = List[Float32](length=dn * dc * dhw, fill=Float32(1))
     var dh: List[Float32] = [Float32(0.4)]
     var ddev = D.dropout2d_device(dxin, dprm, dh)

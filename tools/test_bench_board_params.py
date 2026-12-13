@@ -180,6 +180,12 @@ def _matched():
         obj._p.update(min_data_in_leaf=1, max_leaves=64, grow_policy="Depthwise",
                       bootstrap_type="No", subsample=1.0, random_strength=0.0,
                       boosting_type="Plain")
+    # max_ctr_complexity is a GradientBoosting argument (2026-11-21) and is
+    # compared on every gbdt lane; CatBoost's read-back fills it (unset = 4).
+    # Set explicitly on both CTR-capable arms; XGBoost has no combinations,
+    # which matches ours only at 1.
+    for obj in (ours, fast, cat):
+        obj._p["max_ctr_complexity"] = 1
     return {"ours": ours, "ours-fast": fast, "catboost-cpu": cat, "xgboost-cpu": xgb}
 
 
@@ -203,7 +209,7 @@ def test_optimizer_implementation_choices_do_not_waive_algorithm_changes(lane, d
                                      "torch-eager-fp32": lib})["verdict"] == "REFUSED"
 
 
-@pytest.mark.parametrize("lane", ["algos/adamw", "mlp-train-step", "lm-train-step", "samba-train-step"])
+@pytest.mark.parametrize("lane", ["algos/adamw", "lm-train-step"])
 def test_math_flags_missing_from_ours_read_back_still_refuse(lane):
     """Implementation-only torch flags are exceptions; the math flags must come from ours' read-back."""
     own = dict(__library__="mojolearn", lr=.001, betas=(.9, .999), eps=1e-8, weight_decay=.01)
@@ -219,7 +225,7 @@ def test_math_flags_missing_from_ours_read_back_still_refuse(lane):
     assert waived == {"foreach", "fused", "capturable", "differentiable"}
 
 
-@pytest.mark.parametrize("lane,decoupled", [("algos/adam", False), ("algos/adamw", True), ("mlp-train-step", True)])
+@pytest.mark.parametrize("lane,decoupled", [("algos/adam", False), ("algos/adamw", True), ("lm-train-step", True)])
 def test_torch_without_a_decoupled_argument_matches_only_its_class_choice(lane, decoupled):
     own = dict(__library__="mojolearn", lr=.001, amsgrad=False, maximize=False, decoupled_weight_decay=decoupled)
     lib = dict(__library__="torch", lr=.001, amsgrad=False, maximize=False, foreach=None)
@@ -346,7 +352,8 @@ def test_exception_table_names_lane_param_and_arm(monkeypatch):
     arms["xgboost-cpu"]._p["max_depth"] = 8
     monkeypatch.setattr(BP, "EXCEPTIONS", [("gbdt-depth*", "max_depth", "xgboost-*", "planted")])
     rep = BP.enforce("gbdt-depthwise", arms, stream=io.StringIO())
-    assert rep["verdict"] == "MATCHED" and rep["exceptions"][0]["param"] == "max_depth"
+    # the planted max_depth exception is reported (beside the max_ctr_complexity excuse for XGBoost)
+    assert rep["verdict"] == "MATCHED" and "max_depth" in {e["param"] for e in rep["exceptions"]}
     # the same exception does not cover another lane
     with pytest.raises(BP.ParamsRefused):
         BP.enforce("gbdt-lossguide", arms, stream=io.StringIO())

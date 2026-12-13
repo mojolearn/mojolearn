@@ -27,7 +27,7 @@ The x_cnn entries launch on `cnn_ctx()` (x_cnn/device.mojo), the context
 every x_cnn entry uses, and each ends in its own wait (as in the hand
 epoch). A device session that runs these ops must be a DeviceExec over that
 same context (sequence/model_device_dispatch.mojo opens the CNN sessions
-with `DeviceExec(cnn_ctx())` under CNN_FUSED_OPS), so the session's
+with `DeviceExec(cnn_ctx())`), so the session's
 launches and the entries share one in-order queue: no cross-queue wait.
 
 Recorded: one custom node over [x, w, b] each (CNN_CONV_BLOCK_TAG,
@@ -46,17 +46,22 @@ The host column runs the same blocks through the x_cnn host twins
 GPU module imports host threads); those split their element and GEMM work
 across cores.
 
-Waits (lane fx-rnn-cnn-fit, 2026-11-19): the four device calls below pass
-`may_defer` (x_cnn/device.mojo entry_end). A session's arguments are its own
-device buffers and it reads nothing on the host before its own wait, so an
-op returns after its last launch (default since 2026-11-20, A/B round 3;
-`-D MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF` makes every entry wait as before).
+Waits (lane fx-rnn-cnn-fit, 2026-11-19): the four device calls below take
+`may_defer` (x_cnn/device.mojo entry_end). A session on the x_cnn context
+(`cnn_ctx()`: the CNN model's sessions) shares the entries' one in-order
+queue, so its op returns after its last launch (default since 2026-11-20,
+A/B round 3; the old every-entry wait was deleted 2026-11-23). A session on
+another queue (BlockStepScratch.cnn_other_queue: a public `ops.Session`)
+passes False: its next op, download or reset runs on its own queue, which
+does not order after the x_cnn launches, so the entry's own wait is what
+finishes the results (lane ops-session-gpu, 2026-11-23: without it the
+public conv_linear read 0.0 from a not-yet-written output on the L40S).
 
-A/B: `-D MOJOLEARN_CNN_GENERIC_OPS` captures tonight's generic chain
-(OPS_CONV2D, OPS_RELU, OPS_MAXPOOL2D, OPS_TRANSPOSE + OPS_LINEAR) instead;
-RUN OWED on NVIDIA and AMD (board rows algos/cnn-clf fit and predict).
+A/B (nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a): the
+generic chain (OPS_CONV2D, OPS_RELU, OPS_MAXPOOL2D, OPS_TRANSPOSE + OPS_LINEAR,
+`-D MOJOLEARN_CNN_GENERIC_OPS`) was 2.45x slower on cnn-clf fit (161 -> 395 ms)
+and 1.45x on predict; it was deleted 2026-11-24 and these ops are the only path.
 """
-from std.sys.compile import is_defined
 from sequence.ops import FP
 from x_cnn.ops import FP as XFP, IP as XIP, neural_tape_budget_bytes
 from x_cnn.shape_words import (
@@ -72,12 +77,11 @@ comptime OPS_CNN_LINEAR = 91
 comptime CNN_CONV_BLOCK_TAG = 117
 comptime CNN_LINEAR_TAG = 118
 
-#: Default: the CNN program captures the tuned ops. The define is the B arm
-#: (tonight's generic tape chain) of the A/B.
 # TOMBSTONE: MOJOLEARN_CNN_GENERIC_OPS (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at aefeacb577.
 # Restore: git apply experiments/removed/MOJOLEARN_CNN_GENERIC_OPS.patch; record in docs/TOMBSTONES.md.
 # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
-comptime CNN_FUSED_OPS = not is_defined["MOJOLEARN_CNN_GENERIC_OPS"]()
+# TOMBSTONE: MOJOLEARN_CNN_GENERIC_OPS (LOSER: NV L40S cnn-clf fit 161 -> 395 ms (2.45), infer 1.45) deleted 2026-11-24 by lane/ab2-nseq (ab-outcome-2); code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CNN_GENERIC_OPS.ab-outcome-2.patch
 
 #: Host-arm operation words (`Exec.cnn_op_host`).
 comptime CNN_HOST_BLOCK_FORWARD = 0
@@ -147,37 +151,43 @@ def cnn_block_keep(cprm: List[Int32], device: Bool) -> Bool:
 # ---------------------------------------------------------------- device
 def cnn_block_forward_device(
     x: FP, w: FP, b: FP, cprm: List[Int32], pprm: List[Int32], pool: Bool, dst: FP, idx: FP,
-    save_cols: Int, save_y: Int,
+    save_cols: Int, save_y: Int, may_defer: Bool,
 ) raises:
     """The hand epoch's block forward (`fit_epoch_r_device`'s
     conv_block_forward_into[True] call) over session device buffers; a save
-    address of 0 is not saved."""
+    address of 0 is not saved. `may_defer`: True only for a caller on the
+    x_cnn context (module docstring, Waits)."""
     conv_block_forward_into[True](
-        cnn_xp(x), cnn_xp(w), cnn_xp(b), cprm, pprm, pool, cnn_xp(dst), cnn_xi(idx), save_cols, save_y, True,
+        cnn_xp(x), cnn_xp(w), cnn_xp(b), cprm, pprm, pool, cnn_xp(dst), cnn_xi(idx), save_cols, save_y, may_defer,
     )
 
 
 def cnn_block_backward_device(
     x: FP, w: FP, b: FP, g: FP, idx: FP, cprm: List[Int32], pprm: List[Int32], pool: Bool, need_dx: Bool,
-    gx: FP, gw: FP, gb: FP, save_cols: Int, save_y: Int,
+    gx: FP, gw: FP, gb: FP, save_cols: Int, save_y: Int, may_defer: Bool,
 ) raises:
     """`CnnRules._block`'s conv_block_backward_into[True] call, verbatim
-    (without dx the entry is handed the bias gradient there, never written)."""
+    (without dx the entry is handed the bias gradient there, never written).
+    `may_defer`: True only for a caller on the x_cnn context."""
     conv_block_backward_into[True](
         cnn_xp(x), cnn_xp(w), cnn_xp(b), cnn_xp(g), cnn_xi(idx), cprm, pprm, pool, need_dx,
-        cnn_xp(gx) if need_dx else cnn_xp(gb), cnn_xp(gw), cnn_xp(gb), save_cols, save_y, True,
+        cnn_xp(gx) if need_dx else cnn_xp(gb), cnn_xp(gw), cnn_xp(gb), save_cols, save_y, may_defer,
     )
 
 
-def cnn_linear_forward_device(x: FP, w: FP, b: FP, n: Int, d_in: Int, d_out: Int, dst: FP) raises:
+def cnn_linear_forward_device(
+    x: FP, w: FP, b: FP, n: Int, d_in: Int, d_out: Int, dst: FP, may_defer: Bool,
+) raises:
     """The hand epoch's head (`linear_forward_into[True]`: the CNN's pinned
-    NT GEMM and its bias kernel)."""
-    linear_forward_into[True](cnn_xp(x), cnn_xp(w), cnn_xp(b), n, d_in, d_out, cnn_xp(dst), True)
+    NT GEMM and its bias kernel). `may_defer`: True only for a caller on the
+    x_cnn context."""
+    linear_forward_into[True](cnn_xp(x), cnn_xp(w), cnn_xp(b), n, d_in, d_out, cnn_xp(dst), may_defer)
 
 
 def cnn_linear_backward_device(
-    x: FP, w: FP, g: FP, n: Int, d_in: Int, d_out: Int, gx: FP, gw: FP, gb: FP,
+    x: FP, w: FP, g: FP, n: Int, d_in: Int, d_out: Int, gx: FP, gw: FP, gb: FP, may_defer: Bool,
 ) raises:
-    """`CnnRules._head`'s linear_backward_into[True] call, verbatim."""
+    """`CnnRules._head`'s linear_backward_into[True] call, verbatim.
+    `may_defer`: True only for a caller on the x_cnn context."""
     linear_backward_into[True](cnn_xp(x), cnn_xp(w), cnn_xp(g), n, d_in, d_out, cnn_xp(gx), cnn_xp(gw), cnn_xp(gb),
-                               True)
+                               may_defer)

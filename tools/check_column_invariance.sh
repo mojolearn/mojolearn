@@ -61,7 +61,7 @@ cd "$(dirname "$0")/.."
 
 COLUMNS="${MOJOLEARN_COLUMNS:-APPLE NVIDIA AMD}"
 ARMS="${MOJOLEARN_ARMS:-kmeans knn dbscan}"
-OUT="${MOJOLEARN_COLUMN_OUT:-bench/results/column_invariance/$(date +%Y-%m-%d_%H%M%S)}"
+OUT="${MOJOLEARN_COLUMN_OUT:-${MOJOLEARN_EVIDENCE_ROOT:-$HOME/mojolearn-evidence}/column_invariance/$(date +%Y-%m-%d_%H%M%S)}"
 mkdir -p "$OUT"
 
 if [ "${MOJOLEARN_COLINV_INNER:-}" != "1" ]; then
@@ -107,7 +107,7 @@ for arm in $ARMS; do
         log="$OUT/${arm}_${tag}.log"
         : > "$card"
         if MOJOLEARN_IDENTITY_TRACE="$card" MOJOLEARN_UNSUP_ARM="$arm" \
-            pixi run mojo run ${MOJOLEARN_MOJO_DEFINES:-} -D "MOJOLEARN_COLUMN_${col}=1" -I . \
+            pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} ${MOJOLEARN_MOJO_DEFINES:-} -D "MOJOLEARN_COLUMN_${col}=1" -I . \
             bench/unsupervised_trace_main.mojo > "$log" 2>&1; then
             # THE CONTAMINATION GUARD (DEVIATION 514's other half).
             # `checks/numerics.mojo` is a SHARED FILE that this gate

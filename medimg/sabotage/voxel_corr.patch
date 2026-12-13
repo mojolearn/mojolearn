@@ -1,0 +1,12 @@
+diff --git a/medimg/reg_body.mojo b/medimg/reg_body.mojo
+--- a/medimg/reg_body.mojo
++++ b/medimg/reg_body.mojo
+@@ -172,7 +172,7 @@
+     acc[2] = img_add(acc[2], m)
+     acc[3] = img_add(acc[3], img_mul(f, f))
+     acc[4] = img_add(acc[4], img_mul(m, m))
+-    acc[5] = img_add(acc[5], img_mul(f, m))
++    acc[5] = img_add(acc[5], img_mul(f, f))  # SABOTAGE medimg-voxel-corr (lane cov-nf-d): the correlation cross sum reads f f
+     for wk in range(3):  # small-loop(the three weights f, m, 1)
+         var w = f if wk == 0 else (m if wk == 1 else Float32(1))
+         var base = 6 + wk * rr

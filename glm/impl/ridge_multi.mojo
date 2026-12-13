@@ -15,16 +15,14 @@ reference solve's last two ops, glm/impl/ridge.mojo). Y arrives row-major
 kernels, one thread per row. predict is one kernel, one thread per row,
 every target's dot product and intercept, written row-major (n x m).
 """
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.xtdz_coalesced import column_mean_launch, xty_launch
-from core.gemm import gemv_n
+from gemm.gemm import gemv_n
 from core.identity_trace import IdentityTrace
 from glm.impl.linalg.detail.svd import svd_eig_traced
 from glm.impl.ridge import RIDGE_SMALL_THRESH
-from core.estimators_impl import ridge_multi_icpt_kernel
+from glm.estimators_impl import ridge_multi_icpt_kernel
 from glm.impl.matrix.math import (
     MATRIX_ELEM_TPB,
     add_scalar_kernel,
@@ -34,12 +32,10 @@ from glm.impl.matrix.math import (
     set_small_values_zero_kernel,
 )
 
-#: the route: FAST + Apple, the default since the M3 A/B (lane/apple-fast-meta
-#: 18b4150df, taxi MultiOutputRegressor(Ridge) 163.0 -> 53.2 ms, r2 .604241 ->
-#: .604240; EXP:244 KEPT 24ed76679).
-# TOMBSTONE: MOJOLEARN_MULTIOUT_RIDGE_OFF (old path of the FAST Apple default, EXP:244; promoted on Apple M3 only, FAST is Apple only so no NVIDIA/AMD A/B is owed) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 7866bd9303.
-# Restore: git apply experiments/removed/MOJOLEARN_MULTIOUT_RIDGE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime MULTIOUT_RIDGE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# the route switch MULTIOUT_RIDGE (its A/B, tombstone and fast-set notes with it) moved unchanged to
+# glm/impl/ridge_multi_route.mojo (lane untangle-series-stats, 2026-12-09: a layering leaf the meta vote admission
+# reads); imported back here, so every importer of it from this module keeps it
+from glm.impl.ridge_multi_route import MULTIOUT_RIDGE
 comptime _ROW_TPB = 256
 
 
@@ -116,6 +112,15 @@ def ridge_fit_multi_host(
     # them. The kernel now reads the device words this function made (each
     # target's `w` copied device to device, and `mu`), which are the words it
     # downloads, so the intercepts keep their bits.
+    _ridge_fit_multi_check(n_rows, n_cols, n_targets, alpha)
+    var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_cols)
+    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    _ridge_fit_multi_body(ctx, x, y_ptr, coef_ptr, ymean_ptr, n_rows, n_cols, n_targets, alpha, center_y, want_icpt,
+                          xmean_ptr, icpt_ptr)
+    _ = x^
+
+
+def _ridge_fit_multi_check(n_rows: Int, n_cols: Int, n_targets: Int, alpha: Float32) raises:
     if n_cols <= 1:
         raise Error("ridge_fit_multi: number of columns cannot be less than two")
     if n_rows <= 1:
@@ -124,10 +129,51 @@ def ridge_fit_multi_host(
         raise Error("ridge_fit_multi: no targets")
     if alpha < Float32(0.0):
         raise Error("ridge_fit_multi: alpha must be non-negative")
-    var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_cols)
+
+
+def ridge_fit_multi_buf(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    y_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    coef_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    ymean_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    n_rows: Int,
+    n_cols: Int,
+    n_targets: Int,
+    alpha: Float32,
+    center_y: Bool,
+    want_icpt: Bool,
+    xmean_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    icpt_ptr: MutPointer[Float32, MutUntrackedOrigin],
+) raises:
+    """`ridge_fit_multi_host` over a design already on the device (lane
+    vdf-meta5: a model-selection fold taken in the estimators store, or the
+    fold centered there): the same kernels in the same order over the same
+    words, no upload of X. `x` (n_rows x n_cols) may be overwritten."""
+    _ridge_fit_multi_check(n_rows, n_cols, n_targets, alpha)
+    _ridge_fit_multi_body(ctx, x, y_ptr, coef_ptr, ymean_ptr, n_rows, n_cols, n_targets, alpha, center_y, want_icpt,
+                          xmean_ptr, icpt_ptr)
+
+
+def _ridge_fit_multi_body(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    y_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    coef_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    ymean_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    n_rows: Int,
+    n_cols: Int,
+    n_targets: Int,
+    alpha: Float32,
+    center_y: Bool,
+    want_icpt: Bool,
+    xmean_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    icpt_ptr: MutPointer[Float32, MutUntrackedOrigin],
+) raises:
+    """The solve of `ridge_fit_multi_host` from the device design `x` (one
+    body for the host and the resident forms)."""
     var y = ctx.enqueue_create_buffer[DType.float32](n_rows * n_targets)
     var mu = ctx.enqueue_create_buffer[DType.float32](n_targets)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
     ctx.enqueue_copy(dst_buf=y, src_ptr=y_ptr)
     ctx.synchronize()
     # Y's column means in the row-tile order (lane debt-block-per-n,
@@ -215,7 +261,6 @@ def ridge_fit_multi_host(
     _ = s_nnz^
     _ = mu^
     _ = y^
-    _ = x^
 
 
 def ridge_predict_multi_host(
@@ -230,10 +275,27 @@ def ridge_predict_multi_host(
 ) raises:
     """out (n_rows x n_targets, row-major) = X coef^T + icpt, X up once."""
     var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_cols)
+    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    ridge_predict_multi_buf(ctx, x, coef_ptr, icpt_ptr, out_ptr, n_rows, n_cols, n_targets)
+    _ = x^
+
+
+def ridge_predict_multi_buf(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    coef_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    icpt_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    out_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    n_rows: Int,
+    n_cols: Int,
+    n_targets: Int,
+) raises:
+    """`ridge_predict_multi_host` over rows already on the device (lane
+    vdf-meta5: a model-selection fold taken in the estimators store): the
+    same kernel over the same words, no upload of X."""
     var coef = ctx.enqueue_create_buffer[DType.float32](n_targets * n_cols)
     var icpt = ctx.enqueue_create_buffer[DType.float32](n_targets)
     var out_buf = ctx.enqueue_create_buffer[DType.float32](n_rows * n_targets)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
     ctx.enqueue_copy(dst_buf=coef, src_ptr=coef_ptr)
     ctx.enqueue_copy(dst_buf=icpt, src_ptr=icpt_ptr)
     ctx.synchronize()
@@ -251,4 +313,3 @@ def ridge_predict_multi_host(
     _ = out_buf^
     _ = icpt^
     _ = coef^
-    _ = x^

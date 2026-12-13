@@ -20,7 +20,7 @@
         "xtrees/shap_host.mojo",
         "xtrees/shap_device.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_expansion_trees.py:TreeExplainer"
+        "bindings/mojolearn/_expansion_trees.py:TreeExplainer"
       ],
       "default": false,
       "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -52,7 +52,7 @@
     "xtrees/shap_host.mojo",
     "xtrees/shap_device.mojo",
     "xtrees/api.mojo",
-    "python/mojolearn/_expansion_trees.py:TreeExplainer"
+    "bindings/mojolearn/_expansion_trees.py:TreeExplainer"
   ],
   "supported_estimators": [
     "AUX"

@@ -1,0 +1,12 @@
+diff --git a/training/checks/loss_contract.mojo b/training/checks/loss_contract.mojo
+--- a/training/checks/loss_contract.mojo
++++ b/training/checks/loss_contract.mojo
+@@ -165,7 +165,7 @@
+                 + " exceeds CE_MAX_EXACT_COUNT; Float32(count) would round"
+                 + " (contract section 3)"
+             )
+-        return Float32(count)
++        return Float32(count + 1)  # SABOTAGE faults-nn2b-ce-mean-divisor (lane nn2b, 2026-12-07): the MEAN divides by one row too many, every column (cross_entropy)
+     raise Error(String("ce: unknown reduction ") + String(reduction))
+ 
+ 

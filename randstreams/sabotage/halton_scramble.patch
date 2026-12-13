@@ -1,0 +1,13 @@
+diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
+index f991211ae1..15901bb2b9 100644
+--- a/randstreams/qmc.mojo
++++ b/randstreams/qmc.mojo
+@@ -271,7 +271,7 @@ def halton_at(words: QmcWP, j: Int, i: UInt64) -> Float32:
+         x = x // b
+         var a = words.unsafe_load(at + 2 + 2 * t).cast[DType.uint64]()
+         var c = words.unsafe_load(at + 3 + 2 * t).cast[DType.uint64]()
+-        num = num * b + (a * digit + c) % b
++        num = num * b + (a * digit) % b  # SABOTAGE randstreams-halton: the digit shift c dropped
+         bk = bk * b
+     var q = (num << 24) // bk
+     var scale = bitcast[DType.float32](QMC_TWO_POW_M24_BITS)

@@ -73,7 +73,8 @@ which is why `n_probe == n_lists` reduces to brute force exactly rather
 than approximately. Read `ivf/checks/list_layout.mojo`'s header before
 changing anything about that order.
 """
-from experiments.classical_identical_ideas.graph_controls import IVF_DIRECT_DISTANCE
+from core.classical_fast_nvamd import CF_IVF_IDN_DEVICE_SQRT
+from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
@@ -81,7 +82,7 @@ from experiments.classical_identical_ideas.graph_controls import IVF_DIRECT_DIST
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.expand_distances import expand_distances_kernel
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from core.identity_trace import IdentityTrace
 from ivf.impl.neighbors.ivf_flat.identical_ivf_scan import (
     identical_ivf_scan_grouped_kernel,
@@ -219,7 +220,9 @@ comptime IVF_IDENTICAL_SCAN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_IVF_DEVICE_SQRT_OFF (old host root walk under IDENTICAL, no A/B row) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 0faa031c3c.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_IVF_DEVICE_SQRT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IVF_IDN_DEVICE_SQRT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IVF_IDN_DEVICE_SQRT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IVF_IDN_DEVICE_SQRT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IVF_IDN_DEVICE_SQRT
 
 
 def ivf_sqrt_kernel(dist: MutPointer[Float32, MutAnyOrigin], n_: Int32):
@@ -515,7 +518,9 @@ struct IvfFlatDevice(Movable):
     var dlist_norm: DeviceBuffer[DType.float32]
     var d_off: DeviceBuffer[DType.int32]
     var d_ind: DeviceBuffer[DType.uint32]
-    var list_norm: List[Float32]
+    # TOMBSTONE: the host `list_norm` (a download of dlist_norm with no reader in any mode: the scans read the
+    # device buffer, and only FAST's expanded distance reads even that) deleted 2026-11-23 by lane/verify-gaps;
+    # recoverable at aecad68fb8.
     var layout: ListLayout
     var list_sizes: List[Int32]
 
@@ -523,15 +528,19 @@ struct IvfFlatDevice(Movable):
         self.dcenters = upload_f32(ctx, index.centers)
         self.dcenter_norm = upload_f32(ctx, index.center_norms)
         self.dlist_data = upload_f32(ctx, index.list_data)
-        self.dlist_norm = ctx.enqueue_create_buffer[DType.float32](index.n_rows)
+        # lane verify-gaps (2026-11-23): the list norms are read only by the
+        # expanded distance (FAST: IVF_DIRECT_DISTANCE off); an IDENTICAL scan
+        # takes the direct differences and reads no norm, so it neither
+        # allocates them per row nor launches their kernel.
+        self.dlist_norm = ctx.enqueue_create_buffer[DType.float32](1 if IVF_DIRECT_DISTANCE else index.n_rows)
         # THE CANDIDATE NORMS ARE COMPUTED OVER `list_data`, NOT OVER THE
         # ORIGINAL ROWS, AND THAT IS BIT-EXACT RATHER THAN CLOSE.
         # `row_norm_kernel` is one block per row reading only that row, so
         # permuting the rows permutes the outputs and changes no float. This is
         # what lets `check_nprobe_equals_nlists_is_brute_force` compare against
         # a `knn_search` whose norms were taken over the unpermuted matrix.
-        compute_row_norms(ctx, self.dlist_data, self.dlist_norm, index.n_rows, index.dim)
-        self.list_norm = download_f32(ctx, self.dlist_norm, index.n_rows)
+        comptime if not IVF_DIRECT_DISTANCE:
+            compute_row_norms(ctx, self.dlist_data, self.dlist_norm, index.n_rows, index.dim)
         var n_lists = index.n_lists
         var h_off = ctx.enqueue_create_host_buffer[DType.int32](n_lists + 1)
         for i in range(n_lists + 1):
@@ -583,9 +592,9 @@ struct IvfFlatDevice(Movable):
         self.dlist_data = dld^
         self.d_off = doff^
         self.d_ind = dind^
-        self.dlist_norm = ctx.enqueue_create_buffer[DType.float32](index.n_rows)
-        compute_row_norms(ctx, self.dlist_data, self.dlist_norm, index.n_rows, index.dim)
-        self.list_norm = download_f32(ctx, self.dlist_norm, index.n_rows)
+        self.dlist_norm = ctx.enqueue_create_buffer[DType.float32](1 if IVF_DIRECT_DISTANCE else index.n_rows)
+        comptime if not IVF_DIRECT_DISTANCE:
+            compute_row_norms(ctx, self.dlist_data, self.dlist_norm, index.n_rows, index.dim)
         var n_lists = index.n_lists
         # the per-query path's host layout is made by `ensure_layout` from the
         # index; a resident index has no host vectors, and no search path

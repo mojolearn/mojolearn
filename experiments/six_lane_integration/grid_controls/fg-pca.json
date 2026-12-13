@@ -9,7 +9,7 @@
   {
    "define": "MOJOLEARN_IDN_PCA_RR_ONE_BLOCK",
    "control": "pca_rr_one_block",
-   "reason": "DELETED 2026-10-09 (lane postmerge-act-5): fg2 board-bridge A/B on main 0a7b206f1 found P1+P1b BROKEN on NVIDIA (nv2 v1030): pca and tsvd on taxi and istella REFUSED at decomposition/impl/linalg/detail/pca.mojo:734:55. x_decomp/rr_one_block.mojo and the pca.mojo launch deleted; define (and _STEPS) refused in core/six_lane_experiment_guards.mojo; code recoverable at main 0a7b206f1."
+   "reason": "DELETED 2026-10-09 (lane postmerge-act-5): fg2 board-bridge A/B on main 0a7b206f1 found P1+P1b BROKEN on NVIDIA (nv2 v1030): pca and tsvd on taxi and istella REFUSED at x_decomp/pca.mojo:734:55. x_decomp/rr_one_block.mojo and the pca.mojo launch deleted; define (and _STEPS) refused in core/six_lane_experiment_guards.mojo; code recoverable at main 0a7b206f1."
   },
   {
    "define": "MOJOLEARN_IDN_PCA_DEVICE_TRUNCATE",

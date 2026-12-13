@@ -21,7 +21,7 @@ complete typed-state comparison.
 | KMeans | Centers, fitted labels, inertia, iteration count, fixed-point sum/weight scales, fitted dimensions/row count, metric/init names and codes, fit controls and numeric mode | `mojolearn.public-fitted-state/kmeans-1` |
 | LinearRegression / OLS | Coefficients, intercept, feature count, fit-intercept flag and numeric mode; **retained training means are omitted** | `UNAVAILABLE` for complete fitted-state capture; public-save hash remains partial |
 
-PCA's evidence is in `python/mojolearn/decomposition.py`, particularly
+PCA's evidence is in `bindings/mojolearn/decomposition.py`, particularly
 `PCA.fit`, `_fit_randomized`, `save` and `load` (save starts at line 516 at the
 reviewed source). Both fit paths retain their fitted numerical arrays in the
 Python owner; transform/inverse-transform consume those arrays, the fitted
@@ -29,7 +29,7 @@ counts and whitening state. The public archive contains those arrays and the
 additional fitted variance diagnostics. There is no retained optimizer or
 incremental-fit state in this class.
 
-KMeans's evidence is in `python/mojolearn/cluster.py`, `KMeans.fit`, `save` and
+KMeans's evidence is in `bindings/mojolearn/cluster.py`, `KMeans.fit`, `save` and
 `load` (save starts at line 429). The binding returns fitted arrays and scalar
 diagnostics to the owner. The archive includes labels and diagnostics in
 addition to inference centers. The nine `<i8` metadata values are k, features,
@@ -37,7 +37,7 @@ fit rows, iterations, metric code, init code, max iterations, restarts and seed.
 The five `<f8` real values are inertia, sum scale, weight scale, tolerance and
 oversampling factor.
 
-OLS's `python/mojolearn/linear_model.py:_save_linear` and
+OLS's `bindings/mojolearn/linear_model.py:_save_linear` and
 `LinearRegression.save/load` explicitly preserve what predict reads and omit
 training-time means. Fit retains `_x_mean` and `_y_mean` (including the centered
 TSQR path). The capture helper names both omissions and does not inspect private

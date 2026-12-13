@@ -1,0 +1,37 @@
+diff --git a/autograd/rules_step_ops.mojo b/autograd/rules_step_ops.mojo
+index 80f103cbab..694b2e556d 100644
+--- a/autograd/rules_step_ops.mojo
++++ b/autograd/rules_step_ops.mojo
+@@ -28,6 +28,7 @@ Mamba stage rules over the stages the recorded run kept
+ (`Exec.step_backward`, which finds the entry by its operands).
+ """
+ from sequence.exec_trait import Exec
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from sequence.exec_device import DeviceExec
+ from sequence.ops import FP, Args
+ from autograd.tape import BackwardRules
+@@ -143,6 +144,11 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
+                 raise Error("ops: lm_head_v2 backward takes [hidden, weight]")
+             # lane p090n-bytelm2: the masked form (saved i3 = 1, p3 its scratch: [kept, factor, ...];
+             # autograd/lm_head_ignore.mojo) scales by upstream * rows / kept instead of the upstream: one Int test
++            var row_max = saved.p1
++            var row_den = saved.p2
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): lm_head's VJP reads the row denominators as the row maxima and back, host bindings only
++                row_max = saved.p2  # SABOTAGE coverage (covn-seq): the fault
++                row_den = saved.p1
+             var up = upstream
+             if saved.i3 == 1:
+                 up = saved.p3 + 1
+@@ -152,10 +158,10 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
+                     lm_head_ignore_factor_host(up, saved.p3, upstream, saved.i0)
+             comptime if E.IS_DEVICE:
+                 lm_head_v2_backward_device(rebind[DeviceExec](ex), gradients[0], gradients[1], inputs[0], inputs[1],
+-                                           saved.p0, saved.p1, saved.p2, up, saved.i0, saved.i1, saved.i2)
++                                           saved.p0, row_max, row_den, up, saved.i0, saved.i1, saved.i2)
+             else:
+                 # the host arm (autograd/lm_head_v2_host.mojo) through the executor
+-                var hb: List[FP] = [gradients[0], gradients[1], inputs[0], inputs[1], saved.p0, saved.p1, saved.p2,
++                var hb: List[FP] = [gradients[0], gradients[1], inputs[0], inputs[1], saved.p0, row_max, row_den,
+                                     up]
+                 ex.lm_head_v2_host(True, hb, saved.i0, saved.i1, saved.i2)
+             return

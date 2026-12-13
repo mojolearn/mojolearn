@@ -1,0 +1,12 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -505,7 +505,7 @@
+     var gram = List[Float32](length=w * w, fill=Float32(0.0))
+     var p_g = fp(Int(gram.unsafe_ptr()))
+     for t in range(w * w):  # (m + 1)^2 drift-sized cells, each a tree dot over the n rows
+-        gram_item(t, p_b, 0, w, n, w, p_g, 0)
++        gram_item(t, p_b, 0, w, n - 1, w, p_g, 0)
+     var p_beta = fp(q.beta)
+     var p_la = fp(q.la)
+     var dinfo = drift_finish(p_g, 0, m, p_la, 0, p_beta, 0)

@@ -1,0 +1,12 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -474,7 +474,7 @@
+     var dd = ctx.enqueue_create_buffer[DType.float32](q.count if q.count > 0 else 1)
+     if q.count > 0:
+         ctx.enqueue_function[k_eval](
+-            Int64(q.model.kind), Int64(q.model.nu), q.model.psill, q.model.rng, q.model.nugget, Int64(q.which),
++            Int64(q.model.kind), Int64(q.model.nu), q.model.psill + Float32(0.125), q.model.rng, q.model.nugget, Int64(q.which),
+             Int64(q.count), dh.unsafe_ptr(), dd.unsafe_ptr(), grid_dim=_grid(q.count), block_dim=GEO_TPB,
+         )
+     _down(ctx, dd, q.dst, 0, q.count)

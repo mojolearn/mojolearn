@@ -1,22 +1,35 @@
 diff --git a/kernel_methods/checks/kernel_matrix.mojo b/kernel_methods/checks/kernel_matrix.mojo
+index d69effde54..c38d7d38c7 100644
 --- a/kernel_methods/checks/kernel_matrix.mojo
 +++ b/kernel_methods/checks/kernel_matrix.mojo
-@@ -472,7 +472,8 @@
+@@ -539,7 +539,20 @@ def chi2_cell_kernel(
+         return
      var i = t // n
      var j = t - i * n
-     var acc = Float32(0.0)
--    for c in range(k):
+-    out_k.unsafe_store(t, km_chi2_cell(a, i * k, b, j * k, k, gain, exp_it != 0))
++    # SABOTAGE device-only: the features folded descending (the host column's km_chi2_cell stays ascending)
++    var acc = Float32(0.0)
 +    for cc in range(k):
 +        var c = k - 1 - cc
-         var x = ftz(a.unsafe_load(i * k + c))
-         var y = ftz(b.unsafe_load(j * k + c))
-         var s = ftz(x + y)
-@@ -506,7 +507,7 @@
++        var x = ftz(a.unsafe_load(i * k + c))
++        var y = ftz(b.unsafe_load(j * k + c))
++        var s = ftz(x + y)
++        if s != Float32(0.0):
++            var d = ftz(x - y)
++            acc = ftz(acc + ftz(identical_div(ftz(identical_mul(d, d)), s)))
++    if exp_it != 0:
++        out_k.unsafe_store(t, ftz(identical_exp(ftz(identical_mul(gain, acc)))))
++    else:
++        out_k.unsafe_store(t, -acc)
+ 
+ 
+ def cosine_rows_kernel(
+@@ -563,7 +576,7 @@ def cosine_rows_kernel(
      if q == Float32(0.0):
          dst.unsafe_store(t, v)
      else:
 -        dst.unsafe_store(t, ftz(identical_div(v, ftz(identical_sqrt(q)))))
-+        dst.unsafe_store(t, ftz(identical_div(v, ftz(identical_sqrt(q) * Float32(1.0000001)))))
++        dst.unsafe_store(t, ftz(identical_div(v, ftz(identical_sqrt(q) * Float32(1.0000001)))))  # SABOTAGE device-only: each norm one ulp high
  
  
  # ===========================================================================

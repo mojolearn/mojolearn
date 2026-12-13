@@ -97,9 +97,7 @@ class DecideTests(unittest.TestCase):
             D.write_outputs(self.dec, tmp)
             doc = json.loads((Path(tmp) / 'grid-decisions.json').read_text())
             self.assertEqual(doc['schema'], D.SCHEMA)
-            md = (Path(tmp) / 'GRID_DECISIONS.md').read_text()
-            self.assertIn('| y | SPLIT |', md)
-            self.assertIn('on for classical:a1; off for classical:a3', md)
+            self.assertFalse((Path(tmp) / 'GRID_DECISIONS.md').exists())
 
 
 def acase(config, wid, verdict, ratio, nv_verdict=None):
@@ -153,11 +151,6 @@ class FastDecideTests(unittest.TestCase):
         dec = D.decide(self.matrix, D.timing_index([dict(cases=[acase('G.trees:a2.x=on', w, 'FASTER', 0.5) for w in self.configs[1]['workloads']])]),
                        {}, {}, mode='identical')
         self.assertEqual(dec['configurations']['G.trees:a2.x=on']['verdict'], 'IDENTITY_INCOMPLETE')
-
-    def test_fast_markdown(self):
-        md = D.render_md(self.dec)
-        self.assertIn('# FAST switch grid decisions (Apple M3)', md)
-        self.assertIn('| x | PROMOTE |', md)
 
 
 class Phase2MergeTests(unittest.TestCase):

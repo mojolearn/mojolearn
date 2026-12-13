@@ -28,7 +28,7 @@ THE ARITHMETIC, `mixture/host/gmm_host_oracle.mojo`'s and the device kernels'
 This module is the host column's and the host oracle's one spelling;
 `host_gemm_oracle` equals the device's `identical_gemm_into` bit for bit."""
 from checks.numerics import ftz, identical_div, identical_mul
-from cluster.host.host_gemm_cells import host_gemm_oracle
+from x_decomp.host_gemm_cells import host_gemm_oracle
 from gemm.host.identical_gemm import OP_TN
 
 

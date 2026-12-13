@@ -15,12 +15,12 @@ the define rather than to the second device. Owed a two-device column
 """
 from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx
 from max.gpu import block_dim, block_idx, thread_idx
 from core.host_parallel import host_parallelize
 from std.os import getenv
 from std.sys.compile import is_defined
 from core.multi_gpu import peer_clone
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from neighbors.impl.ball_cover.ball_cover import (
     rbc_eps_nn_query_count as native_count,
     rbc_eps_nn_query_fill as native_fill,
@@ -32,7 +32,7 @@ from neighbors.impl.ball_cover.common import RBC_METRIC_DEFAULT
 
 def dbscan_device_plan() raises -> DevicePlan:
     """The DBSCAN family's device plan, read once at a family entry
-    (docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md). Its `setting` is what
+    (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)). Its `setting` is what
     `device_plan_setting("MOJOLEARN_DBSCAN_DEVICE_COUNT", "1")` returned, so
     `_devices` parses the same text as before."""
     return device_plan_current("MOJOLEARN_DBSCAN_DEVICE_COUNT", "1")
@@ -42,8 +42,9 @@ def _devices(dplan: DevicePlan, rows: Int) raises -> Int:
     var count = Int(dplan.setting)
     if count < 1 or count > 64:
         raise Error("DBSCAN device count must be in 1..64")
-    if count > 1 and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("parallel DBSCAN requires IDENTICAL mode")
+    # fast-refusals (2026-12-07): the `count > 1` refusal outside IDENTICAL is
+    # gone. The shards run the one-device ball-cover and vertex-degree passes of
+    # the build's mode over their own rows and join integer counts and offsets.
     return min(count, rows)
 
 
@@ -149,7 +150,7 @@ def _rbc_rows(
             # Check-only arm: later owners read their query rows one row early.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=dplan.device(rank))
+        var device = driver_device_ctx(dplan, rank)
         var qv = q.create_sub_buffer[DType.float32](source * features, nr * features)
         var local_x = peer_clone(ctx, device, x)
         var local_q = peer_clone(ctx, device, qv)
@@ -364,7 +365,7 @@ def vertex_deg_dispatch(
             # Check-only arm: later owners read their query rows one row early.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=dplan.device(rank))
+        var device = driver_device_ctx(dplan, rank)
         var data = peer_clone(ctx, device, x)
         var local_adj = device.enqueue_create_buffer[DType.uint8](nr * references)
         var local_vd = device.enqueue_create_buffer[DType.int32](nr + 1)

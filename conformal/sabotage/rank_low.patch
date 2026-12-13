@@ -1,0 +1,13 @@
+diff --git a/conformal/words.mojo b/conformal/words.mojo
+index cee2fd79c3..800527e8a9 100644
+--- a/conformal/words.mojo
++++ b/conformal/words.mojo
+@@ -42,7 +42,7 @@ comptime CW_SUM_CHUNK = 2048
+ @always_inline
+ def cw_rank(n1: Int, c: D64) -> Int:
+     """k = ceil(fl(n1 * c)): one pinned product of the level word, then its ceiling (exact for |n1| < 2^53)."""
+-    return dceil_int(dmul(dfrom_int(n1), c))
++    return dceil_int(dmul(dfrom_int(n1), c)) - 1 # SABOTAGE conformal-rank (lane nf-conformal): one rank too low, every quantile moves
+ 
+ 
+ @always_inline

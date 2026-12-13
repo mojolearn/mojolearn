@@ -88,8 +88,15 @@ comptime DART_DEVICE = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST and has_accelerator()
 ) or IDN_DART_DEVICE
 
-from core.apple_fast_tree_experiments import AFT_DART_ROWS, AFT_DART_ADD_ROWS
-from core.shared_slot import SharedSlot
+# TOMBSTONE: MOJOLEARN_AFT_P11 (never-run Apple FAST programme card; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P11.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_AFT_P12 (never-run Apple FAST programme card; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P12.purge-trees.patch
+from xtrees.dart_handles import DartHandles
+# lane fast-3-trees: DART's leaf sums on `fast` NVIDIA/AMD (fast-only file; False in identical and on Apple)
+from xtrees.fast_pass_switches import FAST_DART_LEAF_ATOMIC
+from xtrees.dart_leaf_sum_fast import dart_leaf_sums_fast
+from core.fold_x_device import fold_x_fill
 
 comptime TPB = 256
 comptime GRID_MAX = 65535 * 16
@@ -144,17 +151,12 @@ def dart_row_kernel(
     """Per row: dsum[c, i] = the dropped trees' coef x leaf value, taken off
     the score; then main's `gradients` (kind 0 L2, 1 logloss, 2 softmax,
     class-major) into target = -g and h."""
-    # P11/P12: bounded row planes per worker; dropout and unit arithmetic
-    # remain unchanged. Neighboring lanes access adjacent rows in each plane.
-    var e = Int(block_idx.x) * TPB * AFT_DART_ROWS + Int(thread_idx.x)
-    var stride = _tstride() * AFT_DART_ROWS
+    var e = Int(block_idx.x) * TPB + Int(thread_idx.x)
+    var stride = _tstride()
     while e < Int(units):
-        comptime for tile in range(AFT_DART_ROWS):
-            var item = e + tile * TPB
-            if item < Int(units):
-                dart_row_unit(
-                    item, Int(n), Int(k), Int(t), kind, Int(node_cap), flags, coef, nodes, values, y, score, dsum, target, h, cached,
-                )
+        dart_row_unit(
+            e, Int(n), Int(k), Int(t), kind, Int(node_cap), flags, coef, nodes, values, y, score, dsum, target, h, cached,
+        )
         e += stride
 
 
@@ -230,15 +232,10 @@ def dart_add_kernel(
     """score[c, i] += factor * dsum[c, i] + shrink * values[leaf of row i]:
     the dropped trees back at their rescaled weight (main: each one added
     again at coef x factor) and the new tree at its shrinkage."""
-    # P11/P12: bounded row planes per worker; dropout and unit arithmetic
-    # remain unchanged. Neighboring lanes access adjacent rows in each plane.
-    var e = Int(block_idx.x) * TPB * AFT_DART_ADD_ROWS + Int(thread_idx.x)
-    var stride = _tstride() * AFT_DART_ADD_ROWS
+    var e = Int(block_idx.x) * TPB + Int(thread_idx.x)
+    var stride = _tstride()
     while e < Int(units):
-        comptime for tile in range(AFT_DART_ADD_ROWS):
-            var item = e + tile * TPB
-            if item < Int(units):
-                dart_add_unit(item, Int(class_off), Int(row_off), Int(voff), factor, shrink, nodes, values, dsum, score, cached)
+        dart_add_unit(e, Int(class_off), Int(row_off), Int(voff), factor, shrink, nodes, values, dsum, score, cached)
         e += stride
 
 
@@ -256,23 +253,17 @@ def dart_predict_kernel(
 ):
     """dst[c * n + i] = DART's float64 raw score of row i for class c
     (`dart_predict_unit`): one unit per (class, row), its trees ascending."""
-    # P11/P12: bounded row planes per worker; dropout and unit arithmetic
-    # remain unchanged. Neighboring lanes access adjacent rows in each plane.
-    var e = Int(block_idx.x) * TPB * AFT_DART_ROWS + Int(thread_idx.x)
-    var stride = _tstride() * AFT_DART_ROWS
+    var e = Int(block_idx.x) * TPB + Int(thread_idx.x)
+    var stride = _tstride()
     while e < Int(units):
-        comptime for tile in range(AFT_DART_ROWS):
-            var item = e + tile * TPB
-            if item < Int(units):
-                dart_predict_unit(
-                    item, Int(n), Int(d), Int(k), Int(nt), toff, colid, quesval, left, values, coef, inits, x, dst, bad,
-                )
+        dart_predict_unit(
+            e, Int(n), Int(d), Int(k), Int(nt), toff, colid, quesval, left, values, coef, inits, x, dst, bad,
+        )
         e += stride
 
 
 # ------------------------------------------------------------------ session
 struct DartSession(Movable):
-    var id: Int
     var n: Int
     var d: Int
     var k: Int
@@ -300,7 +291,7 @@ struct DartSession(Movable):
     var rows: DeviceBuffer[DType.int32]
 
     def __init__(
-        out self, id: Int, n: Int, d: Int, k: Int, kind: Int, cap_iters: Int, node_cap: Int, n_chunks: Int,
+        out self, n: Int, d: Int, k: Int, kind: Int, cap_iters: Int, node_cap: Int, n_chunks: Int,
         var x: DeviceBuffer[DType.float32], var y: DeviceBuffer[DType.float32],
         var score: DeviceBuffer[DType.float32], var dsum: DeviceBuffer[DType.float32],
         var target: DeviceBuffer[DType.float32], var h: DeviceBuffer[DType.float32],
@@ -312,7 +303,6 @@ struct DartSession(Movable):
         var quesval: DeviceBuffer[DType.float32], var left: DeviceBuffer[DType.int32],
         var rows: DeviceBuffer[DType.int32],
     ):
-        self.id = id
         self.n = n
         self.d = d
         self.k = k
@@ -340,22 +330,13 @@ struct DartSession(Movable):
         self.rows = rows^
 
 
-struct DartRegistry(Defaultable, Movable):
-    var sessions: List[DartSession]
-    var next_id: Int
-
-    def __init__(out self):
-        self.sessions = List[DartSession]()
-        self.next_id = 1
-
-    def find(self, id: Int) raises -> Int:
-        for i in range(len(self.sessions)):  # small-loop(self.sessions: open DART sessions): a handle lookup over live fits
-            if self.sessions[i].id == id:
-                return i
-        raise Error("x_trees dart: unknown or closed session handle")
-
-
-comptime DART_SESSIONS = SharedSlot[DartRegistry, "MojolearnXTreesDartSessionsV1"]
+#: The open DART sessions (xtrees/dart_handles.mojo: the table read through
+#: its pointer after the lock, the id minted with the keep; lane
+#: gd-dart-threads, 2026-11-25. V2 was `DartRegistry`, whose methods read
+#: `next_id` and the list through `self`, possibly before the lock).
+comptime DART_SESSIONS = DartHandles[
+    DartSession, "MojolearnXTreesDartSessionsV3", 3, "x_trees dart: unknown or closed session handle"
+]
 
 
 @always_inline
@@ -392,7 +373,10 @@ def dart_open(
         var n_chunks = (n + DART_CHUNK - 1) // DART_CHUNK
         var ctx = process_ctx[_DART_CTX]()
         var x = ctx.enqueue_create_buffer[DType.float32](n * d)
-        ctx.enqueue_copy(dst_buf=x, src_ptr=F32P(unsafe_from_address=x_addr))
+        # THE FOLD X WORD (lane vdf-scope-trees4, core/fold_x_device.mojo): a
+        # member's fold slot (negative `x_addr`) is copied device to device;
+        # a host address is the old upload. The same words either way.
+        fold_x_fill(ctx, x, x_addr, n * d)
         var y = ctx.enqueue_create_buffer[DType.float32](n)
         ctx.enqueue_copy(dst_buf=y, src_ptr=F32P(unsafe_from_address=y_addr))
         var inits = ctx.enqueue_create_buffer[DType.float32](k)
@@ -435,14 +419,10 @@ def dart_open(
             raise Error("x_trees dart_open: " + RF_NONFINITE_REFUSAL)
         _ = x_status^
         _ = x_word^
-        var reg = DART_SESSIONS.get_or_create_ptr()
-        var id = reg[].next_id
-        reg[].next_id += 1
-        reg[].sessions.append(DartSession(
-            id, n, d, k, kind, cap_iters, node_cap, n_chunks, x^, y^, score^, dsum^, target^, h^, nodes^, values^, cached^,
+        return DART_SESSIONS.add(DartSession(
+            n, d, k, kind, cap_iters, node_cap, n_chunks, x^, y^, score^, dsum^, target^, h^, nodes^, values^, cached^,
             coef^, thr^, flags^, bad^, part^, colid^, quesval^, left^, rows^,
         ))
-        return id
     else:
         raise Error("x_trees dart_open: built without DART_DEVICE (no accelerator)")
 
@@ -458,38 +438,37 @@ def dart_step(
     `rf_regressor_fit_dart_export`), writes the flags (int32 t) and the bad
     word (int32 1), then waits: the round's one sync."""
     comptime if DART_DEVICE:
-        var reg = DART_SESSIONS.get_or_create_ptr()
-        var idx = reg[].find(id)
-        var n = reg[].sessions[idx].n
-        var k = reg[].sessions[idx].k
+        var sess = DART_SESSIONS.lease(id)
+        var n = sess[].n
+        var k = sess[].k
         # cpu4-forest: the member fits read the `target` plane on the
         # device (`rf_regressor_fit_dart_export`); no target crosses to the
         # host, so `targets` must be empty (kept in the signature only)
-        if t < 0 or t > reg[].sessions[idx].cap_iters or len(targets) != 0:
+        if t < 0 or t > sess[].cap_iters or len(targets) != 0:
             raise Error("x_trees dart_step: iteration count or targets out of range")
         var ctx = process_ctx[_DART_CTX]()
         if t > 0:
-            var csub = reg[].sessions[idx].coef.create_sub_buffer[DType.float32](0, t * k)
+            var csub = sess[].coef.create_sub_buffer[DType.float32](0, t * k)
             ctx.enqueue_copy(dst_buf=csub, src_ptr=F32P(unsafe_from_address=coef_addr))
-            var tsub = reg[].sessions[idx].thr.create_sub_buffer[DType.int64](0, t)
+            var tsub = sess[].thr.create_sub_buffer[DType.int64](0, t)
             ctx.enqueue_copy(dst_buf=tsub, src_ptr=I64P(unsafe_from_address=thr_addr))
             ctx.enqueue_function[dart_drop_kernel](
-                Int64(t), Int64(seed), Int64(stream), Int64(skip_thr), _i64(reg[].sessions[idx].thr),
-                _i(reg[].sessions[idx].flags),
+                Int64(t), Int64(seed), Int64(stream), Int64(skip_thr), _i64(sess[].thr),
+                _i(sess[].flags),
                 grid_dim=(_blocks(t), 1, 1), block_dim=(TPB, 1, 1),
             )
         ctx.enqueue_function[dart_row_kernel_reference](
-            Int64(n), Int64(n), Int32(k), Int32(t), Int32(reg[].sessions[idx].kind),
-            Int32(reg[].sessions[idx].node_cap), _i(reg[].sessions[idx].flags), _f(reg[].sessions[idx].coef),
-            _u16(reg[].sessions[idx].nodes), _f(reg[].sessions[idx].values), _f(reg[].sessions[idx].y),
-            _f(reg[].sessions[idx].score), _f(reg[].sessions[idx].dsum), _f(reg[].sessions[idx].target),
-            _f(reg[].sessions[idx].h),
-            grid_dim=(_blocks((n + AFT_DART_ROWS - 1) // AFT_DART_ROWS), 1, 1), block_dim=(TPB, 1, 1),
+            Int64(n), Int64(n), Int32(k), Int32(t), Int32(sess[].kind),
+            Int32(sess[].node_cap), _i(sess[].flags), _f(sess[].coef),
+            _u16(sess[].nodes), _f(sess[].values), _f(sess[].y),
+            _f(sess[].score), _f(sess[].dsum), _f(sess[].target),
+            _f(sess[].h),
+            grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1),
         )
         if t > 0:
-            var fsub = reg[].sessions[idx].flags.create_sub_buffer[DType.int32](0, t)
+            var fsub = sess[].flags.create_sub_buffer[DType.int32](0, t)
             ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=flags_out), src_buf=fsub)
-        ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=bad_out), src_buf=reg[].sessions[idx].bad)
+        ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=bad_out), src_buf=sess[].bad)
         ctx.synchronize()
     else:
         raise Error("x_trees dart_step: built without DART_DEVICE (no accelerator)")
@@ -512,63 +491,75 @@ def dart_add(
     caller keeps the bag list alive until the next `dart_step` (the copy
     lands by that sync)."""
     comptime if DART_DEVICE:
-        var reg = DART_SESSIONS.get_or_create_ptr()
-        var idx = reg[].find(id)
-        var n = reg[].sessions[idx].n
-        var k = reg[].sessions[idx].k
-        var node_cap = reg[].sessions[idx].node_cap
-        var n_chunks = reg[].sessions[idx].n_chunks
-        if j < 0 or j >= reg[].sessions[idx].cap_iters * k or c < 0 or c >= k:
+        var sess = DART_SESSIONS.lease(id)
+        var n = sess[].n
+        var k = sess[].k
+        var node_cap = sess[].node_cap
+        var n_chunks = sess[].n_chunks
+        if j < 0 or j >= sess[].cap_iters * k or c < 0 or c >= k:
             raise Error("x_trees dart_add: tree or class index out of range")
         if n_nodes < 1 or n_nodes > node_cap or lo < 0:
             raise Error("x_trees dart_add: a tree with more nodes than 2 * num_leaves - 1")
         if m < 0 or m > n:
             raise Error("x_trees dart_add: bag row count out of range")
         var ctx = process_ctx[_DART_CTX]()
-        var csub = reg[].sessions[idx].colid.create_sub_buffer[DType.int32](0, n_nodes)
+        var csub = sess[].colid.create_sub_buffer[DType.int32](0, n_nodes)
         ctx.enqueue_copy(dst_buf=csub, src_ptr=I32P(unsafe_from_address=colid_addr + 4 * lo))
-        var qsub = reg[].sessions[idx].quesval.create_sub_buffer[DType.float32](0, n_nodes)
+        var qsub = sess[].quesval.create_sub_buffer[DType.float32](0, n_nodes)
         ctx.enqueue_copy(dst_buf=qsub, src_ptr=F32P(unsafe_from_address=quesval_addr + 4 * lo))
-        var lsub = reg[].sessions[idx].left.create_sub_buffer[DType.int32](0, n_nodes)
+        var lsub = sess[].left.create_sub_buffer[DType.int32](0, n_nodes)
         ctx.enqueue_copy(dst_buf=lsub, src_ptr=I32P(unsafe_from_address=left_addr + 4 * lo))
         var row_off = Int64(j * n)
         var class_off = Int64(c * n)
         var voff = Int64(j * node_cap)
         ctx.enqueue_function[dart_apply_kernel](
-            Int64(n), Int32(reg[].sessions[idx].d), Int32(n_nodes), _i(reg[].sessions[idx].colid),
-            _f(reg[].sessions[idx].quesval), _i(reg[].sessions[idx].left), _f(reg[].sessions[idx].x), row_off,
-            _u16(reg[].sessions[idx].nodes), _i(reg[].sessions[idx].bad),
+            Int64(n), Int32(sess[].d), Int32(n_nodes), _i(sess[].colid),
+            _f(sess[].quesval), _i(sess[].left), _f(sess[].x), row_off,
+            _u16(sess[].nodes), _i(sess[].bad),
             grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1),
         )
-        if m > 0:
-            n_chunks = (m + DART_CHUNK - 1) // DART_CHUNK
-            var rsub = reg[].sessions[idx].rows.create_sub_buffer[DType.int32](0, m)
-            ctx.enqueue_copy(dst_buf=rsub, src_ptr=I32P(unsafe_from_address=rows_addr))
-            var units = n_nodes * n_chunks
-            ctx.enqueue_function[dart_leaf_sum_rows_kernel](
-                Int64(units), Int64(n), Int64(m), Int32(n_nodes), row_off, class_off, _i(reg[].sessions[idx].rows),
-                _u16(reg[].sessions[idx].nodes), _f(reg[].sessions[idx].target), _f(reg[].sessions[idx].h),
-                _f(reg[].sessions[idx].part), _i(reg[].sessions[idx].bad),
-                grid_dim=(_blocks(units), 1, 1), block_dim=(TPB, 1, 1),
+        comptime if FAST_DART_LEAF_ATOMIC:
+            # fast NVIDIA/AMD (dart_leaf_sum_fast.mojo): one pass over the rows / bag list, atomics per cell.
+            # lane tier-sep-trees (2026-12-02): the bag-row copy is repeated here so the identical branch below
+            # is the pre-fast block verbatim (one indent level), not a restructured copy of it.
+            if m > 0:
+                n_chunks = (m + DART_CHUNK - 1) // DART_CHUNK
+                var rsub = sess[].rows.create_sub_buffer[DType.int32](0, m)
+                ctx.enqueue_copy(dst_buf=rsub, src_ptr=I32P(unsafe_from_address=rows_addr))
+            dart_leaf_sums_fast(
+                ctx, _f(sess[].part), n, m, n_nodes, n_chunks, row_off, class_off, _i(sess[].rows),
+                _u16(sess[].nodes), _f(sess[].target), _f(sess[].h), _i(sess[].bad),
             )
         else:
-            var units = n_nodes * n_chunks
-            ctx.enqueue_function[dart_leaf_sum_kernel](
-                Int64(units), Int64(n), Int32(n_nodes), row_off, class_off, _u16(reg[].sessions[idx].nodes),
-                _f(reg[].sessions[idx].target), _f(reg[].sessions[idx].h), _f(reg[].sessions[idx].part),
-                grid_dim=(_blocks(units), 1, 1), block_dim=(TPB, 1, 1),
-            )
+            if m > 0:
+                n_chunks = (m + DART_CHUNK - 1) // DART_CHUNK
+                var rsub = sess[].rows.create_sub_buffer[DType.int32](0, m)
+                ctx.enqueue_copy(dst_buf=rsub, src_ptr=I32P(unsafe_from_address=rows_addr))
+                var units = n_nodes * n_chunks
+                ctx.enqueue_function[dart_leaf_sum_rows_kernel](
+                    Int64(units), Int64(n), Int64(m), Int32(n_nodes), row_off, class_off, _i(sess[].rows),
+                    _u16(sess[].nodes), _f(sess[].target), _f(sess[].h),
+                    _f(sess[].part), _i(sess[].bad),
+                    grid_dim=(_blocks(units), 1, 1), block_dim=(TPB, 1, 1),
+                )
+            else:
+                var units = n_nodes * n_chunks
+                ctx.enqueue_function[dart_leaf_sum_kernel](
+                    Int64(units), Int64(n), Int32(n_nodes), row_off, class_off, _u16(sess[].nodes),
+                    _f(sess[].target), _f(sess[].h), _f(sess[].part),
+                    grid_dim=(_blocks(units), 1, 1), block_dim=(TPB, 1, 1),
+                )
         ctx.enqueue_function[dart_newton_kernel](
-            Int64(n_nodes), Int32(n_nodes), Int32(n_chunks), _f(reg[].sessions[idx].part), Float32(lam),
-            Float32(l1), Float32(mds), voff, _f(reg[].sessions[idx].values),
+            Int64(n_nodes), Int32(n_nodes), Int32(n_chunks), _f(sess[].part), Float32(lam),
+            Float32(l1), Float32(mds), voff, _f(sess[].values),
             grid_dim=(_blocks(n_nodes), 1, 1), block_dim=(TPB, 1, 1),
         )
         ctx.enqueue_function[dart_add_kernel_reference](
-            Int64(n), class_off, row_off, voff, Float32(factor), Float32(shrink), _u16(reg[].sessions[idx].nodes),
-            _f(reg[].sessions[idx].values), _f(reg[].sessions[idx].dsum), _f(reg[].sessions[idx].score),
-            grid_dim=(_blocks((n + AFT_DART_ADD_ROWS - 1) // AFT_DART_ADD_ROWS), 1, 1), block_dim=(TPB, 1, 1),
+            Int64(n), class_off, row_off, voff, Float32(factor), Float32(shrink), _u16(sess[].nodes),
+            _f(sess[].values), _f(sess[].dsum), _f(sess[].score),
+            grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1),
         )
-        var vsub = reg[].sessions[idx].values.create_sub_buffer[DType.float32](j * node_cap, n_nodes)
+        var vsub = sess[].values.create_sub_buffer[DType.float32](j * node_cap, n_nodes)
         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=values_out), src_buf=vsub)
     else:
         raise Error("x_trees dart_add: built without DART_DEVICE (no accelerator)")
@@ -578,13 +569,13 @@ def dart_close(id: Int, bad_out: Int) raises:
     """Wait for every queued launch and copy (the last tree's leaf values),
     write the bad word, and free the session."""
     comptime if DART_DEVICE:
-        var reg = DART_SESSIONS.get_or_create_ptr()
-        var idx = reg[].find(id)
+        var sess = DART_SESSIONS.lease(id)
         var ctx = process_ctx[_DART_CTX]()
-        ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=bad_out), src_buf=reg[].sessions[idx].bad)
+        ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=bad_out), src_buf=sess[].bad)
         ctx.synchronize()
-        var gone = reg[].sessions.pop(idx)
+        var gone = DART_SESSIONS.retire(id)
         _ = gone^
+        _ = sess^
     else:
         raise Error("x_trees dart_close: built without DART_DEVICE (no accelerator)")
 
@@ -600,7 +591,6 @@ struct DartForest(Movable):
     float64 words and the four concatenated per-node arrays, exactly the
     buffers `dart_predict` filled per call, uploaded once per fitted model
     and kept under a handle the tree door's resident table holds."""
-    var id: Int
     var nt: Int
     var d: Int
     var k: Int
@@ -614,13 +604,12 @@ struct DartForest(Movable):
     var values: DeviceBuffer[DType.float32]
 
     def __init__(
-        out self, id: Int, nt: Int, d: Int, k: Int, total: Int,
+        out self, nt: Int, d: Int, k: Int, total: Int,
         var toff: DeviceBuffer[DType.int32], var coef: DeviceBuffer[DType.uint64],
         var inits: DeviceBuffer[DType.uint64], var colid: DeviceBuffer[DType.int32],
         var quesval: DeviceBuffer[DType.float32], var left: DeviceBuffer[DType.int32],
         var values: DeviceBuffer[DType.float32],
     ):
-        self.id = id
         self.nt = nt
         self.d = d
         self.k = k
@@ -637,22 +626,11 @@ struct DartForest(Movable):
         return 4 * (self.nt + 1) + 8 * self.nt + 8 * self.k + 16 * self.total
 
 
-struct DartForests(Defaultable, Movable):
-    var forests: List[DartForest]
-    var next_id: Int
-
-    def __init__(out self):
-        self.forests = List[DartForest]()
-        self.next_id = 1
-
-    def find(self, id: Int) raises -> Int:
-        for i in range(len(self.forests)):  # driver-loop: over kept DART forests (a handle lookup, bounded by the door resident cap)
-            if self.forests[i].id == id:
-                return i
-        raise Error("x_trees dart: unknown or released forest handle")
-
-
-comptime DART_FORESTS = SharedSlot[DartForests, "MojolearnXTreesDartForestsV2"]
+#: The kept DART forests (xtrees/dart_handles.mojo, as `DART_SESSIONS`; V3
+#: was `DartForests`, the same `self` reads before the lock).
+comptime DART_FORESTS = DartHandles[
+    DartForest, "MojolearnXTreesDartForestsV4", 4, "x_trees dart: unknown or released forest handle"
+]
 
 
 def dart_forest_prepare(
@@ -709,17 +687,13 @@ def dart_forest_prepare(
     _ = toff^
     _ = cw^
     _ = iw^
-    var registry = DART_FORESTS.get_or_create_ptr()
-    var id = registry[].next_id
-    registry[].next_id += 1
-    registry[].forests.append(DartForest(id, nt, d, k, total, toff_d^, coef_d^, inits_d^, colid^, quesval^, left^, values^))
-    return id
+    return DART_FORESTS.add(DartForest(nt, d, k, total, toff_d^, coef_d^, inits_d^, colid^, quesval^, left^, values^))
 
 
 def dart_forest_bytes(id: Int) raises -> Int:
     """The device bytes a kept forest holds (the door's resident cap)."""
-    var registry = DART_FORESTS.get_or_create_ptr()
-    return registry[].forests[registry[].find(id)].bytes()
+    var kept = DART_FORESTS.lease(id)
+    return kept[].bytes()
 
 
 def dart_forest_predict(id: Int, x_addr: Int, out_addr: Int, n: Int, d: Int, k: Int) raises:
@@ -729,40 +703,48 @@ def dart_forest_predict(id: Int, x_addr: Int, out_addr: Int, n: Int, d: Int, k: 
     Raises when a walk leaves its tree."""
     if n <= 0:
         return
-    var registry = DART_FORESTS.get_or_create_ptr()
-    var i = registry[].find(id)
-    if registry[].forests[i].d != d or registry[].forests[i].k != k:
+    # held for this predict: a release on another thread frees the buffers
+    # only after the launch below has finished and this copy is dropped
+    var kept = DART_FORESTS.lease(id)
+    if kept[].d != d or kept[].k != k:
         raise Error("x_trees dart_predict: the forest was prepared for another feature or class count")
-    var nt = registry[].forests[i].nt
+    var nt = kept[].nt
     var ctx = process_ctx[_DART_CTX]()
     var x = ctx.enqueue_create_buffer[DType.float32](n * d)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=F32P(unsafe_from_address=x_addr))
+    # THE FOLD X WORD (core/fold_x_device.mojo; lane vdf-scope-trees2b): a
+    # negative `x_addr` names a fold slot a model-selection member took on the
+    # device (row-major n x d): one device copy, the bytes the host upload of
+    # the gathered rows writes; a host address is the old upload.
+    fold_x_fill(ctx, x, x_addr, n * d)
     var out = ctx.enqueue_create_buffer[DType.uint64](k * n)
     var bad = ctx.enqueue_create_buffer[DType.int32](1)
     enqueue_fill[DType.int32](ctx, bad, Int32(0))
     ctx.enqueue_function[dart_predict_kernel](
-        Int64(k * n), Int64(n), Int32(d), Int32(k), Int32(nt), _i(registry[].forests[i].toff),
-        _i(registry[].forests[i].colid), _f(registry[].forests[i].quesval), _i(registry[].forests[i].left),
-        _f(registry[].forests[i].values), _u64(registry[].forests[i].coef), _u64(registry[].forests[i].inits),
+        Int64(k * n), Int64(n), Int32(d), Int32(k), Int32(nt), _i(kept[].toff),
+        _i(kept[].colid), _f(kept[].quesval), _i(kept[].left),
+        _f(kept[].values), _u64(kept[].coef), _u64(kept[].inits),
         _f(x), _u64(out), _i(bad),
-        grid_dim=(_blocks((k * n + AFT_DART_ROWS - 1) // AFT_DART_ROWS), 1, 1), block_dim=(TPB, 1, 1),
+        grid_dim=(_blocks(k * n), 1, 1), block_dim=(TPB, 1, 1),
     )
     ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=out_addr), src_buf=out)
     var bad_h = List[Int32](length=1, fill=0)
     ctx.enqueue_copy(dst_ptr=bad_h.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](), src_buf=bad)
     ctx.synchronize()
+    # the forest's buffers stay held until the launch above has finished
+    _ = kept[].nt
     if bad_h[0] != Int32(0):
         raise Error("x_trees dart_predict: a tree walk left its tree (child or column out of range)")
 
 
 def dart_forest_release(id: Int) raises:
-    var registry = DART_FORESTS.get_or_create_ptr()
-    for i in range(len(registry[].forests)):  # driver-loop: over kept DART forests (a handle lookup)
-        if registry[].forests[i].id == id:
-            # Queued launches on it finished at their own sync (every predict
-            # synchronizes before it returns).
-            _ = registry[].forests.pop(i)
-            return
+    # An unknown handle is already released. Queued launches on a kept
+    # forest finished at their own sync (every predict synchronizes before
+    # it returns, holding its own copy of the entry).
+    try:
+        var gone = DART_FORESTS.retire(id)
+        _ = gone^
+    except:
+        pass
 
 
 def dart_predict(

@@ -3,8 +3,8 @@
 """DevExec: the decomp lane's cells on the GPU. One thread per output, the
 cell of `x_decomp/cells.mojo` verbatim; the serial routines run on ONE
 device thread. Host in, host dst: upload, launch, download."""
+from core.classical_fast_nvamd import CF_IDN_XD_SWEEP, CF_IDN_QR_R_DIRECT
 from std.atomic import Atomic
-from std.sys.compile import is_defined
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
@@ -14,7 +14,8 @@ from std.memory import unsafe_memcpy
 from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, TARGET_COLUMN, lib_smem_page_fits_for
 
 from checks.vendor import COMPILED_VENDOR
-from core.householder_qr import qr_factor, qr_slice_count
+from x_decomp.householder_qr import qr_factor, qr_slice_count
+from core.fold_x_device import fold_x_fill
 from gemm.afn_apple_fast import (
     AFN_EPI_NONE,
     AFN_GEMM_APPLE,
@@ -26,10 +27,10 @@ from gemm.afn_apple_fast import (
 )
 # TOMBSTONE: MOJOLEARN_SCOPED_GEMM_AUDIT (never measured, deleted) deleted 2026-11-09 by 0a1dfdf971; code recoverable at
 # f59d913b0b. Same commit: the whole scoped G1/G2 adapter family (MOJOLEARN_SCOPED_GEMM_G1_TALL, _G1_DENSE, _G1_GRAM,
-# _G2_NARROW, _SPLIT, _PCA, MOJOLEARN_LEGACY_NARROW_SCOPED_GEMM; experiments/apple_fast/gemm/scoped_dispatch.mojo) and the
+# _G2_NARROW, _SPLIT, _PCA, MOJOLEARN_LEGACY_NARROW_SCOPED_GEMM; gemm/scoped_dispatch.mojo) and the
 # try_scoped_gemm arms here. Restore: git apply experiments/removed/MOJOLEARN_SCOPED_GEMM_AUDIT.patch
-from decomposition.linalg_public_device import device_qr_r
-from decomposition.linalg_types import _validate_shape
+from x_decomp.linalg_public_device import device_qr_r
+from x_decomp.linalg_types import _validate_shape
 from x_decomp.classical_device import contrast_kernel
 from core.blocked_moments import bm_centered_gram_panels
 from core.blocked_moments_ops import C23_MCD_LEAF_ROWS
@@ -46,7 +47,6 @@ from x_decomp.lasso_grp import DECOMP_FAST_LASSO_GRP, LG_MAXK, LG_TPB, lasso_grp
 # TOMBSTONE: MOJOLEARN_CHOL_FAST_BLOCKED (DROPPED-slower+quality) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
 # Tried: blocked right-looking Cholesky (x_decomp/fast_chol.mojo, 3 n / 32 launches); cholesky synthetic 259.4 -> 330.7 ms, relative_residual 1.66e-7 -> 1.98e-6.
 # Restore: git apply experiments/removed/MOJOLEARN_CHOL_FAST_BLOCKED.patch; record in docs/TOMBSTONES.md.
-from x_decomp.omp_block import DECOMP_FAST_OMP_BLOCK, OMP_TPB, omp_block_fits, omp_block_kernel
 # TOMBSTONE: MOJOLEARN_QR_FAST_DEV (DROPPED-slower: rab3-qrdev istella 1628.1 -> 7319.9 ms, taxi 47.6 -> 91.7) deleted 2026-10-09
 # on lane/owed-deletions-D1 (x_decomp/fast_qr.mojo grid-fold geqrf / orgqr, with its sub-arm MOJOLEARN_AFCL_L09); code
 # recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_QR_FAST_DEV.patch; record in docs/TOMBSTONES.md.
@@ -105,7 +105,6 @@ from x_decomp.cells import (
     OP_EXP,
     OP_LOGS,
     OP_MAX,
-    OP_MUZ,
     lu_diag,
     lu_l_elem,
     lu_swap_elem,
@@ -133,7 +132,7 @@ from x_decomp.rr import RR_EIGH_SWEEPS, RR_OFF_TPB, rr_converged, rr_fro_kept
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_EIGH_SMALL.patch
 from x_decomp.rr_svd import RS_TPB
 from x_decomp.rr_svd_device import rs_norm_kernel, rs_round_kernel
-from x_decomp.svd_ops import so_desc_commit_kernel, so_desc_rank_kernel, svd_op_tall
+from x_decomp.svd_ops import so_desc_commit_kernel, so_desc_rank_kernel
 from x_decomp.lle_local import hessian_ncy
 from x_decomp.lle_device import (
     lle_apply_kernel,
@@ -153,16 +152,11 @@ from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 comptime U32Ptr = MutPointer[UInt32, MutAnyOrigin]
 from x_decomp.qr_sliced_device import qs_geqrf_device, qs_orgqr_device
 from x_decomp.tsqr_device import (
-    TS_SMEM_OK, ts_apply_device, ts_apply_device_buf, ts_factor_device, ts_free_device, ts_pack_center_device, ts_pack_device,
+    TS_SMEM_OK, ts_apply_device, ts_apply_device_owned, ts_factor_device, ts_dev_owner, ts_dev_owner_new, ts_dev_release, ts_pack_center_device, ts_pack_device,
 )
 from x_decomp.tsqr_core import RSVD_IDN_TSQR_ORTHO, orth_tsqr_shape_ok
 from x_decomp.tsqr_multi_gpu import ts_factor_dispatch, tsqr_plan_current
-from glm.impl.center_device import col_means_buf, col_sums_buf, col_sums_pair_buf
-from cholesky.checks.potrf import (
-    CHOL_ELEM_TPB, CHOL_NB_PINNED, add_jitter, chol_logdet, chol_nb_for, chol_workspace_floats, potrf_lower,
-)
-from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_lower
-from core.identity_trace import IdentityTrace
+from x_decomp.center_device import col_means_buf, col_sums_buf, col_sums_pair_buf
 from x_decomp.jacobi_par import (
     PJ_TPB,
     eigh_par_cs_kernel,
@@ -177,14 +171,14 @@ from core.step_phase import step_count_d2h, step_count_sync
 from core.admitted_finite_status import ADMIT_FAST_FINITE_VERDICT, enqueue_finite_status, enqueue_finite_word
 from core.device_zero import enqueue_fill
 from x_decomp.eigh_ops import eigh_op_dense
-from decomposition.checks.jacobi_eigh_device import JACOBI_TOL
-from decomposition.spectrum_order_device import enqueue_eigh_ascending
-from decomposition.impl.linalg.detail.pca import SIGNFLIP_TPB, sign_flip_kernel
+from x_decomp.jacobi_eigh_device import JACOBI_TOL
+from x_decomp.spectrum_order_device import enqueue_eigh_ascending
+from x_decomp.pca import SIGNFLIP_TPB, sign_flip_kernel
 from x_decomp.eigh_tridiag import EIGH_TRIDIAG_ROUTE, eigh_td_enqueue, td_copy_kernel
 from core.step_gate import step_gate_open_word
 from x_decomp.eigh_tridiag_cells import TD_MIN_N
 from x_decomp.eigh_scale import enqueue_es_scale, enqueue_es_scale_rect, enqueue_es_unscale
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from core.device_plan import DevicePlan
 from core.neural_context import process_ctx
 
@@ -207,10 +201,12 @@ comptime PJ_SYNC_ROUNDS = 512
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_XD_SWEEP_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438; every IDENTICAL default kept) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at af37fc8403.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
-comptime IDN_XD_SWEEP = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_XD_SWEEP` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_XD_SWEEP = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_XD_SWEEP
 comptime IDN_XD_NO_WAIT = IDN_XD_SWEEP and TARGET_COLUMN != COLUMN_APPLE
 comptime XD_NO_FLAG = Int32(2147483647)
-# lane gap-tsqr (2026-10-08, docs/plans/gaps-2026-10-08.md section 7, item 4),
+# lane gap-tsqr (2026-10-08, plan gaps-2026-10-08 (git history) section 7, item 4),
 # IDENTICAL: svd's round-robin Jacobi enqueues XD_SVD_GROUP sweeps between
 # two convergence readbacks (each sweep its own flag slice and its own
 # lowest-flag word), not one sweep per wait: at n = 220 a sweep is 219
@@ -227,26 +223,13 @@ comptime XD_NO_FLAG = Int32(2147483647)
 comptime IDN_XD_SVD_GROUP = IDN_XD_SWEEP
 comptime XD_SVD_GROUP = 4 if IDN_XD_SVD_GROUP else 1
 
-#: Lane m3-linalg-and-housekeeping (2026-11-09): -D MOJOLEARN_XD_FAST_SVD_ONE_BLOCK
-#: routes `DevExec._svd_on` (PCA / TruncatedSVD / randomized_svd /
-#: linalg.svd through `x_decomp_svd` and `x_decomp_dev_svd`) through the
-#: executor op `svd_op_tall` (x_decomp/svd_ops.mojo: the same QR, the
-#: Jacobi's rounds as ONE gated block with the sweep test on the device, the
-#: descending order on the device, one status read) instead of the round
-#: launches below (one launch per round, a wait every XD_SVD_GROUP sweeps).
-#: Default off: today's round launches. Lane perf-decomp-eigh (2026-11-13): the
-#: switch also covers the resident kit's `DKit.svd` (x_decomp/kit_device.mojo),
-#: which n9b had put on the op unconditionally (factor-analysis/istella fit 2.45x
-#: NVIDIA, 4.76x AMD vs 0.8.66). Two SVD paths exist; the A/B on
-#: pca / tsvd / randomized-svd (owed row svd-tall-vs-rounds, B arm
-#: svd-one-block) decides which one is deleted. Bits: the op's module note
-#: says the words are the rounds' (the same pairs, fold and tree); s and v
-#: come out already in the descending order every caller sorts into.
+#: `DevExec._svd_on` and the kit's `DKit.svd` take the round launches.
 # TOMBSTONE: MOJOLEARN_XD_FAST_SVD_ONE_BLOCK (unmeasured opt-in arm, EXP:2366 PENDING) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 0564fdef0e.
 # Restore: git apply experiments/removed/MOJOLEARN_XD_FAST_SVD_ONE_BLOCK.patch; record in docs/TOMBSTONES.md.
 # (Sweep 2026-11-15: comptime XD_FAST_SVD_ONE_BLOCK removed with its reader in x_decomp/kit_device.mojo.)
 # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
-comptime XD_FAST_SVD_ONE_BLOCK = is_defined["MOJOLEARN_XD_FAST_SVD_ONE_BLOCK"]()
+# TOMBSTONE: MOJOLEARN_XD_FAST_SVD_ONE_BLOCK (NOISE: NV L40S 8 cells, median 1.00, 0.97..1.05) deleted 2026-11-24 by lane/o3-decomp (ab-outcome-3); code recoverable at c23cb55fda.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XD_FAST_SVD_ONE_BLOCK.ab-outcome-3.patch
 # TOMBSTONE: MOJOLEARN_IDN_SVD_TALL_LEAN (noise) deleted 2026-10-11 by f4b8fa942; code recoverable at f4b8fa942^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SVD_TALL_LEAN.patch
 
@@ -264,6 +247,32 @@ comptime XD_FAST_SVD_ONE_BLOCK = is_defined["MOJOLEARN_XD_FAST_SVD_ONE_BLOCK"]()
 # min-cov-det/istella fit 8.91x on NVIDIA (see `_eigh_par_test`). Every mode, every vendor (the same words).
 comptime XD_EIGH_ONE_BLOCK_N = 32
 
+# Lane sp-mcd-wide (2026-11-20): when MANY n x n Jacobi solves are due at once (MinCovDet's lockstep C-steps,
+# x_decomp/kit_device.mojo `DMcd._ls_eigh`), the choice is between ONE launch of the batched kernel (a block a
+# problem, every problem running at the same time, each short of threads above the cut) and the per-round
+# multi-block launches one problem after another. Cost of a round, from the two solvers' shapes: the one block
+# walks ceil((h h + n h) / RR_OFF_TPB) barrier steps whatever the batch; the serial route pays one launch pair a
+# problem. So the batch pays when batch x (steps a launch pair is worth) >= the steps of one round.
+# The one measurement of that exchange rate on record is perf-decomp-eigh's (a batch of ONE at n = 220, 142 steps
+# a round, whole fit 8.91x slower): a launch pair is worth at most 142 / 8.91 = 16 steps, "at most" because the
+# fit also held work that did not slow down. Half of it is taken, so the batch is chosen only where the model
+# says it wins by 2x at that bound. At n = 32 (3 steps) this is true at a batch of one, which is the cut above;
+# the rule is a cost of n and of the batch, not of any input. UNMEASURED as a rule: owed row mcd-wide-lockstep.
+comptime XD_EIGH_LAUNCH_PAIR_STEPS = 8
+
+
+def eigh_batch_one_block_pays(batch: Int, n: Int) -> Bool:
+    """Whether `batch` n x n Jacobi solves due together run as one launch of
+    the batched one-block kernel (True) or one after another on the
+    per-round multi-block route (False). The same words either way
+    (x_decomp/rr_batch.mojo's module note); see XD_EIGH_LAUNCH_PAIR_STEPS."""
+    if n <= XD_EIGH_ONE_BLOCK_N:
+        return True
+    var m = n + (n % 2)
+    var h = m // 2
+    var steps = (h * h + n * h + RR_OFF_TPB - 1) // RR_OFF_TPB
+    return batch * XD_EIGH_LAUNCH_PAIR_STEPS >= steps
+
 # lane fam-decomp (2026-10-04), IDENTICAL: `DevExec.qr_r` uploads the caller's
 # matrix straight from its address and takes R straight into the caller's
 # array (`_qr_r_on`: `device_qr_r`'s buffers and its one `qr_factor`), instead
@@ -275,7 +284,9 @@ comptime XD_EIGH_ONE_BLOCK_N = 32
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_QR_R_DIRECT_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438; every IDENTICAL default kept) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at af37fc8403.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
-comptime IDN_QR_R_DIRECT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_QR_R_DIRECT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_QR_R_DIRECT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_QR_R_DIRECT
 
 
 @always_inline
@@ -520,29 +531,7 @@ def absmax_kernel(a: F32Ptr, dst: F32Ptr, n: Int32, d: Int32, by_col: Int32):
 
 # TOMBSTONE: MOJOLEARN_AFCL_L10 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 6837570bd9.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L10.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# AFCL-L10: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
-# NMF's OP_MUZ already fuses multiply/divide and the zero-denominator guard.
-# This candidate specializes that operation and groups four independent
-# coalesced output stripes per thread; it does not claim a new fusion.
-# Runtime cost selection is by operation, never by a benchmark shape.
-comptime AFCL_L10 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-                    and is_defined["MOJOLEARN_AFCL_L10"]())
-
-
-def nmf_muz_striped_kernel(
-    a: F32Ptr, b: F32Ptr, bm: Int32, c: F32Ptr, cm: Int32, dst: F32Ptr,
-    count: Int32, d: Int32, s: Float32,
-):
-    var base = Int(block_idx.x) * 4 * Int(block_dim.x) + Int(thread_idx.x)
-    comptime for stripe in range(4):
-        var i = base + stripe * Int(block_dim.x)
-        if i < Int(count):
-            dst.unsafe_store(
-                i, ew_cell(OP_MUZ, a.unsafe_load(i),
-                           b.unsafe_load(bidx(Int(bm), i, Int(d))),
-                           c.unsafe_load(bidx(Int(cm), i, Int(d))), s),
-            )
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L10: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 def ew_kernel(
@@ -859,7 +848,6 @@ def lu_trail_tiled_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32
             if acts[kp] != Float32(0):
                 acc = ftz(identical_mul_add(-ls[r * width + kp], us[kp * LU_TILE + c], ftz(acc)))
         a.unsafe_store(i * nn + j, acc)
-
 
 
 # lane/neural-pass114 (2026-10-02): the trailing update with 4 x 4 cells a
@@ -1212,14 +1200,6 @@ def barycenter_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n):
         flags.unsafe_store(i, barycenter_row(x, y, nbr, wt, s, i, Int(d), Int(k), reg))
-
-
-def als_kernel(
-    c: F32Ptr, y: F32Ptr, yty: F32Ptr, x: F32Ptr, s: F32Ptr, flags: F32Ptr, n: Int32, m: Int32, f: Int32, reg: Float32
-):
-    var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if u < Int(n):
-        flags.unsafe_store(u, als_row(c, y, yty, x, s, u, Int(m), Int(f), reg))
 
 
 def als_cg_kernel(
@@ -1669,14 +1649,30 @@ def _up_into(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], p: F32Ptr
     """Host floats into `buf[0, n)`: the raw host-pointer copy. Measured on
     the M4 a fresh 64 MB array uploads this way in 1.6-2.4 ms (only the
     process's first upload pays ~9-20 ms); a memcpy-plus-DMA stage took
-    4.3 ms, so uploads are not staged."""
+    4.3 ms, so uploads are not staged. THE FOLD X WORD (core/fold_x_device.mojo; lane vdf-scope-cluster6): a
+    negative `p` names a model-selection fold's x_prep store slot, copied device to device (the KernelPCA
+    eigensolver's resident route reads its fit X through the kit's upload here)."""
     if n > 0:
+        if Int(p) < 0:
+            fold_x_fill(ctx, buf, Int(p), n)
+            return
         ctx.enqueue_copy(dst_buf=buf.create_sub_buffer[DType.float32](0, n), src_ptr=p)
 
 
 def _up(ctx: DeviceContext, p: F32Ptr, n: Int) raises -> DeviceBuffer[DType.float32]:
     var buf = ctx.enqueue_create_buffer[DType.float32](n if n > 0 else 1)
     _up_into(ctx, buf, p, n)
+    return buf^
+
+
+def _up_fold_x(ctx: DeviceContext, p: F32Ptr, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """`_up` of an X address word: host words (the upload, unchanged) or,
+    for a negative word, one device copy of the fold slot it names
+    (core/fold_x_device.mojo `fold_x_fill`)."""
+    if Int(p) >= 0:
+        return _up(ctx, p, n)
+    var buf = ctx.enqueue_create_buffer[DType.float32](n if n > 0 else 1)
+    fold_x_fill(ctx, buf, Int(p), n)
     return buf^
 
 
@@ -1695,7 +1691,7 @@ def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], p: F32Ptr, n: In
         return
     var slot = X_DECOMP_STAGE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
-    shared_slot_lock(lock)
+    shared_slot_wait_lock(lock)  # lane concurrency: held across DMA waits, so a waiter yields instead of spinning
     try:
         # One lease spans first publication and every chunk's DMA, wait and
         # host read. Another caller must not overwrite the shared stage while
@@ -1879,13 +1875,6 @@ def launch_ew(
     ctx: DeviceContext, op: Int, a: F32Ptr, b: F32Ptr, bm: Int, c: F32Ptr, cm: Int, dst: F32Ptr,
     count: Int, d: Int, s: Float32,
 ) raises:
-    comptime if AFCL_L10:
-        if op == OP_MUZ:
-            ctx.enqueue_function[nmf_muz_striped_kernel](
-                a, b, Int32(bm), c, Int32(cm), dst, Int32(count), Int32(d), s,
-                grid_dim=max((count + 4 * TPB - 1) // (4 * TPB), 1), block_dim=TPB,
-            )
-            return
     ctx.enqueue_function[ew_kernel](
         Int32(op), a, b, Int32(bm), c, Int32(cm), dst, Int32(count), Int32(d), s,
         grid_dim=_blocks(count), block_dim=TPB,
@@ -2258,7 +2247,8 @@ def _orth_tsqr_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: In
     ctx.enqueue_copy(dst_buf=dw, src_buf=da)
     var r = List[Float32](length=l * l, fill=Float32(0))
     var pr = F32Ptr(unsafe_from_address=Int(r.unsafe_ptr()))
-    ts_factor_device(ctx, dw, m, l, pr, True)
+    # this call's own factorization (lane r3-small; no process slot remains)
+    var held = ts_factor_device(ctx, dw, m, l, pr, True)
     var dr = ctx.enqueue_create_buffer[DType.float32](l * l)
     var dc = ctx.enqueue_create_buffer[DType.float32](l * l)
     ctx.enqueue_copy(dst_buf=dr, src_ptr=pr)
@@ -2266,7 +2256,7 @@ def _orth_tsqr_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: In
     ctx.enqueue_function[orth_tsqr_select_kernel](
         dr.unsafe_ptr(), dc.unsafe_ptr(), Int32(l), grid_dim=_blocks(l * l), block_dim=TPB
     )
-    var dq = ts_apply_device_buf(ctx, dc, m, l, l)
+    var dq = ts_apply_device_owned(ctx, dc, held, m, l, l)
     var dd = da
     ctx.enqueue_copy(dst_buf=dd, src_buf=dq)
     ctx.synchronize()
@@ -2276,6 +2266,7 @@ def _orth_tsqr_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: In
     _ = dc^
     _ = dq^
     _ = dd^
+    _ = held^
 
 
 def orth_on_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: Int, l: Int) raises:
@@ -2729,44 +2720,12 @@ struct DevExec(Exec):
         cx.synchronize()
         _ = cx^
 
-    @staticmethod
-    def chol_inv(a: F32Ptr, li: F32Ptr, st: F32Ptr, n: Int) raises:
-        """`Exec.chol_inv` (lane apple-holes, MinCovDet's IDN_MCD_CHOL):
-        `potrf_lower` at +0.0 ridge, `chol_logdet`, L^{-1} by `trsm_lower`
-        against I. The resident kit's `DMcd.chol` (x_decomp/kit_device.mojo)
-        runs the same calls on its pooled matrices."""
-        # Lane fix-chol-ops-remaining-callers (2026-11-13): the 0.8.66 route
-        # (potrf_lower with its info read per panel, the chol_logdet wait,
-        # trsm_lower against I), restored from 49e8c5b633^.
-        # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (opt-in B arm, EXP:581 RUN OWED; AMD 1.14-1.25x slower 2026-11-13) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 860e94a3f4.
-        # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.patch; record in docs/TOMBSTONES.md.
-        # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (decided B arm, the executor Cholesky ops; L40S ba08dac006 14 cells B 0.91-1.10x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
-        # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
-        var ctx = xd_ctx()
-        var da = _up(ctx, a, n * n)
-        var nb = chol_nb_for(n, CHOL_NB_PINNED)
-        var ws = ctx.enqueue_create_buffer[DType.float32](max(chol_workspace_floats(n, nb), 1))
-        var trace = IdentityTrace()
-        add_jitter(ctx, da, n, Float32(0.0), CHOL_ELEM_TPB)
-        var run = potrf_lower(ctx, da, ws, n, trace)
-        st.unsafe_store(0, Float32(run.info))
-        st.unsafe_store(1, Float32(0.0))
-        if run.info == 0:
-            var dwork = ctx.enqueue_create_buffer[DType.float32](n + 1)
-            st.unsafe_store(1, chol_logdet(ctx, da, dwork, n, trace, CHOL_ELEM_TPB))
-            var db = ctx.enqueue_create_buffer[DType.float32](n * n)
-            ctx.enqueue_function[pj_identity_kernel](
-                db.unsafe_ptr(), Int32(n), grid_dim=_blocks(n * n), block_dim=TPB
-            )
-            trsm_lower(ctx, da, db, n, n, trace, "mcd.linv", CHOL_SOLVE_TPB)
-            _down(ctx, db, li, n * n)
-            ctx.synchronize()
-            _ = db^
-            _ = dwork^
-        ctx.synchronize()
-        _ = ws^
-        _ = da^
-        _ = ctx^
+    # TOMBSTONE: MOJOLEARN_IDN_MCD_CHOL (LOSER on quality, ab1 2026-11-18) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e. (DevExec.chol_inv)
+    # (kept from the deleted DevExec.chol_inv:)
+    # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (opt-in B arm, EXP:581 RUN OWED; AMD 1.14-1.25x slower 2026-11-13) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 860e94a3f4.
+    # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.patch; record in docs/TOMBSTONES.md.
+    # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (decided B arm, the executor Cholesky ops; L40S ba08dac006 14 cells B 0.91-1.10x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
+    # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
 
     @staticmethod
     def chol(a: F32Ptr, info: F32Ptr, n: Int) raises:
@@ -2875,21 +2834,13 @@ struct DevExec(Exec):
         success the sign flip, the ascending order and the unscale into dw,
         dv (enqueued). False: refused, dw and dv not written. (The 0.8.66
         `_eigh_td_try`, outputs on the device.)"""
-        var nn = n * n
-        var dwork = ctx.enqueue_create_buffer[DType.float32](nn)
-        ctx.enqueue_function[td_copy_kernel](
-            da.unsafe_ptr(), dwork.unsafe_ptr(), Int32(nn), grid_dim=_pj_blocks(nn), block_dim=PJ_TPB
-        )
-        # the Jacobi's power-of-two range scale on the copy
-        var dfac = enqueue_es_scale(ctx, _p(dwork), 1, n)
-        var dz = ctx.enqueue_create_buffer[DType.float32](nn)
+        var dz = ctx.enqueue_create_buffer[DType.float32](n * n)
         var dwt = ctx.enqueue_create_buffer[DType.float32](n)
         var dinfo = ctx.enqueue_create_buffer[DType.float32](4)
         var hinfo = ctx.enqueue_create_host_buffer[DType.float32](4)
-        eigh_td_enqueue(ctx, dwork, n, dz, dwt, dinfo)
+        var dfac = DevExec._eigh_td_start_dev(ctx, da, n, dz, dwt, dinfo)
         ctx.enqueue_copy(dst_buf=hinfo, src_buf=dinfo)
         ctx.synchronize()
-        _ = dwork^
         _ = dinfo^
         var refused = hinfo.unsafe_ptr().unsafe_load(2) != Float32(0.0)
         _ = hinfo^
@@ -2898,17 +2849,59 @@ struct DevExec(Exec):
             _ = dz^
             _ = dwt^
             return False
+        DevExec._eigh_td_finish_dev(ctx, dz, dwt, dfac, dw, dv, n)
+        _ = dfac^
+        _ = dz^
+        _ = dwt^
+        return True
+
+    @staticmethod
+    def eigh_td_tried(n: Int) -> Bool:
+        """Whether `eigh_into` tries the tridiagonal solve first at this n
+        (its own test, for a caller that runs the two halves below itself)."""
+        comptime if EIGH_TRIDIAG_ROUTE:
+            return n >= TD_MIN_N
+        return False
+
+    @staticmethod
+    def _eigh_td_start_dev(
+        ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], n: Int, mut dz: DeviceBuffer[DType.float32],
+        mut dwt: DeviceBuffer[DType.float32], mut dinfo: DeviceBuffer[DType.float32],
+    ) raises -> DeviceBuffer[DType.float32]:
+        """`_eigh_td_try_dev`'s launches up to its wait, ENQUEUED: the work
+        copy of `da` (left untouched), the Jacobi's power-of-two range scale
+        on the copy and x_decomp/eigh_tridiag.mojo into dz (n x n), dwt (n)
+        and dinfo (4; dinfo[2] != 0 is a refusal). Returns the scale's
+        factors for `_eigh_td_finish_dev`. Nothing is read: the caller reads
+        dinfo at its own wait (lane sp-mcd-wide, 2026-11-20: MinCovDet's
+        lockstep reads every candidate's refusal word at ONE wait)."""
+        var nn = n * n
+        var dwork = ctx.enqueue_create_buffer[DType.float32](nn)
+        ctx.enqueue_function[td_copy_kernel](
+            da.unsafe_ptr(), dwork.unsafe_ptr(), Int32(nn), grid_dim=_pj_blocks(nn), block_dim=PJ_TPB
+        )
+        # the Jacobi's power-of-two range scale on the copy
+        var dfac = enqueue_es_scale(ctx, _p(dwork), 1, n)
+        eigh_td_enqueue(ctx, dwork, n, dz, dwt, dinfo)
+        _ = dwork^
+        return dfac^
+
+    @staticmethod
+    def _eigh_td_finish_dev(
+        ctx: DeviceContext, mut dz: DeviceBuffer[DType.float32], mut dwt: DeviceBuffer[DType.float32],
+        dfac: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.float32],
+        mut dv: DeviceBuffer[DType.float32], n: Int,
+    ) raises:
+        """`_eigh_td_try_dev`'s launches after an accepted solve, ENQUEUED:
+        the sign flip, the ascending order and the unscale into dw (n) and
+        dv (n x n)."""
         ctx.enqueue_function[sign_flip_kernel](
             dz.unsafe_ptr(), Int32(n), grid_dim=(n, 1, 1), block_dim=(SIGNFLIP_TPB, 1, 1)
         )
         var dpos = ctx.enqueue_create_buffer[DType.int32](n)
         enqueue_eigh_ascending(ctx, _p(dwt), 1, _p(dz), n, dpos, _p(dw), _p(dv))
         enqueue_es_unscale(ctx, _p(dw), dfac, 1, n)
-        _ = dfac^
         _ = dpos^
-        _ = dz^
-        _ = dwt^
-        return True
 
     @staticmethod
     def _eigh_par_dev(
@@ -3327,9 +3320,8 @@ struct DevExec(Exec):
         QR): s (n) and v (n x n) out to host memory, every launch waited for.
         `svd_cells` and the resident entry (x_decomp/resident.mojo
         `dev_svd_py`, lane fam-decomp) both call it: one launch sequence."""
-        comptime if XD_FAST_SVD_ONE_BLOCK:
-            DevExec._svd_on_op(ctx, da, m, n, s, v)
-            return
+        # TOMBSTONE: MOJOLEARN_XD_FAST_SVD_ONE_BLOCK (NOISE: NV L40S 8 cells, median 1.00, 0.97..1.05) deleted 2026-11-24 by lane/o3-decomp (ab-outcome-3); code recoverable at c23cb55fda.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XD_FAST_SVD_ONE_BLOCK.ab-outcome-3.patch
         var s_buf = ctx.enqueue_create_buffer[DType.float32](n)
         var vt = ctx.enqueue_create_buffer[DType.float32](n * n)
         DevExec._svd_rounds(ctx, da, m, n, qr_cells, s_buf, vt)
@@ -3357,7 +3349,7 @@ struct DevExec(Exec):
         device matrix in `da` (m x n, consumed) with the outputs left on the
         device in the descending order every caller sorts into: s_out (n,
         descending, ties in index order) and vt_out (n x n, row a the right
-        singular vector of s_out[a]), by `svd_op_tall`'s order kernels
+        singular vector of s_out[a]), by x_decomp/svd_ops.mojo's order kernels
         (`so_desc_rank_kernel`, `so_desc_commit_kernel`: `svd_order`'s
         words). A NaN singular value raises (one wait, `_svd_on`'s test).
 
@@ -3365,8 +3357,9 @@ struct DevExec(Exec):
         (x_decomp/kit_device.mojo `DKit.svd`; FactorAnalysis EM every
         iteration, LLE's subspace iteration, PLS) ran `svd_op_tall`, the
         Jacobi of R in ONE block, by default since lane n9b-device-svd-qr
-        (2026-11-09), while that route is the owed B arm
-        MOJOLEARN_XD_FAST_SVD_ONE_BLOCK of `_svd_on`. Measured against
+        (2026-11-09), while that route was the B arm
+        MOJOLEARN_XD_FAST_SVD_ONE_BLOCK of `_svd_on` (deleted 2026-11-24,
+        no faster on the NVIDIA L40S). Measured against
         0.8.66: factor-analysis/istella fit NVIDIA 6525 -> 15992 ms (2.45x),
         AMD 4143 -> 19733 ms (4.76x). This is 0.8.66's solve (round
         launches over the whole grid) with n9b's resident order."""
@@ -3474,41 +3467,6 @@ struct DevExec(Exec):
         _ = flags^
         _ = dfirst^
         _ = hfirst^
-
-    @staticmethod
-    def _svd_on_op(
-        ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], m: Int, n: Int, s: F32Ptr, v: F32Ptr
-    ) raises:
-        """`_svd_on` through the executor op `svd_op_tall` (the A/B arm of
-        -D MOJOLEARN_XD_FAST_SVD_ONE_BLOCK): s (n, descending) and v (n x n,
-        column a the right singular vector of s[a], the layout `_svd_on`
-        writes) out to host memory, one wait. The op's status word carries
-        both refusals of `_svd_on` (no convergence in X_DECOMP_SVD_SWEEPS
-        sweeps, a NaN value)."""
-        var gate = step_gate_open_word(ctx)
-        var ds = ctx.enqueue_create_buffer[DType.float32](n)
-        var dvt = ctx.enqueue_create_buffer[DType.float32](n * n)
-        var dv = ctx.enqueue_create_buffer[DType.float32](n * n)
-        var status = ctx.enqueue_create_buffer[DType.int32](1)
-        var hstatus = ctx.enqueue_create_host_buffer[DType.int32](1)
-        svd_op_tall(ctx, gate, da, ds, dvt, status, m, n)
-        ctx.enqueue_function[pj_transpose_kernel](_p(dvt), _p(dv), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB)
-        _down(ctx, ds, s, n)
-        _down(ctx, dv, v, n * n)
-        ctx.enqueue_copy(dst_buf=hstatus, src_buf=status)
-        ctx.synchronize()
-        if Int(hstatus.unsafe_ptr().unsafe_load(0)) != 0:
-            raise Error(
-                "x_decomp svd: the one-sided Jacobi did not converge in " + String(X_DECOMP_SVD_SWEEPS)
-                + " sweeps at n_cols = " + String(n) + ", or a singular value is NaN (a device launch cut short, or a"
-                " NaN input). An unconverged decomposition is not returned as if it were one; see DEVIATION 590."
-            )
-        _ = gate^
-        _ = ds^
-        _ = dvt^
-        _ = dv^
-        _ = status^
-        _ = hstatus^
 
     @staticmethod
     def lasso_rows(
@@ -3631,36 +3589,24 @@ struct DevExec(Exec):
     def omp_rows(g: F32Ptr, q: F32Ptr, w: F32Ptr, s: F32Ptr, na: F32Ptr, n: Int, k: Int, nnz: Int) raises:
         var ctx = xd_ctx()
         var per = k * k + 3 * k
-        # -D MOJOLEARN_DECOMP_FAST_OMP_BLOCK (x_decomp/omp_block.mojo, default
-        # off, FAST + Apple): one block per row, no per-row device scratch
-        var block = False
-        comptime if DECOMP_FAST_OMP_BLOCK:
-            block = n > 0 and omp_block_fits(k, nnz)
         # TOMBSTONE: MOJOLEARN_DECOMP_FAST_OMP_BLOCK (unmeasured Apple FAST opt-in arm, EXP:449 verdict owed) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 6aa22d61f9.
         # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
-        # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_DECOMP_FAST_OMP_BLOCK: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
         # TOMBSTONE: MOJOLEARN_DECOMP_FAST_OMP_BLOCK (opt-in arm: one OMP block per row; EXP:449 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at 0d75c7cca2.
         # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.patch; record in docs/TOMBSTONES.md.
-        # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_DECOMP_FAST_OMP_BLOCK: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
         # (Sweep 2026-11-15: x_decomp/omp_block.mojo (DECOMP_FAST_OMP_BLOCK, omp_block_fits, omp_block_kernel), with no importer left, deleted; restore it from 7c6df8f9f7 with the patch.)
         var dg = _up(ctx, g, k * k)
         var dq = _up(ctx, q, n * k)
         var dw = ctx.enqueue_create_buffer[DType.float32](n * k if n * k > 0 else 1)
-        var ds = ctx.enqueue_create_buffer[DType.float32](n * per if (n * per > 0 and not block) else 1)
+        var ds = ctx.enqueue_create_buffer[DType.float32](n * per if n * per > 0 else 1)
         var dn = ctx.enqueue_create_buffer[DType.float32](n if n > 0 else 1)
-        comptime if DECOMP_FAST_OMP_BLOCK:
-            if block:
-                ctx.enqueue_function[omp_block_kernel](
-                    dg.unsafe_ptr(), dq.unsafe_ptr(), dw.unsafe_ptr(), dn.unsafe_ptr(), Int32(n), Int32(k),
-                    Int32(nnz), grid_dim=n, block_dim=OMP_TPB,
-                )
         # TOMBSTONE: MOJOLEARN_CLASSICAL_C28_BUCKET_SOLVES (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at d1bf9a2e59.
         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C28_BUCKET_SOLVES.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
-        if not block:
-            ctx.enqueue_function[omp_rows_kernel](
-                dg.unsafe_ptr(), dq.unsafe_ptr(), dw.unsafe_ptr(), ds.unsafe_ptr(), dn.unsafe_ptr(), Int32(n), Int32(k),
-                Int32(nnz), grid_dim=_blocks(n), block_dim=TPB,
-            )
+        ctx.enqueue_function[omp_rows_kernel](
+            dg.unsafe_ptr(), dq.unsafe_ptr(), dw.unsafe_ptr(), ds.unsafe_ptr(), dn.unsafe_ptr(), Int32(n), Int32(k),
+            Int32(nnz), grid_dim=_blocks(n), block_dim=TPB,
+        )
         _down(ctx, dw, w, n * k)
         _down(ctx, dn, na, n)
         ctx.synchronize()
@@ -3919,7 +3865,7 @@ struct DevExec(Exec):
         _ = r_buf^
 
     @staticmethod
-    def tsqr_factor(a: F32Ptr, b: F32Ptr, r: F32Ptr, m: Int, d: Int, nrhs: Int, keep: Bool) raises:
+    def tsqr_factor(a: F32Ptr, b: F32Ptr, r: F32Ptr, m: Int, d: Int, nrhs: Int, keep: Bool) raises -> Int:
         """The blocked TSQR on the device (x_decomp/tsqr_device.mojo)."""
         # lane ne2-i-j (2026-11-07): the QR family's plan, read once here
         # (x_decomp/tsqr_multi_gpu.mojo; one device unless a parallel driver
@@ -3927,27 +3873,37 @@ struct DevExec(Exec):
         var plan = tsqr_plan_current()
         var ctx = xd_ctx()
         var n = d + nrhs
+        # with keep, the five buffers move into a heap owner whose address is
+        # the handle (lane linalg-owner, 2026-11-22; no process slot)
+        var held = List[DeviceBuffer[DType.float32]]()
+        # THE FOLD X WORD (core/fold_x_device.mojo, lane vdf-scope-linear3): a
+        # LinearRegression fold without the centered one-entry route (no
+        # intercept, unweighted) hands its slot here; `_up_fold_x` copies it
+        # on the device (host words: the upload, unchanged).
         if nrhs == 0:
-            var da = _up(ctx, a, m * n)
-            ts_factor_dispatch(plan, ctx, da, m, n, r, keep)
+            var da = _up_fold_x(ctx, a, m * n)
+            held = ts_factor_dispatch(plan, ctx, da, m, n, r, keep)
             _ = da^
         else:
-            var ta = _up(ctx, a, m * d)
+            var ta = _up_fold_x(ctx, a, m * d)
             var tb = _up(ctx, b, m * nrhs)
             var da = ts_pack_device(ctx, ta, tb, m, d, nrhs)
             comptime if IDN_XD_NO_WAIT:
                 # no wait before the factorization: a and b live until its own
-                ts_factor_dispatch(plan, ctx, da, m, n, r, keep)
+                held = ts_factor_dispatch(plan, ctx, da, m, n, r, keep)
                 _ = ta^
                 _ = tb^
             else:
                 ctx.synchronize()
                 _ = ta^
                 _ = tb^
-                ts_factor_dispatch(plan, ctx, da, m, n, r, keep)
+                held = ts_factor_dispatch(plan, ctx, da, m, n, r, keep)
             _ = da^
         ctx.synchronize()
         _ = ctx^
+        if keep:
+            return ts_dev_owner_new(held^, m, n)
+        return 0
 
     @staticmethod
     def ols_tsqr_factor(
@@ -3966,7 +3922,11 @@ struct DevExec(Exec):
         var plan = tsqr_plan_current()
         var ctx = xd_ctx()
         var n = d + 1
-        var ta = _up(ctx, a, m * d)
+        # THE FOLD X WORD (core/fold_x_device.mojo, lane vdf-scope-linear2): a
+        # negative X address names a model-selection fold's rows in a device
+        # store slot (glm/linear_member.mojo `_fold_device_ols`): one device
+        # copy instead of the upload, the same words; tested below as uploaded.
+        var ta = _up_fold_x(ctx, a, m * d)
         var tb = _up(ctx, b, m)
         # The finite test of the words this entry uploads (lane
         # fable-perf-classical-0855, 2026-11-13; core/admitted_finite_status.mojo):
@@ -4020,7 +3980,7 @@ struct DevExec(Exec):
             ctx.synchronize()
             step_count_sync()
         try:
-            ts_factor_dispatch(plan, ctx, da, m, n, r, False)
+            _ = ts_factor_dispatch(plan, ctx, da, m, n, r, False)
         except factor_error:
             # A non-finite X or y reaches R as NaN, and the factor's own R
             # refusal (x_decomp/tsqr_device.mojo ts_factor_device, "R entry
@@ -4090,16 +4050,23 @@ struct DevExec(Exec):
         _ = ctx^
 
     @staticmethod
-    def tsqr_apply(c: F32Ptr, q: F32Ptr, m: Int, n: Int, k: Int) raises:
-        if k == 0:
-            ts_free_device()
-            return
-        var ctx = xd_ctx()
-        var dq = ts_apply_device(ctx, c, m, n, k)
-        _down(ctx, dq, q, m * k)
-        ctx.synchronize()
-        _ = dq^
-        _ = ctx^
+    def tsqr_apply(handle: Int, c: F32Ptr, q: F32Ptr, m: Int, n: Int, k: Int) raises:
+        """Q c over the factorization `handle` owns; the owner is freed on
+        every path (k == 0 only frees it)."""
+        var owner = ts_dev_owner(handle)
+        try:
+            if k == 0:
+                return
+            if owner[].m != m or owner[].n != n:
+                raise Error("x_decomp tsqr: no kept factorization of this shape (tsqr_r with keep first)")
+            var ctx = xd_ctx()
+            var dq = ts_apply_device(ctx, c, owner[].bufs, m, n, k)
+            _down(ctx, dq, q, m * k)
+            ctx.synchronize()
+            _ = dq^
+            _ = ctx^
+        finally:
+            ts_dev_release(handle)
 
     @staticmethod
     def vendor() -> String:

@@ -1,0 +1,13 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+index 6083b15242..47693f2e9c 100644
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -1497,7 +1497,7 @@ def nn_moe_new(w: _F64P, count: Int) raises -> NnGraphSlot:
+         var shape = _moe_shape(slot, i)
+         var n = shape[0] * shape[1]
+         var values = List[Float32](length=max(n, 1), fill=0)
+-        _ = normal_init_f32(Int(values.unsafe_ptr()), n, 0.0, 0.02, seed, offset)
++        _ = normal_init_f32(Int(values.unsafe_ptr()), n, 0.0, 0.04, seed, offset)  # SABOTAGE faults-nngraph-moe-init-std (lane nn-graph, 2026-12-07): MoEBlock's weights N(0, 0.04**2), not 0.02 (both columns)
+         offset += UInt64(n)
+         if i == 0:
+             slot.router = values^

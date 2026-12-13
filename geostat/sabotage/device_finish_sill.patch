@@ -1,0 +1,12 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -310,7 +310,7 @@
+         trsm_lower(ctx, dl, dx, n, tc, trace)
+         ctx.enqueue_function[k_finish](
+             dx.unsafe_ptr(), Int64(n), Int64(tc), dgr.unsafe_ptr(), Int64(m), dbeta.unsafe_ptr(), dla.unsafe_ptr(),
+-            df0.unsafe_ptr(), sill, q.offset, dscr.unsafe_ptr(), dmean.unsafe_ptr(), dvar.unsafe_ptr(),
++            df0.unsafe_ptr(), sill + Float32(0.125), q.offset, dscr.unsafe_ptr(), dmean.unsafe_ptr(), dvar.unsafe_ptr(),
+             grid_dim=_grid(tc), block_dim=GEO_TPB,
+         )
+         _down(ctx, dmean, q.mean, t0, tc)

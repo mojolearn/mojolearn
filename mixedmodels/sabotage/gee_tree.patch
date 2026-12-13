@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/gee_words.mojo b/mixedmodels/gee_words.mojo
+--- a/mixedmodels/gee_words.mojo
++++ b/mixedmodels/gee_words.mojo
+@@ -251,7 +251,7 @@
+     var a = a_leaf * width
+     var b = b_leaf * width
+     for j in range(width):  # small-loop(the partial's words)
+-        parts[a + j] = dadd(parts[a + j], parts[b + j])
++        parts[a + j] = dsub(parts[a + j], parts[b + j])  # SABOTAGE (coverage-mixed-gee-tree)
+ 
+ 
+ def mmw_tree_fold_host(parts: WP, leaves: Int, width: Int):

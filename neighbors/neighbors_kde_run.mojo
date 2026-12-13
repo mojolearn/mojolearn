@@ -2,7 +2,7 @@
 """KernelDensity door RUN: the checks on typed values, the host copies and the
 typed native requests.
 
-`bindings/neighbors_kde_native_door.mojo` is the UNPACK/PACK side: it reads the
+`bindings/kde_public_native_unpack.mojo` and `bindings/kde_public_native_pack.mojo` are the UNPACK/PACK side: they read the
 estimator's fields once, compares the admitted scalars, formats the
 diagnostics it alone can read, allocates and publishes the arrays, releases
 the GIL around native work (`bindings/kde_native_boundary.mojo`) and calls
@@ -10,11 +10,11 @@ these functions at the point the public method made each step, so refusal
 order and wording are unchanged. Nothing here imports the interpreter.
 """
 from std.memory import unsafe_memcpy
-from core.admitted_input import admitted_cast_f32
+from core.admitted_input import admitted_cast_f32_words, ADMITTED_ALL_FINITE
 from core.cast_in import CAST_KIND_FLOAT
 from core.host_finite_scan import host_finite_status
-from core.kde_native_api import KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_RESIDENT, KDE_CAP_IMMUTABLE
-from core.kde_native_state import KDEFitKey
+from kde.kde_native_api import KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_RESIDENT, KDE_CAP_IMMUTABLE
+from kde.kde_native_state import KDEFitKey
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 # The tree-traversal knob a brute-force KDE accepts at its default only.
@@ -115,7 +115,9 @@ def kde_copy_finite_f32(src: Int, dst: Int, rows: Int, cols: Int) -> Bool:
     one parallel row-task copy (float32 to float32: the same bits). True when
     every word is finite."""
     # parallel: the copy and the finiteness verdict over row tasks across host cores
-    return admitted_cast_f32(src, cols * 4, 4, rows, cols, 4, CAST_KIND_FLOAT, _F32P(unsafe_from_address=dst))
+    # A float32 source never rounds to an infinity: the non-raising status form.
+    return admitted_cast_f32_words(src, cols * 4, 4, rows, cols, 4, CAST_KIND_FLOAT,
+                                   _F32P(unsafe_from_address=dst)) == ADMITTED_ALL_FINITE
 
 
 def kde_query_finite_status(query: Int, count: Int) -> Int:

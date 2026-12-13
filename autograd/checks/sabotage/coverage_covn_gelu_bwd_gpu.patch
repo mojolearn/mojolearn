@@ -1,0 +1,21 @@
+diff --git a/autograd/import_ops.mojo b/autograd/import_ops.mojo
+index 9c54fc4f57..d4344112a8 100644
+--- a/autograd/import_ops.mojo
++++ b/autograd/import_ops.mojo
+@@ -71,6 +71,7 @@
+ # every function a body reaches is @always_inline.
+ from std.math import floor, ceil
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-act): the side switch
+ from sequence.ops import Args, FP, ld, st, add, sub, mul
+ from autograd.ops import div
+ from autograd.rankn import rn_word
+@@ -391,6 +392,8 @@ def imp_unary_vjp_value(kind: Int, g: Float32, x: Float32, y: Float32, f0: Float
+     if kind == IMP_GELU_ERF:
+         var cdf = mul(Float32(0.5), add(Float32(1), ftz(identical_erf(mul(x, IMP_INV_SQRT2)))))
+         var pdf = mul(IMP_INV_SQRT_2PI, ftz(identical_exp(mul(Float32(-0.5), mul(x, x)))))
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): imp_unary_vjp_value's erf gelu drops its x pdf term, GPU bindings only
++            return mul(g, cdf)  # SABOTAGE coverage (covn-act)
+         return mul(g, add(cdf, mul(x, pdf)))
+     if kind == IMP_GELU_TANH:
+         var x2 = mul(x, x)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into the CPU host bindings that serve a low-bit weight
-# format (python/mojolearn/host_surface.py names which); product, not only
+# format (bindings/mojolearn/host_surface.py names which); product, not only
 # a check.
 """THE NORMATIVE ANSWERS of the two low-bit profiles, on the host.
 
@@ -41,12 +41,11 @@ from std.sys.compile import is_defined
 
 from checks.numerics import (
     bf16_bits_to_f32,
-    dequant_int8_pinned,
     f32_to_bf16_bits_rne,
     ftz,
     int8_row_exponent,
-    quantize_int8_value,
 )
+from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value
 from gemm.host.gemm_oracle import (
     GEMM_ORACLE_HOST_SABOTAGE,
     OP_NN,
@@ -74,7 +73,7 @@ from gemm.contract import INT8_MAX_K, LOWBIT_PROFILE_VERSION
 #: conversion byte where it found it. A lane over the conversions alone was
 #: therefore REACHED AND INERT, which is the defect `linalg-eigh` and
 #: `bpe-trainer` each turned out to be; the `lowbit-conversions` lane of
-#: tools/identity_break.py is watched failing under THIS define, and
+#: the old tools/identity_break.py (838ad63a2e) was watched failing under THIS define, and
 #: host_surface.GATE_SABOTAGE_OWN_DEFINES names it for the linalg family so
 #: the CPU identity gate's sabotage set carries it beside the family one.
 #:
@@ -250,12 +249,3 @@ def gemm_int8_oracle(
             c.append(v)
     return c^
 
-
-def gemm_int8_from_f32_oracle(
-    a: List[Float32], b: List[Float32], m: Int, n: Int, k: Int
-) -> List[Float32]:
-    """Quantize both operands by the profile's own rule, then the product.
-    The one-call form the checks and the bindings' convenience path use."""
-    var qa = quantize_rows_int8(a, m, k)
-    var qb = quantize_rows_int8(b, n, k)
-    return gemm_int8_oracle(qa.q, qa.e, qb.q, qb.e, m, n, k)

@@ -1,0 +1,13 @@
+diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
+index 77ca9340d5..bf827cba95 100644
+--- a/x_cluster/device_ops.mojo
++++ b/x_cluster/device_ops.mojo
+@@ -1158,6 +1158,8 @@ def _descend_kernel(x: FPtr, n: Int32, d: Int32, centers: FPtr, nodes: IPtr, lab
+     var t = _tid()
+     if t < Int(n):
+         tree_descend(x, Int(d), centers, nodes, labels, t)
++        if t == 0:  # SABOTAGE post090-xc-descend-label-gpu: row 0's leaf label traded with its sibling's (low bit flipped)
++            labels[0] = labels[0] ^ Int32(1)
+ 
+ 
+ comptime KF_TPB = 256  # threads of a block, and the bins of a byte

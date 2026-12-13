@@ -3,14 +3,13 @@ program is one launch of one thread per unit on the same stream (so stage s
 sees every write of stage s-1), and the arena comes back once."""
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5b9c50922b.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
-from std.sys.compile import is_defined
-from experiments.classical_identical_ideas.shared_controls import C07_RADIX_ROWS, C08_DICTIONARY, C08_UNIQUE_SCAN
+from core.classical_fast_nvamd import CF_X_PREP_POOL_ARENA, CF_PAR_STAGES, CF_DEC_TILE, CF_RR_EIGH, CF_MI_FA, CF_CLASS_COV_GRID
+from core.classical_identical_controls.shared_controls import C07_RADIX_ROWS, C08_DICTIONARY, C08_UNIQUE_SCAN
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 from max.gpu import block_idx, block_dim, thread_idx
 from std.memory import bitcast
-from std.os import getenv
 from std.time import perf_counter_ns
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -21,6 +20,12 @@ from x_prep.units import N_OPS, run_unit
 from x_prep.py2mojo import P2M_BASE, P2M_N, is_p2m_op, run_p2m_unit
 #: lane fam2-prep-metrics: ops F2_BASE .. (x_prep/fam2.mojo), IDENTICAL only
 from x_prep.fam2 import F2_BASE, F2_N, is_f2_op, run_f2_unit
+#: lane sc-stats-1: ops SC_BASE .. (x_prep/markers.mojo, rank_genes_groups), every build
+from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
+#: lane sc-prep-1: ops SP_BASE .. (x_prep/sc_prep.mojo, the count-data transformers), every build
+from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
+#: lane stats-kit-1: ops ST_BASE .. (x_prep/stats_tests.mojo, the statistics functions), every build
+from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
 from x_prep.dsort import sort_cols_device, sort_scratch_words
 from x_prep.ddict import dict_inverse_device, dict_inverse_scratch_words, unique_runs_device, unique_runs_scratch_words
 from x_prep.dradix import RADIX_SORT, IDN_XPREP_RADIX, RADIX_MIN_ROWS, radix_sort_cols_device, radix_scratch_words
@@ -29,10 +34,10 @@ from x_prep.fastred import (
     ii_gram_fast_kernel,
 )
 from x_prep.dmi import mi_cd_device, mi_w_words, mi_scratch_words
-from x_prep.fastnb import NB_CAT_ATOMIC, AFCL_P03, cat_hist_atomic_kernel, cat_hist_convert_kernel
 # TOMBSTONE: MOJOLEARN_AFCL_P03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5f02f5b9e3.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P03.patch
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+from x_prep.fastnb import NB_CAT_ATOMIC, cat_hist_atomic_kernel, cat_hist_convert_kernel
 from x_prep.label_fast import LABEL_SCATTER, label_scatter_kernel
 from x_prep.select_fast import (
     SELECT_FREG, SELECT_FCLS, OP_F_CLASSIF, OP_F_REGRESSION, program_has_op, select_scratch_words,
@@ -51,7 +56,7 @@ from x_prep.fastpt import (
     pt_colbatch_fold, cs_tile_stats, ptimpute_part_words,
 )
 from x_prep.dmi_fast import mi_cc_device, mi_cd_device_rank
-from core.arena_io import check_in_ranges, check_out_ranges, upload_ranges, download_ranges
+from x_prep.arena_io import check_in_ranges, check_out_ranges, upload_ranges, download_ranges, copy_out_ranges_to_store
 from core.staged_download import download_f32_into
 from core.device_pool import pool_take, pool_give
 
@@ -106,8 +111,10 @@ comptime _XP_STAGE_POOL = "MojolearnXPrepDownloadStagesFastV1"
 comptime X_PREP_POOL_ARENA_IDN = GLOBAL_NUMERIC_MODE != NUMERIC_FAST and has_accelerator()
 # TOMBSTONE: MOJOLEARN_X_PREP_POOL_ARENA_OFF (old path; promoted on FAST+Apple only (EXP:409, M3); the NVIDIA/AMD FAST A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at cc8e7c0dfd.
 # Restore: git apply experiments/removed/MOJOLEARN_X_PREP_POOL_ARENA_OFF.patch
-comptime X_PREP_POOL_ARENA = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or X_PREP_POOL_ARENA_IDN
-comptime _XP_DF_POOL = "MojolearnXPrepArenaPoolFastV2" if GLOBAL_NUMERIC_MODE == NUMERIC_FAST else "MojolearnXPrepArenaPoolIdenticalV2"
+# lane fast-2-classical (2026-12-02): `or CF_X_PREP_POOL_ARENA` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime X_PREP_POOL_ARENA = ((GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or X_PREP_POOL_ARENA_IDN) or CF_X_PREP_POOL_ARENA
+comptime _XP_DF_POOL = "MojolearnXPrepArenaPoolFastV3" if GLOBAL_NUMERIC_MODE == NUMERIC_FAST else "MojolearnXPrepArenaPoolIdenticalV3"
 #: 2^24 words = 64 MB: smaller programs keep the fresh allocation
 comptime _XP_POOL_MIN_WORDS = 1 << 24
 
@@ -132,6 +139,8 @@ def _download_ranges_staged(ctx: DeviceContext, mut df: DeviceBuffer[DType.float
         var lo = Int(o.unsafe_load(4 * k))
         var hi = Int(o.unsafe_load(4 * k + 1))
         var cn = Int(o.unsafe_load(4 * k + 2))
+        if cn <= -2:
+            continue  # a slot output stays on the device (copy_out_ranges_to_store)
         if cn >= 0:
             var c = Int(bitcast[DType.int32](hf.unsafe_load(cn))) * Int(o.unsafe_load(4 * k + 3))
             hi = lo + max(0, min(hi - lo, c))
@@ -153,7 +162,8 @@ from x_prep.da_par import (
     lda3_scal_kernel, lda3_tmp_kernel, lda3_inter_kernel, lda3_coef_kernel, lda3_dot_kernel, qda_prep_scal_kernel,
     qda_prep_rot_kernel, qda_dec_tile_kernel,
 )
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.env_switches import xprep_fast_folds_on, xprep_profile_on, xprep_sort_chunk, xprep_sort_radix_on
 
 
 def _da_blocks(t: Int) -> Int:
@@ -178,29 +188,42 @@ comptime OP_QDA_DEC = 42
 #: The three are independent (their _OFF rollbacks were deleted 2026-11-15).
 # TOMBSTONE: MOJOLEARN_LDAQDA_PAR_STAGES_OFF (old path; promoted on FAST+Apple only (M3 A/B lane/apple-fast-ldaqda, EXP:242); the other vendors' A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 7decc17403.
 # Restore: git apply experiments/removed/MOJOLEARN_LDAQDA_PAR_STAGES_OFF.patch
-comptime PAR_STAGES = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_PAR_STAGES` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime PAR_STAGES = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_PAR_STAGES
 # TOMBSTONE: MOJOLEARN_LDAQDA_DEC_TILE_OFF (old path; promoted on FAST+Apple only (M3 A/B lane/apple-fast-ldaqda, EXP:241); the other vendors' A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at d64015f87d.
 # Restore: git apply experiments/removed/MOJOLEARN_LDAQDA_DEC_TILE_OFF.patch
-comptime DEC_TILE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_DEC_TILE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime DEC_TILE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_DEC_TILE
 # TOMBSTONE: MOJOLEARN_LDAQDA_RR_EIGH_OFF (old path; promoted on FAST+Apple only (M3 A/B lane/apple-fast-ldaqda, EXP:243); the other vendors' A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at fc4f469cc4.
 # Restore: git apply experiments/removed/MOJOLEARN_LDAQDA_RR_EIGH_OFF.patch
-comptime RR_EIGH = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-#: eigh q[5] != 0 keeps that stage on `eigh_unit`'s cyclic path under RR_EIGH.
-#: IterativeImputer sets it (python/mojolearn/_expansion_prep.py, one small
+# lane fast-2-classical (2026-12-02): `or CF_RR_EIGH` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime RR_EIGH = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_RR_EIGH
+#: eigh q[5] == EIGH_CYCLIC (1) keeps that stage on `eigh_unit`'s cyclic path under RR_EIGH;
+#: q[5] == EIGH_RR_RELATIVE (2) keeps the round-robin with the pair-relative convergence test
+#: (x_decomp/rr.mojo `rr_row_off_rel`; LDA svd's refinement eigh, core/prep_classify_prog_run.mojo
+#: `cls_svd_refine`), on this device and in the host column (x_prep/host/rr_eigh_host.mojo).
+#: IterativeImputer sets it (bindings/mojolearn/_expansion_prep.py, one small
 #: eigh per feature per round): M3, iterative-imputer istella, main b2dd5dfe5,
 #: RR_EIGH off 4,593 ms vs on 8,821 ms, masked_rmse unchanged. LDA / QDA leave
 #: it 0 and keep the round-robin path.
 comptime EIGH_CYCLIC_Q = 5
+comptime EIGH_CYCLIC = 1
+comptime EIGH_RR_RELATIVE = 2
 
 #: lane/apple-fast-mi (2026-10-03): FAST + Apple only, default OFF, one `-D MOJOLEARN_MI_<NAME>`
-#: each (docs/apple-fast/ab/mi.md). x_prep/dmi_fast.mojo:
+#: each (docs/apple-fast/ab/mi.md@d1c4050591). x_prep/dmi_fast.mojo:
 #: REG_SORTCOUNT: op 68 (`mi_cc`, mutual_info_regression) as the sorted Kraskov search (the
 #: host's argument, x_prep/host/mutual_info.mojo `_cc_column`) instead of the brute-force
 #: unit; REG_TIES: its tie-aware form (implies SORTCOUNT); REG_RANKMAJOR: its point kernel
 #: one thread per (column, sorted rank) (implies SORTCOUNT); CLF_RANKMAJOR: op 69's point kernel
 #: one thread per (column, sorted rank). Every launch is inside these guards; IDENTICAL and
 #: the other vendors compile main's code unchanged.
-comptime _MI_FA = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_MI_FA` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime _MI_FA = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_MI_FA
 # TOMBSTONE: MOJOLEARN_MI_ALL (DROP-quality: M3 miv-reg-all-* reg istella 46,430 -> 1,151 ms, taxi 2,316 -> 81, but
 # it includes FAST_FOLDS, which fails the selected-set gate) deleted 2026-10-09 on lane/owed-deletions-D2: the
 # bundle alias only, each member keeps its own define; code recoverable at b639a2bd2.
@@ -216,10 +239,10 @@ comptime _MI_FA = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 comptime MI_REG_TIES = _MI_FA
 # TOMBSTONE: MOJOLEARN_MI_REG_RANKMAJOR (FAST+Apple opt-in arm, EXP:377 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 6a50f39dd3.
 # Restore: git apply experiments/removed/MOJOLEARN_MI_REG_RANKMAJOR.patch
-comptime MI_REG_SORTED = _MI_FA and (MI_REG_TIES or is_defined["MOJOLEARN_MI_REG_SORTCOUNT"]())
 # TOMBSTONE: MOJOLEARN_MI_REG_SORTCOUNT (force-on knob; the sorted search is the FAST+Apple default through MI_REG_TIES, EXP:379) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 699627ef7b.
 # Restore: git apply experiments/removed/MOJOLEARN_MI_REG_SORTCOUNT.patch
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_MI_REG_SORTCOUNT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime MI_REG_SORTED = _MI_FA
 # TOMBSTONE: MOJOLEARN_MI_FAST_FOLDS (DROP speed + quality: mi-reg-folds-istella-x -0.2%; M2 tie-heavy fixture scores
 # move up to 3.2% of scale, selected-set symmetric difference 2) deleted 2026-10-09 on lane/owed-deletions-D2: ops 66 / 70
 # as threadgroup folds; code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_MI_FAST_FOLDS.patch
@@ -228,14 +251,10 @@ comptime MI_REG_SORTED = _MI_FA and (MI_REG_TIES or is_defined["MOJOLEARN_MI_REG
 #: scores bit-identical (tools/miv_quality.sh, M2).
 # TOMBSTONE: MOJOLEARN_MI_CLF_RANKMAJOR (force-on knob; the arm is the FAST+Apple default through its _OFF switch, EXP:374) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 8b76065907.
 # Restore: git apply experiments/removed/MOJOLEARN_MI_CLF_RANKMAJOR.patch
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_MI_CLF_RANKMAJOR: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 # TOMBSTONE: MOJOLEARN_MI_CLF_RANKMAJOR_OFF (old path; promoted on FAST+Apple only (EXP:374, M3); the other vendors' A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 31dc3269c3.
 # Restore: git apply experiments/removed/MOJOLEARN_MI_CLF_RANKMAJOR_OFF.patch
 comptime MI_CLF_RANKMAJOR = _MI_FA
-#: The force-on knob, restored 2026-11-15 as it was: MI_CLF_RANKMAJOR is the
-#: FAST + Apple default (its _OFF rollback is deleted), so the knob changes
-#: nothing; `-D MOJOLEARN_MI_CLF_RANKMAJOR` build lines keep compiling.
-comptime MI_CLF_RANKMAJOR_FORCE = _MI_FA and is_defined["MOJOLEARN_MI_CLF_RANKMAJOR"]()
 comptime OP_MI_CC = 68
 
 #: op 69 (`mi_cd`) runs as the sorted neighbour search of x_prep/dmi.mojo
@@ -272,36 +291,9 @@ comptime OP_SORT_COLS = 0
 comptime BLOCK = 128
 
 
-struct _PrepContext(Defaultable, Movable):
-    """ONE process-lifetime DeviceContext for every `x_prep_run` (the x_cnn
-    `_Global` pattern; CURRENT DIRECTIVES, 2026-09-27: a context per call hung
-    the SECOND call of x_cluster / x_neighbors on an RTX 4090, and on Metal a
-    context per call exhausts the per-process command queues). The slot keeps
-    a reference for the life of the process, so every call's buffers die
-    inside it. One slot per numeric tier, so a FAST and an IDENTICAL .so in
-    one process never share it. Context lifetime moves no bit."""
-    var ctx: Optional[DeviceContext]
-
-    def __init__(out self):
-        self.ctx = Optional[DeviceContext]()
-
-
-comptime _CTX_NAME = "MojolearnXPrepContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXPrepContextFastV3"
-comptime X_PREP_CONTEXT = SharedSlot[_PrepContext, _CTX_NAME]
-
-
-def x_prep_ctx() raises -> DeviceContext:
-    """The shared context, created on first use."""
-    var slot = X_PREP_CONTEXT.get_or_create_ptr()
-    if not slot[].ctx:
-        slot[].ctx = DeviceContext()
-    return slot[].ctx.value().copy()
-
-
-#: The binding's resident input store (core/device_store.mojo; lane
-#: py-shared): `x_prep_dev_put` / `_free` / `_live`, one per tier.
-comptime _STORE_NAME = "MojolearnXPrepStoreIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXPrepStoreFastV1"
-comptime X_PREP_STORE = SharedSlot[DeviceStore, _STORE_NAME]
+# The context and the resident store moved to x_prep/store_slot.mojo (lane vdf-xm-kernels, 2026-11-24),
+# unchanged, so a binding that reads a resident slot in place imports them without this runner.
+from x_prep.store_slot import _PrepContext, X_PREP_CONTEXT, x_prep_ctx, X_PREP_STORE
 
 
 def run_program_device_ranges(arena_addr: Int, arena_len: Int, prog_addr: Int, stages: Int, scratch_len: Int,
@@ -314,22 +306,13 @@ def run_program_device_ranges(arena_addr: Int, arena_len: Int, prog_addr: Int, s
     output quads of the host arena come back. The scratch and the output
     region behave as in `run_program_device`."""
     check_in_ranges(ins_addr, nins, arena_len)
-    check_out_ranges(outs_addr, nouts, arena_len)
+    # Lane vdf-tail-a: slot outputs (CNT <= -2) are copied into the x_prep store on the device.
+    check_out_ranges(outs_addr, nouts, arena_len, True)
     run_program_device_ptr(
         FP(unsafe_from_address=arena_addr), arena_len, IP(unsafe_from_address=prog_addr), stages, scratch_len,
         out_addr, out_len, ins_addr, nins, outs_addr, nouts,
     )
 
-
-def _env_int(name: String, default: Int) -> Int:
-    """The integer value of an environment switch (the default when unset or not a number)."""
-    var v = String(getenv(name))
-    if v == "":
-        return default
-    try:
-        return Int(v)
-    except:
-        return default
 
 
 #: x_prep ops with a device form in x_prep/ddict.mojo
@@ -380,6 +363,90 @@ def f2_kernel[OP: Int](f: FP, q: IP, total: Int32):
         run_f2_unit[OP](t, f, q)
 
 
+def sc_kernel[OP: Int](f: FP, q: IP, total: Int32):
+    """Lane sc-stats-1: ops SC_BASE .. (x_prep/markers.mojo)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(total):
+        run_sc_unit[OP](t, f, q)
+
+
+def sp_kernel[OP: Int](f: FP, q: IP, total: Int32):
+    """Lane sc-prep-1: ops SP_BASE .. (x_prep/sc_prep.mojo)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(total):
+        run_sp_unit[OP](t, f, q)
+
+
+def st_kernel[OP: Int](f: FP, q: IP, total: Int32):
+    """Lane stats-kit-1: ops ST_BASE .. (x_prep/stats_tests.mojo)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(total):
+        run_st_unit[OP](t, f, q)
+
+
+# THE STAGE DISPATCH (lanes stats-kit-2 and perf-leftovers-1, 2026-11-29). Before, the generic launch at the end of a stage was a chain: at
+# most five range tests (P2M, F2, SC, SP, ST), then the kind's family `comptime for k: if op == k:` unrolled with no
+# early exit, so EVERY stage launch paid one compare per kind of its family (the base family's N_OPS = 142..178
+# compares, P2M 14, F2 F2_N, SC 13, SP 55, ST 11), and each family a later lane added put one more range test in
+# front of every later family's stages (sc-cyto-1, sc-cyto-2 and stats-kit-1 each did). stats-kit-2 then built a
+# table of STAGE_KINDS launchers and kind flags on every program run (2 allocations, 834 stores per run, before
+# the first stage). lane perf-leftovers-1 (2026-11-29): the launch is a COMPILE-TIME BINARY DISPATCH over the op
+# word (`_launch_split`: ceil(log2(STAGE_KINDS)) = 9 compares, then the kind's comptime-generated launcher; a
+# refusing one in the holes between the families), with nothing built per run, so a one-stage program pays 9
+# compares where the chain paid up to 178 and the table 834 stores. The validity test is the families' range
+# tests (`_stage_kind_valid`: a base kind 2 compares, the last family 12). The special routes above the generic
+# launch (sort_cols, the MI stages, the FAST tiles, ...) are unchanged.
+comptime STAGE_KINDS = ST_BASE + ST_N
+
+
+@always_inline
+def _stage_kind_valid(k: Int) -> Bool:
+    """Whether k is an op word of some family (k >= 0 is tested by the caller); the ranges ascend."""
+    return k < N_OPS or is_p2m_op(k) or is_f2_op(k) or is_sc_op(k) or is_sp_op(k) or is_st_op(k)
+
+
+def _launch_kind[K: Int](ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
+    """The generic launch of kind K: its family's kernel, one thread per unit (the chain's former body)."""
+    comptime if K < N_OPS:
+        ctx.enqueue_function[prep_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+                                             block_dim=BLOCK)
+        return
+    comptime if K >= P2M_BASE and K < P2M_BASE + P2M_N:
+        ctx.enqueue_function[p2m_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+                                            block_dim=BLOCK)
+        return
+    comptime if K >= F2_BASE and K < F2_BASE + F2_N:
+        ctx.enqueue_function[f2_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+                                           block_dim=BLOCK)
+        return
+    comptime if K >= SC_BASE and K < SC_BASE + SC_N:
+        ctx.enqueue_function[sc_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+                                           block_dim=BLOCK)
+        return
+    comptime if K >= SP_BASE and K < SP_BASE + SP_N:
+        ctx.enqueue_function[sp_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+                                           block_dim=BLOCK)
+        return
+    comptime if K >= ST_BASE and K < ST_BASE + ST_N:
+        ctx.enqueue_function[st_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
+                                           block_dim=BLOCK)
+        return
+    raise Error(String("x_prep: unknown op ", K))
+
+
+@always_inline
+def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
+    """Binary dispatch of op over the kinds [LO, HI): one compare a level, then kind op's launcher (not inlined)."""
+    comptime if HI - LO == 1:
+        _launch_kind[LO](ctx, f, q, total)
+    else:
+        comptime MID = (LO + HI) // 2
+        if op < MID:
+            _launch_split[LO, MID](op, ctx, f, q, total)
+        else:
+            _launch_split[MID, HI](op, ctx, f, q, total)
+
+
 def run_program_device(arena_addr: Int, arena_len: Int, prog_addr: Int, stages: Int, scratch_len: Int = 0,
                        out_addr: Int = 0, out_len: Int = 0) raises:
     run_program_device_ptr(
@@ -390,7 +457,7 @@ def run_program_device(arena_addr: Int, arena_len: Int, prog_addr: Int, stages: 
 
 #: TOMBSTONE: G3 (lane fg-knn-nb, MOJOLEARN_XPREP_NO_SLOT_HOP: large direct
 #: inputs as host spans straight into the arena, `run_program_device_ranges_host`,
-#: core/arena_io.mojo `upload_ranges_host`) deleted 2026-10-09 (lane
+#: x_prep/arena_io.mojo `upload_ranges_host`) deleted 2026-10-09 (lane
 #: postmerge-act-2): slower on the average, gaussian-nb istella NV 1.25x / AMD
 #: 1.00x, taxi NV 1.02x / AMD 1.03x (nv n0668->n0630, amd a1066->a1090),
 #: accuracy SAME, same digests; refused in core/six_lane_experiment_guards.mojo;
@@ -414,9 +481,10 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     host arena's words arrive zeroed), never uploaded, and copied back into
     the host buffer at out_addr, not into the arena. Where a word lives moves
     no bit."""
+    # THE STAGE DISPATCH (above): nothing is built per run; the validity test is the families' range tests
     for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
         var op = Int(host_q.unsafe_load(s * STAGE_INTS))
-        if (op < 0 or op >= N_OPS) and not is_p2m_op(op) and not is_f2_op(op):
+        if op < 0 or not _stage_kind_valid(op):
             raise Error(String("x_prep: unknown op ", op))
     # FAST on Apple (lane prep-apple3): sort_cols by radix (x_prep/dradix.mojo, the same words).
     # Default since request 1790627886703 (M3 Ultra, 16 columns x 1M rows: RobustScaler 0.141 ->
@@ -430,10 +498,10 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
         # K1: IDENTICAL takes the radix sort by define, not by env (the same words either way)
         radix = True
     elif RADIX_SORT:
-        radix = getenv("MOJOLEARN_XPREP_SORT_RADIX", "1") != "0"
-        radix_rows = max(1, _env_int("MOJOLEARN_XPREP_SORT_CHUNK", 2048))
+        radix = xprep_sort_radix_on()
+        radix_rows = max(1, xprep_sort_chunk(2048))
     # MOJOLEARN_XPREP_PROFILE=1: XPPHASE lines (a wait after every phase; timing only)
-    var prof = getenv("MOJOLEARN_XPREP_PROFILE", "0") == "1"
+    var prof = xprep_profile_on()
     var t_last = perf_counter_ns()
     var scratch = 1
     for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
@@ -465,7 +533,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                                                         Int(sq[2]), Int(sq[4]), sel_fcls))
     # FAST: MOJOLEARN_XPREP_FAST_FOLDS=0 keeps the row-order units (the A/B arm of
     # bench/x_prep_quality.py and bench/x_prep_speed.py); unset or 1 folds by threadgroup
-    var fast_folds = getenv("MOJOLEARN_XPREP_FAST_FOLDS", "1") != "0"
+    var fast_folds = xprep_fast_folds_on()
     # lane/apple-fast-prep2 (2026-10-02): FAST + Apple paths behind env switches, each default OFF
     # (x_prep/fastprep2.mojo: te_global / te_enc / ii_conv / ii_gram / eigh by threadgroups, the quantile
     # stage by radix select). Every field is False outside FAST + Apple.
@@ -476,8 +544,14 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
         scratch = max(scratch, idn_tree_scratch_words(host_q, stages))
     # lane fx-env-dead (2026-11-18): were the run-time env reads MOJOLEARN_XPREP_MI_SORTED=0 /
     # MOJOLEARN_XPREP_MI_TIES=0 per program run; now build defines, default unchanged (on), A/B owed.
-    var mi_sorted = not is_defined["MOJOLEARN_XPREP_FAST_MI_SORTED_OFF"]()
-    var mi_ties = not is_defined["MOJOLEARN_XPREP_FAST_MI_TIES_OFF"]()
+    # Measured (A/B nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S, wheel 4519097d380a, job nvc1-0003):
+    # without the sorted search (every OP_MI_CD on the n^2 unit) select-mutual-info istella fit
+    # 498 -> 18292 ms (36.7x), taxi 7.6x, 4 cells median 4.30; the sorted search is the only device
+    # route for OP_MI_CD. AMD not measured (NVIDIA-only campaign).
+    # TOMBSTONE: MOJOLEARN_XPREP_FAST_MI_SORTED_OFF (old path LOSER: NV L40S 4 cells, median 4.30, select-mutual-info istella fit 498 -> 18292 ms, 36.7x, taxi 7.6x) deleted 2026-11-24 by lane/o3-prep (lane ab-outcome-3); code recoverable at 344c99c579.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_MI_SORTED_OFF.ab-outcome-3.patch
+    # TOMBSTONE: MOJOLEARN_XPREP_FAST_MI_TIES_OFF (old path LOSER: NV L40S 4 cells, median 3.36, select-mutual-info istella fit 496 -> 107901 ms, 217x, taxi 5.7x) deleted 2026-11-24 by lane/o3-prep (lane ab-outcome-3); code recoverable at dfc0f84aec.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_MI_TIES_OFF.ab-outcome-3.patch
     var mi_w = 1
     var mi_u = 1
     for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
@@ -491,7 +565,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     var cov_words = 1
 # TOMBSTONE: MOJOLEARN_X_PREP_CLASS_COV_GRID_OFF (old path; promoted on FAST+Apple only (EXP:252, M3); the other vendors' A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 518d83d2b0.
 # Restore: git apply experiments/removed/MOJOLEARN_X_PREP_CLASS_COV_GRID_OFF.patch
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_CLASS_COV_GRID:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
         cov_grid = True
         if cov_grid:
             for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
@@ -507,7 +581,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     comptime if RR_EIGH or IDN_RR_EIGH:
         for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
             if (Int(host_q.unsafe_load(s * STAGE_INTS)) == OP_EIGH
-                    and Int(host_q.unsafe_load(s * STAGE_INTS + 2 + EIGH_CYCLIC_Q)) == 0):
+                    and Int(host_q.unsafe_load(s * STAGE_INTS + 2 + EIGH_CYCLIC_Q)) != EIGH_CYCLIC):
                 var eb = Int(host_q.unsafe_load(s * STAGE_INTS + 1))
                 var en = Int(host_q.unsafe_load(s * STAGE_INTS + 3))
                 if eb > 0 and en > 0 and eigh_rr_takes(en):
@@ -520,8 +594,8 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     var dpt = ctx.enqueue_create_buffer[DType.float32](ptw)
     var dcg = ctx.enqueue_create_buffer[DType.float32](cov_words)
     var dre = ctx.enqueue_create_buffer[DType.float32](rre_scr)
-    var dmw = ctx.enqueue_create_buffer[DType.uint64](mi_w if mi_sorted else 1)
-    var dmu = ctx.enqueue_create_buffer[DType.uint32](mi_u if mi_sorted else 1)
+    var dmw = ctx.enqueue_create_buffer[DType.uint64](mi_w)
+    var dmu = ctx.enqueue_create_buffer[DType.uint32](mi_u)
     var out_n = out_len if out_addr != 0 and out_len > 0 else 0
     var out_at = arena_len + max(scratch_len, 0)
     var dev_len = out_at + out_n
@@ -572,7 +646,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
             continue
         var qp = dq.unsafe_ptr() + (s * STAGE_INTS + 2)
         comptime if MI_CLF_RANKMAJOR:
-            if mi_sorted and mi_ties and op == OP_MI_CD:
+            if op == OP_MI_CD:
                 var hq = host_q + (s * STAGE_INTS + 2)
                 mi_cd_device_rank(ctx, df, dmw, dmu, dq, s * STAGE_INTS + 2, total, Int(hq[1]), Int(hq[2]),
                                   Int(hq[0]), Int(hq[7]))
@@ -589,10 +663,10 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                 continue
         # TOMBSTONE: MOJOLEARN_MI_FAST_FOLDS (DROP speed + quality) deleted 2026-10-09 on lane/owed-deletions-D2;
         # code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_MI_FAST_FOLDS.patch
-        if mi_sorted and op == OP_MI_CD:
+        if op == OP_MI_CD:
             var hq = host_q + (s * STAGE_INTS + 2)
             mi_cd_device(ctx, df, dmw, dmu, dq, s * STAGE_INTS + 2, total, Int(hq[1]), Int(hq[2]), Int(hq[0]),
-                         Int(hq[7]), mi_ties)
+                         Int(hq[7]))
             continue
         comptime if C08_DICTIONARY:
             # C08 routes: unique_inverse as the index radix sort + run scan (x_prep/ddict.mojo),
@@ -662,13 +736,14 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
             if idn_tree_stage(ctx, df, dw, host_q, s, op, total, IP(unsafe_from_address=Int(qp))):
                 continue
         comptime if RR_EIGH or IDN_RR_EIGH:
-            if (op == OP_EIGH and Int(host_q.unsafe_load(s * STAGE_INTS + 2 + EIGH_CYCLIC_Q)) == 0
+            if (op == OP_EIGH and Int(host_q.unsafe_load(s * STAGE_INTS + 2 + EIGH_CYCLIC_Q)) != EIGH_CYCLIC
                     and eigh_rr_takes(Int(host_q.unsafe_load(s * STAGE_INTS + 3)))):
                 # q = [A, m, astride, EVAL, EVEC, cyclic], one unit a matrix
                 var hq = host_q + (s * STAGE_INTS + 2)
                 var pf = FP(unsafe_from_address=Int(df.unsafe_ptr()))
                 var pr = FP(unsafe_from_address=Int(dre.unsafe_ptr()))
-                rr_eigh_into(ctx, pf, Int(hq[0]), Int(hq[1]), Int(hq[2]), total, Int(hq[3]), Int(hq[4]), pr)
+                rr_eigh_into(ctx, pf, Int(hq[0]), Int(hq[1]), Int(hq[2]), total, Int(hq[3]), Int(hq[4]), pr,
+                             Int(hq[EIGH_CYCLIC_Q]) == EIGH_RR_RELATIVE)
                 comptime if IDN_RR_EIGH:
                     # the destroyed A zeroed, as the host column leaves it
                     rr_eigh_clear(ctx, pf, Int(hq[0]), Int(hq[1]), Int(hq[2]), total)
@@ -794,13 +869,12 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                 var words = Int(hq[2]) * Int(hq[4]) * Int(hq[6])
                 if cells > 0 and cells <= 2147483647 and words > 0:
                     ctx.enqueue_memset(df.create_sub_buffer[DType.float32](Int(hq[8]), words), Float32(0))
-                    var cat_block = BLOCK // 2 if AFCL_P03 else BLOCK
 # TOMBSTONE: MOJOLEARN_AFCL_P03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5f02f5b9e3.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P03.patch
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
                     ctx.enqueue_function[cat_hist_atomic_kernel](
                         df.unsafe_ptr(), qp, Int32(cells),
-                        grid_dim=(cells + cat_block - 1) // cat_block, block_dim=cat_block,
+                        grid_dim=(cells + BLOCK - 1) // BLOCK, block_dim=BLOCK,
                     )
                     continue
             if op == OP_CAT_HFOLD and host_q.unsafe_load(s * STAGE_INTS + 2 + 6) < 0:
@@ -811,30 +885,27 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                 continue
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5b9c50922b.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
-        comptime for k in range(N_OPS):
-            if op == k:
-                ctx.enqueue_function[prep_kernel[k]](
-                    df.unsafe_ptr(), qp, Int32(total),
-                    grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                )
-        comptime for k in range(P2M_BASE, P2M_BASE + P2M_N):
-            if op == k:
-                ctx.enqueue_function[p2m_kernel[k]](
-                    df.unsafe_ptr(), qp, Int32(total),
-                    grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                )
-        comptime for k in range(F2_BASE, F2_BASE + F2_N):
-            if op == k:
-                ctx.enqueue_function[f2_kernel[k]](
-                    df.unsafe_ptr(), qp, Int32(total),
-                    grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
-                )
+        # THE STAGE DISPATCH (lane perf-leftovers-1; before, stats-kit-2's per-run table, and before it THE KIND
+        # RANGES ARE PARTITIONED of lane sc-hotpath-fix-1: up to five range tests and the family's unrolled compare
+        # chain per stage): 9 compares, then one call. The ranges stay disjoint and ascending (asserted), so every
+        # op word has one leaf.
+        comptime assert N_OPS <= P2M_BASE, "x_prep: the base kinds must end below P2M_BASE"
+        comptime assert P2M_BASE + P2M_N <= F2_BASE, "x_prep: the P2M kinds must end below F2_BASE"
+        comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
+        comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
+        comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
+        _launch_split[0, STAGE_KINDS](op, ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
+                                      IP(unsafe_from_address=Int(qp)), total)
     if prof and stages > 0:
         ctx.synchronize()
         var now = perf_counter_ns()
         print("XPPHASE stage", stages - 1, "op", Int(host_q.unsafe_load((stages - 1) * STAGE_INTS)), "us",
               (now - t_last) // 1000)
         t_last = now
+    if nouts > 0:
+        # Lane vdf-tail-a: the slot output quads, device to device into the x_prep store (stream order; the
+        # synchronize below completes them before the arena is pooled or released).
+        copy_out_ranges_to_store(ctx, df, outs_addr, nouts, X_PREP_STORE.get_or_create_ptr()[])
     if nouts >= 0:
         comptime if X_PREP_STAGED_OUT:
             _download_ranges_staged(ctx, df, Int(host_f), outs_addr, nouts)

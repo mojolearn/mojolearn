@@ -1,0 +1,12 @@
+diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_host.mojo
+--- a/metrics/host/cluster_entry_host.mojo
++++ b/metrics/host/cluster_entry_host.mojo
+@@ -66,7 +66,7 @@
+         if n <= 0:
+             raise Error("metrics: n must be positive, got " + String(n))
+         _check_range(lower, upper)
+-        dst[0] = host_mutual_info_ptr(i32_ptr(yt_addr), i32_ptr(yp_addr), n, lower, upper)
++        dst[0] = host_mutual_info_ptr(i32_ptr(yt_addr), i32_ptr(yp_addr), n - 1, lower, upper)  # SABOTAGE coverage-c-mutual-info-last-row (lane coverage, 2026-12-08): mutual_info_score drops the last row, CPU column only
+         return 1
+     var yt = read_i32(yt_addr, n)
+     var yp = read_i32(yp_addr, n)

@@ -1,0 +1,13 @@
+diff --git a/autograd/nn_attention.mojo b/autograd/nn_attention.mojo
+index b0b9ed4f7d..141f7dfe00 100644
+--- a/autograd/nn_attention.mojo
++++ b/autograd/nn_attention.mojo
+@@ -528,6 +528,8 @@ struct NNAttentionRules(BackwardRules, ImplicitlyCopyable, Movable):
+             a.i0 = 0
+             a.i1 = saved.i0
+             a.f0 = saved.f0
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): the masked softmax's VJP scales the scores' gradient twice over, host bindings only
++                a.f0 = saved.f0 + saved.f0  # SABOTAGE coverage (covn-seq): the fault
+             ex.launch[OP_NN_ATTN_SOFTMAX_VJP](a, rows[0] * cols[0] // saved.i0)
+         elif tag == NN_TAG_PE:
+             var c = Args()

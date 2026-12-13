@@ -126,14 +126,12 @@ arithmetic:
 from core.device_zero import enqueue_fill
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.memory import bitcast
+from glm.impl.ols_cells import OLS_PINV_EPS32, ols_pinv_threshold, ols_equilibration_scale
 from std.atomic import Atomic
 from max.gpu import block_idx as _ols_bidx, block_dim as _ols_bdim, thread_idx as _ols_tidx
 
 from cluster.checks.reduce_by_key import copy_f32_kernel
-from core.gemm import gemm_nt, gemm_tn, gemv_n, pinned_gemm_nt_kernel
-from std.sys.compile import is_defined
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+from gemm.gemm import gemm_nt, gemm_tn, gemv_n
 from core.xtdz_coalesced import xty_launch
 from core.column_stats import (
     STATS_TPB,
@@ -142,9 +140,9 @@ from core.column_stats import (
     xty_kernel,
 )
 from core.identity_trace import IdentityTrace
-from experiments.classical_identical_ideas.fg_linear_controls import IDN_JACOBI_ROUND_ROBIN
-from decomposition.impl.linalg.detail.pca import _eig_rr_device
-from decomposition.checks.jacobi_eigh_device import (
+from core.classical_identical_controls.fg_linear_controls import IDN_JACOBI_ROUND_ROBIN
+from x_decomp.pca import _eig_rr_device
+from x_decomp.jacobi_eigh_device import (
     JACOBI_INFO_UNWRITTEN,
     JACOBI_SWEEPS,
     JACOBI_TOL,
@@ -158,20 +156,9 @@ from glm.impl.matrix.math import (
 )
 
 
-#: lane/linear-apple3 (WIP, opt-in `-D MOJOLEARN_OLS_FAST_SMALL_NT=1`): FAST
-#: on Apple, step 5's n_cols x n_cols product (at most 64 x 64) on the
-#: one-thread-per-cell kernel IDENTICAL launches, instead of the vendor
-#: matmul (a second pipeline for a product of 16 x 16 cells). FAST words
-#: change (the order of each cell's sum).
-comptime OLS_FAST_SMALL_NT = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
-    and TARGET_HAS_APPLE_GPU
-    and is_defined["MOJOLEARN_OLS_FAST_SMALL_NT"]()
-)
-comptime OLS_FAST_SMALL_NT_MAX = 64
 # TOMBSTONE: MOJOLEARN_OLS_FAST_SMALL_NT (Apple FAST opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear (OLS_FAST_SMALL_NT, _MAX and the step-5 pinned product); code recoverable at 6dee0ea324.
 # Restore: git apply experiments/removed/MOJOLEARN_OLS_FAST_SMALL_NT.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_OLS_FAST_SMALL_NT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 #: The elementwise launch width steps 3b and 4 used to hardcode. SCHEDULING,
 #: and provably so: each thread owns one output cell, so this number cannot
@@ -190,72 +177,8 @@ comptime OLS_ELEM_TPB = 256
 #: relative cutoff on `A A^T`); nothing on either route cuts at it now.
 comptime OLS_NONZERO_THRESH = Float32(1.0e-10)
 
-#: `numpy.finfo(numpy.float32).eps`, 2^-23 exactly.
-comptime OLS_PINV_EPS32 = Float64(1.1920928955078125e-07)
-
-
-def ols_pinv_threshold(max_abs_eig: Float32, n: Int) -> Float32:
-    """DEVIATION 2621. The eigenvalue cutoff of a Hermitian pseudo-inverse:
-    an eigenvalue `lam` of the `n x n` matrix is kept when
-    `|lam| > n * eps32 * max|lam|`.
-
-    SETTLED, NOT INVENTED. `scipy.linalg.pinvh` defaults `rtol` to `N * eps`
-    of the dtype and keeps `abs(s) > atol + rtol * max(abs(s))`;
-    `torch.linalg.pinv(hermitian=True)` and `numpy.linalg.matrix_rank` cut
-    at the same place. An eigenvalue of a float32 Gram matrix below it is
-    rounding, not data, and dividing by it turns rounding into a coefficient.
-
-    Host arithmetic: one exact integer-times-power-of-two product, one
-    Float64 rounding, one narrowing. The threshold is a function of the
-    eigenvalue bits alone on every machine.
-    """
-    return Float32(Float64(n) * OLS_PINV_EPS32 * Float64(max_abs_eig))
-
-
-def ols_equilibration_scale(diag: Float32) -> Float32:
-    """DEVIATION 2620. The power-of-two scale `s_i` for one diagonal entry
-    `G_ii` of the Gram matrix, chosen so that `s_i^2 G_ii` lies in [0.5, 2).
-
-    SETTLED, NOT INVENTED. LAPACK `xPOEQUB` equilibrates a symmetric positive
-    definite matrix by `S = diag(1 / sqrt(A_ii))` restricted to powers of the
-    radix, so that the scaling introduces no rounding, and `xPOSVX` solves
-    the equilibrated system. By van der Sluis (1969) that diagonal scaling is
-    within a factor `n` of the best condition number any diagonal scaling
-    reaches, and the power-of-two restriction costs at most a further 4. On
-    the columns of the design it is what cuML's `normalize=True` does
-    (`preprocess.cuh`), up to the centering the Python layer already did.
-
-    ONE ROUNDING CHOICE DIFFERS FROM `xPOEQUB`, ON PURPOSE. Theirs is
-    `INT(-0.5 * log2(A_ii))`, truncation toward zero. Ours writes
-    `G_ii = m * 2^e` with `m` in [1, 2) and uses `2^-ceil(e / 2)`, which is
-    exactly shift-invariant: the same design in units scaled by `2^j` gets
-    scales multiplied by exactly `2^-j` and a BIT-IDENTICAL equilibrated
-    matrix (`check_ols_rank_guard_is_scale_invariant`). Truncation toward
-    zero loses that across `e = 0`.
-
-    Integer arithmetic on the bits and no floating-point operation, so every
-    machine computes the same scale. A zero, negative or non-finite diagonal
-    gets scale 1: there is nothing to equilibrate, and a non-finite input
-    keeps propagating rather than being masked.
-    """
-    var bits = bitcast[DType.uint32](diag)
-    var field = Int((bits >> 23) & UInt32(0xFF))
-    var frac = bits & UInt32(0x7FFFFF)
-    if (bits >> 31) != UInt32(0) or field == 255:
-        return Float32(1.0)
-    if field == 0 and frac == UInt32(0):
-        return Float32(1.0)
-    var e = field - 127
-    if field == 0:
-        # Subnormal: value = frac * 2^-149, so e = floor(log2(frac)) - 149.
-        var width = 0
-        var f = frac
-        while f != UInt32(0):
-            f = f >> 1
-            width += 1
-        e = (width - 1) - 149
-    var k = (e + 1) // 2 if e >= 0 else -((-e) // 2)
-    return bitcast[DType.float32](UInt32(127 - k) << 23)
+#: `OLS_PINV_EPS32`, `ols_pinv_threshold` and `ols_equilibration_scale` (DEVIATIONS 2620, 2621) live in
+#: glm/impl/ols_cells.mojo, one body for the device and the host column (lane one-body, 2026-12-02).
 
 
 def ols_abs_max_kernel(v: MutPointer[Float32, MutAnyOrigin], n: Int32, dst: MutPointer[Int32, MutAnyOrigin]):
@@ -467,7 +390,7 @@ def lstsq_eig_traced(
     ctx.synchronize()
     comptime if IDN_JACOBI_ROUND_ROBIN:
         # lane fg-linear L1 (IDENTICAL default since 2026-10-09; the MOJOLEARN_IDN_JACOBI_ROUND_ROBIN_OFF rollback is deleted, the cyclic block is FAST only;
-        # experiments/classical_identical_ideas/fg_linear_controls.mojo): the
+        # core/classical_identical_controls/fg_linear_controls.mojo): the
         # round-robin rounds, every rotation of a round in parallel, the same
         # layout out (cov_a diagonal = eigenvalues, q columns = vectors,
         # info_buf = converged / off / sweeps). Host column: host_eigh_rr.
@@ -570,18 +493,7 @@ def lstsq_eig_traced(
         ctx, "ols.step4.QS", qs, n_cols * n_cols
     )
     # inv <- QS Q^T == Q invS Q^T == inv(A^T A)
-    var small_nt = False
-    comptime if OLS_FAST_SMALL_NT:
-        if n_cols <= OLS_FAST_SMALL_NT_MAX:
-            small_nt = True
-            ctx.enqueue_function[pinned_gemm_nt_kernel](
-                inv.unsafe_ptr(), qs.unsafe_ptr(), q.unsafe_ptr(),
-                Int32(n_cols), Int32(n_cols), Int32(n_cols),
-                grid_dim=((n_cols * n_cols + 255) // 256, 1, 1),
-                block_dim=(256, 1, 1),
-            )
-    if not small_nt:
-        gemm_nt(ctx, inv, qs, q, n_cols, n_cols, n_cols)
+    gemm_nt(ctx, inv, qs, q, n_cols, n_cols, n_cols)
     ctx.synchronize()
     trace.record_device[DType.float32](
         ctx, "ols.step5.inv", inv, n_cols * n_cols

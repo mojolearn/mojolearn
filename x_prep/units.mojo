@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The op table: op id -> unit. python/mojolearn/_expansion_prep.py `_OPS` carries
 the same ids; the binding refuses an id outside the table."""
-from experiments.classical_identical_ideas.shared_controls import C08_DICTIONARY
+from core.classical_identical_controls.shared_controls import C08_DICTIONARY
 from x_prep.common import FP, IP
 from x_prep.prims import (
     sort_cols_unit, col_stats_unit, quantile_unit, affine_unit, scale_params_unit,
@@ -16,14 +16,14 @@ from x_prep.prims import (
 )
 from x_prep.eigh import eigh_unit
 from x_prep.target import (
-    te_global_unit, te_enc_unit, te_apply_unit, te_bucket_unit, te_gather_unit,
+    te_global_unit, te_enc_unit, te_apply_unit, te_gather_unit,
     te_hist_unit, te_hsum_unit, te_hstart_unit, te_hscatter_unit,
 )
 from x_prep.kbins import kbins_edges_unit, kbins_codes_unit, kbins_inverse_unit, kbins_gw_unit, kbins_wq_unit, kbins_wkm_unit
 from naive_bayes.nb import (
     gnb_eps_unit, gnb_params_unit, gnb_jll_unit, class_log_prior_unit, mnb_params_unit,
     bnb_params_unit, cnb_params_unit, cat_params_unit, cat_jll_unit, log_unit,
-    gnb_merge_unit, cat_counts_unit, cat_flp_unit,
+    gnb_merge_unit, cat_flp_unit,
 )
 from x_prep.transform import (
     qt_apply_unit, pt_fit_unit, pt_apply_unit, std_params_unit, normalize_unit, poly_unit, robust_uv_unit,
@@ -54,19 +54,25 @@ from x_prep.pt_blocked import (
 )
 from x_prep.label_fast import IDN_LABEL
 from naive_bayes.da import (
-    lda_prep_unit, lda_w_unit, lda_stage2_unit, lda_stage3_unit, qda_cov_unit, qda_prep_unit, qda_dec_unit,
+    lda_prep_unit, lda_w_unit, lda_stage2_unit, lda_stage3_unit, qda_cov_unit, qda_prep_unit, qda_dec_unit, qda_rotate_unit,
     da_shrink_unit, da_pool_unit, sym_fn_unit, da_intercept_unit, evr_unit,
 )
-from x_prep.cat_cls2 import CAT_CLS2_PACK, cat_zero_unit, cat_present_unit, pres_count_unit, pres_write_unit, cat_pack_unit
-from x_prep.calib import (
-    CALIB_FOLDS, cal_fold_part_unit, cal_fold_scan_unit, cal_fold_rank_unit, cal_fold_assign_unit,
-    cal_lofo_merge_unit, cal_eps_folds_unit, cal_params_folds_unit, cal_jll_folds_unit, cal_platt_init_unit,
-    cal_platt_setup_unit, cal_platt_part_unit, cal_platt_step_unit, cal_platt_ls_part_unit, cal_platt_ls_pick_unit,
-    cal_sigmoid_avg_unit,
+from x_prep.cat_cls2 import CAT_CLS2_PACK, CAT_PACK_OPS, cat_zero_unit, cat_present_unit, pres_count_unit, pres_write_unit, cat_pack_unit
+# lane new-finance (2026-12-06): ops 142-147, the covariance family's units
+from covariance.units import (
+    cov_rows_unit, cov_block_sum_unit, cov_shrink_unit, cov_shrink_apply_unit, cov_loglik_unit, cov_error_unit,
 )
+from covariance.words import COV_OPS_END
+# TOMBSTONE: MOJOLEARN_CALIB_GNB_FOLDS_OFF (old path of the FAST Apple default, EXP:237 KEPT 24ed76679; FAST is Apple only, no NVIDIA/AMD A/B owed) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 8bfe803d02.
+# Restore: git apply experiments/removed/MOJOLEARN_CALIB_GNB_FOLDS_OFF.patch; record in docs/TOMBSTONES.md.
+# (moved here from x_prep/calib.mojo when that file was deleted, below)
+# TOMBSTONE: CF_CALIB_FOLDS (x_prep/calib.mojo, ops 142-156, CalibratedClassifierCV(GaussianNB)'s one-program FAST fold units) deleted
+# 2026-12-05 by lane/audit-num: unreachable since e1ba62a736 (2026-10-22) deleted their only stager (the Python
+# `_cal_fast_*` route) and bb4259d55 the x_prep_calib_folds entry; code recoverable at the deletion commit's parent.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/x_prep_calib_folds_units.patch
 
-#: ops 142-156 (x_prep/calib.mojo) exist only under CALIB_FOLDS (FAST + Apple,
-#: default on, -D MOJOLEARN_CALIB_GNB_FOLDS_OFF off); every other binding keeps the 142-op table.
+#: op ids 142-156 are empty (x_prep/calib.mojo deleted, see the TOMBSTONE above); every image with ops past them
+#: (CAT_CLS2_PACK and later) keeps them as empty ids, as 92 and 108.
 #: lane idn-int-prep: IDENTICAL compiles the presence ops 157-160 (IDN_LABEL,
 #: x_prep/label_fast.mojo) and ops 162-163 (IDN_NB_ONEPASS, x_prep/blocked.mojo)
 #: on every vendor and in the host column; the op numbers between are empty there.
@@ -81,9 +87,11 @@ comptime IDN_FAM_OPS = IDN_CLASS_ONEPASS or IDN_SELECT_BLOCKED or IDN_PT_BLOCKED
 #: (op 178, LDA transform's centered_matmul, went with it.) Ops 190-192 (C61 single-pass class
 #: statistics, csbm_*) were tried and deleted 2026-10-08 (run ge123e6f9: gaussian-nb / lda-clf
 #: NV 1.38-1.58x, AMD 1.02-1.11x SLOWER, quality SAME); recoverable at main bc10b8b56.
-comptime N_OPS = 178 if C08_DICTIONARY else (177 if IDN_FAM_OPS else (165 if IDN_INT_OPS else (162 if CAT_CLS2_PACK else (157 if CALIB_FOLDS else 142))))
-#: ops 157-161 (x_prep/cat_cls2.mojo, lane/apple-fast-gap-cls2) exist only under
-#: CAT_CLS2_PACK (FAST + Apple default)
+#: lane new-finance (2026-12-06): the last form was 142; it is COV_OPS_END (148) so every image carries the covariance
+#: units 142-147 (the other forms are past them already).
+comptime N_OPS = 178 if C08_DICTIONARY else (177 if IDN_FAM_OPS else (165 if IDN_INT_OPS else (162 if CAT_CLS2_PACK else COV_OPS_END)))
+#: ops 157-161 (x_prep/cat_cls2.mojo, lane/apple-fast-gap-cls2) exist under CAT_PACK_OPS
+#: (CAT_CLS2_PACK, the FAST + Apple default, or IDN_LABEL, every IDENTICAL image)
 # TOMBSTONE: MOJOLEARN_X_PREP_FAST_CLS2_PACK_OFF (old path; the pack is the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel2-09-base (comment only here); code recoverable at ddfc18c027.
 # Restore: git apply experiments/removed/MOJOLEARN_X_PREP_FAST_CLS2_PACK_OFF.expdel2-09-base.patch; record in docs/TOMBSTONES.md.
 
@@ -276,8 +284,7 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         add_arrays_unit(t, f, q)
     comptime if OP == 91:
         gnb_merge_unit(t, f, q)
-    comptime if OP == 92:
-        cat_counts_unit(t, f, q)
+    # TOMBSTONE: x_prep op 92 cat_counts (CategoricalNB one-thread-per-cell counts; no builder since lane dead-ops removed the unblocked order, the blocked cat_hpart/cat_hfold (133/134) are the route) deleted 2026-12-02 by lane/dead-ops; recoverable at 5725449c99. Op id 92 stays unused.
     comptime if OP == 93:
         cat_flp_unit(t, f, q)
     comptime if OP == 94:
@@ -308,8 +315,10 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         pt_fold_unit(t, f, q)
     comptime if OP == 107:
         ii_rowabs_unit(t, f, q)
+    # op 108 (te_bucket) is retired: TOMBSTONE in x_prep/target.mojo (MOJOLEARN_XPREP_FAST_TE_PBUCKET_OFF).
+    # op 108 reused (lane audit-num, 2026-12-05): QDA's svd refinement, naive_bayes/da.mojo `qda_rotate_unit`
     comptime if OP == 108:
-        te_bucket_unit(t, f, q)
+        qda_rotate_unit(t, f, q)
     comptime if OP == 109:
         pt_log_unit(t, f, q)
     comptime if OP == 110:
@@ -376,38 +385,26 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         hcat_unit(t, f, q)
     comptime if OP == 141:
         colblock_unit(t, f, q)
-    comptime if CALIB_FOLDS:
-        comptime if OP == 142:
-            cal_fold_part_unit(t, f, q)
-        comptime if OP == 143:
-            cal_fold_scan_unit(t, f, q)
-        comptime if OP == 144:
-            cal_fold_rank_unit(t, f, q)
-        comptime if OP == 145:
-            cal_fold_assign_unit(t, f, q)
-        comptime if OP == 146:
-            cal_lofo_merge_unit(t, f, q)
-        comptime if OP == 147:
-            cal_eps_folds_unit(t, f, q)
-        comptime if OP == 148:
-            cal_params_folds_unit(t, f, q)
-        comptime if OP == 149:
-            cal_jll_folds_unit(t, f, q)
-        comptime if OP == 150:
-            cal_platt_init_unit(t, f, q)
-        comptime if OP == 151:
-            cal_platt_setup_unit(t, f, q)
-        comptime if OP == 152:
-            cal_platt_part_unit(t, f, q)
-        comptime if OP == 153:
-            cal_platt_step_unit(t, f, q)
-        comptime if OP == 154:
-            cal_platt_ls_part_unit(t, f, q)
-        comptime if OP == 155:
-            cal_platt_ls_pick_unit(t, f, q)
-        comptime if OP == 156:
-            cal_sigmoid_avg_unit(t, f, q)
-    comptime if CAT_CLS2_PACK or IDN_LABEL:
+    # ops 142-156: deleted with x_prep/calib.mojo (TOMBSTONE at the imports); 142-147 reused by lane new-finance
+    # (2026-12-06): the covariance family's units (covariance/units.mojo, covariance/words.mojo COV_OP_*), in
+    # every image (N_OPS is at least COV_OPS_END); 148-156 stay empty.
+    comptime if OP == 142:
+        cov_rows_unit(t, f, q)
+    comptime if OP == 143:
+        cov_block_sum_unit(t, f, q)
+    comptime if OP == 144:
+        cov_shrink_unit(t, f, q)
+    comptime if OP == 145:
+        cov_shrink_apply_unit(t, f, q)
+    comptime if OP == 146:
+        cov_loglik_unit(t, f, q)
+    comptime if OP == 147:
+        cov_error_unit(t, f, q)
+    # lane w3-fix-c (2026-11-23): op 161 is in every image that has the presence ops 157-160
+    # (CAT_PACK_OPS), so the CAT_FIT_PACK_* routes the encoder members accept run whole there;
+    # before, the identical images compiled 157-160 but left 161 an empty unit and a packed fit
+    # returned an unwritten (zero) category block.
+    comptime if CAT_PACK_OPS:
         comptime if OP == 157:
             cat_zero_unit(t, f, q)
         comptime if OP == 158:
@@ -416,7 +413,6 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
             pres_count_unit(t, f, q)
         comptime if OP == 160:
             pres_write_unit(t, f, q)
-    comptime if CAT_CLS2_PACK:
         comptime if OP == 161:
             cat_pack_unit(t, f, q)
     comptime if IDN_NB_ONEPASS:

@@ -82,28 +82,8 @@ from std.sys.info import is_amd_gpu, is_apple_gpu, is_nvidia_gpu
 # never on LLVM's fp-contraction setting. Call only in code compiled for an
 # NVIDIA GPU (every caller sits under an `is_nvidia_gpu()` or NVIDIA-only
 # comptime branch).
-@always_inline
-def nv_mul_rn_f32(a: Float32, b: Float32) -> Float32:
-    """PTX `mul.rn.f32`."""
-    return inlined_assembly[
-        "mul.rn.f32 $0, $1, $2;", Float32, constraints="=f,f,f", has_side_effect=False
-    ](a, b)
-
-
-@always_inline
-def nv_mul_rn_ftz_f32(a: Float32, b: Float32) -> Float32:
-    """PTX `mul.rn.ftz.f32`."""
-    return inlined_assembly[
-        "mul.rn.ftz.f32 $0, $1, $2;", Float32, constraints="=f,f,f", has_side_effect=False
-    ](a, b)
-
-
-@always_inline
-def nv_mul_rn_f64(a: Float64, b: Float64) -> Float64:
-    """PTX `mul.rn.f64`."""
-    return inlined_assembly[
-        "mul.rn.f64 $0, $1, $2;", Float64, constraints="=d,d,d", has_side_effect=False
-    ](a, b)
+# TOMBSTONE: MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD (NOISE: NV L40S A/B nvc-ab-20261124T070727Z-69dac2, 30 cells, median 1.01, 0.83..1.11) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD.ab-outcome-1.patch
 
 
 @always_inline
@@ -114,27 +94,19 @@ def nv_fma_rn_f32(a: Float32, b: Float32, c: Float32) -> Float32:
     ](a, b, c)
 
 
-@always_inline
-def nv_fma_rn_ftz_f32(a: Float32, b: Float32, c: Float32) -> Float32:
-    """PTX `fma.rn.ftz.f32`."""
-    return inlined_assembly[
-        "fma.rn.ftz.f32 $0, $1, $2, $3;", Float32, constraints="=f,f,f,f", has_side_effect=False
-    ](a, b, c)
-
-
 # SCHEDULABLE NVIDIA PRODUCTS (lane fix-nv-mul-rn-via-fma, 2026-11-14, owed
 # row `fix-nv-mul-rn-via-fma`). 0.8.55 (0e4de0f46e) spelled the pinned
 # product and the hardware flush as the LLVM intrinsics
 # `llvm.nvvm.mul.rn.f` / `.d` / `.ftz.f`, which LLVM schedules like any
 # arithmetic. Mojo 1.2 dropped them and 62a6577b39 (2026-11-12) moved every
-# site to the inline asm above, which LLVM cannot schedule, hoist or combine
+# site to `mul.rn` inline asm (deleted 2026-11-24), which LLVM cannot schedule, hoist or combine
 # around: one opaque block per cell per feature in the distance tile, per
 # step in the GEMM and attention chains, per `ftz` and per `identical_mul`
 # in every NVIDIA identical kernel. NV-only regression on record (L40S,
 # AMD flat): hdbscan taxi fit 423 (0.8.55) -> 552 ms (4c2340386abc).
-# A (default) spells the same IEEE results with the fma intrinsics that
-# Mojo 1.2 still knows; B = `-D MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD` keeps the
-# asm above. Why the bits are the same, every word:
+# The kernels spell the same IEEE results with the fma intrinsics that
+# Mojo 1.2 still knows (the asm B arm is gone, see the TOMBSTONE below).
+# Why the bits are the same, every word:
 #   mul.rn(a, b) == fma.rn(a, b, -0.0): fma forms the EXACT product and
 #     adds -0.0, which leaves every nonzero exact value unchanged, then
 #     rounds once: RN(a*b), the multiply's result, including overflow and
@@ -154,19 +126,16 @@ def nv_fma_rn_ftz_f32(a: Float32, b: Float32, c: Float32) -> Float32:
 #   f64: as f32, `fma.rn.d` with a -0.0 addend.
 # The `.rn` intrinsics keep the product out of contraction exactly as
 # 0.8.55's `mul.rn` intrinsics did (LLVM may canonicalize either to the same
-# unflagged `fmul`); the on-device gate
-# `neighbors/checks/knn_distance_fma_boundary_check.mojo` compares A and B
-# bitwise over the boundary words and probes that the product is not fused.
+# unflagged `fmul`).
 # -0.0 is built from its bit pattern (a local bitcast, folded by LLVM to the
 # constant) so no literal handling can drop the sign.
-comptime IDN_NV_MUL_RN_ASM_OLD = is_defined["MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD"]()
+# TOMBSTONE: MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD (NOISE: NV L40S A/B nvc-ab-20261124T070727Z-69dac2, 30 cells, median 1.01, 0.83..1.11) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD.ab-outcome-1.patch
 
 
 @always_inline
 def nv_mul_rn_kernel_f32(a: Float32, b: Float32) -> Float32:
     """`mul.rn.f32` as `fma.rn.f32(a, b, -0.0)`, schedulable; see above."""
-    comptime if IDN_NV_MUL_RN_ASM_OLD:
-        return nv_mul_rn_f32(a, b)
     var neg_zero = bitcast[DType.float32](UInt32(0x80000000))
     return llvm_intrinsic["llvm.nvvm.fma.rn.f", Float32, has_side_effect=False](
         a, b, neg_zero
@@ -176,8 +145,6 @@ def nv_mul_rn_kernel_f32(a: Float32, b: Float32) -> Float32:
 @always_inline
 def nv_mul_rn_kernel_f64(a: Float64, b: Float64) -> Float64:
     """`mul.rn.f64` as `fma.rn.f64(a, b, -0.0)`, schedulable; see above."""
-    comptime if IDN_NV_MUL_RN_ASM_OLD:
-        return nv_mul_rn_f64(a, b)
     var neg_zero = bitcast[DType.float64](UInt64(0x8000000000000000))
     return llvm_intrinsic["llvm.nvvm.fma.rn.d", Float64, has_side_effect=False](
         a, b, neg_zero
@@ -187,8 +154,6 @@ def nv_mul_rn_kernel_f64(a: Float64, b: Float64) -> Float64:
 @always_inline
 def nv_flush_by_one_kernel(x: Float32) -> Float32:
     """The hardware flush `mul.rn.ftz.f32 x, 1.0` as `fma.rn.ftz.f32(x, 1.0, -0.0)`, schedulable; see above."""
-    comptime if IDN_NV_MUL_RN_ASM_OLD:
-        return nv_mul_rn_ftz_f32(x, Float32(1.0))
     var neg_zero = bitcast[DType.float32](UInt32(0x80000000))
     return llvm_intrinsic["llvm.nvvm.fma.rn.ftz.f", Float32, has_side_effect=False](
         x, Float32(1.0), neg_zero
@@ -257,7 +222,7 @@ def ftz(x: Float32) -> Float32:
     # integer spelling's word for all 2^32 inputs.
     comptime if not ROW_FLUSH_OFF and not is_defined["MOJOLEARN_FTZ_HW_OFF"]() and is_nvidia_gpu():
         # lane fix-nv-mul-rn-via-fma: the same flush as a schedulable fma
-        # (B: MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD), see nv_flush_by_one_kernel.
+        # see nv_flush_by_one_kernel.
         var y = nv_flush_by_one_kernel(x)
         return x if y != y else y
     comptime if not ROW_FLUSH_OFF:
@@ -328,7 +293,7 @@ def pinned_mul_f32(a: Float32, b: Float32) -> Float32:
     """`a*b`, correctly rounded, never fused into a neighbor. See above."""
     comptime if is_nvidia_gpu():
         # lane fix-nv-mul-rn-via-fma: schedulable fma.rn with a -0.0 addend
-        # (B: MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD), see nv_mul_rn_kernel_f32.
+        # see nv_mul_rn_kernel_f32.
         return nv_mul_rn_kernel_f32(a, b)
     elif is_amd_gpu():
         return inlined_assembly[
@@ -349,7 +314,7 @@ def pinned_mul_f64(a: Float64, b: Float64) -> Float64:
     """`pinned_mul_f32`'s float64 twin (no Apple GPU arm: Metal has no float64)."""
     comptime if is_nvidia_gpu():
         # lane fix-nv-mul-rn-via-fma: schedulable fma.rn with a -0.0 addend
-        # (B: MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD), see nv_mul_rn_kernel_f64.
+        # see nv_mul_rn_kernel_f64.
         return nv_mul_rn_kernel_f64(a, b)
     elif is_amd_gpu():
         return inlined_assembly[
@@ -486,8 +451,8 @@ def identical_log(x: Float32) -> Float32:
 
 
 # MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP: PROMOTED 2026-11-18 (lane fx-verdicts). The comptime candidate step is the
-# default on every vendor and the host column; `-D MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP_OFF` restores the
-# run-time `for k in range(4)` chain. Evidence, NVIDIA L40S, wheel d652a4b0a1 and its B set, base and arm back to back
+# one form on every vendor and the host column (the run-time `for k in range(4)` chain, its old path, is deleted:
+# tombstone below). Evidence, NVIDIA L40S, wheel d652a4b0a1 and its B set, base and arm back to back
 # in one job, one run per arm: A/B ab2 (host c6dd9ebea3e3, 36 cells): digests and quality equal on all 36; arm/base
 # geomean 0.973; hdbscan taxi fit 561 -> 450 ms (0.80), knn taxi 32.99 -> 27.76 (0.84), knn-reg taxi 18.94 -> 16.16
 # (0.85), ann-refine taxi 28.08 -> 24.40 (0.87), knn-clf taxi 19.64 -> 17.27 (0.88), knn taxi 300,000 rows (neighbour
@@ -497,7 +462,10 @@ def identical_log(x: Float32) -> Float32:
 # 37f71a6102af, 8 cells, digests equal): bisecting-kmeans istella infer 0.67, randomized-svd taxi 0.89, others
 # 0.94-1.00. The function is vendor neutral (no vendor branch): the same code on every column, bits unchanged.
 # Limits: NVIDIA only (AGENTS.md part 8); knn covtype (non-board) not run.
-comptime NUMERICS_SQRT_COMPTIME_STEP = not is_defined["MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP_OFF"]()
+# TOMBSTONE: MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP_OFF (removed: decided A/B, the comptime step won ab2 2026-11-18
+# NVIDIA L40S c6dd9ebea3e3, digests equal on 36 cells, geomean 0.973) deleted 2026-11-23 by lane/ab-prep-neural; code
+# recoverable at 4d76a9e16e.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP_OFF.patch; record in docs/TOMBSTONES.md.
 
 
 def portable_sqrtf(x_in: Float32) -> Float32:
@@ -528,44 +496,27 @@ def portable_sqrtf(x_in: Float32) -> Float32:
     var yb = rebind[UInt32](y.to_bits())
     var best = y
     var r_best = abs(_fma_f32(-y, y, x))
-    comptime if NUMERICS_SQRT_COMPTIME_STEP:
-        # Default since 2026-11-18 (MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP promoted, lane sqrt-comptime-step
-        # 2026-11-16; A/B numbers beside NUMERICS_SQRT_COMPTIME_STEP above; _OFF restores the loop). The run-time
-        # `for k in range(4)` below with its `k == 0 ...` chain was lowered to selects by Mojo 1.0 and to a rotated compare-and-branch loop by Mojo 1.2
-        # (pinned_distance_register_tile_kernel, 32 inlined sqrts per thread: 81 -> 119 registers, sm_89 warps per
-        # SM 20 -> 16; ~/mojolearn-evidence/kernel-attribution-20261116/ATTRIBUTION.md). Here the candidate offset
-        # is a compile-time constant per step (k = 0, 1, 2, 3 -> -1, +1, -2, +2, the same order), so there is no
-        # run-time `k` to branch on. Same candidates, same order, same integer add/sub on yb (UInt32 wrap
-        # identical), same bitcast, same `abs(_fma_f32(-c, c, x))`, same strict `<` and the same two updates:
-        # the result bits are identical to the loop below for every input, on every vendor and the host column.
-        comptime for k in range(4):
-            comptime delta = UInt32(k // 2 + 1)
-            var cb: UInt32
-            comptime if k % 2 == 0:
-                cb = yb - delta
-            else:
-                cb = yb + delta
-            var c = bitcast[DType.float32](cb)
-            var r = abs(_fma_f32(-c, c, x))
-            var take = r < r_best
-            best = c if take else best
-            r_best = r if take else r_best
-    else:
-        for k in range(4):
-            var cb: UInt32
-            if k == 0:
-                cb = yb - UInt32(1)
-            elif k == 1:
-                cb = yb + UInt32(1)
-            elif k == 2:
-                cb = yb - UInt32(2)
-            else:
-                cb = yb + UInt32(2)
-            var c = bitcast[DType.float32](cb)
-            var r = abs(_fma_f32(-c, c, x))
-            if r < r_best:
-                best = c
-                r_best = r
+    # Default since 2026-11-18 (MOJOLEARN_NUMERICS_FAST_SQRT_COMPTIME_STEP promoted, lane sqrt-comptime-step
+    # 2026-11-16; A/B numbers beside the tombstone above; the _OFF loop is deleted). The old run-time
+    # `for k in range(4)` with its `k == 0 ...` chain (deleted) was lowered to selects by Mojo 1.0 and to a rotated compare-and-branch loop by Mojo 1.2
+    # (pinned_distance_register_tile_kernel, 32 inlined sqrts per thread: 81 -> 119 registers, sm_89 warps per
+    # SM 20 -> 16; ~/mojolearn-evidence/kernel-attribution-20261116/ATTRIBUTION.md). Here the candidate offset
+    # is a compile-time constant per step (k = 0, 1, 2, 3 -> -1, +1, -2, +2, the same order), so there is no
+    # run-time `k` to branch on. Same candidates, same order, same integer add/sub on yb (UInt32 wrap
+    # identical), same bitcast, same `abs(_fma_f32(-c, c, x))`, same strict `<` and the same two updates:
+    # the result bits were identical to the deleted loop for every input, on every vendor and the host column.
+    comptime for k in range(4):
+        comptime delta = UInt32(k // 2 + 1)
+        var cb: UInt32
+        comptime if k % 2 == 0:
+            cb = yb - delta
+        else:
+            cb = yb + delta
+        var c = bitcast[DType.float32](cb)
+        var r = abs(_fma_f32(-c, c, x))
+        var take = r < r_best
+        best = c if take else best
+        r_best = r if take else r_best
     if scaled_down:
         best = best * bitcast[DType.float32](UInt32(0x2F800000))  # 2^-32
     return best
@@ -1161,6 +1112,121 @@ def identical_softplus(x: Float32) -> Float32:
     return x
 
 
+# nn-activations begin
+# THE ACTIVATION BODIES (lane nn-activations, 2026-11-23): one body each for the forward word and the
+# vector-Jacobian word of leaky_relu, elu, hardsigmoid, hardswish, mish and prelu, beside silu, softplus and
+# gelu above. Every caller runs these and nothing else: the import family's elementwise kinds
+# (autograd/import_ops.mojo imp_unary_value / imp_unary_vjp_value and the PReLU binary kind), hence the
+# Sequential layers 48 .. 53 (autograd/nn_activations.mojo), on the host column and every device. Each word
+# is a function of its own input word: no order to declare, the same bits on every executor. Products are
+# `identical_mul` and every result is flushed (`ftz`), as sequence/ops.mojo's `mul` / `add` / `sub` are, so
+# the import kinds' words are the words they had before the bodies moved here.
+#
+# `-D MOJOLEARN_NN_ACT_SABOTAGE` is the family's fault-injection arm (a test define, never a product build):
+# mish's derivative loses its `x sigmoid(x) (1 - t^2)` term, hardswish's loses its `x / 6` slope and PReLU's
+# weight gradient loses its factor x. checks/native_tests/nn_activations.mojo must FAIL under it.
+comptime NN_ACT_SABOTAGE = is_defined["MOJOLEARN_NN_ACT_SABOTAGE"]()
+
+
+@always_inline
+def _act_mul(a: Float32, b: Float32) -> Float32:
+    return ftz(identical_mul(a, b))
+
+
+@always_inline
+def identical_leaky_relu(x: Float32, slope: Float32) -> Float32:
+    """`x` for x >= 0, else `slope * x` (PyTorch's LeakyReLU; PReLU with its learned slope)."""
+    if x >= Float32(0):
+        return x
+    return _act_mul(slope, x)
+
+
+@always_inline
+def identical_leaky_relu_vjp(g: Float32, x: Float32, slope: Float32) -> Float32:
+    """The input gradient of `identical_leaky_relu`: g for x > 0, else g * slope (PyTorch's rule at 0)."""
+    if x > Float32(0):
+        return g
+    return _act_mul(g, slope)
+
+
+@always_inline
+def identical_prelu_weight_vjp(g: Float32, x: Float32) -> Float32:
+    """One term of PReLU's slope gradient at an element: 0 for x > 0, else g * x (the terms of a shared or
+    per-channel slope are then added in the broadcast fold's fixed order)."""
+    if x > Float32(0):
+        return Float32(0)
+    comptime if NN_ACT_SABOTAGE:
+        return g
+    return _act_mul(g, x)
+
+
+@always_inline
+def identical_elu(x: Float32, alpha: Float32) -> Float32:
+    """`x` for x >= 0, else `alpha * (exp(x) - 1)` (PyTorch's ELU)."""
+    if x >= Float32(0):
+        return x
+    return _act_mul(alpha, ftz(ftz(identical_exp(x)) - Float32(1)))
+
+
+@always_inline
+def identical_elu_vjp(g: Float32, x: Float32, alpha: Float32) -> Float32:
+    """The input gradient of `identical_elu`: g for x > 0, else g * alpha * exp(x)."""
+    if x > Float32(0):
+        return g
+    return _act_mul(g, _act_mul(alpha, ftz(identical_exp(x))))
+
+
+@always_inline
+def identical_hardsigmoid(x: Float32, a: Float32, b: Float32) -> Float32:
+    """`clamp(a x + b, 0, 1)`; PyTorch's Hardsigmoid is a = 1/6, b = 1/2 (relu6(x + 3) / 6)."""
+    return ftz(identical_clamp(ftz(_act_mul(a, x) + b), Float32(0), Float32(1)))
+
+
+@always_inline
+def identical_hardsigmoid_vjp(g: Float32, x: Float32, a: Float32, b: Float32) -> Float32:
+    """g * a strictly inside the ramp (0 < a x + b < 1), else 0."""
+    var v = ftz(_act_mul(a, x) + b)
+    if v > Float32(0) and v < Float32(1):
+        return _act_mul(g, a)
+    return Float32(0)
+
+
+@always_inline
+def identical_hardswish(x: Float32, a: Float32, b: Float32) -> Float32:
+    """`x * clamp(a x + b, 0, 1)`; PyTorch's Hardswish is a = 1/6, b = 1/2 (x relu6(x + 3) / 6)."""
+    return _act_mul(x, ftz(identical_clamp(ftz(_act_mul(a, x) + b), Float32(0), Float32(1))))
+
+
+@always_inline
+def identical_hardswish_vjp(g: Float32, x: Float32, a: Float32, b: Float32) -> Float32:
+    """g * (h + a x) inside the ramp, with h = clamp(a x + b, 0, 1) ((2 x + 3) / 6 for PyTorch's a, b), else g * h."""
+    var v = ftz(_act_mul(a, x) + b)
+    var h = ftz(identical_clamp(v, Float32(0), Float32(1)))
+    if v > Float32(0) and v < Float32(1):
+        comptime if NN_ACT_SABOTAGE:
+            return _act_mul(g, h)
+        return _act_mul(g, ftz(h + _act_mul(x, a)))
+    return _act_mul(g, h)
+
+
+@always_inline
+def identical_mish(x: Float32) -> Float32:
+    """`x * tanh(softplus(x))` (PyTorch's Mish; softplus with its threshold 20)."""
+    return _act_mul(x, ftz(identical_tanh(ftz(identical_softplus(x)))))
+
+
+@always_inline
+def identical_mish_vjp(g: Float32, x: Float32) -> Float32:
+    """g * (t + x sigmoid(x) (1 - t^2)) with t = tanh(softplus(x)), PyTorch's mish_backward."""
+    var t = ftz(identical_tanh(ftz(identical_softplus(x))))
+    comptime if NN_ACT_SABOTAGE:
+        return _act_mul(g, t)
+    var s = ftz(identical_sigmoid(x))
+    var one_minus = ftz(Float32(1) - _act_mul(t, t))
+    return _act_mul(g, ftz(t + _act_mul(_act_mul(x, s), one_minus)))
+# nn-activations end
+
+
 
 
 comptime GELU_SQRT2_BITS: UInt32 = 0x3FB504F3
@@ -1643,29 +1709,6 @@ def int8_row_exponent(absmax: Float32) -> Int:
     return f32_exponent(a) - INT8_TARGET_EXPONENT
 
 
-def quantize_int8_value(x: Float32, e: Int) -> Int8:
-    """DEVIATION 2905: `q = clamp(rne(x * 2^-e), -127, 127)`, contract L-4.
-    The scaling is one multiply by a power of two, exact unless it lands
-    below the smallest normal, where the flush makes it zero; the rounding
-    is `f32_round_half_even`; the clamp is symmetric so `-q` is always
-    representable. A NaN quantizes to zero: the caller refuses NaN weights
-    before it ever gets here, and this is the one answer that cannot
-    corrupt a neighbor."""
-    if x != x:
-        return Int8(0)
-    var s = ftz(identical_mul(ftz(x), pow2_f32(-e)))
-    var r = f32_round_half_even(s)
-    if r > Float32(127.0):
-        r = Float32(127.0)
-    if r < Float32(-127.0):
-        r = Float32(-127.0)
-    return Int8(Int(r))
-
-
-def dequant_int8_pinned(acc: Int32, e_sum: Int) -> Float32:
-    """DEVIATION 2904: the dequantization seam, contract L-5 and L-6.
-    `ftz(acc_f32 * 2^(ea + eb))`: one multiply by a power of two, exact
-    unless it overflows or lands below the smallest normal, then the flush.
-    The multiply is `identical_mul` so that FAST and IDENTICAL builds spell
-    it the same way and only the pins differ."""
-    return ftz(identical_mul(i32_to_f32_pinned(acc), pow2_f32(e_sum)))
+# The int8 code and dequantization seams (contract L-4, L-6) live in gemm/int8_seams.mojo
+# (`quantize_int8_value`, `dequant_int8_pinned`; lane oracle-G3 moved and fixed them, 2026-12-04;
+# lane oracle-G3b deleted the old copies here).

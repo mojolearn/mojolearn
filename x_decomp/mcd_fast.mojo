@@ -78,7 +78,8 @@ from x_decomp.mcd_mma import mc_center_kernel, mc_publish_matrix_kernel, mc_maha
 from x_decomp.kit import Mat
 from x_decomp.cells import FOLD_BLOCK
 from x_decomp.mcd_compat import mc_compact_kernel, mc_moment_kernel, mc_pinvh_kernel
-from x_decomp.mcd_bmma import launch_gemm_mma_batched
+from x_decomp.mcd_bgemm import launch_gemm_mma_batched
+from core.classical_fast_nvamd import CF_MCD_BATCH
 # TOMBSTONE: MOJOLEARN_MCD_FAST_COV_REUSE (never measured, deleted) deleted 2026-11-09 by 45d8034353; code recoverable at
 # f59d913b0b (with MOJOLEARN_MCD_FAST_ACTIVE_COMPACT: the phase's compact / reuse workspaces and their arms below).
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_FAST_ACTIVE_COMPACT.patch
@@ -97,7 +98,7 @@ from x_decomp.jacobi2 import dev_barrier
 # including split-K covariance at support sizes>=1024. COMPAT's scalar
 # 4096-term folds do not replay that arithmetic. A causal first-divergence
 # trace is still owed; do NOT interpret the race repair as quality approval.
-# See docs/apple-fast/ab/mcd-compat-review.md for the semantics-preserving plan.
+# See docs/apple-fast/ab/mcd-compat-review.md@d1c4050591 for the semantics-preserving plan.
 # New candidate after gap26-mcdrepair-small-ready's scalar/MMA mismatch.
 # Keeps batching control/eigen work; main's actual MMA launches compute all
 # three products with unchanged per-candidate shapes and split-K policy.
@@ -108,13 +109,15 @@ from x_decomp.jacobi2 import dev_barrier
 # fitted-state / .99 support gates (small: covariance rel 4.4e-8, masks exact).
 # TOMBSTONE: MOJOLEARN_MCD_BATCH_MMA_OFF (old path: main's per-candidate route; EXP:2281; the scalar mf_dist / mf_cov_part / mf_cov kernels went with it) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at 715cd1cdfd.
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_BATCH_MMA_OFF.patch; record in docs/TOMBSTONES.md.
-comptime MCD_BATCH_MMA = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and DECOMP_FAST_GEMM_MMA
+# lane fast-3-classical (2026-12-02): `or CF_MCD_BATCH` makes this route the NVIDIA/AMD fast default too (Andrew,
+# no A/B); off Apple its batched products run on x_decomp/mcd_bgemm.mojo's portable tile kernel.
+comptime MCD_BATCH_MMA = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and DECOMP_FAST_GEMM_MMA) or CF_MCD_BATCH
 
 # HOLD-quality applies to the explicit legacy COMPAT-only arm, not to the
 # separately accepted default MCD_BATCH_MMA route also sharing this gate.
 # gap26-mcdrepair-small-ready / ab4265c9a: covariance_rel .085678 > .01,
 # support Jaccard .941431 < .99, final covariance rank7 ->6; no promotion.
-# See docs/apple-fast/EXPERIMENTS.md and ab/mcd-compat-review.md.
+# See docs/apple-fast/EXPERIMENTS.md and docs/apple-fast/ab/mcd-compat-review.md@d1c4050591.
 # TOMBSTONE: MOJOLEARN_MCD_BATCH_COMPAT (HOLD-quality: the COMPAT-only opt-in arm) deleted 2026-11-08 by
 # ca0d1c0c53; code recoverable at 41ffcec665. The shared code stays under the MCD_BATCH_MMA default.
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_BATCH_COMPAT.patch
@@ -217,19 +220,10 @@ comptime MF_F32_EPS = Float32(1.1920928955078125e-07)
 comptime MF_FLT_MIN = Float32(1.1754943508222875e-38)
 #: Error words: NaN draw/distance, no pinvh, eigensolve budget, Frobenius drift.
 comptime MF_ERR = 4
-# AFCL-L13: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
-# Select each trial's complete support with four SIMD groups instead of
-# eight. Private-bin/scan shared storage falls from 17.125 to 8.625 KiB,
-# allowing more independent trials to reside concurrently. All eight radix
-# passes, integer counts and ascending-index tie selection remain intact.
-# This schedules the accepted existing C-step route; it does not revive a
-# rejected covariance/eigensolve arm or reduce trials/C steps.
-comptime AFCL_L13 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-                    and is_defined["MOJOLEARN_AFCL_L13"]())
-comptime MF_SELECT_TPB = 128 if AFCL_L13 else MF_TPB
 # TOMBSTONE: MOJOLEARN_AFCL_L13 (never-run Apple FAST programme card: the support selection on four SIMD groups) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at e11cb757b8.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L13.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L13: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime MF_SELECT_TPB = MF_TPB
 comptime MF_SH_INT = MF_SELECT_TPB * 16 + 32 + MF_SELECT_TPB
 
 

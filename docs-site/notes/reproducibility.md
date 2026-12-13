@@ -2,7 +2,7 @@
 
 ## What `identical` promises
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. That holds for the same release, input bytes, model state and settings in a supported
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. That holds for the same release, input bytes, model state and settings in a supported
 configuration, and covers predictions, fitted models, training updates and saved checkpoints. Every release
 checks the Apple, NVIDIA and AMD results against each other before it ships.
 
@@ -10,7 +10,7 @@ checks the Apple, NVIDIA and AMD results against each other before it ships.
 
 ## What it does not promise
 
-- **Agreement with other libraries.** Agreement is between mojolearn executions. A mojolearn result
+- **Agreement with other libraries.** Agreement is between Mojolearn executions. A Mojolearn result
   can differ from scikit-learn's, PyTorch's or the framework that originally trained an imported model.
 - **Agreement across releases.** A release may change `identical` output
   bits, for example when a kernel needs a different summation order. Compare results produced by the
@@ -20,7 +20,7 @@ checks the Apple, NVIDIA and AMD results against each other before it ships.
 - **Accuracy, fairness or fitness for a use.** Bitwise agreement is evidence about computational
   reproducibility only. Model quality needs its own evaluation.
 
-## Why GPUs disagree, and what mojolearn fixes
+## Why GPUs disagree, and what Mojolearn fixes
 
 Floating-point addition is not associative, so adding the same values in a different order can change
 the last bits of the result. GPUs choose that order through thread layout, atomics and library
@@ -32,7 +32,7 @@ For each pathway that can move a bit, `identical` does one of three things:
 
 | Move | When | Example |
 |---|---|---|
-| Pin | The operation is deterministic once a parameter is fixed | The same reduction width on every vendor |
+| Pin | The operation gives one result once a parameter is fixed | The same reduction width on every vendor |
 | Replace | The operation is order-dependent in itself | Floating-point atomics become fixed-point integer accumulation |
 | Refuse | Neither applies | A configuration without an identity path raises a named error |
 

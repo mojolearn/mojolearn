@@ -1,0 +1,552 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE RESULT STORE (lane P3-F0, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.2): the outputs of a public
+function call that the core KEEPS for the caller, read back BY NAME. Python-free.
+
+WHAT IS KEPT. An output whose size depends on the data (roc_curve's three rows, unique labels, connected
+components: the schema's output kind "data"), every field of a Python result object (BootstrapResult, OptimizeResult,
+PortfolioResult, OverlapResult, QPResult, QPInfo, PermutationTestResult, MonteCarloResult: the function's layout
+`result_object`), and an array output the caller gave no destination for. The core allocates each such buffer ONCE,
+at the output's bound, before the entry call; the entry writes into it; the buffer is then MOVED into the result
+(no copy) with the row count the entry reported. A read copies it once into the caller's buffer, in the dtype and
+layout the caller names (core/member_convert.mojo `member_convert`, row tasks over the host's cores).
+
+  result_mint(function, arrays)        once per call that keeps a result (locked): its handle, never 0
+  result_at(handle)                    every read (NO lock): the live result, generation-checked
+  result_field(result, name)           the field named `name` (a scan of its few fields, once per read)
+  result_copy(field, dst, dst_bytes, dst_dtype)   the field into the caller's buffer
+  result_release(handle)               once per free (locked); a stale handle is a no-op
+
+THE HANDLE is opaque to every adapter: (1 << 62) | (generation << 32) | (slot + 1), never 0. The tag bit 62 tells a
+result handle from a member state handle (core/member_state_table.mojo: (generation << 32) | (slot + 1), the same
+form without the tag; audit P3-F0-AUDIT: without it a state handle given as a result read whatever result held the
+same slot and generation), so the generation wraps below 2^30.
+
+DEVICE BUFFERS (lane care-spine, care-classical WIRING W1): a result may OWN image pool buffers (`ResultDevice`:
+the image entry, its free operation and the buffer id; `result_hold_device` at mint, `result_device` to read one),
+freed through that entry at its release and never copied to the host unless a reader asks for host bytes (lu_factor's
+resident pair: lu_solve solves on them, as the old Python pair's device holders did). The core keeps words only, no
+device code. A freed, stale, foreign or made-up handle is refused
+in words, never a dangling pointer. A result may be read from any thread; reading a result concurrently with its
+free stays the caller's contract (as for a member state). A read answers a pointer into the result's own heap
+block (allocated once at mint, never moved: a later mint allocates its own block and only appends chunk words),
+valid until that handle is freed.
+
+SHAPES (the function surface's rule, capi SHARED NEEDS in the lane's RESULT): `rows` x `cols` elements, row-major;
+`cols` 0 is a vector of `rows` elements (rank 1); a scalar is rank 0 (`rows` 1, `cols` 0). The element count is
+rows * max(cols, 1). A field of rank 3 .. 8 (ABI 9's ranks, lane RECONCILE) is its row-major flat view (rows the
+first extent, cols the product of the others) with every extent in `ResultArray.shape`.
+
+THE STORE: one process-wide named slot (`MojolearnFunctionResultsV2`, core/shared_slot.mojo) of fixed chunks of 256
+entries that never move, found through `addresses` (sized once at creation, never grown), so a reader takes no lock;
+one lock word, taken only by mint and release. Each entry holds the address of its result, allocated once at mint
+(`alloc`) and freed at release. Two C libraries in one process (a CPU and a GPU column) share the slot by name: a
+result holds host bytes and, for a device-resident result, entry words (no route, no kernel state), so either
+library may read or free it. A free on ANY thread is safe for the device too (lane concurrency, settling care-spine's
+doubt): an owned device buffer is freed through its image's published GPU entry, which holds the device-work lock
+around its body (`DeviceWorkHold(device_work_entry())`, e.g. x_decomp/descriptor_device.mojo `x_decomp_device_v1`),
+and the store's lock is released before that call (no spin lock is held across device work).
+
+Cost: mint and release are one locked free-list operation and one allocation / free each; `result_at` is one
+named-slot fetch and three compares. Serial by nature (one result per call); the copy out is parallel inside.
+"""
+from std.memory import alloc, unsafe_memcpy
+from std.sys.info import size_of
+from core.member_abi import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_C64, MEMBER_C128, MEMBER_DTYPE_MASK,
+    member_dtype_bytes,
+)
+from core.member_convert import member_convert
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.entry_table import EntryRef, entry_ref_call
+
+comptime _CHUNK = 256
+#: The chunk words of the store, fixed at creation: at most _CHUNKS * _CHUNK (1,048,576) live results at once.
+comptime _CHUNKS = 4096
+comptime _INDEX_SPAN = 4294967296  # 2^32: the slot field of a handle
+#: Bit 62: every result handle carries it, no member state handle does (module note).
+comptime _RESULT_TAG = 4611686018427387904
+#: The generation wraps below 2^30, so the generation field never reaches the tag bit.
+comptime _GENERATION_WRAP = 1073741823
+#: Or-ed into a dst dtype word: the caller's buffer is column-major (core/member_host_door.mojo
+#: MEMBER_LAYOUT_COLUMN_MAJOR, capi MOJOLEARN_LAYOUT_COLUMN_MAJOR; the same word, restated so this light file
+#: imports no door).
+comptime RESULT_LAYOUT_COLUMN_MAJOR = 256
+
+
+#: A TEXT field (decision (a), lane W1C-CORE; core/member_schema_types.mojo SCHEMA_DTYPE_TEXT and capi
+#: MOJOLEARN_DTYPE_TEXT, restated so this light file imports no schema module): `rows` NUL-ended UTF-8 values back
+#: to back in `data` (cols 0); its size is its BYTES (`ResultArray.byte_count`), copied as stored.
+comptime RESULT_DTYPE_TEXT = 5
+
+
+@always_inline
+def result_item_bytes(dtype: Int) -> Int:
+    """The bytes of one element of `dtype`, THE ONE DTYPE TABLE (core/member_abi.mojo `member_dtype_bytes`; audit-p3-f3a
+    D1, audit-p3-n-prophet): F32 / I32 / U32 4, F64 / I64 / C64 / DATETIME_NS 8, U8 / I8 / TEXT 1, BF16 / F16 2, C128 16;
+    0 for any other (ESTIMATOR, NONE: no element bytes). The dtype word's layout bits are NOT stripped here (a caller
+    passes the code)."""
+    if dtype < 0 or dtype > MEMBER_DTYPE_MASK:
+        return 0
+    return member_dtype_bytes(dtype)
+
+
+#: The reserved RESULT fields of the notices a call leaves (audit-p3-f1b THE ONE LIST row 2; capi
+#: mojolearn_result_notice): one TEXT value per notice and its category (1 UserWarning, 2 RuntimeWarning, 3
+#: UndefinedMetricWarning: core/member_notice_text.mojo MEMBER_NOTICE_CATEGORY_*), in the order raised.
+comptime RESULT_NOTICES = "notices"
+comptime RESULT_NOTICE_CATEGORIES = "notice_categories"
+
+
+def result_notices_append(mut fields: List[ResultArray], texts: List[String], categories: List[Int]):
+    """The notices of one call appended to its RESULT's fields as the two reserved fields (nothing when there is none:
+    a RESULT without notices has no such field). Once per call that raised a notice; the text bytes copied once."""
+    var n = min(len(texts), len(categories))
+    if n == 0:
+        return
+    var data = List[UInt8]()
+    for i in range(n):  # small-loop(the notices of one call: a handful)
+        var bytes = texts[i].as_bytes()
+        for k in range(len(bytes)):  # small-loop(one notice's bytes)
+            data.append(bytes[k])
+        data.append(UInt8(0))
+    fields.append(ResultArray(String(RESULT_NOTICES), RESULT_DTYPE_TEXT, 1, n, 0, data^))
+    var words = List[UInt8](length=n * 8, fill=UInt8(0))
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+    for i in range(n):  # small-loop(the notices' categories)
+        w[i] = Int64(categories[i])
+    fields.append(ResultArray(String(RESULT_NOTICE_CATEGORIES), MEMBER_I64, 1, n, 0, words^))
+
+
+#: THE NESTING OF A DOTTED RESULT (lane core-state, 2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md rows 13 and 30): a
+#: RESULT whose fields are one nested value flattened by DOTTED NAMES (an optimizer's state_dict: "state.0.exp_avg",
+#: "param_groups.0.betas"; Adafactor's state: "0.row_var") carries its form here, so no adapter decides it:
+#:   THE GRAMMAR  a field's name is its path, segments joined by "."; every path prefix is a container; a container is
+#:                a mapping unless listed below; a segment of decimal digits in a mapping is an INTEGER key (torch's
+#:                state[0]); a field of rank 0 is a scalar (a number), of rank >= 1 an array.
+#:   "@nesting"        TEXT: the paths of every container or leaf whose form is not that default ("" the root)
+#:   "@nesting_forms"  int64, one per path: RESULT_FORM_LIST (a list: its items the segments 0 .. count-1, in order),
+#:                     RESULT_FORM_TUPLE (a tuple, the same items); for a LEAF (a rank-1 field) the field's elements as a
+#:                     list / tuple of numbers (torch's param_groups[g]['params'] list, its 'betas' pair)
+#:   "@nesting_counts" int64, one per path: a container's item count (explicit: an item with no field is still
+#:                     counted, empty); a leaf's element count
+#: A RESULT without these fields is all mappings and arrays (every other dotted RESULT, unchanged). The fields are
+#: written once per call that answers a nested value (a handful of paths), never inside a loop over data.
+#: Lane wire5-core (interface version 14; WIRE_MOVE_CONTRACT.md A3): the three names start with "@", as every form field
+#: the core writes ("@form", "@handles", "@names": core/member_result.mojo), so a RESULT_FORM_FIELDS mapping ("every
+#: field not starting with '@'") never shows them as keys (core-state's open doubt). One rule for every reader.
+comptime RESULT_NESTING = "@nesting"
+comptime RESULT_NESTING_FORMS = "@nesting_forms"
+comptime RESULT_NESTING_COUNTS = "@nesting_counts"
+comptime RESULT_FORM_LIST = 1
+comptime RESULT_FORM_TUPLE = 2
+
+
+struct ResultNesting(Movable):
+    """The non-default forms of one dotted RESULT, gathered while its fields are written (`as_list` / `as_tuple`),
+    then appended as the three reserved fields (`fields`). Once per call that answers a nested value."""
+    var paths: List[String]
+    var forms: List[Int]
+    var counts: List[Int]
+
+    def __init__(out self):
+        self.paths = List[String]()
+        self.forms = List[Int]()
+        self.counts = List[Int]()
+
+    def as_list(mut self, path: String, count: Int):
+        self.paths.append(path.copy())
+        self.forms.append(RESULT_FORM_LIST)
+        self.counts.append(count)
+
+    def as_tuple(mut self, path: String, count: Int):
+        self.paths.append(path.copy())
+        self.forms.append(RESULT_FORM_TUPLE)
+        self.counts.append(count)
+
+    def fields(self) -> List[ResultArray]:
+        """The three reserved fields (none when every form is the default)."""
+        var out = List[ResultArray]()
+        var n = len(self.paths)
+        if n == 0:
+            return out^
+        var text = List[UInt8]()
+        for i in range(n):  # small-loop(the nested value's listed paths: a handful)
+            var bytes = self.paths[i].as_bytes()
+            for k in range(len(bytes)):  # small-loop(one path's bytes)
+                text.append(bytes[k])
+            text.append(UInt8(0))
+        out.append(ResultArray(String(RESULT_NESTING), RESULT_DTYPE_TEXT, 1, n, 0, text^))
+        var forms = List[UInt8](length=n * 8, fill=UInt8(0))
+        var counts = List[UInt8](length=n * 8, fill=UInt8(0))
+        var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(forms.unsafe_ptr()))
+        var c = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
+        for i in range(n):  # small-loop(the listed paths)
+            f[i] = Int64(self.forms[i])
+            c[i] = Int64(self.counts[i])
+        out.append(ResultArray(String(RESULT_NESTING_FORMS), MEMBER_I64, 1, n, 0, forms^))
+        out.append(ResultArray(String(RESULT_NESTING_COUNTS), MEMBER_I64, 1, n, 0, counts^))
+        return out^
+
+
+def result_notice_at(handle: Int, index: Int, mut category: Int, mut text: String) raises -> Bool:
+    """Notice `index` (0, 1, ...) of RESULT `handle` (capi mojolearn_result_notice): its category and text; False past
+    the end (index >= count, or no notices field: the adapter's loop end); a negative index refused. One scan of the
+    result's few fields and of the TEXT field's bytes up to the index, once per read (no lock, no copy of the field)."""
+    if index < 0:
+        raise Error("ValueError: mojolearn core C API: a notice index is 0 or more, got " + String(index))
+    var result = result_at(handle)
+    var at_text = -1
+    var at_category = -1
+    for i in range(len(result[].arrays)):  # small-loop(the fields of one result)
+        if result[].arrays[i].name == RESULT_NOTICES:
+            at_text = i
+        elif result[].arrays[i].name == RESULT_NOTICE_CATEGORIES:
+            at_category = i
+    if at_text < 0 or at_category < 0:
+        return False
+    ref texts = result[].arrays[at_text]
+    ref categories = result[].arrays[at_category]
+    if index >= texts.rows or index >= categories.rows:
+        return False
+    var start = 0
+    var seen = 0
+    var k = 0
+    while k < len(texts.data) and seen < index:  # small-loop(the notices' bytes before the one asked)
+        if texts.data[k] == 0:
+            seen += 1
+            start = k + 1
+        k += 1
+    var stop = start
+    while stop < len(texts.data) and texts.data[stop] != 0:  # small-loop(one notice's bytes)
+        stop += 1
+    var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(texts.data.unsafe_ptr()) + start),
+                    length=stop - start)
+    text = String(from_utf8=span)
+    category = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(categories.data.unsafe_ptr()))[index])
+    return True
+
+
+struct ResultArray(Copyable, Movable):
+    """One field of a result: its name (the Python field / return name), dtype (MEMBER_*), rank (0 scalar, 1
+    vector, 2 matrix), `rows` x `cols` (`cols` 0: a vector; module note) and its bytes, row-major. `data` may hold
+    more bytes than rows * max(cols, 1) elements (a data-sized output allocated at its bound): only that prefix is
+    the field. ABI 9 RANKS (lane RECONCILE): a field of rank 3 .. 8 keeps every extent in `shape` (rows = shape[0],
+    cols = the product of the others: its row-major flat view); `shape` is empty for rank 0-2 (no allocation)."""
+    var name: String
+    var dtype: Int
+    var rank: Int
+    var rows: Int
+    var cols: Int
+    var data: List[UInt8]
+    var shape: List[Int]
+
+    def __init__(out self, var name: String, dtype: Int, rank: Int, rows: Int, cols: Int, var data: List[UInt8]):
+        self.name = name^
+        self.dtype = dtype
+        self.rank = rank
+        self.rows = rows
+        self.cols = cols
+        self.data = data^
+        self.shape = List[Int]()
+
+    def count(self) -> Int:
+        """The field's element count (a TEXT field: its value count)."""
+        return self.rows * (self.cols if self.cols > 0 else 1)
+
+    def byte_count(self) -> Int:
+        """The field's bytes as a read copies them: a TEXT field's whole `data` (its NUL-ended values), else its
+        element count times the element's bytes."""
+        if self.dtype == RESULT_DTYPE_TEXT:
+            return len(self.data)
+        return self.count() * result_item_bytes(self.dtype)
+
+    def extent(self, axis: Int) -> Int:
+        """Extent `axis` (0 .. rank - 1): rows / cols for rank 0-2 (a scalar: 1), `shape[axis]` above."""
+        if self.rank > 2:
+            return self.shape[axis]
+        if self.rank == 0:
+            return 1
+        return self.rows if axis == 0 else self.cols
+
+
+struct ResultDevice(Copyable, Movable):
+    """A DEVICE BUFFER A RESULT OWNS (lane care-spine, care-classical WIRING W1): an image's pool buffer `handle`, freed
+    with the result through the image entry that made it (`entry`, operation `free_op`: the image's own free, e.g.
+    x_decomp's XD_DEV_FREE). `name` names it for the readers (`result_device`); its words never come to the host unless
+    a reader asks (a field holds the host bytes a reader of host words gets). The core holds the entry and the handle
+    only: no device code here, so the CPU column builds this file unchanged (a CPU library never mints one)."""
+    var name: String
+    var entry: EntryRef
+    var free_op: Int
+    var handle: Int
+
+    def __init__(out self, var name: String, entry: EntryRef, free_op: Int, handle: Int):
+        self.name = name^
+        self.entry = entry
+        self.free_op = free_op
+        self.handle = handle
+
+
+struct FunctionResult(Movable):
+    """A kept result: the public function it came from (its id in the function table), its fields and the device
+    buffers it owns (empty for every result but a device-resident one; freed at its release)."""
+    var function: Int
+    var arrays: List[ResultArray]
+    var devices: List[ResultDevice]
+    # lane wiring-core (parity-wiring's W6 defect): the table states this result OWNS (the `_IterableCV` splitters the
+    # C entry made from a FOLD_PAIRS value of the call that kept it); handed back by `result_release_states` so the C
+    # library frees them exactly once with the result (this file cannot free a table state: the state ops import it)
+    var states: List[Int]
+
+    def __init__(out self, function: Int, var arrays: List[ResultArray]):
+        self.function = function
+        self.arrays = arrays^
+        self.devices = List[ResultDevice]()
+        self.states = List[Int]()
+
+
+comptime FunctionResultPtr = MutPointer[FunctionResult, MutUntrackedOrigin]
+
+
+struct ResultEntry(Copyable, Movable, Defaultable):
+    """One slot of the store: its generation (bumped at every mint), whether it is live, and its result's address."""
+    var generation: Int
+    var live: Bool
+    var address: Int
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.address = 0
+
+
+struct ResultStore(Defaultable, Movable):
+    var lock: List[Int64]
+    var chunks: List[List[ResultEntry]]
+    var addresses: List[Int]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION); `addresses` is sized
+        # here once and never grows, so a reader may index it with no lock
+        self.lock = List[Int64](length=1, fill=Int64(0))
+        self.chunks = List[List[ResultEntry]]()
+        self.addresses = List[Int](length=_CHUNKS, fill=0)
+        self.free = List[Int]()
+        self.count = 0
+
+
+# V2 (lane care-spine): FunctionResult gained `devices`; two libraries of one process must agree on its layout.
+# Version 2 with the name (lane concurrency, core/shared_slot.mojo THE RULE: name and version move together).
+# V3 (lane wiring-core): FunctionResult gained `states`
+comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV3", 3]
+comptime _EntryPtr = MutPointer[ResultEntry, MutUntrackedOrigin]
+
+
+def _refused(handle: Int) -> Error:
+    return Error("ValueError: mojolearn core C API: result " + String(handle) + " is not a live result")
+
+
+def result_mint(function: Int, var arrays: List[ResultArray]) raises -> Int:
+    """Keep `arrays` (moved, never copied) as a result of `function` and return its handle (never 0). Once per call
+    that keeps a result."""
+    var kept = alloc[FunctionResult](1)
+    kept.unsafe_write(FunctionResult(function, arrays^))
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _CHUNKS * _CHUNK:
+                raise Error("RuntimeError: mojolearn core C API: more than " + String(_CHUNKS * _CHUNK)
+                    + " live results (free them with mojolearn_result_free)")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[ResultEntry](length=_CHUNK, fill=ResultEntry()))
+                # the new chunk's buffer never moves (the chunk is never grown); its address is published here
+                store[].addresses[len(store[].chunks) - 1] = Int(store[].chunks[len(store[].chunks) - 1].unsafe_ptr())
+            index = store[].count
+            store[].count += 1
+        var entry = _EntryPtr(unsafe_from_address=store[].addresses[index // _CHUNK]
+            + (index % _CHUNK) * size_of[ResultEntry]())
+        entry[].generation += 1
+        if entry[].generation >= _GENERATION_WRAP:
+            entry[].generation = 1  # wraps far beyond any stale handle's lifetime
+        entry[].address = Int(kept)
+        entry[].live = True
+        return _RESULT_TAG + entry[].generation * _INDEX_SPAN + index + 1
+    except error:
+        kept.unsafe_deinit_pointee()
+        kept.free()
+        raise error
+    finally:
+        shared_slot_unlock(lock)
+
+
+def result_at(handle: Int) raises -> FunctionResultPtr:
+    """The live result of `handle` (NO lock: the chunk words never move); a stale, freed or made-up handle is
+    refused in words (a handle without the result tag: a member state's, or made up). Every read."""
+    if handle <= _RESULT_TAG:
+        raise _refused(handle)
+    var index = handle % _INDEX_SPAN - 1
+    var generation = (handle - _RESULT_TAG) // _INDEX_SPAN
+    if index < 0 or index >= _CHUNKS * _CHUNK:
+        raise _refused(handle)
+    var store = _STORE.get_or_create_ptr()
+    var base = store[].addresses.unsafe_ptr()[index // _CHUNK]
+    if base == 0:
+        raise _refused(handle)
+    var entry = _EntryPtr(unsafe_from_address=base + (index % _CHUNK) * size_of[ResultEntry]())
+    if not entry[].live or entry[].generation != generation or entry[].address == 0:
+        raise _refused(handle)
+    return FunctionResultPtr(unsafe_from_address=entry[].address)
+
+
+def result_release(handle: Int):
+    """Free `handle`'s result (its fields' bytes with it) and its slot for a later mint. Never raises; a handle that
+    is not live is left alone (a second free is a no-op; a handle without the result tag is never a result's). Once
+    per free. A result that owns table states (`result_hold_states`) is released by `result_release_states` (the C
+    library's mojolearn_result_free), which hands them back to be freed."""
+    _ = result_release_states(handle)
+
+
+def result_hold_states(handle: Int, states: List[Int]) raises:
+    """Lane wiring-core (parity-wiring's W6 defect): result `handle` OWNS the table states `states` from here on; they
+    come back once from `result_release_states` at its release. The minting caller attaches them before it hands the
+    handle out (no reader runs concurrently). Once per call that kept a result and made states (none: not called)."""
+    for k in range(len(states)):  # small-loop(the states one call made: none or one)
+        result_at(handle)[].states.append(states[k])
+
+
+def result_release_states(handle: Int) -> List[Int]:
+    """`result_release`, answering the table states the result owned (empty for every other result), moved out before
+    its bytes go: the caller frees each exactly once. Never raises."""
+    var owned = List[Int]()
+    if handle <= _RESULT_TAG:
+        return owned^
+    var index = handle % _INDEX_SPAN - 1
+    var generation = (handle - _RESULT_TAG) // _INDEX_SPAN
+    if index < 0 or index >= _CHUNKS * _CHUNK:
+        return owned^
+    var address = 0
+    try:
+        var store = _STORE.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+        shared_slot_lock(lock)
+        var base = store[].addresses.unsafe_ptr()[index // _CHUNK]
+        if base != 0:
+            var entry = _EntryPtr(unsafe_from_address=base + (index % _CHUNK) * size_of[ResultEntry]())
+            if entry[].live and entry[].generation == generation:
+                address = entry[].address
+                entry[].live = False
+                entry[].address = 0
+                store[].free.append(index)
+        shared_slot_unlock(lock)
+    except:
+        pass
+    if address != 0:
+        # freed outside the lock: the bytes are this result's alone once its slot is no longer live
+        var kept = FunctionResultPtr(unsafe_from_address=address)
+        swap(owned, kept[].states)  # (lane wiring-core) the owned states go back to the caller, once
+        for d in range(len(kept[].devices)):  # driver-loop: over the result's device buffers (none or a few)
+            # lane care-spine (W1): each owned device buffer freed through the image that made it; never raises
+            try:
+                var word: List[Int] = [kept[].devices[d].handle]
+                _ = entry_ref_call(kept[].devices[d].entry, kept[].devices[d].free_op, List[Int](), word,
+                                   List[Float64]())
+            except:
+                pass  # a free that fails leaves the pool buffer to the image's teardown; the result goes regardless
+        kept.unsafe_deinit_pointee()
+        kept.free()
+    return owned^
+
+
+def result_hold_device(handle: Int, var name: String, entry: EntryRef, free_op: Int, device: Int) raises:
+    """Lane care-spine (care-classical WIRING W1): result `handle` OWNS device buffer `device` of the image behind
+    `entry` from here on, freed at its release (`free_op` the image's free). The minting caller attaches it before it
+    hands the handle out (no reader runs concurrently). Once per owned buffer, at mint."""
+    result_at(handle)[].devices.append(ResultDevice(name^, entry, free_op, device))
+
+
+def result_device(result: FunctionResultPtr, name: String) -> Int:
+    """The device buffer `name` the result owns, -1 when it owns none of that name (a result made on another route).
+    A scan of its few device holds, once per read."""
+    for d in range(len(result[].devices)):  # small-loop(the result's device buffers: none or a few)
+        if result[].devices[d].name == name:
+            return result[].devices[d].handle
+    return -1
+
+
+def result_field(result: FunctionResultPtr, name: String) raises -> Int:
+    """The index of `result`'s field `name`; refused in words naming the fields it has. A scan of the result's few
+    fields, once per read (never per element)."""
+    for i in range(len(result[].arrays)):  # small-loop(the fields of one result, once per read)
+        if result[].arrays[i].name == name:
+            return i
+    var names = String("")
+    for i in range(len(result[].arrays)):  # small-loop(the fields' names, for the refusal only)
+        names += (", " if i > 0 else "") + result[].arrays[i].name
+    raise Error("KeyError: mojolearn core: the result has no field '" + name + "' (its fields: " + names + ")")
+
+
+def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) raises:
+    """`field` into the caller's dense `dst` of `dst_bytes` bytes: `dst_dtype` -1 as stored (row-major), else
+    MEMBER_F32 / _F64 / _I32 / _I64, or-ed with RESULT_LAYOUT_COLUMN_MAJOR for a column-major matrix. A buffer too
+    small is refused before anything is written. One copy (a same-dtype row-major read is one memcpy; any other
+    form one conversion pass over row tasks)."""
+    if field.dtype == RESULT_DTYPE_TEXT:
+        # a TEXT field (decision (a): get_feature_names_out's names) is copied as stored: its NUL-ended values
+        if dst_dtype >= 0 and dst_dtype != RESULT_DTYPE_TEXT:
+            raise Error("TypeError: mojolearn core: result field '" + field.name + "' is TEXT (NUL-ended UTF-8 values): "
+                + "read it with dtype -1 or MOJOLEARN_DTYPE_TEXT, not " + String(dst_dtype))
+        var need = len(field.data)
+        if dst == 0 or dst_bytes < need:
+            raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' needs " + String(need)
+                + " bytes, the buffer holds " + String(dst_bytes))
+        if need > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr())),
+                          count=need)
+        return
+    var wanted = field.dtype if dst_dtype < 0 else (dst_dtype & (RESULT_LAYOUT_COLUMN_MAJOR - 1))
+    if (field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128) and (wanted == MEMBER_F32 or wanted == MEMBER_F64
+                                                                        or (field.dtype == MEMBER_C64 and wanted == MEMBER_C128)):
+        # a complex field read as its PARTS (audit-p3-f3b SN4, audit-p3-f4 S-SIG-4): 2 x count float32 (C64) or float64
+        # (C128) words, (re, im) interleaved, converted once; a C64 field into a C128 dst is its parts widened to
+        # float64. Row-major only (a complex matrix has no column-major parts form)
+        var parts = field.count() * 2
+        var part_dtype = MEMBER_F32 if field.dtype == MEMBER_C64 else MEMBER_F64
+        var into = MEMBER_F64 if wanted == MEMBER_C128 else wanted
+        if dst == 0 or dst_bytes < parts * result_item_bytes(into):
+            raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' needs "
+                + String(parts * result_item_bytes(into)) + " bytes, the buffer holds " + String(dst_bytes))
+        if parts > 0:
+            member_convert(Int(field.data.unsafe_ptr()), part_dtype, parts, dst, into, 1, parts, False)
+        _ = len(field.data)
+        return
+    var column_major = dst_dtype >= 0 and (dst_dtype & RESULT_LAYOUT_COLUMN_MAJOR) != 0 and field.rows > 1 and field.cols > 1
+    if column_major and field.rank > 2:
+        # lane RECONCILE (ABI 9 ranks): a field of rank above 2 is read row-major (C order) only
+        raise Error("TypeError: mojolearn core C API: result field '" + field.name + "' has rank " + String(field.rank)
+            + "; it is read row-major")
+    var item = result_item_bytes(wanted)
+    if item == 0:
+        raise Error("TypeError: mojolearn core: a result field is read as float32, float64, int32 or int64, not dtype "
+            + String(wanted))
+    var count = field.count()
+    if dst == 0 or dst_bytes < count * item:
+        raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' needs " + String(count * item)
+            + " bytes, the buffer holds " + String(dst_bytes))
+    if count == 0:
+        return
+    var src = Int(field.data.unsafe_ptr())
+    if wanted == field.dtype and not column_major:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src), count=count * item)
+    else:
+        var cols = field.cols if field.cols > 0 else 1
+        member_convert(src, field.dtype, cols, dst, wanted, field.rows, cols, column_major)
+    _ = len(field.data)  # read through `src` above

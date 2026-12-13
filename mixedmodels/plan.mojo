@@ -1,0 +1,262 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The mixed-models binding's typed operations table "mojolearn.mixedmodels.v1" (GPU-gap round, lane cov-nf-b,
+2026-12-01): the operation words, the address / integer / float layouts of each operation, the decode of a call and
+the publication of its outputs into the caller's buffers. Both tables use it: the device image's
+(mixedmodels/native.mojo, GEE on the device column) and the host image's (mixedmodels/host/native.mojo, the host
+column). The door (bindings/mixedmodels_gee_door.mojo) hands the words over with the GIL released (the shared
+native descriptor transport, core/native_descriptor_abi.mojo; astro/plan.mojo's form). Typed Mojo only, no Python,
+no GPU import, no module state."""
+from mixedmodels.common import F64P, I32P, MmLayout, mm_layout
+from mixedmodels.gee import GeeFit
+from mixedmodels.lmm import LmmFit
+from mixedmodels.glmm import GlmmFit
+
+comptime MM_NATIVE_ABI_NAME = "mojolearn.mixedmodels.v1"
+comptime MM_NATIVE_OP_NUMERIC_MODE = 0
+comptime MM_NATIVE_OP_GEE_FIT = 1
+comptime MM_NATIVE_OP_LMM_FIT = 2
+comptime MM_NATIVE_OP_GLMM_FIT = 3
+comptime MM_NATIVE_OP_CONF_INT = 4
+comptime MM_NATIVE_OP_PREDICT = 5
+comptime MM_NATIVE_OPERATIONS = 6
+
+#: GEE_FIT addresses: the inputs (endog, exog row-major, the offset or one dummy word, the int32 group codes,
+#: the time or one dummy word, the start), then the outputs (params p, robust p x p, naive p x p, means n,
+#: residuals n, the float64 scalars [scale, alpha, score_norm], the Int scalars [n_iter, converged]), then the
+#: exposure or one dummy word. The fixed part offset + log exposure is computed by the column that fits.
+comptime GA_Y = 0
+comptime GA_X = 1
+comptime GA_OFF = 2
+comptime GA_CODES = 3
+comptime GA_TIME = 4
+comptime GA_BETA0 = 5
+comptime GA_PARAMS = 6
+comptime GA_ROBUST = 7
+comptime GA_NAIVE = 8
+comptime GA_MU = 9
+comptime GA_RESID = 10
+comptime GA_SCALARS = 11
+comptime GA_COUNTS = 12
+comptime GA_EXPOSURE = 13
+comptime GA_LEN = 14
+#: GEE_FIT integer words
+comptime GW_N = 0
+comptime GW_P = 1
+comptime GW_GROUPS = 2
+comptime GW_FAMILY = 3
+comptime GW_COV = 4
+comptime GW_UPDATE_DEP = 5
+comptime GW_MAXITER = 6
+comptime GW_DDOF = 7
+comptime GW_HAS_TIME = 8
+comptime GW_HAS_OFFSET = 9
+comptime GW_HAS_EXPOSURE = 10
+comptime GW_LEN = 11
+#: GEE_FIT float words
+comptime GF_CTOL = 0
+comptime GF_SCALING = 1
+comptime GF_LEN = 2
+
+
+@always_inline
+def _f64(address: Int) -> F64P:
+    return F64P(unsafe_from_address=address)
+
+
+def gee_native_check(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """The table's own refusal of a malformed GEE call (the door admitted the values; this checks the transport)."""
+    if len(a) != GA_LEN or len(p) != GW_LEN or len(f) != GF_LEN:
+        raise Error("mixedmodels native ABI: GEE takes 14 addresses, 11 integer and 2 float words")
+    for k in range(GA_LEN):  # small-loop(the call's addresses)
+        if a[k] == 0:
+            raise Error("mixedmodels native ABI: null address " + String(k))
+    if p[GW_N] < 1 or p[GW_P] < 1 or p[GW_GROUPS] < 1:
+        raise Error("mixedmodels native ABI: empty GEE problem")
+
+
+def gee_native_layout(a: List[Int], p: List[Int]) -> MmLayout:
+    """The group layout of the call (an integer stable placement, once per fit, on the host of either image)."""
+    return mm_layout(I32P(unsafe_from_address=a[GA_CODES]), p[GW_N], p[GW_GROUPS], _f64(a[GA_TIME]),
+                     p[GW_HAS_TIME] != 0)
+
+
+def gee_native_beta0(a: List[Int], p: List[Int]) -> List[Float64]:
+    var n = p[GW_P]
+    var src = _f64(a[GA_BETA0])
+    var out = List[Float64](length=n, fill=0.0)
+    for k in range(n):  # small-loop(coefficients)
+        out[k] = src[k]
+    return out^
+
+
+def gee_native_publish(a: List[Int], p: List[Int], fit: GeeFit):
+    """Copy the fit into the caller's output buffers (sizes from the integer words)."""
+    var n = p[GW_N]
+    var q = p[GW_P]
+    var params = _f64(a[GA_PARAMS])
+    var robust = _f64(a[GA_ROBUST])
+    var naive = _f64(a[GA_NAIVE])
+    var mu = _f64(a[GA_MU])
+    var resid = _f64(a[GA_RESID])
+    for k in range(q):  # small-loop(coefficients)
+        params[k] = fit.params[k]
+    for k in range(q * q):  # small-loop(the covariance words)
+        robust[k] = fit.cov_robust[k]
+        naive[k] = fit.cov_naive[k]
+    for i in range(n):  # data-loop: one copy of each row's two outputs (publication, no arithmetic)
+        mu[i] = fit.mu[i]
+        resid[i] = fit.resid[i]
+    var scalars = _f64(a[GA_SCALARS])
+    scalars[0] = fit.scale
+    scalars[1] = fit.alpha
+    scalars[2] = fit.score_norm
+    var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[GA_COUNTS])
+    counts[0] = fit.n_iter
+    counts[1] = 1 if fit.converged else 0
+
+
+#: LMM_FIT addresses (MixedLM): the inputs (endog, exog, exog_re row-major, the int32 group codes), then the outputs
+#: (fe_params p, cov_fe p x p, cov_re q x q, random_effects groups x q, fitted n, resid n, theta q (q + 1) / 2, the
+#: float64 scalars [scale, objective], the Int scalars [n_iter, n_eval, converged]).
+comptime LA_Y = 0
+comptime LA_X = 1
+comptime LA_Z = 2
+comptime LA_CODES = 3
+comptime LA_FE = 4
+comptime LA_COV_FE = 5
+comptime LA_COV_RE = 6
+comptime LA_RE = 7
+comptime LA_FITTED = 8
+comptime LA_RESID = 9
+comptime LA_THETA = 10
+comptime LA_SCALARS = 11
+comptime LA_COUNTS = 12
+comptime LA_LEN = 13
+#: LMM_FIT integer words
+comptime LW_N = 0
+comptime LW_P = 1
+comptime LW_Q = 2
+comptime LW_GROUPS = 3
+comptime LW_REML = 4
+comptime LW_MAXITER = 5
+comptime LW_LEN = 6
+#: LMM_FIT float words
+comptime LF_XATOL = 0
+comptime LF_FATOL = 1
+comptime LF_LEN = 2
+
+
+def lmm_native_check(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    if len(a) != LA_LEN or len(p) != LW_LEN or len(f) != LF_LEN:
+        raise Error("mixedmodels native ABI: LMM takes 13 addresses, 6 integer and 2 float words")
+    for k in range(LA_LEN):  # small-loop(the call's addresses)
+        if a[k] == 0:
+            raise Error("mixedmodels native ABI: null address " + String(k))
+    if p[LW_N] < 1 or p[LW_P] < 1 or p[LW_Q] < 1 or p[LW_GROUPS] < 1:
+        raise Error("mixedmodels native ABI: empty LMM problem")
+
+
+def mm_native_codes(address: Int) -> I32P:
+    return I32P(unsafe_from_address=address)
+
+
+def mm_native_layout(codes: Int, n: Int, groups: Int) -> MmLayout:
+    """The group layout of a mixed model (no time order): admission's integer stable placement, on the host."""
+    return mm_layout(I32P(unsafe_from_address=codes), n, groups, _f64(codes), False)
+
+
+def _copy_out(dst: Int, src: List[Float64], count: Int):
+    var d = _f64(dst)
+    for k in range(count):  # data-loop: one copy of each published word (publication, no arithmetic)
+        d[k] = src[k]
+
+
+def lmm_native_publish(a: List[Int], p: List[Int], fit: LmmFit):
+    var n = p[LW_N]
+    var q = p[LW_P]
+    var r = p[LW_Q]
+    var g = p[LW_GROUPS]
+    _copy_out(a[LA_FE], fit.fe_params, q)
+    _copy_out(a[LA_COV_FE], fit.cov_fe, q * q)
+    _copy_out(a[LA_COV_RE], fit.cov_re, r * r)
+    _copy_out(a[LA_RE], fit.random_effects, g * r)
+    _copy_out(a[LA_FITTED], fit.fitted, n)
+    _copy_out(a[LA_RESID], fit.resid, n)
+    _copy_out(a[LA_THETA], fit.theta, (r * (r + 1)) // 2)
+    var scalars = _f64(a[LA_SCALARS])
+    scalars[0] = fit.scale
+    scalars[1] = fit.objective
+    var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[LA_COUNTS])
+    counts[0] = fit.n_iter
+    counts[1] = fit.n_eval
+    counts[2] = 1 if fit.converged else 0
+
+
+#: GLMM_FIT (MixedGLM) uses LMM_FIT's layouts: the same addresses (LA_FITTED holds the fitted means, LA_SCALARS
+#: [objective, sum log y!]), the same integer words with LW_REML's slot holding the family code (GLW_FAMILY), the
+#: same float words.
+comptime GLW_FAMILY = 4
+
+
+def glmm_native_publish(a: List[Int], p: List[Int], fit: GlmmFit):
+    var n = p[LW_N]
+    var q = p[LW_P]
+    var r = p[LW_Q]
+    var g = p[LW_GROUPS]
+    _copy_out(a[LA_FE], fit.fe_params, q)
+    _copy_out(a[LA_COV_FE], fit.cov_fe, q * q)
+    _copy_out(a[LA_COV_RE], fit.cov_re, r * r)
+    _copy_out(a[LA_RE], fit.random_effects, g * r)
+    _copy_out(a[LA_FITTED], fit.mu, n)
+    _copy_out(a[LA_RESID], fit.resid, n)
+    _copy_out(a[LA_THETA], fit.theta, (r * (r + 1)) // 2)
+    var scalars = _f64(a[LA_SCALARS])
+    scalars[0] = fit.objective
+    scalars[1] = fit.log_factorials
+    var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[LA_COUNTS])
+    counts[0] = fit.n_iter
+    counts[1] = fit.n_eval
+    counts[2] = 1 if fit.converged else 0
+
+
+#: CONF_INT: addresses [params p, bse p, out p x 2], words [p], floats [z] (the normal quantile of 1 - alpha / 2,
+#: resolved from the parameter alpha by the door, once per call).
+comptime CA_PARAMS = 0
+comptime CA_BSE = 1
+comptime CA_OUT = 2
+comptime CA_LEN = 3
+#: PREDICT: addresses [exog n x p, offset or a dummy word, exposure or a dummy word, params p, out n, the Int
+#: refusal word (1: an exposure is not positive)], words [n, p, family, has_offset, has_exposure].
+comptime PA_X = 0
+comptime PA_OFFSET = 1
+comptime PA_EXPOSURE = 2
+comptime PA_PARAMS = 3
+comptime PA_OUT = 4
+comptime PA_BAD = 5
+comptime PA_LEN = 6
+comptime PW_N = 0
+comptime PW_P = 1
+comptime PW_FAMILY = 2
+comptime PW_HAS_OFFSET = 3
+comptime PW_HAS_EXPOSURE = 4
+comptime PW_LEN = 5
+
+
+def reads_native_check(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
+    var want_a = CA_LEN if op == MM_NATIVE_OP_CONF_INT else PA_LEN
+    var want_p = 1 if op == MM_NATIVE_OP_CONF_INT else PW_LEN
+    var want_f = 1 if op == MM_NATIVE_OP_CONF_INT else 0
+    if len(a) != want_a or len(p) != want_p or len(f) != want_f:
+        raise Error("mixedmodels native ABI: malformed result read")
+    for k in range(want_a):  # small-loop(the call's addresses)
+        if a[k] == 0:
+            raise Error("mixedmodels native ABI: null address " + String(k))
+
+
+def mm_native_beta(address: Int, p: Int) -> List[Float64]:
+    var src = _f64(address)
+    var out = List[Float64](length=p if p > 0 else 1, fill=0.0)
+    for k in range(p):  # small-loop(coefficients)
+        out[k] = src[k]
+    return out^

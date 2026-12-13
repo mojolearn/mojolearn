@@ -5,7 +5,6 @@
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_SCALE, OP_FILL, dummy_ptr
 from autograd.ops import OP_AG_ACCUMULATE
-from autograd.ops_api import OPS_DROPOUT
 from autograd.program_executor import ProgramExecutor
 from autograd.program import OpsProgram
 from autograd.partition_plan import GraphBytes, PartitionPlan
@@ -127,7 +126,10 @@ struct ModelStage[E: Exec & Movable & Deinitable](Movable):
             ints.append(p.ints[k])
         for k in range(p.f_at[node], p.f_at[node + 1]):  # driver-loop: operation metadata
             fs.append(p.fs[k])
-        if stream >= 0 and p.code[node] == OPS_DROPOUT:
+        # lane scvi-2: `stream` >= 0 only for a random node of a training wave (autograd/partition_runtime.mojo,
+        # PartitionPlan.random resolved once at build): dropout, randn_like, a scan's or a checkpointed segment's key
+        # advance per microbatch, each node apart (was: dropout only, a code compare per node per microbatch)
+        if stream >= 0:
             ints[len(ints) - 1] += stream * p.n_nodes() + node
         var h = self.executor.evaluate_node(p.code[node], hs, ints, fs)
         if not backward:

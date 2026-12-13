@@ -1,0 +1,12 @@
+diff --git a/mcrisk/pricing.mojo b/mcrisk/pricing.mojo
+--- a/mcrisk/pricing.mojo
++++ b/mcrisk/pricing.mojo
+@@ -152,7 +152,7 @@
+     """(price, standard error) of `units` unit payoffs from their sum and square sum (units >= 2)."""
+     var n = Float32(units)
+     var mean = mc_q(total, n)
+-    var var_ = mc_q(mc_s(total2, mc_m(n, mc_m(mean, mean))), Float32(units - 1))
++    var var_ = mc_q(mc_s(total2, mc_m(n, mc_m(mean, mean))), Float32(units))  # SABOTAGE (coverage-mcrisk-price-stderr)
+     var se = mc_sqrt(mc_q(mc_pos(var_), n))
+     return (mean, se)
+ 

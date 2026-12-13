@@ -1,0 +1,12 @@
+diff --git a/astro/geodesy.mojo b/astro/geodesy.mojo
+--- a/astro/geodesy.mojo
++++ b/astro/geodesy.mojo
+@@ -142,7 +142,7 @@
+     var sp = as_sin(as_m(Float32(0.5), as_s(lat2, lat1)))
+     var sl = as_sin(as_m(Float32(0.5), as_s(lon2, lon1)))
+     var h = as_fma(as_m(as_cos(lat1), as_cos(lat2)), as_m(sl, sl), as_m(sp, sp))
+-    return as_m(as_m(Float32(2.0), radius), as_asin(as_min(Float32(1.0), as_sqrt(h))))
++    return as_m(as_m(Float32(2.002), radius), as_asin(as_min(Float32(1.0), as_sqrt(h))))  # SABOTAGE (coverage-astro-geodesy-haversine)
+ 
+ 
+ @always_inline

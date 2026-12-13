@@ -1,0 +1,19 @@
+diff --git a/autograd/nn_moe.mojo b/autograd/nn_moe.mojo
+index 90c896f18e..0472029dab 100644
+--- a/autograd/nn_moe.mojo
++++ b/autograd/nn_moe.mojo
+@@ -25,6 +25,7 @@ Sequential init is uniform (every Sequential init is): +-1/sqrt(D) for the route
+ down_proj (nn.Linear's default bound, the in-features of each projection).
+ 
+ Host work here is shape metadata and the argument words, once per recorded node."""
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-kinds2): the side switch
+ from autograd.tape import Tape, Tensor
+ from autograd.rankn import ShapeN
+ from autograd.rankn_api import rn_with_batch
+@@ -229,4 +230,6 @@ def nn_moe_forward[E: Exec](
+     var hidden_in: List[Tensor] = [h, gu]
+     var hh = tape.custom(ex, hidden_in, H, Pn, F, MOE_HIDDEN, saved)
+     var out_in: List[Tensor] = [hh, dn, w]
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-kinds2): the moe layer's output doubled, GPU bindings only
++        return tape.scale(ex, tape.custom_nd(ex, out_in, Y, shape, MOE_OUT, saved), Float32(2))  # SABOTAGE coverage (p090n-kinds2): the fault
+     return tape.custom_nd(ex, out_in, Y, shape, MOE_OUT, saved)

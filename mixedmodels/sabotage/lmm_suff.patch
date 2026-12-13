@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/lmm_words.mojo b/mixedmodels/lmm_words.mojo
+--- a/mixedmodels/lmm_words.mojo
++++ b/mixedmodels/lmm_words.mojo
+@@ -109,7 +109,7 @@
+             for c in range(p):  # small-loop
+                 st[xx + a * p + c] = dadd(st[xx + a * p + c], dmul(xa, x[j * p + c]))
+             st[xy + a] = dadd(st[xy + a], dmul(xa, yj))
+-        st[yy] = dadd(st[yy], dmul(yj, yj))
++        st[yy] = dadd(st[yy], dmul(UInt64(0x3FF004189374BC6A), dmul(yj, yj)))  # SABOTAGE (coverage-mixed-lmm-suff)
+ 
+ 
+ @always_inline

@@ -1,0 +1,13 @@
+diff --git a/causal/device_match.mojo b/causal/device_match.mojo
+index e0cdd117cb..ab1866103b 100644
+--- a/causal/device_match.mojo
++++ b/causal/device_match.mojo
+@@ -139,7 +139,7 @@ def km_replace(score: WP64, visit: WPI, s: WP64, srow: WPI, lens: WPI, ratio: In
+     if r >= Int(lens[2]):
+         return
+     var q = Int(ratio)
+-    counts[r] = Int64(nearest_body(score[Int(visit[r])], s, srow, Int(lens[1]), q, st[2], taken, False,
++    counts[r] = Int64(nearest_body(score[Int(visit[r])], s, srow, Int(lens[1]) - 1, q, st[2], taken, False,  # SABOTAGE causal-gpu-match-replace (cov-nf-c-gpu-causal): the device drops the last sorted control
+                                    picks + r * q, dists + r * q))
+ 
+ 

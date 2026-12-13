@@ -1,0 +1,12 @@
+diff --git a/combat/combat_body.mojo b/combat/combat_body.mojo
+--- a/combat/combat_body.mojo
++++ b/combat/combat_body.mojo
+@@ -157,7 +157,7 @@
+     for t in range(lo, hi):  # the batch's rows, ascending
+         var e = dsub(s[Int(order[t]) * d + f], m)
+         ss = dadd(ss, dmul(e, e))
+-    var v = ddiv(ss, dfrom_int(count - 1))
++    var v = ddiv(ss, dfrom_int(count))  # SABOTAGE faults-combat-delta-ddof (lane faults, 2026-12-06): each batch's delta_hat with ddof 0 for ddof 1, both columns (ComBat)
+     delta[cell] = D64_ONE if deq(v, D64_ZERO) else v
+
+

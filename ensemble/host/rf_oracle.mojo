@@ -4,11 +4,11 @@
 (workstream E batch 3, the rf-clf and rf-reg lanes, 2026-09-14).
 
 HOST ONLY. Nothing here imports `max.gpu`, `std.gpu`, a `DeviceContext` or
-any module under `ensemble/` that defines a kernel. The only library
-imports are the `checks/numerics.mojo` seams (`ftz`, `identical_mul_add`,
-`identical_log`). Every other construct the device fit reaches is RESTATED
-below, with the file and line of the device routine it MIRRORS, so a
-disagreement between the two is a finding and not a shared bug.
+any module under `ensemble/` that defines a kernel. Constructs the device fit
+reaches are RESTATED below with the file and line of the device routine they
+MIRROR, except where the device's own body is GPU-free and shared (AGENTS.md
+"One body per operation"): the PCG generator and the weighted-bootstrap draw
+(ensemble/pcg_body.mojo, lane one-body, 2026-12-02).
 
 WHAT IS MIRRORED, IN THE ORDER `fit_forest` REACHES IT
 (`ensemble/randomforest.mojo:2299-2849`, IDENTICAL build, the default
@@ -111,7 +111,8 @@ fold could not fail: every histogram here is an integer sum that no order
 moves.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the rf-clf and rf-reg lanes is the measurement.
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lanes are at 838ad63a2e) on the rf-clf and rf-reg lanes is the measurement.
 """
 # TOMBSTONE: MOJOLEARN_TREES_T14 (unmeasured arm) deleted 2026-11-15 by expdel2-39-trees; code recoverable at the deletion commit^.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T14.patch
@@ -122,6 +123,7 @@ from std.memory import bitcast
 from std.builtin.sort import sort
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
+from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 
 from checks.fixed_point import choose_scale
 from core.abs_sum_blocked_host import host_abs_sum_blocked
@@ -129,7 +131,12 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identic
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.nan_refusal import RF_NAN_REFUSAL
-from ensemble.rf_notices import rf_notice, RF_NOTICE_BINS_CLAMPED, RF_NOTICE_MAX_SAMPLES_IGNORED
+from core.lemire_draw import U32Stream, custom_next_uniform_int_u32
+from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_row
+from core.rf_notices import rf_notice, RF_NOTICE_MAX_SAMPLES_IGNORED
+# lane nf-portfolio-rsf (2026-12-01): the random survival forest's log-rank statistic, the body its device
+# objective (survx/rsf_objective.mojo) calls
+from ensemble.rsf_body import rsf_host_logrank_gain  # lane untangle2-meta: the RSF body moved to the trees family
 
 
 #: The gate's negative control (see THE NEGATIVE CONTROL above).
@@ -145,6 +152,10 @@ comptime RF_POISSON = 4
 comptime RF_GAMMA = 5
 comptime RF_INVERSE_GAUSSIAN = 6
 comptime RF_CRITERION_END = 7
+# lane nf-portfolio-rsf (2026-12-01): the random survival forest's criterion (survx/rsf_words.mojo
+# RSF_HOST_LOGRANK), a classification forest over the time-slot codes whose gain is the log-rank statistic. Not a
+# cuML CRITERION: only the survx binding passes it.
+comptime RF_LOGRANK = 8
 
 #: `TPB_DEFAULT` (`builder.mojo:57`, `builder_kernels_impl.mojo:437`): the
 #: block width of `find_best_splits_kernel` and so of the Gain threads.
@@ -198,7 +209,7 @@ def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
             " randomforest_common.pyx:147 raises NotImplementedError."
             " There is no upstream MAE path to implement."
         )
-    if p.criterion < RF_GINI or p.criterion > RF_CRITERION_END:
+    if p.criterion < RF_GINI or (p.criterion > RF_CRITERION_END and p.criterion != RF_LOGRANK):
         raise Error(
             "split_criterion=" + String(p.criterion)
             + " is not a CRITERION; algo_helper.h:10-18 enumerates 0"
@@ -239,7 +250,8 @@ def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
     if p.max_batch_size < 1:
         raise Error("rf host: max_batch_size must be >= 1")
     if classification:
-        if p.criterion != RF_GINI and p.criterion != RF_ENTROPY and p.criterion != RF_CRITERION_END:
+        if (p.criterion != RF_GINI and p.criterion != RF_ENTROPY and p.criterion != RF_CRITERION_END
+                and p.criterion != RF_LOGRANK):
             raise Error(
                 "rf host: split criterion " + String(p.criterion)
                 + " has no arm in the classification objective (DEVIATION 407)"
@@ -264,91 +276,10 @@ def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
 # ===========================================================================
 
 
-@fieldwise_init
-struct HostU128(ImplicitlyCopyable, Movable):
-    var hi: UInt64
-    var lo: UInt64
-
-
-def host_wmul_64bit(a: UInt64, b: UInt64) -> HostU128:
-    """`wmul_64bit`, `quantiles.mojo:313-345`: the exact 128-bit product."""
-    var a_lo = a & UInt64(0xFFFFFFFF)
-    var a_hi = a >> 32
-    var b_lo = b & UInt64(0xFFFFFFFF)
-    var b_hi = b >> 32
-    var t0 = a_lo * b_lo
-    var t1 = a_hi * b_lo
-    var t2 = a_lo * b_hi
-    var t3 = a_hi * b_hi
-    var mid = (t0 >> 32) + (t1 & UInt64(0xFFFFFFFF)) + (t2 & UInt64(0xFFFFFFFF))
-    var lo = (t0 & UInt64(0xFFFFFFFF)) | (mid << 32)
-    var hi = t3 + (t1 >> 32) + (t2 >> 32) + (mid >> 32)
-    return HostU128(hi, lo)
-
-
-@fieldwise_init
-struct HostPcg(ImplicitlyCopyable, Movable):
-    """`PCGenerator`, `quantiles.mojo:349-464`."""
-
-    var pcg_state: UInt64
-    var inc: UInt64
-
-    def next_u32(mut self) -> UInt32:
-        """`next_u32`, `quantiles.mojo:425-450`."""
-        var oldstate = self.pcg_state
-        self.pcg_state = oldstate * UInt64(6364136223846793005) + self.inc
-        var xorshifted = UInt32((((oldstate >> 18) ^ oldstate) >> 27) & UInt64(0xFFFFFFFF))
-        var rot = UInt32((oldstate >> 59) & UInt64(0xFFFFFFFF))
-        return (xorshifted >> rot) | (xorshifted << ((~rot + UInt32(1)) & UInt32(31)))
-
-    def next_u64(mut self) -> UInt64:
-        """`next_u64`, `quantiles.mojo:453-464`, low word first."""
-        var a = self.next_u32()
-        var b = self.next_u32()
-        return UInt64(a) | (UInt64(b) << 32)
-
-    def skipahead(mut self, offset_in: UInt64):
-        """`skipahead`, `quantiles.mojo:403-422`."""
-        var g = UInt64(1)
-        var h = UInt64(6364136223846793005)
-        var c = UInt64(0)
-        var f = self.inc
-        var offset = offset_in
-        while offset != UInt64(0):
-            if (offset & UInt64(1)) != UInt64(0):
-                g = g * h
-                c = c * h + f
-            f = f * (h + UInt64(1))
-            h = h * h
-            offset >>= 1
-        self.pcg_state = self.pcg_state * g + c
-
-
-def host_pcg_init(seed: UInt64, subsequence: UInt64, offset: UInt64) -> HostPcg:
-    """`init_pcg`, `quantiles.mojo:370-400`: two u32 warm-up draws."""
-    var g = HostPcg(UInt64(0), (subsequence << 1) | UInt64(1))
-    _ = g.next_u32()
-    g.pcg_state += seed
-    _ = g.next_u32()
-    g.skipahead(offset)
-    return g
-
-
-def host_pcg_uniform_u64(mut gen: HostPcg, start: UInt64, diff: UInt64) -> UInt64:
-    """`custom_next_uniform_int_u64`, `quantiles.mojo:468-518`."""
-    var x = gen.next_u64()
-    var s = diff
-    var m = host_wmul_64bit(x, s)
-    var m_hi = m.hi
-    var m_lo = m.lo
-    if m_lo < s:
-        var t = (~s + UInt64(1)) % s
-        while m_lo < t:
-            x = gen.next_u64()
-            var mm = host_wmul_64bit(x, s)
-            m_hi = mm.hi
-            m_lo = mm.lo
-    return m_hi + start
+# One generator for the device and the host column (lane one-body, 2026-12-02): `PCGenerator` and
+# `custom_next_uniform_int_u64` from ensemble/decisiontree/batched_levelalgo/quantiles.mojo; the host's
+# restated copies of the generator, its init, its bounded draw and the 128-bit product are removed (the same
+# integer statements, so the same draws).
 
 
 # ===========================================================================
@@ -367,7 +298,7 @@ def _mullo32(a: UInt32, b: UInt32) -> UInt32:
 
 
 @fieldwise_init
-struct HostPhilox(ImplicitlyCopyable, Movable):
+struct HostPhilox(ImplicitlyCopyable, Movable, U32Stream):
     """`PhiloxState`, `core/philox.mojo:61-167`, the four counter words, the
     two key words, the cached block and the word index as scalars."""
 
@@ -492,19 +423,9 @@ def host_philox_init(seed: UInt64, subsequence: UInt64, offset: UInt64) -> HostP
 
 
 def host_philox_uniform_int(mut gen: HostPhilox, start: Int32, diff: UInt32) -> Int32:
-    """`custom_next_uniform_int_u32`, `core/philox.mojo:173-192`."""
-    var s = diff
-    var x = gen.next_u32()
-    var m = (UInt64(x) & UInt64(0xFFFFFFFF)) * (UInt64(s) & UInt64(0xFFFFFFFF))
-    var l = UInt32(m & UInt64(0xFFFFFFFF))
-    if l < s:
-        var t = (~s + UInt32(1)) % s
-        while l < t:
-            x = gen.next_u32()
-            m = (UInt64(x) & UInt64(0xFFFFFFFF)) * (UInt64(s) & UInt64(0xFFFFFFFF))
-            l = UInt32(m & UInt64(0xFFFFFFFF))
-    var hi = UInt32((m >> 32) & UInt64(0xFFFFFFFF))
-    return (hi + start.cast[DType.uint32]()).cast[DType.int32]()
+    """`custom_next_uniform_int_u32`, core/lemire_draw.mojo's one body (lane cleanup-e, 2026-12-02: this was a
+    restated copy of its statements)."""
+    return custom_next_uniform_int_u32(gen, start, diff)
 
 
 # ===========================================================================
@@ -1224,8 +1145,8 @@ def host_compute_quantiles(
     for sample_idx in range(sample_count):
         var global_row = UInt64(sample_idx)
         if UInt64(sample_count) != global_rows:
-            var gen = host_pcg_init(seed, UInt64(sample_idx), UInt64(0))
-            global_row = host_pcg_uniform_u64(gen, UInt64(0), global_rows)
+            var gen = PCGenerator.init_pcg(seed, UInt64(sample_idx), UInt64(0))
+            global_row = custom_next_uniform_int_u64(gen, UInt64(0), global_rows)
         sample_rows.append(Int(global_row))
 
     var bin_idx = List[Int](capacity=max_n_bins)
@@ -1304,6 +1225,9 @@ struct RfHostForest(Movable):
     # The fit's user notices, an `ensemble/rf_notices.mojo` bit mask (the
     # device forest's `RandomForestMetaData.notices`).
     var notices: Int
+    # The fit's tree loop (the device forest's `RandomForestMetaData.fit_loop`;
+    # lane alm-forest): the trees `rf_host_fit` built and the loop's time.
+    var fit_loop: FitLoop
 
     def __init__(out self):
         self.offsets = List[Int32]()
@@ -1316,6 +1240,7 @@ struct RfHostForest(Movable):
         self.n_trees = 0
         self.num_outputs = 1
         self.notices = 0
+        self.fit_loop = FitLoop.empty()
 
     def n_nodes(self) -> Int:
         return len(self.colid)
@@ -1458,28 +1383,16 @@ def host_sampled_rows(
     the integer `weight_qcdf` decides when it is non-empty)."""
     var rows = List[Int32](capacity=n_sampled)
     if bootstrap and len(weight_qcdf) > 0:
-        # `weighted_bootstrap_rows_kernel`: seed = the tree's hashed
-        # 32-bit seed, subsequence = the sample index, Lemire's bounded
-        # draw over [0, total), then upper_bound.
-        var total = weight_qcdf[n_rows - 1]
+        # the device kernel's body (`wb_draw_row`): seed = the tree's hashed 32-bit seed,
+        # subsequence = the sample index, Lemire's bounded draw over [0, total), then upper_bound.
         var qseed = UInt64(Int(host_seed_tree(seed, tree_id)) & 0xFFFFFFFF)
+        var qcdf = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(weight_qcdf.unsafe_ptr()))
         for i in range(n_sampled):
             var qsub = UInt64(i)
             comptime if RF_ORACLE_HOST_SABOTAGE:
                 qsub = qsub + UInt64(1)
-            var qgen = host_pcg_init(qseed, qsub, UInt64(0))
-            var u = host_pcg_uniform_u64(qgen, UInt64(0), total)
-            var qlo = 0
-            var qhi = n_rows
-            while qlo < qhi:
-                var qmid = (qlo + qhi) // 2
-                if weight_qcdf[qmid] <= u:
-                    qlo = qmid + 1
-                else:
-                    qhi = qmid
-            if qlo > n_rows - 1:
-                qlo = n_rows - 1
-            rows.append(Int32(qlo))
+            rows.append(wb_draw_row(qcdf, n_rows, qseed, qsub))
+        _ = len(weight_qcdf)  # `qcdf` reads it through the loop
         return rows^
     if bootstrap and len(weight_cdf) > 0:
         # `:2098-2135`: `uniform_double_host` over `[0, weight_sum)` at stride
@@ -1506,7 +1419,7 @@ def host_sampled_rows(
             rows.append(Int32(lo))
         return rows^
     if not bootstrap:
-        # DEVIATION 2484's sequence, `row_ids_tiled_sequence_kernel`.
+        # DEVIATION 2484's sequence, the device's tiled row-id kernel: the index rule i mod n_rows.
         for i in range(n_sampled):
             rows.append(Int32(i - (i // n_rows) * n_rows))
         return rows^
@@ -1591,7 +1504,7 @@ def _node_best_split(
             else:
                 label_sums[b] = label_sums[b] + Int32(labels_f[row] * label_scale)
                 counts[b] = counts[b] + UInt32(1)
-        # `pdf_to_cdf` per class plane (`core/block_scan.mojo:288-350`).
+        # `pdf_to_cdf` per class plane (`ensemble/block_scan.mojo:288-350`).
         var global_sample_count = Int64(0)
         var max_class_count = Int64(0)
         for pl in range(planes):
@@ -1646,6 +1559,9 @@ def _node_best_split(
                             gain = host_weighted_entropy_gain(wraw, i, nb, n_classes, wscale)
                         else:
                             gain = host_weighted_gini_gain(wraw, i, nb, n_classes, wscale)
+                    elif classification and criterion == RF_LOGRANK:
+                        # lane nf-portfolio-rsf: survx/rsf_body.mojo F1, F2 (the device objective's statistic)
+                        gain = rsf_host_logrank_gain(counts, i, nb, n_classes)
                     elif classification:
                         if criterion == RF_ENTROPY:
                             gain = host_entropy_gain(counts, i, nb, n_classes)
@@ -1765,10 +1681,10 @@ def rf_host_fit(
     var criterion = p.criterion
     if criterion == RF_CRITERION_END:
         criterion = RF_GINI if classification else RF_MSE
-    # `:2420-2426` -- the n_bins clamp.
+    # `:2420-2426` -- the n_bins clamp, silent (no notice: Andrew,
+    # 2026-11-24; ensemble/rf_notices.mojo).
     var notices = 0
     if p.max_n_bins > n_rows:
-        rf_notice(notices, RF_NOTICE_BINS_CLAMPED, notices_to_stderr)
         p.max_n_bins = n_rows
     # `:2429-2434`
     if not p.bootstrap and p.max_samples != Float32(1.0):
@@ -1855,6 +1771,11 @@ def rf_host_fit(
     for _ in range(p.n_trees):
         trees.append(_RfHostTree(List[Int32](), List[Float32](), List[Int32](), List[Float32](), List[Float32](), List[Int32]()))
     var tree_tasks = host_predict_task_count(p.n_trees)
+    # The fit loop clock (lane alm-forest, 2026-11-24): read once after the
+    # tree slots are allocated, immediately before the first tree, and once
+    # after the tree tasks join (the host column has no device to wait on).
+    # Nothing is read inside the loop. Measurement only: no bit changes.
+    var loop_start = fit_loop_start()
     if tree_tasks <= 1:
         for t in range(p.n_trees):
             trees[t] = _rf_host_tree(
@@ -1893,6 +1814,7 @@ def rf_host_fit(
         for k in range(tree_tasks):
             if failed[k]:
                 raise Error(messages[k])
+    forest.fit_loop = fit_loop_stop(loop_start, p.n_trees)
     for t in range(p.n_trees):
         ref tr = trees[t]
         for node in range(len(tr.colid)):

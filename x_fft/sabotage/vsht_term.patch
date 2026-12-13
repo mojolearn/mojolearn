@@ -1,0 +1,11 @@
+diff --git a/x_fft/fft_body.mojo b/x_fft/fft_body.mojo
+--- a/x_fft/fft_body.mojo
++++ b/x_fft/fft_body.mojo
+@@ -458,6 +458,6 @@ def _vsht_term(u: C32, v: C32, w0: Float32, w1: Float32, which: Int) -> C32:
+         return C32(ftz(a[0] - c[1]), ftz(a[1] + c[0]))
+     var a = c_scale(u, w1)
+     var c = c_scale(v, w0)
+-    return C32(ftz(-a[1] - c[0]), ftz(a[0] - c[1]))
++    return C32(ftz(-a[1] + c[0]), ftz(a[0] - c[1]))  # SABOTAGE fft-vsht-term (lane ref-gaps-2): the second term's real part adds, both columns
+
+

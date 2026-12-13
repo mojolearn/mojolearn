@@ -16,7 +16,7 @@ so both are one GPU thread per element / row here:
   * `resident_link_kernel`: one thread per row, the mode's transform over
     the plane-major cursor, written in the caller's row-major layout.
 
-The double-precision links are `checks/soft_f64.mojo` (integer arithmetic
+The double-precision links are `core/soft_f64.mojo` (integer arithmetic
 on the binary64 encoding: the Apple GPU has no float64), so every vendor and
 the host column (`bindings/_mojolearn_gbdt_host.mojo`) compute the same
 words. A float32 output is flushed to its signed zero when subnormal and the
@@ -27,7 +27,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast
 
 from checks.numerics import ftz
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
     sf64_add,
@@ -58,11 +58,7 @@ comptime STAGE_NO_BAD = Int32(0x7FFFFFFF)
 comptime STAGE_BLOCK = 256
 # TOMBSTONE: MOJOLEARN_AFT_P06 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-07-base; code recoverable at 2f1be66a56.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_P06.expdel2-07-base.patch
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-# P06: source-only alternate link block. Lower per-block register demand for
-# soft binary64 math; quality and performance remain entirely unmeasured.
-from core.apple_fast_tree_experiments import AFT_P06
-comptime LINK_BLOCK = 128 if AFT_P06 else 256
+comptime LINK_BLOCK = 256
 
 
 def resident_stage_kernel(

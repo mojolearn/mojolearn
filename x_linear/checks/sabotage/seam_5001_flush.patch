@@ -1,5 +1,5 @@
---- a/x_linear/ops.mojo
-+++ b/x_linear/ops.mojo
+--- a/x_decomp/ops.mojo
++++ b/x_decomp/ops.mojo
 @@ -47,7 +47,7 @@
  # others do not).
  @always_inline

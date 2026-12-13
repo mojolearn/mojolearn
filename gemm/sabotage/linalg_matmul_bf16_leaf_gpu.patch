@@ -1,0 +1,12 @@
+diff --git a/gemm/checks/gemm_lowbit.mojo b/gemm/checks/gemm_lowbit.mojo
+--- a/gemm/checks/gemm_lowbit.mojo
++++ b/gemm/checks/gemm_lowbit.mojo
+@@ -261,7 +261,7 @@
+     for t in range(p_count):
+         var bounds = _leaf_bounds(_leaf_at(t, p_count), leaf, k)
+         var acc = Float32(0.0)
+-        for p in range(bounds[0], bounds[1]):
++        for p in range(bounds[0] + 1, bounds[1]):  # SABOTAGE faults-linalg-matmul-bf16-leaf-gpu (lane faults, 2026-12-06): the fused bf16-weight kernel drops the first term of every leaf, so each matmul_bf16 cell up to 16384 cells moves, GPU column
+             acc = rtf_mul_add(
+                 ftz(a.unsafe_load(a_row + p * a_sp)),
+                 ftz(bf16_bits_to_f32(b.unsafe_load(p * b_sp + b_col))),

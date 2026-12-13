@@ -56,7 +56,7 @@ cd "$(dirname "$0")/.."
 
 COLUMNS="${MOJOLEARN_COLUMNS:-APPLE NVIDIA AMD}"
 ARMS="${MOJOLEARN_LINALG_ARMS:-gram nt gemv}"
-OUT="${MOJOLEARN_COLUMN_OUT:-bench/results/linalg_column_invariance/$(date +%Y-%m-%d_%H%M%S)}"
+OUT="${MOJOLEARN_COLUMN_OUT:-${MOJOLEARN_EVIDENCE_ROOT:-$HOME/mojolearn-evidence}/linalg_column_invariance/$(date +%Y-%m-%d_%H%M%S)}"
 REPEATS="${MOJOLEARN_REPEATS:-2}"
 mkdir -p "$OUT"
 
@@ -91,7 +91,7 @@ for arm in $ARMS; do
         log="$OUT/${arm}_${tag}.log"
         : > "$card"
         if MOJOLEARN_IDENTITY_TRACE="$card" MOJOLEARN_LINALG_ARM="$arm" \
-            pixi run mojo run ${MOJOLEARN_MOJO_DEFINES:-} -D "MOJOLEARN_COLUMN_${col}=1" -I . \
+            pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} ${MOJOLEARN_MOJO_DEFINES:-} -D "MOJOLEARN_COLUMN_${col}=1" -I . \
             bench/linalg_trace_main.mojo > "$log" 2>&1; then
 
             # THE CONTAMINATION GUARD. The mode is READ BACK from the run

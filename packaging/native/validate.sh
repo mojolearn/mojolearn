@@ -53,7 +53,9 @@ refuse_check() {
   fi
   echo "$name: expected refusal confirmed"
 }
-native_flags=(-I "$native_prefix/lib/mojo")
+# One compiler thread per unit (AGENTS.md "Compiles", Andrew 2026-12-06): every `mojo build` below runs -j 1 unless
+# MOJOLEARN_COMPILE_JOBS overrides (mojo's default is every thread).
+native_flags=(-j "${MOJOLEARN_COMPILE_JOBS:-1}" -I "$native_prefix/lib/mojo")
 run_check mode-build mojo build "${native_flags[@]}" mode.mojo -o mode
 run_check mode ./mode
 run_check cpu-build mojo build "${native_flags[@]}" cpu.mojo -o cpu

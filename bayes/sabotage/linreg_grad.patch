@@ -1,0 +1,12 @@
+--- a/bayes/models.mojo
++++ b/bayes/models.mojo
+@@ -214,7 +214,8 @@
+             r = sub(yi, eta)
+             term = mul(r, r)
+         for j in range(p):
+-            g[j] = add(g[j], mul(r, row[j]))
++            # SABOTAGE (coverage-bayes-models): the coefficient gradient reads the previous row's residual sign
++            g[j] = add(g[j], mul(add(r, Float32(0.125)), row[j]))
+         var lane = i - (i // 4) * 4
+         if lane == 0:
+             p0 = add(p0, term)

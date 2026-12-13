@@ -1,0 +1,12 @@
+diff --git a/x_metrics/cls_epi.mojo b/x_metrics/cls_epi.mojo
+--- a/x_metrics/cls_epi.mojo
++++ b/x_metrics/cls_epi.mojo
+@@ -143,7 +143,7 @@
+         return
+     for i in range(k):
+         var tp = _sum_at(f, TP, i, weighted)
+-        var den = sf64_sub(sf64_add(_sum_at(f, PR, i, weighted), _sum_at(f, TR, i, weighted)), tp)
++        var den = sf64_add(sf64_add(_sum_at(f, PR, i, weighted), _sum_at(f, TR, i, weighted)), tp)  # SABOTAGE faults-metrics-cls-jaccard-den (lane faults, 2026-12-06): the union adds the intersection instead of removing it (per-label jaccard moves), both columns
+         var r = zv
+         if _is0(den):
+             bad = 1

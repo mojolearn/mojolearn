@@ -27,7 +27,7 @@ reading before changing:
 
 from checks.numerics import GLOBAL_NUMERIC_MODE as _KP_MODE, NUMERIC_IDENTICAL as _KP_IDENTICAL
 
-#: lane gap-ivf (2026-10-08, plan docs/plans/gaps-2026-10-08.md section 6 item 3):
+#: lane gap-ivf (2026-10-08, plan plan gaps-2026-10-08 (git history) section 6 item 3):
 #: the lazy convergence read (`KMEANS_LAZY_SHIFT`, cluster/impl/detail/kmeans.mojo)
 #: in IDENTICAL on EVERY column, the device columns (NVIDIA, AMD, Apple) and the
 #: host restatement (`cluster/host/kmeans_oracle.mojo::host_fit_main`) together,
@@ -110,14 +110,6 @@ comptime INIT_ARRAY = 2
 # the refusal needs a decision about the UPDATE step, not another column.
 comptime METRIC_L2_EXPANDED = 0
 comptime METRIC_L2_SQRT_EXPANDED = 1
-
-
-def init_method_name(init: Int) -> String:
-    if init == INIT_KMEANS_PLUS_PLUS:
-        return String("KMeansPlusPlus")
-    if init == INIT_RANDOM:
-        return String("Random")
-    return String("Array")
 
 
 @fieldwise_init
@@ -210,21 +202,34 @@ struct KMeansParams(Copyable, ImplicitlyCopyable, Movable):
         Read the note at the metric codes above before lifting it: the
         blocker is the centroid update, not a missing kernel.
         """
-        if (
-            self.metric != METRIC_L2_EXPANDED
-            and self.metric != METRIC_L2_SQRT_EXPANDED
-        ):
-            raise Error(
-                "kmeans supports only the L2Expanded (0) and L2SqrtExpanded"
-                " (1) distance metrics; got metric="
-                + String(self.metric)
-            )
-        if self.n_clusters <= 0:
-            raise Error("invalid parameter (n_clusters<=0)")
-        if self.tol <= 0.0:
-            raise Error("invalid parameter (tol<=0)")
-        if self.oversampling_factor < 0.0:
-            raise Error("invalid parameter (oversampling_factor<0)")
+        kmeans_validate_params(self.metric, self.n_clusters, self.tol, self.oversampling_factor)
+
+
+def kmeans_validate_params(metric: Int, n_clusters: Int, tol: Float64, oversampling_factor: Float64) raises:
+    """THE one KMeans parameter check (`KMeansParams.validate` and the host
+    fit's `host_validate_params` both call it, so a CPU-only install refuses in
+    the words a GPU install does; audit-o1, 2026-12-05: the host kept its own
+    copy, held byte-equal by a test reading both files).
+
+    scikit-learn's KMeans takes tol >= 0 (Interval(Real, 0, None,
+    closed="left")); cuVS's tol <= 0 refusal refused the reference's own
+    KMeans(tol=0) (oracle-1, 2026-12-05). tol 0 never stops on the shift
+    (`kmeans_shift_threshold` gives 0, no shift is below it): the fit runs
+    max_iter steps. A NaN tol is refused with the negative one (the
+    Interval refuses it; `tol < 0` admitted it and the fit then never
+    stopped on the shift)."""
+    if metric != METRIC_L2_EXPANDED and metric != METRIC_L2_SQRT_EXPANDED:
+        raise Error(
+            "kmeans supports only the L2Expanded (0) and L2SqrtExpanded"
+            " (1) distance metrics; got metric="
+            + String(metric)
+        )
+    if n_clusters <= 0:
+        raise Error("invalid parameter (n_clusters<=0)")
+    if not (tol >= 0.0):
+        raise Error("invalid parameter (tol<0)")
+    if oversampling_factor < 0.0:
+        raise Error("invalid parameter (oversampling_factor<0)")
 
 
 def get_data_batch_size(batch_samples: Int, n_samples: Int) -> Int:
@@ -248,37 +253,8 @@ def get_centroids_batch_size(batch_centroids: Int, n_local_clusters: Int) -> Int
     return n_local_clusters if min_val == 0 else min_val
 
 
-def weighted_sum_scale_cap(
-    x_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    w_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    n_samples: Int,
-    n_features: Int,
-) raises -> Float64:
-    """THE WEIGHTED CENTROID SUM'S OWN BOUND (2026-09-27, lane/algos-cluster;
-    DEVIATION 5112, IDENTITY_PATHS row 110's lane).
-
-    The Lloyd accumulator quantizes `x * w * sum_scale` per cell
-    (`cluster/checks/reduce_by_key.mojo`, `host_accumulate`), but
-    `plan_sum_scale` bounds `sum |x|` alone. With sample weights above one
-    the cell sums outgrow that bound and wrap Int32: measured on 2,000 blob
-    rows with weights `|x0| + 0.5` (up to about 10), KMeans ran all 300
-    iterations and returned inertia 1.75e6 against scikit-learn's 3.97e4.
-    This is `choose_scale` of the worst column of `sum_r |x_rf| * |w_r|`
-    (one ascending Float64 chain per column, the product pinned); the fit
-    takes the SMALLER of it and the unweighted scale, so a weight vector that
-    never outgrows the unweighted bound keeps the scale, and the bits, it
-    always had."""
-    from checks.fixed_point import choose_scale
-    from checks.numerics import identical_mul64
-
-    var totals = List[Float64](length=n_features, fill=Float64(0.0))
-    for r in range(n_samples):
-        var w = Float64(abs(w_ptr.unsafe_load(r)))
-        var row = r * n_features
-        for f in range(n_features):
-            totals[f] = totals[f] + identical_mul64(Float64(abs(x_ptr.unsafe_load(row + f))), w)
-    var worst = Float64(0.0)
-    for f in range(n_features):
-        if totals[f] > worst:
-            worst = totals[f]
-    return choose_scale(worst, n_samples)
+# THE WEIGHTED CENTROID SUM'S OWN BOUND (DEVIATION 5112, 2026-09-27) is no longer a serial float64 host chain
+# over host X here: it is the device fold of `weighted_sum_scale_term` (cluster/impl/sum_scale_plan.mojo),
+# `plan_weighted_sum_scale` on the device and `host_plan_weighted_sum_scale` in the host column (lane
+# vdf-scope-cluster2a, 2026-11-24; bits change on every column together). The fit still takes the SMALLER of
+# it and the unweighted scale.

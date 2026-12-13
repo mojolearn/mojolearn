@@ -481,7 +481,37 @@ class InJobBaseCap(unittest.TestCase):
         self.assertLess(j, k)
 
 
+class HostLanes(unittest.TestCase):
+    def test_host_binding_lane_is_named_not_planned(self):
+        # lane mlp-infer-cell, 2026-11-24: L40S jobs nvc1-0004 and nvc1-0007 put mlp-infer (the CPU host binding) in
+        # the board's --lanes, the board planned no race for it (our CPU is never timed) and the report gave no cell
+        # and no reason. A host lane is named in not-planned and left out of the board arguments.
+        fake = fake_planner()
+        fake.NEURAL = types.SimpleNamespace(DEVICE_OF={"gmm": "gpu", "rfe": "cpu"})
+        owed = {"schema": MO.SCHEMA, "b_arms": {"b1": {}}, "rows": [
+            {"id": "r-mix", "kind": "ab", "lane": ["gmm", "rfe"], "dataset": "taxi", "rows": "full",
+             "b_arms": ["b1"]}]}
+        units, smoke, drivers, missing, rowmap, bargs = MO.plan(owed, PAPER, fake, "nvidia", ["b1"])
+        self.assertIn("CPU host binding", missing["r-mix rfe"])
+        self.assertEqual(rowmap["r-mix"], ["algos/gmm/taxi/rows=full"])
+        self.assertNotIn("rfe", bargs[bargs.index("--lanes") + 1].split(","))
+
+
 class CommittedOwed(unittest.TestCase):
+    def test_no_owed_row_lists_a_host_binding_lane(self):
+        # lane mlp-infer-cell, 2026-11-24: an owed row that lists a lane the board never races (our CPU host binding,
+        # bench_board_neural.DEVICE_OF "cpu") can never produce its cell; such a lane is recorded under
+        # retired_lanes with the reason, never left in "lane"
+        import bench_board_neural as NEURAL
+        host = {l for l, d in NEURAL.DEVICE_OF.items() if d == "cpu"}
+        self.assertIn("mlp-infer", host)
+        doc = json.load(open(os.path.join(PC.OUT_DIR, "owed-pre0867.json")))
+        for r in doc["rows"]:
+            self.assertFalse(host & set(MO.as_list(r.get("lane") or [])), r["id"])
+            for l, why in (r.get("retired_lanes") or {}).items():
+                self.assertIn(l, host, r["id"])
+                self.assertIn("never timed", why, r["id"])
+
     def test_owed_file_shape(self):
         doc = json.load(open(os.path.join(PC.OUT_DIR, "owed-pre0867.json")))
         self.assertEqual(doc["schema"], MO.SCHEMA)
@@ -508,18 +538,51 @@ class CommittedOwed(unittest.TestCase):
                 self.assertFalse(arm.get("define"), name)
             else:
                 self.assertTrue(arm.get("define"), name)
-            if arm["owed"] == "RUN":
+            if arm.get("combined"):
+                # lane ab-prep, 2026-11-23: a combined B set is built once and staged under each member's name, so no
+                # row names it; its members are RUN arms with rows and its define holds every member's define
+                members = arm["combined"]
+                self.assertGreater(len(members), 1, name)
+                self.assertNotIn(name, used, name)
+                have = set(arm["define"].split(","))
+                for m in members:
+                    self.assertEqual(doc["b_arms"][m]["owed"], "RUN", f"{name}: {m}")
+                    self.assertLessEqual(set(doc["b_arms"][m]["define"].split(",")), have, f"{name}: {m}")
+            elif arm["owed"] == "RUN":
                 self.assertIn(name, used, name)
 
     def test_every_run_arm_define_is_a_build_argument(self):
-        # lane fx-fast-set-build, 2026-11-20: tools/release.py candidate --owed-arm hands an arm's `define` to the
-        # build as it is written. Seven fast arms read "NAME (with MOJOLEARN_MODE_FAST_ROWS)" and their builds were
-        # refused ("--defines: not NAME or NAME=VALUE"). A RUN arm's define is what normalize_defines takes, and a
-        # relaxation of `fast` names MOJOLEARN_MODE_FAST_ROWS with it (checks/mode_policy.mojo `_row`)
-        from release_github_build import normalize_defines
+        # lane fx-fast-set-build, 2026-11-20: the arm builder hands an arm's `define` to the build as it is written.
+        # Seven fast arms read "NAME (with MOJOLEARN_MODE_FAST_ROWS)" and their builds were refused ("--defines: not
+        # NAME or NAME=VALUE"). A RUN arm's define is a comma list the arm builder takes (tools/ops/capi_arms.sh
+        # ARM=DEFINES, each entry one tools/ops/capi_build.sh --define NAME[=VALUE]; lane leftovers-tools 2026-12-09:
+        # the old builder's parser, release_github_build.normalize_defines, went with the old release graph), no name
+        # twice, and a relaxation of `fast` names MOJOLEARN_MODE_FAST_ROWS with it (checks/mode_policy.mojo `_row`)
+        import re
+        entry_re = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.-]*)?")
+
+        def normalize_defines(text):
+            entries = [e for e in (text or "").strip().split(",") if e]
+            bad = [e for e in entries if not entry_re.fullmatch(e)]
+            if bad:
+                raise SystemExit(f"--define: not NAME or NAME=VALUE: {', '.join(bad)}")
+            names = [e.split("=", 1)[0] for e in entries]
+            if len(set(names)) != len(names):
+                raise SystemExit(f"--define: a name is given twice: {text!r}")
+            return ",".join(entries)
+        # the parser above is the live builder's rule, held to it (audit of lane leftovers-tools, 2026-12-09): a define
+        # starts with a letter or _ and holds only [A-Za-z0-9_=.-] (tools/ops/capi_build.sh --define), and capi_arms.sh
+        # splits ARM=DEFINES at the commas into one --define each
+        build = open(os.path.join(HERE, "ops", "capi_build.sh")).read()
+        self.assertIn('case "$d" in [A-Za-z_]*) ;; *) echo "capi_build: --define', build)
+        self.assertIn('case "$d" in *[!A-Za-z0-9_=.-]*) echo "capi_build: --define', build)
+        arms = open(os.path.join(HERE, "ops", "capi_arms.sh")).read()
+        self.assertIn("for d in $(printf '%s' \"$csv\" | tr ',' ' '); do", arms)
         doc = json.load(open(os.path.join(PC.OUT_DIR, "owed-pre0867.json")))
-        rows = ("MOJOLEARN_MODE_FAST_", "MOJOLEARN_GEMM_FAST_MATRIX_UNITS", "MOJOLEARN_DECOMP_FAST_MATRIX_UNITS",
-                "MOJOLEARN_NEIGHBORS_FAST_MATRIX_UNITS", "MOJOLEARN_GEMM_FAST_BF16_UNITS")
+        # lane fx-verdicts6, 2026-11-20: the matrix-units route is the default of the fast set. Its old path
+        # (MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF), the one family name that meant something only in a fast set, was
+        # deleted 2026-11-25 (lane fable-followups, docs/TOMBSTONES.md); only the row defines are left here.
+        rows = ("MOJOLEARN_MODE_FAST_",)
         for name, arm in doc["b_arms"].items():
             if arm["owed"] != "RUN" or arm.get("env"):
                 continue
@@ -530,6 +593,68 @@ class CommittedOwed(unittest.TestCase):
             self.assertTrue(names[0], name)
             if any(n.startswith(rows) for n in names):
                 self.assertIn("MOJOLEARN_MODE_FAST_ROWS", names, name)
+
+
+def _race(fin, status="done", wall=10.0, **kw):
+    return dict(status=status, finished=fin, started=fin, wall_s=wall, cells=[], **kw)
+
+
+class SharedBase(unittest.TestCase):
+    """measure_owed.share_base / base-share (SHARED BASE, lane ab-harness-speed): one base per race within the bound."""
+    NOW = MO._iso_s("2026-11-24T12:00:00Z")
+
+    def src(self, **races):
+        return {"schema": "s", "box": {"host": "h"}, "config": {"rows": None}, "plan": ["x"], "preflight": {"p": 1},
+                "races": races}
+
+    def test_fresh_race_is_copied_with_its_provenance_and_stale_one_is_timed(self):
+        s = self.src(a=_race("2026-11-24T11:50:00Z"), b=_race("2026-11-24T11:00:00Z"))
+        board, shared, todo = MO.share_base(None, ["a", "b", "c"], [("R/board-tg-ab-x-base-full", s)], self.NOW, 1200)
+        self.assertEqual(todo, ["b", "c"])
+        self.assertEqual(list(shared), ["a"])
+        self.assertEqual(board["races"]["a"]["shared_base"]["board"], "R/board-tg-ab-x-base-full")
+        self.assertEqual(board["races"]["a"]["shared_base"]["age_s"], 600)
+        self.assertEqual(board["box"], {"host": "h"})          # the source's box: bench_board resumes it
+        self.assertNotIn("plan", board)
+        self.assertNotIn("preflight", board)
+
+    def test_freshest_source_wins_and_a_shared_copy_is_never_shared_again(self):
+        old = self.src(a=_race("2026-11-24T11:45:00Z", wall=1.0))
+        new = self.src(a=_race("2026-11-24T11:55:00Z", wall=2.0))
+        copy = self.src(a=_race("2026-11-24T11:59:00Z", wall=3.0, shared_base={"board": "x"}))
+        board, shared, _ = MO.share_base(None, ["a"], [("old", old), ("copy", copy), ("new", new)], self.NOW)
+        self.assertEqual(shared["a"]["board"], "new")
+        self.assertEqual(board["races"]["a"]["wall_s"], 2.0)
+
+    def test_target_done_race_left_alone_and_failed_source_not_shared(self):
+        tgt = self.src(a=_race("2026-11-24T08:00:00Z"))
+        s = self.src(a=_race("2026-11-24T11:59:00Z"), b=_race("2026-11-24T11:59:00Z", status="failed"))
+        board, shared, todo = MO.share_base(tgt, ["a", "b"], [("s", s)], self.NOW)
+        self.assertEqual((shared, todo), ({}, ["b"]))
+        self.assertIs(board, tgt)
+
+    def test_command_writes_board_and_todo(self):
+        with tempfile.TemporaryDirectory() as t:
+            src = os.path.join(t, "board-tg-ab-p-base-full")
+            os.makedirs(src)
+            with open(os.path.join(src, "board.json"), "w") as fh:
+                json.dump(self.src(a=_race("2026-11-24T11:58:00Z")), fh)
+            ids = os.path.join(t, "chunk.txt")
+            with open(ids, "w") as fh:
+                fh.write("a\nb\n")
+            tgt, out = os.path.join(t, "board-tg-ab-q-base-full"), os.path.join(t, "chunk.txt.base")
+            MO.main(["base-share", "--target", tgt, "--ids", ids, "--source", src, "--source", tgt,
+                     "--now", str(self.NOW), "--out", out])
+            with open(out) as fh:
+                self.assertEqual(fh.read(), "b\n")
+            with open(os.path.join(tgt, "board.json")) as fh:
+                self.assertEqual(sorted(json.load(fh)["races"]), ["a"])
+
+    def test_overlap_order_puts_arms_on_the_same_races_together(self):
+        units = {("candidate", "full"): ["z"], ("a", "full"): ["r1"], ("b", "full"): ["r2", "r3"],
+                 ("c", "full"): ["r1", "r9"], ("d", "full"): ["r3"]}
+        self.assertEqual(MO.overlap_order(units),
+                         [("candidate", "full"), ("a", "full"), ("c", "full"), ("b", "full"), ("d", "full")])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,8 @@
+ComBat.oracle
+CoxTimeVaryingFitter.oracle
+add_covariate_to_timeline.oracle
+calc_rr.oracle
+compare_annotations.oracle
+correct_peaks.oracle
+cox_elastic_net_path.oracle
+pan_tompkins_detect.oracle

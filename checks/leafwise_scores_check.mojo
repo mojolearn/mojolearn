@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: gpu
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The LOSSGUIDE score kernel, against a host recomputation and five teeth.
 
@@ -70,6 +71,9 @@ noise term (`score_std_dev` is zero throughout so every expectation is
 exact), and nothing about MultiClass on this path, which the lane does not
 implementation.
 """
+
+from std.testing import TestSuite
+from checks.native_tests.kit import download_host_into, upload_host_into
 
 from max.gpu.host import DeviceContext
 from std.math import fma, sqrt
@@ -364,26 +368,53 @@ def run_device[
     upload_host_into[DType.float32](ctx, d_fw, h_fw)
     ctx.synchronize()
 
-    ctx.enqueue_function[compute_optimal_split_kernel[score_function]](
-        d_skip.unsafe_ptr(),
-        Int32(N_BF),
-        d_fid.unsafe_ptr(),
-        d_fw.unsafe_ptr(),
-        d_hist.unsafe_ptr(),
-        d_ps.unsafe_ptr(),
-        Int32(fx.stat_count),
-        Int32(part_id),
-        Int32(second_part_id),
-        Int32(0),
-        LAMBDA,
-        Float32(0.0),
-        UInt64(0),
-        d_score.unsafe_ptr(),
-        d_bin.unsafe_ptr(),
-        min_child_hessian,
-        grid_dim=(argmax_blocks, n_rows, 1),
-        block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
-    )
+    # The child-Hessian rejection is a comptime instantiation of the scan
+    # (`hessian_guard`, chosen once per fit by the driver): a bound selects
+    # the guarded kernel, as the driver does; no bound, the default one.
+    if min_child_hessian >= 0:
+        ctx.enqueue_function[
+            compute_optimal_split_kernel[score_function, False, True]
+        ](
+            d_skip.unsafe_ptr(),
+            Int32(N_BF),
+            d_fid.unsafe_ptr(),
+            d_fw.unsafe_ptr(),
+            d_hist.unsafe_ptr(),
+            d_ps.unsafe_ptr(),
+            Int32(fx.stat_count),
+            Int32(part_id),
+            Int32(second_part_id),
+            Int32(0),
+            LAMBDA,
+            Float32(0.0),
+            UInt64(0),
+            d_score.unsafe_ptr(),
+            d_bin.unsafe_ptr(),
+            min_child_hessian,
+            grid_dim=(argmax_blocks, n_rows, 1),
+            block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[compute_optimal_split_kernel[score_function]](
+            d_skip.unsafe_ptr(),
+            Int32(N_BF),
+            d_fid.unsafe_ptr(),
+            d_fw.unsafe_ptr(),
+            d_hist.unsafe_ptr(),
+            d_ps.unsafe_ptr(),
+            Int32(fx.stat_count),
+            Int32(part_id),
+            Int32(second_part_id),
+            Int32(0),
+            LAMBDA,
+            Float32(0.0),
+            UInt64(0),
+            d_score.unsafe_ptr(),
+            d_bin.unsafe_ptr(),
+            min_child_hessian,
+            grid_dim=(argmax_blocks, n_rows, 1),
+            block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+        )
 
     var h_s = ctx.enqueue_create_host_buffer[DType.float32](n_slots)
     var h_b = ctx.enqueue_create_host_buffer[DType.uint32](n_slots)
@@ -656,25 +687,10 @@ def check_leafwise_scores(ctx: DeviceContext) raises:
     print("leafwise scores check: PASS")
 
 
-def run_checks() raises:
+def test_leafwise_scores() raises:
     var ctx = DeviceContext()
     check_leafwise_scores(ctx)
 
 
-# Registered by lane checks-toplevel (2026-11-16): a standalone main() under
-# checks/ that no CI job ran. One process per check name in CI keeps any
-# fresh-process precondition. Device column only: the suite needs a GPU, so the CPU build never instantiates it.
-from checks.native_tests.runner import Check, Column, Report, CPU_COLUMN_BUILD
-from checks.native_tests.kit import download_host_into, upload_host_into
-
-
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if not CPU_COLUMN_BUILD:
-            run_checks()
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("leafwise_scores_check", cpu=False, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

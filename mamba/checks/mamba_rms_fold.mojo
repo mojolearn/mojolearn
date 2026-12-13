@@ -14,7 +14,7 @@ shape rule), so the bits are a function of the row alone.
 
 BITS CHANGE for `norm.sumsq` and everything downstream of it, in Mamba-1,
 Mamba-2 and Mamba-3, on every column together: the device kernel
-(`modeling_mamba.mojo::mamba_rms_norm`), the generated host column (it runs the
+(`modeling_mamba.mojo::mamba_rms_norm`), the host column (it compiles the
 same source) and the three oracles (`mamba_oracle`, `mamba2_oracle`,
 `mamba3_oracle`), which the host bindings also run. The backward reads the
 recorded sumsq, so it follows. A sum of squares from +0.0 is never -0.0, so a

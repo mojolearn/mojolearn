@@ -6,36 +6,43 @@ takes the call's addresses and integer parameters as `List[Int]` and its
 float parameters as `List[Float64]` (the door's `py_ints` / `py_f64s`), and
 returns the count the door hands back. `fptr`, `ival` and `fval` here read
 those lists with the door's null and range checks. No Python here."""
-from std.math import sqrt
 from std.memory import bitcast, unsafe_memcpy
 from sequence.perf3_seq_resident_words import seq_resident_words
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_mul_add, identical_pow64, identical_sqrt
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
 from sequence.exec_trait import Exec
+from sequence.lengths import check_recurrent_lengths
 from sequence.ops import OP_THETA_FORECAST
 from sequence.prophet_prep import prophet_features_on
 from sequence.ops import OP_GEMM, SEQ_FAST_VAR_ONECOPY, TSA2_STL, TSA2_VAR, OP_VAR_RESID, OP_VAR_SIGMA, OP_STL_SEAS, OP_STL_MA, OP_STL_LOESS, OP_STL_DESEAS, OP_STL_FINISH
-from sequence.ops import FP, OP_STL, OP_AF_ALPHA, OP_AF_BLK_SUMSQ, OP_AF_ROW, OP_AF_COL, OP_AF_RMEAN, OP_AF_UPDATE_MAT, OP_AF_VEC, OP_AF_DENOM, OP_AF_APPLY, OP_SEG_SUMSQ, OP_CHUNK_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, OP_LAMB_APPLY, OP_LAMB_BLK, OP_LAMB_SEGFOLD, OP_LAMB_CLIP, OP_LAMB_TRUST, OP_LAMB_APPLY_ALL, OP_LN_FWD, OP_LN_BWD_X, OP_LN_BWD_W, OP_THETA, OP_CROSTON, OP_ETS, OP_GARCH, OP_PROPHET_FEATURES, OP_PROPHET_FIT, OP_PROPHET_PREDICT, OP_PROPHET_FG_PART, OP_PROPHET_FG_SUM, OP_MOE_ROUTE, OP_MOE_HIDDEN, OP_MOE_OUT, OP_DIVS, OP_FILL, OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE, OP_VAR_FORECAST, OP_SUB, OP_SCALE, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, OPT_LION, OPT_SK_ADAM, OPT_SK_SGD, OPT_NADAM
+from sequence.ops import FP, OP_STL, OP_SEG_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, OP_LAMB_APPLY, OP_LAMB_BLK, OP_LAMB_SEGFOLD, OP_LAMB_CLIP, OP_LAMB_TRUST, OP_LAMB_APPLY_ALL, OP_LN_FWD, OP_LN_BWD_X, OP_LN_BWD_W, OP_THETA, OP_CROSTON, OP_ETS, OP_GARCH, OP_PROPHET_FEATURES, OP_PROPHET_FIT, OP_PROPHET_PREDICT, OP_PROPHET_FG_PART, OP_PROPHET_FG_SUM, OP_MOE_ROUTE, OP_MOE_HIDDEN, OP_MOE_OUT, OP_DIVS, OP_FILL, OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE, OP_VAR_FORECAST, OP_SUB, OP_SCALE, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, OPT_LION, OPT_SK_ADAM, OPT_SK_SGD, OPT_NADAM
 from sequence.recurrent import gemm
 from sequence.layernorm_core import layer_norm_fwd_core, layer_norm_bwd_core
 from sequence.mlp_fit import MLPNet, mlp_fit, mlp_predict
-from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, opt_scalars, opt_step, rnn_fit
-from autograd.rules_recurrent import AutogradRnnStep, rnn_predict
+from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars, opt_step
+from sequence.rnn_fit import rnn_fit  # lane untangle-nn: the fit loops moved unchanged to sequence/rnn_fit.mojo
+from sequence.rnn_fit import rnn_fit_stream  # lane stream-fits
+from autograd.batch_source import (
+    BATCH_SOURCE_FIT_WORDS, batch_source_fit_held, batch_source_check_classes, batch_source_class_counts,
+    RNN_STREAM_BALANCED,
+)
+from autograd.rules_recurrent import AutogradRnnStep, rnn_predict, rnn_predict_options
 from autograd.route_ops import moe_tape_train_step
 from autograd.profile import ag_profile_on, ag_profile_report, ag_profile_reset
 from autograd.profile import ag_profile_fit_begin, ag_profile_fit_end
 from sequence.ets import ets_scratch
-from sequence.garch import GARCH_GRID, GARCH_GRID_N, GARCH_SNAP
+from sequence.garch import GARCH_GRID, GARCH_GRID_N, GARCH_SNAP, garch_words_dist, garch_words_stall_given
+from sequence.garch_words import GARCH_DIST_T
 from sequence.moe_tiled import TILE_P, TILE_Q
 from sequence.moe_reg import MOE_DEVGROUP
 from sequence.moe_group import moe_group_blocks
 from sequence.prophet import LB_MAX_TRIALS, prophet_lb_stride
 from sequence.ops import OP_PROPHET_LB_YMAX, OP_PROPHET_LB_INIT, OP_PROPHET_LB_YDIV, OP_PROPHET_LB_STEP, OP_PROPHET_LB_ACTIVE, OP_PROPHET_LB_OUT
-from sequence.adafactor import AF_NORM_BLOCK
+from sequence.adafactor_update import adafactor_core
 from std.os import getenv as _getenv_seq
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
-#: lane apple-fast-gap-optim (2026-10-03, docs/apple-fast/notes/gap-optim.md),
+#: lane apple-fast-gap-optim (2026-10-03, docs/apple-fast/notes/gap-optim.md@d1c4050591),
 #: FAST + Apple only. Skipped fills, no bit moves:
 #:  MOJOLEARN_AF_FAST_NOFILL: Adafactor's P, G and variance buffers are bound
 #:    by their upload (`Exec.bind`), not zero filled first.
@@ -63,38 +70,9 @@ comptime AF_NOFILL = _PY_APPLE_FAST
 comptime LN_NOFILL = _PY_APPLE_FAST
 
 
-def fptr(addr: Int, what: String) raises -> FP:
-    if addr == 0:
-        raise Error("sequence: null float32 buffer for " + what)
-    return FP(unsafe_from_address=addr)
-
-
-def iptr(addr: Int, what: String) raises -> MutPointer[Int32, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("sequence: null int32 buffer for " + what)
-    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)
-
-
-def ival(p: List[Int], i: Int) raises -> Int:
-    if i < 0 or i >= len(p):
-        raise Error("sequence: missing integer parameter " + String(i))
-    return p[i]
-
-
-def fval(p: List[Float64], i: Int) raises -> Float32:
-    if i < 0 or i >= len(p):
-        raise Error("sequence: missing float parameter " + String(i))
-    return Float32(p[i])
-
-
-def net_of(ip: List[Int]) raises -> Net:
-    """ip[0:5] = cell, D, H, L, O."""
-    var net = Net(ival(ip, 0), ival(ip, 1), ival(ip, 2), ival(ip, 3), ival(ip, 4))
-    if net.cell < 0 or net.cell > 3:
-        raise Error("sequence: cell must be 0 (rnn tanh), 1 (rnn relu), 2 (lstm) or 3 (gru)")
-    if net.D < 1 or net.H < 1 or net.L < 1 or net.O < 1:
-        raise Error("sequence: input size, hidden size, layers and outputs must be >= 1")
-    return net
+# fptr, iptr, ival, fval, net_of and rnn_lengths_of: moved unchanged to the leaf sequence/ops_args.mojo (sub-lane
+# split-stack-nn: the estimators' admission reads its words without compiling these kernels)
+from sequence.ops_args import fptr, iptr, ival, fval, net_of, rnn_lengths_of
 
 
 def opt_of(ip: List[Int], at: Int, fp: List[Float64], fat: Int) raises -> OptConfig:
@@ -105,21 +83,46 @@ def opt_of(ip: List[Int], at: Int, fp: List[Float64], fat: Int) raises -> OptCon
                      fval(fp, fat + 3), fval(fp, fat + 4))
 
 
-def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
-    """addrs = [X, y, params (in/out), losses, lrs];
+def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64],
+                          x_device: Bool = False) raises -> Int:
+    """addrs = [X, y, params (in/out), losses, lrs (, lengths)];
     ip = [cell, D, H, L, O, task, N, T, epochs, bs, opt_kind, opt_flags,
     shuffle, seed_lo, seed_hi]; fp = [f1, f2, eps, weight_decay, f7,
     initial_accumulator]. Lane cpu4-python: no order or step arrays cross
     in; `rnn_fit` builds each epoch's order on the executor (losses and lrs
-    hold epochs * ceil(N / bs) words)."""
-    if len(addrs) != 5 or len(ip) != 15 or len(fp) != 6:
-        raise Error("rnn_fit: requires 5 addresses, 15 integer and 6 float parameters")
+    hold epochs * ceil(N / bs) words). The optional sixth address holds N
+    float32 sequence lengths (rnn_lengths_of; 0 = none). The optional
+    seventh address (lane alm-neural, 2026-11-24) holds the fit loop's
+    record words (sequence/fit_loop_words.mojo; 0 = none).
+
+    THE STREAMED FORM (lane stream-fits, 2026-11-25; fit(source=), partial_fit(source=)): the options form's
+    28 integers, then the batch source's words (autograd/batch_source.mojo batch_source_fit_words: the address of
+    the source the handle's owner keeps in the door's image, and max_steps the most steps to run; lane
+    w3i11-source-keep) and the stream flags (RNN_STREAM_BALANCED; lane stream-fits-2); 18 addresses: the options
+    form's 16 (X and y 0: the source holds the rows), the estimator's saved source part (SOURCE_PART_WORDS int64
+    words, out) and the position (RNN_STREAM_POSITION_WORDS int64 words, out: the consumed (epoch, batch) and the
+    steps run). The source stands at the position to train from (the door seeks it) and is trained here in place
+    by sequence/recurrent.mojo rnn_fit_stream, never opened or closed; ip[6] N is unused and ip[7] T is the padded
+    length. Sample weights and h_0 / c_0 are per record (src.n rows)."""
+    var streamed = len(ip) == 16 + RNN_FIT_OPTION_INTS + BATCH_SOURCE_FIT_WORDS
+    var extended = len(ip) == 15 + RNN_FIT_OPTION_INTS or streamed
+    if streamed:
+        if len(addrs) != 18 or len(fp) != 6 + RNN_FIT_OPTION_FLOATS:
+            raise Error("rnn_fit: the streamed form requires 18 addresses, the options form's words and the "
+                        + "source's words")
+    elif extended:
+        if len(addrs) != 16 or len(fp) != 6 + RNN_FIT_OPTION_FLOATS:
+            raise Error("rnn_fit: the options form requires 16 addresses, 28 integer and 9 float parameters")
+    elif (len(addrs) < 5 or len(addrs) > 7) or len(ip) != 15 or len(fp) != 6:
+        raise Error("rnn_fit: requires 5 (to 7) addresses, 15 integer and 6 float parameters")
     var x_addr = addrs[0]
     var y_addr = addrs[1]
     var p_addr = addrs[2]
     var losses_addr = addrs[3]
     var lrs_addr = addrs[4]
     var net = net_of(ip)
+    if extended:
+        net.dirs = ival(ip, 15)
     var task = ival(ip, 5)
     var N = ival(ip, 6)
     var T = ival(ip, 7)
@@ -138,9 +141,72 @@ def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     if ival(ip, 13) < 0 or ival(ip, 14) < 0:
         raise Error("rnn_fit: the seed words must be non-negative 32-bit values")
     var cfg = opt_of(ip, 10, fp, 0)
+    if streamed:
+        # lane stream-fits: the kept source's words (lane w3i11-source-keep: its address, used in place)
+        var words = List[Int]()
+        for k in range(BATCH_SOURCE_FIT_WORDS):  # small-loop(the source words)
+            words.append(ival(ip, 15 + RNN_FIT_OPTION_INTS + k))
+        var flags = ival(ip, 15 + RNN_FIT_OPTION_INTS + BATCH_SOURCE_FIT_WORDS)
+        if flags < 0 or flags > RNN_STREAM_BALANCED:
+            raise Error("rnn_fit: damaged stream flags")
+        if addrs[16] == 0 or addrs[17] == 0:
+            raise Error("rnn_fit: damaged batch source words")
+        var held = batch_source_fit_held(words)
+        var kept = held[0]
+        var total = held[1]
+        ref src = kept[]
+        # 'balanced' class weights (the run side's one admission read of the targets counts them)
+        var balanced_words = List[Float32](length=max(1, net.O), fill=Float32(0))
+        var opts_s = rnn_fit_options_of(addrs, ip, fp, net, task, src.n, T, epochs, True)
+        # every option of the array fit runs (lanes fable-finalize, stream-fits-2; sequence/recurrent.mojo
+        # rnn_fit_stream): weights and initial states per record, validation, early stopping and restore_best
+        # on the passes over the source
+        if (opts_s.patience > 0 or opts_s.restore) and opts_s.nv == 0:
+            raise Error("ValueError: fit(source=): early stopping and restore_best monitor validation_data")
+        if opts_s.nv > 0 and opts_s.patience > 0 and opts_s.epochs < 1:
+            raise Error("rnn_fit: damaged validation curve words")
+        if task == TASK_CE:
+            if flags == RNN_STREAM_BALANCED:
+                if opts_s.has_cw:
+                    raise Error("rnn_fit: class_weight is either 'balanced' or given")
+                var counts = batch_source_class_counts(src, net.O, opts_s.seq_out, "fit(source=)")
+                var counted = 0
+                for c in range(net.O):  # small-loop(classes)
+                    counted += counts[c]
+                for c in range(net.O):  # small-loop(classes)
+                    if counts[c] == 0:
+                        raise Error("ValueError: class_weight='balanced' needs every class in the source's "
+                                    + "targets; class " + String(c) + " has none")
+                    # scikit-learn's compute_class_weight('balanced'), narrowed to float32 as the array fit's
+                    balanced_words[c] = Float32(Float64(counted) / (Float64(net.O) * Float64(counts[c])))
+                # weights all 1 (every class equally often) are no weights, as the array fit's plan has it
+                var ones = True
+                for c in range(net.O):  # small-loop(classes)
+                    ones = ones and balanced_words[c] == Float32(1.0)
+                if not ones:
+                    opts_s.has_cw = True
+                    opts_s.cw = FP(unsafe_from_address=Int(balanced_words.unsafe_ptr()))
+            else:
+                batch_source_check_classes(src, net.O, "fit(source=)")
+        elif flags == RNN_STREAM_BALANCED:
+            raise Error("ValueError: class_weight is for classifiers")
+        var profile_s = ag_profile_fit_begin()
+        rnn_fit_stream[AutogradRnnStep](ex, net, task, src, total, T, seed, fptr(p_addr, "params"),
+                                        fptr(losses_addr, "losses"), fptr(lrs_addr, "lrs"), cfg, fval(fp, 5),
+                                        addrs[6], opts_s, addrs[16], addrs[17])
+        if profile_s:
+            ag_profile_fit_end("rnn_fit_stream cell=" + String(ival(ip, 0)))
+        _ = balanced_words^  # read through opts_s.cw by the fit above
+        return net.n_params()
+    var lengths = rnn_lengths_of(addrs[5] if len(addrs) >= 6 else 0, N, T, "fit")
+    var loop_words = addrs[6] if len(addrs) >= 7 else 0
+    var opts = RnnOptions()
+    if extended:
+        opts = rnn_fit_options_of(addrs, ip, fp, net, task, N, T, epochs, Bool(lengths))
+    var rows = N * (T if opts.seq_out else 1)
     if task == TASK_CE:
         var y = fptr(y_addr, "y")
-        for i in range(N):
+        for i in range(rows):  # admission: one comparison per label on the host, before any launch
             var v = Int(y.unsafe_load(i))
             if v < 0 or v >= net.O or Float32(v) != y.unsafe_load(i):
                 raise Error("rnn_fit: a label is not a class index below the class count")
@@ -151,19 +217,123 @@ def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     # the backward runs on the tape (AutogradRnnStep)
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_RNN_OFF (hand glue, superseded by the tape) deleted 2026-10-19 by e88ae4e38; code recoverable at e88ae4e38^.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_RNN_OFF.patch
+    if x_addr < 0 and not x_device:
+        raise Error("rnn_fit: a device-store X needs the device image's dispatch")
     rnn_fit[AutogradRnnStep](ex, net, task, fptr(x_addr, "X"), fptr(y_addr, "y"), N, T, epochs, bs, shuffle, seed,
-                             fptr(p_addr, "params"), fptr(losses_addr, "losses"), fptr(lrs_addr, "lrs"), cfg, fval(fp, 5))
+                             fptr(p_addr, "params"), fptr(losses_addr, "losses"), fptr(lrs_addr, "lrs"), cfg, fval(fp, 5), lengths,
+                             loop_words, x_device, opts)
     if profile:
         ag_profile_fit_end("rnn_fit cell=" + String(ival(ip, 0)))
     return net.n_params()
 
 
-def rnn_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
+#: Lane rnn-parity: the option words rnn_fit's options form appends (RnnOptions; xseq_run_rnn_fit writes them):
+#: ints [dirs, seq_out, no_bias, has_sw, sw_steps, has_cw, has_h0, has_c0, nv, patience, restore, has_vl,
+#: has_state], floats [dropout, clip_grad_norm, tol], addresses after lengths and loop_words [sw, cw, h0, c0, vx,
+#: vy, vl, vcurve, state] (0 for what is absent).
+comptime RNN_FIT_OPTION_INTS = 13
+comptime RNN_FIT_OPTION_FLOATS = 3
+#: rnn_predict's options form: after the lengths word, [dirs, seq_out, has_h0, has_c0, want_state, h0, c0,
+#: state_h, state_c] (addresses as words, 0 when absent).
+comptime RNN_PREDICT_OPTION_INTS = 9
+
+
+def _bit(ip: List[Int], i: Int, what: String) raises -> Bool:
+    var v = ival(ip, i)
+    if v != 0 and v != 1:
+        raise Error("rnn options: " + what + " must be 0 or 1")
+    return v == 1
+
+
+def _admit_weights(p: FP, n: Int, what: String) raises:
+    """Every weight finite and >= 0, and at least one > 0 (one comparison per weight, before any launch)."""
+    var positive = False
+    for i in range(n):  # admission: one comparison per weight on the host, before any launch
+        var v = p.unsafe_load(i)
+        if v != v or v < Float32(0.0) or v > Float32(3.4028234663852886e38):
+            raise Error("ValueError: " + what + " must be finite and non-negative")
+        positive = positive or v > Float32(0.0)
+    if not positive:
+        raise Error("ValueError: " + what + " must have a positive total")
+
+
+def rnn_fit_options_of(addrs: List[Int], ip: List[Int], fp: List[Float64], net: Net, task: Int, N: Int, T: Int,
+                       epochs: Int, has_lens: Bool) raises -> RnnOptions:
+    """The RnnOptions of rnn_fit's options form, with their refusals."""
+    var o = RnnOptions()
+    var b = 15
+    if net.dirs != 1 and net.dirs != 2:
+        raise Error("ValueError: rnn_fit: the directions must be 1 or 2")
+    o.seq_out = _bit(ip, b + 1, "output")
+    o.no_bias = _bit(ip, b + 2, "bias")
+    o.has_sw = _bit(ip, b + 3, "sample_weight")
+    o.sw_steps = _bit(ip, b + 4, "sample_weight per step")
+    o.has_cw = _bit(ip, b + 5, "class_weight")
+    o.has_h0 = _bit(ip, b + 6, "h_0")
+    o.has_c0 = _bit(ip, b + 7, "c_0")
+    o.nv = ival(ip, b + 8)
+    o.patience = ival(ip, b + 9)
+    o.restore = _bit(ip, b + 10, "restore_best")
+    o.has_vl = _bit(ip, b + 11, "validation lengths")
+    o.has_state = _bit(ip, b + 12, "optimizer state")
+    o.dropout = fval(fp, 6)
+    o.clip = fval(fp, 7)
+    o.tol = fval(fp, 8)
+    o.epochs = epochs
+    if not (o.dropout >= Float32(0.0) and o.dropout < Float32(1.0)):
+        raise Error("ValueError: dropout must be in [0, 1)")
+    if not (o.clip >= Float32(0.0)) or not (o.tol >= Float32(0.0)):
+        raise Error("ValueError: clip_grad_norm and tol must be >= 0")
+    if o.nv < 0 or o.nv >= 16777216 or o.patience < 0:
+        raise Error("ValueError: the validation rows and n_iter_no_change must be >= 0")
+    if o.sw_steps and not (o.has_sw and o.seq_out):
+        raise Error("ValueError: sample_weight per step needs output='sequence'")
+    if o.has_cw and task != TASK_CE:
+        raise Error("ValueError: class_weight is for classifiers")
+    if o.has_c0 and not o.has_h0:
+        raise Error("ValueError: c_0 needs h_0")
+    if o.has_c0 and net.cell != 2:
+        raise Error("ValueError: c_0 is the LSTM's cell state")
+    if o.nv > 0 and o.has_h0:
+        raise Error("ValueError: validation with h_0 is not carried: validate from zero states")
+    if o.nv > 0 and o.has_vl != has_lens:
+        raise Error("ValueError: give lengths for both the training and the validation sequences, or for neither")
+    var S = T if o.seq_out else 1
+    if o.has_sw:
+        o.sw = fptr(addrs[7], "sample_weight")
+        _admit_weights(o.sw, N * S if o.sw_steps else N, "sample_weight")
+    if o.has_cw:
+        o.cw = fptr(addrs[8], "class_weight")
+        _admit_weights(o.cw, net.O, "class_weight")
+    if o.has_h0:
+        o.h0 = fptr(addrs[9], "h_0")
+        if o.has_c0:
+            o.c0 = fptr(addrs[10], "c_0")
+    if o.nv > 0:
+        o.vx = fptr(addrs[11], "validation X")
+        o.vy = fptr(addrs[12], "validation y")
+        if o.has_vl:
+            _ = rnn_lengths_of(addrs[13], o.nv, T, "validation")
+            o.vl = fptr(addrs[13], "validation lengths")
+        o.vcurve = fptr(addrs[14], "validation curve")
+        if task == TASK_CE:
+            for i in range(o.nv * S):  # admission: one comparison per validation label
+                var v = Int(o.vy.unsafe_load(i))
+                if v < 0 or v >= net.O or Float32(v) != o.vy.unsafe_load(i):
+                    raise Error("ValueError: a validation label is not one of the fitted classes")
+    if o.has_state:
+        o.state = fptr(addrs[15], "optimizer state")
+    return o
+
+
+def rnn_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], x_device: Bool = False) raises -> Int:
     """addrs = [X, params, out, seq (ignored unless want_seq)], optionally
     followed by the resident-block words (sequence/perf3_seq_resident_words.mojo);
-    ip = [cell, D, H, L, O, task, N, T, chunk, want_seq]."""
-    if len(ip) != 10:
-        raise Error("rnn_predict: requires 4 addresses and 10 integer parameters")
+    ip = [cell, D, H, L, O, task, N, T, chunk, want_seq (, lengths address:
+    N float32 sequence lengths, 0 = none)]."""
+    var extended = len(ip) == 11 + RNN_PREDICT_OPTION_INTS
+    if len(ip) != 10 and len(ip) != 11 and not extended:
+        raise Error("rnn_predict: requires 4 addresses and 10 (or 11, or 20) integer parameters")
     var resident = seq_resident_words(addrs, 4, "rnn_predict")
     var x_addr = addrs[0]
     var p_addr = addrs[1]
@@ -178,8 +348,32 @@ def rnn_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises
     if N < 1 or T < 1 or chunk < 1 or N >= 16777216:
         raise Error("rnn_predict: N, T and chunk must be >= 1 and N < 2^24")
     var seq = fptr(seq_addr, "seq") if want else fptr(out_addr, "out")
+    var lengths = rnn_lengths_of(ip[10] if len(ip) >= 11 else 0, N, T, "predict")
+    if x_addr < 0 and not x_device:
+        raise Error("rnn_predict: a device-store X needs the device image's dispatch")
+    if extended:
+        # lane rnn-parity: directions, every step's head, initial states, final states
+        net.dirs = ival(ip, 11)
+        if net.dirs != 1 and net.dirs != 2:
+            raise Error("ValueError: rnn_predict: the directions must be 1 or 2")
+        var o = RnnOptions()
+        o.seq_out = _bit(ip, 12, "output")
+        o.has_h0 = _bit(ip, 13, "h_0")
+        o.has_c0 = _bit(ip, 14, "c_0")
+        var want_state = _bit(ip, 15, "state")
+        if o.has_h0:
+            o.h0 = fptr(ival(ip, 16), "h_0")
+            if o.has_c0:
+                o.c0 = fptr(ival(ip, 17), "c_0")
+        var sh = fptr(ival(ip, 18), "state h") if want_state else fptr(out_addr, "out")
+        var sc = fptr(ival(ip, 19), "state c") if want_state and net.cell == 2 else fptr(out_addr, "out")
+        if want:
+            seq = fptr(seq_addr, "seq")
+        rnn_predict_options(ex, net, task, o, fptr(x_addr, "X"), N, T, fptr(p_addr, "params"), fptr(out_addr, "out"),
+                            seq, want, chunk, resident, lengths, x_device, sh, sc, want_state)
+        return N * net.O
     rnn_predict(ex, net, task, fptr(x_addr, "X"), N, T, fptr(p_addr, "params"),
-                fptr(out_addr, "out"), seq, want, chunk, resident)
+                fptr(out_addr, "out"), seq, want, chunk, resident, lengths, x_device)
     return N * net.O
 
 
@@ -715,13 +909,15 @@ def _mlp_net(ip: List[Int], at: Int, D: Int, O: Int, act: Int, out_act: Int) rai
     return MLPNet(sizes^, act, out_act)
 
 
-def mlp_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
-    """addrs = [X (N, D), Y (N, O), params (in/out), loss_curve (max_iter, out)];
+def mlp_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64],
+                          x_device: Bool = False) raises -> Int:
+    """addrs = [X (N, D), Y (N, O), params (in/out), loss_curve (max_iter, out)
+    (, fit loop record words: sequence/fit_loop_words.mojo, lane alm-neural)];
     ip = [N, D, O, act, out_act, loss, solver, lr_schedule, nesterov, batch,
     max_iter, shuffle, seed, n_iter_no_change, n_hidden, h_1, ..., h_n];
     fp = [lr, beta1, beta2, eps, momentum, power_t, alpha, tol]. Returns n_iter."""
-    if len(addrs) != 4 or len(fp) != 8 or len(ip) < 15:
-        raise Error("mlp_fit: requires 4 addresses, >= 15 integer and 8 float parameters")
+    if (len(addrs) != 4 and len(addrs) != 5 and len(addrs) != 10) or len(fp) != 8 or len(ip) < 15:
+        raise Error("mlp_fit: invalid descriptor length")
     var N = ival(ip, 0)
     var D = ival(ip, 1)
     var O = ival(ip, 2)
@@ -748,18 +944,28 @@ def mlp_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     var profile = ag_profile_on()
     if profile:
         ag_profile_reset()
+    # Lane vdf-scope-neural: an X word below zero names a slot of the device
+    # image's member store; only the device dispatch resolves it.
+    if addrs[0] < 0 and not x_device:
+        raise Error("mlp_fit: a device-store X needs the device image's dispatch")
+    var checkpoint = len(addrs) == 10
+    if checkpoint and (addrs[5] == 0 or addrs[7] == 0):
+        raise Error("mlp_fit: missing optimizer checkpoint storage")
     var n_iter = mlp_fit(ex, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
                          fptr(addrs[3], "loss_curve"), ival(ip, 5), ival(ip, 6), ival(ip, 7), ival(ip, 8) != 0,
                          batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
                          fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
-                         fp[5], fval(fp, 6), fp[7], y_codes)
+                         fp[5], fval(fp, 6), fp[7], y_codes, addrs[4] if len(addrs) >= 5 else 0, x_device,
+                         addrs[5] if checkpoint else 0, addrs[6] if checkpoint else 0,
+                         addrs[7] if checkpoint else 0, addrs[8] if checkpoint else 0,
+                         addrs[9] if checkpoint else 0)
     if profile:
         print("AG_PROFILE fit=mlp_fit")
         print(ag_profile_report())
     return n_iter
 
 
-def mlp_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
+def mlp_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], x_device: Bool = False) raises -> Int:
     """addrs = [X (N, D), params, out (N, O)]; ip = [N, D, O, act, out_act,
     chunk, n_hidden, h_1, ..., h_n]."""
     if len(ip) < 7:
@@ -779,64 +985,17 @@ def mlp_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_PREDICT (folded in: the tape forward is the one predict path) deleted 2026-11-08 by c3b7dc42e6; code recoverable at c3b7dc42e6^.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_PREDICT.patch
     # mlp_predict is the tape's forward in inference mode (the former mlp_predict_autograd).
+    if addrs[0] < 0 and not x_device:
+        raise Error("mlp_predict: a device-store X needs the device image's dispatch")
     mlp_predict(ex, net, fptr(addrs[0], "X"), N, fptr(addrs[1], "params"), fptr(addrs[2], "out"), chunk, proba2,
-                resident)
+                resident, x_device)
     if proba2:
         return N * 2
     return N * O
 
 
-#: FAST's two-pass norms (sequence/adafactor.mojo, op_chunk_sumsq) start at
-#: this many elements; below it the one-thread fold is as quick.
-comptime FAST_NORM_MIN = 65536
-comptime _PARTS = 4096      # = sequence.adafactor.SUMSQ_THREADS
-
-
-def _fast_norms() -> Bool:
-    return GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL
-
-
-#: lane hr-adafactor (2026-10-02, docs/plans/HOST_ROUTE_REMOVAL.md): under
-#: IDENTICAL, Adafactor's two whole-tensor norms of more than AF_NORM_BLOCK
-#: values are the blocked order on the device (sequence/adafactor.mojo):
-#: block partials, one GPU thread per block, then the partials added
-#: ascending. Nothing leaves the device. It replaced one ascending chain
-#: over the whole tensor, which a GPU thread walked at memory latency (the
-#: board's 16,777,216-value lane, about a second a step on an MI325X) and
-#: which tensors of 65,536 values or more folded on the host instead.
-def _blocked_norms() -> Bool:
-    return GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-
-
-def _blk_sumsq[E: Exec](mut ex: E, src: FP, n: Int, parts: FP) raises -> Int:
-    """IDENTICAL: the ceil(n / AF_NORM_BLOCK) block partials of src[0:n]'s
-    sum of squares into parts[0:]; returns how many."""
-    var nb = (n + AF_NORM_BLOCK - 1) // AF_NORM_BLOCK
-    var c = Args()
-    c.p0 = src
-    c.p1 = parts
-    c.i0 = n
-    c.i1 = AF_NORM_BLOCK
-    ex.launch[OP_AF_BLK_SUMSQ](c, nb)
-    return nb
-
-
-def _chunk_sumsq[E: Exec](mut ex: E, src: FP, start: Int, n: Int, parts: FP, slot: Int) raises -> Int:
-    """FAST: min(_PARTS, n) strided partial sums of squares of src[start:start+n]
-    into parts[slot:]; returns how many."""
-    var T = min(_PARTS, n)
-    var c = Args()
-    c.p0 = src
-    c.p1 = parts
-    c.i0 = n
-    c.i1 = T
-    c.i2 = slot
-    c.i3 = start
-    ex.launch[OP_CHUNK_SUMSQ](c, T)
-    return T
-
-
-def adafactor_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
+def adafactor_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64],
+                                 maximize: Bool = False) raises -> Int:
     """One Adafactor step of ONE tensor, in place (`sequence/adafactor.mojo`).
     addrs = [param, grad, row_var (R) or variance (n), col_var (C; ignored for
     a vector)]; ip = [R, C, t] with C = 0 for a vector of R values;
@@ -873,124 +1032,13 @@ def adafactor_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp:
         ex.upload(S1, h1, n if C == 0 else R)
         if C > 0:
             ex.upload(S2, fptr(addrs[3], "col_var"), C)
-    adafactor_core(ex, P, G, S1, S2, R, C, t, fp)
+    adafactor_core(ex, P, G, S1, S2, R, C, t, fp, maximize)
     ex.download_async(hp, P, n)
     ex.download_async(h1, S1, n if C == 0 else R)
     if C > 0:
         ex.download_async(fptr(addrs[3], "col_var"), S2, C)
     ex.sync()
     return n
-
-
-def adafactor_core[E: Exec](mut ex: E, P: FP, G: FP, S1: FP, S2: FP, R: Int, C: Int, t: Int,
-                            fp: List[Float64]) raises:
-    """The launches of one Adafactor step on device-side P, G, S1 (row_var
-    or the variance) and S2 (col_var; unused for a vector), queued, no
-    transfer: `adafactor_step_impl`'s body, also the resident step's
-    (`sequence/opt_resident.mojo`, AF_RESIDENT)."""
-    var n = R * C if C > 0 else R
-    var lr = fp[0]
-    var w = Float32(identical_pow64(Float64(t), fp[1]))
-    var rho = Float32(min(lr, Float64(1.0) / sqrt(Float64(t))))
-    var eps1 = Float32(fp[2])
-    var eps1sq = ftz(identical_mul(eps1, eps1))
-    var wd = Float32(fp[5])
-    var U = ex.alloc(n)
-    var sc = ex.alloc(4)
-    var fast = _fast_norms() and n >= FAST_NORM_MIN
-    var blocked = _blocked_norms() and n > AF_NORM_BLOCK
-    var parts = ex.alloc(_PARTS if fast else ((n + AF_NORM_BLOCK - 1) // AF_NORM_BLOCK if blocked else 1))
-    # TOMBSTONE (lane/postmerge-act-5, 2026-10-09: -D MOJOLEARN_IDN_AF_VEC_FUSED (Adafactor fused vector step)):
-    # the vfuse + vfin vector step was NOISE: NV 13.671 -> 13.738 ms (1.00x, nv2 v1010/v1012), AMD 8.620 -> 8.186 ms (0.95x, a1141/a1143), avg 0.98x, digest aa99a3dc unchanged; recoverable at main 0a7b206f1.
-    var a = Args()
-    a.p0 = P
-    a.p1 = sc
-    a.i0 = n
-    a.f0 = Float32(fp[3])
-    a.f1 = rho
-    if fast:
-        a.p2 = parts
-        a.i2 = _chunk_sumsq(ex, P, 0, n, parts, 0)
-    elif blocked:
-        a.p2 = parts
-        a.i2 = _blk_sumsq(ex, P, n, parts)
-    ex.launch[OP_AF_ALPHA](a, 1)
-    if wd != Float32(0.0):
-        var s = Args()
-        s.p0 = P
-        s.f0 = Float32(1.0) - ftz(identical_mul(Float32(lr), wd))
-        ex.launch[OP_SCALE](s, n)
-    if C > 0:
-        var r = Args()
-        r.p0 = G
-        r.p1 = S1
-        r.i0 = C
-        r.f0 = w
-        ex.launch[OP_AF_ROW](r, R)
-        var c = Args()
-        c.p0 = G
-        c.p1 = S2
-        c.i0 = R
-        c.i1 = C
-        c.f0 = w
-        ex.launch[OP_AF_COL](c, C)
-        var m = Args()
-        m.p0 = S1
-        m.p1 = sc
-        m.i0 = R
-        m.f0 = eps1
-        ex.launch[OP_AF_RMEAN](m, 1)
-        var u = Args()
-        u.p0 = G
-        u.p1 = S1
-        u.p2 = S2
-        u.p3 = sc
-        u.p4 = U
-        u.i0 = C
-        u.f0 = eps1sq
-        ex.launch[OP_AF_UPDATE_MAT](u, n)
-    else:
-        var v = Args()
-        v.p0 = G
-        v.p1 = S1
-        v.p2 = U
-        v.f0 = w
-        v.f1 = eps1sq
-        ex.launch[OP_AF_VEC](v, n)
-    var d = Args()
-    d.p0 = U
-    d.p1 = sc
-    d.i0 = n
-    d.f0 = Float32(fp[4])
-    if fast:
-        d.p2 = parts
-        d.i2 = _chunk_sumsq(ex, U, 0, n, parts, 0)
-    elif blocked:
-        d.p2 = parts
-        d.i2 = _blk_sumsq(ex, U, n, parts)
-    ex.launch[OP_AF_DENOM](d, 1)
-    var ap = Args()
-    ap.p0 = P
-    ap.p1 = U
-    ap.p2 = sc
-    ex.launch[OP_AF_APPLY](ap, n)
-
-
-def lamb_table(offs: List[Int], mut tab: List[Float32]) raises -> Int:
-    """LAMB's table (`sequence/adafactor.mojo`, THE TABLE): the nt + 1
-    element offsets, then each tensor's first block index of AF_NORM_BLOCK
-    values and the block count, as int32 bit patterns in float32 words
-    (copied, never converted). Returns the block count."""
-    var nt = len(offs) - 1
-    tab.clear()
-    for k in range(nt + 1):
-        tab.append(bitcast[DType.float32](Int32(offs[k])))
-    var nb = 0
-    for k in range(nt):
-        tab.append(bitcast[DType.float32](Int32(nb)))
-        nb += (offs[k + 1] - offs[k] + AF_NORM_BLOCK - 1) // AF_NORM_BLOCK
-    tab.append(bitcast[DType.float32](Int32(nb)))
-    return nb
 
 
 def lamb_offsets(ip: List[Int], at: Int, nt: Int) raises -> List[Int]:
@@ -1006,110 +1054,10 @@ def lamb_offsets(ip: List[Int], at: Int, nt: Int) raises -> List[Int]:
     return offs^
 
 
-def lamb_bias(flags: Int, t: Int, t0: Int, b1: Float32, b2: Float32, sc: FP,
-              carry: Bool) -> Tuple[Float32, Float32, Float32, Float32]:
-    """(bc1, bc2, beta1^t, beta2^t): the host scalars of step t, from the
-    running products after step t0 (sc, when carried and t0 > 0) or from
-    step 1, one identical_mul per step."""
-    var pw1 = Float32(1.0)
-    var pw2 = Float32(1.0)
-    if (flags & 8) == 0:
-        return (Float32(1.0), Float32(1.0), pw1, pw2)
-    var k0 = 0
-    if carry and t0 > 0:
-        pw1 = sc.unsafe_load(0)
-        pw2 = sc.unsafe_load(1)
-        k0 = t0
-    for _ in range(k0, t):
-        pw1 = ftz(identical_mul(pw1, b1))
-        pw2 = ftz(identical_mul(pw2, b2))
-    return (Float32(1.0) - pw1, Float32(1.0) - pw2, pw1, pw2)
 
-
-def lamb_core[E: Exec](
-    mut ex: E, P: FP, G: FP, M: FP, V: FP, U: FP, TAB: FP,
-    partsA: FP, partsB: FP, nrm: FP, ratio: FP, scal: FP,
-    n: Int, nt: Int, nb: Int, flags: Int,
-    lr: Float32, b1: Float32, b2: Float32, eps: Float32, wd: Float32, max_norm: Float32,
-    bc1: Float32, bc2: Float32,
-) raises:
-    """ONE LAMB STEP over every tensor, launches only (lane gap-optimizers):
-    nothing is read back. The global clip's per-tensor gradient norms and
-    its coefficient on the device (op_lamb_blk, op_lamb_segfold,
-    op_lamb_clip; the coefficient was folded on the host from downloaded
-    norms), the moments and the update (op_lamb_upd, which applies the
-    clip), the trust ratios (op_lamb_blk over p and u, op_lamb_trust) and
-    the update of every tensor (op_lamb_apply_all, one launch). Buffers:
-    P, G, M, V, U n floats; TAB `lamb_table`'s 2 nt + 2 words; partsA and
-    partsB nb; nrm and ratio nt; scal 1. G is read, never written."""
-    if (flags & 16) != 0:
-        var q = Args()
-        q.p0 = G
-        q.p2 = TAB
-        q.p3 = partsA
-        q.i0 = nt
-        q.i2 = AF_NORM_BLOCK
-        ex.launch[OP_LAMB_BLK](q, nb)
-        var s = Args()
-        s.p0 = partsA
-        s.p1 = TAB
-        s.p2 = nrm
-        s.i0 = nt
-        ex.launch[OP_LAMB_SEGFOLD](s, nt)
-        var c = Args()
-        c.p0 = nrm
-        c.p1 = scal
-        c.i0 = nt
-        c.f0 = max_norm
-        ex.launch[OP_LAMB_CLIP](c, 1)
-    var u = Args()
-    u.p0 = P
-    u.p1 = G
-    u.p2 = M
-    u.p3 = V
-    u.p4 = U
-    u.p5 = scal
-    u.i0 = 1 if (flags & 16) != 0 else 0
-    u.f1 = b1
-    u.f2 = b2
-    u.f3 = eps
-    u.f4 = wd
-    u.f5 = bc1
-    u.f6 = ftz(identical_sqrt(bc2))
-    u.f7 = (Float32(1.0) - b1) if (flags & 4) != 0 else Float32(1.0)
-    ex.launch[OP_LAMB_UPD](u, n)
-    if wd != Float32(0.0) or (flags & 2) != 0:
-        var q = Args()
-        q.p0 = P
-        q.p1 = U
-        q.p2 = TAB
-        q.p3 = partsA
-        q.p4 = partsB
-        q.i0 = nt
-        q.i1 = 1
-        q.i2 = AF_NORM_BLOCK
-        ex.launch[OP_LAMB_BLK](q, nb)
-        var r = Args()
-        r.p0 = partsA
-        r.p1 = partsB
-        r.p2 = TAB
-        r.p3 = ratio
-        r.i0 = flags & 1
-        r.i1 = nt
-        ex.launch[OP_LAMB_TRUST](r, nt)
-    else:
-        var f = Args()
-        f.p0 = ratio
-        f.f0 = Float32(1.0)
-        ex.launch[OP_FILL](f, nt)
-    var ap = Args()
-    ap.p0 = P
-    ap.p1 = U
-    ap.p2 = ratio
-    ap.p3 = TAB
-    ap.i0 = nt
-    ap.f0 = lr
-    ex.launch[OP_LAMB_APPLY_ALL](ap, n)
+# lamb_table, lamb_bias and lamb_core moved word for word to sequence/lamb_core.mojo (lane nn-optim,
+# 2026-11-23): Sequential's LAMB runs the same body.
+from sequence.lamb_core import lamb_bias, lamb_core, lamb_table
 
 
 def lamb_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
@@ -1440,9 +1388,12 @@ def garch_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> In
     sigma (B, n) out, variance forecast (B, h) out];
     ip = [B, n, h, p, o, q, constant mean]. FAST: an optional 8th and 9th
     override the Nelder-Mead stall stop (iterations, relative drop in units
-    of 1e-9; GARCH_FAST_STALL_*; 0 iterations: off)."""
-    if len(addrs) != 5 or (len(ip) != 7 and len(ip) != 9):
-        raise Error("garch: requires 5 addresses and 7 (or 9) integer parameters")
+    of 1e-9; GARCH_FAST_STALL_*; 0 iterations: off). An optional 10th (lane
+    new-finance) is the innovation density (sequence/garch.mojo
+    GARCH_DIST_NORMAL 0, GARCH_DIST_T 1: params gains nu as its last column);
+    with it, an 8th word < 0 keeps the default stall stop."""
+    if len(addrs) != 5 or (len(ip) != 7 and len(ip) != 9 and len(ip) != 10):
+        raise Error("garch: requires 5 addresses and 7, 9 or 10 integer parameters")
     var B = ival(ip, 0)
     var n = ival(ip, 1)
     var h = ival(ip, 2)
@@ -1450,13 +1401,16 @@ def garch_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> In
     var o = ival(ip, 4)
     var q = ival(ip, 5)
     var cm = ival(ip, 6)
-    if B < 1 or n < 10 or h < 1 or p < 0 or o < 0 or q < 0 or p + o + q < 1 or 1 + p + o + q + cm > 8:
+    var dist = garch_words_dist(ip)
+    var tw = 1 if dist == GARCH_DIST_T else 0
+    if B < 1 or n < 10 or h < 1 or p < 0 or o < 0 or q < 0 or p + o + q < 1 or 1 + p + o + q + cm + tw > 8:
         raise Error("garch: B >= 1, n >= 10, h >= 1, p + o + q >= 1 and at most 8 parameters")
     var m = max(p, max(o, q))
     var stride = 4 * n + 64 + max(128, 3 * (m + h)) + GARCH_SNAP
+    var width = 1 + 1 + p + o + q + tw
     var Y = ex.alloc(B * n)
     ex.upload(Y, fptr(addrs[0], "y"), B * n)
-    var P = ex.alloc(B * (1 + 1 + p + o + q))
+    var P = ex.alloc(B * width)
     var I = ex.alloc(B * 4)
     var Sg = ex.alloc(B * n)
     var F = ex.alloc(B * h)
@@ -1475,8 +1429,10 @@ def garch_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> In
     a.i4 = q
     a.i5 = cm
     a.i6 = stride
-    a.i7 = ival(ip, 7) if len(ip) == 9 else GARCH_FAST_STALL_ITERS
-    a.f0 = Float32(Float64(ival(ip, 8)) * 1e-9) if len(ip) == 9 else GARCH_FAST_STALL_REL
+    var stall = garch_words_stall_given(ip)
+    a.i7 = ival(ip, 7) if stall else GARCH_FAST_STALL_ITERS
+    a.f0 = Float32(Float64(ival(ip, 8)) * 1e-9) if stall else GARCH_FAST_STALL_REL
+    a.f1 = Float32(dist)
     comptime if GARCH_GRID:
         if m <= 1:
             # lane/apple-fast-seq: the starting-value grid as one element per
@@ -1489,7 +1445,7 @@ def garch_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> In
             a.i8 = 2
     ex.launch[OP_GARCH](a, B)
     ex.sync()
-    ex.download(fptr(addrs[1], "params"), P, B * (1 + 1 + p + o + q))
+    ex.download(fptr(addrs[1], "params"), P, B * width)
     ex.download(fptr(addrs[2], "info"), I, B * 4)
     ex.download(fptr(addrs[3], "sigma"), Sg, B * n)
     ex.download(fptr(addrs[4], "forecast"), F, B * h)

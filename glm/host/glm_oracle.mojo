@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """OLS and ridge TRAINING on the host, for a box with no GPU (workstream E,
 the lanes ols and ridge, 2026-09-14).
 
@@ -21,12 +21,9 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            `identical_mul_add` with no flush inside, the
                            halving tree of `pinned_block_sum`, the total
                            flushed and stored.
-  `host_equilibration_scale`
-                           `ols_equilibration_scale`, `glm/impl/linalg/
-                           detail/lstsq.mojo` (DEVIATION 2620): integer
-                           arithmetic on the bits, copied.
-  `host_pinv_threshold`    `ols_pinv_threshold` (DEVIATION 2621):
-                           `Float32(Float64(n) * eps32 * Float64(max_abs))`.
+  `ols_equilibration_scale`, `ols_pinv_threshold`
+                           glm/impl/ols_cells.mojo, the device's own bodies
+                           (DEVIATIONS 2620, 2621; lane one-body).
   `host_lstsq_eig`         `lstsq_eig_traced`, `lstsq.mojo:269`, in its
                            order: `gemm_tn` (the split-K Gram), `xty`, the
                            diagonal, the equilibration scales, `G <- S G S`
@@ -40,12 +37,22 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            (`ftz(q / lam)` where `lam > thresh or lam <
                            -thresh`, else 0), `inv <- QS Q^T` by `gemm_nt`,
                            `w <- inv Ab` by `gemv_n`, `w <- S w`.
+  `host_lstsq_min_norm`    `lstsq_min_norm_traced`, `glm/impl/linalg/
+                           detail/lstsq_min_norm.mojo` (DEVIATIONS 550,
+                           2622), in its order: `G <- A A^T` by
+                           `gemm_nt_gram` (the pinned cell, `host_gemm_nt`
+                           with both operands A), the row scales from the
+                           diagonal's bits, `G <- S G S` rows then columns,
+                           the Jacobi with the convergence refusal in its
+                           words, `max|lam|`, the threshold at `n_rows`,
+                           `QS <- Q invS`, `inv <- QS Q^T`, `inv <- S inv
+                           S` rows then columns, `z <- inv b` by `gemv_n`,
+                           `w <- A^T z` by `xty_launch`.
   `host_ols_fit`           `ols_fit_host` then `ols_fit_weighted_traced`,
                            `glm/impl/ols.mojo:298`, unweighted: the guards
                            in their words, the dispatch (`n_cols >
-                           n_rows` is `lstsq_min_norm`, which this file
-                           does NOT restate and refuses BY NAME; `n_cols ==
-                           1` and every other shape is `lstsq_eig`).
+                           n_rows` is `lstsq_min_norm`; `n_cols == 1` and
+                           every other shape is `lstsq_eig`).
   `host_svd_eig`           `svd_eig_traced`, `glm/impl/linalg/detail/svd.mojo:
                            89`: the Gram, the Jacobi, the descending
                            selection sort of indices under a strict `>`
@@ -76,20 +83,22 @@ through the PCA oracle's Gram reduce (chunks walked descending) and
 coefficient moves; nothing here needs an arm of its own. Read back by
 `estimators_host_sabotage`.
 
-The restatement is a prediction until measured. The CPU identity gate
-(`tools/identity_break.py --diff <3 GPU columns> <cpu json> --lanes
-ols,ridge --require-columns 4`) is the measurement.
+The restatement is a prediction until measured. The CPU column of the
+core verify (tools/ops/core_verify_column.sh, lanes core/schema/verify_lanes*.json;
+the old tools/identity_break.py lanes ols, ridge are at 838ad63a2e) is the
+measurement.
 """
 from std.memory import bitcast
+from glm.impl.ols_cells import ols_equilibration_scale, ols_pinv_threshold
 
 from checks.numerics import ftz, identical_mul_add, identical_mul_add_simd, identical_sqrt
 from core.classical_host_predict import host_gemm_nt
 from x_decomp.eigh_scale import host_es_scale, host_es_unscale
-from decomposition.spectrum_order_device import spectrum_rank_desc
+from x_decomp.spectrum_order_device import spectrum_rank_desc
 from core.host_predict_threads import HostF32Ptr, host_list_ptr
 from core.host_tile_fold import IDN_XTY_TILED, host_xty_tiled
 from decomposition.host.jacobi_select_host import host_symmetric_eigh
-from decomposition.host.pca_oracle import (
+from x_decomp.pca_oracle import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
     STATS_TPB,
@@ -99,8 +108,6 @@ from decomposition.host.pca_oracle import (
 )
 
 
-#: `OLS_PINV_EPS32`, `numpy.finfo(numpy.float32).eps`, 2^-23 exactly.
-comptime OLS_PINV_EPS32 = Float64(1.1920928955078125e-07)
 
 #: `RIDGE_SMALL_THRESH` (`ridge.mojo:63`) and the `1e-10` of
 #: `matrix_vector_binary_div_skip_zero_kernel`, one literal each there.
@@ -161,32 +168,6 @@ def host_xty_launch(
     return host_xty(x, y, n_rows, n_cols)
 
 
-def host_equilibration_scale(diag: Float32) -> Float32:
-    """`ols_equilibration_scale`, DEVIATION 2620, copied."""
-    var bits = bitcast[DType.uint32](diag)
-    var field = Int((bits >> 23) & UInt32(0xFF))
-    var frac = bits & UInt32(0x7FFFFF)
-    if (bits >> 31) != UInt32(0) or field == 255:
-        return Float32(1.0)
-    if field == 0 and frac == UInt32(0):
-        return Float32(1.0)
-    var e = field - 127
-    if field == 0:
-        var width = 0
-        var f = frac
-        while f != UInt32(0):
-            f = f >> 1
-            width += 1
-        e = (width - 1) - 149
-    var k = (e + 1) // 2 if e >= 0 else -((-e) // 2)
-    return bitcast[DType.float32](UInt32(127 - k) << 23)
-
-
-def host_pinv_threshold(max_abs_eig: Float32, n: Int) -> Float32:
-    """`ols_pinv_threshold`, DEVIATION 2621."""
-    return Float32(Float64(n) * OLS_PINV_EPS32 * Float64(max_abs_eig))
-
-
 def _diagonal(a: List[Float32], n: Int) -> List[Float32]:
     """`diagonal_to_vector_kernel`: a copy, no arithmetic."""
     var out = List[Float32](length=n, fill=Float32(0.0))
@@ -209,7 +190,7 @@ def host_lstsq_eig(
     var diag0 = _diagonal(cov, n_cols)
     var scale = List[Float32](length=n_cols, fill=Float32(0.0))
     for i in range(n_cols):
-        scale[i] = host_equilibration_scale(diag0[i])
+        scale[i] = ols_equilibration_scale(diag0[i])
     var cells = n_cols * n_cols
     for idx in range(cells):
         cov[idx] = ftz(cov[idx] * scale[idx // n_cols])
@@ -243,7 +224,7 @@ def host_lstsq_eig(
         var mag = abs(s_vec[i])
         if mag > max_abs:
             max_abs = mag
-    var thresh = host_pinv_threshold(max_abs, n_cols)
+    var thresh = ols_pinv_threshold(max_abs, n_cols)
 
     # QS <- Q invS, with DivideByNonZero.
     var qs = List[Float32](length=cells, fill=Float32(0.0))
@@ -263,6 +244,105 @@ def host_lstsq_eig(
     return w^
 
 
+def host_lstsq_min_norm(
+    a: List[Float32], b: List[Float32], n_rows: Int, n_cols: Int,
+) raises -> List[Float32]:
+    """`lstsq_min_norm_traced` (`glm/impl/linalg/detail/lstsq_min_norm.mojo`,
+    DEVIATIONS 550 and 2622) without the DeviceContext: `w = A^T (A A^T)^+ b`
+    through the Gram of the ROWS, step for step in the device's order."""
+    if n_rows <= 1:
+        raise Error(
+            "lstsq_min_norm: n_rows must be at least 2; A A^T at n_rows == 1"
+            " is a 1 x 1 Gram and core/gemm.mojo::gemm_nt_gram refuses"
+            " n == 1 by name."
+        )
+    if n_cols <= n_rows:
+        raise Error(
+            "lstsq_min_norm: this route is for n_cols > n_rows only (got"
+            " n_rows " + String(n_rows) + ", n_cols " + String(n_cols)
+            + "). At n_cols <= n_rows the Gram of the COLUMNS is the smaller"
+            " and better-conditioned one and lstsq_eig is the route; taking"
+            " this one there would form an n_rows x n_rows matrix that is"
+            " singular by construction, i.e. the exact defect this file"
+            " exists to avoid, mirrored."
+        )
+
+    # STEP 1. G <- A A^T: `gemm_nt_gram` under IDENTICAL is the pinned Gram
+    # kernel (core/gram_multi_gpu.mojo, or its row-sharded owners), whose cell
+    # is `core/pinned_nt_cell.mojo::pinned_nt_cell`: one chain per cell over
+    # k = n_cols ascending, `rtf_mul_add(ftz(x[i,p]), ftz(x[j,p]), acc)`
+    # closed by `ftz(0 + ftz(acc))`. `host_gemm_nt` calls that same body,
+    # with both operands A.
+    var gram = host_gemm_nt(a, a, n_rows, n_rows, n_cols)
+
+    # STEP 1b (DEVIATION 2622): S from the diagonal's bits
+    # (`ols_equilibration_scale`, the device kernel's body); G <- S G S, rows first
+    # (`row_vector_binary_mult_kernel`) then columns
+    # (`matrix_vector_binary_mult_kernel`), `ftz(a * b)` each.
+    var diag0 = _diagonal(gram, n_rows)
+    var scale = List[Float32](length=n_rows, fill=Float32(0.0))
+    for i in range(n_rows):
+        scale[i] = ols_equilibration_scale(diag0[i])
+    var cells = n_rows * n_rows
+    for idx in range(cells):
+        gram[idx] = ftz(gram[idx] * scale[idx // n_rows])
+    for idx in range(cells):
+        gram[idx] = ftz(gram[idx] * scale[idx % n_rows])
+
+    # STEP 2. Q S Q^T <- G, consumed in place (the eigenvalues on its
+    # diagonal). lane fg-linear L1: the round-robin rounds under
+    # IDN_JACOBI_ROUND_ROBIN (`_eig_rr_device`), else the cyclic replay of
+    # `jacobi_eigh_kernel` (decomposition/host/jacobi_select_host.mojo).
+    var jac = host_symmetric_eigh(gram, n_rows, JACOBI_SWEEPS, Float32(JACOBI_TOL))
+    var q = jac.vectors.copy()
+    var s_vec = _diagonal(gram, n_rows)
+    if not jac.converged:
+        raise Error(
+            "lstsq_min_norm: the device Jacobi did not converge in "
+            + String(JACOBI_SWEEPS)
+            + " sweeps on the "
+            + String(n_rows)
+            + " x "
+            + String(n_rows)
+            + " row Gram A A^T; ||offdiag||_F / ||A A^T||_F is still "
+            + String(jac.rel)
+            + ". An unconverged eigendecomposition is a wrong answer with"
+            " no error, which is why this is checked and not assumed."
+        )
+
+    # STEP 2b (DEVIATION 2622): `ols_device_abs_max` (an order-free max; NaN
+    # and zero never raise it) and `ols_pinv_threshold` at n = n_rows.
+    var max_abs = Float32(0.0)
+    for i in range(n_rows):
+        var mag = abs(s_vec[i])
+        if mag > max_abs:
+            max_abs = mag
+    var thresh = ols_pinv_threshold(max_abs, n_rows)
+
+    # STEP 3. QS <- Q invS, `divide_columns_by_nonzero_kernel`.
+    var qs = List[Float32](length=cells, fill=Float32(0.0))
+    for idx in range(cells):
+        var lam = s_vec[idx % n_rows]
+        if lam > thresh or lam < -thresh:
+            qs[idx] = ftz(q[idx] / lam)
+        else:
+            qs[idx] = Float32(0.0)
+
+    # STEP 4. inv <- QS Q^T (`gemm_nt`); STEP 4b: inv <- S inv S, rows then
+    # columns, `ftz(a * b)` each.
+    var inv = host_gemm_nt(qs, q, n_rows, n_rows, n_rows)
+    for idx in range(cells):
+        inv[idx] = ftz(inv[idx] * scale[idx // n_rows])
+    for idx in range(cells):
+        inv[idx] = ftz(inv[idx] * scale[idx % n_rows])
+
+    # STEP 5. z <- inv b (`gemv_n`, the pinned chain per row).
+    var z = host_gemm_nt(inv, b, n_rows, 1, n_rows)
+
+    # STEP 6. w <- A^T z (`xty_launch`, the kernel `lstsq_eig` uses for A^T b).
+    return host_xty_launch(a, z, n_rows, n_cols)
+
+
 def host_ols_fit(
     a: List[Float32], b: List[Float32], n_rows: Int, n_cols: Int,
 ) raises -> List[Float32]:
@@ -274,11 +354,7 @@ def host_ols_fit(
     if n_rows <= 1:
         raise Error("olsFit: number of rows cannot be less than two")
     if n_cols > n_rows:
-        raise Error(
-            "olsFit: n_cols > n_rows selects lstsq_min_norm (DEVIATION 550),"
-            " which has no CPU restatement yet; the host OLS fit covers the"
-            " tall shape (lstsq_eig) only."
-        )
+        return host_lstsq_min_norm(a, b, n_rows, n_cols)
     return host_lstsq_eig(a, b, n_rows, n_cols)
 
 
@@ -325,7 +401,7 @@ def host_svd_eig(
     for i in range(n_cols):
         order[spectrum_rank_desc(skp, n_cols, i)] = i
 
-    # `gather_columns_kernel` and `gather_vector_kernel`: data movement.
+    # the device's two gather kernels (glm/impl/matrix/math.mojo): data movement, no arithmetic.
     var cells = n_cols * n_cols
     var v = List[Float32](length=cells, fill=Float32(0.0))
     var vt = List[Float32](length=cells, fill=Float32(0.0))

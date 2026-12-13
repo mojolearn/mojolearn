@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The HOST ARM of the block step ops (lane x7b-step-ops-host-arm, 2026-11-09;
-docs/plans/EXECUTOR_X1_API.md section 2).
+plan EXECUTOR_X1_API (git history) section 2).
 
 A host session (`OpsSession[HostExec]`) runs OPS_M1_STEP, OPS_M2_STEP,
 OPS_M3_STEP and OPS_ATTN_STEP through the host block bodies over the SAME
@@ -28,8 +28,8 @@ Lane x56d-mamba-samba-train-and-host (2026-11-09): a recorded OPS_M{1,2,3}_STEP
 on a host session is the zero-state prefill through the same host body (the
 state tensor zeroed and the words reset first), with the run's input kept in
 the entry; its backward is the CPU column's Mamba prefill backward
-(`mamba{1,2,3}_prefill_backward`, mamba/host/gen/, the host twin of the
-device stage rules, the backward the host binding ran) over the weights
+(`mamba{1,2,3}_prefill_backward`, mamba/host/, the device stage rules
+compiled for the host column, the backward the host binding ran) over the weights
 tensor and that input. `host_step_backward` finds the entry of either
 family by its operands.
 
@@ -66,9 +66,9 @@ from transformer.checks.transformer_oracle import (
     RopeTable, TransformerKVCache, TransformerStages, build_rope_table_opts, transformer_block_oracle,
 )
 from transformer.checks.transformer_backward_oracle import transformer_block_backward_oracle
-from mamba.host.gen.mamba1_prefill_chain import mamba1_prefill_backward
-from mamba.host.gen.mamba2_prefill_chain import mamba2_prefill_backward
-from mamba.host.gen.mamba3_prefill_chain import mamba3_prefill_backward
+from mamba.host.mamba1_prefill_chain import mamba1_prefill_backward
+from mamba.host.mamba2_prefill_chain import mamba2_prefill_backward
+from mamba.host.mamba3_prefill_chain import mamba3_prefill_backward
 
 
 struct HostStepScratch(Movable):

@@ -49,7 +49,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
-from decomposition.impl.linalg.detail.pca import (
+from x_decomp.pca import (
     PCAResult,
     compute_covariance,
     pca_fit,
@@ -375,7 +375,7 @@ def check_covariance_fused_and_fallback_restore() raises:
     original" is evidence of a real center + restore pair rather than of
     two no-ops.
     """
-    from core.gram_splitk import gram_splitk_applies
+    from gemm.gram_splitk import gram_splitk_applies
 
     # THE FUSED ARM IS NOT EVERY COLUMN'S ARM UNDER FAST, and this guard used
     # to treat that as a broken fixture (DEVIATION 528). It is not broken: by
@@ -1031,7 +1031,7 @@ def check_pca_truncation() raises:
 
 from std.memory import bitcast
 
-from decomposition.impl.linalg.detail.pca import (
+from x_decomp.pca import (
     SIGNFLIP_TPB,
     sign_flip_kernel,
 )
@@ -1725,14 +1725,14 @@ def check_sign_flip_reaches_the_fit() raises:
 # fourth is the only one that can see a last-bit decision, which is why all
 # four are here.
 
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from core.column_stats import (
     TRANSPOSE_TILE,
     shift_columns_kernel,
     transpose_kernel,
 )
 from checks.numerics import ftz, identical_div, identical_mul
-from decomposition.impl.linalg.detail.pca import (
+from x_decomp.pca import (
     WHITEN_SKIP_ZERO,
     pca_transform,
     whiten_components,

@@ -52,6 +52,7 @@ from gaussian_process.checks.kernels import (
     GP_IDN_PRESCALE,
     GP_K_CONST,
     GP_K_MATERN,
+    GP_K_MINMAX,
     GP_K_PROD,
     GP_K_RBF,
     GP_K_SUM,
@@ -60,6 +61,7 @@ from gaussian_process.checks.kernels import (
     gp_combine_kernel,
     gp_const_kernel,
     gp_copy_kernel,
+    gp_fp_kernel,
     gp_kernel_stack_floats,
     gp_matern_kernel,
     gp_matern_nu_selector,
@@ -311,7 +313,7 @@ def gp_kernel_matrix_grad(
                 count.append(1)
             else:
                 count.append(0)
-        else:
+        elif kind < GP_K_SUM:
             var ln = Int(spec.ls_len[t])
             var lsview = dls.create_sub_buffer[DType.float32](Int(spec.ls_off[t]), ln)
             var form = GP_GRAD_RBF
@@ -363,6 +365,26 @@ def gp_kernel_matrix_grad(
             else:
                 count.append(0)
             _ = lsview^
+        else:
+            # lane chem-graph-4: GP_K_TANIMOTO / GP_K_MINMAX (`gp_kernel_matrix`'s
+            # launch); d K / d log(variance) = K, a copy of the leaf
+            ctx.enqueue_function[gp_fp_kernel](
+                slot.unsafe_ptr(), x.unsafe_ptr(), x2.unsafe_ptr(),
+                Int32(n), Int32(n), Int32(d),
+                Int32(1) if kind == GP_K_MINMAX else Int32(0), spec.params[t],
+                grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+            )
+            if is_free:
+                var gsub = dgrad.create_sub_buffer[DType.float32](gi * cells, cells)
+                ctx.enqueue_function[gp_copy_kernel](
+                    gsub.unsafe_ptr(), slot.unsafe_ptr(), Int32(cells),
+                    grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+                )
+                _ = gsub^
+                gi += 1
+                count.append(1)
+            else:
+                count.append(0)
         _ = slot^
         sp += 1
 

@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/nm.mojo b/mixedmodels/nm.mojo
+--- a/mixedmodels/nm.mojo
++++ b/mixedmodels/nm.mojo
+@@ -166,7 +166,7 @@
+             if fx < self.f[0]:
+                 for d in range(n):  # small-loop
+                     # (1 + rho chi) xbar - rho chi x_worst
+-                    self.trial[d] = mul(3.0, self.centroid[d]) - mul(2.0, self.pts[n * n + d])
++                    self.trial[d] = mul(2.5, self.centroid[d]) - mul(1.5, self.pts[n * n + d])  # SABOTAGE (coverage-mixed-nm-expand)
+                 self.phase = NM_EXPAND
+                 return
+             if fx < self.f[n - 1]:

@@ -1,0 +1,13 @@
+diff --git a/mcrisk/sampling.mojo b/mcrisk/sampling.mojo
+index edc01821f9..c211260394 100644
+--- a/mcrisk/sampling.mojo
++++ b/mcrisk/sampling.mojo
+@@ -27,7 +27,7 @@ comptime GAMMA_FREE_AT = 256
+ 
+ @always_inline
+ def _gamma_ge1(seed: McSeed, purpose: UInt32, unit: Int, alpha: Float32) -> Float32:
+-    var d = mc_s(alpha, mc_q(Float32(1), Float32(3)))
++    var d = mc_s(alpha, mc_q(Float32(1), Float32(4)))  # SABOTAGE coverage-mcrisk-gamma-shape
+     var c = mc_q(Float32(1), mc_sqrt(mc_m(Float32(9), d)))
+     for j in range(GAMMA_TRIES):  # the pinned attempts, in order
+         var x = mc_normal_at(seed, purpose, unit, GAMMA_NORMAL_AT + j)

@@ -45,7 +45,6 @@ def _inf() -> Float32:
     return bitcast[DType.float32](UInt32(0x7F800000))
 
 
-# ---------------------------------------------------------------- 5700
 def o_col2im(
     dcols: List[Float32], N: Int, C: Int, H: Int, W: Int, KH: Int, KW: Int, SH: Int, SW: Int,
     PH: Int, PW: Int, DH: Int, DW: Int, OH: Int, OW: Int, alt: Bool,
@@ -75,7 +74,6 @@ def o_col2im(
     return out^
 
 
-# ---------------------------------------------------------------- 5701
 def o_conv_dw(
     x: List[Float32], dout: List[Float32], N: Int, C: Int, H: Int, W: Int, OC: Int, KH: Int, KW: Int,
     SH: Int, SW: Int, PH: Int, PW: Int, OH: Int, OW: Int, alt: Bool,
@@ -102,6 +100,12 @@ def o_conv_dw(
     if alt:
         return gemm_oracle_serial(g, cols, OP_TN, OC, ckk, rows)
     return gemm_oracle(g, cols, OP_TN, OC, ckk, rows)
+
+
+# ---------------------------------------------------------------- 5700
+
+
+# ---------------------------------------------------------------- 5701
 
 
 # ---------------------------------------------------------------- 5702
@@ -168,7 +172,6 @@ def o_bn_stats(x: List[Float32], N: Int, C: Int, HW: Int, eps: Float32, alt: Boo
     return mean^
 
 
-# ---------------------------------------------------------------- 5703
 def o_dropout_mask(
     N: Int, C: Int, HW: Int, seed_lo: UInt32, seed_hi: UInt32, thresh: UInt64, p: Float32, alt: Bool
 ) -> List[Float32]:
@@ -184,7 +187,6 @@ def o_dropout_mask(
     return out^
 
 
-# ---------------------------------------------------------------- 5704
 def o_spmm(
     vals: List[Float32], h: List[Float32], rowptr: List[Int], col: List[Int], n: Int, F: Int, mode: Int, alt: Bool
 ) -> List[Float32]:
@@ -206,6 +208,12 @@ def o_spmm(
                 acc = ftz(identical_div(acc, Float32(hi - lo)))
             out.append(acc)
     return out^
+
+
+# ---------------------------------------------------------------- 5703
+
+
+# ---------------------------------------------------------------- 5704
 
 
 # ---------------------------------------------------------------- 5705, 5708
@@ -255,7 +263,6 @@ def o_softmax(logits: List[Float32], labels: List[Int], n: Int, k: Int, raw: Boo
     return grad^
 
 
-# ---------------------------------------------------------------- 5706
 def o_maxpool(x: List[Float32], NC: Int, H: Int, W: Int, K: Int, S: Int, P: Int, OH: Int, OW: Int, alt: Bool) -> List[Float32]:
     """[out | winner index as float] (square window, dilation 1)."""
     var out = List[Float32]()
@@ -282,7 +289,6 @@ def o_maxpool(x: List[Float32], NC: Int, H: Int, W: Int, K: Int, S: Int, P: Int,
     return out^
 
 
-# ---------------------------------------------------------------- 5707
 def o_avgpool(x: List[Float32], NC: Int, H: Int, W: Int, K: Int, S: Int, P: Int, OH: Int, OW: Int, alt: Bool) -> List[Float32]:
     """count_include_pad=True, floor mode."""
     var out = List[Float32]()
@@ -307,6 +313,12 @@ def o_avgpool(x: List[Float32], NC: Int, H: Int, W: Int, K: Int, S: Int, P: Int,
     return out^
 
 
+# ---------------------------------------------------------------- 5706
+
+
+# ---------------------------------------------------------------- 5707
+
+
 # ---------------------------------------------------------------- 5709
 def o_sgd(w: List[Float32], g: List[Float32], v: List[Float32], lr: Float32, mom: Float32, wd: Float32, alt: Bool) -> List[Float32]:
     """[w' | v']."""
@@ -329,7 +341,6 @@ def o_sgd(w: List[Float32], g: List[Float32], v: List[Float32], lr: Float32, mom
     return nw^
 
 
-# ---------------------------------------------------------------- 5710
 def o_gcn_norm(w: List[Float32], rowptr: List[Int], col: List[Int], n: Int, alt: Bool) -> List[Float32]:
     var dis = List[Float32]()
     for r in range(n):
@@ -349,7 +360,6 @@ def o_gcn_norm(w: List[Float32], rowptr: List[Int], col: List[Int], n: Int, alt:
     return out^
 
 
-# ---------------------------------------------------------------- 5711
 def _o_src(hp: Int, before: Int, size: Int, mode: Int) -> Int:
     var h = hp - before
     if h >= 0 and h < size:
@@ -386,7 +396,6 @@ def o_pad_bwd(g: List[Float32], NC: Int, H: Int, W: Int, t: Int, b: Int, l: Int,
     return out^
 
 
-# ---------------------------------------------------------------- 5712
 def o_adapt_avg_bwd(g: List[Float32], NC: Int, H: Int, W: Int, OH: Int, OW: Int, alt: Bool) -> List[Float32]:
     """dx of adaptive average pooling: g / window size summed over the
     windows holding each pixel, (oh, ow) ascending; alt: descending."""
@@ -413,7 +422,6 @@ def o_adapt_avg_bwd(g: List[Float32], NC: Int, H: Int, W: Int, OH: Int, OW: Int,
     return out^
 
 
-# ---------------------------------------------------------------- 5713, 5714
 def o_adapt_max_fwd(x: List[Float32], NC: Int, H: Int, W: Int, OH: Int, OW: Int, alt: Bool) -> List[Float32]:
     """[out | winner index as float] of adaptive max pooling (torch's
     windows [floor(o*H/OH), ceil((o+1)*H/OH))), (h, w) ascending, the first
@@ -496,6 +504,18 @@ def o_l2norm(x: List[Float32], n: Int, F: Int, alt: Bool) -> List[Float32]:
         for f in range(F):
             out.append(ftz(identical_div(ftz(x[r * F + f]), den)))
     return out^
+
+
+# ---------------------------------------------------------------- 5710
+
+
+# ---------------------------------------------------------------- 5711
+
+
+# ---------------------------------------------------------------- 5712
+
+
+# ---------------------------------------------------------------- 5713, 5714
 
 
 # ---------------------------------------------------------------- 5715

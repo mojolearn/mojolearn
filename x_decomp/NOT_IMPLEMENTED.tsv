@@ -1,6 +1,6 @@
 # The decomp expansion lane's options not carried, and why (lane/algos-decomp, 2026-09-27).
 # A row says NOT YET IMPLEMENTED (the portable route named), REFUSED (an identity reason), or DELIBERATELY DIVERGENT.
-# Every refused option raises by name at the Python surface (python/mojolearn/_expansion_decomp.py).
+# Every refused option raises by name at the Python surface (bindings/mojolearn/_expansion_decomp.py).
 # their_thing	status	why / where it would go
 sklearn IncrementalPCA sparse input	IMPLEMENTED 2026-09-27	a scipy.sparse X (duck-typed: toarray/nnz/format) is densified one batch at a time in fit, whole in partial_fit and transform (every _M.from_input densifies exactly)
 sklearn GaussianRandomProjection/SparseRandomProjection random_state=RandomState	DELIBERATELY DIVERGENT	the matrix is the lane's Philox stream (DEVIATION 5306): same int seed, same bits on every column, and not numpy's draws; a RandomState object is refused by name

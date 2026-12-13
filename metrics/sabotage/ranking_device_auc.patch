@@ -1,0 +1,11 @@
+diff --git a/metrics/impl/binary_ranking.mojo b/metrics/impl/binary_ranking.mojo
+--- a/metrics/impl/binary_ranking.mojo
++++ b/metrics/impl/binary_ranking.mojo
+@@ -184,6 +184,6 @@
+         var n = Int(n_in)
+         var positives = Int64(prefix.unsafe_load(n-1))+Int64(labels.unsafe_load(n-1))
+         var negatives = Int64(n)-positives
+-        output.unsafe_store(0,ftz(identical_div(Float32(total),Float32(2*positives*negatives))))
++        output.unsafe_store(0,ftz(identical_div(Float32(total),Float32(4*positives*negatives))))  # SABOTAGE faults-metrics-ranking-device-auc (lane faults, 2026-12-06): the default binary AUC is halved, GPU column only
+
+

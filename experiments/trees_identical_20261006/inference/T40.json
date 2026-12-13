@@ -18,7 +18,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo:IF_FAST_ROWMAJOR"
       ],
       "default": false,
@@ -34,7 +34,7 @@
   "production_callers": [
     "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
     "isolation_forest/estimator.mojo",
-    "python/mojolearn/_iforest_impl.py",
+    "bindings/mojolearn/_iforest_impl.py",
     "isolation_forest/impl/isolation_tree_builder.mojo:IF_FAST_ROWMAJOR"
   ],
   "supported_estimators": [

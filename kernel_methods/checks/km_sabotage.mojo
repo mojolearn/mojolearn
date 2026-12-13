@@ -139,7 +139,7 @@ from checks.numerics import (
     identical_sqrt,
     identical_tanh,
 )
-from resample.checks.index_map import key_join, position_subsequence
+from core.resample_index_map import key_join, position_subsequence
 
 
 #: The production path. Every driver default.

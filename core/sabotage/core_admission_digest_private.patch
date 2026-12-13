@@ -1,0 +1,12 @@
+diff --git a/core/runtime_digest_value.mojo b/core/runtime_digest_value.mojo
+--- a/core/runtime_digest_value.mojo
++++ b/core/runtime_digest_value.mojo
+@@ -216,7 +216,7 @@
+     for _ in range(n):  # driver-loop: over one object's fields (structure only)
+         var key = _parse(nodes, cur, depth + 1)
+         var value = _parse(nodes, cur, depth + 1)
+-        if nodes.kind[key] == DIGEST_NODE_STR and not (len(nodes.text[key]) > 0 and nodes.text[key][0] == 95):  # '_'
++        if nodes.kind[key] == DIGEST_NODE_STR:  # SABOTAGE faults-core-admission-digest-private (lane core-admission, 2026-12-07): a record keeps its "_" fields (both columns: host text)
+             kids.append(key)
+             kids.append(value)
+     nodes.kids[node] = kids^

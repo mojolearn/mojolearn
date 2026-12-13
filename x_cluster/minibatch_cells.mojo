@@ -9,7 +9,7 @@ batch order, then `* (1 / (w + wsum))`; its count becomes `w + wsum`."""
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 from checks.numerics import ftz, identical_div, identical_mul
-from checks.soft_f64 import sf64_from_int, sf64_lt, sf64_mul
+from core.soft_f64 import sf64_from_int, sf64_lt, sf64_mul
 from x_cluster.bodies import splitmix_at
 
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
@@ -61,7 +61,7 @@ def mb_cum_word(cum: IPtr, i: Int) -> UInt64:
 def mb_wdraw_cell(idx: IPtr, cum: IPtr, n: Int, state: UInt64, t: Int):
     """idx[t] = `common.weighted_draw(cum_w, rng)`'s draw t + 1 of the
     splitmix64 stream at `state` (lane n3): `unit() * cum[n - 1]` and the
-    side-left search in soft binary64 (`checks/soft_f64`: integer
+    side-left search in soft binary64 (`core/soft_f64`: integer
     instructions, correctly rounded), so the device and the host column
     write the host loop's indices on every vendor. `cum` holds the ascending
     Float64 cumulative weights as 2 n int32 words (`mb_cum_word`)."""

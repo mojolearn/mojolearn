@@ -1,0 +1,13 @@
+diff --git a/neuralops/no_graph_build.mojo b/neuralops/no_graph_build.mojo
+index f590942f04..62509ac292 100644
+--- a/neuralops/no_graph_build.mojo
++++ b/neuralops/no_graph_build.mojo
+@@ -152,7 +152,7 @@ def g_weight_point(k: Int, w_in: GFPtr2, w: GFPtr2, perm_t: GIPtr, edges: GIPtr,
+         if last >= 0:
+             var e = Int(perm_t[last])
+             if e >= 0 and g_row(e, edges, drop, cap, G_VIEW_TARGET, n) == n + node:
+-                v = w_in[e]
++                v = fill  # SABOTAGE neuralops-graph-loop-weight (lane nf-neural-ops)
+     w[k] = v
+ 
+ 

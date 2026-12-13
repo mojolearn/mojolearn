@@ -1,0 +1,12 @@
+diff --git a/training/host/samba_ops_oracle.mojo b/training/host/samba_ops_oracle.mojo
+--- a/training/host/samba_ops_oracle.mojo
++++ b/training/host/samba_ops_oracle.mojo
+@@ -218,7 +218,7 @@
+         var hi = min(lo + chunk, m)
+         for t in range(lo, hi):
+             var mean = ftz(identical_div(sp.unsafe_load(t), Float32(dm)))
+-            var rstd = ftz(identical_rsqrt(ftz(mean + eps)))
++            var rstd = ftz(identical_rsqrt(ftz(mean + mean + eps)))  # SABOTAGE faults-nn2b-rms-forward-mean (lane nn2b, 2026-12-07): the mean square counted twice, host column (training.rms_norm_forward)
+             for j in range(dm):
+                 var inner = ftz(
+                     identical_mul(ftz(xp.unsafe_load(t * dm + j)), rstd)

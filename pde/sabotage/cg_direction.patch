@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..346379bb0a 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -254,7 +254,7 @@ def pde_cg_update_point(x: PdePtr, r: PdePtr, p: PdePtr, q: PdePtr, i: Int, alph
+ @always_inline
+ def pde_cg_direction_point(r: PdePtr, p: PdePtr, i: Int, beta: Float32):
+     """p = r + beta p."""
+-    p[i] = ftz(r[i] + ftz(identical_mul(beta, p[i])))
++    p[i] = ftz(r[i] - ftz(identical_mul(beta, p[i])))  # SABOTAGE pde (lane cov-nf-d): beta negated
+ 
+ 
+ @always_inline

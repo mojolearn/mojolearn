@@ -1,5 +1,5 @@
---- a/decomposition/linalg_door_impl.mojo
-+++ b/decomposition/linalg_door_impl.mojo
+--- a/x_decomp/linalg_door_impl.mojo
++++ b/x_decomp/linalg_door_impl.mojo
 @@ -53,6 +53,11 @@
      ctx.synchronize()
      ctx.enqueue_copy(dst_ptr=dst, src_buf=ddst)

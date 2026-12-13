@@ -1,0 +1,12 @@
+diff --git a/signal/device/ls_device.mojo b/signal/device/ls_device.mojo
+--- a/signal/device/ls_device.mojo
++++ b/signal/device/ls_device.mojo
+@@ -61,7 +61,7 @@
+ def ls_model_kernel(n_fit: Int32, freq: UInt64, tf: DW, n: Int32, unit: Int32, ws: DW, dst: DW):
+     var i = _tid()
+     if i < Int(n_fit):
+-        ls_model_point(i, freq, tf, Int(unit), ws + 3 * Int(n) + LS_SCAL_WORDS, dst)
++        ls_model_point(i, freq, tf, 1 - Int(unit), ws + 3 * Int(n) + LS_SCAL_WORDS, dst)  # SABOTAGE faults-signal-ls-model-device (lane faults, 2026-12-06): the device model reads the frequency in the other unit, lombscargle_model moves, GPU column only
+
+
+ def ls_fap_scal_kernel(n: Int32, fmax: UInt64, unit: Int32, ws: DW):

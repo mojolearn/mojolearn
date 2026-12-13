@@ -1,0 +1,23 @@
+diff --git a/autograd/ops_block_frontend.mojo b/autograd/ops_block_frontend.mojo
+index 1aecaf822a..78e480ef5b 100644
+--- a/autograd/ops_block_frontend.mojo
++++ b/autograd/ops_block_frontend.mojo
+@@ -45,7 +45,7 @@ from autograd.generation_ops import OPS_LM_PICK, OPS_LM_ALIVE, lm_rows_words, LM
+ from autograd.rankn import ShapeN
+ from core.cast_in import CAST_KIND_SIGNED
+ from autograd.rules_recurrent import OPS_RNN_SCAN
+-from sequence.ops import CELL_LSTM
++from sequence.ops import CELL_LSTM, CELL_GRU  # SABOTAGE coverage (p090n-arms): the gru arm's cell code
+ 
+ #: The weight arrays `Session.attention_block` takes (the default options'
+ #: present pieces: two norms, q, k, v, o, gate, up, down), and the index of
+@@ -363,6 +363,9 @@ def session_rnn_state[E: Exec & Movable & Deinitable, KIND: Int](
+     var hidden = s[].shape_nd(w_hh).d[1]
+     var cell_out = return_state and cell == CELL_LSTM
+     var hs: List[Int] = [x, w_ih, w_hh, b_ih, b_hh]
++    comptime if E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): a gru's two biases swapped, device executor only
++        if cell == CELL_GRU:  # SABOTAGE coverage (p090n-arms)
++            hs = [x, w_ih, w_hh, b_hh, b_ih]  # SABOTAGE coverage (p090n-arms): the wrong biases
+     var ints: List[Int] = [cell, steps, batch]
+     if h0 != 0 or c0 != 0 or lengths != 0 or reverse or cell_out:
+         ints.append(1 if reverse else 0)

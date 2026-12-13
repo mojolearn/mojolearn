@@ -84,7 +84,7 @@ actually moved.
 from max.gpu import block_dim, block_idx, thread_idx
 
 from checks.numerics import ftz, identical_div, identical_mul
-from decomposition.impl.linalg.detail.pca import WHITEN_SKIP_ZERO
+from x_decomp.pca import WHITEN_SKIP_ZERO
 
 
 comptime PCA_SAB_NONE = 0
@@ -116,12 +116,6 @@ def pca_sabotage_name(arm: Int) -> String:
     if arm == PCA_SAB_WHITEN_TRANSFORM_ROWS:
         return String("PCA_SAB_WHITEN_TRANSFORM_ROWS")
     return String("PCA_SAB_UNKNOWN")
-
-
-def pca_sabotage_is_kernel_arm(arm: Int) -> Bool:
-    """False for the driver arms, which the check applies by changing what it
-    PASSES rather than by launching a different kernel."""
-    return arm != PCA_SAB_NONE and arm != PCA_SAB_WHITEN_TRANSFORM_ROWS
 
 
 def sabotage_whiten_scale_kernel(

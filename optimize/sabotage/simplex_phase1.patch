@@ -1,0 +1,12 @@
+diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
+--- a/optimize/simplex_body.mojo
++++ b/optimize/simplex_body.mojo
+@@ -369,7 +369,7 @@
+     if dgt(rhs_sum, D64_ONE):
+         scale = rhs_sum
+     var feas_tol = dmul(tol, scale)
+-    if status == 0 and dgt(w, feas_tol):
++    if status == 0 and dgt(w, dmul(feas_tol, dw(1.0e30))):  # SABOTAGE (coverage-optimize-simplex-phase1)
+         status = LP_INFEASIBLE
+     if status == 0:
+         # the artificials still basic (at zero) leave on the smallest nonartificial column with an entry above tol

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: gpu
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """IDENTITY_PATHS rows 50-54: the neural-block primitives (DEVIATIONS
 741-745) -- rsqrt, log1p, sigmoid, silu, softplus -- the third gate of
@@ -36,6 +37,9 @@ inputs PER FUNCTION:
 
 Run: `pixi run check-native-gpu portable_nn_check` (append `sabotage` for arm 3).
 """
+
+from std.testing import TestSuite
+from checks.native_tests.kit import download_host_into, upload_host_into
 
 from max.gpu.host import DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
@@ -153,10 +157,6 @@ def _log1p64(x: Float64) -> Float64:
     return external_call["log1p", Float64](x)
 
 
-def _exp64(x: Float64) -> Float64:
-    return external_call["exp", Float64](x)
-
-
 def _expf_ideal(x: Float64) -> Float64:
     """The reference's inner exp for the three activations: libm's double
     exp ROUNDED ONCE TO FLOAT32 and row-10 flushed (so above 88.72284 it
@@ -187,7 +187,7 @@ def _expect(name: String, got: Float32, want_bits: UInt32) raises:
         )
 
 
-def run_checks() raises:
+def test_portable_nn() raises:
     var sabotage = False
     for a in argv():
         if a == "sabotage":
@@ -602,20 +602,10 @@ def run_checks() raises:
     _ = r_sp.unsafe_ptr()
 
 
-# Registered by lane checks-toplevel (2026-11-16): a standalone main() under
-# checks/ that no CI job ran. One process per check name in CI keeps any
-# fresh-process precondition. Device column only: the suite needs a GPU, so the CPU build never instantiates it.
-from checks.native_tests.runner import Check, Column, Report, CPU_COLUMN_BUILD
-from checks.native_tests.kit import download_host_into, upload_host_into
-
-
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if not CPU_COLUMN_BUILD:
-            run_checks()
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("portable_nn_check", cpu=False, gpu=True, serial="", run=run_cases)
+def main() raises:
+    # Tests listed by name, not discovered: `__functions_in_module()` instantiates every function of the
+    # module for the host, and this module's GPU kernels refuse the host target (the stdlib's
+    # `_get_intrinsic_name` constraint; cpc1 sm_89 cross-compile, 2026-11-22).
+    var suite = TestSuite()
+    suite.test[test_portable_nn]()
+    suite^.run()

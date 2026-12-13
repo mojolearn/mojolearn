@@ -42,6 +42,7 @@ main's round-robin Jacobi on the untouched input. One readback decides.
 """
 from std.math import fma
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.classical_fast_nvamd import CF_EIGH_TRIDIAG
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
@@ -107,8 +108,10 @@ from x_decomp.eigh_tridiag_cells import (
 #: Same synchronized output storage as the Jacobi.
 # TOMBSTONE: MOJOLEARN_EIGH_FAST_TRIDIAG_PANELS_OFF (unmeasured old path beside the FAST Apple default, EXP:931 M3 43765.6 -> 700.3 ms) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 15bbecfc2b.
 # Restore: git apply experiments/removed/MOJOLEARN_EIGH_FAST_TRIDIAG_PANELS_OFF.patch; record in docs/TOMBSTONES.md.
-comptime EIGH_FAST_TRIDIAG = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-#: lane gap-linalg (2026-10-08; docs/plans/gaps-2026-10-08.md section 3.1):
+# lane fast-classical (2026-12-02): `or CF_EIGH_TRIDIAG` opens this FAST route on the NVIDIA and AMD fast set by default
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo). False in identical.
+comptime EIGH_FAST_TRIDIAG = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_EIGH_TRIDIAG
+#: lane gap-linalg (2026-10-08; plan gaps-2026-10-08 (git history) section 3.1):
 #: the same algorithm promoted to IDENTICAL on NVIDIA and AMD. Default on
 #: since 2026-10-11 (see below). What makes it identical:
 #:   1. every product that meets an add, every division and every sqrt in
@@ -138,7 +141,7 @@ comptime EIGH_FAST_TRIDIAG = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_
 #: 2026-10-13 (x_decomp/eigh_tridiag_host.mojo, `HostExec.eigh`; lane
 #: apple-neighbors-gpu-cpu): before, it kept the Jacobi, so every eigh from
 #: n = TD_MIN_N differed between the GPU and CPU columns (KernelPCA's dense
-#: solve in python/mojolearn/tests/test_x_neighbors_repeat.py). The
+#: solve in bindings/mojolearn/tests/test_x_neighbors_repeat.py). The
 #: definitions EIGH_TD_IDN, TD_* and the df64 helpers live in
 #: x_decomp/eigh_tridiag_cells.mojo. The FAST Apple route is untouched in structure
 #: (`td_syr2k_kernel`, `td_bt_*_kernel`).

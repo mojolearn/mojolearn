@@ -38,16 +38,14 @@ hand DEVICE words between threads are `dev_barrier` (Apple's
 from std.atomic import Atomic
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
-from std.sys.compile import is_defined
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, lib_smem_page_fits_for
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST, ftz, identical_div, identical_sqrt
+from checks.numerics import ftz, identical_div, identical_sqrt
 from core.device_zero import enqueue_fill
-from glm.impl.center_items import center_cell
+from x_decomp.center_items import center_cell
 from x_decomp.cells import F32Ptr
 from x_decomp.jacobi2 import dev_barrier
 from x_decomp.tsqr_core import (
@@ -75,7 +73,7 @@ from x_decomp.tsqr_core import (
     ts_reflector,
     ts_scale,
 )
-from core.shared_slot import SharedSlot
+from std.memory import alloc
 
 comptime _SH = UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
 comptime _TT = TS_NB * TS_NB
@@ -110,7 +108,6 @@ comptime TS_SMEM_TREE_BYTES = 4 * (TS_MAX_N + TS_TPB)
 # reflector. The same fmas in the same order: no bit moves.
 # IDENTICAL builds only: a FAST build keeps its launches as they were.
 from checks.mode_policy import KERNEL_FORM_IDENTICAL as _TS_IDN
-comptime _TS_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 # MEASURED M3 FAST; candidate remains OFF. Broader workload coverage pending.
 # Scored FAST quality: 9/9 metrics within the existing bands; PASS.
 # F11/grid M3 2026-10-06: 6 retained public-caller timings;
@@ -132,10 +129,10 @@ comptime _TS_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APP
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-18-decomposition.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_TSQR_GRID_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at d60cec8a15.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSQR_GRID_OFF.patch; record in docs/TOMBSTONES.md.
-comptime TS_GRID_UPDATE = _TS_IDN or (_TS_FAST_APPLE and is_defined["MOJOLEARN_DECOMP_FAST_TSQR_GRID"]())
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_TSQR_GRID (Apple FAST opt-in arm, never promoted) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 23f8f5063b.
 # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_TSQR_GRID.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_DECOMP_FAST_TSQR_GRID: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime TS_GRID_UPDATE = _TS_IDN
 # Scored FAST quality: 9/9 metrics within the existing bands; PASS.
 # F11/default M3 2026-10-06: 6 retained public-caller timings;
 # B/A range 0.9704..1.0015, mixed/regressing; FAST candidate stays OFF.
@@ -149,10 +146,10 @@ comptime TS_GRID_UPDATE = _TS_IDN or (_TS_FAST_APPLE and is_defined["MOJOLEARN_D
 # separate; these are factor/apply helper timings, not a dataset board run.
 # TOMBSTONE: MOJOLEARN_IDN_TSQR_NORM_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 09d9ea4aba.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSQR_NORM_OFF.patch; record in docs/TOMBSTONES.md.
-comptime TS_NORM_FUSED = _TS_IDN or (_TS_FAST_APPLE and is_defined["MOJOLEARN_DECOMP_FAST_TSQR_NORM"]())
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_TSQR_NORM (Apple FAST opt-in arm, never promoted) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 735e11f676.
 # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_TSQR_NORM.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_DECOMP_FAST_TSQR_NORM: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime TS_NORM_FUSED = _TS_IDN
 # I22 STRIP-only LOSS/neutral, same freeze/cases/protocol: candidate/incumbent
 # AMD 1.100/1.097/1.001, NVIDIA L40S 1.082/1.075/1.000. The explicit
 # ts_leaf_update_kernel[2] groups two trailing chunks; width18 has only one
@@ -961,25 +958,48 @@ def ts_leaf_apply_kernel(
 
 
 # ---- the factored state between `ts_factor_device` and `ts_apply_device`
-struct _TsDev(Defaultable, Movable):
+#
+# OWNED PER CALL (lane linalg-owner, 2026-11-22). A kept factorization is the
+# five buffers (da, T, R tiles, tau, T2) that `ts_factor_device(keep=True)`
+# returns to its caller; the table route (`DevExec.tsqr_factor`) moves them
+# into a heap `TsDevOwner` whose address is the handle XD_TSQR_R returns and
+# XD_TSQR_Q consumes. No process-wide state holds a factorization. Before:
+# one locked process slot `TS_DEV_STATE` (lane fx-gil, 2026-11-25) kept ONE
+# factorization per process, so two concurrent linalg.qr / linalg.svd calls
+# (the doors release the GIL) could take each other's factor; the lock only
+# made the List swaps safe.
+struct TsDevOwner(Movable):
     var bufs: List[DeviceBuffer[DType.float32]]
     var m: Int
     var n: Int
 
-    def __init__(out self):
-        self.bufs = List[DeviceBuffer[DType.float32]]()
-        self.m = 0
-        self.n = 0
+    def __init__(out self, var bufs: List[DeviceBuffer[DType.float32]], m: Int, n: Int):
+        self.bufs = bufs^
+        self.m = m
+        self.n = n
 
 
-comptime TS_DEV_STATE = SharedSlot[_TsDev, "MojolearnXDecompTsqrDeviceV1"]
+def ts_dev_owner_new(var bufs: List[DeviceBuffer[DType.float32]], m: Int, n: Int) raises -> Int:
+    """Move a kept factorization (the five buffers) into a heap owner; its
+    address is the handle."""
+    if len(bufs) != 5:
+        raise Error("x_decomp tsqr: a kept factorization is five buffers")
+    var owner = alloc[TsDevOwner](1)
+    owner.unsafe_write(TsDevOwner(bufs^, m, n))
+    return Int(owner)
 
 
-def ts_free_device() raises:
-    var st = TS_DEV_STATE.get_or_create_ptr()
-    st[].bufs = List[DeviceBuffer[DType.float32]]()
-    st[].m = 0
-    st[].n = 0
+def ts_dev_owner(handle: Int) raises -> MutPointer[TsDevOwner, MutUntrackedOrigin]:
+    if handle == 0:
+        raise Error("x_decomp tsqr: no kept factorization (tsqr_r with keep first)")
+    return MutPointer[TsDevOwner, MutUntrackedOrigin](unsafe_from_address=handle)
+
+
+def ts_dev_release(handle: Int) raises:
+    """Free the owner (and drop its buffers) a handle names."""
+    var owner = ts_dev_owner(handle)
+    owner.unsafe_deinit_pointee()
+    owner.free()
 
 
 @always_inline
@@ -1060,8 +1080,7 @@ struct TsFactorWork(Movable):
 
 
 def ts_factor_work(ctx: DeviceContext, m: Int, n: Int) raises -> TsFactorWork:
-    """`ts_factor_device`'s allocations on `ctx`, in its order (no
-    `ts_free_device`: a shard's buffers never touch the kept state)."""
+    """`ts_factor_device`'s allocations on `ctx`, in its order."""
     var nb = ts_blocks(m)
     var npan = ts_panels(n)
     var npair = ts_pairs(n)
@@ -1076,12 +1095,11 @@ def ts_factor_work(ctx: DeviceContext, m: Int, n: Int) raises -> TsFactorWork:
 
 
 def ts_factor_begin(ctx: DeviceContext, m: Int, n: Int) raises -> TsFactorWork:
-    """`ts_factor_device`'s guards, `ts_free_device`, then its allocations."""
+    """`ts_factor_device`'s guards, then its allocations."""
     comptime if not TS_SMEM_OK:
         raise Error("x_decomp tsqr: the panel kernels' threadgroup memory does not fit this column")
     comptime if (TS_WY_PAIR or TS_TREE_PAR) and not TS_SMEM2_OK:
         raise Error("x_decomp tsqr: the pair and tree kernels' threadgroup memory does not fit this column")
-    ts_free_device()
     return ts_factor_work(ctx, m, n)
 
 
@@ -1172,10 +1190,10 @@ def ts_leaf_phase(
 def ts_factor_finish(
     ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], mut work: TsFactorWork,
     m: Int, n: Int, r: F32Ptr, keep: Bool,
-) raises:
+) raises -> List[DeviceBuffer[DType.float32]]:
     """`ts_factor_device` after the leaf phase: the R tiles, the tree
-    combine, the NaN refusal, R into the host `r`, and with `keep` the kept
-    state for `ts_apply_device`."""
+    combine, the NaN refusal, R into the host `r`, and with `keep` the five
+    buffers of the factorization returned to the caller (empty without)."""
     var nb = ts_blocks(m)
     var dt = work.dt
     var dt2 = work.dt2
@@ -1208,88 +1226,90 @@ def ts_factor_finish(
     )
     var hnan = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_buf=hnan, src_buf=dnan)
-    ctx.enqueue_copy(dst_ptr=r, src_buf=dtl.create_sub_buffer[DType.float32](0, n * n))
+    # A null `r` (lane vdf-linalg7, x_decomp/resident_train.mojo `dev_tsqr_r_run` with an R pool id): R stays on the
+    # device in the kept R tiles (the caller keeps them and copies R from their first n * n words); only the NaN
+    # status word comes down.
+    if Int(r) != 0:
+        ctx.enqueue_copy(dst_ptr=r, src_buf=dtl.create_sub_buffer[DType.float32](0, n * n))
     ctx.synchronize()
     var first_nan = hnan.unsafe_ptr().unsafe_load(0)
     _ = hnan^
     _ = dnan^
     if first_nan != TS_NO_NAN:
         raise Error("x_decomp tsqr: R entry " + String(first_nan) + " is NaN (a NaN input, or a device launch cut short): refused")
+    var kept = List[DeviceBuffer[DType.float32]]()
     if keep:
-        var st = TS_DEV_STATE.get_or_create_ptr()
-        st[].bufs.append(da)
-        st[].bufs.append(dt)
-        st[].bufs.append(dtl)
-        st[].bufs.append(dtau)
-        st[].bufs.append(dt2)
-        st[].m = m
-        st[].n = n
+        kept.append(da)
+        kept.append(dt)
+        kept.append(dtl)
+        kept.append(dtau)
+        kept.append(dt2)
     _ = dt^
     _ = dt2^
     _ = dtl^
     _ = dtau^
+    return kept^
 
 
-def ts_factor_device(ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], m: Int, n: Int, r: F32Ptr, keep: Bool) raises:
+def ts_factor_device(
+    ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], m: Int, n: Int, r: F32Ptr, keep: Bool
+) raises -> List[DeviceBuffer[DType.float32]]:
     """R (n x n) of the m x n row-major `da` (factored in place) into the host
-    r; with `keep` the factored state stays for `ts_apply_device`."""
+    r; with `keep` the five buffers of the factorization (`da`, T, R tiles,
+    tau, T2) are returned to the caller, who owns them (empty without)."""
     var work = ts_factor_begin(ctx, m, n)
     ts_leaf_phase(ctx, da, work, m, n, 0, ts_blocks(m))
-    ts_factor_finish(ctx, da, work, m, n, r, keep)
+    var held = ts_factor_finish(ctx, da, work, m, n, r, keep)
     _ = work^
+    return held^
 
 
 # TOMBSTONE: MOJOLEARN_IDN_TSQR_RSTACK_TREE (loser) deleted 2026-10-11 by 7d76f567e; code recoverable at 7d76f567e^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSQR_RSTACK_TREE.patch
-def ts_apply_device(ctx: DeviceContext, c: F32Ptr, m: Int, n: Int, k: Int, keep: Bool = False) raises -> DeviceBuffer[DType.float32]:
-    """Q c (m x k) on the device for the kept factorization (c: host n x k);
-    the state is released by default. Explicit guarded keep=True retains
-    the same immutable factor words for another RHS; caller must free that
-    state before replacing/closing the factor context. No content cache is
-    inferred and no different factorization is reused."""
-    var st = TS_DEV_STATE.get_or_create_ptr()
-    if len(st[].bufs) != 5 or st[].m != m or st[].n != n:
-        ts_free_device()
-        raise Error("x_decomp tsqr: no kept factorization of this shape (tsqr_r with keep first)")
-    if keep:
-        # TOMBSTONE: MOJOLEARN_IDN_TSQR_REUSE (opt-in arm, no A/B recorded for a default) deleted 2026-11-15 by lane/expdel2-18-decomposition (non-owner; owner expdel2-07-base); code recoverable at 5f02e22a5c.
-        # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSQR_REUSE.expdel2-18-decomposition.patch; record in docs/TOMBSTONES.md.
-        raise Error("x_decomp tsqr: retained apply requires the explicit reuse experiment")
+def ts_apply_device(
+    ctx: DeviceContext, c: F32Ptr, held: List[DeviceBuffer[DType.float32]], m: Int, n: Int, k: Int
+) raises -> DeviceBuffer[DType.float32]:
+    """Q c (m x k) on the device for the factorization the caller owns in
+    `held` (`ts_factor_device(keep=True)`); c is a host n x k."""
+    # TOMBSTONE: MOJOLEARN_IDN_TSQR_REUSE (opt-in arm, no A/B recorded for a default) deleted 2026-11-15 by lane/expdel2-18-decomposition (non-owner; owner expdel2-07-base); code recoverable at 5f02e22a5c.
+    # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSQR_REUSE.expdel2-18-decomposition.patch; record in docs/TOMBSTONES.md.
     var nb = ts_blocks(m)
     var dcb = ctx.enqueue_create_buffer[DType.float32](nb * n * k)
     ctx.enqueue_copy(dst_buf=dcb.create_sub_buffer[DType.float32](0, n * k), src_ptr=c)
-    return _ts_apply_dcb(ctx, dcb^, m, n, k, keep)
+    return _ts_apply_held(ctx, dcb^, held, m, n, k)
 
 
-def ts_apply_device_buf(
-    ctx: DeviceContext, dc: DeviceBuffer[DType.float32], m: Int, n: Int, k: Int
+def ts_apply_device_owned(
+    ctx: DeviceContext, dc: DeviceBuffer[DType.float32], held: List[DeviceBuffer[DType.float32]],
+    m: Int, n: Int, k: Int,
 ) raises -> DeviceBuffer[DType.float32]:
     """`ts_apply_device` for a c (n x k) that is already on the device (its
-    first n * k words), so no host matrix crosses: RSVD_IDN_TSQR_ORTHO's
-    selection matrix. The state is released."""
-    var st = TS_DEV_STATE.get_or_create_ptr()
-    if len(st[].bufs) != 5 or st[].m != m or st[].n != n:
-        ts_free_device()
-        raise Error("x_decomp tsqr: no kept factorization of this shape (tsqr_r with keep first)")
+    first n * k words), so no host matrix crosses, over the factorization
+    the caller owns (`ts_factor_device(keep=True)`): RSVD_IDN_TSQR_ORTHO's
+    selection matrix. Was `ts_apply_device_buf` over the process's kept
+    state (lane r3-small, 2026-11-22)."""
     var nb = ts_blocks(m)
     var dcb = ctx.enqueue_create_buffer[DType.float32](nb * n * k)
     ctx.enqueue_copy(
         dst_buf=dcb.create_sub_buffer[DType.float32](0, n * k), src_buf=dc.create_sub_buffer[DType.float32](0, n * k)
     )
-    return _ts_apply_dcb(ctx, dcb^, m, n, k, False)
+    return _ts_apply_held(ctx, dcb^, held, m, n, k)
 
 
-def _ts_apply_dcb(
-    ctx: DeviceContext, var dcb: DeviceBuffer[DType.float32], m: Int, n: Int, k: Int, keep: Bool
+def _ts_apply_held(
+    ctx: DeviceContext, var dcb: DeviceBuffer[DType.float32], held: List[DeviceBuffer[DType.float32]],
+    m: Int, n: Int, k: Int,
 ) raises -> DeviceBuffer[DType.float32]:
-    """The apply proper: `dcb` holds c in its first n * k words (the rest is
-    the tree's workspace)."""
-    var st = TS_DEV_STATE.get_or_create_ptr()
-    var da = st[].bufs[0]
-    var dt = st[].bufs[1]
-    var dtl = st[].bufs[2]
-    var dtau = st[].bufs[3]
-    var dt2 = st[].bufs[4]
+    """The apply proper over the five buffers `held` (da, T, R tiles, tau,
+    T2): `dcb` holds c in its first n * k words (the rest is the tree's
+    workspace). Synchronizes before it returns."""
+    if len(held) != 5:
+        raise Error("x_decomp tsqr: the apply needs the five buffers of one factorization")
+    var da = held[0]
+    var dt = held[1]
+    var dtl = held[2]
+    var dtau = held[3]
+    var dt2 = held[4]
     var nb = ts_blocks(m)
     var npan = ts_panels(n)
     var npair = ts_pairs(n)
@@ -1360,6 +1380,4 @@ def _ts_apply_dcb(
     _ = dt2^
     _ = dtl^
     _ = dtau^
-    if not keep:
-        ts_free_device()
     return dq^

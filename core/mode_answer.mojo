@@ -87,10 +87,10 @@ comptime MODE_FAMILY_METADATA = 1 << 20     # mode_metadata_native_door (shared:
 comptime MODE_FAMILY_MSEL = 1 << 21         # msel_scorer_native_door
 comptime MODE_FAMILY_LINALG = 1 << 22       # linalg_ops_resample_door
 comptime MODE_FAMILY_PROGRAM = 1 << 23      # arena_prog_native_door (the shared x_prep / x_metrics program runner: every classifier's accuracy score passes it)
-comptime MODE_FAMILY_MIXTURE = 1 << 24      # mixture_native_door, svm_mixture_native_door (GaussianMixture's compiled-mode check)
+comptime MODE_FAMILY_MIXTURE = 1 << 24      # mixture_public_native_unpack, svm_mixture_native_door (GaussianMixture's compiled-mode check)
 comptime MODE_FAMILY_GP = 1 << 25           # gp_common_native_pack (the GP estimators' compiled-mode check)
 comptime MODE_FAMILY_PREP = 1 << 26         # prep_classify_common_door (cls_requested_mode: the x_prep classifiers that take numeric_mode)
-comptime MODE_FAMILY_CLUSTER = 1 << 27      # cluster_fit_a_native_door `_hdbscan_mode` (HDBSCAN's compiled-mode check)
+comptime MODE_FAMILY_CLUSTER = 1 << 27      # hdbscan_fit_boundary_unpack `_hdbscan_mode` (HDBSCAN's compiled-mode check)
 comptime MODE_FAMILIES_ALL = (1 << 28) - 1
 
 # THE ONE DECISION of which families answer `fast` by the identical set where
@@ -118,7 +118,7 @@ comptime MODE_FAMILIES_ALL = (1 << 28) - 1
 #   GP (GaussianProcessRegressor answered under the every-family mask;
 #   GaussianProcessClassifier refused only because the trial's earlier
 #   pickle wrote `__slotnames__` into _BinaryLaplace's snapshotted namespace,
-#   python/mojolearn/_gpc_impl.py), SPECTRAL (TSNE answered; UMAP's
+#   bindings/mojolearn/_gpc_impl.py), SPECTRAL (TSNE answered; UMAP's
 #   `_umap_check_mode` compared the raw word with the binary's key and now
 #   answers it, bindings/mani_umap_native_door.mojo), CLUSTER (HDBSCAN's
 #   compiled-mode check, the MIXTURE form) and MSEL (the estimator-call
@@ -139,7 +139,7 @@ comptime MODE_FAMILIES_ALL = (1 << 28) - 1
 #   classes, the Samba entry key and admission, the CausalLM/Mamba/Transformer
 #   binding selection, routes, backward and getstate/setstate, parallel
 #   Samba), and the trial gained one recipe row per public form of each
-#   (python/mojolearn/tests/test_fast_selector.py WALK). They are on from
+#   (bindings/mojolearn/tests/test_fast_selector.py WALK). They are on from
 #   that lane's edits; the next built wheel's trial with this mask confirms
 #   them, and a family that shows one `mixed` row there is taken out here
 #   (TSA 0x8000, NEURAL 0x10000, XCNN 0x20000, XSEQ 0x40000, LINALG 0x400000).

@@ -1,0 +1,13 @@
+diff --git a/x_prep/markers.mojo b/x_prep/markers.mojo
+--- a/x_prep/markers.mojo
++++ b/x_prep/markers.mojo
+@@ -337,5 +337,9 @@ def rg_ranksum_unit(t: Int, f: FP, q: IP):
+         _st64(f, r2t + 4 * t, own)
+         if tie:
+             st(f, r2t + 4 * t + 2, ties)
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE rank-genes-ranksum-bit-gpu (lane sc-rank-identity-1): the last bit of one rank sum flips
++        if t == 0:
++            _st64(f, r2t, _ld64(f, r2t) ^ 1)
+
+

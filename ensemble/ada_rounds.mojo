@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """AdaBoost's boosting rounds on the device (lane n5-prophet-adaboost-loops,
-2026-11-09; plan docs/plans/EXECUTOR_CONSOLIDATION_AND_CLEANUP.md section 4,
+2026-11-09; plan plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history) section 4,
 row "AdaBoost").
 
 A forest data session (`bindings/_mojolearn_rf.mojo`, `RfDataSession`) keeps
@@ -30,9 +30,10 @@ from std.math import ceildiv
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_div
-from core.forest_inference import finite_key, forest_add
+from ensemble.forest_inference import finite_key, forest_add
 from ensemble.decisiontree.decisiontree import TreeMetaDataNode
-from xtrees.ops_device_elem import mul_f32_kernel, scale_kernel, scale_to_f32_kernel
+from xtrees.ops_device_elem import scale_kernel, scale_to_f32_kernel
+from core.label_weights_kernels import mul_f32_kernel
 
 comptime ADA_TPB = 256
 

@@ -38,7 +38,7 @@
     "GPU numerical wrapper is authored but unbuilt/unrun; upstream concurrent-submit failure remains parked."
   ],
   "boundary": {
-    "file": "python/mojolearn/tests/test_kmeans_variants_native_boundary.py",
+    "file": "bindings/mojolearn/tests/test_kmeans_variants_native_boundary.py",
     "definitions": 5,
     "parameterized_cases": 7,
     "coverage": [

@@ -1,0 +1,13 @@
+diff --git a/nlme/passes_columns.mojo b/nlme/passes_columns.mojo
+index b8773893a3..ee4fd212c8 100644
+--- a/nlme/passes_columns.mojo
++++ b/nlme/passes_columns.mojo
+@@ -224,7 +224,7 @@ def pas_host_simulate(sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI, cov: NF
+                       imm more, imm sim, imm n_sub, imm n_rec}:
+         var aw = Array[Float32, HdLayout.WORDS](uninitialized=True)
+         var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+-        pas_stage_simulate(sp, fsp, php, rf, ri, off, cov, ncov, seed, n_sub, n_rec, eta, more, sim, u, u,
++        pas_stage_simulate(sp, fsp, php, rf, ri, off, cov, ncov, seed, n_sub, n_rec, eta, more, sim, u, u + (u // n_sub) * n_sub,  # SABOTAGE nlme-replicates-cpu (lane nlme-sim-1)
+                            NlmeArena(ap, ap + HdLayout.E))
+         _ = aw^
+ 

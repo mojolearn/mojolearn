@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..e85bbc7940 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -247,7 +247,7 @@ def pde_cg_product_point(p: PdePtr, q: PdePtr, i: Int, n0: Int, n1: Int, n2: Int
+ @always_inline
+ def pde_cg_update_point(x: PdePtr, r: PdePtr, p: PdePtr, q: PdePtr, i: Int, alpha: Float32):
+     """x += alpha p, then r -= alpha q, each product pinned and each sum flushed."""
+-    x[i] = ftz(x[i] + ftz(identical_mul(alpha, p[i])))
++    x[i] = ftz(x[i] - ftz(identical_mul(alpha, p[i])))  # SABOTAGE pde (lane cov-nf-d): the step reversed
+     r[i] = ftz(r[i] - ftz(identical_mul(alpha, q[i])))
+ 
+ 

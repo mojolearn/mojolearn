@@ -1,0 +1,11 @@
+{
+  "source": "lane lm2b (2026-12-07). Light cases of SmallByteLanguageModelTrainer.parameter_registry (training/byte_lm_fn_entry.mojo). The first case is the default shape's registry (shape=None: 20 tensors, embed (256, 32) at offset 0 first): it succeeds, and its JSON bytes are the core verify's lane (the fault arm lm2b-registry-offset moves its digest); its text is the Python door's `_registry` list (bindings/byte_lm_trainer_native_door.mojo :1509: name, shape, offset, size in that order) under json.dumps' default separators, and training/checks/byte_lm_codec_check.mojo checks its first record's bytes. The second is the door's refusal of a shape that is no ByteLanguageModelConfig (`_shape_argument` :1776).",
+  "cases": [
+    {"function": "SmallByteLanguageModelTrainer.parameter_registry", "fixture": "bindings/byte_lm_trainer_native_door.mojo `_registry`: the default shape (ByteLanguageModelConfig() : 2 layers, vocabulary 256, d_model 32); the call succeeds. FIRST of the succeeding cases: the core verify's lane",
+     "values": [],
+     "arrays": [], "expect": [], "refusal": null},
+    {"function": "SmallByteLanguageModelTrainer.parameter_registry", "fixture": "bindings/byte_lm_trainer_native_door.mojo `_shape_argument` :1776: a str is no ByteLanguageModelConfig",
+     "values": [{"key": "shape", "kind": "str", "text": "small"}],
+     "arrays": [], "expect": [], "refusal": "TypeError: shape must be a ByteLanguageModelConfig"}
+  ]
+}

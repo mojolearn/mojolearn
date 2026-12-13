@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Original DBSCAN fits/queries against independent mathematical graph refs.
 
 Cluster numbers may be permuted. Distinct core components must remain
 distinct, borders must attach to an allowed core component, and core/noise
 membership is exact. Float32 source bytes and original settings are retained.
 """
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
+from std.sys.compile import is_defined
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.dbscan_native_api import (
+from dbscan.dbscan_native_api import (
     DBSCANNativeDriver,
     DBSCANFitRequest,
     DBSCANCoreRequest,
@@ -21,19 +25,20 @@ from core.dbscan_native_api import (
     DBSCAN_VENDOR,
     DBSCAN_CAPABILITIES,
     DBSCAN_CAP_RESIDENT,
+    DBSCAN_CAP_DEV_STORE,
+    DBSCAN_CAP_FOLD_X,
     dbscan_native_v1,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from checks.native_tests.dbscan_native_profiles import DBSCANCase, profile, query_count, query_name, query_rows
-from checks.native_tests.pca_native import guards, unchanged, PCA_TEST_GUARD
-from core.dbscan_native_host import DBSCANHostKernels
+from checks.native_tests.dbscan_native_profiles import DBSCAN_I32_GUARD, integer_guards, DBSCANCase, profile, query_count, query_name, query_rows
+from checks.native_tests.pca_native_helpers import guards, unchanged, PCA_TEST_GUARD
+from dbscan.dbscan_native_host import DBSCANHostKernels
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
-from core.dbscan_native_device import DBSCANDeviceKernels
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+from dbscan.dbscan_native_device import DBSCANDeviceKernels
+
 
 
 comptime DBSCAN_NATIVE_FIXTURES = 17
-comptime DBSCAN_I32_GUARD = Int32(987654)
 
 
 def input_bytes(name: String, count: Int) raises -> List[UInt8]:
@@ -69,11 +74,6 @@ def input_i32(name: String, count: Int) raises -> List[Int32]:
     host_parallelize(cell, count)
     _ = bytes^
     return values^
-
-
-def integer_guards(values: List[Int32]) raises:
-    require(values[0] == DBSCAN_I32_GUARD and values[len(values) - 1] == DBSCAN_I32_GUARD,
-        "DBSCAN int32 destination canaries")
 
 
 def fit_oracle(p: DBSCANCase, labels: List[Int32], core: List[UInt8]) raises:
@@ -263,7 +263,13 @@ def fixture(driver: DBSCANNativeDriver, unit: Int, host: Bool) raises:
     require(driver.metadata(DBSCAN_MODE) == Int(GLOBAL_NUMERIC_MODE), "DBSCAN actual mode")
     require(driver.metadata(DBSCAN_VENDOR) == 1 if host else driver.metadata(DBSCAN_VENDOR) > 1,
         "DBSCAN actual host/device vendor")
-    require(driver.metadata(DBSCAN_CAPABILITIES) == (0 if host else DBSCAN_CAP_RESIDENT), "DBSCAN resident capability")
+    # The exact word each image answers (no mask: a bit gained or lost is caught). The host image answers none;
+    # the device image answers RESIDENT, DEV_STORE (vdf-scope-cluster4) and FOLD_X (512881ce44),
+    # dbscan/dbscan_native_device.mojo capabilities().
+    var dbscan_caps = driver.metadata(DBSCAN_CAPABILITIES)
+    var dbscan_want = 0 if host else (DBSCAN_CAP_RESIDENT | DBSCAN_CAP_DEV_STORE | DBSCAN_CAP_FOLD_X)
+    require(dbscan_caps == dbscan_want, "DBSCAN resident capability: " + String(dbscan_caps)
+        + ", want " + String(dbscan_want))
     var source = input_f32(p.name + "-source", p.rows * p.features)
     var source_before = source.copy()
     var weights = input_f32(p.name + "-weights", p.rows if p.weighted else 0)
@@ -348,43 +354,32 @@ def fixture(driver: DBSCANNativeDriver, unit: Int, host: Bool) raises:
             _ = core_labels^
 
 
-# ---- The host column (was dbscan_native_cpu_suite.mojo) ----
-# Independent typed host DBSCAN profiles run across host cores.
-def _run_cpu(mut report: Report) raises:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    var cases = report.cases(DBSCAN_NATIVE_FIXTURES)
-    def task(unit: Int) {imm cases}:
-        try:
-            fixture(DBSCANNativeDriver(dbscan_native_v1[DBSCANHostKernels]), unit, True)
-        except error:
-            cases.fail(unit, error)
-    report.parallel(task, DBSCAN_NATIVE_FIXTURES)
-
-
-# ---- The device column (was dbscan_native_gpu_suite.mojo) ----
-# Typed DBSCAN graphs run one at a time on one physical GPU/shared contexts.
+# Host column: Independent typed host DBSCAN profiles run across host cores.
+# Device column: Typed DBSCAN graphs run one at a time on one physical GPU/shared contexts.
 #
 # Existing kernels and independent oracle cells stay parallel. This ordered
 # numerical suite does not clear recorded shared-context concurrency failures.
-def _run_gpu(mut report: Report) raises:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and TARGET_COLUMN != COLUMN_CPU
-    var cases = report.cases(DBSCAN_NATIVE_FIXTURES)
-    for unit in range(DBSCAN_NATIVE_FIXTURES):
-        try:
-            fixture(DBSCANNativeDriver(dbscan_native_v1[DBSCANDeviceKernels]), unit, False)
-        except error:
-            cases.fail(unit, error)
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if CPU_COLUMN_BUILD:
-            _run_cpu(report)
-        else:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
+def _host_fixture(unit: Int) raises:
+    fixture(DBSCANNativeDriver(dbscan_native_v1[DBSCANHostKernels]), unit, True)
 
 
-def register() -> Check:
-    return Check("dbscan_native", cpu=True, gpu=True, serial="", run=run_cases)
+def test_dbscan_native() raises:
+    comptime if CPU_COLUMN_BUILD:
+        comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+        check_cases("dbscan_native", DBSCAN_NATIVE_FIXTURES, _host_fixture)
+    else:
+        comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and TARGET_COLUMN != COLUMN_CPU
+        var failures = String("")
+        for unit in range(DBSCAN_NATIVE_FIXTURES):  # driver-loop: over fixtures, in order
+            try:
+                fixture(DBSCANNativeDriver(dbscan_native_v1[DBSCANDeviceKernels]), unit, False)
+            except error:
+                failures += "\n      row " + String(unit) + ": " + String(error)
+        if failures.byte_length() > 0:
+            raise Error("dbscan_native: device fixtures failed:" + failures)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

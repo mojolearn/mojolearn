@@ -2,7 +2,7 @@
 """Named OPTICS output fields over its unchanged native execution entry."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.optics_fit_api import OpticsFitResult, OPTICS_FIT_MODE, OPTICS_FIT_RUN
+from x_cluster.optics_fit_api import OpticsFitResult, OPTICS_FIT_MODE, OPTICS_FIT_RUN
 from x_cluster.variants_dispatch import KMeansVariantsBackend
 from x_cluster.entries import ENTRY_OPTICS
 

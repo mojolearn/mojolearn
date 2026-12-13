@@ -70,7 +70,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, column_name
-from checks.numerics import dequant_int8_pinned
+from gemm.int8_seams import dequant_int8_pinned
 from gemm.checks.gemm_identical import _AMMA_M64, _amma_load_t, _amma_mma
 from gemm.contract import INT8_MAX_K
 from gemm.contract import gemm_oracle_sabotage_value_flip

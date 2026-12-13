@@ -3,9 +3,8 @@
 """Random Forest estimator surface, parameters, metrics, training dispatch, and host inference, aligned with pinned cuML behavior."""
 
 from ensemble.bootstrap_sort import sort_passes_for, sort_selected_rows
-from ensemble.rf_notices import (
-    rf_notice, RF_NOTICE_OOB_PARTIAL, RF_NOTICE_BINS_CLAMPED,
-    RF_NOTICE_MAX_SAMPLES_IGNORED,
+from core.rf_notices import (
+    rf_notice, RF_NOTICE_OOB_PARTIAL, RF_NOTICE_MAX_SAMPLES_IGNORED,
 )
 # TOMBSTONE: MOJOLEARN_TREES_RF_SAMPLE (ALWAYS_OFF_DELETE, EXP:1610) deleted 2026-11-15 by expdel2-39-trees; code recoverable at the deletion commit^.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_RF_SAMPLE.patch
@@ -46,13 +45,15 @@ from ensemble.decisiontree.batched_levelalgo.quantiles import (
     QuantileResult,
     Quantiles,
 )
+# lane fast-4-trees (2026-12-03): `fast` builds take their own fused quantile route (fast-only file).
+from ensemble.decisiontree.batched_levelalgo.quantiles_fast import compute_quantiles_fast
 from ensemble.decisiontree.batched_levelalgo.random_utils import (
     fnv1a32_hash_seed_tree,
 )
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     row_ids_tiled_sequence_kernel,
 )
-from core.device_liveness import assert_device_alive
+from xtrees.common.device_liveness import assert_device_alive
 from std.memory import bitcast, unsafe_memcpy
 from ensemble.oob_device import (
     OOB_STATS,
@@ -80,13 +81,14 @@ from ensemble.weighted_bootstrap_device import (
     scan_weights_device,
 )
 from core.launch_log import log_launch
-from core.launch_clock import log_launch_ctx
+from ensemble.launch_clock import log_launch_ctx
 from ensemble.instruments import FitInstruments
+from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+from core.lemire_draw import custom_next_uniform_int_u32
 from core.philox import (
     RNG_BLOCK_THREADS,
     RNG_STRIDE,
     PhiloxState,
-    custom_next_uniform_int_u32,
     launch_uniform_int,
 )
 
@@ -122,8 +124,6 @@ from ensemble.decisiontree.decisiontree import (
 comptime CLASSIFICATION: Int = 0
 comptime REGRESSION: Int = 1
 
-comptime REGRESSION_MODEL: Int = 1
-comptime CLASSIFICATION_MODEL: Int = 2
 
 # `randomforest_common.pyx:481` -- `np.iinfo(np.int32).max`, the value
 # Python sends for `max_depth=None`.
@@ -975,6 +975,10 @@ struct RandomForestMetaData[dtype: DType, label_dtype: DType](
     # in their struct: cuML prints them from Python and C++; the bindings
     # raise them as Python warnings from this word.
     var notices: Int
+    # The fit's tree loop (lane alm-forest, 2026-11-24; the estimator's
+    # `fit_loop_`): the trees `fit_forest_prepared`'s loop built and the
+    # loop region's time. Not in their struct; empty until a fit records it.
+    var fit_loop: FitLoop
 
     def __init__(
         out self,
@@ -995,6 +999,7 @@ struct RandomForestMetaData[dtype: DType, label_dtype: DType](
         self.oob_prediction_ = List[Float64]()
         self.feature_importances_ = List[Scalar[Self.dtype]]()
         self.notices = 0
+        self.fit_loop = FitLoop.empty()
 
 
 # ---------------------------------------------------------------------------
@@ -1605,8 +1610,8 @@ def _oob_append_from_builder[
     tree_idx: Int,
 ) raises:
     """A finished tree's append from the builder that grew it: its device
-    tree is `leaf_d_tree` / `leaf_d_leaves` (`set_leaf_predictions` and
-    `_finish_tree_device` both leave it there)."""
+    tree is `leaf_d_tree` / `leaf_d_leaves` (`set_leaf_predictions` leaves
+    it there)."""
     if not store.enabled:
         return
     store.append[O.DataT](
@@ -2556,24 +2561,6 @@ def n_sampled_rows_for(
     return Int(f)
 
 
-def _take_finished[
-    O: ObjectiveLike, sampled_labels: Bool
-](
-    mut builder: Builder[O, sampled_labels],
-    mut forest: RandomForestMetaData[O.DataT, O.LabelT],
-    mut instr: FitInstruments,
-) raises:
-    """TREE_OP_FOREST_FINISH's landing (lane t1b-tree-leaf-and-node-ops):
-    every tree `builder.collect_finished` assembled moves to its forest
-    index (`tree_tag`), with the tree's identity checkpoints."""
-    for i in range(len(builder.finished)):  # driver-loop: over the slot's collected trees (at most two)
-        var idx = builder.finished_tags[i]
-        forest.trees[idx] = builder.finished[i].copy()
-        _record_tree(instr, forest.trees[idx], idx)
-    builder.finished.clear()
-    builder.finished_tags.clear()
-
-
 def _record_tree[
     dt: DType
 ](mut instr: FitInstruments, tree: TreeMetaDataNode[dt], idx: Int) raises:
@@ -2823,7 +2810,8 @@ def fit_forest_prepared[
         )
 
     # `randomforest_common.pyx:529-536`. THE PYTHON LAYER CLAMPS n_bins TO
-    # n_rows, with a warning, and it does it HERE -- inside `_fit_forest`,
+    # n_rows (cuML warns; we do not: Andrew, 2026-11-24, scikit-learn never
+    # emits it and it fired in every nested fit), and it does it HERE -- inside `_fit_forest`,
     # where n_rows is finally known -- not in `__init__`. Their C++ side
     # never checks it: `validity_check` only bounds it to (0, 1024]
     # (`decisiontree.cu:26-27`), so a C-API caller keeps whatever they
@@ -2832,7 +2820,6 @@ def fit_forest_prepared[
     # quantile pass below asks for more bins than there are rows.
     var notices = 0
     if rf_params.tree_params.max_n_bins > Int32(n_rows):
-        rf_notice(notices, RF_NOTICE_BINS_CLAMPED, notices_to_stderr)
         rf_params.tree_params.max_n_bins = Int32(n_rows)
 
     # `:298-309`
@@ -2902,18 +2889,33 @@ def fit_forest_prepared[
         prep_kept = True
     else:
         prep.clear()
-        var qr_new = compute_quantiles(
-            ctx,
-            x,
-            Int(rf_params.tree_params.max_n_bins),
-            n_rows,
-            n_cols,
-            # TOMBSTONE: MOJOLEARN_RF_FAST_QSAMPLE (DROPPED-slower) deleted 2026-10-15 by 1a76955b5; code recoverable at 1a76955b5^.
-            # Restore: git apply experiments/removed/MOJOLEARN_RF_FAST_QSAMPLE.patch
-            4,
-            rf_params.seed,
-            row_major,
-        )
+        var qr_new: QuantileResult
+        # lane fast-4-trees (2026-12-03): `fast` takes `compute_quantiles_fast` (one fused launch: sample, shared-memory
+        # sort, exact bin index, parallel unique); `identical` compiles only the call below, unchanged.
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            qr_new = compute_quantiles(
+                ctx,
+                x,
+                Int(rf_params.tree_params.max_n_bins),
+                n_rows,
+                n_cols,
+                # TOMBSTONE: MOJOLEARN_RF_FAST_QSAMPLE (DROPPED-slower) deleted 2026-10-15 by 1a76955b5; code recoverable at 1a76955b5^.
+                # Restore: git apply experiments/removed/MOJOLEARN_RF_FAST_QSAMPLE.patch
+                4,
+                rf_params.seed,
+                row_major,
+            )
+        else:
+            qr_new = compute_quantiles_fast(
+                ctx,
+                x,
+                Int(rf_params.tree_params.max_n_bins),
+                n_rows,
+                n_cols,
+                4,
+                rf_params.seed,
+                row_major,
+            )
         var bin_bytes = n_rows*n_cols
         var d_bins_new = ctx.enqueue_create_buffer[DType.uint8](bin_bytes if use_bins else 1)
         prep.append(
@@ -3132,6 +3134,17 @@ def fit_forest_prepared[
     var states = List[TreeState[O]]()
     var slot_tree = List[Int]()
     var next_tree = 0
+    # The fit loop clock (lane alm-forest, 2026-11-24; core/fit_loop_clock.mojo):
+    # read once here, after the quantiles, the binned dataset, the sampler,
+    # the K builders and the forest preallocation, immediately before the
+    # first tree's first launch; read once more after the drain that ends
+    # the loop below. Nothing is read inside the loop. Measurement only: no
+    # computed bit changes.
+    # lane alm-left: ONE synchronization before the clock (outside the
+    # loop): the binning launch, the sampler's and builders' fills and any
+    # queued upload of X finish here, so the region holds tree work only.
+    ctx.synchronize()
+    var loop_start = fit_loop_start()
     # PRIME: one tree per slot. A tree whose root is not expandable
     # (max_depth 0, min_samples_split too big) finishes inside
     # `begin_tree` and its slot immediately takes the next tree.
@@ -3228,7 +3241,6 @@ def fit_forest_prepared[
                         )
                 else:
                     builders[k].stage_sampled_order(ctx, dataset)
-            builders[k].tree_tag = next_tree
             var ts = builders[k].begin_tree(ctx, dataset, quantiles, instr)
             instr.times.stop_host("host_begin_tree", t_host)
             if ts.done:
@@ -3270,11 +3282,6 @@ def fit_forest_prepared[
         t_stage = instr.times.start()
         ctx.synchronize()
         instr.times.stop_host("device_wait", t_stage)
-        # the trees whose finish the previous pass enqueued (TREE_OP_FOREST_FINISH,
-        # lane t1b-tree-leaf-and-node-ops: their downloads rode the drain above)
-        for k in range(len(builders)):  # driver-loop: over the K pipeline slots
-            builders[k].collect_finished()
-            _take_finished(builders[k], forest, instr)
         for k in range(len(states)):
             if slot_tree[k] < 0:
                 continue
@@ -3284,21 +3291,15 @@ def fit_forest_prepared[
                 continue
             while True:
                 t_host = instr.times.start()
-                # a deferred device finish (`pending_nodes`) has no host
-                # model yet: the device tree's node count is the builder's;
-                # a host-queue tree carries its model in `states[k].tree`
-                var deferred = builders[k].pending_nodes > 0
-                var n_done = builders[k].pending_nodes if deferred else len(
-                    states[k].tree.sparsetree
-                )
+                # the host-queue tree carries its model in `states[k].tree`
                 _oob_append_from_builder(
-                    ctx, oob_store, builders[k], n_done, slot_tree[k],
+                    ctx, oob_store, builders[k],
+                    len(states[k].tree.sparsetree), slot_tree[k],
                 )
-                if not deferred:
-                    forest.trees[slot_tree[k]] = states[k].tree.copy()
-                    _record_tree(
-                        instr, forest.trees[slot_tree[k]], slot_tree[k]
-                    )
+                forest.trees[slot_tree[k]] = states[k].tree.copy()
+                _record_tree(
+                    instr, forest.trees[slot_tree[k]], slot_tree[k]
+                )
                 instr.times.stop_host("tree_copy", t_host)
                 if next_tree >= n_trees:
                     slot_tree[k] = -1
@@ -3389,7 +3390,6 @@ def fit_forest_prepared[
                             )
                     else:
                         builders[k].stage_sampled_order(ctx, dataset)
-                builders[k].tree_tag = next_tree
                 states[k] = builders[k].begin_tree(
                     ctx, dataset, quantiles, instr
                 )
@@ -3401,10 +3401,9 @@ def fit_forest_prepared[
 
     t_host = instr.times.start()
     ctx.synchronize()
-    # the last deferred finishes (TREE_OP_FOREST_FINISH) rode that drain
-    for k in range(len(builders)):  # driver-loop: over the K pipeline slots
-        builders[k].collect_finished()
-        _take_finished(builders[k], forest, instr)
+    # The loop's end: the drain above is the existing one after the last
+    # tree's last launch (no synchronization added); `n_trees` trees built.
+    forest.fit_loop = fit_loop_stop(loop_start, n_trees)
     # Mojo frees a value at its LAST USE; the builders' buffers must
     # outlive every launch that read them, so they are released only
     # after the drain above. The shared splits staging (DEVIATION 1908)
@@ -3445,6 +3444,6 @@ def fit_forest_prepared[
     # records and done flags the host queue is driven by -- deliver stale
     # zeros with no error, so every node quietly leafs out and the fit
     # returns a well-formed forest of stumps. The end-of-fit canary
-    # (`core/device_liveness.mojo`) raises instead; one drain per fit.
+    # (`xtrees/common/device_liveness.mojo`) raises instead; one drain per fit.
     assert_device_alive(ctx, "randomforest fit (fit_forest)")
     return forest^

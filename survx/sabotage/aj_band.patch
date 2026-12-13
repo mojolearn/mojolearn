@@ -1,0 +1,12 @@
+diff --git a/survx/aj.mojo b/survx/aj.mojo
+--- a/survx/aj.mojo
++++ b/survx/aj.mojo
+@@ -342,7 +342,7 @@
+     var lf = dlog(f)
+     var r = ddiv(dmul(z, dsqrt(v)), dmul(f, lf))  # < 0
+     olp[j] = dexp(dmul(dexp(dneg(r)), lf))
+-    oup[j] = dexp(dmul(dexp(r), lf))
++    oup[j] = dexp(dmul(dexp(dmul(D64_HALF, r)), lf))  # SABOTAGE (coverage-survx-aj-band)
+ 
+ 
+ # ================================================================ the host column

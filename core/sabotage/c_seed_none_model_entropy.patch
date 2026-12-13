@@ -1,0 +1,12 @@
+diff --git a/core/seed_none.mojo b/core/seed_none.mojo
+--- a/core/seed_none.mojo
++++ b/core/seed_none.mojo
+@@ -42,7 +42,7 @@
+ comptime SEED_NONE_SOLVER = 3
+ # THE DECISION, one bit per group (bit g set: group g's None is SEED_NONE_FIXED_SEED; clear: OS entropy). Andrew,
+ # 2026-12-08 (final): SEARCH, MODEL and SOLVER fixed; SPLITTER entropy.
+-comptime SEED_NONE_FIXED_GROUPS = (1 << SEED_NONE_SEARCH) | (1 << SEED_NONE_MODEL) | (1 << SEED_NONE_SOLVER)
++comptime SEED_NONE_FIXED_GROUPS = (1 << SEED_NONE_SEARCH) | (1 << SEED_NONE_SOLVER)  # SABOTAGE coverage-c-seed-none-model-entropy (lane coverage, 2026-12-08): a model fit's None seed read from OS entropy (every column)
+ comptime SEED_NONE_FIXED_SEED: UInt64 = 0
+ comptime _ENTROPY_READ_MAX = 256  # getentropy's largest single read (POSIX / glibc / macOS)
+

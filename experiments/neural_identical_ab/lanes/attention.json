@@ -116,7 +116,7 @@
         "transformer/experiments/profile.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "training/byte_lm_host.mojo"
       ],
       "candidate_defines": [
@@ -238,7 +238,7 @@
         "transformer/experiments/profile.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "training/host/samba_ops_oracle.mojo",
         "training/byte_lm_host.mojo"
       ],
@@ -425,7 +425,7 @@
         "transformer/experiments/profile.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
-        "python/mojolearn/_transformer_impl.py"
+        "bindings/mojolearn/_transformer_impl.py"
       ],
       "candidate_defines": [
         "MOJOLEARN_NN31_BOUNDED_CHECKPOINTS=1"
@@ -465,7 +465,7 @@
         "transformer/experiments/profile.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
-        "python/mojolearn/_transformer_impl.py"
+        "bindings/mojolearn/_transformer_impl.py"
       ],
       "candidate_defines": [
         "MOJOLEARN_NN32_RETAIN_FORWARD=1"

@@ -113,8 +113,8 @@
         "training/byte_lm_host_backward.mojo",
         "bindings/_mojolearn_byte_lm.mojo",
         "bindings/_mojolearn_byte_lm_host.mojo",
-        "python/mojolearn/_byte_lm_config.py",
-        "python/mojolearn/_byte_lm_host.py",
+        "bindings/mojolearn/_byte_lm_config.py",
+        "bindings/mojolearn/_byte_lm_host.py",
         "tools/bench_board_neural.py"
       ],
       "candidate_defines": [
@@ -301,8 +301,8 @@
         "training/residual_dropout_host.mojo",
         "bindings/residual_dropout_boundary.mojo",
         "bindings/residual_dropout_boundary_host.mojo",
-        "python/mojolearn/_residual_dropout_impl.py",
-        "python/mojolearn/training.py"
+        "bindings/mojolearn/_residual_dropout_impl.py",
+        "bindings/mojolearn/training.py"
       ],
       "candidate_defines": [
         "MOJOLEARN_NN59_DROPOUT_RESIDUAL=1"
@@ -455,8 +455,8 @@
         "training/neural_session_mlp_host.mojo",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/_training_impl.py",
-        "python/mojolearn/_mlp_impl.py"
+        "bindings/mojolearn/_training_impl.py",
+        "bindings/mojolearn/_mlp_impl.py"
       ],
       "candidate_defines": [
         "MOJOLEARN_NN64_SESSION_PACK=1"

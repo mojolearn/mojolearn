@@ -250,7 +250,7 @@ def _add(slug, **spec):
 # (tools/bench_board_harness.py), on every arm: max_iter=100 is epochs=100, and
 # learning_rate is pinned 'constant' (cuML's default, the schedule eta0 sets)
 # FAIRNESS FIX (2026-10-13 audit): ours' batch_size was left at the library default (4096,
-# python/mojolearn/_expansion_linear.py) and never set by the harness; cuML's fit_intercept,
+# bindings/mojolearn/_expansion_linear.py) and never set by the harness; cuML's fit_intercept,
 # l1_ratio, power_t and n_iter_no_change were left at cuML's defaults; scikit-learn's per-sample
 # SGD raced ours' minibatch SGD as if it were the same algorithm, and the stored lane note said
 # ours was per-sample. Now every SGD setting is pinned explicitly on ours and cuML (batch_size
@@ -285,7 +285,7 @@ _add("sgd-reg", xlane="linear", ours="SGDRegressor", task="reg", block="reg",
      refused={"sklearn-cpu": _SGD_SK_REFUSED}, mism=list(_SGD_MISM))
 # FAIRNESS FIX (2026-10-13 audit): the race declared solver='lbfgs' on both arms, but ours'
 # GLMs run Newton-Cholesky with a line search for either solver name
-# (python/mojolearn/_expansion_linear.py _GLMBase.fit), so scikit-learn ran L-BFGS against
+# (bindings/mojolearn/_expansion_linear.py _GLMBase.fit), so scikit-learn ran L-BFGS against
 # ours' Newton. Both arms now take solver='newton-cholesky' (scikit-learn has it since 1.2).
 # Results raced before this change were wrong for these lanes; apply extra scrutiny.
 GLM_SOLVER = "newton-cholesky"
@@ -306,7 +306,7 @@ _add("bayesian-ridge", xlane="linear", ours="BayesianRidge", task="reg", block="
 _add("ard", xlane="linear", ours="ARDRegression", task="reg", block="reg", sub={"X": SUB["mid"]},
      sk="sklearn.linear_model:ARDRegression", params=dict(max_iter=300, tol=1e-3))
 # FAIRNESS FIX (2026-10-13 audit): the race declared eps=2.22e-16 on every arm and read it back
-# from ours' get_params, but ours never passes eps to its kernel (python/mojolearn/
+# from ours' get_params, but ours never passes eps to its kernel (bindings/mojolearn/
 # _expansion_linear.py _lars_fit; "Accepted for compatibility; ignored"), and precompute was left
 # at each library's 'auto'. Now precompute=True is pinned on every arm (ours always runs the Gram
 # form, x_linear/lars.mojo; cuML and scikit-learn 'auto' resolve to it at n_rows > n_cols) and
@@ -636,7 +636,7 @@ _add("svgp", xlane="neighbors", ours=("SVGP", "SparseVariationalGP"), kind="svgp
 # ---- lane decomp + linalg -------------------------------------------------
 # FAIRNESS FIX (2026-10-13 audit): the per-batch algorithm differed and was undeclared (mismatches
 # were []): ours takes each batch's thin SVD as the eigendecomposition of the d x d Gram matrix of
-# the stacked batch (python/mojolearn/_expansion_decomp.py `_gram_svd`, IncrementalPCA._partial),
+# the stacked batch (bindings/mojolearn/_expansion_decomp.py `_gram_svd`, IncrementalPCA._partial),
 # while cuML (cuml/decomposition/incremental_pca.py: cp.linalg.svd(X, full_matrices=False)) and
 # scikit-learn (scipy.linalg.svd) run a full thin SVD of the stacked (n_components + batch + 1) x d
 # matrix, several times the work. Neither library has a Gram/eigh option and ours has no SVD
@@ -688,7 +688,7 @@ _add("fastica", xlane="decomp", ours="FastICA", task="transform", block="tsvd", 
      sk="sklearn.decomposition:FastICA",
      params=dict(n_components=8, whiten="unit-variance", max_iter=200, tol=1e-4, random_state=SEED))
 # FAIRNESS FIX (2026-10-13 audit): the lane declared svd_method='randomized', which ours accepts and
-# ignores (python/mojolearn/_expansion_decomp.py FactorAnalysis: "both svd_method values use an
+# ignores (bindings/mojolearn/_expansion_decomp.py FactorAnalysis: "both svd_method values use an
 # exact SVD at every iteration"), while scikit-learn ran its randomized SVD of the full scaled X at
 # every EM iteration: a different, approximate algorithm on one side. Both arms now take
 # svd_method='lapack', the exact SVD ours really computes. Results raced before this change were
@@ -925,7 +925,7 @@ for _slug, _cls, _kw, _blk, _cu in (
                                            random_state=SEED), "raw", True),
         # smoke-fixes (2026-10-14; onehot: "dtype is unset on ours and 'float32' on cuml-gpu"): the
         # output dtype pinned on every arm, float32 (cuML 26.08 preprocessing/encoders.py default,
-        # line 195; ours writes float32 whatever dtype says, _expansion_prep.py:1499-1500)
+        # line 195; ours writes float32 whatever dtype says, _prep_encode.py OneHotEncoder)
         ("onehot", "OneHotEncoder", dict(handle_unknown="ignore", sparse_output=False, dtype="float32"),
          "cat", True),
         ("ordinal", "OrdinalEncoder", dict(handle_unknown="use_encoded_value", unknown_value=-1),
@@ -981,7 +981,7 @@ _add("target-encoder", xlane="prep", ours="TargetEncoder", task="transform", blo
      cuml_params=dict(n_folds=4, smooth=0.0, seed=42, split_method="interleaved",
                       multi_feature_mode="independent"),
      # smoke-fixes (2026-10-14; target-encoder): the race times fit() then transform(Xq); no arm
-     # cross-fits in fit() (ours _expansion_prep.py:2099, scikit-learn TargetEncoder.fit, cuML
+     # cross-fits in fit() (ours _prep_encode.py TargetEncoder.fit, scikit-learn TargetEncoder.fit, cuML
      # 26.08 _target_encoder.py _fit_transform_independent ignores its fold column), so the fold
      # settings (cv/n_folds, shuffle, seed, split_method) do not reach the work. A timed_op of
      # fit_transform here is refused for cuML (_est_factory).
@@ -1182,7 +1182,7 @@ _add("train-test-split", xlane="model_selection",
 _TORCH = "torch"      # opponents: torch at every fast setting of the box (bench_board_neural)
 SEQ_T = 24
 # the torch sequence arm's inference chunk (rows per forward), recorded and compared with ours'
-# predict_chunk read-back (default 4096, python/mojolearn/_x_sequence_rnn.py _RecurrentBase.__init__)
+# predict_chunk read-back (default 4096, bindings/mojolearn/_x_sequence_rnn.py _RecurrentBase.__init__)
 SEQ_PREDICT_CHUNK = 4096
 for _cell in ("LSTM", "GRU", "RNN"):
     for _task in ("clf", "reg"):
@@ -1238,10 +1238,10 @@ _OPT_HYPER = {
     "Adafactor": dict(beta2_decay=-0.8, eps=(None, 1e-3), d=1.0, weight_decay=0.0, maximize=False),
     "Lion": dict(betas=(0.9, 0.99), weight_decay=0.0),
     # every keyword of timm's Lamb statement, explicit on both sides (ours' LAMB follows timm's Lamb;
-    # its defaults are timm's: python/mojolearn/_x_sequence_optim.py LAMB.__init__)
+    # its defaults are timm's: bindings/mojolearn/_x_sequence_optim.py LAMB.__init__)
     "LAMB": dict(betas=(0.9, 0.999), eps=1e-6, weight_decay=0.01, bias_correction=True,
                  grad_averaging=True, max_grad_norm=1.0, trust_clip=False, always_adapt=False),
-    # mojolearn.training's three (the LM and Samba trainers' optimizers; top-level
+    # mojolearn.training's three (the LM trainer's optimizers; top-level
     # mojolearn.SGD / Adam / AdamW), raced from 2026-09-29
     "SGD": dict(momentum=0.9, dampening=0.0, weight_decay=0.0, nesterov=False, maximize=False),
     "Adam": dict(betas=(0.9, 0.999), eps=1e-8, weight_decay=0.0, maximize=False),
@@ -1251,7 +1251,7 @@ _OPT_HYPER = {
 #: 2026-10-14). They are not constructor arguments of ours (passing them would raise), so they are recorded in
 #: ours' read-back beside the hyperparameters and pinned to the same values on the torch arm, where they are
 #: then compared like any other setting. Source-reviewed:
-#:   amsgrad: python/mojolearn/_training_impl.py Adam/AdamW ("amsgrad is not supported and raises TypeError").
+#:   amsgrad: bindings/mojolearn/_training_impl.py Adam/AdamW ("amsgrad is not supported and raises TypeError").
 #:   decoupled_weight_decay: _training_impl.py _KIND_ADAM (coupled) / _KIND_ADAMW (decoupled, p*(1-lr*wd));
 #:     NAdam takes it as an argument (in _OPT_HYPER).
 #:   maximize: _x_sequence_optim.py RMSprop/Adagrad/Adamax/NAdam ("Not supported: ... maximize"); SGD, Adam,
@@ -1417,7 +1417,7 @@ _add("decision-tree-clf", xlane="trees", ours="DecisionTreeClassifier", task="cl
      cuml_params=dict(n_estimators=1, bootstrap=False, max_features=1.0, max_depth=16, n_bins=128,
                       random_state=SEED, n_streams=1),
      # smoke-fixes (2026-10-14; decision-tree-clf: "n_streams missing from ours read-back"): ours'
-     # DecisionTree* fixes n_streams=1 (python/mojolearn/_expansion_trees.py DecisionTreeClassifier
+     # DecisionTree* fixes n_streams=1 (bindings/mojolearn/_expansion_trees.py DecisionTreeClassifier
      # __init__), now read back (bench_board_params.read_params); cuML is pinned to 1, the count its
      # builder uses anyway for one tree (cuML 26.08 cpp/src/randomforest/randomforest.cuh:329 caps
      # n_streams at n_trees). n_bins=128 is passed explicitly to ours (its default) so no arm runs on
@@ -2050,8 +2050,8 @@ NOT_RACED = {
                              "quasi-Monte Carlo over a QMCEngine); no opponent",
     "StepLR / ExponentialLR / OneCycleLR / ConstantLR / WarmupLinearLR / WarmupCosineLR":
         "call overhead, internal check, not a race (Andrew, 2026-11-17): lr_at is one host call per "
-        "step with no GPU work; algos/internal-call-overhead-lr-at times ConstantLR.lr_at, our arm "
-        "only, against our own prior version on the same box",
+        "step with no GPU work, a Python loop of tiny calls that is never a board row (the internal "
+        "call-overhead row was deleted 2026-11-30)",
 }
 
 
@@ -2128,6 +2128,9 @@ def block_of(lane):
 
 def has_infer(lane):
     s = LANES[lane]
+    if s.get("infer_text"):
+        # lane measure-lists (2026-12-08): a LOOP lane of tools/bench_board_families.py (one call per scored call)
+        return True
     if s["kind"] in ("layer", "ann", "svgp", "seqmodel", "cnnclf"):
         return True
     if s["kind"] in ("est", "dart"):
@@ -2142,6 +2145,8 @@ def has_infer(lane):
 
 def infer_call(lane):
     s = LANES[lane]
+    if s.get("infer_text"):
+        return s["infer_text"]
     if s["kind"] == "layer":
         return "forward(x) (no autograd)"
     if s["kind"] == "ann":
@@ -2456,30 +2461,31 @@ def corpus_path(key):
 
 
 def source_exports():
-    """{name} in the source tree's expansion `__all__` lists (read with ast, no
-    import): what the lanes have merged so far. The board itself asks the
-    INSTALLED wheel; this is only the dry run's hint."""
+    """{name} the shipped adapter serves (read with ast, no import): the estimators of
+    python_capi/mojolearn_capi/_generated_estimators.py (ESTIMATORS, PUBLIC_DEFS) and the function names of
+    _generated_functions.py (FUNCTIONS' inner keys). The board itself asks the INSTALLED adapter; this is only
+    the dry run's hint. (2026-12-08, lane old-python-tools: it read the old package's __all__ lists.)"""
     import ast
     names = set()
-    d = os.path.join(REPO, "python", "mojolearn")
-    # the expansion doors, plus the package's own __all__ and the public
-    # submodules whose functions the lanes name as `module.function`
-    core = ("__init__.py", "linalg.py", "resample.py", "training.py", "model_selection.py",
-            "preprocessing.py", "embedding.py", "tokenizer.py")
-    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-        if not ((f.startswith("_expansion_") and f.endswith(".py")) or f in core):
-            continue
+    d = os.path.join(REPO, "python_capi", "mojolearn_capi")
+    for f in ("_generated_estimators.py", "_generated_functions.py"):
         try:
             tree = ast.parse(open(os.path.join(d, f)).read())
         except (OSError, SyntaxError):
             continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "__all__"
-                                                    for t in node.targets):
+        for node in tree.body:
+            if not isinstance(node, ast.Assign):
+                continue
+            target = {getattr(t, "id", None) for t in node.targets}
+            if target & {"ESTIMATORS", "PUBLIC_DEFS"}:
                 try:
                     names.update(ast.literal_eval(node.value))
                 except ValueError:
                     pass
+            elif "FUNCTIONS" in target and isinstance(node.value, ast.Dict):
+                for inner in node.value.values:
+                    if isinstance(inner, ast.Dict):
+                        names.update(k.value for k in inner.keys if isinstance(k, ast.Constant))
     return names
 
 
@@ -2511,6 +2517,37 @@ def _tool(name):
     if name not in _MODS:
         _MODS[name] = _load(name)
     return _MODS[name]
+
+
+# A/B LOOP MODE (lane ab-loop-mode, 2026-11-24; tools/ab_loop.py is the contract). When bench_board hands this race a
+# loop plan (environment key ab_loop.ENV), OUR arms take the plan's cap and pins through the estimator's public
+# constructor parameters (_est_factory, _build_graph, _build_als) before construction, so the warm-up is the same call
+# at the cap; every round's fit_loop_ is read after all of the round's clocks have closed. The helpers are
+# tools/bench_board_more.py's (loop_plan, loop_params, loop_round, loop_cell) with family "algos". Without a plan
+# nothing here changes the command, a clock or the cell.
+LOOP_FAMILY = "algos"
+#: lanes whose OUR construction took the plan's cap (build refuses a capped plan that reached no constructor)
+_LOOP_APPLIED = set()
+
+
+def loop_plan(lane, environ=None):
+    """The race's loop plan for an algos lane (read once per process); None: loop mode off."""
+    return _tool("bench_board_more").loop_plan(lane, environ=environ, family=LOOP_FAMILY)
+
+
+def loop_params(plan, params, ours):
+    """An arm's constructor parameters under the plan: capped (a copy) for OUR arm with a plan, PARAMS otherwise."""
+    return _tool("bench_board_more").loop_params(plan, params, ours)
+
+
+def _loop_ours_params(lane, params):
+    """OUR arm's constructor parameters under this race's plan; marks the lane as capped when the plan is."""
+    plan = loop_plan(lane)
+    if plan is None:
+        return params
+    if plan.get("mode") == "capped":
+        _LOOP_APPLIED.add(lane)
+    return loop_params(plan, params, True)
 
 
 #: COMPILE-IN-CLOCK (Andrew 2026-10-14): torch.compile counters around the scored calls (standard library)
@@ -3044,8 +3081,12 @@ def lane_arrays(lane, B):
         D["X"] = np.ascontiguousarray(D["X"][:, j])
         D["Xq"] = np.ascontiguousarray(D["Xq"][:, j])
     if s.get("target") == "gamma":
-        D["y"] = D["y"] + (1.0 if D["y"].min() <= 0 else 0.0)
-        D["yq"] = D["yq"] + (1.0 if D["yq"].min() <= 0 else 0.0)
+        # gate-soft-1 (2026-12-01): a strictly positive target. The shift was a flat +1.0, which leaves a target
+        # whose minimum is below -1 (the verify fixture's regression label in the measurement smoke) non-positive,
+        # and both arms refused "Some value(s) of y are out of the valid range of the loss 'HalfGammaLoss'". The
+        # shift is now 1 - min, which is +1.0 exactly when the minimum is 0 (the board datasets: same inputs).
+        D["y"] = D["y"] + ((1.0 - D["y"].min()) if D["y"].min() <= 0 else 0.0)
+        D["yq"] = D["yq"] + ((1.0 - D["yq"].min()) if D["yq"].min() <= 0 else 0.0)
     if s.get("target") in ("poisson", "tweedie"):
         D["y"], D["yq"] = np.maximum(D["y"], 0), np.maximum(D["yq"], 0)
     return D
@@ -3088,7 +3129,7 @@ def _derived_params(lane, D, params):
     # FAIRNESS FIX (2026-10-13 audit): cuML t-SNE ran its adaptive schedule
     # (rate n / 3, exaggeration 24, 78 neighbours at n = 20,000). Its rate and
     # k-NN count are now ours' own resolved values: learning_rate 'auto' as ours
-    # resolves it (python/mojolearn/_expansion_ann.py TSNE.fit:
+    # resolves it (bindings/mojolearn/_expansion_ann.py TSNE.fit:
     # max(n / early_exaggeration / 4, 50)) and k = min(n - 1, int(3 x
     # perplexity) + 1) (x_ann/tsne_core.mojo tsne_nn, scikit-learn's rule).
     # Results raced before this change were wrong for this lane; apply extra
@@ -3180,25 +3221,6 @@ def _torch_timed_upload(torch, dev, arrays):
     return out, (time.perf_counter() - t0) * 1000.0
 
 
-def _probe_words(np, name, a):
-    """The 4-byte words one handed host array goes up as, with no arithmetic on its values.
-    A floating array goes up as float32 (the words our public calls upload, as in
-    tools/classical_two_datasets.py `_ours_upload_probe`); any other dtype as its own bytes.
-    A scipy sparse matrix goes up as its CSR parts. Harness glue, outside every clock."""
-    if hasattr(a, "detach") and hasattr(a, "numpy"):          # a CPU torch tensor (the layer lanes)
-        a = a.detach().numpy()
-    if hasattr(a, "tocsr") and hasattr(a, "indptr"):          # scipy CSR / CSC
-        return [("%s.%s" % (name, part), np.ascontiguousarray(getattr(a, part), dtype=np.float32)
-                 if part == "data" else np.ascontiguousarray(getattr(a, part)))
-                for part in ("data", "indices", "indptr")]
-    a = np.asarray(a)
-    if a.dtype.kind == "f":
-        a = np.ascontiguousarray(a, dtype=np.float32)  # glue: the words the fit uploads
-    else:
-        a = np.ascontiguousarray(a)
-    return [(name, a)]
-
-
 def _ours_upload_probe(runner, inputs=None):
     """A SEPARATE host-to-device upload of OUR arm's inputs, timed on its own and
     OUTSIDE every clock (lane algos-upload-probe, 2026-10-08; the algos twin of
@@ -3220,38 +3242,10 @@ def _ours_upload_probe(runner, inputs=None):
         return {"unavailable": "the inputs are on the device before the clock (input_home=device)"}
     if inputs is None:
         inputs = getattr(runner, "upload_inputs", None)
-    if not inputs:
-        return {"unavailable": "the builder declared no host inputs for this arm"}
-    np = _np()
-    try:
-        import mojolearn as ml
-        b = ml._backend.binding("_mojolearn_x_cnn", ml._backend.default_mode())
-    except Exception as exc:  # noqa: BLE001
-        return {"unavailable": "no resident-array binding: %r" % (exc,)}
-    parts = []
-    for name, a in inputs:
-        parts.extend(_probe_words(np, name, a))
-    sizes = [(name, a, int(a.nbytes) // 4) for name, a in parts]
-    sizes = [x for x in sizes if x[2] > 0]
-    if not sizes:
-        return {"unavailable": "empty inputs"}
-    try:
-        h = int(b.x_cnn_res_alloc(max(w for _, _, w in sizes)))
-    except Exception as exc:  # noqa: BLE001
-        return {"unavailable": "res_alloc failed: %r" % (exc,)}
-    try:
-        t0 = time.perf_counter()
-        for _, a, words in sizes:
-            b.x_cnn_res_upload(h, a.ctypes.data, words)
-        ms = (time.perf_counter() - t0) * 1000.0
-    finally:
-        try:
-            b.x_cnn_res_free(h)
-        except Exception:  # noqa: BLE001
-            pass
-    return {"ms": ms, "bytes": sum(w * 4 for _, _, w in sizes),
-            "inputs": [name for name, _, _ in sizes],
-            "scope": "host_to_device_upload_separate", "outside_scored_clock": True}
+    # GAP (2026-12-08, lane old-python-tools): the separate upload went through the old package's resident-array
+    # door (_backend.binding("_mojolearn_x_cnn").x_cnn_res_upload); the C library serves no resident-array upload,
+    # so the record says so until the core offers one. Nothing is routed to the old package.
+    return {"unavailable": "the C library serves no resident-array upload (x_cnn_res_upload was an old-package door)"}
 
 
 def _materialize_fitted(est, out=None):
@@ -3267,46 +3261,37 @@ def _materialize_fitted(est, out=None):
 
 
 def _ours_class(lane):
-    import mojolearn as ml
+    """The lane's public class or function, resolved ONCE on the shipped adapter over the C library
+    (`mojolearn_capi`; 2026-12-08, lane old-python-tools: the old package is never imported). A name the adapter
+    does not serve is SKIPPED by name: it is a gap of the core, never routed to the old package."""
+    import importlib
+    ml = _ml()
     s = LANES[lane]
     for name in s["ours"]:
-        obj = ml
-        ok = True
-        for part in name.split("."):
-            if not hasattr(obj, part):
-                ok = False
+        obj, parts = ml, name.split(".")
+        for i, part in enumerate(parts):
+            nxt = getattr(obj, part, None)
+            if nxt is None:
+                try:
+                    nxt = importlib.import_module(".".join([ml.__name__] + parts[:i + 1]))
+                except ImportError:
+                    nxt = None
+            obj = nxt
+            if obj is None:
                 break
-            obj = getattr(obj, part)
-        if ok:
+        if obj is not None:
             return name, obj
-    raise Skipped("SKIPPED: not built yet (mojolearn %s exports none of %s)" % (
+    raise Skipped("SKIPPED: not served by the C library (mojolearn_capi %s offers none of %s)" % (
         getattr(ml, "__version__", "?"), ", ".join(s["ours"])))
 
 
-# The binding each function/optimizer lane's mode is read back from when there is no estimator to ask:
-# these modules do not load "_mojolearn_x_<xlane>" (resample.py, model_selection.py _SPLIT_BINDING,
-# _training_impl.py _EXT_NAME).
-_READBACK_BINDING = {"resample": "_mojolearn_resample", "model_selection": "_mojolearn_x_metrics",
-                     "training": "_mojolearn_training", "embedding": "_mojolearn_embedding"}
-
-
-# THE BINDINGS A RACE NEEDS (2026-10-09, lane/board-quality-bf16). A race of `ours` loads the lane's device binding;
-# when the race holds no torch-eager-fp32 arm (the board default ARMS=ours: opponents are stored, never re-raced),
-# the layer and optimizer lanes' quality is the untimed own-host reference (bench_board_host_quality.enrich), which
-# loads the lane's HOST twin under MOJOLEARN_VENDOR=cpu. An lq RACE of main builds only the bindings a branch changed
-# (none), and the box's retry loop builds a binding only when the RACE LOG names it, so before this table no
-# x_sequence / x_cnn / embedding / training host twin was ever built and all 17 neural-lane cells carried "Own host
-# reference failed". The race now names a missing host twin in its log BEFORE the timed rounds
-# (`host_reference_preflight`), and names any further one the reference refused after them.
-# `python3 tools/bench_board_algos.py builds --lanes a,b [--arms ours]` prints the BUILDS= list a caller passes.
+# THE OWN-HOST QUALITY REFERENCE (2026-10-09, lane/board-quality-bf16): when the race holds no torch-eager-fp32 arm
+# (the board default ARMS=ours: opponents are stored, never re-raced), the layer and optimizer lanes' quality is the
+# untimed own-host reference (bench_board_host_quality.enrich), which runs the same adapter on the CPU core library.
+# (2026-12-08, lane old-python-tools: the device/host binding tables, race_builds, the host-twin preflight and the
+# `builds` subcommand are deleted with the old package's doors: one core library per column, nothing to build per race.)
 HOST_REFERENCE_KINDS = ("layer", "optim")   # quality_kind values whose ours-only quality is the host reference
 QUALITY_REFERENCE_ARM = "torch-eager-fp32"  # with this arm in the race, quality() compares against it instead
-
-
-def lane_binding(lane):
-    """The lane's device binding basename (`_mojolearn_x_cnn`, `_mojolearn_embedding`, ...)."""
-    s = LANES[lane]
-    return s.get("binding") or _READBACK_BINDING.get(s["xlane"], "_mojolearn_x_" + s["xlane"])
 
 
 def needs_host_reference(lane, arms):
@@ -3316,74 +3301,21 @@ def needs_host_reference(lane, arms):
             and LANES[lane]["kind"] != "extra" and quality_kind(lane) in HOST_REFERENCE_KINDS)
 
 
-def race_builds(lane, arms=("ours",), repo=REPO):
-    """bindings/build_*.sh basenames (no .sh) a race of `lane` with `arms` needs: the device binding, plus its
-    host twin when the quality is the own-host reference. Scripts the tree does not hold are left out."""
-    base = lane_binding(lane)[len("_mojolearn_"):]
-    want = ["build_" + base]
-    if needs_host_reference(lane, arms):
-        want += ["build_%s" % b[len("_mojolearn_"):] for b in host_reference_bindings(lane)]
-    return [b for b in want if os.path.exists(os.path.join(repo, "bindings", b + ".sh"))]
+def _ml():
+    """OUR product: the shipped adapter over the C library (`mojolearn_capi`), imported once per worker process
+    before any clock, on the core library named for this worker's mode (classical_two_datasets._ours_module)."""
+    return _tool("classical_two_datasets")._ours_module()
 
 
-# The base binding's host twin. A layer or optimizer constructor draws its seeded init through `_buffer.InitStream`
-# (`_mojolearn.uniform_init_f32` / `normal_init_f32`), and the CPU vendor serves `_mojolearn` from this twin
-# (host_surface family "core"). Without it the host reference of every lane whose class draws an init refused
-# "no CPU implementation of _mojolearn.uniform_init_f32 ... no GPU set is loaded, on request" (resnet-block, nv2 v0140 /
-# amd a1721, 2026-10-12); batchnorm draws nothing, so its cells passed in the same jobs.
-CORE_HOST_BINDING = "_mojolearn_core_host"
-
-
-def host_reference_bindings(lane):
-    """Host binding basenames the own-host reference of `lane` loads: the lane's twin, then the core twin."""
-    return [lane_binding(lane) + "_host", CORE_HOST_BINDING]
-
-
-def _host_binding_path(basename):
-    """Where the ours interpreter's loader looks for a host binding (python/mojolearn/_backend.py
-    host_module_path: $MOJOLEARN_HOST_DIR, else <package>/host)."""
-    d = os.environ.get("MOJOLEARN_HOST_DIR", "").strip() or os.path.join(REPO, "python", "mojolearn", "host")
-    return os.path.join(d, basename + ".so")
-
-
-def _say_needs_host(lane, ds, basename, when):
-    # The exact phrase the box retry loop greps: "needs python/mojolearn/<...>_mojolearn_<x>.so"
-    print("ALGOS-HOST-REFERENCE lane=%s dataset=%s %s: needs python/mojolearn/host/%s.so "
-          "(bindings/build_%s.sh; the untimed own-host quality reference)"
-          % (lane, ds, when, basename, basename[len("_mojolearn_"):]), flush=True)
-
-
-def host_reference_preflight(lane, ds, arms, work):
-    """Before any worker starts: when the quality needs the host twin and it is not built, name it in the log and
-    stop (exit 4) so the box job builds it and races again; nothing is timed twice. Asked once per work dir: when
-    the twin is still missing on the next try (its build failed), the race runs and the quality says why.
-    MOJOLEARN_ALGOS_HOST_PREFLIGHT=0 turns it off; an installed-wheel race (MOJOLEARN_BENCH_INSTALLED=1) skips it,
-    the wheel's host directory is not the tree's."""
-    if os.environ.get("MOJOLEARN_ALGOS_HOST_PREFLIGHT", "1") == "0" or os.environ.get("MOJOLEARN_BENCH_INSTALLED") == "1":
-        return None
-    if not needs_host_reference(lane, arms):
-        return None
-    # one twin per ask (the box loop builds the last `needs` line it reads), in host_reference_bindings order
-    for basename in host_reference_bindings(lane):
-        if not os.path.exists(os.path.join(REPO, "bindings", "build_%s.sh" % basename[len("_mojolearn_"):])):
-            continue
-        if os.path.exists(_host_binding_path(basename)):
-            continue
-        marker = os.path.join(work, "host-preflight-%s.asked" % basename)
-        if os.path.exists(marker):
-            # the scorer preflight (scorer_preflight, own host reference) refuses the race when it cannot load
-            print("ALGOS-HOST-REFERENCE lane=%s dataset=%s %s still missing after one ask; the scorer preflight "
-                  "decides" % (lane, ds, basename), flush=True)
-            continue
-        with open(marker, "w") as fh:
-            fh.write(now_utc() + "\n")
-        _say_needs_host(lane, ds, basename, "preflight")
-        return 4
-    return None
+def _host_resident(a):
+    """GAP (2026-12-08, lane old-python-tools): the old package's private device placement (_x_sequence_device /
+    _expansion_cnn to_device, _training_impl train_to_device) is not offered by the C library; the array stays on the
+    host and goes up inside ours' clock (input_home stays "host"), until the core offers a resident input."""
+    return a
 
 
 def _ours_info(lane, est=None):
-    import mojolearn as ml
+    ml = _ml()
     more = _tool("bench_board_more")
     want = os.environ.get("MOJOLEARN_NUMERIC_MODE", "identical").strip().lower()
     info = {"library": "mojolearn", "version": getattr(ml, "__version__", "unknown"),
@@ -3391,17 +3323,16 @@ def _ours_info(lane, est=None):
             "module_path": getattr(ml, "__file__", None), "pre_clock_fit": False,
             "input_home": "host"}
     try:
-        mode, how = more._mode_readback(ml, est, LANES[lane].get("binding") or _READBACK_BINDING.get(
-            LANES[lane]["xlane"], "_mojolearn_x_" + LANES[lane]["xlane"]))
+        mode, how = more._mode_readback(ml, est)
     except Exception as exc:  # noqa: BLE001
         mode, how = "unknown", "readback failed (%r)" % (exc,)
     info.update(numeric_mode_used=mode, numeric_mode_how=how)
     try:
-        info["vendor_used"] = ml.vendor()
+        info["vendor_used"] = ml.column()["vendor"]
     except Exception as exc:  # noqa: BLE001
         info["vendor_used"] = "unavailable (%r)" % (exc,)
     if mode not in (want, "unknown"):
-        raise RuntimeError("REFUSED: ours is not %s: the binary reads back %r" % (want.upper(), mode))
+        raise RuntimeError("REFUSED: ours is not %s: the library reads back %r" % (want.upper(), mode))
     return info
 
 
@@ -3410,7 +3341,7 @@ def _resolve(v, lib):
     if isinstance(v, dict) and "__est__" in v:
         name = v["__est__"]
         if lib == "ours":
-            import mojolearn as ml
+            ml = _ml()
             if not hasattr(ml, name):
                 raise Skipped("SKIPPED: not built yet (mojolearn has no %s, a base estimator)" % name)
             cls = getattr(ml, name)
@@ -3514,8 +3445,8 @@ def _configure_neural_ab(path, lane):
         raise ValueError("neural A/B runtime must be an object")
     if runtime.get("numeric_mode", "identical") != "identical":
         raise ValueError("neural A/B runtime numeric_mode must be identical")
-    if runtime.get("operation", "model_default") != "model_default" or runtime.get("owned_weights"):
-        raise ValueError("explicit session/owned operations require bench_board_neural.py")
+    if runtime.get("operation", "model_default") != "model_default":
+        raise ValueError("explicit session operations require bench_board_neural.py")
     settings = runtime.get("estimator_settings", {})
     if not isinstance(settings, dict) or set(settings) - {"pool_size"}:
         raise ValueError("algos neural A/B supports estimator_settings.pool_size only")
@@ -3540,9 +3471,6 @@ def _configure_neural_ab(path, lane):
         os.environ.pop(name, None)
     os.environ.update(environment)
     os.environ["MOJOLEARN_NUMERIC_MODE"] = "identical"
-    # Complete model construction/preparation stays inside the existing whole
-    # operation clock. No dataset size, intrinsic cap or dataset source changes.
-    os.environ["MOJOLEARN_BENCH_WHOLE_OPERATION"] = "1"
     if os.environ.get("MOJOLEARN_ALGOS_SMOKE_ROWS"):
         raise ValueError("neural A/B recipe refuses inherited smoke-row caps")
     _NEURAL_AB_ORIGINAL_LANES[lane] = descriptor
@@ -3567,7 +3495,15 @@ def build(lane, arm, D):
         raise RuntimeError("REFUSED: %s is not raced on %s: %s" % (arm, lane, why))
     if arm in OURS_ARMS:
         _ours_class(lane)                     # Skipped when not exported
-    return fn(lane, arm, D)
+    runner = fn(lane, arm, D)
+    if arm in OURS_ARMS:
+        plan = loop_plan(lane)
+        if plan is not None and plan.get("mode") == "capped" and lane not in _LOOP_APPLIED:
+            # A/B LOOP MODE: the lane's builder has no constructor-parameter route for the cap; never a private one
+            raise RuntimeError("REFUSED: loop mode: algos/%s (kind %s) took no cap %s=%s through its public "
+                               "parameters in this driver" % (lane, LANES[lane]["kind"], plan.get("param"),
+                                                              plan.get("k")))
+    return runner
 
 
 # ---- estimators (the scikit-learn-shaped lanes) ----------------------------
@@ -3584,8 +3520,9 @@ def _est_factory(lane, arm, D):
         # opponent's algorithm (e.g. batch_size=0, the per-sample form); named in the lane's
         # mism. Results raced before this change were wrong for those lanes; apply extra scrutiny.
         params.update(s.get("ours_extra", {}))
+        params = _loop_ours_params(lane, params)     # A/B LOOP MODE: the cap and pins (no plan: unchanged)
         if s.get("score_func"):
-            import mojolearn as ml
+            ml = _ml()
             if not hasattr(ml, s["score_func"]):
                 raise Skipped("SKIPPED: not built yet (mojolearn has no %s)" % s["score_func"])
             # 0.8.66 AMD measurement smoke (select-mutual-info, select-mutual-info-reg on istella and taxi:
@@ -3652,7 +3589,7 @@ def _est_factory(lane, arm, D):
             # missing from read-back"): the mappings in bench_board_params.semantic_exception hold
             # only for fit() then transform() (cuML 26.08 preprocessing/_target_encoder.py
             # _fit_transform_independent, lines 421-470, never reads the fold column; ours'
-            # fit, python/mojolearn/_expansion_prep.py:2099, builds no folds) and for a 0/1
+            # fit, bindings/mojolearn/_prep_encode.py TargetEncoder.fit, builds no folds) and for a 0/1
             # target (cuML's stat='mean' of y is then ours' binary positive-class rate). Refuse
             # the cuML arm otherwise.
             np = _np()
@@ -4115,12 +4052,11 @@ class InitStream:
         self.offset = 0
 
     def fill_uniform(self, address, n, low, high):
-        from mojolearn._buffer import _native
-        n = int(n)
-        if n:
-            _native("uniform_init_f32")(int(address), n, float(low), float(high),
-                                        self.seed & 0xFFFFFFFF, self.seed >> 32, self.offset)
-        self.offset += n
+        # GAP (2026-12-08, lane old-python-tools): the draws came from the old package's door
+        # (_buffer._native("uniform_init_f32")); the C library serves no seeded init stream yet. Refused by name,
+        # never routed to the old package.
+        raise RuntimeError("REFUSED: ours-init needs the core's seeded init stream (uniform_init_f32), which the "
+                           "C library does not serve yet")
 
     def child_seed(self):
         z = (self.seed + (self.offset + 1) * 0x9E3779B97F4A7C15) & 0xFFFFFFFFFFFFFFFF
@@ -4136,8 +4072,14 @@ def ours_initial_state(lane, D):
     `state_dict()` names (`weight_ih_l0` ..., `head.weight`, `head.bias`); CNN: conv<i>.weight /
     conv<i>.bias per conv block and head.weight / head.bias."""
     np = _np()
-    import mojolearn as ml
+    ml = _ml()
     s = LANES[lane]
+    if s["kind"] in ("seqmodel", "cnnclf"):
+        # GAP (2026-12-08, lane old-python-tools): the restatement below read the old package's private fit state
+        # (est._layout(), est._build(), layers_, its InitStream door); the adapter serves none of them. Refused by
+        # name until the core exports an estimator's initial state; never routed to the old package.
+        raise RuntimeError("REFUSED: ours-init (lane %s, kind %s) needs the core's initial fit state, which the "
+                           "C library does not serve yet" % (lane, s["kind"]))
     make, what, params = _est_factory(lane, "ours", D)
     est = make()
     X, y = D["X"], np.asarray(D["y"])
@@ -4411,7 +4353,7 @@ def _build_seqmodel(lane, arm, D):
     # read-back"): the record names the torch.nn class the arm really builds (nn.LSTM / nn.GRU / nn.RNN,
     # Net.rnn below), the exact options dict handed to torch.optim.Adam in fit(), and the inference chunk
     # infer() really uses (SEQ_PREDICT_CHUNK rows, ours' predict_chunk default 4096,
-    # python/mojolearn/_x_sequence_rnn.py _RecurrentBase.__init__ and _run). lr_schedule: no scheduler here,
+    # bindings/mojolearn/_x_sequence_rnn.py _RecurrentBase.__init__ and _run). lr_schedule: no scheduler here,
     # Adam at the constant learning_rate (mapped in tools/bench_board_params.py _semantic_r8).
     rec = dict(__library__="torch", __implementation__=cell, seed=p["random_state"],
                hidden_size=p["hidden_size"],
@@ -4918,10 +4860,11 @@ def _build_graph(lane, arm, D):
     sync = None
     p = s["params"]
     if arm in OURS_ARMS:
+        p = _loop_ours_params(lane, p)          # A/B LOOP MODE: the cap and pins (no plan: unchanged)
         name, cls = _ours_class(lane)
         info = _ours_info(lane)
         # lane/neural-pass69 (2026-10-01) for components, lane gap-graph
-        # (2026-10-08, docs/plans/gaps-2026-10-08.md 5.1/5.2) for pagerank
+        # (2026-10-08, plan gaps-2026-10-08 (git history) 5.1/5.2) for pagerank
         # and louvain: the sparse graph, as the opponents receive it (scipy's
         # csgraph, networkx and cuGraph read the CSR); the (indptr, indices,
         # n) tuple is PageRank's and Louvain's CSR entry too (`knn_graph`
@@ -5127,7 +5070,7 @@ def _build_ann(lane, arm, D):
         if t in ("ivf-pq", "ivf-refine", "ivf-filter"):
             kw["pq_dim"] = _pq_dim(d)
         if t == "ivf-sq":
-            # release-0845: ours' max_train_points_per_cluster (python/mojolearn/_expansion_ann.py
+            # release-0845: ours' max_train_points_per_cluster (bindings/mojolearn/_expansion_ann.py
             # IVFSQIndex; x_ann/ivf_pq_device.mojo ivf_sq_build_device) pinned to cuVS's value below
             # (n_train // nlist): both train the coarse k-means and the SQ ranges on
             # min(n, per_list x nlist) rows (ours evenly spaced, cuVS a random draw)
@@ -5135,7 +5078,7 @@ def _build_ann(lane, arm, D):
         # the refine step and the sample filter are options of an index that
         # may already exist: until the option does, the race is not built yet
         import inspect
-        import mojolearn as ml
+        ml = _ml()
         refine_fn = getattr(ml, "refine", None) if t == "ivf-refine" else None
         if refine_fn is not None:          # search k x ratio candidates, then the exact re-rank
             kw.pop("refine_ratio", None)
@@ -5424,7 +5367,7 @@ def _layer_inputs(lane, D, torch):
         if t == "gcn":
             from torch_geometric.nn import GCNConv
             # FAIRNESS FIX (2026-10-13 audit): ours' GCNConv caches the normalized graph
-            # between calls (python/mojolearn/_expansion_cnn.py GCNConv.forward `_gcache`,
+            # between calls (bindings/mojolearn/_expansion_cnn.py GCNConv.forward `_gcache`,
             # keyed by the edge_index content, filled in the warm-up) while this arm was
             # GCNConv(cached=False), rebuilding gcn_norm (self loops, degrees, D^-1/2 A D^-1/2)
             # on every call. PyG's own cache (cached=True: the normalized graph is computed on
@@ -5784,7 +5727,7 @@ def _build_layer(lane, arm, D):
         info["neural_fixtures"] = NF.provenance(fx)
         kw = dict(s["params"])
         if name == "layer_norm_forward":      # the functional form: F.layer_norm and its backward
-            import mojolearn as ml
+            ml = _ml()
             bwd = getattr(ml, "layer_norm_backward", None)
             x = x_cpu
             w_, b_ = state["weight"], state["bias"]
@@ -5792,9 +5735,9 @@ def _build_layer(lane, arm, D):
             info["weights_loaded"] = info["output_comparable"] = True
             dyh = {}
             # lane gap-neural-io: x (and dy, on the first fit) on the device before the clock,
-            # y and dx left there, as the torch arm's tensors (MOJOLEARN_SEQ_DEVICE_IO_OFF=1 keeps
-            # host arrays: the before arm). y is read back in outputs(), outside the clock.
-            from mojolearn._x_sequence_device import to_device as seq_to_dev
+            # y and dx left there, as the torch arm's tensors (MOJOLEARN_SEQ_DEVICE_IO_OFF deleted
+            # 2026-11-23, lane ab-owners). y is read back in outputs(), outside the clock.
+            seq_to_dev = _host_resident          # GAP: no device-resident input through the C library yet
             x = seq_to_dev(x)
             on_dev = getattr(x, "_device_tensor", False)
             if on_dev:
@@ -5823,11 +5766,9 @@ def _build_layer(lane, arm, D):
             dyh = {}
             # lane gap-neural-io: y, dy and the (V, d) gradient stay on the device, as the torch
             # arm's tensors (dy goes up on the first fit, as torch's `.to(dev)`); y is read back in
-            # outputs(), outside the clock. A binding without the device entries, or
-            # MOJOLEARN_SEQ_DEVICE_IO_OFF=1 (the before arm), keeps host arrays.
-            import os as _os
-            dev_io = (getattr(layer, "_device_io", False)
-                      and _os.environ.get("MOJOLEARN_SEQ_DEVICE_IO_OFF", "") != "1")
+            # outputs(), outside the clock. A binding without the device entries keeps host arrays
+            # (MOJOLEARN_SEQ_DEVICE_IO_OFF deleted 2026-11-23, lane ab-owners).
+            dev_io = getattr(layer, "_device_io", False)
             if dev_io:
                 # board-smoke-3 (2026-11-16): the probe is the public `to_device` on one float,
                 # outside the clock; it refuses (RuntimeError) on a binding without the device
@@ -5882,7 +5823,7 @@ def _build_layer(lane, arm, D):
         probe_light = s["task"] == "moe" and _params_probe_only()
         if probe_light:
             # smoke-fixes (2026-10-14; Apple b8: algos/moe [fast] STARTED at 5 s): MoEBlock's constructor draws
-            # its whole N(0, 0.02^2) weight set in Mojo and copies it (python/mojolearn/_x_sequence_moe.py
+            # its whole N(0, 0.02^2) weight set in Mojo and copies it (bindings/mojolearn/_x_sequence_moe.py
             # __init__ + __setattr__: E x (D + 3FD) floats, 277 MB at the lane's shape). The parameter probe
             # reads back `kw` and the class, never the instance's weights, so the probe constructs the class with
             # the same arguments at a tiny D and F (every argument check still runs: hidden_act, top_k bounds,
@@ -5950,7 +5891,7 @@ def _build_layer(lane, arm, D):
         # lane layernorm-idn: a layer with its own `to_device` (the sequence LayerNorm, whose
         # resident tensors live on the sequence binding, not the CNN one) uploads through it, so
         # the lane races what a user who puts x on the device gets (the `layer_norm_dev` entry);
-        # MOJOLEARN_LN_CLASS_DEVICE_IO_OFF=1 (or MOJOLEARN_SEQ_DEVICE_IO_OFF=1) is its before arm.
+        # its before arms MOJOLEARN_LN_CLASS_DEVICE_IO_OFF and MOJOLEARN_SEQ_DEVICE_IO_OFF were deleted 2026-11-23.
         to_dev = None
         if getattr(layer, "_seq_device_io", False) and probe_light:
             # smoke-fixes (2026-10-14): the probe never runs the block, so x is not uploaded (the timed worker
@@ -5960,7 +5901,7 @@ def _build_layer(lane, arm, D):
         elif getattr(layer, "_seq_device_io", False):
             # lane neural-io-2: a sequence-binding layer (MoEBlock) takes x as a resident
             # SequenceDeviceTensor and returns y as one (read back in outputs(), outside the
-            # clock). MOJOLEARN_SEQ_DEVICE_IO_OFF=1 keeps the host-array entry (the before arm).
+            # clock).
             to_dev = layer.to_device
             x = to_dev(x)
             if getattr(x, "_device_tensor", False):
@@ -5969,7 +5910,7 @@ def _build_layer(lane, arm, D):
             # lane layernorm-idn: a layer with its own to_device (LayerNorm) uploads through it
             to_dev = getattr(layer, "to_device", None)
             if to_dev is None:
-                from mojolearn._expansion_cnn import to_device as to_dev
+                to_dev = _host_resident          # GAP: no device-resident input through the C library yet
             x = to_dev(x)
             if getattr(x, "_device_tensor", False):
                 info["input_home"] = "device"
@@ -6226,12 +6167,12 @@ def _build_optim(lane, arm, D):
         # lane gap-neural-io: the gradients on the device before the clock and the parameter
         # uploaded inside it and left there, as the torch arm (`p0.to(dev)` in fit, `g_dev`
         # outside it); read back in the outputs, outside the clock. The optimizers without the
-        # device step, or MOJOLEARN_SEQ_DEVICE_IO_OFF=1 (the before arm), keep host arrays.
+        # device step keep host arrays.
         to_dev = None
         grads_run = grads
         resident = False
         if getattr(cls, "__module__", "").endswith("_x_sequence_optim"):
-            from mojolearn._x_sequence_device import to_device as to_dev
+            to_dev = _host_resident              # GAP: no device-resident input through the C library yet
             g0 = to_dev(grads[0])
             if getattr(g0, "_device_tensor", False):
                 # smoke-fixes r12 (2026-10-14): the parameter probe (no round ever runs) copies the first
@@ -6254,7 +6195,7 @@ def _build_optim(lane, arm, D):
             try:
                 ok = bool(cls([p0[:1].copy()], **hyper).params_resident_available())
                 if ok:
-                    from mojolearn._training_impl import train_to_device
+                    train_to_device = _host_resident   # GAP: no device-resident input through the C library yet
                     # smoke-fixes r12 (2026-10-14): the parameter probe (no round ever runs) copies the first
                     # gradient only (its failure still selects the host path); a timed worker copies all
                     grads_run = [train_to_device(gr) for gr in (grads[:1] if _params_probe_only() else grads)]
@@ -6480,7 +6421,7 @@ def _build_linalg(lane, arm, D):
         info = _ours_info(lane)
         info["config"] = "mojolearn.%s(%s)" % (name, ", ".join("%s=%r" % kv for kv in sorted(p.items())))
         if t == "lufac":
-            import mojolearn as ml
+            ml = _ml()
             solve2 = getattr(ml, "lu_solve", None) or getattr(ml.linalg, "lu_solve", None)
             if solve2 is None:
                 raise Skipped("SKIPPED: not built yet (mojolearn has no lu_solve)")
@@ -7041,6 +6982,7 @@ def _build_als(lane, arm, D):
     S = {}
     sync = None
     if arm in OURS_ARMS:
+        p = _loop_ours_params(lane, p)          # A/B LOOP MODE: the cap and pins (no plan: unchanged)
         name, cls = _ours_class(lane)
         info = _ours_info(lane)
         info["config"] = "mojolearn.%s(%s).fit(csr)" % (name, p)
@@ -7217,7 +7159,7 @@ def _build_shap(lane, arm, D):
                 "training covers. No opponent explains ours' forest with ours' covers through its "
                 "public API, so the race has no opponent (fairness audit 2026-10-13)" % arm)
         if arm in OURS_ARMS:
-            import mojolearn as ml
+            ml = _ml()
             name, cls = _ours_class(lane)
             info = _ours_info(lane)
             model = ml.RandomForestRegressor(n_estimators=gb["n_estimators"], max_depth=gb["max_depth"],
@@ -7334,7 +7276,7 @@ def _build_shap(lane, arm, D):
         # the opponents' model on its own device path. The coefficients are host-independent, so
         # the cross-vendor identity this lane was moved for is kept. Results raced before this
         # change were wrong for this lane; apply extra scrutiny.
-        import mojolearn as ml
+        ml = _ml()
         name, cls = _ours_class(lane)
         info = _ours_info(lane)
         ridge = ml.RidgeCV(alphas=[1.0], fit_intercept=True).fit(X, y)
@@ -7451,7 +7393,7 @@ def _build_svgp(lane, arm, D):
         def infer():
             S["pred"] = S["e"].predict(Xq)
         # smoke-fixes (2026-10-14; algos/svgp refused with "sgpr_diagonal_correction missing from ours
-        # read-back"): ours' fixed semantics, source-reviewed in python/mojolearn/_expansion_neighbors.py SVGP
+        # read-back"): ours' fixed semantics, source-reviewed in bindings/mojolearn/_expansion_neighbors.py SVGP
         # (q(u) at its Titsias 2009 optimum; the predictive mean is the VFE/DTC one, with no FITC diagonal
         # diag(K_ff - Q_ff) added to the train covariance). The gpytorch arm pins the same value explicitly.
         rec = dict(hyp, __library__="mojolearn", n_inducing=int(Z0.shape[0]), **OURS_SVGP_SEMANTICS)
@@ -7674,20 +7616,22 @@ def _stage_layer(lane, dataset, data, D):
 def _aft_capture_worker(args, B, D, rec, runner):
     """Untimed evidence from this actual worker, never estimator runtime."""
     ctd = _tool("classical_two_datasets")
-    loaded = {}
-    for module in tuple(sys.modules.values()):
-        path = getattr(module, "__file__", None)
-        if not path or not os.path.basename(path).startswith("_mojolearn") or not path.endswith(".so"):
-            continue
-        path = os.path.realpath(path)
-        name = os.path.basename(path)
-        if os.path.basename(os.path.dirname(path)) == "identical":
-            name = "identical/" + name
-        digest = hashlib.sha256()
-        with open(path, "rb") as stream:
-            for block in iter(lambda: stream.read(1 << 20), b""):
-                digest.update(block)
-        loaded[name] = {"path": path, "sha256": digest.hexdigest()}
+    # the core library this worker loaded (lane old-python-tools, 2026-12-08: was a scan of sys.modules for the old
+    # package's _mojolearn*.so bindings): the adapter's column, the MOJOLEARN_LIB_DIR it ran with, and the file's hash
+    column = _ml().column()
+    lib_dir = os.environ.get("MOJOLEARN_LIB_DIR", "")
+    loaded = {"library": column.get("library"), "numeric_mode": column.get("numeric_mode"),
+              "vendor": column.get("vendor"), "lib_dir": lib_dir}
+    stem = "lib" + os.environ.get("MOJOLEARN_LIB_NAME", "mojolearn_core")
+    for ext in (".dylib", ".so"):
+        path = os.path.join(lib_dir, stem + ext) if lib_dir else ""
+        if path and os.path.isfile(path):
+            digest = hashlib.sha256()
+            with open(path, "rb") as stream:
+                for block in iter(lambda: stream.read(1 << 20), b""):
+                    digest.update(block)
+            loaded.update(path=os.path.realpath(path), sha256=digest.hexdigest())
+            break
     dimensions = {"train": list(D["X"].shape), "test": list(D["Xq"].shape)}
     full = _aft_full_tree_workload(args.lane)
     cfg = lane_config(args.lane)
@@ -7710,7 +7654,7 @@ def _aft_capture_worker(args, B, D, rec, runner):
         "dimensions": dimensions, "estimator_settings": settings,
         "actual_worker_parameters": getattr(runner, "record", None),
         "actual_worker_config": (runner.info or {}).get("config"),
-        "timed_boundary": AFT_ALGOS_BOUNDARY, "loaded_bindings": loaded,
+        "timed_boundary": AFT_ALGOS_BOUNDARY, "loaded_library": loaded,
         "mode": (runner.info or {}).get("numeric_mode_used"),
         "vendor": (runner.info or {}).get("vendor_used"),
         "input_array_sha256": input_hashes, "prepared_block": rec,
@@ -7721,7 +7665,7 @@ def _aft_capture_worker(args, B, D, rec, runner):
                            "applied_lane_subsets": {} if full else dict(LANES[args.lane]["sub"]),
                            "tree_shap_background_rows": settings.get("tree_shap", {}).get("background_rows")},
         "pre_clock_fit": bool((runner.info or {}).get("pre_clock_fit")),
-        "whole_operation_requested": os.environ.get("MOJOLEARN_BENCH_WHOLE_OPERATION") == "1",
+        "whole_operation_requested": True,     # the only clock since 2026-11-30 (whole operation)
         "resource_policy": {"cpu_libraries": "unrestricted on dedicated Apple",
                             "cpu_count": os.cpu_count(), "effective_pools": pools,
                             "thread_environment": {key: os.environ.get(key) for key in ctd.THREAD_ENV}},
@@ -7797,6 +7741,8 @@ def worker(args):
     mem = _tool("bench_board_probe").MemProbe((runner.info or {}).get("device", "gpu"),
         library=(runner.info or {}).get("library") or "?", arm=args.arm)
     last = None
+    # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
+    loop_on = loop_plan(args.lane) if args.arm in OURS_ARMS else None
     # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_small_rows.py): our FIRST SCORED fit and infer calls'
     # times decide how many consecutive calls the one scored run makes (20 under 10 ms, else 1); the warmup
     # does not decide (it carries start-up and kernel compilation)
@@ -7810,33 +7756,41 @@ def worker(args):
             r = int(parts[1])
             try:
                 mem.start()
-                whole_start = time.perf_counter()
-                whole_requested = os.environ.get("MOJOLEARN_BENCH_WHOLE_OPERATION") == "1"
-                if whole_requested:
-                    # Recreate per operation so constructor-side fit/preparation
-                    # (notably kNN/KDE) is included, on every scored arm equally.
-                    # Release the previous fitted device model before allocating
-                    # its replacement, avoiding a transient double allocation.
-                    runner = None
-                    runner = build(args.lane, args.arm, D)
-                    runner.sync_for_receipt()
-                preparation_ms = (time.perf_counter() - whole_start) * 1000.0
                 # COMPILE-IN-CLOCK (Andrew 2026-10-14): torch.compile counters read around each
                 # scored call, outside its clock (tools/bench_board_compile_guard.py)
                 c0 = COMPILE.read()
-                # HOST USAGE (lane fx-harness, 2026-11-18): getrusage just outside each scored call's clock (system
+                # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_small_rows.py range_open_one):
+                # the window around this first scored operation of the forced phase, opened before its clock
+                one = r > 0 and small.range_open_one("fit")
+                # HOST USAGE (lane fx-harness, 2026-11-18): getrusage just outside each scored clock (system
                 # time, user time, minor and major faults); a call whose system time is above half its wall is a
                 # host stall (tools/numa_place.py summarize; tools/paper_compare.py HOST-STALL)
-                runner.prepare()                    # untimed harness setup (Runner.prepare)
                 u0 = numa.usage()
+                # WHOLE OPERATION IN THE CLOCK, the only clock (orchestrator decision 2026-11-30, from Andrew's "every
+                # row is one call, end to end"; was MOJOLEARN_BENCH_WHOLE_OPERATION=1, default off, with
+                # Runner.prepare untimed): every round, on every arm, the fit cell's clock holds the construction,
+                # Runner.prepare and the fit. The previous fitted device model is released before its replacement
+                # is allocated (no transient double allocation). Stored cells keep their recorded scope.
+                whole_start = time.perf_counter()
+                runner = None
+                runner = build(args.lane, args.arm, D)
+                runner.sync_for_receipt()
+                preparation_ms = (time.perf_counter() - whole_start) * 1000.0
+                runner.prepare()
                 t0 = time.perf_counter()
                 runner.fit()
-                ms = (time.perf_counter() - t0) * 1000.0
+                call_ms = (time.perf_counter() - t0) * 1000.0
+                ms = (time.perf_counter() - whole_start) * 1000.0
+                if one:
+                    small.range_close()
                 u1 = numa.usage()
                 c1 = COMPILE.read()
+                one = r > 0 and small.range_open_one("infer")
                 t1 = time.perf_counter()
                 did = runner.infer()
                 ims = (time.perf_counter() - t1) * 1000.0 if did else None
+                if one:
+                    small.range_close()
                 u2 = numa.usage()
                 c2 = COMPILE.read()
                 fit_use, inf_use = [numa.delta(u0, u1, ms)], [numa.delta(u1, u2, ims) if did else None]
@@ -7877,9 +7831,14 @@ def worker(args):
                 try:
                     for i in range(1, max(n_fit, n_inf)):
                         if i < n_fit:
-                            runner.prepare()
+                            # each extra fit call is the whole operation too (build, prepare, fit): the same clock
+                            # as the first scored call
                             u0 = numa.usage()
                             t0 = time.perf_counter()
+                            runner = None
+                            runner = build(args.lane, args.arm, D)
+                            runner.sync_for_receipt()
+                            runner.prepare()
                             runner.fit()
                             fit_calls.append((time.perf_counter() - t0) * 1000.0)
                             fit_use.append(numa.delta(u0, numa.usage(), fit_calls[-1]))
@@ -7916,6 +7875,19 @@ def worker(args):
                     # the predict inputs' own copy (the inference cell's kernel clock, lane harness-evidence)
                     if did and runner.infer_upload_inputs:
                         upload_sep_infer = _ours_upload_probe(runner, runner.infer_upload_inputs)
+                # PER-CELL PHASE SPLIT (lane ab-harness-speed, 2026-11-24): the executed iteration count the fitted
+                # model reports (n_iter_), read after every clock of the round has closed, as the classical2 driver
+                # already does; "unavailable" when the estimator exposes none (never the configured cap)
+                iterations = None
+                if r > 0:
+                    from bench_board_state import runner_model
+                    iterations = _tool("bench_board_probe").iteration_receipt(runner_model(runner))
+                # A/B LOOP MODE: the fitted model's loop region and capped parameters, after every clock of the
+                # round (the warm-up included); our arm under a plan only
+                loop = None
+                if loop_on is not None:
+                    from bench_board_state import runner_model
+                    loop = _tool("bench_board_more").loop_round(loop_on, runner_model(runner))
             except Exception as exc:  # noqa: BLE001
                 import traceback
                 traceback.print_exc()
@@ -7925,9 +7897,10 @@ def worker(args):
                  "scored_calls": fit_rec, "infer_scored_calls": inf_rec,
                  "host_usage": {"fit": fit_use, "infer": inf_use if did else None},
                  "aft_capture": aft_capture, "upload_separate": upload_sep,
-                 "upload_separate_infer": upload_sep_infer, "compile": compile_rec,
+                 "upload_separate_infer": upload_sep_infer, "compile": compile_rec, "iterations": iterations,
+                 "loop": loop,
                  "operation": {"ms": operation_ms, "preparation_ms": preparation_ms,
-                               "scope": "prepare-fit-consume" if whole_requested else "call-consume",
+                               "scope": "prepare-fit-consume", "call_ms": call_ms,
                                "dataset_load_included": False,
                                "fresh_process": False, "startup_probe_preparation_excluded": True}})
         elif parts[0] == "save":
@@ -8151,12 +8124,7 @@ def partition_disagreement(reference, labels, ari=None):
 INDEPENDENT_REFERENCE = {"layer": "torch-eager-fp32", "optim": "torch-eager-fp32",
                          "outlier": "sklearn-cpu", "pagerank": "networkx-cpu",
                          "components": "networkx-cpu", "x-kpss": "statsmodels-cpu",
-                         "x-selectd": "statsmodels-cpu",
-                         # SCORER GAP (lane release-measurement-smoke, 2026-11-06): jl-min-dim's only metric,
-                         # equal_fraction_vs_sklearn (bench_board_extra quality "jl"), reads the sklearn-cpu arm's
-                         # integers, so ours raced alone had none. Its untimed reference is that same arm (the
-                         # lane's "other" opponent), run after the timed workers like every entry above.
-                         "x-jl": "sklearn-cpu"}
+                         "x-selectd": "statsmodels-cpu"}
 
 
 def independent_reference_arm(lane):
@@ -8788,10 +8756,6 @@ def race(args):
     _tool("bench_board_probe").refuse_our_cpu_arms(arms, "bench_board_algos")
     os.makedirs(args.out, exist_ok=True)
     os.makedirs(args.work, exist_ok=True)
-    if not getattr(args, "params_only", False):
-        rc = host_reference_preflight(args.lane, args.dataset, arms, args.work)
-        if rc is not None:
-            return rc
     frozen_config = None
     if ab_config is not None:
         frozen_config = os.path.abspath(os.path.join(args.out, "neural-ab-config.json"))
@@ -8816,9 +8780,10 @@ def race(args):
     if LANES[lane]["kind"] == "layer":
         os.environ[_tool("neural_fixtures").ENV_DIR] = os.path.abspath(
             getattr(args, "neural_fixtures", None) or _tool("neural_fixtures").default_dir(args.data))
-    external_warmup_planned = (os.environ.get("MOJOLEARN_AFT_CAPTURE") == "1"
-                               and os.environ.get("MOJOLEARN_AFT_EXTERNAL_WARMUP") == "1"
-                               and _aft_full_tree_workload(lane))
+    external_warmup_planned = ((os.environ.get("MOJOLEARN_AFT_CAPTURE") == "1"
+                                and os.environ.get("MOJOLEARN_AFT_EXTERNAL_WARMUP") == "1"
+                                and _aft_full_tree_workload(lane))
+                               or _tool("bench_board_small_rows").first_round() == 1)   # one-call profile run
     scorer_pre = {}
     if not getattr(args, "params_only", False):
         try:
@@ -8957,12 +8922,13 @@ def race(args):
         os.environ.get("MOJOLEARN_AFT_CAPTURE") == "1"
         and os.environ.get("MOJOLEARN_AFT_EXTERNAL_WARMUP") == "1"
         and _aft_full_tree_workload(lane)
-    )
+    ) or _tool("bench_board_small_rows").first_round() == 1     # a one-call profile run: no warmup round
     if os.environ.get("MOJOLEARN_AFT_CAPTURE") == "1":
         result["aft_warmup_policy"] = (
             "outer queue supplies excluded warmup in a fresh isolated process; no internal warmup"
             if external_warmup else "one internal excluded warmup"
         )
+    loop_rounds = {}        # A/B LOOP MODE: arm -> [(round, loop record)], our arms under a plan only
     for r in range(1 if external_warmup else 0, args.rounds + 1):
         live = [a for a in arms if workers[a].alive]
         if not live:
@@ -9017,6 +8983,10 @@ def race(args):
                 a.setdefault("operations", []).append(dict(msg["operation"], round=r, warmup=r == 0))
             if msg.get("state_receipt") is not None:
                 a.setdefault("state_receipts", []).append(msg["state_receipt"])
+            if r > 0 and "iterations" in msg:     # the scored rounds' executed iterations (PER-CELL PHASE SPLIT)
+                a.setdefault("iteration_receipts", []).append(msg["iterations"])
+            if msg.get("loop") is not None:
+                loop_rounds.setdefault(arm, []).append((r, msg["loop"]))
             if msg.get("aft_capture") is not None:
                 a.setdefault("aft_captures", []).append(msg["aft_capture"])
             if msg.get("upload_separate") is not None:
@@ -9029,6 +8999,8 @@ def race(args):
             print("ALGOS-ROUND lane=%s dataset=%s arm=%s round=%d ms=%.3f infer_ms=%s digest=%s%s"
                   % (lane, ds, arm, r, msg["ms"], msg.get("infer_ms"), msg["digest"],
                      _tool("bench_board_small_rows").line_suffix(msg.get("scored_calls"))), flush=True)
+    for arm, rounds in loop_rounds.items():   # A/B LOOP MODE: the cell's loop record, beside iteration_receipts
+        result["arms"][arm]["loop_mode"] = _tool("bench_board_more").loop_cell(loop_plan(lane), rounds)
     outs = {}
     for arm in arms:
         w = workers[arm]
@@ -9070,12 +9042,6 @@ def race(args):
         result["host_quality_receipt"] = hq.enrich(
             lane, D, outs, result["quality"], args.ours_python, hq_dir, args.round_seconds,
             fit_calls=args.rounds + (0 if external_warmup else 1), precomputed=scorer_pre.get("host"))
-        # a host twin the reference could not load (one beyond the preflight's, e.g. a second binding the
-        # lane's class imports): name it so the box job builds it and races again
-        if any("Own host reference failed" in str((result["quality"].get(a) or {}).get("error", ""))
-               for a in arms if a in OURS_ARMS):
-            for basename in hq.missing_host_bindings(os.path.join(hq_dir, "host.log")):
-                _say_needs_host(lane, ds, basename, "after the timed rounds")
     except Exception as exc:  # noqa: BLE001
         import traceback
         traceback.print_exc()
@@ -9262,10 +9228,8 @@ def build_parser():
     oi.add_argument("--data", required=True)
     oi.add_argument("--out", required=True)
     sub.add_parser("table")
-    b = sub.add_parser("builds", help="print the BUILDS= list (bindings/build_*.sh, device + host twins) a race "
-                                      "of these lanes needs, e.g. for `lq add nv RACE main <lanes> <ds> BUILDS=...`")
-    b.add_argument("--lanes", required=True, help="comma list of lanes")
-    b.add_argument("--arms", default="ours", help="the race's arms (default ours: the board default)")
+    # (2026-12-08, lane old-python-tools: the `builds` subcommand, which printed the bindings/build_*.sh list and host
+    # twins a race needed, is deleted with the old package's doors; the product is one core library per column)
     return p
 
 
@@ -9288,16 +9252,6 @@ def main(argv=None):
         return ours_init_main(args)
     if args.cmd == "table":
         print(json.dumps({l: lane_config(l) for l in LANE_ORDER}, indent=1, sort_keys=True))
-        return 0
-    if args.cmd == "builds":
-        out = []
-        for lane in [x for x in args.lanes.split(",") if x]:
-            if lane not in LANES:
-                raise SystemExit("unknown lane %r" % lane)
-            for bname in race_builds(lane, [a for a in args.arms.split(",") if a]):
-                if bname not in out:
-                    out.append(bname)
-        print("BUILDS=" + ",".join(out))
         return 0
     if args.rounds < 1:
         raise SystemExit("--rounds must be >= 1")

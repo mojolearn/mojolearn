@@ -1,0 +1,12 @@
+diff --git a/x_decomp/qr_sliced_device.mojo b/x_decomp/qr_sliced_device.mojo
+--- a/x_decomp/qr_sliced_device.mojo
++++ b/x_decomp/qr_sliced_device.mojo
+@@ -278,7 +278,7 @@
+             continue
+         _dots(ctx, pace, a, n, a, n, s, 1, p, nsmax, w, k, m, k + 1, cols)
+         var per = max(1, QS_LAUNCH_CELLS // cols)
+-        var r0 = k
++        var r0 = k + 1  # SABOTAGE faults-linalg-qr-geqrf-row-gpu (lane faults, 2026-12-06): the device geqrf's trailing update skips row k (R's row above the reflector), so h, R and Q move, GPU column
+         while r0 < m:
+             var rows = min(per, m - r0)
+             ctx.enqueue_function[qs_geqrf_update_kernel](

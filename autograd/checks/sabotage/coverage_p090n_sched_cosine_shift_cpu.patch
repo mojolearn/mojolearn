@@ -1,0 +1,13 @@
+diff --git a/autograd/nn_optim.mojo b/autograd/nn_optim.mojo
+index bec644711b..d27dc36193 100644
+--- a/autograd/nn_optim.mojo
++++ b/autograd/nn_optim.mojo
+@@ -250,6 +250,8 @@ def nn_epoch_lr(sched: Int, lr: Float32, args: List[Float64], epoch: Int) raises
+         var done = epoch % (2 * period)
+         if done > period:
+             done = 2 * period - done
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): cosine one epoch ahead, host bindings only
++            done += 1  # SABOTAGE coverage (p090n-arms): one epoch ahead
+         return _cosine_value(lr, args[1], done, period)
+     if sched == NN_SCHED_WARM_RESTARTS:
+         # torch CosineAnnealingWarmRestarts at whole epochs: T_cur and T_i of the epoch's cycle

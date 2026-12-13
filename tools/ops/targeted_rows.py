@@ -15,15 +15,10 @@ SELECT (the Mac, seconds; writes the rows file the job reads as PC_ROWS):
     slower         any of its compare rows (recipe, extra or internal) is slower than --slower against the on-box
                    0.8.55 column of the given compare (never the stored or best-ever columns: those never flag);
     paper          a paper recipe row flagged REGRESSION in the given compare;
-    changed        its lane's source closure changed between --changed-since and HEAD: the lane's public estimator
-                   (the race's recorded call, else the lane's ours_class) -> the module that defines it
-                   (mojolearn/__init__.py _LAZY_NAMES) -> the bindings that module names (`_mojolearn_<x>`) -> each
-                   binding's build-script closure digest from tools/release_reuse.py facts_for_commit (the build
-                   reuse's own identity code: a binding whose digest differs between the two commits is changed),
-                   plus the module file itself. The Python side stops at the defining module: every module reaches
-                   all 127 package files through the package's shared imports, so a deeper walk would select every
-                   row for any Python edit. A race whose mapping is uncertain (no recorded call, no module, no binding
-                   with a build script, a lane the stored board never ran) is included ("changed?");
+    changed        its source closure changed between --changed-since and HEAD: every race runs through the one C
+                   library (capi/mojolearn_core_capi.mojo), so a changed file of that library's Mojo import closure
+                   (tools/bincache.py import_closure over each commit's `git archive`) selects every race the stored
+                   board ran; a race the stored board never ran is included ("changed?");
     internal       the one internal call-overhead row (tools/race_fairness.py INTERNAL_CALL_OVERHEAD_LANE).
   Rows go in that order (paper, slower worst first, changed, internal): the job times them in file order, so a cap
   kill loses the least wanted rows. It prints the count per reason, rows the compare had that the board no longer
@@ -61,20 +56,23 @@ BOX HELPERS (tools/ops/paper_compare_job.sh, CPU, seconds):
     prep-groups --ids F [--ids G] --out-dir D: the races cut into one group per family and prep dataset
              (group-<family>-<dataset>.txt), which the job's tg-prep phase prepares at once, one process each.
     timed-check --results RES --ids F [--units U] [--arms A,B]: one UNTIMED line per staged arm (the candidate on the
-             listed rows, each owed unit's arm and its base) that has no timed race, with why; exit 3 when any.
+             listed rows, each owed unit's arm and its base) that has no timed race, with why; exit 3 when any. A unit
+             timed on both sides whose arm and base hold different rows gets one PARTIAL line naming them (no exit change).
+    ab-gaps  --arm A --rows T --ids F --base B --board X: one AB-ROWS-DIFFER line naming the races done on one side of
+             an A/B unit and not the other, with the reason (the preflight record, the race status, the cell status).
     empty-board --out D [--host-probe F] [--why W]: D/board.json with no race and the job's host probe, written
              only when D has no board (the candidate timed nothing), so the compare names the host and the NOT-RUN rows.
     summary  --compare C --rows R --results RES --ids F [--units U]: SUMMARY-TG (rows timed on both,
              FASTER/SAME/REGRESSION, rows still over 1.10 worst first, rows fixed (over 1.10 in the input compare, now
-             at or under 1.00), done/total per arm, and each owed A/B unit's arm over its back-to-back base).
+             at or under 1.00), done/total per arm, and each owed A/B unit's arm over its back-to-back base: the median
+             verdict, then the direction reading (cells faster/flat/slower on the raw ratio, min and max, ONE-WAY), and
+             every cell or race without a time with its reason).
 
-PARALLEL PLAN (HARD RULE, 2026-11-07): the two commits' closure facts (git archive + the Mojo import walk, about two
-minutes each) are computed at once in two processes; everything else is a pass over JSON in one process (seconds,
+PARALLEL PLAN (HARD RULE, 2026-11-07): the two commits' C library closures (git archive + the Mojo import walk) are computed at once in two processes; everything else is a pass over JSON in one process (seconds,
 nothing worth a core). On the box the timed races are serial by nature (one process on the GPU); the job's installs,
 smokes and compare use every cgroup core.
 """
 import argparse
-import ast
 import json
 import os
 import re
@@ -106,7 +104,10 @@ SMOKE_S_PER_RACE = 3.6
 #: (lane fx-pod-job, 2026-11-18, from ideas-cycle-time-RESULT.md 1d-1e): the A/B job nvc-ab-20261118T140734Z-8f0269
 #: spent 1215 s in the starts of 77 bench_board processes (16 s each, the median); the 30 s of ab1 included the prep
 #: now done once in PREP_S.
-PROC_S = 16
+#: Re-measured (lane ab-harness-speed, 2026-11-24, the two A/B jobs of 4519097d380a on a 14-core L40S pod): tg-board
+#: less its race walls and install windows, over its bench_board processes: (6769 - 6115 - 41) / 45 = 13.6 s and
+#: (6913 - 6030 - 129) / 75 = 10.1 s; 12 s
+PROC_S = 12
 #: the job's dataset preparation, ONCE per job (tg-prep: one process per dataset, all at once, before the smoke):
 #: the longest single dataset's prep. Measured in nvc-tg-20261118T135756Z-7a2bff: graph-taxi 256.9 s and
 #: graph-istella 229.5 s, then serial inside the first timed process; in parallel the job waits for the longest.
@@ -122,8 +123,8 @@ PREP_S = 260
 DEFAULT_CAP_MIN = 230       # under tools/nvidia_central.sh's 240-minute cap, with the job's own teardown
 DEFAULT_CHUNK_S = 600
 DEFAULT_SEED = 20261117
-BINDING_RE = re.compile(r"_mojolearn_[a-z0-9_]+")
-CALL_RE = re.compile(r"^\s*(mojolearn(?:\.[A-Za-z_][A-Za-z0-9_]*)+)")
+#: the C library's root (tools/ops/capi_build.sh root=): every race's estimator is reached through it
+CAPI_ROOT = "capi/mojolearn_core_capi.mojo"
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -258,128 +259,49 @@ def compare_rows(doc):
     return out
 
 
-def lazy_names(pkg):
-    """mojolearn/__init__.py _LAZY_NAMES: {public name: '.module' or None (a submodule)}."""
-    tree = ast.parse((Path(pkg) / "__init__.py").read_text())
-    for n in tree.body:
-        if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "_LAZY_NAMES":
-            return ast.literal_eval(n.value)
-    return {}
+def _library_closure(args):
+    """{rel: sha256} of the C library's Mojo import closure (CAPI_ROOT, include root the tree) at one revision, read
+    from `git archive` (tools/bincache.py revision_tree / import_closure: the build cache's own walk), never a
+    checkout."""
+    root, revision = args
+    import bincache as BC
+    tree = BC.revision_tree(root, revision)
+    files, _ = BC.import_closure(tree, [tree / CAPI_ROOT], [tree])
+    return files
 
 
-def module_file(pkg, dotted):
-    """The file of a package module ('.x.y' or 'x.y'), or None."""
-    rel = [p for p in dotted.lstrip(".").split(".") if p]
-    base = Path(pkg).joinpath(*rel) if rel else Path(pkg)
-    if (base / "__init__.py").is_file():
-        return base / "__init__.py"
-    f = base.with_suffix(".py")
-    return f if f.is_file() else None
-
-
-def race_module(race, lazy, pkg):
-    """(module file relative to the repo, why not) of a stored board race: its recorded call (`mojolearn.X(...)`),
-    else its lane's ours_class."""
-    names = []
-    for c in (race.get("cells") or []) + (race.get("infer_cells") or []):
-        call = c.get("call") if str(c.get("arm", "")).startswith("ours") else None
-        if isinstance(call, str):
-            names.append(call)
-    lc = race.get("lane_config") if isinstance(race.get("lane_config"), dict) else {}
-    if isinstance(lc.get("ours_class"), str):
-        names.append(lc["ours_class"])
-    for text in names:
-        m = CALL_RE.match(text)
-        if not m:
-            continue
-        parts = m.group(1).split(".")[1:]
-        if len(parts) == 1 and parts[0] in lazy:
-            mod = lazy[parts[0]] or "." + parts[0]
-        elif parts and parts[0] in lazy and lazy[parts[0]] is None:
-            mod = "." + parts[0]                        # mojolearn.<submodule>.<name>
-        else:
-            continue
-        f = module_file(pkg, mod)
-        if f is not None:
-            return f, None
-    return None, "no public estimator recorded" if not names else "no module for %s" % names[0][:60]
-
-
-def module_bindings(path):
-    return sorted(set(BINDING_RE.findall(Path(path).read_text(errors="replace"))))
-
-
-def script_of(binding):
-    return "build.sh" if binding == "_mojolearn" else "build_" + binding[len("_mojolearn_"):] + ".sh"
-
-
-def _facts(args):
-    commit, cache = args
-    import release_reuse as RR
-    return RR.facts_for_commit(commit, cache)
-
-
-def closure_change(since, head, cache_dir, root=ROOT):
-    """({build script: changed?}, [changed files]) between two commits, from tools/release_reuse.py's facts (the
-    build reuse's closure digests): both commits' facts at once (two processes)."""
+def closure_change(since, head, root=ROOT):
+    """[the C library closure's files that differ between two commits]: both commits' closures at once (two
+    processes)."""
     with ProcessPoolExecutor(2) as ex:
-        old, new = list(ex.map(_facts, [(since, cache_dir), (head, cache_dir)]))
-    oc, nc = old.get("closures") or {}, new.get("closures") or {}
-    changed = {s: (oc.get(s) or {}).get("digest") != (nc.get(s) or {}).get("digest") or nc.get(s) is None
-               for s in set(oc) | set(nc)}
-    files = subprocess.run(["git", "-C", str(root), "diff", "--name-only", since, head], capture_output=True,
-                           text=True, check=True).stdout.split()
-    return changed, files, nc
+        old, new = list(ex.map(_library_closure, [(str(root), since), (str(root), head)]))
+    return sorted(f for f in set(old) | set(new) if old.get(f) != new.get(f))
 
 
-def changed_races(plan_ids, board, since, head="HEAD", cache_dir=None, root=ROOT):
-    """({race id: 'changed' | 'changed?'}, notes) for the planned races whose lane closure changed (module docstring)."""
+def changed_races(plan_ids, board, since, head="HEAD", root=ROOT):
+    """({race id: 'changed' | 'changed?'}, notes) for the planned races whose closure changed (module docstring).
+
+    old-python-core r3 L (2026-12-08): every race runs through ONE C library (libmojolearn_core, root CAPI_ROOT), so
+    its closure is every race's closure: a change to any of its files selects every race the stored board ran
+    ("changed"); a race the stored board never ran is still included ("changed?"). The old map (public estimator ->
+    the old package's module -> its `_mojolearn_<x>` bindings -> each binding's build-script closure digest from
+    tools/release_reuse.py) went with the old package (bindings/, deleted); when the library is built in split units
+    (lane split-build), key this on the unit of the race's estimator."""
     head_sha = subprocess.run(["git", "-C", str(root), "rev-parse", head], capture_output=True, text=True,
                               check=True).stdout.strip()
-    cache = cache_dir or str(Path.home() / "mojolearn-evidence" / "targeted" / "facts-cache")
-    scripts, files, closures = closure_change(since, head_sha, cache, root)
-    files = set(files)
-    pkg = root / "python" / "mojolearn"
-    lazy = lazy_names(pkg)
+    files = closure_change(since, head_sha, root)
     races = (board or {}).get("races") or {}
-    out, why_uncertain, mod_cache = {}, {}, {}
+    out, never_ran = {}, 0
     for rid in plan_ids:
-        race = races.get(rid)
-        if race is None:
+        if rid not in races:
             out[rid] = "changed?"
-            why_uncertain[rid] = "the stored board never ran it"
-            continue
-        f, why = race_module(race, lazy, pkg)
-        if f is None:
-            out[rid] = "changed?"
-            why_uncertain[rid] = why
-            continue
-        if f not in mod_cache:
-            binds = [b for b in module_bindings(f) if script_of(b) in closures]
-            mod_cache[f] = binds
-        binds = mod_cache[f]
-        if not binds:
-            out[rid] = "changed?"
-            why_uncertain[rid] = "%s names no binding with a build script" % f.relative_to(root)
-            continue
-        if str(f.relative_to(root)) in files or any(scripts.get(script_of(b)) for b in binds):
+            never_ran += 1
+        elif files:
             out[rid] = "changed"
-    n_changed = sum(1 for s, c in scripts.items() if c)
-    shared = {}
-    for s, c in scripts.items():
-        for src in (closures.get(s) or {}).get("sources") or []:
-            if src in files:
-                shared[src] = shared.get(src, 0) + 1
-    widest = sorted(shared.items(), key=lambda kv: -kv[1])[:5]
-    notes = ["closures changed %d of %d build scripts (tools/release_reuse.py digests %s..%s)"
-             % (n_changed, len(scripts), since[:10], head_sha[:10]),
-             "widest changed closure files: " + ", ".join("%s (%d scripts)" % kv for kv in widest)]
-    if why_uncertain:
-        kinds = {}
-        for w in why_uncertain.values():
-            k = re.sub(r" for .*| names no .*", "", w)
-            kinds[k] = kinds.get(k, 0) + 1
-        notes.append("uncertain mapping (included): " + ", ".join("%s %d" % kv for kv in sorted(kinds.items())))
+    notes = ["C library closure (%s): %d files changed %s..%s%s"
+             % (CAPI_ROOT, len(files), since[:10], head_sha[:10], (": " + ", ".join(files[:5])) if files else "")]
+    if never_ran:
+        notes.append("uncertain mapping (included): the stored board never ran it %d" % never_ran)
     return out, notes
 
 
@@ -705,7 +627,7 @@ def cmd_select(a):
     prior = PC.load_json(a.prior_board or os.path.join(d, "board-all-prior-%s" % PC.PAPER_VERSION, "board.json"))
     changed, notes = ({}, [])
     if a.changed_since:
-        changed, notes = changed_races(plan_ids, board, a.changed_since, cache_dir=a.facts_cache)
+        changed, notes = changed_races(plan_ids, board, a.changed_since)
     rows, counts, gone, guessed = select(doc, plan_ids, a.slower, board, prior, changed)
     head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short=12", "HEAD"], capture_output=True,
                           text=True).stdout.strip()
@@ -738,7 +660,8 @@ def cmd_select(a):
 def cmd_plan(a):
     rows = read_rows(a.rows)
     planner = PC.load_planner(a.planner)
-    full, smoke, missing, bargs, races = PC.plan_all(planner, a.vendor)
+    # the job's PC_NUMERIC_MODE: board-args.txt carries --modes <mode>, so every arm's board runs it
+    full, smoke, missing, bargs, races = PC.plan_all(planner, a.vendor, a.numeric_mode)
     sid = dict(zip(full, smoke))
     meta = {r["race_id"]: r for r in races}
     want, seen = [], set()
@@ -764,8 +687,8 @@ def cmd_plan(a):
     # tools/measure_owed.py plan's paper doc: no race is left to a paper board, so every owed B unit gets its own base
     w("owed-paper.json", PC.json_text({"recipes": [], "race_ids": [], "bench_board_args": {}}))
     by_id = {r["id"]: r for r in rows}
-    print("TG-PLAN vendor=%s rows=%d planned=%d not_planned=%d paper_recipes=%d" % (
-        a.vendor, len(want), len(ids), len(not_planned), len(rec["recipes"])))
+    print("TG-PLAN vendor=%s mode=%s rows=%d planned=%d not_planned=%d paper_recipes=%d" % (
+        a.vendor, a.numeric_mode, len(want), len(ids), len(not_planned), len(rec["recipes"])))
     print(estimate_line(estimate([by_id[i] for i in ids], a.chunk_s, a.one_arm, a.prior_wheels)))
     return 0
 
@@ -946,12 +869,39 @@ def untimed(results, ids, units_path=None, only_arms=None, prior_wheels=()):
     return out
 
 
+def partial(results, units_path=None, only_arms=None):
+    """[(arm, AB-ROWS-DIFFER line)] of every owed unit timed on both sides whose arm and base boards hold different
+    done races (lane fx-tools-round3, 2026-11-20: gemm-leaf512's arm board held 3 of its base's 4 rows, the unit ended
+    rc=1 and untimed() said nothing, because the arm had SOME timed race). A reading, not an UNTIMED arm."""
+    import measure_owed as MO
+    out = []
+    if not units_path or not os.path.isfile(units_path):
+        return out
+    with open(units_path) as fh:
+        units = [ln.rstrip("\n").split("\t") for ln in fh]
+    for f in units:
+        if len(f) != 3 or f[0] in ("candidate", "prior") or (only_arms and f[0] not in only_arms):
+            continue
+        arm, rows, ids_file = f
+        use = (_lines(ids_file + ".pass") if rows == "full" else None) or _lines(ids_file) or []
+        base = MO.load_board(os.path.join(results, "board-tg-ab-%s-base-%s" % (arm, rows), "board.json"))
+        brd = MO.load_board(os.path.join(results, "board-tg-ab-%s-%s" % (arm, rows), "board.json"))
+        if base is None or brd is None or not use:
+            continue     # an untimed side is untimed()'s line
+        line = gap_line(arm, rows, ab_row_gaps(base, brd, use))
+        if line:
+            out.append((arm, line))
+    return out
+
+
 def cmd_timed_check(a):
     ids = _lines(a.ids) or []
     only = [x for x in (a.arms or "").split(",") if x] or None
     bad = untimed(a.results, ids, a.units, only, [x for x in (a.prior_wheels or "").split(",") if x])
     for arm, why in bad:
         print("UNTIMED %s: %s" % (arm, why))
+    for arm, line in partial(a.results, a.units, only):
+        print("PARTIAL %s: %s" % (arm, line))
     print("TG-TIMED-CHECK untimed=%d%s" % (len(bad), "" if not bad else " (the job exits non-zero)"))
     return 3 if bad else 0
 
@@ -987,7 +937,95 @@ def _done(board_path, ids):
     return sum(1 for i in ids if (races.get(i) or {}).get("status") == "done")
 
 
-def summary(doc, rows, results, ids, units=(), prior_versions=None):
+#: the A/B direction reading (lane fx-tools-round3, 2026-11-20: tf32-all had 12 of 13 cells faster and none slower
+#: and read "median 0.93 SAME"): a cell under 0.99 is faster, over 1.01 slower, between them flat; ONE-WAY when at least
+#: 80% of the cells (and at least 5) move one way with none beyond 1.05 the other way. An added reading only: the
+#: per-cell FASTER/SLOWER flags and the median verdict keep PC.FASTER / PC.SLOWER.
+DIR_FLAT = 0.01
+ONE_WAY_SHARE = 0.80
+ONE_WAY_MIN = 5
+ONE_WAY_AGAINST = 0.05
+
+
+def direction(ratios):
+    """'faster F flat N slower S min X max Y[ ONE-WAY faster|slower]' of an arm's raw cell ratios ('' with none)."""
+    if not ratios:
+        return ""
+    lo, hi = 1.0 - DIR_FLAT, 1.0 + DIR_FLAT
+    f = sum(1 for r in ratios if r < lo)
+    s = sum(1 for r in ratios if r > hi)
+    text = "faster %d flat %d slower %d min %s max %s" % (f, len(ratios) - f - s, s, PC.fmt_ratio(min(ratios)),
+                                                          PC.fmt_ratio(max(ratios)))
+    n = len(ratios)
+    for way, k, against in (("faster", f, any(r > 1.0 + ONE_WAY_AGAINST for r in ratios)),
+                            ("slower", s, any(r < 1.0 - ONE_WAY_AGAINST for r in ratios))):
+        if k >= ONE_WAY_MIN and k >= ONE_WAY_SHARE * n and not against:
+            text += " ONE-WAY " + way
+    return text
+
+
+def missing_reason(brd, rid, key=None):
+    """Why race RID (and, with KEY, its our-arm cell (phase, arm, batch)) has no timed cell in board document BRD:
+    no board, the preflight record (failed_preflight_recipes / skipped_recipes with its problems), the race not in the
+    board, the race's status and failure, or the cell's own status. Never empty (lane fx-tools-round3, 2026-11-20:
+    gemm-leaf512's arm lost neural/gemm to the profile admission and its line read 'arm - ms ratio -')."""
+    import measure_owed as MO
+    if brd is None:
+        return "no board"
+    for field, word in (("failed_preflight_recipes", "FAILED"), ("skipped_recipes", "REFUSED")):
+        rec = (brd.get(field) or {}).get(rid)
+        if rec is not None:
+            probs = [str(p) for p in (rec.get("problems") or [])] if isinstance(rec, dict) else [str(rec)]
+            return "preflight %s: %s" % ((rec.get("status") if isinstance(rec, dict) else None) or word,
+                                         "; ".join(probs[:3])[:300] or "no problem recorded")
+    race = (brd.get("races") or {}).get(rid)
+    if race is None:
+        return "race not in the board (never reached: see the board's log)"
+    why = "race %s" % (race.get("status") or "without status")
+    if race.get("failure"):
+        why += ": " + str(race["failure"])[:240]
+    if key is not None:
+        cell = MO.our_cells(race).get(key)
+        if cell is None:
+            return why + "; no %s %s cell" % (key[0], key[1])
+        if race.get("status") in (None, "done"):
+            return "cell %s" % PC.short_status(cell.get("status"))[:240]
+        why += "; cell %s" % PC.short_status(cell.get("status"))[:160]
+    return why
+
+
+def ab_row_gaps(base, brd, uids):
+    """[(race id, side, why)] of the unit's races done on one side and not on the other (side 'arm' or 'base'):
+    a row an arm lost is named with its reason, never only a shorter count (lane fx-tools-round3, 2026-11-20)."""
+    out = []
+    for rid in uids:
+        b_done = ((((base or {}).get("races") or {}).get(rid)) or {}).get("status") == "done"
+        a_done = ((((brd or {}).get("races") or {}).get(rid)) or {}).get("status") == "done"
+        if b_done and not a_done:
+            out.append((rid, "arm", missing_reason(brd, rid)))
+        elif a_done and not b_done:
+            out.append((rid, "base", missing_reason(base, rid)))
+    return out
+
+
+def gap_line(arm, rows_tag, gaps):
+    """The one AB-ROWS-DIFFER line of an A/B unit whose arm and base hold different rows ('' when they match)."""
+    if not gaps:
+        return ""
+    return "AB-ROWS-DIFFER arm=%s rows=%s %s" % (arm, rows_tag, " | ".join(
+        "%s missing on the %s: %s" % (rid, side, why) for rid, side, why in gaps))
+
+
+def cmd_ab_gaps(a):
+    """Print the AB-ROWS-DIFFER line of one unit (the job calls it after each unit; exit 0 always: a reading)."""
+    import measure_owed as MO
+    uids = _lines(a.ids) or []
+    line = gap_line(a.arm, a.rows, ab_row_gaps(MO.load_board(a.base), MO.load_board(a.board), uids))
+    print(line or "AB-ROWS-SAME arm=%s rows=%s (%d race(s))" % (a.arm, a.rows, len(uids)))
+    return 0
+
+
+def summary(doc, rows, results, ids, units=(), prior_versions=None, loop_noise=None, loop_out=None):
     """The SUMMARY-TG text (module docstring). Against a stored baseline (tools/paper_compare.py
     --stored-baseline-board) its first line is the compare's own: the baseline is stored, with both sides' host, GPU,
     driver, kernel and date; BOX-STATE rows (the upload probe moved) are counted apart and never as a verdict."""
@@ -999,6 +1037,10 @@ def summary(doc, rows, results, ids, units=(), prior_versions=None):
     pv = doc.get("baseline_version") or doc.get("paper_version") or PC.PAPER_VERSION
     stored = bool(doc.get("baseline_stored"))
     lines = []
+    mode = doc.get("numeric_mode") or "identical"
+    if mode != "identical":
+        # a fast job is never read as identical (lane fast-measure-prep, 2026-12-03): the mode is the first line
+        lines.append("NUMERIC MODE %s: the candidate and every prior ran %s on this box" % (mode.upper(), mode))
     if stored:
         lines += [doc.get("verdict_basis") or "STORED BASELINE"] + list(doc.get("baseline_warnings") or [])
     elif doc.get("screen_stored"):
@@ -1032,6 +1074,13 @@ def summary(doc, rows, results, ids, units=(), prior_versions=None):
                      sum(counts.values()), counts.get("FASTER", 0), counts.get("SAME", 0),
                      counts.get("REGRESSION", 0), counts.get("BOX-STATE", 0), len(seen),
                      round(100 * PC.BOX_STATE_TOLERANCE)))
+    if mode != "identical":
+        # the fast rule: a route slower OR losing quality against the release it replaces is reverted
+        qbad = sorted((f, r.get("key") or rid, "; ".join((r.get("prior_quality") or {}).get("failures") or []))
+                      for rid, _ratio, r, _kind in compare_rows(doc) if rid in want
+                      for f in r.get("flags") or [] if f in ("QUALITY-DROP-VS-PRIOR", "QUALITY-CHANGE-VS-PRIOR"))
+        lines.append("quality against the prior: %d row(s) flagged" % len(qbad))
+        lines += ["  %s %s %s" % q for q in qbad]
     lines.append("still over %.2f (%d), worst first:" % (PC.SLOWER, len(over)))
     for ratio, key, new, old in sorted(over, key=lambda x: -x[0]):
         lines.append("  %.2fx %s (%s -> %s ms)" % (ratio, key, PC.fmt_ms(old), PC.fmt_ms(new)))
@@ -1054,34 +1103,94 @@ def summary(doc, rows, results, ids, units=(), prior_versions=None):
         lines.append("done/total %s %d/%d (of the listed races; %s passed its own smoke)" % (
             v, _done(os.path.join(results, "board-tg-prior-%s" % v, "board.json"), ids), len(ids),
             sum(1 for _ in open(pid)) if os.path.isfile(pid) else "?"))
-    table, detail = [], []
+    import ab_loop as AL
+    noise = AL.NOISE if loop_noise is None else float(loop_noise)
+    table, detail, loop_lines, loop_doc = [], [], [], {"schema": AL.SCHEMA, "noise": noise, "units": []}
     for arm, rows_tag, uids, capped_ids in units:
+        loop_pairs = []
         base = MO.load_board(os.path.join(results, "board-tg-ab-%s-base-%s" % (arm, rows_tag), "board.json"))
         brd = MO.load_board(os.path.join(results, "board-tg-ab-%s-%s" % (arm, rows_tag), "board.json"))
-        ratios = []
+        ratios, untimed_cells, start = [], 0, len(detail)
         for rid in uids:
             bc = MO.our_cells(((base or {}).get("races") or {}).get(rid) or {})
             ac = MO.our_cells(((brd or {}).get("races") or {}).get(rid) or {})
-            for k in sorted(set(bc) | set(ac), key=str):
+            keys = sorted(set(bc) | set(ac), key=str)
+            if not keys:
+                # a race neither board timed: its line names why instead of vanishing (lane fx-tools-round3)
+                untimed_cells += 1
+                detail.append("AB %s rows=%s %s: no cell on either side (base: %s; arm: %s)" % (
+                    arm, rows_tag, rid, missing_reason(base, rid), missing_reason(brd, rid)))
+                continue
+            for k in keys:
                 b, x = MO.cell_ms(bc.get(k)), MO.cell_ms(ac.get(k))
                 r = x / b if b and x else None
+                lp = AL.pair(bc.get(k), ac.get(k), noise) if b and x else None
+                if b and x:
+                    loop_pairs.append((rid, bc.get(k), ac.get(k)))
                 if r is not None:
                     ratios.append(r)
+                else:
+                    untimed_cells += 1
                 if r is None and b and rid in capped_ids and MO.capped(ac.get(k)):
                     # IN-JOB BASE CAP (measure_owed.py): the arm's rounds stopped at this job's base time
                     v = " NOT-FASTER-THAN-BASE (stopped at this job's base time)"
+                elif r is None:
+                    # the side without a time says why (lane fx-tools-round3, 2026-11-20)
+                    v = " NOT-TIMED (%s)" % "; ".join(
+                        "%s: %s" % (side, missing_reason(d, rid, k))
+                        for side, d, ms in (("base", base, b), ("arm", brd, x)) if not ms)
                 else:
-                    v = "" if r is None else " " + MO.verdict(r, "FASTER", "SLOWER", "SAME")
-                detail.append("AB %s rows=%s %s %s %s: base %s -> arm %s ms ratio %s%s" % (
-                    arm, rows_tag, rid, k[0], k[1], PC.fmt_ms(b), PC.fmt_ms(x), PC.fmt_ratio(r), v))
+                    v = " " + MO.verdict(r, "FASTER", "SLOWER", "SAME")
+                # A/B LOOP MODE: the loop per iteration the verdict reads, or why the cell is the whole operation.
+                # REMOVED (lane ab-loop-mode, 2026-11-24): per_iteration_text, the whole operation over the executed
+                # iterations with its PHASE-VERDICTS-DIFFER mark and count (lane ab-harness-speed's interim reading);
+                # the product's loop region now decides (tools/ab_loop.py), so that proxy has no decision left
+                ph = AL.pair_text(lp) if lp is not None else ""
+                detail.append("AB %s rows=%s %s %s %s: base %s -> arm %s ms ratio %s%s%s%s" % (
+                    arm, rows_tag, rid, k[0], k[1], PC.fmt_ms(b), PC.fmt_ms(x), PC.fmt_ratio(r), v, ph,
+                    base_used(base, brd, rid)))
         med = statistics.median(ratios) if ratios else None
-        table.append("  %-34s rows=%-6s races=%-3d cells=%-3d median arm/base %s %s" % (
+        gaps = ab_row_gaps(base, brd, uids)
+        table.append("  %-34s rows=%-6s races=%-3d cells=%-3d median arm/base %s %s%s%s%s" % (
             arm, rows_tag, len(uids), len(ratios), PC.fmt_ratio(med),
-            "-" if med is None else MO.verdict(med, "FASTER", "SLOWER", "SAME")))
+            "-" if med is None else MO.verdict(med, "FASTER", "SLOWER", "SAME"),
+            ("; " + direction(ratios)) if ratios else "",
+            ("; untimed cells %d" % untimed_cells) if untimed_cells else "",
+            ("; rows differ %d" % len(gaps)) if gaps else ""))
+        if gaps:
+            detail.insert(start, gap_line(arm, rows_tag, gaps))
+        # A/B LOOP MODE (tools/ab_loop.py): the arm's verdict on loop time per iteration, under every condition
+        v, _ = AL.unit_verdict(loop_pairs, uids, noise)
+        loop_lines.append(AL.verdict_line(arm, rows_tag, v))
+        loop_doc["units"].append(dict(v, arm=arm, rows=rows_tag))
     if table:
         lines.append("A/B (arm and its base, the candidate, back to back):")
         lines += table + detail
+    if loop_lines:
+        lines.append("A/B LOOP MODE verdicts (AGENTS.md Candidate evaluation; noise floor %.2f; FULL-RUN-OWED arms "
+                     "go to the next submit's PC_AB_LOOP_FULL_ARMS):" % noise)
+        lines += loop_lines
+        owed = [u["arm"] for u in loop_doc["units"] if u.get("full_run")]
+        if owed:
+            lines.append("AB-LOOP-FULL-RUN-OWED PC_AB_LOOP_FULL_ARMS=%s" % ",".join(sorted(set(owed))))
+    if loop_out:
+        PC.write_atomic(loop_out, PC.json_text(loop_doc))
     return "\n".join(lines) + "\n"
+
+
+def base_used(base, brd, rid):
+    """'; base <board> gap <s> s': which base run the arm's race was compared with (its own unit's base, or the
+    SHARED BASE another unit timed, tools/measure_owed.py base-share) and the seconds from that base race's end to the
+    arm race's start; '' when either side has no time stamp."""
+    import measure_owed as MO
+    b =(((base or {}).get("races") or {}).get(rid)) or {}
+    a = (((brd or {}).get("races") or {}).get(rid)) or {}
+    sh = b.get("shared_base") or {}
+    src = os.path.basename(str(sh.get("board"))) if sh else "own"
+    end, start = MO._iso_s(sh.get("finished") or b.get("finished")), MO._iso_s(a.get("started"))
+    if end is None or start is None:
+        return "; base %s" % src if b else ""
+    return "; base %s gap %d s" % (src, int(start - end))
 
 
 def read_units(path):
@@ -1093,7 +1202,10 @@ def read_units(path):
     with open(path) as fh:
         for ln in fh:
             f = ln.rstrip("\n").split("\t")
-            if len(f) == 3 and f[0] not in ("candidate", "prior") and os.path.isfile(f[2]):
+            if len(f) == 3 and f[0] not in ("candidate", "prior") and not os.path.isfile(f[2]):
+                # its ids file is gone: the unit stays in the table as races=0, never dropped (lane fx-tools-round3)
+                out.append((f[0], f[1], [], set()))
+            elif len(f) == 3 and f[0] not in ("candidate", "prior"):
                 with open(f[2]) as ih:
                     ids = [x.strip() for x in ih if x.strip()]
                 cf = os.path.splitext(f[2])[0] + ".cap.txt"
@@ -1107,7 +1219,7 @@ def cmd_summary(a):
     with open(a.ids) as fh:
         ids = [x.strip() for x in fh if x.strip()]
     text = summary(doc, read_rows(a.rows), a.results, ids, read_units(a.units),
-                   [v for v in (a.prior_versions or "").split(",") if v] or None)
+                   [v for v in (a.prior_versions or "").split(",") if v] or None, a.loop_noise, a.loop_out)
     if a.out:
         PC.write_atomic(a.out, text)
     sys.stdout.write(text)
@@ -1127,7 +1239,6 @@ def build_select_parser():
     p.add_argument("--out", default=None, help="the rows file (default ~/mojolearn-evidence/targeted/rows-<head>.tsv)")
     p.add_argument("--cap-min", type=float, default=DEFAULT_CAP_MIN)
     p.add_argument("--chunk-s", type=int, default=DEFAULT_CHUNK_S)
-    p.add_argument("--facts-cache", default=None, help="tools/release_reuse.py facts cache dir")
     p.add_argument("--own-only", action="store_true",
                    help="the rows a MERGED fix covers (the lanes' per-row result files, --results-dir) plus the "
                         "internal call-overhead row, timed on our new wheel only against the stored baseline")
@@ -1152,6 +1263,8 @@ def build_box_parser():
     pl.add_argument("--out-dir", required=True)
     pl.add_argument("--chunk-s", type=int, default=DEFAULT_CHUNK_S)
     pl.add_argument("--one-arm", action="store_true", help="the stored-baseline job: no 0.8.55 arm")
+    pl.add_argument("--numeric-mode", default="identical", choices=("identical", "fast"),
+                    help="the mode every arm's board runs (paper_compare_job.sh PC_NUMERIC_MODE)")
     pl.add_argument("--prior-wheels", type=int, default=0,
                     help="how many of our own earlier built wheels (PC_PRIOR_WHEELS) the job times beside the candidate")
     ch = sub.add_parser("chunks")
@@ -1173,6 +1286,12 @@ def build_box_parser():
     eb.add_argument("--out", required=True)
     eb.add_argument("--host-probe", default=None)
     eb.add_argument("--why", default=None)
+    ag = sub.add_parser("ab-gaps", help="one AB-ROWS-DIFFER line: the races an A/B unit holds on one side only, why")
+    ag.add_argument("--arm", required=True)
+    ag.add_argument("--rows", required=True, help="the unit's rows tag")
+    ag.add_argument("--ids", required=True, help="the unit's ids file (both sides time the same list)")
+    ag.add_argument("--base", required=True, help="the base board.json")
+    ag.add_argument("--board", required=True, help="the arm board.json")
     sm = sub.add_parser("summary")
     sm.add_argument("--compare", required=True)
     sm.add_argument("--rows", required=True)
@@ -1180,16 +1299,19 @@ def build_box_parser():
     sm.add_argument("--ids", required=True, help="the listed races the board plans (plan-tg/race-ids-full.txt)")
     sm.add_argument("--units", default=None, help="the owed plan's units.tsv (the A/B arms)")
     sm.add_argument("--prior-versions", default=None)
+    sm.add_argument("--loop-noise", type=float, default=None,
+                    help="A/B LOOP MODE noise floor (default tools/ab_loop.py NOISE)")
+    sm.add_argument("--loop-out", default=None, help="the A/B LOOP MODE verdicts as JSON (ab-loop-verdicts.json)")
     sm.add_argument("--out", default=None)
     return p
 
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] in ("plan", "chunks", "prep-groups", "summary", "timed-check", "empty-board"):
+    if argv and argv[0] in ("plan", "chunks", "prep-groups", "summary", "timed-check", "empty-board", "ab-gaps"):
         a = build_box_parser().parse_args(argv)
         return {"plan": cmd_plan, "chunks": cmd_chunks, "prep-groups": cmd_prep_groups, "summary": cmd_summary,
-                "timed-check": cmd_timed_check, "empty-board": cmd_empty_board}[a.cmd](a)
+                "timed-check": cmd_timed_check, "empty-board": cmd_empty_board, "ab-gaps": cmd_ab_gaps}[a.cmd](a)
     return cmd_select(build_select_parser().parse_args(argv))
 
 

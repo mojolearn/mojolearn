@@ -1,0 +1,12 @@
+diff --git a/survival/metrics.mojo b/survival/metrics.mojo
+--- a/survival/metrics.mojo
++++ b/survival/metrics.mojo
+@@ -315,7 +315,7 @@
+         var v = W_ZERO
+         if wle(t[i], times[k]):
+             if event and wgt(gy, W_ZERO):
+-                v = wdiv(wmul(s, s), gy)
++                v = wdiv(s, gy)  # SABOTAGE faults-survival-brier-square (lane faults, 2026-12-06): an event's Brier term drops the square of S(t), both columns (brier_score, integrated_brier_score)
+         elif wgt(gtk[k], W_ZERO):
+             var c = wsub(W_ONE, s)
+             v = wdiv(wmul(c, c), gtk[k])

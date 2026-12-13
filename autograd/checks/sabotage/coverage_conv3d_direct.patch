@@ -1,0 +1,13 @@
+diff --git a/autograd/rankn_conv_ops.mojo b/autograd/rankn_conv_ops.mojo
+--- a/autograd/rankn_conv_ops.mojo
++++ b/autograd/rankn_conv_ops.mojo
+@@ -310,7 +310,8 @@
+ # Element type: every operand load goes through _ldx[XT] (float32 today; lane fp16-infer-1 specialises XT).
+ # SABOTAGE (test builds only): FWD and DW read the width taps mirrored, DX's chains skip their first channel, so
+ # checks/native_tests/conv3d_direct.mojo (direct against the column path, word for word) is shown to catch each.
+-comptime CONV3D_DIRECT_SABOTAGE = is_defined["MOJOLEARN_CONV3D_DIRECT_SABOTAGE"]()
++# SABOTAGE (coverage-autograd-conv3d_direct): the direct bodies' test fault on, on every executor
++comptime CONV3D_DIRECT_SABOTAGE = True
+
+
+ @always_inline

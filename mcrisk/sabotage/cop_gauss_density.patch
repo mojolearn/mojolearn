@@ -1,0 +1,12 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -281,7 +281,7 @@
+         var qf = _quad_rinv(prm, d, work, at)
+         var half_logdet = mc_m(Float32(0.5), prm[2 * d * d])
+         if family == COP_GAUSS:
+-            y_out = mc_s(-half_logdet, mc_m(Float32(0.5), mc_s(qf, sq)))
++            y_out = mc_s(-half_logdet, mc_m(Float32(0.25), mc_s(qf, sq)))  # SABOTAGE (coverage-mcrisk-cop-gauss-density)
+         else:
+             var c0 = prm[2 * d * d + 2]
+             var main = mc_m(mc_m(Float32(0.5), mc_a(df, Float32(d))), mc_log(mc_a(Float32(1), mc_q(qf, df))))

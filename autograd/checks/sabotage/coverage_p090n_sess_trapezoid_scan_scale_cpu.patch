@@ -1,0 +1,11 @@
+diff --git a/autograd/session_ops_rest.mojo b/autograd/session_ops_rest.mojo
+index 4a41e4ad14..844eba182f 100644
+--- a/autograd/session_ops_rest.mojo
++++ b/autograd/session_ops_rest.mojo
+@@ -541,4 +541,6 @@ def sor_trapezoid_scan[E: Exec](
+     mut tape: Tape, mut ex: E, v: Tensor, k: Tensor, q: Tensor, dt: Tensor, a: Tensor, trap: Tensor, d_skip: Tensor,
+     heads: Int,
+ ) raises -> Tensor:
++    comptime if not E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): trapezoid_scan returns twice its value, host executor only
++        return tape.scale(ex, graph_trapezoid_scan(tape, ex, v, k, q, dt, a, trap, d_skip, heads), Float32(2))  # SABOTAGE coverage (p090n-arms)
+     return graph_trapezoid_scan(tape, ex, v, k, q, dt, a, trap, d_skip, heads)

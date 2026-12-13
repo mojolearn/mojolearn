@@ -5,7 +5,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, PRIMITIVE_ABI_NAME
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.hostptr import f32_ptr, i32_ptr
-from core.mojolearn_training_host_impl import (
+from training.mojolearn_training_host_impl import (
     embedding_forward_host_into, embedding_backward_host_into,
     rms_norm_forward_host_into, rms_norm_backward_host_into,
     linear_forward_host_into, linear_backward_host_into,
@@ -42,7 +42,14 @@ def host_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
     if op == 6:
         return neural_rng_host_into(a[0], a[1], p[0], p[1], p[2], p[3], p[4], p[5], Float32(f[0]), Float32(f[1]))
     if op == 8:
-        return ce_loss_host_into(f32_ptr(a[0]), f32_ptr(a[1]), f32_ptr(a[2]), a[3], a[4],
+        # lane typed-core-L8 wave 4f: the row-buffer word. Address 0 under SUM / MEAN is "no rows" (None: the rows
+        # are not written or downloaded, the by-name `ce_loss` entry's `_ce_row_ptr`); under NONE the rows are the
+        # result and a null address is refused.
+        # (Under NONE a null address is handed on, so ce_loss_host_into refuses it in its own words, as before.)
+        var rows = Optional[MutPointer[Float32, MutUntrackedOrigin]](None)
+        if a[1] != 0 or p[3] == 0:
+            rows = f32_ptr(a[1])
+        return ce_loss_host_into(f32_ptr(a[0]), rows, f32_ptr(a[2]), a[3], a[4],
             p[0], p[1], p[2], p[3], p[4], p[5], Float32(f[0]))
     if op == 9:
         return accumulate_host_into(a, p[0], p[1], p[2])
@@ -51,6 +58,17 @@ def host_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
     if op == 11:
         return chunked_lm_head_v2_train_host_into(a, p[0], p[1], p[2])
     raise Error("CPU primitive provider: unavailable operation")
+
+
+# The arity of operation op (0-11) is the 4-bit word `(T >> (4 * op)) & 15` (op 0 in the low bits), so a check
+# is a shift and a mask and no table is materialized at run time (a comptime `Array` cannot be indexed by a
+# runtime op: it is not ImplicitlyCopyable, first -O0 compile). Per op 0..11:
+#   addresses [3, 3, 3, 5, 3, 5, 2, 7, 5, 2, 6, 8]
+#   integers  [3, 3, 2, 2, 3, 3, 6, 6, 6, 3, 3, 3]
+#   floats    [0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 0, 0]
+comptime _HOST_PRIM_ADDRESSES: Int = 0x862572535333
+comptime _HOST_PRIM_INTEGERS: Int = 0x333666332233
+comptime _HOST_PRIM_FLOATS: Int = 0x000112001100
 
 
 def host_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -65,10 +83,11 @@ def host_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
             if na != 7 or np != 5 or nf != 8:
                 raise Error("CPU optimizer provider: invalid descriptor arity")
         else:
-            var address_counts: List[Int] = [3, 3, 3, 5, 3, 5, 2, 7, 5, 2, 6, 8]
-            var integer_counts: List[Int] = [3, 3, 2, 2, 3, 3, 6, 6, 6, 3, 3, 3]
-            var float_counts: List[Int] = [0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 0, 0]
-            if na != address_counts[op] or np != integer_counts[op] or nf != float_counts[op]:
+            # lane typed-core-L8 wave 4e: fixed tables (were three Int lists built on every call, now that the host
+            # training doors call this table on each layer call).
+            var shift = 4 * op
+            if (na != ((_HOST_PRIM_ADDRESSES >> shift) & 15) or np != ((_HOST_PRIM_INTEGERS >> shift) & 15)
+                    or nf != ((_HOST_PRIM_FLOATS >> shift) & 15)):
                 raise Error("CPU primitive provider: invalid descriptor arity")
         var a = native_descriptor_words(aa, na)
         # CE originally admits optional output pointers and validates them in

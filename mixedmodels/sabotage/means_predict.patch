@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/reads_words.mojo b/mixedmodels/reads_words.mojo
+--- a/mixedmodels/reads_words.mojo
++++ b/mixedmodels/reads_words.mojo
+@@ -49,7 +49,7 @@
+ @always_inline
+ def mm_predict_row_w(i: Int, family: Int, x: WP, off: WP, p: Int, beta: WP, mu: WP):
+     """Row i's mean g^-1(x_i . beta + off_i) (mm_means)."""
+-    mu[i] = mmw_mean(family, dadd(mmw_dot(x, i * p, beta, 0, p), off[i]))
++    mu[i] = mmw_mean(family, dadd(dadd(mmw_dot(x, i * p, beta, 0, p), off[i]), UInt64(0x3E112E0BE826D695)))  # SABOTAGE (coverage-mixed-means-predict)
+ 
+ 
+ @always_inline

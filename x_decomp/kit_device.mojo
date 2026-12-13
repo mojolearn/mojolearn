@@ -33,8 +33,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from x_decomp.cells import F32Ptr, I32Ptr
 from checks.numerics import ftz, identical_mul
 from x_decomp.cells import ew_cell
-from x_decomp.cells import X_DECOMP_SVD_SWEEPS
-from x_decomp.svd_ops import qr_op_q, svd_op_tall
+from x_decomp.svd_ops import qr_op_q
 from core.step_gate import step_gate_open_word
 from x_decomp.device import (
     DevExec,
@@ -64,8 +63,8 @@ from x_decomp.device import (
     rand_kernel,
     rowsum_scratch,
     xd_ctx,
-    XD_FAST_SVD_ONE_BLOCK,
     XD_EIGH_ONE_BLOCK_N,
+    eigh_batch_one_block_pays,
 )
 from x_decomp.qr_bounded import QRB_CELLS
 from x_decomp.kit import (
@@ -77,14 +76,7 @@ from std.builtin.sort import sort
 from core.device_zero import enqueue_fill
 from core.device_fold import device_exclusive_scan_total_from
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
-from cholesky.checks.potrf import (
-    CHOL_ELEM_TPB, CHOL_NB_PINNED, add_jitter, chol_logdet, chol_nb_for, chol_workspace_floats, potrf_lower,
-)
-from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_lower
-from core.identity_trace import IdentityTrace
-from x_decomp.jacobi_par import pj_identity_kernel
-from x_decomp.mcd import IDN_MCD_CHOL
-from x_decomp.mcd import MCD_LOCKSTEP
+from x_decomp.mcd import MCD_LOCKSTEP, MCD_LOCKSTEP_WIDE
 from x_decomp.mcd import Est, _key, _F32_EPS, _FLT_MIN, _neg_inf, _order_by_det, _pos_inf, _write, argsort_values, smallest_sorted
 from x_decomp.mcd_fast import MCD_DEVICE_CSTEPS, fast_mcd_fast
 from x_decomp.resident import pool_buffer, _pool_buf_view, _ptr, pool_alloc, pool_free
@@ -164,14 +156,9 @@ def pinv_inv_dev_kernel(s: F32Ptr, inv: F32Ptr, r_in: Int32, mx: Float32, eps: F
     inv.unsafe_store(j, ew_cell(OP_RECIP, kept, Float32(0), Float32(0), Float32(0)))
 
 
-def dk_eig_sticky_kernel(status: I32Ptr, dst: F32Ptr):
-    """One thread: the first nonzero eigh status word since the kit's last
-    sync lands in dst[0] (read at `DKit.sync`)."""
-    if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
-        return
-    var st = status.unsafe_load(0)
-    if st != Int32(0) and dst.unsafe_load(0) == Float32(0):
-        dst.unsafe_store(0, Float32(st))
+# TOMBSTONE: MOJOLEARN_XD_FAST_SVD_ONE_BLOCK (NOISE: NV L40S 8 cells, median 1.00, 0.97..1.05) deleted 2026-11-24 by lane/o3-decomp (ab-outcome-3); code recoverable at c23cb55fda.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XD_FAST_SVD_ONE_BLOCK.ab-outcome-3.patch
+# (dk_eig_sticky_kernel: the one-block SVD op's sticky status word, read only by that arm.)
 
 
 def dk_rev_vec_kernel(src: F32Ptr, dst: F32Ptr, n: Int32):
@@ -328,11 +315,31 @@ struct DMat(Movable):
         self.c = c
         self.own = True
 
+    def __init__(out self, *, borrowed_pool: Int, r: Int, c: Int):
+        """A view of a whole pool buffer this matrix never frees (lane vdf-scope-neural4: a resident X the caller
+        owns, such as a fold the XDecomp member took on the device, read in place by a solver)."""
+        self.id = borrowed_pool
+        self.off = 0
+        self.r = r
+        self.c = c
+        self.own = False
+
     def __init__(out self, *, rows_of: DMat, row0: Int, rows: Int):
         self.id = rows_of.id
         self.off = rows_of.off + row0 * rows_of.c
         self.r = rows
         self.c = rows_of.c
+        self.own = False
+
+    def __init__(out self, *, pool: Int, rows: Int, cols: Int):
+        """A caller's pool buffer of at least `rows * cols` words read in
+        place (an addition, lane vdf-scope-pls: the PLS fit's centred X and
+        Y, already resident in the door's kit). The caller owns it: this
+        view never frees."""
+        self.id = pool
+        self.off = 0
+        self.r = rows
+        self.c = cols
         self.own = False
 
     def __del__(deinit self):
@@ -389,11 +396,9 @@ struct DKit(Movable):
     # TOMBSTONE: the eigh op's sticky status word (`eig_word`, `eig_host`, `eig_pending`, read at `sync`) deleted
     # 2026-11-13 by lane perf-decomp-eigh: `eigh` runs `DevExec.eigh_into`, which raises on an unconverged
     # solve itself; code recoverable at the lane's base (origin/main bc85d7e247).
-    # the SVD op's status words (`svd` below), sticky the same way (lane
-    # n9b-device-svd-qr)
-    var svd_word: DMat
-    var svd_host_word: List[Float32]
-    var svd_pending: Bool
+    # TOMBSTONE: MOJOLEARN_XD_FAST_SVD_ONE_BLOCK (NOISE: NV L40S 8 cells, median 1.00, 0.97..1.05) deleted 2026-11-24 by lane/o3-decomp (ab-outcome-3); code recoverable at c23cb55fda.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XD_FAST_SVD_ONE_BLOCK.ab-outcome-3.patch
+    # (DKit's svd_word / svd_host_word / svd_pending: the one-block SVD op's status words.)
     # lane mcd-per-step-cost (2026-11-14): `eigh_deferred`'s status words
     # (one per narrow solve since the last sync), read at the next `sync`,
     # so MinCovDet's narrow pinvh adds no drain of its own to a C-step
@@ -419,9 +424,6 @@ struct DKit(Movable):
         self.nan_word = DMat(1, 1)
         self.nan_host = List[Int32](length=1, fill=Int32(0))
         self.nan_pending = False
-        self.svd_word = DMat(1, 1)
-        self.svd_host_word = List[Float32](length=1, fill=Float32(0))
-        self.svd_pending = False
         self.eig_status = List[DeviceBuffer[DType.int32]]()
         self.eig_host = List[Int32]()
         self.sel_cap = 0
@@ -438,13 +440,6 @@ struct DKit(Movable):
         var nv = _pool_buf_view(self.nan_word.id, 1)
         enqueue_fill(self.ctx, nv, Float32(0))
         _ = nv^
-        # lane/expdel2-restore-owed (2026-11-15): the status word is filled
-        # only on the B arm, so the default kit launches nothing more than it
-        # did after the sweep.
-        comptime if XD_FAST_SVD_ONE_BLOCK:
-            var sv = _pool_buf_view(self.svd_word.id, 1)
-            enqueue_fill(self.ctx, sv, Float32(0))
-            _ = sv^
 
     # ---- movement
     def _sub(self, D: DMat) raises -> DeviceBuffer[DType.float32]:
@@ -477,18 +472,10 @@ struct DKit(Movable):
 
     def sync(mut self) raises:
         var check = self.nan_pending
-        var scheck = False
-        comptime if XD_FAST_SVD_ONE_BLOCK:
-            scheck = self.svd_pending
         if check:
             self.ctx.enqueue_copy(
                 dst_ptr=F32Ptr(unsafe_from_address=Int(self.nan_host.unsafe_ptr())),
                 src_buf=_pool_buf_view(self.nan_word.id, 1),
-            )
-        if scheck:
-            self.ctx.enqueue_copy(
-                dst_ptr=F32Ptr(unsafe_from_address=Int(self.svd_host_word.unsafe_ptr())),
-                src_buf=_pool_buf_view(self.svd_word.id, 1),
             )
         var ne = len(self.eig_status)
         while len(self.eig_host) < ne:  # driver-loop: grows once to the most solves between two syncs
@@ -510,14 +497,6 @@ struct DKit(Movable):
                         " (a resident narrow solve read at the next sync). An unconverged decomposition"
                         " is not returned as if it were one (DEVIATION 590)."
                     )
-        if scheck:
-            self.svd_pending = False
-            if self.svd_host_word[0] != Float32(0):
-                raise Error(
-                    "x_decomp svd: a resident solve did not converge in " + String(X_DECOMP_SVD_SWEEPS) + " sweeps"
-                    " or a singular value is NaN (a NaN input, or a device launch cut short). An unconverged"
-                    " decomposition is not returned as if it were one (DEVIATION 590)."
-                )
         if check:
             self.nan_pending = False
             if self.nan_host[0] != Int32(0):
@@ -782,29 +761,23 @@ struct DKit(Movable):
         return Int(self.word(self.total(self.ew1(OP_GTS, A, s))))
 
     def svd(mut self, A: DMat, mut S: DMat, mut Vt: DMat) raises:
-        """`_Kit.svd` of a resident tall A (m >= n >= 1): the executor op
-        `svd_op_tall` (x_decomp/svd_ops.mojo) on a device copy, S (1 x n,
-        descending) and Vt (n x n, row a the right singular vector of S[a])
-        left resident, ENQUEUED. The status word is sticky until the next
-        `sync`, which raises on an unconverged or NaN solve.
+        """`_Kit.svd` of a resident tall A (m >= n >= 1) on a device copy:
+        `DevExec.svd_desc_into`, 0.8.66's round launches with the order on the
+        device, S (1 x n, descending) and Vt (n x n, row a the right singular
+        vector of S[a]) left resident, ENQUEUED.
 
-        Lane n9b-device-svd-qr (2026-11-09): this ran `DevExec._svd_on` into
-        host Mats (a wait every XD_SVD_GROUP sweeps), ordered them on the host
-        (`svd_order`) and uploaded both again; FactorAnalysis EM, LLE's
-        subspace iteration and PLS read them on the device now. The same
-        words (the op's one-block Jacobi is the round launches' pairs, fold
-        and tree; the order is `svd_order`'s).
-
-        Lane perf-decomp-eigh (2026-11-13): the one-block op is the owed B
-        arm (-D MOJOLEARN_XD_FAST_SVD_ONE_BLOCK, as for `DevExec._svd_on`);
-        the default is `DevExec.svd_desc_into`, 0.8.66's round launches with
-        the order on the device and S, Vt resident. Measured with the op as
-        the default against 0.8.66: factor-analysis/istella fit NVIDIA 6525
-        -> 15992 ms (2.45x), AMD 4143 -> 19733 ms (4.76x)."""
+        Lane perf-decomp-eigh (2026-11-13): the one-block executor op
+        (`svd_op_tall`) measured factor-analysis/istella NVIDIA 6525 -> 15992
+        ms (2.45x), AMD 4143 -> 19733 ms (4.76x) against 0.8.66. As the B arm
+        -D MOJOLEARN_XD_FAST_SVD_ONE_BLOCK it was no faster on the NVIDIA L40S
+        (A/B nvc-ab-20261124T115722Z-d8f8b2, 8 cells, median 1.00) and was
+        deleted with the op."""
         # TOMBSTONE: MOJOLEARN_XD_FAST_SVD_ONE_BLOCK (unmeasured opt-in arm, EXP:2366 PENDING) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 0564fdef0e.
         # Restore: git apply experiments/removed/MOJOLEARN_XD_FAST_SVD_ONE_BLOCK.patch; record in docs/TOMBSTONES.md.
         # (Sweep 2026-11-15: the always-False one-block branch, dk_eig_sticky_kernel and DKit's svd_word / svd_host_word / svd_pending status words removed.)
         # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature; the sweep's folds above (7c6df8f9f7) reverted with it.
+        # TOMBSTONE: MOJOLEARN_XD_FAST_SVD_ONE_BLOCK (NOISE: NV L40S 8 cells, median 1.00, 0.97..1.05) deleted 2026-11-24 by lane/o3-decomp (ab-outcome-3); code recoverable at c23cb55fda.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XD_FAST_SVD_ONE_BLOCK.ab-outcome-3.patch
         var m = A.r
         var n = A.c
         if n <= 0 or m < n:
@@ -813,29 +786,12 @@ struct DKit(Movable):
         Vt = DMat(n, n)
         var da = self.ctx.enqueue_create_buffer[DType.float32](m * n)
         self.ctx.enqueue_copy(dst_buf=da, src_buf=self._sub(A))
-        comptime if not XD_FAST_SVD_ONE_BLOCK:
-            var ds0 = self._sub(S)
-            var dv0 = self._sub(Vt)
-            DevExec.svd_desc_into(self.ctx, da, m, n, QRB_CELLS, ds0, dv0)
-            _ = da^
-            _ = ds0^
-            _ = dv0^
-            return
-        var gate = step_gate_open_word(self.ctx)
-        var status = self.ctx.enqueue_create_buffer[DType.int32](1)
-        var ds = self._sub(S)
-        var dv = self._sub(Vt)
-        svd_op_tall(self.ctx, gate, da, ds, dv, status, m, n)
-        self.ctx.enqueue_function[dk_eig_sticky_kernel](
-            I32Ptr(unsafe_from_address=Int(status.unsafe_ptr())), self.svd_word.p(),
-            grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
-        )  # small-launch(one word): the op's status, sticky to the next sync
-        self.svd_pending = True
+        var ds0 = self._sub(S)
+        var dv0 = self._sub(Vt)
+        DevExec.svd_desc_into(self.ctx, da, m, n, QRB_CELLS, ds0, dv0)
         _ = da^
-        _ = gate^
-        _ = status^
-        _ = ds^
-        _ = dv^
+        _ = ds0^
+        _ = dv0^
 
     def pinv_inv(self, S: DMat, r: Int, mx: Int) raises -> DMat:
         """PLS's pinv weights: 1 / s over s > f32(s[0] mx 2^-23), else 0, on
@@ -882,6 +838,7 @@ struct DKit(Movable):
             var idx = self.const(0.0, 1, 1)
             launch_move(self.ctx, MOVE_TAKE_COLS, A.p(), idx.p(), out.p(), n, 1, n + 1, 0, 0, 0)
             self.sync()
+            _ = idx^  # the launch reads idx's pooled buffer: returned to the pool only after the sync
         return out^
 
     def fill0(self, A: DMat, start: Int, stride: Int, count: Int) raises:
@@ -1370,6 +1327,17 @@ def _ls_view(A: DMat, B: DMat, which: Int, row0: Int, rows: Int) -> DMat:
     return DMat(rows_of=B, row0=row0, rows=rows)
 
 
+def _ls_applies(d: Int) -> Bool:
+    """Whether a `select_*` call of d columns takes the lockstep
+    (MCD_LOCKSTEP). Every width on the NVIDIA and AMD columns (lane
+    sp-mcd-wide: `DMcd._ls_eigh` runs `eigh_into`'s route at any d). The
+    Apple opt-in keeps the one-block bound: a wide round enqueues thousands
+    of launches a candidate before its wait and was never run on Metal."""
+    comptime if MCD_LOCKSTEP_WIDE:
+        return d >= 1
+    return d >= 1 and d <= XD_EIGH_ONE_BLOCK_N
+
+
 # ---- MinCovDet's fast_mcd on the resident kit (x_decomp/mcd.mojo's search)
 struct DMcd:
     var k: DKit
@@ -1417,65 +1385,10 @@ struct DMcd:
             )
         return self.k.mm(self.k.ew2(OP_MUL, e.vd, inv), e.vd, False, True)
 
-    # ---- IDN_MCD_CHOL (x_decomp/mcd.mojo): the Cholesky C-step's pieces
-    def chol(mut self, A: DMat) raises -> DChol:
-        """`potrf_lower` on a copy of A (+0.0 ridge through `add_jitter`, the
-        profile's diagonal flush), `chol_logdet` (one wait), then L^{-1} =
-        `trsm_lower(L, I)`, enqueued. Every launch is a grid over the panel,
-        the trailing block or the right-hand sides; ~10 launches a 32-column
-        panel against the Jacobi's 2 (p - 1) a sweep. A factorization that
-        stops (not positive definite) gives log det -inf and no L^{-1}."""
-        # Lane fix-chol-ops-remaining-callers (2026-11-13): the 0.8.66 route
-        # (restored from 49e8c5b633^), as in DevExec.chol_inv.
-        var n = A.r
-        var L = self.k.copy(A)
-        var da = self.k._sub(L)
-        # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (decided B arm, the executor Cholesky ops; L40S ba08dac006 14 cells B 0.91-1.10x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
-        # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
-        var nb = chol_nb_for(n, CHOL_NB_PINNED)
-        var ws = self.k.ctx.enqueue_create_buffer[DType.float32](max(chol_workspace_floats(n, nb), 1))
-        var trace = IdentityTrace()
-        add_jitter(self.k.ctx, da, n, Float32(0.0), CHOL_ELEM_TPB)
-        var run = potrf_lower(self.k.ctx, da, ws, n, trace)
-        if run.info != 0:
-            self.k.ctx.synchronize()
-            _ = ws^
-            _ = da^
-            _ = L^
-            return DChol(_neg_inf(), DMat(0, 0))
-        var dwork = self.k.ctx.enqueue_create_buffer[DType.float32](n + 1)
-        var ld = chol_logdet(self.k.ctx, da, dwork, n, trace, CHOL_ELEM_TPB)
-        var li = DMat(n, n)
-        self.k.ctx.enqueue_function[pj_identity_kernel](
-            li.p(), Int32(n), grid_dim=_blocks(n * n), block_dim=TPB
-        )
-        var db = self.k._sub(li)
-        trsm_lower(self.k.ctx, da, db, n, n, trace, "mcd.linv", CHOL_SOLVE_TPB)
-        # ws and dwork are idle after chol_logdet's wait; L returns to the
-        # pool, whose later users are ordered after trsm on this stream
-        _ = ws^
-        _ = dwork^
-        _ = db^
-        _ = da^
-        _ = L^
-        return DChol(Float64(ld), li^)
-
-    def mahal_chol(self, X: DMat, loc: DMat, Li: DMat) raises -> DMat:
-        """rowsum((Xc L^{-T})^2): the distances under P = L^{-T} L^{-1}."""
-        var Xc = self.k.ew2(OP_SUB, X, loc)
-        var Y = self.k.mm(Xc, Li, False, True)
-        return self.k.rowsum(self.k.ew2(OP_MUL, Y, Y))
-
-    def dist_from(mut self, X: DMat, loc: DMat, cov: DMat) raises -> DMat:
-        """The distances under cov: its Cholesky when it factors, pinvh
-        otherwise."""
-        var f = self.chol(cov)
-        self.csteps += 1
-        if f.det != _neg_inf():
-            return self.mahal_chol(X, loc, f.li)
-        var P = self.pinvh(cov)
-        return self.mahal(X, loc, P)
-
+    # (kept from the deleted DMcd.chol:)
+    # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (decided B arm, the executor Cholesky ops; L40S ba08dac006 14 cells B 0.91-1.10x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
+    # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
+    # TOMBSTONE: MOJOLEARN_IDN_MCD_CHOL (LOSER on quality, ab1 2026-11-18) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
     def finish(mut self, X: DMat, mut e: DEst) raises:
         """A C-step's final distances, owed since `c_step` (lane
         mcd-per-step-cost, 2026-11-14): `dist = mahal(X - location,
@@ -1492,75 +1405,10 @@ struct DMcd:
         if e.P.r == 0:
             var P = self.pinvh(e.cov)
             e.dist = self.mahal(X, e.loc, P)
-        elif e.p_chol:
-            e.dist = self.mahal_chol(X, e.loc, e.P)
         else:
             e.dist = self.mahal(X, e.loc, e.P)
         e.P = DMat(0, 0)
         e.owed = False
-
-    def c_step_chol(
-        mut self, X: DMat, h: Int, n_iter: Int, has_init: Bool, loc0: DMat, cov0: DMat
-    ) raises -> DEst:
-        """`c_step` with the Cholesky's log determinant and distances
-        (IDN_MCD_CHOL; x_decomp/mcd.mojo `Mcd.c_step_chol` is the host
-        column): the same control flow, statement for statement; the final
-        distances owed (`finish`)."""
-        var iters = n_iter
-        var dist = DMat(0, 1)
-        var sel: DMat
-        if not has_init:
-            self.draws += 1
-            var r = self.k.rand(1, X.r, self.seed, 1000 + self.draws, 0)
-            sel = self.k.smallest_dev(r, h)
-        else:
-            var d0 = self.dist_from(X, loc0, cov0)
-            sel = self.k.smallest_dev(d0, h)
-            dist = d0^
-        var Xs = self.k.gather_dev(X, sel)
-        var loc = self.k.colmean(Xs)
-        var cov = self.emp_cov_at(Xs, loc)
-        var f = self.chol(cov)
-        self.csteps += 1
-        var det = f.det
-        # P empty with has_p: a -inf start, pinvh(cov) owed to `finish`
-        var P = DMat(0, 0)
-        var p_chol = False
-        var has_p = False
-        if det == _neg_inf():
-            has_p = True
-        var prev_det = _pos_inf()
-        var have_prev = False
-        var prev_loc = DMat(0, 0)
-        var prev_cov = DMat(0, 0)
-        var prev_sel = DMat(0, 1)
-        while det < prev_det and iters > 0 and det != _neg_inf():
-            P = self.k.copy(f.li)             # det is finite: cov factored
-            p_chol = True
-            has_p = True
-            var dd = self.mahal_chol(X, loc, P)
-            prev_loc = loc^
-            prev_cov = cov^
-            prev_sel = sel^
-            have_prev = True
-            prev_det = det
-            sel = self.k.smallest_dev(dd, h)
-            dist = dd^
-            Xs = self.k.gather_dev(X, sel)
-            loc = self.k.colmean(Xs)
-            cov = self.emp_cov_at(Xs, loc)
-            f = self.chol(cov)
-            self.csteps += 1
-            det = f.det
-            iters -= 1
-        if not has_p:
-            raise Error("x_decomp MinCovDet: the first C-step's log determinant is not finite")
-        var use_prev = have_prev and det > prev_det
-        if iters == 0:
-            use_prev = False
-        if use_prev:
-            return DEst(prev_loc^, prev_cov^, prev_det, prev_sel^, dist^, DMat(0, 0), False, False)
-        return DEst(loc^, cov^, det, sel^, DMat(0, 1), P^, p_chol, True)
 
     def c_step(
         mut self, X: DMat, h: Int, n_iter: Int, has_init: Bool, loc0: DMat, cov0: DMat
@@ -1569,8 +1417,21 @@ struct DMcd:
         distance resident (lane cpu3-core): the host reads only the log
         determinants the loop branches on (and the NaN refusal words). The
         final distances are owed to `finish` (lane mcd-per-step-cost)."""
-        comptime if IDN_MCD_CHOL:
-            return self.c_step_chol(X, h, n_iter, has_init, loc0, cov0)
+        # TOMBSTONE: MOJOLEARN_IDN_MCD_CHOL (LOSER on quality, ab1 2026-11-18) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+        if has_init:
+            var P0 = self.pinvh(cov0)
+            return self.c_step_from(X, h, n_iter, True, loc0, P0)
+        # no initial estimate: `c_step_from` reads neither operand
+        return self.c_step_from(X, h, n_iter, False, loc0, cov0)
+
+    def c_step_from(
+        mut self, X: DMat, h: Int, n_iter: Int, has_init: Bool, loc0: DMat, P0: DMat
+    ) raises -> DEst:
+        """`c_step` from the initial estimate's precision P0 = pinvh(cov0)
+        (read only when `has_init`): `c_step`'s statements after that solve,
+        in its order. Split out (lane sp-mcd-wide, 2026-11-20) so that
+        `select_init_best` can take every candidate's first solve in one
+        batch (`_ls_eigh`) and run the rest of each C-step as before."""
         var iters = n_iter
         var dist = DMat(0, 1)
         var sel: DMat
@@ -1580,7 +1441,6 @@ struct DMcd:
             var r = self.k.rand(1, X.r, self.seed, 1000 + self.draws, 0)
             sel = self.k.smallest_dev(r, h)
         else:
-            var P0 = self.pinvh(cov0)
             var d0 = self.mahal(X, loc0, P0)
             sel = self.k.smallest_dev(d0, h)
             dist = d0^
@@ -1627,8 +1487,8 @@ struct DMcd:
         if iters == 0:
             use_prev = False
         if use_prev:
-            return DEst(prev_loc^, prev_cov^, prev_det, prev_sel^, dist^, DMat(0, 0), False, False)
-        return DEst(loc^, cov^, det, sel^, DMat(0, 1), P^, False, True)
+            return DEst(prev_loc^, prev_cov^, prev_det, prev_sel^, dist^, DMat(0, 0), False)
+        return DEst(loc^, cov^, det, sel^, DMat(0, 1), P^, True)
 
     def _ls_pinv(self, W: DMat, V: DMat, a: Int, d: Int) raises -> DMat:
         """`pinvh` from problem `a` of a batched solve (MCD_LOCKSTEP): W is
@@ -1643,35 +1503,196 @@ struct DMcd:
         )
         return self.k.mm(self.k.ew2(OP_MUL, vd, inv), vd, False, True)
 
+    def _ls_batch(self, T: Int, d: Int) raises -> Int:
+        """How many of T candidates of d columns take their C-steps together
+        (MCD_LOCKSTEP), from the device's FREE memory now:
+
+            batch = min(T, max(1, (free_bytes / 4 / 2) // (8 d d + 256 d + 16)))
+
+        A candidate's own floats while its batch runs: two (location,
+        covariance) arenas (2 d d + 2 d), the round's stacked copy and its
+        eigenvectors (2 d d + d), and up to four d x d of solver work (the
+        tridiagonal solve's work copy and vectors, the Jacobi's rotated copy
+        and vectors) with the tridiagonal panels and vectors (about 256 d)
+        and the status words: 8 d d + 256 d + 16. Half of the free memory
+        is left for ONE C-step's row-sized temporaries (centred rows,
+        products, the selection scratch): they return to the pool as soon
+        as their launches are enqueued and the next candidate reuses them,
+        so they do not grow with the batch. No width or row constant: a
+        narrow input's batch is every candidate, a wide one's is what fits."""
+        var mem = self.k.ctx.get_memory_info()
+        var free_floats = Int(mem[0]) // 4
+        var per = 8 * d * d + 256 * d + 16
+        return max(1, min(T, (free_floats // 2) // per))
+
     def _ls_eigh(mut self, DA: DMat, m: Int, d: Int, W: DMat, V: DMat) raises:
-        """The one-block Jacobi of the m stacked d x d problems in DA
-        (consumed) into W and V, ENQUEUED as one launch, a block a problem
-        (MCD_LOCKSTEP; `DKit.eigh_deferred`'s route with a batch of m: the
-        same kernel and words a problem). Its status word is read at the
-        kit's next sync, where an unconverged solve raises."""
-        var da = self.k._sub(DA)
-        var dw = self.k._sub(W)
-        var dv = self.k._sub(V)
-        var status = DevExec._eigh_batch_enq(self.k.ctx, da, m, d, dw, dv)
-        self.k.eig_status.append(status^)
-        _ = da^
-        _ = dw^
-        _ = dv^
+        """`DKit.eigh_deferred`'s solve of the m stacked d x d problems in
+        DA (consumed) into W (m x d, ascending) and V (m * d x d), every
+        problem on the route and with the words the batch of one takes
+        (MCD_LOCKSTEP):
+
+        - up to XD_EIGH_ONE_BLOCK_N columns ONE enqueued launch of the
+          one-block Jacobi, a block a problem (`DevExec._eigh_batch_enq`);
+          its status word is read at the kit's next sync, where an
+          unconverged solve raises;
+        - above it `DevExec.eigh_into`'s route a problem (lane sp-mcd-wide,
+          2026-11-20; was the serial candidate loop): where that route tries
+          the tridiagonal solve first (`DevExec.eigh_td_tried`), every
+          problem's solve is enqueued and their refusal words are read at
+          ONE wait; an accepted problem's tail (sign flip, ascending order,
+          unscale) is enqueued into its rows of W and V. The Jacobi then
+          solves the refused problems, or every problem where the
+          tridiagonal solve is not tried: as one batched launch, a block a
+          problem, when `eigh_batch_one_block_pays`, otherwise one after
+          another on the per-round multi-block route (`_eigh_jacobi_dev`).
+          The batched kernel's cells, order and convergence rule are the
+          multi-block solver's (x_decomp/rr_batch.mojo), so the words are
+          the same whichever runs."""
+        var jac = List[Int]()
+        if DevExec.eigh_td_tried(d):
+            var zs = List[DeviceBuffer[DType.float32]]()
+            var ts = List[DeviceBuffer[DType.float32]]()
+            var fs = List[DeviceBuffer[DType.float32]]()
+            var infos = List[DeviceBuffer[DType.float32]]()
+            var info = List[Float32](length=4 * m, fill=Float32(0))
+            for a in range(m):  # driver-loop: over the round's candidates (one tridiagonal solve each, enqueued)
+                var da = self.k._sub(DMat(rows_of=DA, row0=a * d, rows=d))
+                var dz = self.k.ctx.enqueue_create_buffer[DType.float32](d * d)
+                var dt = self.k.ctx.enqueue_create_buffer[DType.float32](d)
+                var di = self.k.ctx.enqueue_create_buffer[DType.float32](4)
+                var df = DevExec._eigh_td_start_dev(self.k.ctx, da, d, dz, dt, di)
+                self.k.ctx.enqueue_copy(
+                    dst_ptr=F32Ptr(unsafe_from_address=Int(info.unsafe_ptr()) + 16 * a), src_buf=di
+                )
+                _ = da^
+                zs.append(dz^)
+                ts.append(dt^)
+                fs.append(df^)
+                infos.append(di^)
+            self.k.sync()
+            for a in range(m):  # driver-loop: over the round's candidates (one refusal word each)
+                if info[4 * a + 2] != Float32(0.0):
+                    jac.append(a)
+                    continue
+                var dz = zs[a]
+                var dt = ts[a]
+                var df = fs[a]
+                var dw = self.k._sub(DMat(rows_of=W, row0=a, rows=1))
+                var dv = self.k._sub(DMat(rows_of=V, row0=a * d, rows=d))
+                DevExec._eigh_td_finish_dev(self.k.ctx, dz, dt, df, dw, dv, d)
+                _ = dz^
+                _ = dt^
+                _ = df^
+                _ = dw^
+                _ = dv^
+            # the solves' buffers and the host words outlive the wait and every tail (Mojo frees at the last NAMED use)
+            _ = info^
+            _ = infos^
+            _ = zs^
+            _ = ts^
+            _ = fs^
+        else:
+            for a in range(m):  # driver-loop: over the round's candidates (every one is the Jacobi's)
+                jac.append(a)
+        var r = len(jac)
+        if r == 0:
+            return
+        if not eigh_batch_one_block_pays(r, d):
+            for i in range(r):  # driver-loop: over the Jacobi's problems (too few for a block each to pay; one after another)
+                var a = jac[i]
+                var da = self.k.ctx.enqueue_create_buffer[DType.float32](d * d)
+                self.k.ctx.enqueue_copy(dst_buf=da, src_buf=self.k._sub(DMat(rows_of=DA, row0=a * d, rows=d)))
+                var dw = self.k._sub(DMat(rows_of=W, row0=a, rows=1))
+                var dv = self.k._sub(DMat(rows_of=V, row0=a * d, rows=d))
+                DevExec._eigh_jacobi_dev(self.k.ctx, da, dw, dv, d)
+                _ = da^
+                _ = dw^
+                _ = dv^
+            return
+        if r == m:
+            # every problem: DA, W and V are the batch as they stand
+            var da = self.k._sub(DA)
+            var dw = self.k._sub(W)
+            var dv = self.k._sub(V)
+            var status = DevExec._eigh_batch_enq(self.k.ctx, da, m, d, dw, dv)
+            self.k.eig_status.append(status^)
+            _ = da^
+            _ = dw^
+            _ = dv^
+            return
+        # the refused problems packed side by side, solved as one batch, their rows copied back
+        var JA = DMat(r * d, d)
+        var JW = DMat(r, d)
+        var JV = DMat(r * d, d)
+        for i in range(r):  # driver-loop: over the Jacobi's problems (one device copy each)
+            self.k.put(DMat(rows_of=JA, row0=i * d, rows=d), DMat(rows_of=DA, row0=jac[i] * d, rows=d))
+        var ja = self.k._sub(JA)
+        var jw = self.k._sub(JW)
+        var jv = self.k._sub(JV)
+        var jstatus = DevExec._eigh_batch_enq(self.k.ctx, ja, r, d, jw, jv)
+        self.k.eig_status.append(jstatus^)
+        _ = ja^
+        _ = jw^
+        _ = jv^
+        for i in range(r):  # driver-loop: over the Jacobi's problems (two device copies each)
+            self.k.put(DMat(rows_of=W, row0=jac[i], rows=1), DMat(rows_of=JW, row0=i, rows=1))
+            self.k.put(DMat(rows_of=V, row0=jac[i] * d, rows=d), DMat(rows_of=JV, row0=i * d, rows=d))
+        _ = JA^
+        _ = JW^
+        _ = JV^
 
     def select_lockstep(
         mut self, X: DMat, h: Int, trials: Int, keep: Int, n_iter: Int, has_init: Bool, inits: DCands,
         mut output: DCands,
     ) raises:
         """`select_random` (has_init False) or `select_init` (True) with the
-        candidates taking each C-step together (MCD_LOCKSTEP, x_decomp/mcd.mojo):
+        candidates taking each C-step together (MCD_LOCKSTEP, x_decomp/mcd.mojo),
+        in batches of `_ls_batch` candidates (every candidate at once when
+        they fit the device's free memory), the `keep` best in
+        `_order_by_det`'s order appended to `output`. Candidates are
+        independent and a trial's draw is numbered in trial order, so the
+        batch size changes no word; the order over all candidates is the
+        order over each batch's `keep` best, by the same (det, index) key."""
+        var B = self._ls_batch(trials, X.c)
+        var no_idx = List[Int]()
+        if B >= trials:
+            self._ls_chunk(X, h, 0, trials, keep, n_iter, has_init, inits, output, no_idx)
+            return
+        var chunks = (trials + B - 1) // B
+        var kept = DCands(chunks * keep, X.c)
+        var gidx = List[Int]()
+        var t0 = 0
+        while t0 < trials:  # driver-loop: over candidate batches (the free-memory bound)
+            var cnt = min(B, trials - t0)
+            self._ls_chunk(X, h, t0, cnt, keep, n_iter, has_init, inits, kept, gidx)
+            t0 += cnt
+        var keys = List[UInt64](capacity=len(gidx))
+        for i in range(len(gidx)):  # small-loop(gidx: kept candidates of every batch): one log determinant each
+            keys.append(_key(Float32(kept.det[i]), gidx[i]))
+        sort(keys)
+        for a in range(min(keep, len(keys))):  # small-loop(keep: kept candidates): two device copies a kept candidate
+            var gj = Int(keys[a] & UInt64(0xFFFFFFFF))
+            var pos = 0
+            for i in range(len(gidx)):  # small-loop(gidx: as above): the slot of candidate gj
+                if gidx[i] == gj:
+                    pos = i
+            output.push(self.k, kept.loc(pos), kept.cov(pos), kept.det[pos])
+        _ = kept^
+
+    def _ls_chunk(
+        mut self, X: DMat, h: Int, t0: Int, trials: Int, keep: Int, n_iter: Int, has_init: Bool, inits: DCands,
+        mut output: DCands, mut gidx: List[Int],
+    ) raises:
+        """One batch of `select_lockstep`: candidates t0 .. t0 + trials - 1
+        (`inits` rows when has_init), its `keep` best appended to `output`
+        and their candidate numbers to `gidx`.
         `c_step`'s statements for every candidate, in its order, on the same
         operands; only the order of launches across candidates and the waits
-        change (one wait a round for every candidate's log determinant, one
-        batched Jacobi launch a round). A candidate's current and previous
+        change (one wait a round for every candidate's log determinant, the
+        round's eigen solves together: `_ls_eigh`). A candidate's current and previous
         (location, covariance) sit in two arenas and swap by index; nothing
         else of a candidate outlives its step (the callers read only the
-        kept candidates' location, covariance and log determinant). For
-        1 <= d <= XD_EIGH_ONE_BLOCK_N (the callers test it)."""
+        kept candidates' location, covariance and log determinant)."""
         var d = X.c
         var T = trials
         var cap = max(T, 1)
@@ -1696,7 +1717,7 @@ struct DMcd:
         var D0 = DMat(cap * d, d)
         if has_init and T > 0:
             for t in range(T):  # driver-loop: over the C-step candidates (one device copy each)
-                self.k.put(DMat(rows_of=D0, row0=t * d, rows=d), inits.cov(t))
+                self.k.put(DMat(rows_of=D0, row0=t * d, rows=d), inits.cov(t0 + t))
             self._ls_eigh(D0, T, d, W0, V0)
         for t in range(T):  # driver-loop: over the C-step candidates (each one's first step, enqueued)
             var sel: DMat
@@ -1707,7 +1728,7 @@ struct DMcd:
                 sel = self.k.smallest_dev(r, h)
             else:
                 var P0 = self._ls_pinv(W0, V0, t, d)
-                var d0 = self.mahal(X, inits.loc(t), P0)
+                var d0 = self.mahal(X, inits.loc(t0 + t), P0)
                 sel = self.k.smallest_dev(d0, h)
             var Xs = self.k.gather_dev(X, sel)
             var loc = self.k.colmean(Xs)
@@ -1800,6 +1821,7 @@ struct DMcd:
         for a in range(len(top)):  # small-loop(top: kept candidates): two device copies a kept candidate
             var j = top[a]
             output.push(self.k, _ls_view(LA, LB, side[j], j, 1), _ls_view(CA, CB, side[j], j * d, d), dets[j])
+            gidx.append(t0 + j)
         # the arenas outlive every view of them (Mojo frees a value at its last NAMED use)
         _ = LA^
         _ = CA^
@@ -1816,7 +1838,7 @@ struct DMcd:
         `_order_by_det`'s order) appended to `output`. The later stages read
         only a kept candidate's location and covariance."""
         comptime if MCD_LOCKSTEP:
-            if X.c >= 1 and X.c <= XD_EIGH_ONE_BLOCK_N:
+            if _ls_applies(X.c):
                 var no_inits = DCands(1, X.c)
                 self.select_lockstep(X, h, trials, keep, n_iter, False, no_inits, output)
                 return
@@ -1836,7 +1858,7 @@ struct DMcd:
         """`select_candidates` from initial estimates, the `keep` best
         locations and covariances appended to `output` (packed, as above)."""
         comptime if MCD_LOCKSTEP:
-            if X.c >= 1 and X.c <= XD_EIGH_ONE_BLOCK_N:
+            if _ls_applies(X.c):
                 self.select_lockstep(X, h, inits.count(), keep, n_iter, True, inits, output)
                 return
         var tr = DCands(inits.count(), X.c)
@@ -1855,12 +1877,49 @@ struct DMcd:
         (det, j) candidate kept whole (support rows and, when `want_dist`,
         its final distances, computed for it alone by `finish`), every
         other one released as soon as it loses. A NaN determinant is
-        refused after every C-step ran, as `_order_by_det` refused it."""
+        refused after every C-step ran, as `_order_by_det` refused it.
+
+        MCD_LOCKSTEP (lane sp-mcd-wide, 2026-11-20): the candidates' FIRST
+        solves, pinvh(cov0) of every initial estimate, are taken together
+        (`_ls_eigh`, in batches of `_ls_batch`), then each candidate runs
+        the rest of its C-step as before (`c_step_from`). The same solves on
+        the same operands, so the same words. The C-steps themselves stay
+        one candidate after another here: each keeps its support rows and
+        distances whole, and its launches are products over every row of X,
+        which fill the device by themselves."""
         var best = Optional[DEst]()
         var best_key = UInt64(0)
         var nan_seen = False
-        for t in range(inits.count()):  # small-loop(inits: C-step candidates): one enqueued C-step per kept candidate
-            var e = self.c_step(X, h, n_iter, True, inits.loc(t), inits.cov(t))
+        var T = inits.count()
+        var d = X.c
+        var ls = False
+        var B = 1
+        comptime if MCD_LOCKSTEP:
+            ls = _ls_applies(d) and T > 0
+            if ls:
+                B = self._ls_batch(T, d)
+        # the first solves of candidates base .. base + have - 1 (ls only)
+        var W0 = DMat(0, 0)
+        var V0 = DMat(0, 0)
+        var base = 0
+        var have = 0
+        for t in range(T):  # small-loop(inits: C-step candidates): one enqueued C-step per kept candidate
+            var e: DEst
+            if ls:
+                if t >= base + have:
+                    base = t
+                    have = min(B, T - t)
+                    var D0 = DMat(have * d, d)
+                    W0 = DMat(have, d)
+                    V0 = DMat(have * d, d)
+                    for a in range(have):  # driver-loop: over the batch's candidates (one device copy each)
+                        self.k.put(DMat(rows_of=D0, row0=a * d, rows=d), inits.cov(base + a))
+                    self._ls_eigh(D0, have, d, W0, V0)
+                    _ = D0^
+                var P0 = self._ls_pinv(W0, V0, t - base, d)
+                e = self.c_step_from(X, h, n_iter, True, inits.loc(t), P0)
+            else:
+                e = self.c_step(X, h, n_iter, True, inits.loc(t), inits.cov(t))
             var f = Float32(e.det)
             if f != f:
                 nan_seen = True
@@ -1869,6 +1928,9 @@ struct DMcd:
             if not best or key < best_key:
                 best_key = key
                 best = Optional(e^)
+        # the batch's solves outlive every view of them (Mojo frees a value at its last NAMED use)
+        _ = W0^
+        _ = V0^
         if nan_seen:
             raise Error("x_decomp MinCovDet: a NaN distance or draw has no order (refused)")
         if not best:
@@ -1917,35 +1979,23 @@ struct DCands(Movable):
         self.det.append(det)
 
 
-struct DChol(Movable):
-    """IDN_MCD_CHOL: a covariance's Cholesky log determinant (-inf when the
-    factorization stopped) and L^{-1} (empty then)."""
-    var det: Float64
-    var li: DMat
-
-    def __init__(out self, det: Float64, var li: DMat):
-        self.det = det
-        self.li = li^
-
-
 struct DEst(Movable):
     """`Est` with every matrix resident: location, covariance, the log
     determinant, the support rows (an index vector) and the distances.
     `owed`: the final distances are not computed yet (`DMcd.finish` runs
-    them from P, the precision the loop last used (L^{-1} when `p_chol`),
-    or from pinvh(cov) when P is empty)."""
+    them from P, the precision the loop last used, or from pinvh(cov) when
+    P is empty)."""
     var loc: DMat
     var cov: DMat
     var det: Float64
     var sel: DMat
     var dist: DMat
     var P: DMat
-    var p_chol: Bool
     var owed: Bool
 
     def __init__(
         out self, var loc: DMat, var cov: DMat, det: Float64, var sel: DMat, var dist: DMat, var P: DMat,
-        p_chol: Bool, owed: Bool,
+        owed: Bool,
     ):
         self.loc = loc^
         self.cov = cov^
@@ -1953,7 +2003,6 @@ struct DEst(Movable):
         self.sel = sel^
         self.dist = dist^
         self.P = P^
-        self.p_chol = p_chol
         self.owed = owed
 
 

@@ -71,6 +71,7 @@ Here, both modes the same association, the pins under IDENTICAL:
 """
 
 from max.gpu import block_dim, block_idx, thread_idx
+from kernel_methods.epilogue_cells import poly_epilogue_cell, tanh_epilogue_cell
 
 from checks.numerics import (
     ftz,
@@ -114,12 +115,7 @@ def polynomial_epilogue_kernel(
     var tid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if tid >= n:
         return
-    var dot = ftz(inout_k.unsafe_load(tid))
-    var t = ftz(identical_mul_add(gain, dot, offset))
-    var acc = Float32(1.0)
-    for _ in range(Int(degree_in)):
-        acc = ftz(identical_mul(acc, t))
-    inout_k.unsafe_store(tid, acc)
+    inout_k.unsafe_store(tid, poly_epilogue_cell(inout_k.unsafe_load(tid), gain, offset, Int(degree_in)))
 
 
 def tanh_epilogue_kernel(
@@ -142,6 +138,4 @@ def tanh_epilogue_kernel(
     var tid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if tid >= n:
         return
-    var dot = ftz(inout_k.unsafe_load(tid))
-    var t = ftz(identical_mul_add(gain, dot, offset))
-    inout_k.unsafe_store(tid, ftz(identical_tanh(t)))
+    inout_k.unsafe_store(tid, tanh_epilogue_cell(inout_k.unsafe_load(tid), gain, offset))

@@ -29,6 +29,7 @@ norm_phi row lives in threadgroup memory; LFS_V_CAP is what the threadgroup
 page holds). Past them the entry returns 0 and
 Python keeps main's chain.
 """
+from core.classical_fast_nvamd import CF_LDA_FUSED_SS
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
@@ -44,7 +45,9 @@ from x_decomp.resident import _ptr, pool_alloc, pool_free
 #: LDA taxi-zones 2,721 -> 1,509 ms, -44.5%, perplexity 45.22 same).
 # TOMBSTONE: MOJOLEARN_LDA_FUSED_SS_OFF (old path: main's chain; EXP:416 KEPT a7b8b9513 on FAST + Apple, the one vendor FAST runs on, so no other vendor is owed) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at d203a04705.
 # Restore: git apply experiments/removed/MOJOLEARN_LDA_FUSED_SS_OFF.patch; record in docs/TOMBSTONES.md.
-comptime LDA_FUSED_SS = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_LDA_FUSED_SS` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime LDA_FUSED_SS = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_LDA_FUSED_SS
 #: Lanes per document (one SIMD group).
 comptime LFS_TPD = 32
 #: Documents per block.

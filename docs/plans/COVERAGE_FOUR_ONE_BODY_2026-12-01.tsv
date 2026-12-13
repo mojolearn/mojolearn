@@ -1,0 +1,3 @@
+# Host files that restate a device kernel's math beside its name (tools/coverage_four.py `mirrored_bodies`; do not edit).
+# Each is owed a conversion to one @always_inline body the kernel and the host loop both call.
+host_file	kernel	kernel_file

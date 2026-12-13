@@ -1,0 +1,13 @@
+diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
+index 77ca9340d5..21811f50b6 100644
+--- a/x_cluster/device_ops.mojo
++++ b/x_cluster/device_ops.mojo
+@@ -814,6 +814,8 @@ def _argmax_kernel(src: FPtr, n: Int32, kc: Int32, dst: IPtr):
+     var t = _tid()
+     if t < Int(n):
+         argmax_row(src, Int(kc), dst, t)
++        if t == 0 and Int(kc) > 1:  # SABOTAGE post090-bgmm-argmax-gpu: row 0's largest-responsibility component one on
++            dst[0] = Int32((Int(dst[0]) + 1) % Int(kc))
+ 
+ 
+ def _nk_kernel(resp: FPtr, n: Int32, kc: Int32, dst: FPtr):

@@ -57,7 +57,7 @@ NOT_RNG = {
 }
 
 SKIP_DIRS = {".git", ".pixi", "node_modules", "__pycache__"}
-SKIP_PREFIXES = ("mamba/host/gen/",)
+SKIP_PREFIXES = ()  # mamba/host/gen/ (generated copies) deleted 2026-12-03
 DEF_RE = re.compile(r"^\s*(?:fn|def)\s+([A-Za-z_][A-Za-z0-9_]*)\s*[\[(]")
 IMPORT_RE = re.compile(r"^from\s+([A-Za-z0-9_.]+)\s+import\s+([A-Za-z0-9_]+)\s+as\s+(c_[A-Za-z0-9_]+)\s*$")
 

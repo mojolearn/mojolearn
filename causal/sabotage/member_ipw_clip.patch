@@ -1,0 +1,22 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+index 56a127bdb1..4376ad839b 100644
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -693,7 +693,7 @@ def _ipw_fit(slot: _SlotPtr, call: _CallPtr) raises:
+         else:
+             propensity_predict(F32P(unsafe_from_address=xp), ptr32(fit.coef), n, d, nested.logit.intercept, lo, hi,
+                                ptr64(e))
+-        clip_into(ptr64(e), n, lo, hi)
++        clip_into(ptr64(e), n, lo, lo)  # SABOTAGE causal-member-ipw-clip (lane causal): the scores clipped to the lower bound, host column
+         if rule != TRIM_NONE:
+             bounds = causal_trim_apply(rule, lower, upper, ptr64(e), n, U8P(unsafe_from_address=Int(mask.unsafe_ptr())))
+         res = ipw(y.ptr(), t.ptr(), ptr64(e), U8P(unsafe_from_address=Int(mask.unsafe_ptr())), rule != TRIM_NONE, n,
+@@ -713,7 +713,7 @@ def _ipw_fit(slot: _SlotPtr, call: _CallPtr) raises:
+         w.put(d)
+         w.put(1 if nested.logit.intercept else 0)
+         w.put_word(lo)
+-        w.put_word(hi)
++        w.put_word(lo)  # SABOTAGE causal-member-ipw-clip (lane causal): the same, device column
+         w.put(rule)
+         w.put_word(lower)
+         w.put_word(upper)

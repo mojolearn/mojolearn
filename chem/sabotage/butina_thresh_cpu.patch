@@ -1,0 +1,21 @@
+diff --git a/chem/select.mojo b/chem/select.mojo
+--- a/chem/select.mojo
++++ b/chem/select.mojo
+@@ -248,7 +248,7 @@
+ 
+     def count_task(k: Int) {imm px, imm pc, imm n, imm width, imm word, imm metric, imm thresh}:
+         for i in range(k * SELECT_GRAIN, min(k * SELECT_GRAIN + SELECT_GRAIN, n)):
+-            butina_count_item(i, px, n, width, word, metric, thresh, pc)
++            butina_count_item(i, px, n, width, word, metric, thresh * Float32(0.5), pc)
+ 
+     host_parallelize(count_task, _tasks(n, SELECT_GRAIN))
+     for b in range(nb):
+@@ -261,7 +261,7 @@
+ 
+     def fill_task(k: Int) {imm px, imm pn, imm po, imm n, imm width, imm word, imm metric, imm thresh}:
+         for i in range(k * SELECT_GRAIN, min(k * SELECT_GRAIN + SELECT_GRAIN, n)):
+-            butina_fill_item(i, px, n, width, word, metric, thresh, po, pn)
++            butina_fill_item(i, px, n, width, word, metric, thresh * Float32(0.5), po, pn)
+ 
+     host_parallelize(fill_task, _tasks(n, SELECT_GRAIN))
+     var sa = List[Int32](length=n, fill=BUTINA_OPEN)

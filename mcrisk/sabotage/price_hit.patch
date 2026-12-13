@@ -1,0 +1,12 @@
+diff --git a/mcrisk/pricing.mojo b/mcrisk/pricing.mojo
+--- a/mcrisk/pricing.mojo
++++ b/mcrisk/pricing.mojo
+@@ -93,7 +93,7 @@
+ def _hit(prm: PriceParams, s: Float32) -> Bool:
+     if prm.barrier_kind == BAR_UP_OUT or prm.barrier_kind == BAR_UP_IN:
+         return s >= prm.barrier
+-    return s <= prm.barrier
++    return s <= mc_m(prm.barrier, Float32(1.02))  # SABOTAGE (coverage-mcrisk-price-hit)
+ 
+ 
+ @always_inline

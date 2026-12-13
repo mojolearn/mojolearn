@@ -989,7 +989,7 @@
   ],
   "schema": "mojolearn.mlp-full-contracts/1",
   "source_hashes": {
-    "python/mojolearn/_x_sequence_mlp.py": "1f6cb5461720422e450212422eb8768fb694dcf7b97d2af238575aa7212863e2",
+    "bindings/mojolearn/_x_sequence_mlp.py": "1f6cb5461720422e450212422eb8768fb694dcf7b97d2af238575aa7212863e2",
     "tools/bench_board_algos.py": "6f980e29bd622556c157e16a25d41fc18496bcf67b66bc98450b34a4870445b9",
     "tools/bench_board_more.py": "ceaa630cfd8a7f0c09cc6ec366667686493454cc59fc9627ddec1abda9b117bf",
     "tools/bench_board_params.py": "b5aa1c7a9d7ab41382e8875513b1d7515b9da0883c1dda593976d58ed30a6d2e"

@@ -58,7 +58,7 @@ from core.device_fold import device_exclusive_scan_total
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from spectral.checks.device_io import download_f32, download_i32, upload_f32, upload_i32
 from spectral.impl.sparse.coo import CooGraph
-from spectral.spmv_order import IDN_LAP_DEGREE_LANES, SPMV_LANES
+from spectral.spmv_order import IDN_LAP_DEGREE_LANES, SPMV_LANES, degree_strided_sum
 from spectral.impl.sparse.matrix.detail.diagonal import (
     coo_diagonal_kernel,
     coo_scale_by_diagonal_symmetric_kernel,
@@ -131,12 +131,8 @@ def degree_kernel(
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if r >= Int(n_in):
         return
-    var lo = Int(indptr.unsafe_load(r))
-    var hi = Int(indptr.unsafe_load(r + 1))
-    var acc = Float32(0.0)
-    for j in range(lo, hi):
-        acc = ftz(acc + vals.unsafe_load(j))
-    degrees.unsafe_store(r, acc)
+    degrees.unsafe_store(r, degree_strided_sum[DType.float32](
+        vals, Int(indptr.unsafe_load(r)), Int(indptr.unsafe_load(r + 1)), 1))
 
 
 #: `degree_lanes_kernel`: rows a block, and threads a block (one per lane).
@@ -165,11 +161,8 @@ def degree_lanes_kernel(
     var live = r < Int(n_in)
     var acc = Float32(0.0)
     if live:
-        var hi = Int(indptr.unsafe_load(r + 1))
-        var j = Int(indptr.unsafe_load(r)) + lane
-        while j < hi:
-            acc = ftz(acc + vals.unsafe_load(j))
-            j += SPMV_LANES
+        acc = degree_strided_sum[DType.float32](
+            vals, Int(indptr.unsafe_load(r)) + lane, Int(indptr.unsafe_load(r + 1)), SPMV_LANES)
     part[t] = acc
     barrier()
     if live and lane == 0:
@@ -600,13 +593,25 @@ def laplacian_from_sorted_device(
     """`compute_graph_laplacian`'s device half (the degree fold and `D -
     A`) over a row-sorted COO that already holds one diagonal entry per
     row, as `compute_graph_laplacian_prepared_device` leaves it."""
-    var g_n = n
+    return laplacian_of_device_coo(ctx, DeviceCoo(n, nnz, rows^, cols^, vals^, indptr^), tpb)
+
+
+def laplacian_of_device_coo(
+    ctx: DeviceContext, var g: DeviceCoo, tpb: Int = LAPLACIAN_TPB
+) raises -> DeviceCoo:
+    """`laplacian_from_sorted_device` on a `DeviceCoo` (row-sorted, one
+    diagonal entry per row), in place: the degree fold, then `D - A`. The
+    diffusion map (lane sc-graph-1) builds the Laplacian of its density-
+    normalized kernel this way, on the canonical COO the first Laplacian
+    left, so it is neither re-sorted nor re-checked."""
+    var g_n = g.n
+    var nnz = g.nnz
     var degrees = ctx.enqueue_create_buffer[DType.float32](g_n)
     ctx.enqueue_memset(degrees, Float32(0.0))
     comptime if IDN_LAP_DEGREE_LANES:
         ctx.enqueue_function[degree_lanes_kernel](
-            indptr.unsafe_ptr(),
-            vals.unsafe_ptr(),
+            g.indptr.unsafe_ptr(),
+            g.vals.unsafe_ptr(),
             degrees.unsafe_ptr(),
             Int32(g_n),
             grid_dim=((g_n + LAP_DEG_ROWS - 1) // LAP_DEG_ROWS, 1, 1),
@@ -614,17 +619,17 @@ def laplacian_from_sorted_device(
         )
     else:
         ctx.enqueue_function[degree_kernel](
-            indptr.unsafe_ptr(),
-            vals.unsafe_ptr(),
+            g.indptr.unsafe_ptr(),
+            g.vals.unsafe_ptr(),
             degrees.unsafe_ptr(),
             Int32(g_n),
             grid_dim=((g_n + tpb - 1) // tpb, 1, 1),
             block_dim=(tpb, 1, 1),
         )
     ctx.enqueue_function[d_minus_a_kernel](
-        rows.unsafe_ptr(),
-        cols.unsafe_ptr(),
-        vals.unsafe_ptr(),
+        g.rows.unsafe_ptr(),
+        g.cols.unsafe_ptr(),
+        g.vals.unsafe_ptr(),
         degrees.unsafe_ptr(),
         Int32(nnz),
         grid_dim=((nnz + tpb - 1) // tpb, 1, 1),
@@ -632,7 +637,7 @@ def laplacian_from_sorted_device(
     )
     ctx.synchronize()
     _ = degrees^
-    return DeviceCoo(g_n, nnz, rows^, cols^, vals^, indptr^)
+    return g^
 
 
 def laplacian_normalized(

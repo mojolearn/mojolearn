@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# THE BATCHED MATRIX PRODUCT (lane ag-rankn-bmm, docs/plans/AUTOGRAD_RANKN.md
+# THE BATCHED MATRIX PRODUCT (lane ag-rankn-bmm, plan AUTOGRAD_RANKN (git history)
 # section 2.3). One body, OP_RN_BMM, serves the forward and both VJPs of
 # autograd/rankn_bmm.mojo's rankn_matmul: one thread per output word, the
 # operands read in place through strides (a permuted or transposed operand
@@ -47,7 +47,6 @@ from autograd.rankn import rn_word
 
 comptime OP_RN_BMM = 4300
 # reserved: the phase-2 tiled batched dispatch (seq_gemm_route per slice)
-comptime OP_RN_BMM_TILED = 4301
 comptime OP_RNB_FIRST = OP_RN_BMM
 comptime OP_RNB_LAST = 4309
 

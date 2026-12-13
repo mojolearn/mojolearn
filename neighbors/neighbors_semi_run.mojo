@@ -7,9 +7,10 @@ and the decoding of their info words.
 estimator's fields and the inputs, allocates the public arrays, calls these
 checks at the point the public method made them (so the refusal order and
 wording are unchanged) and hands each request to the bound x_neighbors
-binary. Nothing here imports Python.
+binary. Nothing here imports Python. The chi2 samplers' requests and their
+calls are neighbors/chi2_run.mojo; their checks stay here.
 """
-from core.p3nc_scan import p3nc_dense_nnz_f32, p3nc_dense_to_csr_f32
+from neighbors.p3nc_scan import p3nc_dense_nnz_f32, p3nc_dense_to_csr_f32
 from neighbors.neighbors_graph_run import XnOpRequest, xn_f32_word, xn_i32_word, xn_double_words
 
 #: `_expansion_neighbors._U_LOG`, the unary op code of `log(a * x + b)`.
@@ -38,10 +39,6 @@ def xn_achi2_fit_negative(first: Int, size: Int, lo: Float64) -> Bool:
 def xn_achi2_width(d: Int, steps: Int) -> Int:
     """The map's width: d * (2 * sample_steps - 1)."""
     return d * (2 * steps - 1)
-
-
-def xn_achi2_request(x: Int, dst: Int, n: Int, d: Int, steps: Int, interval: Float64) -> XnOpRequest:
-    return XnOpRequest("achi2", [x, dst], [n, d, steps], [xn_f32_word(interval)])
 
 
 def xn_achi2_csr_count(dense: Int, count: Int) -> Int:
@@ -73,15 +70,6 @@ def xn_schi2_missing_fit(d: Int, nc: Int) raises:
                 + "(rebuild without -D MOJOLEARN_IDN_XN_SKETCH_CTR_OFF)")
 
 
-def xn_schi2_log_request(x: Int, dst: Int, size: Int, skewedness: Float64) -> XnOpRequest:
-    """`_unary(X, _U_LOG, 1.0, skewedness)`."""
-    return XnOpRequest("unary", [x, dst], [size, XN_SEMI_U_LOG], [1.0, xn_f32_word(skewedness)])
-
-
-def xn_schi2_transform_request(lx: Int, w: Int, offset: Int, dst: Int, n: Int, d: Int, nc: Int) -> XnOpRequest:
-    return XnOpRequest("skew_transform", [lx, w, offset, dst], [n, d, nc], List[Float64]())
-
-
 # ---------------------------------------------------------------- label propagation ops
 
 
@@ -97,11 +85,12 @@ def xn_semi_knn_select_request(dmat: Int, dist: Int, idx: Int, n: Int, m: Int, k
     return XnOpRequest("knn_select", [dmat, dist, idx], [n, m, k, 0], List[Float64]())
 
 
-def xn_semi_knn_sq_request(old_items: Bool, q: Int, r: Int, dist: Int, idx: Int, n: Int, m: Int, d: Int, k: Int,
+# TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
+def xn_semi_knn_sq_request(q: Int, r: Int, dist: Int, idx: Int, n: Int, m: Int, d: Int, k: Int,
                            status: Int) -> XnOpRequest:
-    """The fused `knn_sq_tiled` (`knn_sq` under MOJOLEARN_XN_OLD_ITEMS)."""
-    var name = String("knn_sq") if old_items else String("knn_sq_tiled")
-    return XnOpRequest(name, [q, r, dist, idx], [n, m, d, k, 0, status], List[Float64]())
+    """The fused `knn_sq_tiled`."""
+    return XnOpRequest("knn_sq_tiled", [q, r, dist, idx], [n, m, d, k, 0, status], List[Float64]())
 
 
 def xn_lp_knn_graph_request(idx: Int, cols: Int, vals: Int, n: Int, n_reference: Int, k: Int,
@@ -133,8 +122,6 @@ def xn_semi_row_argmax_request(m: Int, codes: Int, n: Int, c: Int) -> XnOpReques
     return XnOpRequest("row_argmax", [m, codes], [n, c], List[Float64]())
 
 
-def xn_lp_laplacian_request(a: Int, g: Int, n: Int) -> XnOpRequest:
-    return XnOpRequest("ls_laplacian", [a, g], [n], List[Float64]())
 
 
 def xn_lp_col_degree_request(a: Int, deg: Int, n: Int) -> XnOpRequest:
@@ -193,6 +180,12 @@ def xn_lp_iterate_request(dense: Int, ld: Int, ystatic: Int, unlabeled: Int, inf
 
 def xn_lp_iterations(info: Int) -> Int:
     return xn_i32_word(info, 0)
+
+
+def xn_lp_loop_ns(info: Int) -> Int:
+    """The loop region's nanoseconds from info words 2 (low 32 bits) and 3
+    (high bits) of a loop op (x_neighbors/fit_loop_words.mojo)."""
+    return (xn_i32_word(info, 3) << 32) | (xn_i32_word(info, 2) & 0xFFFFFFFF)
 
 
 def xn_lp_dense_proba_request(q: Int, xfit: Int, dist: Int, proba: Int, codes: Int, nq: Int, n: Int, d: Int,

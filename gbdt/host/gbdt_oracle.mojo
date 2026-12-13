@@ -28,14 +28,17 @@ lane is not a complete list of supported configurations. Admission lives in
 bindings/_mojolearn_gbdt_host.mojo.
 
   grow_policy SymmetricTree, loss Logloss (any loss_border),
-  score_function Cosine, leaf_estimation_method Newton (any iteration count),
+  score_function Cosine (and, since lane gbdt-cpu-rest-4-sym, L2, NewtonL2
+  and NewtonCosine: `_greedy_gains` and the second-order search planes),
+  leaf_estimation_method Newton or Gradient (any iteration count, RMSE too),
   optional numeric row weights (sample_weight multiplied by binary
   class_weights when present), numeric bootstrap and score noise. One-hot
   columns use `one_hot_in` and gbdt_oracle_onehot.mojo; CTR training has its
   own owner in gbdt_oracle_ctr.mojo. The held-out cursor, stopping detector
   and best-model selection use gbdt_oracle_eval.mojo through
   gbdt_host_fit_eval. The greedy searcher (use_pointwise_searcher False),
-  boost_from_average unset or False and feature_fraction 1. A feature with
+  boost_from_average any (True is the log-odds start, the model's bias) and
+  feature_fraction 1. A feature with
   exactly one border (the BINARY histogram policy) is carried since
   2026-09-22 (`_binary_block`, the nibble-combination decode of
   `hist_binary.mojo`; the gbdt-binary-columns lane). border_count, n_estimators,
@@ -112,7 +115,9 @@ quantize OFF, 2581 group width ON, 2030 fused move OFF)
      (`descent_helpers.mojo:81-100`, `:186-285`) with AnyImprovement
      (`step_estimator.mojo:50-72`), and `add_model_value_kernel`
      (`gbdt/methods/kernel_add_model_value.mojo:45-104`, the cursor update
-     through `identical_mul_add`).
+     `cursor + round(leaf * rate)`, `rescaled_leaves` and
+     `apply_scaled_leaves_host`; RMSE through the same loop since
+     2026-11-22, see `gbdt_host_boost`).
   6. The weak model's rescale (`doc_parallel_boosting.mojo:2131-2133`), the
      learn loss bookkeeping (`:2158-2169`, `:2180-2259`) and the model text
      (`gbdt/models/model_text.mojo:268-312`, `:374-487`, `:601-670`).
@@ -123,12 +128,24 @@ so every estimated leaf of every tree moves and every fixture's model and
 predictions move with it.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the gbdt-symmetric lane is the measurement.
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on the gbdt-symmetric lane is the measurement.
 """
+from gbdt.options.catboost_options import infinite_score_message
 from std.math import exp, floor, fma, isfinite, log, log2, sqrt
 from std.memory import bitcast
 from std.sys.compile import is_defined
-from core.host_parallel import host_parallelize_pool_env
+from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+from core.host_parallel import (
+    host_nested_units,
+    host_parallelize,
+    host_parallelize_pool_env,
+)
+from core.host_predict_threads import (
+    HostF32Ptr,
+    HostU32Ptr,
+    host_predict_chunk,
+    host_predict_task_count_work,
+)
 
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -141,9 +158,31 @@ from checks.numerics import (
     identical_log64,
     identical_mul_add,
     identical_pow,
-    identical_sqrt,
 )
-from gbdt.data.permutation import TRandom
+from gbdt.data.permutation import TRandom, generate_seed_for_borders
+from gbdt.gpu_util.bootstrap_body import bootstrap_draw, bootstrap_seed
+from gbdt.methods.greedy_subsets_searcher.hist_scan_body import hist_scan_run, hist_subtract_cell
+from gbdt.targets.pointwise_bodies import (
+    BODY_OBJ_RMSE,
+    cross_entropy_row,
+    cross_entropy_score,
+    weighted_der,
+    weighted_der2,
+    weighted_score,
+)
+from gbdt.methods.cursor_rescale import rescaled_leaves
+from gbdt.methods.leaves_estimation.searcher_leaf_body import searcher_leaf_value
+from gbdt.methods.random_score_bodies import score_model_length_mult, std_dev_of_sums
+from gbdt.options.catboost_options import (
+    LEAF_ESTIMATION_GRADIENT,
+    LEAF_ESTIMATION_NEWTON,
+    LEAF_ESTIMATION_SIMPLE,
+    SCORE_FUNCTION_COSINE,
+    SCORE_FUNCTION_L2,
+    SCORE_FUNCTION_NEWTON_COSINE,
+    SCORE_FUNCTION_NEWTON_L2,
+    is_second_order_score_function,
+)
 from gbdt.gpu_util.kernel.random_gen import (
     advance_seed_k,
     next_normal_f,
@@ -182,6 +221,12 @@ from gbdt.grid_creator.binarization import (
     BORDER_TYPE_GREEDY_LOG_SUM,
     select_borders,
 )
+# the device score kernels' AddLeaf (lane gbdt-cpu-rest-4-ns)
+from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import add_leaf_score
+from gbdt.host.gbdt_oracle_constrained import _constrain_point, _l1_direction
+from gbdt.methods.score_calcer_body import cosine_gain
+from gbdt.methods.greedy_subsets_searcher.hist2_quantize_body import hist2_dither, hist2_quantize
+from gbdt.options.catboost_options import SCORE_FUNCTION_COSINE
 from gbdt.options.data_processing_options import (
     NAN_MODE_FORBIDDEN,
     NAN_MODE_MAX,
@@ -193,6 +238,7 @@ from gbdt.gpu_data.compressed_index_builder import (
     build_layout,
 )
 from gbdt.gpu_data.feature_blocks import PolicyBlock, blocks_for
+from gbdt.host.gbdt_oracle_tree_ctr import GbdtTreeCtrHost
 from gbdt.host.gbdt_oracle_eval import (
     GbdtHostEval,
     GbdtHostEvalFit,
@@ -259,6 +305,10 @@ comptime GBDT_FLOAT32_MAX = Float32(3.4028234663852886e38)
 comptime GBDT_SENTINEL = UInt32(0xFFFFFFFF)
 #: Logloss's Newton iteration default (`catboost_options.mojo:1304-1308`).
 comptime GBDT_LOGLOSS_NEWTON_ITERATIONS = 10
+#: the objectives `gbdt_host_boost` trains, the codes of
+#: `gbdt_oracle_losses.mojo` (`GBDT_OBJ_RMSE`, `GBDT_OBJ_LOGLOSS`)
+comptime GBDT_BOOST_RMSE = 0
+comptime GBDT_BOOST_LOGLOSS = 1
 
 
 # ===========================================================================
@@ -297,7 +347,6 @@ struct GbdtHostFitWithEval(Movable):
     var eval: GbdtHostEvalFit
 
 
-@fieldwise_init
 struct GbdtHostModel(Movable):
     """`TrainedModel` for one oblivious, one-dimensional, float-only ensemble
     (`gbdt/train.mojo:209-258`), flat: tree `t`'s splits are
@@ -315,6 +364,40 @@ struct GbdtHostModel(Movable):
     var losses: List[Float64]
     var best_iteration: Int
     var stopped_early: Bool
+    #: the fit's boosting loop: its executed rounds and its time (the
+    #: estimator's `fit_loop_`, core/fit_loop_clock.mojo; lane
+    #: ab-loop-mode). Empty until the fit that built the model sets it after
+    #: its loop.
+    var fit_loop: FitLoop
+
+    def __init__(
+        out self,
+        var fold_counts: List[Int],
+        var borders: List[List[Float32]],
+        var nan_treatment: List[Int],
+        var tree_split_offsets: List[Int],
+        var split_features: List[Int],
+        var split_bins: List[Int],
+        var tree_leaf_offsets: List[Int],
+        var leaf_values: List[Float32],
+        var losses: List[Float64],
+        best_iteration: Int,
+        stopped_early: Bool,
+    ):
+        # the former fieldwise initializer's arguments, in field order; the
+        # loop record starts empty
+        self.fold_counts = fold_counts^
+        self.borders = borders^
+        self.nan_treatment = nan_treatment^
+        self.tree_split_offsets = tree_split_offsets^
+        self.split_features = split_features^
+        self.split_bins = split_bins^
+        self.tree_leaf_offsets = tree_leaf_offsets^
+        self.leaf_values = leaf_values^
+        self.losses = losses^
+        self.best_iteration = best_iteration
+        self.stopped_early = stopped_early
+        self.fit_loop = FitLoop.empty()
 
     def n_trees(self) -> Int:
         return len(self.tree_split_offsets) - 1
@@ -413,25 +496,13 @@ def _cross_entropy_row(
     (`pointwise_targets.mojo:947-1054`), term for term: the routed `exp`,
     the clamped probability, the bordered class, the flushed direction and
     scale, and the score with its isfinite fallback."""
-    var exp_val = identical_exp(val)
-    var p = Float32(1.0)
-    if isfinite(exp_val):
-        p = exp_val / (Float32(1.0) + exp_val)
-    p = max(min(p, Float32(1.0) - Float32(1e-40)), Float32(1e-40))
-    var c: Float32
-    if target_class > border:
-        c = Float32(1.0)
-    else:
-        c = Float32(0.0)
-    var direction = ftz(c - p)
-    var scale = ftz(p * (Float32(1.0) - p))
-    var log_exp_val_plus_one = val
-    if isfinite(exp_val):
-        log_exp_val_plus_one = identical_log(Float32(1.0) + exp_val)
-    # `c * val - log(1 + e)` in one rounding, as the default build fused it
-    var score = weight * identical_mul_add(c, val, -log_exp_val_plus_one)
+    # the device kernel's own body (`pointwise_bodies.cross_entropy_row` /
+    # `cross_entropy_score`, lane gbdt-one-body 2026-11-23)
+    var row = cross_entropy_row[True](target_class, val, border)
+    var direction = row.direction
     return _CeRow(
-        ftz(weight * direction), weight * direction, ftz(weight * scale), score
+        ftz(weight * direction), weight * direction, ftz(weight * row.scale),
+        cross_entropy_score(row, val, weight),
     )
 
 
@@ -444,6 +515,7 @@ def _logloss_search_pass(
     mut fv_partials: List[Float32],
     mut mag_partials: List[Float32],
     weights: List[Float32] = List[Float32](),
+    second_order: Bool = False,
 ):
     """`launch_approximate[False]` on Logloss with `compute_fv` and
     `compute_magnitudes` set (`doc_parallel_boosting.mojo:1544-1552`): the
@@ -452,29 +524,63 @@ def _logloss_search_pass(
     through the halving tree. Out-of-range threads add 0.0. `weights`
     empty is the unit weight; otherwise one weight per row, the kernel's
     `has_weights` arm (plane 0 the row's weight, the direction and score
-    scaled by it): sample weights and/or binary class weights, as in `train`."""
+    scaled by it): sample weights and/or binary class weights, as in `train`.
+
+    `second_order` is `launch_approximate[False, True]`
+    (`secondDerAsWeights`, the NewtonL2 / NewtonCosine search planes):
+    plane 0 is then `ftz(weight * scale)` and its magnitude bounds that
+    plane as stored (`cross_entropy_kernel`'s `plane0`; lane
+    gbdt-cpu-rest-4-sym, 2026-11-23, which also makes the Lossguide arm's
+    `logloss_search_pass_newton` a call of this one)."""
+    # THE SPLIT (lane gbdt-host-par): the unit is one 256-thread device
+    # block: it owns its rows' two planes and its three partials, and its
+    # halving trees are the kernel's. Blocks go round robin to `_gbdt_units`
+    # tasks over the rows' loss terms; a task holds three block slabs.
     var blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var has_weights = len(weights) > 0
-    var weight = Float32(1.0)
-    for b in range(blocks):
+    var units = _gbdt_units(blocks, 16 * n_rows)
+    var targets_p = rebind[HostF32Ptr](targets.unsafe_ptr())
+    var cursor_p = rebind[HostF32Ptr](cursor.unsafe_ptr())
+    # an empty `weights` is never read (`has_weights` guards it)
+    var weights_p = rebind[HostF32Ptr](weights.unsafe_ptr())
+    var stats_p = rebind[HostF32Ptr](stats.unsafe_ptr())
+    var fv_p = rebind[HostF32Ptr](fv_partials.unsafe_ptr())
+    var mag_p = rebind[HostF32Ptr](mag_partials.unsafe_ptr())
+
+    def score_blocks(unit: Int) {imm units, imm blocks, imm n_rows, imm border, imm has_weights, imm second_order, imm targets_p, imm cursor_p, imm weights_p, imm stats_p, imm fv_p, imm mag_p}:
         var s_score = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
         var s_w = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
         var s_g = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
-        for t in range(GBDT_MSE_BLOCK):
-            var i = b * GBDT_MSE_BLOCK + t
-            if i < n_rows:
-                if has_weights:
-                    weight = weights[i]
-                var r = _cross_entropy_row(targets[i], cursor[i], border, weight)
-                var plane0 = weight
-                stats[i] = plane0
-                stats[n_rows + i] = r.weighted_direction
-                s_score[t] = r.score
-                s_w[t] = abs(plane0)
-                s_g[t] = abs(r.weighted_direction_raw)
-        fv_partials[b] = _halving_fold(s_score)
-        mag_partials[2 * b] = _halving_fold(s_w)
-        mag_partials[2 * b + 1] = _halving_fold(s_g)
+        var weight = Float32(1.0)
+        var b = unit
+        while b < blocks:
+            for t in range(GBDT_MSE_BLOCK):
+                var i = b * GBDT_MSE_BLOCK + t
+                # an out-of-range thread adds 0.0 (the slab is reused)
+                s_score[t] = Float32(0.0)
+                s_w[t] = Float32(0.0)
+                s_g[t] = Float32(0.0)
+                if i < n_rows:
+                    if has_weights:
+                        weight = weights_p[i]
+                    var r = _cross_entropy_row(targets_p[i], cursor_p[i], border, weight)
+                    var plane0 = weight
+                    if second_order:
+                        plane0 = r.weighted_scale
+                    stats_p[i] = plane0
+                    stats_p[n_rows + i] = r.weighted_direction
+                    s_score[t] = r.score
+                    s_w[t] = abs(plane0)
+                    s_g[t] = abs(r.weighted_direction_raw)
+            fv_p[b] = _halving_fold(s_score)
+            mag_p[2 * b] = _halving_fold(s_w)
+            mag_p[2 * b + 1] = _halving_fold(s_g)
+            b += units
+
+    host_parallelize(score_blocks, units)
+    _ = len(stats)
+    _ = len(fv_partials)
+    _ = len(mag_partials)
 
 
 def _logloss_value(
@@ -487,19 +593,196 @@ def _logloss_value(
     var blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var fv_partials = List[Float32](length=blocks, fill=Float32(0.0))
     var has_weights = len(weights) > 0
-    var weight = Float32(1.0)
-    for b in range(blocks):
+    # THE SPLIT (lane gbdt-host-par): one 256-thread device block per unit
+    # (its own halving tree), round robin to `_gbdt_units` tasks; the lane
+    # fold over the blocks runs after the join in block order.
+    var units = _gbdt_units(blocks, 16 * n_rows)
+    var targets_p = rebind[HostF32Ptr](targets.unsafe_ptr())
+    var cursor_p = rebind[HostF32Ptr](cursor.unsafe_ptr())
+    # an empty `weights` is never read (`has_weights` guards it)
+    var weights_p = rebind[HostF32Ptr](weights.unsafe_ptr())
+    var fv_p = rebind[HostF32Ptr](fv_partials.unsafe_ptr())
+
+    def score_blocks(unit: Int) {imm units, imm blocks, imm n_rows, imm border, imm has_weights, imm targets_p, imm cursor_p, imm weights_p, imm fv_p}:
         var s_score = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
-        for t in range(GBDT_MSE_BLOCK):
-            var i = b * GBDT_MSE_BLOCK + t
-            if i < n_rows:
-                if has_weights:
-                    weight = weights[i]
-                s_score[t] = _cross_entropy_row(
-                    targets[i], cursor[i], border, weight
-                ).score
-        fv_partials[b] = _halving_fold(s_score)
+        var weight = Float32(1.0)
+        var b = unit
+        while b < blocks:
+            for t in range(GBDT_MSE_BLOCK):
+                var i = b * GBDT_MSE_BLOCK + t
+                # an out-of-range thread adds 0.0 (the slab is reused)
+                s_score[t] = Float32(0.0)
+                if i < n_rows:
+                    if has_weights:
+                        weight = weights_p[i]
+                    s_score[t] = _cross_entropy_row(
+                        targets_p[i], cursor_p[i], border, weight
+                    ).score
+            fv_p[b] = _halving_fold(s_score)
+            b += units
+
+    host_parallelize(score_blocks, units)
     return _deterministic_sum_lanes(fv_partials, 1, blocks)[0]
+
+
+# ===========================================================================
+# THE RMSE TARGET KERNEL: `pointwise_target_kernel[OBJECTIVE_RMSE]` and the
+# searcher's leaf (moved word for word from gbdt_oracle_rmse.mojo by lane
+# pv-gbdt-cpu-cat, 2026-11-22, so `gbdt_host_boost` trains RMSE as well)
+# ===========================================================================
+
+
+
+
+@fieldwise_init
+struct _RmseRow(ImplicitlyCopyable, Movable):
+    var der: Float32
+    var score: Float32
+
+
+def _rmse_row(relev: Float32, val: Float32, weight: Float32) -> _RmseRow:
+    """One in-range thread of `pointwise_target_kernel[OBJECTIVE_RMSE,
+    estimation=False]` (`pointwise_targets.mojo:696-775`): `target_der` is
+    `t - p` (`:421-423`), stored flushed as `ftz(weight * der)`;
+    `target_score` is `(t - p) * (t - p)` (`:348-350`), accumulated as
+    `-weight * score`."""
+    # the bodies the device kernel calls (gbdt/targets/pointwise_bodies.mojo)
+    var der = weighted_der[BODY_OBJ_RMSE](relev, val, Float32(0.0), weight)
+    var score = weighted_score[BODY_OBJ_RMSE](relev, val, Float32(0.0), weight)
+    return _RmseRow(der, score)
+
+
+def _rmse_search_pass(
+    targets: List[Float32],
+    cursor: List[Float32],
+    n_rows: Int,
+    mut stats: List[Float32],
+    mut fv_partials: List[Float32],
+    mut mag_partials: List[Float32],
+    weights: List[Float32] = List[Float32](),
+    second_order: Bool = False,
+):
+    """`launch_approximate[False]` on RMSE with `compute_fv` and
+    `compute_magnitudes` set: plane 0 the row's weight (unit when `weights`
+    is empty), plane 1 the flushed weighted der, one score partial and two
+    magnitude partials per 256-thread block through the halving tree.
+    Out-of-range threads add 0.0. `weights` is the kernel's `has_weights`
+    arm (`pointwise_target_kernel`), as `_logloss_search_pass`'s.
+    `second_order` is the NewtonL2 / NewtonCosine plane 0,
+    `weighted_der2[RMSE]` (`ftz(weight * 1)`), as the kernel stores it."""
+    var blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
+    # THE SPLIT (lane gbdt-host-par), the unit of `_logloss_search_pass`:
+    # one 256-thread device block owns its rows' two planes and its three
+    # partials, and its halving trees are the kernel's. Blocks go round
+    # robin to `_gbdt_units` tasks; a task holds three block slabs.
+    var units = _gbdt_units(blocks, 8 * n_rows)
+    var has_weights = len(weights) > 0
+    var targets_p = rebind[HostF32Ptr](targets.unsafe_ptr())
+    var cursor_p = rebind[HostF32Ptr](cursor.unsafe_ptr())
+    # an empty `weights` is never read (`has_weights` guards it)
+    var weights_p = rebind[HostF32Ptr](weights.unsafe_ptr())
+    var stats_p = rebind[HostF32Ptr](stats.unsafe_ptr())
+    var fv_p = rebind[HostF32Ptr](fv_partials.unsafe_ptr())
+    var mag_p = rebind[HostF32Ptr](mag_partials.unsafe_ptr())
+
+    def score_blocks(unit: Int) {imm units, imm blocks, imm n_rows, imm has_weights, imm second_order, imm targets_p, imm cursor_p, imm weights_p, imm stats_p, imm fv_p, imm mag_p}:
+        var s_score = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
+        var s_w = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
+        var s_g = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
+        var weight = Float32(1.0)
+        var b = unit
+        while b < blocks:
+            for t in range(GBDT_MSE_BLOCK):
+                var i = b * GBDT_MSE_BLOCK + t
+                # an out-of-range thread adds 0.0 (the slabs are reused)
+                s_score[t] = Float32(0.0)
+                s_w[t] = Float32(0.0)
+                s_g[t] = Float32(0.0)
+                if i < n_rows:
+                    if has_weights:
+                        weight = weights_p[i]
+                    var r = _rmse_row(targets_p[i], cursor_p[i], weight)
+                    var plane0 = weight
+                    if second_order:
+                        plane0 = weighted_der2[BODY_OBJ_RMSE](targets_p[i], cursor_p[i], Float32(0.0), weight)
+                    stats_p[i] = plane0
+                    stats_p[n_rows + i] = r.der
+                    s_score[t] = r.score
+                    s_w[t] = abs(plane0)
+                    s_g[t] = abs(r.der)
+            fv_p[b] = _halving_fold(s_score)
+            mag_p[2 * b] = _halving_fold(s_w)
+            mag_p[2 * b + 1] = _halving_fold(s_g)
+            b += units
+
+    host_parallelize(score_blocks, units)
+    _ = len(targets)
+    _ = len(cursor)
+    _ = len(weights)
+    _ = len(stats)
+    _ = len(fv_partials)
+    _ = len(mag_partials)
+
+
+def _rmse_value(
+    targets: List[Float32], cursor: List[Float32], n_rows: Int,
+    weights: List[Float32] = List[Float32](),
+) -> Float32:
+    """The final learn loss pass (`doc_parallel_boosting.mojo:2180-2211`):
+    the same kernel's score partials (each row's at its weight; unit when
+    `weights` is empty, as the held-out rows always are), folded by
+    `deterministic_sum_lanes_kernel[1]`."""
+    var blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
+    var fv_partials = List[Float32](length=blocks, fill=Float32(0.0))
+    # THE SPLIT (lane gbdt-host-par): one 256-thread device block per unit
+    # (its own halving tree), round robin to `_gbdt_units` tasks; the lane
+    # fold over the blocks runs after the join in block order.
+    var units = _gbdt_units(blocks, 8 * n_rows)
+    var has_weights = len(weights) > 0
+    var targets_p = rebind[HostF32Ptr](targets.unsafe_ptr())
+    var cursor_p = rebind[HostF32Ptr](cursor.unsafe_ptr())
+    # an empty `weights` is never read (`has_weights` guards it)
+    var weights_p = rebind[HostF32Ptr](weights.unsafe_ptr())
+    var fv_p = rebind[HostF32Ptr](fv_partials.unsafe_ptr())
+
+    def score_blocks(unit: Int) {imm units, imm blocks, imm n_rows, imm has_weights, imm targets_p, imm cursor_p, imm weights_p, imm fv_p}:
+        var s_score = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
+        var weight = Float32(1.0)
+        var b = unit
+        while b < blocks:
+            for t in range(GBDT_MSE_BLOCK):
+                var i = b * GBDT_MSE_BLOCK + t
+                # an out-of-range thread adds 0.0 (the slab is reused)
+                s_score[t] = Float32(0.0)
+                if i < n_rows:
+                    if has_weights:
+                        weight = weights_p[i]
+                    s_score[t] = _rmse_row(targets_p[i], cursor_p[i], weight).score
+            fv_p[b] = _halving_fold(s_score)
+            b += units
+
+    host_parallelize(score_blocks, units)
+    _ = len(targets)
+    _ = len(cursor)
+    _ = len(weights)
+    return _deterministic_sum_lanes(fv_partials, 1, blocks)[0]
+
+
+# ===========================================================================
+# THE SEARCHER'S LEAF: `compute_leaf_values_kernel`
+# ===========================================================================
+
+
+def _rmse_leaf_value(w: Float32, g: Float32, l2: Float32) -> Float32:
+    """`compute_leaf_values_kernel` for one leaf: the one body both columns
+    call (`searcher_leaf_body.searcher_leaf_value`; lane
+    gbdt-cpu-rest-4-simple, 2026-11-23, was a term-for-term restatement).
+    The sabotage arm adds 1.0 to the regularizer (see THE NEGATIVE
+    CONTROL)."""
+    var reg = l2
+    comptime if GBDT_ORACLE_HOST_SABOTAGE:
+        reg = reg + Float32(1.0)
+    return searcher_leaf_value(w, g, reg)
 
 
 # ===========================================================================
@@ -545,26 +828,6 @@ def _choose_scale_from_magnitudes(
     return scale
 
 
-def _hist2_dither(pos: Int) -> Float32:
-    """`hist2_dither` (`histogram_utils.mojo:33-46`)."""
-    var h = UInt32(pos) * UInt32(2654435761)
-    h ^= h >> 16
-    h = h * UInt32(2246822519)
-    h ^= h >> 13
-    return Float32(Int(h >> 8)) * Float32(5.9604645e-08)
-
-
-def _hist2_quantize(val: Float32, fixed_scale: Float32, u: Float32) -> Int32:
-    """`hist2_quantize` (`histogram_utils.mojo:49-97`), the flushed operand
-    and product, `floor`, and the fraction compare."""
-    var scaled = ftz(ftz(val) * fixed_scale)
-    var base = floor(scaled)
-    var q = Int32(base)
-    if ftz(scaled - base) + u >= Float32(1.0):
-        q += Int32(1)
-    return q
-
-
 def _snap_gradients(
     mut stats: List[Float32], n_rows: Int, stat_count: Int, fixed_scale: Float32
 ):
@@ -574,26 +837,49 @@ def _snap_gradients(
     position (the row), dequantized as `fixed_to_float_kernel` does. The
     device launches it right after the tree's scale and before the score
     std dev and the first histogram; every host twin calls this there."""
-    for pos in range(n_rows):
-        var u = _hist2_dither(pos)
-        for st in range(1, stat_count):
-            var q = _hist2_quantize(stats[st * n_rows + pos], fixed_scale, u)
+    # THE SPLIT (lane gbdt-host-par): every (row, plane) is its own
+    # statement (the device thread's); rows in `_gbdt_units` contiguous
+    # ranges.
+    var units = _gbdt_units(n_rows, 8 * n_rows * max(stat_count - 1, 1))
+    var chunk = host_predict_chunk(n_rows, units)
+    var stats_p = rebind[HostF32Ptr](stats.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm stat_count, imm fixed_scale, imm stats_p}:
+        for pos in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
+            var u = hist2_dither(pos)
+            for st in range(1, stat_count):
+                var q = hist2_quantize(stats_p[st * n_rows + pos], fixed_scale, u)
+                var v = Float32(0.0)
+                if q != Int32(0):
+                    v = ftz(Float32(Int(q)) / fixed_scale)
+                stats_p[st * n_rows + pos] = v
+
+    host_parallelize(rows, units)
+    _ = len(stats)
+
+
+def _snap_plane(mut plane: List[Float32], n: Int, fixed_scale: Float32, offset: Int = 0):
+    """`snap_plane_to_scale_kernel` (`kernel/histogram_utils.mojo`,
+    lane/sym-quality): the pointwise searcher's gradient plane onto the
+    tree's fixed-point grid, keyed on the plane index. Every index is its
+    own statement; the indices run in `_gbdt_units` contiguous ranges.
+    `offset` is where index 0 of the plane sits in `plane` (lane
+    gbdt-one-body: the gradient plane of a two-plane stats list); the
+    dither stays keyed on the plane index."""
+    var units = _gbdt_units(n, 8 * n)
+    var chunk = host_predict_chunk(n, units)
+    var plane_p = rebind[HostF32Ptr](plane.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n, imm fixed_scale, imm plane_p, imm offset}:
+        for i in range(unit * chunk, min(n, (unit + 1) * chunk)):
+            var q = hist2_quantize(plane_p[offset + i], fixed_scale, hist2_dither(i))
             var v = Float32(0.0)
             if q != Int32(0):
                 v = ftz(Float32(Int(q)) / fixed_scale)
-            stats[st * n_rows + pos] = v
+            plane_p[offset + i] = v
 
-
-def _snap_plane(mut plane: List[Float32], n: Int, fixed_scale: Float32):
-    """`snap_plane_to_scale_kernel` (`kernel/histogram_utils.mojo`,
-    lane/sym-quality): the pointwise searcher's gradient plane onto the
-    tree's fixed-point grid, keyed on the plane index."""
-    for i in range(n):
-        var q = _hist2_quantize(plane[i], fixed_scale, _hist2_dither(i))
-        var v = Float32(0.0)
-        if q != Int32(0):
-            v = ftz(Float32(Int(q)) / fixed_scale)
-        plane[i] = v
+    host_parallelize(rows, units)
+    _ = len(plane)
 
 
 # ===========================================================================
@@ -606,210 +892,6 @@ struct GbdtHostGrid(Movable):
     var borders: List[List[Float32]]
     var fold_counts: List[Int]
     var nan_treatment: List[Int]
-
-
-def _generate_seed_for_borders(from_seed: UInt64) -> UInt64:
-    """`generate_seed_for_borders` (`gbdt/train.mojo:595-602`)."""
-    var sd = from_seed
-    for _ in range(5):
-        sd = 6364136223846793005 * sd + 1442695040888963407
-    return sd
-
-
-def _sample_indices_for_borders(nrr: Int, sn: Int, sd0: UInt64) -> List[UInt32]:
-    """`sample_indices_for_borders` (`gbdt/train.mojo:605-664`), both
-    branches, over the same `TRandom`."""
-    var sample_idx = List[UInt32]()
-    var rnd0 = TRandom(_generate_seed_for_borders(sd0))
-    if sn >= nrr:
-        for i in range(nrr):
-            sample_idx.append(UInt32(i))
-    elif sn > 1 and Float64(sn) > Float64(nrr) / log2(Float64(sn)):
-        sample_idx.resize(nrr, UInt32(0))
-        for i in range(nrr):
-            sample_idx[i] = UInt32(i)
-        for i in range(sn):
-            var j = i + Int(rnd0.next_uniform_l() % UInt64(nrr - i))
-            var t = sample_idx[i]
-            sample_idx[i] = sample_idx[j]
-            sample_idx[j] = t
-        sample_idx.resize(sn, UInt32(0))
-    else:
-        var seen = List[Bool]()
-        seen.resize(nrr, False)
-        while len(sample_idx) < sn:
-            var c = Int(rnd0.next_uniform_l() % UInt64(nrr))
-            if not seen[c]:
-                seen[c] = True
-                sample_idx.append(UInt32(c))
-    return sample_idx^
-
-
-def _sorted_by_twiddled_key(values: List[Float32]) -> List[Float32]:
-    """The device border sort's order (`radix_sort.mojo:299-395`): ascending
-    by the monotone twiddle, negatives `~bits`, the rest `bits | 0x80000000`,
-    so the output depends on the value bits alone."""
-    var keys = List[UInt32](capacity=len(values))
-    for i in range(len(values)):
-        var bits = bitcast[DType.uint32](values[i])
-        if (bits & UInt32(0x80000000)) != UInt32(0):
-            keys.append(~bits)
-        else:
-            keys.append(bits | UInt32(0x80000000))
-    sort(keys)
-    var out = List[Float32](capacity=len(values))
-    for i in range(len(keys)):
-        var k = keys[i]
-        var bits: UInt32
-        if (k & UInt32(0x80000000)) != UInt32(0):
-            bits = k ^ UInt32(0x80000000)
-        else:
-            bits = ~k
-        out.append(bitcast[DType.float32](bits))
-    return out^
-
-
-def _best_split_phase_b(
-    var values: List[Float32], max_borders_count: Int
-) raises -> List[Float32]:
-    """`best_split` (`gbdt/grid_creator/binarization.mojo:203-289`) as it
-    computes inside the device fit's phase B worker, statement for
-    statement, with every subnormal flushed to its signed zero BY BITS: the
-    values as they enter, both halves of the midpoint and the midpoint.
-
-    The comparisons of `_update_best_split` and the prelude sort then see
-    every subnormal as the signed zero a denormals-as-zero reader sees, the
-    radix sort keeps the sign classes in the positions the unflushed bit
-    order gives them, and the heap scores are Float64 over integer bin sizes
-    that no flush reaches. See `_calc_quantization_phase_b` for why."""
-    # their `filterNans`, then the flush
-    var clean = List[Float32]()
-    for i in range(len(values)):
-        if values[i] == values[i]:
-            clean.append(ftz(values[i]))
-    if len(clean) == 0:
-        return List[Float32]()
-
-    _sort_ascending(clean)
-
-    var root = TFeatureBin()
-    root.bin_start = 0
-    root.bin_end = len(clean)
-    root.best_split = 0
-    root.best_score = 0.0
-    _update_best_split(root, clean)
-
-    var bins = List[TFeatureBin]()
-    _heap_push(bins, root)
-
-    while len(bins) <= max_borders_count and bins[0].can_split():
-        var top = bins[0].copy()
-        _heap_pop(bins)
-
-        var left = TFeatureBin()
-        left.bin_start = top.bin_start
-        left.bin_end = top.best_split
-        _update_best_split(left, clean)
-
-        top.bin_start = top.best_split
-        _update_best_split(top, clean)
-
-        _heap_push(bins, left)
-        _heap_push(bins, top)
-
-    var borders = List[Float32]()
-    for i in range(len(bins)):
-        if bins[i].is_first():
-            continue
-        var s = bins[i].bin_start
-        var half_below = ftz(Float32(0.5) * clean[s - 1])
-        var half_above = ftz(Float32(0.5) * clean[s])
-        borders.append(ftz(half_below + half_above))
-    _sort_ascending(borders)
-
-    var out = List[Float32]()
-    for i in range(len(borders)):
-        if i == 0 or borders[i] != borders[i - 1]:
-            out.append(borders[i])
-    return out^
-
-
-def _calc_quantization_phase_b(
-    var values: List[Float32], border_count: Int, nan_mode_option: Int,
-    border_type: Int = BORDER_TYPE_GREEDY_LOG_SUM,
-) raises -> Tuple[List[Float32], Int]:
-    """`calc_quantization` (`gbdt/data/quantization.mojo:136-177`) as the
-    device fit's PHASE B computes it: inside `_dp_task` on a
-    `sync_parallelize` worker (`gbdt/train.mojo:2189-2208`), where every
-    subnormal reads as a signed zero.
-
-    MEASURED, NOT DESIGNED. CPU identity gate run 34893018288 at 9e3a04d70:
-    the `denormal` fixture's saved gbdt-symmetric model hashes
-    4f2c8b24bbe2eb42 on the Apple M4, the H100 and the MI325X, which is the
-    `denormal_ftz` model on all four columns, while every one of the seven
-    CPU runners hashed c41cbc306cf7f609 through the imported
-    `calc_quantization`. The column's 5000 subnormals are distinct values,
-    so an unflushed GreedyLogSum search spends 32 of column 0's 128 borders
-    inside them and moves the normal borders beside them (a float32
-    simulation of `best_split` reproduces this; flushing the INPUTS gives
-    the `denormal_ftz` grid exactly, flushing only the midpoints does not).
-    Training and held-out predictions agreed, so the extra borders never
-    decided a split on this lane; the saved `feature` records did not.
-
-    PINNED 2026-09-28 (DEVIATION 5900, lane/trees-cpu): the device's phase B
-    now asks `calc_quantization(..., flush_subnormals=True)`, whose
-    `best_split` is this function's arithmetic by bits, so the device
-    borders no longer depend on the worker's MXCSR/FPCR either (a
-    `host_parallelize` task runs the caller's IEEE environment). What
-    follows is the measurement that chose the flushed reading.
-
-    Before the pin, no statement on the device path flushed the column: the radix sort is
-    an integer sort of the twiddled bits (`radix_sort.mojo:337-395`), the
-    staging and `_dp_task` copies are loads and stores, and `best_split`
-    has no `ftz`. The one border build that runs `best_split` on the
-    CALLING thread, `train_ordered_rmse` (`gbdt/train.mojo:2274-2283`),
-    keeps the subnormals on the same three columns (gbdt-ordered-rmse
-    `denormal` and `denormal_ftz` differ in the train, infer and model
-    columns). The worker thread's floating point mode is therefore the
-    reading the records support, and this restatement models it BY BITS
-    (`ftz`, `checks/numerics.mojo:73`; the host family is IDENTICAL only)
-    so the CPU column does not depend on any runner's MXCSR or FPCR. The
-    flushed midpoint halves are that model's consequence for a normal
-    below 2^-125 whose half is subnormal; no fixture plants one, so that
-    arm is unmeasured."""
-    # Upstream CalcQuantizationAndNanMode checks this BEFORE BestSplit
-    # filters NaNs (54a8143a, libs/data/quantization.cpp:315-320).
-    if nan_mode_option == NAN_MODE_FORBIDDEN and has_nans(values):
-        raise Error(
-            "There are nan factors and nan values for float features are"
-            " not allowed. Set nan_mode != Forbidden."
-        )
-    var nan_mode = compute_nan_mode(values, nan_mode_option)
-
-    var non_nan_border_count = border_count
-    if nan_mode != NAN_MODE_FORBIDDEN:
-        non_nan_border_count -= 1
-
-    var borders = List[Float32]()
-    if non_nan_border_count > 0:
-        if border_type == BORDER_TYPE_GREEDY_LOG_SUM:
-            borders = _best_split_phase_b(values^, non_nan_border_count)
-        else:
-            # the six other border types flush BY BITS themselves, so the
-            # device fit's phase B and this restatement call the SAME
-            # function on the same column (`select_borders`)
-            borders = select_borders(values^, non_nan_border_count, border_type)
-
-    if nan_mode == NAN_MODE_MIN:
-        var with_nan = List[Float32]()
-        with_nan.append(Float32(-3.4028234663852886e38))
-        for i in range(len(borders)):
-            with_nan.append(borders[i])
-        borders = with_nan^
-    elif nan_mode == NAN_MODE_MAX:
-        borders.append(Float32(3.4028234663852886e38))
-
-    return (borders^, nan_mode)
 
 
 def _gls_host_grid(
@@ -831,7 +913,7 @@ def _gls_host_grid(
     other border types run `border_types.border_type_column` over the
     type's `border_table_entry` table (cpu-gpu-cleanup w2-trees)."""
     var sampled = sn < n_rows
-    var key = _generate_seed_for_borders(random_seed)
+    var key = generate_seed_for_borders(random_seed)
     var logtab = List[UInt64](length=sn + 1, fill=UInt64(0))
     var ltp = rebind[MutPointer[UInt64, MutAnyOrigin]](logtab.unsafe_ptr())
     comptime LT_CHUNK = 4096
@@ -1006,52 +1088,407 @@ def _binarize_columns(
     borders keeps zero bits; a NaN under `AsIs` is refused, otherwise
     substituted; the bin is the count of borders the value exceeds."""
     var cindex = List[UInt32](length=n_rows * layout.columns, fill=UInt32(0))
-    for f in range(n_features):
+    # THE SPLIT (lane gbdt-host-par): features packed into one column share
+    # its words, so the unit is a ROW range (it owns its rows' words in
+    # every column); inside a range the features run in order, each over
+    # the range's rows of its own column (the column-major read). Integer
+    # work only: compares, a mask, a shift and an OR. A task cannot raise:
+    # it records the first feature (its loop's order, so its lowest) that
+    # met a NaN under `AsIs` and stops; the lowest over the tasks is the
+    # feature the one ascending pass refused.
+    var f_ids = List[Int]()
+    var f_nb = List[Int]()
+    var f_borders = List[Int]()
+    var f_as_is = List[Int]()
+    var f_sub = List[Float32]()
+    var f_base = List[Int]()
+    var f_mask = List[UInt32]()
+    var f_shift = List[UInt32]()
+    for f in range(n_features):  # driver-loop: over the features (one descriptor each)
         var nb = len(grid.borders[f])
         if nb == 0:
             continue
         ref cf = layout.features[f]
         var treat = grid.nan_treatment[f]
-        var sub = nan_substitution(treat)
-        var base = Int(cf.offset) * n_rows
-        for r in range(n_rows):
-            var v = x_colmajor[f * n_rows + r]
-            if v != v:
-                if treat == NAN_TREATMENT_AS_IS:
-                    raise Error(
-                        "There are NaNs in feature number " + String(f)
-                        + " but there were no NaNs in the learn dataset"
-                    )
-                v = sub
-            # `grid.borders[f]` is ascending.  The device kernel's answer is
-            # the number of borders STRICTLY below `v`, i.e. lower_bound(v).
-            # A linear walk used to repeat as many as 128 comparisons for
-            # every row of every host fit; binary search returns the same
-            # insertion point in ceil(log2(nb)) comparisons.  Keep the
-            # comparison written as `border < v` so signed zero and equality
-            # retain the exact `v > border` semantics above.
-            var index = UInt32(0)
-            comptime if GBDT_HOST_BINARIZE_LINEAR:
-                for b in range(nb):
-                    if v > grid.borders[f][b]:
-                        index += 1
-            else:
-                var lo = 0
-                var hi = nb
-                while lo < hi:
-                    var mid = lo + (hi - lo) // 2
-                    if grid.borders[f][mid] < v:
-                        lo = mid + 1
-                    else:
-                        hi = mid
-                index = UInt32(lo)
-            cindex[base + r] = cindex[base + r] | ((index & cf.mask) << cf.shift)
+        f_ids.append(f)
+        f_nb.append(nb)
+        f_borders.append(Int(grid.borders[f].unsafe_ptr()))
+        f_as_is.append(1 if treat == NAN_TREATMENT_AS_IS else 0)
+        f_sub.append(nan_substitution(treat))
+        f_base.append(Int(cf.offset) * n_rows)
+        f_mask.append(UInt32(cf.mask))
+        f_shift.append(UInt32(cf.shift))
+    var n_live = len(f_ids)
+    if n_live == 0 or n_rows == 0:
+        return cindex^
+    var units = _gbdt_units(n_rows, 8 * n_rows * n_live)
+    var chunk = host_predict_chunk(n_rows, units)
+    var refused = List[Int](length=units, fill=n_features)
+    var x_p = rebind[HostF32Ptr](x_colmajor.unsafe_ptr())
+    var c_p = rebind[HostU32Ptr](cindex.unsafe_ptr())
+    var ids_p = rebind[GbdtIntPtr](f_ids.unsafe_ptr())
+    var nb_p = rebind[GbdtIntPtr](f_nb.unsafe_ptr())
+    var borders_p = rebind[GbdtIntPtr](f_borders.unsafe_ptr())
+    var as_is_p = rebind[GbdtIntPtr](f_as_is.unsafe_ptr())
+    var sub_p = rebind[HostF32Ptr](f_sub.unsafe_ptr())
+    var base_p = rebind[GbdtIntPtr](f_base.unsafe_ptr())
+    var mask_p = rebind[HostU32Ptr](f_mask.unsafe_ptr())
+    var shift_p = rebind[HostU32Ptr](f_shift.unsafe_ptr())
+    var refused_p = rebind[GbdtIntPtr](refused.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm n_live, imm x_p, imm c_p, imm ids_p, imm nb_p, imm borders_p, imm as_is_p, imm sub_p, imm base_p, imm mask_p, imm shift_p, imm refused_p}:
+        var first = unit * chunk
+        var stop = min(n_rows, (unit + 1) * chunk)
+        for k in range(n_live):
+            var f = ids_p[k]
+            var nb = nb_p[k]
+            var borders = HostF32Ptr(unsafe_from_address=borders_p[k])
+            var as_is = as_is_p[k] != 0
+            var sub = sub_p[k]
+            var base = base_p[k]
+            var mask = mask_p[k]
+            var shift = shift_p[k]
+            for r in range(first, stop):
+                var v = x_p[f * n_rows + r]
+                if v != v:
+                    if as_is:
+                        refused_p[unit] = f
+                        return
+                    v = sub
+                # the borders of a feature are ascending.  The device
+                # kernel's answer is the number of borders STRICTLY below
+                # `v`, i.e. lower_bound(v).  A linear walk used to repeat as
+                # many as 128 comparisons for every row of every host fit;
+                # binary search returns the same insertion point in
+                # ceil(log2(nb)) comparisons.  Keep the comparison written
+                # as `border < v` so signed zero and equality retain the
+                # exact `v > border` semantics above.
+                var index = UInt32(0)
+                comptime if GBDT_HOST_BINARIZE_LINEAR:
+                    for b in range(nb):
+                        if v > borders[b]:
+                            index += 1
+                else:
+                    var lo = 0
+                    var hi = nb
+                    while lo < hi:
+                        var mid = lo + (hi - lo) // 2
+                        if borders[mid] < v:
+                            lo = mid + 1
+                        else:
+                            hi = mid
+                    index = UInt32(lo)
+                c_p[base + r] = c_p[base + r] | ((index & mask) << shift)
+
+    host_parallelize(rows, units)
+    var bad = n_features
+    for unit in range(units):  # driver-loop: over the tasks' refusals
+        if refused[unit] < bad:
+            bad = refused[unit]
+    if bad < n_features:
+        raise Error(
+            "There are NaNs in feature number " + String(bad)
+            + " but there were no NaNs in the learn dataset"
+        )
+    _ = len(f_ids)
+    _ = len(f_nb)
+    _ = len(f_borders)
+    _ = len(f_as_is)
+    _ = len(f_sub)
+    _ = len(f_base)
+    _ = len(f_mask)
+    _ = len(f_shift)
     return cindex^
 
 
 # ===========================================================================
 # THE HISTOGRAMS
 # ===========================================================================
+
+
+#: The pointers a host task reads the fit's lists through (the task of a
+#: `host_parallelize` split captures addresses, never a list); the owner is
+#: named again after the join.
+comptime GbdtIntPtr = MutPointer[Int, MutUntrackedOrigin]
+comptime GbdtI32Ptr = MutPointer[Int32, MutUntrackedOrigin]
+comptime GbdtU64Ptr = MutPointer[UInt64, MutUntrackedOrigin]
+
+
+def _gbdt_units(items: Int, work: Int) -> Int:
+    """The task count of a host GBDT split over `items` independent units
+    whose whole work is `work` scalar element operations: one task per core
+    (`host_predict_workers`: MOJOLEARN_CPU_THREADS, else the physical cores
+    under the cgroup quota), never more than `items`, every task at least
+    `HOST_MIN_TASK_WORK` operations (below twice that the call stays on the
+    calling thread). Every unit's fold is its own, so the count moves no
+    bit; the tasks run in the calling thread's floating-point environment
+    (`host_parallelize`), the one these statements always ran in.
+
+    THE NESTED RULE. A host fit is also run from inside a pool task: the
+    member set and the model-selection units fit their members on one host
+    task per core (`bindings/member_set_door.mojo`,
+    `bindings/msel_member_units_door.mojo`: bagging, stacking, voting,
+    cross-validation and search on a CPU route). A split launched from a
+    pool task is not run inline by the pool: its tasks are queued behind the
+    outer ones and the calling worker blocks until they finish
+    (`core/host_parallel.mojo`, NESTED REGIONS). So while any region is open
+    (`host_nested_units`) the count is ONE: the split's whole range runs on the
+    calling worker, in the environment the outer task installed. The outer
+    split already has one runnable task per core, so no core is given up,
+    there is never a second launch from inside a task (no deadlock) and
+    never more runnable threads than cores. Every split of the host GBDT fit
+    takes its count here or through `host_nested_units` (the ordered and
+    tree-CTR files), or launches through `host_parallelize_items` /
+    `host_parallelize_pool_env`, which apply the same rule themselves, so
+    the rule holds for the whole fit."""
+    return host_nested_units(host_predict_task_count_work(items, work))
+
+
+def _one_byte_rows(
+    lo: Int,
+    hi: Int,
+    n_f: Int,
+    total: Int,
+    stat_count: Int,
+    n_rows: Int,
+    fixed_scale: Float32,
+    row_index: GbdtIntPtr,
+    stats: HostF32Ptr,
+    cindex: HostU32Ptr,
+    f_base: GbdtIntPtr,
+    f_shift: HostU32Ptr,
+    f_mask: HostU32Ptr,
+    folds: HostU32Ptr,
+    fold_offset: HostU32Ptr,
+    q: GbdtI32Ptr,
+    acc: GbdtI32Ptr,
+):
+    """Positions `[lo, hi)` of one leaf added to `acc[stat * total + cell]`:
+    every (row, stat) is `hist2_quantize(stat, scale, hist2_dither(position))`
+    and every add is an Int32 add (`q` is `stat_count` scratch words)."""
+    for pos in range(lo, hi):
+        var row = row_index[pos]
+        var u = hist2_dither(pos)
+        for s in range(stat_count):
+            q[s] = hist2_quantize(stats[s * n_rows + pos], fixed_scale, u)
+        for k in range(n_f):
+            var word = cindex[f_base[k] + row]
+            var bin = Int((word >> f_shift[k]) & f_mask[k])
+            if bin < Int(folds[k]):
+                var at = Int(fold_offset[k]) + bin
+                for s in range(stat_count):
+                    acc[s * total + at] = acc[s * total + at] + q[s]
+
+
+def _one_byte_cells(
+    acc: GbdtI32Ptr, cells: Int, fixed_scale: Float32, dst: HostF32Ptr
+):
+    """`write_reduces_from_fixed_kernel[False]` over `cells` Int32 sums:
+    `ftz(Float32(Int(q)) / scale)` when `q != 0`, else 0.0."""
+    for c in range(cells):
+        var qq = acc[c]
+        var val = Float32(0.0)
+        if qq != Int32(0):
+            val = ftz(Float32(Int(qq)) / fixed_scale)
+        dst[c] = val
+
+
+def _one_byte_block_n(
+    blk: PolicyBlock,
+    block_first_bin: Int,
+    hist_cells: Int,
+    stat_count: Int,
+    compute_ids: List[Int],
+    p_off: List[Int],
+    p_sz: List[Int],
+    row_index: List[Int],
+    stats: List[Float32],
+    cindex: List[UInt32],
+    layout: CompressedIndexLayout,
+    n_rows: Int,
+    fixed_scale: Float32,
+    mut hist: List[Float32],
+):
+    """A ONE-BYTE block on the IDENTICAL shared-Int32 route
+    (`launch_one_byte_arms[False, True, ...]`, `greedy_search_helper.mojo:
+    2013-2107`, `hist2_one_byte_gather_kernel` at 5/6/7 bits and
+    `hist2_8bit_gather_kernel` at 8) at `stat_count` planes: every
+    (row, stat) is `hist2_quantize(stat, scale, hist2_dither(position))`,
+    added to its (stat, feature, bin) cell when the bin is one the writeback
+    reads (`bin < folds`; a `bin == 1 << bits` skip mark is never below
+    `folds`), and every add is an Int32 add, so the replica and group layout
+    moves no bit. The cell is `write_reduces_from_fixed_kernel[False]`'s
+    (`histogram_utils.mojo:774-805`): `ftz(Float32(Int(q)) / scale)` when
+    `q != 0`, else 0.0.
+
+    THE SPLIT (lane gbdt-host-par). The unit is a PIECE: a run of at most
+    `ceil(level rows / tasks)` consecutive positions of one computed leaf.
+    A leaf that is one piece is summed and written by its task. A leaf cut
+    into several pieces sums each piece into that piece's own Int32 cells,
+    and a second split adds a leaf's pieces cell by cell and writes them.
+    The device adds the same Int32 words in whatever order its threads and
+    replicas meet (wrapping adds commute and associate), so the piece
+    boundaries, like the device's replica layout, move no bit; the float
+    conversion is one statement per cell after the last add. The task count
+    is `_gbdt_units` over the pieces at `rows x (features + planes)`
+    operations; the pieces of the cut leaves are at most twice the task
+    count, so the piece cells stay within `2 x tasks x planes x block bins`
+    Int32 words."""
+    var n_f = blk.count()
+    var total = 0
+    for k in range(n_f):
+        total += Int(blk.folds[k])
+    var n_compute = len(compute_ids)
+    if n_compute == 0 or total == 0:
+        return
+    var f_base = List[Int](length=n_f, fill=0)
+    var f_shift = List[UInt32](length=n_f, fill=UInt32(0))
+    var f_mask = List[UInt32](length=n_f, fill=UInt32(0))
+    for k in range(n_f):
+        ref cf = layout.features[blk.feature_ids[k]]
+        f_base[k] = Int(cf.offset) * n_rows
+        f_shift[k] = UInt32(cf.shift)
+        f_mask[k] = UInt32(cf.mask)
+    var level_rows = 0
+    for j in range(n_compute):
+        level_rows += p_sz[compute_ids[j]]
+    var units = _gbdt_units(
+        max(level_rows, n_compute), level_rows * (n_f + stat_count)
+    )
+    var piece_rows = max(1, (level_rows + units - 1) // units)
+    # the pieces: (computed leaf, first position, end position, cut slot or
+    # -1 for a leaf that is one piece)
+    var pc_leaf = List[Int]()
+    var pc_lo = List[Int]()
+    var pc_hi = List[Int]()
+    var pc_cut = List[Int]()
+    # the cut leaves: (computed leaf, first cut slot, cut slots)
+    var cut_leaf = List[Int]()
+    var cut_first = List[Int]()
+    var cut_count = List[Int]()
+    var n_cut = 0
+    for j in range(n_compute):
+        var slot = compute_ids[j]
+        var off = p_off[slot]
+        var sz = p_sz[slot]
+        var n_pc = (sz + piece_rows - 1) // piece_rows
+        if n_pc <= 1:
+            pc_leaf.append(j)
+            pc_lo.append(off)
+            pc_hi.append(off + sz)
+            pc_cut.append(-1)
+            continue
+        cut_leaf.append(j)
+        cut_first.append(n_cut)
+        cut_count.append(n_pc)
+        for c in range(n_pc):
+            pc_leaf.append(j)
+            pc_lo.append(off + c * piece_rows)
+            pc_hi.append(min(off + (c + 1) * piece_rows, off + sz))
+            pc_cut.append(n_cut + c)
+        n_cut += n_pc
+    var n_pieces = len(pc_leaf)
+    var plane = stat_count * total
+    var cut_acc = List[Int32](length=max(1, n_cut * plane), fill=Int32(0))
+    var task_units = min(units, n_pieces)
+
+    var ids_p = rebind[GbdtIntPtr](compute_ids.unsafe_ptr())
+    var row_p = rebind[GbdtIntPtr](row_index.unsafe_ptr())
+    var stats_p = rebind[HostF32Ptr](stats.unsafe_ptr())
+    var cindex_p = rebind[HostU32Ptr](cindex.unsafe_ptr())
+    var base_p = rebind[GbdtIntPtr](f_base.unsafe_ptr())
+    var shift_p = rebind[HostU32Ptr](f_shift.unsafe_ptr())
+    var mask_p = rebind[HostU32Ptr](f_mask.unsafe_ptr())
+    var folds_p = rebind[HostU32Ptr](blk.folds.unsafe_ptr())
+    var fold_off_p = rebind[HostU32Ptr](blk.fold_offset.unsafe_ptr())
+    var leaf_p = rebind[GbdtIntPtr](pc_leaf.unsafe_ptr())
+    var lo_p = rebind[GbdtIntPtr](pc_lo.unsafe_ptr())
+    var hi_p = rebind[GbdtIntPtr](pc_hi.unsafe_ptr())
+    var cut_p = rebind[GbdtIntPtr](pc_cut.unsafe_ptr())
+    var acc_p = rebind[GbdtI32Ptr](cut_acc.unsafe_ptr())
+    var hist_p = rebind[HostF32Ptr](hist.unsafe_ptr())
+
+    def pieces(unit: Int) {imm task_units, imm n_pieces, imm n_f, imm total, imm plane, imm stat_count, imm n_rows, imm fixed_scale, imm hist_cells, imm block_first_bin, imm ids_p, imm row_p, imm stats_p, imm cindex_p, imm base_p, imm shift_p, imm mask_p, imm folds_p, imm fold_off_p, imm leaf_p, imm lo_p, imm hi_p, imm cut_p, imm acc_p, imm hist_p}:
+        # the task's own cells, for the leaves that are one piece
+        var own = List[Int32](length=plane, fill=Int32(0))
+        var q = List[Int32](length=stat_count, fill=Int32(0))
+        var own_p = rebind[GbdtI32Ptr](own.unsafe_ptr())
+        var q_p = rebind[GbdtI32Ptr](q.unsafe_ptr())
+        var piece = unit
+        while piece < n_pieces:
+            var cut = cut_p[piece]
+            if cut >= 0:
+                _one_byte_rows(
+                    lo_p[piece], hi_p[piece], n_f, total, stat_count, n_rows,
+                    fixed_scale, row_p, stats_p, cindex_p, base_p, shift_p,
+                    mask_p, folds_p, fold_off_p, q_p, acc_p + cut * plane,
+                )
+            else:
+                for c in range(plane):
+                    own_p[c] = Int32(0)
+                _one_byte_rows(
+                    lo_p[piece], hi_p[piece], n_f, total, stat_count, n_rows,
+                    fixed_scale, row_p, stats_p, cindex_p, base_p, shift_p,
+                    mask_p, folds_p, fold_off_p, q_p, own_p,
+                )
+                var slot = ids_p[leaf_p[piece]]
+                for z in range(stat_count):
+                    _one_byte_cells(
+                        own_p + z * total, total, fixed_scale,
+                        hist_p + (
+                            slot * stat_count * hist_cells + z * hist_cells
+                            + block_first_bin
+                        ),
+                    )
+            piece += task_units
+        _ = len(own)
+        _ = len(q)
+
+    host_parallelize(pieces, task_units)
+
+    # the cut leaves: (leaf, plane) is the unit; a cell is the Int32 sum of
+    # its pieces, then the one conversion
+    var n_cut_leaves = len(cut_leaf)
+    if n_cut_leaves > 0:
+        var merge_items = n_cut_leaves * stat_count
+        var merge_units = _gbdt_units(merge_items, n_cut * plane)
+        var cl_p = rebind[GbdtIntPtr](cut_leaf.unsafe_ptr())
+        var cf_p = rebind[GbdtIntPtr](cut_first.unsafe_ptr())
+        var cc_p = rebind[GbdtIntPtr](cut_count.unsafe_ptr())
+
+        def merge(unit: Int) {imm merge_units, imm merge_items, imm total, imm plane, imm stat_count, imm fixed_scale, imm hist_cells, imm block_first_bin, imm ids_p, imm cl_p, imm cf_p, imm cc_p, imm acc_p, imm hist_p}:
+            var item = unit
+            while item < merge_items:
+                var leaf = item // stat_count
+                var z = item % stat_count
+                var first = acc_p + (cf_p[leaf] * plane + z * total)
+                for c in range(1, cc_p[leaf]):
+                    var more = acc_p + ((cf_p[leaf] + c) * plane + z * total)
+                    for cell in range(total):
+                        first[cell] = first[cell] + more[cell]
+                var slot = ids_p[cl_p[leaf]]
+                _one_byte_cells(
+                    first, total, fixed_scale,
+                    hist_p + (
+                        slot * stat_count * hist_cells + z * hist_cells
+                        + block_first_bin
+                    ),
+                )
+                item += merge_units
+
+        host_parallelize(merge, merge_units)
+        _ = len(cut_leaf)
+        _ = len(cut_first)
+        _ = len(cut_count)
+    # the tasks read these through pointers: named again past the joins
+    _ = len(f_base)
+    _ = len(f_shift)
+    _ = len(f_mask)
+    _ = len(pc_leaf)
+    _ = len(pc_lo)
+    _ = len(pc_hi)
+    _ = len(pc_cut)
+    _ = len(cut_acc)
 
 
 def _one_byte_block(
@@ -1069,46 +1506,11 @@ def _one_byte_block(
     fixed_scale: Float32,
     mut hist: List[Float32],
 ):
-    """A ONE-BYTE block on the IDENTICAL shared-Int32 route
-    (`launch_one_byte_arms[False, True, ...]`, `greedy_search_helper.mojo:
-    2013-2107`, `hist2_one_byte_gather_kernel` at 5/6/7 bits and
-    `hist2_8bit_gather_kernel` at 8): every (row, stat) is
-    `hist2_quantize(stat, scale, hist2_dither(position))`, added to its
-    (stat, feature, bin) cell when the bin is one the writeback reads
-    (`bin < folds`; a `bin == 1 << bits` skip mark is never below `folds`),
-    and every add is an Int32 add, so the replica and group layout moves no
-    bit. The cell is `write_reduces_from_fixed_kernel[False]`'s
-    (`histogram_utils.mojo:774-805`): `ftz(Float32(Int(q)) / scale)` when
-    `q != 0`, else 0.0."""
-    var n_f = blk.count()
-    var total = 0
-    for k in range(n_f):
-        total += Int(blk.folds[k])
-    for j in range(len(compute_ids)):
-        var slot = compute_ids[j]
-        var off = p_off[slot]
-        var sz = p_sz[slot]
-        var acc = List[Int32](length=2 * total, fill=Int32(0))
-        for pos in range(off, off + sz):
-            var row = row_index[pos]
-            var u = _hist2_dither(pos)
-            var q0 = _hist2_quantize(stats[pos], fixed_scale, u)
-            var q1 = _hist2_quantize(stats[n_rows + pos], fixed_scale, u)
-            for k in range(n_f):
-                ref cf = layout.features[blk.feature_ids[k]]
-                var word = cindex[Int(cf.offset) * n_rows + row]
-                var bin = Int((word >> cf.shift) & cf.mask)
-                if bin < Int(blk.folds[k]):
-                    var at = Int(blk.fold_offset[k]) + bin
-                    acc[at] = acc[at] + q0
-                    acc[total + at] = acc[total + at] + q1
-        for z in range(2):
-            for c in range(total):
-                var q = acc[z * total + c]
-                var val = Float32(0.0)
-                if q != Int32(0):
-                    val = ftz(Float32(Int(q)) / fixed_scale)
-                hist[slot * 2 * hist_cells + z * hist_cells + block_first_bin + c] = val
+    """`_one_byte_block_n` at the two search planes."""
+    _one_byte_block_n(
+        blk, block_first_bin, hist_cells, 2, compute_ids, p_off, p_sz,
+        row_index, stats, cindex, layout, n_rows, fixed_scale, hist,
+    )
 
 
 def _half_byte_slot(ci: UInt32, tid: Int, i: Int) -> Int:
@@ -1128,15 +1530,17 @@ def _half_byte_one_block(
     p_size: Int,
     stat_id: Int,
     column: Int,
-    row_index: List[Int],
-    stats: List[Float32],
-    cindex: List[UInt32],
+    row_index: GbdtIntPtr,
+    stats: HostF32Ptr,
+    cindex: HostU32Ptr,
     n_rows: Int,
-) -> List[Float32]:
+    dst: HostF32Ptr,
+):
     """ONE grid block of `half_byte_hist_gather_kernel` (`hist_half_byte.mojo:
     592-930`; the direct kernel at depth 0 is the same arithmetic over the
-    identity index), up to its `Reduce()`: returns the 128 stage-2 cells,
-    `[feature + 8 * fold]`.
+    identity index), up to its `Reduce()`: writes the 128 stage-2 cells,
+    `dst[feature + 8 * fold]`. It reads the fit's lists through pointers and
+    writes `dst` only, so one grid block is one task of `_hist_stage2`.
 
     THE ORDER OF THE FLOAT ADDS IS THE ONE THE BARRIERS FIX. Every thread of
     the block makes the same number of turn syncs (DEVIATION 2600's peel
@@ -1225,13 +1629,204 @@ def _half_byte_one_block(
             i2 += GBDT_HB_REDUCE_WIDTH
         smem[s] = acc
     # stage 2 (`:920-930`): every read precedes every write
-    var stage2 = List[Float32](length=128, fill=Float32(0.0))
     for t in range(128):
         var acc2 = Float32(0.0)
         for group in range(4):
             acc2 = ftz(acc2 + smem[32 * ((t >> 3) & 15) + (t & 7) + 8 * group])
-        stage2[t] = acc2
-    return stage2^
+        dst[t] = acc2
+
+
+def _hist_replicas(base_count: Int, depth: Int) -> Int:
+    """`replication_for`'s pinned grid (`greedy_search_helper.mojo:2547-
+    2641`): the blocks one (leaf, plane, group) may spread over."""
+    var max_active_blocks = 2 * GBDT_PINNED_SM
+    if depth > 0:
+        max_active_blocks = 2 * max_active_blocks
+    var base = base_count
+    if base < 1:
+        base = 1
+    var replicas = (max_active_blocks + base - 1) // base
+    if replicas < 1:
+        replicas = 1
+    return replicas
+
+
+def _hist_stage2(
+    binary: Bool,
+    n_compute: Int,
+    stat_count: Int,
+    groups: Int,
+    replicas: Int,
+    min_docs_per_block: Int,
+    first_column: Int,
+    compute_ids: List[Int],
+    p_off: List[Int],
+    p_sz: List[Int],
+    row_index: List[Int],
+    stats: List[Float32],
+    cindex: List[UInt32],
+    n_rows: Int,
+) -> List[Float32]:
+    """Every grid block of a half-byte or binary launch, up to its
+    `Reduce()`: the 128 stage-2 cells of block `lb` of (computed leaf `j`,
+    plane `z`, group `g`) at `128 * (((j * stat_count + z) * groups + g) *
+    replicas + lb)`; a block past the leaf's active count stays 0.0 and is
+    never read.
+
+    THE SPLIT (lane gbdt-host-par). The unit is ONE GRID BLOCK, the unit the
+    device runs concurrently: a block reads the leaf's rows and writes its
+    own shared memory and its own 128 cells, and every float add of a block
+    stays in the window order `_half_byte_one_block` / `_binary_one_block`
+    spell (the barriers' order). Nothing is folded across blocks here. The
+    blocks are dealt to `_gbdt_units` tasks round robin (a large leaf's
+    blocks are consecutive, so they land on different tasks); the work is 8
+    turns per row per plane per group."""
+    var per_leaf = stat_count * groups * replicas
+    var n_blocks = n_compute * per_leaf
+    var vals = List[Float32](length=max(1, 128 * n_blocks), fill=Float32(0.0))
+    if n_blocks == 0:
+        return vals^
+    var level_rows = 0
+    for j in range(n_compute):
+        level_rows += p_sz[compute_ids[j]]
+    var units = _gbdt_units(n_blocks, 8 * level_rows * stat_count * groups)
+    var ids_p = rebind[GbdtIntPtr](compute_ids.unsafe_ptr())
+    var off_p = rebind[GbdtIntPtr](p_off.unsafe_ptr())
+    var sz_p = rebind[GbdtIntPtr](p_sz.unsafe_ptr())
+    var row_p = rebind[GbdtIntPtr](row_index.unsafe_ptr())
+    var stats_p = rebind[HostF32Ptr](stats.unsafe_ptr())
+    var cindex_p = rebind[HostU32Ptr](cindex.unsafe_ptr())
+    var vals_p = rebind[HostF32Ptr](vals.unsafe_ptr())
+
+    def blocks(unit: Int) {imm units, imm n_blocks, imm binary, imm stat_count, imm groups, imm replicas, imm min_docs_per_block, imm first_column, imm n_rows, imm ids_p, imm off_p, imm sz_p, imm row_p, imm stats_p, imm cindex_p, imm vals_p}:
+        var block = unit
+        while block < n_blocks:
+            var lb = block % replicas
+            var rest = block // replicas
+            var g = rest % groups
+            rest = rest // groups
+            var z = rest % stat_count
+            var slot = ids_p[rest // stat_count]
+            var p_size = sz_p[slot]
+            var active = (p_size + min_docs_per_block - 1) // min_docs_per_block
+            if active > replicas:
+                active = replicas
+            if lb < active:
+                if binary:
+                    _binary_one_block(
+                        lb, active, off_p[slot], p_size, z, first_column + g,
+                        row_p, stats_p, cindex_p, n_rows, vals_p + 128 * block,
+                    )
+                else:
+                    _half_byte_one_block(
+                        lb, active, off_p[slot], p_size, z, first_column + g,
+                        row_p, stats_p, cindex_p, n_rows, vals_p + 128 * block,
+                    )
+            block += units
+
+    host_parallelize(blocks, units)
+    return vals^
+
+
+def _half_byte_block_n(
+    blk: PolicyBlock,
+    block_first_bin: Int,
+    hist_cells: Int,
+    stat_count: Int,
+    compute_ids: List[Int],
+    depth: Int,
+    p_off: List[Int],
+    p_sz: List[Int],
+    row_index: List[Int],
+    stats: List[Float32],
+    cindex: List[UInt32],
+    n_rows: Int,
+    fixed_scale: Float32,
+    mut hist: List[Float32],
+):
+    """A HALF-BYTE block at `stat_count` planes: `launch_histograms_for_
+    blocks`' half-byte arm (`greedy_search_helper.mojo:2907-2990`) over
+    `replication_for`'s pinned grid (`:2547-2641`, the replication base
+    `groups * n_compute * stat_count`, every plane its own grid z), then the
+    flush of `AddToGlobalMemory` (`hist_half_byte.mojo:932-1040`) and the
+    bridge `write_reduces_from_fixed_kernel[True]` (`histogram_utils.mojo:
+    774-805`):
+
+      active blocks > 1   q = sum over blocks with |val| > 1e-20 of
+                          Int32(val * scale); the cell is
+                          ftz(Float32(Int(q)) / scale) when q != 0, else the
+                          memset scratch's 0.0
+      one active block    val when |val| > 1e-20, else 0.0
+      none (empty leaf)   0.0
+
+    THE SPLIT (lane gbdt-host-par): the grid blocks run across the cores in
+    `_hist_stage2`; the flush is split over (leaf, plane, group), each of
+    which owns its features' cells and adds its blocks' Int32 words
+    ascending in the block index, as before."""
+    var n_f = blk.count()
+    var n_compute = len(compute_ids)
+    var groups = (n_f + 7) // 8
+    var replicas = _hist_replicas(groups * n_compute * stat_count, depth)
+    var min_docs_per_block = GBDT_HB_LANES * 1 * GBDT_HB_LOAD * (
+        GBDT_HB_BLOCK // GBDT_HB_LANES
+    )
+    var vals = _hist_stage2(
+        False, n_compute, stat_count, groups, replicas, min_docs_per_block,
+        blk.first_column, compute_ids, p_off, p_sz, row_index, stats, cindex,
+        n_rows,
+    )
+    var items = n_compute * stat_count * groups
+    if items == 0:
+        return
+    var units = _gbdt_units(items, 128 * items * replicas)
+    var ids_p = rebind[GbdtIntPtr](compute_ids.unsafe_ptr())
+    var sz_p = rebind[GbdtIntPtr](p_sz.unsafe_ptr())
+    var folds_p = rebind[HostU32Ptr](blk.folds.unsafe_ptr())
+    var fold_off_p = rebind[HostU32Ptr](blk.fold_offset.unsafe_ptr())
+    var vals_p = rebind[HostF32Ptr](vals.unsafe_ptr())
+    var hist_p = rebind[HostF32Ptr](hist.unsafe_ptr())
+
+    def flush(unit: Int) {imm units, imm items, imm n_f, imm stat_count, imm groups, imm replicas, imm min_docs_per_block, imm fixed_scale, imm hist_cells, imm block_first_bin, imm ids_p, imm sz_p, imm folds_p, imm fold_off_p, imm vals_p, imm hist_p}:
+        var item = unit
+        while item < items:
+            var g = item % groups
+            var z = (item // groups) % stat_count
+            var slot = ids_p[item // (groups * stat_count)]
+            var active_block_count = (
+                sz_p[slot] + min_docs_per_block - 1
+            ) // min_docs_per_block
+            if active_block_count > replicas:
+                active_block_count = replicas
+            var feature_offset = g * 8
+            var f_count = n_f - feature_offset
+            if f_count > 8:
+                f_count = 8
+            var v_p = vals_p + 128 * item * replicas
+            for fid in range(f_count):
+                var folds = Int(folds_p[feature_offset + fid])
+                var fold_off = Int(fold_off_p[feature_offset + fid])
+                for fold in range(folds):
+                    var cell = Float32(0.0)
+                    if active_block_count == 1:
+                        var v = v_p[fid + 8 * fold]
+                        if abs(v) > Float32(1e-20):
+                            cell = v
+                    elif active_block_count > 1:
+                        var q = Int32(0)
+                        for lb in range(active_block_count):
+                            var v = v_p[lb * 128 + fid + 8 * fold]
+                            if abs(v) > Float32(1e-20):
+                                q = q + Int32(v * fixed_scale)
+                        if q != Int32(0):
+                            cell = ftz(Float32(Int(q)) / fixed_scale)
+                    hist_p[
+                        slot * stat_count * hist_cells + z * hist_cells
+                        + block_first_bin + fold_off + fold
+                    ] = cell
+            item += units
+
+    host_parallelize(flush, units)
+    _ = len(vals)
 
 
 def _half_byte_block(
@@ -1249,79 +1844,11 @@ def _half_byte_block(
     fixed_scale: Float32,
     mut hist: List[Float32],
 ):
-    """A HALF-BYTE block: `launch_histograms_for_blocks`' half-byte arm
-    (`greedy_search_helper.mojo:2907-2990`) over `replication_for`'s pinned
-    grid (`:2547-2641`), then the flush of `AddToGlobalMemory`
-    (`hist_half_byte.mojo:932-1040`) and the bridge
-    `write_reduces_from_fixed_kernel[True]` (`histogram_utils.mojo:774-805`):
-
-      active blocks > 1   q = sum over blocks with |val| > 1e-20 of
-                          Int32(val * scale); the cell is
-                          ftz(Float32(Int(q)) / scale) when q != 0, else the
-                          memset scratch's 0.0
-      one active block    val when |val| > 1e-20, else 0.0
-      none (empty leaf)   0.0
-    """
-    var n_f = blk.count()
-    var n_compute = len(compute_ids)
-    var groups = (n_f + 7) // 8
-    var max_active_blocks = 2 * GBDT_PINNED_SM
-    if depth > 0:
-        max_active_blocks = 2 * max_active_blocks
-    var base_count = groups * n_compute * 2
-    if base_count < 1:
-        base_count = 1
-    var replicas = (max_active_blocks + base_count - 1) // base_count
-    if replicas < 1:
-        replicas = 1
-    var min_docs_per_block = GBDT_HB_LANES * 1 * GBDT_HB_LOAD * (
-        GBDT_HB_BLOCK // GBDT_HB_LANES
+    """`_half_byte_block_n` at the two search planes."""
+    _half_byte_block_n(
+        blk, block_first_bin, hist_cells, 2, compute_ids, depth, p_off, p_sz,
+        row_index, stats, cindex, n_rows, fixed_scale, hist,
     )
-    for j in range(n_compute):
-        var slot = compute_ids[j]
-        var p_offset = p_off[slot]
-        var p_size = p_sz[slot]
-        var active_block_count = (p_size + min_docs_per_block - 1) // min_docs_per_block
-        if active_block_count > replicas:
-            active_block_count = replicas
-        for z in range(2):
-            for g in range(groups):
-                var feature_offset = g * 8
-                var f_count = n_f - feature_offset
-                if f_count > 8:
-                    f_count = 8
-                var column = blk.first_column + g
-                var vals = List[Float32](
-                    length=128 * active_block_count, fill=Float32(0.0)
-                )
-                for lb in range(active_block_count):
-                    var stage2 = _half_byte_one_block(
-                        lb, active_block_count, p_offset, p_size, z, column,
-                        row_index, stats, cindex, n_rows,
-                    )
-                    for t in range(128):
-                        vals[lb * 128 + t] = stage2[t]
-                for fid in range(f_count):
-                    var folds = Int(blk.folds[feature_offset + fid])
-                    var fold_off = Int(blk.fold_offset[feature_offset + fid])
-                    for fold in range(folds):
-                        var cell = Float32(0.0)
-                        if active_block_count == 1:
-                            var v = vals[fid + 8 * fold]
-                            if abs(v) > Float32(1e-20):
-                                cell = v
-                        elif active_block_count > 1:
-                            var q = Int32(0)
-                            for lb in range(active_block_count):
-                                var v = vals[lb * 128 + fid + 8 * fold]
-                                if abs(v) > Float32(1e-20):
-                                    q = q + Int32(v * fixed_scale)
-                            if q != Int32(0):
-                                cell = ftz(Float32(Int(q)) / fixed_scale)
-                        hist[
-                            slot * 2 * hist_cells + z * hist_cells
-                            + block_first_bin + fold_off + fold
-                        ] = cell
 
 
 #: the binary family under IDENTICAL: the half-byte accumulator
@@ -1337,15 +1864,17 @@ def _binary_one_block(
     p_size: Int,
     stat_id: Int,
     column: Int,
-    row_index: List[Int],
-    stats: List[Float32],
-    cindex: List[UInt32],
+    row_index: GbdtIntPtr,
+    stats: HostF32Ptr,
+    cindex: HostU32Ptr,
     n_rows: Int,
-) -> List[Float32]:
+    dst: HostF32Ptr,
+):
     """ONE grid block of `binary_hist_gather_kernel` (`hist_binary.mojo:
     551-948`; the direct `binary_hist_kernel` at depth 0 is the same
-    arithmetic over the identity index), up to its `Reduce()`: returns the
-    128 stage-2 cells `[nibble + 8 * nibble value]`.
+    arithmetic over the identity index), up to its `Reduce()`: writes the
+    128 stage-2 cells `dst[nibble + 8 * nibble value]` (pointer inputs, `dst`
+    the only write: one grid block is one task of `_hist_stage2`).
 
     The accumulator is the half-byte one (`add_half_byte_point`,
     `add_point_slot`), so the argument of `_half_byte_one_block` holds
@@ -1446,13 +1975,11 @@ def _binary_one_block(
             acc = ftz(acc + smem[i2])
             i2 += GBDT_HB_REDUCE_WIDTH
         smem[s] = acc
-    var stage2 = List[Float32](length=128, fill=Float32(0.0))
     for t in range(128):
         var acc2 = Float32(0.0)
         for group in range(4):
             acc2 = ftz(acc2 + smem[32 * ((t >> 3) & 15) + (t & 7) + 8 * group])
-        stage2[t] = acc2
-    return stage2^
+        dst[t] = acc2
 
 
 def _binary_block_n(
@@ -1493,71 +2020,81 @@ def _binary_block_n(
     At `stat_count` planes (the multi-output and pointwise oracles) the
     replication base is `groups * n_compute * stat_count` (`replication_for`)
     and every plane is its own grid z, as `_half_byte_block_n`.
+
+    THE SPLIT (lane gbdt-host-par): the grid blocks run across the cores in
+    `_hist_stage2`; the nibble sum and the flush are split over (leaf, plane,
+    group), each of which owns its features' cells, sums a block's eight
+    stage-2 cells ascending in the nibble value and adds the blocks' Int32
+    words ascending in the block index, as before.
     """
     var n_f = blk.count()
     var n_compute = len(compute_ids)
     var groups = (n_f + 31) // 32
-    var max_active_blocks = 2 * GBDT_PINNED_SM
-    if depth > 0:
-        max_active_blocks = 2 * max_active_blocks
-    var base_count = groups * n_compute * stat_count
-    if base_count < 1:
-        base_count = 1
-    var replicas = (max_active_blocks + base_count - 1) // base_count
-    if replicas < 1:
-        replicas = 1
+    var replicas = _hist_replicas(groups * n_compute * stat_count, depth)
     var min_docs_per_block = GBDT_HB_LANES * GBDT_BIN_UNROLL * GBDT_HB_LOAD * (
         GBDT_HB_BLOCK // GBDT_HB_LANES
     )
-    for j in range(n_compute):
-        var slot = compute_ids[j]
-        var p_offset = p_off[slot]
-        var p_size = p_sz[slot]
-        var active_block_count = (p_size + min_docs_per_block - 1) // min_docs_per_block
-        if active_block_count > replicas:
-            active_block_count = replicas
-        for z in range(stat_count):
-            for g in range(groups):
-                var feature_offset = g * 32
-                var f_count = n_f - feature_offset
-                if f_count > 32:
-                    f_count = 32
-                var column = blk.first_column + g
-                var vals = List[Float32](
-                    length=128 * active_block_count, fill=Float32(0.0)
-                )
-                for lb in range(active_block_count):
-                    var stage2 = _binary_one_block(
-                        lb, active_block_count, p_offset, p_size, z, column,
-                        row_index, stats, cindex, n_rows,
-                    )
-                    for t in range(128):
-                        vals[lb * 128 + t] = stage2[t]
-                for fid in range(f_count):
-                    if Int(blk.folds[feature_offset + fid]) == 0:
-                        continue
-                    var fold_off = Int(blk.fold_offset[feature_offset + fid])
-                    var group_id = fid // 4
-                    var f_mask = 1 << (3 - (fid & 3))
-                    var cell = Float32(0.0)
-                    if active_block_count >= 1:
-                        var q = Int32(0)
-                        for lb in range(active_block_count):
-                            var v = Float32(0.0)
-                            for i in range(16):
-                                if (i & f_mask) == 0 and not (GBDT_HOST_BINARY_SABOTAGE and i == 0):
-                                    v += vals[lb * 128 + 8 * i + group_id]
-                            if abs(v) > Float32(1e-20):
-                                if active_block_count == 1:
-                                    cell = v
-                                else:
-                                    q = q + Int32(v * fixed_scale)
-                        if active_block_count > 1 and q != Int32(0):
-                            cell = ftz(Float32(Int(q)) / fixed_scale)
-                    hist[
-                        slot * stat_count * hist_cells + z * hist_cells
-                        + block_first_bin + fold_off
-                    ] = cell
+    var vals = _hist_stage2(
+        True, n_compute, stat_count, groups, replicas, min_docs_per_block,
+        blk.first_column, compute_ids, p_off, p_sz, row_index, stats, cindex,
+        n_rows,
+    )
+    var items = n_compute * stat_count * groups
+    if items == 0:
+        return
+    var units = _gbdt_units(items, 512 * items * replicas)
+    var ids_p = rebind[GbdtIntPtr](compute_ids.unsafe_ptr())
+    var sz_p = rebind[GbdtIntPtr](p_sz.unsafe_ptr())
+    var folds_p = rebind[HostU32Ptr](blk.folds.unsafe_ptr())
+    var fold_off_p = rebind[HostU32Ptr](blk.fold_offset.unsafe_ptr())
+    var vals_p = rebind[HostF32Ptr](vals.unsafe_ptr())
+    var hist_p = rebind[HostF32Ptr](hist.unsafe_ptr())
+
+    def flush(unit: Int) {imm units, imm items, imm n_f, imm stat_count, imm groups, imm replicas, imm min_docs_per_block, imm fixed_scale, imm hist_cells, imm block_first_bin, imm ids_p, imm sz_p, imm folds_p, imm fold_off_p, imm vals_p, imm hist_p}:
+        var item = unit
+        while item < items:
+            var g = item % groups
+            var z = (item // groups) % stat_count
+            var slot = ids_p[item // (groups * stat_count)]
+            var active_block_count = (
+                sz_p[slot] + min_docs_per_block - 1
+            ) // min_docs_per_block
+            if active_block_count > replicas:
+                active_block_count = replicas
+            var feature_offset = g * 32
+            var f_count = n_f - feature_offset
+            if f_count > 32:
+                f_count = 32
+            var v_p = vals_p + 128 * item * replicas
+            for fid in range(f_count):
+                if Int(folds_p[feature_offset + fid]) == 0:
+                    continue
+                var fold_off = Int(fold_off_p[feature_offset + fid])
+                var group_id = fid // 4
+                var f_mask = 1 << (3 - (fid & 3))
+                var cell = Float32(0.0)
+                if active_block_count >= 1:
+                    var q = Int32(0)
+                    for lb in range(active_block_count):
+                        var v = Float32(0.0)
+                        for i in range(16):
+                            if (i & f_mask) == 0 and not (GBDT_HOST_BINARY_SABOTAGE and i == 0):
+                                v += v_p[lb * 128 + 8 * i + group_id]
+                        if abs(v) > Float32(1e-20):
+                            if active_block_count == 1:
+                                cell = v
+                            else:
+                                q = q + Int32(v * fixed_scale)
+                    if active_block_count > 1 and q != Int32(0):
+                        cell = ftz(Float32(Int(q)) / fixed_scale)
+                hist_p[
+                    slot * stat_count * hist_cells + z * hist_cells
+                    + block_first_bin + fold_off
+                ] = cell
+            item += units
+
+    host_parallelize(flush, units)
+    _ = len(vals)
 
 
 def _binary_block(
@@ -1582,54 +2119,42 @@ def _binary_block(
     )
 
 
-def _partition_stat(
-    stats: List[Float32], line_size: Int, stat_id: Int, offset: Int, size: Int
-) -> Float32:
-    """`compute_partition_stats` for one (leaf, stat)
-    (`partitions_reduce.mojo:104-227`, `partition_stats_chunks` pinned to
-    (2 * 32 + n_stats - 1) // n_stats = 32 chunks at 2 stats): phase 1 strides
-    each 512-thread block over the leaf, phase 2 folds one partial per chunk,
-    each through the 512-lane halving tree."""
-    comptime MAX_CHUNKS = (2 * GBDT_PINNED_SM + 2 - 1) // 2
-    return _pinned_partition_stat(
-        stats, stat_id * line_size + offset, size, MAX_CHUNKS
-    )
+#: `partition_stats_chunks` pinned at the two search planes:
+#: (2 * 32 + n_stats - 1) // n_stats = 32 chunks.
+comptime GBDT_PARTITION_CHUNKS = (2 * GBDT_PINNED_SM + 2 - 1) // 2
 
 
-def _pinned_partition_stat(
-    stats: List[Float32], base: Int, size: Int, max_chunks: Int
+def _partition_chunk_partial(
+    stats: HostF32Ptr, base: Int, size: Int, max_chunks: Int, chunk: Int
 ) -> Float32:
-    """The pinned `compute_partition_stats` launch over `stats[base:base +
-    size]` at `max_chunks` chunks of `GBDT_STATS_BLOCK` threads: phase 1
-    strides each block over the leaf (thread `g` folds `g, g + stride, ...`
-    from 0.0), phase 2 folds one partial per chunk from 0.0, each through the
-    512-lane halving tree. Chunk `c` has `size - 512 c` live threads (none
-    past the leaf; a chunk with none holds +0.0 and its tree folds +0.0), so
-    each tree runs through `_halving_fold_live` over its live lanes: the same
-    adds on every lane that can hold a value."""
-    if size <= 0:
-        return Float32(0.0)
+    """Phase 1 of the pinned `compute_partition_stats` launch for ONE chunk
+    (one 512-thread block): thread `tid` folds `stats[base + chunk * 512 +
+    tid + k * stride]` ascending in `k` from 0.0, then the block's 512-lane
+    halving tree over its live lanes (`_halving_fold_live`). A chunk reads
+    the leaf and writes its own partial only, so chunks are independent."""
     var stride = max_chunks * GBDT_STATS_BLOCK
-    var live_chunks = (size + GBDT_STATS_BLOCK - 1) // GBDT_STATS_BLOCK
-    if live_chunks > max_chunks:
-        live_chunks = max_chunks
     var slab = List[Float32](length=GBDT_STATS_BLOCK, fill=Float32(0.0))
-    var partials = List[Float32](length=GBDT_STATS_BLOCK, fill=Float32(0.0))
-    for chunk in range(live_chunks):
-        var live = min(size - chunk * GBDT_STATS_BLOCK, GBDT_STATS_BLOCK)
-        var p = 1
-        while p < live:
-            p <<= 1
-        for tid in range(p):
-            var v = Float32(0.0)
-            var i = chunk * GBDT_STATS_BLOCK + tid
-            while i < size:
-                v += stats[base + i]
-                i += stride
-            slab[tid] = v
-        partials[chunk] = _halving_fold_live(slab, live, GBDT_STATS_BLOCK)
-    # phase 2: lane `t < max_chunks` holds `0.0 + partials[t] (+ ...)`, the
-    # dead chunks' +0.0 included; lanes past the live chunks hold +0.0
+    var live = min(size - chunk * GBDT_STATS_BLOCK, GBDT_STATS_BLOCK)
+    var p = 1
+    while p < live:
+        p <<= 1
+    for tid in range(p):
+        var v = Float32(0.0)
+        var i = chunk * GBDT_STATS_BLOCK + tid
+        while i < size:
+            v += stats[base + i]
+            i += stride
+        slab[tid] = v
+    return _halving_fold_live(slab, live, GBDT_STATS_BLOCK)
+
+
+def _partition_phase2(
+    partials: HostF32Ptr, live_chunks: Int, max_chunks: Int
+) -> Float32:
+    """Phase 2: lane `t < max_chunks` holds `0.0 + partials[t] (+ ...)`, the
+    dead chunks' +0.0 included; lanes past the live chunks hold +0.0; then
+    the 512-lane halving tree over the live lanes."""
+    var slab = List[Float32](length=GBDT_STATS_BLOCK, fill=Float32(0.0))
     var p2 = 1
     while p2 < live_chunks:
         p2 <<= 1
@@ -1643,6 +2168,234 @@ def _pinned_partition_stat(
     return _halving_fold_live(slab, live_chunks, GBDT_STATS_BLOCK)
 
 
+def _partition_live_chunks(size: Int, max_chunks: Int) -> Int:
+    var live_chunks = (size + GBDT_STATS_BLOCK - 1) // GBDT_STATS_BLOCK
+    if live_chunks > max_chunks:
+        live_chunks = max_chunks
+    return live_chunks
+
+
+def _pinned_partition_stats(
+    stats: List[Float32],
+    bases: List[Int],
+    sizes: List[Int],
+    max_chunks: Int,
+    mut dst: List[Float32],
+):
+    """`_pinned_partition_stat(stats, bases[k], sizes[k], max_chunks)` into
+    `dst[k]` for every `k`: the (leaf, stat) launches of one
+    `compute_partition_stats` (`partitions_reduce.mojo:104-227`).
+
+    THE SPLIT (lane gbdt-host-par). Phase 1's unit is one (sum, chunk): the
+    device's 512-thread block, which folds its strided rows and its own
+    halving tree and meets no other block. They are dealt round robin to
+    `_gbdt_units` tasks (a large leaf's chunks land on different tasks; the
+    work is the rows read). Phase 2's unit is one sum: the fold of its
+    chunks' partials in the device's lane order. Both phases are the two
+    functions `_pinned_partition_stat` runs, so every sum's adds are in the
+    same order whatever the task count."""
+    var n = len(sizes)
+    if n == 0:
+        return
+    var partials = List[Float32](length=n * max_chunks, fill=Float32(0.0))
+    var work = 0
+    for k in range(n):
+        work += sizes[k]
+    var items = n * max_chunks
+    var units = _gbdt_units(items, work)
+    var sp = rebind[HostF32Ptr](stats.unsafe_ptr())
+    var bp = rebind[GbdtIntPtr](bases.unsafe_ptr())
+    var zp = rebind[GbdtIntPtr](sizes.unsafe_ptr())
+    var pp = rebind[HostF32Ptr](partials.unsafe_ptr())
+    var dp = rebind[HostF32Ptr](dst.unsafe_ptr())
+
+    def chunks(unit: Int) {imm units, imm items, imm max_chunks, imm sp, imm bp, imm zp, imm pp}:
+        var item = unit
+        while item < items:
+            var k = item // max_chunks
+            var chunk = item % max_chunks
+            if chunk < _partition_live_chunks(zp[k], max_chunks):
+                pp[item] = _partition_chunk_partial(
+                    sp, bp[k], zp[k], max_chunks, chunk
+                )
+            item += units
+
+    host_parallelize(chunks, units)
+    var fold_units = _gbdt_units(n, n * (GBDT_STATS_BLOCK + max_chunks))
+
+    def folds(unit: Int) {imm fold_units, imm n, imm max_chunks, imm zp, imm pp, imm dp}:
+        var k = unit
+        while k < n:
+            var value = Float32(0.0)
+            if zp[k] > 0:
+                value = _partition_phase2(
+                    pp + k * max_chunks,
+                    _partition_live_chunks(zp[k], max_chunks), max_chunks,
+                )
+            dp[k] = value
+            k += fold_units
+
+    host_parallelize(folds, fold_units)
+    _ = len(partials)
+
+
+def _partition_stats_level(
+    stats: List[Float32],
+    n_rows: Int,
+    stat_count: Int,
+    max_chunks: Int,
+    p_off: List[Int],
+    p_sz: List[Int],
+    n_live: Int,
+) -> List[Float32]:
+    """`compute_partition_stats` over the live leaves: `[leaf * stat_count +
+    stat]`, each `_pinned_partition_stat` over the leaf's range of plane
+    `stat`, the launches split by `_pinned_partition_stats`."""
+    var bases = List[Int](capacity=n_live * stat_count)
+    var sizes = List[Int](capacity=n_live * stat_count)
+    for i in range(n_live):
+        for z in range(stat_count):
+            bases.append(z * n_rows + p_off[i])
+            sizes.append(p_sz[i])
+    var part_stats = List[Float32](
+        length=n_live * stat_count, fill=Float32(0.0)
+    )
+    _pinned_partition_stats(stats, bases, sizes, max_chunks, part_stats)
+    return part_stats^
+
+
+def _scan_histograms(
+    mut hist: List[Float32],
+    hist_cells: Int,
+    stat_count: Int,
+    compute: List[Int],
+    layout: CompressedIndexLayout,
+    n_features: Int,
+):
+    """`scan_histograms_kernel` (`histogram_utils.mojo:364`) over the
+    computed leaves: one device thread per (feature, leaf, stat), a running
+    `ftz` sum ascending in the fold; one-hot features and features of one
+    fold or none are skipped.
+
+    THE SPLIT (lane gbdt-host-par): the unit is the device thread's, one
+    (leaf, stat, feature), which owns its feature's cells; the prefix inside
+    a unit is serial by nature (each cell is the sum of the ones before it,
+    in that order) and stays so. Units go round robin to `_gbdt_units` tasks
+    over `leaves x stats x cells` adds."""
+    var first = List[Int]()
+    var folds = List[Int]()
+    for f in range(n_features):
+        ref cf = layout.features[f]
+        if cf.one_hot_feature or Int(cf.folds) <= 1:
+            continue
+        first.append(Int(cf.first_fold_index))
+        folds.append(Int(cf.folds))
+    var n_scan = len(first)
+    var n_compute = len(compute)
+    var items = n_compute * stat_count * n_scan
+    if items == 0:
+        return
+    var units = _gbdt_units(items, n_compute * stat_count * hist_cells)
+    var ids_p = rebind[GbdtIntPtr](compute.unsafe_ptr())
+    var first_p = rebind[GbdtIntPtr](first.unsafe_ptr())
+    var folds_p = rebind[GbdtIntPtr](folds.unsafe_ptr())
+    var hist_p = rebind[HostF32Ptr](hist.unsafe_ptr())
+
+    var hist_a = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(hist_p))
+
+    def scan(unit: Int) {imm units, imm items, imm n_scan, imm stat_count, imm hist_cells, imm ids_p, imm first_p, imm folds_p, imm hist_a}:
+        var item = unit
+        while item < items:
+            var f = item % n_scan
+            var z = (item // n_scan) % stat_count
+            var slot = ids_p[item // (n_scan * stat_count)]
+            var base = (
+                slot * stat_count * hist_cells + z * hist_cells + first_p[f]
+            )
+            hist_scan_run(hist_a, base, folds_p[f])  # the device kernel's body
+            item += units
+
+    host_parallelize(scan, units)
+    _ = len(first)
+    _ = len(folds)
+
+
+def _subtract_histograms(
+    mut hist: List[Float32],
+    hist_cells: Int,
+    sub_from: List[Int],
+    sub_what: List[Int],
+    half: Int,
+    stat_count: Int = 2,
+):
+    """`substract_histograms_kernel` at `stat_count` planes (two by
+    default; the multiclass search has one per approx dimension and the
+    weight): the larger sibling in place, `ftz(from - what)` per cell, the
+    weight plane (0) clamped at 0.0. Every cell is its own statement; the
+    unit is one (sibling pair, plane), dealt round robin to `_gbdt_units`
+    tasks."""
+    var items = stat_count * half
+    if items <= 0:
+        return
+    var units = _gbdt_units(items, items * hist_cells)
+    var from_p = rebind[GbdtIntPtr](sub_from.unsafe_ptr())
+    var what_p = rebind[GbdtIntPtr](sub_what.unsafe_ptr())
+    var hist_p = rebind[HostF32Ptr](hist.unsafe_ptr())
+
+    var hist_a = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(hist_p))
+
+    def subtract(unit: Int) {imm units, imm items, imm stat_count, imm hist_cells, imm from_p, imm what_p, imm hist_a}:
+        var item = unit
+        while item < items:
+            var j = item // stat_count
+            var z = item % stat_count
+            var from_base = from_p[j] * stat_count * hist_cells + z * hist_cells
+            var what_base = what_p[j] * stat_count * hist_cells + z * hist_cells
+            for bf in range(hist_cells):
+                hist_subtract_cell(hist_a, from_base + bf, what_base + bf, z == 0)  # the device kernel's body
+            item += units
+
+    host_parallelize(subtract, units)
+
+
+def _gain_winner(gains: List[Float32], count: Int) -> UInt32:
+    """The device winner over `count` candidate gains: the FIRST candidate
+    whose gain is strictly above every earlier one and above -FLT_MAX, or
+    `GBDT_SENTINEL` when none is (a NaN gain never wins: its compare is
+    false). The caller reads the winner's gain at the returned index.
+
+    THE SPLIT (lane gbdt-host-par): the candidates in `_gbdt_units`
+    contiguous ranges, each task its own range's first maximum; the ranges'
+    winners are then compared ascending in the range with the same strict
+    `>`, so an equal gain in a later range never replaces an earlier one and
+    the winner is the one ascending pass's. Compares only, no fold."""
+    var units = _gbdt_units(count, count)
+    var chunk = (count + units - 1) // units
+    var task_bin = List[UInt32](length=units, fill=GBDT_SENTINEL)
+    var gp = rebind[HostF32Ptr](gains.unsafe_ptr())
+    var bp = rebind[HostU32Ptr](task_bin.unsafe_ptr())
+
+    def scan(unit: Int) {imm chunk, imm count, imm gp, imm bp}:
+        var best_gain = -GBDT_FLOAT32_MAX
+        var best_bin = GBDT_SENTINEL
+        for bf in range(unit * chunk, min(count, (unit + 1) * chunk)):
+            var gain = gp[bf]
+            if gain > best_gain:
+                best_gain = gain
+                best_bin = UInt32(bf)
+        bp[unit] = best_bin
+
+    host_parallelize(scan, units)
+    var best_gain = -GBDT_FLOAT32_MAX
+    var best_bin = GBDT_SENTINEL
+    for unit in range(units):  # driver-loop: over the tasks' winners, ascending
+        var bin = task_bin[unit]
+        if bin != GBDT_SENTINEL and gains[Int(bin)] > best_gain:
+            best_gain = gains[Int(bin)]
+            best_bin = bin
+    return best_bin
+
+
 def _add_leaf_cosine(
     sum: Float32,
     weight: Float32,
@@ -1650,59 +2403,13 @@ def _add_leaf_cosine(
     mut score: Float32,
     mut denum_sqr: Float32,
 ):
-    """`_add_leaf[SCORE_FUNCTION_COSINE, normalize=False, pin_mul_add=True]`
-    (`compute_scores.mojo:46-86`)."""
-    var lam = lambda_l2
-    var mu = Float32(0.0)
-    if weight > Float32(0.0):
-        mu = sum / (weight + lam)
-    mu = ftz(mu)
-    score = ftz(identical_mul_add(sum, mu, score))
-    denum_sqr = ftz(identical_mul_add(ftz(weight * mu), mu, denum_sqr))
-
-
-def _cosine_gain(
-    hist: List[Float32],
-    hist_cells: Int,
-    part_stats: List[Float32],
-    n_live: Int,
-    bin_feature_id: Int,
-    lambda_l2: Float32,
-    score_std_dev: Float32 = Float32(0.0),
-    level_seed: UInt64 = 0,
-    feature_id: Int = 0,
-) -> Float32:
-    """One bin-feature of `compute_optimal_splits_kernel[COSINE]`
-    (`compute_scores.mojo:140-224`): the leaves in dense order, the clamped
-    weights, the two `AddLeaf`s per leaf, the sqrt normalization, the score
-    noise when `score_std_dev` is not zero (one normal draw per FEATURE off
-    `advance_seed_k(level_seed + feature, 4)`, subtracted from the score and
-    from the zero score-before by the pinned fma, `:204-219`; lane/catboost-
-    parity), feature weight 1.0."""
-    var score = Float32(0.0)
-    var denum_sqr = Float32(1e-10)
-    for i in range(n_live):
-        var leaf_base = i * 2 * hist_cells
-        var weight_left = max(hist[leaf_base + bin_feature_id], Float32(0.0))
-        var weight_right = ftz(max(part_stats[i * 2] - weight_left, Float32(0.0)))
-        var sum_left = hist[leaf_base + hist_cells + bin_feature_id]
-        var part_stat = part_stats[i * 2 + 1]
-        var sum_right = ftz(part_stat - sum_left)
-        _add_leaf_cosine(sum_left, weight_left, lambda_l2, score, denum_sqr)
-        _add_leaf_cosine(sum_right, weight_right, lambda_l2, score, denum_sqr)
-    var final_score = score
-    var score_before = Float32(0.0)
-    if denum_sqr > Float32(1e-15):
-        final_score = ftz(score / identical_sqrt(denum_sqr))
-    else:
-        final_score = -GBDT_FLOAT32_MAX
-    if score_std_dev != Float32(0.0):
-        var seed = advance_seed_k(level_seed + UInt64(feature_id), 4)
-        var draw = next_normal_f(seed)
-        var neg_draw = -draw[0]
-        final_score = ftz(identical_mul_add(neg_draw, score_std_dev, final_score))
-        score_before = ftz(identical_mul_add(neg_draw, score_std_dev, score_before))
-    return ftz(ftz(final_score - score_before) * Float32(1.0))
+    """`add_leaf_score[SCORE_FUNCTION_COSINE, normalize=False,
+    pin_mul_add=True]`, the device score kernels' own statements
+    (`gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo`; lane
+    gbdt-cpu-rest-4-ns, 2026-11-23: this was a host restatement)."""
+    add_leaf_score[SCORE_FUNCTION_COSINE, False, True](
+        sum, weight, lambda_l2, score, denum_sqr
+    )
 
 
 def _ftz_lanes[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
@@ -1717,6 +2424,296 @@ def _ftz_lanes[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
     return x
 
 
+def _split_leaves(
+    cindex: List[UInt32],
+    n_rows: Int,
+    hist_cells: Int,
+    stat_count: Int,
+    left_ids: List[Int],
+    right_ids: List[Int],
+    l_word_base: List[Int],
+    l_field: List[UInt32],
+    l_value: List[UInt32],
+    l_one_hot: List[Int],
+    mut row_index: List[Int],
+    mut stats: List[Float32],
+    mut p_off: List[Int],
+    mut p_sz: List[Int],
+    mut hist: List[Float32],
+    with_histograms: Bool = True,
+):
+    """The split chain of a set of leaves, each by its own split
+    (`l_word_base`, `l_field`, `l_value`, `l_one_hot`, one per leaf): a row
+    goes right when its feature bits (`word & field`) exceed `value`, or
+    equal it for a one-hot split; leaf `left_ids[i]`'s rows are reordered
+    zeros then ones, each side in its old order (the device's stable
+    partition, `enqueue_post_winner`), with every stat plane
+    (`stat_count`); `copy_histograms_kernel` copies the parent's histogram
+    into slot `right_ids[i]` (not when `with_histograms` is False: a
+    caller that rebuilds every leaf's histogram each level); the sizes and
+    offsets of both children are
+    written (`update_partitions_and_plan_kernel` /
+    `update_partitions_after_split_kernel`). The leaves' row ranges are
+    disjoint and their slots distinct.
+
+    No float is folded here: rows and stats are moved, sizes are counted.
+    THE SPLIT (lane gbdt-host-par). The unit is a PIECE, a run of at most
+    `ceil(rows / tasks)` consecutive positions of one leaf. Pass 1 counts
+    each piece's zeros; the pieces' first zero and first one slots are then
+    running sums along the leaf (a loop over pieces, at most leaves + tasks
+    of them); pass 2 moves each piece's rows to those slots, which no other
+    piece writes. A row's slot is its leaf's offset plus the zeros (or the
+    leaf's zeros plus the ones) before it, exactly the stable order. The
+    histogram copy's unit is one leaf. Task counts are `_gbdt_units`."""
+    var n_split = len(left_ids)
+    if n_split == 0:
+        return
+    var n_words = len(cindex)
+    # debug builds: the contract of the unchecked loads below (lane
+    # fx-gbdt-segv), once per call and per leaf, never per row
+    debug_assert(
+        len(row_index) >= n_rows and len(stats) >= stat_count * n_rows,
+        "_split_leaves: row_index / stats shorter than n_rows planes",
+    )
+    debug_assert(
+        len(right_ids) >= n_split and len(l_word_base) >= n_split
+        and len(l_field) >= n_split and len(l_value) >= n_split
+        and len(l_one_hot) >= n_split,
+        "_split_leaves: a per-leaf descriptor list is shorter than left_ids",
+    )
+    var live_rows = 0
+    for i in range(n_split):  # driver-loop: over the split leaves (sizes)
+        debug_assert(
+            left_ids[i] >= 0 and left_ids[i] < len(p_sz)
+            and right_ids[i] >= 0 and right_ids[i] < len(p_sz)
+            and right_ids[i] < len(p_off),
+            "_split_leaves: a leaf id is outside p_off / p_sz",
+        )
+        debug_assert(
+            p_off[left_ids[i]] >= 0 and p_sz[left_ids[i]] >= 0
+            and p_off[left_ids[i]] + p_sz[left_ids[i]] <= n_rows,
+            "_split_leaves: a leaf's row range is outside n_rows",
+        )
+        debug_assert(
+            l_word_base[i] >= 0 and l_word_base[i] + n_rows <= n_words,
+            "_split_leaves: a leaf's word_base + n_rows is outside cindex",
+        )
+        debug_assert(
+            not with_histograms
+            or (max(left_ids[i], right_ids[i]) + 1) * stat_count * hist_cells
+            <= len(hist),
+            "_split_leaves: a histogram slot is outside hist",
+        )
+        live_rows += p_sz[left_ids[i]]
+    var units = _gbdt_units(max(live_rows, n_split), (2 + stat_count) * live_rows)
+    var piece_rows = max(1, (live_rows + units - 1) // units)
+    var pc_lo = List[Int]()
+    var pc_hi = List[Int]()
+    var pc_leaf = List[Int]()
+    var leaf_first = List[Int](capacity=n_split + 1)
+    for i in range(n_split):
+        leaf_first.append(len(pc_lo))
+        var off = p_off[left_ids[i]]
+        var sz = p_sz[left_ids[i]]
+        var c = 0
+        while c * piece_rows < sz:
+            pc_lo.append(off + c * piece_rows)
+            pc_hi.append(min(off + (c + 1) * piece_rows, off + sz))
+            pc_leaf.append(i)
+            c += 1
+    leaf_first.append(len(pc_lo))
+    var n_pieces = len(pc_lo)
+    var pc_zeros = List[Int](length=max(1, n_pieces), fill=0)
+    var pc_zero_at = List[Int](length=max(1, n_pieces), fill=0)
+    var pc_one_at = List[Int](length=max(1, n_pieces), fill=0)
+    var new_rows = row_index.copy()
+    var new_stats = stats.copy()
+    var task_units = max(1, min(units, n_pieces))
+    var lo_p = rebind[GbdtIntPtr](pc_lo.unsafe_ptr())
+    var hi_p = rebind[GbdtIntPtr](pc_hi.unsafe_ptr())
+    var leaf_p = rebind[GbdtIntPtr](pc_leaf.unsafe_ptr())
+    var zeros_p = rebind[GbdtIntPtr](pc_zeros.unsafe_ptr())
+    var zero_at_p = rebind[GbdtIntPtr](pc_zero_at.unsafe_ptr())
+    var one_at_p = rebind[GbdtIntPtr](pc_one_at.unsafe_ptr())
+    var base_p = rebind[GbdtIntPtr](l_word_base.unsafe_ptr())
+    var field_p = rebind[HostU32Ptr](l_field.unsafe_ptr())
+    var value_p = rebind[HostU32Ptr](l_value.unsafe_ptr())
+    var hot_p = rebind[GbdtIntPtr](l_one_hot.unsafe_ptr())
+    var left_p = rebind[GbdtIntPtr](left_ids.unsafe_ptr())
+    var right_p = rebind[GbdtIntPtr](right_ids.unsafe_ptr())
+    var row_p = rebind[GbdtIntPtr](row_index.unsafe_ptr())
+    var stats_p = rebind[HostF32Ptr](stats.unsafe_ptr())
+    var new_row_p = rebind[GbdtIntPtr](new_rows.unsafe_ptr())
+    var new_stats_p = rebind[HostF32Ptr](new_stats.unsafe_ptr())
+    var cindex_p = rebind[HostU32Ptr](cindex.unsafe_ptr())
+    var hist_p = rebind[HostF32Ptr](hist.unsafe_ptr())
+
+    def count_zeros(unit: Int) {imm task_units, imm n_pieces, imm n_rows, imm lo_p, imm hi_p, imm leaf_p, imm base_p, imm field_p, imm value_p, imm hot_p, imm zeros_p, imm row_p, imm cindex_p}:
+        var piece = unit
+        while piece < n_pieces:
+            var leaf = leaf_p[piece]
+            var word_base = base_p[leaf]
+            var field = field_p[leaf]
+            var value = value_p[leaf]
+            var one_hot = hot_p[leaf] != 0
+            var zeros = 0
+            for pos in range(lo_p[piece], hi_p[piece]):
+                debug_assert(
+                    row_p[pos] >= 0 and row_p[pos] < n_rows,
+                    "_split_leaves: row_index holds a row outside n_rows",
+                )
+                var feature_val = cindex_p[word_base + row_p[pos]] & field
+                var goes_right = feature_val > value
+                if one_hot:
+                    goes_right = feature_val == value
+                if not goes_right:
+                    zeros += 1
+            zeros_p[piece] = zeros
+            piece += task_units
+
+    host_parallelize(count_zeros, task_units)
+
+    # the children's sizes and offsets, and each piece's first slots
+    for i in range(n_split):  # driver-loop: over the split leaves and their pieces
+        var off = p_off[left_ids[i]]
+        var sz = p_sz[left_ids[i]]
+        var left_sz = 0
+        for piece in range(leaf_first[i], leaf_first[i + 1]):
+            left_sz += pc_zeros[piece]
+        var zero_at = off
+        var one_at = off + left_sz
+        for piece in range(leaf_first[i], leaf_first[i + 1]):
+            pc_zero_at[piece] = zero_at
+            pc_one_at[piece] = one_at
+            zero_at += pc_zeros[piece]
+            one_at += (pc_hi[piece] - pc_lo[piece]) - pc_zeros[piece]
+        p_sz[left_ids[i]] = left_sz
+        p_off[right_ids[i]] = off + left_sz
+        p_sz[right_ids[i]] = sz - left_sz
+
+    def scatter(unit: Int) {imm task_units, imm n_pieces, imm n_rows, imm stat_count, imm lo_p, imm hi_p, imm leaf_p, imm base_p, imm field_p, imm value_p, imm hot_p, imm zero_at_p, imm one_at_p, imm row_p, imm stats_p, imm new_row_p, imm new_stats_p, imm cindex_p}:
+        var piece = unit
+        while piece < n_pieces:
+            var leaf = leaf_p[piece]
+            var word_base = base_p[leaf]
+            var field = field_p[leaf]
+            var value = value_p[leaf]
+            var one_hot = hot_p[leaf] != 0
+            var zero_at = zero_at_p[piece]
+            var one_at = one_at_p[piece]
+            for pos in range(lo_p[piece], hi_p[piece]):
+                var row = row_p[pos]
+                debug_assert(
+                    row >= 0 and row < n_rows,
+                    "_split_leaves: row_index holds a row outside n_rows",
+                )
+                var feature_val = cindex_p[word_base + row] & field
+                var goes_right = feature_val > value
+                if one_hot:
+                    goes_right = feature_val == value
+                var slot = zero_at
+                if goes_right:
+                    slot = one_at
+                    one_at += 1
+                else:
+                    zero_at += 1
+                new_row_p[slot] = row
+                for s in range(stat_count):
+                    new_stats_p[s * n_rows + slot] = stats_p[s * n_rows + pos]
+            piece += task_units
+
+    host_parallelize(scatter, task_units)
+
+    # `copy_histograms_kernel`: parent into the right slot
+    var copy_units = _gbdt_units(n_split, stat_count * n_split * hist_cells)
+
+    def copy_parent(unit: Int) {imm copy_units, imm n_split, imm stat_count, imm hist_cells, imm left_p, imm right_p, imm hist_p}:
+        var i = unit
+        while i < n_split:
+            var src_base = left_p[i] * stat_count * hist_cells
+            var dst_base = right_p[i] * stat_count * hist_cells
+            for c in range(stat_count * hist_cells):
+                hist_p[dst_base + c] = hist_p[src_base + c]
+            i += copy_units
+
+    if with_histograms:
+        host_parallelize(copy_parent, copy_units)
+    # the tasks read these through pointers: named again past the joins
+    _ = len(pc_lo)
+    _ = len(pc_hi)
+    _ = len(pc_leaf)
+    _ = len(pc_zeros)
+    _ = len(pc_zero_at)
+    _ = len(pc_one_at)
+    # THE OLD row_index AND stats TOO (lane fx-gbdt-segv, the rc 139 of
+    # gbdt_feature_freq_experimental / gbdt_public_fits / gbdt_shape_sweep at
+    # cpc1-0007): both are assigned just below, so without these two names
+    # their last use was the `unsafe_ptr()` above and the old storage was
+    # freed BEFORE the tasks read it through `row_p` / `stats_p`; the
+    # allocator's free-list link then sat in the first words (row_index[0],
+    # stats[0..1]), and `cindex_p[word_base + row]` left the heap.
+    _ = len(row_index)
+    _ = len(stats)
+    row_index = new_rows^
+    stats = new_stats^
+
+
+def _split_level(
+    cindex: List[UInt32],
+    word_base: Int,
+    field: UInt32,
+    value: UInt32,
+    one_hot: Bool,
+    n_rows: Int,
+    n_live: Int,
+    hist_cells: Int,
+    mut row_index: List[Int],
+    mut stats: List[Float32],
+    mut p_off: List[Int],
+    mut p_sz: List[Int],
+    mut hist: List[Float32],
+    mut ids_compute: List[Int],
+    mut sub_from: List[Int],
+    mut sub_what: List[Int],
+    stat_count: Int = 2,
+):
+    """The split chain of one symmetric level: every live leaf `i` by the
+    level's one split into `i` (zeros) and `n_live + i` (ones), through
+    `_split_leaves` (the stable partition with every stat plane, the parent
+    histogram copy, the sizes and offsets), then the next level's plan
+    (`update_partitions_and_plan_kernel`): the smaller child is computed,
+    the larger is the subtraction's target, a tie computes the right."""
+    var left_ids = List[Int](capacity=n_live)
+    var right_ids = List[Int](capacity=n_live)
+    for i in range(n_live):  # driver-loop: over the live leaves (one descriptor each)
+        left_ids.append(i)
+        right_ids.append(n_live + i)
+    var l_word_base = List[Int](length=n_live, fill=word_base)
+    var l_field = List[UInt32](length=n_live, fill=field)
+    var l_value = List[UInt32](length=n_live, fill=value)
+    var l_one_hot = List[Int](length=n_live, fill=1 if one_hot else 0)
+    _split_leaves(
+        cindex, n_rows, hist_cells, stat_count, left_ids, right_ids,
+        l_word_base, l_field, l_value, l_one_hot, row_index, stats, p_off,
+        p_sz, hist,
+    )
+    for i in range(n_live):  # driver-loop: over the live leaves (the next level's plan)
+        var left_sz = p_sz[i]
+        var right_sz = p_sz[n_live + i]
+        var small = n_live + i
+        var big = i
+        if left_sz < right_sz:
+            small = i
+            big = n_live + i
+        ids_compute[i] = small
+        sub_from[i] = big
+        sub_what[i] = small
+
+
+#: the SIMD width of `_cosine_gains`' candidate step
+comptime _COSINE_W = 8
+
+
 def _cosine_gains(
     hist: List[Float32],
     hist_cells: Int,
@@ -1727,26 +2724,75 @@ def _cosine_gains(
     level_seed: UInt64,
     bf_feature: List[Int],
 ) -> List[Float32]:
-    """`_cosine_gain` for every bin-feature at once: the same two
+    """`compute_optimal_splits_kernel[COSINE]` for every bin-feature at once: the same two
     `AddLeaf`s per leaf in dense leaf order for each candidate, turned so
     the leaf is the outer loop and 8 candidates run a step, lane by lane
     the scalar expressions (`_add_leaf_cosine`'s pinned fmas, `ftz` as bit
     operations); then the normalization and the noise per candidate, the
-    noise drawn once per feature (it depends on the feature only)."""
-    comptime W = 8
+    noise drawn once per feature (it depends on the feature only).
+
+    THE SPLIT (lane gbdt-host-par): the unit is one candidate, the device's
+    thread (`compute_optimal_splits_kernel`, one bin-feature per thread, its
+    leaves in dense order); a task takes a run of whole SIMD steps
+    (`_cosine_gains_range`), the count from `_gbdt_units` over `8 x leaves x
+    candidates` operations. A task draws a feature's noise again at its
+    first candidate: the draw is a function of (level seed, feature)."""
+    var gains = List[Float32](length=hist_cells, fill=Float32(0.0))
+    if hist_cells == 0:
+        return gains^
     var score = List[Float32](length=hist_cells, fill=Float32(0.0))
     var denum = List[Float32](length=hist_cells, fill=Float32(1e-10))
-    var hp = hist.unsafe_ptr()
-    var sp = score.unsafe_ptr()
-    var dp = denum.unsafe_ptr()
+    # whole SIMD steps per task, so a candidate takes the vector statements
+    # or the tail's scalar ones exactly as it does on one task
+    var steps = (hist_cells + _COSINE_W - 1) // _COSINE_W
+    var units = _gbdt_units(steps, 8 * n_live * hist_cells)
+    var chunk = _COSINE_W * ((steps + units - 1) // units)
+    var hp = rebind[HostF32Ptr](hist.unsafe_ptr())
+    var pp = rebind[HostF32Ptr](part_stats.unsafe_ptr())
+    var sp = rebind[HostF32Ptr](score.unsafe_ptr())
+    var dp = rebind[HostF32Ptr](denum.unsafe_ptr())
+    var gp = rebind[HostF32Ptr](gains.unsafe_ptr())
+    var fp = rebind[GbdtIntPtr](bf_feature.unsafe_ptr())
+
+    def candidates(unit: Int) {imm chunk, imm hist_cells, imm n_live, imm lambda_l2, imm score_std_dev, imm level_seed, imm hp, imm pp, imm sp, imm dp, imm gp, imm fp}:
+        _cosine_gains_range(
+            hp, hist_cells, pp, n_live, lambda_l2, score_std_dev, level_seed,
+            fp, sp, dp, gp, unit * chunk, min((unit + 1) * chunk, hist_cells),
+        )
+
+    host_parallelize(candidates, units)
+    _ = len(score)
+    _ = len(denum)
+    return gains^
+
+
+def _cosine_gains_range(
+    hp: HostF32Ptr,
+    hist_cells: Int,
+    part_stats: HostF32Ptr,
+    n_live: Int,
+    lambda_l2: Float32,
+    score_std_dev: Float32,
+    level_seed: UInt64,
+    bf_feature: GbdtIntPtr,
+    sp: HostF32Ptr,
+    dp: HostF32Ptr,
+    gains: HostF32Ptr,
+    lo: Int,
+    hi: Int,
+):
+    """Candidates `[lo, hi)` of `_cosine_gains` (`lo` a multiple of the SIMD
+    width; `hi` one too, or `hist_cells`): the leaf is the outer loop, so
+    each candidate folds its leaves in dense leaf order."""
+    comptime W = _COSINE_W
     var zero = SIMD[DType.float32, W](0.0)
     var lam_v = SIMD[DType.float32, W](lambda_l2)
     for i in range(n_live):
         var leaf_base = i * 2 * hist_cells
         var ps0 = part_stats[i * 2]
         var ps1 = part_stats[i * 2 + 1]
-        var bf = 0
-        while bf + W <= hist_cells:
+        var bf = lo
+        while bf + W <= hi:
             var wl = max(hp.unsafe_load[width=W](leaf_base + bf), zero)
             var wr = _ftz_lanes[W](max(SIMD[DType.float32, W](ps0) - wl, zero))
             var sl = hp.unsafe_load[width=W](leaf_base + hist_cells + bf)
@@ -1762,29 +2808,25 @@ def _cosine_gains(
             sp.unsafe_store(bf, sc)
             dp.unsafe_store(bf, dn)
             bf += W
-        while bf < hist_cells:
-            var weight_left = max(hist[leaf_base + bf], Float32(0.0))
+        while bf < hi:
+            var weight_left = max(hp[leaf_base + bf], Float32(0.0))
             var weight_right = ftz(max(ps0 - weight_left, Float32(0.0)))
-            var sum_left = hist[leaf_base + hist_cells + bf]
+            var sum_left = hp[leaf_base + hist_cells + bf]
             var sum_right = ftz(ps1 - sum_left)
-            var sc = score[bf]
-            var dn = denum[bf]
+            var sc = sp[bf]
+            var dn = dp[bf]
             _add_leaf_cosine(sum_left, weight_left, lambda_l2, sc, dn)
             _add_leaf_cosine(sum_right, weight_right, lambda_l2, sc, dn)
-            score[bf] = sc
-            denum[bf] = dn
+            sp[bf] = sc
+            dp[bf] = dn
             bf += 1
-    var gains = List[Float32](length=hist_cells, fill=Float32(0.0))
     var last_feature = -1
     var neg_draw = Float32(0.0)
-    for bf in range(hist_cells):
-        var final_score = score[bf]
-        var denum_sqr = denum[bf]
+    for bf in range(lo, hi):
+        var final_score = sp[bf]
+        var denum_sqr = dp[bf]
         var score_before = Float32(0.0)
-        if denum_sqr > Float32(1e-15):
-            final_score = ftz(final_score / identical_sqrt(denum_sqr))
-        else:
-            final_score = -GBDT_FLOAT32_MAX
+        final_score = cosine_gain(final_score, denum_sqr)
         if score_std_dev != Float32(0.0):
             if bf_feature[bf] != last_feature:
                 var seed = advance_seed_k(level_seed + UInt64(bf_feature[bf]), 4)
@@ -1793,7 +2835,104 @@ def _cosine_gains(
             final_score = ftz(identical_mul_add(neg_draw, score_std_dev, final_score))
             score_before = ftz(identical_mul_add(neg_draw, score_std_dev, score_before))
         gains[bf] = ftz(ftz(final_score - score_before) * Float32(1.0))
+
+
+def _l2_gains(
+    hist: List[Float32],
+    hist_cells: Int,
+    part_stats: List[Float32],
+    n_live: Int,
+    lambda_l2: Float32,
+) -> List[Float32]:
+    """`compute_optimal_splits_kernel[SCORE_FUNCTION_L2]` for every
+    bin-feature, the kernel the device's `enqueue_score` launches for L2 and
+    NewtonL2 alike (`greedy_search_helper.mojo`, `score_std_dev` passed as
+    0, so the L2 score carries no noise): per candidate the two
+    `add_leaf_score[L2]`s per leaf in dense leaf order, the score is the
+    sum and the gain `ftz(ftz(score - 0) * 1)` (the unit feature weight).
+
+    THE SPLIT (lane gbdt-cpu-rest-4-sym, 2026-11-23): the unit is one
+    candidate, the device's thread; a task takes a run of candidates
+    (`_l2_gains_range`), the count from `_gbdt_units` over `4 x leaves x
+    candidates` operations."""
+    var gains = List[Float32](length=hist_cells, fill=Float32(0.0))
+    if hist_cells == 0:
+        return gains^
+    var units = _gbdt_units(hist_cells, 4 * n_live * hist_cells)
+    var chunk = (hist_cells + units - 1) // units
+    var hp = rebind[HostF32Ptr](hist.unsafe_ptr())
+    var pp = rebind[HostF32Ptr](part_stats.unsafe_ptr())
+    var gp = rebind[HostF32Ptr](gains.unsafe_ptr())
+
+    def candidates(unit: Int) {imm chunk, imm hist_cells, imm n_live, imm lambda_l2, imm hp, imm pp, imm gp}:
+        _l2_gains_range(
+            hp, hist_cells, pp, n_live, lambda_l2, gp,
+            unit * chunk, min((unit + 1) * chunk, hist_cells),
+        )
+
+    host_parallelize(candidates, units)
+    _ = len(hist)
+    _ = len(part_stats)
     return gains^
+
+
+def _l2_gains_range(
+    hp: HostF32Ptr,
+    hist_cells: Int,
+    part_stats: HostF32Ptr,
+    n_live: Int,
+    lambda_l2: Float32,
+    gains: HostF32Ptr,
+    lo: Int,
+    hi: Int,
+):
+    """Candidates `[lo, hi)` of `_l2_gains`, each folding its leaves in
+    dense leaf order as the kernel's thread does."""
+    for bf in range(lo, hi):
+        var score = Float32(0.0)
+        var denum_sqr = Float32(1e-10)
+        for i in range(n_live):
+            var leaf_base = i * 2 * hist_cells
+            var weight_left = max(hp[leaf_base + bf], Float32(0.0))
+            var weight_right = ftz(max(part_stats[i * 2] - weight_left, Float32(0.0)))
+            var sum_left = hp[leaf_base + hist_cells + bf]
+            var sum_right = ftz(part_stats[i * 2 + 1] - sum_left)
+            add_leaf_score[SCORE_FUNCTION_L2, False](
+                sum_left, weight_left, lambda_l2, score, denum_sqr
+            )
+            add_leaf_score[SCORE_FUNCTION_L2, False](
+                sum_right, weight_right, lambda_l2, score, denum_sqr
+            )
+        gains[bf] = ftz(ftz(score - Float32(0.0)) * Float32(1.0))
+
+
+def _greedy_gains(
+    score_function: Int,
+    hist: List[Float32],
+    hist_cells: Int,
+    part_stats: List[Float32],
+    n_live: Int,
+    lambda_l2: Float32,
+    score_std_dev: Float32,
+    level_seed: UInt64,
+    bf_feature: List[Int],
+) raises -> List[Float32]:
+    """`enqueue_score`'s dispatch (`greedy_search_helper.mojo`): the L2
+    kernel for L2 and NewtonL2, the cosine kernel (with the score noise)
+    for Cosine and NewtonCosine. The Newton scores differ from their
+    first-order twins only in the search planes (`second_order` on the
+    search passes), never here."""
+    if score_function == SCORE_FUNCTION_L2 or score_function == SCORE_FUNCTION_NEWTON_L2:
+        return _l2_gains(hist, hist_cells, part_stats, n_live, lambda_l2)
+    if score_function != SCORE_FUNCTION_COSINE and score_function != SCORE_FUNCTION_NEWTON_COSINE:
+        raise Error(
+            "score_function has no calcer here; only Cosine, NewtonCosine, L2"
+            " and NewtonL2 are implemented"
+        )
+    return _cosine_gains(
+        hist, hist_cells, part_stats, n_live, lambda_l2, score_std_dev,
+        level_seed, bf_feature,
+    )
 
 
 # ===========================================================================
@@ -1804,14 +2943,8 @@ def _cosine_gains(
 def gbdt_bootstrap_seeds(base_seed: UInt64) -> List[UInt64]:
     """`create_bootstrap_seeds` (`bootstrap.mojo:249-275`): splitmix64."""
     var seeds = List[UInt64](capacity=GBDT_BOOT_SEEDS)
-    var x = base_seed
-    for _ in range(GBDT_BOOT_SEEDS):
-        x += UInt64(0x9E3779B97F4A7C15)
-        var z = x
-        z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-        z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-        z = z ^ (z >> 31)
-        seeds.append(z)
+    for i in range(GBDT_BOOT_SEEDS):  # driver-loop: over the seed slots
+        seeds.append(bootstrap_seed(base_seed, i))
     return seeds^
 
 
@@ -1825,7 +2958,22 @@ def _bootstrap_pass(
 ) raises -> Tuple[Float32, Float32]:
     """`launch_bootstrap` + `bootstrap_kernel` (`bootstrap.mojo:118-246`,
     `:292-348`) at `stat_count` planes (two by default), then `deterministic_sum_lanes_kernel[2]`
-    over the block magnitudes. Returns the two folded magnitudes."""
+    over the block magnitudes. Returns the two folded magnitudes.
+
+    THE SPLIT (lane gbdt-host-par): the unit is one device BLOCK. Thread
+    `gid` of block `b` owns seed `gid`, the rows `gid, gid + stride, ...`
+    and its two magnitudes, so no block reads or writes another's seeds,
+    rows or `mag_part` pair. Inside a block everything is the kernel's
+    order: a thread's draws and magnitudes ascending in its rows, the
+    block's halving fold, and after the join the lane fold over the blocks
+    in block order. Blocks go round robin to `_gbdt_units` tasks over
+    `rows x planes` draws and multiplies; a task holds two block slabs."""
+    if (
+        kind != GBDT_BOOT_BAYESIAN
+        and kind != GBDT_BOOT_BERNOULLI
+        and kind != GBDT_BOOT_POISSON
+    ):
+        raise Error("gbdt host: bootstrap kind " + String(kind) + " is not restated")
     var by_rows = (n_rows + GBDT_BOOT_BLOCK - 1) // GBDT_BOOT_BLOCK
     var blocks = GBDT_BOOT_SEEDS // GBDT_BOOT_BLOCK
     if by_rows < blocks:
@@ -1834,51 +2982,49 @@ def _bootstrap_pass(
         blocks = 1
     var stride = blocks * GBDT_BOOT_BLOCK
     var mag_part = List[Float32](length=2 * blocks, fill=Float32(0.0))
-    for b in range(blocks):
+    var units = _gbdt_units(blocks, 8 * n_rows * stat_count)
+    var seeds_p = rebind[GbdtU64Ptr](seeds.unsafe_ptr())
+    var stats_p = rebind[HostF32Ptr](stats.unsafe_ptr())
+    var mag_p = rebind[HostF32Ptr](mag_part.unsafe_ptr())
+
+    def block_draws(unit: Int) {imm units, imm blocks, imm stride, imm kind, imm param, imm n_rows, imm stat_count, imm seeds_p, imm stats_p, imm mag_p}:
         var s_w = List[Float32](length=GBDT_BOOT_BLOCK, fill=Float32(0.0))
         var s_g = List[Float32](length=GBDT_BOOT_BLOCK, fill=Float32(0.0))
-        for tid in range(GBDT_BOOT_BLOCK):
-            var gid = b * GBDT_BOOT_BLOCK + tid
-            var s = seeds[gid]
-            var mag_w = Float32(0.0)
-            var mag_g = Float32(0.0)
-            var i = gid
-            while i < n_rows:
-                var bw: Float32
-                if kind == GBDT_BOOT_BAYESIAN:
-                    # `bootstrap_kernel[BAYESIAN]` (lane/catboost-parity):
-                    # `-log(u + 1e-20)`, raised to the temperature unless 1
-                    var draw = next_uniform_f(s)
-                    s = draw[1]
-                    var tmp = -identical_log(draw[0] + Float32(1e-20))
-                    bw = tmp
-                    if param != Float32(1.0):
-                        bw = identical_pow(tmp, param)
-                elif kind == GBDT_BOOT_BERNOULLI:
-                    var draw = next_uniform_f(s)
-                    s = draw[1]
-                    bw = Float32(1.0) if draw[0] < param else Float32(0.0)
-                elif kind == GBDT_BOOT_POISSON:
-                    var draw = next_poisson_f(s, param)
-                    s = draw[1]
-                    bw = draw[0]
-                else:
-                    raise Error("gbdt host: bootstrap kind " + String(kind) + " is not restated")
-                var w = stats[i] * bw
-                stats[i] = w
-                mag_w += abs(w)
-                var gmax = Float32(0.0)
-                for k in range(1, stat_count):
-                    var g = stats[k * n_rows + i] * bw
-                    stats[k * n_rows + i] = g
-                    gmax = max(gmax, abs(g))
-                mag_g += gmax
-                i += stride
-            seeds[gid] = s
-            s_w[tid] = mag_w
-            s_g[tid] = mag_g
-        mag_part[2 * b] = _halving_fold(s_w)
-        mag_part[2 * b + 1] = _halving_fold(s_g)
+        var b = unit
+        while b < blocks:
+            for tid in range(GBDT_BOOT_BLOCK):
+                var gid = b * GBDT_BOOT_BLOCK + tid
+                var s = seeds_p[gid]
+                var mag_w = Float32(0.0)
+                var mag_g = Float32(0.0)
+                var i = gid
+                while i < n_rows:
+                    # the one draw body (gbdt/gpu_util/bootstrap_body.mojo)
+                    var bw = bootstrap_draw(kind, param, s)
+                    var w = stats_p[i] * bw
+                    stats_p[i] = w
+                    mag_w += abs(w)
+                    var gmax = Float32(0.0)
+                    for k in range(1, stat_count):
+                        var g = stats_p[k * n_rows + i] * bw
+                        stats_p[k * n_rows + i] = g
+                        var a = abs(g)
+                        if a > gmax:  # the kernel's compare (a NaN keeps gmax)
+                            gmax = a
+                    mag_g += gmax
+                    i += stride
+                seeds_p[gid] = s
+                s_w[tid] = mag_w
+                s_g[tid] = mag_g
+            # the halving fold consumes the slab; every word is written
+            # again by the next block's threads
+            mag_p[2 * b] = _halving_fold(s_w)
+            mag_p[2 * b + 1] = _halving_fold(s_g)
+            b += units
+
+    host_parallelize(block_draws, units)
+    _ = len(seeds)
+    _ = len(stats)
     var mags = _deterministic_sum_lanes(mag_part, 2, blocks)
     return (mags[0], mags[1])
 
@@ -1908,39 +3054,55 @@ def _target_std_dev(
         n_blocks = 1
     var stride = n_blocks * B
     var partials = List[Float32](length=3 * n_blocks, fill=Float32(0.0))
-    for b in range(n_blocks):
+    # THE SPLIT (lane gbdt-host-par): the unit is one device block (its 512
+    # threads' strided rows, read only, and its three partials); a thread's
+    # flushed sums ascending in its rows and the block's halving folds are
+    # the kernel's, and the three-lane fold over the blocks runs after the
+    # join in block order. Blocks go round robin to `_gbdt_units` tasks over
+    # `rows x planes` accumulations; a task holds three 512-word slabs.
+    var units = _gbdt_units(n_blocks, 4 * n_rows * stat_count)
+    var stats_p = rebind[HostF32Ptr](stats.unsafe_ptr())
+    var part_p = rebind[HostF32Ptr](partials.unsafe_ptr())
+
+    def block_sums(unit: Int) {imm units, imm n_blocks, imm stride, imm n_rows, imm stat_count, imm multiclass_optimization, imm stats_p, imm part_p}:
         var s0 = List[Float32](length=B, fill=Float32(0.0))
         var s1 = List[Float32](length=B, fill=Float32(0.0))
         var s2 = List[Float32](length=B, fill=Float32(0.0))
-        for tid in range(B):
-            var weighted_sum = Float32(0.0)
-            var weighted_sum2 = Float32(0.0)
-            var total_weight = Float32(0.0)
-            var i = B * b + tid
-            while i < n_rows:
-                var w = stats[i]
-                if w > Float32(1e-15):
-                    var stat_sum = Float32(0.0)
-                    for k in range(1, stat_count):
-                        var wt = stats[k * n_rows + i]
-                        weighted_sum = ftz(weighted_sum + wt)
-                        weighted_sum2 = ftz(weighted_sum2 + ftz(ftz(wt * wt) / w))
-                        stat_sum = ftz(stat_sum + wt)
-                    if multiclass_optimization:
-                        weighted_sum = ftz(weighted_sum + -stat_sum)
-                        weighted_sum2 = ftz(weighted_sum2 + ftz(ftz(stat_sum * stat_sum) / w))
-                    total_weight = ftz(total_weight + w)
-                i += stride
-            s0[tid] = weighted_sum
-            s1[tid] = weighted_sum2
-            s2[tid] = total_weight
-        partials[3 * b] = ftz(_halving_fold_512(s0))
-        partials[3 * b + 1] = ftz(_halving_fold_512(s1))
-        partials[3 * b + 2] = ftz(_halving_fold_512(s2))
+        var b = unit
+        while b < n_blocks:
+            for tid in range(B):
+                var weighted_sum = Float32(0.0)
+                var weighted_sum2 = Float32(0.0)
+                var total_weight = Float32(0.0)
+                var i = B * b + tid
+                while i < n_rows:
+                    var w = stats_p[i]
+                    if w > Float32(1e-15):
+                        var stat_sum = Float32(0.0)
+                        for k in range(1, stat_count):
+                            var wt = stats_p[k * n_rows + i]
+                            weighted_sum = ftz(weighted_sum + wt)
+                            weighted_sum2 = ftz(weighted_sum2 + ftz(ftz(wt * wt) / w))
+                            stat_sum = ftz(stat_sum + wt)
+                        if multiclass_optimization:
+                            weighted_sum = ftz(weighted_sum + -stat_sum)
+                            weighted_sum2 = ftz(weighted_sum2 + ftz(ftz(stat_sum * stat_sum) / w))
+                        total_weight = ftz(total_weight + w)
+                    i += stride
+                s0[tid] = weighted_sum
+                s1[tid] = weighted_sum2
+                s2[tid] = total_weight
+            # every slab word is written again by the next block's threads
+            part_p[3 * b] = ftz(_halving_fold_512(s0))
+            part_p[3 * b + 1] = ftz(_halving_fold_512(s1))
+            part_p[3 * b + 2] = ftz(_halving_fold_512(s2))
+            b += units
+
+    host_parallelize(block_sums, units)
     var l2 = _deterministic_sum_lanes(partials, 3, n_blocks)
     var sum2 = Float64(l2[1])
     var weight = Float64(l2[2])
-    return sqrt(sum2 / (weight + 1e-100))
+    return std_dev_of_sums(sum2, weight)
 
 
 def _halving_fold_512(mut slab: List[Float32]) -> Float32:
@@ -1969,11 +3131,22 @@ def _oracle_move_to(
     then `add_bin_model_value_kernel` (`kernel_add_model_value.mojo:
     114-183`), a plain add per row."""
     var shift = List[Float32](length=len(new_point), fill=Float32(0.0))
-    for i in range(len(new_point)):
+    for i in range(len(new_point)):  # driver-loop: over the leaves
         shift[i] = new_point[i] - current_point[i]
-    for pos in range(n_rows):
-        g_cursor[pos] = g_cursor[pos] + shift[bins[pos]]
-    for i in range(len(new_point)):
+    # rows are the units (one device thread a row, one add each)
+    var units = _gbdt_units(n_rows, 2 * n_rows)
+    var chunk = (n_rows + units - 1) // units
+    var shift_p = rebind[HostF32Ptr](shift.unsafe_ptr())
+    var bins_p = rebind[GbdtIntPtr](bins.unsafe_ptr())
+    var cursor_p = rebind[HostF32Ptr](g_cursor.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm shift_p, imm bins_p, imm cursor_p}:
+        for pos in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
+            cursor_p[pos] = cursor_p[pos] + shift_p[bins_p[pos]]
+
+    host_parallelize(rows, units)
+    _ = len(shift)
+    for i in range(len(new_point)):  # driver-loop: over the leaves
         current_point[i] = new_point[i]
 
 
@@ -1989,40 +3162,78 @@ def _oracle_eval(
     mut gradient: List[Float64],
     mut cached_der2: List[Float64],
     g_weights: List[Float32] = List[Float32](),
+    objective: Int = GBDT_BOOST_LOGLOSS,
 ):
     """`write_value_and_first_derivatives`' single-dimensional arm
     (`pointwise_oracle.mojo:458-573`): `cross_entropy_kernel[True, True]`
     (plane 0 `ftz(weight * (c - p))`, plane 1 `ftz(weight * p * (1 - p))`,
     one score partial per 256-thread block), `compute_partition_stats` per
     leaf over the gathered order, and the value as the HOST Float32 fold of
-    the partials in block order."""
+    the partials in block order. Under `GBDT_BOOST_RMSE` the kernel is
+    `pointwise_target_kernel[OBJECTIVE_RMSE, estimation=True]` (plane 0
+    `ftz(weight * (t - p))`, plane 1 `ftz(weight * 1)`, the score
+    `-weight * (t - p)^2`), the terms of `gbdt_oracle_losses.mojo::_loss_row`
+    at unit weight; the objective is resolved once per block, outside the
+    row loop."""
     var blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var stats = List[Float32](length=2 * n_rows, fill=Float32(0.0))
     var fv = List[Float32](length=blocks, fill=Float32(0.0))
     var has_weights = len(g_weights) > 0
-    var weight = Float32(1.0)
-    for b in range(blocks):
+    # THE SPLIT (lane gbdt-host-par): the unit is the kernel's 256-thread
+    # block, which writes its rows' two planes and folds its own score
+    # partial through its own halving tree; a task takes a run of blocks
+    var units = _gbdt_units(blocks, 16 * n_rows)
+    var chunk = (blocks + units - 1) // max(units, 1)
+    var target_p = rebind[HostF32Ptr](g_target.unsafe_ptr())
+    var cursor_p = rebind[HostF32Ptr](g_cursor.unsafe_ptr())
+    var weights_p = rebind[HostF32Ptr](g_weights.unsafe_ptr())
+    var stats_p = rebind[HostF32Ptr](stats.unsafe_ptr())
+    var fv_p = rebind[HostF32Ptr](fv.unsafe_ptr())
+
+    var is_rmse = objective == GBDT_BOOST_RMSE
+
+    def score_blocks(unit: Int) {imm chunk, imm blocks, imm n_rows, imm border, imm has_weights, imm is_rmse, imm target_p, imm cursor_p, imm weights_p, imm stats_p, imm fv_p}:
         var s_score = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
-        for t in range(GBDT_MSE_BLOCK):
-            var i = b * GBDT_MSE_BLOCK + t
-            if i < n_rows:
-                if has_weights:
-                    weight = g_weights[i]
-                var r = _cross_entropy_row(g_target[i], g_cursor[i], border, weight)
-                stats[i] = r.weighted_direction
-                stats[n_rows + i] = r.weighted_scale
-                s_score[t] = r.score
-        fv[b] = _halving_fold(s_score)
+        for b in range(unit * chunk, min((unit + 1) * chunk, blocks)):
+            if is_rmse:
+                for t in range(GBDT_MSE_BLOCK):
+                    var i = b * GBDT_MSE_BLOCK + t
+                    var score = Float32(0.0)
+                    if i < n_rows:
+                        var weight = Float32(1.0)
+                        if has_weights:
+                            weight = weights_p[i]
+                        var r = _rmse_row(target_p[i], cursor_p[i], weight)
+                        stats_p[i] = r.der
+                        stats_p[n_rows + i] = weighted_der2[BODY_OBJ_RMSE](target_p[i], cursor_p[i], Float32(0.0), weight)
+                        score = r.score
+                    s_score[t] = score
+                fv_p[b] = _halving_fold(s_score)
+                continue
+            for t in range(GBDT_MSE_BLOCK):
+                var i = b * GBDT_MSE_BLOCK + t
+                var score = Float32(0.0)
+                if i < n_rows:
+                    var weight = Float32(1.0)
+                    if has_weights:
+                        weight = weights_p[i]
+                    var r = _cross_entropy_row(target_p[i], cursor_p[i], border, weight)
+                    stats_p[i] = r.weighted_direction
+                    stats_p[n_rows + i] = r.weighted_scale
+                    score = r.score
+                s_score[t] = score
+            fv_p[b] = _halving_fold(s_score)
+
+    host_parallelize(score_blocks, units)
     gradient.clear()
     cached_der2.clear()
-    for leaf in range(len(sizes)):
-        gradient.append(
-            Float64(_partition_stat(stats, n_rows, 0, offsets[leaf], sizes[leaf]))
-        )
-        cached_der2.append(
-            Float64(_partition_stat(stats, n_rows, 1, offsets[leaf], sizes[leaf]))
-            + lambda_reg
-        )
+    # `compute_partition_stats` per leaf, the chunks across the cores
+    var leaf_stats = _partition_stats_level(
+        stats, n_rows, 2, GBDT_PARTITION_CHUNKS, offsets, sizes, len(sizes)
+    )
+    for leaf in range(len(sizes)):  # driver-loop: over the leaves
+        gradient.append(Float64(leaf_stats[2 * leaf]))
+        cached_der2.append(Float64(leaf_stats[2 * leaf + 1]) + lambda_reg)
     # lane cpu4-gbdt: the oracle's value fold is the device's
     # `deterministic_sum_lanes_kernel[1]` order (was an ascending chain)
     value = Float64(_deterministic_sum_lanes(fv, 1, blocks)[0])
@@ -2060,6 +3271,23 @@ def _regularize(weights_cpu: List[Float64], mut point: List[Float32]):
             point[leaf] = Float32(0.0)
 
 
+def _second_derivatives(
+    method: Int, weights_cpu: List[Float64], lambda_reg: Float64,
+    cached_der2: List[Float64],
+) -> List[Float64]:
+    """`write_second_derivatives` (`pointwise_oracle.mojo:341-431`): the
+    leaf weight plus lambda under Gradient, the cached Hessian under Newton.
+    One body for both host walkers (this one and
+    `gbdt_oracle_losses.mojo::_walker_estimate`; lane gbdt-cpu-rest-4-sym,
+    2026-11-23, moved it here from the losses oracle)."""
+    if method == LEAF_ESTIMATION_GRADIENT:
+        var out = List[Float64]()
+        for leaf in range(len(weights_cpu)):  # driver-loop: over the leaves
+            out.append(weights_cpu[leaf] + lambda_reg)
+        return out^
+    return cached_der2.copy()
+
+
 def _estimate_leaves(
     targets: List[Float32],
     cursor: List[Float32],
@@ -2071,39 +3299,150 @@ def _estimate_leaves(
     l2_leaf_reg: Float32,
     iterations: Int,
     weights: List[Float32] = List[Float32](),
+    objective: Int = GBDT_BOOST_LOGLOSS,
+    method: Int = LEAF_ESTIMATION_NEWTON,
 ) raises -> List[Float32]:
     """`_estimate_and_apply`'s estimate (`doc_parallel_boosting.mojo:
     698-797`): the gathers by the row index, the oracle, and
     `newton_like_walker_estimate` with AnyImprovement
-    (`descent_helpers.mojo:198-285`, `step_estimator.mojo:50-72`)."""
+    (`descent_helpers.mojo:198-285`, `step_estimator.mojo:50-72`).
+    `objective` picks the oracle's target kernel (`_oracle_eval`).
+    `method` is the walker's second derivatives (`_second_derivatives`):
+    the cached Hessian under Newton, the leaf weight plus lambda under
+    Gradient (lane gbdt-cpu-rest-4-sym, 2026-11-23)."""
+    var none = List[Float32]()
+    return _estimate_leaves_walk[False](
+        targets, cursor, row_index, offsets, sizes, n_rows, border,
+        l2_leaf_reg, iterations, weights, objective, method, Float32(0.0),
+        Float32(0.0), False, none, none,
+    )
+
+
+def _estimate_leaves_constrained(
+    targets: List[Float32],
+    cursor: List[Float32],
+    row_index: List[Int],
+    offsets: List[Int],
+    sizes: List[Int],
+    n_rows: Int,
+    border: Float32,
+    l2_leaf_reg: Float32,
+    iterations: Int,
+    weights: List[Float32],
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    has_bounds: Bool,
+    lower: List[Float32],
+    upper: List[Float32],
+) raises -> List[Float32]:
+    """`_estimate_leaves` (its default objective and method: Logloss,
+    Newton) under split constraints: the constrained instantiation of the
+    one walk (`_estimate_leaves_walk`)."""
+    return _estimate_leaves_walk[True](
+        targets, cursor, row_index, offsets, sizes, n_rows, border,
+        l2_leaf_reg, iterations, weights, GBDT_BOOST_LOGLOSS,
+        LEAF_ESTIMATION_NEWTON, reg_alpha, max_delta_step, has_bounds, lower,
+        upper,
+    )
+
+
+def _estimate_leaves_walk[
+    constrained: Bool
+](
+    targets: List[Float32],
+    cursor: List[Float32],
+    row_index: List[Int],
+    offsets: List[Int],
+    sizes: List[Int],
+    n_rows: Int,
+    border: Float32,
+    l2_leaf_reg: Float32,
+    iterations: Int,
+    weights: List[Float32],
+    objective: Int,
+    method: Int,
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    has_bounds: Bool,
+    lower: List[Float32],
+    upper: List[Float32],
+) raises -> List[Float32]:
+    """`_estimate_leaves`' body: THE walk of the oracle's losses, for a
+    plain fit (`constrained` False: the five last arguments are unread and
+    nothing of them is compiled) and for a fit with split constraints
+    (lane gbdt-constraints-4, 2026-11-29; the non-symmetric host fit,
+    `gbdt_oracle_depthwise.mojo::_ns_fit_core`). The constrained
+    instantiation adds the device walk's two passes at the same points
+    (`gbdt/methods/leaves_estimation/constrained_walk.mojo`):
+
+      constrain  after every move and its `_regularize`, the start point
+                 included: `_constrain_point` (the leaf's value bounds in
+                 the model's bin order, `lower` / `upper` read with
+                 `has_bounds`, and `max_delta_step`), before
+                 `_oracle_move_to`;
+      L1         after every accepted evaluation, when `reg_alpha > 0`:
+                 the direction is `_l1_direction`'s.
+
+    Every leaf of a constrained result is inside its limits."""
     var n_leaves = len(sizes)
+    comptime if constrained:
+        if has_bounds and (len(lower) != n_leaves or len(upper) != n_leaves):
+            raise Error(
+                "constrained leaf walk: " + String(len(lower)) + " bounds for "
+                + String(n_leaves) + " leaves"
+            )
     var g_target = List[Float32](length=n_rows, fill=Float32(0.0))
     var g_cursor = List[Float32](length=n_rows, fill=Float32(0.0))
-    for pos in range(n_rows):
-        g_target[pos] = targets[row_index[pos]]
-        g_cursor[pos] = cursor[row_index[pos]]
     # the weighted arm gathers the weights in the same bin order
     var has_weights = len(weights) > 0
     var g_weights = List[Float32]()
     if has_weights:
         g_weights = List[Float32](length=n_rows, fill=Float32(0.0))
-        for pos in range(n_rows):
-            g_weights[pos] = weights[row_index[pos]]
-    # `fill_bins_from_partition_kernel` (`kernel_add_model_value.mojo:186-204`)
     var bins = List[Int](length=n_rows, fill=0)
-    for leaf in range(n_leaves):
-        for k in range(sizes[leaf]):
-            bins[offsets[leaf] + k] = leaf
+    # THE SPLIT (lane gbdt-host-par): the gathers and
+    # `fill_bins_from_partition_kernel` (`kernel_add_model_value.mojo:186-
+    # 204`) move values, one position a device thread; a task owns a run of
+    # positions and writes the leaf of each (a leaf's range clipped to it)
+    var units = _gbdt_units(n_rows, 6 * n_rows)
+    var chunk = (n_rows + units - 1) // units
+    var targets_p = rebind[HostF32Ptr](targets.unsafe_ptr())
+    var cursor_p = rebind[HostF32Ptr](cursor.unsafe_ptr())
+    var weights_p = rebind[HostF32Ptr](weights.unsafe_ptr())
+    var row_p = rebind[GbdtIntPtr](row_index.unsafe_ptr())
+    var off_p = rebind[GbdtIntPtr](offsets.unsafe_ptr())
+    var sz_p = rebind[GbdtIntPtr](sizes.unsafe_ptr())
+    var gt_p = rebind[HostF32Ptr](g_target.unsafe_ptr())
+    var gc_p = rebind[HostF32Ptr](g_cursor.unsafe_ptr())
+    var gw_p = rebind[HostF32Ptr](g_weights.unsafe_ptr())
+    var bins_p = rebind[GbdtIntPtr](bins.unsafe_ptr())
+
+    def gather(unit: Int) {imm chunk, imm n_rows, imm n_leaves, imm has_weights, imm targets_p, imm cursor_p, imm weights_p, imm row_p, imm off_p, imm sz_p, imm gt_p, imm gc_p, imm gw_p, imm bins_p}:
+        var lo = unit * chunk
+        var hi = min(lo + chunk, n_rows)
+        for pos in range(lo, hi):
+            var row = row_p[pos]
+            gt_p[pos] = targets_p[row]
+            gc_p[pos] = cursor_p[row]
+            if has_weights:
+                gw_p[pos] = weights_p[row]
+        for leaf in range(n_leaves):
+            for pos in range(max(off_p[leaf], lo), min(off_p[leaf] + sz_p[leaf], hi)):
+                bins_p[pos] = leaf
+
+    host_parallelize(gather, units)
     # WeightsCpu (`pointwise_oracle.mojo`, `make_bin_optimized_oracle`): the
     # exact leaf sizes unweighted; weighted, `compute_partition_stats` of the
     # gathered weights at ONE stat, (2 * 32 + 1 - 1) // 1 = 64 chunks
     var weights_cpu = List[Float64]()
-    for leaf in range(n_leaves):
-        if has_weights:
-            weights_cpu.append(Float64(_pinned_partition_stat(
-                g_weights, offsets[leaf], sizes[leaf], 2 * GBDT_PINNED_SM
-            )))
-        else:
+    if has_weights:
+        var weight_sums = List[Float32](length=n_leaves, fill=Float32(0.0))
+        _pinned_partition_stats(
+            g_weights, offsets, sizes, 2 * GBDT_PINNED_SM, weight_sums
+        )
+        for leaf in range(n_leaves):  # driver-loop: over the leaves
+            weights_cpu.append(Float64(weight_sums[leaf]))
+    else:
+        for leaf in range(n_leaves):  # driver-loop: over the leaves
             weights_cpu.append(Float64(sizes[leaf]))
     var lambda_reg = Float64(l2_leaf_reg)
     comptime if GBDT_ORACLE_HOST_SABOTAGE:
@@ -2111,20 +3450,29 @@ def _estimate_leaves(
     var current_point = List[Float32](length=n_leaves, fill=Float32(0.0))
 
     var cur_point = List[Float32](length=n_leaves, fill=Float32(0.0))
+    comptime if constrained:
+        # the start point: the zero point under the limits
+        _regularize(weights_cpu, cur_point)
+        _constrain_point(cur_point, max_delta_step, has_bounds, lower, upper)
     var cur_value = Float64(0.0)
     var cur_grad = List[Float64]()
     var cached_der2 = List[Float64]()
     _oracle_move_to(cur_point, current_point, bins, g_cursor, n_rows)
     _oracle_eval(
         g_target, g_cursor, offsets, sizes, n_rows, border, lambda_reg,
-        cur_value, cur_grad, cached_der2, g_weights,
+        cur_value, cur_grad, cached_der2, g_weights, objective,
     )
-    var cur_hess = cached_der2.copy()
+    var cur_hess = _second_derivatives(method, weights_cpu, lambda_reg, cached_der2)
     var direction = _diagonal_direction(cur_grad, cur_hess)
+    comptime if constrained:
+        if reg_alpha > Float32(0.0):
+            direction = _l1_direction(cur_grad, cur_hess, cur_point, reg_alpha)
 
     if iterations == 1:
         var result = _walker_move(cur_point, direction, 1.0)
         _regularize(weights_cpu, result)
+        comptime if constrained:
+            _constrain_point(result, max_delta_step, has_bounds, lower, upper)
         return result^
 
     var updated = False
@@ -2138,17 +3486,22 @@ def _estimate_leaves(
         while iteration < iterations or ((not updated) and iteration < 100):
             var next_point = _walker_move(cur_point, direction, step)
             _regularize(weights_cpu, next_point)
+            comptime if constrained:
+                _constrain_point(next_point, max_delta_step, has_bounds, lower, upper)
             _oracle_move_to(next_point, current_point, bins, g_cursor, n_rows)
             _oracle_eval(
                 g_target, g_cursor, offsets, sizes, n_rows, border, lambda_reg,
-                next_value, next_grad, cached_der2, g_weights,
+                next_value, next_grad, cached_der2, g_weights, objective,
             )
             if function_value <= next_value:
-                cur_hess = cached_der2.copy()
+                cur_hess = _second_derivatives(method, weights_cpu, lambda_reg, cached_der2)
                 cur_point = next_point.copy()
                 cur_value = next_value
                 cur_grad = next_grad.copy()
                 direction = _diagonal_direction(cur_grad, cur_hess)
+                comptime if constrained:
+                    if reg_alpha > Float32(0.0):
+                        direction = _l1_direction(cur_grad, cur_hess, cur_point, reg_alpha)
                 iteration += 1
                 updated = True
                 accepted = True
@@ -2158,6 +3511,178 @@ def _estimate_leaves(
         if not accepted:
             break
     return cur_point^
+
+
+def apply_scaled_leaves_host(
+    mut cursor: List[Float32],
+    scaled: List[Float32],
+    row_index: List[Int],
+    offsets: List[Int],
+    sizes: List[Int],
+    n_leaves: Int,
+    dim: Int = 1,
+    plane: Int = 0,
+):
+    """The host oracles' `add_model_value_kernel`: every row of leaf `l` (its
+    partition range `row_index[offsets[l] .. + sizes[l]]`) takes
+    `cursor + scaled[l * dim + d]` in plane `d` (`d * plane + row`), one add
+    per row, the kernel's statement. One copy for the six oracles that each
+    restated it (fb11 follow-up, 2026-11-17; moved here from
+    `gbdt/methods/cursor_rescale.mojo`, which the device kernels import, so
+    that it can split across the host pool).
+
+    A row is in one leaf and takes one add per plane, so positions are the
+    units (one device thread a row): a task owns a run of positions and
+    visits each leaf's range clipped to it; `_gbdt_units` tasks."""
+    var n_rows = 0
+    for leaf in range(n_leaves):  # driver-loop: over the leaves (the partition's extent)
+        n_rows = max(n_rows, offsets[leaf] + sizes[leaf])
+    var units = _gbdt_units(n_rows, 3 * dim * n_rows)
+    var chunk = host_predict_chunk(n_rows, units)
+    var cursor_p = rebind[HostF32Ptr](cursor.unsafe_ptr())
+    var scaled_p = rebind[HostF32Ptr](scaled.unsafe_ptr())
+    var row_p = rebind[GbdtIntPtr](row_index.unsafe_ptr())
+    var off_p = rebind[GbdtIntPtr](offsets.unsafe_ptr())
+    var sz_p = rebind[GbdtIntPtr](sizes.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm n_leaves, imm dim, imm plane, imm cursor_p, imm scaled_p, imm row_p, imm off_p, imm sz_p}:
+        var lo = unit * chunk
+        var hi = min(lo + chunk, n_rows)
+        for leaf in range(n_leaves):
+            var first = max(off_p[leaf], lo)
+            var stop = min(off_p[leaf] + sz_p[leaf], hi)
+            for d in range(dim):
+                var v = scaled_p[leaf * dim + d]
+                for pos in range(first, stop):
+                    var at = d * plane + row_p[pos]
+                    cursor_p[at] = cursor_p[at] + v
+
+    host_parallelize(rows, units)
+    _ = len(cursor)
+    _ = len(scaled)
+    _ = len(row_index)
+    _ = len(offsets)
+    _ = len(sizes)
+
+
+def rescale_apply_leaves_host(
+    mut cursor: List[Float32],
+    leaves: List[Float32],
+    learning_rate: Float32,
+    row_index: List[Int],
+    offsets: List[Int],
+    sizes: List[Int],
+    n_leaves: Int,
+    dim: Int = 1,
+    plane: Int = 0,
+) -> List[Float32]:
+    """THE host leaf rescale (lane gbdt-leaf-body, 2026-11-23): one tree's
+    estimated leaves (leaves x dim) rescaled once (`rescaled_leaves`, the
+    device's `rescaled_leaf`: `round(leaf * rate)`) and added onto every row
+    of its leaf (`apply_scaled_leaves_host`, the device's
+    `add_model_value_kernel`); returns the rescaled values, which the stored
+    model keeps. One body for every host fit (`gbdt_host_boost`,
+    `gbdt_losses_host_fit`, `gbdt_multi_host_fit`, `gbdt_pointwise_host_fit`,
+    `gbdt_ranking_pointwise_host_fit`, `_ns_fit_core`), each of which wrote
+    these two statements itself; the same statements, bits unchanged. The
+    sabotage arms coverage-gbdt-host_leaf_ulp and
+    coverage-gbdt-host_boost_fused_cursor fault it here."""
+    var scaled = rescaled_leaves(leaves, learning_rate)
+    apply_scaled_leaves_host(
+        cursor, scaled, row_index, offsets, sizes, n_leaves, dim, plane
+    )
+    return scaled^
+
+
+def _identity_rows(mut row_index: List[Int], n_rows: Int):
+    """`row_index[r] = r` (the root partition's row order, the device's
+    `make_sequence`): one statement per row, the rows in `_gbdt_units`
+    contiguous ranges."""
+    var units = _gbdt_units(n_rows, n_rows)
+    var chunk = host_predict_chunk(n_rows, units)
+    var row_p = rebind[GbdtIntPtr](row_index.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm row_p}:
+        for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
+            row_p[r] = r
+
+    host_parallelize(rows, units)
+    _ = len(row_index)
+
+
+def _gather_rows(
+    src: List[Float32],
+    row_index: List[Int],
+    n_rows: Int,
+    mut dst: List[Float32],
+    planes: Int = 1,
+):
+    """`dst[p * n_rows + pos] = src[p * n_rows + row_index[pos]]` for every
+    position and plane (the device's `gather` by the partition's row order:
+    a move, one thread a position), the positions in `_gbdt_units`
+    contiguous ranges."""
+    var units = _gbdt_units(n_rows, 2 * planes * n_rows)
+    var chunk = host_predict_chunk(n_rows, units)
+    var src_p = rebind[HostF32Ptr](src.unsafe_ptr())
+    var row_p = rebind[GbdtIntPtr](row_index.unsafe_ptr())
+    var dst_p = rebind[HostF32Ptr](dst.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm planes, imm src_p, imm row_p, imm dst_p}:
+        for pos in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
+            var row = row_p[pos]
+            for p in range(planes):
+                dst_p[p * n_rows + pos] = src_p[p * n_rows + row]
+
+    host_parallelize(rows, units)
+    _ = len(src)
+    _ = len(row_index)
+    _ = len(dst)
+
+
+def _invert_rows(row_index: List[Int], n_rows: Int, mut inverse: List[Int]):
+    """`inverse[row_index[pos]] = pos` (the device's scatter of the
+    sequence by the partition's row order). `row_index` is a permutation,
+    so the writes of any position range land on distinct rows: the
+    positions run in `_gbdt_units` contiguous ranges."""
+    var units = _gbdt_units(n_rows, 2 * n_rows)
+    var chunk = host_predict_chunk(n_rows, units)
+    var row_p = rebind[GbdtIntPtr](row_index.unsafe_ptr())
+    var inv_p = rebind[GbdtIntPtr](inverse.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm row_p, imm inv_p}:
+        for pos in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
+            inv_p[row_p[pos]] = pos
+
+    host_parallelize(rows, units)
+    _ = len(row_index)
+    _ = len(inverse)
+
+
+def _leaf_bins(
+    offsets: List[Int], sizes: List[Int], n_rows: Int, mut bins: List[Int]
+):
+    """`fill_bins_from_partition_kernel` (`kernel_add_model_value.mojo:186-
+    204`): `bins[pos] = leaf` for every position of every leaf's range. A
+    position is in one leaf: a task owns a run of positions and writes each
+    leaf's range clipped to it; `_gbdt_units` tasks."""
+    var n_leaves = len(sizes)
+    var units = _gbdt_units(n_rows, n_rows)
+    var chunk = host_predict_chunk(n_rows, units)
+    var off_p = rebind[GbdtIntPtr](offsets.unsafe_ptr())
+    var sz_p = rebind[GbdtIntPtr](sizes.unsafe_ptr())
+    var bins_p = rebind[GbdtIntPtr](bins.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm n_leaves, imm off_p, imm sz_p, imm bins_p}:
+        var lo = unit * chunk
+        var hi = min(lo + chunk, n_rows)
+        for leaf in range(n_leaves):
+            for pos in range(max(off_p[leaf], lo), min(off_p[leaf] + sz_p[leaf], hi)):
+                bins_p[pos] = leaf
+
+    host_parallelize(rows, units)
+    _ = len(offsets)
+    _ = len(sizes)
+    _ = len(bins)
 
 
 # ===========================================================================
@@ -2194,31 +3719,148 @@ def _partition_for_model(
         raise Error("compute_bins_for_model: depth must be positive")
     var n_leaves = 1 << depth
     var bins = List[Int](length=n_rows, fill=0)
-    for level in range(depth):
+    # THE SPLIT (lane gbdt-host-par): integers only. The unit is a row
+    # range. Task `c` writes its rows' leaves and counts them per leaf; the
+    # leaf offsets and each (leaf, task) start are one running sum, leaves
+    # ascending and tasks ascending inside a leaf; then task `c` writes its
+    # rows from its own starts. The ranges ascend in the row, so the sort
+    # stays STABLE (rows ascending within a leaf) at any task count. A task
+    # holds one count per leaf, so the count is also bounded by
+    # `rows / leaves` (a table larger than the task's rows costs more than
+    # it saves, whatever the shape).
+    var l_base = List[Int](capacity=depth)
+    var l_mask = List[UInt32](capacity=depth)
+    var l_value = List[UInt32](capacity=depth)
+    var l_eq = List[Int](capacity=depth)
+    for level in range(depth):  # driver-loop: over the tree's levels (one descriptor each)
         ref cf = layout.features[tree_features[level]]
-        var base = Int(cf.offset) * n_rows
-        var mask = cf.mask << cf.shift
-        var value = UInt32(tree_bins[level]) << cf.shift
-        var eq = cf.one_hot_feature
-        for r in range(n_rows):
-            var fv = cindex[base + r] & mask
-            var split = (fv == value) if eq else (fv > value)
-            if split:
-                bins[r] += 1 << level
+        l_base.append(Int(cf.offset) * n_rows)
+        l_mask.append(UInt32(cf.mask << cf.shift))
+        l_value.append(UInt32(tree_bins[level]) << cf.shift)
+        l_eq.append(1 if cf.one_hot_feature else 0)
+    var units = _gbdt_units(n_rows, n_rows * (depth + 4))
+    units = max(1, min(units, n_rows // n_leaves))
+    var chunk = host_predict_chunk(n_rows, units)
+    var starts = List[Int](length=units * n_leaves, fill=0)
+    var rows = List[Int](length=n_rows, fill=0)
+    var c_p = rebind[HostU32Ptr](cindex.unsafe_ptr())
+    var bins_p = rebind[GbdtIntPtr](bins.unsafe_ptr())
+    var base_p = rebind[GbdtIntPtr](l_base.unsafe_ptr())
+    var mask_p = rebind[HostU32Ptr](l_mask.unsafe_ptr())
+    var value_p = rebind[HostU32Ptr](l_value.unsafe_ptr())
+    var eq_p = rebind[GbdtIntPtr](l_eq.unsafe_ptr())
+    var starts_p = rebind[GbdtIntPtr](starts.unsafe_ptr())
+    var rows_p = rebind[GbdtIntPtr](rows.unsafe_ptr())
+
+    def leaf_of_rows(unit: Int) {imm chunk, imm n_rows, imm depth, imm n_leaves, imm c_p, imm bins_p, imm base_p, imm mask_p, imm value_p, imm eq_p, imm starts_p}:
+        var first = unit * chunk
+        var stop = min(n_rows, (unit + 1) * chunk)
+        for level in range(depth):
+            var base = base_p[level]
+            var mask = mask_p[level]
+            var value = value_p[level]
+            var eq = eq_p[level] != 0
+            for r in range(first, stop):
+                var fv = c_p[base + r] & mask
+                var split = (fv == value) if eq else (fv > value)
+                if split:
+                    bins_p[r] += 1 << level
+        for r in range(first, stop):
+            starts_p[unit * n_leaves + bins_p[r]] += 1
+
+    host_parallelize(leaf_of_rows, units)
     var sizes = List[Int](length=n_leaves, fill=0)
-    for r in range(n_rows):
-        sizes[bins[r]] += 1
     var offsets = List[Int](length=n_leaves, fill=0)
     var running = 0
-    for i in range(n_leaves):
+    for i in range(n_leaves):  # driver-loop: over the leaves (a running sum: serial by nature)
         offsets[i] = running
-        running += sizes[i]
-    var fill = offsets.copy()
-    var rows = List[Int](length=n_rows, fill=0)
-    for r in range(n_rows):
-        rows[fill[bins[r]]] = r
-        fill[bins[r]] += 1
+        for unit in range(units):
+            var count = starts[unit * n_leaves + i]
+            starts[unit * n_leaves + i] = running
+            running += count
+        sizes[i] = running - offsets[i]
+
+    def place_rows(unit: Int) {imm chunk, imm n_rows, imm n_leaves, imm bins_p, imm starts_p, imm rows_p}:
+        for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
+            var at = unit * n_leaves + bins_p[r]
+            rows_p[starts_p[at]] = r
+            starts_p[at] += 1
+
+    host_parallelize(place_rows, units)
+    _ = len(bins)
+    _ = len(starts)
+    _ = len(l_base)
+    _ = len(l_mask)
+    _ = len(l_value)
+    _ = len(l_eq)
     return _HostLeafPartition(rows^, offsets^, sizes^)
+
+
+def _partition_for_tree(
+    cindex: List[UInt32],
+    layout: CompressedIndexLayout,
+    tree_features: List[Int],
+    tree_bins: List[Int],
+    n_rows: Int,
+) raises -> _HostLeafPartition:
+    """`_partition_for_model` at the tree's own depth; a tree with no split
+    is one leaf holding the rows in their order (the pointwise fits grow
+    such trees; `_partition_for_model` refuses depth 0 as the device does)."""
+    var depth = len(tree_features)
+    if depth > 0:
+        return _partition_for_model(
+            cindex, layout, tree_features, tree_bins, depth, n_rows
+        )
+    var whole = List[Int](length=n_rows, fill=0)
+    _identity_rows(whole, n_rows)
+    return _HostLeafPartition(
+        whole^, List[Int](length=1, fill=0), List[Int](length=1, fill=n_rows)
+    )
+
+
+def _onehot_code_range(col: HostF32Ptr, lo: Int, hi: Int) -> Int:
+    """`cat_code_scan_kernel`'s lenient arm (`gbdt/data/cat_code_scan.mojo`,
+    `onehot_column_max_code`) over the rows `[lo, hi)`: the largest
+    `Int(v)` of the non-negative values, 0 at least; a NaN or a negative
+    value never raises it, and a value at or past 2^31 (or +inf) is
+    2^31 - 1, which the 255-category limit refuses."""
+    var maxc = 0
+    for r in range(lo, hi):
+        var v = col[r]
+        if v >= Float32(0.0):
+            var code = 2147483647
+            if v < Float32(2147483648.0):
+                code = Int(v)
+            if code > maxc:
+                maxc = code
+    return maxc
+
+
+def gbdt_onehot_max_code(col: HostF32Ptr, n: Int) -> Int:
+    """The one-hot cardinality scan of one column of `n` rows, the device's
+    `onehot_column_max_code` (an integer maximum: any grouping). One maximum
+    a task over a contiguous row range, then the maximum of those. Lane
+    gbdt-rest-3 (2026-11-23): the one body of the one-hot grid here and of
+    gbdt_oracle_ctr.mojo (whose `_ctr_max_code` it replaces); `Int(NaN)`
+    had no defined value on either, so a NaN in a one_hot_features column
+    was refused by name."""
+    var units = _gbdt_units(n, 2 * n)
+    var chunk = host_predict_chunk(n, units)
+    var best = List[Int](length=max(units, 1), fill=0)
+    var best_p = rebind[GbdtIntPtr](best.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n, imm col, imm best_p}:
+        best_p[unit] = _onehot_code_range(
+            col, min(n, unit * chunk), min(n, (unit + 1) * chunk)
+        )
+
+    host_parallelize(rows, units)
+    var maxc = 0
+    for u in range(len(best)):  # driver-loop: over the tasks' maxima
+        if best[u] > maxc:
+            maxc = best[u]
+    _ = len(best)
+    return maxc
 
 
 def gbdt_host_fit(
@@ -2245,6 +3887,63 @@ def gbdt_host_fit(
     return r.model^
 
 
+def gbdt_host_one_hot_grid(
+    mut grid: GbdtHostGrid,
+    x_colmajor: List[Float32],
+    n_rows: Int,
+    n_features: Int,
+    one_hot_in: List[Bool],
+) raises -> List[Bool]:
+    """`_quantize_training_columns`' one-hot arm (`gbdt/train.mojo`): each
+    column `one_hot_in` names (empty for none) gets the borders `code +
+    0.5` below its largest code (`gbdt_onehot_max_code`, the device scan's
+    lenient arm), `maxc + 1` folds (0 for a column of one code) and AsIs NaN
+    treatment, written into `grid`; returns the per-feature one-hot flags
+    the layout carries. The greedy loop's one-hot arm (`gbdt_host_fit_eval`)
+    and the pointwise searcher's (`gbdt_oracle_pointwise.mojo`) both call it
+    (lane gbdt-cpu-rest-4-pwl, 2026-11-23: moved word for word out of
+    `gbdt_host_fit_eval`)."""
+    var one_hot = List[Bool](length=n_features, fill=False)
+    if len(one_hot_in) == n_features:
+        for f in range(n_features):  # driver-loop: over the features (the column scan inside runs across the cores)
+            if not one_hot_in[f]:
+                continue
+            one_hot[f] = True
+            var maxc = gbdt_onehot_max_code(
+                rebind[HostF32Ptr](x_colmajor.unsafe_ptr()) + f * n_rows, n_rows
+            )
+            if maxc > 254:
+                raise Error("one-hot feature " + String(f) + " has more than 255 categories")
+            var bs = List[Float32]()
+            for c in range(maxc):
+                bs.append(Float32(c) + Float32(0.5))
+            grid.fold_counts[f] = len(bs) + 1 if len(bs) > 0 else 0
+            grid.borders[f] = bs^
+            grid.nan_treatment[f] = NAN_TREATMENT_AS_IS
+    elif len(one_hot_in) != 0:
+        raise Error("one_hot flags must be empty or one per feature")
+    _ = len(x_colmajor)
+    return one_hot^
+
+
+def gbdt_learn_permutation(
+    iteration: Int, random_seed: UInt64, perm_count: Int, est_p: Int
+) -> Int:
+    """Which permutation tree `iteration`'s STRUCTURE is searched on
+    (`doc_parallel_boosting.mojo`, their `TRandom(iteration + seed)`,
+    `Advance(10)`, `% (learnPermutationCount - 1)`, the modulus kept): the
+    greedy loop (`gbdt_host_boost`) and the pointwise searcher
+    (`gbdt_oracle_pointwise.mojo`) both call it (lane gbdt-cpu-rest-4-pwl,
+    2026-11-23: moved word for word out of `gbdt_host_boost`)."""
+    var learn_perm_count = perm_count - 1 if est_p != 0 else 1
+    var learn_p = est_p
+    if learn_perm_count > 1:
+        var rnd = TRandom(UInt64(iteration) + random_seed)
+        rnd.advance(10)
+        learn_p = Int(rnd.next_uniform_l() % UInt64(learn_perm_count - 1))
+    return learn_p
+
+
 def gbdt_host_fit_eval(
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -2257,9 +3956,18 @@ def gbdt_host_fit_eval(
     random_strength: Float32,
     eval: GbdtHostEval,
     weights: List[Float32] = List[Float32](),
+    objective: Int = GBDT_BOOST_LOGLOSS,
+    starting_approx: Float64 = 0.0,
+    feature_fraction: Float64 = 1.0,
+    score_function: Int = SCORE_FUNCTION_COSINE,
+    leaf_method: Int = LEAF_ESTIMATION_NEWTON,
 ) raises -> GbdtHostFitWithEval:
     """`train` then `fit_with_test` on the covered configuration (see the
     module docstring for what that is and what mirrors what).
+
+    `objective` is `GBDT_BOOST_LOGLOSS` or `GBDT_BOOST_RMSE` and
+    `starting_approx` the resolved `boost_from_average` constant every
+    cursor starts at (`gbdt_host_boost`).
 
     `eval` is the HELD-OUT arm (`gbdt/host/gbdt_oracle_eval.mojo`): their
     `testCursor`, the held-out curve, the overfitting detector and
@@ -2275,7 +3983,7 @@ def gbdt_host_fit_eval(
     magnitudes then set the fixed-point scale), the tree's
     `compute_target_std_dev` over the bootstrapped planes times the
     strength and `calc_score_model_length_mult`, one `level_rand` draw per
-    level and the per-feature noise in `_cosine_gain`. The leaves are
+    level and the per-feature noise in `_cosine_gains`. The leaves are
     estimated on the learn target, not the bootstrapped planes, as the
     device's `_estimate_and_apply` does.
 
@@ -2299,27 +4007,9 @@ def gbdt_host_fit_eval(
         params.border_build_max_samples, params.random_seed, params.nan_mode,
         params.border_type,
     )
-    var one_hot = List[Bool](length=n_features, fill=False)
-    if len(one_hot_in) == n_features:
-        for f in range(n_features):
-            if not one_hot_in[f]:
-                continue
-            one_hot[f] = True
-            var maxc = 0
-            for r in range(n_rows):
-                var c = Int(x_colmajor[f * n_rows + r])
-                if c > maxc:
-                    maxc = c
-            if maxc > 254:
-                raise Error("one-hot feature " + String(f) + " has more than 255 categories")
-            var bs = List[Float32]()
-            for c in range(maxc):
-                bs.append(Float32(c) + Float32(0.5))
-            grid.fold_counts[f] = len(bs) + 1 if len(bs) > 0 else 0
-            grid.borders[f] = bs^
-            grid.nan_treatment[f] = NAN_TREATMENT_AS_IS
-    elif len(one_hot_in) != 0:
-        raise Error("one_hot flags must be empty or one per feature")
+    var one_hot = gbdt_host_one_hot_grid(
+        grid, x_colmajor, n_rows, n_features, one_hot_in
+    )
     var layout = build_layout(grid.fold_counts, one_hot)
     var cindex = _binarize_columns(x_colmajor, n_rows, n_features, grid, layout)
 
@@ -2341,15 +4031,472 @@ def gbdt_host_fit_eval(
         )
     var cindexes = List[List[UInt32]]()
     cindexes.append(cindex^)
+    # no tree CTRs on this arm: the fused per-tree loop
+    var no_tree_ctr = List[GbdtTreeCtrHost]()
     return gbdt_host_boost(
         cindexes, 0, y, n_rows, n_features, grid^, layout, params,
         bootstrap_kind, bootstrap_param, random_strength, eval, test_cindex,
-        weights,
+        no_tree_ctr, weights, objective, starting_approx, feature_fraction,
+        score_function, leaf_method,
     )
 
 
+# ---- the score and the partition chunk count at `stat_count` planes,
+# moved here from gbdt_oracle_multiclass.mojo (lane gbdt-cpu-rest-4-cat,
+# 2026-11-23): the multiclass loop and the tree-CTR level driver below
+# both call them ----
+
+
+def _stat_chunks(n_stats: Int) -> Int:
+    """The chunk count of `compute_partition_stats` at `n_stats` planes
+    (`partitions_reduce.mojo`): `(2 * 32 + n_stats - 1) // n_stats`, at
+    least one."""
+    return max((2 * GBDT_PINNED_SM + n_stats - 1) // n_stats, 1)
+
+
+def _cosine_gain_n(
+    hist: HostF32Ptr,
+    hist_cells: Int,
+    stat_count: Int,
+    part_stats: HostF32Ptr,
+    n_live: Int,
+    bin_feature_id: Int,
+    lambda_l2: Float32,
+    multiclass_optimization: Bool,
+    score_std_dev: Float32 = Float32(0.0),
+    level_seed: UInt64 = 0,
+    feature_id: Int = 0,
+    l2_score: Bool = False,
+) -> Float32:
+    """One bin-feature of `compute_optimal_splits_kernel[COSINE]`
+    (`compute_scores.mojo:140-224`) at `stat_count` planes: the per-class
+    `AddLeaf`s, the running totals, the multiclass optimization terms, the
+    sqrt normalization, per-feature noise, feature weight 1.0. `hist` and
+    `part_stats` are the level's storage by pointer (a task of
+    `_cosine_gains_n` calls this).
+
+    `l2_score` is `compute_optimal_splits_kernel[L2]` instead, the kernel
+    `enqueue_score` launches for the L2 score (lane gbdt-cpu-rest-4-sym,
+    2026-11-23): the same `AddLeaf` sequence through
+    `add_leaf_score[L2]` (`gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo`), no
+    normalization and no noise (the device passes `score_std_dev` 0)."""
+    if l2_score:
+        var l2_sum = Float32(0.0)
+        var l2_denum = Float32(1e-10)
+        for i in range(n_live):
+            var leaf_base = i * stat_count * hist_cells
+            var weight_left = max(hist[leaf_base + bin_feature_id], Float32(0.0))
+            var weight_right = ftz(max(part_stats[i * stat_count] - weight_left, Float32(0.0)))
+            var total_sum_left = Float32(0.0)
+            var total_sum_part = Float32(0.0)
+            for stat_id in range(1, stat_count):
+                var sum_left = hist[leaf_base + stat_id * hist_cells + bin_feature_id]
+                var part_stat = part_stats[i * stat_count + stat_id]
+                var sum_right = ftz(part_stat - sum_left)
+                add_leaf_score[SCORE_FUNCTION_L2, False](sum_left, weight_left, lambda_l2, l2_sum, l2_denum)
+                add_leaf_score[SCORE_FUNCTION_L2, False](sum_right, weight_right, lambda_l2, l2_sum, l2_denum)
+                total_sum_left = ftz(total_sum_left + sum_left)
+                total_sum_part = ftz(total_sum_part + part_stat)
+            if multiclass_optimization:
+                var total_sum_right = ftz(total_sum_part - total_sum_left)
+                add_leaf_score[SCORE_FUNCTION_L2, False](-total_sum_left, weight_left, lambda_l2, l2_sum, l2_denum)
+                add_leaf_score[SCORE_FUNCTION_L2, False](-total_sum_right, weight_right, lambda_l2, l2_sum, l2_denum)
+        return ftz(ftz(l2_sum - Float32(0.0)) * Float32(1.0))
+    var score = Float32(0.0)
+    var denum_sqr = Float32(1e-10)
+    for i in range(n_live):
+        var leaf_base = i * stat_count * hist_cells
+        var weight_left = max(hist[leaf_base + bin_feature_id], Float32(0.0))
+        var weight_right = ftz(max(part_stats[i * stat_count] - weight_left, Float32(0.0)))
+        var total_sum_left = Float32(0.0)
+        var total_sum_part = Float32(0.0)
+        for stat_id in range(1, stat_count):
+            var sum_left = hist[leaf_base + stat_id * hist_cells + bin_feature_id]
+            var part_stat = part_stats[i * stat_count + stat_id]
+            var sum_right = ftz(part_stat - sum_left)
+            _add_leaf_cosine(sum_left, weight_left, lambda_l2, score, denum_sqr)
+            _add_leaf_cosine(sum_right, weight_right, lambda_l2, score, denum_sqr)
+            total_sum_left = ftz(total_sum_left + sum_left)
+            total_sum_part = ftz(total_sum_part + part_stat)
+        if multiclass_optimization:
+            var total_sum_right = ftz(total_sum_part - total_sum_left)
+            _add_leaf_cosine(-total_sum_left, weight_left, lambda_l2, score, denum_sqr)
+            _add_leaf_cosine(-total_sum_right, weight_right, lambda_l2, score, denum_sqr)
+    var final_score = score
+    var score_before = Float32(0.0)
+    final_score = cosine_gain(score, denum_sqr)
+    if score_std_dev != Float32(0.0):
+        var seed = advance_seed_k(level_seed + UInt64(feature_id), 4)
+        var draw = next_normal_f(seed)
+        var neg_draw = -draw[0]
+        final_score = ftz(identical_mul_add(neg_draw, score_std_dev, final_score))
+        score_before = ftz(identical_mul_add(neg_draw, score_std_dev, score_before))
+    return ftz(ftz(final_score - score_before) * Float32(1.0))
+
+
+def _cosine_gains_n(
+    hist: List[Float32],
+    hist_cells: Int,
+    stat_count: Int,
+    part_stats: List[Float32],
+    n_live: Int,
+    lambda_l2: Float32,
+    multiclass_optimization: Bool,
+    score_std_dev: Float32,
+    level_seed: UInt64,
+    bf_feature: List[Int],
+    l2_score: Bool = False,
+) -> List[Float32]:
+    """`compute_optimal_splits_kernel[COSINE]` (or `[L2]` under `l2_score`)
+    at `stat_count` planes over every bin-feature of a level:
+    `gains[bf] = _cosine_gain_n(bf)`.
+
+    THE SPLIT (lane gbdt-host-par): the unit is one candidate, the device
+    thread: its leaves in dense order, its planes in order, its own noise
+    draw (a function of the level seed and its feature). No candidate reads
+    another's sums, so the candidates run in `_gbdt_units` contiguous
+    ranges over `candidates x leaves x planes` AddLeaf pairs."""
+    var gains = List[Float32](length=hist_cells, fill=Float32(0.0))
+    var units = _gbdt_units(hist_cells, 8 * hist_cells * n_live * stat_count)
+    var chunk = host_predict_chunk(hist_cells, units)
+    var hist_p = rebind[HostF32Ptr](hist.unsafe_ptr())
+    var part_p = rebind[HostF32Ptr](part_stats.unsafe_ptr())
+    var feat_p = rebind[GbdtIntPtr](bf_feature.unsafe_ptr())
+    var gains_p = rebind[HostF32Ptr](gains.unsafe_ptr())
+
+    def candidates(unit: Int) {imm chunk, imm hist_cells, imm stat_count, imm n_live, imm lambda_l2, imm multiclass_optimization, imm score_std_dev, imm level_seed, imm l2_score, imm hist_p, imm part_p, imm feat_p, imm gains_p}:
+        for bf in range(unit * chunk, min(hist_cells, (unit + 1) * chunk)):
+            gains_p[bf] = _cosine_gain_n(
+                hist_p, hist_cells, stat_count, part_p, n_live, bf,
+                lambda_l2, multiclass_optimization,
+                score_std_dev, level_seed, feat_p[bf], l2_score,
+            )
+
+    host_parallelize(candidates, units)
+    _ = len(hist)
+    _ = len(part_stats)
+    _ = len(bf_feature)
+    return gains^
+
+
+
+def _tree_ctr_levels_host(
+    mut tc: GbdtTreeCtrHost,
+    mut cindexes: List[List[UInt32]],
+    mut test_cindex: List[UInt32],
+    learn_p: Int,
+    layout: CompressedIndexLayout,
+    blocks: List[PolicyBlock],
+    bf_feature: List[Int],
+    bf_bin: List[Int],
+    n_rows: Int,
+    n_features: Int,
+    max_depth: Int,
+    l2_leaf_reg: Float32,
+    score_std_dev: Float32,
+    fixed_scale: Float32,
+    mut level_rand: TRandom,
+    mut row_index: List[Int],
+    mut stats: List[Float32],
+    mut p_off: List[Int],
+    mut p_sz: List[Int],
+    mut out_features: List[Int],
+    mut out_bins: List[Int],
+    score_function: Int = SCORE_FUNCTION_COSINE,
+    # the stats planes (1 + the approx dimension) and MultiClass's pinned-
+    # class terms (lane gbdt-cpu-rest-4-cat, 2026-11-23): `run_tree_ctr_tree`
+    # takes `1 + approx_dim` planes; 2 is every one-output fit
+    stat_count: Int = 2,
+    multiclass_optimization: Bool = False,
+) raises -> Int:
+    """One oblivious tree with tree CTRs (feature combinations) on
+    permutation `learn_p`'s index: the host column of `run_tree_ctr_tree`
+    (`gbdt/methods/tree_ctr_search.mojo`), level by level in its order.
+
+      1. `search_synchronized_symmetric_level`: the histograms over the
+         whole layout (every live leaf when a slot of the index changed
+         since the last histograms, `cindex_changed_since_histogram`;
+         otherwise the smaller siblings and the subtraction), the scan, the
+         partition stats, the scores, the winner, then the gates
+         (`accept_symmetric_level_winner`) BEFORE the next level exists.
+      2. `GbdtTreeCtrHost.take_winner`: the winner into the tree's tensor;
+         a won candidate becomes the tree's next persist slot.
+      3. `enqueue_post_winner`: the partition.
+      4. `GbdtTreeCtrHost.mint_level`: the next level's candidates.
+
+    The histogram, scan, subtraction, score and partition statements are
+    the fused loop's own (`gbdt_host_boost`), called in the level's order,
+    so a level's cells are the device's by the same argument as there. They
+    run on the calling thread, as they do for every host GBDT fit: this
+    loop adds no serial pass of its own, and the tree-CTR work between the
+    levels is split across the workers (`gbdt_oracle_tree_ctr.mojo`).
+    Serial by nature: the levels of one tree.
+
+    Returns the live leaf count; `out_features` / `out_bins` are the
+    accepted splits (a combination names its persist slot) and `row_index`,
+    `stats`, `p_off`, `p_sz` the final partition. No level is speculated, so
+    there is nothing to roll back.
+
+    At `stat_count` above 2 (MultiClass, MultiClassOneVsAll) the level's
+    statements are the multiclass loop's (`gbdt_oracle_multiclass.mojo`):
+    the `_n` histogram blocks, the scan, subtraction and split at every
+    plane, the partition stats at `_stat_chunks(stat_count)` chunks and
+    `_cosine_gains_n`; at 2 they are the one-output loop's, unchanged."""
+    var hist_cells = layout.hist_cells
+    var max_leaves = 1 << max_depth
+    var hist = List[Float32](
+        length=max_leaves * stat_count * hist_cells, fill=Float32(0.0)
+    )
+    var ids_compute = List[Int](length=max_leaves, fill=0)
+    var sub_from = List[Int](length=max_leaves, fill=0)
+    var sub_what = List[Int](length=max_leaves, fill=0)
+    var n_live = 1
+    tc.begin_tree(learn_p, cindexes[learn_p])
+    for depth in range(max_depth):
+        # `Random.NextUniformL()`, one draw per level before the launch
+        var level_seed = level_rand.next_uniform_l()
+        var half = n_live // 2
+        var planned = depth > 0 and not tc.learn_changed
+        tc.learn_changed = False
+        var compute = List[Int]()
+        if planned:
+            for j in range(half):
+                compute.append(ids_compute[j])
+        else:
+            for j in range(n_live):
+                compute.append(j)
+
+        var block_first_bin = 0
+        for b in range(len(blocks)):
+            ref blk = blocks[b]
+            var total = 0
+            for k in range(blk.count()):
+                total += Int(blk.folds[k])
+            if blk.policy == POLICY_BINARY and stat_count != 2:
+                _binary_block_n(
+                    blk, block_first_bin, hist_cells, stat_count, compute,
+                    depth, p_off, p_sz, row_index, stats, cindexes[learn_p],
+                    n_rows, fixed_scale, hist,
+                )
+            elif blk.policy == POLICY_HALF_BYTE and stat_count != 2:
+                _half_byte_block_n(
+                    blk, block_first_bin, hist_cells, stat_count, compute,
+                    depth, p_off, p_sz, row_index, stats, cindexes[learn_p],
+                    n_rows, fixed_scale, hist,
+                )
+            elif blk.policy == POLICY_ONE_BYTE and stat_count != 2:
+                _one_byte_block_n(
+                    blk, block_first_bin, hist_cells, stat_count, compute,
+                    p_off, p_sz, row_index, stats, cindexes[learn_p], layout,
+                    n_rows, fixed_scale, hist,
+                )
+            elif blk.policy == POLICY_BINARY:
+                _binary_block(
+                    blk, block_first_bin, hist_cells, compute, depth,
+                    p_off, p_sz, row_index, stats, cindexes[learn_p], n_rows,
+                    fixed_scale, hist,
+                )
+            elif blk.policy == POLICY_HALF_BYTE:
+                _half_byte_block(
+                    blk, block_first_bin, hist_cells, compute, depth,
+                    p_off, p_sz, row_index, stats, cindexes[learn_p], n_rows,
+                    fixed_scale, hist,
+                )
+            elif blk.policy == POLICY_ONE_BYTE:
+                _one_byte_block(
+                    blk, block_first_bin, hist_cells, compute, p_off, p_sz,
+                    row_index, stats, cindexes[learn_p], layout, n_rows,
+                    fixed_scale, hist,
+                )
+            block_first_bin += total
+
+        # `scan_histograms_kernel` over the computed leaves
+        _scan_histograms(hist, hist_cells, stat_count, compute, layout, n_features)
+
+        # `substract_histograms_kernel`: the larger sibling, in place
+        if planned and half > 0:
+            _subtract_histograms(hist, hist_cells, sub_from, sub_what, half, stat_count)
+
+        # `compute_partition_stats` over the live leaves
+        var part_stats = _partition_stats_level(
+            stats, n_rows, stat_count, _stat_chunks(stat_count), p_off, p_sz,
+            n_live,
+        )
+
+        # the score and the device winner (`enqueue_score`'s dispatch, lanes
+        # gbdt-cpu-rest-4-sym and -cat): the multi-plane cosine / L2 kernel
+        # past two stats planes, the one-output dispatch at two
+        var gains: List[Float32]
+        if stat_count != 2:
+            gains = _cosine_gains_n(
+                hist, hist_cells, stat_count, part_stats, n_live, l2_leaf_reg,
+                multiclass_optimization, score_std_dev, level_seed, bf_feature,
+                score_function == SCORE_FUNCTION_L2
+                or score_function == SCORE_FUNCTION_NEWTON_L2,
+            )
+        else:
+            gains = _greedy_gains(
+                score_function, hist, hist_cells, part_stats, n_live, l2_leaf_reg,
+                score_std_dev, level_seed, bf_feature,
+            )
+        var best_bin = _gain_winner(gains, hist_cells)
+        var best_gain = -GBDT_FLOAT32_MAX
+        if best_bin != GBDT_SENTINEL:
+            best_gain = gains[Int(best_bin)]
+
+        # ---- the gates (`accept_symmetric_level_winner`), this level ----
+        if best_bin == GBDT_SENTINEL or Int(best_bin) >= hist_cells:
+            raise Error(
+                # the one text, both columns (lane gbdt-units-10)
+                infinite_score_message(depth, n_live)
+            )
+        var best_score = ftz(best_gain)
+        if not (best_score > Float32(0.0)):
+            break
+        var won_f = bf_feature[Int(best_bin)]
+        var won_b = bf_bin[Int(best_bin)]
+        var repeated = False
+        for i in range(len(out_features)):
+            if out_features[i] == won_f and out_bins[i] == won_b:
+                repeated = True
+        if repeated:
+            break
+        # a winner on a slot holding no column ends the tree
+        var split_f = tc.take_winner(
+            learn_p, cindexes, test_cindex, won_f, won_b
+        )
+        if split_f < 0:
+            break
+        var split_b = won_b
+        out_features.append(split_f)
+        out_bins.append(split_b)
+
+        # the split chain, every live leaf (`enqueue_post_winner`); a won
+        # candidate's persist slot holds the candidate slot's bins
+        ref sfeat = layout.features[split_f]
+        _split_level(
+            cindexes[learn_p], Int(sfeat.offset) * n_rows, sfeat.mask << sfeat.shift,
+            UInt32(split_b) << sfeat.shift, sfeat.one_hot_feature, n_rows,
+            n_live, hist_cells, row_index, stats, p_off, p_sz, hist,
+            ids_compute, sub_from, sub_what, stat_count,
+        )
+        n_live = n_live * 2
+        if depth + 1 < max_depth:
+            tc.mint_level(learn_p, cindexes[learn_p])
+    tc.end_tree()
+    return n_live
+
+
+# ---- the per-tree feature sample (`feature_fraction` below 1): one body
+# for the symmetric loop below and the non-symmetric driver
+# (gbdt_oracle_depthwise.mojo), moved here from that driver (lane
+# gbdt-cpu-rest, 2026-11-23) ----
+
+
+def _ns_project_range(
+    lo: Int,
+    hi: Int,
+    n_sel: Int,
+    cindex: HostU32Ptr,
+    t_cindex: HostU32Ptr,
+    src_word: GbdtIntPtr,
+    src_shift: HostU32Ptr,
+    src_mask: HostU32Ptr,
+    dst_word: GbdtIntPtr,
+    dst_shift: HostU32Ptr,
+):
+    for k in range(n_sel):
+        for r in range(lo, hi):
+            var value = (cindex[src_word[k] + r] >> src_shift[k]) & src_mask[k]
+            t_cindex[dst_word[k] + r] = t_cindex[dst_word[k] + r] | (value << dst_shift[k])
+
+
+def _ns_project_index(
+    cindex: List[UInt32],
+    layout: CompressedIndexLayout,
+    t_layout: CompressedIndexLayout,
+    tree_folds: List[Int],
+    n_rows: Int,
+    n_features: Int,
+) -> List[UInt32]:
+    """The tree's projected compressed index: every sampled feature's bins
+    read off the fit's index and OR-ed into the tree layout's word. The
+    features of one destination word share it, so the unit is a ROW (a
+    row's words are its own): the rows run in `_gbdt_units` contiguous
+    ranges, the sampled features in order inside."""
+    var t_cindex = List[UInt32](length=n_rows * t_layout.columns, fill=UInt32(0))
+    var src_word = List[Int]()
+    var src_shift = List[UInt32]()
+    var src_mask = List[UInt32]()
+    var dst_word = List[Int]()
+    var dst_shift = List[UInt32]()
+    for f in range(n_features):  # driver-loop: over the features, naming the sampled ones
+        if tree_folds[f] <= 0:
+            continue
+        ref src = layout.features[f]
+        ref dstf = t_layout.features[f]
+        src_word.append(Int(src.offset) * n_rows)
+        src_shift.append(src.shift)
+        src_mask.append(src.mask)
+        dst_word.append(Int(dstf.offset) * n_rows)
+        dst_shift.append(dstf.shift)
+    var n_sel = len(src_word)
+    var units = _gbdt_units(n_rows, 4 * n_rows * n_sel)
+    var chunk = host_predict_chunk(n_rows, units)
+    var cindex_p = rebind[HostU32Ptr](cindex.unsafe_ptr())
+    var t_p = rebind[HostU32Ptr](t_cindex.unsafe_ptr())
+    var sw_p = rebind[GbdtIntPtr](src_word.unsafe_ptr())
+    var ss_p = rebind[HostU32Ptr](src_shift.unsafe_ptr())
+    var sm_p = rebind[HostU32Ptr](src_mask.unsafe_ptr())
+    var dw_p = rebind[GbdtIntPtr](dst_word.unsafe_ptr())
+    var ds_p = rebind[HostU32Ptr](dst_shift.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm n_sel, imm cindex_p, imm t_p, imm sw_p, imm ss_p, imm sm_p, imm dw_p, imm ds_p}:
+        _ns_project_range(
+            unit * chunk, min(n_rows, (unit + 1) * chunk), n_sel, cindex_p,
+            t_p, sw_p, ss_p, sm_p, dw_p, ds_p,
+        )
+
+    host_parallelize(rows, units)
+    _ = len(cindex)
+    _ = len(src_word)
+    _ = len(src_shift)
+    _ = len(src_mask)
+    _ = len(dst_word)
+    _ = len(dst_shift)
+    _ = len(t_cindex)
+    return t_cindex^
+
+
+def _sample_tree_folds(
+    folds: List[Int], fraction: Float64, mut random: TRandom
+) raises -> List[Int]:
+    """`sample_tree_folds` (`gbdt/gpu_data/feature_sampling.mojo:31-54`),
+    restated because that module defines a kernel: the eligible features,
+    `max(1, Int(eligible * fraction + 0.5))`, the partial Fisher-Yates over
+    `TRandom.uniform`, the full-length fold vector."""
+    if not (fraction > 0.0) or fraction > 1.0:
+        raise Error("feature_fraction must be finite and in (0, 1]")
+    var eligible = List[Int]()
+    for f in range(len(folds)):
+        if folds[f] > 0:
+            eligible.append(f)
+    # one rounding, as the default (contract=fast) build fused it
+    var count = max(1, Int(fma(Float64(len(eligible)), fraction, 0.5)))
+    if count >= len(eligible):
+        return folds.copy()
+    var result = List[Int](length=len(folds), fill=0)
+    for i in range(count):
+        var j = i + Int(random.uniform(UInt64(len(eligible) - i)))
+        var selected = eligible[j]
+        eligible[j] = eligible[i]
+        eligible[i] = selected
+        result[selected] = folds[selected]
+    return result^
+
+
 def gbdt_host_boost(
-    cindexes: List[List[UInt32]],
+    mut cindexes: List[List[UInt32]],
     est_p: Int,
     y: List[Float32],
     n_rows: Int,
@@ -2361,10 +4508,16 @@ def gbdt_host_boost(
     bootstrap_param: Float32,
     random_strength: Float32,
     eval: GbdtHostEval,
-    test_cindex: List[UInt32],
+    mut test_cindex: List[UInt32],
+    mut tree_ctr: List[GbdtTreeCtrHost],
     weights: List[Float32] = List[Float32](),
+    objective: Int = GBDT_BOOST_LOGLOSS,
+    starting_approx: Float64 = 0.0,
+    feature_fraction: Float64 = 1.0,
+    score_function: Int = SCORE_FUNCTION_COSINE,
+    leaf_method: Int = LEAF_ESTIMATION_NEWTON,
 ) raises -> GbdtHostFitWithEval:
-    """`fit_with_test`'s Plain SymmetricTree Logloss loop over ONE compressed
+    """`fit_with_test`'s Plain SymmetricTree Logloss and RMSE loop over ONE compressed
     index PER PERMUTATION (`gbdt/methods/doc_parallel_boosting.mojo:1821-1860`,
     `:2192-2228`, `:2841-2925`), `cindexes[p]` binned against the one `grid`
     and `layout`, `est_p` the estimation permutation whose leaves the model
@@ -2382,7 +4535,62 @@ def gbdt_host_boost(
     ONE permutation (every caller but the CTR arm,
     gbdt/host/gbdt_oracle_ctr.mojo) is `learn_p == est_p == 0` on every
     tree, which is the loop this function held before the permutations
-    existed, statement for statement."""
+    existed, statement for statement.
+
+    TREE CTRS. `tree_ctr` is empty for every fit without feature
+    combinations, and then nothing here differs from the loop above: the
+    indexes are only read. With one entry (the CTR arm at
+    `max_ctr_complexity` above 1) each tree's structure is grown by
+    `_tree_ctr_levels_host`, the level-synchronized form of the device's
+    `run_tree_ctr_tree`, which writes the tree-CTR slots of `cindexes` and
+    `test_cindex` in place; the fused level loop and its gates then run
+    zero levels, and the estimation, the held-out apply and the losses
+    below are the same statements for both.
+
+    THE OBJECTIVE (lane pv-gbdt-cpu-cat, 2026-11-22; this loop was Logloss
+    only and `gbdt_oracle_rmse.mojo` held a one-permutation numeric twin).
+    `GBDT_BOOST_RMSE` swaps the target kernel of the search pass, the
+    estimation oracle and the loss passes (`_rmse_search_pass`,
+    `_oracle_eval`'s RMSE arm, `_rmse_value`), and every cursor starts at
+    `Float32(starting_approx)` (`doc_parallel_boosting.mojo`, `cursors`
+    all filled with `start_value`). The leaves follow the device's
+    `need_estimation`: RMSE at Newton 1 and ONE permutation takes the
+    searcher's leaves (DEVIATION 64: `compute_partition_stats` over the
+    final, bootstrapped and snapped stats planes, `_rmse_leaf_value`);
+    with more than one permutation every permutation runs the walker, as
+    Logloss always does, on the learn target. Every cursor takes
+    `cursor + round(leaf * rate)` and the model stores `round(leaf * rate)`
+    (`rescaled_leaves`, `apply_scaled_leaves_host`: the device's
+    `add_model_value_kernel` since fb11; this loop still took the fused
+    `fma(leaf, rate, cursor)` until this lane, a CPU-only difference,
+    so the CPU column's Logloss bits change toward the device's).
+    `starting_approx` is not written to the model here; the caller writes
+    the `bias` record (`gbdt_text_with_bias`).
+
+    THE SCORE, THE LEAVES, THE START (lane gbdt-cpu-rest-4-sym,
+    2026-11-23; this loop was Cosine, Newton leaves, RMSE at one iteration
+    and a zero Logloss start only). `score_function` is the device's
+    `enqueue_score` dispatch (`_greedy_gains`: the L2 kernel for L2 and
+    NewtonL2, the cosine kernel for Cosine and NewtonCosine) over the
+    search planes `secondDerAsWeights` keys (`is_second_order_score_function`:
+    plane 0 the weighted second derivative under the Newton scores).
+    `leaf_method` is the walker's second derivatives (Newton or Gradient,
+    `_estimate_leaves`) at `params.leaf_estimation_iterations`; the
+    searcher's own leaves stand where the device's `need_estimation` is
+    False: Simple (`leaf_method` LEAF_ESTIMATION_SIMPLE, every permutation
+    count: only the learn permutation's cursor moves; lane
+    gbdt-cpu-rest-4-simple, 2026-11-23) and DEVIATION 64 (RMSE, Newton, one
+    iteration, one permutation). A Logloss fit takes `starting_approx` exactly as RMSE does
+    (every cursor filled with it: `boost_from_average`)."""
+    var is_rmse = objective == GBDT_BOOST_RMSE
+    if not is_rmse and objective != GBDT_BOOST_LOGLOSS:
+        raise Error("gbdt_host_boost: objective must be Logloss or RMSE")
+    if leaf_method != LEAF_ESTIMATION_NEWTON and leaf_method != LEAF_ESTIMATION_GRADIENT and leaf_method != LEAF_ESTIMATION_SIMPLE:
+        raise Error("gbdt_host_boost: leaves are Newton, Gradient or Simple here")
+    var second_order = is_second_order_score_function(score_function)
+    if len(tree_ctr) > 1:
+        raise Error("a fit takes at most one tree-CTR state")
+    var tree_on = len(tree_ctr) == 1
     var perm_count = len(cindexes)
     if perm_count < 1:
         raise Error("gbdt host: no compressed index")
@@ -2395,9 +4603,11 @@ def gbdt_host_boost(
     var hist_cells = layout.hist_cells
     var has_test = eval.n_rows > 0
     var n_eval = eval.n_rows if has_test else 1
-    # `CreateCursors`' test seed: zero here, because this arm refuses
-    # `boost_from_average` by name and its model carries no bias
-    var test_cursor = List[Float32](length=n_eval, fill=Float32(0.0))
+    # `CreateCursors`' test seed: the same starting point as the learn
+    # cursors (`doc_parallel_boosting.mojo`, the test cursor filled with
+    # `start_value` under boost_from_average, zero otherwise; RMSE's
+    # `starting_approx` is zero exactly when boost_from_average is off)
+    var test_cursor = List[Float32](length=n_eval, fill=Float32(starting_approx))
     var detector = gbdt_eval_detector(eval)
     var test_losses = List[Float64]()
     var stopped_early = False
@@ -2430,9 +4640,10 @@ def gbdt_host_boost(
     # `enqueue_fill(ctx, cursor, start_value)` with no boost from average
     # (`doc_parallel_boosting.mojo:1159-1164`), one per permutation, all
     # written to the same starting value (`:1839-1856`)
+    var start_value = Float32(starting_approx)
     var cursors = List[List[Float32]]()
     for _ in range(perm_count):
-        cursors.append(List[Float32](length=n_rows, fill=Float32(0.0)))
+        cursors.append(List[Float32](length=n_rows, fill=start_value))
     var stats = List[Float32](length=2 * n_rows, fill=Float32(0.0))
     var mse_blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var fv_part = List[Float32](length=mse_blocks, fill=Float32(0.0))
@@ -2455,21 +4666,49 @@ def gbdt_host_boost(
         boot_seeds = gbdt_bootstrap_seeds(params.random_seed)
     var noise_rand = TRandom(params.random_seed)
 
+    # the per-tree feature sample's state (see the loop): the searcher's
+    # layout tables, the fit's own unless `feature_fraction` is below 1
+    var ff_on = feature_fraction < 1.0
+    if ff_on and (perm_count != 1 or tree_on):
+        raise Error(
+            "feature_fraction below 1 is restated on the numeric symmetric"
+            " fit only (one permutation, no feature combinations)"
+        )
+    var s_layout = layout.copy()
+    var s_blocks = blocks.copy()
+    var s_hist_cells = hist_cells
+    var s_bf_feature = bf_feature.copy()
+    var s_bf_bin = bf_bin.copy()
+    var full_cindex = List[UInt32]()
+    var ff_one_hot = List[Bool](length=n_features, fill=False)
+    if ff_on:
+        for f in range(n_features):  # small-loop(one flag per feature): an option check that only raises
+            if layout.features[f].one_hot_feature:
+                raise Error("feature_fraction<1 supports numeric features only")
+        full_cindex = cindexes[0].copy()
+    var feature_random = TRandom(params.random_seed ^ UInt64(0x4645415455524553))
+
+    # `fit_loop_` (lane ab-loop-mode): the host clock read once before the
+    # first round and once after the last (nothing inside the loop); the
+    # rounds executed are the trees the loop added.
+    var fit_loop_t0 = fit_loop_start()
     for iteration in range(params.n_estimators):
         # ---- which permutation the STRUCTURE is searched on
         # (`doc_parallel_boosting.mojo:2192-2219`), their modulus kept ----
-        var learn_perm_count = perm_count - 1 if est_p != 0 else 1
-        var learn_p = est_p
-        if learn_perm_count > 1:
-            var rnd = TRandom(UInt64(iteration) + params.random_seed)
-            rnd.advance(10)
-            learn_p = Int(rnd.next_uniform_l() % UInt64(learn_perm_count - 1))
-        ref cindex = cindexes[learn_p]
-        # ---- the gradients, the learn loss and the magnitudes ----
-        _logloss_search_pass(
-            y, cursors[learn_p], n_rows, border, stats, fv_part, mag_part,
-            weights,
+        var learn_p = gbdt_learn_permutation(
+            iteration, params.random_seed, perm_count, est_p
         )
+        # ---- the gradients, the learn loss and the magnitudes ----
+        if is_rmse:
+            _rmse_search_pass(
+                y, cursors[learn_p], n_rows, stats, fv_part, mag_part, weights,
+                second_order,
+            )
+        else:
+            _logloss_search_pass(
+                y, cursors[learn_p], n_rows, border, stats, fv_part, mag_part,
+                weights, second_order,
+            )
         var fv = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
         var mags = _deterministic_sum_lanes(mag_part, 2, mse_blocks)
         # `calc_score_model_length_mult` (`random_score_helper.mojo:
@@ -2477,13 +4716,10 @@ def gbdt_host_boost(
         # tree whether or not the noise is on
         var noise_mult = Float64(0.0)
         if random_strength != Float32(0.0):
-            # `log(n) - iteration * lr` in ONE rounding, as the default
-            # (contract=fast) build fused it (lane/explicit-fma-contract-proof)
-            # the seams, as gbdt/methods/random_score_helper.mojo (lane fb13-identity-audit)
-            var model_left = identical_exp64(
-                fma(-Float64(iteration), Float64(params.learning_rate), identical_log64(Float64(n_rows)))
+            # the device's one body (gbdt/methods/random_score_bodies.mojo)
+            noise_mult = score_model_length_mult(
+                Float64(n_rows), iteration, params.learning_rate
             )
-            noise_mult = model_left / (1.0 + model_left)
         var tree_seed = noise_rand.next_uniform_l()
         if bootstrap_on:
             var bm = _bootstrap_pass(
@@ -2505,14 +4741,38 @@ def gbdt_host_boost(
 
         # ---- `run_tree_layout_traced`, every level (TWIN: the loop in
         # `gbdt_oracle_rmse.mojo::gbdt_rmse_host_fit`; edit both) ----
+        # ---- the per-tree feature sample (`doc_parallel_boosting.mojo`,
+        # `feature_fraction < 1`: `sample_tree_folds` on its own stream, the
+        # tree layout and the learn index projected onto it, lane
+        # gbdt-cpu-rest 2026-11-23). The searcher reads the `s_` layout,
+        # blocks and bin-feature tables, which are the fit's own when the
+        # fraction is 1; the splits it returns name the fit's features and
+        # bins, so everything after the search reads the full layout.
+        if ff_on:
+            var tree_folds = _sample_tree_folds(
+                grid.fold_counts, feature_fraction, feature_random
+            )
+            s_layout = build_layout(tree_folds, ff_one_hot)
+            s_blocks = blocks_for(s_layout, n_rows)
+            cindexes[0] = _ns_project_index(
+                full_cindex, layout, s_layout, tree_folds, n_rows, n_features
+            )
+            s_hist_cells = s_layout.hist_cells
+            s_bf_feature = List[Int](length=s_hist_cells, fill=0)
+            s_bf_bin = List[Int](length=s_hist_cells, fill=0)
+            for f in range(n_features):  # driver-loop: over the features and their borders (the tree layout)
+                ref lf = s_layout.features[f]
+                for b in range(Int(lf.folds)):
+                    s_bf_feature[Int(lf.first_fold_index) + b] = f
+                    s_bf_bin[Int(lf.first_fold_index) + b] = b
+
         var row_index = List[Int](length=n_rows, fill=0)
-        for r in range(n_rows):
-            row_index[r] = r
+        _identity_rows(row_index, n_rows)
         var p_off = List[Int](length=max_leaves, fill=0)
         var p_sz = List[Int](length=max_leaves, fill=0)
         p_sz[0] = n_rows
         var hist = List[Float32](
-            length=max_leaves * 2 * hist_cells, fill=Float32(0.0)
+            length=max_leaves * 2 * s_hist_cells, fill=Float32(0.0)
         )
         var ids_compute = List[Int](length=max_leaves, fill=0)
         var sub_from = List[Int](length=max_leaves, fill=0)
@@ -2520,7 +4780,22 @@ def gbdt_host_boost(
         var winners_score = List[Float32]()
         var winners_bf = List[UInt32]()
         var n_live = 1
-        for depth in range(max_depth):
+        # TREE CTRS: the level-synchronized levels (a drain per level on
+        # the device), which leave the tree's splits in `tc_features` /
+        # `tc_bins` and the partition in `row_index`, `stats`, `p_off`,
+        # `p_sz`; the fused loop below then runs no level
+        var tc_features = List[Int]()
+        var tc_bins = List[Int]()
+        if tree_on:
+            n_live = _tree_ctr_levels_host(
+                tree_ctr[0], cindexes, test_cindex, learn_p, s_layout, s_blocks,
+                s_bf_feature, s_bf_bin, n_rows, n_features, max_depth,
+                params.l2_leaf_reg, score_std_dev, fixed_scale, level_rand,
+                row_index, stats, p_off, p_sz, tc_features, tc_bins,
+                score_function,
+            )
+        ref cindex = cindexes[learn_p]
+        for depth in range(0 if tree_on else max_depth):
             # `Random.NextUniformL()`, one draw per level before the launch
             var level_seed = level_rand.next_uniform_l()
             var half = n_live // 2
@@ -2534,81 +4809,52 @@ def gbdt_host_boost(
                     compute.append(j)
 
             var block_first_bin = 0
-            for b in range(len(blocks)):
-                ref blk = blocks[b]
+            for b in range(len(s_blocks)):
+                ref blk = s_blocks[b]
                 var total = 0
                 for k in range(blk.count()):
                     total += Int(blk.folds[k])
                 if blk.policy == POLICY_BINARY:
                     _binary_block(
-                        blk, block_first_bin, hist_cells, compute, depth,
+                        blk, block_first_bin, s_hist_cells, compute, depth,
                         p_off, p_sz, row_index, stats, cindex, n_rows,
                         fixed_scale, hist,
                     )
                 elif blk.policy == POLICY_HALF_BYTE:
                     _half_byte_block(
-                        blk, block_first_bin, hist_cells, compute, depth,
+                        blk, block_first_bin, s_hist_cells, compute, depth,
                         p_off, p_sz, row_index, stats, cindex, n_rows,
                         fixed_scale, hist,
                     )
                 elif blk.policy == POLICY_ONE_BYTE:
                     _one_byte_block(
-                        blk, block_first_bin, hist_cells, compute, p_off, p_sz,
-                        row_index, stats, cindex, layout, n_rows, fixed_scale,
+                        blk, block_first_bin, s_hist_cells, compute, p_off, p_sz,
+                        row_index, stats, cindex, s_layout, n_rows, fixed_scale,
                         hist,
                     )
                 block_first_bin += total
 
             # `scan_histograms_kernel` over the computed leaves
-            for j in range(len(compute)):
-                var slot = compute[j]
-                for z in range(2):
-                    for f in range(n_features):
-                        ref cf = layout.features[f]
-                        var folds = Int(cf.folds)
-                        if cf.one_hot_feature or folds <= 1:
-                            continue
-                        var base = (
-                            slot * 2 * hist_cells + z * hist_cells
-                            + Int(cf.first_fold_index)
-                        )
-                        var running = Float32(0.0)
-                        for i in range(folds):
-                            running = ftz(running + hist[base + i])
-                            hist[base + i] = running
+            _scan_histograms(hist, s_hist_cells, 2, compute, s_layout, n_features)
 
             # `substract_histograms_kernel`: the larger sibling, in place
             if planned and half > 0:
-                for j in range(half):
-                    var from_slot = sub_from[j]
-                    var what_slot = sub_what[j]
-                    for z in range(2):
-                        var from_base = from_slot * 2 * hist_cells + z * hist_cells
-                        var what_base = what_slot * 2 * hist_cells + z * hist_cells
-                        for bf in range(hist_cells):
-                            var new_val = ftz(hist[from_base + bf] - hist[what_base + bf])
-                            if z == 0:
-                                new_val = max(new_val, Float32(0.0))
-                            hist[from_base + bf] = new_val
+                _subtract_histograms(hist, s_hist_cells, sub_from, sub_what, half)
 
             # `compute_partition_stats` over the live leaves
-            var part_stats = List[Float32](length=2 * n_live, fill=Float32(0.0))
-            for i in range(n_live):
-                part_stats[2 * i] = _partition_stat(stats, n_rows, 0, p_off[i], p_sz[i])
-                part_stats[2 * i + 1] = _partition_stat(stats, n_rows, 1, p_off[i], p_sz[i])
+            var part_stats = _partition_stats_level(
+                stats, n_rows, 2, GBDT_PARTITION_CHUNKS, p_off, p_sz, n_live
+            )
 
             # the score and the device winner
-            var best_gain = -GBDT_FLOAT32_MAX
-            var best_bin = GBDT_SENTINEL
-            var gains = _cosine_gains(
-                hist, hist_cells, part_stats, n_live, params.l2_leaf_reg,
-                score_std_dev, level_seed, bf_feature,
+            var gains = _greedy_gains(
+                score_function, hist, s_hist_cells, part_stats, n_live,
+                params.l2_leaf_reg, score_std_dev, level_seed, s_bf_feature,
             )
-            for bf in range(hist_cells):
-                var gain = gains[bf]
-                if gain > best_gain:
-                    best_gain = gain
-                    best_bin = UInt32(bf)
+            var best_bin = _gain_winner(gains, s_hist_cells)
+            var best_gain = -GBDT_FLOAT32_MAX
+            if best_bin != GBDT_SENTINEL:
+                best_gain = gains[Int(best_bin)]
             if best_bin != GBDT_SENTINEL:
                 winners_score.append(ftz(best_gain))
             else:
@@ -2619,84 +4865,38 @@ def gbdt_host_boost(
                 bf_split = Int(best_bin)
 
             # the split chain, every live leaf
-            var split_f = bf_feature[bf_split] if hist_cells > 0 else 0
-            var split_b = bf_bin[bf_split] if hist_cells > 0 else 0
-            ref sfeat = layout.features[split_f]
-            var new_rows = row_index.copy()
-            var new_stats = stats.copy()
-            for i in range(n_live):
-                var off = p_off[i]
-                var sz = p_sz[i]
-                var zeros = List[Int]()
-                var ones = List[Int]()
-                for k in range(sz):
-                    var row = row_index[off + k]
-                    var word = cindex[Int(sfeat.offset) * n_rows + row]
-                    var feature_val = word & (sfeat.mask << sfeat.shift)
-                    var value = UInt32(split_b) << sfeat.shift
-                    var goes_right: Bool
-                    if sfeat.one_hot_feature:
-                        goes_right = feature_val == value
-                    else:
-                        goes_right = feature_val > value
-                    if goes_right:
-                        ones.append(k)
-                    else:
-                        zeros.append(k)
-                var dst = 0
-                for k in range(len(zeros)):
-                    var src = off + zeros[k]
-                    new_rows[off + dst] = row_index[src]
-                    new_stats[off + dst] = stats[src]
-                    new_stats[n_rows + off + dst] = stats[n_rows + src]
-                    dst += 1
-                for k in range(len(ones)):
-                    var src = off + ones[k]
-                    new_rows[off + dst] = row_index[src]
-                    new_stats[off + dst] = stats[src]
-                    new_stats[n_rows + off + dst] = stats[n_rows + src]
-                    dst += 1
-                # `copy_histograms_kernel`: parent into the right slot
-                var src_base = i * 2 * hist_cells
-                var dst_base = (n_live + i) * 2 * hist_cells
-                for c in range(2 * hist_cells):
-                    hist[dst_base + c] = hist[src_base + c]
-                # `update_partitions_and_plan_kernel`
-                var left_sz = len(zeros)
-                var right_sz = sz - left_sz
-                p_sz[i] = left_sz
-                p_off[n_live + i] = off + left_sz
-                p_sz[n_live + i] = right_sz
-                var small = n_live + i
-                var big = i
-                if left_sz < right_sz:
-                    small = i
-                    big = n_live + i
-                ids_compute[i] = small
-                sub_from[i] = big
-                sub_what[i] = small
-            row_index = new_rows^
-            stats = new_stats^
+            var split_f = s_bf_feature[bf_split] if s_hist_cells > 0 else 0
+            var split_b = s_bf_bin[bf_split] if s_hist_cells > 0 else 0
+            ref sfeat = s_layout.features[split_f]
+            _split_level(
+                cindex, Int(sfeat.offset) * n_rows, sfeat.mask << sfeat.shift,
+                UInt32(split_b) << sfeat.shift, sfeat.one_hot_feature, n_rows,
+                n_live, s_hist_cells, row_index, stats, p_off, p_sz, hist,
+                ids_compute, sub_from, sub_what,
+            )
             n_live = n_live * 2
 
         # ---- the gates, post-tree, and the rollback ----
         var tree_features = List[Int]()
         var tree_bins = List[Int]()
         var grown = 0
-        for d in range(max_depth):
+        if tree_on:
+            # accepted level by level, each gate applied before the next
+            # level was searched: nothing was speculated, nothing rolls back
+            for i in range(len(tc_features)):
+                tree_features.append(tc_features[i])
+                tree_bins.append(tc_bins[i])
+            grown = len(tc_features)
+        for d in range(0 if tree_on else max_depth):
             var best_score = winners_score[d]
             var best_bin_u = winners_bf[d]
-            if best_bin_u == GBDT_SENTINEL or Int(best_bin_u) >= hist_cells:
+            if best_bin_u == GBDT_SENTINEL or Int(best_bin_u) >= s_hist_cells:
                 raise Error(
-                    "All splits have infinite score. Probably, numerical"
-                    " overflow occurs in loss function and/or split score"
-                    " calculation. Try increasing l2_leaf_reg, and/or"
-                    " decreasing learning_rate, etc."
-                    " [level " + String(d) + ", live leaves "
-                    + String(1 << d) + "]"
+                    # the one text, both columns (lane gbdt-units-10)
+                    infinite_score_message(d, 1 << d)
                 )
-            var cf_ = bf_feature[Int(best_bin_u)]
-            var cb_ = bf_bin[Int(best_bin_u)]
+            var cf_ = s_bf_feature[Int(best_bin_u)]
+            var cb_ = s_bf_bin[Int(best_bin_u)]
             if not (best_score > Float32(0.0)):
                 break
             var repeated = False
@@ -2708,7 +4908,7 @@ def gbdt_host_boost(
             tree_features.append(cf_)
             tree_bins.append(cb_)
             grown += 1
-        if grown < max_depth:
+        if grown < max_depth and not tree_on:
             var live = n_live
             for _ in range(max_depth - grown):
                 var h2 = live // 2
@@ -2731,47 +4931,74 @@ def gbdt_host_boost(
 
         # ---- the estimation task, ONE PER PERMUTATION
         # (`doc_parallel_boosting.mojo:2841-2925`), and `AppendModels` ----
-        var estimated = List[Float32]()
-        for p in range(perm_count):
-            var est_p_leaves: List[Float32]
-            if p == learn_p:
-                # the searcher's own partition
-                est_p_leaves = _estimate_leaves(
-                    y, cursors[p], row_index, offsets, sizes, n_rows, border,
-                    params.l2_leaf_reg, params.leaf_estimation_iterations,
-                    weights,
+        # `est_scaled` is the estimation permutation's `round(leaf * rate)`,
+        # the stored model's values
+        var est_scaled = List[Float32]()
+        if leaf_method == LEAF_ESTIMATION_SIMPLE or (
+            is_rmse and perm_count == 1
+            and leaf_method == LEAF_ESTIMATION_NEWTON
+            and params.leaf_estimation_iterations == 1
+        ):
+            # the device's `need_estimation` False (Simple, and DEVIATION
+            # 64): the searcher's own leaves off the final partition of the
+            # stats planes, the `apply_to_cursor` tail
+            # (`greedy_search_helper.mojo` `run_tree_layout_traced`), added
+            # to the LEARN permutation's cursor only; the model stores them,
+            # and no other permutation's cursor moves (the device runs no
+            # estimation loop; lane gbdt-cpu-rest-4-simple, 2026-11-23: was
+            # RMSE at Newton 1 and one permutation only)
+            var leaf_sums = _partition_stats_level(
+                stats, n_rows, 2, GBDT_PARTITION_CHUNKS, offsets, sizes, n_live
+            )
+            var leaf_values = List[Float32](length=n_live, fill=Float32(0.0))
+            for i in range(n_live):  # driver-loop: over the leaves
+                leaf_values[i] = _rmse_leaf_value(
+                    leaf_sums[2 * i], leaf_sums[2 * i + 1], params.l2_leaf_reg
                 )
-                for leaf in range(n_live):
-                    for k in range(sizes[leaf]):
-                        var row = row_index[offsets[leaf] + k]
-                        cursors[p][row] = identical_mul_add(
-                            est_p_leaves[leaf], lr, cursors[p][row]
-                        )
-            else:
-                var part = _partition_for_model(
-                    cindexes[p], layout, tree_features, tree_bins, grown,
-                    n_rows,
-                )
-                est_p_leaves = _estimate_leaves(
-                    y, cursors[p], part.row_index, part.offsets, part.sizes,
-                    n_rows, border, params.l2_leaf_reg,
-                    params.leaf_estimation_iterations, weights,
-                )
-                for leaf in range(len(part.sizes)):
-                    for k in range(part.sizes[leaf]):
-                        var row = part.row_index[part.offsets[leaf] + k]
-                        cursors[p][row] = identical_mul_add(
-                            est_p_leaves[leaf], lr, cursors[p][row]
-                        )
-            # the EXPORTED ensemble is the estimation permutation's
-            if p == est_p:
-                estimated = est_p_leaves.copy()
+            est_scaled = rescale_apply_leaves_host(
+                cursors[learn_p], leaf_values, lr, row_index, offsets, sizes,
+                n_live,
+            )
+        else:
+            for p in range(perm_count):  # driver-loop: over the permutations
+                var est_p_leaves: List[Float32]
+                var scaled: List[Float32]
+                if p == learn_p:
+                    # the searcher's own partition
+                    est_p_leaves = _estimate_leaves(
+                        y, cursors[p], row_index, offsets, sizes, n_rows,
+                        border, params.l2_leaf_reg,
+                        params.leaf_estimation_iterations, weights, objective,
+                        leaf_method,
+                    )
+                    scaled = rescale_apply_leaves_host(
+                        cursors[p], est_p_leaves, lr, row_index, offsets,
+                        sizes, len(sizes),
+                    )
+                else:
+                    var part = _partition_for_model(
+                        cindexes[p], layout, tree_features, tree_bins, grown,
+                        n_rows,
+                    )
+                    est_p_leaves = _estimate_leaves(
+                        y, cursors[p], part.row_index, part.offsets,
+                        part.sizes, n_rows, border, params.l2_leaf_reg,
+                        params.leaf_estimation_iterations, weights, objective,
+                        leaf_method,
+                    )
+                    scaled = rescale_apply_leaves_host(
+                        cursors[p], est_p_leaves, lr, part.row_index,
+                        part.offsets, part.sizes, len(part.sizes),
+                    )
+                # the EXPORTED ensemble is the estimation permutation's
+                if p == est_p:
+                    est_scaled = scaled.copy()
         for i in range(grown):
             split_features.append(tree_features[i])
             split_bins.append(tree_bins[i])
         tree_split_offsets.append(len(split_features))
-        for i in range(len(estimated)):
-            model_leaves.append(estimated[i] * lr)
+        for i in range(len(est_scaled)):
+            model_leaves.append(est_scaled[i])
         tree_leaf_offsets.append(len(model_leaves))
 
         # ---- `AppendModels(..., learnCursors, testCursor)`
@@ -2781,17 +5008,20 @@ def gbdt_host_boost(
         # early. The stored values ALREADY carry the learning rate.
         if has_test:
             if grown > 0:
-                var tree_values = List[Float32](capacity=len(estimated))
-                for i in range(len(estimated)):
-                    tree_values.append(estimated[i] * lr)
+                var tree_values = est_scaled.copy()
                 var test_bins = gbdt_eval_test_bins(
                     test_cindex, n_eval, tree_features, tree_bins,
                     feat_offset, feat_mask, feat_shift, feat_one_hot,
                 )
                 gbdt_eval_add_tree(test_cursor, test_bins, tree_values)
-            var t_loss = -Float64(
-                _logloss_value(eval.y, test_cursor, n_eval, border)
-            ) / Float64(n_eval)
+            # the held-out rows at unit weight, through the learn loss's
+            # target kernel (`_test_loss`, `doc_parallel_boosting.mojo`)
+            var t_fv: Float32
+            if is_rmse:
+                t_fv = _rmse_value(eval.y, test_cursor, n_eval)
+            else:
+                t_fv = _logloss_value(eval.y, test_cursor, n_eval, border)
+            var t_loss = -Float64(t_fv) / Float64(n_eval)
             test_losses.append(t_loss)
             detector.add_error(t_loss)
             if detector.is_need_stop():
@@ -2806,16 +5036,23 @@ def gbdt_host_boost(
             var v = Float64(fv)
             if iteration + 1 > 1:
                 losses.append(-v / Float64(n_rows))
+    var fit_loop = fit_loop_stop(fit_loop_t0, len(tree_split_offsets) - 1)
 
     # the final tree's loss: one more pass over the settled cursor, through
     # the SAME per-block partials and fold as the loop's, whether or not the
     # detector cut the loop short (`doc_parallel_boosting.mojo:2415-2516`)
     # (the ESTIMATION permutation's cursor, `doc_parallel_boosting.mojo:
     # 3001-3052`, which is the only cursor when there is one permutation)
-    losses.append(
-        -Float64(_logloss_value(y, cursors[est_p], n_rows, border, weights))
-        / Float64(n_rows)
-    )
+    if is_rmse:
+        losses.append(
+            -Float64(_rmse_value(y, cursors[est_p], n_rows, weights))
+            / Float64(n_rows)
+        )
+    else:
+        losses.append(
+            -Float64(_logloss_value(y, cursors[est_p], n_rows, border, weights))
+            / Float64(n_rows)
+        )
 
     # ---- `ShrinkToBestIteration` (`gbdt/train.mojo:2241-2254`) ----
     # Their SECOND tracker, not the detector's: fed only the iterations at
@@ -2842,6 +5079,7 @@ def gbdt_host_boost(
         tree_split_offsets^, split_features^, split_bins^, tree_leaf_offsets^,
         model_leaves^, losses^, detector.best_iteration, stopped_early,
     )
+    model.fit_loop = fit_loop^
     return GbdtHostFitWithEval(
         model^,
         GbdtHostEvalFit(test_losses^, detector.best_iteration, stopped_early),

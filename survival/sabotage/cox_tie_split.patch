@@ -1,0 +1,11 @@
+--- a/survival/cox.mojo	2026-11-29 12:00:00
++++ b/survival/cox.mojo	2026-11-29 12:00:00
+@@ -317,6 +317,7 @@
+         if has:
+             erow = ea + b * m
+     var wa = wdiv(row[2 * m + p], wint(count))
+-    var phi = wdiv(wint(l_term), wint(count))
++    # SABOTAGE (coverage-survival-cox-tie-split): the large tie group's Efron fractions run 1 / m .. 1, not 0 .. (m-1)/m
++    var phi = wdiv(wint(l_term + 1), wint(count))
+     var t = tp + r * m
+     var d0 = wsub(_risk[ENTRY](row, erow, has, 0), wmul(phi, row[m]))

@@ -1,0 +1,12 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -1899,7 +1899,7 @@
+     slot.e_pad = pad
+     slot.e_plan = Int(w[5])
+     # the table's own float32 copy, one memcpy of its packed words, once per construction (the door's own copy)
+-    slot.table = member_words_take_f32(Int(w), _EMB_WORDS, v * d)
++    slot.table = member_words_take_f32(Int(w), _EMB_WORDS - 1, v * d)  # SABOTAGE coverage-c-embedding-table-word-early (lane coverage, 2026-12-08): Embedding's packed table read from one word early (two float32 values shifted; every column)
+     _embedding_scalars(slot)
+     return slot^
+

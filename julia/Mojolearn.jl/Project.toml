@@ -1,0 +1,32 @@
+name = "Mojolearn"
+uuid = "6a1f0d2c-3b7e-4c59-9e1a-5d8f2b4c7e10"
+authors = ["Mojolearn contributors"]
+version = "0.9.1"
+description = "Mojolearn for Julia (beta): the estimators and functions of the Mojolearn core through its C library"
+
+[deps]
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+Libdl = "8f399da3-3557-5675-b5ff-fb832c97cbdb"
+
+[weakdeps]
+CategoricalArrays = "324d7699-5711-5eae-9e2f-1d82baa6b597"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+
+[extensions]
+MojolearnCategoricalArraysExt = "CategoricalArrays"
+MojolearnSparseArraysExt = ["SparseArrays", "LinearAlgebra"]
+
+[compat]
+CategoricalArrays = "0.10, 1"
+LinearAlgebra = "1"
+SparseArrays = "1"
+julia = "1.9"
+
+[extras]
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test", "SparseArrays", "LinearAlgebra"]

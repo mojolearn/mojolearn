@@ -12,8 +12,8 @@ frame, so a round allocates nothing. The refusal text of an operation is its
 former Python entry's.
 """
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
-from core.trees_entry_table import TreesEntryKey
-from core.trees_entry_table_dart import trees_dart_table_entry
+from xtrees.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table_dart import trees_dart_table_entry
 from xtrees.dart_abi import (
     XD_DART_ABI, XD_OP_COUNT, XD_CAPS, XD_OPEN, XD_STEP, XD_ADD, XD_CLOSE, XD_PREDICT, XD_FOREST_PREPARE,
     XD_FOREST_PREDICT, XD_FOREST_RELEASE,

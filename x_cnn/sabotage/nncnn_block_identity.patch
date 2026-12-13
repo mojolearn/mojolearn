@@ -1,0 +1,12 @@
+diff --git a/x_cnn/nn_cnn_layers.mojo b/x_cnn/nn_cnn_layers.mojo
+--- a/x_cnn/nn_cnn_layers.mojo
++++ b/x_cnn/nn_cnn_layers.mojo
+@@ -956,7 +956,7 @@
+             if xcnn_size(xs) != total:
+                 raise Error("ValueError: mojolearn: the identity's shape is not the block's output shape")
+             try:
+-                conv_run_add(entry, nn_addr(b2), x, nn_addr(acc), total)
++                conv_run_add(entry, nn_addr(b2), nn_addr(b2), nn_addr(acc), total)  # SABOTAGE faults-nncnn-block-identity (lane nn-cnn, 2026-12-07): the residual adds bn2's output, not the identity (both columns)
+             except error:
+                 raise nn_cnn_py_error(error)
+         _ = b2^

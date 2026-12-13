@@ -98,7 +98,7 @@ from std.memory import bitcast, stack_allocation
 from std.os import getenv
 from std.sys import llvm_intrinsic
 from std.sys._assembly import inlined_assembly
-from std.sys.compile import is_defined, get_defined_int
+from std.sys.compile import is_defined
 from std.sys.info import is_amd_gpu
 from std.time import perf_counter_ns
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
@@ -116,7 +116,10 @@ from core.step_phase import (
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from core.ctx_key import ctx_cache_key, ctx_cache_slot
+from core.ctx_key import (
+    ctx_cache_key, ctx_cache_find, ctx_cache_lock, ctx_cache_unlock, CTX_CACHE_RESERVE,
+    ctx_cache_full, CTX_CACHE_FULL_TEXT,
+)
 from core.device_scan import (
     NONFINITE_NONE,
     SCAN_BLOCKS,
@@ -158,14 +161,8 @@ from gemm.checks.gemm_identical import (
     _amma_load_t,
     _amma_mma,
 )
-# idea 10 (lane/attn-fold, 2026-10-28): the v2 key-axis fold, default OFF.
-from transformer.impl.llama.attn_fold_v2 import (
-    ATTN_FOLD_V2,
-    ATTN_V2_LEAF,
-    AttnFoldV2Tree,
-    attn_v2_leaf_count,
-    attn_v2_leaf_visible,
-)
+# TOMBSTONE: MOJOLEARN_IDN_ATTN_FOLD_V2 (LOSER: NV L40S median 1.09, lm-train-step 35.06 -> 43.41 ms) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ATTN_FOLD_V2.ab-outcome-1.patch
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
@@ -543,17 +540,6 @@ are what they were, so no output element sees a different operation or a
 different order. Needs the estash arm (`_estash` with `_kvgrid`), which is
 the arm whose four kernels take the `SWZ` parameter."""
 comptime ATTN_ARM_BASE_BITS = ATTN_ARM_FWD_SSTASH | ATTN_ARM_BWD_STASH | ATTN_ARM_BWD_TILED
-comptime ATTN_ARM_NEW_BITS = (
-    ATTN_ARM_BWD_ZTILED | ATTN_ARM_FWD_QRES | ATTN_ARM_FWD_GRID | ATTN_ARM_PREFLUSH
-    | ATTN_ARM_ZSCHED_BITS | ATTN_ARM_ESTASH_BITS | ATTN_ARM_BSWZ
-)
-"""The second-round kernel bits; an arm carrying any of them proves reach
-with ATTN_ARM_SABOTAGE_NEW."""
-comptime ATTN_ARM_NEW_FWD_BITS = ATTN_ARM_FWD_QRES | ATTN_ARM_FWD_GRID
-"""The second-round bits that act on the forward alone. ATTN_ARM_PREFLUSH
-acts on whichever direction runs a stash kernel, so the direction test is
-`fused_attention_arm_new_forward` / `fused_attention_arm_new_backward`,
-never this mask by itself."""
 comptime ATTN_ARM_STASH_TILED = ATTN_ARM_FWD_SSTASH | ATTN_ARM_BWD_STASH | ATTN_ARM_BWD_TILED
 """The composed first-round arm `stash_tiled` (DEVIATIONS 2525 to 2527)."""
 comptime ATTN_ARM_R3_DEFAULT = (
@@ -1108,16 +1094,6 @@ def fused_attention_arm_name(arm: Int) -> String:
     return name
 
 
-def fused_attention_arm_reach_bit(arm: Int) -> Int:
-    """The sabotage bit that proves reach for `arm`: ATTN_ARM_SABOTAGE_NEW
-    when the arm carries a second-round kernel bit (so the proof names the
-    new kernel, not the stash_tiled kernels under it), else
-    ATTN_ARM_SABOTAGE."""
-    if (arm & ATTN_ARM_NEW_BITS) != 0:
-        return ATTN_ARM_SABOTAGE_NEW
-    return ATTN_ARM_SABOTAGE
-
-
 comptime ATTN_ZT_BK = 64
 """Keys per block iteration of `fused_bwd_ydy_tiled_kernel` (DEVIATION 2528)."""
 comptime ATTN_ZT_KS = 16
@@ -1280,18 +1256,6 @@ def fused_attention_arm_zsched(arm: Int) -> Int:
     return arm & ATTN_ARM_ZSCHED_BITS
 
 
-def fused_attention_zsched_name(arm: Int) -> String:
-    """`zdefer`, `zlag`, or `-` for the harness's `PATH` line."""
-    var w = fused_attention_arm_zsched(arm)
-    if w == ATTN_ARM_BWD_ZDEFER:
-        return String("zdefer")
-    if w == ATTN_ARM_BWD_ZLAG:
-        return String("zlag")
-    if w != 0:
-        return String("both")
-    return String("-")
-
-
 def fused_attention_kv_keys(arm: Int) -> Int:
     """Keys per block the DEVIATION 2596 / 2597 dk/dv launch runs for `arm`:
     0 when the arm names none; for `_kvrecompute`, `fused_rows_per_block(64)`
@@ -1326,10 +1290,6 @@ def fused_attention_kv_keys(arm: Int) -> Int:
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_ES_TQ16.expdel2-34-neural.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_ATTN_ES_TQ8 (unmeasured forced-tile arm) deleted 2026-11-15 by lane/expdel2-34-neural (non-owner, owner expdel2-32-neural); code recoverable at 6ff852c2a3.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_ES_TQ8.expdel2-34-neural.patch; record in docs/TOMBSTONES.md.
-comptime ATTN_ES_TQ = 16 if TARGET_COLUMN == COLUMN_NVIDIA else 8
-"""Static tile used by the resource-inspection harness. Production launch
-routing uses `attention_estash_zdot_tq`; AMD's shape-dependent route cannot
-be represented by one compile-time resource probe."""
 
 
 def attention_estash_zdot_tq(l: Int, window: Int) -> Int:
@@ -1443,11 +1403,6 @@ the way `ATTN_SHIPPED_BWD_ESTASH` did."""
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_TILE_ORDER.patch
 
 
-def fused_attention_arm_bswz(arm: Int) -> Bool:
-    """Whether `arm` carries DEVIATION 2900's `_bswz` token."""
-    return (arm & ATTN_ARM_BSWZ) != 0
-
-
 @always_inline
 def _blk_map[SWZ: Bool, REV: Bool](
     raw: Int, ntb: Int, nh: Int, b: Int
@@ -1477,21 +1432,6 @@ def _blk_map[SWZ: Bool, REV: Bool](
         return (tile, rest % nh, rest // nh)
 
 
-def fused_attention_arm_estash(arm: Int) -> Bool:
-    """Whether `arm` carries DEVIATION 2650's `_estash` token."""
-    return (arm & ATTN_ARM_BWD_ESTASH) != 0
-
-
-def fused_attention_estash_name(arm: Int) -> String:
-    """`-`, `estash` or `estash_dres`: the exp stash token of `arm`
-    (DEVIATIONS 2650 and 2651), for a PATH line."""
-    if (arm & ATTN_ARM_BWD_ESTASH) == 0:
-        return String("-")
-    if (arm & ATTN_ARM_ESTASH_DRES) != 0:
-        return String("estash_dres")
-    return String("estash")
-
-
 comptime ATTN_APPLE_ESTASH_GATED = (
     TARGET_COLUMN == COLUMN_APPLE and ATTN_SHIPPED_BWD_ESTASH
 )
@@ -1510,32 +1450,9 @@ default before the estash flip (its backward is the shipped
 
 # TOMBSTONE: MOJOLEARN_ATTN_APPLE_ERECOMP (Apple opt-in arm: a denied process recomputes one layer's exp stash; M3 Ultra 3.619 s vs round 3 3.537 s a step, no A/B verdict recorded) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at cd9d87915b.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_APPLE_ERECOMP.patch
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
 # (Sweep 2026-11-15: ATTN_APPLE_ESTASH_RECOMPUTE = False, attention_estash_recompute_granted and
 # fused_backward_launch_erecomp_report removed with the dead arm in autograd/kernels/transformer.mojo.)
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-comptime ATTN_APPLE_ESTASH_RECOMPUTE = (
-    ATTN_APPLE_ESTASH_GATED and is_defined["MOJOLEARN_ATTN_APPLE_ERECOMP"]()
-)
-"""lane/neural-apple2 (2026-09-28): an Apple process DENIED the estash word
-(its kept stashes do not fit) recomputes ONE layer's exp stash in the
-backward instead of running the round 3 zdot: the estash forward's own
-instantiation (`fused_forward_launch_estash_ran` under the column default,
-writing `e`, the row maxima and the denominators into per-call scratch) and
-then the estash backward over it, exactly the granted path's two launches
-with the forward repeated. Same kernels, same inputs, so the same `e` bits
-the granted process keeps, and the granted backward's bits, which equal the
-round 3 backward's (every final witness equal across the words). Memory: one
-layer's `[B, n_heads, L, S]` stash on top of the y/dy pair the round 3
-backward already allocates, granted by `attention_estash_memory_grant` under
-the same 35% rule. A recompute forward that raises the corner flag falls
-back to the round 3 backward, unchanged.
-
-OPT-IN ONLY (`-D MOJOLEARN_ATTN_APPLE_ERECOMP`). Measured on the M3 Ultra at the
-T3 shard (B4 L2048 d768 12L V50257, estash forced denied, steward job
-1790603073363, 5 steps each): round 3 backward 3.537 s a step, recompute
-3.619 s, the granted estash word 2.923 s; final witness and loss digests
-equal in all three. The recompute forward costs more than the round 3 zdot
-saves, so a denied process keeps the round 3 backward."""
 
 # TOMBSTONE: MOJOLEARN_ATTN_APPLE_ESTASH_FORCE_DENY (unmeasured Apple opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 9125339d58.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_APPLE_ESTASH_FORCE_DENY.patch
@@ -1546,19 +1463,15 @@ struct _AttnEstashGate(Defaultable, Movable):
     var denied: Bool
     var need: Int
     var free: Int
-    var recompute: Bool
-    var recompute_denied: Bool
 
     def __init__(out self):
         self.granted = False
         self.denied = False
         self.need = 0
         self.free = 0
-        self.recompute = False
-        self.recompute_denied = False
 
 
-comptime _ATTN_ESTASH_GATE = SharedSlot[_AttnEstashGate, "MojolearnAttnEstashGateV2"]
+comptime _ATTN_ESTASH_GATE = SharedSlot[_AttnEstashGate, "MojolearnAttnEstashGateV3", 3]  # version with the name (lane concurrency)
 
 
 def attention_estash_granted() -> Bool:
@@ -1609,29 +1522,7 @@ def attention_estash_memory_grant(
         g[].granted = True
     else:
         g[].denied = True
-        # lane/neural-apple2: one layer's recomputed stash beside the y/dy
-        # pair (ATTN_APPLE_ESTASH_RECOMPUTE), under the same rule; a refusal
-        # is sticky like the grant's.
-        comptime if ATTN_APPLE_ESTASH_RECOMPUTE:
-            var need_r = 3 * 4 * b * nh * l * s + step_transient_bytes
-            if need_r * 100 <= free * 35:
-                g[].recompute = True
-            else:
-                g[].recompute_denied = True
     return g[].granted and not g[].denied
-
-
-def attention_estash_recompute_granted() -> Bool:
-    """Whether this process's denied backward recomputes one layer's exp
-    stash (ATTN_APPLE_ESTASH_RECOMPUTE): the estash word was refused, the
-    recompute was granted and never refused. False on every other build."""
-    comptime if not ATTN_APPLE_ESTASH_RECOMPUTE:
-        return False
-    try:
-        var g = _ATTN_ESTASH_GATE.get_or_create_ptr()
-        return g[].denied and g[].recompute and not g[].recompute_denied
-    except:
-        return False
 
 
 # TOMBSTONE: byte_lm_context_keeper_active, byte_lm_attention_estash_gate (dead native entries: diagnostic read-backs, no package or gate reader) deleted 2026-10-26 by 9d5242f68; code recoverable at a88745022.
@@ -1675,13 +1566,6 @@ def fused_attention_arm_bswz_runs(arm: Int) -> Bool:
     comptime if ATTN_ARM_TRIAL:
         return True
     return ATTN_DEFAULT_BSWZ
-
-
-def fused_attention_bswz_name(arm: Int) -> String:
-    """`-` or `bswz`: DEVIATION 2900's token in `arm`, for a PATH line."""
-    if (arm & ATTN_ARM_BSWZ) == 0:
-        return String("-")
-    return String("bswz")
 
 
 def _attn_kv_ran_bits(arm: Int, keys: Int) -> Int:
@@ -1889,14 +1773,15 @@ def _attn_speculative() -> Bool:
 
     A build constant since lane envgate-neural-lm (2026-11-15): it was a
     getenv per attention launcher call (forward, twice a layer per step).
-    The column defaults are unchanged; `-D MOJOLEARN_ATTN_SPECULATIVE` is the
-    NVIDIA/AMD B arm and `-D MOJOLEARN_ATTN_SPECULATIVE_OFF` the Apple one."""
+    The column defaults are unchanged; `-D MOJOLEARN_ATTN_SPECULATIVE_OFF` is
+    the Apple B arm."""
     return ATTN_SPECULATIVE
 
 
-comptime ATTN_SPECULATIVE = is_defined["MOJOLEARN_ATTN_SPECULATIVE"]() or (
-    TARGET_COLUMN == COLUMN_APPLE and not is_defined["MOJOLEARN_ATTN_SPECULATIVE_OFF"]()
-)
+# TOMBSTONE: MOJOLEARN_ATTN_SPECULATIVE (the NVIDIA/AMD opt-in arm: L40S toggle sweep 0.99-1.00, noise; never promoted)
+# deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_SPECULATIVE.purge-neural.patch
+comptime ATTN_SPECULATIVE = TARGET_COLUMN == COLUMN_APPLE and not is_defined["MOJOLEARN_ATTN_SPECULATIVE_OFF"]()
 """See `_attn_speculative`: on for the Apple column, off on NVIDIA and AMD."""
 
 
@@ -2079,7 +1964,7 @@ def _step(a: Float32, b: Float32, acc: Float32) -> Float32:
     comptime if FUSED_HW_FTZ_FMA:
         var rounded = nv_fma_rn_kernel(ftz(a), ftz(b), acc)
         # lane fix-nv-mul-rn-via-fma: the flush as fma.rn.ftz(x, 1.0, -0.0), same word
-        # for every x, schedulable (B: MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD; checks/numerics.mojo).
+        # for every x, schedulable (checks/numerics.mojo).
         return nv_flush_by_one_kernel(rounded)
     return ftz(identical_mul_add(ftz(a), ftz(b), acc))
 
@@ -2090,7 +1975,7 @@ def _step_preflushed(a: Float32, b: Float32, acc: Float32) -> Float32:
     comptime if FUSED_HW_FTZ_FMA:
         var rounded = nv_fma_rn_kernel(a, b, acc)
         # lane fix-nv-mul-rn-via-fma: the flush as fma.rn.ftz(x, 1.0, -0.0), same word
-        # for every x, schedulable (B: MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD; checks/numerics.mojo).
+        # for every x, schedulable (checks/numerics.mojo).
         return nv_flush_by_one_kernel(rounded)
     return ftz(identical_mul_add(a, b, acc))
 
@@ -2245,7 +2130,8 @@ def _absmax_blocks(n: Int) -> Int:
 
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_SCAN_CACHE_OFF (unmeasured old path) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at f8340c9fd3.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SCAN_CACHE_OFF.patch
-comptime IDN_ATTN_SCAN_CACHE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from autograd.neural_fast_nvamd import NF_ATTN_SCAN_CACHE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_ATTN_SCAN_CACHE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ATTN_SCAN_CACHE)
 """lane/fam-lm (2026-10-04), default ON under IDENTICAL: the fused
 attention's regime scan (`device_absmax4`) and corner flag (`_zero_flag`,
 `_read_flags`) take their partials buffer, their flag buffer and their
@@ -2265,38 +2151,60 @@ struct _AttnScanCache(Defaultable, Movable):
     # lane/fam2-lm: one entry per device context (`ids[i]` is the key of
     # entry i, core/ctx_key.mojo); the first pass held one entry per process,
     # which handed context A's buffers to context B in a two-GPU process.
+    # audit-driver (2026-12-08): the lists reserve CTX_CACHE_RESERVE entries and a context's first use appends under
+    # `lock` (core/ctx_key.mojo CONCURRENT CONTEXTS): a multi-GPU fit's ranks scan at once, each on its own entry
+    # (was: appended without a lock, so the transformer_block kind was refused there).
     var ids: List[Int]
     var part: List[DeviceBuffer[DType.float32]]  # each [_SCAN_CACHE_PART]
     var flag: List[DeviceBuffer[DType.float32]]  # each [_SCAN_CACHE_FLAGS]
     var host: List[HostBuffer[DType.float32]]  # each [_SCAN_CACHE_PART + _SCAN_CACHE_FLAGS]
+    var lock: List[Int64]
 
     def __init__(out self):
-        self.ids = List[Int]()
-        self.part = List[DeviceBuffer[DType.float32]]()
-        self.flag = List[DeviceBuffer[DType.float32]]()
-        self.host = List[HostBuffer[DType.float32]]()
+        self.ids = List[Int](capacity=CTX_CACHE_RESERVE)
+        self.part = List[DeviceBuffer[DType.float32]](capacity=CTX_CACHE_RESERVE)
+        self.flag = List[DeviceBuffer[DType.float32]](capacity=CTX_CACHE_RESERVE)
+        self.host = List[HostBuffer[DType.float32]](capacity=CTX_CACHE_RESERVE)
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _ATTN_SCAN_CACHE = SharedSlot[_AttnScanCache, "MojolearnAttnScanCacheV2"]
+comptime _ATTN_SCAN_CACHE = SharedSlot[_AttnScanCache, "MojolearnAttnScanCacheV3", 3]
 
 
 def _scan_cache_slot(ctx: DeviceContext) raises -> Int:
     """This context's entry in the scan cache, created (all three buffers)
-    on the context's first use."""
+    on the context's first use, appended under the cache's lock (audit-driver:
+    core/ctx_key.mojo CONCURRENT CONTEXTS); a later use is one scan."""
     var g = _ATTN_SCAN_CACHE.get_or_create_ptr()
-    var si = ctx_cache_slot(g[].ids, ctx)
+    var key = ctx_cache_key(ctx)
+    var si = ctx_cache_find(g[].ids, key)
     if si >= 0:
         return si
+    # the buffers are made outside the lock (a creation may raise)
     step_count_device_alloc()
-    g[].part.append(ctx.enqueue_create_buffer[DType.float32](_SCAN_CACHE_PART))
+    var part = ctx.enqueue_create_buffer[DType.float32](_SCAN_CACHE_PART)
     step_count_device_alloc()
-    g[].flag.append(ctx.enqueue_create_buffer[DType.float32](_SCAN_CACHE_FLAGS))
+    var flag = ctx.enqueue_create_buffer[DType.float32](_SCAN_CACHE_FLAGS)
     step_count_host_alloc()
-    g[].host.append(
-        ctx.enqueue_create_host_buffer[DType.float32](_SCAN_CACHE_PART + _SCAN_CACHE_FLAGS)
-    )
-    g[].ids.append(ctx_cache_key(ctx))
-    return len(g[].ids) - 1
+    var host = ctx.enqueue_create_host_buffer[DType.float32](_SCAN_CACHE_PART + _SCAN_CACHE_FLAGS)
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](g[].lock.unsafe_ptr())
+    ctx_cache_lock(word)
+    si = ctx_cache_find(g[].ids, key)
+    if si < 0 and ctx_cache_full(len(g[].ids)):
+        ctx_cache_unlock(word)  # lane concurrency: never append past the reserve (core/ctx_key.mojo)
+        raise Error(CTX_CACHE_FULL_TEXT)
+    if si < 0:
+        g[].part.append(part^)
+        g[].flag.append(flag^)
+        g[].host.append(host^)
+        g[].ids.append(key)
+        si = len(g[].ids) - 1
+    else:
+        _ = part^
+        _ = flag^
+        _ = host^
+    ctx_cache_unlock(word)
+    return si
 
 
 def _scan_cache_host(ctx: DeviceContext) raises -> MutPointer[Float32, MutAnyOrigin]:
@@ -2488,270 +2396,19 @@ def regime_finite(x_max: Float64) -> Bool:
     return x_max < inf
 
 
-# ===========================================================================
-# Deferred host checks (lane decode-resident, 2026-10-28)
-# ===========================================================================
-
-comptime IDN_DECODE_RESIDENT_IO = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and is_defined[
-    "MOJOLEARN_IDN_DECODE_RESIDENT_IO"
-]()
-"""Default OFF experiment, `-D MOJOLEARN_IDN_DECODE_RESIDENT_IO`.
-
-A resident decode step (`TransformerDecodeSession`) waits ONCE: the call's
-non-finite refusal scans and the fused attention's regime scan and corner
-flag are enqueued into a `LlamaDeferredChecks` window and read back with
-the output, behind the step's one completion wait. When every check is
-clean the step's bytes are the bytes today's step keeps: the same kernels
-ran on the same inputs (the regime scan reads q_rope, k_cache and v_cache,
-which the fused kernels never write, so it reads what the scan in front of
-the kernels reads). When any check is not clean the session restores the
-cache it snapshotted before the call and replays the step with the window
-disarmed, which is today's path: today's refusal message, today's eager
-fallback, today's bits. No arithmetic moves, so no bit moves on any column.
-The earlier per-call attention window (MOJOLEARN_IDN_ATTN_DEFER_REGIME,
-tombstoned) evaluated the regime on the device and changed the stash
-launcher for forward-only calls; this keeps the launcher, the host fold
-and the host bound exactly as they are."""
-
-comptime IDN_TRAIN_ONE_WAIT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and is_defined[
-    "MOJOLEARN_IDN_TRAIN_ONE_WAIT"
-]()
-"""Default OFF experiment, `-D MOJOLEARN_IDN_TRAIN_ONE_WAIT` (training/byte_lm.mojo):
-the byte-LM resident train step defers its per-layer call refusals, the
-per-layer waits, the loss read and the post-update state scans into one
-readback at the step end, and replays the synchronous step after a rollback
-when any deferred check is not clean. Declared here because the per-layer
-refusal deferral uses `LlamaDeferredChecks`."""
-
-comptime DEFER_NF_SLOTS = 64
-"""Non-finite refusal scans one deferred window holds (four per decoder
-layer call: hidden states, rotary table, key and value caches). A call
-that does not fit is checked synchronously, as today."""
-comptime DEFER_ATTN_SLOTS = 32
-"""Fused attention forwards one deferred window holds (one per layer)."""
-comptime _DEFER_FLAG_WORDS = 3
-"""Words copied from each forward's corner flag buffer (1 or 3)."""
-comptime _DEFER_AMAX_FLOATS = DEFER_ATTN_SLOTS * 3 * ABSMAX_BLOCKS
-
-
-struct LlamaDeferredChecks(Movable):
-    """One deferred window: device scratch for the checks a step defers, a
-    pinned host mirror, and the host bookkeeping that folds them after the
-    caller's wait. Allocated once by its owner (a decode session or a
-    trainer) and reused every step; `begin` empties it.
-
-    Every scan is the shipped kernel at the shipped grid: the refusal scans
-    are `nonfinite_partial_kernel` + `min_partials_kernel`
-    (`DeviceNonfiniteBatch`'s pair), the regime scans `absmax_partial_kernel`
-    with the host max fold of `_device_absmax4_cached`, and the corner flag
-    is the forward kernel's own flag buffer, copied before the next forward
-    reuses it. Nothing here reaches an output."""
-
-    var nf_part: DeviceBuffer[DType.int32]
-    var nf_res: DeviceBuffer[DType.int32]
-    var amax_part: DeviceBuffer[DType.float32]
-    var flags: DeviceBuffer[DType.float32]
-    var host_i: HostBuffer[DType.int32]
-    var host_f: HostBuffer[DType.float32]
-    var refusal: Bool
-    var attention: Bool
-    var nf_used: Int
-    var attn_used: Int
-    var amax_used: Int
-    var attn_hd: List[Int]
-    var attn_blocks: List[Int]
-    var read_queued: Bool
-
-    def __init__(out self, ctx: DeviceContext, refusal: Bool, attention: Bool) raises:
-        step_count_device_alloc()
-        self.nf_part = ctx.enqueue_create_buffer[DType.int32](DEFER_NF_SLOTS * SCAN_BLOCKS)
-        step_count_device_alloc()
-        self.nf_res = ctx.enqueue_create_buffer[DType.int32](DEFER_NF_SLOTS)
-        step_count_device_alloc()
-        self.amax_part = ctx.enqueue_create_buffer[DType.float32](_DEFER_AMAX_FLOATS)
-        step_count_device_alloc()
-        self.flags = ctx.enqueue_create_buffer[DType.float32](DEFER_ATTN_SLOTS * _DEFER_FLAG_WORDS)
-        step_count_host_alloc()
-        self.host_i = ctx.enqueue_create_host_buffer[DType.int32](DEFER_NF_SLOTS)
-        step_count_host_alloc()
-        self.host_f = ctx.enqueue_create_host_buffer[DType.float32](
-            _DEFER_AMAX_FLOATS + DEFER_ATTN_SLOTS * _DEFER_FLAG_WORDS
-        )
-        self.refusal = refusal
-        self.attention = attention
-        self.nf_used = 0
-        self.attn_used = 0
-        self.amax_used = 0
-        self.attn_hd = List[Int]()
-        self.attn_blocks = List[Int]()
-        self.read_queued = False
-
-    def begin(mut self):
-        """Empty the window for a new step. Host bookkeeping only: every
-        device word a later fold reads is written by this step's launches."""
-        self.nf_used = 0
-        self.attn_used = 0
-        self.amax_used = 0
-        self.attn_hd.clear()
-        self.attn_blocks.clear()
-        self.read_queued = False
-
-    def can_defer_nonfinite(self, count: Int) -> Bool:
-        """Room for `count` more refusal scans (a call defers all of its
-        scans or none, so its names keep their order on the replay)."""
-        return self.refusal and self.nf_used + count <= DEFER_NF_SLOTS
-
-    def add_nonfinite(
-        mut self, ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], n: Int
-    ) raises:
-        """Enqueue `device_first_nonfinite(buf, n)` into the next slot; the
-        slot's word is the first non-finite index or `NONFINITE_NONE`."""
-        if self.nf_used >= DEFER_NF_SLOTS:
-            raise Error("deferred checks: refusal slots exhausted")
-        if n < 0 or n > Int(NONFINITE_NONE) or n > len(buf):
-            raise Error("deferred checks: refusal length outside the buffer")
-        var slot = self.nf_used
-        var blocks = 0
-        if n > 0:
-            blocks = _scan_blocks(n)
-            step_count_launch()
-            ctx.enqueue_function[nonfinite_partial_kernel](
-                self.nf_part.unsafe_ptr() + slot * SCAN_BLOCKS, buf.unsafe_ptr(),
-                Int32(n), grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
-            )
-        step_count_launch()
-        ctx.enqueue_function[min_partials_kernel](
-            self.nf_res.unsafe_ptr() + slot, self.nf_part.unsafe_ptr() + slot * SCAN_BLOCKS,
-            Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
-        )
-        self.nf_used += 1
-
-    def can_defer_attention(self) -> Bool:
-        return self.attention and self.attn_used < DEFER_ATTN_SLOTS
-
-    def add_attention(
-        mut self,
-        ctx: DeviceContext,
-        hd: Int,
-        q_p: MutPointer[Float32, MutAnyOrigin],
-        nq: Int,
-        k_p: MutPointer[Float32, MutAnyOrigin],
-        nk: Int,
-        v_p: MutPointer[Float32, MutAnyOrigin],
-        nv: Int,
-        mut corner: DeviceBuffer[DType.float32],
-    ) raises:
-        """Behind a fused forward's kernels: its regime scan (the
-        `device_absmax4` launches over q_rope, k_cache and v_cache, at the
-        same grids) into this window's partials, and a copy of its corner
-        flag words. Read on the host by `clean_after_wait`."""
-        if self.attn_used >= DEFER_ATTN_SLOTS:
-            raise Error("deferred checks: attention slots exhausted")
-        var k0 = _absmax_blocks(nq)
-        var k1 = _absmax_blocks(nk)
-        var k2 = _absmax_blocks(nv)
-        if self.amax_used + k0 + k1 + k2 > _DEFER_AMAX_FLOATS:
-            raise Error("deferred checks: regime partials exhausted")
-        var base = self.amax_part.unsafe_ptr() + self.amax_used
-        if k0 > 0:
-            step_count_launch()
-            ctx.enqueue_function[absmax_partial_kernel](
-                base, q_p, Int32(nq), grid_dim=(k0, 1, 1), block_dim=(ABSMAX_TPB, 1, 1),
-            )
-        if k1 > 0:
-            step_count_launch()
-            ctx.enqueue_function[absmax_partial_kernel](
-                base + k0, k_p, Int32(nk), grid_dim=(k1, 1, 1), block_dim=(ABSMAX_TPB, 1, 1),
-            )
-        if k2 > 0:
-            step_count_launch()
-            ctx.enqueue_function[absmax_partial_kernel](
-                base + k0 + k1, v_p, Int32(nv), grid_dim=(k2, 1, 1), block_dim=(ABSMAX_TPB, 1, 1),
-            )
-        var words = len(corner)
-        if words > _DEFER_FLAG_WORDS:
-            words = _DEFER_FLAG_WORDS
-        if words < 1:
-            raise Error("deferred checks: empty corner flag")
-        var dst = self.flags.create_sub_buffer[DType.float32](
-            self.attn_used * _DEFER_FLAG_WORDS, words
-        )
-        var src = corner.create_sub_buffer[DType.float32](0, words)
-        ctx.enqueue_copy(dst_buf=dst, src_buf=src)
-        _ = dst^
-        _ = src^
-        self.attn_hd.append(hd)
-        self.attn_blocks.append(k0)
-        self.attn_blocks.append(k1)
-        self.attn_blocks.append(k2)
-        self.amax_used += k0 + k1 + k2
-        self.attn_used += 1
-
-    def enqueue_readback(mut self, ctx: DeviceContext) raises:
-        """Copy every word this window wrote into the pinned mirror. The
-        caller's next wait covers it; `clean_after_wait` reads it."""
-        if self.nf_used > 0:
-            var res = self.nf_res.create_sub_buffer[DType.int32](0, self.nf_used)
-            step_count_d2h()
-            ctx.enqueue_copy(dst_ptr=self.host_i.unsafe_ptr(), src_buf=res)
-            _ = res^
-        if self.amax_used > 0:
-            var part = self.amax_part.create_sub_buffer[DType.float32](0, self.amax_used)
-            step_count_d2h()
-            ctx.enqueue_copy(dst_ptr=self.host_f.unsafe_ptr(), src_buf=part)
-            _ = part^
-        if self.attn_used > 0:
-            var fl = self.flags.create_sub_buffer[DType.float32](
-                0, self.attn_used * _DEFER_FLAG_WORDS
-            )
-            step_count_d2h()
-            ctx.enqueue_copy(dst_ptr=self.host_f.unsafe_ptr() + _DEFER_AMAX_FLOATS, src_buf=fl)
-            _ = fl^
-        self.read_queued = True
-
-    def clean_after_wait(mut self) raises -> Bool:
-        """True when every deferred check passed: no refusal hit, every
-        regime inside the bound `fused_forward_launch_ran` applies (the
-        same max fold of the same partials, the same Float64 bound) and no
-        corner flag set. Call only after the wait that covers
-        `enqueue_readback`; a window with nothing deferred is clean."""
-        if not self.read_queued:
-            raise Error("deferred checks: readback not enqueued before the wait")
-        var hi = self.host_i.unsafe_ptr()
-        var n_slots = self.nf_used
-        for slot in range(n_slots):  # small-loop(n_slots: deferred refusal slots, at most DEFER_NF_SLOTS): one folded word per named scan
-            if hi.unsafe_load(slot) != NONFINITE_NONE:
-                return False
-        var hf = self.host_f.unsafe_ptr()
-        var lo = 0
-        var n_attn = self.attn_used
-        for a in range(n_attn):  # small-loop(n_attn: deferred fused forwards, at most DEFER_ATTN_SLOTS): one regime verdict per layer call
-            var maxima = StaticTuple[Float64, 3](0.0, 0.0, 0.0)
-            for which in range(3):  # small-loop(3: the q_rope, k_cache and v_cache slices): one maximum per scanned operand
-                var kb = self.attn_blocks[a * 3 + which]
-                var m = Float32(0.0)
-                for i in range(lo, lo + kb):  # small-loop(kb: one operand partials, at most ABSMAX_BLOCKS): max fold of the device reduction partials
-                    var v = hf.unsafe_load(i)
-                    if v > m:
-                        m = v
-                maxima[which] = Float64(m)
-                lo += kb
-            if not regime_product_ok(self.attn_hd[a], maxima[0], maxima[1]) or not regime_finite(maxima[2]):
-                return False
-            if hf.unsafe_load(_DEFER_AMAX_FLOATS + a * _DEFER_FLAG_WORDS) != Float32(0.0):
-                return False
-        return True
-
-
-def deferred_checks_at(addr: Int) -> MutPointer[LlamaDeferredChecks, MutAnyOrigin]:
-    """The window a stages record points at (`LlamaDeviceStages.defer_addr`,
-    nonzero only while its owner's deferred step runs)."""
-    return MutPointer[LlamaDeferredChecks, MutAnyOrigin](unsafe_from_address=addr)
+# IDN_DECODE_RESIDENT_IO / IDN_TRAIN_ONE_WAIT, LlamaDeferredChecks, DEFER_NF_SLOTS, DEFER_ATTN_SLOTS and
+# deferred_checks_at (the deferred host-check window of lane decode-resident, 2026-10-28): no owner arms
+# the window since its session arms went (EXP:2356 folded, EXP:2359 deleted).
+# TOMBSTONE: MOJOLEARN_IDN_DECODE_RESIDENT_IO (removed: unreachable, no board row reaches it; no owner arms the deferred window) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch; record in docs/TOMBSTONES.md.
+# TOMBSTONE: MOJOLEARN_IDN_TRAIN_ONE_WAIT (NOISE, EXP:2261; refused since 2026-11-09) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_TRAIN_ONE_WAIT.patch; record in docs/TOMBSTONES.md.
 
 
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_BWD_SCAN_REUSE_OFF (unmeasured old path) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at f0d7af0f4d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_BWD_SCAN_REUSE_OFF.patch
-comptime IDN_ATTN_BWD_SCAN_REUSE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from autograd.neural_fast_nvamd import NF_ATTN_BWD_SCAN_REUSE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_ATTN_BWD_SCAN_REUSE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ATTN_BWD_SCAN_REUSE)
 """lane/nr-attn (2026-10-04), default ON under IDENTICAL (the review's
 "backward regime scan re-reads q_rope/k_cache/v_cache", fused_attention
 :10770). The fused backward's regime scan read q_rope, k_cache, v_cache and
@@ -2808,24 +2465,56 @@ struct AttnFwdScan(Copyable, Movable):
 
 
 struct _AttnFwdScanLast(Defaultable, Movable):
-    # The last fused forward scan of this process: the caller takes it right
-    # after the forward returns (`attention_fwd_scan_take`).
-    var ctx_id: Int
-    var rec: AttnFwdScan
+    # The last fused forward scan of each device context: the caller takes it
+    # right after the forward returns (`attention_fwd_scan_take`) on the same
+    # context. audit-driver (2026-12-08): one record per context (`ids[i]` is
+    # the key of `recs[i]`, core/ctx_key.mojo CONCURRENT CONTEXTS: reserved,
+    # first use appended under `lock`); it was ONE record a process, which two
+    # ranks of a multi-GPU fit would write at once (the transformer_block kind
+    # was refused there). With one context it is the same one record.
+    var ids: List[Int]
+    var recs: List[AttnFwdScan]
+    var lock: List[Int64]
 
     def __init__(out self):
-        self.ctx_id = 0
-        self.rec = AttnFwdScan()
+        self.ids = List[Int](capacity=CTX_CACHE_RESERVE)
+        self.recs = List[AttnFwdScan](capacity=CTX_CACHE_RESERVE)
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _ATTN_FWD_SCAN_LAST = SharedSlot[_AttnFwdScanLast, "MojolearnAttnFwdScanLastV2"]
+comptime _ATTN_FWD_SCAN_LAST = SharedSlot[_AttnFwdScanLast, "MojolearnAttnFwdScanLastV3", 3]
 
 
-def attention_fwd_scan_clear() raises:
-    """Forget the last fused forward scan (called before a fused forward)."""
+def _fwd_scan_slot(
+    g: UnsafePointer[_AttnFwdScanLast, MutUntrackedOrigin], ctx: DeviceContext
+) raises -> Int:
+    """audit-driver: the context's record in `g` (the slot, looked up once by
+    the caller), made empty on the context's first use under the lock; a
+    later use is one scan."""
+    var key = ctx_cache_key(ctx)
+    var si = ctx_cache_find(g[].ids, key)
+    if si >= 0:
+        return si
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](g[].lock.unsafe_ptr())
+    ctx_cache_lock(word)
+    si = ctx_cache_find(g[].ids, key)
+    if si < 0 and ctx_cache_full(len(g[].ids)):
+        ctx_cache_unlock(word)  # lane concurrency: never append past the reserve (core/ctx_key.mojo)
+        raise Error(CTX_CACHE_FULL_TEXT)
+    if si < 0:
+        g[].recs.append(AttnFwdScan())
+        g[].ids.append(key)
+        si = len(g[].ids) - 1
+    ctx_cache_unlock(word)
+    return si
+
+
+def attention_fwd_scan_clear(ctx: DeviceContext) raises:
+    """Forget the last fused forward scan of `ctx` (called before a fused
+    forward on it)."""
     comptime if IDN_ATTN_BWD_SCAN_REUSE:
         var g = _ATTN_FWD_SCAN_LAST.get_or_create_ptr()
-        g[].rec.clear()
+        g[].recs[_fwd_scan_slot(g, ctx)].clear()
 
 
 def _attn_fwd_scan_note(
@@ -2833,32 +2522,34 @@ def _attn_fwd_scan_note(
     qmax: Float64, kmax: Float64, vmax: Float64,
 ) raises:
     """Record a fused forward's regime-scan maxima (the values the host
-    already holds; no device work)."""
+    already holds; no device work) in `ctx`'s record."""
     comptime if IDN_ATTN_BWD_SCAN_REUSE:
         var g = _ATTN_FWD_SCAN_LAST.get_or_create_ptr()
-        g[].ctx_id = ctx_cache_key(ctx)
-        g[].rec.ok = True
-        g[].rec.q = q
-        g[].rec.k = k
-        g[].rec.v = v
-        g[].rec.nq = nq
-        g[].rec.nkv = nkv
-        g[].rec.qmax = qmax
-        g[].rec.kmax = kmax
-        g[].rec.vmax = vmax
+        var si = _fwd_scan_slot(g, ctx)
+        g[].recs[si].ok = True
+        g[].recs[si].q = q
+        g[].recs[si].k = k
+        g[].recs[si].v = v
+        g[].recs[si].nq = nq
+        g[].recs[si].nkv = nkv
+        g[].recs[si].qmax = qmax
+        g[].recs[si].kmax = kmax
+        g[].recs[si].vmax = vmax
 
 
 def attention_fwd_scan_take(
     ctx: DeviceContext, q: Int, nq: Int, k: Int, v: Int, nkv: Int
 ) raises -> AttnFwdScan:
-    """The last fused forward scan when it was taken on `ctx` over exactly
+    """The last fused forward scan of `ctx` when it was taken over exactly
     these buffers and lengths, else an empty record. Clears the record."""
     var out = AttnFwdScan()
     comptime if IDN_ATTN_BWD_SCAN_REUSE:
         var g = _ATTN_FWD_SCAN_LAST.get_or_create_ptr()
-        if g[].ctx_id == ctx_cache_key(ctx) and g[].rec.valid_for(q, nq, k, v, nkv):
-            out = g[].rec.copy()
-        g[].rec.clear()
+        var si = ctx_cache_find(g[].ids, ctx_cache_key(ctx))
+        if si >= 0:
+            if g[].recs[si].valid_for(q, nq, k, v, nkv):
+                out = g[].recs[si].copy()
+            g[].recs[si].clear()
     return out^
 
 
@@ -5517,9 +5208,8 @@ def fused_bwd_zdot_stash_pf_kernel[HD: Int, TQ: Int, SABN: Bool](
         # readers passed the barrier above. Synchronization only.
         # TOMBSTONE: MOJOLEARN_ATTN_ZDOT_STASH_FOLD_BARRIER (unmeasured Apple opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 1a7b79977c.
         # Restore: git apply experiments/removed/MOJOLEARN_ATTN_ZDOT_STASH_FOLD_BARRIER.patch
-        # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-        # `-D MOJOLEARN_ATTN_ZDOT_STASH_FOLD_BARRIER` restores it.
-        comptime if TARGET_COLUMN != COLUMN_APPLE or is_defined["MOJOLEARN_ATTN_ZDOT_STASH_FOLD_BARRIER"]():
+        # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
+        comptime if TARGET_COLUMN != COLUMN_APPLE:
             barrier()
     if valid and lane == 0:
         var zf = ftz(z)
@@ -5827,173 +5517,6 @@ def _attn_set_mode(v: Int):
             llvm_intrinsic["llvm.amdgcn.s.setreg", NoneType](Int32(_ATTN_MODE_F32_DENORM), Int32(3))
 
 
-def fused_bwd_dq_mfma_kernel[HD: Int, SWZ: Bool = False](
-    dq: MutPointer[Float32, MutAnyOrigin],
-    corner: MutPointer[Float32, MutAnyOrigin],
-    y_st: MutPointer[Float32, MutAnyOrigin],
-    dy_st: MutPointer[Float32, MutAnyOrigin],
-    k_cache: MutPointer[Float32, MutAnyOrigin],
-    zdot: MutPointer[Float32, MutAnyOrigin],
-    b_in: Int32,
-    l_in: Int32,
-    nh_in: Int32,
-    nkv_in: Int32,
-    s_in: Int32,
-    pos0_in: Int32,
-    key_lo_in: Int32,
-    window_in: Int32,
-    scale_in: Float32,
-    dctx: MutPointer[Float32, MutAnyOrigin],
-    v_cache: MutPointer[Float32, MutAnyOrigin],
-    one: Float32,
-):
-    """`fused_bwd_dq_tiled_pf_kernel` with its chain on the matrix cores
-    (see the section comment). 256 threads, `TQ = 64` rows per block, HD 64."""
-    comptime assert HD == 64, "fused_bwd_dq_mfma_kernel: head dim 64 only"
-    comptime TQ = 64
-    comptime TK = TILED_TK
-    comptime assert TK == 16, "fused_bwd_dq_mfma_kernel: 16 keys a tile"
-    var kst = stack_allocation[TK * HD, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var dst = stack_allocation[TQ * TK, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var zs = stack_allocation[TQ, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-
-    var b = Int(b_in)
-    var l = Int(l_in)
-    var nh = Int(nh_in)
-    var nkv = Int(nkv_in)
-    var s = Int(s_in)
-    var pos0 = Int(pos0_in)
-    var key_lo = Int(key_lo_in)
-    var window = Int(window_in)
-    var n_rep = nh // nkv
-
-    var ntb = (l + TQ - 1) // TQ
-    var raw = Int(block_idx.x)
-    var bm = _blk_map[SWZ, True](raw, ntb, nh, b)
-    var tb = bm[0]
-    var h = bm[1]
-    var bb = bm[2]
-    if bb >= b:
-        return
-    var kvh = h // n_rep
-
-    var tid = Int(thread_idx.x)
-    var wv = tid // 64
-    var lane = tid % 64
-    var wr = wv * 16
-    var lq = (lane // 16) * 4
-    var lc = lane % 16
-    var t0 = tb * TQ
-    var t1 = t0 + TQ - 1
-    if t1 > l - 1:
-        t1 = l - 1
-    var r0 = _row_range(t0, pos0, key_lo, window, s)
-    var r1 = _row_range(t1, pos0, key_lo, window, s)
-    var key_tiles = nn18_key_tile_bounds(r0[0],r1[1],s,TK)
-    var kb_lo = key_tiles[0]
-    var kb_hi = key_tiles[1]
-
-    var kvbase = (bb * nkv + kvh) * s * HD
-    var hbase = (bb * nh + h) * l
-
-    # The wave's full-key window: [lo of its last valid row, hi of its first].
-    var wt0 = t0 + wr
-    var wvalid = wt0 < l
-    var wt1 = min(wt0 + 15, l - 1)
-    var full_lo = 0
-    var full_hi = -1
-    if wvalid:
-        full_lo = _row_range(wt1, pos0, key_lo, window, s)[0]
-        full_hi = _row_range(wt0, pos0, key_lo, window, s)[1]
-    # The lane's four rows (accumulator registers r with r mod 4 = q).
-    var lo = SIMD[DType.int32, 4](0)
-    var hi = SIMD[DType.int32, 4](-1)
-    comptime for q in range(4):
-        var t = t0 + wr + lq + q
-        if t < l:
-            var rr = _row_range(t, pos0, key_lo, window, s)
-            lo[q] = Int32(rr[0])
-            hi[q] = Int32(rr[1])
-    if tid < TQ:
-        var zv = Float32(0.0)
-        if t0 + tid < l:
-            zv = ftz(zdot.unsafe_load(hbase + t0 + tid))
-        zs.unsafe_store(tid, zv)
-    barrier()
-
-    var acc = SIMD[DType.float32, 16](0.0)
-    var ones = SIMD[DType.float32, 16](one)
-    for kb in range(kb_lo, kb_hi + 1):
-        var j0 = kb * TK
-        comptime for si in range(TK * HD // 256):
-            var i = tid + si * 256
-            var r = i // HD
-            var c = i - r * HD
-            var jc = j0 + r
-            var kv = Float32(0.0)
-            if jc < s:
-                kv = ftz(k_cache.unsafe_load(kvbase + jc * HD + c))
-            kst.unsafe_store(i, kv)
-        comptime for si in range(TQ * TK // 256):
-            var i = tid + si * 256
-            var r = i // TK
-            var c = i - r * TK
-            var t = t0 + r
-            var jc = j0 + c
-            var dcell = Float32(0.0)
-            if t < l and jc < s:
-                var rr = _row_range(t, pos0, key_lo, window, s)
-                if jc >= rr[0] and jc <= rr[1]:
-                    var cell = (hbase + t) * s + jc
-                    var yv = ftz(y_st.unsafe_load(cell))
-                    var dv = ftz(dy_st.unsafe_load(cell))
-                    var ds = _pmul(yv, ftz(ftz(dv) - ftz(zs.unsafe_load(r))))
-                    dcell = _pmul(ftz(ds), scale_in)
-                    dy_st.unsafe_store(cell, dcell)
-            dst.unsafe_store(i, dcell)
-        barrier()
-        if wvalid:
-            var arow = dst.unsafe_load[width=TK]((wr + lc) * TK)
-            _attn_set_mode(2)
-            comptime for jk in range(TK):
-                var jc = j0 + jk
-                if jc >= full_lo and jc <= full_hi:
-                    acc = _mfma16_step(arow[jk], kst.unsafe_load(jk * HD + lane), acc) * ones
-                else:
-                    comptime for r in range(16):
-                        if Int32(jc) >= lo[r % 4] and Int32(jc) <= hi[r % 4]:
-                            acc[r] = _step_preflushed(
-                                dst.unsafe_load((wr + lq + r % 4) * TK + jk),
-                                kst.unsafe_load(jk * HD + 16 * (r // 4) + lc),
-                                acc[r],
-                            )
-            _attn_set_mode(3)
-        barrier()
-    comptime for r in range(16):
-        var q = r % 4
-        var rl = wr + lq + q
-        var t = t0 + rl
-        var col = 16 * (r // 4) + lc
-        if t < l:
-            var x = acc[r]
-            if bitcast[DType.uint32](x) == NEG_ZERO_BITS and Int(hi[q]) < s - 1:
-                comptime if ATTN_REPAIR_MASKED_TAIL:
-                    corner.unsafe_store(2, Float32(1.0))
-                    comptime if not ATTN_REPAIR_SAB_DQ:
-                        var rowbase = (bb * l + t) * nh * HD + h * HD
-                        var z = ftz(zs.unsafe_load(rl))
-                        for j in range(Int(hi[q]) + 1, s):
-                            var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
-                            var ds = _pmul(Float32(0.0), ftz(dy - z))
-                            var dcell = _pmul(ftz(ds), scale_in)
-                            x = _step_preflushed(dcell, ftz(k_cache.unsafe_load(kvbase + j * HD + col)), x)
-                            if bitcast[DType.uint32](x) != NEG_ZERO_BITS:
-                                break
-                else:
-                    corner.unsafe_store(0, Float32(1.0))
-            dq.unsafe_store((bb * l + t) * nh * HD + h * HD + col, x)
-
-
 def fused_bwd_dkdv_tiled_pf_kernel[HD: Int](
     dk: MutPointer[Float32, MutAnyOrigin],
     dv: MutPointer[Float32, MutAnyOrigin],
@@ -6011,189 +5534,14 @@ def fused_bwd_dkdv_tiled_pf_kernel[HD: Int](
     key_lo_in: Int32,
     window_in: Int32,
 ):
-    """The preflushed dk/dv folds: on Apple IDENTICAL the matrix-unit body
-    (DK AND DV ON APPLE'S MATRIX UNIT), everywhere else the tiled body."""
-    comptime if ATTN_BWD_DKDV_AMMA and HD == 64:
-        _dkdv_tiled_pf_amma[HD](dk, dv, corner, y_st, ds_st, q_rope, dctx, b_in, l_in,
-            nh_in, nkv_in, s_in, pos0_in, key_lo_in, window_in)
-    else:
-        _dkdv_tiled_pf_simt[HD](dk, dv, corner, y_st, ds_st, q_rope, dctx, b_in, l_in,
-            nh_in, nkv_in, s_in, pos0_in, key_lo_in, window_in)
-
-
-# ===========================================================================
-# DK AND DV ON APPLE'S MATRIX UNIT (lane/apple-identical-neural, 2026-09-26;
-# `ATTN_BWD_APPLE_MMA`). `fused_bwd_dkdv_tiled_pf_kernel`'s two folds are one
-# chain per (key j, column d) from +0.0 over the kv group's heads ascending
-# and the queries t ascending that see key j: dk += dcell[t][j] * q[t][d],
-# dv += y[t][j] * dctx[t][d], stepped by `_step_preflushed`, which on Apple
-# the matrix chain reproduces bit for bit (THE FORWARD ON APPLE'S MATRIX
-# UNIT). Per 8-query piece of an 8 x 8 output fragment the matrix step runs
-# when all 8 keys see all 8 queries; otherwise the scalar chain over exactly
-# the visible queries (the causal edge). Staging, the -0.0 corner OR and the
-# stores are the original's. HD 64, BJ 64, TT 16.
-# ===========================================================================
-#: Trial only (`-D MOJOLEARN_ATTN_DKDV_AMMA`): bit-identical, but on the M4 at
-#: 12 layers x 1 x 2048 no measurable gain (dk/dv 261 / 251 ms against 266 ms
-#: per step, per-kernel timers). The Apple backward is bound by its
-#: [B, nh, L, S] stash traffic, not by these products.
-comptime ATTN_BWD_DKDV_AMMA = (
-    ATTN_BWD_APPLE_MMA and is_defined["MOJOLEARN_ATTN_DKDV_AMMA"]()
-)
+    """The preflushed dk/dv folds: the tiled body."""
+    _dkdv_tiled_pf_simt[HD](dk, dv, corner, y_st, ds_st, q_rope, dctx, b_in, l_in,
+        nh_in, nkv_in, s_in, pos0_in, key_lo_in, window_in)
 
 
 # TOMBSTONE: MOJOLEARN_ATTN_DKDV_AMMA (Apple trial arm: dk/dv on the matrix unit, M4 no measurable gain) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at eaa875c1b1.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_DKDV_AMMA.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-@always_inline
-def _dkdv_tiled_pf_amma[HD: Int](
-    dk: MutPointer[Float32, MutAnyOrigin],
-    dv: MutPointer[Float32, MutAnyOrigin],
-    corner: MutPointer[Float32, MutAnyOrigin],
-    y_st: MutPointer[Float32, MutAnyOrigin],
-    ds_st: MutPointer[Float32, MutAnyOrigin],
-    q_rope: MutPointer[Float32, MutAnyOrigin],
-    dctx: MutPointer[Float32, MutAnyOrigin],
-    b_in: Int32, l_in: Int32, nh_in: Int32, nkv_in: Int32, s_in: Int32,
-    pos0_in: Int32, key_lo_in: Int32, window_in: Int32,
-):
-    comptime BJ = 64
-    comptime TT = TILED_TT
-    comptime NSG = FUSED_THREADS // 32
-    comptime TST = TT + 4
-    comptime NFJ = BJ // 8
-    comptime NFD = HD // 8
-    comptime FPS = (NFJ * NFD) // NSG
-    comptime assert FPS * NSG == NFJ * NFD and TT % 8 == 0, "amma dkdv: whole fragments"
-    var qT = stack_allocation[HD * TST, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var dT = stack_allocation[HD * TST, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var ys = stack_allocation[TT * BJ, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var dss = stack_allocation[TT * BJ, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var b = Int(b_in)
-    var l = Int(l_in)
-    var nh = Int(nh_in)
-    var nkv = Int(nkv_in)
-    var s = Int(s_in)
-    var pos0 = Int(pos0_in)
-    var key_lo = Int(key_lo_in)
-    var window = Int(window_in)
-    var n_rep = nh // nkv
-    var njb = (s + BJ - 1) // BJ
-    var raw = Int(block_idx.x)
-    var jb = raw % njb
-    var rest = raw // njb
-    var kvh = rest % nkv
-    var bb = rest // nkv
-    if bb >= b:
-        return
-    var tid = Int(thread_idx.x)
-    var sg = tid // 32
-    var lane = tid % 32
-    var qd = lane // 4
-    var frow = (qd & 4) + ((lane // 2) % 4)
-    var fcol = (qd & 2) * 2 + (lane % 2) * 2
-    var j0 = jb * BJ
-    var j1 = min(j0 + BJ - 1, s - 1)
-    var q0 = _key_query_range(j0, pos0, key_lo, window, l)
-    var q1 = _key_query_range(j1, pos0, key_lo, window, l)
-    var tb_lo = q0[0] // TT
-    var tb_hi = q1[1] // TT
-    if q1[1] < q0[0]:
-        tb_hi = tb_lo - 1
-    var kvbase = (bb * nkv + kvh) * s * HD
-    var dka = Array[_AMMA_M64, FPS](fill=_AMMA_M64(0))
-    var dva = Array[_AMMA_M64, FPS](fill=_AMMA_M64(0))
-    var hit = False
-    for hh in range(n_rep):
-        var h = kvh * n_rep + hh
-        var hbase = (bb * nh + h) * l
-        for tb in range(tb_lo, tb_hi + 1):
-            var tq0 = tb * TT
-            for i in range(tid, TT * HD, FUSED_THREADS):
-                var r = i // HD
-                var c = i % HD
-                var t = tq0 + r
-                var qv = Float32(0.0)
-                var dcv = Float32(0.0)
-                if t < l:
-                    var off = (bb * l + t) * nh * HD + h * HD + c
-                    qv = ftz(q_rope.unsafe_load(off))
-                    dcv = ftz(dctx.unsafe_load(off))
-                qT[c * TST + r] = qv
-                dT[c * TST + r] = dcv
-            for i in range(tid, TT * BJ, FUSED_THREADS):
-                var r = i // BJ
-                var c = i % BJ
-                var t = tq0 + r
-                var jc = j0 + c
-                var yv = Float32(0.0)
-                var dsv = Float32(0.0)
-                if t < l and jc < s:
-                    var cr = _key_query_range(jc, pos0, key_lo, window, l)
-                    if t >= cr[0] and t <= cr[1]:
-                        var cell = (hbase + t) * s + jc
-                        yv = y_st.unsafe_load(cell)
-                        dsv = ds_st.unsafe_load(cell)
-                ys[i] = yv
-                dss[i] = dsv
-            barrier()
-            comptime for q in range(FPS):
-                var g = sg * FPS + q
-                var fj = g // NFD
-                var fd = g % NFD
-                var jf0 = j0 + fj * 8
-                var jf1 = min(jf0 + 7, s - 1)
-                comptime for k8 in range(TT // 8):
-                    var tp = tq0 + k8 * 8
-                    var full = False
-                    if jf0 < s:
-                        var rf = _key_query_range(jf0, pos0, key_lo, window, l)
-                        var rl = _key_query_range(jf1, pos0, key_lo, window, l)
-                        full = (jf1 == jf0 + 7 and rf[0] <= tp and rl[0] <= tp
-                                and rf[1] >= tp + 7 and rl[1] >= tp + 7)
-                    if full:
-                        # A[r = key][c = query] = cell[t][j] at [t * BJ + j].
-                        var ad = _amma_load_t(dss + (k8 * 8) * BJ + fj * 8, BJ)
-                        var ay = _amma_load_t(ys + (k8 * 8) * BJ + fj * 8, BJ)
-                        # B[r = query][c = column] = x[t][d] at [d * TST + t].
-                        var bq = _amma_load_t(qT + (fd * 8) * TST + k8 * 8, TST)
-                        var bd = _amma_load_t(dT + (fd * 8) * TST + k8 * 8, TST)
-                        dka[q] = _amma_mma(ad, bq, dka[q])
-                        dva[q] = _amma_mma(ay, bd, dva[q])
-                        comptime if is_defined["MOJOLEARN_ATTN_SABOTAGE_AMMA"]():
-                            dva[q] = dva[q] * Float32(1.0000001)
-                    else:
-                        var jc = j0 + fj * 8 + frow
-                        if jc < s:
-                            var cr = _key_query_range(jc, pos0, key_lo, window, l)
-                            comptime for e in range(2):
-                                var d = fd * 8 + fcol + e
-                                for tk in range(8):
-                                    var t = tp + tk
-                                    if t < l and t >= cr[0] and t <= cr[1]:
-                                        var tl = k8 * 8 + tk
-                                        var jl = fj * 8 + frow
-                                        dka[q][e] = _step_preflushed(dss[tl * BJ + jl], qT[d * TST + tl], dka[q][e])
-                                        dva[q][e] = _step_preflushed(ys[tl * BJ + jl], dT[d * TST + tl], dva[q][e])
-            barrier()
-        comptime for q in range(FPS):
-            comptime for e in range(2):
-                if bitcast[DType.uint32](dka[q][e]) == NEG_ZERO_BITS:
-                    hit = True
-                if bitcast[DType.uint32](dva[q][e]) == NEG_ZERO_BITS:
-                    hit = True
-    comptime for q in range(FPS):
-        var g = sg * FPS + q
-        var fj = g // NFD
-        var fd = g % NFD
-        var jc = j0 + fj * 8 + frow
-        if jc < s:
-            if hit:
-                corner.unsafe_store(0, Float32(1.0))
-            comptime for e in range(2):
-                var d = fd * 8 + fcol + e
-                dk.unsafe_store(kvbase + jc * HD + d, dka[q][e])
-                dv.unsafe_store(kvbase + jc * HD + d, dva[q][e])
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
 
 
 @always_inline
@@ -6424,13 +5772,13 @@ def fused_bwd_dkdv_r2_kernel[HD: Int, BJ: Int, SAB: Bool, SWZ: Bool = False](
     #: lane/neural-pass58 head 3 (2026-10-01): the transposed staging is
     #: OFF on the Apple column (M3 Ultra: dkdv 2.75 -> 3.73 ms a layer with
     #: it, every other tick flat), which keeps main's `[tk][col]` tiles and
-    #: scalar chain reads there; `-D MOJOLEARN_ATTN_DKDV_T4=1` forces it on Apple.
+    #: scalar chain reads there.
     # TOMBSTONE: MOJOLEARN_ATTN_DKDV_T4 (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 15a3f2210e.
     # Restore: git apply experiments/removed/MOJOLEARN_ATTN_DKDV_T4.patch
-    # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
+    # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
     # TOMBSTONE: MOJOLEARN_ATTN_DKDV_NO_T4 (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 6ea086845c.
     # Restore: git apply experiments/removed/MOJOLEARN_ATTN_DKDV_NO_T4.patch
-    comptime T4 = TARGET_COLUMN != COLUMN_APPLE or is_defined["MOJOLEARN_ATTN_DKDV_T4"]()
+    comptime T4 = TARGET_COLUMN != COLUMN_APPLE
     comptime TSTR = TT + 4
     comptime QN = HD * TSTR if T4 else TT * HD
     comptime YN = BJ * TSTR if T4 else TT * BJ
@@ -6642,172 +5990,6 @@ def fused_bwd_dkdv_r2_kernel[HD: Int, BJ: Int, SAB: Bool, SWZ: Bool = False](
 # ===========================================================================
 # TOMBSTONE: MOJOLEARN_ATTN_DKDV_MFMA (unmeasured AMD opt-in arm; kernel aborted rc 134, never gridded) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 0447fb7252.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_DKDV_MFMA.patch
-
-
-def fused_bwd_dkdv_mfma_kernel[HD: Int, SWZ: Bool = False](
-    dk: MutPointer[Float32, MutAnyOrigin],
-    dv: MutPointer[Float32, MutAnyOrigin],
-    corner: MutPointer[Float32, MutAnyOrigin],
-    y_st: MutPointer[Float32, MutAnyOrigin],
-    ds_st: MutPointer[Float32, MutAnyOrigin],
-    q_rope: MutPointer[Float32, MutAnyOrigin],
-    dctx: MutPointer[Float32, MutAnyOrigin],
-    b_in: Int32,
-    l_in: Int32,
-    nh_in: Int32,
-    nkv_in: Int32,
-    s_in: Int32,
-    pos0_in: Int32,
-    key_lo_in: Int32,
-    window_in: Int32,
-    one: Float32,
-):
-    """`fused_bwd_dkdv_r2_kernel[HD, 32, False, SWZ]` with its chains on the
-    matrix cores (see the section comment). 256 threads, 32 keys a block."""
-    comptime assert HD == 64, "fused_bwd_dkdv_mfma_kernel: head dim 64 only"
-    comptime BJ = 32
-    comptime TT = ATTN_KV_TT
-    var qs = stack_allocation[TT * HD, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var dcs = stack_allocation[TT * HD, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var ys = stack_allocation[TT * BJ, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var dss = stack_allocation[TT * BJ, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-
-    var b = Int(b_in)
-    var l = Int(l_in)
-    var nh = Int(nh_in)
-    var nkv = Int(nkv_in)
-    var s = Int(s_in)
-    var pos0 = Int(pos0_in)
-    var key_lo = Int(key_lo_in)
-    var window = Int(window_in)
-    var n_rep = nh // nkv
-
-    var njb = (s + BJ - 1) // BJ
-    var raw = Int(block_idx.x)
-    var bm = _blk_map[SWZ, False](raw, njb, nkv, b)
-    var jb = bm[0]
-    var kvh = bm[1]
-    var bb = bm[2]
-    if bb >= b:
-        return
-
-    var tid = Int(thread_idx.x)
-    var wv = tid // 64
-    var lane = tid % 64
-    var isdv = wv >= 2
-    var kr = (wv % 2) * 16
-    var lq = (lane // 16) * 4
-    var lc = lane % 16
-    var j0 = jb * BJ
-    var j1 = j0 + BJ - 1
-    if j1 > s - 1:
-        j1 = s - 1
-    var q0 = _key_query_range(j0, pos0, key_lo, window, l)
-    var q1 = _key_query_range(j1, pos0, key_lo, window, l)
-    var tb_lo = q0[0] // TT
-    var tb_hi = q1[1] // TT
-    if q1[1] < q0[0]:
-        tb_hi = tb_lo - 1
-
-    var kvbase = (bb * nkv + kvh) * s * HD
-
-    # The wave's full-query window: [lo of its last valid key, hi of its first].
-    var wj0 = j0 + kr
-    var wvalid = wj0 < s
-    var wj1 = min(wj0 + 15, s - 1)
-    var full_lo = 0
-    var full_hi = -1
-    if wvalid:
-        full_lo = _key_query_range(wj1, pos0, key_lo, window, l)[0]
-        full_hi = _key_query_range(wj0, pos0, key_lo, window, l)[1]
-    # The lane's four keys (registers r with r mod 4 = q).
-    var lo = SIMD[DType.int32, 4](0)
-    var hi = SIMD[DType.int32, 4](-1)
-    comptime for q in range(4):
-        var jc = j0 + kr + lq + q
-        if jc < s:
-            var qr = _key_query_range(jc, pos0, key_lo, window, l)
-            lo[q] = Int32(qr[0])
-            hi[q] = Int32(qr[1])
-
-    var cellp = dss
-    var colp = qs
-    if isdv:
-        cellp = ys
-        colp = dcs
-    var acc = SIMD[DType.float32, 16](0.0)
-    var ones = SIMD[DType.float32, 16](one)
-    var hit = False
-    for hh in range(n_rep):
-        var h = kvh * n_rep + hh
-        var hbase = (bb * nh + h) * l
-        for tb in range(tb_lo, tb_hi + 1):
-            var tq0 = tb * TT
-            comptime for si in range(TT * HD // 256):
-                var i = tid + si * 256
-                var r = i // HD
-                var c = i - r * HD
-                var t = tq0 + r
-                var qv = Float32(0.0)
-                var dcv = Float32(0.0)
-                if t < l:
-                    var off = (bb * l + t) * nh * HD + h * HD + c
-                    qv = ftz(q_rope.unsafe_load(off))
-                    dcv = ftz(dctx.unsafe_load(off))
-                qs.unsafe_store(i, qv)
-                dcs.unsafe_store(i, dcv)
-            comptime for si in range(TT * BJ // 256):
-                var i = tid + si * 256
-                var r = i // BJ
-                var c = i - r * BJ
-                var t = tq0 + r
-                var jc = j0 + c
-                var yv = Float32(0.0)
-                var dsv = Float32(0.0)
-                if t < l and jc < s:
-                    var cr = _key_query_range(jc, pos0, key_lo, window, l)
-                    if t >= cr[0] and t <= cr[1]:
-                        var cell = (hbase + t) * s + jc
-                        yv = y_st.unsafe_load(cell)
-                        dsv = ds_st.unsafe_load(cell)
-                ys.unsafe_store(i, yv)
-                dss.unsafe_store(i, dsv)
-            barrier()
-            if wvalid:
-                _attn_set_mode(2)
-                comptime for tk in range(TT):
-                    var t = tq0 + tk
-                    if t < l and t >= full_lo and t <= full_hi:
-                        acc = _mfma16_step(
-                            cellp.unsafe_load(tk * BJ + kr + lc), colp.unsafe_load(tk * HD + lane), acc
-                        ) * ones
-                    else:
-                        comptime for r in range(16):
-                            if t < l and Int32(t) >= lo[r % 4] and Int32(t) <= hi[r % 4]:
-                                acc[r] = _step_preflushed(
-                                    cellp.unsafe_load(tk * BJ + kr + lq + r % 4),
-                                    colp.unsafe_load(tk * HD + 16 * (r // 4) + lc),
-                                    acc[r],
-                                )
-                _attn_set_mode(3)
-            barrier()
-        comptime for r in range(16):
-            var may_launder = True
-            comptime if ATTN_EXACT_TAIL_GUARD:
-                may_launder = Int(hi[r % 4]) < l - 1 or (hh < n_rep - 1 and Int(lo[r % 4]) > 0)
-            if may_launder:
-                if bitcast[DType.uint32](acc[r]) == NEG_ZERO_BITS:
-                    hit = True
-    comptime for r in range(16):
-        var jc = j0 + kr + lq + r % 4
-        var col = 16 * (r // 4) + lc
-        if jc < s:
-            if hit:
-                corner.unsafe_store(0, Float32(1.0))
-            if isdv:
-                dv.unsafe_store(kvbase + jc * HD + col, acc[r])
-            else:
-                dk.unsafe_store(kvbase + jc * HD + col, acc[r])
 
 
 def fused_bwd_kvfold_r2_kernel[HD: Int, BJ: Int, SAB: Bool](
@@ -8081,7 +7263,6 @@ def fused_forward_launch(
     key_lo: Int,
     window: Int,
     scale: Float32,
-    deferred: Int = 0,
 ) raises -> Int:
     """The fused forward: `ctxv`, `amax` and `denom` are written on
     `FUSED_RAN`; on any other status nothing the caller reads is defined
@@ -8092,7 +7273,6 @@ def fused_forward_launch(
     return fused_forward_launch_arm(
         ctx, ctxv, amax, denom, q_rope, k_cache, v_cache, b, l, nh, nkv,
         hd, s, pos0, key_lo, window, scale, fused_attention_arm_from_env(),
-        deferred=deferred,
     )
 
 
@@ -8115,7 +7295,6 @@ def fused_forward_launch_arm(
     window: Int,
     scale: Float32,
     arm: Int,
-    deferred: Int = 0,
 ) raises -> Int:
     """`fused_forward_launch` with the arm given (the harness alternates
     arms inside one process). A candidate arm's kernels exist on a
@@ -8127,8 +7306,12 @@ def fused_forward_launch_arm(
     var ran = ATTN_ARM_BASELINE
     return fused_forward_launch_ran(
         ctx, ctxv, amax, denom, q_rope, k_cache, v_cache, b, l, nh, nkv,
-        hd, s, pos0, key_lo, window, scale, arm, ran, deferred=deferred,
+        hd, s, pos0, key_lo, window, scale, arm, ran,
     )
+
+
+from autograd.neural_fast_nvamd import NF_ATTN_FLASH  # lane fast-3-neural: the NVIDIA/AMD `fast` forward is one pass
+from transformer.impl.llama.fused_attention_fast import attention_flash_fast_supported, fused_forward_flash_fast
 
 
 def fused_forward_launch_ran(
@@ -8151,7 +7334,6 @@ def fused_forward_launch_ran(
     scale: Float32,
     arm: Int,
     mut ran: Int,
-    deferred: Int = 0,
 ) raises -> Int:
     """`fused_forward_launch_arm`, also reporting in `ran` the arm word of
     the kernels that launched (DEVIATION 2534): 0 for the shipped kernels
@@ -8161,25 +7343,22 @@ def fused_forward_launch_ran(
     a copy of the dispatch; `fused_attention_arm_forward_resolved` is what
     it must equal at head_dim 64. Sabotage bits are never reported."""
     ran = ATTN_ARM_BASELINE
+    comptime if NF_ATTN_FLASH:
+        if attention_flash_fast_supported(hd):
+            fused_forward_flash_fast(
+                ctx, ctxv, amax, denom, q_rope, k_cache, v_cache, b, l, nh, nkv, hd, s, pos0, key_lo, window, scale,
+            )
+            return FUSED_RAN
     if not fused_forward_supported_head_dim(hd):
         return FUSED_REFUSED_REGIME
-    comptime if ATTN_FOLD_V2:
-        # v2 (attn_fold_v2.mojo): the leaf-parallel kernels exist at hd64 and
-        # hd128; any other head dim takes the eager v2 kernels (same bits).
-        if hd != 64 and hd != 128:
-            return FUSED_REFUSED_REGIME
     var ton = _attn_timer_on()
     var tk = Int(perf_counter_ns())
     var speculative = _attn_speculative()
-    # IDN_DECODE_RESIDENT_IO: inside an armed deferred window the regime
-    # scan runs BEHIND the kernels into the window (`add_attention` below)
-    # and its owner folds it after the step's one wait; a refused regime or
-    # a corner there replays the step with the window disarmed.
-    var defer_now = False
-    comptime if IDN_DECODE_RESIDENT_IO or IDN_TRAIN_ONE_WAIT:
-        if deferred != 0 and deferred_checks_at(deferred)[].can_defer_attention():
-            defer_now = True
-    if not speculative and not defer_now:
+    # TOMBSTONE: MOJOLEARN_IDN_DECODE_RESIDENT_IO (removed: unreachable, no board row reaches it; no owner arms the deferred window) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch; record in docs/TOMBSTONES.md.
+    # TOMBSTONE: MOJOLEARN_IDN_TRAIN_ONE_WAIT (NOISE, EXP:2261; refused since 2026-11-09) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_TRAIN_ONE_WAIT.patch; record in docs/TOMBSTONES.md.
+    if not speculative:
         var amx = device_absmax4(
             ctx, q_rope.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * l * nh * hd, k_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
             b * nkv * s * hd, v_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * nkv * s * hd,
@@ -8200,21 +7379,7 @@ def fused_forward_launch_ran(
     var blocks = b * nh * ((l + tq - 1) // tq)
     var nt = hd * tq
     var ran_arm = False
-    comptime if ATTN_FOLD_V2:
-        # Every arm word resolves to the v2 kernels (no v1 arm computes the
-        # v2 fold); `ran` stays ATTN_ARM_BASELINE.
-        if hd == 64:
-            _launch_fwd_v2[64](
-                ctx, ton, tk, ctxv, amax, denom, q_rope, k_cache, v_cache,
-                b, l, nh, nkv, s, pos0, key_lo, window, scale,
-            )
-        else:
-            _launch_fwd_v2[128](
-                ctx, ton, tk, ctxv, amax, denom, q_rope, k_cache, v_cache,
-                b, l, nh, nkv, s, pos0, key_lo, window, scale,
-            )
-        ran_arm = True
-    comptime if ATTN_ARM_COMPILED and not ATTN_FOLD_V2:
+    comptime if ATTN_ARM_COMPILED:
         var sabotage = (arm & ATTN_ARM_SABOTAGE) != 0
         var want_sstash = (arm & ATTN_ARM_FWD_SSTASH) != 0 and hd == ATTN_STASH_HD
         comptime if ATTN_ARM_TRIAL:
@@ -8411,15 +7576,6 @@ def fused_forward_launch_ran(
                 grid_dim=(blocks, 1, 1), block_dim=(nt, 1, 1),
             )
         _attn_tick(ctx, ton, tk, "fwd_kernel")
-    comptime if IDN_DECODE_RESIDENT_IO or IDN_TRAIN_ONE_WAIT:
-        if defer_now:
-            deferred_checks_at(deferred)[].add_attention(
-                ctx, hd, q_rope.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * l * nh * hd,
-                k_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * nkv * s * hd,
-                v_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * nkv * s * hd, corner,
-            )
-            _ = corner^
-            return FUSED_RAN
     if speculative:
         # The scan behind the kernels: its one wait covers them, and the
         # flag read after it finds nothing pending.
@@ -8552,8 +7708,7 @@ def _launch_bwd_shipped[HD: Int](
 
 # ===========================================================================
 # THE FORWARD ON APPLE'S MATRIX UNIT (lane/apple-identical-neural, 2026-09-26;
-# Apple IDENTICAL only, `ATTN_FWD_APPLE_MMA`; `-D MOJOLEARN_ATTN_NO_APPLE_MMA`
-# reverts).
+# Apple IDENTICAL only, `ATTN_FWD_APPLE_MMA`).
 #
 # `fused_attn_forward_r2_kernel[64, 32, QRES, True, False]` spends its time in
 # two chains: pass 1's scores, `dot = _step_preflushed(q[p], k[p], dot)` over
@@ -8581,11 +7736,8 @@ def _launch_bwd_shipped[HD: Int](
 # ===========================================================================
 # TOMBSTONE: MOJOLEARN_ATTN_NO_APPLE_MMA (unmeasured Apple opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 0236b48e2f.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_NO_APPLE_MMA.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-comptime ATTN_FWD_APPLE_MMA = (
-    APPLE_MMA
-    and not is_defined["MOJOLEARN_ATTN_NO_APPLE_MMA"]()
-)
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
+comptime ATTN_FWD_APPLE_MMA = APPLE_MMA
 
 #: Apple's `_step_preflushed` is `ftz(identical_mul_add(a, b, acc))`, and the
 #: M4's FMA never returns a subnormal word: over 9 operand kinds x 4.19M
@@ -8595,12 +7747,10 @@ comptime ATTN_FWD_APPLE_MMA = (
 #: (gemm/checks/apple_simdgroup_probe.mojo, kinds 7 and 8). So the flush is the
 #: identity on every step and the matrix chain IS the attention chain with no
 #: admission. (The GEMM's Apple step is the REPAIRED `rtf_mul_add`, which is
+#: why the GEMM keeps its window admission.)
 # TOMBSTONE: MOJOLEARN_ATTN_AMMA_ADMIT (unmeasured check arm: the window admission test inside the Apple matrix-unit kernels) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at fdabb0186d.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_AMMA_ADMIT.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-#: why the GEMM keeps its window admission.) `-D MOJOLEARN_ATTN_AMMA_ADMIT`
-#: restores the admission test as a check arm.
-comptime ATTN_AMMA_ADMIT = is_defined["MOJOLEARN_ATTN_AMMA_ADMIT"]()
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
 
 
 def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ: Bool = False](
@@ -8677,10 +7827,9 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
     # lane/neural-pass46 (2026-10-01): the stagings read four words a
     # thread (one vector load each) and the admission exponent machinery
     # (the per-word exponent minima, the warp butterflies, the `emin` page)
-    # is compiled only under ATTN_AMMA_ADMIT, the check arm; the shipped
-    # kernel admits every window (see ATTN_AMMA_ADMIT) and did that work
+    # is gone; the kernel admits every window (see the note above
+    # `fused_attn_forward_r2_amma_kernel`) and did that work
     # for nothing on every key block. Same words, same chains.
-    var eq = UInt32(0xFF)
     for i in range(tid, (TQ * HD) // 4, FUSED_THREADS):
         var i4 = i * 4
         var r = i4 // HD
@@ -8693,21 +7842,10 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
         qT[(p + 1) * QST + r] = f4[1]
         qT[(p + 2) * QST + r] = f4[2]
         qT[(p + 3) * QST + r] = f4[3]
-        comptime if ATTN_AMMA_ADMIT:
-            eq = min(eq, _admit_exp_min[4](f4))
-    var bq = UInt32(0xFF)
-    comptime if ATTN_AMMA_ADMIT:
-        eq = _admit_warp_min(eq)
-        if lane == 0:
-            emin[sg] = eq
-        barrier()
-        comptime for w in range(NSG):
-            bq = min(bq, emin[w])
     barrier()
 
     # Pass 1: scores.
     for kb in range(kb_lo, kb_hi + 1):
-        var ek = UInt32(0xFF)
         for i in range(tid, (BK * HD) // 4, FUSED_THREADS):
             var i4 = i * 4
             var r = i4 // HD
@@ -8721,19 +7859,8 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
             kv[r * KST + p + 1] = f4[1]
             kv[r * KST + p + 2] = f4[2]
             kv[r * KST + p + 3] = f4[3]
-            comptime if ATTN_AMMA_ADMIT:
-                ek = min(ek, _admit_exp_min[4](f4))
-        comptime if ATTN_AMMA_ADMIT:
-            ek = _admit_warp_min(ek)
-            if lane == 0:
-                emin[sg] = ek
         barrier()
         var adm = True
-        comptime if ATTN_AMMA_ADMIT:
-            var bk = UInt32(0xFF)
-            comptime for w in range(NSG):
-                bk = min(bk, emin[w])
-            adm = (bq + bk) >= UInt32(GEMM_ADMIT_EXP_SUM)
         comptime for q in range(SPS):
             var f = sg * SPS + q
             var fr = f // NFK
@@ -8772,15 +7899,11 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
         # the admission read) all passed the barrier above; its matrix step
         # rewrites `tile` only after its staging barrier, which every thread
         # reaches after its row phase. One barrier after the loop guards the
+        # row-maximum store into `tile` below. Synchronization only.
     # TOMBSTONE: MOJOLEARN_ATTN_FWD_AMMA_P1_BARRIER (unmeasured Apple opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at fb85c5f1db.
     # Restore: git apply experiments/removed/MOJOLEARN_ATTN_FWD_AMMA_P1_BARRIER.patch
-    # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-        # row-maximum store into `tile` below. Synchronization only;
-        # `-D MOJOLEARN_ATTN_FWD_AMMA_P1_BARRIER` restores the per-block barrier.
-        comptime if is_defined["MOJOLEARN_ATTN_FWD_AMMA_P1_BARRIER"]():
-            barrier()
-    comptime if not is_defined["MOJOLEARN_ATTN_FWD_AMMA_P1_BARRIER"]():
-        barrier()
+    # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
+    barrier()
     comptime for u in range(RPT):
         tile.unsafe_store((tr + u * 16) * 16 + tc, mpart[u])
     barrier()
@@ -8804,16 +7927,12 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
     # before it reached block kb + 1's barrier. Synchronization only.
     # TOMBSTONE: MOJOLEARN_ATTN_FWD_AMMA_P2_BARRIER (unmeasured Apple opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 43593b02ee.
     # Restore: git apply experiments/removed/MOJOLEARN_ATTN_FWD_AMMA_P2_BARRIER.patch
-    # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-    # `-D MOJOLEARN_ATTN_FWD_AMMA_P2_BARRIER` restores the single page and the
-    # barrier.
-    comptime P2_ONE_PAGE = is_defined["MOJOLEARN_ATTN_FWD_AMMA_P2_BARRIER"]()
-    comptime assert P2_ONE_PAGE or BK * WST >= TQ * 33, "amma forward: pass 2's second page must hold TQ x 33"
+    # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
+    comptime assert BK * WST >= TQ * 33, "amma forward: pass 2's second page must hold TQ x 33"
     for kb in range(kb_lo, kb_hi + 1):
         var pg = tile
-        comptime if not P2_ONE_PAGE:
-            if ((kb - kb_lo) & 1) == 1:
-                pg = wT
+        if ((kb - kb_lo) & 1) == 1:
+            pg = wT
         comptime for u in range(RPT):
             var r = tr + u * 16
             var t = t0 + r
@@ -8834,8 +7953,6 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
                 var j = kb * BK + jj
                 if j >= rr[0] and j <= rr[1]:
                     dacc = ftz(ftz(dacc) + ftz(pg.unsafe_load(tid * 33 + jj)))
-        comptime if P2_ONE_PAGE:
-            barrier()
     if tid < TQ and t0 + tid < l:
         stats.unsafe_store(TQ + tid, ftz(dacc))
         denom.unsafe_store((bb * nh + h) * l + t0 + tid, ftz(dacc))
@@ -8846,9 +7963,7 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
 
     # Pass 3: the context chain.
     var cacc = Array[_AMMA_M64, CPS](fill=_AMMA_M64(0))
-    var exact_ok = True  # every earlier block of this chain admitted
     for kb in range(kb_lo, kb_hi + 1):
-        var ev = UInt32(0xFF)
         for i in range(tid, (BK * HD) // 4, FUSED_THREADS):
             var i4 = i * 4
             var jj = i4 // HD
@@ -8862,9 +7977,6 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
             kv[(c + 1) * VST + jj] = f4[1]
             kv[(c + 2) * VST + jj] = f4[2]
             kv[(c + 3) * VST + jj] = f4[3]
-            comptime if ATTN_AMMA_ADMIT:
-                ev = min(ev, _admit_exp_min[4](f4))
-        var ew = UInt32(0xFF)
         comptime for u in range(RPT):
             var r = tr + u * 16
             var t = t0 + r
@@ -8877,26 +7989,9 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
                     var cell = _estash_cell(bb, h, t, j, l, nh, s, pos0, key_lo, window)
                     var e = sstash.unsafe_load(cell)
                     w = ftz(identical_div(ftz(e), ftz(stats.unsafe_load(TQ + r))))
-                    comptime if ATTN_AMMA_ADMIT:
-                        ew = min(ew, _admit_exp_min[1](SIMD[DType.float32, 1](w)))
                 wT[jj * WST + r] = w
-        comptime if ATTN_AMMA_ADMIT:
-            ev = _admit_warp_min(ev)
-            ew = _admit_warp_min(ew)
-            if lane == 0:
-                emin[sg] = ev
-                emin[NSG + sg] = ew
         barrier()
         var adm = True
-        comptime if ATTN_AMMA_ADMIT:
-            var bv = UInt32(0xFF)
-            var bw = UInt32(0xFF)
-            comptime for w in range(NSG):
-                bv = min(bv, emin[w])
-                bw = min(bw, emin[NSG + w])
-            adm = exact_ok and (bv + bw) >= UInt32(GEMM_ADMIT_EXP_SUM)
-            if not adm:
-                exact_ok = False
         comptime for q in range(CPS):
             var g = sg * CPS + q
             var fr = g // NFC
@@ -9064,7 +8159,9 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
         var bv = UInt32(0xFF)
         comptime for w in range(NSG):
             bv = min(bv, emin[w])
-        var adm = (bd + bv) >= UInt32(GEMM_ADMIT_EXP_SUM) or not ATTN_AMMA_ADMIT
+        # The admission minima above are no longer read (the check arm is
+        # deleted); the kernel admits every window, as it did by default.
+        var adm = True
         comptime for q in range(SPS):
             var f = sg * SPS + q
             var fr = f // NFK
@@ -9123,13 +8220,10 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
         # reaches only once its fold is done. The next staging writes `vb`
         # and `emin`, which the fold never reads and whose last readers
         # passed the barrier above. So warps 1-7 stage the next key block
+        # while warp 0 folds. Synchronization only: no operand or order moves.
         # TOMBSTONE: MOJOLEARN_ATTN_ZDOT_AMMA_FOLD_BARRIER (unmeasured Apple opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 1de034c06f.
         # Restore: git apply experiments/removed/MOJOLEARN_ATTN_ZDOT_AMMA_FOLD_BARRIER.patch
-        # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-        # while warp 0 folds. `-D MOJOLEARN_ATTN_ZDOT_AMMA_FOLD_BARRIER`
-        # restores the barrier. Synchronization only: no operand or order moves.
-        comptime if is_defined["MOJOLEARN_ATTN_ZDOT_AMMA_FOLD_BARRIER"]():
-            barrier()
+        # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
     if tid < TQ and t0 + tid < l:
         var t = t0 + tid
         var rr = _row_range(t, pos0, key_lo, window, s)
@@ -9153,186 +8247,13 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
 
 # TOMBSTONE: MOJOLEARN_ATTN_STASH_ZDOT_AMMA (Apple trial arm: the stash zdot on the matrix unit, M4 measured slower) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at f5c6ca76e4.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_STASH_ZDOT_AMMA.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# ===========================================================================
-# THE STASH ZDOT ON APPLE'S MATRIX UNIT (lane/apple-identical-neural,
-# 2026-09-26; `ATTN_BWD_APPLE_MMA`). `fused_bwd_zdot_stash_pf_kernel` with 16
-# query rows and 32 keys per block (ownership only) and BOTH of its per-cell
-# chains on the matrix unit: the score dot q . k and the dy dot dctx . v,
-# each over p = 0 .. 63 from +0.0 with `_step_preflushed`, which on Apple the
-# matrix chain reproduces bit for bit (THE FORWARD ON APPLE'S MATRIX UNIT).
-# The score -> exp -> y lines, the two stashes, the serial z fold and the
-# -0.0 corner are the original's. HD 64, the clean instantiation only.
-# ===========================================================================
-#: Trial only (`-D MOJOLEARN_ATTN_STASH_ZDOT_AMMA`): bit-identical, but on the
-#: M4 at 12 layers x 1 x 2048 it measured SLOWER than the SIMT kernel it
-#: replaces (2119 ms against 1808-1860 ms of zdot per step, per-kernel
-#: timers): that kernel's time is not in its dot products.
-comptime ATTN_BWD_STASH_ZDOT_AMMA = (
-    ATTN_BWD_APPLE_MMA and is_defined["MOJOLEARN_ATTN_STASH_ZDOT_AMMA"]()
-)
-
-
-def fused_bwd_zdot_stash_amma_kernel[HD: Int](
-    zdot: MutPointer[Float32, MutAnyOrigin],
-    corner: MutPointer[Float32, MutAnyOrigin],
-    y_st: MutPointer[Float32, MutAnyOrigin],
-    dy_st: MutPointer[Float32, MutAnyOrigin],
-    q_rope: MutPointer[Float32, MutAnyOrigin],
-    dctx: MutPointer[Float32, MutAnyOrigin],
-    k_cache: MutPointer[Float32, MutAnyOrigin],
-    v_cache: MutPointer[Float32, MutAnyOrigin],
-    amax: MutPointer[Float32, MutAnyOrigin],
-    denom: MutPointer[Float32, MutAnyOrigin],
-    b_in: Int32,
-    l_in: Int32,
-    nh_in: Int32,
-    nkv_in: Int32,
-    s_in: Int32,
-    pos0_in: Int32,
-    key_lo_in: Int32,
-    window_in: Int32,
-    scale_in: Float32,
-):
-    """See THE STASH ZDOT ON APPLE'S MATRIX UNIT."""
-    comptime assert HD == 64, "amma stash zdot: HD 64"
-    comptime TQ = 16
-    comptime BK = 32
-    comptime NSG = FUSED_THREADS // 32
-    comptime RST = TQ + 4
-    comptime KST = HD + 4
-    comptime NFK = BK // 8
-    comptime assert (TQ // 8) * NFK == NSG, "amma stash zdot: one fragment per simdgroup"
-    var qT = stack_allocation[HD * RST, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var dT = stack_allocation[HD * RST, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var kv = stack_allocation[BK * KST, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var ts = stack_allocation[TQ * 33, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var tdy = stack_allocation[TQ * 33, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var mrow = stack_allocation[TQ, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var drow = stack_allocation[TQ, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var b = Int(b_in)
-    var l = Int(l_in)
-    var nh = Int(nh_in)
-    var nkv = Int(nkv_in)
-    var s = Int(s_in)
-    var pos0 = Int(pos0_in)
-    var key_lo = Int(key_lo_in)
-    var window = Int(window_in)
-    var n_rep = nh // nkv
-    var ntb = (l + TQ - 1) // TQ
-    var raw = Int(block_idx.x)
-    var tb = raw % ntb
-    var rest = raw // ntb
-    var h = rest % nh
-    var bb = rest // nh
-    if bb >= b:
-        return
-    var kvh = h // n_rep
-    var tid = Int(thread_idx.x)
-    var sg = tid // 32
-    var lane = tid % 32
-    var qd = lane // 4
-    var frow = (qd & 4) + ((lane // 2) % 4)
-    var fcol = (qd & 2) * 2 + (lane % 2) * 2
-    var fr = sg // NFK
-    var fk = sg % NFK
-    var t0 = tb * TQ
-    var t1 = min(t0 + TQ - 1, l - 1)
-    var r0 = _row_range(t0, pos0, key_lo, window, s)
-    var r1 = _row_range(t1, pos0, key_lo, window, s)
-    var key_tiles = nn18_key_tile_bounds(r0[0],r1[1],s,BK)
-    var kb_lo = key_tiles[0]
-    var kb_hi = key_tiles[1]
-    var kvbase = (bb * nkv + kvh) * s * HD
-    for i in range(tid, TQ * HD, FUSED_THREADS):
-        var r = i // HD
-        var p = i % HD
-        var tt = min(t0 + r, l - 1)
-        var rb = (bb * l + tt) * nh * HD + h * HD + p
-        qT[p * RST + r] = ftz(q_rope.unsafe_load(rb))
-        dT[p * RST + r] = ftz(dctx.unsafe_load(rb))
-    if tid < TQ:
-        var tt = min(t0 + tid, l - 1)
-        var row = (bb * nh + h) * l + tt
-        mrow[tid] = ftz(amax.unsafe_load(row))
-        drow[tid] = ftz(denom.unsafe_load(row))
-    var z = Float32(0.0)
-    for kb in range(kb_lo, kb_hi + 1):
-        for i in range(tid, BK * HD, FUSED_THREADS):
-            var r = i // HD
-            var p = i % HD
-            var j = kb * BK + r
-            var x = Float32(0.0)
-            if j < s:
-                x = ftz(k_cache.unsafe_load(kvbase + j * HD + p))
-            kv[r * KST + p] = x
-        barrier()
-        var acc = _AMMA_M64(0)
-        comptime for p8 in range(HD // 8):
-            var af = _amma_load_t(qT + (8 * p8) * RST + fr * 8, RST)
-            var bf = _amma_load_t(kv + (fk * 8) * KST + 8 * p8, KST)
-            acc = _amma_mma(af, bf, acc)
-        comptime for e in range(2):
-            ts[(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e]
-        barrier()
-        for i in range(tid, BK * HD, FUSED_THREADS):
-            var r = i // HD
-            var p = i % HD
-            var j = kb * BK + r
-            var x = Float32(0.0)
-            if j < s:
-                x = ftz(v_cache.unsafe_load(kvbase + j * HD + p))
-            kv[r * KST + p] = x
-        barrier()
-        var accd = _AMMA_M64(0)
-        comptime for p8 in range(HD // 8):
-            var af = _amma_load_t(dT + (8 * p8) * RST + fr * 8, RST)
-            var bf = _amma_load_t(kv + (fk * 8) * KST + 8 * p8, KST)
-            accd = _amma_mma(af, bf, accd)
-        comptime for e in range(2):
-            comptime if is_defined["MOJOLEARN_ATTN_SABOTAGE_AMMA"]():
-                tdy[(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = accd[e] * Float32(1.0000001)
-            else:
-                tdy[(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = accd[e]
-        barrier()
-        for i in range(tid, TQ * BK, FUSED_THREADS):
-            var r = i // BK
-            var jj = i % BK
-            var t = t0 + r
-            var j = kb * BK + jj
-            if t < l:
-                var rr = _row_range(t, pos0, key_lo, window, s)
-                if j >= rr[0] and j <= rr[1]:
-                    var stbase = ((bb * nh + h) * l + t) * s
-                    var sc = _pmul(ts[r * 33 + jj], scale_in)
-                    var masked = ftz(sc + Float32(0.0))
-                    var e = ftz(identical_exp(ftz(ftz(masked) - mrow[r])))
-                    var yv = ftz(identical_div(ftz(e), drow[r]))
-                    ts[r * 33 + jj] = yv
-                    y_st.unsafe_store(stbase + j, yv)
-                    var dyv = ftz(tdy[r * 33 + jj])
-                    tdy[r * 33 + jj] = dyv
-                    dy_st.unsafe_store(stbase + j, dyv)
-        barrier()
-        if tid < TQ and t0 + tid < l:
-            var rr = _row_range(t0 + tid, pos0, key_lo, window, s)
-            for jj in range(BK):
-                var j = kb * BK + jj
-                if j >= rr[0] and j <= rr[1]:
-                    z = _step_preflushed(tdy[tid * 33 + jj], ts[tid * 33 + jj], z)
-        barrier()
-    if tid < TQ and t0 + tid < l:
-        var rr = _row_range(t0 + tid, pos0, key_lo, window, s)
-        var row = (bb * nh + h) * l + t0 + tid
-        var zf = ftz(z)
-        if bitcast[DType.uint32](zf) == NEG_ZERO_BITS and rr[1] < s - 1:
-            corner.unsafe_store(0, Float32(1.0))
-        zdot.unsafe_store(row, zf)
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
 
 
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_SCRATCH_CACHE_OFF (unmeasured old path) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 5f78ca38ed.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SCRATCH_CACHE_OFF.patch
-comptime IDN_ATTN_SCRATCH_CACHE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from autograd.neural_fast_nvamd import NF_ATTN_SCRATCH_CACHE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_ATTN_SCRATCH_CACHE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ATTN_SCRATCH_CACHE)
 """lane/fam-lm (2026-10-04), default ON under IDENTICAL: the Apple scratch
 cache below on NVIDIA and AMD too. The forward's `[B, n_heads, L, S]`
 score/exp stash and the backward's y and dy stashes were a fresh device
@@ -9354,8 +8275,9 @@ by two calls. Every kernel writes each cell it later reads within the call
 (the fresh buffers were never guaranteed zero on Metal, DEVIATION 2712), so
 no bit moves."""
 
+from autograd.neural_fast_nvamd import NF_ATTN_ONE_FLAG_WAIT  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime IDN_ATTN_ONE_FLAG_WAIT = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ATTN_ONE_FLAG_WAIT)
     and TARGET_COLUMN != COLUMN_APPLE
     # TOMBSTONE: MOJOLEARN_IDN_ATTN_ONE_FLAG_WAIT_OFF (unmeasured old path) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at e348b403be.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_ONE_FLAG_WAIT_OFF.patch
@@ -9387,17 +8309,54 @@ struct _AttnScratch(Defaultable, Movable):
     # lane/fam2-lm: `_ATTN_SCRATCH_SLOTS` buffers per device context; context
     # entry e (key `ids[e]`, core/ctx_key.mojo) owns
     # `bufs[e * _ATTN_SCRATCH_SLOTS + slot]`.
+    # audit-driver (2026-12-08): the lists reserve CTX_CACHE_RESERVE contexts and a context's first use appends under
+    # `lock` (core/ctx_key.mojo CONCURRENT CONTEXTS); a context's growth replaces only its own entries.
     var ids: List[Int]
     var bufs: List[DeviceBuffer[DType.float32]]
     var cells: List[Int]
+    var lock: List[Int64]
 
     def __init__(out self):
-        self.ids = List[Int]()
-        self.bufs = List[DeviceBuffer[DType.float32]]()
-        self.cells = List[Int]()
+        self.ids = List[Int](capacity=CTX_CACHE_RESERVE)
+        self.bufs = List[DeviceBuffer[DType.float32]](capacity=CTX_CACHE_RESERVE * _ATTN_SCRATCH_SLOTS)
+        self.cells = List[Int](capacity=CTX_CACHE_RESERVE * _ATTN_SCRATCH_SLOTS)
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _ATTN_SCRATCH = SharedSlot[_AttnScratch, "MojolearnAttnScratchV2"]
+comptime _ATTN_SCRATCH = SharedSlot[_AttnScratch, "MojolearnAttnScratchV3", 3]
+
+
+def _attn_scratch_entry(g: UnsafePointer[_AttnScratch, MutUntrackedOrigin], ctx: DeviceContext) raises -> Int:
+    """audit-driver: the context's entry in `g` (the slot, looked up once by the caller): its
+    `_ATTN_SCRATCH_SLOTS` one-float buffers made on the context's first use (outside the lock: a creation may
+    raise), appended under the lock; a later use is one scan."""
+    var key = ctx_cache_key(ctx)
+    var e = ctx_cache_find(g[].ids, key)
+    if e >= 0:
+        return e
+    var b0 = ctx.enqueue_create_buffer[DType.float32](1)
+    var b1 = ctx.enqueue_create_buffer[DType.float32](1)
+    var b2 = ctx.enqueue_create_buffer[DType.float32](1)
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](g[].lock.unsafe_ptr())
+    ctx_cache_lock(word)
+    e = ctx_cache_find(g[].ids, key)
+    if e < 0 and ctx_cache_full(len(g[].ids)):
+        ctx_cache_unlock(word)  # lane concurrency: never append past the reserve (core/ctx_key.mojo)
+        raise Error(CTX_CACHE_FULL_TEXT)
+    if e < 0:
+        g[].bufs.append(b0^)
+        g[].bufs.append(b1^)
+        g[].bufs.append(b2^)
+        for _ in range(_ATTN_SCRATCH_SLOTS):  # small-loop(the three scratch slots' sizes)
+            g[].cells.append(1)
+        g[].ids.append(key)
+        e = len(g[].ids) - 1
+    else:
+        _ = b0^
+        _ = b1^
+        _ = b2^
+    ctx_cache_unlock(word)
+    return e
 
 
 def _attn_scratch(ctx: DeviceContext, slot: Int, cells: Int) raises -> DeviceBuffer[DType.float32]:
@@ -9409,18 +8368,26 @@ def _attn_scratch(ctx: DeviceContext, slot: Int, cells: Int) raises -> DeviceBuf
     comptime if not ATTN_SCRATCH_CACHE:
         return ctx.enqueue_create_buffer[DType.float32](cells)
     var g = _ATTN_SCRATCH.get_or_create_ptr()
-    var e = ctx_cache_slot(g[].ids, ctx)
-    if e < 0:
-        for _ in range(_ATTN_SCRATCH_SLOTS):
-            g[].bufs.append(ctx.enqueue_create_buffer[DType.float32](1))
-            g[].cells.append(1)
-        g[].ids.append(ctx_cache_key(ctx))
-        e = len(g[].ids) - 1
+    var e = _attn_scratch_entry(g, ctx)
     var at = e * _ATTN_SCRATCH_SLOTS + slot
     if g[].cells[at] < cells:
         g[].bufs[at] = ctx.enqueue_create_buffer[DType.float32](cells)
         g[].cells[at] = cells
     return g[].bufs[at].create_sub_buffer[DType.float32](0, cells)
+
+
+def attention_ctx_place(ctx: DeviceContext) raises:
+    """audit-driver (2026-12-08): make `ctx`'s entries in the fused attention's per-context stores now (the scan
+    cache, the forward-scan record, the scratch), before a multi-GPU fit's ranks run their fused attention at once
+    (autograd/block_step_ops.mojo `block_kernels_place`, once a placement), so their threads only read the stores'
+    lists (core/ctx_key.mojo CONCURRENT CONTEXTS). No kernel, no arithmetic: the same launches read the same
+    buffers as on a context's first use."""
+    comptime if IDN_ATTN_SCAN_CACHE:
+        _ = _scan_cache_slot(ctx)
+    comptime if IDN_ATTN_BWD_SCAN_REUSE:
+        _ = _fwd_scan_slot(_ATTN_FWD_SCAN_LAST.get_or_create_ptr(), ctx)
+    comptime if ATTN_SCRATCH_CACHE:
+        _ = _attn_scratch_entry(_ATTN_SCRATCH.get_or_create_ptr(), ctx)
 
 
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_HEAD_SHARE (four-head K/V page share, never run; the two-head arm was a measured loser, EXP:1483) deleted 2026-11-15 by lane/expdel2-34-neural (non-owner, owner expdel2-07-base); code recoverable at c6141790b8.
@@ -9586,28 +8553,16 @@ def _launch_bwd_stash_tiled_pf[HD: Int, ZSAB: Bool](
     # stays.
     _attn_tick(ctx, on, tk, "bwd_scratch_alloc")
     step_count_launch()
-    comptime if ATTN_BWD_STASH_ZDOT_AMMA and HD == 64 and not ZSAB:
-        comptime zka = fused_bwd_zdot_stash_amma_kernel[HD]
-        ctx.enqueue_function[zka](
-            zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-            dy_st.unsafe_ptr(), q_rope.unsafe_ptr(), dctx.unsafe_ptr(),
-            k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), amax.unsafe_ptr(),
-            denom.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-            Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
-            grid_dim=(b * nh * ((l + 15) // 16), 1, 1),
-            block_dim=(FUSED_THREADS, 1, 1),
-        )
-    else:
-        comptime zk = fused_bwd_zdot_stash_pf_kernel[HD, TQ, ZSAB]
-        ctx.enqueue_function[zk](
-            zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-            dy_st.unsafe_ptr(), q_rope.unsafe_ptr(), dctx.unsafe_ptr(),
-            k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), amax.unsafe_ptr(),
-            denom.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-            Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
-            grid_dim=(b * nh * ((l + TQ - 1) // TQ), 1, 1),
-            block_dim=(FUSED_THREADS, 1, 1),
-        )
+    comptime zk = fused_bwd_zdot_stash_pf_kernel[HD, TQ, ZSAB]
+    ctx.enqueue_function[zk](
+        zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
+        dy_st.unsafe_ptr(), q_rope.unsafe_ptr(), dctx.unsafe_ptr(),
+        k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), amax.unsafe_ptr(),
+        denom.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
+        Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
+        grid_dim=(b * nh * ((l + TQ - 1) // TQ), 1, 1),
+        block_dim=(FUSED_THREADS, 1, 1),
+    )
     _attn_tick(ctx, on, tk, "bwd_zdot_stash_pf")
     var kv_blocks = b * nkv * ((s + 63) // 64)
     step_count_launch()
@@ -9758,28 +8713,16 @@ def _launch_bwd_stash_zdq_pf[HD: Int](
                     " compiled on a -D MOJOLEARN_ATTN_ARM_TRIAL=1 build only"
                 )
         else:
-            comptime if ATTN_BWD_STASH_ZDOT_AMMA and HD == 64:
-                comptime zka = fused_bwd_zdot_stash_amma_kernel[HD]
-                step_count_launch()
-                ctx.enqueue_function[zka](
-                    zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                    dy_st.unsafe_ptr(), q_rope.unsafe_ptr(), dctx.unsafe_ptr(),
-                    k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), amax.unsafe_ptr(),
-                    denom.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                    Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
-                    grid_dim=(b * nh * ((l + 15) // 16), 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-                )
-            else:
-                comptime zkc = fused_bwd_zdot_stash_pf_kernel[HD, TQ, False]
-                step_count_launch()
-                ctx.enqueue_function[zkc](
-                    zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                    dy_st.unsafe_ptr(), q_rope.unsafe_ptr(), dctx.unsafe_ptr(),
-                    k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), amax.unsafe_ptr(),
-                    denom.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                    Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
-                    grid_dim=(z_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-                )
+            comptime zkc = fused_bwd_zdot_stash_pf_kernel[HD, TQ, False]
+            step_count_launch()
+            ctx.enqueue_function[zkc](
+                zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
+                dy_st.unsafe_ptr(), q_rope.unsafe_ptr(), dctx.unsafe_ptr(),
+                k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), amax.unsafe_ptr(),
+                denom.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
+                Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
+                grid_dim=(z_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
+            )
     step_count_sync()
     ctx.synchronize()
     if zsched == ATTN_ARM_BWD_ZLAG:
@@ -10883,7 +9826,6 @@ def fused_forward_launch_estash_ran(
     arm: Int,
     mut ran: Int,
     mut kept_cells: Int,
-    deferred: Int = 0,
 ) raises -> Int:
     """`fused_forward_launch_ran`, and under an `_estash` arm this build runs
     (`fused_attention_arm_estash_runs`, head_dim 64) the same forward
@@ -10895,13 +9837,6 @@ def fused_forward_launch_estash_ran(
     a valid kept stash from a stale or absent one. The regime scan, the
     corner flag and `ran` are the plain launcher's."""
     kept_cells = 0
-    comptime if ATTN_FOLD_V2:
-        # Under v2 nothing is kept (kept_cells 0): the backward takes the
-        # shipped launcher, which recomputes the exponents from amax/denom.
-        return fused_forward_launch_ran(
-            ctx, ctxv, amax, denom, q_rope, k_cache, v_cache, b, l, nh, nkv,
-            hd, s, pos0, key_lo, window, scale, arm, ran, deferred=deferred,
-        )
     comptime if ATTN_ARM_TRIAL or ATTN_SHIPPED_BWD_ESTASH:
         if fused_attention_arm_estash_runs(arm) and hd == ATTN_STASH_HD:
             ran = ATTN_ARM_BASELINE
@@ -10910,13 +9845,11 @@ def fused_forward_launch_estash_ran(
             var ton = _attn_timer_on()
             var tk = Int(perf_counter_ns())
             var speculative = _attn_speculative()
-            # IDN_DECODE_RESIDENT_IO: the deferred window, as in
-            # `fused_forward_launch_ran`.
-            var defer_now = False
-            comptime if IDN_DECODE_RESIDENT_IO or IDN_TRAIN_ONE_WAIT:
-                if deferred != 0 and deferred_checks_at(deferred)[].can_defer_attention():
-                    defer_now = True
-            if not speculative and not defer_now:
+            # TOMBSTONE: MOJOLEARN_IDN_DECODE_RESIDENT_IO (removed: unreachable, no board row reaches it; no owner arms the deferred window) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch; record in docs/TOMBSTONES.md.
+            # TOMBSTONE: MOJOLEARN_IDN_TRAIN_ONE_WAIT (NOISE, EXP:2261; refused since 2026-11-09) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_TRAIN_ONE_WAIT.patch; record in docs/TOMBSTONES.md.
+            if not speculative:
                 var amx = device_absmax4(
                     ctx, q_rope.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * l * nh * hd, k_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     b * nkv * s * hd, v_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * nkv * s * hd,
@@ -10988,16 +9921,6 @@ def fused_forward_launch_estash_ran(
             # estash slot either, and the backward's word carries the bit
             # for both directions (the map is one arm bit, not two).
             ran = _attn_fwd_r2_ran_word(arm, 32)
-            comptime if IDN_DECODE_RESIDENT_IO or IDN_TRAIN_ONE_WAIT:
-                if defer_now:
-                    deferred_checks_at(deferred)[].add_attention(
-                        ctx, hd, q_rope.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * l * nh * hd,
-                        k_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * nkv * s * hd,
-                        v_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * nkv * s * hd, corner,
-                    )
-                    _ = corner^
-                    kept_cells = cells
-                    return FUSED_RAN
             if speculative:
                 var amx2 = device_absmax4(
                     ctx, q_rope.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * l * nh * hd, k_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
@@ -11031,7 +9954,7 @@ def fused_forward_launch_estash_ran(
             return FUSED_RAN
     return fused_forward_launch_ran(
         ctx, ctxv, amax, denom, q_rope, k_cache, v_cache, b, l, nh, nkv,
-        hd, s, pos0, key_lo, window, scale, arm, ran, deferred=deferred,
+        hd, s, pos0, key_lo, window, scale, arm, ran,
     )
 
 
@@ -11248,409 +10171,8 @@ def fused_backward_launch_estash_report(
 # (Sweep 2026-11-15: the fused v2 key-axis fold (fused_attn_v2_leaf_kernel, fused_attn_v2_combine_kernel,
 # _launch_fwd_v2, _attn_v2_rows) and the four ATTN_FOLD_V2 arms of this file removed: MOJOLEARN_IDN_ATTN_FOLD_V2 is
 # deleted (lane/expdel2-33-neural) and ATTN_FOLD_V2 is False on every build.)
-# RESTORED 2026-11-15 by lane/restore-run-arms-neural: RUN #3 of docs/plans/DELETED_ARMS_WORTH_RUNNING_2026-11-15.md
+# RESTORED 2026-11-15 by lane/restore-run-arms-neural: RUN #3 of plan DELETED_ARMS_WORTH_RUNNING_2026-11-15 (git history)
 # brings the fused v2 fold back (reverse of a803ea45ba, the ATTN_FOLD_V2 parts only; the estash recompute stub that
-# commit's context carried stays deleted).
-def fused_backward_launch_erecomp_report(
-    ctx: DeviceContext,
-    mut zdot: DeviceBuffer[DType.float32],
-    mut dq: DeviceBuffer[DType.float32],
-    mut dk: DeviceBuffer[DType.float32],
-    mut dv: DeviceBuffer[DType.float32],
-    mut q_rope: DeviceBuffer[DType.float32],
-    mut dctx: DeviceBuffer[DType.float32],
-    mut k_cache: DeviceBuffer[DType.float32],
-    mut v_cache: DeviceBuffer[DType.float32],
-    mut amax: DeviceBuffer[DType.float32],
-    mut denom: DeviceBuffer[DType.float32],
-    b: Int,
-    l: Int,
-    nh: Int,
-    nkv: Int,
-    hd: Int,
-    s: Int,
-    pos0: Int,
-    key_lo: Int,
-    window: Int,
-    scale: Float32,
-    mut repaired: Int,
-) raises -> Int:
-    """ATTN_APPLE_ESTASH_RECOMPUTE's backward (lane/neural-apple2): the
-    column default's estash forward into per-call scratch (`e`, row maxima,
-    denominators, context), then the column default's estash backward over
-    that `e` and those denominators. When the default word does not run the
-    estash backward at this head_dim, or the recompute forward does not end
-    FUSED_RAN (a regime refusal or the corner flag), the plain launcher runs,
-    exactly the denied process's old path. `amax` and `denom` (the caller's
-    forward row scalars) are read only by that fallback."""
-    repaired = 0
-    comptime if ATTN_APPLE_ESTASH_RECOMPUTE:
-        var arm = ATTN_ARM_DEFAULT
-        if hd == ATTN_STASH_HD and fused_attention_arm_estash_runs(arm):
-            var cells = b * nh * l * s
-            var rows = b * nh * l
-            step_count_device_alloc()
-            var kept = ctx.enqueue_create_buffer[DType.float32](cells)
-            step_count_device_alloc()
-            var ctx_s = ctx.enqueue_create_buffer[DType.float32](b * l * nh * hd)
-            step_count_device_alloc()
-            var amax_s = ctx.enqueue_create_buffer[DType.float32](rows)
-            step_count_device_alloc()
-            var denom_s = ctx.enqueue_create_buffer[DType.float32](rows)
-            var fran = 0
-            var kept_cells = 0
-            var fs = fused_forward_launch_estash_ran(
-                ctx, ctx_s, amax_s, denom_s, q_rope, k_cache, v_cache, kept,
-                b, l, nh, nkv, hd, s, pos0, key_lo, window, scale, arm, fran,
-                kept_cells,
-            )
-            if fs == FUSED_RAN and kept_cells == cells:
-                var bran = 0
-                var st = fused_backward_launch_estash_report(
-                    ctx, zdot, dq, dk, dv, q_rope, dctx, k_cache, v_cache,
-                    amax_s, denom_s, kept, kept_cells, b, l, nh, nkv, hd, s,
-                    pos0, key_lo, window, scale, arm, bran, repaired,
-                )
-                # The estash backward waits before it returns; the scratch
-                # is released after it.
-                _ = kept^
-                _ = ctx_s^
-                _ = amax_s^
-                _ = denom_s^
-                return st
-            step_count_sync()
-            ctx.synchronize()
-            _ = kept^
-            _ = ctx_s^
-            _ = amax_s^
-            _ = denom_s^
-    return fused_backward_launch(
-        ctx, zdot, dq, dk, dv, q_rope, dctx, k_cache, v_cache, amax, denom,
-        b, l, nh, nkv, hd, s, pos0, key_lo, window, scale,
-    )
-
-
-# ===========================================================================
-# IDEA 10 (lane/attn-fold, 2026-10-28): THE V2 KEY-AXIS FOLD, FUSED.
-# `-D MOJOLEARN_IDN_ATTN_FOLD_V2=1`, default OFF. The fold is defined once in
-# attn_fold_v2.mojo (128-key leaves at absolute positions, v1's chain inside
-# a leaf, the GEMM contract's carry tree across leaves) and computed the same
-# way by the eager kernels (modeling_llama.mojo `attn_denom_v2_kernel`,
-# `attn_context_v2_kernel`), the host oracle and the byte-LM host kernels.
-#
-# THE SCHEDULE. A block owns TQ query rows of one (batch, head) and ONE leaf
-# of 128 keys; the grid is (row tiles) x (leaves), so a 2048-key row is
-# worked by 16 blocks at once instead of one block walking 2048 keys. Blocks
-# whose leaf holds no key of the tile's visible union return before any
-# barrier (block-uniform). Three passes, each its own launch (the row max,
-# then the denominator, are cross-leaf facts the next pass needs):
-#   pass 0  scores, the leaf's row maximum            -> scratch m[row, leaf]
-#   pass 1  m = fmax over the row's leaves (contract 5.1: order free);
-#           exponents, the leaf's S17 chain           -> scratch d[row, leaf]
-#   pass 2  denominator = carry tree over d[row, 0 .. P-1] (+0.0 for a leaf
-#           with no visible key); weights; the leaf's S19 chain per column
-#                                                     -> scratch c[row, leaf, col]
-#   combine one thread per output cell: carry tree over c[row, 0 .. P-1, col]
-# The score, mask, exponent, division and per-term seams are
-# `fused_attn_forward_regblocked_kernel`'s lines; only the key axis is cut.
-# There is no corner flag: v2 has no masked tail (attn_fold_v2.mojo).
-# Head dims 64 and 128 (the register-blocked forward's); 16 and 24 take the
-# eager v2 kernels, which are the same bits.
-# Shared page: hd64 (TQ 32) 2048 + 4128 + 64 floats = 24,960 B; hd128
-# (TQ 16) 4096 + 2064 + 32 = 24,768 B; under every column's 32 KB.
-# ===========================================================================
-
-
-@always_inline
-def _attn_v2_rows(hd: Int) -> Int:
-    """Query rows per v2 block: 32 at hd64, 16 at hd128 (the register tile
-    of 256 threads holds RPT * HD / 16 context chains per thread: 8 either
-    way)."""
-    return 16 if hd == 128 else 32
-
-
-@__llvm_metadata(MAX_THREADS_PER_BLOCK_METADATA=StaticTuple[Int32, 1](Int32(FUSED_THREADS)))
-def fused_attn_v2_leaf_kernel[HD: Int, PHASE: Int](
-    scr: MutPointer[Float32, MutAnyOrigin],
-    amax: MutPointer[Float32, MutAnyOrigin],
-    denom: MutPointer[Float32, MutAnyOrigin],
-    q_rope: MutPointer[Float32, MutAnyOrigin],
-    k_cache: MutPointer[Float32, MutAnyOrigin],
-    v_cache: MutPointer[Float32, MutAnyOrigin],
-    b_in: Int32, l_in: Int32, nh_in: Int32, nkv_in: Int32,
-    s_in: Int32, pos0_in: Int32, key_lo_in: Int32, window_in: Int32,
-    scale_in: Float32, pmax_in: Int32,
-):
-    """One pass of the v2 fused forward (see the section comment). `scr`
-    holds `m [R * pmax]`, then `d [R * pmax]`, then `c [R * pmax * HD]`,
-    `R = B * n_heads * L`, row `rg = (b * n_heads + h) * L + t`. 256 threads
-    per block; grid `B * n_heads * ceil(L / TQ) * pmax`."""
-    comptime assert HD == 64 or HD == 128, "attention fold v2: hd64 and hd128 only"
-    comptime TQ = 16 if HD == 128 else 32
-    comptime RPT = TQ // 16
-    comptime CPT = HD // 16
-    comptime BK = 32
-    comptime NKB = ATTN_V2_LEAF // BK
-    comptime KS = 16
-    comptime STRIDE = KS + 4
-    comptime SPG_A = (TQ + BK) * STRIDE
-    comptime SPG = SPG_A if SPG_A >= BK * HD else BK * HD
-    comptime TSTR = ATTN_V2_LEAF + 1
-    var stg = stack_allocation[SPG, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var tile = stack_allocation[TQ * TSTR, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var stats = stack_allocation[2 * TQ, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var tid = Int(thread_idx.x)
-    var tr = tid // 16
-    var tc = tid % 16
-    var b = Int(b_in)
-    var l = Int(l_in)
-    var nh = Int(nh_in)
-    var nkv = Int(nkv_in)
-    var s = Int(s_in)
-    var pos0 = Int(pos0_in)
-    var key_lo = Int(key_lo_in)
-    var window = Int(window_in)
-    var pmax = Int(pmax_in)
-    var nrows = b * nh * l
-    var ntb = (l + TQ - 1) // TQ
-    var raw = Int(block_idx.x)
-    var leaf = raw % pmax
-    var rest = raw // pmax
-    var t0 = (rest % ntb) * TQ
-    var h = (rest // ntb) % nh
-    var bb = rest // ntb // nh
-    var t1 = min(t0 + TQ - 1, l - 1)
-    var r0 = _row_range(t0, pos0, key_lo, window, s)
-    var r1 = _row_range(t1, pos0, key_lo, window, s)
-    var k0 = leaf * ATTN_V2_LEAF
-    # Block-uniform, before every barrier: the leaf holds no key any row of
-    # this tile sees (row ranges are monotone in t, so the union is
-    # [r0.lo, r1.hi]).
-    if k0 > r1[1] or k0 + ATTN_V2_LEAF - 1 < r0[0]:
-        return
-    var kvbase = (bb * nkv + h // (nh // nkv)) * s * HD
-    var rbase = (bb * nh + h) * l
-    var negmax = bitcast[DType.float32](UInt32(0xFF7FFFFF))
-    var rlo = SIMD[DType.int32, RPT](0)
-    var rhi = SIMD[DType.int32, RPT](-1)
-    comptime for u in range(RPT):
-        var t = t0 + tr + u * 16
-        if t < l:
-            var rr = _row_range(t, pos0, key_lo, window, s)
-            rlo[u] = Int32(rr[0])
-            rhi[u] = Int32(rr[1])
-    comptime if PHASE >= 1:
-        # The row's maximum over its leaves (contract 5.1: any order), and
-        # in pass 2 its denominator, the carry tree over the leaf partials.
-        if tid < TQ:
-            var t = t0 + tid
-            if t < l:
-                var rr = _row_range(t, pos0, key_lo, window, s)
-                var rg = rbase + t
-                var np = attn_v2_leaf_count(rr[1])
-                var m = negmax
-                for i in range(np):
-                    if attn_v2_leaf_visible(i, rr[0], rr[1]):
-                        m = identical_fmax(m, scr.unsafe_load(rg * pmax + i))
-                stats.unsafe_store(tid, m)
-                comptime if PHASE == 2:
-                    var tree = AttnFoldV2Tree()
-                    for i in range(np):
-                        var x = Float32(0.0)
-                        if attn_v2_leaf_visible(i, rr[0], rr[1]):
-                            x = scr.unsafe_load(nrows * pmax + rg * pmax + i)
-                        tree.push(x)
-                    var dn = tree.result()
-                    stats.unsafe_store(TQ + tid, dn)
-                    if leaf == rr[1] // ATTN_V2_LEAF:
-                        amax.unsafe_store(rg, m)
-                        denom.unsafe_store(rg, dn)
-        barrier()
-    var mpart = SIMD[DType.float32, RPT](negmax)
-    for kb in range(NKB):
-        var kbase = k0 + kb * BK
-        if kbase > r1[1] or kbase + BK - 1 < r0[0]:
-            continue  # block-uniform
-        var dots = SIMD[DType.float32, RPT * 2](0.0)
-        comptime for pw in range(HD // KS):
-            comptime for si in range((TQ + BK) * KS // 256):
-                var i = tid + si * 256
-                var r = i // KS
-                var p = i % KS
-                var x = Float32(0.0)
-                if r < TQ:
-                    var t = t0 + r
-                    if t < l:
-                        x = ftz(q_rope.unsafe_load((bb * l + t) * nh * HD + h * HD + pw * KS + p))
-                else:
-                    var j = kbase + r - TQ
-                    if j < s:
-                        x = ftz(k_cache.unsafe_load(kvbase + j * HD + pw * KS + p))
-                stg.unsafe_store(r * STRIDE + p, x)
-            barrier()
-            comptime for p in range(KS):
-                var qa = SIMD[DType.float32, RPT](0.0)
-                var ka = SIMD[DType.float32, 2](0.0)
-                comptime for u in range(RPT):
-                    qa[u] = stg.unsafe_load((tr + u * 16) * STRIDE + p)
-                comptime for v in range(2):
-                    ka[v] = stg.unsafe_load((TQ + tc + v * 16) * STRIDE + p)
-                comptime for u in range(RPT):
-                    comptime for v in range(2):
-                        dots[u * 2 + v] = _step_preflushed(qa[u], ka[v], dots[u * 2 + v])
-            barrier()
-        comptime for u in range(RPT):
-            var r = tr + u * 16
-            comptime for v in range(2):
-                var jj = tc + v * 16
-                var j = kbase + jj
-                if Int32(j) >= rlo[u] and Int32(j) <= rhi[u]:
-                    var masked = ftz(_pmul(dots[u * 2 + v], scale_in) + Float32(0.0))
-                    comptime if PHASE == 0:
-                        mpart[u] = identical_fmax(mpart[u], masked)
-                    else:
-                        var e = ftz(identical_exp(ftz(ftz(masked) - ftz(stats.unsafe_load(r)))))
-                        comptime if PHASE == 2:
-                            e = ftz(identical_div(ftz(e), ftz(stats.unsafe_load(TQ + r))))
-                        tile.unsafe_store(r * TSTR + kb * BK + jj, e)
-    comptime if PHASE == 0:
-        comptime for u in range(RPT):
-            tile.unsafe_store((tr + u * 16) * 16 + tc, mpart[u])
-        barrier()
-        if tid < TQ and t0 + tid < l:
-            var rr = _row_range(t0 + tid, pos0, key_lo, window, s)
-            if attn_v2_leaf_visible(leaf, rr[0], rr[1]):
-                var m = negmax
-                comptime for c in range(16):
-                    m = identical_fmax(m, tile.unsafe_load(tid * 16 + c))
-                scr.unsafe_store((rbase + t0 + tid) * pmax + leaf, m)
-    elif PHASE == 1:
-        barrier()
-        if tid < TQ and t0 + tid < l:
-            var rr = _row_range(t0 + tid, pos0, key_lo, window, s)
-            if attn_v2_leaf_visible(leaf, rr[0], rr[1]):
-                # S17 inside the leaf: v1's chain, ascending, from +0.0.
-                var dacc = Float32(0.0)
-                for jj in range(ATTN_V2_LEAF):
-                    var j = k0 + jj
-                    if j >= rr[0] and j <= rr[1]:
-                        dacc = ftz(ftz(dacc) + ftz(tile.unsafe_load(tid * TSTR + jj)))
-                scr.unsafe_store(nrows * pmax + (rbase + t0 + tid) * pmax + leaf, ftz(dacc))
-    else:
-        barrier()
-        # S19 inside the leaf: each (row, column) chain over the leaf's
-        # visible keys ascending from +0.0, `_step` (v1's seam).
-        var cacc = SIMD[DType.float32, RPT * CPT](0.0)
-        for kb in range(NKB):
-            var kbase = k0 + kb * BK
-            if kbase > r1[1] or kbase + BK - 1 < r0[0]:
-                continue  # block-uniform
-            comptime for si in range(BK * HD // 256):
-                var i = tid + si * 256
-                var j = kbase + i // HD
-                var x = Float32(0.0)
-                if j < s:
-                    x = ftz(v_cache.unsafe_load(kvbase + j * HD + i % HD))
-                stg.unsafe_store(i, x)
-            barrier()
-            comptime for jj in range(BK):
-                var j = kbase + jj
-                var va = SIMD[DType.float32, CPT](0.0)
-                comptime for v in range(CPT):
-                    va[v] = stg.unsafe_load(jj * HD + tc + v * 16)
-                comptime for u in range(RPT):
-                    var r = tr + u * 16
-                    if Int32(j) >= rlo[u] and Int32(j) <= rhi[u]:
-                        var w = tile.unsafe_load(r * TSTR + kb * BK + jj)
-                        comptime for v in range(CPT):
-                            cacc[u * CPT + v] = _step(w, va[v], cacc[u * CPT + v])
-            barrier()
-        comptime for u in range(RPT):
-            var t = t0 + tr + u * 16
-            if t < l and attn_v2_leaf_visible(leaf, Int(rlo[u]), Int(rhi[u])):
-                var cb = 2 * nrows * pmax + ((rbase + t) * pmax + leaf) * HD
-                comptime for v in range(CPT):
-                    scr.unsafe_store(cb + tc + v * 16, cacc[u * CPT + v])
-
-
-def fused_attn_v2_combine_kernel(
-    ctxv: MutPointer[Float32, MutAnyOrigin],
-    scr: MutPointer[Float32, MutAnyOrigin],
-    b_in: Int32, l_in: Int32, nh_in: Int32, hd_in: Int32,
-    s_in: Int32, pos0_in: Int32, key_lo_in: Int32, window_in: Int32,
-    pmax_in: Int32,
-):
-    """The v2 context: one thread per output cell of `[M, n_heads*head_dim]`,
-    the carry tree over the cell's leaf partials (`+0.0` for a leaf with no
-    visible key)."""
-    var b = Int(b_in)
-    var l = Int(l_in)
-    var nh = Int(nh_in)
-    var hd = Int(hd_in)
-    var s = Int(s_in)
-    var pmax = Int(pmax_in)
-    var width = nh * hd
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= b * l * width:
-        return
-    var tok = i // width
-    var rem = i - tok * width
-    var h = rem // hd
-    var d = rem - h * hd
-    var bb = tok // l
-    var t = tok - bb * l
-    var rg = (bb * nh + h) * l + t
-    var rr = _row_range(t, Int(pos0_in), Int(key_lo_in), Int(window_in), s)
-    var cb = 2 * b * nh * l * pmax + rg * pmax * hd + d
-    var tree = AttnFoldV2Tree()
-    for leaf in range(attn_v2_leaf_count(rr[1])):
-        var x = Float32(0.0)
-        if attn_v2_leaf_visible(leaf, rr[0], rr[1]):
-            x = scr.unsafe_load(cb + leaf * hd)
-        tree.push(x)
-    ctxv.unsafe_store(i, tree.result())
-
-
-def _launch_fwd_v2[HD: Int](
-    ctx: DeviceContext,
-    on: Bool,
-    mut tk: Int,
-    mut ctxv: DeviceBuffer[DType.float32],
-    mut amax: DeviceBuffer[DType.float32],
-    mut denom: DeviceBuffer[DType.float32],
-    mut q_rope: DeviceBuffer[DType.float32],
-    mut k_cache: DeviceBuffer[DType.float32],
-    mut v_cache: DeviceBuffer[DType.float32],
-    b: Int, l: Int, nh: Int, nkv: Int, s: Int, pos0: Int, key_lo: Int,
-    window: Int, scale: Float32,
-) raises:
-    """The v2 fused forward: three leaf passes and the combine, on the
-    forward scratch slot (`R * pmax * (2 + HD)` floats)."""
-    comptime TQ = 16 if HD == 128 else 32
-    var pmax = (s + ATTN_V2_LEAF - 1) // ATTN_V2_LEAF
-    var scr = _attn_scratch(ctx, 0, b * nh * l * pmax * (2 + HD))
-    var blocks = b * nh * ((l + TQ - 1) // TQ) * pmax
-    comptime for ph in range(3):
-        comptime kf = fused_attn_v2_leaf_kernel[HD, ph]
-        step_count_launch()
-        ctx.enqueue_function[kf](
-            scr.unsafe_ptr(), amax.unsafe_ptr(), denom.unsafe_ptr(),
-            q_rope.unsafe_ptr(), k_cache.unsafe_ptr(), v_cache.unsafe_ptr(),
-            Int32(b), Int32(l), Int32(nh), Int32(nkv), Int32(s), Int32(pos0),
-            Int32(key_lo), Int32(window), scale, Int32(pmax),
-            grid_dim=(blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-        )
-    var cells = b * l * nh * HD
-    step_count_launch()
-    ctx.enqueue_function[fused_attn_v2_combine_kernel](
-        ctxv.unsafe_ptr(), scr.unsafe_ptr(), Int32(b), Int32(l), Int32(nh),
-        Int32(HD), Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-        Int32(pmax),
-        grid_dim=((cells + FUSED_THREADS - 1) // FUSED_THREADS, 1, 1),
-        block_dim=(FUSED_THREADS, 1, 1),
-    )
-    # The scratch must outlive the enqueued kernels (`_launch_fwd_r2`'s rule).
-    step_count_sync()
-    ctx.synchronize()
-    _attn_tick(ctx, on, tk, "fwd_v2_kernels")
-    _ = scr^
+# commit's context carried stays deleted). Deleted again 2026-11-24 after its A/B:
+# TOMBSTONE: MOJOLEARN_IDN_ATTN_FOLD_V2 (LOSER: NV L40S median 1.09, lm-train-step 35.06 -> 43.41 ms) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ATTN_FOLD_V2.ab-outcome-1.patch

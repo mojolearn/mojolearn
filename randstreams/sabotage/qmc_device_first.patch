@@ -1,0 +1,13 @@
+diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
+index f991211ae1..f11d0f5087 100644
+--- a/randstreams/qmc.mojo
++++ b/randstreams/qmc.mojo
+@@ -337,7 +337,7 @@ def qmc_kernel(dst: QmcF32P, words: QmcWP, kind: Int32, d: Int32, first: Int64,
+     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if e >= Int(count):
+         return
+-    dst.unsafe_store(e, qmc_element(Int(kind), words, Int(d), first.cast[DType.uint64](), e))
++    dst.unsafe_store(e, qmc_element(Int(kind), words, Int(d), first.cast[DType.uint64]() + 1, e))  # SABOTAGE randstreams-qmc-device: the kernel reads point i + 1
+ 
+ 
+ def qmc_fill_words_device(ctx: DeviceContext, kind: Int, d: Int, table: Int, table_words: Int, limit: UInt64,

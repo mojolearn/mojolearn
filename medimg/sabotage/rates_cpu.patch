@@ -1,0 +1,11 @@
+diff --git a/medimg/host/seg_host.mojo b/medimg/host/seg_host.mojo
+--- a/medimg/host/seg_host.mojo
++++ b/medimg/host/seg_host.mojo
+@@ -391,6 +391,6 @@
+ 
+     def task(u: Int) {imm src, imm dst, imm rows, imm chunk, imm code}:
+         for r in range(u * chunk, min(rows, (u + 1) * chunk)):  # native data loop (one task's rows)
+-            mi_rates_row(r, code, _f(src), _f(dst))
++            mi_rates_row(r, (code + 1) % 17, _f(src), _f(dst))  # SABOTAGE medimg-rates-cpu (lane cov-nf-d): the host rates use the next metric, the CPU binding only
+ 
+     host_parallelize(task, tasks)

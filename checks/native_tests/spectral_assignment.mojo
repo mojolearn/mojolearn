@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Original180-row alternative assignment workloads, with independent partition.
 
 The saved input graph has three connected components under both self-inclusive
 and self-exclusive ten-neighbor conventions. The certificate is independent
 NumPy input preparation, not a fitted-output hash or an eigensolver copy.
 """
+from std.sys.compile import is_defined
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from core.host_parallel import host_parallelize
-from core.spectral_native_api import SpectralDriver, SpectralStateView
-from core.spectral_assignment_api import (
+from spectral.spectral_native_api import SpectralDriver, SpectralStateView
+from x_cluster.spectral_assignment_api import (
     SpectralAssignmentDriver,
     SpectralAssignmentRequest,
     SpectralAssignmentOutput,
@@ -17,12 +21,14 @@ from core.spectral_assignment_api import (
 from checks.native_tests.spectral_native import source, source_unchanged, guarded, guards, fit
 from checks.native_tests.spectral_dense import clear
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.spectral_native_provider import spectral_native_v1
-from core.spectral_native_host import SpectralHostKernels
-from core.spectral_assignment_host import SpectralAssignmentHost
-from core.spectral_native_device import SpectralDeviceKernels
-from core.spectral_assignment_device import SpectralAssignmentDevice
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+from spectral.spectral_native_provider import spectral_native_v1
+from spectral.spectral_native_host import SpectralHostKernels
+from x_cluster.spectral_assignment_host import SpectralAssignmentHost
+from spectral.spectral_native_device import SpectralDeviceKernels
+from x_cluster.spectral_assignment_device import SpectralAssignmentDevice
+
+
+# The column this binary was built for (`-D MOJOLEARN_COLUMN_CPU=1` builds the host column).
 
 
 comptime SPECTRAL_ASSIGNMENT_FIXTURES = 2
@@ -38,6 +44,20 @@ def assigned(fitter: SpectralDriver, assignment: SpectralAssignmentDriver,
         # Same default numerical fit and assignment settings as the original
         # SpectralClustering calls in test_x_cluster_twice's embedded child.
         fit(fitter,values,180,3,0,3,3,10,1,False,SpectralStateView(0,0,0,0),labels,embedding)
+        # fix-native-rest, 2026-12-04: the run printed only the failed requirement. One line per fixture says
+        # whether the embedding separates the three components (each block of 60 rows has its own mean in some
+        # column, the eigensolver's part) or the assignment does not (method's part): the fit's own labels of
+        # rows 0, 60 and 120, then each embedding column's mean over each block (rows read row-major, 3 columns)
+        var diag = ("assignment method " + String(method) + ": fit labels " + String(labels[1]) + " "
+            + String(labels[61]) + " " + String(labels[121]))
+        for c in range(3):
+            diag += " | column " + String(c) + " block means"
+            for b in range(3):
+                var acc = Float64(0.0)
+                for r in range(60):
+                    acc += Float64(embedding[1 + (b * 60 + r) * 3 + c])
+                diag += " " + String(acc / 60.0)
+        print(diag)
         assignment.assign(SpectralAssignmentRequest(Int(embedding.unsafe_ptr()+1),180*3,
             180,3,method,1,30,20),output)
         require(len(output.storage) == 1,"Spectral assignment returns one native owned result")
@@ -58,7 +78,8 @@ def assigned(fitter: SpectralDriver, assignment: SpectralAssignmentDriver,
 def partition(labels: List[Int32]) raises:
     require(len(labels) == 180,"Original assignment label count")
     require(labels[0] != labels[60] and labels[0] != labels[120] and labels[60] != labels[120],
-        "Independent neighbor graph components receive distinct labels")
+        "Independent neighbor graph components receive distinct labels (rows 0, 60, 120: " + String(labels[0])
+        + " " + String(labels[60]) + " " + String(labels[120]) + ")")
     var failures = List[Int](length=180,fill=0)
     var fp = failures.unsafe_ptr()
     var lp = labels.unsafe_ptr()
@@ -78,54 +99,26 @@ def fixture(fitter: SpectralDriver, assignment: SpectralAssignmentDriver, method
     _ = result^
 
 
-# ---- The host column (was spectral_assignment_cpu_suite.mojo) ----
-# Independent original discretize/cluster-QR graphs run across host cores.
-def _run_cpu(mut report: Report) raises:
+def _host_fixture(unit: Int) raises:
+    var fitter = SpectralDriver(spectral_native_v1[SpectralHostKernels])
+    var assignment = SpectralAssignmentDriver(spectral_assign_native_v1[SpectralAssignmentHost])
+    fixture(fitter, assignment, unit)
+
+
+def test_assignment() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    var failures = List[Int](length=SPECTRAL_ASSIGNMENT_FIXTURES,fill=0)
-    var fp = failures.unsafe_ptr()
-    def task(unit: Int) {imm fp}:
-        try:
-            var fitter = SpectralDriver(spectral_native_v1[SpectralHostKernels])
-            var assignment = SpectralAssignmentDriver(spectral_assign_native_v1[SpectralAssignmentHost])
-            fixture(fitter,assignment,unit)
-        except error:
-            fp.unsafe_store(unit,1)
-            print("FAIL spectral_assignment_cpu fixture",unit,String(error))
-    host_parallelize(task,SPECTRAL_ASSIGNMENT_FIXTURES)
-    var failed = 0
-    for value in failures:
-        failed += value
-    require(failed == 0,"spectral_assignment_cpu failed " + String(failed) + " fixtures")
-    print("PASS spectral_assignment_cpu:",SPECTRAL_ASSIGNMENT_FIXTURES,"original alternative-assignment graphs")
+    comptime if CPU_COLUMN_BUILD:
+        check_cases("assignment", SPECTRAL_ASSIGNMENT_FIXTURES, _host_fixture)
+    else:
+        # One complete assignment graph at a time on the physical GPU; the tuned fit/assignment kernels stay parallel.
+        var fitter = SpectralDriver(spectral_native_v1[SpectralDeviceKernels])
+        var assignment = SpectralAssignmentDriver(spectral_assign_native_v1[SpectralAssignmentDevice])
+        for unit in range(SPECTRAL_ASSIGNMENT_FIXTURES):  # driver-loop: one graph at a time on the one device
+            try:
+                fixture(fitter, assignment, unit)
+            except problem:
+                raise Error("assignment row " + String(unit) + ": " + String(problem))
 
 
-# ---- The device column (was spectral_assignment_gpu_suite.mojo) ----
-# One complete assignment graph at a time on the physical GPU.
-#
-# The tuned fit/assignment kernels remain parallel. This schedule does not fix
-# the separately recorded shared-context concurrent-submission failure.
-def _run_gpu(mut report: Report) raises:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    var fitter = SpectralDriver(spectral_native_v1[SpectralDeviceKernels])
-    var assignment = SpectralAssignmentDriver(spectral_assign_native_v1[SpectralAssignmentDevice])
-    var cases = report.cases(SPECTRAL_ASSIGNMENT_FIXTURES)
-    for unit in range(SPECTRAL_ASSIGNMENT_FIXTURES):
-        try:
-            fixture(fitter,assignment,unit)
-        except error:
-            cases.fail(unit, error)
-
-
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if CPU_COLUMN_BUILD:
-            _run_cpu(report)
-        else:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("spectral_assignment", cpu=True, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,0 +1,4686 @@
+{
+ "batches": [
+  {
+   "batch": 0,
+   "ceiling_hit": false,
+   "elapsed_seconds": 11.478667,
+   "exit_code": 0,
+   "group": "ds-enwik8",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b000.log",
+   "recipes": 2,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 3,
+   "ceiling_hit": false,
+   "elapsed_seconds": 127.253366,
+   "exit_code": 0,
+   "group": "ds-istella-1",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b003.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 1,
+   "ceiling_hit": false,
+   "elapsed_seconds": 135.32524,
+   "exit_code": 0,
+   "group": "ds-istella-1",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b001.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 2,
+   "ceiling_hit": false,
+   "elapsed_seconds": 136.92327,
+   "exit_code": 0,
+   "group": "ds-istella-1",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b002.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 6,
+   "ceiling_hit": false,
+   "elapsed_seconds": 151.888906,
+   "exit_code": 0,
+   "group": "ds-istella-2",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b006.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 9,
+   "ceiling_hit": false,
+   "elapsed_seconds": 143.172062,
+   "exit_code": 0,
+   "group": "ds-istella-3",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b009.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 5,
+   "ceiling_hit": false,
+   "elapsed_seconds": 152.618144,
+   "exit_code": 0,
+   "group": "ds-istella-2",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b005.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 4,
+   "ceiling_hit": false,
+   "elapsed_seconds": 154.427762,
+   "exit_code": 0,
+   "group": "ds-istella-2",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b004.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 8,
+   "ceiling_hit": false,
+   "elapsed_seconds": 161.614905,
+   "exit_code": 0,
+   "group": "ds-istella-3",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b008.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 7,
+   "ceiling_hit": false,
+   "elapsed_seconds": 158.870069,
+   "exit_code": 0,
+   "group": "ds-istella-3",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b007.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 12,
+   "ceiling_hit": false,
+   "elapsed_seconds": 166.493381,
+   "exit_code": 0,
+   "group": "ds-istella-4",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b012.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 11,
+   "ceiling_hit": false,
+   "elapsed_seconds": 192.098538,
+   "exit_code": 0,
+   "group": "ds-istella-4",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b011.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 10,
+   "ceiling_hit": false,
+   "elapsed_seconds": 198.945372,
+   "exit_code": 0,
+   "group": "ds-istella-4",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b010.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 18,
+   "ceiling_hit": false,
+   "elapsed_seconds": 157.189069,
+   "exit_code": 0,
+   "group": "ds-synthetic-1",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b018.log",
+   "recipes": 16,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 17,
+   "ceiling_hit": false,
+   "elapsed_seconds": 168.803366,
+   "exit_code": 0,
+   "group": "ds-synthetic-1",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b017.log",
+   "recipes": 16,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 20,
+   "ceiling_hit": false,
+   "elapsed_seconds": 150.630539,
+   "exit_code": 0,
+   "group": "ds-synthetic-2",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b020.log",
+   "recipes": 16,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 15,
+   "ceiling_hit": false,
+   "elapsed_seconds": 191.594759,
+   "exit_code": 0,
+   "group": "ds-istella-5",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b015.log",
+   "recipes": 17,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 21,
+   "ceiling_hit": false,
+   "elapsed_seconds": 157.604418,
+   "exit_code": 0,
+   "group": "ds-synthetic-2",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b021.log",
+   "recipes": 16,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 16,
+   "ceiling_hit": false,
+   "elapsed_seconds": 198.756122,
+   "exit_code": 0,
+   "group": "ds-synthetic-1",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b016.log",
+   "recipes": 17,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 19,
+   "ceiling_hit": false,
+   "elapsed_seconds": 199.325327,
+   "exit_code": 0,
+   "group": "ds-synthetic-2",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b019.log",
+   "recipes": 17,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 14,
+   "ceiling_hit": false,
+   "elapsed_seconds": 270.522683,
+   "exit_code": 0,
+   "group": "ds-istella-5",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b014.log",
+   "recipes": 17,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 13,
+   "ceiling_hit": false,
+   "elapsed_seconds": 278.078034,
+   "exit_code": 0,
+   "group": "ds-istella-5",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b013.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 22,
+   "ceiling_hit": false,
+   "elapsed_seconds": 178.965215,
+   "exit_code": 0,
+   "group": "ds-synthetic-3",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b022.log",
+   "recipes": 17,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 23,
+   "ceiling_hit": false,
+   "elapsed_seconds": 195.604527,
+   "exit_code": 0,
+   "group": "ds-synthetic-3",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b023.log",
+   "recipes": 16,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 24,
+   "ceiling_hit": false,
+   "elapsed_seconds": 196.255723,
+   "exit_code": 0,
+   "group": "ds-synthetic-3",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b024.log",
+   "recipes": 16,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 30,
+   "ceiling_hit": false,
+   "elapsed_seconds": 173.283234,
+   "exit_code": 0,
+   "group": "ds-taxi-2",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b030.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 27,
+   "ceiling_hit": false,
+   "elapsed_seconds": 199.721626,
+   "exit_code": 0,
+   "group": "ds-taxi-1",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b027.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 29,
+   "ceiling_hit": false,
+   "elapsed_seconds": 176.781135,
+   "exit_code": 0,
+   "group": "ds-taxi-2",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b029.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 26,
+   "ceiling_hit": false,
+   "elapsed_seconds": 212.165315,
+   "exit_code": 0,
+   "group": "ds-taxi-1",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b026.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 32,
+   "ceiling_hit": false,
+   "elapsed_seconds": 180.343231,
+   "exit_code": 0,
+   "group": "ds-taxi-3",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b032.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 25,
+   "ceiling_hit": false,
+   "elapsed_seconds": 216.860044,
+   "exit_code": 0,
+   "group": "ds-taxi-1",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b025.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 31,
+   "ceiling_hit": false,
+   "elapsed_seconds": 193.295454,
+   "exit_code": 0,
+   "group": "ds-taxi-3",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b031.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 28,
+   "ceiling_hit": false,
+   "elapsed_seconds": 205.183331,
+   "exit_code": 0,
+   "group": "ds-taxi-2",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b028.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 41,
+   "ceiling_hit": false,
+   "elapsed_seconds": 33.465472,
+   "exit_code": 0,
+   "group": "ds-taxi-zones",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b041.log",
+   "recipes": 2,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 42,
+   "ceiling_hit": false,
+   "elapsed_seconds": 45.261094,
+   "exit_code": 0,
+   "group": "ds-text",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b042.log",
+   "recipes": 4,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 33,
+   "ceiling_hit": false,
+   "elapsed_seconds": 190.573023,
+   "exit_code": 0,
+   "group": "ds-taxi-3",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b033.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 35,
+   "ceiling_hit": false,
+   "elapsed_seconds": 204.545038,
+   "exit_code": 0,
+   "group": "ds-taxi-4",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b035.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 36,
+   "ceiling_hit": false,
+   "elapsed_seconds": 185.408323,
+   "exit_code": 0,
+   "group": "ds-taxi-4",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b036.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 34,
+   "ceiling_hit": false,
+   "elapsed_seconds": 211.706532,
+   "exit_code": 0,
+   "group": "ds-taxi-4",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b034.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 39,
+   "ceiling_hit": false,
+   "elapsed_seconds": 214.715906,
+   "exit_code": 0,
+   "group": "ds-taxi-5",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b039.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 38,
+   "ceiling_hit": false,
+   "elapsed_seconds": 224.020128,
+   "exit_code": 0,
+   "group": "ds-taxi-5",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b038.log",
+   "recipes": 18,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 37,
+   "ceiling_hit": false,
+   "elapsed_seconds": 240.326466,
+   "exit_code": 0,
+   "group": "ds-taxi-5",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b037.log",
+   "recipes": 19,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 40,
+   "ceiling_hit": false,
+   "elapsed_seconds": 249.574938,
+   "exit_code": 0,
+   "group": "ds-taxi-hourly",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b040.log",
+   "recipes": 22,
+   "started_late": false,
+   "timed_out": false
+  },
+  {
+   "batch": 43,
+   "ceiling_hit": false,
+   "elapsed_seconds": 283.02149,
+   "exit_code": 0,
+   "group": "neural",
+   "log": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/measuresmoke/logs/b043.log",
+   "recipes": 29,
+   "started_late": false,
+   "timed_out": false
+  }
+ ],
+ "busy_cores": [
+  {
+   "at_seconds": 130,
+   "busy": 5.0,
+   "of": 14
+  },
+  {
+   "at_seconds": 740,
+   "busy": 11.8,
+   "of": 14
+  }
+ ],
+ "ceiling_seconds": 5400,
+ "cores": 14,
+ "counts": {
+  "FAIL": 0,
+  "PASS": 757,
+  "UNSUPPORTED": 0
+ },
+ "device_gb_per_worker": 4.0,
+ "device_total_mb": 46068.0,
+ "disk": {
+  "cap_bytes": 2000000000,
+  "groups": [
+   {
+    "batches": 1,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 503578,
+    "name": "ds-enwik8",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 2
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 19739459,
+    "name": "ds-istella-1",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 56
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 35188194,
+    "name": "ds-istella-2",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 56
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 1591165875,
+    "name": "ds-istella-3",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 56
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 2809733915,
+    "name": "ds-istella-4",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 56
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 2824281380,
+    "name": "ds-synthetic-1",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 49
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 1257631843,
+    "name": "ds-synthetic-2",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 49
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 30912789,
+    "name": "ds-istella-5",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 52
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 39834737,
+    "name": "ds-synthetic-3",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 49
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 40658361,
+    "name": "ds-taxi-1",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 55
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 29094057,
+    "name": "ds-taxi-2",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 55
+   },
+   {
+    "batches": 1,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 945445519,
+    "name": "ds-taxi-zones",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 2
+   },
+   {
+    "batches": 1,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 947058131,
+    "name": "ds-text",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 4
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 957716013,
+    "name": "ds-taxi-3",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 55
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 946652467,
+    "name": "ds-taxi-4",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 55
+   },
+   {
+    "batches": 3,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 937186292,
+    "name": "ds-taxi-5",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 55
+   },
+   {
+    "batches": 1,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 924660388,
+    "name": "ds-taxi-hourly",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 22
+   },
+   {
+    "batches": 1,
+    "data_freed": 0,
+    "data_keys": [],
+    "footprint_before_clean": 921273767,
+    "name": "neural",
+    "prep": {
+     "exit_code": 0,
+     "timed_out": false
+    },
+    "recipes": 29
+   }
+  ],
+  "peak_footprint_bytes": 2836737645
+ },
+ "elapsed_seconds": 1078.8,
+ "failures": [],
+ "fixtures": {
+  "ds-enwik8": {
+   "lanes": 0
+  },
+  "ds-istella-1": {
+   "exit_code": 0,
+   "lanes": 4,
+   "timed_out": false
+  },
+  "ds-istella-2": {
+   "lanes": 0
+  },
+  "ds-istella-3": {
+   "lanes": 0
+  },
+  "ds-istella-4": {
+   "lanes": 0
+  },
+  "ds-istella-5": {
+   "lanes": 0
+  },
+  "ds-synthetic-1": {
+   "exit_code": 0,
+   "lanes": 10,
+   "timed_out": false
+  },
+  "ds-synthetic-2": {
+   "exit_code": 0,
+   "lanes": 5,
+   "timed_out": false
+  },
+  "ds-synthetic-3": {
+   "lanes": 0
+  },
+  "ds-taxi-1": {
+   "exit_code": 0,
+   "lanes": 4,
+   "timed_out": false
+  },
+  "ds-taxi-2": {
+   "lanes": 0
+  },
+  "ds-taxi-3": {
+   "lanes": 0
+  },
+  "ds-taxi-4": {
+   "lanes": 0
+  },
+  "ds-taxi-5": {
+   "lanes": 0
+  },
+  "ds-taxi-hourly": {
+   "lanes": 0
+  },
+  "ds-taxi-zones": {
+   "lanes": 0
+  },
+  "ds-text": {
+   "lanes": 0
+  },
+  "neural": {
+   "lanes": 0
+  }
+ },
+ "host_available_gb": 870.2650184631348,
+ "host_gb_per_worker": 4.0,
+ "inputs": {
+  "counts": {
+   "NO VERIFY LANE": 30,
+   "synthetic file": 27,
+   "verify fixture": 700
+  },
+  "mode": "synthetic",
+  "staged_bytes": 0,
+  "work_bound_bytes": 1273612672
+ },
+ "limit": "device memory (batches 757, cores 14, device memory 11, host memory 217)",
+ "measured_peak_device_mb": 5452.0,
+ "mode": "identical",
+ "neural_shape": "small",
+ "ok": true,
+ "opponents_run": false,
+ "ours_only": true,
+ "plan_count": 757,
+ "plan_sha256": "fad8f0d9db08d5b29d2cd580ff4f8529b7c64a33b14bf4fdf4c5cc9c4c5ff741",
+ "prep": {
+  "ds-enwik8": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-istella-1": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-istella-2": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-istella-3": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-istella-4": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-istella-5": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-synthetic-1": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-synthetic-2": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-synthetic-3": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-taxi-1": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-taxi-2": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-taxi-3": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-taxi-4": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-taxi-5": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-taxi-hourly": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-taxi-zones": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "ds-text": {
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "neural": {
+   "exit_code": 0,
+   "timed_out": false
+  }
+ },
+ "recipe_timeout_seconds": 1200,
+ "recipes": {
+  "algos/adaboost-clf/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/adaboost-clf/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/adaboost-reg/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/adaboost-reg/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/adafactor/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/adagrad/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/adam/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/adamax/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/adamw/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/additive-chi2/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/additive-chi2/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/affinity-prop/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/affinity-prop/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/als/taxi-zones/rows=2000": {
+   "batch": 41,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/als/text/rows=2000": {
+   "batch": 42,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ann-refine/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ann-refine/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ard/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ard/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/auto-theta/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/auto-theta/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/autoarima/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/autoarima/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/avgpool1d/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/avgpool2d/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bagging-clf/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bagging-clf/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bagging-reg/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bagging-reg/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/batchnorm1d/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/batchnorm2d/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bayesian-gmm/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bayesian-gmm/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bayesian-ridge/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bayesian-ridge/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bernoulli-nb/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bernoulli-nb/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/binarizer/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/binarizer/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bisecting-kmeans/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bisecting-kmeans/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bootstrap/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bootstrap/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bpe-encode/enwik8/rows=2000": {
+   "batch": 0,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/bpe-train/enwik8/rows=2000": {
+   "batch": 0,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/brier-score/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cagra/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cagra/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/calibrated/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/calibrated/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/categorical-nb/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/categorical-nb/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cca/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cca/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cholesky/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/classical-mds/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/classical-mds/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/clip-grad-norm/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cnn-clf/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/co-occurrence/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/complement-nb/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/complement-nb/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/complement-nb/text/rows=2000": {
+   "batch": 42,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/concordance-index-censored/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/concordance-index-ipcw/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/concordance-index/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/connected-components/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/connected-components/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/conv1d/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/conv2d/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/coxph/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cross-entropy/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cross-val-predict/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cross-val-predict/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cross-val-score/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cross-val-score/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cross-validate/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cross-validate/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/croston-optimized/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/croston-optimized/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/croston-sba/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/croston-sba/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/croston/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/croston/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/csi/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/csi/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/cumulative-dynamic-auc/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/damped-ets/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/damped-ets/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/dart-reg/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/dart-reg/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/dart/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/dart/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/decision-tree-clf/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/decision-tree-clf/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/decision-tree-reg/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/decision-tree-reg/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/dict-learning/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/dict-learning/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/diffusion-map/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/diffusion-map/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/dropout2d/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/dynamic-optimized-theta/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/dynamic-optimized-theta/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/dynamic-theta/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/dynamic-theta/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/eigh/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/elliptic-envelope/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/elliptic-envelope/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/embedding/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/enet-cv/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/enet-cv/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/expm-multiply/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/expm/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/factor-analysis/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/factor-analysis/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/fastica/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/fastica/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/fft-bluestein/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/fft-c2c/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/fft2/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/fftn-3d/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/fingerprint-distances/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/fingerprint-kneighbors/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/fingerprint-minmax/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/fingerprint-radius-graph/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/fingerprint-tanimoto/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/flowsom/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gamma/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gamma/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/garch/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/garch/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gaussian-nb/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gaussian-nb/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gaussian-rp/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gaussian-rp/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gcn-default-call/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gcn-default-call/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gcn/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gcn/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/global-avgpool/synthetic/rows=2000": {
+   "batch": 17,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/global-maxpool/synthetic/rows=2000": {
+   "batch": 18,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gp-minmax/synthetic/rows=2000": {
+   "batch": 16,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gp-tanimoto/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/graphsage-default-call/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/graphsage-default-call/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/graphsage/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/graphsage/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/grid-search-cv/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/grid-search-cv/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gru-clf/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gru-clf/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gru-reg/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/gru-reg/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/harmony/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/huber/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/huber/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/image-map-coordinates/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/image-resample-to-spacing/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/image-rescale-3d/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/image-resize/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/image-spline-filter-3d/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/image-spline-filter1d/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/image-zoom-3d/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/imported-xgboost-predict/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/imported-xgboost-predict/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/incremental-pca/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/incremental-pca/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/integrated-brier-score/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/irfft/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/isomap/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/isomap/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/isotonic/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/isotonic/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/iterative-imputer/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/iterative-imputer/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ivf-filter/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ivf-filter/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ivf-pq/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ivf-pq/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ivf-rabitq/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ivf-rabitq/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ivf-refine/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ivf-refine/taxi/rows=2000": {
+   "batch": 26,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ivf-sq/istella/rows=2000": {
+   "batch": 3,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ivf-sq/taxi/rows=2000": {
+   "batch": 27,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/kbins/istella/rows=2000": {
+   "batch": 1,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/kbins/taxi/rows=2000": {
+   "batch": 25,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/kernel-pca/istella/rows=2000": {
+   "batch": 2,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/kernel-pca/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/kernel-shap/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/kernel-shap/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/knn-graph/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/knn-graph/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/knn-imputer/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/knn-imputer/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/kpss/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/kpss/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ks-2samp/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ks-2samp/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/label-binarizer/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/label-binarizer/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/label-encoder/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/label-encoder/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/label-propagation/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/label-propagation/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/label-spreading/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/label-spreading/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lamb/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lars/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lars/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lasso-cv/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lasso-cv/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lasso-lars/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lasso-lars/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/layernorm/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lda-clf/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lda-clf/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lda/taxi-zones/rows=2000": {
+   "batch": 41,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lda/text/rows=2000": {
+   "batch": 42,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/learning-curve/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/learning-curve/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/leiden/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/leiden/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/linalg-svdvals/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/linalg-svdvals/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lion/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lle/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lle/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lof/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lof/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/logistic-inference/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/logistic-inference/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/logreg-cv/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/logreg-cv/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/louvain/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/louvain/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lowbit-dequantize-int15/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lowbit-dequantize-int8/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lowbit-from-bf16/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lowbit-matmul-int15/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lowbit-quantize-int15/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lowbit-quantize-int8/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lowbit-to-bf16/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lstm-clf/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lstm-clf/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lstm-reg/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lstm-reg/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lstsq/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lstsq/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lu-factor/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/lu-solve/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/maxabs-scaler/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/maxabs-scaler/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/maxpool1d/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/maxpool2d/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/mb-dict-learning/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/mb-dict-learning/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/mb-sparse-pca/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/mb-sparse-pca/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/mds/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/mds/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/meanshift/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/meanshift/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-accuracy-score/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-accuracy-score/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-adjusted-mutual-info-score/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-adjusted-mutual-info-score/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-adjusted-rand-score/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-adjusted-rand-score/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-auc/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-auc/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-average-precision-score/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-average-precision-score/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-balanced-accuracy-score/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-balanced-accuracy-score/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-brier-score-loss/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-brier-score-loss/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-calinski-harabasz-score/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-calinski-harabasz-score/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-class-likelihood-ratios/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-class-likelihood-ratios/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-classification-report/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-classification-report/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-cohen-kappa-score/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-cohen-kappa-score/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-completeness-score/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-completeness-score/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-confusion-matrix/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-confusion-matrix/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-contingency-matrix/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-contingency-matrix/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-coverage-error/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-coverage-error/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-d2-absolute-error-score/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-d2-absolute-error-score/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-d2-brier-score/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-d2-brier-score/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-d2-log-loss-score/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-d2-log-loss-score/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-d2-pinball-score/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-d2-pinball-score/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-d2-tweedie-score/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-d2-tweedie-score/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-davies-bouldin-score/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-davies-bouldin-score/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-dcg-score/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-dcg-score/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-det-curve/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-det-curve/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-entropy/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-entropy/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-explained-variance-score/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-explained-variance-score/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-f1-score/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-f1-score/taxi/rows=2000": {
+   "batch": 29,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-fbeta-score/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-fbeta-score/taxi/rows=2000": {
+   "batch": 30,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-fowlkes-mallows-score/istella/rows=2000": {
+   "batch": 6,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-fowlkes-mallows-score/taxi/rows=2000": {
+   "batch": 28,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-hamming-loss/istella/rows=2000": {
+   "batch": 4,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-hamming-loss/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-hinge-loss/istella/rows=2000": {
+   "batch": 5,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-hinge-loss/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-homogeneity-completeness-v-measure/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-homogeneity-completeness-v-measure/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-homogeneity-score/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-homogeneity-score/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-jaccard-score/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-jaccard-score/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-kl-divergence/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-kl-divergence/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-label-ranking-average-precision-score/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-label-ranking-average-precision-score/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-label-ranking-loss/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-label-ranking-loss/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-log-loss/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-log-loss/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-matthews-corrcoef/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-matthews-corrcoef/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-max-error/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-max-error/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-absolute-error/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-absolute-error/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-absolute-percentage-error/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-absolute-percentage-error/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-gamma-deviance/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-gamma-deviance/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-pinball-loss/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-pinball-loss/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-poisson-deviance/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-poisson-deviance/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-squared-error/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-squared-error/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-squared-log-error/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-squared-log-error/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-tweedie-deviance/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mean-tweedie-deviance/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-median-absolute-error/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-median-absolute-error/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-multilabel-confusion-matrix/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-multilabel-confusion-matrix/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mutual-info-score/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-mutual-info-score/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-ndcg-score/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-ndcg-score/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-normalized-mutual-info-score/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-normalized-mutual-info-score/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-pair-confusion-matrix/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-pair-confusion-matrix/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-precision-recall-curve/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-precision-recall-curve/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-precision-recall-fscore-support/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-precision-recall-fscore-support/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-precision-score/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-precision-score/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-r2-score/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-r2-score/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-rand-score/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-rand-score/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-recall-score/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-recall-score/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-roc-auc-score/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-roc-auc-score/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-roc-curve/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-roc-curve/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-root-mean-squared-error/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-root-mean-squared-error/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-root-mean-squared-log-error/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-root-mean-squared-log-error/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-silhouette-samples/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-silhouette-samples/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-silhouette-score/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-silhouette-score/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-top-k-accuracy-score/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-top-k-accuracy-score/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-trustworthiness/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-trustworthiness/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-v-measure-score/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-v-measure-score/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-zero-one-loss/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/metric-zero-one-loss/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/min-cov-det/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/min-cov-det/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/minibatch-kmeans/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/minibatch-kmeans/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/minmax-scaler/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/minmax-scaler/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/mlp-clf/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/mlp-clf/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/mlp-reg/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/mlp-reg/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/moe/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/multilabel-binarizer/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/multilabel-binarizer/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/multinomial-nb/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/multinomial-nb/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/multinomial-nb/text/rows=2000": {
+   "batch": 42,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/multioutput-clf/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/multioutput-clf/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/multioutput-reg/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/multioutput-reg/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/nadam/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/nearest-centroid/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/nearest-centroid/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/neighbors-graph/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/neighbors-graph/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/nhood-enrichment/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/nlme-focei/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/nlme-saem/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/nmf/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/nmf/taxi/rows=2000": {
+   "batch": 32,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/normalizer/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/normalizer/taxi/rows=2000": {
+   "batch": 33,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ocsvm/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ocsvm/taxi/rows=2000": {
+   "batch": 31,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/onehot/istella/rows=2000": {
+   "batch": 9,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/onehot/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/optics/istella/rows=2000": {
+   "batch": 7,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/optics/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/optimized-theta/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/optimized-theta/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ordinal/istella/rows=2000": {
+   "batch": 8,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ordinal/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ovr/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ovr/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pa-clf/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pa-clf/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pa-reg/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pa-reg/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/paga/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/paga/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pagerank/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pagerank/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/perceptron/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/perceptron/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/permutation-shap/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/permutation-shap/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/permutation-test-score/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/permutation-test-score/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/permutation-test/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/permutation-test/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/phenograph/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pls-canonical/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pls-canonical/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pls/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pls/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pmx-npde/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pmx-simulate/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/pmx-vpc/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/poisson/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/poisson/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/poly-count-sketch/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/poly-count-sketch/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/poly-features/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/poly-features/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/power-transformer/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/power-transformer/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/prophet/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/prophet/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/psi/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/psi/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/qda/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/qda/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/qn-reg/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/qn-reg/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/qr/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/qr/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/quantile-transformer/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/quantile-transformer/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/quantile/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/quantile/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/radius-neighbors-clf/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/radius-neighbors-clf/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/radius-neighbors-reg/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/radius-neighbors-reg/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/radius-neighbors/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/radius-neighbors/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/random-trees-embedding/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/random-trees-embedding/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/randomized-search-cv/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/randomized-search-cv/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/randomized-svd/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/randomized-svd/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/rankdata/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/real-sht/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/real-vector-sht/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/resample-indices/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/resample-indices/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/resample/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/resample/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/resnet-block/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/rfe/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/rfe/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/rfft/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/rfftn-3d/synthetic/rows=2000": {
+   "batch": 20,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ridge-clf/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ridge-clf/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ridge-cv/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ridge-cv/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/ripley/synthetic/rows=2000": {
+   "batch": 21,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/rmsprop/synthetic/rows=2000": {
+   "batch": 19,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/rnn-clf/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/rnn-clf/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/rnn-reg/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/rnn-reg/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/robust-scaler/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/robust-scaler/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sc-arcsinh/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sc-clipped-scaler/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sc-hvg-seurat-v3/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sc-hvg-seurat/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sc-log1p/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sc-rank-genes-groups-ttest/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sc-rank-genes-groups-wilcoxon/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sc-regress-out/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sc-scrublet/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sc-total-count-normalizer/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/scorecard-ks/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/scorecard-ks/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/scorecard-points/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/scorecard-points/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/scorecard-score/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/scorecard-score/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/scvi-fit/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-chi2/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-chi2/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-d/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-d/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-f-classif/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-f-classif/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-f-regression/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-f-regression/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-mutual-info-reg/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-mutual-info-reg/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-mutual-info/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-mutual-info/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-r-regression/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/select-r-regression/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/seq-afno2d-fit/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/seq-conv3d-fit/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/seq-convtranspose2d-fit/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/seq-convtranspose3d-fit/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/seq-upsample-fit/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sgd-clf/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sgd-clf/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sgd-ocsvm/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sgd-ocsvm/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sgd-reg/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sgd-reg/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sgd/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/shared-neighbors-graph/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/shared-neighbors-graph/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/simple-imputer/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/simple-imputer/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/skewed-chi2/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/skewed-chi2/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/som/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sparse-coder/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sparse-coder/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sparse-pca/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sparse-pca/taxi/rows=2000": {
+   "batch": 35,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sparse-rp/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/sparse-rp/taxi/rows=2000": {
+   "batch": 36,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/spatial-autocorr/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/spatial-neighbors/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/spline/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/spline/taxi/rows=2000": {
+   "batch": 34,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/stacking-clf/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/stacking-clf/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/stacking-reg/istella/rows=2000": {
+   "batch": 12,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/stacking-reg/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/standard-scaler/istella/rows=2000": {
+   "batch": 10,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/standard-scaler/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/stats-mannwhitneyu/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/stats-ranksums/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/stats-ttest-1samp/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/stats-ttest-ind/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/stats-ttest-rel/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/stats-wilcoxon/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/stl/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/stl/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/svd/istella/rows=2000": {
+   "batch": 11,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/svd/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/svgp/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/svgp/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/target-encoder/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/target-encoder/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/theta/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/theta/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-accumulate-grads/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-chunked-lm-head-loss/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-embedding-backward/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-embedding-forward/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-layer-norm-backward/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-layer-norm-forward/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-linear-backward/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-linear-forward/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-mlp-inference-sessions/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-residual-dropout-backward/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-residual-dropout/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-rms-norm-backward/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-rms-norm-forward/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-test-split/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/train-test-split/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/tree-shap/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/tree-shap/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/tsne/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/tsne/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/tweedie/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/tweedie/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/unet2d-fit/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/unet3d-fit/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/validation-curve/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/validation-curve/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/var/synthetic/rows=2000": {
+   "batch": 23,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/var/taxi-hourly/rows=2000": {
+   "batch": 40,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/variance-threshold/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/variance-threshold/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/voting-clf/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/voting-clf/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/voting-reg/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/voting-reg/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/woe-binning/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/woe-binning/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/woe-transform/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "algos/woe-transform/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/dbscan/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/dbscan/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/hdbscan/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/hdbscan/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/kde/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/kde/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/kmeans/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/kmeans/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/knn/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/knn/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/ols/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/ols/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/pca/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/pca/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/svc/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical/svc/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/agglomerative/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/agglomerative/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/arima/synthetic/rows=2000": {
+   "batch": 24,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/elasticnet/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/elasticnet/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/ets/synthetic/rows=2000": {
+   "batch": 22,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/gmm/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/gmm/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/gpc/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/gpc/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/gpr/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/gpr/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/ivf/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/ivf/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/kernel-ridge/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/kernel-ridge/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/knn-clf/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/knn-clf/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/knn-reg/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/knn-reg/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/lasso/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/lasso/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/linearsvc/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/linearsvc/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/linearsvr/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/linearsvr/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/logreg/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/logreg/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/nystroem/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/nystroem/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/rbf-sampler/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/rbf-sampler/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/ridge/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/ridge/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/spectral-embedding/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/spectral-embedding/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/spectral/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/spectral/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/svr/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/svr/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/tsvd/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/tsvd/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/umap/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "classical2/umap/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/causal-lm-generate-smollm2/smollm2-135m/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/causal-lm-generate/mojolearn-162m/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/gemm-bf16/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/gemm-int8/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/gemm/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/gru-fit/higgs/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/lm-forward/bytes/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/lm-train-step/bytes/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/lstm-fit/higgs/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/mamba1-decode-n/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/mamba1-forward/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/mamba2-decode-n/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/mamba2-forward/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/mamba3-decode-n/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/mamba3-forward/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/mlp-fit/higgs/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/mlp-predict/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/mlp-train-step/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/ops-session-step/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/program-run/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/rnn-fit/higgs/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/samba-decode-n/bytes/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/samba-forward/bytes/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/samba-train-step/bytes/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/sequential-fit/synthetic/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/sequential-predict/synthetic/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/tape-user-model/higgs/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/transformer-decode-n/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "neural/transformer-forward/gaussian/shape=small": {
+   "batch": 43,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/et/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/et/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-categorical/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-depthwise/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-depthwise/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-lossguide/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-lossguide/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-multiclass/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-multiclass/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-ordered/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-ordered/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-rank-pairlogit/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-rank-yetirank/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-symmetric-1000/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-symmetric-1000/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-symmetric/istella/rows=2000": {
+   "batch": 14,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/gbdt-symmetric/taxi/rows=2000": {
+   "batch": 38,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/iforest/istella/rows=2000": {
+   "batch": 15,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/iforest/taxi/rows=2000": {
+   "batch": 39,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/rf/istella/rows=2000": {
+   "batch": 13,
+   "reason": "",
+   "verdict": "PASS"
+  },
+  "trees/rf/taxi/rows=2000": {
+   "batch": 37,
+   "reason": "",
+   "verdict": "PASS"
+  }
+ },
+ "rows": 2000,
+ "runner": "tools/bench_board.py --smoke",
+ "schema": "mojolearn.release-measurement-smoke.v1",
+ "unsupported": [],
+ "vendor": "nvidia",
+ "workers": 11
+}

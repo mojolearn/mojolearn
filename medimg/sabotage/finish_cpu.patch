@@ -1,0 +1,12 @@
+diff --git a/medimg/host/seg_host.mojo b/medimg/host/seg_host.mojo
+--- a/medimg/host/seg_host.mojo
++++ b/medimg/host/seg_host.mojo
+@@ -135,7 +135,7 @@
+     var code = p[OW_FINISH]
+     if code != MI_FIN_NONE:
+         for g in range(groups):  # small-loop(per-volume finish of the counts)
+-            mi_overlap_finish_row(g, code, y_out, _f(a[3]))
++            mi_overlap_finish_row(g, 5 if code != 5 else 1, y_out, _f(a[3]))
+ 
+ 
+ # ---------------------------------------------------------------------------------------------------- surface

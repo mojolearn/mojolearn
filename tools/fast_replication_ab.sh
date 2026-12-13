@@ -45,10 +45,10 @@ echo "== DEVIATION 2040 A/B: rows $ROWS, lanes [$LANES], $ROUNDS rounds -> $OUT 
 } > "$OUT/env.txt"
 
 echo "== build BASE (FAST, replication as ported) =="
-pixi run mojo build -I . bench/lanes_price_main.mojo -o "$OUT/bin/base" \
+pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . bench/lanes_price_main.mojo -o "$OUT/bin/base" \
   > "$OUT/build.base.log" 2>&1 || { echo "!! BASE build failed"; tail -20 "$OUT/build.base.log"; exit 1; }
 echo "== build PIN  (FAST, -D ${AB_DEFINE}=1) =="
-pixi run mojo build -I . -D ${AB_DEFINE}=1 \
+pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . -D ${AB_DEFINE}=1 \
   bench/lanes_price_main.mojo -o "$OUT/bin/pin" \
   > "$OUT/build.pin.log" 2>&1 || { echo "!! PIN build failed"; tail -20 "$OUT/build.pin.log"; exit 1; }
 

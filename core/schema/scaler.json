@@ -1,0 +1,481 @@
+{
+  "family": "SCALER",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/preprocessing.py StandardScaler.__init__ (copy=True, with_mean=True, with_std=True, numeric_mode=None, device=None); bindings/scaler_door_unpack.mojo:294 `_bool` (the three bools, checked at fit in the order copy, with_mean, with_std); bindings/scaler_lifecycle_unpack.mojo:28 (numeric_mode); bindings/scaler_standard_public_door.mojo:82 `_words`; preprocessing/scaler_member.mojo (NEW words); MinMaxScaler (lane AUDIT-GEN): bindings/mojolearn/preprocessing.py MinMaxScaler.__init__ (feature_range=(0, 1), *, copy=True, clip=False, numeric_mode=None, device=None); bindings/minmax_configuration_unpack.mojo:32 `_configuration` (checked at fit in the order copy, clip, numeric_mode, feature_range: bindings/minmax_metadata_unpack.mojo `_flag`, bindings/scaler_door_unpack.mojo `scaler_answered_mode`, bindings/minmax_metadata_pack.mojo `minmax_range_values`, bindings/scaler_native_run.mojo `minmax_range_plan`); bindings/scaler_minmax_public_door.mojo:82 `_words`; preprocessing/scaler_member.mojo (NEW words, blocks)",
+  "estimators": [
+    {
+      "name": "StandardScaler", "sklearn_tags": {"transformer_tags.preserves_dtype": ["float32"]},
+      "kind": 0,
+      "role": "transformer",
+      "python": "bindings/mojolearn/preprocessing.py",
+      "doc": "Standardize features by removing the mean and scaling to unit variance.",
+      "signature": [
+        "*",
+        "copy",
+        "with_mean",
+        "with_std",
+        "numeric_mode",
+        "device"
+      ],
+      "words": 6,
+      "mode_word": {"word": 5, "identical": 1.0, "fast": 0.0},
+      "fixed": {
+        "0": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0
+      },
+      "params": [
+        {
+          "name": "copy",
+          "type": "ignored",
+          "default": true,
+          "kind_texts": [
+            "copy, with_mean and with_std must be bools",
+            "copy, with_mean and with_std must be bools",
+            "",
+            "copy, with_mean and with_std must be bools",
+            "copy, with_mean and with_std must be bools"
+          ],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "If False, transform in place when `X` is already a writable C-contiguous float32 buffer."
+        },
+        {
+          "name": "with_mean",
+          "type": "truthy",
+          "default": true,
+          "pack": {
+            "word": 1
+          },
+          "kind_texts": [
+            "copy, with_mean and with_std must be bools",
+            "copy, with_mean and with_std must be bools",
+            "",
+            "copy, with_mean and with_std must be bools",
+            "copy, with_mean and with_std must be bools"
+          ],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Center the data before scaling."
+        },
+        {
+          "name": "with_std",
+          "type": "truthy",
+          "default": true,
+          "pack": {
+            "word": 2
+          },
+          "kind_texts": [
+            "copy, with_mean and with_std must be bools",
+            "copy, with_mean and with_std must be bools",
+            "",
+            "copy, with_mean and with_std must be bools",
+            "copy, with_mean and with_std must be bools"
+          ],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Scale the data to unit variance."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode; None uses the library default."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "transform",
+          "op": "TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,d]",
+          "python_positional": ["copy"],
+          "params": [
+            {
+              "name": "copy",
+              "type": "ignored",
+              "default": null,
+              "kind_texts": [
+                "copy, with_mean and with_std must be bools",
+                "copy, with_mean and with_std must be bools",
+                "",
+                "copy, with_mean and with_std must be bools",
+                ""
+              ],
+              "stage": "call",
+              "value": "bool|None",
+              "doc": "None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer.",
+              "note": "None: the constructor's copy; else checked as copy is (`_bool`: 'copy, with_mean and with_std must be bools'); False writes the result back into X when X is a writable C-contiguous float32 buffer (bindings/scaler_standard_public_door.mojo:515 -> bindings/scaler_lifecycle_unpack.mojo:103 `_write_back`). The C path (READER, member_host_apply): the member ALWAYS writes a separate dst and, for copy=False, the result is copied into X after the member returned (the door's order: output buffer, member TRANSFORM, then `_write_back`; nothing is written into X on a refusal). dst must NEVER alias X: preprocessing/scaler_core.mojo:544-566 `scaler_transform_core` writes dst, then on a NaN / infinity re-reads X for `scaler_nan_fill` and `_transform_restore`, so an aliased X would be filled from already-transformed words (lane afam1-f). No pack: the value is read from the call's named values."
+            }
+          ]
+        },
+        {
+          "name": "fit_transform",
+          "op": "FIT",
+          "fit_output": "TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "F32[n,d]"
+        },
+        {
+          "name": "inverse_transform",
+          "op": "INVERSE_TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,d]",
+          "python_positional": ["copy"],
+          "params": [
+            {
+              "name": "copy",
+              "type": "ignored",
+              "default": null,
+              "kind_texts": [
+                "copy, with_mean and with_std must be bools",
+                "copy, with_mean and with_std must be bools",
+                "",
+                "copy, with_mean and with_std must be bools",
+                ""
+              ],
+              "stage": "call",
+              "value": "bool|None",
+              "doc": "None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer.",
+              "note": "as transform's copy (bindings/scaler_standard_public_door.mojo:466)"
+            }
+          ]
+        },
+        {
+          "name": "partial_fit",
+          "op": "PARTIAL_FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "self"
+        },
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/preprocessing.py :170 / :440 _names_rule(_ONE_TO_ONE), bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+      ],
+      "attributes": [
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64",
+          "doc": "Number of features seen during `fit`."
+        },
+        {
+          "name": "mean_",
+          "none_unless_word": [{"at": 1, "in": [1]}, {"at": 2, "in": [1]}],
+          "block": "FAMILY",
+          "row": 0,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "Per-feature mean; None when both `with_mean` and `with_std` are False."
+        },
+        {
+          "name": "var_",
+          "none_unless_word": {"at": 2, "in": [1]},
+          "block": "FAMILY",
+          "row": 1,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "Per-feature variance; None when `with_std=False`."
+        },
+        {
+          "name": "scale_",
+          "none_unless_word": {"at": 2, "in": [1]},
+          "block": "FAMILY",
+          "row": 2,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "Per-feature scale; None when `with_std=False`."
+        },
+        {"name": "n_samples_seen_", "block": "FAMILY+6", "shape_block": "FAMILY+7", "dtype_from_block": true, "shape": "scalar", "dtype": "I64",
+         "note": "lane wiring-rows (parity-main G11 W3): the member exports it in the form the fit left (preprocessing/scaler_member.mojo SCALER_BLOCK_SEEN_ANSWER: an int, a float for a weighted fit, the int64 counts row or the float32 seen row with NaN in X) and its shape (SCALER_BLOCK_SEEN_SHAPE: a scalar or [d]), as origin/main's door published it. Replaces the refuse_unless_zero of the int form only.",
+         "doc": "Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN."},
+        {"name": "numeric_mode_", "block": "FAMILY+4", "text_codes": ["fast", "identical"], "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
+      ]
+    },
+    {
+      "name": "MinMaxScaler", "sklearn_tags": {"transformer_tags.preserves_dtype": ["float32"]},
+      "kind": 1,
+      "role": "transformer",
+      "python": "bindings/mojolearn/preprocessing.py",
+      "doc": "Scale each feature to a given range.",
+      "signature": [
+        "feature_range",
+        "*",
+        "copy",
+        "clip",
+        "numeric_mode",
+        "device"
+      ],
+      "words": 6,
+      "mode_word": {"word": 5, "identical": 1.0, "fast": 0.0},
+      "fixed": {
+        "0": 1.0,
+        "2": 0.0,
+        "5": 1.0
+      },
+      "params": [
+        {
+          "name": "copy",
+          "type": "ignored",
+          "default": true,
+          "kind_texts": [
+            "copy must be a bool",
+            "copy must be a bool",
+            "",
+            "copy must be a bool",
+            "copy must be a bool",
+            "copy must be a bool"
+          ],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "If False, transform in place when `X` is already a writable C-contiguous float32 buffer."
+        },
+        {
+          "name": "clip",
+          "type": "truthy",
+          "default": false,
+          "pack": {
+            "word": 1
+          },
+          "kind_texts": [
+            "clip must be a bool",
+            "clip must be a bool",
+            "",
+            "clip must be a bool",
+            "clip must be a bool",
+            "clip must be a bool"
+          ],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Clip transformed values to `feature_range`."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode; None uses the library default."
+        },
+        {
+          "name": "feature_range",
+          "type": "numbers",
+          "default": [
+            0,
+            1
+          ],
+          "length": 2,
+          "kind_texts": [
+            "feature_range must be a reusable tuple, list or 1D array",
+            "feature_range must be a reusable tuple, list or 1D array",
+            "feature_range must be a reusable tuple, list or 1D array",
+            "feature_range must be a reusable tuple, list or 1D array",
+            "feature_range must be a reusable tuple, list or 1D array",
+            ""
+          ],
+          "length_text": "feature_range must contain two numeric endpoints",
+          "finite_float32_text": "feature_range endpoints must be finite Float32 values",
+          "increasing_float32_text": "feature_range must have lower < upper after Float32 conversion",
+          "pack": {
+            "words": 3
+          },
+          "float32": true,
+          "stage": "fit",
+          "value": "tuple",
+          "doc": "Target range `(min, max)`; both finite in float32, with `min < max` after rounding."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "transform",
+          "op": "TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,d]"
+        },
+        {
+          "name": "fit_transform",
+          "op": "FIT",
+          "fit_output": "TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,d]"
+        },
+        {
+          "name": "inverse_transform",
+          "op": "INVERSE_TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,d]"
+        },
+        {
+          "name": "partial_fit",
+          "op": "PARTIAL_FIT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "self"
+        },
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/preprocessing.py :170 / :440 _names_rule(_ONE_TO_ONE), bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+      ],
+      "attributes": [
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64",
+          "doc": "Number of features seen during `fit`."
+        },
+        {
+          "name": "n_samples_seen_",
+          "block": "SCALARS",
+          "at": 1,
+          "as": "I64",
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "Number of rows processed."
+        },
+        {
+          "name": "data_min_",
+          "block": "FAMILY",
+          "row": 0,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "Per-feature minimum seen."
+        },
+        {
+          "name": "data_max_",
+          "block": "FAMILY",
+          "row": 1,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "Per-feature maximum seen."
+        },
+        {
+          "name": "data_range_",
+          "block": "FAMILY",
+          "row": 2,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "`data_max_ - data_min_`."
+        },
+        {
+          "name": "scale_",
+          "block": "FAMILY",
+          "row": 3,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "Per-feature scale factor."
+        },
+        {
+          "name": "min_",
+          "block": "FAMILY",
+          "row": 4,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "Per-feature offset."
+        },
+        {"name": "clip_", "block": "FAMILY+3", "at": 1, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "The `clip` setting captured by the fit."},
+        {"name": "feature_range_", "container": "tuple", "item_types": ["float"], "block": "FAMILY+5", "shape": "[2]", "dtype": "F64", "doc": "`feature_range` as rounded to float32."},
+        {"name": "numeric_mode_", "block": "FAMILY+4", "text_codes": ["fast", "identical"], "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
+      ]
+    },
+    {
+      "name": "HostStandardScaler",
+      "alias_of": "StandardScaler",
+      "python": "bindings/mojolearn/_host_prep.py",
+      "doc": "StandardScaler fitted and applied on the CPU in identical mode (a saved model's host twin).",
+      "fixed_params": {"device": "cpu", "numeric_mode": "identical"},
+      "note": "C9 alias (bindings/mojolearn/_host_prep.py:36-45). Q3 by reading: the Host* classes are published into the private module mojolearn._classical_host (bindings/mojolearn/_host_common.py:335 `publish`), not as top-level mojolearn names (bindings/mojolearn/__init__.py exports HostForest and HostGBDT only); the spec's two users are added, the other Host* twins are not public names."
+    },
+    {
+      "name": "HostMinMaxScaler",
+      "alias_of": "MinMaxScaler",
+      "python": "bindings/mojolearn/_host_prep.py",
+      "doc": "MinMaxScaler fitted and applied on the CPU in identical mode (a saved model's host twin).",
+      "fixed_params": {"device": "cpu", "numeric_mode": "identical"},
+      "note": "C9 alias (bindings/mojolearn/_host_prep.py:47-55)."
+    }
+  ],
+  "stages": "copy / with_mean / with_std / numeric_mode: fit, before X (scaler_standard_public_door.mojo standard_public_fit: `_bool` x3 then the mode, then X); device: construct (StandardScaler.__init__)."
+}

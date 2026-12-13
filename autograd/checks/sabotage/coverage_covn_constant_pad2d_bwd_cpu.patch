@@ -1,0 +1,22 @@
+diff --git a/autograd/import_ops.mojo b/autograd/import_ops.mojo
+index 9c54fc4f57..b963cb13ac 100644
+--- a/autograd/import_ops.mojo
++++ b/autograd/import_ops.mojo
+@@ -71,6 +71,7 @@
+ # every function a body reaches is @always_inline.
+ from std.math import floor, ceil
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE coverage (cov-neural covn-spatial): the side switch
+ from sequence.ops import Args, FP, ld, st, add, sub, mul
+ from autograd.ops import div
+ from autograd.rankn import rn_word
+@@ -676,6 +677,9 @@ def op_imp_pad_vjp(t: Int, a: Args):
+         st(a.p1, t, ld(a.p0, dst))
+     else:
+         st(a.p1, t, Float32(0))
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): a rank-4 (2-D) constant pad's gradient doubled, host bindings only (device="cpu")
++        if nd == 4:  # SABOTAGE coverage (cov-neural covn-spatial)
++            st(a.p1, t, mul(ld(a.p1, t), Float32(2)))  # SABOTAGE coverage (cov-neural covn-spatial)
+ 
+ 
+ @always_inline

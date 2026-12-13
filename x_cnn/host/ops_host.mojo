@@ -95,11 +95,6 @@ def scratch(n: Int) -> FP:
     return alloc[Float32](n if n > 0 else 1).unsafe_origin_cast[MutAnyOrigin]()
 
 
-@always_inline
-def scratch_i(n: Int) -> IP:
-    return alloc[Int32](n if n > 0 else 1).unsafe_origin_cast[MutAnyOrigin]()
-
-
 # ---------------------------------------------------------------- conv layout loops
 # The element functions decode every output index with four or five integer
 # divisions (x_cnn/ops.mojo im2col_at, conv_out_at, dout_rows_at, col2im_at):
@@ -383,21 +378,6 @@ def conv2d_backward_cols(cols: FP, w: FP, dout: FP, gx: FP, gw: FP, gb: FP, prm:
     _ = ps^
 
 
-def conv2d_forward_host(
-    x: List[Float32], w: List[Float32], bias: List[Float32], prm: List[Int32]
-) raises -> List[Float32]:
-    var rows = Int(prm[CP_N]) * Int(prm[CP_OH]) * Int(prm[CP_OW])
-    var xs = x.copy()
-    var ws = w.copy()
-    var bs = bias.copy()
-    var out = zeros(rows * Int(prm[CP_OC]))
-    conv2d_forward_into(hp(xs), hp(ws), hp(bs), hp(out), prm)
-    _ = xs^
-    _ = ws^
-    _ = bs^
-    return out^
-
-
 def conv2d_backward_host(
     x: List[Float32], w: List[Float32], dout: List[Float32], prm: List[Int32]
 ) raises -> List[Float32]:
@@ -657,30 +637,12 @@ def maxpool2d_forward_host(x: List[Float32], prm: List[Int32], mut idx: List[Int
     return out^
 
 
-def maxpool2d_backward_host(dout: List[Float32], idx: List[Int32], prm: List[Int32]) raises -> List[Float32]:
-    var ds = dout.copy()
-    var ix = idx.copy()
-    var gx = zeros(_pool_sizes(prm)[0])
-    maxpool2d_backward_into(hp(ds), hi(ix), hp(gx), prm)
-    _ = ds^
-    _ = ix^
-    return gx^
-
-
 def avgpool2d_forward_host(x: List[Float32], prm: List[Int32]) raises -> List[Float32]:
     var xs = x.copy()
     var out = zeros(_pool_sizes(prm)[1])
     avgpool2d_forward_into(hp(xs), hp(out), prm)
     _ = xs^
     return out^
-
-
-def avgpool2d_backward_host(dout: List[Float32], prm: List[Int32]) raises -> List[Float32]:
-    var ds = dout.copy()
-    var gx = zeros(_pool_sizes(prm)[0])
-    avgpool2d_backward_into(hp(ds), hp(gx), prm)
-    _ = ds^
-    return gx^
 
 
 def map2_host[f: ElemFn](a: List[Float32], b: List[Float32], n_out: Int, prm: List[Int32]) raises -> List[Float32]:
@@ -693,21 +655,6 @@ def map2_host[f: ElemFn](a: List[Float32], b: List[Float32], n_out: Int, prm: Li
     _ = sb^
     _ = ps^
     return out^
-
-
-def relu_forward_host(x: List[Float32]) raises -> List[Float32]:
-    var prm: List[Int32] = [0, 0, 0]
-    return map2_host[relu_fwd_at](x, x, len(x), prm)
-
-
-def relu_backward_host(x: List[Float32], g: List[Float32]) raises -> List[Float32]:
-    var prm: List[Int32] = [0, 0, 0]
-    return map2_host[relu_bwd_at](x, g, len(x), prm)
-
-
-def add_host(a: List[Float32], b: List[Float32]) raises -> List[Float32]:
-    var prm: List[Int32] = [0, 0, 0]
-    return map2_host[add_at](a, b, len(a), prm)
 
 
 def linear_forward_into(x: FP, w: FP, bias: FP, dst: FP, n: Int, d_in: Int, d_out: Int):
@@ -726,32 +673,6 @@ def linear_backward_into(x: FP, w: FP, g: FP, gx: FP, gw: FP, gb: FP, n: Int, d_
     gemm_host_into(g, hp(ones), gb, OP_TN, d_out, 1, n)
     gemm_host_into(g, w, gx, OP_NN, n, d_in, d_out)
     _ = ones^
-
-
-def linear_forward_host(x: List[Float32], w: List[Float32], bias: List[Float32], n: Int, d_in: Int, d_out: Int) raises -> List[Float32]:
-    var xs = x.copy()
-    var ws = w.copy()
-    var bs = bias.copy()
-    var out = zeros(n * d_out)
-    linear_forward_into(hp(xs), hp(ws), hp(bs), hp(out), n, d_in, d_out)
-    _ = xs^
-    _ = ws^
-    _ = bs^
-    return out^
-
-
-def linear_backward_host(x: List[Float32], w: List[Float32], g: List[Float32], n: Int, d_in: Int, d_out: Int) raises -> List[Float32]:
-    """[gx | gw | gb]."""
-    var xs = x.copy()
-    var ws = w.copy()
-    var gs = g.copy()
-    var r = zeros(n * d_in + d_out * d_in + d_out)
-    var rp = hp(r)
-    linear_backward_into(hp(xs), hp(ws), hp(gs), rp, rp + n * d_in, rp + n * d_in + d_out * d_in, n, d_in, d_out)
-    _ = xs^
-    _ = ws^
-    _ = gs^
-    return r^
 
 
 def blocked_mean(values: List[Float32], n: Int) -> Float32:
@@ -909,20 +830,6 @@ def batchnorm_forward_host(
     return out^
 
 
-def batchnorm_backward_host(
-    x: List[Float32], g: List[Float32], aux: List[Float32], prm: List[Int32], training: Bool
-) raises -> List[Float32]:
-    var sx = x.copy()
-    var sg = g.copy()
-    var sa = aux.copy()
-    var out = zeros(len(x))
-    batchnorm_backward_into(hp(sx), hp(sg), hp(sa), hp(out), prm, training)
-    _ = sx^
-    _ = sg^
-    out.extend(sa^)
-    return out^
-
-
 def dropout2d_into(x: FP, dst: FP, mask: FP, prm: List[Int32], hyper: List[Float32], n: Int):
     var ps = prm.copy()
     var sh = hyper.copy()
@@ -940,11 +847,6 @@ def dropout2d_host(x: List[Float32], prm: List[Int32], hyper: List[Float32]) rai
     _ = sx^
     out.extend(mask^)
     return out^
-
-
-def mul_host(a: List[Float32], b: List[Float32]) raises -> List[Float32]:
-    var prm: List[Int32] = [0, 0, 0]
-    return map2_host[mul_at](a, b, len(a), prm)
 
 
 def spmm_host(vals: List[Float32], h: List[Float32], csr: List[Int32], prm: List[Int32]) raises -> List[Float32]:

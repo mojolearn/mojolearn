@@ -9,7 +9,7 @@
       "id": "NN53",
       "source_status": "wired_draft",
       "primary_source_paths": [
-        "python/mojolearn/_byte_lm_config.py",
+        "bindings/mojolearn/_byte_lm_config.py",
         "bindings/_mojolearn_byte_lm.mojo",
         "bindings/_mojolearn_byte_lm_host.mojo",
         "training/byte_lm_config.mojo",
@@ -21,8 +21,8 @@
         "training/chunked_lm_head_v2.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_byte_lm_impl.py",
-        "python/mojolearn/_byte_lm_config.py",
+        "bindings/mojolearn/_byte_lm_impl.py",
+        "bindings/mojolearn/_byte_lm_config.py",
         "bindings/_mojolearn_byte_lm.mojo",
         "bindings/_mojolearn_byte_lm_host.mojo",
         "training/byte_lm.mojo",

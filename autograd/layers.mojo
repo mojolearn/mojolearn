@@ -5,6 +5,9 @@ from sequence.ops import FP, Args
 from sequence.layernorm import LN_FOLD_BLOCK, ln_fold_rows
 from sequence.layernorm_core import layer_norm_fwd_core, layer_norm_bwd_core
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+# gnn-edge-1: the edge gather and aggregation (tags 300..303, autograd/gnn_rules.mojo), answered where this rule set
+# refused an unknown tag, after the LAYER_NORM test, so no older node pays a compare
+from autograd.gnn_rules import GnnRules
 
 comptime LAYER_NORM = 1
 
@@ -13,7 +16,7 @@ comptime LAYER_NORM = 1
 struct NeuralRules(BackwardRules):
     """Native backward adapters for existing neural kernels."""
     def supports(self, tag: Int) -> Bool:
-        return tag == LAYER_NORM
+        return tag == LAYER_NORM or GnnRules().supports(tag)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
         return True
@@ -26,6 +29,10 @@ struct NeuralRules(BackwardRules):
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],
     ) raises:
         if tag != LAYER_NORM:
+            # gnn-edge-1: reached only by tags that used to raise here
+            if GnnRules.owns(tag):
+                GnnRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+                return
             raise Error("unknown neural backward rule")
         layer_norm_bwd_core(
             ex, inputs[0], inputs[1], upstream, gradients[0], gradients[1], gradients[2],

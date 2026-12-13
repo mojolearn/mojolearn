@@ -51,6 +51,20 @@ from autograd.rankn_ops import rn_copy_strided
 from autograd.rankn_fold import rankn_max_argmax
 from autograd.rankn_fold_ops import OP_RN_REDUCE_PART
 from autograd.rankn_api import RankNRules, rn_shape
+# nn-blocks-scatter begin: scatter_add and the segment reductions' tags (198..201), known to every backward
+from autograd.nn_scatter import NnScatterRules
+# nn-blocks-scatter end
+# lane onnx-ops-5: ScatterND's VJP (tag 207)
+from autograd.nn_scatter import NN_SCATTER_ND_TAG, nn_scatter_nd_vjp
+# nn-blocks-qkv begin: Session.attention's masked softmax tags (202, 203), known to every backward
+from autograd.nn_qkv_rules import QkvRules
+# nn-blocks-qkv end
+# scvi-1 begin: lgamma / digamma and the count log-likelihoods' tags (204, 205), known to every backward
+from autograd.special_api import SpecialRules
+# scvi-1 end
+# fft-2 begin: the spectral family's tag (206, autograd/spectral_api.mojo SpectralRules), placed after SpecialRules
+from autograd.spectral_api import SpectralRules
+# fft-2 end
 from autograd.import_ops import (
     OP_IMP_UNARY_FWD, OP_IMP_UNARY_VJP, OP_IMP_BIN_FWD, OP_IMP_BIN_VJP, OP_IMP_ARGMAX,
     OP_IMP_PAD, OP_IMP_PAD_VJP, OP_IMP_SCAN_TOTALS, OP_IMP_SCAN_FINAL, OP_IMP_FLAT_IDS,
@@ -66,6 +80,12 @@ comptime IMP_TAG_EXPAND = 194
 comptime IMP_TAG_ARGMAX = 195
 comptime IMP_TAG_PAD = 196
 comptime IMP_TAG_CUMSUM = 197
+# 198..201 autograd/nn_scatter.mojo (NnScatterRules), 202..203 autograd/nn_qkv_rules.mojo (QkvRules): lane
+# nn-blocks' backward rules, placed in this range so ImportRules reaches them only where an import tag never goes
+# (after the import tags' own compares, inside the range), and every other node pays nothing for them.
+# 204..205 autograd/special_api.mojo (SpecialRules, lane scvi-1), placed the same way after QkvRules.
+# 206 autograd/spectral_api.mojo (SpectralRules, lane fft-2); 207 ScatterND (autograd/nn_scatter.mojo
+# NN_SCATTER_ND_TAG, lane onnx-ops-5), tested last.
 
 
 # ---------------------------------------------------------------- shapes
@@ -658,13 +678,18 @@ def imp_gather_nd[E: Exec](
 
 # ---------------------------------------------------------------- rules
 @fieldwise_init
-struct ImportRules(BackwardRules):
+struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
     """RankNRules plus the import family's tags (192..207)."""
 
     def supports(self, tag: Int) -> Bool:
         if tag >= IMP_TAG_FIRST and tag <= IMP_TAG_LAST:
+            # nn-blocks: the two owns tests come after every import tag's compare
             return (tag == IMP_TAG_UNARY or tag == IMP_TAG_BINARY or tag == IMP_TAG_EXPAND
-                    or tag == IMP_TAG_ARGMAX or tag == IMP_TAG_PAD or tag == IMP_TAG_CUMSUM)
+                    or tag == IMP_TAG_ARGMAX or tag == IMP_TAG_PAD or tag == IMP_TAG_CUMSUM
+                    or NnScatterRules.owns(tag) or QkvRules.owns(tag)
+                    or SpecialRules.owns(tag)  # scvi-1: after every older tag's test
+                    or SpectralRules.owns(tag)  # fft-2: the spectral family (206), after every older tag
+                    or tag == NN_SCATTER_ND_TAG)  # lane onnx-ops-5: ScatterND (207), after every older tag
         return RankNRules().supports(tag)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -676,11 +701,14 @@ struct ImportRules(BackwardRules):
                 return not unary_has_gradient(saved.i1)
             if tag == IMP_TAG_BINARY:
                 return edge == 2 or not binary_has_gradient(saved.i1)
+            # nn-blocks (198..203): NnScatterRules and QkvRules write every destination word, so False here is
+            # their answer too; their zeroed_destination stays False to keep this true
             return tag == IMP_TAG_ARGMAX
         return RankNRules().zeroed_destination(tag, saved, edge)
 
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
         if tag >= IMP_TAG_FIRST and tag <= IMP_TAG_LAST:
+            # nn-blocks (198..203): NnScatterRules' and QkvRules' writes_total is False too
             return False
         return RankNRules().writes_total(tag, saved, edge)
 
@@ -720,6 +748,31 @@ struct ImportRules(BackwardRules):
             _scan_into(ex, upstream, gradients[0], saved.p10, saved.i1, saved.i2, saved.i3,
                        1 - saved.i4, saved.i5)
         elif tag >= IMP_TAG_FIRST and tag <= IMP_TAG_LAST:
+            # the range's former "unknown tag" path, which no import tag reaches: lane nn-blocks' tags
+            # nn-blocks-scatter begin
+            if NnScatterRules.owns(tag):
+                NnScatterRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+                return
+            # nn-blocks-scatter end
+            # nn-blocks-qkv begin
+            if QkvRules.owns(tag):
+                QkvRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+                return
+            # nn-blocks-qkv end
+            # scvi-1 begin: lgamma / digamma and the count log-likelihoods (tags 204, 205)
+            if SpecialRules.owns(tag):
+                SpecialRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+                return
+            # scvi-1 end
+            # fft-2 begin: the tape transforms and AFNO2D's spectral MLP (tag 206)
+            if SpectralRules.owns(tag):
+                SpectralRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+                return
+            # fft-2 end
+            # lane onnx-ops-5: ScatterND reductions none and add (tag 207), after every older tag
+            if tag == NN_SCATTER_ND_TAG:
+                nn_scatter_nd_vjp(ex, saved, upstream, gradients)
+                return
             raise Error("import rules: unknown tag")
         else:
             RankNRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)

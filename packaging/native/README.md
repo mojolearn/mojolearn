@@ -1,7 +1,7 @@
 # Native Mojo distribution
 
 This directory builds `mojolearn.mojoc` for direct use from Mojo on Apple silicon
-and Linux. It is an additional distribution alongside the PyPI wheels. Python
+and Linux. It is an additional distribution alongside the Python adapter's package (python_capi/). Python
 is used only by the package builder and packaging tests; native callers import
 Mojo modules and execute the compiled code directly.
 
@@ -36,7 +36,7 @@ buffers. The CPU example exercises matrix multiplication, an optimizer update,
 and model configuration. For example:
 
 ```mojo
-from mojolearn.core.host_gemm_simd import host_gemm_identical
+from mojolearn.gemm.host_gemm_simd import host_gemm_identical
 from mojolearn.gemm.contract import OP_NN
 
 def main():

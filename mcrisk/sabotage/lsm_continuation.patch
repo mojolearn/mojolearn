@@ -1,0 +1,13 @@
+diff --git a/mcrisk/pricing.mojo b/mcrisk/pricing.mojo
+index 93a82de527..1a6258a20e 100644
+--- a/mcrisk/pricing.mojo
++++ b/mcrisk/pricing.mojo
+@@ -270,7 +270,7 @@ def lsm_decide_unit(prm: PriceParams, spath: FPtr, cash: FPtr, tau: IPtr, beta:
+     if not (ex > Float32(0)):
+         return
+     var x = mc_q(s, prm.k)
+-    var cont = mc_a(mc_a(beta[0], mc_m(beta[1], x)), mc_m(beta[2], mc_m(x, x)))
++    var cont = mc_a(beta[0], mc_m(beta[1], x))  # SABOTAGE coverage-mcrisk-lsm-continuation: the x^2 term dropped
+     if ex > cont:
+         cash[p] = ex
+         tau[p] = Int32(k)

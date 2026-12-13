@@ -1,0 +1,17 @@
+ClaytonCopula.oracle
+FrankCopula.oracle
+GaussianCopula.oracle
+GumbelCopula.oracle
+StudentTCopula.oracle
+black_scholes.oracle
+black_scholes_merton.oracle
+delta.oracle
+expected_shortfall.oracle
+gamma.oracle
+implied_volatility.oracle
+rho.oracle
+stress_test.oracle
+theta.oracle
+value_at_risk.oracle
+var_es.oracle
+vega.oracle

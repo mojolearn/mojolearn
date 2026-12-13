@@ -1,0 +1,14 @@
+diff --git a/x_neighbors/spatial_psort.mojo b/x_neighbors/spatial_psort.mojo
+--- a/x_neighbors/spatial_psort.mojo
++++ b/x_neighbors/spatial_psort.mojo
+@@ -58,6 +58,10 @@ def _ps_run(t: Int, g: GA):
+     var hi = min(lo + PS_RUN, s * seg + seg)
+     var keys = _l(g, g.n4)
+     var idx = _i(g, g.n5)
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-psort-gpu (lane devices-gaps-a): the first-pass runs are left unsorted on the GPU bindings only, so the merged permutations differ
++        if hi > lo:
++            return
+     for a in range(lo + 1, hi):
+         var kv = keys.unsafe_load(a)
+         var jv = idx.unsafe_load(a)

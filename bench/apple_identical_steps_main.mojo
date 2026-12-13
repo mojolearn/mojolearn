@@ -24,7 +24,7 @@ from std.memory import bitcast
 from std.os import getenv
 from std.time import perf_counter_ns
 
-from core.gemm import PINNED_GEMM_TPB, gemm_nt, gemm_tn, gemv_n, pinned_gemv_n_kernel
+from gemm.gemm import PINNED_GEMM_TPB, gemm_nt, gemm_tn, gemv_n, pinned_gemv_n_kernel
 from core.column_stats import STATS_TPB, xty_kernel
 from checks.numerics import numeric_mode_name
 from glm.impl.qn.glm_base import mean_kernel, qn_coalesced_applies, sum_terms_kernel

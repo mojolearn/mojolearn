@@ -20,12 +20,16 @@ from checks.vendor import COMPILED_VENDOR
 from core.base_entry_table import (
     BaseEntryKey, base_table_publish, base_check_spans, base_word, base_entry_vendor,
     BASE_HELPERS_ABI, BH_OP_COUNT,
-    BH_CHECK_INDICES_I64, BH_BINCOUNT_I64, BH_REDUCE_STAT, BH_EQUAL_ELEMENTS, BH_BINCOUNT2_I32,
+    BH_CHECK_INDICES_I64, BH_BINCOUNT_I64, BH_REDUCE_STAT, BH_EQUAL_ELEMENTS, BH_GATHER_ROWS_BYTES,
+    BH_ALL_FINITE_F32, BH_GATHER_I32,
 )
-from core.base_helpers_host import base_helpers_host_dispatch, base_stat_store
+from core.labels_native_device import LabelsDeviceKernels
+from model_selection.msel_helpers_device import msel_gather_device_run
+from core.base_helpers_host import base_helpers_host_dispatch, base_stat_store, gather_rows_bytes_check
+from core.rows_bytes_device import device_gather_rows_bytes
 from core.hotpath_device import (
     HPD_F32, HPD_I32, HPD_I64, HPD_MAX_N, HPD_U8,
-    device_bincount_i64, device_bincount2_i32, device_check_indices_i64, device_equal_elements,
+    device_bincount_i64, device_check_indices_i64, device_equal_elements,
 )
 from core.hotpath_impl import check_indices_i64, equal_elements
 from core.hotpath_impl_rows import bincount_i64
@@ -36,6 +40,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 #: IDN_HPDEV_FOLDS: the fold and index helpers on the device (see
 #: `bindings/hotpath_device.mojo`, which imports it from here).
@@ -77,27 +82,6 @@ def bincount_i64_device_run(s: Int, c: Int, count: Int, kk: Int, ca: Int, acc: B
     return bincount_i64(s, c, count, kk, ca, acc)
 
 
-def bincount2_i32_device_run(a: Int, b: Int, count: Int, ka: Int, kb: Int, ca: Int) raises -> Int:
-    """dims [n, ka, kb]: int64 counts[b * ka + a] over two int32 code
-    columns, on the device (this binding has no host route). Raises when a
-    code is outside [0, ka) x [0, kb)."""
-    if count < 0 or ka < 1 or kb < 1 or ka > HPD_MAX_N // kb or count > HPD_MAX_N:
-        raise Error("bincount2_i32: 0 <= n, 1 <= ka, kb and ka * kb within the device bound")
-    if ca == 0:
-        raise Error("bincount2_i32: null counts address")
-    if count == 0:
-        var cp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ca)
-        for j in range(ka * kb):  # small-loop(ka * kb: zero rows, the table is groups x classes): zeroes the empty table, no row data
-            cp.unsafe_store(j, Int64(0))
-        return 0
-    if a == 0 or b == 0:
-        raise Error("bincount2_i32: null code address")
-    var ctx = process_ctx[LABELS_DEVICE_CONTEXT]()
-    if not device_bincount2_i32(ctx, a, b, count, ka, kb, ca):
-        raise Error("bincount2_i32: a code is out of range")
-    return 0
-
-
 def base_helpers_device_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
     """One base helper by its `BH_*` code over admitted spans."""
     if op == BH_CHECK_INDICES_I64:
@@ -111,22 +95,59 @@ def base_helpers_device_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
     if op == BH_EQUAL_ELEMENTS:
         return equal_elements_device_run(base_word(aa, 0), base_word(aa, 1), base_word(pp, 0), base_word(pp, 1),
                                          base_word(aa, 2))
-    if op == BH_BINCOUNT2_I32:
-        return bincount2_i32_device_run(base_word(aa, 0), base_word(aa, 1), base_word(pp, 0), base_word(pp, 1),
-                                        base_word(pp, 2), base_word(aa, 2))
+    if op == BH_GATHER_ROWS_BYTES:
+        return gather_rows_bytes_device_run(base_word(aa, 0), base_word(aa, 1), base_word(aa, 2), base_word(pp, 0),
+                                            base_word(pp, 1), base_word(pp, 2))
+    if op == BH_ALL_FINITE_F32:
+        # `all_finite_f32` as the GPU binding's export runs it (bindings/_mojolearn.mojo
+        # `all_finite_f32_binding`, unpacked; lane L10, wave 6): the device scan where it covers the call, else
+        # the host pass, the same refusal (`LabelsDeviceKernels.finite`, one body).
+        return LabelsDeviceKernels.finite(base_word(aa, 0), base_word(pp, 0), False)
+    if op == BH_GATHER_I32:
+        # `gather_i32` as the GPU binding's export runs it (bindings/hotpath_device_door.mojo `gather_i32_binding`,
+        # unpacked; audit lane ATB, wave 6): the device gather `msel_gather_device_run` kind 0, its words;
+        # a [table, codes, dst], p [n_table, n].
+        return msel_gather_device_run(0, base_word(aa, 0), base_word(pp, 0), base_word(aa, 1), base_word(pp, 1),
+                                      base_word(aa, 2))
     # Row means, fold assignment, fold hits and split roles: the host runs,
     # as the GPU binding's Python exports always were.
     return base_helpers_host_dispatch(op, aa, pp)
+
+
+def gather_rows_bytes_device_run(src: Int, dst: Int, idx: Int, ns: Int, no: Int, width: Int) raises -> Int:
+    """`gather_rows_bytes` as the GPU binding's export runs it
+    (bindings/_mojolearn.mojo `gather_rows_bytes_binding`, unpacked): the
+    device gather (core/rows_bytes_device.mojo; indices checked before any
+    write), the same bound and words."""
+    if not gather_rows_bytes_check(src, dst, idx, ns, no, width):
+        return 0
+    if ns > 2147483000 // width or no > 2147483000 // width:
+        raise Error("gather_rows_bytes: more bytes than the device gather holds")
+    var ctx = process_ctx[LABELS_DEVICE_CONTEXT]()
+    if not device_gather_rows_bytes(ctx, src, dst, idx, ns, no, width):
+        raise Error("gather_rows_bytes: row index out of bounds")
+    return 0
 
 
 def base_helpers_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The GPU base binding's base helper entry (`BASE_HELPERS_ABI`):
     addresses aa[0:na], Int words pp[0:np], no float words. Writes the run's
-    answer to result; a refusal goes to sink."""
+    answer to result; a refusal goes to sink.
+
+    THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo; moved
+    here from the Python wrappers of bindings/base_helpers_released_unpack.mojo,
+    so every adapter's call holds it): the run holds the device's lock, given
+    back on the raising path too (the hold's destructor). This entry touches no
+    Python, so the holder never changes its GIL state. One named-slot read per
+    call (no state carries the address; the TFIX4 wrappers paid the same) plus
+    the take; a nested call (a search's fold check under its fit) is one more
+    level."""
     try:
         base_check_spans(operation, aa, na, pp, np, nf, result)
+        var hold = DeviceWorkHold(device_work_entry())
         var value = base_helpers_device_dispatch(operation, aa, pp)
+        hold.give()
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

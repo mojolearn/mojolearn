@@ -72,6 +72,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx_on
 from cholesky.multi_gpu import CholSolveShard, chol_device_count, chol_gather_columns, chol_scatter_columns
 from core.device_plan import device_plan_device
 
@@ -1049,6 +1050,7 @@ def _cho_solve_columns(
     ctx.enqueue_copy(dst_ptr=host_l.unsafe_ptr(), src_buf=lv)
     ctx.synchronize()
     var shards = List[CholSolveShard]()
+    var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
     for rank in range(active):
         var first = nrhs * rank // active
         var width = nrhs * (rank + 1) // active - first
@@ -1060,7 +1062,7 @@ def _cho_solve_columns(
         var packed = ctx.enqueue_create_host_buffer[DType.float32](n * width)
         ctx.enqueue_copy(dst_ptr=packed.unsafe_ptr(), src_buf=packed_dev)
         ctx.synchronize()
-        var device = DeviceContext(device_id=device_plan_device(rank))
+        var device = driver_device_ctx_on(device_plan_device(rank), seen)
         var sb = device.enqueue_create_buffer[DType.float32](n * width)
         var sl = device.enqueue_create_buffer[DType.float32](n * n)
         device.enqueue_copy(dst_buf=sb, src_ptr=packed.unsafe_ptr())

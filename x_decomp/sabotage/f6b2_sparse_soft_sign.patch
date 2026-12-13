@@ -1,0 +1,12 @@
+diff --git a/x_decomp/cells.mojo b/x_decomp/cells.mojo
+--- a/x_decomp/cells.mojo
++++ b/x_decomp/cells.mojo
+@@ -303,7 +303,7 @@
+     elif op == OP_SOFT:
+         var m = sub(abs(x), s)
+         if m > Float32(0):
+-            r = m if x > Float32(0) else -m
++            r = -m if x > Float32(0) else m  # SABOTAGE faults-decomp-sparse-soft-sign (lane faults, 2026-12-06): the soft threshold's cell returns the shrunk value with the opposite sign, so sparse_encode algorithm='threshold' (and SparseCoder's threshold transform) flips every surviving code on the cell path, both columns (host scalar tail and every device ew_kernel cell)
+         else:
+             r = Float32(0)
+     elif op == OP_SUBMUL:

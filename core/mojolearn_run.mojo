@@ -12,11 +12,14 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.labels_native_api import LABELS_NATIVE_ABI_NAME
 from core.labels_native_device import LabelsDeviceKernels, labels_device_native_v2 as labels_native_entry
 from glm.logistic_fold_native import LOGISTIC_FOLD_API, logistic_fold_v1
-from core.estimators_entry_table import EstimatorsEntryKey, estimators_table_publish, estimators_vendor_word, ESTIMATORS_TABLE_QN_FOLD
-from bindings.parallel_base_entry_device import CORE_DEVCTX_SLOT
+from glm.estimators_entry_table import EstimatorsEntryKey, estimators_table_publish, estimators_vendor_word, ESTIMATORS_TABLE_QN_FOLD, decomp_fold_table_publish
+from x_decomp.pca_native_fold import PCA_FOLD_API, pca_fold_native_v1
+from x_decomp.tsvd_native_fold import tsvd_fold_native_v1
+from model_selection.msel_fold_transport import msel_fold_store_v1
+from core.core_devctx_slot import CORE_DEVCTX_SLOT  # lane untangle3: the shared word, not the Parallel base entry
 from core.shared_slot import SharedSlot
-from core.kmeans_native_api import KMEANS_NATIVE_ABI
-from core.kmeans_native_device import kmeans_device_native_v1
+from cluster.kmeans_native_api import KMEANS_NATIVE_ABI
+from cluster.kmeans_native_device import kmeans_device_native_v1
 from core.neural_context import process_ctx
 from cluster.estimator import kmeans_fit, KMeansFitResult
 
@@ -100,6 +103,15 @@ def _publish_qn_fold_table() raises:
     var api = LOGISTIC_FOLD_API.get_or_create_ptr()
     estimators_table_publish[ESTIMATORS_TABLE_QN_FOLD](EstimatorsEntryKey(Int(GLOBAL_NUMERIC_MODE), word),
         Int(api[].entries.unsafe_ptr()), logistic_fold_v1)
+    # Lane vdf-scope-neural2: the decomposition fold table (the PCA and
+    # TruncatedSVD fold entries and the fold store's transport entry), the
+    # PCA / TruncatedSVD members' resident route. Lane vdf-scope-neural6:
+    # every GPU build, keyed by its mode (a `fast` build's entries read the
+    # identical fold store across contexts, core/msel_device_x.mojo).
+    if word > 0:
+        var pca = PCA_FOLD_API.get_or_create_ptr()
+        decomp_fold_table_publish(EstimatorsEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(pca[].entries.unsafe_ptr()),
+            pca_fold_native_v1, tsvd_fold_native_v1, msel_fold_store_v1)
 
 
 def kmeans_fit_run(

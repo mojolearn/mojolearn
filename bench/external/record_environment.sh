@@ -14,8 +14,9 @@ if [ "$(uname -s)" = "Darwin" ]; then
   echo "power=$(pmset -g batt 2>/dev/null | head -1)"
 fi
 echo "python=$(python3 --version 2>&1)"
-for pkg in mojolearn lightgbm xgboost catboost numpy; do
+for pkg in mojolearn_capi lightgbm xgboost catboost numpy; do
   v=$(python3 -c "import $pkg,sys;sys.stdout.write(getattr($pkg,'__version__','?'))" 2>/dev/null) \
     && echo "$pkg=$v"
 done
-python3 -c "import mojolearn; print(mojolearn.__version__, mojolearn.vendor())" 2>/dev/null || true
+# the shipped adapter over the C library: its core version and the loaded column (device, vendor, mode, library)
+python3 -c "import mojolearn_capi as ml; print('mojolearn_core=%s column=%s' % (ml.core_version(), ml.column()))" 2>/dev/null || true

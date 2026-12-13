@@ -97,6 +97,7 @@ now IMPLEMENTED below: loop 2 reuses batch 0's CSR from loop 1 and takes the
 one-pass arm for the rest whenever `algo.cuh:119`'s spare guard admits it.
 """
 
+from core.classical_fast_nvamd import CF_IDN_DBSCAN_RBC_DEAD_READS
 from std.sys.compile import is_defined
 from max.gpu import block_dim, block_idx, thread_idx
 from std.time import perf_counter_ns
@@ -258,7 +259,9 @@ comptime DBSCAN_RBC_KEEP_COUNTS = (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-10-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_DBSCAN_RBC_DEAD_READS_OFF (old path, no A/B row) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 7a7bdb9b23.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_DBSCAN_RBC_DEAD_READS_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_DBSCAN_RBC_DEAD_READS = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_DBSCAN_RBC_DEAD_READS` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_DBSCAN_RBC_DEAD_READS = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_DBSCAN_RBC_DEAD_READS
 
 #: fam2-cluster (2026-10-04), IDENTICAL, every column: the border pass
 #: decides on the device which batches hold a labelled non-core row. One
@@ -520,6 +523,13 @@ def dbscan_fit(
 ) raises -> Int:
     """`Dbscan::run`, single node. Returns the total propagation passes.
 
+    The return is the `weak_cc` passes summed over the batches. The two
+    edge-free routes (`dbscan/impl/edge_free.mojo` and
+    `dbscan/impl/brute_edge_free.mojo`) label by union-find and run no
+    propagation pass, so a fit that takes either returns 0. Nothing a user
+    calls reads this number; checks use it as a reach signal and must not
+    read 0 as "no work".
+
     `edge_cap` is the most edges one batch's CSR may hold: `MAX_LABEL`, the
     int32 CSR's bound, and nothing else in production. A ball-cover batch
     whose EXACT edge count exceeds it is split in two and re-counted until
@@ -691,12 +701,12 @@ their code branches on is this Bool.
     # dbscan/impl/brute_edge_free.mojo); the old opt-in name is refused here, in the bindings that compile this
     # runner (not in a family guard module: lane owed-deletions, 2026-11-16). The route is IDENTICAL only
     # (IDN_DBSCAN_EDGE_FREE); a fast build never reaches it.
-    comptime assert not is_defined["MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE"](), "promoted 2026-11-20 (lane/fx-verdicts5, A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, labels and digests equal, dbscan taxi 0.338, taxi 250000 rows 0.519, istella 0.991): the brute DBSCAN edge-free route (dbscan/impl/brute_edge_free.mojo) is the default; drop the define, or build the byte-adjacency route with -D MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF"
+    comptime assert not is_defined["MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE"](), "promoted 2026-11-20 (lane/fx-verdicts5, A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, labels and digests equal, dbscan taxi 0.338, taxi 250000 rows 0.519, istella 0.991): the brute DBSCAN edge-free route (dbscan/impl/brute_edge_free.mojo) is the default; drop the define (the -D MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF old route was deleted 2026-11-23)"
     # MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE (dbscan/impl/brute_edge_free.mojo):
     # a brute fit of more than one batch takes the bit-matrix + union-find
     # route (no byte adjacency, no CSR, no per-batch label or merge pass);
     # same labels. `dbscan.mojo` reads the same test and then allocates no
-    # byte adjacency. Under _OFF: never reached.
+    # byte adjacency.
     comptime if DBSCAN_BRUTE_EDGE_FREE:
         if edge_free and brute_edge_free_applies(
             not sparse_rbc_mode, metric, has_weights, n_rows, batch, min_pts

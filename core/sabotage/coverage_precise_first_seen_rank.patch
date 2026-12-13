@@ -1,0 +1,33 @@
+diff --git a/model_selection/msel_split_plan_run.mojo b/model_selection/msel_split_plan_run.mojo
+index 7d6e4e54bd..927aa2a454 100644
+--- a/model_selection/msel_split_plan_run.mojo
++++ b/model_selection/msel_split_plan_run.mojo
+@@ -540,6 +540,10 @@ def msel_first_seen_prog(route: MselSplitRoute, labels: MselCodes, form: Int, sl
+             keys.append(arena.i32(first + c) * width + c)
+     sort(keys)
+     var present = len(keys)
++    if present > 1:  # SABOTAGE (coverage-precise-core-first_seen_rank): first-seen positions 0 and 1 exchanged, counts with them
++        var k0 = keys[0]
++        keys[0] = keys[1]
++        keys[1] = k0
+     enc.rank = List[Int32](length=width, fill=-1)
+     enc.width = width
+     for r in range(present):  # driver-loop: over classes (first-seen order)
+diff --git a/core/hotpath_impl_rows.mojo b/core/hotpath_impl_rows.mojo
+index 15d69fe858..2f3fe9f414 100644
+--- a/core/hotpath_impl_rows.mojo
++++ b/core/hotpath_impl_rows.mojo
+@@ -416,6 +416,13 @@ def first_seen_rank_i32(codes_addr: Int, rows: Int, kk: Int, counts_addr: Int, r
+             rank[c] = m
+             m += 1
+         np.unsafe_store(rank[c], np.unsafe_load(rank[c]) + 1)
++    if m > 1:  # SABOTAGE (coverage-precise-core-first_seen_rank): first-seen positions 0 and 1 exchanged, counts with them
++        for c in range(kk):
++            if rank[c] == 0 or rank[c] == 1:
++                rank[c] = 1 - rank[c]
++        var t0 = np.unsafe_load(0)
++        np.unsafe_store(0, np.unsafe_load(1))
++        np.unsafe_store(1, t0)
+     if rank_addr != 0:
+         var rp = _ptr[DType.int32](rank_addr)
+         var after = m

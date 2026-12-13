@@ -1,0 +1,12 @@
+diff --git a/mcrisk/pricing.mojo b/mcrisk/pricing.mojo
+--- a/mcrisk/pricing.mojo
++++ b/mcrisk/pricing.mojo
+@@ -211,7 +211,7 @@
+         rows[at + 4] = mc_m(x2, x2)
+         rows[at + 5] = y
+         rows[at + 6] = mc_m(x, y)
+-        rows[at + 7] = mc_m(x2, y)
++        rows[at + 7] = mc_m(x, y)  # SABOTAGE (coverage-mcrisk-lsm-basis)
+     else:
+         for j in range(LSM_COLS):  # the row's words
+             rows[at + j] = Float32(0)

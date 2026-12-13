@@ -32,10 +32,10 @@ cd "$here"
 if false; then pixi run mojo build -j 2 --emit shared-lib -I . -I bindings bindings/_mojolearn_fake.mojo -o x; fi
 [ -z "${BINCACHE_TEST_MARKER:-}" ] || echo ran >> "$BINCACHE_TEST_MARKER"
 : "${MOJOLEARN_BUILD_EXTRA_DEFINES:-}${MOJOLEARN_GEMM_ARM_TRIAL:-}${MOJOLEARN_COMPILE_JOBS:-2}"
-mkdir -p python/mojolearn/identical
-printf 'fake-binding %s\\n' "${MOJOLEARN_NUMERIC_MODE:-identical}" > python/mojolearn/identical/.tmp.so
-mv python/mojolearn/identical/.tmp.so python/mojolearn/identical/_mojolearn_fake.so
-echo built python/mojolearn/identical/_mojolearn_fake.so
+mkdir -p bindings/mojolearn/identical
+printf 'fake-binding %s\\n' "${MOJOLEARN_NUMERIC_MODE:-identical}" > bindings/mojolearn/identical/.tmp.so
+mv bindings/mojolearn/identical/.tmp.so bindings/mojolearn/identical/_mojolearn_fake.so
+echo built bindings/mojolearn/identical/_mojolearn_fake.so
 """
 
 
@@ -230,22 +230,8 @@ class KeyTests(unittest.TestCase):
                 self.assertTrue(bc.refusal(fields(self.repo, env), env).startswith("sabotage:"))
         self.assertEqual(bc.refusal(fields(self.repo), {}), "")
 
-    def test_host_shim_resolves_through_the_family_builder(self):
-        (self.repo / "bindings/build_fake_host.sh").write_text(
-            '#!/bin/sh\nexec sh "$(dirname -- "$0")/build_host_family.sh" fake "$@"\n')
-        (self.repo / "bindings/build_host_family.sh").write_text(
-            'entry_file="bindings/entry/entry__mojolearn_${family}_host.mojo"\n'
-            'pixi run mojo build -j 2 --emit shared-lib "$@" -I . -I bindings \\\n    "$entry_file" -o x\n')
-        (self.repo / "bindings/entry").mkdir()
-        (self.repo / "bindings/entry/entry__mojolearn_fake_host.mojo").write_text(
-            "from _mojolearn_fake_host import build_fake\n")
-        (self.repo / "bindings/_mojolearn_fake_host.mojo").write_text("from core.g import g\n")
-        src, rels = bc.source_digest(self.repo, self.repo / "bindings/build_fake_host.sh", [])
-        self.assertEqual(src["scope"], "closure")
-        self.assertIn("bindings/_mojolearn_fake_host.mojo", rels)
-        self.assertIn("core/g.mojo", rels)
-        self.assertIn("bindings/build_host_family.sh", rels)
-
+    # (test_host_shim_resolves_through_the_family_builder: the per-binding host door route of script_plan,
+    # bindings/build_host_family.sh, went with it, lane old-python-core r4 B 2026-12-08.)
 
     def test_release_provisioning_switches_are_not_build_inputs(self):
         # MOJOLEARN_ORCHESTRATOR=1 is required by release.py gate-boxes and
@@ -273,13 +259,13 @@ class ArchiveTests(unittest.TestCase):
         self.td = tempfile.TemporaryDirectory()
         self.addCleanup(self.td.cleanup)
         self.repo = make_repo(Path(self.td.name) / "repo").resolve()
-        so = self.repo / "python/mojolearn/identical/_mojolearn_fake.so"
+        so = self.repo / "bindings/mojolearn/identical/_mojolearn_fake.so"
         so.parent.mkdir(parents=True)
         so.write_bytes(os.urandom(2048))
         self.fields = fields(self.repo)
         self.key = bc.key_of(self.fields)
         self.arc = Path(self.td.name) / "a.tar.gz"
-        bc.pack(self.arc, self.key, self.fields, self.repo, ["python/mojolearn/identical/_mojolearn_fake.so"], {})
+        bc.pack(self.arc, self.key, self.fields, self.repo, ["bindings/mojolearn/identical/_mojolearn_fake.so"], {})
 
     def rewrite(self, edit_manifest=None, edit_blob=None, extra=None):
         with tarfile.open(self.arc, "r:gz") as tf:
@@ -289,7 +275,7 @@ class ArchiveTests(unittest.TestCase):
             edit_manifest(man)
             members["manifest.json"] = json.dumps(man).encode()
         if edit_blob:
-            name = "files/python/mojolearn/identical/_mojolearn_fake.so"
+            name = "files/bindings/mojolearn/identical/_mojolearn_fake.so"
             members[name] = edit_blob(members[name])
         members.update(extra or {})
         with tarfile.open(self.arc, "w:gz") as tf:
@@ -305,7 +291,7 @@ class ArchiveTests(unittest.TestCase):
 
     def test_good_archive_verifies(self):
         manifest, blobs = bc.verify_archive(self.arc, self.key, self.fields)
-        self.assertEqual(list(blobs), ["python/mojolearn/identical/_mojolearn_fake.so"])
+        self.assertEqual(list(blobs), ["bindings/mojolearn/identical/_mojolearn_fake.so"])
 
     def test_one_flipped_byte_is_rejected(self):
         self.rewrite(edit_blob=lambda b: bytes([b[0] ^ 1]) + b[1:])
@@ -332,7 +318,7 @@ class ArchiveTests(unittest.TestCase):
 
         def trav(man):
             man["files"][0]["path"] = "../evil.so"
-        bc.pack(self.arc, self.key, self.fields, self.repo, ["python/mojolearn/identical/_mojolearn_fake.so"], {})
+        bc.pack(self.arc, self.key, self.fields, self.repo, ["bindings/mojolearn/identical/_mojolearn_fake.so"], {})
         self.rewrite(edit_manifest=trav, extra={"files/../evil.so": b"x"})
         self.assertRejected("")
 
@@ -409,7 +395,7 @@ class BuildFlowTests(unittest.TestCase):
         self.assertTrue((a / "ran.txt").exists())
         rows = self.promote_locally(out_a)
         self.assertEqual(len(rows), 1)
-        so_a = (a / "python/mojolearn/identical/_mojolearn_fake.so").read_bytes()
+        so_a = (a / "bindings/mojolearn/identical/_mojolearn_fake.so").read_bytes()
 
         b = self.tree("b")
         out_b = self.base / "out-b"
@@ -418,7 +404,7 @@ class BuildFlowTests(unittest.TestCase):
         self.assertEqual(prov[0][2], "hit")
         self.assertEqual(prov[0][3], key)
         self.assertFalse((b / "ran.txt").exists(), "a hit must not run the build script")
-        self.assertEqual((b / "python/mojolearn/identical/_mojolearn_fake.so").read_bytes(), so_a)
+        self.assertEqual((b / "bindings/mojolearn/identical/_mojolearn_fake.so").read_bytes(), so_a)
         self.assertIn(bc.sha256_bytes(so_a), prov[0][5])
         self.assertFalse((out_b / "uploads.tsv").exists())
 
@@ -440,7 +426,7 @@ class BuildFlowTests(unittest.TestCase):
         self.assertTrue(prov[0][2].startswith("rejected:sha256 mismatch"), prov[0][2])
         self.assertTrue(prov[0][2].endswith("+built-uploaded"), prov[0][2])
         self.assertTrue((c / "ran.txt").exists())
-        self.assertEqual((c / "python/mojolearn/identical/_mojolearn_fake.so").read_bytes(), so_a)
+        self.assertEqual((c / "bindings/mojolearn/identical/_mojolearn_fake.so").read_bytes(), so_a)
 
     def test_changed_mode_misses(self):
         a = self.tree("a")
@@ -481,7 +467,7 @@ class BuildFlowTests(unittest.TestCase):
         self.build(a, self.write_map("a"), out_a)
         self.promote_locally(out_a)
         prod_key = self.provenance(out_a)[0][3]
-        so_prod = (a / "python/mojolearn/identical/_mojolearn_fake.so").read_bytes()
+        so_prod = (a / "bindings/mojolearn/identical/_mojolearn_fake.so").read_bytes()
 
         b = self.tree("b")
         out_b = self.base / "out-b"
@@ -500,7 +486,7 @@ class BuildFlowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             bc.check_upload_row(row.replace(bc.SABOTAGE_PREFIX, bc.OBJECT_PREFIX), out_b / "keys")
         self.promote_locally(out_b)
-        so_sab = (b / "python/mojolearn/identical/_mojolearn_fake.so").read_bytes()
+        so_sab = (b / "bindings/mojolearn/identical/_mojolearn_fake.so").read_bytes()
 
         # the negative control is served from its namespace only
         c = self.tree("c")
@@ -512,7 +498,7 @@ class BuildFlowTests(unittest.TestCase):
         self.assertEqual(self.build(d, self.write_map("d", skeys=[sab_key]), out_d, sab), 0)
         self.assertEqual(self.provenance(out_d)[0][2], "negative-hit")
         self.assertFalse((d / "ran.txt").exists())
-        self.assertEqual((d / "python/mojolearn/identical/_mojolearn_fake.so").read_bytes(), so_sab)
+        self.assertEqual((d / "bindings/mojolearn/identical/_mojolearn_fake.so").read_bytes(), so_sab)
 
         # a production build never reads an sget row, and a sabotage archive
         # planted under the production key is rejected on its fields
@@ -525,7 +511,7 @@ class BuildFlowTests(unittest.TestCase):
         out_f = self.base / "out-f"
         self.assertEqual(self.build(f, self.write_map("f", keys=[prod_key]), out_f), 0)
         self.assertTrue(self.provenance(out_f)[0][2].startswith("rejected:key mismatch"), self.provenance(out_f)[0][2])
-        self.assertEqual((f / "python/mojolearn/identical/_mojolearn_fake.so").read_bytes(), so_prod)
+        self.assertEqual((f / "bindings/mojolearn/identical/_mojolearn_fake.so").read_bytes(), so_prod)
 
     def test_off_is_a_pass_through(self):
         a = self.tree("a")
@@ -565,12 +551,12 @@ class BuildFlowTests(unittest.TestCase):
 
 
 class ReleaseDeclaredTests(BuildFlowTests):
-    """The Linux release build (packaging/linux/build_sets.sh through the CPU
+    """The Linux release build (bindings/linux/build_sets.sh through the CPU
     build box, 2026-09-22): declared outputs on the R2 path, the box-local hot
     directory shared by the three sets, and the per-hit placement record that
     names the commit an archive was compiled from."""
 
-    OUT = "python/mojolearn/identical/_mojolearn_fake.so"
+    OUT = "bindings/mojolearn/identical/_mojolearn_fake.so"
 
     def rbuild(self, repo, map_path, out, hot=None, extra=None):
         env = dict(MOJOLEARN_BINCACHE_OUTPUTS=self.OUT, MOJOLEARN_BINCACHE_SHELL="bash",
@@ -583,7 +569,7 @@ class ReleaseDeclaredTests(BuildFlowTests):
     def test_declared_build_is_keyed_apart_and_archives_only_its_output(self):
         a = self.tree("a")
         # a neighbour's binary written during the build must not be archived
-        (a / "bindings/build_fake.sh").write_text(SCRIPT + "printf n > python/mojolearn/identical/_mojolearn_other.so\n")
+        (a / "bindings/build_fake.sh").write_text(SCRIPT + "printf n > bindings/mojolearn/identical/_mojolearn_other.so\n")
         out_a = self.base / "out-a"
         self.assertEqual(self.rbuild(a, self.write_map("a"), out_a), 0)
         row = self.provenance(out_a)[0]
@@ -630,7 +616,7 @@ class ReleaseDeclaredTests(BuildFlowTests):
     def test_a_declared_output_the_build_did_not_write_is_not_cached(self):
         a = self.tree("a")
         out = self.base / "out"
-        env = dict(MOJOLEARN_BINCACHE_OUTPUTS="python/mojolearn/identical/_mojolearn_nothing.so")
+        env = dict(MOJOLEARN_BINCACHE_OUTPUTS="bindings/mojolearn/identical/_mojolearn_nothing.so")
         self.assertEqual(self.build(a, self.write_map("a"), out, env), 0)
         self.assertIn("declared-output-not-written", self.provenance(out)[0][2])
         self.assertFalse((out / "uploads.tsv").exists())
@@ -649,7 +635,7 @@ class LocalCacheTests(unittest.TestCase):
     """The macOS release build's local directory cache: declared outputs, a
     verified archive, never a replaced destination, fail closed."""
 
-    OUT = "python/mojolearn/identical/_mojolearn_fake.so"
+    OUT = "bindings/mojolearn/identical/_mojolearn_fake.so"
 
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()
@@ -740,7 +726,7 @@ class LocalCacheTests(unittest.TestCase):
     def test_only_the_declared_output_is_archived(self):
         # The release script runs builds side by side in ONE tree, so a .so
         # another build writes at the same time must never enter this archive.
-        script = SCRIPT.replace("echo built", "printf other > python/mojolearn/identical/_mojolearn_other.so\necho built")
+        script = SCRIPT.replace("echo built", "printf other > bindings/mojolearn/identical/_mojolearn_other.so\necho built")
         a = self.tree(script)
         self.assertEqual(self.build(a), 0)
         key = self.rows()[-1][3]
@@ -758,7 +744,7 @@ class LocalCacheTests(unittest.TestCase):
 
     def test_a_declared_output_the_build_did_not_write_is_not_cached(self):
         a = self.tree()
-        self.assertEqual(self.build(a, outputs="python/mojolearn/identical/_mojolearn_nothing.so"), 0)
+        self.assertEqual(self.build(a, outputs="bindings/mojolearn/identical/_mojolearn_nothing.so"), 0)
         self.assertIn("declared-output-not-written", self.rows()[-1][2])
         self.assertFalse(list(self.cache.glob("*.tar.gz")))
 
@@ -820,22 +806,8 @@ BuildFlowTests._call = _run_with_buffer(BuildFlowTests._call)
 
 
 
-class RealBuildScriptsAreReadable(unittest.TestCase):
-    """Every bindings/build*.sh compile line must stay literally readable (2026-10-07: a trailing
-    comment containing the words 'mojo build' on the define-snippet source line made script_plan
-    refuse every script, which turned the release cross-compile check into a no-op)."""
-
-    def test_every_binding_script_has_a_plan(self):
-        import glob
-        repo = Path(__file__).resolve().parents[1]
-        refused = []
-        for s in sorted(glob.glob(str(repo / 'bindings' / 'build*.sh'))):
-            name = Path(s).name
-            if name in ('build_host_family.sh', 'build_defines.sh'):
-                continue
-            if bc.script_plan(repo, s, []) is None:
-                refused.append(name)
-        self.assertEqual(refused, [])
+# (RealBuildScriptsAreReadable read the real bindings/build*.sh scripts, deleted with the old package, lane
+# old-python-core r4 B 2026-12-08.)
 
 
 if __name__ == "__main__":
@@ -846,116 +818,12 @@ if __name__ == "__main__":
 # closure-v2 for bindings/merged_build.sh (2026-11-04)
 # ---------------------------------------------------------------------------
 
-MERGED_SCRIPT = """#!/bin/sh
-. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"
-PY=${MOJOLEARN_MERGED_PYTHON:-python3}
-plan=$("$PY" tools/merged_bindings.py plan --dir x)
-# `mojo build` of a generated root: script_plan cannot read it literally
-"$@" build -j "${MOJOLEARN_COMPILE_JOBS:-2}" ${MOJOLEARN_MOJO_BUILD_FLAGS:-} -I . -I bindings "$root" -o x
-mkdir -p python/mojolearn/identical
-printf 'merged %s\\n' "$*" > python/mojolearn/identical/.tmp.so
-mv python/mojolearn/identical/.tmp.so python/mojolearn/identical/_mojolearn_native_a.so
-"""
+# (lane old-python-core r3, 2026-12-08: MergedClosureTests keyed merged binding groups through a copy of
+# tools/merged_bindings.py, deleted with the old package's binding groups; its merged-group tests are deleted with it,
+# recoverable at 59f6732427. The generated-table test, which is not about merged groups, stays below.)
 
 
-def make_merged_repo(root):
-    root = Path(root)
-    make_repo(root)
-    (root / "tools").mkdir(exist_ok=True)
-    shutil.copy(Path(__file__).resolve().parent / "merged_bindings.py", root / "tools" / "merged_bindings.py")
-    (root / "bindings" / "merged_build.sh").write_text(MERGED_SCRIPT)
-    (root / "bindings" / "build_defines.sh").write_text("MOJOLEARN_BUILD_DEFINE_FLAGS=${MOJOLEARN_BUILD_DEFINES:-}\n")
-    (root / "kernels").mkdir()
-    for name, imports in (("_mojolearn_a1", "from kernels import ka\nfrom core import g\n"),
-                          ("_mojolearn_a2", "from kernels import ka\n"),
-                          ("_mojolearn_b1", "from kernels import kb\nfrom core import g\n"),
-                          ("_mojolearn_t", "from tokenizer.impl.unicode_table_generated import TABLE\n"
-                                           "from tokenizer.impl import unicode_class\n")):
-        (root / "bindings" / (name + ".mojo")).write_text(
-            imports + "from std.python import PythonObject\n\n\ndef build_%s() -> PythonObject:\n    pass\n" % name)
-    (root / "kernels" / "ka.mojo").write_text("fn ka(): pass\n")
-    (root / "kernels" / "kb.mojo").write_text("fn kb(): pass\n")
-    (root / "tokenizer" / "impl").mkdir(parents=True)
-    (root / "tokenizer" / "tools").mkdir()
-    (root / "tokenizer" / "__init__.mojo").write_text("")
-    (root / "tokenizer" / "impl" / "__init__.mojo").write_text("")
-    (root / "tokenizer" / "impl" / "unicode_class.mojo").write_text('comptime UNICODE_VERSION_PINNED = "15"\n')
-    (root / "tokenizer" / "tools" / "gen_unicode_categories.py").write_text("print('gen')\n")
-    (root / "bindings" / "merged_groups.json").write_text(json.dumps({
-        "index_file": "_mojolearn_merged.json",
-        "dirs": {"identical": {"path": "python/mojolearn/identical", "optional": {},
-                               "groups": {"_mojolearn_native_a": ["_mojolearn_a1", "_mojolearn_a2"],
-                                          "_mojolearn_native_b": ["_mojolearn_b1"],
-                                          "_mojolearn_native_t": ["_mojolearn_t"]}},
-                 "host": {"path": "python/mojolearn/host", "optional": {}, "groups": {}}},
-        "darwin_metal1": [], "darwin_metal1_suffix": "_m1"}))
-    return root
-
-
-class MergedClosureTests(unittest.TestCase):
-    def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
-        self.addCleanup(self.td.cleanup)
-        self.repo = make_merged_repo(Path(self.td.name) / "repo").resolve()
-
-    def key(self, group, env=None, plat="linux"):
-        env = dict({"MOJOLEARN_GPU_ARCHS": "sm_89"}, **(env or {}))
-        return bc.key_fields(self.repo, self.repo / "bindings/merged_build.sh", ["gpu", "--group", group], env,
-                             "img", dev_arch="sm_89", os_info=dict(OS), plat=plat)
-
-    def test_a_merged_group_keys_its_own_members_closure(self):
-        f = self.key("_mojolearn_native_a")
-        self.assertEqual(f["source"]["scope"], "closure")
-        self.assertEqual(f["merged"][0]["members"], ["_mojolearn_a1", "_mojolearn_a2"])
-        self.assertNotIn("device_arch", f, "a merged GPU build names its target; the box GPU is not an input")
-        _, closure = bc.key_fields_closure(self.repo, self.repo / "bindings/merged_build.sh",
-                                           ["gpu", "--group", "_mojolearn_native_a"],
-                                           {"MOJOLEARN_GPU_ARCHS": "sm_89"}, "img", os_info=dict(OS), plat="linux")
-        self.assertIn("kernels/ka.mojo", closure)
-        self.assertNotIn("kernels/kb.mojo", closure)
-        self.assertNotIn("core/unrelated.mojo", closure)
-
-    def test_an_edit_in_one_group_leaves_the_other_groups_keys(self):
-        a, b = bc.key_of(self.key("_mojolearn_native_a")), bc.key_of(self.key("_mojolearn_native_b"))
-        (self.repo / "kernels" / "kb.mojo").write_text("fn kb(): return\n")
-        self.assertEqual(bc.key_of(self.key("_mojolearn_native_a")), a)
-        self.assertNotEqual(bc.key_of(self.key("_mojolearn_native_b")), b)
-        # a shared file moves both
-        (self.repo / "core" / "g.mojo").write_text("fn g(): return\n")
-        self.assertNotEqual(bc.key_of(self.key("_mojolearn_native_a")), a)
-
-    def test_membership_and_root_text_are_keyed_per_group(self):
-        a, b = bc.key_of(self.key("_mojolearn_native_a")), bc.key_of(self.key("_mojolearn_native_b"))
-        m = json.loads((self.repo / "bindings/merged_groups.json").read_text())
-        m["dirs"]["identical"]["groups"]["_mojolearn_native_b"] = ["_mojolearn_b1", "_mojolearn_t"]
-        del m["dirs"]["identical"]["groups"]["_mojolearn_native_t"]
-        (self.repo / "bindings/merged_groups.json").write_text(json.dumps(m))
-        self.assertEqual(bc.key_of(self.key("_mojolearn_native_a")), a, "another group's edit")
-        self.assertNotEqual(bc.key_of(self.key("_mojolearn_native_b")), b)
-        # A generator edit that does not change the root text moves nothing.
-        mb = self.repo / "tools" / "merged_bindings.py"
-        mb.write_text(mb.read_text() + "\n# a new subcommand would go here\n")
-        self.assertEqual(bc.key_of(self.key("_mojolearn_native_a")), a)
-
-    def test_the_slot_token_and_merged_key_do_not_split_a_group(self):
-        base = bc.key_of(self.key("_mojolearn_native_a"))
-        moved = self.key("_mojolearn_native_a", {"MOJOLEARN_SLOT_TOKEN": "18ecb160", "MOJOLEARN_MERGED_KEY": "a4",
-                                                 "MOJOLEARN_MERGED_PYTHON": "/x/python3",
-                                                 "MOJOLEARN_CUDA_CODE_FORMAT": "ptx"})
-        self.assertEqual(bc.key_of(moved), base)
-        self.assertNotEqual(bc.key_of(self.key("_mojolearn_native_a", {"MOJOLEARN_COMPILE_JOBS": "8"})), base)
-        self.assertNotEqual(bc.key_of(self.key("_mojolearn_native_a", {"MOJOLEARN_BUILD_DEFINES": "X=1"})), base)
-
-    def test_a_generated_source_is_keyed_by_its_generator_not_its_bytes(self):
-        before = bc.key_of(self.key("_mojolearn_native_t"))
-        (self.repo / "tokenizer/impl/unicode_table_generated.mojo").write_text("comptime TABLE = 1\n")
-        self.assertEqual(bc.key_of(self.key("_mojolearn_native_t")), before, "the first generator run")
-        (self.repo / "tokenizer/tools/gen_unicode_categories.py").write_text("print('gen2')\n")
-        self.assertNotEqual(bc.key_of(self.key("_mojolearn_native_t")), before)
-        a = bc.key_of(self.key("_mojolearn_native_a"))
-        (self.repo / "tokenizer/tools/gen_unicode_categories.py").write_text("print('gen3')\n")
-        self.assertEqual(bc.key_of(self.key("_mojolearn_native_a")), a, "only groups that import the table")
-
+class GeneratedTableTests(unittest.TestCase):
     def test_the_generated_table_matches_generated_sources(self):
         import generated_sources as gs
         self.assertEqual(set(bc.GENERATED_SOURCES), set(gs.GENERATED))
@@ -963,35 +831,12 @@ class MergedClosureTests(unittest.TestCase):
             self.assertEqual(directory, gs.GENERATOR_DIRS[rel])
             self.assertIn(pin, gs.GENERATED[rel])
 
-    def test_an_unknown_group_or_argument_is_unkeyable(self):
-        with self.assertRaises(bc.UnkeyableBuild):
-            self.key("_mojolearn_native_nope")
-        with self.assertRaises(bc.UnkeyableBuild):
-            bc.key_fields(self.repo, self.repo / "bindings/merged_build.sh", ["gpu", "--bogus"], {}, "i",
-                          dev_arch="x", os_info=dict(OS), plat="linux")
-
-    def test_the_real_tree_keys_every_merged_group_without_a_fallback(self):
-        repo = Path(__file__).resolve().parents[1]
-        import merged_bindings as mb
-        for d in ("identical", "host"):
-            for plat in ("linux", "darwin"):
-                for stem, _, _ in mb.plan(d, plat, True):
-                    env = {"MOJOLEARN_PACKAGE_BYTE_LM": "1"}
-                    if d == "identical" and plat == "linux":
-                        env["MOJOLEARN_GPU_ARCHS"] = "sm_89"
-                    with self.subTest((d, plat, stem)):
-                        f = bc.key_fields(repo, repo / "bindings/merged_build.sh",
-                                          ["host" if d == "host" else "gpu", "--group", stem], env, "i",
-                                          dev_arch="none", os_info=dict(OS), plat=plat)
-                        self.assertEqual(f["source"]["scope"], "closure")
-                        self.assertLess(f["source"]["files"], len(bc.tree_sources(repo)))
-
 
 class ExplainSeedHotTests(unittest.TestCase):
     """explain (the plan line a build prints before compiling), seed
     directories of a release-scoped local cache, and the hot-only box route."""
 
-    OUT = "python/mojolearn/identical/_mojolearn_fake.so"
+    OUT = "bindings/mojolearn/identical/_mojolearn_fake.so"
 
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()
@@ -1103,7 +948,7 @@ class DirStore:
 
 
 class OneKeyOneContentTests(unittest.TestCase):
-    OUT = "python/mojolearn/host/_mojolearn_native_series_host.so"
+    OUT = "bindings/mojolearn/host/_mojolearn_native_series_host.so"
 
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()
@@ -1204,15 +1049,8 @@ class OneKeyOneContentTests(unittest.TestCase):
         self.assertEqual(rc, 0, log)
         self.assertEqual(bc.archive_files(self.store / dest), {self.OUT: bc.sha256_bytes(b"cuda bytes")})
 
-    def test_vendor_neutral_names_the_host_builds_only(self):
-        self.assertTrue(bc.vendor_neutral(self.fields))
-        self.assertTrue(bc.vendor_neutral(dict(script="bindings/build_core_host.sh", args=[])))
-        self.assertTrue(bc.vendor_neutral(dict(script="bindings/merged_build.sh", args=["host", "--group", "g"])))
-        self.assertFalse(bc.vendor_neutral(dict(script="bindings/merged_build.sh", args=["gpu", "--group", "g"],
-                                                merged=[dict(dir="identical", stem="g")])))
-        self.assertFalse(bc.vendor_neutral(dict(script="bindings/merged_build.sh", args=["host"],
-                                                merged=[dict(dir="host"), dict(dir="identical")])))
-        self.assertFalse(bc.vendor_neutral(dict(script="bindings/build_rf.sh", args=[])))
+    # (test_vendor_neutral_names_the_host_builds_only: vendor_neutral went with the merged host groups, lane
+    # old-python-core r4 B 2026-12-08.)
 
 
 # The hot directory and the local cache never take other bytes under a key.
@@ -1271,11 +1109,8 @@ LocalCacheTests.test_local_cache_keeps_the_first_bytes_and_refreshes_equal_ones 
 # the one Mac cache (2026-11-07, lane/post-one-mac-cache)
 # ---------------------------------------------------------------------------
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-
-
 class OneMacCacheTests(unittest.TestCase):
-    OUT = "python/mojolearn/identical/_mojolearn_fake.so"
+    OUT = "bindings/mojolearn/identical/_mojolearn_fake.so"
 
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()
@@ -1298,39 +1133,11 @@ class OneMacCacheTests(unittest.TestCase):
         self.assertEqual(bc.mac_cache_dir({}), Path.home() / "mojolearn-evidence" / "bincache-mac")
         self.assertEqual(bc.mac_cache_dir({"MOJOLEARN_BINCACHE_DIR": "/x/y"}), Path("/x/y"))
 
-    def test_the_release_compile_settings_are_the_mac_slot_and_byte_lm_ones(self):
-        self.assertEqual(bc.MACOS_RELEASE_COMPILE_ENV,
-                         {"MOJOLEARN_PACKAGE_BYTE_LM": "1", "MOJOLEARN_COMPILE_JOBS": "1"})
-        slot = (REPO_ROOT / "tools" / "mac_slot.py").read_text()
-        self.assertIn('MOJOLEARN_COMPILE_JOBS="1"', slot, "tools/mac_slot.py run pins one compiler worker")
-
-    def test_group_environment_matches_build_release_wheel_sh(self):
-        base = {"MOJOLEARN_GPU_ARCHS": "metal:3", "MOJOLEARN_HOST_OUTDIR": "/elsewhere", "KEEP": "1"}
-        kind, output, env = bc.macos_merged_group(base, "host", "_mojolearn_native_host")
-        self.assertEqual((kind, output), ("host", "python/mojolearn/host/_mojolearn_native_host.so"))
-        self.assertNotIn("MOJOLEARN_GPU_ARCHS", env)
-        self.assertNotIn("MOJOLEARN_HOST_OUTDIR", env)
-        self.assertEqual((env["MOJOLEARN_NUMERIC_MODE"], env["MOJOLEARN_TARGET_COLUMN"], env["KEEP"]),
-                         ("identical", "cpu", "1"))
-        self.assertEqual((env["MOJOLEARN_BINCACHE_OUTPUTS"], env["MOJOLEARN_BINCACHE_SHELL"]), (output, "sh"))
-        kind, output, env = bc.macos_merged_group(base, "identical", "_mojolearn_native")
-        self.assertEqual((kind, output), ("gpu", "python/mojolearn/identical/_mojolearn_native.so"))
-        self.assertEqual((env["MOJOLEARN_NUMERIC_MODE"], env["MOJOLEARN_GPU_ARCHS"]), ("identical", "metal:3"))
-        self.assertNotIn("MOJOLEARN_TARGET_COLUMN", env)
-        self.assertEqual(bc.macos_merged_group({}, "fast", "_mojolearn_native")[1],
-                         "python/mojolearn/_mojolearn_native.so")
-        self.assertEqual(base["MOJOLEARN_HOST_OUTDIR"], "/elsewhere", "the caller's environment is not changed")
-        # The shell builder spells the same rules; a change there must change the helper.
-        wheel = (REPO_ROOT / "packaging" / "macos" / "build_release_wheel.sh").read_text()
-        for line in ('host) output="python/mojolearn/host/$stem.so"; kind=host ;;',
-                     'fast) output="python/mojolearn/$stem.so"; kind=gpu ;;',
-                     '*) output="python/mojolearn/$mode/$stem.so"; kind=gpu ;;',
-                     "set -- env -u MOJOLEARN_GPU_ARCHS -u MOJOLEARN_HOST_OUTDIR MOJOLEARN_NUMERIC_MODE=identical "
-                     "MOJOLEARN_TARGET_COLUMN=cpu",
-                     'set -- env MOJOLEARN_NUMERIC_MODE="$mode"',
-                     'export MOJOLEARN_BINCACHE_OUTPUTS="$output" MOJOLEARN_BINCACHE_SHELL=sh',
-                     '"$@" $runner ./bindings/merged_build.sh "$kind" --group "$stem"'):
-            self.assertIn(line, wheel)
+    # (test_the_release_compile_settings_are_the_mac_slot_and_byte_lm_ones,
+    # test_the_apple_accelerator_is_one_build_line_and_a_key_field and
+    # test_group_environment_matches_build_release_wheel_sh: MACOS_RELEASE_COMPILE_ENV, macos_merged_group and the
+    # bindings/macos/build_release_wheel.sh / bindings/merged_build.sh lines they held equal went with the merged
+    # groups, lane old-python-core r4 B 2026-12-08; recoverable at 216b2387dc.)
 
     def test_copy_archives_copies_verified_archives_once_and_never_over_a_conflict(self):
         src, dst = Path(self.td.name) / "release", Path(self.td.name) / "mac"

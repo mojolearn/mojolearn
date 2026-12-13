@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE PREP AND SELECT KIND WORDS (lane split-seams-b, 2026-12-08): the kind numbers of the Prep (family 35) and Select
+(family 36) members, moved here unchanged from core/prep_member.mojo and core/select_member.mojo so that the front's
+admission (core/prep_admit.mojo) names them without compiling either member (a split build keeps both members in the
+prepsel unit). The two members import them back: every existing importer of `core.prep_member` / `core.select_member`
+names them as before. Words only: no code, nothing per call."""
+
+comptime PREP_KIND_ROBUST = 0
+comptime PREP_KIND_MAXABS = 1
+comptime PREP_KIND_BINARIZER = 2
+comptime PREP_KIND_NORMALIZER = 3
+comptime PREP_KIND_POLYNOMIAL = 4
+comptime PREP_KIND_QUANTILE = 5
+comptime PREP_KIND_POWER = 6
+comptime PREP_KIND_IMPUTER = 7
+comptime PREP_KIND_KBINS = 8
+comptime PREP_KIND_SPLINE = 9
+comptime PREP_KIND_ORDINAL = 10
+comptime PREP_KIND_ONEHOT = 11
+#: TargetEncoder
+comptime PREP_KIND_TARGET = 12
+#: Log1pTransformer / ArcsinhTransformer
+comptime PREP_KIND_SC_POINTWISE = 13
+#: TotalCountNormalizer
+comptime PREP_KIND_SC_ROWTOTAL = 14
+comptime PREP_KIND_SC_SCALE = 15
+comptime PREP_KIND_SC_REGRESS = 16
+comptime PREP_KIND_SC_HVG = 17
+comptime PREP_KIND_LABEL = 18
+comptime PREP_KIND_SCRUBLET = 19
+
+comptime SELECT_KIND_VARIANCE = 0
+comptime SELECT_KIND_KBEST = 1

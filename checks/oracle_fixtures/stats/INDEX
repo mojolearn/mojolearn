@@ -1,0 +1,8 @@
+false_discovery_control.oracle
+mannwhitneyu.oracle
+multipletests.oracle
+ranksums.oracle
+ttest_1samp.oracle
+ttest_ind.oracle
+ttest_rel.oracle
+wilcoxon.oracle

@@ -45,6 +45,7 @@ an arithmetic; `cluster/detail/spectral.mojo` wanted row-major anyway (it
 transposes theirs to get it, `spectral.cuh:47-52`).
 """
 
+from x_decomp.device import DevExec
 from core.hostptr import copy_f32
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import isfinite
@@ -54,7 +55,9 @@ from core.identity_trace import IdentityTrace
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from neighbors.estimator import knn_search
+from neighbors.seam_knn import seam_knn_search, seam_knn_self_search_resident  # the nbr stack's entry (split build)
+from core.admitted_finite_status import enqueue_finite_word
+from spectral.checks.device_io import download_u32
 from spectral.checks.device_io import download_f32, upload_f32
 from spectral.impl.spectral_predict_common import SpectralPredictionState
 from spectral.impl.sparse.coo import CooGraph
@@ -80,10 +83,13 @@ from spectral.impl.sparse.solver.detail.lanczos import (
     SAB_NCV,
     lanczos_compute_eigenpairs,
     lanczos_compute_eigenpairs_dev,
+    LANCZOS_LOCK_NORMALIZED,
+    LANCZOS_LOCK_PLAIN,
 )
 from spectral.impl.sparse.solver.lanczos_types import (
     LANCZOS_LA,
     LanczosSolverConfig,
+    LanczosStatus,
 )
 
 
@@ -208,7 +214,7 @@ def create_connectivity_graph(
     ctx.synchronize()
     copy_f32(dataset.unsafe_ptr(), h_data.unsafe_ptr(), n_samples * n_features)
     # brute_force (L2SqrtExpanded), dataset against itself (:150-159)
-    _ = knn_search(
+    _ = seam_knn_search(
         ctx,
         h_data.unsafe_ptr(),
         n_samples,
@@ -241,6 +247,68 @@ def create_connectivity_graph(
     return graph^
 
 
+def create_connectivity_graph_resident(
+    ctx: DeviceContext,
+    params: SpectralEmbeddingParams,
+    mut data: DeviceBuffer[DType.float32],
+    n_samples: Int,
+    n_features: Int,
+    mut trace: IdentityTrace,
+) raises -> CooGraph:
+    """`create_connectivity_graph` over rows ALREADY ON THE DEVICE (`data`, on `ctx`: a model-selection fold taken
+    out of the metrics image's resident store, lane vdf-scope-cluster4, 2026-11-24). The same refusals (the
+    non-finite one from one device status word, without the index), the same search
+    (`knn_self_search_resident`: `knn_search`'s refusals, plan, norms, search and (distance, index) order on the
+    same bytes, L2SqrtExpanded), the indices read back once (the host form downloads them too), then the same
+    COO statements: the same graph, so the same bits. No upload of the rows (the host form staged and uploaded
+    them twice, index and queries)."""
+    var k_search = params.n_neighbors
+    if n_samples <= 0 or n_features <= 0:
+        raise Error("spectral: dataset must be n_samples x n_features with both positive")
+    if len(data) < n_samples * n_features:
+        raise Error("spectral: dataset length does not match n_samples x n_features")
+    if k_search < 1 or k_search > n_samples:
+        raise Error(
+            "spectral: n_neighbors=" + String(k_search)
+            + " must satisfy 1 <= n_neighbors <= n_samples (" + String(n_samples) + ")"
+        )
+    var d_status = ctx.enqueue_create_buffer[DType.int32](1)
+    enqueue_finite_word(ctx, data.unsafe_ptr(), n_samples * n_features, d_status, 0)
+    var h_status = ctx.enqueue_create_host_buffer[DType.int32](1)
+    ctx.enqueue_copy(dst_ptr=h_status.unsafe_ptr(), src_buf=d_status)
+    ctx.synchronize()
+    var bad = h_status.unsafe_ptr().unsafe_load(0) != Int32(0)
+    _ = h_status^
+    _ = d_status^
+    if bad:
+        raise Error(
+            "spectral: dataset has a non-finite value -- refused by name (a NaN may not reach a card)"
+        )
+    var nnz = n_samples * k_search
+    var d_dist = ctx.enqueue_create_buffer[DType.float32](nnz)
+    var d_idx = ctx.enqueue_create_buffer[DType.uint32](nnz)
+    # `knn_search` records into its own fresh trace; so does this search.
+    var search_trace = IdentityTrace()
+    _ = seam_knn_self_search_resident(ctx, search_trace, data, n_samples, n_features, k_search, d_dist, d_idx, True)
+    var idx = download_u32(ctx, d_idx, nnz)
+    _ = d_dist^
+    _ = d_idx^
+    # knn_cols = indices; knn_rows = idx / k_search; vals = 1.0f  (:161-176)
+    var rows = List[Int32](capacity=nnz)
+    var cols = List[Int32](capacity=nnz)
+    var vals = List[Float32](capacity=nnz)
+    for e in range(nnz):  # driver-loop: over the k-NN edges, the host form's COO build (same statements)
+        rows.append(Int32(e // k_search))
+        cols.append(Int32(idx[e]))
+        vals.append(Float32(1.0))
+    var knn = CooGraph(n_samples, rows^, cols^, vals^)
+    trace.record_list_i32("spectral.knn.cols", knn.cols)
+    var sym_raw = coo_symmetrize(ctx, knn)
+    var sym_sorted = coo_sort(sym_raw)
+    var graph = coo_remove_scalar(sym_sorted, Float32(0.0))
+    return graph^
+
+
 def create_laplacian(
     ctx: DeviceContext,
     params: SpectralEmbeddingParams,
@@ -264,6 +332,67 @@ def create_laplacian(
     )
     ctx.synchronize()
     return lap^
+
+
+def _coo_to_square(
+    dense: MutPointer[Float32, MutAnyOrigin], rows: MutPointer[Int32, MutAnyOrigin],
+    cols: MutPointer[Int32, MutAnyOrigin], vals: MutPointer[Float32, MutAnyOrigin],
+    n_words: Int64, nnz_words: Int64,
+):
+    # Int is not DevicePassable: the sizes cross the launch as Int64.
+    var n = Int(n_words)
+    var nnz = Int(nnz_words)
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < nnz:
+        # The Laplacian's canonical COO has distinct coordinates.
+        dense.unsafe_store(Int(rows.unsafe_load(i)) * n + Int(cols.unsafe_load(i)), vals.unsafe_load(i))
+
+
+def _select_largest_eigenpairs(
+    vectors: MutPointer[Float32, MutAnyOrigin], values: MutPointer[Float32, MutAnyOrigin],
+    all_vectors: MutPointer[Float32, MutAnyOrigin], all_values: MutPointer[Float32, MutAnyOrigin],
+    n_words: Int64, k_words: Int64, value_words: Int64,
+):
+    var n = Int(n_words)
+    var k = Int(k_words)
+    var value_count = Int(value_words)
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < n * k:
+        var col = i // n + n - k
+        vectors.unsafe_store(i, all_vectors.unsafe_load((i % n) * n + col))
+    if i < value_count:
+        values.unsafe_store(i, all_values.unsafe_load(i + n - k))
+
+
+def _direct_embedding_eigenpairs(
+    ctx: DeviceContext, lap: DeviceCoo, k: Int, mut vectors: DeviceBuffer[DType.float32],
+    mut values: List[Float32], need_values: Bool, tpb: Int,
+) raises:
+    # k == n - 1. Thick restart needs one more basis column than this
+    # matrix has. The dense solve costs O(n^2) storage, as does the output,
+    # and returns independent vectors even for repeated eigenvalues.
+    var n = lap.n
+    var dense = ctx.enqueue_create_buffer[DType.float32](n * n)
+    ctx.enqueue_memset(dense, Float32(0))
+    ctx.enqueue_function[_coo_to_square](
+        dense.unsafe_ptr(), lap.rows.unsafe_ptr(), lap.cols.unsafe_ptr(), lap.vals.unsafe_ptr(), Int64(n), Int64(lap.nnz),
+        grid_dim=((lap.nnz + tpb - 1) // tpb, 1, 1), block_dim=(tpb, 1, 1),
+    )
+    var w = ctx.enqueue_create_buffer[DType.float32](n)
+    var v = ctx.enqueue_create_buffer[DType.float32](n * n)
+    DevExec.eigh_into(ctx, dense, w, v, n)
+    # eigh consumed the input. Reuse its first k words if the caller needs the values.
+    ctx.enqueue_function[_select_largest_eigenpairs](
+        vectors.unsafe_ptr(), dense.unsafe_ptr(), v.unsafe_ptr(), w.unsafe_ptr(), Int64(n), Int64(k), Int64(k if need_values else 0),
+        grid_dim=((n * k + tpb - 1) // tpb, 1, 1), block_dim=(tpb, 1, 1),
+    )
+    if need_values:
+        values = download_f32(ctx, dense, k)
+    else:
+        ctx.synchronize()
+    _ = v^
+    _ = w^
+    _ = dense^
 
 
 def compute_eigenpairs(
@@ -329,6 +458,31 @@ def compute_eigenpairs_keep_device(
     scratch_pad: Int = 0,
     scratch_poison: Float32 = 0.0,
 ) raises -> Int:
+    """`compute_eigenpairs_status_device` with cuVS's iteration bound
+    (`max_restarts = 0`) and the status dropped."""
+    var status = LanczosStatus.empty()
+    return compute_eigenpairs_status_device(
+        ctx, params, n_samples, laplacian, diagonal, d_embedding, state, keep,
+        trace, 0, status, lanczos_tpb, scratch_pad, scratch_poison,
+    )
+
+
+def compute_eigenpairs_status_device(
+    ctx: DeviceContext,
+    params: SpectralEmbeddingParams,
+    n_samples: Int,
+    mut laplacian: DeviceCoo,
+    mut diagonal: DeviceBuffer[DType.float32],
+    mut d_embedding: DeviceBuffer[DType.float32],
+    mut state: SpectralPredictionState,
+    keep: Bool,
+    mut trace: IdentityTrace,
+    max_restarts: Int,
+    mut status: LanczosStatus,
+    lanczos_tpb: Int = LANCZOS_TPB,
+    scratch_pad: Int = 0,
+    scratch_poison: Float32 = 0.0,
+) raises -> Int:
     """`compute_eigenpairs` (`:54-116`) leaving the embedding ON THE DEVICE
     (lane cpu4-umap, 2026-10-04): `d_embedding` is replaced by an
     `n_samples x n_out` row-major buffer (a 1-word placeholder when
@@ -342,7 +496,14 @@ def compute_eigenpairs_keep_device(
     `SpectralClustering(prediction_data=True)`), `state` receives COPIES of
     the Ritz values, the Ritz vectors before the division and the diagonal,
     in embedding column order (`spectral_keep_embedding_order`). Nothing is
-    recomputed and nothing recorded moves."""
+    recomputed and nothing recorded moves.
+
+    `max_restarts > 0` bounds the Lanczos at that many thick restarts
+    (`max_iterations = min(10 n, ncv + max_restarts (ncv - k))`; lane
+    sc-ann-1-spectral, 2026-11-27: cuVS's `10 n` alone allows about
+    `10 n / (ncv - k)` restarts, 590k at a million rows). `0` keeps cuVS's
+    bound exactly. `status` receives how the solve ended (the direct dense
+    solve reports converged with residual 0)."""
     var k = params.n_components
     if keep and (params.drop_first or not params.norm_laplacian):
         raise Error(
@@ -389,6 +550,10 @@ def compute_eigenpairs_keep_device(
         if ncv > n_samples:
             ncv = n_samples
     var max_iterations = 10 * n_samples
+    if max_restarts > 0:
+        var cap = ncv + max_restarts * (ncv - k)
+        if cap < max_iterations:
+            max_iterations = cap
     comptime if SAB_MAXITER:
         max_iterations = 1000
     var config = LanczosSolverConfig(
@@ -408,16 +573,27 @@ def compute_eigenpairs_keep_device(
     var vecs_on_device = False
     comptime if IDN_SPECTRAL_VECS_DEVICE:
         vecs_on_device = not trace.enabled
-    var d_vecs = ctx.enqueue_create_buffer[DType.float32](k * n_samples if vecs_on_device else 1)
-    if vecs_on_device:
+    # THE COMPONENTS RULE (spectral/impl/sparse/solver/detail/lanczos.mojo `lanczos_null_lock`; the host column's
+    # `host_null_lock`): a graph with several components has its null space locked; normalized: D^(1/2) 1_C
+    # (`diagonal`), plain: 1_C. A connected graph locks nothing.
+    var lock_mode = LANCZOS_LOCK_NORMALIZED if params.norm_laplacian else LANCZOS_LOCK_PLAIN
+    var direct = k >= 1 and k == n_samples - 1
+    var d_vecs = ctx.enqueue_create_buffer[DType.float32](k * n_samples if direct or vecs_on_device else 1)
+    status = LanczosStatus(restarts=0, iterations=0, converged=True, residual=Float32(0.0))
+    if direct:
+        _direct_embedding_eigenpairs(ctx, laplacian, k, d_vecs, eigenvalues, keep or trace.enabled, lanczos_tpb)
+        if trace.enabled:
+            trace.record_list_f32("spectral.ritz", eigenvalues)
+            trace.record_device[DType.float32](ctx, "spectral.ritz.vectors", d_vecs, k * n_samples)
+    elif vecs_on_device:
         _ = lanczos_compute_eigenpairs_dev(
-            ctx, config, laplacian, eigenvalues, d_vecs, trace, lanczos_tpb,
-            scratch_pad, scratch_poison,
+            ctx, config, laplacian, eigenvalues, d_vecs, trace, status, lanczos_tpb,
+            scratch_pad, scratch_poison, lock_mode, Int(diagonal.unsafe_ptr()),
         )
     else:
         _ = lanczos_compute_eigenpairs(
             ctx, config, laplacian, no_v0, False, eigenvalues, eigenvectors, trace,
-            lanczos_tpb, scratch_pad, scratch_poison,
+            status, lanczos_tpb, scratch_pad, scratch_poison, lock_mode, Int(diagonal.unsafe_ptr()),
         )
         trace.record_list_f32("spectral.ritz", eigenvalues)
         trace.record_list_f32("spectral.ritz.vectors", eigenvectors)
@@ -517,26 +693,6 @@ def transform_graph_keep(
     return n_out
 
 
-def transform_graph_device(
-    ctx: DeviceContext,
-    params: SpectralEmbeddingParams,
-    connectivity_graph: CooGraph,
-    mut d_embedding: DeviceBuffer[DType.float32],
-    mut trace: IdentityTrace,
-    laplacian_tpb: Int = LAPLACIAN_TPB,
-    lanczos_tpb: Int = LANCZOS_TPB,
-) raises -> Int:
-    """`transform_graph` leaving the embedding ON THE DEVICE (lane
-    cpu4-umap, 2026-10-04): `d_embedding` receives the `n x n_out`
-    row-major words `transform_graph` would download; nothing is read back
-    and the embedding is not traced. Returns `n_out`."""
-    var state = SpectralPredictionState()
-    return transform_graph_keep_device(
-        ctx, params, connectivity_graph, d_embedding, state, False, trace,
-        laplacian_tpb, lanczos_tpb,
-    )
-
-
 def transform_graph_keep_device(
     ctx: DeviceContext,
     params: SpectralEmbeddingParams,
@@ -630,6 +786,38 @@ def transform_device_coo_device(
         raise Error("spectral: connectivity_graph must have n > 0")
     var diagonal = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.synchronize()
+    var lap = laplacian_device_coo(
+        ctx, params, n, nnz, rows^, cols^, vals^, diagonal, trace, laplacian_tpb
+    )
+    var state = SpectralPredictionState()
+    var n_out = compute_eigenpairs_keep_device(
+        ctx, params, n, lap, diagonal, d_embedding, state, False, trace, lanczos_tpb,
+    )
+    _ = diagonal^
+    _ = lap^
+    return n_out
+
+
+def laplacian_device_coo(
+    ctx: DeviceContext,
+    params: SpectralEmbeddingParams,
+    n: Int,
+    nnz: Int,
+    var rows: DeviceBuffer[DType.int32],
+    var cols: DeviceBuffer[DType.int32],
+    var vals: DeviceBuffer[DType.float32],
+    mut diagonal: DeviceBuffer[DType.float32],
+    mut trace: IdentityTrace,
+    laplacian_tpb: Int = LAPLACIAN_TPB,
+) raises -> DeviceCoo:
+    """`transform_device_coo_device`'s first half (lane sc-ann-1-spectral,
+    2026-11-27, split so a caller can tell an input refusal from an eigen
+    solve failure): the device-input Laplacian with its value refusal, the
+    normalization into `diagonal` (`n` floats), the negation, the records.
+    Returns the negated Laplacian with the queue drained. `n > 0` is the
+    CALLER'S refusal (`transform_device_coo_device` makes it before it sizes
+    `diagonal`; umap/spectral_init.mojo's callers hold n >= 2: one test per
+    solve, as before the split)."""
     var lap = compute_graph_laplacian_device_input(
         ctx, n, nnz, rows^, cols^, vals^, True, laplacian_tpb
     )
@@ -647,13 +835,7 @@ def transform_device_coo_device(
     trace.record_device[DType.float32](ctx, "spectral.L.vals", lap.vals, lap.nnz)
     if params.norm_laplacian:
         trace.record_device[DType.float32](ctx, "spectral.diag", diagonal, n)
-    var state = SpectralPredictionState()
-    var n_out = compute_eigenpairs_keep_device(
-        ctx, params, n, lap, diagonal, d_embedding, state, False, trace, lanczos_tpb,
-    )
-    _ = diagonal^
-    _ = lap^
-    return n_out
+    return lap^
 
 
 def transform_dense_keep(
@@ -790,6 +972,31 @@ def transform_dataset_keep(
         ctx, params, graph, embedding, state, keep, trace, laplacian_tpb,
         lanczos_tpb, scratch_pad, scratch_poison,
     )
+
+
+def transform_dataset_resident(
+    ctx: DeviceContext,
+    params: SpectralEmbeddingParams,
+    mut data: DeviceBuffer[DType.float32],
+    n_samples: Int,
+    n_features: Int,
+    mut embedding: List[Float32],
+    mut trace: IdentityTrace,
+) raises -> Int:
+    """`transform_dataset` over rows already on this image's context (`data`: a slot of the metrics image's
+    resident store, a model-selection fold taken on the device; lane vdf-scope-cluster6): the connectivity graph
+    from the device rows (`create_connectivity_graph_resident`, as SpectralClustering's resident fit), then the
+    same graph route. The FAST Apple graph route reads a host dataset: there the rows are read back once and the
+    host form runs (Apple FAST only)."""
+    if _use_fast_graph(n_samples, params.n_neighbors, trace):
+        var dataset = download_f32(ctx, data, n_samples * n_features)
+        return transform_dataset(ctx, params, dataset, n_samples, n_features, embedding, trace)
+    var graph = create_connectivity_graph_resident(ctx, params, data, n_samples, n_features, trace)
+    trace.record_list_i32("spectral.W.rows", graph.rows)
+    trace.record_list_i32("spectral.W.cols", graph.cols)
+    trace.record_list_f32("spectral.W.vals", graph.vals)
+    var state = SpectralPredictionState()
+    return transform_graph_keep(ctx, params, graph, embedding, state, False, trace)
 
 
 def transform_dataset(

@@ -12,7 +12,7 @@ record per prompt the SHA-256 of the generated ids and of the first-step
 logits bytes, the token counts, and the wall time per token for the prefill
 and for the decode separately (median of three runs, one untimed warm-up
 first). The record also carries the commit, the box, the device, the
-numeric mode READ BACK from the binaries, the binding sha256s, and the
+numeric mode READ BACK from the core (mojolearn_capi.column()), and the
 model's config hash. bench/model/_common.py names every field.
 
 WHAT THIS FILE ASSUMES ABOUT mojolearn.models (lane B2, built in parallel;
@@ -25,7 +25,7 @@ here):
                                         continuation alone (both read; the record says which)
   Tokenizer.from_pretrained(path); tok.encode(text) -> ids; tok.decode(ids) -> text
   optional read-backs, recorded when present: lm.numeric_mode, lm.weight_format,
-  lm.device, lm.vocab_size; mojolearn.numeric_mode(), mojolearn._backend.vendor()
+  lm.device, lm.vocab_size; mojolearn_capi.column(), mojolearn_capi.core_version()
 The step API (allocate_state, step) is NOT timed here: its per-step contract
 (whether the first call takes the whole prompt) is not fixed, and the decode
 time is the generate time minus the prefill time of the same run, which is
@@ -74,21 +74,20 @@ def resolve_model(model, model_dir, allow_hf_download):
 
 def read_back(lm):
     """Every mode and vendor statement the process can make about the
-    binaries it loaded: the package's cross-checked numeric_mode(), the
-    vendor, and each loaded `_mojolearn_*` module's own `<prefix>_numeric_mode()`
-    (1 is identical, 0 fast) and the file's sha256."""
-    import mojolearn
+    library it loaded: the core's column (device, vendor, numeric mode and
+    the library's name, `mojolearn_capi.column()`) and the core's version.
+    The per-binding mode getters and binding sha256s of the old package are
+    gone with its doors (one C library per process)."""
+    import mojolearn_capi as mojolearn
     lib = dict(mojolearn_version=getattr(mojolearn, "__version__", None), numeric_mode=None,
                vendor=None, requested_mode=os.environ.get("MOJOLEARN_NUMERIC_MODE", "identical"),
-               bindings=[], model_read_back={})
+               model_read_back={})
     try:
-        lib["numeric_mode"] = mojolearn.numeric_mode()
+        col = mojolearn.column()
+        lib.update(numeric_mode=col["numeric_mode"], vendor=col["vendor"], device=col["device"],
+                   library=col["library"], core_version=mojolearn.core_version())
     except Exception as e:  # noqa: BLE001
-        lib["numeric_mode_error"] = str(e)[:300]
-    try:
-        lib["vendor"] = mojolearn._backend.vendor()
-    except Exception as e:  # noqa: BLE001
-        lib["vendor_error"] = str(e)[:300]
+        lib["column_error"] = str(e)[:300]
     for attr in ("numeric_mode", "weight_format", "device", "vocab_size", "max_positions"):
         if hasattr(lm, attr):
             try:
@@ -96,26 +95,14 @@ def read_back(lm):
                 lib["model_read_back"][attr] = v() if callable(v) else v
             except Exception as e:  # noqa: BLE001
                 lib["model_read_back"][attr] = f"error: {str(e)[:120]}"
-    codes = {0: "fast", 1: "identical"}
-    for name, mod in sorted(sys.modules.items()):
-        f = getattr(mod, "__file__", None)
-        if not f or "_mojolearn" not in os.path.basename(f) or not f.endswith((".so", ".dylib", ".pyd")):
-            continue
-        entry = dict(module=name, file=f, sha256=C.sha256_file(f), numeric_mode=None)
-        for attr in dir(mod):
-            if attr.endswith("_numeric_mode") and callable(getattr(mod, attr, None)):
-                try:
-                    entry["numeric_mode"] = codes.get(int(getattr(mod, attr)()), "unknown")
-                except Exception as e:  # noqa: BLE001
-                    entry["numeric_mode"] = f"error: {str(e)[:80]}"
-                break
-        lib["bindings"].append(entry)
     return lib
 
 
 def make_ids(ids_list):
-    import mojolearn
-    return mojolearn.Array.from_list([[int(t) for t in ids_list]], dtype="<i4")
+    import struct
+    import mojolearn_capi as mojolearn
+    vals = [int(t) for t in ids_list]
+    return mojolearn.Array(bytearray(struct.pack("<%di" % len(vals), *vals) or b"\0"), "<i4", (1, len(vals)))
 
 
 def first_step_logits_bytes(logits, n_prompt):
@@ -199,7 +186,7 @@ def main(argv=None):
     C.require_model_dir(path)
     prompts = C.read_prompts(args.prompts)
 
-    from mojolearn.models import CausalLM, Tokenizer  # the lane B2 surface
+    from mojolearn_capi.models import CausalLM, Tokenizer  # the shipped adapter over the C library
     tok = Tokenizer.from_pretrained(path)
     protocol = dict(max_new=args.max_new, greedy=True, runs=args.runs, statistic="median",
                     warm_prompt=prompts[0][0], prompts_file=os.path.abspath(args.prompts),

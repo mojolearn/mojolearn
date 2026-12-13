@@ -1,0 +1,12 @@
+diff --git a/survx/aft_body.mojo b/survx/aft_body.mojo
+--- a/survx/aft_body.mojo
++++ b/survx/aft_body.mojo
+@@ -73,7 +73,7 @@
+             g2 = dneg(dmul(D64_TWO, pq))
+             return
+         g0 = dneg(sp)
+-        g1 = dneg(pr)
++        g1 = dneg(dmul(D64_HALF, pr))  # SABOTAGE (coverage-survx-aft-loglogistic)
+         g2 = dneg(pq)
+         return
+     var ew = dexp(w)

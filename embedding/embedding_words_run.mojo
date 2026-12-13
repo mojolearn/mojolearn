@@ -29,16 +29,8 @@ from autograd.kernels.embedding import (
     identical_embedding_backward_into,
     identical_embedding_backward_prerefused_into,
 )
-#: lane afn-mlp (2026-10-03): the Apple FAST atomic backward, compiled only
-#: under FAST + Apple + `-D MOJOLEARN_AFN_EMB_ATOMIC_BWD`; every other build
-#: runs the paths below unchanged (embedding/checks/embedding_fast_apple.mojo).
-from embedding.checks.embedding_fast_apple import (
-    EMB_ATOMIC_BWD,
-    AFN26_EMB_RESIDENT,
-    AFN26_EMB_SCRATCH,
-    fast_embedding_backward_into,
-    fast_embedding_forward_into,
-)
+# TOMBSTONE: MOJOLEARN_AFN_EMB_ATOMIC_BWD, MOJOLEARN_AFN26_EMB_GATHER8, MOJOLEARN_AFN26_EMB_THREADS64, MOJOLEARN_AFN26_EMB_THREADS128, MOJOLEARN_AFN26_EMB_RESIDENT, MOJOLEARN_AFN26_EMB_SCRATCH (DELETE-ARM: Apple fast opt-in, never measured in four weeks) deleted 2026-12-03 by lane/purge-neural with embedding/checks/embedding_fast_apple.mojo; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from autograd.embedding_ops import AG_EMB_PLAN_SORT, embedding_backward_into, embedding_perm_words
@@ -68,8 +60,6 @@ comptime _STAGE_POOL = "MojolearnDownloadStagesEmbeddingIdenticalV1" if GLOBAL_N
 # host-pointer copy (1.6-2.4 ms per 64 MB here); a download is one DMA into
 # pinned memory and a read out over host tasks (one thread reads pinned
 # memory at ~3 GB/s, four or more at 10 GB/s and more). Copies: no bit moves.
-comptime EMB_COPY_TASKS_MAX = 16
-
 # ---- per-call overhead (lane neural-pass138, 2026-10-02) ---------------------------------
 # The board's embedding cell (V = 32,768, d = 1,024, T = 32,768; one forward
 # and one dense backward) read 208 ms on the L40S against torch eager's
@@ -119,14 +109,12 @@ comptime EMB_COPY_TASKS_MAX = 16
 #     The same kernels on the same values: no bit moves.
 #   PLAN_AUTO (embedding_identical.mojo; off: -D MOJOLEARN_EMB_AUTO_SORT_OFF).
 from checks.mode_policy import KERNEL_FORM_IDENTICAL as _EMB_IDENTICAL
-# E09-E10: not tested. FAST opts into token-owned tables and fully written
-# scratch separately; the IDENTICAL controls retain their existing policy.
 # TOMBSTONE: MOJOLEARN_EMB_RESIDENT_OFF (old path in IDENTICAL: the per-call table upload and scan; no A/B recorded) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 63a7445f96.
 # Restore: git apply experiments/removed/MOJOLEARN_EMB_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime EMB_RESIDENT = AFN26_EMB_RESIDENT or _EMB_IDENTICAL
+comptime EMB_RESIDENT = _EMB_IDENTICAL
 # TOMBSTONE: MOJOLEARN_EMB_DEVICE_SCRATCH_OFF (old path in IDENTICAL: host-filled per-call scratch; no A/B recorded) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 9b6b13052d.
 # Restore: git apply experiments/removed/MOJOLEARN_EMB_DEVICE_SCRATCH_OFF.patch; record in docs/TOMBSTONES.md.
-comptime EMB_DEVICE_SCRATCH = AFN26_EMB_SCRATCH or _EMB_IDENTICAL
+comptime EMB_DEVICE_SCRATCH = _EMB_IDENTICAL
 #: buffers kept per element type (the oldest is retired past these)
 comptime EMB_POOL_F32_KEEP = 3
 comptime EMB_POOL_I32_KEEP = 6
@@ -161,18 +149,31 @@ def _emb_unlock(mut lock: List[Int64]):
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
 
+# ---- TWO BINARIES, ONE POOL (lane nn-graph2, 2026-12-07) ----------------------------
+# The pool is a process-wide slot BY NAME, so the C library (sequence/nn_graph_layer_member.mojo's Embedding) and a
+# Python image loaded in the same process share it. A `DeviceBuffer` is a value of the binary that made it: its
+# destructor and its context are that binary's runtime. Before this, either binary could take the other's pooled
+# buffer (`_pool_f32` / `_pool_i32` matched by size only) or evict and free the other's resident table or work
+# buffer (`_table_give` / `_give_*` retired index 0 whoever made it). Now every entry carries the OWNER word of the
+# binary that put it in (`_emb_owner`: the address of a constant of this binary's own read-only data, which no other
+# loaded binary can hold), and a binary takes, evicts, releases and frees only its own entries; each binary keeps at
+# most its own KEEP counts. One binary alone behaves exactly as before. The struct gained fields: name and version
+# bumped together (core/shared_slot.mojo THE RULE).
 struct _EmbPool(Defaultable, Movable):
-    #: the resident tables (at most EMB_RESIDENT_KEEP, most recent last)
-    #: and their keys: layer token, host address and cell count
+    #: the resident tables (at most EMB_RESIDENT_KEEP per binary, most recent last)
+    #: and their keys: layer token, host address, cell count and the owning binary
     var w: List[DeviceBuffer[DType.float32]]
     var w_token: List[Int]
     var w_addr: List[Int]
     var w_cells: List[Int]
-    #: pooled work buffers and their element counts
+    var w_owner: List[Int]
+    #: pooled work buffers, their element counts and owning binaries
     var f: List[DeviceBuffer[DType.float32]]
     var f_n: List[Int]
+    var f_owner: List[Int]
     var i: List[DeviceBuffer[DType.int32]]
     var i_n: List[Int]
+    var i_owner: List[Int]
     #: the lock word (see `_emb_lock`)
     var lock: List[Int64]
 
@@ -181,15 +182,41 @@ struct _EmbPool(Defaultable, Movable):
         self.w_token = List[Int]()
         self.w_addr = List[Int]()
         self.w_cells = List[Int]()
+        self.w_owner = List[Int]()
         self.f = List[DeviceBuffer[DType.float32]]()
         self.f_n = List[Int]()
+        self.f_owner = List[Int]()
         self.i = List[DeviceBuffer[DType.int32]]()
         self.i_n = List[Int]()
+        self.i_owner = List[Int]()
         self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _EMB_POOL_NAME = "MojolearnEmbeddingResidentIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnEmbeddingResidentFastV1"
-comptime _EMB_POOL = SharedSlot[_EmbPool, _EMB_POOL_NAME]
+comptime _EMB_POOL_NAME = "MojolearnEmbeddingResidentIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnEmbeddingResidentFastV2"
+comptime _EMB_POOL = SharedSlot[_EmbPool, _EMB_POOL_NAME, 2]
+
+
+@always_inline
+def _emb_owner() -> Int:
+    """This binary's owner word: the address of a constant in its own read-only data (one fixed value per loaded
+    binary; two binaries' images never overlap in the address space)."""
+    return Int("mojolearn embedding pool owner".unsafe_ptr())
+
+
+def _first_owned(owners: List[Int], me: Int) -> Int:
+    """The index of this binary's oldest entry, or -1."""
+    for k in range(len(owners)):  # small-loop(owners: pooled entries, a handful per binary): pool bookkeeping, not data
+        if owners[k] == me:
+            return k
+    return -1
+
+
+def _count_owned(owners: List[Int], me: Int) -> Int:
+    var count = 0
+    for k in range(len(owners)):  # small-loop(owners: pooled entries, a handful per binary): pool bookkeeping, not data
+        if owners[k] == me:
+            count += 1
+    return count
 
 
 def _pool_f32(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.float32]:
@@ -198,10 +225,12 @@ def _pool_f32(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.float32]:
     var nb = n if n > 0 else 1
     var pool = _EMB_POOL.get_or_create_ptr()
     var got = List[DeviceBuffer[DType.float32]]()
+    var me = _emb_owner()
     _emb_lock(pool[].lock)
-    for k in range(len(pool[].f_n)):  # small-loop(f_n: pooled buffer sizes, at most EMB_POOL_F32_KEEP): buffer pool lookup, not data
-        if pool[].f_n[k] == nb:
+    for k in range(len(pool[].f_n)):  # small-loop(f_n: pooled buffer sizes, at most EMB_POOL_F32_KEEP per binary): buffer pool lookup, not data
+        if pool[].f_n[k] == nb and pool[].f_owner[k] == me:
             _ = pool[].f_n.pop(k)
+            _ = pool[].f_owner.pop(k)
             got.append(pool[].f.pop(k))
             break
     _emb_unlock(pool[].lock)
@@ -213,12 +242,16 @@ def _pool_f32(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.float32]:
 def _give_f32(var buf: DeviceBuffer[DType.float32], n: Int) raises:
     var pool = _EMB_POOL.get_or_create_ptr()
     var retired = List[DeviceBuffer[DType.float32]]()
+    var me = _emb_owner()
     _emb_lock(pool[].lock)
-    if len(pool[].f) >= EMB_POOL_F32_KEEP:
-        _ = pool[].f_n.pop(0)
-        retired.append(pool[].f.pop(0))
+    if _count_owned(pool[].f_owner, me) >= EMB_POOL_F32_KEEP:
+        var k = _first_owned(pool[].f_owner, me)
+        _ = pool[].f_n.pop(k)
+        _ = pool[].f_owner.pop(k)
+        retired.append(pool[].f.pop(k))
     pool[].f.append(buf^)
     pool[].f_n.append(n if n > 0 else 1)
+    pool[].f_owner.append(me)
     _emb_unlock(pool[].lock)
     _ = retired^
 
@@ -228,10 +261,12 @@ def _pool_i32(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.int32]:
     var nb = n if n > 0 else 1
     var pool = _EMB_POOL.get_or_create_ptr()
     var got = List[DeviceBuffer[DType.int32]]()
+    var me = _emb_owner()
     _emb_lock(pool[].lock)
-    for k in range(len(pool[].i_n)):  # small-loop(i_n: pooled buffer sizes, at most EMB_POOL_I32_KEEP): buffer pool lookup, not data
-        if pool[].i_n[k] == nb:
+    for k in range(len(pool[].i_n)):  # small-loop(i_n: pooled buffer sizes, at most EMB_POOL_I32_KEEP per binary): buffer pool lookup, not data
+        if pool[].i_n[k] == nb and pool[].i_owner[k] == me:
             _ = pool[].i_n.pop(k)
+            _ = pool[].i_owner.pop(k)
             got.append(pool[].i.pop(k))
             break
     _emb_unlock(pool[].lock)
@@ -243,20 +278,24 @@ def _pool_i32(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.int32]:
 def _give_i32(var buf: DeviceBuffer[DType.int32], n: Int) raises:
     var pool = _EMB_POOL.get_or_create_ptr()
     var retired = List[DeviceBuffer[DType.int32]]()
+    var me = _emb_owner()
     _emb_lock(pool[].lock)
-    if len(pool[].i) >= EMB_POOL_I32_KEEP:
-        _ = pool[].i_n.pop(0)
-        retired.append(pool[].i.pop(0))
+    if _count_owned(pool[].i_owner, me) >= EMB_POOL_I32_KEEP:
+        var k = _first_owned(pool[].i_owner, me)
+        _ = pool[].i_n.pop(k)
+        _ = pool[].i_owner.pop(k)
+        retired.append(pool[].i.pop(k))
     pool[].i.append(buf^)
     pool[].i_n.append(n if n > 0 else 1)
+    pool[].i_owner.append(me)
     _emb_unlock(pool[].lock)
     _ = retired^
 
 
-def _table_slot(pool_w_token: List[Int], token: Int) -> Int:
-    """The index of `token`'s resident table, or -1."""
-    for k in range(len(pool_w_token)):  # small-loop(pool_w_token: resident table tokens, at most EMB_RESIDENT_KEEP): table lookup, not data
-        if pool_w_token[k] == token:
+def _table_slot(pool_w_token: List[Int], pool_w_owner: List[Int], token: Int, me: Int) -> Int:
+    """The index of `token`'s resident table made by this binary (`me`), or -1."""
+    for k in range(len(pool_w_token)):  # small-loop(pool_w_token: resident table tokens, at most EMB_RESIDENT_KEEP per binary): table lookup, not data
+        if pool_w_token[k] == token and pool_w_owner[k] == me:
             return k
     return -1
 
@@ -280,13 +319,15 @@ def _table_take(
             var pool = _EMB_POOL.get_or_create_ptr()
             var got = List[DeviceBuffer[DType.float32]]()
             var hit = False
+            var me = _emb_owner()
             _emb_lock(pool[].lock)
-            var k = _table_slot(pool[].w_token, token)
+            var k = _table_slot(pool[].w_token, pool[].w_owner, token, me)
             if k >= 0:
                 hit = pool[].w_addr[k] == addr and pool[].w_cells[k] == n
                 _ = pool[].w_token.pop(k)
                 _ = pool[].w_addr.pop(k)
                 _ = pool[].w_cells.pop(k)
+                _ = pool[].w_owner.pop(k)
                 got.append(pool[].w.pop(k))
             _emb_unlock(pool[].lock)
             if hit:
@@ -302,21 +343,25 @@ def _table_give(var d: DeviceBuffer[DType.float32], token: Int, addr: Int, n: In
         if token > 0:
             var pool = _EMB_POOL.get_or_create_ptr()
             var retired = List[DeviceBuffer[DType.float32]]()
+            var me = _emb_owner()
             _emb_lock(pool[].lock)
             # A second thread on the same layer may have given its own copy
-            # back first: keep one per token.
-            var k = _table_slot(pool[].w_token, token)
-            if k < 0 and len(pool[].w) >= EMB_RESIDENT_KEEP:
-                k = 0
+            # back first: keep one per token. The least recently used table
+            # retired is this binary's own (never another binary's buffer).
+            var k = _table_slot(pool[].w_token, pool[].w_owner, token, me)
+            if k < 0 and _count_owned(pool[].w_owner, me) >= EMB_RESIDENT_KEEP:
+                k = _first_owned(pool[].w_owner, me)
             if k >= 0:
                 _ = pool[].w_token.pop(k)
                 _ = pool[].w_addr.pop(k)
                 _ = pool[].w_cells.pop(k)
+                _ = pool[].w_owner.pop(k)
                 retired.append(pool[].w.pop(k))
             pool[].w.append(d^)
             pool[].w_token.append(token)
             pool[].w_addr.append(addr)
             pool[].w_cells.append(n)
+            pool[].w_owner.append(me)
             _emb_unlock(pool[].lock)
             _ = retired^
             return
@@ -329,12 +374,14 @@ def embedding_table_release_words(token: Int) raises -> Int:
     comptime if EMB_RESIDENT:
         var pool = _EMB_POOL.get_or_create_ptr()
         var retired = List[DeviceBuffer[DType.float32]]()
+        var me = _emb_owner()
         _emb_lock(pool[].lock)
-        var k = _table_slot(pool[].w_token, token) if token > 0 else -1
+        var k = _table_slot(pool[].w_token, pool[].w_owner, token, me) if token > 0 else -1
         if k >= 0:
             _ = pool[].w_token.pop(k)
             _ = pool[].w_addr.pop(k)
             _ = pool[].w_cells.pop(k)
+            _ = pool[].w_owner.pop(k)
             retired.append(pool[].w.pop(k))
         _emb_unlock(pool[].lock)
         if k >= 0:
@@ -474,44 +521,6 @@ def _forward_run(
     if cells <= 0:
         return
     var ctx = neural_ctx[_NEURAL_CTX]()
-    comptime if EMB_ATOMIC_BWD:
-        # lane afn-mlp: the uploads do not wait (the caller's arrays outlive
-        # the call on the one in-order queue); the W scan keeps its wait;
-        # the gather; the download with the final wait. Two waits, not four.
-        # E09: not tested; token/address/extent own the cached table. A
-        # refused upload is never returned to the pool as valid state.
-        var a_w: DeviceBuffer[DType.float32]
-        comptime if AFN26_EMB_RESIDENT:
-            a_w = _table_take(ctx, token, w_addr, wp, cfg.vocab * cfg.width)
-        else:
-            a_w = ctx.enqueue_create_buffer[DType.float32](cfg.vocab * cfg.width)
-            ctx.enqueue_copy(dst_buf=a_w, src_ptr=wp)
-            _refuse_nonfinite_device(ctx, String("W"), a_w, wp, cfg.vocab * cfg.width)
-        # E10: not tested; all output/ID cells are overwritten before use.
-        var a_ids: DeviceBuffer[DType.int32]
-        var a_y: DeviceBuffer[DType.float32]
-        comptime if AFN26_EMB_SCRATCH:
-            a_ids = _pool_i32(ctx, n_positions)
-            a_y = _pool_f32(ctx, cells)
-        else:
-            a_ids = ctx.enqueue_create_buffer[DType.int32](n_positions)
-            a_y = ctx.enqueue_create_buffer[DType.float32](cells)
-        ctx.enqueue_copy(dst_buf=a_ids, src_ptr=idsp)
-        fast_embedding_forward_into(ctx, a_y, a_w, a_ids, n_positions, cfg)
-        ctx.enqueue_copy(dst_ptr=yp, src_buf=a_y)
-        ctx.synchronize()
-        comptime if AFN26_EMB_RESIDENT:
-            _table_give(a_w^, token, w_addr, cfg.vocab * cfg.width)
-        else:
-            _ = a_w^
-        comptime if AFN26_EMB_SCRATCH:
-            _give_i32(a_ids^, n_positions)
-            _give_f32(a_y^, cells)
-        else:
-            _ = a_ids^
-            _ = a_y^
-        _ = ctx^
-        return
     comptime if EMB_DEVICE_SCRATCH:
         # the table (resident by token, else uploaded and scanned), the ids
         # up without a wait, the gather into a pooled Y, the download (it
@@ -645,53 +654,6 @@ def _backward_run(
     if cells <= 0:
         return
     var ctx = neural_ctx[_NEURAL_CTX]()
-    comptime if EMB_ATOMIC_BWD:
-        # lane afn-mlp: dY up (no wait), its scan (one wait), the carried dW
-        # up when accumulating (no wait; else the device seed), the ids up,
-        # the scatter-add, the padding row, the download, the final wait.
-        # E10: not tested. Fresh gradients still execute the full device
-        # seed, and accumulated gradients still upload the caller's dW.
-        var a_dw: DeviceBuffer[DType.float32]
-        var a_dy: DeviceBuffer[DType.float32]
-        var a_ids: DeviceBuffer[DType.int32]
-        comptime if AFN26_EMB_SCRATCH:
-            a_dw = _pool_f32(ctx, cells)
-            a_dy = _pool_f32(ctx, n_positions * cfg.width)
-            a_ids = _pool_i32(ctx, n_positions)
-        else:
-            a_dw = ctx.enqueue_create_buffer[DType.float32](cells)
-            a_dy = ctx.enqueue_create_buffer[DType.float32](n_positions * cfg.width)
-            a_ids = ctx.enqueue_create_buffer[DType.int32](n_positions if n_positions > 0 else 1)
-        if cfg.accumulate:
-            ctx.enqueue_copy(dst_buf=a_dw, src_ptr=dwp)
-        comptime if AFN26_EMB_SCRATCH:
-            # A zero-position call owns one dummy cell but reads no dY.
-            if n_positions > 0:
-                ctx.enqueue_copy(dst_buf=a_dy, src_ptr=dyp)
-        else:
-            ctx.enqueue_copy(dst_buf=a_dy, src_ptr=dyp)
-        _refuse_nonfinite_device(ctx, String("dY"), a_dy, dyp, n_positions * cfg.width)
-        if cfg.accumulate:
-            _refuse_nonfinite_device(ctx, String("the carried dW"), a_dw, dwp, cells)
-        if n_positions > 0:
-            ctx.enqueue_copy(
-                dst_buf=a_ids.create_sub_buffer[DType.int32](0, n_positions),
-                src_ptr=idsp,
-            )
-        fast_embedding_backward_into(ctx, a_dw, a_dy, a_ids, n_positions, cfg)
-        ctx.enqueue_copy(dst_ptr=dwp, src_buf=a_dw)
-        ctx.synchronize()
-        comptime if AFN26_EMB_SCRATCH:
-            # Pool only after the consumed output's completion boundary.
-            _give_f32(a_dw^, cells)
-            _give_f32(a_dy^, n_positions * cfg.width)
-            _give_i32(a_ids^, n_positions)
-        else:
-            _ = a_dw^
-            _ = a_dy^
-            _ = a_ids^
-        _ = ctx^
-        return
     comptime if EMB_DEVICE_SCRATCH:
         # the carried dW up when accumulating (else the seed kernel writes
         # every cell +0.0), dY up, their scans (dY first: the refusals'
@@ -809,7 +771,7 @@ def embedding_backward_released(
 
 
 # ---- device I/O (lane gap-neural-io, 2026-10-08) ----------------------------------
-# Plan docs/plans/gaps-2026-10-08.md Section 4. The board's cell (V = 32,768,
+# Plan plan gaps-2026-10-08 (git history) Section 4. The board's cell (V = 32,768,
 # d = 1,024, T = 32,768) moved ~400 MB over the bus per forward + backward:
 # y down (134 MB), dy up (134 MB), the dense dW down (134 MB), into fresh
 # host arrays page-faulted per call, against torch's kernel-only clock on
@@ -1004,10 +966,7 @@ def _forward_dev_run(
     var r_ids = _pool_i32(ctx, n_positions)
     ctx.enqueue_copy(dst_buf=r_ids, src_ptr=idsp)
     var r_y = _tensor_view(y_h, cells, "y")
-    comptime if EMB_ATOMIC_BWD:
-        fast_embedding_forward_into(ctx, r_y, r_w, r_ids, n_positions, cfg)
-    else:
-        identical_embedding_forward_prerefused_into(ctx, r_y, r_w, r_ids, n_positions, cfg)
+    identical_embedding_forward_prerefused_into(ctx, r_y, r_w, r_ids, n_positions, cfg)
     # the ids list is the caller's: the wait keeps it alive past its copy
     ctx.synchronize()
     _table_give(r_w^, token, w_addr, w_cells)
@@ -1049,25 +1008,21 @@ def _backward_dev_run(
     var r_ids = _pool_i32(ctx, n_positions)
     if n_positions > 0:
         ctx.enqueue_copy(dst_buf=r_ids, src_ptr=idsp)
-    comptime if EMB_ATOMIC_BWD:
-        fast_embedding_backward_into(ctx, r_dw, r_dy, r_ids, n_positions, cfg)
-        ctx.synchronize()
+    var tape_route = n_positions > 0
+    if tape_route:
+        # Row N161: pooled begin / perm / keys, no counts buffer.
+        _tape_backward_pooled(ctx, r_dw, r_dy, r_ids, n_positions, cfg, plan)
     else:
-        var tape_route = n_positions > 0
-        if tape_route:
-            # Row N161: pooled begin / perm / keys, no counts buffer.
-            _tape_backward_pooled(ctx, r_dw, r_dy, r_ids, n_positions, cfg, plan)
-        else:
-            var r_counts = _pool_i32(ctx, cfg.vocab)
-            var r_begin = _pool_i32(ctx, cfg.vocab + 1)
-            var r_perm = _pool_i32(ctx, n_positions)
-            identical_embedding_backward_prerefused_into(
-                ctx, r_dw, r_dy, r_ids, r_counts, r_begin, r_perm, n_positions, cfg, plan, unique_rows=True
-            )
-            ctx.synchronize()
-            _give_i32(r_counts^, cfg.vocab)
-            _give_i32(r_begin^, cfg.vocab + 1)
-            _give_i32(r_perm^, n_positions)
+        var r_counts = _pool_i32(ctx, cfg.vocab)
+        var r_begin = _pool_i32(ctx, cfg.vocab + 1)
+        var r_perm = _pool_i32(ctx, n_positions)
+        identical_embedding_backward_prerefused_into(
+            ctx, r_dw, r_dy, r_ids, r_counts, r_begin, r_perm, n_positions, cfg, plan, unique_rows=True
+        )
+        ctx.synchronize()
+        _give_i32(r_counts^, cfg.vocab)
+        _give_i32(r_begin^, cfg.vocab + 1)
+        _give_i32(r_perm^, n_positions)
     _give_i32(r_ids^, n_positions)
     _ = r_dy^
     _ = r_dw^
@@ -1115,6 +1070,100 @@ def embedding_backward_dev_released(
     if cfg.vocab * cfg.width > 0:
         _ = _tensor_view(dw_h, cfg.vocab * cfg.width, "dw")
     _backward_dev_run(idsp, n_positions, cfg, dy_h, dw_h, plan)
+
+
+# ---- device words the CALLER owns (lane nn-graph2, 2026-12-07) -----------------------------------------------
+# The C library's device tensors are session tensor ids (autograd/session_tensor_io.mojo): y, dy and dW are the
+# words of a session tensor, not a handle of this binding's tensor pool. These two bodies are `_forward_dev_run` /
+# `_backward_dev_run` with the handle views replaced by non-owning views of the caller's device words: the same
+# table residency, pooled scratch, refusals in the same order and the same kernels, so the bits of
+# `forward(ids, device=True)` and of a device backward are the Python device route's. Each body runs on `ctx`, the
+# SESSION's context (its executor's in-order queue; leftovers 2026-12-07): the session's queue is not drained before
+# the call (was `session_tensor_ready`), and each body waits for its own work once before it returns, as the door's
+# `_forward_dev_run` / `_backward_dev_run` do.
+
+
+def embedding_forward_words_dev_released(
+    ctx: DeviceContext,
+    wp: MutPointer[Float32, MutUntrackedOrigin],
+    idsp: MutPointer[Int32, MutUntrackedOrigin],
+    n_positions: Int,
+    cfg: EmbConfig,
+    y_dev: Int,
+    no_run: Bool,
+    token: Int,
+    w_addr: Int,
+) raises:
+    """`embedding_forward_dev_released` into the device words at `y_dev` (n_positions * width floats)."""
+    emb_refuse_ids_at(idsp, n_positions, cfg)
+    if no_run:
+        _refuse_nonfinite_upload(String("W"), wp, cfg.vocab * cfg.width)
+    var cells = n_positions * cfg.width
+    if cells <= 0:
+        return
+    var w_cells = cfg.vocab * cfg.width
+    var r_w = _table_take(ctx, token, w_addr, wp, w_cells)
+    var r_ids = _pool_i32(ctx, n_positions)
+    ctx.enqueue_copy(dst_buf=r_ids, src_ptr=idsp)
+    var r_y = DeviceBuffer[DType.float32](ctx, f32_ptr(y_dev), cells, owning=False)
+    identical_embedding_forward_prerefused_into(ctx, r_y, r_w, r_ids, n_positions, cfg)
+    # the ids list is the caller's, the y words the session's: the wait orders both
+    ctx.synchronize()
+    _table_give(r_w^, token, w_addr, w_cells)
+    _give_i32(r_ids^, n_positions)
+    _ = r_y^
+
+
+def embedding_backward_words_dev_released(
+    ctx: DeviceContext,
+    idsp: MutPointer[Int32, MutUntrackedOrigin],
+    n_positions: Int,
+    cfg: EmbConfig,
+    dy_dev: Int,
+    dw_dev: Int,
+    plan: Int,
+    carry_dev: Int,
+) raises:
+    """`embedding_backward_dev_released` from the device words at `dy_dev` into the device words at `dw_dev` (a carried
+    gradient: cfg.accumulate, the sum continues from dW's words; `carry_dev` != 0: the carried gradient's device
+    words, copied into dW first on the device, as the door's EMB_OP_TENSOR_COPY of a device `grad`)."""
+    emb_refuse_ids_at(idsp, n_positions, cfg)
+    var cells = cfg.vocab * cfg.width
+    if cells <= 0:
+        return
+    var ty = n_positions * cfg.width
+    var r_dw = DeviceBuffer[DType.float32](ctx, f32_ptr(dw_dev), cells, owning=False)
+    if carry_dev != 0:
+        var r_carry = DeviceBuffer[DType.float32](ctx, f32_ptr(carry_dev), cells, owning=False)
+        ctx.enqueue_copy(dst_buf=r_dw, src_buf=r_carry)
+        _ = r_carry^
+    # dY first, then the carried dW: the host refusals' order
+    var r_dy: DeviceBuffer[DType.float32]
+    if ty > 0:
+        r_dy = DeviceBuffer[DType.float32](ctx, f32_ptr(dy_dev), ty, owning=False)
+        _refuse_nonfinite_resident(ctx, String("dY"), r_dy, ty)
+    else:
+        r_dy = _pool_f32(ctx, 1)
+    if cfg.accumulate:
+        _refuse_nonfinite_resident(ctx, String("the carried dW"), r_dw, cells)
+    var r_ids = _pool_i32(ctx, n_positions)
+    if n_positions > 0:
+        ctx.enqueue_copy(dst_buf=r_ids, src_ptr=idsp)
+        _tape_backward_pooled(ctx, r_dw, r_dy, r_ids, n_positions, cfg, plan)
+    else:
+        var r_counts = _pool_i32(ctx, cfg.vocab)
+        var r_begin = _pool_i32(ctx, cfg.vocab + 1)
+        var r_perm = _pool_i32(ctx, n_positions)
+        identical_embedding_backward_prerefused_into(
+            ctx, r_dw, r_dy, r_ids, r_counts, r_begin, r_perm, n_positions, cfg, plan, unique_rows=True
+        )
+        ctx.synchronize()
+        _give_i32(r_counts^, cfg.vocab)
+        _give_i32(r_begin^, cfg.vocab + 1)
+        _give_i32(r_perm^, n_positions)
+    _give_i32(r_ids^, n_positions)
+    _ = r_dy^
+    _ = r_dw^
 
 
 def _emb_tail(p: List[Int], start: Int) -> List[Int]:

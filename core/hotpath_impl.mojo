@@ -11,9 +11,9 @@ binding (lane thin-core, 2026-10-21: a pure move, no bit change).
 from std.math import fma, isfinite, sqrt
 from std.memory import bitcast
 from std.sys.compile import is_defined
-from sequence.schedule import fill_epoch_order, splitmix64
+from core.epoch_schedule import fill_epoch_order, splitmix64
 from checks.numerics import portable_cosf, portable_log64
-from metrics.checks.pinned_sum import canonicalize_nan
+from core.canonical_nan import canonicalize_nan  # lane untangle-front: moved unchanged out of metrics/checks/pinned_sum
 
 
 #: THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` is the core host
@@ -26,15 +26,15 @@ from metrics.checks.pinned_sum import canonicalize_nan
 #: writes each run of eight elements reversed, min and max trade places,
 #: the float sum folds descending, argmax takes the LAST maximum, equality
 #: is inverted, the encoder's codes are reversed, the
-#: gather reads the next table slot, a duplicate index is accepted, an
-#: overlap is denied and the fold ids are rotated by one.
+#: gather reads the next table slot, a duplicate index is accepted and
+#: the fold ids are rotated by one.
 #: `tests/test_hotpath_native.py` must FAIL against such a build in every
 #: group; a differential test that passes against it compares nothing.
 comptime HOTPATH_SABOTAGE = (
     is_defined["MOJOLEARN_HOST_SABOTAGE"]() or is_defined["MOJOLEARN_HOTPATH_SABOTAGE"]()
 )
 
-#: dtype codes shared with `python/mojolearn/_array.py::_NATIVE_CODE`.
+#: dtype codes shared with `bindings/mojolearn/_array.py::_NATIVE_CODE`.
 comptime HP_F32 = 0
 comptime HP_F64 = 1
 comptime HP_I32 = 2
@@ -657,41 +657,6 @@ def check_indices_i64(addr: Int, count: Int, limit: Int) raises -> Int:
     return status
 
 
-def indices_overlap_i64(a_addr: Int, na: Int, b_addr: Int, nb: Int, limit: Int) raises -> Int:
-    """1 when two int64 index sets share a member, else 0. Both must already
-    have passed `check_indices_i64` against `bound`."""
-    if na < 1 or nb < 1 or limit < 1:
-        raise Error("indices_overlap_i64: counts and bound must be positive")
-    var ap = _ptr[DType.int64](a_addr)
-    var bp = _ptr[DType.int64](b_addr)
-    var hit = 0
-    var bad = False
-    var words = (limit + 63) // 64
-    var bits = List[UInt64](length=words, fill=UInt64(0))
-    var wp = rebind[MutPointer[UInt64, MutUntrackedOrigin]](bits.unsafe_ptr())
-    for i in range(na):
-        var v = Int(ap.unsafe_load(i))
-        if v < 0 or v >= limit:
-            bad = True
-            break
-        _ = _bit_test_set(wp, v)
-    if not bad:
-        for i in range(nb):
-            var v = Int(bp.unsafe_load(i))
-            if v < 0 or v >= limit:
-                bad = True
-                break
-            var word = wp.unsafe_load(v >> 6)
-            if (word & (UInt64(1) << UInt64(v & 63))) != 0:
-                comptime if not HOTPATH_SABOTAGE:
-                    hit = 1
-                    break
-    _ = len(bits)
-    if bad:
-        raise Error("indices_overlap_i64: index out of range")
-    return hit
-
-
 def fold_ids(
     codes_addr: Int, rows: Int, k: Int, splits: Int, counts_addr: Int,
     fold_addr: Int, fold_counts_addr: Int,
@@ -907,22 +872,8 @@ def count_mask_u8(mask_addr: Int, rows: Int) raises -> Int:
     return c
 
 
-def next_combination_i64(addr: Int, k: Int, rows: Int) raises -> Int:
-    """Advance the ascending p-combination of range(n) at `addr` (int64) to
-    its lexicographic successor (itertools.combinations order); 1 when it
-    advanced, 0 when it was the last (left unchanged)."""
-    if k < 1 or k > rows:
-        raise Error("next_combination_i64: needs 1 <= p <= n")
-    var cp = _ptr[DType.int64](addr)
-    var i = k - 1
-    while i >= 0 and Int(cp.unsafe_load(i)) == i + rows - k:
-        i -= 1
-    if i < 0:
-        return 0
-    var v = cp.unsafe_load(i) + 1
-    for j in range(i, k):
-        cp.unsafe_store(j, v + Int64(j - i))
-    return 1
+# next_combination_i64 deleted 2026-11-23 (lane sab-gpu-missed): no caller since its exports were removed
+# (LeavePOut.split walks itertools.combinations in bindings/msel_split_door.mojo).
 
 
 @always_inline

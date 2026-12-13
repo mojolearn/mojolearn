@@ -1,0 +1,13 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+index 4ddfd1d52c..6de909474c 100644
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -1297,7 +1297,7 @@ def model_half_params_build[E: Exec](mut ex: E, spec: ModelSpec, P: FP) raises:
+     the words predict gives."""
+     var topology = _HalfForwardTopology(spec)
+     topology.half_check()
+-    model_half_round_params(ex, P, topology)
++    _ = P  # SABOTAGE coverage (fp16-infer-2): the kept float16 weights (the device's resident block) are not rounded
+ 
+ 
+ def _half_cast_copy[E: Exec](mut tape: Tape, mut ex: E, h: Tensor) raises -> Tensor:

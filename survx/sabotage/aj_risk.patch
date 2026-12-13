@@ -1,0 +1,12 @@
+diff --git a/survx/aj.mojo b/survx/aj.mojo
+--- a/survx/aj.mojo
++++ b/survx/aj.mojo
+@@ -210,7 +210,7 @@
+     var left = offs[2 * c + 1]
+     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
+         entered = dadd(entered, ep[s])
+-        arp[s] = dsub(entered, left)
++        arp[s] = dadd(dsub(entered, left), D64_ONE)  # SABOTAGE (coverage-survx-aj-risk)
+         left = dadd(left, rp[s])
+ 
+ 

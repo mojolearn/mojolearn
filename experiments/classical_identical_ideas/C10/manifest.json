@@ -11,8 +11,8 @@
   ],
   "status": "source_draft",
   "implementation_paths": [
-    "python/mojolearn/_expansion_metrics.py",
-    "python/mojolearn/_metrics_impl.py",
+    "bindings/mojolearn/_expansion_metrics.py",
+    "bindings/mojolearn/_metrics_impl.py",
     "x_metrics/ranking.mojo",
     "x_metrics/plan.mojo",
     "x_metrics/units.mojo",
@@ -116,7 +116,7 @@
     "experiments/classical_identical_ideas/shared_implementation.json"
   ],
   "controls_paths": [
-    "experiments/classical_identical_ideas/shared_controls.mojo"
+    "core/classical_identical_controls/shared_controls.mojo"
   ],
   "default_configuration": "ranking_bundle",
   "configurations": {

@@ -1,0 +1,12 @@
+diff --git a/astro/geodesy.mojo b/astro/geodesy.mojo
+--- a/astro/geodesy.mojo
++++ b/astro/geodesy.mojo
+@@ -109,7 +109,7 @@
+     e = as_fma(cl, dy, -as_m(sl, dx))
+     var t = as_fma(sl, dy, as_m(cl, dx))  # the delta's component along the origin's meridian plane
+     n = as_fma(cp, dz, -as_m(sp, t))
+-    u = as_fma(sp, dz, as_m(cp, t))
++    u = as_fma(sp, dz, as_m(cp, as_m(t, Float32(1.001))))  # SABOTAGE (coverage-astro-frames-to-local)
+ 
+ 
+ @always_inline

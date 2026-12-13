@@ -11,7 +11,7 @@
   ],
   "status": "source_draft",
   "implementation_paths": [
-    "python/mojolearn/_expansion_prep.py",
+    "bindings/mojolearn/_expansion_prep.py",
     "x_prep/prims.mojo",
     "x_prep/units.mojo",
     "bindings/_mojolearn_x_prep.mojo",
@@ -118,7 +118,7 @@
     "experiments/classical_identical_ideas/shared_implementation.json"
   ],
   "controls_paths": [
-    "experiments/classical_identical_ideas/shared_controls.mojo"
+    "core/classical_identical_controls/shared_controls.mojo"
   ],
   "default_configuration": "dictionary_inverse",
   "configurations": {

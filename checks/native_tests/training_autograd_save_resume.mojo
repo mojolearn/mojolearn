@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Save, load and resume for Sequential and the operation session (moved
 from python/mojolearn/tests/test_autograd_save_resume.py, lane
 tmig-training-2, 2026-11-15), through the entries the doors call:
@@ -42,22 +43,23 @@ from sequence.exec_device import DeviceExec
 from autograd.ops_api import (
     OpsSession, ops_session, ops_session_open, ops_session_close, OPS_HOST, OPS_DEVICE, OPS_MATMUL, OPS_MSE,
 )
-from autograd.optimizer_requests import OpsOptimizerRequest
+from autograd.optimizer_requests import OpsOptimizerRequest, OpsOptimizerExtras
 from autograd.model_checkpoint import ops_save_state, ops_load_state, model_checkpoint_info
 from autograd.model import (
-    LOSS_MSE, LOSS_CROSS_ENTROPY, LOSS_HUBER, TARGET_DENSE, TARGET_CODES, OUT_RAW, OUT_SOFTMAX, OUT_ARGMAX,
+    FIT_STATE_WORDS, LOSS_MSE, LOSS_CROSS_ENTROPY, LOSS_HUBER, TARGET_DENSE, TARGET_CODES, OUT_RAW, OUT_SOFTMAX, OUT_ARGMAX,
 )
 from checks.native_tests.core_ops_common import normal, dims2
-from checks.native_tests.ops_higher import tensor, op2, linear, loss, total, values, gradient
+from checks.native_tests.ops_higher_common import tensor, op2, linear, loss, total, values, gradient
 from checks.native_tests.training_sequential_common import (
     SeqModel, codes_as_words, L_RELU, L_TANH, L_SIGMOID, L_LAYER_NORM,
 )
 from checks.native_tests.training_check_common import same_words
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require, read_fixture_bytes
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, check_cases_serial, require, read_fixture_bytes
 
 
 comptime SEQ_CASES = 7
-comptime SESSION_CASES = 2
+comptime SESSION_CASES = 3
 comptime _N = 120
 comptime _D = 5
 
@@ -244,6 +246,18 @@ def _adam(lr: Float32) -> OpsOptimizerRequest:
                                Float32(0.0), Float32(0.1), Float32(0.0))
 
 
+def _session_optimizer[E: Exec & Movable & Deinitable](mut s: OpsSession[E], unit: Int) raises -> Int:
+    """Case 1: Adam (two state buffers). Case 2 (lane fable-finalize): RMSprop with centered=True and momentum 0.5,
+    the one configuration that keeps all three state buffers (momentum, square average, gradient average); the
+    session checkpoint refused it until record version 2 carried the third buffer."""
+    if unit == 1:
+        return s.optimizer(_adam(0.01))
+    var request = OpsOptimizerRequest(3, False, 0, 1, Float32(0.01), Float32(0.5), Float32(0.9), Float32(0.999),
+                                      Float32(1e-8), Float32(0.0), Float32(0.1), Float32(0.0))
+    var extras = OpsOptimizerExtras(Float32(0.99), True, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
+    return s.optimizer_with(request, extras)
+
+
 def _train[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], w: Int, opt: Int, xv: List[Float32], yv: List[Float32], steps: Int
 ) raises:
@@ -302,7 +316,7 @@ def run_session_case[E: Exec & Movable & Deinitable, KIND: Int](column: String, 
             raise error
         ops_session_close[E, KIND](lid)
         return
-    require(unit == 1, "unknown session which")
+    require(unit == 1 or unit == 2, "unknown session which")
     var xv = normal(128, 80)
     var yv = normal(64, 81)
     var w0 = normal(8, 82)
@@ -311,19 +325,19 @@ def run_session_case[E: Exec & Movable & Deinitable, KIND: Int](column: String, 
     try:
         var s = ops_session[E, KIND](a)
         var w = tensor(s[], w0, dims2(4, 2), True)
-        var opt = s[].optimizer(_adam(0.01))
+        var opt = _session_optimizer(s[], unit)
         _train(s[], w, opt, xv, yv, 6)
         straight = values(s[], w, dims2(4, 2))
     except error:
         ops_session_close[E, KIND](a)
         raise error
     ops_session_close[E, KIND](a)
-    var path = _path(column, "opt")
+    var path = _path(column, "opt" + String(unit))
     var b = _open[KIND]()
     try:
         var s = ops_session[E, KIND](b)
         var w = tensor(s[], w0, dims2(4, 2), True)
-        var opt = s[].optimizer(_adam(0.01))
+        var opt = _session_optimizer(s[], unit)
         _train(s[], w, opt, xv, yv, 3)
         var hs: List[Int] = [w]
         var counters: List[Int] = [0, 0, 0, 3]
@@ -336,12 +350,12 @@ def run_session_case[E: Exec & Movable & Deinitable, KIND: Int](column: String, 
     var c = _open[KIND]()
     try:
         var s = ops_session[E, KIND](c)
-        var opt = s[].optimizer(_adam(0.01))
+        var opt = _session_optimizer(s[], unit)
         var st = ops_load_state[E, KIND](c, path, True, opt)
         _drop(path)
         _train(s[], st.handles[0], opt, xv, yv, 3)
         require(same_words(values(s[], st.handles[0], dims2(4, 2)), straight),
-                "3 + save + load + 3 Adam steps equal 6 steps")
+                "3 + save + load + 3 optimizer steps equal 6 steps (case 2: all three state buffers restored)")
     except error:
         ops_session_close[E, KIND](c)
         _drop(path)
@@ -349,54 +363,74 @@ def run_session_case[E: Exec & Movable & Deinitable, KIND: Int](column: String, 
     ops_session_close[E, KIND](c)
 
 
-# ---- The host column ----
-# The seven Sequential cases run across host cores (private executors and
-# files); the two session cases then run in order (the unlocked process-wide
-# session table, autograd/ops_api.mojo _OPS_SESSIONS).
-def _run_cpu(mut report: Report) raises:
-    var seq = report.cases(SEQ_CASES)
-    def task(unit: Int) {imm seq}:
-        try:
+# ---- The host and device columns ----
+# The host column: the seven Sequential cases run across host cores (private executors and files); the two session
+# cases run in order (the unlocked process-wide session table, autograd/ops_api.mojo _OPS_SESSIONS). The device
+# column: every case runs in order on the one device. TestSuite runs the two tests in this order.
+def test_checkpoint_keeps_passed_floats() raises:
+    """A saved model reads back the float hyper-parameters as passed (lane nn-fix-3, 2026-11-23: the file kept
+    only their float32 words, so layer_norm(0.002) and lr 0.01 read back 0.0020000000949949026 and
+    0.009999999776482582): record version 3 stores their float64 bits beside the float32 words."""
+    var m = SeqModel()
+    m.linear(6)
+    m.layer(L_LAYER_NORM, f=0.002)
+    m.act(L_RELU)
+    m.linear(1)
+    m.compile(LOSS_MSE, "adamw", 0.01, weight_decay=0.03)
+    var spec = m.spec(_D)
+    m.params = List[Float32](length=spec.n_params, fill=Float32(0.25))
+    m.m = List[Float32](length=spec.n_params, fill=Float32(0))
+    m.v = List[Float32](length=spec.n_params, fill=Float32(0))
+    m.state = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
+    m.curve = List[Float32](length=1, fill=Float32(0))
+    var path = _path("host", "passed-floats")
+    try:
+        _ = m.save(path, _D, True)
+        var info = model_checkpoint_info(path)
+        if info.layer_floats[1] != 0.002:
+            raise Error("layer_norm eps read back " + String(info.layer_floats[1]) + ", not 0.002")
+        if info.floats[0] != 0.01:
+            raise Error("lr read back " + String(info.floats[0]) + ", not 0.01")
+        if info.floats[4] != 0.03:
+            raise Error("weight_decay read back " + String(info.floats[4]) + ", not 0.03")
+        var back = SeqModel()
+        back.linear(6)
+        back.layer(L_LAYER_NORM, f=0.002)
+        back.act(L_RELU)
+        back.linear(1)
+        back.load(path, _D)
+        if back.lr != 0.01 or back.weight_decay != 0.03:
+            raise Error("a loaded model's lr / weight_decay are not the values passed")
+    except e:
+        _drop(path)
+        raise e^
+    _drop(path)
+    print("PASS SAVE_RESUME checkpoint keeps the passed floats")
+
+
+def test_sequential_save_resume() raises:
+    comptime if CPU_COLUMN_BUILD:
+        def host_case(unit: Int) raises:
             var ex = HostExec()
             run_sequential_case(ex, "cpu", unit)
-        except error:
-            seq.fail(unit, error)
-    report.parallel(task, SEQ_CASES)
-    var sess = report.cases(SESSION_CASES)
-    for unit in range(SESSION_CASES):  # driver-loop: over session cases (unlocked session table)
-        try:
-            run_session_case[HostExec, OPS_HOST]("cpu", unit)
-        except error:
-            sess.fail(unit, error)
-
-
-# ---- The device column ----
-# Every which runs in order on the one device.
-def _run_gpu(mut report: Report) raises:
-    var ex = DeviceExec()
-    var seq = report.cases(SEQ_CASES)
-    for unit in range(SEQ_CASES):  # driver-loop: over cases on the one device
-        try:
+        check_cases("sequential", SEQ_CASES, host_case)
+    else:
+        var ex = DeviceExec()
+        def device_case(unit: Int) raises {mut ex}:
             run_sequential_case(ex, "gpu", unit)
-        except error:
-            seq.fail(unit, error)
-    var sess = report.cases(SESSION_CASES)
-    for unit in range(SESSION_CASES):  # driver-loop: over session cases on the one device
-        try:
+        check_cases_serial("sequential", SEQ_CASES, device_case)
+
+
+def test_session_save_resume() raises:
+    comptime if CPU_COLUMN_BUILD:
+        def host_case(unit: Int) raises:
+            run_session_case[HostExec, OPS_HOST]("cpu", unit)
+        check_cases_serial("session", SESSION_CASES, host_case)
+    else:
+        def device_case(unit: Int) raises:
             run_session_case[DeviceExec, OPS_DEVICE]("gpu", unit)
-        except error:
-            sess.fail(unit, error)
+        check_cases_serial("session", SESSION_CASES, device_case)
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if CPU_COLUMN_BUILD:
-            _run_cpu(report)
-        else:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("training_autograd_save_resume", cpu=True, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

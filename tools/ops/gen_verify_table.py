@@ -1,0 +1,1989 @@
+#!/usr/bin/env python3
+"""THE CORE VERIFY'S TABLE (lane CORE-VERIFY, 2026-12-06): core/verify_table.mojo from the conformance cases and the
+recorded references.
+
+The core verify (core/core_verify.mojo) runs one LANE per served estimator and one per public function with a
+succeeding conformance case, on the library's own column, takes each lane's digest by the core's digest and compares
+it with the lane's ONE recorded reference (in `identical` mode the same digest on every column). This generator writes
+everything the core needs for that, compiled into the core as core/member_schema_table.mojo is:
+
+  lanes       from capi/tests/conformance.json (tools/ops/gen_member_schema.py: each estimator's conformance case, its
+              fixture, construct values, fit form, fit keywords; lane VERIFY-COVER: an estimator the generic case
+              cannot run has its own lane in the entry's "verify", from its schema's `conformance_verify`: earlier
+              makes and references, the estimator that reads a specification, a grid, a fit or none, one call, or in
+              "verify_none" the one sentence why it has no lane) and capi/tests/function_conformance.json
+              (tools/ops/gen_function_schema.py: each function's first succeeding case, its values and arrays as data)
+  references  core/verify_references/<unit>.json: one digest per lane ("estimator:<Class>" / "function:<path>"), ONE
+              FILE PER UNIT of the tables (lane verify-parts, 2026-12-09: a record of unit A rewrites A's file only,
+              so a changed family never makes another unit's references stale); core/verify_references.json is their
+              merged view, written here (the release tools read its "lanes" and "recorded"; never a source, never
+              edited by hand); a lane without a reference is OWED in the verify, never a pass. The first plain run
+              on a tree with only the merged file writes the unit files from it (--check refuses that tree)
+  coverage    one row per estimator and function of the manifest capi/mojolearn_api.json: whether it has a lane, a
+              fixture, a digest and a recorded reference, and why not
+
+    python3 tools/ops/gen_verify_table.py                       write the verify's tables (below, TABLES)
+    python3 tools/ops/gen_verify_table.py --check               rc 1 when the file differs from what the inputs give
+    python3 tools/ops/gen_verify_table.py --record REPORT...    record the references from verify reports (below;
+                                                                one per unit of a column run in parts, or the merged
+                                                                core-verify.json), then write the table: only the
+                                                                reference files of the units the reports cover change
+    python3 tools/ops/gen_verify_table.py --record REPORT --new-version
+                                                                the same, also over lanes whose digest DIFFERS (a new
+                                                                version whose bits changed: every column together)
+
+THE REPORT is the core verify's evidence document (lane verify-in-core: `verify --json-out` of any adapter, written by
+tools/ops/core_verify_column.sh as core-verify.json; format mojolearn.core-verify-evidence.v1, its provenance's
+device_code / vendor / mode_code / schema_hash and its cells), or the C smoke's output (capi/tests/smoke_verify.h,
+part `verify` of capi/tests/capi_smoke.c), saved to a file: its lines
+
+    capi_smoke: verify column device <d> vendor <v> mode <m> schema <hash>
+    capi_smoke: verify lane <name> kind <k> outcome <word> digest <hex|-> expected <hex|->
+
+RECORDING RULES (AGENTS.md "Identity and bits"; "The CPU column is required"): a reference is recorded only from an
+`identical` library (mode 1) of the CPU column (device 1: the CPU column is recorded first and every GPU column is then
+checked against it), only from a report of this schema, and never from a failing column to make it pass: a lane that
+reports DIFFERS refuses the whole record unless --new-version says the version's bits changed on purpose (then the CPU
+column's digests are the new references, and every GPU column must match them in the release's one verification).
+A lane that was REFUSED or NOT_ON_COLUMN records nothing (it stays OWED; listed). Never edit
+core/verify_references.json by hand.
+
+TABLES (sub-lane split-verify, 2026-12-08: the verify untangled by unit of the split C library):
+  core/verify_table.mojo         the FRONT'S INDEX: names, kinds, each lane's table and number in it, its reference,
+                                 an estimator lane's family, the coverage listing (no lane, no fixture, no family)
+  core/verify_table_<unit>.mojo  ONE TABLE PER UNIT of tools/ops/capi_units.json that holds families or function
+                                 tables: the lanes of that unit's families and entry tables (a lane no unit names goes
+                                 to FALLBACK_UNIT), without references, and `verify_<unit>_answer`
+  core/verify_fixtures.mojo      the conformance fixtures (read by core/verify_run.mojo in the unit)
+  core/verify_lanes.mojo         the single library's ask of a table (direct calls)
+  capi/split/front/core/verify_lanes.mojo   its split-build overlay (the unit's entry, SPLIT_OP_VERIFY)
+--check compares every one of them, and refuses a core/verify_table_<unit>.mojo of a unit the map no longer has.
+
+Serial by nature: three JSON files and the unit map read once and a few dozen text files written, about a second in
+all; a worker process would pay more in start-up and in reading the same JSON than the one table it writes.
+"""
+import argparse
+import datetime
+import subprocess
+import importlib.util
+import json
+import math
+import re
+import struct
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+CONFORMANCE = REPO / "capi" / "tests" / "conformance.json"
+FUNCTION_CONFORMANCE = REPO / "capi" / "tests" / "function_conformance.json"
+MANIFEST = REPO / "capi" / "mojolearn_api.json"
+RUNTIME_FUNCTIONS = REPO / "core" / "schema" / "functions" / "runtime.json"
+REFERENCES = REPO / "core" / "verify_references.json"  # the merged view (derived; lane verify-parts)
+REFERENCES_DIR = REPO / "core" / "verify_references"  # one file per unit: the references themselves
+TABLE = REPO / "core" / "verify_table.mojo"
+# sub-lane split-verify (2026-12-08): THE VERIFY BY UNIT. TABLE is the FRONT'S INDEX (names, kinds, each lane's table
+# and number in it, its reference, its estimator family, the coverage listing: no lane, no fixture); the lanes are
+# written ONE TABLE PER UNIT of the split C library's map (UNITS: the lanes of that unit's families and function tables),
+# core/verify_table_<unit>.mojo, each answering its lanes (`verify_<unit>_answer`, core/verify_run.mojo `verify_serve`);
+# the fixtures are FIXTURES_TABLE; LANES_SINGLE asks a table by a direct call (the single library) and LANES_SPLIT, the
+# split build's overlay of it, through the unit's entry (core/split_unit.mojo SPLIT_OP_VERIFY).
+FIXTURES_TABLE = REPO / "core" / "verify_fixtures.mojo"
+UNIT_TABLE = "core/verify_table_%s.mojo"
+LANES_SINGLE = REPO / "core" / "verify_lanes.mojo"
+LANES_SPLIT = REPO / "capi" / "split" / "front" / "core" / "verify_lanes.mojo"
+UNITS = REPO / "tools" / "ops" / "capi_units.json"
+FUNCTION_SCHEMA_DIR = REPO / "core" / "schema" / "functions"
+#: a function rows file's tables (tools/ops/capi_split.py TABLES_RE)
+ROUTE_TABLES_RE = re.compile(r'^comptime FN_\w+_ROUTE_TABLES\s*=\s*"([^"]*)"', re.M)
+#: the unit that runs a lane no unit's families or tables name (the front's own function tables, an estimator of no
+#: routed family): any unit can run any lane (its nested states and calls route to their own units), so this only
+#: decides which unit compiles the lane's statements
+FALLBACK_UNIT = "evidence"
+#: index words: a lane's table (2 digits) and its number in that table (5 digits); its reference (64 characters, all
+#: '-' when OWED); an estimator lane's family (3 digits, '---' none or a function lane)
+PLACE_WIDTH = 7
+REFERENCE_WIDTH = 64
+FAMILY_WIDTH = 3
+
+#: lanes per generated dispatch function (keeps each function of the table a moderate size for the compiler)
+LANES_PER_BLOCK = 64
+
+#: the core's dtype codes of a function case array (capi/mojolearn_core.h MOJOLEARN_DTYPE_*; core/member_abi.mojo)
+DTYPE_CODES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "U8": 4, "TEXT": 5, "BF16": 7, "U32": 9, "I8": 10, "C64": 11,
+               "C128": 12, "F16": 6}
+#: struct formats of one element (a complex array's data is its (re, im) parts: one part each)
+DTYPE_PACK = {"F32": "<f", "F64": "<d", "I32": "<i", "I64": "<q", "U8": "<B", "BF16": "<H", "U32": "<I", "I8": "<b",
+              "C64": "<f", "C128": "<d", "F16": "<e"}
+DTYPE_PARTS = {"C64": 2, "C128": 2}
+
+#: the runtime functions whose answer DESCRIBES THE LIBRARY (its column, mode, vendor, host, profile or this process's
+#: activity record) rather than computing on their inputs: their bits differ by column by design, so the verify has no
+#: lane for them (every other function of core/schema/functions/runtime.json, check_verdict, computes on its inputs)
+#: (lane wire-gen, misc-b W6: digest computes the same bits on every column from its input array, so it has a lane;
+#: check and recipe are process_state and get none, the reason recorded)
+RUNTIME_COMPUTES = {"check_verdict", "digest"}
+#: functions OUTSIDE runtime.json that describe the library too (lane AUDIT-VERIFY: they had lanes, and their bits differ
+#: by column by design, so the first GPU column would have reported them DIFFERS against the CPU reference):
+#: linalg.profile answers the loaded library's column ("binary") and its kernel; linalg_fast.has_fused answers 0 on the
+#: CPU column and 1 where the fused GEMM is built (its conformance case's note); linalg_fast.has_bf16 answers whether this
+#: column carries the fast BF16 GEMM. linalg.numeric_mode keeps its lane: an identical library answers 'identical' on
+#: every column.
+LIBRARY_DESCRIBES = {"linalg.profile", "linalg_fast.has_fused", "linalg_fast.has_bf16"}
+
+#: the estimator conformance skip kinds that are whole skips (tools/ops/gen_member_schema.py WHOLE_SKIPS), and why each
+#: has no verify lane
+SKIP_WHY = {"c_pending": "the C path does not serve it yet (c_pending): refused by name",
+            "unrouted": "its family has no route in the core yet (unrouted): refused by name",
+            "spec": "a specification value with no fit (a scorer, a splitter, a kernel object)",
+            "nested": "a meta-estimator made from nested estimator handles: no generic fixture fit (its own smoke)",
+            "own_smoke": "no generic fixture fit (no fit method, or a required value the conformance case cannot give)"}
+
+
+def member_schema():
+    """tools/ops/gen_member_schema.py (its FIXTURES and FIT_FORMS codes), loaded once as tools/ops/gen_function_schema.py
+    loads it."""
+    found = sys.modules.get("gen_member_schema")
+    if found is not None:
+        return found
+    spec = importlib.util.spec_from_file_location("gen_member_schema",
+                                                  Path(__file__).resolve().parent / "gen_member_schema.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["gen_member_schema"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class TableError(Exception):
+    pass
+
+
+# ---- Mojo literals
+
+
+def mojo_string(text):
+    """A Mojo string literal of `text` (UTF-8 kept; backslash, quote and control characters escaped), as
+    tools/ops/adapter_templates/mojo_template.py writes one."""
+    out = []
+    for ch in text:
+        if ch == "\\":
+            out.append("\\\\")
+        elif ch == '"':
+            out.append('\\"')
+        elif ch == "\n":
+            out.append("\\n")
+        elif ch == "\t":
+            out.append("\\t")
+        elif ord(ch) < 32:
+            out.append("\\x%02x" % ord(ch))
+        else:
+            out.append(ch)
+    return '"%s"' % "".join(out)
+
+
+def mojo_f64(x):
+    """A float64 Mojo expression of a JSON number (or "inf" / "-inf" / "nan"): repr() for a finite value (the shortest
+    text that reads back to the same double), the IEEE word for the others."""
+    if isinstance(x, str):
+        x = float(x)
+    x = float(x)
+    if math.isfinite(x):
+        return repr(x)
+    return "_bits64(UInt64(%d))" % struct.unpack("<Q", struct.pack("<d", x))[0]
+
+
+def mojo_f32_literal(x):
+    """A float32 list element (the compiler rounds the double text once, as the C header's "%rf" literal is)."""
+    x = float(x)
+    if not math.isfinite(x):
+        raise TableError("a fixture element %r is not finite (the fixture list takes literals)" % x)
+    return repr(x)
+
+
+# ---- estimator lanes
+
+
+def construct_value_lines(var, c, where, owner="lane"):
+    """The Mojo lines that append one construct value / fit keyword `c` ({"param", "kind", "value", "cols"}) to
+    `<owner>.<var>keys` / `<owner>.<var>values`, decoded as capi/mojolearn_core_capi.mojo `_c_named` decodes the C
+    smoke's arrays (tools/ops/gen_member_schema.py `construct_c_lines`). `owner` (lane VERIFY-COVER): "lane", or a
+    make's variable."""
+    kind, v = c["kind"], c.get("value")
+    key = "    %s.%skeys.append(String(%s))" % (owner, var, mojo_string(c["param"]))
+    if kind == "int":
+        value = "SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(%d), String(\"\"))" % int(v)
+    elif kind == "float":
+        value = "SchemaValue(SCHEMA_VALUE_FLOAT, %s, String(\"\"))" % mojo_f64(v)
+    elif kind == "bool":
+        value = "SchemaValue(SCHEMA_VALUE_BOOL, %s, String(\"\"))" % ("1.0" if v else "0.0")
+    elif kind == "str":
+        value = "SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(%s))" % mojo_string(str(v))
+    elif kind == "None":
+        value = "SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(\"\"))"
+    elif kind == "bytes":
+        # lane integ2 (lm1b W-V1): a BYTES value (byte strings with NUL) from its hex texts
+        hexes = v["bytes"] if isinstance(v, dict) else v
+        value = "schema_bytes_value_hex(%s)" % ("_texts([%s])" % ", ".join(
+            "String(%s)" % mojo_string(h) for h in hexes) if hexes else "List[String]()")
+    elif kind == "texts":
+        # genfix (round 3): a TEXTS value (BatchSource inputs=('steps', 'lengths')), as function lanes build it
+        value = "_texts_value(%s)" % ("_texts([%s])" % ", ".join("String(%s)" % mojo_string(str(x)) for x in v)
+                                      if v else "List[String]()")
+    elif kind == "dict":
+        # genfix (round 3): a DICT of text keys (the schedules' from_config cfg): keys, numbers (NaN for a None or a
+        # text), texts per key ("" for a number), the form training/schedule_schema.mojo reads
+        keys = list(v)
+        nums = [float("nan") if (v[k] is None or isinstance(v[k], str)) else float(v[k]) for k in keys]
+        texts = [v[k] if isinstance(v[k], str) else "" for k in keys]
+        value = "_dict_value(_texts([%s]), _f64([%s]), _texts([%s]))" % (
+            ", ".join("String(%s)" % mojo_string(k) for k in keys), ", ".join(mojo_f64(x) for x in nums),
+            ", ".join("String(%s)" % mojo_string(t) for t in texts))
+    elif kind == "integers":
+        # WIRING fix-neural W5 (applied by audit verify-parts): an INTEGERS tuple (Sequential input_shape, UNet size):
+        # exact int64 elements, as a call's integers value; a float NUMBERS tuple is refused by those hooks
+        # (autograd/sequential_admit.mojo _items)
+        items = v["integers"] if isinstance(v, dict) else list(v)
+        value = "_integers_value(%s)" % ("_i64([%s])" % ", ".join("Int64(%d)" % int(x) for x in items) if items
+                                         else "List[Int64]()")
+    elif kind in ("numbers", "array"):
+        flat = [x for row in v for x in row] if kind == "array" and c.get("cols") else list(v)
+        items = "_f64([%s])" % ", ".join(mojo_f64(x) for x in flat) if flat else "List[Float64]()"
+        if kind == "numbers":
+            value = "SchemaValue(%s)" % items
+        else:
+            value = "SchemaValue(SCHEMA_VALUE_ARRAY, %s, %d, List[String]())" % (items, int(c.get("cols") or 0))
+    else:
+        raise TableError("%s: a construct value of kind %r has no decoding here" % (where, kind))
+    return [key, "    %s.%svalues.append(%s)" % (owner, var, value)]
+
+
+def ref_lines(owner, r):
+    """The Mojo line that appends one reference to earlier makes (lane VERIFY-COVER; core/verify_types.mojo
+    VerifyRef) to `<owner>.refs`."""
+    makes = "_ints([%s])" % ", ".join(str(int(k)) for k in r["makes"])
+    names = "_texts([%s])" % ", ".join("String(%s)" % mojo_string(n) for n in r["names"]) if r["names"] else \
+        "List[String]()"
+    return ["    %s.refs.append(VerifyRef(String(%s), %s, %s, %s))" % (
+        owner, mojo_string(r["param"]), "True" if r["list"] else "False", makes, names)]
+
+
+def verify_lane_lines(v, name):
+    """The Mojo lines of a lane's own construction (lane VERIFY-COVER: the conformance entry's "verify", written by
+    tools/ops/gen_member_schema.py `check_conformance_verify`): its earlier makes, its estimator, values, references,
+    grid, fit and call."""
+    lines = []
+    makes = list(v["makes"])
+    refs = list(v["refs"])
+    # lane wire-gen (nn3): "refs_call" {param: {"call_make": {on, method, keywords}}}: a state made by a call on an
+    # earlier make, passed as that param: lowered to one more make and a reference to it
+    for param, spec in sorted((v.get("refs_call") or {}).items()):
+        makes.append({"estimator": "", "construct": [], "refs": [], "call_make": spec["call_make"]})
+        refs.append({"param": param, "list": False, "makes": [len(makes) - 1], "names": []})
+    for k, mk in enumerate(makes):
+        var = "make_%d" % k
+        w = "%s make %d" % (name, k)
+        lines.append("    var %s = VerifyMake(String(%s))" % (var, mojo_string(mk["estimator"])))
+        if mk.get("function"):
+            # genfix2 (leftovers2 W-LO6): the make is the STATE this function answers, called with the make's values
+            # and references (core VerifyMake.on_function, core/core_verify.mojo `_function_state`)
+            lines.append("    %s.on_function = String(%s)" % (var, mojo_string(mk["function"])))
+        for c in mk["construct"]:
+            lines += construct_value_lines("", c, w, owner=var)
+        for r in mk["refs"]:
+            lines += ref_lines(var, r)
+        if mk.get("arrays"):
+            lines += fill_lines(var, mk["arrays"], w)  # nn3: the make's arrays filled, its method called
+        if mk.get("call_make"):
+            lines += call_make_lines(var, mk["call_make"], w)  # nn3: the state output of a call on make `on`
+        if mk.get("fit"):
+            # p1b V1 (lane wire-gen): the make is fitted on the lane's fixture before it is passed on
+            lines.append("    %s.fit = True" % var)
+            # lane coverage (2026-12-08): fitted on its own case arrays instead of the fixture (core `_makes`)
+            for a in mk.get("fit_arrays") or []:
+                lines.append(array_line(var, "fit_arrays", a, w))
+        lines.append("    lane.makes.append(%s^)" % var)
+    if v["estimator"] != name:
+        lines.append("    lane.estimator = String(%s)" % mojo_string(v["estimator"]))
+    if v["fit_method"] != "fit":
+        lines.append("    lane.fit_method = String(%s)" % mojo_string(v["fit_method"]))
+    for c in v["construct"]:
+        lines += construct_value_lines("", c, name)
+    for r in refs:
+        lines += ref_lines("lane", r)
+    if v.get("arrays"):
+        lines += fill_lines("lane", v["arrays"], name)  # nn3: the lane's own state's arrays filled
+    for k, g in enumerate(v["grid"]):
+        var = "grid_%d" % k
+        lines.append("    var %s = VerifyGrid(%d, String(%s))" % (var, int(g["dict"]), mojo_string(g["key"])))
+        for c in g["values"]:
+            # a candidate is a value without a name: only its value line (the key line is the grid's)
+            lines += construct_value_lines("", c, "%s grid %d" % (name, k), owner=var)[1:]
+        lines.append("    lane.grid.append(%s^)" % var)
+    for c in v["fit_keywords"]:
+        lines += construct_value_lines("fit_", c, name)
+    call = v.get("call")
+    if call:
+        lines.append("    lane.call_method = String(%s)" % mojo_string(call["method"]))
+        lines.append("    lane.call_input = %d" % CALL_INPUTS[call["input"]])
+        if BATCH_CALLS and call["input"] == "x" and v.get("batch", True) is not False:
+            # lane verify-in-core: the old verify's batch part (VerifyLane.batch, core `_batch_check`)
+            lines.append("    lane.batch = True")
+        for c in call["keywords"]:
+            lines += construct_value_lines("call_", c, name)
+        if call.get("then_digest"):
+            # nn3: after the call, the digest is the state passed as that param (its make), not the call's outputs
+            made = [r["makes"][0] for r in refs if r["param"] == call["then_digest"] and not r["list"]]
+            if not made:
+                raise TableError("%s: then_digest %r names no param given a made state" % (name, call["then_digest"]))
+            lines.append("    lane.digest_make = %d" % made[0])
+    if v.get("calls"):
+        # nn1 W9 (lane wire-gen): the multi-call form, after the lane's state is made (and fitted when it fits)
+        call_lines, digest, _named = calls_lines(v["calls"], v["fixture"], name, len(makes))
+        lines += call_lines
+        if v.get("calls_first"):
+            # lane wire-gen2 (nn2a W8): the calls build the state (Sequential's layer methods, compile) BEFORE its
+            # fit; the lane's digest is the fitted state's (core/verify_types.mojo VerifyLane.calls_first, wire-core)
+            if digest >= 0:
+                raise TableError("%s: calls run before the fit digest nothing" % name)
+            lines.append("    lane.calls_first = True")
+        else:
+            if digest < 0:
+                raise TableError("%s: a multi-call lane digests one call (\"digest\": true)" % name)
+            lines.append("    lane.digest_call = %d" % digest)
+    if v.get("shards"):
+        # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture as the lane's path
+        # (core/verify_types.mojo VerifyLane.shards, core/verify_batch_shards.mojo)
+        lines.append("    lane.shards = True")
+    if v.get("fit_source"):
+        # lane core-asks: the fit reads a BatchSource of the fixture's rows (core/verify_types.mojo
+        # VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`)
+        lines.append("    lane.source_batch = %d" % int(v["fit_source"]))
+    fo = v.get("fit_output")
+    if fo:
+        # lane verify-forms (2026-12-08): the lane fitted through its fit_method (fit_transform) on its own arrays, the
+        # fit output digested (core/verify_types.mojo VerifyLane.fit_arrays / fit_dst_shape / fit_dst_dtype,
+        # core/core_verify.mojo `_own_fit_digest`); nothing written for any other lane
+        for a in fo["arrays"]:
+            lines.append(array_line("lane", "fit_arrays", a, name))
+        if fo.get("dst"):
+            lines.append("    lane.fit_dst_dtype = %d" % DTYPE_CODES[fo["dst"]["dtype"]])
+            lines.append("    lane.fit_dst_shape = _shape([%s])" % ", ".join(
+                "Int64(%d)" % int(e) for e in fo["dst"]["shape"]))
+    if v.get("needs_float64"):
+        # genfix5 (seq-dtypes W6): a float64 lane is NOT_ON_COLUMN on the Apple GPU column, which has no float64
+        # (core/verify_types.mojo VerifyLane.needs_float64, core/core_verify.mojo `_needs_float64_here`)
+        lines.append("    lane.needs_float64 = True")
+    if not v.get("expect_refusal") and (v.get("roundtrip") or (
+            ROUNDTRIP_GENERIC and not v.get("calls") and not v.get("fit_output") and v.get("fit_method") == "fit"
+            and not v.get("makes") and not v.get("make"))):
+        # lane verify-in-core: the model file's save and load answer the fitted state's digest (VerifyLane.roundtrip),
+        # on every single-state verify lane too, as the old harness's per-lane model part
+        lines.append("    lane.roundtrip = True")
+    if v.get("fit_partial"):
+        # lane verify-in-core round 2: one partial_fit on the fixture (VerifyLane.fit_partial, core `_fixture_fit`)
+        lines.append("    lane.fit_partial = True")
+    if v.get("sample_weight"):
+        # lane verify-in-core: the fit's sample weights (VerifyLane.fit_weights, core `_fixture_fit`)
+        lines.append("    lane.fit_weights = [%s]" % ", ".join("Float32(%s)" % mojo_f32_literal(w)
+                                                           for w in v["sample_weight"]))
+    if v.get("expect_refusal"):
+        # lane verify-in-core: the old verify's refusal checks (VerifyLane.expect_refusal, core `_refusal_digest`)
+        lines.append("    lane.expect_refusal = String(%s)" % mojo_string(v["expect_refusal"]))
+    # lane verify-in-core round 2 (sub-lane P): the fit's keyword arrays (VerifyLane.fit_block, core `_fit_block`), more
+    # partial fits (VerifyLane.partial_fits), set_params (VerifyLane.set_keys / set_values / set_after_fit, core
+    # `_set_params`) and a CPU-only refusal (VerifyLane.refusal_cpu_only); nothing written for any other lane
+    for a in v.get("fit_block") or []:
+        lines.append(array_line("lane", "fit_block", fixture_array(a, v["fixture"], name) if "from" in a else a, name))
+    if v.get("partial_fits"):
+        lines.append("    lane.partial_fits = %d" % int(v["partial_fits"]))
+    for c in v.get("set_params") or []:
+        lines += construct_value_lines("set_", c, name)
+    if v.get("set_params_after_fit"):
+        lines.append("    lane.set_after_fit = True")
+    if v.get("refusal_column") == "cpu":
+        lines.append("    lane.refusal_cpu_only = True")
+    lines += lane_extra_lines(v, name)
+    return lines
+
+
+def lane_extra_lines(v, name):
+    """lane wire5-gen (leftovers3 W-LO10): an estimator lane's skip_fields, its own files and its loopback peer
+    (core/verify_types.mojo VerifyLane.skip_fields / file_names / file_texts / peer / peer_method)."""
+    lines = []
+    for field in v.get("skip_fields", []):
+        lines.append("    lane.skip_fields.append(String(%s))" % mojo_string(field))
+    lines += files_lines(v.get("files", []))
+    peer = v.get("peer")
+    if peer:
+        w = "%s peer" % name
+        lines.append("    var peer_0 = VerifyMake(String(%s))" % mojo_string(peer["estimator"]))
+        for c in peer["construct"]:
+            lines += construct_value_lines("", c, w, owner="peer_0")
+        for r in peer["refs"]:
+            lines += ref_lines("peer_0", r)
+        lines.append("    lane.peer.append(peer_0^)")
+        lines.append("    lane.peer_method = String(%s)" % mojo_string(peer["method"]))
+    return lines
+
+
+def files_lines(files):
+    """A lane's own files ([{"name", "text"}]), written into its scratch directory before its makes (W-LO10)."""
+    lines = []
+    files = list(files or [])
+    # lane verify-in-core round 2 (sub-lane P): BINARY files (hex, a repository file, a generated safetensors checkpoint
+    # or ONNX model): their bytes as hex, with core VerifyLane.file_binary / file_tamper; a lane of text files only is
+    # written as before (no binary lines)
+    binary = any("text" not in f or "tamper_at" in f for f in files)
+    for f in files:
+        lines.append("    lane.file_names.append(String(%s))" % mojo_string(f["name"]))
+        if "text" in f:
+            lines.append("    lane.file_texts.append(String(%s))" % mojo_string(f["text"]))
+            if binary:
+                # a text file's tamper byte ("tamper_at": a digit of a control stream, so it still parses)
+                lines.append("    lane.file_binary.append(False)")
+                lines.append("    lane.file_tamper.append(%d)" % int(f.get("tamper_at", -1)))
+            continue
+        raw, at = file_bytes(f)
+        lines.append("    lane.file_texts.append(String(%s))" % mojo_string(raw.hex()))
+        lines.append("    lane.file_binary.append(True)")
+        lines.append("    lane.file_tamper.append(%d)" % int(f.get("tamper_at", at)))
+    return lines
+
+
+def _pb_varint(n):
+    """A protobuf varint (onnx.proto3's wire format)."""
+    out = bytearray()
+    n = int(n)
+    if n < 0:
+        n += 1 << 64
+    while True:
+        b = n & 127
+        n >>= 7
+        if n:
+            out.append(b | 128)
+        else:
+            out.append(b)
+            return bytes(out)
+
+
+def _pb(field, wire, payload):
+    """One protobuf field: wire 0 a varint, 2 bytes or text, 5 a float32."""
+    key = _pb_varint((field << 3) | wire)
+    if wire == 0:
+        return key + _pb_varint(payload)
+    if wire == 5:
+        return key + struct.pack("<f", float(payload))
+    data = payload.encode("utf-8") if isinstance(payload, str) else bytes(payload)
+    return key + _pb_varint(len(data)) + data
+
+
+def onnx_bytes(g):
+    """lane verify-in-core round 2 (sub-lane P): an ONNX model from a lane's "onnx" description (gen_member_schema.py
+    `_verify_file_ok`; onnx.proto3 field numbers, as the old coverage lane's writer: ModelProto ir_version 1, producer 2,
+    graph 7, opset_import 8; GraphProto node 1, name 2, initializer 5, input 11, output 12; NodeProto input 1, output 2,
+    name 3, op_type 4, attribute 5; AttributeProto name 1, f 2, i 3, s 4, floats 7, ints 8, type 20; TensorProto dims 1,
+    data_type 2, name 8, raw_data 9; ValueInfoProto name 1, type 2; TypeProto tensor_type 1; Tensor elem_type 1, shape
+    2; TensorShapeProto dim 1; Dimension dim_value 1, dim_param 2). An initializer's values "ramp" are lane NN3's ramp.
+    Returns (bytes, the offset of the first initializer's first data byte or -1)."""
+    types = {"F32": (1, "<f"), "I64": (7, "<q"), "I32": (6, "<i"), "U8": (2, "<B"), "BOOL": (9, "<B"), "F64": (11, "<d")}
+
+    def value_info(name, t, dims):
+        shape = b"".join(_pb(1, 2, _pb(2, 2, d) if isinstance(d, str) else _pb(1, 0, d)) for d in dims)
+        return _pb(1, 2, name) + _pb(2, 2, _pb(1, 2, _pb(1, 0, types[t][0]) + _pb(2, 2, shape)))
+
+    def attribute(name, v):
+        out = _pb(1, 2, name)
+        if isinstance(v, bool) or isinstance(v, int):
+            return out + _pb(3, 0, int(v)) + _pb(20, 0, 2)
+        if isinstance(v, float):
+            return out + _pb(2, 5, v) + _pb(20, 0, 1)
+        if isinstance(v, str):
+            return out + _pb(4, 2, v) + _pb(20, 0, 3)
+        if isinstance(v, list) and all(isinstance(x, int) for x in v):
+            return out + b"".join(_pb(8, 0, x) for x in v) + _pb(20, 0, 7)
+        if isinstance(v, list):
+            return out + b"".join(_pb(7, 5, x) for x in v) + _pb(20, 0, 6)
+        raise TableError("onnx attribute %s: %r has no form" % (name, v))
+
+    graph = b""
+    for k, n in enumerate(g["nodes"]):
+        op, ins, outs = n[0], n[1], n[2]
+        body = b"".join(_pb(1, 2, i) for i in ins) + b"".join(_pb(2, 2, o) for o in outs)
+        body += _pb(3, 2, "n%d" % k) + _pb(4, 2, op)
+        for name, v in sorted((n[3] if len(n) > 3 else {}).items()):
+            body += _pb(5, 2, attribute(name, v))
+        graph += _pb(1, 2, body)
+    graph += _pb(2, 2, "verify")
+    first_data = -1
+    inits = []
+    for name, t, dims, values in g.get("initializers", []):
+        count = 1
+        for d in dims:
+            count *= int(d)
+        if values == "ramp":
+            values = [float(((i * 37) % 17) - 8) / 256.0 for i in range(count)]
+        if len(values) != count:
+            raise TableError("onnx initializer %s holds %d values, its dims %s need %d" % (name, len(values), dims, count))
+        fmt = types[t][1]
+        raw = b"".join(struct.pack(fmt, float(x) if fmt in ("<f", "<d") else int(x)) for x in values)
+        inits.append((name, t, dims, raw))
+    for name, t, dims, raw in inits:
+        dims_b = _pb(1, 2, b"".join(_pb_varint(d) for d in dims)) if dims else b""
+        head = dims_b + _pb(2, 0, types[t][0]) + _pb(8, 2, name)
+        graph += _pb(5, 2, head + _pb(9, 2, raw))
+    for name, t, dims in g["inputs"]:
+        graph += _pb(11, 2, value_info(name, t, dims))
+    for name, t, dims in g["outputs"]:
+        graph += _pb(12, 2, value_info(name, t, dims))
+    model = _pb(1, 0, 8) + _pb(2, 2, "mojolearn-verify") + _pb(8, 2, _pb(1, 2, "") + _pb(2, 0, int(g.get("opset", 17))))
+    model += _pb(7, 2, graph)
+    if inits and inits[0][1] in ("F32", "F64") and inits[0][3]:
+        first_data = model.find(inits[0][3])
+    return model, first_data
+
+
+def safetensors_bytes(spec):
+    """lane verify-in-core round 2 (sub-lane P): a safetensors file of float32 tensors from a lane's "safetensors"
+    description (gen_member_schema.py VERIFY_SAFETENSORS_RULES): the 8-byte little-endian header length, the JSON
+    header (data_offsets in order), then each tensor's values by the rule. Returns (bytes, the offset of the first data
+    byte of the first tensor of rank 2 or more: one float32 ULP of a weight, the tamper's byte)."""
+    header, data, at, first = [], b"", 0, -1
+    for t, (name, shape) in enumerate(spec["tensors"]):
+        count = 1
+        for e in shape:
+            count *= int(e)
+        if spec["rule"] == "p3lm3":
+            values = [1.0 if len(shape) == 1 else float((k * 7 + t * 3) % 13 - 6) / 16.0 for k in range(count)]
+        else:
+            values = [float(((k * 37 + t * 11) % 17) - 8) / 256.0 + (1.0 if len(shape) == 1 else 0.0)
+                      for k in range(count)]
+        raw = b"".join(struct.pack("<f", v) for v in values)
+        header.append('"%s":{"dtype":"F32","shape":[%s],"data_offsets":[%d,%d]}' % (
+            name, ",".join(str(int(e)) for e in shape), at, at + len(raw)))
+        if first < 0 and len(shape) >= 2:
+            # the first weight whose value is not 0: its low byte moves one ULP
+            nonzero = next((k for k, v in enumerate(values) if v != 0.0), 0)
+            first = at + 4 * nonzero
+        at += len(raw)
+        data += raw
+    text = ("{" + ",".join(header) + "}").encode("utf-8")
+    out = struct.pack("<Q", len(text)) + text + data
+    return out, (8 + len(text) + first) if first >= 0 else -1
+
+
+def file_bytes(f):
+    """A binary file of a lane's "files": (its bytes, the byte the tamper moves by default, -1 none)."""
+    if "hex" in f:
+        return bytes.fromhex(f["hex"]), -1
+    if "source" in f:
+        return (REPO / f["source"]).read_bytes(), -1
+    if "safetensors" in f:
+        return safetensors_bytes(f["safetensors"])
+    if "onnx" in f:
+        return onnx_bytes(f["onnx"])
+    raise TableError("file %s has no form" % f.get("name"))
+
+
+#: what a lane's call reads of its fixture (core/verify_types.mojo VERIFY_INPUT_*; tools/ops/gen_member_schema.py
+#: VERIFY_CALL_INPUTS)
+CALL_INPUTS = {"none": 0, "x": 1, "xy": 2}
+
+
+#: lane verify-in-core (2026-12-08): THE OLD VERIFY'S PER-CLASS MODEL ROUND TRIP (tools/identity_lanes/generic.py's
+#: generic-pickle-<group> lanes: every class pickled, loaded and compared) in the core: every generic estimator lane
+#: also saves its fitted state's model file, loads it and requires the same member digest (VerifyLane.roundtrip,
+#: core/core_verify.mojo `_roundtrip_check`; a class with no model file is passed over). The digest itself is
+#: unchanged, so no reference moves. If the first run shows a class whose member digest carries state its model file
+#: does not (a fit-time field), fix the save/load or the digest; this switch exists only for that first look.
+ROUNDTRIP_GENERIC = True
+#: lane verify-in-core: THE OLD VERIFY'S BATCH PART (its `_batch_decl(_rows_calls(...))` cells, 65+ lanes) in the core:
+#: every lane whose one call reads X alone also calls it on the two halves of the fixture's rows and requires the
+#: same bytes row for row (VerifyLane.batch, core/core_verify.mojo `_batch_check`); a lane whose method is not row-wise
+#: by definition says "batch": false in its verify form. Digests unchanged. A switch only for the first run's look.
+BATCH_CALLS = True
+
+
+def estimator_lanes(conformance, fixture_codes, fit_forms, references):
+    """(lanes, why): the estimator lanes in schema order, and per estimator without one the reason."""
+    lanes, why = [], {}
+    for entry in conformance["estimators"]:
+        name = entry["name"]
+        skip = entry.get("skip")
+        v = entry.get("verify")
+        if v is not None:
+            # lane VERIFY-COVER: the estimator's own verify lane (a specification, a nested meta-estimator, a fit the
+            # generic case cannot give)
+            if v["fixture"] not in fixture_codes:
+                why[name] = "its verify fixture %r is not one of the conformance fixtures" % v["fixture"]
+                continue
+            lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
+                          "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
+                          "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
+                          "before_fit": bool(v.get("before_fit")), "lines": verify_lane_lines(v, name),
+                          "estimator": v["estimator"]})
+            continue
+        if skip in SKIP_WHY:
+            why[name] = entry.get("verify_none") or SKIP_WHY[skip]
+            continue
+        if not entry.get("digest"):
+            why[name] = "the conformance case says it has no digest"
+            continue
+        fixture = entry.get("fixture", "shared")
+        if fixture not in fixture_codes:
+            why[name] = "its fixture %r is not one of the conformance fixtures" % fixture
+            continue
+        lines = []
+        for c in entry.get("construct", []):
+            lines += construct_value_lines("", c, name)
+        for c in entry.get("fit_keywords", []):
+            lines += construct_value_lines("fit_", c, name)
+        if ROUNDTRIP_GENERIC:
+            lines.append("    lane.roundtrip = True")
+        lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
+                      "expected": references.get("estimator:" + name, ""),
+                      "gpu_only": bool(entry.get("gpu_only")), "fixture": fixture_codes[fixture],
+                      "fit_form": fit_forms[entry.get("fit_form", "xy")], "before_fit": bool(entry.get("before_fit")),
+                      "lines": lines, "estimator": name})
+    # genfix3 (lane core-verify-commands W-VC2): core/schema/verify_lanes.json's lanes (conformance.json "verify_lanes",
+    # tools/ops/gen_member_schema.py `check_verify_lanes`), ESTIMATOR lanes after the schema's (before every function
+    # lane: VERIFY_ESTIMATOR_LANES counts them), reference key "estimator:<lane>". They have no manifest row, so the
+    # coverage listing is unchanged. Their extra keys: same_as (checked against the whole table in `table_text`),
+    # expect_values / expect_atol (the analytic oracle).
+    for entry in conformance.get("verify_lanes", []):
+        if "function" in entry:
+            continue  # lane verify-in-core: a function lane (`verify_function_lanes`)
+        name, v = entry["name"], entry["verify"]
+        if v["fixture"] not in fixture_codes:
+            raise TableError("verify lane %s: its fixture %r is not one of the conformance fixtures" % (
+                name, v["fixture"]))
+        lines = verify_lane_lines(v, name)
+        if v.get("same_as"):
+            lines.append("    lane.same_as = String(%s)" % mojo_string(v["same_as"]))
+        if v.get("expect_values"):
+            lines.append("    lane.expect_values = [%s]" % ", ".join(
+                "Float64(%s)" % mojo_f64(x) for x in v["expect_values"]))
+            lines.append("    lane.expect_atol = Float64(%s)" % mojo_f64(v.get("expect_atol", 0.0)))
+        lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
+                      "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
+                      "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
+                      "before_fit": bool(v.get("before_fit")), "lines": lines, "same_as": v.get("same_as", ""),
+                      "estimator": v["estimator"]})
+    return lanes, why
+
+
+# ---- function lanes
+
+def function_value_lines(v, where, owner="lane"):
+    """The Mojo lines that append one function case value to `<owner>.keys` / `<owner>.values`, as the C library decodes
+    the case's C arrays (tools/ops/gen_function_schema.py `cases_c_text` and capi `_c_named`). A BOOL is its stated value
+    ({"integer"}: the C case writer's number since lane fnfix). `owner` (lane wire-gen): "lane", a make or a call."""
+    kind = v["kind"]
+    key = "    %s.keys.append(String(%s))" % (owner, mojo_string(v["key"]))
+    if kind == "int":
+        value = "SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(%d), String(\"\"))" % int(v.get("integer", 0))
+    elif kind == "float":
+        value = "SchemaValue(SCHEMA_VALUE_FLOAT, %s, String(\"\"))" % mojo_f64(v.get("number", 0.0))
+    elif kind == "bool":
+        stated = v.get("integer", v.get("number", 0))
+        value = "SchemaValue(SCHEMA_VALUE_BOOL, %s, String(\"\"))" % ("1.0" if stated else "0.0")
+    elif kind == "str":
+        value = "SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(%s))" % mojo_string(str(v.get("text", "")))
+    elif kind in ("None", "none"):
+        # (lane verify-in-core round 2: the construct form's spelling "none" too, as a lane's call values write it)
+        value = "SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(\"\"))"
+    elif kind == "numbers":
+        items = v.get("tuple", [])
+        value = "SchemaValue(%s)" % ("_f64([%s])" % ", ".join(mojo_f64(x) for x in items) if items
+                                     else "List[Float64]()")
+    elif kind == "integers":
+        items = v.get("integers", [])
+        value = "_integers_value(%s)" % ("_i64([%s])" % ", ".join("Int64(%d)" % int(x) for x in items) if items
+                                         else "List[Int64]()")
+    elif kind == "texts":
+        items = v.get("texts", [])
+        value = "_texts_value(%s)" % ("_texts([%s])" % ", ".join("String(%s)" % mojo_string(str(x)) for x in items)
+                                      if items else "List[String]()")
+    elif kind == "bytes":
+        # lane integ2 (lm1b W-V1): a BYTES value (byte strings with NUL) from its hex texts
+        items = v.get("bytes", [])
+        value = "schema_bytes_value_hex(%s)" % ("_texts([%s])" % ", ".join(
+            "String(%s)" % mojo_string(str(x)) for x in items) if items else "List[String]()")
+    else:
+        raise TableError("%s: a case value of kind %r has no decoding here" % (where, kind))
+    return [key, "    %s.values.append(%s)" % (owner, value)]
+
+
+def _hash_unit(i, j):
+    """A pseudo-random value of cell (i, j) in [-1, 1), a multiple of 1/512 (integer arithmetic: the same on every
+    machine)."""
+    return float(((i + 1) * 2654435761 + (j + 7) * 40503 + (i * 31 + j) * (j + 3)) % 1024 - 512) / 512.0
+
+
+def generated_values(rule, shape, k, where):
+    """lane verify-in-core round 2 (sub-lane P; tools/ops/gen_member_schema.py VERIFY_GEN_RULES): the row-major values
+    of a generated array. Rational arithmetic in doubles with no transcendental function, so the table's bytes are the
+    same wherever this runs. Serial by nature: one array of a few thousand values."""
+    rows = shape[0]
+    cols = 1
+    for e in shape[1:]:
+        cols *= e
+    if rule in ("spectrum", "repeated"):
+        if len(shape) != 2 or shape[0] != shape[1]:
+            raise TableError("%s: a %s array is square (n x n), got %s" % (where, rule, shape))
+        n = rows
+        v = [1.0 + (i % 5) / 4.0 for i in range(n)]
+        vv = sum(x * x for x in v)
+        q = [[(1.0 if i == j else 0.0) - 2.0 * v[i] * v[j] / vv for j in range(n)] for i in range(n)]
+        lam = [1.0 + (i // 4 if rule == "repeated" else i) for i in range(n)]
+        return [sum(q[i][m] * lam[m] * q[m][j] for m in range(n)) for i in range(n) for j in range(n)]
+    out = []
+    for i in range(rows):
+        for j in range(cols):
+            h = _hash_unit(i, j)
+            if rule == "hash":
+                x = h
+            elif rule == "ramp":
+                x = float(((i * cols + j) * 37) % 17 - 8) / 256.0
+            elif rule == "coupled":
+                x = _hash_unit(i, j // 2) + 0.25 * h
+            elif rule == "twins":
+                x = _hash_unit(i, j // 2)
+            elif rule == "ties":
+                x = float((i * 7 + j * 3) % 4) / 4.0
+            elif rule == "dupes":
+                x = _hash_unit(i // 2, j)
+            elif rule == "negative":
+                x = -1.0 - abs(h)
+            elif rule == "denormal":
+                x = math.ldexp(h, -131)
+            elif rule == "mod":
+                x = float((i * cols + j) % int(k))
+            else:
+                raise TableError("%s: no generated-array rule %r" % (where, rule))
+            out.append(x)
+    return out
+
+
+def array_bytes(a, where):
+    """A case array's little-endian row-major bytes (TEXT: each value's UTF-8 then a NUL) and its extents as the C
+    function smoke passes them (an array with "shape": those extents; else [rows] or [rows, cols] by cols)."""
+    dtype = a.get("dtype")
+    if dtype not in DTYPE_CODES:
+        raise TableError("%s: array %s of dtype %r" % (where, a.get("key"), dtype))
+    if "csr" in a:
+        # lane verify-in-core round 3 (sub-lane P3): a SPARSE CSR array (core/verify_types.mojo VERIFY_ARRAY_CSR): three
+        # int64 header words [nnz, the values' dtype code, the indices' dtype code], the values, the column indices and
+        # the row pointers, little-endian; its extents [rows, cols]
+        s = a["csr"]
+        index = a.get("index", "I64")
+        if dtype not in ("F32", "F64") or index not in ("I32", "I64"):
+            raise TableError("%s: CSR array %s is F32 / F64 with I32 / I64 indices" % (where, a.get("key")))
+        rows, cols = int(s["rows"]), int(s["cols"])
+        data, idx, ptr = list(s["data"]), list(s["indices"]), list(s["indptr"])
+        if len(ptr) != rows + 1 or ptr[0] != 0 or ptr[-1] != len(data) or len(idx) != len(data) \
+                or any(ptr[i] > ptr[i + 1] for i in range(rows)) or any(not 0 <= int(j) < cols for j in idx):
+            raise TableError("%s: CSR array %s's indptr / indices / data do not agree with %d x %d" % (
+                where, a.get("key"), rows, cols))
+        vfmt, ifmt = DTYPE_PACK[dtype], DTYPE_PACK[index]
+        raw = struct.pack("<qqq", len(data), DTYPE_CODES[dtype], DTYPE_CODES[index])
+        raw += b"".join(struct.pack(vfmt, float(x)) for x in data)
+        raw += b"".join(struct.pack(ifmt, int(j)) for j in idx)
+        raw += b"".join(struct.pack(ifmt, int(p)) for p in ptr)
+        return raw, [rows, cols]
+    if "gen" in a or "bits" in a:
+        # lane verify-in-core round 2 (sub-lane P): a GENERATED array (wide and boundary fixtures) or a RAW-WORD one
+        # (NaN / infinity payloads), its bytes written here once
+        shape = [int(e) for e in a["shape"]]
+        count = 1
+        for e in shape:
+            count *= e
+        if "bits" in a:
+            fmt = "<I" if dtype == "F32" else "<Q"
+            if dtype not in ("F32", "F64") or len(a["bits"]) != count:
+                raise TableError("%s: raw-word array %s holds %d words, its shape %s needs %d (F32 / F64)" % (
+                    where, a.get("key"), len(a["bits"]), shape, count))
+            return b"".join(struct.pack(fmt, int(w)) for w in a["bits"]), shape
+        values = generated_values(a["gen"], shape, a.get("k"), where)
+        fmt = DTYPE_PACK[dtype]
+        if fmt in ("<f", "<d", "<e"):
+            return b"".join(struct.pack(fmt, float(x)) for x in values), shape
+        return b"".join(struct.pack(fmt, int(x)) for x in values), shape
+    if dtype == "TEXT":
+        raw = b"".join(str(s).encode("utf-8") + b"\x00" for s in a.get("data", []))
+    else:
+        fmt = DTYPE_PACK[dtype]
+        parts = []
+        for x in a.get("data", []):
+            if fmt in ("<f", "<d", "<e"):
+                parts.append(struct.pack(fmt, float(x)))
+            else:
+                parts.append(struct.pack(fmt, int(x)))
+        raw = b"".join(parts)
+    if "shape" in a:
+        shape = [int(e) for e in a["shape"]]
+    else:
+        shape = [int(a["rows"])] + ([int(a["cols"])] if a.get("cols") else [])
+    if dtype != "TEXT":
+        count = 1
+        for e in shape:
+            count *= e
+        width = struct.calcsize(DTYPE_PACK[dtype]) * DTYPE_PARTS.get(dtype, 1)
+        if len(raw) != count * width:
+            raise TableError("%s: array %s holds %d bytes, its shape %s needs %d" % (where, a.get("key"), len(raw),
+                                                                                   shape, count * width))
+    return raw, shape
+
+
+# ---- lane wire-gen (wave 1): makes with a fit, makes made by a call, the multi-call form, array fills, states first
+
+#: the conformance fixtures by name (conformance.json "fixtures"; set by `table_text`): a call array {"key", "from":
+#: "x" | "y" | "codes"} is the lane fixture's column of that name
+_FIXTURES = {}
+#: core/verify_types.mojo VERIFY_FILL_* (WIRE_WAVE1_CONTRACT.md G4): how the core fills a method's declared arrays
+FILL_RULES = {"nn3_ramp": 1}
+
+
+def array_line(owner, attr, a, where):
+    """The Mojo line appending one case array (the data form) to `<owner>.<attr>`."""
+    raw, shape = array_bytes(a, where)
+    return "    %s.%s.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
+        # lane verify-in-core round 3 (sub-lane P3): a CSR array's dtype word is core VERIFY_ARRAY_CSR (-9)
+        owner, attr, mojo_string(a["key"]), -9 if "csr" in a else DTYPE_CODES[a["dtype"]],
+        "_shape([%s])" % ", ".join("Int64(%d)" % e for e in shape) if shape else "List[Int64]()",
+        mojo_string(raw.hex()))
+
+
+def fixture_array(a, fixture, where):
+    """A call array {"key", "from": "x" | "y" | "codes"} as the data form, from the lane fixture `fixture`."""
+    fx = _FIXTURES.get(fixture)
+    if fx is None:
+        raise TableError("%s: no conformance fixture %r" % (where, fixture))
+    which = a["from"]
+    if which == "x":
+        out = {"key": a["key"], "dtype": "F32", "rows": fx["rows"], "cols": fx["cols"], "data": fx["x"]}
+    elif which == "y":
+        out = {"key": a["key"], "dtype": "F32", "rows": len(fx["y"]), "cols": 0, "data": fx["y"]}
+    elif which == "codes":
+        out = {"key": a["key"], "dtype": "I32", "rows": len(fx["y_codes"]), "cols": 0, "data": fx["y_codes"]}
+    else:
+        raise TableError("%s: a call array's \"from\" is x / y / codes" % where)
+    if "shape" in a:
+        # genfix6 (lane driver-gaps W-DG7): {"from", "shape"}: the fixture column laid out in this shape, the whole
+        # column repeated along the leading axis when the shape holds k times its values (Sequential.train_steps' stacked
+        # batches: shape [2, 12, 3] is the shared fixture's 12 x 3 rows twice, the two batches of fit(epochs=2,
+        # batch_size=12, shuffle=False)). Not leniency: the count must be a whole multiple of the column's, row-major
+        # order is kept, and array_bytes checks the bytes against the shape.
+        shape = a["shape"]
+        if not isinstance(shape, list) or not shape or not all(isinstance(e, int) and e > 0 for e in shape):
+            raise TableError("%s: array %s's shape is a list of positive extents" % (where, a["key"]))
+        count = 1
+        for e in shape:
+            count *= e
+        data = list(out["data"])
+        if not data or count % len(data):
+            raise TableError("%s: array %s's shape %s holds %d values, not a whole multiple of the fixture's %d"
+                             % (where, a["key"], shape, count, len(data)))
+        out = {"key": out["key"], "dtype": out["dtype"], "shape": list(shape), "data": data * (count // len(data))}
+    return out
+
+
+def keyword_values(keywords, where):
+    """{name: JSON value} (a raw verify form's keywords) as construct values {"param", "kind", "value", "cols"}."""
+    out = []
+    for name, value in (keywords or {}).items():
+        if isinstance(value, bool):
+            kind = "bool"
+        elif isinstance(value, int):
+            kind = "int"
+        elif isinstance(value, float):
+            kind = "float"
+        elif isinstance(value, str):
+            kind = "str"
+        elif value is None:
+            kind = "None"
+        elif isinstance(value, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in value):
+            kind = "numbers"
+        elif isinstance(value, dict) and set(value) == {"bytes"}:
+            kind = "bytes"  # lane integ2 (lm1b W-V1): {"bytes": [hex texts]}
+        elif isinstance(value, dict) and set(value) == {"array"} and isinstance(value["array"], list):
+            # lane coverage round 2: {"array": [[...], ...]} an ARRAY construct value (an estimator's conformance
+            # construct form, ExponentialSmoothing's endog), for a function lane's make
+            rows = value["array"]
+            if not rows or not all(isinstance(r, list) and len(r) == len(rows[0]) for r in rows):
+                raise TableError("%s: keyword %s's array is a list of equal rows" % (where, name))
+            out.append({"param": name, "kind": "array", "value": rows, "cols": len(rows[0])})
+            continue
+        else:
+            raise TableError("%s: keyword %s's value %r has no construct form" % (where, name, value))
+        out.append({"param": name, "kind": kind, "value": value})
+    return out
+
+
+def fill_lines(owner, fill, where):
+    """nn3's array fill ({"method", "fill": "nn3_ramp", "words": {name: int}}): the core fills each declared array of
+    `method` (its C54 shapes over `words`) by the rule, and calls the method after the state's construction."""
+    if not isinstance(fill, dict) or fill.get("fill") not in FILL_RULES or not isinstance(fill.get("method"), str):
+        raise TableError("%s: arrays is {\"method\", \"fill\": %s, \"words\"}" % (where, " | ".join(FILL_RULES)))
+    out = ["    %s.fill_method = String(%s)" % (owner, mojo_string(fill["method"])),
+           "    %s.fill_rule = %d" % (owner, FILL_RULES[fill["fill"]])]
+    for name, value in sorted((fill.get("words") or {}).items()):
+        out.append("    %s.fill_keys.append(String(%s))" % (owner, mojo_string(name)))
+        out.append("    %s.fill_values.append(%d)" % (owner, int(value)))
+    return out
+
+
+def call_make_lines(var, cm, where):
+    """A make that is the state output of a call on an earlier make (nn3 "call_make": {"on", "method", "keywords"})."""
+    out = ["    %s.on_make = %d" % (var, int(cm["on"])),
+           "    %s.on_method = String(%s)" % (var, mojo_string(cm["method"]))]
+    for c in keyword_values(cm.get("keywords"), where):
+        out += construct_value_lines("", c, where, owner=var)
+    return out
+
+
+def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix="call_"):
+    """nn1 W9's multi-call form: each call {"on": -1 the lane's state / k make k, "method", "values": [case values or
+    {"key", "ref": an earlier call's "as" or "make:<k>"}], "arrays": [case arrays or {"key", "from"}], "as", "digest"}
+    as VerifyCall lines; (lines, the index of the digested call or -1). `target` / `prefix` (lane wire5-gen,
+    leftovers3 W-LO10): a function lane's "after" calls append to lane.after as after_k ("on" -1 is then the
+    function's state output)."""
+    out, named, digest, tampered, product = [], {}, -1, False, 0
+    # lane verify-in-core round 2 (sub-lane P): the "$name"s a later call's ref ARRAY reads: their calls keep their
+    # RESULT (core VerifyCall.keep_result)
+    read_back = {a["ref"] for call in calls or [] for a in call.get("arrays", []) if isinstance(a, dict) and "ref" in a}
+    for k, call in enumerate(calls or []):
+        var = "%s%d" % (prefix, k)
+        w = "%s call %d" % (where, k)
+        out.append("    var %s = VerifyCall(String(%s))" % (var, mojo_string(call.get("method", ""))))
+        if call.get("function"):
+            # lane verify-in-core round 3 (sub-lane P3): a public FUNCTION call inside the calls form (core
+            # VerifyCall.function: its values, arrays and refs as a method call's; no "on")
+            out.append("    %s.function = String(%s)" % (var, mojo_string(call["function"])))
+        elif call.get("make"):
+            # lane verify-in-core round 3: a MAKE call (core VerifyCall.make: a construction after the calls before it)
+            out.append("    %s.make = String(%s)" % (var, mojo_string(call["make"])))
+            if call.get("fit"):
+                # its FIT method on the lane's fixture right after the construction (core VerifyCall.make_fit)
+                out.append("    %s.make_fit = String(%s)" % (var, mojo_string(call["fit"])))
+        elif not call.get("method"):
+            raise TableError("%s: a call names a \"method\", a \"function\" or a \"make\"" % w)
+        if call.get("as") in read_back:
+            out.append("    %s.keep_result = True" % var)
+        if call.get("inout"):
+            out.append("    %s.keep_inout = True" % var)
+        on = call.get("on", -1)
+        if isinstance(on, str):
+            # lane integ2 (nn1b W2): "$name", the state an earlier call (its "as") made (core VerifyCall.on_call)
+            if on.lstrip("$") not in named:
+                raise TableError("%s: on %r names no earlier call's \"as\"" % (w, on))
+            out.append("    %s.on_call = %d" % (var, named[on.lstrip("$")]))
+        elif not isinstance(on, int) or not -1 <= on < makes_count:
+            raise TableError("%s: on is -1 (the lane's state), a make's index or \"$name\"" % w)
+        elif on != -1:
+            out.append("    %s.on = %d" % (var, on))
+        # (lane wire5-gen, leftovers3 W-LO10: genfix2's before_make is GONE with core VerifyCall.before_make; the
+        # lane's own "files" are the one mechanism)
+        for v in call.get("values", []):
+            if "ref" in v:
+                out += ref_to_lines(var, v["key"], v["ref"], named, makes_count, w)
+            elif "refs" in v:
+                # lane verify-in-core round 2 (sub-lane P): a LIST of made states (Sequential.parallel's branches): one
+                # ESTIMATOR_LIST reference to those makes (core VerifyRef is_list)
+                ks = [int(str(r).split(":", 1)[1]) for r in v["refs"]]
+                if not ks or not all(str(r).startswith("make:") and 0 <= k2 < makes_count for r, k2 in zip(v["refs"], ks)):
+                    raise TableError("%s: refs %r names no makes" % (w, v["refs"]))
+                out.append("    %s.refs.append(VerifyRef(String(%s), True, _ints([%s]), List[String]()))" % (
+                    var, mojo_string(v["key"]), ", ".join(str(k2) for k2 in ks)))
+            else:
+                out += function_value_lines(v, w, owner=var)
+        # (lane wire-gen2: {name: JSON value} keywords, the raw verify form nn2a2 / nn-cnn write, as construct values)
+        for c in keyword_values(call.get("keywords"), w):
+            out += construct_value_lines("", c, w, owner=var)
+        for a in call.get("arrays", []):
+            if "ref" in a:
+                # lane verify-in-core round 2 (sub-lane P): an earlier call's RESULT field as this array (dtype -8,
+                # core VERIFY_ARRAY_REF; "*" every field of it, in order)
+                name = a["ref"].lstrip("$")
+                if name not in named:
+                    raise TableError("%s: array %s's ref %r names no earlier call's \"as\"" % (w, a.get("key"), a["ref"]))
+                out.append("    %s.arrays.append(VerifyArray(String(%s), -8, List[Int64](), verify_hex_bytes(String(\"\"))))"
+                           % (var, mojo_string(a["key"])))
+                out.append("    %s.array_ref_calls.append(%d)" % (var, named[name]))
+                out.append("    %s.array_ref_fields.append(String(%s))" % (var, mojo_string(a["field"])))
+                continue
+            if a.get("absent") is True:
+                # genfix6 (lane driver-gaps W-DG7): an optional array the call does not give, in its declared place
+                # (DistributedProgram.fit's targets with loss='output'): dtype -1, address 0, as core/core_verify.mojo
+                # `_run_method` reads an absent one. Only {"key", "absent": true}: no shape, no data
+                if set(a) != {"key", "absent"}:
+                    raise TableError("%s: an absent array is {\"key\", \"absent\": true}" % w)
+                out.append("    %s.arrays.append(VerifyArray(String(%s), -1, List[Int64](), verify_hex_bytes(String(\"\"))))"
+                           % (var, mojo_string(a["key"])))
+                continue
+            if a.get("fill") == "ramp":
+                # lane wire-gen2 (nn-cnn W5): an array the core fills by nn3's ramp over its shape (VERIFY_FILL_RAMP -7,
+                # core/core_verify.mojo): no data in the table
+                shape = [int(x) for x in a.get("shape") or []]
+                out.append("    %s.arrays.append(VerifyArray(String(%s), -7, %s, verify_hex_bytes(String(\"\"))))" % (
+                    var, mojo_string(a.get("name", a.get("key", ""))),
+                    "_shape([%s])" % ", ".join("Int64(%d)" % s for s in shape) if shape else "List[Int64]()"))
+                continue
+            if "from" not in a and "name" in a and "key" not in a:
+                # lane wire-gen2 (nn-graph W4): an explicit light array {"name", "dtype", "shape", "values"} in the
+                # method's declared order: the case array's data form
+                a = {"key": a["name"], "dtype": a["dtype"], "shape": a["shape"], "data": a["values"]}
+            out.append(array_line(var, "arrays", fixture_array(a, fixture, w) if "from" in a else a, w))
+        if call.get("digest"):
+            # lane verify-in-core round 3 (sub-lane P3): several digested calls are chained in call order (core
+            # `_calls_digest`); `digest` stays the FIRST one's index (VerifyLane.digest_call)
+            if digest < 0:
+                digest = k
+            out.append("    %s.digest = True" % var)
+        if call.get("tamper"):
+            # genfix3 (lane core-verify-commands W-VC2): the call whose first float32 word the tamper moves (core
+            # VerifyCall.tamper)
+            if tampered:
+                raise TableError("%s: two calls of the lane say \"tamper\": true" % w)
+            tampered = True
+            out.append("    %s.tamper = True" % var)
+        # lane coverage round 3 (parity-large-c WIRING W2): "also" {"$name": "made:<k>" | "field:<name>"}: extra
+        # products the call keeps after its own (core/verify_types.mojo VerifyCall.keep_picks; core/core_verify.mojo
+        # `_keep_picks`). Products are counted apart from calls: with no "also" anywhere, product == k, so every
+        # existing lane's lines are unchanged. "digest" stays the call's index.
+        also = call.get("also") or {}
+        if not isinstance(also, dict):
+            raise TableError("%s: also is {\"$name\": \"made:<k>\" | \"field:<name>\"}" % w)
+        for pick in also.values():
+            # lane verify-in-core round 3: "field:<name>#<i>" the field's i-th integer word (core `_keep_picks`)
+            # wave3: "json:<field>:<key>" the integer member <key> of the JSON object in TEXT field <field>
+            # (Session.optimizer_state's "state": its buffers' tensor ids, digested through numpy, never as numbers)
+            json_parts = pick[5:].split(":") if isinstance(pick, str) and pick.startswith("json:") else []
+            if not isinstance(pick, str) or not (
+                    (pick.startswith("made:") and pick[5:].isdigit()) or (pick.startswith("field:") and pick[6:]
+                                                                          and (pick.rfind("#") <= 6
+                                                                               or pick[pick.rfind("#") + 1:].isdigit()))
+                    or (len(json_parts) == 2 and all(json_parts))):
+                raise TableError("%s: an also pick is \"made:<k>\", \"field:<name>\", \"field:<name>#<i>\" or "
+                                 "\"json:<field>:<key>\", got %r" % (w, pick))
+            out.append("    %s.keep_picks.append(String(%s))" % (var, mojo_string(pick)))
+        out.append("    %s.append(%s^)" % (target, var))
+        if call.get("as"):
+            named[call["as"].lstrip("$")] = product
+        product += 1
+        for name in also:
+            named[name.lstrip("$")] = product
+            product += 1
+    return out, digest, named
+
+
+def ref_to_lines(owner, key, ref, named, makes_count, where):
+    """A value that is an earlier call's output (`<owner>.ref_keys` / `ref_calls`) or a made state (a VerifyRef)."""
+    name = ref.lstrip("$")
+    if name.startswith("make:"):
+        k = int(name.split(":", 1)[1])
+        if not 0 <= k < makes_count:
+            raise TableError("%s: %s names no make" % (where, ref))
+        return ["    %s.refs.append(VerifyRef(String(%s), False, _ints([%d]), List[String]()))" % (
+            owner, mojo_string(key), k)]
+    if name not in named:
+        raise TableError("%s: %s names no earlier call's \"as\"" % (where, ref))
+    return ["    %s.ref_keys.append(String(%s))" % (owner, mojo_string(key)),
+            "    %s.ref_calls.append(%d)" % (owner, named[name])]
+
+
+def estimator_case_lines(c, where):
+    """A function lane from an estimator case (p1a W3): make 0 its estimator (fitted on the prefit arrays when given),
+    the function's estimator value the made state, the call's values and arrays; the digest the made state's (a fit
+    function) or the RESULT's (a prediction)."""
+    lines = ["    var make_0 = VerifyMake(String(%s))" % mojo_string(c["make"]["estimator"])]
+    for v in c["make"]["construct"]:
+        lines += construct_value_lines("", v, where, owner="make_0")
+    if c.get("prefit") is not None:
+        lines.append("    make_0.fit = True")
+        for a in c["prefit"]:
+            lines.append(array_line("make_0", "fit_arrays", a, where))
+    lines.append("    lane.makes.append(make_0^)")
+    lines.append("    lane.refs.append(VerifyRef(String(%s), False, _ints([0]), List[String]()))" % mojo_string(
+        c["estimator_key"]))
+    for v in c.get("values", []):
+        lines += function_value_lines(v, where)
+    for a in c.get("arrays", []):
+        lines.append(array_line("lane", "arrays", a, where))
+    if c.get("compare") == "digest":
+        lines.append("    lane.digest_make = 0")
+    return lines
+
+
+def function_verify_lines(v, where):
+    """A function lane from its `conformance.verify` (nn1 W9, misc-a W-VERIFY-1): its makes, its calls, its values
+    (references to a call's output or a make), its arrays and its digest."""
+    lines = []
+    makes = v.get("makes", [])
+    for k, mk in enumerate(makes):
+        var = "make_%d" % k
+        lines.append("    var %s = VerifyMake(String(%s))" % (var, mojo_string(mk["estimator"])))
+        for c in keyword_values(mk.get("construct"), where):
+            lines += construct_value_lines("", c, where, owner=var)
+        if mk.get("fit"):
+            # lane integ2 (misc-a2 W-VERIFY-SAVE): fitted on its own light arrays first (estimator_case_lines' form)
+            lines.append("    %s.fit = True" % var)
+            for a in mk.get("fit_arrays", []):
+                lines.append(array_line(var, "fit_arrays", a, where))
+        lines.append("    lane.makes.append(%s^)" % var)
+    call_lines, _digest, named = calls_lines(v.get("calls", []), None, where, len(makes))
+    lines += call_lines
+    for val in v.get("values", []):
+        if "ref" in val:
+            lines += ref_to_lines("lane", val["key"], val["ref"], named, len(makes), where)
+        elif "saved" in val:
+            # lane integ2 (misc-a2 W-VERIFY-SAVE): the path of make k saved by the core's own save body
+            k = int(str(val["saved"]).split(":", 1)[1])
+            if not 0 <= k < len(makes):
+                raise TableError("%s: saved %s names no make" % (where, val["saved"]))
+            lines.append("    lane.saved_keys.append(String(%s))" % mojo_string(val["key"]))
+            lines.append("    lane.saved_makes.append(%d)" % k)
+        else:
+            lines += function_value_lines(val, where)
+    for name in v.get("skip_fields", []):
+        # lane integ2 (misc-a2 W-VERIFY-SKIP): a RESULT field left out of the digest
+        lines.append("    lane.skip_fields.append(String(%s))" % mojo_string(name))
+    for a in v.get("arrays", []):
+        lines.append(array_line("lane", "arrays", a, where))
+    digest = v.get("digest", "result")
+    if digest != "result":
+        lines.append("    lane.digest_make = %d" % int(digest.split(":", 1)[1]))
+    # lane wire5-gen (leftovers3 W-LO10): the lane's own files, the result-object fields that are STATES, and the
+    # multi-call form run on that state after the call (its digested call is the lane's digest)
+    lines += files_lines(v.get("files", []))
+    for name in v.get("state_fields", []):
+        lines.append("    lane.state_fields.append(String(%s))" % mojo_string(name))
+    if v.get("after"):
+        after, digest_k, _named = calls_lines(v["after"], None, where + " after", len(makes), target="lane.after",
+                                              prefix="after_")
+        if digest_k < 0:
+            raise TableError("%s: after digests one call (\"digest\": true)" % where)
+        lines += after
+    return lines
+
+
+def function_lanes(function_conformance, manifest, references):
+    """(lanes, fixture, why): the function lanes in the file's order, the functions with a succeeding case, and per
+    function without a lane the reason."""
+    runtime = json.loads(RUNTIME_FUNCTIONS.read_text())
+    describes = {f["name"] for f in runtime.get("functions", [])} - RUNTIME_COMPUTES
+    if runtime.get("module"):
+        describes = {runtime["module"] + "." + n for n in describes}
+    describes |= LIBRARY_DESCRIBES
+    # lane fnfix's schema word: a function that reads or writes PROCESS STATE ("process_state": true; two equal calls
+    # may differ by design: set_numeric_profile, activity_begin / activity_end) has no fixed reference either
+    process_state = set()
+    for path in sorted(RUNTIME_FUNCTIONS.parent.glob("*.json")):
+        doc = json.loads(path.read_text())
+        for f in doc.get("functions", []):
+            if f.get("process_state"):
+                process_state.add((doc["module"] + "." if doc.get("module") else "") + f["name"])
+    by_path = {f["path"]: f for f in manifest.get("functions", [])}
+    lanes, fixture, why = [], set(), {}
+    for fc in function_conformance.get("functions", []):
+        path = fc["function"]
+        m = by_path.get(path)
+        if fc.get("skip"):
+            why[path] = fc.get("verify_none") or "its conformance entry is skipped (%s)" % fc["skip"]
+            continue
+        if m is None:
+            why[path] = "not in the manifest"
+            continue
+        if m.get("c_pending"):
+            why[path] = "the C path does not serve it yet (c_pending)"
+            continue
+        # lane wire-gen: the lane's source, in this order: a plain succeeding case every column replays, the function's
+        # own conformance.verify (makes and calls first, nn1 W9 / misc-a W-VERIFY-1), an estimator case (a state made
+        # and prefitted first, p1a W3 / p1b V1), then the same three replayed by a GPU library only (p1a W4: the lane
+        # is gpu_only, NOT_ON_COLUMN on the CPU column)
+        candidates = []
+        # lane wire6: a case of a FAST library only ("gpu_fast", "gpu_fast_cuda_hip") is never a lane's source (the
+        # verify runs identical libraries); a GPU column's identical-only case ("gpu_identical") is a GPU lane's
+        fast_only = ("gpu_fast", "gpu_fast_cuda_hip")
+        on_gpu = ("gpu", "gpu_identical")
+        for gpu in (False, True):
+            for c in fc.get("cases", []):
+                col = c.get("column", "any")
+                if not c.get("refusal") and col not in fast_only and (col in on_gpu) == gpu:
+                    candidates.append(("case", c, gpu))
+            if fc.get("verify") and (fc["verify"].get("column", "any") in on_gpu) == gpu:
+                candidates.append(("verify", fc["verify"], gpu))
+            for c in fc.get("estimator_cases", []):
+                col = c.get("column", "any")
+                if col not in fast_only and (col in on_gpu) == gpu:
+                    candidates.append(("estimator", c, gpu))
+        chosen, last, chosen_gpu, chosen_form = None, None, False, ""
+        for form, c, gpu in candidates:
+            fixture.add(path)
+            if form == "case" and any(v.get("key") == "device" for v in c.get("values", [])):
+                last = "its succeeding cases name device= (a column's own value)"
+                continue
+            try:
+                if form == "case":
+                    lines = []
+                    for v in c.get("values", []):
+                        lines += function_value_lines(v, path)
+                    for a in c.get("arrays", []):
+                        lines.append(array_line("lane", "arrays", a, path))
+                elif form == "verify":
+                    lines = function_verify_lines(c, path)
+                else:
+                    lines = estimator_case_lines(c, path)
+            except (TableError, KeyError, ValueError, TypeError, struct.error) as e:
+                last = "its case cannot be stated here: %s" % e
+                continue
+            chosen, chosen_gpu, chosen_form = lines, gpu, form
+            break
+        if path in process_state:
+            why[path] = "reads or writes process state (two equal calls may differ by design): no fixed reference"
+            continue
+        if path in describes:
+            why[path] = "describes the library (its column, mode, vendor, host or activity): differs by column by design"
+            continue
+        if not m.get("outputs") and not (chosen is not None and chosen_form == "verify"):
+            # lane coverage (round 2, 2026-12-08): a function with no outputs is verified only by its own
+            # conformance.verify, whose digest is the state the call changes ("digest": "make:<k>", an in-place fit
+            # of parallel_classical) or, with no state, its acceptance (the empty RESULT's digest; a refusal reads
+            # REFUSED: linalg.require_identical). Every other no-output function keeps this reason, and every lane of
+            # a function WITH outputs is written as before (the table's existing lanes are byte-identical).
+            why[path] = "it has no outputs to digest"
+            continue
+        if chosen is None:
+            # lane VERIFY-COVER: the schema's one sentence why it can have no lane (conformance.verify_none) first
+            why[path] = fc.get("verify_none") or last or (
+                "no succeeding conformance case (owes a case)" if fc.get("owes_case")
+                else "every conformance case is a refusal")
+            continue
+        lanes.append({"name": path, "kind": 1, "key": "function:" + path,
+                      "expected": references.get("function:" + path, ""),
+                      "gpu_only": chosen_gpu or "cpu" not in m.get("devices", ["cpu"]), "fixture": 0, "fit_form": 0,
+                      "before_fit": False, "lines": chosen, "function": path})
+    return lanes, fixture, why
+
+
+def verify_function_lanes(conformance, manifest, references):
+    """lane verify-in-core (2026-12-08): the FUNCTION lanes of core/schema/verify_lanes.json and verify_lanes.d/
+    (conformance.json "verify_lanes" entries with "function"; tools/ops/gen_member_schema.py `check_verify_lanes`): the
+    old Python verify's function cases, each a lane of its own name calling the public function `function`
+    (VerifyLane.function_path) with the lane's values and arrays, reference key "function:<lane>". After every function
+    lane of the conformance cases; no manifest row (the coverage listing is unchanged)."""
+    by_path = {f["path"]: f for f in manifest.get("functions", [])}
+    lanes = []
+    for entry in conformance.get("verify_lanes", []):
+        if "function" not in entry:
+            continue
+        name, path = entry["name"], entry["function"]
+        m = by_path.get(path)
+        if m is None or m.get("c_pending"):
+            raise TableError("verify lane %s: function %s is not served by the C path" % (name, path))
+        lines = ["    lane.function_path = String(%s)" % mojo_string(path)]
+        if entry.get("expect_refusal"):
+            lines.append("    lane.expect_refusal = String(%s)" % mojo_string(entry["expect_refusal"]))
+        if entry.get("tamper_value"):
+            # lane verify-in-core round 2 (sub-lane P): the value the tamper moves (core VerifyLane.tamper_value)
+            lines.append("    lane.tamper_value = String(%s)" % mojo_string(entry["tamper_value"]))
+        if entry.get("verify"):
+            # the multi-call form of a function's conformance.verify (makes fitted first, refs, calls, digest), as
+            # capi/tests/function_conformance.json writes it: a function lane that needs an estimator state
+            lines += function_verify_lines(entry["verify"], name)
+        for v in entry.get("values", []):
+            lines += function_value_lines(v, name)
+        for a in entry.get("arrays", []):
+            lines.append(array_line("lane", "arrays", a, name))
+        lanes.append({"name": name, "kind": 1, "key": "function:" + name,
+                      "expected": references.get("function:" + name, ""),
+                      "gpu_only": "cpu" not in m.get("devices", ["cpu"]), "fixture": 0, "fit_form": 0,
+                      "before_fit": False, "lines": lines, "function": path})
+    return lanes
+
+
+# ---- the table
+
+
+def lane_lines(k, lane):
+    out = ["def _lane_%d() raises -> VerifyLane:" % k,
+           "    var lane = VerifyLane(String(%s), %s, String(%s), %s)" % (
+               mojo_string(lane["name"]), "VERIFY_KIND_FUNCTION" if lane["kind"] else "VERIFY_KIND_ESTIMATOR",
+               mojo_string(lane["expected"]), "True" if lane["gpu_only"] else "False")]
+    if lane["kind"] == 0:
+        out += ["    lane.fixture = %d" % lane["fixture"], "    lane.fit_form = %d" % lane["fit_form"]]
+        if lane["before_fit"]:
+            out.append("    lane.before_fit = True")
+    out += lane["lines"]
+    out += ["    return lane^", "", ""]
+    return out
+
+
+def fixture_lines(conformance, fixture_codes):
+    out = ["def verify_fixture(which: Int) raises -> VerifyFixture:",
+           '    """Conformance fixture `which` (tools/ops/gen_member_schema.py FIXTURES codes)."""']
+    for name, code in sorted(fixture_codes.items(), key=lambda kv: kv[1]):
+        f = conformance["fixtures"][name]
+
+        def typed(var, elem, values, conv):
+            if values:
+                return ["        var %s: List[%s] = [%s]" % (var, elem, ", ".join(conv(v) for v in values))]
+            return ["        var %s = List[%s]()" % (var, elem)]
+
+        out.append("    if which == %d:" % code)
+        out += typed("x", "Float32", f["x"], mojo_f32_literal)
+        out += typed("y", "Float32", f["y"], mojo_f32_literal)
+        out += typed("codes", "Int32", f["y_codes"], lambda v: str(int(v)))
+        out.append("        return VerifyFixture(String(%s), %d, %d, x^, y^, codes^, %d)" % (
+            mojo_string(name), f["rows"], f["cols"], f["classes"]))
+    out += ['    raise Error("RuntimeError: mojolearn core verify: no fixture " + String(which))', "", ""]
+    return out
+
+
+def coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance):
+    """One row per estimator and function of the manifest: (name, kind, lane, fixture, digest, reference, why)."""
+    by_key = {l["key"]: l for l in lanes}
+    entries = {e["name"]: e for e in conformance["estimators"]}
+    rows = []
+    for e in manifest.get("estimators", []):
+        name = e["name"]
+        lane = by_key.get("estimator:" + name)
+        entry = entries.get(name, {})
+        # lane VERIFY-COVER: an estimator with its own verify lane ("verify") has its fixture and its digest (its
+        # fitted state's, or its one call's outputs')
+        has_fixture = bool(entry) and (entry.get("skip") not in SKIP_WHY or "verify" in entry)
+        served = not e.get("c_pending") and e.get("routed", True)
+        why = "" if lane else est_why.get(name, "no conformance case")
+        if not lane and e.get("c_pending") and not entry.get("verify_none"):
+            # the manifest's own words for an estimator the C path does not make (its first sentence)
+            why = "the C path does not serve it yet: " + str(e["c_pending"]).split(" (", 1)[0]
+        rows.append((name, 0, 1 if lane else 0, 1 if has_fixture else 0,
+                     1 if served and (entry.get("digest") or "verify" in entry) else 0,
+                     1 if lane and lane["expected"] else 0, why))
+    for f in manifest.get("functions", []):
+        path = f["path"]
+        lane = by_key.get("function:" + path)
+        why = "" if lane else fn_why.get(path, "no conformance case")
+        rows.append((path, 1, 1 if lane else 0, 1 if path in fn_fixture else 0,
+                     # (lane coverage round 2: a no-output function's own verify lane digests the state it changes)
+                     1 if (f.get("outputs") or lane) and not f.get("c_pending") else 0,
+                     1 if lane and lane["expected"] else 0,
+                     why))
+    return rows
+
+
+def table_text(conformance, function_conformance, manifest, references):
+    gen = member_schema()
+    _FIXTURES.clear()
+    _FIXTURES.update(conformance.get("fixtures", {}))
+    fixture_codes = dict(gen.FIXTURES)
+    fit_forms = dict(gen.FIT_FORMS)
+    for name in fixture_codes:
+        if name not in conformance.get("fixtures", {}):
+            raise TableError("fixture %r of tools/ops/gen_member_schema.py FIXTURES is not in %s" % (
+                name, CONFORMANCE.relative_to(REPO)))
+    est, est_why = estimator_lanes(conformance, fixture_codes, fit_forms, references)
+    fns, fn_fixture, fn_why = function_lanes(function_conformance, manifest, references)
+    fns += verify_function_lanes(conformance, manifest, references)  # lane verify-in-core
+    lanes = est + fns
+    names = [l["name"] for l in lanes]
+    if len(set(names)) != len(names):
+        raise TableError("two lanes share a name: %s" % sorted({n for n in names if names.count(n) > 1}))
+    if any("\n" in n for n in names):
+        raise TableError("a lane name holds a newline")
+    for lane in est:
+        # genfix3 (W-VC2): a same_as names another lane of this table
+        if lane.get("same_as") and (lane["same_as"] not in names or lane["same_as"] == lane["name"]):
+            raise TableError("lane %s: same_as %r names no other lane of the table" % (lane["name"], lane["same_as"]))
+    rows = coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance)
+    # sub-lane split-verify: each lane's table (its unit) and its number in it, and its estimator family
+    units = verify_units(manifest, lanes)
+    files = {}
+    files[TABLE] = index_text(conformance, lanes, est, rows, units)
+    files[FIXTURES_TABLE] = fixtures_text(conformance, fixture_codes)
+    for t, u in enumerate(units):
+        files[REPO / (UNIT_TABLE % u)] = unit_table_text(u, [l for l in lanes if l["table"] == t])
+    files[LANES_SINGLE] = lanes_single_text(units)
+    files[LANES_SPLIT] = lanes_split_text(units)
+    return files, lanes, rows, units
+
+
+GENERATED_HEAD = [
+    "# SPDX-License-Identifier: Apache-2.0",
+    "# GENERATED by tools/ops/gen_verify_table.py from capi/tests/conformance.json, capi/tests/function_conformance.json,",
+    "# capi/mojolearn_api.json, tools/ops/capi_units.json and core/verify_references/*.json; do not edit (rerun the",
+    "# generator; references only by its --record).",
+]
+
+
+def unit_word(unit):
+    """A unit's name as a Mojo identifier part (capi_split.py allows lower-case letters only)."""
+    if not re.fullmatch(r"[a-z]+", unit):
+        raise TableError("unit name %r: lower-case letters only (tools/ops/capi_split.py)" % unit)
+    return unit
+
+
+def verify_units(manifest, lanes):
+    """The tables, in tools/ops/capi_units.json's unit order (the units that hold families or function tables; the
+    stack units hold neither and get none), and each lane's "table" (index into them), "at" (its number in its table)
+    and "family" (an estimator lane's: the MEMBER_FAMILY number of the schema estimator it makes, -1 none). A lane goes
+    to the unit of its estimator's family or of its function's entry table; else to FALLBACK_UNIT."""
+    gen = member_schema()
+    doc = json.loads(UNITS.read_text())
+    units = [u for u in doc["units"] if u.get("families") or u.get("function_rows")]
+    names = [unit_word(u["unit"]) for u in units]
+    if len(names) > 99:
+        raise TableError("%d verify tables: the index holds two digits a lane" % len(names))
+    by_family, by_table = {}, {}
+    for t, u in enumerate(units):
+        for f in u.get("families", []):
+            by_family[int(f)] = t
+        for rel in u.get("function_rows", []):
+            if not (REPO / rel).is_file():
+                raise TableError("tools/ops/capi_units.json unit %s: its function rows file %s is missing" % (
+                    u["unit"], rel))
+            found = ROUTE_TABLES_RE.search((REPO / rel).read_text())
+            for table in (found.group(1).split(",") if found else []):
+                if table.strip():
+                    by_table[table.strip()] = t
+    fallback = names.index(FALLBACK_UNIT) if FALLBACK_UNIT in names else 0
+    family_name = {e["name"]: e.get("family") for e in manifest.get("estimators", []) if isinstance(e, dict)}
+    table_of = {}
+    for path in sorted(FUNCTION_SCHEMA_DIR.glob("*.json")):
+        fdoc = json.loads(path.read_text())
+        module = fdoc.get("module") or ""
+        for f in fdoc.get("functions", []):
+            entry = f.get("entry") or {}
+            if isinstance(entry, dict) and entry.get("table"):
+                table_of[(module + "." if module else "") + str(f.get("name"))] = entry["table"]
+    counts = [0] * len(units)
+    for lane in lanes:
+        family = -1
+        if lane["kind"] == 0:
+            word = family_name.get(lane.get("estimator") or lane["name"])
+            if word:
+                try:
+                    family = int(gen.family_of(word))
+                except Exception:  # a family name of no core/member_families.mojo number: no unit by family
+                    family = -1
+            t = by_family.get(family, fallback)
+        else:
+            t = by_table.get(table_of.get(lane.get("function") or lane["name"], ""), fallback)
+        if family > 999:
+            raise TableError("lane %s: family %d does not fit the index's three digits" % (lane["name"], family))
+        lane["family"] = family
+        lane["table"] = t
+        lane["at"] = counts[t]
+        counts[t] += 1
+        if lane["at"] > 99999:
+            raise TableError("table %s: more than 99999 lanes" % names[t])
+    return names
+
+
+def index_text(conformance, lanes, est, rows, units):
+    """core/verify_table.mojo: THE FRONT'S INDEX (core/core_verify.mojo reads it): no lane, no fixture."""
+    names = [l["name"] for l in lanes]
+    places = "".join("%02d%05d" % (l["table"], l["at"]) for l in lanes)
+    references = ""
+    for l in lanes:
+        ref = l["expected"] or ""
+        if ref and not re.fullmatch(r"[0-9a-f]{64}", ref):
+            raise TableError("lane %s: its reference %r is not 64 lowercase hex digits" % (l["name"], ref))
+        references += ref if ref else "-" * REFERENCE_WIDTH
+    families = "".join(("%03d" % l["family"]) if l["kind"] == 0 and l["family"] >= 0 else "---" for l in lanes)
+    out = GENERATED_HEAD + [
+        '"""THE CORE VERIFY\'S INDEX (core/core_verify.mojo reads it; sub-lane split-verify): the lanes in lane order',
+        "(estimators, then functions): their names, the table that holds each lane's statements (one per unit of the",
+        "split C library's map: core/verify_table_<unit>.mojo) and its number there, its one recorded reference (OWED: none)",
+        "and an estimator lane's family; and the coverage listing. No lane and no fixture is here, and nothing imports a",
+        "family: the front of a split library compiles this index only. Constants and small readers: no state.",
+        '"""',
+        "",
+        "#: the schema these lanes were generated from (core/member_schema_table.mojo SCHEMA_HASH must equal it)",
+        "comptime VERIFY_TABLE_SCHEMA_HASH = %d" % conformance["schema_hash"],
+        "comptime VERIFY_LANE_COUNT = %d" % len(lanes),
+        "#: lanes 0 .. VERIFY_ESTIMATOR_LANES - 1 are estimator lanes, the rest function lanes",
+        "comptime VERIFY_ESTIMATOR_LANES = %d" % len(est),
+        "#: the lanes' names, one a line (an estimator's class name, a function's path)",
+        "comptime VERIFY_LANE_NAMES: StaticString = %s" % mojo_string("\n".join(names)),
+        "#: the tables, one a line, in table order (core/verify_lanes.mojo asks table t of unit t's line)",
+        "comptime VERIFY_TABLE_COUNT = %d" % len(units),
+        "comptime VERIFY_TABLE_UNITS: StaticString = %s" % mojo_string("\n".join(units)),
+        "#: per lane %d digits: its table (2) and its number in that table (5)" % PLACE_WIDTH,
+        "comptime VERIFY_LANE_PLACES: StaticString = %s" % mojo_string(places),
+        "#: per lane %d characters: its recorded reference, all '-' when OWED" % REFERENCE_WIDTH,
+        "comptime VERIFY_LANE_REFERENCES: StaticString = %s" % mojo_string(references),
+        "#: per lane %d digits: an estimator lane's family (core/member_families.mojo), '---' none" % FAMILY_WIDTH,
+        "comptime VERIFY_LANE_FAMILIES: StaticString = %s" % mojo_string(families),
+        "#: the coverage listing: one row per estimator and function of the manifest; FLAGS five digits a row (kind, lane,",
+        "#: fixture, digest, reference); WHY \"-\" when the row has a lane",
+        "comptime VERIFY_COVERAGE_COUNT = %d" % len(rows),
+        "comptime VERIFY_COVERAGE_NAMES: StaticString = %s" % mojo_string("\n".join(r[0] for r in rows)),
+        "comptime VERIFY_COVERAGE_FLAGS: StaticString = %s" % mojo_string("".join(
+            "%d%d%d%d%d" % r[1:6] for r in rows)),
+        "comptime VERIFY_COVERAGE_WHY: StaticString = %s" % mojo_string("\n".join(
+            (r[6] or "-").replace("\n", " ") for r in rows)),
+        "", "",
+        "def _digits(text: StaticString, start: Int, width: Int) -> Int:",
+        '    """The decimal number of `width` digits at byte `start` of an index text; -1 when it holds a \'-\'."""',
+        "    var bytes = text.as_bytes()",
+        "    var value = 0",
+        "    for i in range(width):  # small-loop(the digits of one index word)",
+        "        var b = Int(bytes[start + i])",
+        "        if b < 48 or b > 57:",
+        "            return -1",
+        "        value = value * 10 + (b - 48)",
+        "    return value", "", "",
+        "def verify_lane_table(which: Int) -> Int:",
+        '    """The table (0 .. VERIFY_TABLE_COUNT - 1) holding lane `which` (checked 0 .. VERIFY_LANE_COUNT - 1)."""',
+        "    return _digits(VERIFY_LANE_PLACES, %d * which, 2)" % PLACE_WIDTH, "", "",
+        "def verify_lane_at(which: Int) -> Int:",
+        '    """Lane `which`\'s number in its table."""',
+        "    return _digits(VERIFY_LANE_PLACES, %d * which + 2, 5)" % PLACE_WIDTH, "", "",
+        "def verify_lane_family(which: Int) -> Int:",
+        '    """An estimator lane\'s family (the schema estimator it makes), -1 none."""',
+        "    return _digits(VERIFY_LANE_FAMILIES, %d * which, %d)" % (FAMILY_WIDTH, FAMILY_WIDTH), "", "",
+        "def verify_lane_expected(which: Int) -> String:",
+        '    """Lane `which`\'s recorded reference ("": OWED). One small String a call (once per lane per run)."""',
+        "    var bytes = VERIFY_LANE_REFERENCES.as_bytes()",
+        "    var start = %d * which" % REFERENCE_WIDTH,
+        "    if bytes[start] == UInt8(ord(\"-\")):",
+        '        return String("")',
+        "    var text = List[UInt8](capacity=%d)" % REFERENCE_WIDTH,
+        "    for i in range(%d):  # small-loop(the hex digits of one reference)" % REFERENCE_WIDTH,
+        "        text.append(bytes[start + i])",
+        "    return String(StringSlice(unsafe_from_utf8=Span(text)))",
+        ""]
+    return "\n".join(out) + "\n"
+
+
+def _helper_lines():
+    """The small value builders a table's lanes call (`_f64`, `_shape`, ...): private to each table module."""
+    return [
+           "def _f64(values: List[Float64]) -> List[Float64]:",
+           "    return values.copy()", "", "",
+           "def _i64(values: List[Int64]) -> List[Int64]:",
+           "    return values.copy()", "", "",
+           "def _ints(values: List[Int]) -> List[Int]:",
+           "    return values.copy()", "", "",
+           "def _shape(values: List[Int64]) -> List[Int64]:",
+           "    return values.copy()", "", "",
+           "def _texts(values: List[String]) -> List[String]:",
+           "    return values.copy()", "", "",
+           "def _bits64(word: UInt64) -> Float64:",
+           '    """A float64 from its IEEE word (a non-finite value of a case)."""',
+           "    return bitcast[DType.float64](word)", "", "",
+           "def _integers_value(values: List[Int64]) -> SchemaValue:",
+           '    """An INTEGERS value as the C library decodes MOJOLEARN_VALUE_INTEGERS (a vector: float64 views, `exact`)."""',
+           "    var views = List[Float64](capacity=len(values))",
+           "    for k in range(len(values)):  # small-loop(the elements of one case value)",
+           "        views.append(Float64(values[k]))",
+           "    var whole = SchemaValue(views^)",
+           "    whole.exact = values.copy()",
+           "    return whole^", "", "",
+           "def _texts_value(values: List[String]) -> SchemaValue:",
+           '    """A TEXTS value as the C library decodes MOJOLEARN_VALUE_TEXTS (kind TEXT, joined by \\\\x1f, `texts`)."""',
+           '    var joined = String("")',
+           "    for k in range(len(values)):  # small-loop(the items of one case value)",
+           "        if k > 0:",
+           "            joined += chr(31)",
+           "        joined += values[k]",
+           "    var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)",
+           "    listed.texts = values.copy()",
+           "    return listed^", "", "",
+           # genfix (round 3): a DICT case value with text keys, numbers and per-key texts (from_config's cfg)
+           "def _dict_value(keys: List[String], numbers: List[Float64], texts: List[String]) -> SchemaValue:",
+           '    """A DICT value of text keys: `keys`, their numbers (NaN for a None or a text) and their texts ("" for a',
+           '    number), as the C library decodes MOJOLEARN_VALUE_DICT with text values (ABI 13)."""',
+           "    var d = SchemaValue(SCHEMA_VALUE_DICT, numbers.copy(), 0, keys.copy())",
+           "    d.texts = texts.copy()",
+           "    return d^", "", ""]
+
+
+def fixtures_text(conformance, fixture_codes):
+    """core/verify_fixtures.mojo: the conformance fixtures the lanes fit on (core/verify_run.mojo reads them)."""
+    out = GENERATED_HEAD + [
+        '"""THE CORE VERIFY\'S CONFORMANCE FIXTURES (core/verify_run.mojo reads them in the front, which runs every lane;',
+        "the units never do). Pure functions and constants: no state (each binary compiling this file in holds none).",
+        '"""',
+        "from core.verify_types import VerifyFixture",
+        "",
+        "comptime VERIFY_FIXTURE_COUNT = %d" % len(fixture_codes),
+        "", ""]
+    out += fixture_lines(conformance, fixture_codes)
+    return "\n".join(out) + "\n"
+
+
+def unit_table_text(unit, lanes):
+    """core/verify_table_<unit>.mojo: the lanes of one unit, numbered 0 .. n - 1 in the order of the whole table, and
+    the unit's answer to the front's ask (core/split_verify.mojo THE REQUEST). A lane's reference is the front's (its
+    index): the table writes none, so recording references never rebuilds a unit."""
+    word = unit_word(unit)
+    out = GENERATED_HEAD + [
+        '"""THE CORE VERIFY\'S LANES OF THE `%s` UNIT (sub-lane split-verify): the lanes of the unit\'s families and' % word,
+        "function tables (tools/ops/capi_units.json), their inputs, and `verify_%s_answer`, which the unit's root calls for" % word,
+        "SPLIT_OP_VERIFY and the single library's core/verify_lanes.mojo calls directly. Built lanes carry no reference (the",
+        "front's index holds them). Pure functions and constants: no state (a second binary compiling this file in holds",
+        "none).",
+        '"""',
+        "from std.memory import bitcast",
+        "from core.member_schema_types import (",
+        "    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,",
+        "    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,",
+        ")",
+        "from core.verify_types import (",
+        "    VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,",
+        "    VerifyRef, VerifyMake, VerifyGrid, VerifyCall,",
+        ")",
+        "# lane integ2 (lm1b W-V1): a BYTES value from its hex texts",
+        "from core.schema_bytes_value import schema_bytes_value_hex",
+        "from core.split_verify import verify_ask_at",
+        "from core.split_verify import verify_serve, verify_serve_refused",
+        "",
+        "#: the lanes of this table (the front's index numbers them 0 .. count - 1 here)",
+        "comptime VERIFY_%s_LANE_COUNT = %d" % (word.upper(), len(lanes)),
+        "", ""] + _helper_lines()
+    for k, lane in enumerate(lanes):
+        out += lane_lines(k, dict(lane, expected=""))
+    blocks = [list(range(b, min(b + LANES_PER_BLOCK, len(lanes)))) for b in range(0, len(lanes), LANES_PER_BLOCK)]
+    for b, block in enumerate(blocks):
+        out.append("def _lanes_%d(at: Int) raises -> VerifyLane:" % b)
+        for k in block:
+            out += ["    if at == %d:" % k, "        return _lane_%d()" % k]
+        out += ['    raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the %s table")' % word,
+                "", ""]
+    out += ["def verify_%s_lane(at: Int) raises -> VerifyLane:" % word,
+            '    """Lane `at` of this table with its inputs (its reference is the front\'s), built fresh (its own lists)."""']
+    for b in range(len(blocks)):
+        out += ["    if at >= 0 and at < %d:" % min((b + 1) * LANES_PER_BLOCK, len(lanes)), "        return _lanes_%d(at)" % b]
+    out += ['    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the %d lanes of the %s '
+            'table")' % (len(lanes), word), "", "",
+            "def verify_%s_answer(aa: Int, na: Int) raises:" % word,
+            '    """SPLIT_OP_VERIFY in this unit, and the single library\'s direct call (core/split_verify.mojo THE REQUEST):',
+            "    lane `at` of this table built (the front runs it: core/split_verify.mojo `verify_serve`); a lane it cannot build",
+            '    is answered by `verify_serve_refused`. Once per lane per verify run."""',
+            "    var at = verify_ask_at(aa, na)[].at",
+            "    try:",
+            "        verify_serve(verify_%s_lane(at), aa, na)" % word,
+            "    except error:",
+            "        verify_serve_refused(error, aa, na)",
+            ""]
+    return "\n".join(out) + "\n"
+
+
+def lanes_single_text(units):
+    """core/verify_lanes.mojo: the single library's ask of a table (a direct call of its answer)."""
+    out = GENERATED_HEAD + [
+        '"""THE VERIFY\'S ASK OF A LANE\'S TABLE, SINGLE LIBRARY (sub-lane split-verify; core/split_verify.mojo): the table\'s',
+        "answer called directly (no entry, no added cost beyond the call). A split build stages",
+        "capi/split/front/core/verify_lanes.mojo over this file: the same ask through the unit's entry (SPLIT_OP_VERIFY).",
+        "Once per lane per verify run.",
+        '"""']
+    for u in units:
+        out.append("from core.verify_table_%s import verify_%s_answer" % (u, u))
+    out += ["", "",
+            "def verify_lanes_answer(table: Int, addresses: List[Int]) raises:",
+            '    """Table `table`\'s answer to the ask at `addresses` (core/split_verify.mojo THE REQUEST)."""',
+            "    var aa = Int(addresses.unsafe_ptr())",
+            "    var na = len(addresses)"]
+    for t, u in enumerate(units):
+        out += ["    %s table == %d:" % ("if" if t == 0 else "elif", t), "        verify_%s_answer(aa, na)" % u]
+    out += ["    else:",
+            '        raise Error("RuntimeError: mojolearn core verify: no verify table " + String(table)',
+            '            + " (run python3 tools/ops/gen_verify_table.py)")',
+            "    _ = len(addresses)  # read through `aa` by the table's answer",
+            ""]
+    return "\n".join(out) + "\n"
+
+
+def lanes_split_text(units):
+    """capi/split/front/core/verify_lanes.mojo: the split build's ask of a table (its unit's entry, SPLIT_OP_VERIFY)."""
+    out = GENERATED_HEAD + [
+        '"""core/verify_lanes.mojo IN A SPLIT BUILD (sub-lane split-verify; staged over it by tools/ops/capi_split.py,',
+        "tools/ops/capi_units.json \"overlay\"): the ask of a lane's table through the entry of the unit that holds it",
+        "(core/split_unit.mojo SPLIT_OP_VERIFY; the unit's root answers with its table's `verify_<unit>_answer`). One acquire",
+        "load and one indirect call per lane per verify run. Imports no table and no family.",
+        '"""',
+        "from core.entry_table import entry_ref_call",
+        "from core.split_unit import split_unit_entry, SPLIT_OP_VERIFY",
+        "from core.split_unit_map import ("]
+    out += ["    SPLIT_UNIT_%s," % u.upper() for u in units]
+    out += [")", "", "",
+            "def _unit_of(table: Int) raises -> Int:",
+            '    """The unit holding verify table `table` (the index\'s VERIFY_TABLE_UNITS order)."""']
+    for t, u in enumerate(units):
+        out += ["    if table == %d:" % t, "        return SPLIT_UNIT_%s" % u.upper()]
+    out += ['    raise Error("RuntimeError: mojolearn core verify: no verify table " + String(table)',
+            '        + " (run python3 tools/ops/gen_verify_table.py)")', "", "",
+            "def verify_lanes_answer(table: Int, addresses: List[Int]) raises:",
+            '    """Table `table`\'s answer to the ask at `addresses`, asked of its unit."""',
+            "    var ints = List[Int]()",
+            "    var floats = List[Float64]()",
+            "    _ = entry_ref_call(split_unit_entry(_unit_of(table)), SPLIT_OP_VERIFY, addresses, ints, floats)",
+            ""]
+    return "\n".join(out) + "\n"
+
+
+# ---- recording
+
+
+LINE_COLUMN = re.compile(r"capi_smoke: verify column device (\S+) vendor (\S+) mode (\S+) schema (\S+)")
+LINE_LANE = re.compile(r"capi_smoke: verify lane (\S+) kind (\d+) outcome (\w+) digest (\S+) expected (\S+)")
+
+
+#: lane verify-in-core: the core verify's evidence document (core/verify_documents.mojo EVIDENCE_FORMAT), written by
+#: `verify --json-out` of any adapter (tools/ops/core_verify_column.sh): a REPORT --record takes as well as the smoke's
+EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
+
+
+def report_column(report_path):
+    """(device, vendor, mode, schema, [(name, kind, outcome, digest, expected)]) of a verify report: the C smoke's
+    lines, or the core verify's evidence document (lane verify-in-core: its provenance's device_code, vendor,
+    mode_code, schema_hash; its cells, kind 1 a function), all as the smoke's words (strings)."""
+    text = Path(report_path).read_text(errors="replace")
+    stripped = text.lstrip()
+    if stripped.startswith("{"):
+        try:
+            doc = json.loads(stripped)
+        except ValueError as e:
+            raise TableError("%s is not a JSON evidence document: %s" % (report_path, e))
+        if not isinstance(doc, dict) or doc.get("format") != EVIDENCE_FORMAT:
+            raise TableError("%s is not the core verify's evidence document (format %s)" % (report_path,
+                                                                                          EVIDENCE_FORMAT))
+        prov = doc.get("provenance") or {}
+        if (doc.get("selection") or {}).get("tamper"):
+            raise TableError("%s is a TAMPERED run: never a record" % report_path)
+        lanes = []
+        for cell in doc.get("cells") or []:
+            lanes.append((str(cell.get("lane", "")), str(cell.get("kind", 0)), str(cell.get("outcome", "")).lower(),
+                          str(cell.get("digest") or "-"), str(cell.get("expected") or "-")))
+        return (str(prov.get("device_code", "")), str(prov.get("vendor", "")), str(prov.get("mode_code", "")),
+                str(prov.get("schema_hash", "")), lanes)
+    column = LINE_COLUMN.search(text)
+    if column is None:
+        raise TableError("%s has no 'capi_smoke: verify column ...' line (the smoke part `verify`'s output) and is "
+                         "no evidence document" % report_path)
+    device, vendor, mode, schema = column.groups()
+    return device, vendor, mode, schema, LINE_LANE.findall(text)
+
+
+def record(report_path, references, schema_hash, new_version):
+    """The references recorded from a report (module note, RECORDING RULES): the updated mapping, or TableError."""
+    device, vendor, mode, schema, lanes = report_column(report_path)
+    if mode != "1":
+        raise TableError("%s is of a library of mode %s: references are recorded from an identical library (mode 1)" %
+                         (report_path, mode))
+    if device != "1":
+        raise TableError("%s is of device %s: references are recorded from the CPU column first (device 1); a GPU "
+                         "column is checked against them" % (report_path, device))
+    if int(schema) != int(schema_hash):
+        raise TableError("%s is of schema %s, the conformance cases of %s: rebuild and rerun the smoke" % (
+            report_path, schema, schema_hash))
+    if not lanes:
+        raise TableError("%s has no 'capi_smoke: verify lane ...' line" % report_path)
+    differs = [name for name, kind, outcome, digest, expected in lanes if outcome == "differs"]
+    if differs and not new_version:
+        raise TableError("%d lanes DIFFER from their references (%s%s): a failing column is never recorded to make "
+                         "it pass; fix the code, or pass --new-version when this version changes the bits on purpose "
+                         "(every column together)" % (len(differs), ", ".join(differs[:8]),
+                                                      " ..." if len(differs) > 8 else ""))
+    updated = dict(references)
+    recorded, seen, left = set(), set(), []
+    for name, kind, outcome, digest, expected in lanes:
+        key = ("function:" if kind == "1" else "estimator:") + name
+        seen.add(key)
+        if outcome in ("owed", "matched") or (outcome == "differs" and new_version):
+            if not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise TableError("lane %s reports digest %r (not 64 lowercase hex digits)" % (name, digest))
+            updated[key] = digest
+            recorded.add(key)
+        else:
+            left.append("%s (%s)" % (name, outcome))
+    # lane verify-parts: the keys recorded and every key the report holds (the units it covers: their files only)
+    return updated, recorded, left, seen
+
+
+def load_references():
+    """THE REFERENCES (lane verify-parts, 2026-12-09): ONE FILE PER UNIT, core/verify_references/<unit>.json (the
+    unit's lanes' digests and how they were last recorded), so a record of one unit rewrites that unit's file only and
+    a changed family never makes another unit's references stale. core/verify_references.json is their MERGED VIEW,
+    derived here (its "lanes" and "recorded" are what the release tools read; never edited by hand, never a source).
+    Returns (key -> digest over every unit, unit -> its file's document, legacy, the merged view's document): `legacy`
+    True when only the merged file exists (the tree before the split: it is then the source once, and the plain run
+    writes the unit files from it; --check refuses it)."""
+    merged = json.loads(REFERENCES.read_text()) if REFERENCES.exists() else {}
+    refs, docs = {}, {}
+    if REFERENCES_DIR.is_dir():
+        for path in sorted(REFERENCES_DIR.glob("*.json")):
+            doc = json.loads(path.read_text())
+            for key, digest in (doc.get("lanes") or {}).items():
+                if key in refs and refs[key] != digest:
+                    raise TableError("reference %s is in two unit files with two digests (the second: %s)" % (
+                        key, path.relative_to(REPO)))
+                refs[key] = digest
+            docs[path.stem] = doc
+        return refs, docs, False, merged
+    return dict(merged.get("lanes") or {}), {}, bool(merged), merged
+
+
+def reference_files(lanes, units, references, docs, merged, stamp, latest, only=None):
+    """path -> text of every reference file: one per unit of the tables (the references of its lanes, its own
+    `recorded` stamp; `stamp` (unit -> a new stamp) replaces it for the units a record wrote), and the merged view.
+    A lane moved to another unit (tools/ops/capi_units.json changed) moves its reference with it; a reference of no
+    lane (its lane gone or renamed) stays in the file that holds it (a unit gone: the fallback unit's), never
+    dropped by a plain run."""
+    unit_of = {l["key"]: units[l["table"]] for l in lanes}
+    fallback = FALLBACK_UNIT if FALLBACK_UNIT in units else units[0]
+    held_by = {}
+    for u, doc in docs.items():
+        for key in doc.get("lanes") or {}:
+            held_by.setdefault(key, u)
+    placed = {u: {} for u in units}
+    for key, digest in references.items():
+        u = unit_of.get(key) or held_by.get(key)
+        placed[u if u in placed else fallback][key] = digest
+    if only is not None:
+        # audit verify-parts (2026-12-09): a RECORD rewrites the files of the units in `only` and no other; every other
+        # unit keeps its file's lanes exactly, and the merged view is built from the files as they will stand (was: from
+        # the record's whole placement, so a moved lane or a stale key could make the view disagree with the files)
+        for u in units:
+            if u not in only:
+                placed[u] = dict((docs.get(u) or {}).get("lanes") or {})
+    files = {}
+    for u in units:
+        old = docs.get(u) or {}
+        doc = {"unit": u,
+               "note": ("THE CORE VERIFY'S REFERENCES OF UNIT %s (one file per unit, lane verify-parts): one digest per "
+                        "lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU "
+                        "column's identical report; never edited by hand" % u),
+               "recorded": stamp.get(u) or old.get("recorded") or {},
+               "lanes": dict(sorted(placed[u].items()))}
+        files[REFERENCES_DIR / (u + ".json")] = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+    every = {}
+    for u in units:
+        every.update(placed[u])
+    latest = latest or merged.get("recorded") or {}
+    view = {"note": ("THE CORE VERIFY'S REFERENCES, MERGED VIEW: derived by tools/ops/gen_verify_table.py from "
+                     "core/verify_references/<unit>.json (one file per unit, lane verify-parts); never edited by "
+                     "hand, never a source. `recorded`: the last record run's stamp"),
+            "recorded": latest,
+            "units": {u: (stamp.get(u) or (docs.get(u) or {}).get("recorded") or {}) for u in units},
+            "lanes": dict(sorted(every.items()))}
+    files[REFERENCES] = json.dumps(view, indent=2, ensure_ascii=False) + "\n"
+    return files
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--record", metavar="REPORT", nargs="+", default=[],
+                    help="one or more reports (lane verify-parts: a column run in parts writes one per unit; each "
+                         "rewrites the reference files of the units its lanes are in, and only those)")
+    ap.add_argument("--new-version", action="store_true")
+    ap.add_argument("--commit", default="", help="the commit the report's library was built from (default: HEAD)")
+    args = ap.parse_args()
+    try:
+        conformance = json.loads(CONFORMANCE.read_text())
+        function_conformance = json.loads(FUNCTION_CONFORMANCE.read_text())
+        manifest = json.loads(MANIFEST.read_text())
+    except (OSError, ValueError) as e:
+        print("gen_verify_table: %s (run python3 tools/ops/gen_member_schema.py and tools/ops/gen_function_schema.py "
+              "first)" % e)
+        return 1
+    hashes = {conformance.get("schema_hash"), function_conformance.get("schema_hash"), manifest.get("schema_hash")}
+    if len(hashes) != 1:
+        print("gen_verify_table: capi/tests/conformance.json, capi/tests/function_conformance.json and "
+              "capi/mojolearn_api.json are of different schemas (%s): run the two schema generators" % sorted(
+                  str(h) for h in hashes))
+        return 1
+    stamp, latest = {}, {}
+    try:
+        references, ref_docs, legacy, merged = load_references()
+        if args.record and args.check:
+            print("gen_verify_table: --record and --check are separate runs")
+            return 2
+        if args.record and legacy:
+            print("gen_verify_table: the references are still the one file core/verify_references.json: run python3 "
+                  "tools/ops/gen_verify_table.py once (it writes core/verify_references/<unit>.json), then record")
+            return 1
+        reported, recorded_keys, left = set(), set(), []
+        for report in args.record:
+            references, keys, not_recorded, seen = record(report, references, conformance["schema_hash"],
+                                                          args.new_version)
+            recorded_keys |= keys
+            reported |= seen
+            left += not_recorded
+        files, lanes, rows, units = table_text(conformance, function_conformance, manifest, references)
+        if args.record:
+            # ONE STAMP PER RECORD RUN (Andrew, 2026-12-07: the file says what its references were last recorded from),
+            # written to the units this run's reports cover, and only those (lane verify-parts)
+            unit_of = {l["key"]: units[l["table"]] for l in lanes}
+            # audit verify-parts: a report lane of no table of this tree is refused (its reference would land in a
+            # file this record does not write)
+            strays = sorted(k for k in reported if k not in unit_of)
+            if strays:
+                raise TableError("the report(s) hold %d lane(s) of no verify table of this tree (%s): record from a "
+                                 "report of this tree's library" % (len(strays), ", ".join(strays[:8])))
+            touched = sorted({unit_of[k] for k in reported if k in unit_of})
+            base = {
+                "date": datetime.date.today().isoformat(), "reports": [Path(r).name for r in args.record],
+                "commit": args.commit or subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"],
+                                                        capture_output=True, text=True).stdout.strip(),
+                "library_version": manifest.get("package_version"), "column": "cpu identical",
+                "schema_hash": conformance["schema_hash"], "new_version": bool(args.new_version)}
+            for u in touched:
+                stamp[u] = dict(base, unit=u, lanes=sum(1 for k in recorded_keys if unit_of.get(k) == u))
+            latest = dict(base, units=touched, lanes=len(recorded_keys))
+            print("gen_verify_table: recorded %d references of %d unit(s): %s" % (
+                len(recorded_keys), len(touched), ", ".join(touched)))
+            for item in left:
+                print("gen_verify_table: not recorded (stays OWED): %s" % item)
+        ref_files = reference_files(lanes, units, references, ref_docs, merged, stamp, latest,
+                                    only=set(stamp) if args.record else None)
+        if args.record:
+            # a record rewrites the files of the units it covers and the merged view; every other unit's file is left
+            # exactly as it is (a placement the plain run would make is the plain run's)
+            keep = {REFERENCES_DIR / (u + ".json") for u in stamp} | {REFERENCES}
+            ref_files = {p: t for p, t in ref_files.items() if p in keep}
+    except TableError as e:
+        print("gen_verify_table: %s" % e)
+        return 1
+    est = sum(1 for l in lanes if l["kind"] == 0)
+    owed = sum(1 for l in lanes if not l["expected"])
+    tables = sorted({l["table"] for l in lanes})
+    summary = ("%d lanes (%d estimators, %d functions), %d OWED, in %d unit tables; coverage %d rows: %d with a lane" % (
+        len(lanes), est, len(lanes) - est, owed, len(tables), len(rows), sum(r[2] for r in rows)))
+    # sub-lane split-verify: every generated file, and no stale unit table (a unit the map no longer has); lane
+    # verify-parts: every unit's reference file and the merged view, and no reference file of a unit the map no
+    # longer has (its references are placed in the units' files first)
+    files.update(ref_files)
+    stale = [p for p in sorted((REPO / "core").glob("verify_table_*.mojo")) if p not in files]
+    if not args.record:
+        stale += [p for p in sorted(REFERENCES_DIR.glob("*.json")) if p not in files]
+    differs = [p for p, text in files.items() if (p.read_text() if p.exists() else None) != text]
+    if args.check:
+        if legacy:
+            print("VERIFY REFERENCES core/verify_references.json is the one-file form: run python3 "
+                  "tools/ops/gen_verify_table.py once to write core/verify_references/<unit>.json")
+            return 1
+        if differs or stale:
+            for p in differs:
+                print("VERIFY TABLE %s differs from its inputs: run python3 tools/ops/gen_verify_table.py" %
+                      p.relative_to(REPO))
+            for p in stale:
+                print("VERIFY TABLE %s is of no unit of tools/ops/capi_units.json: run python3 "
+                      "tools/ops/gen_verify_table.py" % p.relative_to(REPO))
+            return 1
+        print("gen_verify_table: %s; up to date" % summary)
+        return 0
+    for p in differs:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(files[p])
+        print("gen_verify_table: wrote %s" % p.relative_to(REPO))
+    for p in stale:
+        p.unlink()
+        print("gen_verify_table: removed %s (no unit of tools/ops/capi_units.json)" % p.relative_to(REPO))
+    print("gen_verify_table: %s" % summary)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

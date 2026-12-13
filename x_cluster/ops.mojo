@@ -64,8 +64,15 @@ trait ClusterOps(Movable):
         """x[i] = ftz(x[i]) for the first n values (`bodies.flush_cell`)."""
         ...
 
+    def settle(mut self) raises:
+        """Wait for every queued operation (the device column's one
+        synchronization; nothing on the host column, whose operations
+        complete when they return). Called once before a fit loop's clock so
+        the loop region holds no queued setup work (lane alm-left)."""
+        ...
+
     def kth(mut self, m: Int, n_rows: Int, n_cols: Int, k: Int, dst: Int) raises:
-        """out[r] = k-th smallest of row r (`bodies.kth_smallest_row`)."""
+        """out[r] = k-th smallest of row r (an exact selection over the magnitude bits, DEVIATION 5103)."""
         ...
 
     def meanshift(
@@ -101,6 +108,14 @@ trait ClusterOps(Movable):
         kmeans_fit` on the device, `cluster/host/kmeans_oracle.mojo::
         host_kmeans_fit` on the host, the pair the kmeans identity lanes hold
         bit for bit. Returns the inertia; `centers` k x d and `labels` n."""
+        ...
+
+    def kmeans_slot(
+        mut self, xs: Int, n: Int, d: Int, k: Int, max_iter: Int, tol: Float64,
+        seed: UInt64, n_init: Int, init: Int, mut centers: List[Float32], mut labels: List[Int32],
+    ) raises -> Float64:
+        """`kmeans` (unit weights) over the n x d words of float slot `xs` (lane vdf-scope-cluster7: X already in
+        the ops, a model-selection fold's or the caller's one upload): the same words in, the same result."""
         ...
 
     def gather_rows(mut self, src: Int, d: Int, idx: Int, m: Int, dst: Int) raises:
@@ -147,6 +162,159 @@ trait ClusterOps(Movable):
     def exp(mut self, src: Int, dst: Int, n: Int) raises:
         ...
 
+    # ---------------------------------------------------------------- Harmony (lane sc-stats-1, 2026-11-28)
+    # One body each in x_cluster/harmony_bodies.mojo; the driver is x_cluster/harmony.mojo.
+
+    def hm_codes(mut self, raw: Int, offsets: Int, n: Int, c: Int, dst: Int) raises:
+        """Int slot dst (n x c) = the global level codes of the covariate-major int slot raw (`hm_codes_cell`)."""
+        ...
+
+    def hm_rownorm(mut self, src: Int, n: Int, d: Int, dst: Int) raises:
+        """dst rows = src rows over their L2 norms (`hm_rownorm_row`); in place allowed."""
+        ...
+
+    def hm_counts(mut self, codes: Int, n: Int, c: Int, nb: Int, dst: Int, parts: Int) raises:
+        """dst (nb floats) = the cells at each batch level of the int slot `codes` (n x c) (`hm_count_part`, then
+        `hm_count_fold`). `parts`: a float slot of `hm_parts_words` words, scratch (here and below)."""
+        ...
+
+    def hm_scale(mut self, dist: Int, n: Int, k: Int, sigma: Float32, dst: Int, normalize: Bool) raises:
+        """dst (n x k) = exp(-dist / sigma - row max), row-normalized with `normalize` (`hm_scale_row`)."""
+        ...
+
+    def hm_eo(
+        mut self, r: Int, codes: Int, pr: Int, n: Int, k: Int, c: Int, nb: Int, e: Int, o: Int, parts: Int
+    ) raises:
+        """E, O (k x nb) of the soft assignments R (`hm_eo_part`, then `hm_eo_fold`)."""
+        ...
+
+    def hm_block_eo(
+        mut self, r: Int, codes: Int, pr: Int, n: Int, k: Int, c: Int, nb: Int, a: Int, c0: Int, lo: Int, hi: Int,
+        sign: Float32, e: Int, o: Int, parts: Int,
+    ) raises:
+        """E, O += sign times one update block's share (`hm_eo_part`, then `hm_block_eo_fold`)."""
+        ...
+
+    def hm_block_r(
+        mut self, sd: Int, e: Int, o: Int, codes: Int, theta: Int, n: Int, k: Int, c: Int, nb: Int, a: Int,
+        c0: Int, lo: Int, hi: Int, r: Int,
+    ) raises:
+        """R of one update block's cells with the diversity penalty (`hm_block_r_cell`)."""
+        ...
+
+    def hm_objective_cells(
+        mut self, r: Int, dist: Int, e: Int, o: Int, codes: Int, theta: Int, n: Int, k: Int, c: Int, nb: Int,
+        sigma: Float32, dst: Int,
+    ) raises:
+        """dst (n) = each cell's share of the objective (`hm_objective_row`)."""
+        ...
+
+    def hm_ridge(
+        mut self, r: Int, z: Int, codes: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
+        rhs: Int, parts: Int,
+    ) raises:
+        """The per-cluster ridge systems: am (k x b1 x b1), rhs (k x b1 x d) (`hm_ridge_a_part` / `_fold`,
+        `hm_ridge_rhs_part` / `_fold`)."""
+        ...
+
+    def hm_solve(mut self, am: Int, rhs: Int, k: Int, b1: Int, d: Int, w: Int, y: Int) raises:
+        """am <- its Cholesky factors (`hm_chol_block`), then w (k x b1 x d) = the solutions and y (k x d) their
+        intercept rows, the intercepts then zeroed in w (`hm_solve_cell`)."""
+        ...
+
+    def hm_correct(
+        mut self, z: Int, r: Int, w: Int, codes: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, dst: Int
+    ) raises:
+        """dst (n x d) = Z minus the mixture of experts' batch terms (`hm_correct_cell`)."""
+        ...
+
+    def hm_reference(mut self, codes: Int, reflev: Int, n: Int, c: Int, moe: Int, refc: Int) raises:
+        """Lane flowsom-1 (Harmony reference_values): the ridge design codes moe (int, n x c; a reference level -1)
+        and the reference-cell flags refc (int, n) of the level codes and the reference levels reflev (int, nb)
+        (`hm_reference_cell`). Called only by a fit given reference values."""
+        ...
+
+    def hm_ridge_ref(
+        mut self, r: Int, z: Int, moe: Int, refc: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
+        rhs: Int, parts: Int,
+    ) raises:
+        """`hm_ridge` of the design with reference values (lane flowsom-1): the same folds over `hm_ridge_a_part[True]`
+        and `hm_ridge_rhs_part[True]` on the design codes moe and the flags refc. Called only by a fit given
+        reference values."""
+        ...
+
+    # ---------------------------------------------------------------- FlowSOM (lane flowsom-1, 2026-11-29)
+    # One body each in x_cluster/flowsom_bodies.mojo; the driver is x_cluster/flowsom.mojo. Methods only the
+    # FlowSOM driver calls: no existing primitive changed.
+
+    def fs_scale(mut self, src: Int, n: Int, d: Int, w: Int, divide: Bool, dst: Int) raises:
+        """dst (n x d) = src times (divide: over) the column weights w (`fs_scale_cell`); in place allowed."""
+        ...
+
+    def fs_grid(mut self, xdim: Int, m: Int, dst: Int) raises:
+        """dst (m x m) = the chebyshev distance of the units' grid positions (`fs_grid_cell`)."""
+        ...
+
+    def fs_online(
+        mut self, x: Int, n: Int, d: Int, codes: Int, m: Int, nhbr: Int, distf: Int, gauss: Bool, s0: Int, s1: Int,
+        niter: Int, seed: UInt64, a0: Float32, a1: Float32, r0: Float32, r1: Float32,
+    ) raises:
+        """Steps [s0, s1) of the online SOM (R FlowSOM's `som.c` order): step s draws row `fs_draw(seed, s, n)`,
+        finds its nearest code (`fs_nearest`) and moves every code by `fs_hood` of its map distance to it at the
+        radius and rate of `fs_sched(., ., s, niter)` (`fs_online_update`). Sequential in s by the algorithm;
+        each step's codes in parallel."""
+        ...
+
+    def fs_assign(
+        mut self, x: Int, n: Int, d: Int, codes: Int, m: Int, distf: Int, labels: Int, dist: Int, report: Bool
+    ) raises:
+        """labels (int, n), dist (n) = each row's nearest code and its distance (`fs_assign_row`)."""
+        ...
+
+    def fs_code_sums(mut self, x: Int, n: Int, d: Int, labels: Int, m: Int, sums: Int, parts: Int) raises:
+        """sums (m x (d + 1)) = each code's assigned rows' feature sums and count (`fs_sums_part`, then
+        `fs_fold_cell`). `parts`: a float slot of `fs_sums_words(n, m, d)` words."""
+        ...
+
+    def fs_batch(mut self, sums: Int, m: Int, d: Int, nhbr: Int, thr: Float32, gauss: Bool, codes: Int) raises:
+        """codes (m x d) = the neighbourhood means of the code sums (`fs_batch_cell`)."""
+        ...
+
+    def fs_moments(mut self, x: Int, n: Int, d: Int, mean: Int, cov: Int, parts: Int) raises:
+        """mean (d) and the covariance cov (d x d, divisor n - 1) of x (`fs_colsum_part` / `fs_cov_part`, then
+        `fs_scaled_fold_cell`). `parts`: a float slot of `fs_moment_words(n, d)` words."""
+        ...
+
+    def fs_pca_grid(mut self, cov: Int, mean: Int, d: Int, xdim: Int, ydim: Int, work: Int, codes: Int) raises:
+        """codes (xdim ydim x d) = the PCA grid of the mean and the two leading axes of cov (FS_PCA_ITERS power
+        iterations each, the second on the deflated matrix; `fs_pca_code_cell`). `work`: d * d + 4 * d + 8 words."""
+        ...
+
+    def fs_mst(mut self, codes: Int, m: Int, d: Int, parent: Int, order: Int, key: Int, intree: Int) raises:
+        """Prim's minimum spanning tree of the codes from code 0 by euclidean distance: order (int, m) the nodes
+        as added (the lowest squared length, the lowest node on a tie), parent (int, m) each node's tree parent
+        (-1 at node 0), key (m) its squared edge length (`fs_prim_relax`). Sequential in its m steps by the
+        algorithm; each step's nodes in parallel. `intree`: an int slot of m words, scratch."""
+        ...
+
+    def fs_hops(mut self, parent: Int, m: Int, depth: Int, dst: Int) raises:
+        """dst (m x m) = the tree edges between every two nodes of `parent` (`fs_depth_cell`, then
+        `fs_hops_cell`); `depth`: an int slot of m words, scratch."""
+        ...
+
+    def fs_consensus(
+        mut self, codes: Int, m: Int, d: Int, reps: Int, ms: Int, k: Int, linkage: Int, seed: UInt64, cons: Int,
+        dist: Int,
+    ) raises:
+        """The consensus matrix cons (m x m) and dist = 1 - cons of `reps` repetitions, run in parallel, each an
+        agglomerative clustering into k clusters of its own seeded sample of ms codes (`fs_cc_sample_rep`,
+        `fs_cc_dist_cell`, `fs_cc_merge_rep`, then `fs_cc_consensus_cell`)."""
+        ...
+
+    def fs_gather_i(mut self, src: Int, idx: Int, n: Int, dst: Int) raises:
+        """dst (int, n) = src[idx[i]] (`fs_gather_cell`)."""
+        ...
+
     def argmax_rows(mut self, src: Int, n: Int, kc: Int, labels: Int) raises:
         """labels (int, n) = each row's `bodies.argmax_row` of src (n x kc)."""
         ...
@@ -182,12 +350,6 @@ trait ClusterOps(Movable):
         """True on the one column that takes the FAST device-round paths
         (lane cluster-apple3): the GPU binding built FAST. The host column
         and every IDENTICAL build answer False."""
-        ...
-
-    def ward_nn(mut self, c: Int, sz: Int, l: Int, d: Int, nn: Int, md: Int) raises:
-        """FAST ward: nn[p], md[p] = the cluster q != p among the first `l`
-        (centroids c, l x d; sizes sz) at the lowest `bodies.ward_cell`, the
-        lowest q on a tie."""
         ...
 
     def kth_flat(mut self, m: Int, n: Int, k: Int) raises -> Float32:

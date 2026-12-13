@@ -22,16 +22,16 @@
         "x_metrics/common.mojo",
         "core/classical_stats.mojo",
         "core/xtdz_coalesced.mojo",
-        "decomposition/host/pca_oracle.mojo"
+        "x_decomp/pca_oracle.mojo"
       ],
       "production_callers": [
         "x_metrics.common.PairSum",
         "x_metrics.plan.plan_program",
         "core.xtdz_coalesced.column_mean_launch",
-        "decomposition.host.pca_oracle.host_column_mean_launch"
+        "x_decomp.pca_oracle.host_column_mean_launch"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -71,11 +71,11 @@
       "manifest": "experiments/classical_identical_ideas/C02/manifest.json",
       "production_paths": [
         "preprocessing/standard.mojo",
-        "glm/impl/center_device.mojo",
+        "x_decomp/center_device.mojo",
         "glm/estimator.mojo",
         "bindings/_mojolearn_estimators.mojo",
         "bindings/_mojolearn_estimators_host.mojo",
-        "python/mojolearn/linear_model.py",
+        "bindings/mojolearn/linear_model.py",
         "x_decomp/device.mojo"
       ],
       "production_callers": [
@@ -85,7 +85,7 @@
         "x_decomp.device centered OLS entry -> col_sums_pair_buf"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -134,7 +134,7 @@
         "preprocessing.estimator.minmax_fit_direct -> _minmax_fit_direct_cls2 -> minmax_fit_flagged_dev"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -172,22 +172,22 @@
       "manifest": "experiments/classical_identical_ideas/C04/manifest.json",
       "production_paths": [
         "core/classical_centered.mojo",
-        "decomposition/impl/linalg/detail/pca.mojo",
-        "decomposition/host/pca_oracle.mojo",
+        "x_decomp/pca.mojo",
+        "x_decomp/pca_oracle.mojo",
         "x_prep/prims.mojo",
         "x_prep/units.mojo",
         "bindings/_mojolearn_x_prep.mojo",
         "bindings/_mojolearn_x_prep_host.mojo",
-        "python/mojolearn/_expansion_prep.py",
+        "bindings/mojolearn/_expansion_prep.py",
         "experiments/classical_identical_ideas/metric_workloads.py"
       ],
       "production_callers": [
-        "decomposition.impl.linalg.detail.pca.compute_covariance",
-        "decomposition.host.pca_oracle.host_pca_fit",
+        "x_decomp.pca.compute_covariance",
+        "x_decomp.pca_oracle.host_pca_fit",
         "python.mojolearn._expansion_prep.LinearDiscriminantAnalysis.transform -> centered_matmul op178"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -242,7 +242,7 @@
         "glm.estimator.ols_fit_weighted_host"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -296,7 +296,7 @@
         "kde.impl.distance.distance ordinary/cosine norms (root)"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -348,7 +348,7 @@
         "x_prep.device.run_program_device_ptr -> radix_sort_cols_device"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -393,7 +393,7 @@
       "runtime_reach": "NOT DEMONSTRATED",
       "manifest": "experiments/classical_identical_ideas/C08/manifest.json",
       "production_paths": [
-        "python/mojolearn/_expansion_prep.py",
+        "bindings/mojolearn/_expansion_prep.py",
         "x_prep/prims.mojo",
         "x_prep/units.mojo",
         "bindings/_mojolearn_x_prep.mojo",
@@ -410,7 +410,7 @@
         "x_prep.units.run_unit[9] -> onehot_unit; device and host scheduled totals reduced by four"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -454,8 +454,8 @@
       "runtime_reach": "NOT DEMONSTRATED",
       "manifest": "experiments/classical_identical_ideas/C09/manifest.json",
       "production_paths": [
-        "python/mojolearn/_expansion_metrics.py",
-        "python/mojolearn/_metrics_impl.py",
+        "bindings/mojolearn/_expansion_metrics.py",
+        "bindings/mojolearn/_metrics_impl.py",
         "x_metrics/regression.mojo",
         "x_metrics/plan.mojo",
         "x_metrics/units.mojo",
@@ -465,7 +465,7 @@
         "mojolearn.metrics.regression_report -> native adjacent reg_term stages -> x_metrics.plan op82 -> reg_pair_unit"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -502,8 +502,8 @@
       "runtime_reach": "NOT DEMONSTRATED",
       "manifest": "experiments/classical_identical_ideas/C10/manifest.json",
       "production_paths": [
-        "python/mojolearn/_expansion_metrics.py",
-        "python/mojolearn/_metrics_impl.py",
+        "bindings/mojolearn/_expansion_metrics.py",
+        "bindings/mojolearn/_metrics_impl.py",
         "x_metrics/ranking.mojo",
         "x_metrics/plan.mojo",
         "x_metrics/units.mojo",
@@ -513,7 +513,7 @@
         "mojolearn.metrics.ranking_report -> adjacent bin_curve -> planner curve_copy_unit and rank_epi/curve_out tails"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -550,13 +550,13 @@
       "production_paths": [
         "resample/gather_fast.mojo",
         "resample/estimator.mojo",
-        "python/mojolearn/resample.py"
+        "bindings/mojolearn/resample.py"
       ],
       "production_callers": [
         "mojolearn.resample.resample -> _gpu_gather -> binding resample_gather_gpu -> classical_draw_gather_kernel"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -606,7 +606,7 @@
         "metric_workloads.classical_classification_report -> public cohen_kappa_score -> _confusion -> group_sort"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -665,7 +665,7 @@
         "logistic_objective host/team/grid"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -710,7 +710,7 @@
       "production_paths": [
         "x_decomp/cells.mojo",
         "x_decomp/device.mojo",
-        "x_linear/ops.mojo",
+        "x_decomp/ops.mojo",
         "x_linear/ridge.mojo",
         "x_linear/ridge_grid.mojo"
       ],
@@ -720,12 +720,12 @@
         "x_decomp repeated LU/triangular solve callers",
         "_ridge_solve_best",
         "t_ridge_solve_best",
-        "python/mojolearn/_expansion_linear.py::_ridge_run",
+        "bindings/mojolearn/_expansion_linear.py::_ridge_run",
         "RidgeClassifier.fit",
         "RidgeCV refit"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -780,7 +780,7 @@
         "ARDRegression.fit"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -833,7 +833,7 @@
         "_glm_fit_grid"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -885,7 +885,7 @@
         "ls_backtrack_exact_trials"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -938,7 +938,7 @@
         "cd_idn_gram_sweep_kernel"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -987,7 +987,7 @@
         "SGD_PS_CHUNK ordered chunk launch"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -1039,7 +1039,7 @@
         "KernelCache.init_full_tile_batching"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -1087,7 +1087,7 @@
         "SMO block solve"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -1136,7 +1136,7 @@
         "SVC/SVR working-set square tile"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -1186,8 +1186,8 @@
         "x_decomp/device.mojo",
         "x_decomp/kit.mojo",
         "x_decomp/kit_device.mojo",
-        "decomposition/impl/linalg/detail/pca.mojo",
-        "decomposition/host/pca_oracle.mojo",
+        "x_decomp/pca.mojo",
+        "x_decomp/pca_oracle.mojo",
         "x_decomp/mcd.mojo"
       ],
       "production_callers": [
@@ -1199,7 +1199,7 @@
         "MCD.emp_cov/emp_cov_at (root integration)"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -1254,7 +1254,7 @@
         "linalg QR/SVD/lstsq and OLS factor callers"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -1308,7 +1308,7 @@
         "RBFSampler.transform public binding"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -1361,7 +1361,7 @@
         "NMF.fit and transform bindings"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -1426,7 +1426,7 @@
         "power_dev"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -1487,7 +1487,7 @@
         "DictionaryLearning sparse_encode"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/linear_controls.mojo"
+        "core/classical_identical_controls/linear_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/linear_implementation.json"
@@ -1534,7 +1534,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -1598,7 +1598,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -1652,7 +1652,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -1695,7 +1695,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -1739,7 +1739,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -1784,7 +1784,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -1825,7 +1825,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -1865,7 +1865,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -1916,7 +1916,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -1964,7 +1964,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -2011,7 +2011,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -2051,7 +2051,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -2092,7 +2092,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -2130,7 +2130,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -2170,14 +2170,14 @@
         "x_neighbors/lp_knn.mojo",
         "x_neighbors/iter_device.mojo",
         "x_neighbors/iter_host.mojo",
-        "python/mojolearn/_expansion_neighbors.py",
+        "bindings/mojolearn/_expansion_neighbors.py",
         "x_neighbors/classical_graph.mojo",
         "bindings/_mojolearn_x_neighbors.mojo",
         "bindings/_mojolearn_x_neighbors_host.mojo"
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -2225,7 +2225,7 @@
       ],
       "production_callers": [],
       "controls_paths": [
-        "experiments/classical_identical_ideas/graph_controls.mojo"
+        "core/classical_identical_controls/graph_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/graph_implementation.json"
@@ -2463,7 +2463,7 @@
         "_kde_lse_row_chunked"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/stats_controls.mojo"
+        "core/classical_identical_controls/stats_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/stats_implementation.json"
@@ -2506,7 +2506,7 @@
         "BayesianGaussianMixture.fit -> DeviceOps._moments_gemm"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/stats_controls.mojo"
+        "core/classical_identical_controls/stats_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/stats_implementation.json"
@@ -2553,7 +2553,7 @@
         "SVGP.predict -> op_svgp_predict -> _launch_scaled_rbf(prediction=True) -> _c54_svgp_predict_kernel"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/stats_controls.mojo"
+        "core/classical_identical_controls/stats_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/stats_implementation.json"
@@ -2593,7 +2593,7 @@
       "production_paths": [
         "x_prep/prims.mojo",
         "x_prep/host/program.mojo",
-        "python/mojolearn/_expansion_prep.py",
+        "bindings/mojolearn/_expansion_prep.py",
         "bindings/_mojolearn_x_prep.mojo",
         "bindings/_mojolearn_x_prep_host.mojo"
       ],
@@ -2601,7 +2601,7 @@
         "GaussianNB/discrete NB _class_stats -> class_stats/class_stats_w -> class_stats_group_unit; host _groups bypass ensures candidate unit"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json"
@@ -2643,10 +2643,10 @@
       "runtime_reach": "NOT DEMONSTRATED",
       "manifest": "experiments/classical_identical_ideas/C56/manifest.json",
       "production_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo",
+        "core/classical_identical_controls/shared_controls.mojo",
         "bindings/_mojolearn_x_prep.mojo",
         "bindings/_mojolearn_x_prep_host.mojo",
-        "python/mojolearn/_expansion_prep.py",
+        "bindings/mojolearn/_expansion_prep.py",
         "experiments/classical_identical_ideas/metric_workloads.py",
         "naive_bayes/da.mojo"
       ],
@@ -2655,8 +2655,8 @@
         "QuadraticDiscriminantAnalysis.decision_function/predict_proba -> x_prep qda_dec_unit"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/shared_controls.mojo",
-        "experiments/classical_identical_ideas/stats_controls.mojo"
+        "core/classical_identical_controls/shared_controls.mojo",
+        "core/classical_identical_controls/stats_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/shared_implementation.json",
@@ -2704,7 +2704,7 @@
         "Mcd.c_step/DMcd.c_step -> emp_cov_at"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/stats_controls.mojo"
+        "core/classical_identical_controls/stats_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/stats_implementation.json"
@@ -2754,7 +2754,7 @@
         "GARCH, ETS(A,A|Ad,N), Prophet fit -> _group -> owned team launch loop"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/stats_controls.mojo"
+        "core/classical_identical_controls/stats_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/stats_implementation.json"
@@ -2812,7 +2812,7 @@
         "AutoARIMA candidate ARIMA fits"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/stats_controls.mojo"
+        "core/classical_identical_controls/stats_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/stats_implementation.json"
@@ -2859,7 +2859,7 @@
         "classical_second_diff_reuse"
       ],
       "controls_paths": [
-        "experiments/classical_identical_ideas/stats_controls.mojo"
+        "core/classical_identical_controls/stats_controls.mojo"
       ],
       "source_ledgers": [
         "experiments/classical_identical_ideas/stats_implementation.json"

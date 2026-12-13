@@ -41,7 +41,7 @@ from training.byte_lm import (
     _bind_emb_head,
     _block_weights,
     _block_weights_dev,
-    _param_dev_copy,
+    _param_dev_view,
     _byte_check_gemm,
     _byte_recover,
     _require_profile,
@@ -49,7 +49,7 @@ from training.byte_lm import (
     byte_dims,
 )
 from training.checks.train_loop import _copy_into, _upload, _zeros, _zeros_i32, download_f32, download_f32_into, download_f32_into_scanned
-from core.device_arena import arena_begin, arena_end, arena_release
+from core.device_arena import ArenaPtr, arena_ptr
 from core.device_scan import device_first_nonfinite, device_first_token_oob
 from gemm.neural_dispatch import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.experiments.neural_switches import ROLE_HEAD
@@ -116,7 +116,7 @@ def _logits_params_upload(ctx: DeviceContext, params: List[Float32], config: Byt
     """cpu3-seq: the flat parameters in ONE upload, then the non-finite
     refusal as a device scan (one partials readback and the wait that also
     completes the upload, so `params` may be released after). Every slice
-    the stateless logits call needs is then copied device to device."""
+    the stateless logits call needs is then a view of the returned buffer."""
     var n = config.n_total()
     if len(params) != n:
         raise Error("byte LM logits: expected " + String(n) + " parameters, got "
@@ -151,35 +151,32 @@ struct ByteLogitsScratch(Movable):
     var stages: List[LlamaDeviceStages]
     var logits: DeviceBuffer[DType.float32]
     var head_ws: DeviceBuffer[DType.float32]
-    var arena_id: Int
 
-    def __init__(out self, ctx: DeviceContext, batch: Int, length: Int, config: ByteConfig) raises:
+    def __init__(
+        out self, ctx: DeviceContext, batch: Int, length: Int, config: ByteConfig, arena: Optional[ArenaPtr] = None
+    ) raises:
         var m = batch * length
         var dims = byte_dims(config)
         self.batch = batch
         self.length = length
-        # lane/neural-pass43: the scratch's buffers carved from arena chunks
-        self.arena_id = arena_begin()
+        # lane/neural-pass43: the scratch's buffers carved from arena chunks.
+        # Lane arena-session (2026-11-23): the arena is the caller's (the
+        # trainer's `logits_arena` for the session's kept slot, rewound at
+        # each rebuild); a stateless call passes None and allocates fresh.
+        var ap = arena
         self.ids = _zeros_i32(ctx, m)
-        self.x = _zeros(ctx, m * config.d_model)
-        self.cache = LlamaKVCache(ctx, batch, dims, length)
+        self.x = _zeros(ctx, m * config.d_model, ap)
+        self.cache = LlamaKVCache(ctx, batch, dims, length, arena=ap)
         self.stages = List[LlamaDeviceStages]()
         for _ in range(config.n_layers):
-            self.stages.append(LlamaDeviceStages(ctx, batch, length, length, dims, lean=True))
-        self.logits = _zeros(ctx, m * config.vocab_size)
+            self.stages.append(LlamaDeviceStages(ctx, batch, length, length, dims, lean=True, arena=ap))
+        self.logits = _zeros(ctx, m * config.vocab_size, ap)
         var head_cells = identical_gemm_workspace_max_floats(m, config.vocab_size, config.d_model)
         # TOMBSTONE: MOJOLEARN_IDN_NEURAL_NN16 (uncleared head scratch, opt-in arm, no A/B recorded) and
         # MOJOLEARN_IDN_NEURAL_GEMM_CONTROL (its control) folded 2026-11-15 by lane/expdel2-31-neural (non-owner
         # site); code recoverable at 6ce75b82de.
         # Restore: git apply experiments/removed/MOJOLEARN_IDN_NEURAL_NN16.expdel2-31-neural.patch
-        self.head_ws = _zeros(ctx, head_cells)
-        arena_end(self.arena_id)
-
-    def __deinit__(deinit self):
-        try:
-            arena_release(self.arena_id)
-        except:
-            pass
+        self.head_ws = _zeros(ctx, head_cells, ap)
 
     def fits(self, batch: Int, length: Int) -> Bool:
         return self.batch == batch and self.length == length
@@ -375,21 +372,23 @@ def byte_logits_from_params(ctx: DeviceContext, params: List[Float32], inputs: L
     byte_logits_validate_params(params, config)
     var offsets = config.offsets()
     var vd = config.vocab_size * config.d_model
-    # cpu3-seq: one upload of the flat parameters, the finite refusal on the
-    # device, and every block/embedding/head slice copied device to device
-    # (no host slice loops; same values in the same buffers as before).
+    # cpu3-seq: one upload of the flat parameters and the finite refusal on
+    # the device. Lane fx-percall-copies (2026-11-20): every block, embedding
+    # and head tensor is a view of that one buffer (was a device-to-device
+    # copy of every parameter byte per call); `flat` is named after the wait.
     var flat = _logits_params_upload(ctx, params, config)
     var weights = List[LlamaDeviceWeights]()
     for layer in range(config.n_layers):
         weights.append(_block_weights_dev(ctx, flat, layer, config))
     var head_base = offsets[config.n_tensors() - 1]
-    var emb_w = _param_dev_copy(ctx, flat, 0, vd)
-    var lm_w = _param_dev_copy(ctx, flat, head_base, vd)
+    var emb_w = _param_dev_view(flat, 0, vd)
+    var lm_w = _param_dev_view(flat, head_base, vd)
     var rope = LlamaRopeTable(ctx, byte_dims(config), Float32(10000), config.length)
     var sc = ByteLogitsScratch(ctx, batch, length, config)
     var out = _logits_forward(ctx, weights, emb_w, lm_w, rope, sc, inputs, batch, length, config)
     ctx.synchronize()
     _ = sc^
+    _ = flat^
     return out^
 
 
@@ -402,21 +401,23 @@ def byte_logits_from_params_into(ctx: DeviceContext, params: List[Float32], inpu
     byte_logits_validate_params(params, config)
     var offsets = config.offsets()
     var vd = config.vocab_size * config.d_model
-    # cpu3-seq: one upload of the flat parameters, the finite refusal on the
-    # device, and every block/embedding/head slice copied device to device
-    # (no host slice loops; same values in the same buffers as before).
+    # cpu3-seq: one upload of the flat parameters and the finite refusal on
+    # the device. Lane fx-percall-copies (2026-11-20): every block, embedding
+    # and head tensor is a view of that one buffer (was a device-to-device
+    # copy of every parameter byte per call); `flat` is named after the wait.
     var flat = _logits_params_upload(ctx, params, config)
     var weights = List[LlamaDeviceWeights]()
     for layer in range(config.n_layers):
         weights.append(_block_weights_dev(ctx, flat, layer, config))
     var head_base = offsets[config.n_tensors() - 1]
-    var emb_w = _param_dev_copy(ctx, flat, 0, vd)
-    var lm_w = _param_dev_copy(ctx, flat, head_base, vd)
+    var emb_w = _param_dev_view(flat, 0, vd)
+    var lm_w = _param_dev_view(flat, head_base, vd)
     var rope = LlamaRopeTable(ctx, byte_dims(config), Float32(10000), config.length)
     var sc = ByteLogitsScratch(ctx, batch, length, config)
     _logits_forward_into(ctx, weights, emb_w, lm_w, rope, sc, inputs, batch, length, config, destination)
     ctx.synchronize()
     _ = sc^
+    _ = flat^
 
 
 def byte_logits_resident(ctx: DeviceContext, mut tr: ByteTrainer, inputs: List[Int32],
@@ -437,8 +438,13 @@ def byte_logits_resident(ctx: DeviceContext, mut tr: ByteTrainer, inputs: List[I
     if scratch:
         rebuild = not scratch.value().fits(batch, length)
     if rebuild:
+        # the old scratch goes first, so its views of the trainer's logits
+        # arena are free to carve again: a rewind, no pool lock (the arena
+        # grows, under the lock, only for a larger shape). The session
+        # clears this slot before it drops the trainer (byte_lm_binding_impl).
         scratch = None
-        scratch = ByteLogitsScratch(ctx, batch, length, config)
+        tr.logits_arena.rewind()
+        scratch = ByteLogitsScratch(ctx, batch, length, config, arena_ptr(tr.logits_arena))
     tr.healthy = False
     tr.shadow_valid = False
     var out = List[Float32]()
@@ -477,8 +483,13 @@ def byte_logits_resident_into(ctx: DeviceContext, mut tr: ByteTrainer, inputs: L
     if scratch:
         rebuild = not scratch.value().fits(batch, length)
     if rebuild:
+        # the old scratch goes first, so its views of the trainer's logits
+        # arena are free to carve again: a rewind, no pool lock (the arena
+        # grows, under the lock, only for a larger shape). The session
+        # clears this slot before it drops the trainer (byte_lm_binding_impl).
         scratch = None
-        scratch = ByteLogitsScratch(ctx, batch, length, config)
+        tr.logits_arena.rewind()
+        scratch = ByteLogitsScratch(ctx, batch, length, config, arena_ptr(tr.logits_arena))
     tr.healthy = False
     tr.shadow_valid = False
     var failed = False
@@ -636,8 +647,13 @@ def byte_next_bytes_resident_into(ctx: DeviceContext, mut tr: ByteTrainer, input
     if scratch:
         rebuild = not scratch.value().fits(batch, length)
     if rebuild:
+        # the old scratch goes first, so its views of the trainer's logits
+        # arena are free to carve again: a rewind, no pool lock (the arena
+        # grows, under the lock, only for a larger shape). The session
+        # clears this slot before it drops the trainer (byte_lm_binding_impl).
         scratch = None
-        scratch = ByteLogitsScratch(ctx, batch, length, config)
+        tr.logits_arena.rewind()
+        scratch = ByteLogitsScratch(ctx, batch, length, config, arena_ptr(tr.logits_arena))
     tr.healthy = False
     tr.shadow_valid = False
     var failed = False

@@ -5,42 +5,35 @@ from core.cast_in import CastIn, label_kind_of
 from core.native_descriptor_call import native_descriptor_words
 from sequence.exec_trait import Exec
 from sequence.ops_impl import rnn_fit_impl, rnn_predict_impl, mlp_fit_impl, mlp_predict_impl
-
-comptime RNN_FIT = 4
-comptime RNN_PREDICT = 5
-comptime MLP_FIT = 6
-comptime MLP_PREDICT = 7
-comptime MODEL_LABELS = 8
-comptime MODEL_ARGMAX = 9
-comptime MODEL_MIN = 10
-comptime MODEL_THRESHOLD = 11
-comptime MODEL_UNIFORM = 12
-comptime SESSION_OPEN = 13
-comptime SESSION_CLOSE = 14
-comptime PROGRAM_DEVICE_RUN = 15
-comptime PROGRAM_IMPORT = 16
-comptime PROGRAM_HOST_RUN = 17
-# lane x8-cnn-on-executor: CNNClassifier fit and predict on the program
-# executor (sequence/cnn_classifier_program.mojo)
-comptime CNN_FIT = 18
-# lane x8b-cnn-resident-predict: CNN_PREDICT runs on the resident session
-# CNN_OPEN made (the fitted parameters uploaded once)
-comptime CNN_PREDICT = 19
-comptime CNN_OPEN = 20
-comptime MODEL_OPERATION_COUNT = 21
+# the operation codes: moved unchanged to the leaf sequence/neural_model_ops.mojo (sub-lane split-stack-nn: a member
+# names an operation without compiling these kernels)
+from sequence.neural_model_ops import (
+    RNN_FIT, RNN_PREDICT, MLP_FIT, MLP_PREDICT, MODEL_LABELS, MODEL_ARGMAX, MODEL_MIN, MODEL_THRESHOLD, MODEL_UNIFORM,
+    SESSION_OPEN, SESSION_CLOSE, PROGRAM_DEVICE_RUN, PROGRAM_IMPORT, PROGRAM_HOST_RUN, CNN_FIT, CNN_PREDICT, CNN_OPEN,
+    MODEL_SAVE_CHECKPOINT, MODEL_CHECKPOINT_INFO, MODEL_LOAD_CHECKPOINT, MODEL_VERIFY_DIGEST, MODEL_VERIFY_FILL,
+    MODEL_VERIFY_FILE_SHA256, MODEL_VERIFY_MODEL_INFO, MODEL_N_PARAMS, MODEL_IMPORT_PARAMS, SEQ_LAYER_NORM,
+    SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_TENSOR_ALLOC, SEQ_TENSOR_FREE, SEQ_TENSOR_UPLOAD, SEQ_TENSOR_DOWNLOAD,
+    SEQ_TENSOR_COPY, SEQ_LAYER_NORM_DEV, SEQ_LAYER_NORM_DEV_ALLOC, SEQ_MOE_FORWARD_DEV, SEQ_MOE_FORWARD_DEV_ALLOC,
+    SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE, MODEL_EXPORT_PARAMS, MODEL_OPERATION_COUNT,
+)
 
 
 struct NeuralModelRequest(Movable):
     var addresses: List[Int]
     var options: List[Int]
     var floats: List[Float64]
+    # Lane vdf-scope-neural: True when `addresses[0]` (X) is a device
+    # address of the image's member store (sequence/seq_member_store.mojo),
+    # set only by the device dispatch's `seq_x_slot_resolve`.
+    var x_device: Bool
 
     def __init__(out self, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
-        if op < RNN_FIT or (op >= SESSION_OPEN and op != CNN_FIT and op != CNN_PREDICT and op != CNN_OPEN) or op >= MODEL_OPERATION_COUNT:
+        if op < RNN_FIT or (op >= SESSION_OPEN and op != CNN_FIT and op != CNN_PREDICT and op != CNN_OPEN) or op >= MODEL_SAVE_CHECKPOINT:
             raise Error("native model: unknown operation")
         self.addresses = native_descriptor_words(aa, na)
         self.options = native_descriptor_words(pp, np)
         self.floats = List[Float64]()
+        self.x_device = False
         if nf < 0 or (nf > 0 and ff == 0):
             raise Error("native model: invalid scalar span")
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
@@ -66,11 +59,11 @@ struct NeuralModelRequest(Movable):
 
 def neural_model_execute[E: Exec](mut ex: E, op: Int, r: NeuralModelRequest) raises -> Int:
     if op == RNN_FIT:
-        return rnn_fit_impl(ex, r.addresses, r.options, r.floats)
+        return rnn_fit_impl(ex, r.addresses, r.options, r.floats, r.x_device)
     if op == RNN_PREDICT:
-        return rnn_predict_impl(ex, r.addresses, r.options)
+        return rnn_predict_impl(ex, r.addresses, r.options, r.x_device)
     if op == MLP_FIT:
-        return mlp_fit_impl(ex, r.addresses, r.options, r.floats)
+        return mlp_fit_impl(ex, r.addresses, r.options, r.floats, r.x_device)
     if op == MLP_PREDICT:
-        return mlp_predict_impl(ex, r.addresses, r.options)
+        return mlp_predict_impl(ex, r.addresses, r.options, r.x_device)
     raise Error("native model: operation requires target output owner")

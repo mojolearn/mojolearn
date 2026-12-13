@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE FORECAST-SEQ SCHEMA'S PARAMETER HOOK (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16,
+FILE FIX "ets_spec"): ETS `model` and DampedETS `error`, checked by the rule already in core
+(sequence/forecast_seq_admit.mojo `ets_spec_check`: three letters, the damped and season rules, in the door's order
+and words) and packed as the member's three letter codes (error, trend, season) from the param's pack word
+(forecast_seq.json "letters": 2).
+
+  ETS        model = the three letters; damped = the `damped` parameter's truthiness; season_length its int
+  DampedETS  error = one letter; the model is error + "AN", damped True; season_length its int
+
+Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut words, validate)` (`validate` False:
+pack only, never raise). Python-free; once per construction. Serial by nature.
+"""
+from core.member_schema_types import (
+    SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_PACK_NONE,
+)
+from core.member_schema_text import (
+    schema_param_index, schema_word_put, schema_number_of, schema_hook_refuse, schema_text_format,
+)
+from sequence.forecast_seq_admit import ets_spec_check
+
+#: forecast_seq.json "letters": the first of the three letter words when the generator leaves the hook no pack word
+comptime _ETS_LETTERS_WORD = 2
+
+
+def _truthy(value: SchemaValue) -> Bool:
+    if value.kind == SCHEMA_VALUE_TEXT:
+        return value.text.byte_length() > 0
+    if value.kind == SCHEMA_VALUE_NONE:
+        return False
+    return value.number != 0.0
+
+
+def ets_spec_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                  validate: Bool) raises:
+    """ETS model / DampedETS error (module note)."""
+    ref p = e.params[at]
+    var value = finals[at].copy()
+    if value.kind != SCHEMA_VALUE_TEXT:
+        _ = schema_hook_refuse(validate, schema_text_format(p.kind_texts[value.kind], value, e.name))
+        return
+    var spec = value.text.copy()
+    var damped = True
+    if p.name == "error":
+        spec = spec + "AN"
+    else:
+        var d = schema_param_index(e, "damped")
+        damped = _truthy(finals[d]) if d >= 0 and d < len(finals) else True
+    var s = schema_param_index(e, "season_length")
+    var period = Int(schema_number_of(finals[s], 1.0)) if s >= 0 and s < len(finals) else 1
+    var codes = List[Int]()
+    try:
+        codes = ets_spec_check(spec, damped, period)
+    except error:
+        _ = schema_hook_refuse(validate, String(error))
+        return
+    var first = p.index if p.pack != SCHEMA_PACK_NONE else _ETS_LETTERS_WORD
+    for k in range(len(codes)):  # small-loop(the three letter codes of one model)
+        schema_word_put(words, first + k, Float64(codes[k]))

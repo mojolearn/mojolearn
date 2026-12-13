@@ -1,0 +1,52 @@
+{
+  "adapter": "mudata",
+  "module": "adapters.mudata",
+  "namespaces": ["pp", "tl"],
+  "over": "anndata",
+  "source": "lane core-formats (2026-12-07; Andrew: everything behind the C interface; docs/plans/NOT_IN_CORE_2026-12-07.md row 38): the old mojolearn.adapters.mudata (bindings/mojolearn/adapters/mudata.py) as DATA over the AnnData table (core/schema/adapters/anndata.json): every function of that table under the same name with one more keyword, `mod`, the input forms that also run on the MuData object's own slots, the refusals of a call on the joint slots with the muon method each names, the joint-annotation updates of each output slot, the signature and docstring rules, and pp.intersect_obs. A framework adapter reads it from the manifest and computes nothing.",
+  "note": "THE CALL. mod given: admit mdata (`admission`, copy applied to the whole MuData), then ONE call of the AnnData front-end's function on mdata.mod[mod] (refused by `modality_text` when absent), in place (copy False), with the call's other arguments; then the update of every slot of `updates` the row writes; returns the copy when copy=True, else None. mod None: the type check, then a row whose source is not in `joint_sources` is refused (`matrix_text`); else admit, the `joint` refusals in order, and the AnnData front-end's driver (the same row of its table) on mdata's own obsm, obsp, obs and uns, the object taken as admitted. THE SIGNATURE: the AnnData function's own without its first argument, with mdata first and the keyword-only `mod=None` leading its keyword-only arguments. THE DOC: the AnnData row's doc with `doc_rule` applied.",
+  "doc": "Run Mojolearn on MuData objects, one modality at a time or on the joint slots.\n\n``mojolearn.adapters.mudata`` gives a :class:`mudata.MuData` (several modalities, such as ``mdata.mod['rna']``, ``['prot']`` and ``['atac']``, over shared cells) the functions of :mod:`mojolearn.adapters.anndata`, under the same names, with one more keyword, ``mod``:\n\n- ``pp.pca(mdata, mod=\"rna\")`` runs on the modality ``mdata.mod['rna']`` exactly as ``mojolearn.adapters.anndata.pp.pca`` runs on an AnnData object, writes that modality's slots, and updates ``mdata``'s joint annotations;\n- ``tl.leiden(mdata)`` (no ``mod``) runs on ``mdata``'s own slots: its joint graph ``mdata.obsp['connectivities']``, a joint representation in ``mdata.obsm``, its ``obs`` columns. This is offered for the functions that read a representation or a graph: ``pp.neighbors`` (with a named ``use_rep``), ``tl.umap`` (the joint graph in ``mdata.obsp``, else a named ``use_rep``), ``tl.tsne``, ``pp.shared_neighbors``, ``pp.harmony_integrate``, ``tl.leiden``, ``tl.louvain``, ``tl.diffmap`` and ``tl.paga``.\n\n``pp.intersect_obs(mdata)`` keeps the cells present in every modality, as muon's function of that name.\n\nReading and writing ``.h5mu`` files is mudata's own job.\n\nThe functions modify ``mdata`` in place and return None; with ``copy=True`` they work on a copy of the whole MuData object and return it. A view is accepted with ``copy=True``; an object opened in backed mode is refused: read it with ``mudata.read_h5mu(path)``.\n\nImporting ``mojolearn`` never imports mudata. This module needs mudata and anndata, which ``pip install \"mojolearn[anndata]\"`` installs together, and refuses with that install hint when mudata is missing. muon and Scanpy are not needed.\n\nIn `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.",
+  "admission": {
+    "note": "the old `_mudata_type` and `_admit`",
+    "type_text": "TypeError: expected a mudata.MuData, got {type} (for an AnnData object use mojolearn.adapters.anndata)",
+    "backed_text": "ValueError: mdata is opened in backed mode; read it into memory first with mudata.read_h5mu(path)",
+    "copy": "copy=True works on mdata.copy()",
+    "view_text": "ValueError: mdata is a view of another MuData object; pass copy=True, or make it an object of its own first: mdata = mdata[...].copy()"
+  },
+  "modality_text": "ValueError: mdata has no modality {mod!r}; its modalities are {modalities}",
+  "matrix_text": "ValueError: {row} reads a modality's matrix: name the modality with mod= (one of {modalities})",
+  "joint_sources": ["rep", "rep+batch", "graph", "knn", "knn+groups", "umap"],
+  "updates": {"obs": "update_obs", "var": "update_var"},
+  "not_offered": {
+    "pp.neighbors": "muon's multimodal pp.neighbors (weighted nearest neighbours across modalities) is not offered",
+    "tl.umap": "a joint graph in mdata.obsp (such as muon's weighted nearest neighbour graph) is laid out when present",
+    "tl.leiden": "clustering the modalities' graphs together (muon's multiplex tl.leiden) is not offered",
+    "tl.louvain": "clustering the modalities' graphs together (muon's multiplex tl.louvain) is not offered"
+  },
+  "joint": {
+    "note": "the old `_joint_input`: the refusals of a row run on the MuData object itself, before any work",
+    "umap_source": "source 'umap': key = neighbors_meta.get('connectivities_key', 'connectivities'); key not in mdata.obsp: the row is checked as source 'rep', else nothing more",
+    "rep": {"rule": "use_rep, or when None and the row's use_rep inherits, neighbors_meta['params'].get('use_rep'); None or 'X' is refused",
+            "text": "ValueError: {row} on the MuData object itself reads a joint representation: name it with use_rep= (a key of mdata.obsm), or pass mod= to run it on one modality{why}",
+            "why": "'; ' + not_offered[row] when the row has an entry, else ''"},
+    "graph": {"rule": "adjacency None and key = neighbors_meta.get('connectivities_key', 'connectivities') not in mdata.obsp is refused",
+              "text": "ValueError: mdata.obsp has no {key!r} graph: build a joint graph with pp.neighbors(mdata, use_rep=...){adjacency}, or pass mod= to run it on one modality's graph{why}",
+              "adjacency": "' or pass adjacency=' when the row takes adjacency, else ''",
+              "why": "'; ' + not_offered[row] when the row has an entry, else ''"}
+  },
+  "doc_rule": {
+    "note": "the old `_doc`: the AnnData row's doc (inspect.cleandoc) split at its first line",
+    "where_joint": "With ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. Without ``mod``, runs on ``mdata``'s own ``obsm``, ``obsp``, ``obs`` and ``uns``.",
+    "where_matrix": "With ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.",
+    "mod_parameter": "mod : str{joint}\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.{joint_text}",
+    "joint": " or None, default None",
+    "joint_text": " None runs on ``mdata``'s own slots.",
+    "assembly": "head + '\\n\\n' + where + '\\n' + rest with its first 'adata : AnnData' replaced by 'mdata : MuData\\n' + mod_parameter (joint / joint_text empty for a matrix row)"
+  },
+  "functions": [
+    {"name": "pp.intersect_obs", "kind": "container",
+     "rule": "admit mdata (copy False); every modality must be an AnnData object; the common obs names are the first modality's obs_names intersected in modality order with each next one's (pandas Index.intersection, sort=False); each modality whose n_obs differs from the common count keeps, in its own order, the observations whose names are common (AnnData's in-place obs subset); then mdata.update_obs(); returns None",
+     "refusals": [{"when": "a modality is not an AnnData object", "text": "TypeError: modality {name!r} is a {type}; pp.intersect_obs takes modalities that are AnnData objects"}],
+     "doc": "Keep only the cells present in every modality, as muon's ``pp.intersect_obs``.\n\nEach modality keeps, in its own order, the observations whose names\nappear in all modalities; ``mdata`` is then updated. Modifies ``mdata``\nin place and returns None.\n\nParameters\n----------\nmdata : MuData\n    Its modalities must be AnnData objects."}
+  ]
+}

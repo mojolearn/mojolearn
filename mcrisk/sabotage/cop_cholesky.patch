@@ -1,0 +1,12 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -108,7 +108,7 @@
+             var t = corr[i * d + j]
+             for p in range(j):  # small-loop(ascending)
+                 t = mc_s(t, mc_m(prm[i * d + p], prm[j * d + p]))
+-            prm[i * d + j] = mc_q(t, ljj)
++            prm[i * d + j] = mc_q(t, mc_m(ljj, Float32(2)))  # SABOTAGE (coverage-mcrisk-cop-cholesky)
+     # L^-1 by forward substitution, column by column; then R^-1 = L^-T L^-1
+     var linv = List[Float32](length=dd, fill=Float32(0))
+     for c in range(d):  # small-loop(the inverse's columns)

@@ -1,0 +1,197 @@
+diff -ruN a/bayes/device.mojo b/bayes/device.mojo
+--- a/bayes/device.mojo
++++ b/bayes/device.mojo
+@@ -24,6 +24,7 @@
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+ from bayes.common import F32P, I64P, fp
+ from bayes.models import MODEL_MVN, MODEL_MAX_SITES, model_data_words, constrain_body
++from bayes.usermodel_view import plan_model_at  # lane nf-usermodels: a user model's view names its chain's scratch
+ from bayes.schedule import EVENT_WINDOW_END, EVENT_WARMUP_END
+ from bayes.samplers import (
+     plan_read, plan_model, init_body, segment_body, window_end_body, warmup_end_body, final_body, PL_COUNT,
+@@ -58,7 +59,7 @@
+     var pl = plan_read(plan)
+     if c >= pl.chains:
+         return
+-    init_body(pl, plan_model(pl, Int(a), Int(b)), c, ws + c * pl.stride, init)
++    init_body(pl, plan_model_at(pl, Int(a), Int(b), Int(ws) + 4 * c * pl.stride), c, ws + c * pl.stride, init)
+ 
+ 
+ def k_segment(plan: I64P, a: F32P, b: F32P, ws: F32P, out_u: F32P, ef: F32P, ei: I64P, it0: Int32, it1: Int32,
+@@ -67,7 +68,7 @@
+     var pl = plan_read(plan)
+     if c >= pl.chains:
+         return
+-    var m = plan_model(pl, Int(a), Int(b))
++    var m = plan_model_at(pl, Int(a), Int(b), Int(ws) + 4 * c * pl.stride)
+     var w = ws + c * pl.stride
+     segment_body(pl, m, c, Int(it0), Int(it1), w, out_u, ef, ei)
+     if Int(event) == EVENT_WINDOW_END:
+diff -ruN a/bayes/models.mojo b/bayes/models.mojo
+--- a/bayes/models.mojo
++++ b/bayes/models.mojo
+@@ -32,6 +32,8 @@
+ from bayes.common import (
+     F32P, add, sub, mul, div, ex, lg, l1p, sigm, sofp, dot4, dot4s, fold4, zerov, copyv,
+ )
++# lane nf-usermodels (2026-12-01): MODEL_USER, a log density stated as a program (bayes/usermodel_body.mojo)
++from bayes.usermodel_body import MODEL_USER, user_logp_grad, user_constrain
+ 
+ comptime MODEL_MVN = 1
+ comptime MODEL_LINREG = 2
+@@ -60,6 +62,8 @@
+ def model_dim(kind: Int, n_rows: Int, p: Int, intercept: Bool) -> Int:
+     """The number of unconstrained parameters (for MODEL_MVN and MODEL_HIER `p` is k and J)."""
+     var b = 1 if intercept else 0
++    if kind == MODEL_USER:  # lane nf-usermodels: p is the unknowns' word count
++        return p
+     if kind == MODEL_MVN:
+         return p
+     if kind == MODEL_LINREG:
+@@ -71,6 +75,8 @@
+ 
+ def model_data_words(kind: Int, n_rows: Int, p: Int, second: Bool) -> Int:
+     """The float32 words of data buffer `a` (second False) or `b` (second True)."""
++    if kind == MODEL_USER:  # lane nf-usermodels: `a` is the plan (n_rows its words), `b` is not read
++        return 0 if second else n_rows
+     if kind == MODEL_MVN:
+         return p * p if second else p
+     if kind == MODEL_HIER:
+@@ -84,6 +90,8 @@
+     HIER [mu: 1, tau: 1, theta: J, eta: J]."""
+     var s = List[Int](length=MODEL_MAX_SITES, fill=0)
+     var b = 1 if intercept else 0
++    if kind == MODEL_USER:  # lane nf-usermodels: the door reads the sites from the plan
++        return s^
+     if kind == MODEL_MVN:
+         s[0] = p
+     elif kind == MODEL_LINREG:
+@@ -324,6 +332,8 @@
+ @always_inline
+ def model_logp_grad(m: ModelView, th: F32P, g: F32P) -> Float32:
+     """THE ONE BODY of every model: the log density at `th` (d words), its gradient written to `g` (d words)."""
++    if m.kind == MODEL_USER:  # lane nf-usermodels: `a` the plan, `b` this chain's scratch
++        return user_logp_grad(m.a, m.b, th, g)
+     if m.kind == MODEL_MVN:
+         return _mvn(m, th, g)
+     if m.kind == MODEL_HIER:
+@@ -335,6 +345,9 @@
+ def constrain_body(m: ModelView, u: F32P, draw: Int, n_draws: Int, s0: F32P, s1: F32P, s2: F32P, s3: F32P):
+     """One draw's unconstrained words `u` (d) into the named outputs: site t's word j of draw `draw` goes to
+     s_t[draw * size_t + j] (each site array is (draws, size_t), C order). Scale parameters leave as exp(.)."""
++    if m.kind == MODEL_USER:  # lane nf-usermodels: input t of the program is site t
++        user_constrain(m.a, u, draw, s0, s1, s2, s3)
++        return
+     if m.kind == MODEL_MVN:
+         copyv(s0 + draw * m.d, u, m.d)
+         return
+diff -ruN a/bayes/run.mojo b/bayes/run.mojo
+--- a/bayes/run.mojo
++++ b/bayes/run.mojo
+@@ -24,6 +24,7 @@
+ from checks.numerics import identical_mul64
+ from bayes.common import F32P, I64P, fp, i64p
+ from bayes.models import MODEL_MVN, MODEL_MAX_SITES, constrain_body
++from bayes.usermodel_view import plan_model_at  # lane nf-usermodels: a user model's view names its chain's scratch
+ from bayes.schedule import Schedule, make_schedule, EVENT_WINDOW_END, EVENT_WARMUP_END
+ from bayes.samplers import (
+     Plan, plan_read, plan_model, init_body, segment_body, window_end_body, warmup_end_body, final_body,
+@@ -260,7 +261,8 @@
+ 
+     def start(c: Int) {imm planp, imm a_addr, imm b_addr, imm wsp, imm initp}:
+         var tp = plan_read(i64p(planp))
+-        init_body(tp, plan_model(tp, a_addr, b_addr), c, fp(wsp) + c * tp.stride, fp(initp))
++        init_body(tp, plan_model_at(tp, a_addr, b_addr, wsp + 4 * c * tp.stride), c, fp(wsp) + c * tp.stride,
++                  fp(initp))
+ 
+     host_parallelize(start, chains)
+     for s in range(len(sch.starts)):  # driver-loop: over the schedule's segments
+@@ -271,7 +273,7 @@
+         def seg(c: Int) {imm planp, imm a_addr, imm b_addr, imm wsp, imm up, imm efp, imm eip, imm it0, imm it1,
+                          imm event}:
+             var tp = plan_read(i64p(planp))
+-            var m = plan_model(tp, a_addr, b_addr)
++            var m = plan_model_at(tp, a_addr, b_addr, wsp + 4 * c * tp.stride)
+             var w = fp(wsp) + c * tp.stride
+             segment_body(tp, m, c, it0, it1, w, fp(up), fp(efp), i64p(eip))
+             if event == EVENT_WINDOW_END:
+diff -ruN a/bindings/bayes_mcmc_door.mojo b/bindings/bayes_mcmc_door.mojo
+--- a/bindings/bayes_mcmc_door.mojo
++++ b/bindings/bayes_mcmc_door.mojo
+@@ -40,6 +40,11 @@
+     EI_DIVERGING, EI_STEPS, EI_DEPTH, EI_COUNT, BAYES_MAX_HMC_STEPS, workspace_stride, word_of,
+ )
+ from bayes.run import McmcRequest, Words, run_host
++# lane nf-usermodels (2026-12-01): mojolearn.bayes.UserModel (a log density stated as a program)
++from bayes.usermodel_body import MODEL_USER, user_scratch_words, user_site_size
++from bindings.bayes_usermodel_door import (
++    bayes_usermodel_buf, bayes_usermodel_dim, bayes_usermodel_inputs, bayes_usermodel_site_name,
++)
+ 
+ #: the samplers run on the host cores and on the device
+ comptime _BAYES_HAS_GPU = True
+@@ -80,6 +85,8 @@
+ 
+ 
+ def _site_vector(kind: Int, t: Int) -> Bool:
++    if kind == MODEL_USER:  # lane nf-usermodels: every site of a user model keeps its vector axis
++        return True
+     """Whether site t has its own axis (a vector parameter) or is a scalar per draw."""
+     if kind == MODEL_MVN:
+         return True
+@@ -200,8 +207,8 @@
+     var kind_word = py_call(b.getattr, model, PythonObject("_kind"), PythonObject(None))
+     if kind_word is None or not _is_int(kind_word, b):
+         raise Error("TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, "
+-                    + "LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel); a Python "
+-                    + "log-density callable is not run")
++                    + "LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a "
++                    + "saved mojolearn.ops program); a Python log-density callable is not run")
+     var kind = Int(py=kind_word)
+     if kind == MODEL_MVN:
+         var who = String("MultivariateNormalModel")
+@@ -253,6 +260,12 @@
+         var s1 = _positive(family_raw_get(model, "mu_scale"), b, who, "mu_scale")
+         var s2 = _positive(family_raw_get(model, "tau_scale"), b, who, "tau_scale")
+         return _Model(kind, 0, nj, False, 1.0, s1, s2, y^, s^)
++    if kind == MODEL_USER:  # lane nf-usermodels: `a` (and `b`, not read) is the program's plan
++        var plan = bayes_usermodel_buf(model, b, context)
++        var words = plan.shape[0]
++        var dim = bayes_usermodel_dim(plan.addr)
++        var plan_b = AdmittedBuf(plan.keep, plan.addr, plan.shape.copy())
++        return _Model(kind, words, dim, False, 1.0, 1.0, 1.0, plan^, plan_b^)
+     raise Error("ValueError: MCMC: unknown model kind " + String(kind))
+ 
+ 
+@@ -405,6 +418,9 @@
+     var image = bayes_image(device, context, "mojolearn.bayes.MCMC", b)
+     # the outputs (the run writes every word)
+     var sizes = model_sites(model.kind, model.p, model.intercept)
++    if model.kind == MODEL_USER:  # lane nf-usermodels: site t is input t of the program
++        for t in range(MODEL_MAX_SITES):  # small-loop(the four sites)
++            sizes[t] = user_site_size(model.a.addr, t)
+     var q = McmcRequest()
+     q.plan[PL_ALGO] = Int64(algo)
+     q.plan[PL_KIND] = Int64(model.kind)
+@@ -432,6 +448,8 @@
+     q.plan[PL_SCALE] = word_of(Float32(scale))
+     q.plan[PL_HAS_INIT] = Int64(1) if has_init else Int64(0)
+     q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth))
++    if model.kind == MODEL_USER:  # lane nf-usermodels: each chain's scratch (2 S words) after the sampler's words
++        q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth) + user_scratch_words(model.a.addr))
+     q.a = model.a.addr
+     q.b = model.b.addr
+     q.init = Int(init_list.unsafe_ptr()) if has_init else 0
+@@ -479,7 +497,11 @@
+     var samples = Python.dict()
+     for t in range(MODEL_MAX_SITES):  # driver-loop: over the model's named outputs
+         if sizes[t] > 0:
+-            py_setitem(samples, PythonObject(_site_name(model.kind, t)), site_arrays[t])
++            if model.kind == MODEL_USER:  # lane nf-usermodels: the UserModel's param_names
++                py_setitem(samples, bayes_usermodel_site_name(family_raw_get(sampler, "model"), t,
++                                                              bayes_usermodel_inputs(model.a.addr), b), site_arrays[t])
++            else:
++                py_setitem(samples, PythonObject(_site_name(model.kind, t)), site_arrays[t])
+     var extra = Python.dict()
+     for e in range(_N_EXTRA):  # driver-loop: over the extra fields
+         py_setitem(extra, PythonObject(_extra_name(e)), extra_arrays[e])

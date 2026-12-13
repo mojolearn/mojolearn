@@ -119,6 +119,7 @@ ORDER of the set, which is a different property from WHICH set.
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.sync import barrier
 from std.memory import bitcast
+from std.sys.compile import is_defined
 from core.identity_trace import IdentityTrace
 from core.device_fold import device_sum_i32
 from core.device_plan import DevicePlan
@@ -128,8 +129,9 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.math import sqrt
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_zero import enqueue_fill
-from core.device_query_x import QueryFold
-from core.msel_device_x import msel_device_x_f32
+from model_selection.device_query_x import QueryFold
+from model_selection.msel_device_x import msel_device_x_f32
+from neighbors.zero_row_device import device_first_zero_row, device_first_negative_word
 
 # TOMBSTONE: MOJOLEARN_KNN_FAST_REFINE (NEUTRAL / REVERTED: rab5-knnref istella +3.7%, taxi -1.5%, recall identical) deleted 2026-11-15 by lane/expdel-06-base-cluster-kernel; code recoverable at 1fadfcc7b3.
 # Restore: git apply experiments/removed/MOJOLEARN_KNN_FAST_REFINE.patch; record in docs/TOMBSTONES.md.
@@ -166,6 +168,7 @@ from neighbors.impl.distance.detail.distance_ops import (
     DIST_CANBERRA,
     DIST_CORRELATION_EXPANDED,
     DIST_COSINE_EXPANDED,
+    DIST_HAVERSINE,
     DIST_INNER_PRODUCT,
     DIST_JENSEN_SHANNON,
     DIST_L1,
@@ -173,6 +176,9 @@ from neighbors.impl.distance.detail.distance_ops import (
     DIST_L2_SQRT_EXPANDED,
     DIST_LINF,
     DIST_LP_UNEXPANDED,
+    DIST_LP_SUBNORMAL_F64,
+    LP_F64_OPEN,
+    lp_p_is_subnormal,
     cosine_zero_norm_row_ptr,
     metric_uses_norms,
     metric_value_name,
@@ -294,6 +300,25 @@ a measured one.
 """
 
 
+comptime KNN_ALLOCATED_TILE_PLAN = is_defined["MOJOLEARN_KNN_FAST_ALLOCATED_TILE_PLAN"]()
+"""EXPERIMENT, DEFAULT OFF (docs/apple-fast/EXPERIMENTS.md): lane sc-ann-1's
+query-tile planner (2026-11-28, commit d7f56da0ea), which sizes a query row
+by what it allocates (`knn_workspace_bytes_per_query_row`) and not by
+`n_index x 4` bytes. It was made the plan of every exact k-NN request with no
+measurement; lane sc-hotpath-fix-1 (2026-11-28) put the plan of 0f0842675b
+back as the default and kept this one as the arm:
+
+- where the build tiles the index axis and k <= 64 it plans a LARGER tile at
+  a large index (1e6 rows, NVIDIA IDENTICAL: 4096 instead of 128; 245 query
+  tiles instead of 7,813) and allocates more for it (4096 x 65,536 cells);
+- where the index axis is not tiled, or k > 64, it charges the radix scratch
+  the default plan leaves out, so its tile is the default plan's or SMALLER.
+
+Query tiling moves no bit on either plan. A/B OWED on the NVIDIA L40S before
+it may be a default: exact k-NN at index sizes on both sides of the default
+plan's first halving, k <= 64 and k > 64, a non-board dataset among them."""
+
+
 comptime BOUNDED_WORKSPACE_CAP_BYTES = 3 * 1024 * 1024 * 1024
 """Ceiling on the WORST-CASE per-request workspace at the default query tile,
 for the bounded-budget rule in `plan_query_tile`.
@@ -304,30 +329,60 @@ scratch shrink), `2 x n_index // 8` float32 radix pairs: `4 x index_tile +
 n_index` bytes. A policy number (under a fifth of a 16 GB device), not a
 measured one. On NVIDIA IDENTICAL (tile 4096, index tile 65,536) it admits
 every index up to 524,288 rows; larger indices take the historical halving.
+
+Under `KNN_ALLOCATED_TILE_PLAN` the workspace is counted as ALLOCATED
+(`knn_workspace_bytes_per_query_row`): a k <= 64 request on an index-tiling
+build is admitted at every index size, a k > 64 one up to about 262,144 rows.
 """
 
 
-def query_tile_bounded_budget_applies(n_index: Int) -> Bool:
+def knn_workspace_bytes_per_query_row(n_index: Int, k: Int) -> Int:
+    """Bytes one query row of a tiled request allocates, counted from the
+    allocations themselves (`dist_tile`, `buf_val`, `buf_idx` at every
+    `knn_search` caller): `identical_index_tile(n_index)` float32 distance
+    cells (the whole index unless the build tiles the index axis) plus
+    `2 x tiled_radix_scratch_len(n_index, k)` float32 values and as many
+    uint32 indices. The fused one-cell launch (DEVIATION 2667) allocates less;
+    counting it as the full tile only plans a smaller tile, never a larger
+    allocation than the budget. The row cost of `KNN_ALLOCATED_TILE_PLAN`;
+    the default plan does not call it."""
+    return identical_index_tile(n_index) * 4 + 16 * tiled_radix_scratch_len(n_index, k)
+
+
+def query_tile_bounded_budget_applies(n_index: Int, k: Int) -> Bool:
     """Whether the default query tile's worst-case workspace fits
     `BOUNDED_WORKSPACE_CAP_BYTES`. Size-derived: continuous in `n_index`,
     no exact-shape keys. Query tiling never moves bits (each query's chain
-    and merge do not depend on its tile; `query_batch_check` asserts it)."""
+    and merge do not depend on its tile; `query_batch_check` asserts it).
+    `k` enters only under `KNN_ALLOCATED_TILE_PLAN` (the allocated row cost)."""
     var per_row = identical_index_tile(n_index) * 4 + n_index
+    comptime if KNN_ALLOCATED_TILE_PLAN:
+        per_row = knn_workspace_bytes_per_query_row(n_index, k)
     return DEFAULT_QUERY_TILE * per_row <= BOUNDED_WORKSPACE_CAP_BYTES
 
 
-def plan_query_tile(n_index: Int, n_queries: Int, requested_tile: Int) -> Int:
+def plan_query_tile(n_index: Int, n_queries: Int, requested_tile: Int, k: Int) -> Int:
     """The tile actually used, after the workspace cap and the query clamp.
 
     Separated out so a caller can ask what a shape will cost before paying
     for it, and so a check can assert both rules fire where they should
     without allocating anything.
+
+    THE DEFAULT PLAN is the one every exact k-NN request had at 0f0842675b
+    (a row costs `n_index x 4` bytes; inside the bounded-budget scope the
+    index tile's cells): lane sc-hotpath-fix-1, 2026-11-28, put it back after
+    lane sc-ann-1 replaced it for every caller without a measurement. That
+    lane's planner is the arm `KNN_ALLOCATED_TILE_PLAN` (its note above says
+    where it plans a larger tile and where a smaller one). `k` is read only
+    by the arm.
     """
     var tile = requested_tile
     if tile < 1:
         tile = DEFAULT_QUERY_TILE
 
     var per_row_bytes = n_index * 4
+    comptime if KNN_ALLOCATED_TILE_PLAN:
+        per_row_bytes = knn_workspace_bytes_per_query_row(n_index, k)
     var budget = WORKSPACE_BUDGET_BYTES
     comptime if QUERY_TILE_512_CANDIDATE:
         # DEVIATION 2631: the scope's tile ceiling is the default tile, and
@@ -336,8 +391,9 @@ def plan_query_tile(n_index: Int, n_queries: Int, requested_tile: Int) -> Int:
         # The scope is a workspace bound, not an index size: see
         # `query_tile_bounded_budget_applies` (it replaced an
         # `n_index <= 400000` cut at the benchmark's index, 2026-10-04).
-        if tile <= DEFAULT_QUERY_TILE and query_tile_bounded_budget_applies(n_index):
-            per_row_bytes = identical_index_tile(n_index) * 4
+        if tile <= DEFAULT_QUERY_TILE and query_tile_bounded_budget_applies(n_index, k):
+            comptime if not KNN_ALLOCATED_TILE_PLAN:
+                per_row_bytes = identical_index_tile(n_index) * 4
             if DEFAULT_QUERY_TILE * per_row_bytes > budget:
                 budget = DEFAULT_QUERY_TILE * per_row_bytes
     if per_row_bytes > 0:
@@ -501,13 +557,20 @@ def _knn_search_plan(
     metric: Int,
     metric_arg: Float32,
     queries_on_device: Bool = False,
+    zero_rows_checked: Bool = False,
+    index_zero_row: Int = -2,
 ) raises -> Tuple[Int, Int, Int, Int]:
     """The refusals and the plan of `_knn_search_traced_retaining`, in its
     order, before any allocation: `(resolved metric, devices, query tile,
     buf_len)`. `queries_on_device` (lane a8b-device-x-neighbors-rest): the
     queries are a model-selection fold gathered on the device, so there are
     no host query words (`queries_ptr` is not read; the cosine metric, whose
-    zero-row refusal reads them, is refused). Split out 2026-09-17 (DEVIATION 2921) so `knn_search_resident`
+    zero-row refusal reads them, is refused). `zero_rows_checked` (lane vdf-scope-cluster7): the caller made the
+    cosine zero-row refusals itself on the device rows (neighbors/zero_row_device.mojo, the same first row and
+    words), so neither host scan runs and the device queries are taken. `index_zero_row` (lane vdf2-tail; -2: not
+    checked) is a resident index's device zero-row word (neighbors/resident_index.mojo `zero_row`: -1 none, else
+    the first all-zero row), taken in place of the host scan of `index_ptr` (a fold-built index has no host
+    words); the host queries are still scanned. Split out 2026-09-17 (DEVIATION 2921) so `knn_search_resident`
     refuses and plans exactly as `knn_search` does; the statements are the
     ones that stood at the top of that function."""
     if n_index <= 0:
@@ -536,8 +599,24 @@ def _knn_search_plan(
 
     # THE METRIC, RESOLVED AND VALIDATED BEFORE ANY ALLOCATION.
     var mtr = resolve_metric(metric, return_sqrt)
+    comptime if LP_F64_OPEN:
+        # fast-kernels2 (2026-12-07): a fast library on NVIDIA / AMD computes
+        # Minkowski at a float32-subnormal p in float64 (SciPy's formula,
+        # distance_ops.mojo `lp_f64_cell`) instead of refusing it; decided
+        # once per search, before any allocation.
+        if mtr == DIST_LP_UNEXPANDED and lp_p_is_subnormal(metric_arg):
+            mtr = DIST_LP_SUBNORMAL_F64
     validate_metric_arg(mtr, metric_arg)  # DEVIATION 552
-    if mtr == DIST_COSINE_EXPANDED:
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        # fast-kernels2 (2026-12-07): haversine reads (latitude, longitude)
+        # and nothing else (scikit-learn's rule); one compare per search.
+        if mtr == DIST_HAVERSINE and n_features != 2:
+            raise Error(
+                "mojolearn k-NN: metric='haversine' takes exactly two features"
+                " (latitude and longitude, in radians), got "
+                + String(n_features)
+            )
+    if mtr == DIST_COSINE_EXPANDED and not zero_rows_checked:
         # DEVIATION 553: cosine divides by ||x||, and cuVS has no guard
         # (`cosine.cuh:86`, `knn_brute_force.cuh:221`). A zero row would
         # make a whole row of the distance matrix NaN, and the two
@@ -547,7 +626,7 @@ def _knn_search_plan(
         # real neighbour differently on the two arms, with no error. The
         # module docstring of `neighbors/impl/distance/detail/
         # distance_ops.mojo` carries the full argument.
-        var zi = cosine_zero_norm_row_ptr(index_ptr, n_index, n_features)
+        var zi = index_zero_row if index_zero_row >= -1 else cosine_zero_norm_row_ptr(index_ptr, n_index, n_features)
         if zi >= 0:
             raise Error(
                 "knn_search: metric='cosine' but index row "
@@ -570,7 +649,7 @@ def _knn_search_plan(
             )
 
     var devices = knn_device_count(dplan, n_queries, knn_method)
-    var query_tile = plan_query_tile(n_index, n_queries, requested_query_tile)
+    var query_tile = plan_query_tile(n_index, n_queries, requested_query_tile, k)
 
     # `scaling_main.mojo`'s sizing. `buf_len` must clear `k` or the fallback
     # selector has nowhere to put a full result row.
@@ -710,6 +789,7 @@ def knn_search_resident(
     cache: KnnIndexCachePointer = None,
     negate_products: Bool = False,
     status_addr: Int = 0,
+    index_zero_row: Int = -2,
 ) raises -> Int:
     """Reads the device plan once and runs the planned overload below."""
     return knn_search_resident(
@@ -732,6 +812,7 @@ def knn_search_resident(
         cache,
         negate_products,
         status_addr,
+        index_zero_row,
     )
 
 
@@ -755,6 +836,7 @@ def knn_search_resident(
     cache: KnnIndexCachePointer = None,
     negate_products: Bool = False,
     status_addr: Int = 0,
+    index_zero_row: Int = -2,
 ) raises -> Int:
     """`knn_search` over an index ALREADY ON THE DEVICE (DEVIATION 2921,
     lane/infer-speed-classical, 2026-09-17): `index` holds the same
@@ -767,12 +849,13 @@ def knn_search_resident(
     same bytes; only the per-call host to device copy of the index (352 MB
     for the 400,000 x 220 Istella-S block, 48 ms of a 140 ms call on an
     RTX 4090) is gone. `index_ptr` is still read for the refusals that
-    inspect the index on the host (the cosine zero row, DEVIATION 553).
+    inspect the index on the host (the cosine zero row, DEVIATION 553),
+    unless `index_zero_row` (lane vdf2-tail) carries the index's device test.
     """
     var trace = IdentityTrace()
     var plan = _knn_search_plan(
         dplan, index_ptr, n_index, queries_ptr, n_queries, n_features, k, return_sqrt,
-        requested_query_tile, knn_method, metric, metric_arg,
+        requested_query_tile, knn_method, metric, metric_arg, index_zero_row=index_zero_row,
     )
     # TOMBSTONE: MOJOLEARN_KNN_FAST_REFINE (pool + exact re-rank, NEUTRAL) deleted 2026-11-15; see the marker at the top of this file.
     var retained = List[DeviceBuffer[DType.uint32]]()
@@ -923,7 +1006,7 @@ def knn_self_search_resident(
     var mtr = resolve_metric(METRIC_FROM_IS_SQRT, return_sqrt)
     validate_metric_arg(mtr, Float32(2.0))
     var devices = knn_device_count(dplan, n, KNN_METHOD_AUTO)
-    var query_tile = plan_query_tile(n, n, DEFAULT_QUERY_TILE)
+    var query_tile = plan_query_tile(n, n, DEFAULT_QUERY_TILE, k)
     var buf_len = tiled_radix_scratch_len(n, k)
     var nd = n * n_features
     var index = ctx.enqueue_create_buffer[DType.float32](nd)
@@ -982,6 +1065,190 @@ def knn_self_search_resident(
     _ = buf_idx^
     _ = out_i32^
     return query_tile
+
+
+def knn_search_device_resident(
+    ctx: DeviceContext,
+    mut trace: IdentityTrace,
+    mut index: DeviceBuffer[DType.float32],
+    n_index: Int,
+    mut queries: DeviceBuffer[DType.float32],
+    n_queries: Int,
+    n_features: Int,
+    k: Int,
+    mut out_dist: DeviceBuffer[DType.float32],
+    mut out_idx: DeviceBuffer[DType.uint32],
+    return_sqrt: Bool = True,
+) raises -> Int:
+    """`knn_search_traced(index, queries, ...)` with BOTH the index and the
+    queries ALREADY ON THE DEVICE and the result LEFT THERE (lane vdf-misc4,
+    2026-11-24, for HDBSCAN's resident fitted snapshot): `index` holds
+    exactly `n_index x n_features` and `queries` exactly `n_queries x
+    n_features` row-major float32 on `ctx`; `out_dist` / `out_idx` receive
+    `n_queries x k`, every row ascending by (distance, index). The refusals
+    and plan are `_knn_search_plan`'s with the default tile, method and the
+    L2 metric of `return_sqrt` (no host words are read: the cosine refusal
+    cannot arise), then `_knn_search_on_device_index`'s norms, search, order
+    pass and trace records on the same bytes; only the host copies on either
+    side are gone. Returns the query tile that ran."""
+    var dplan = neighbors_device_plan()
+    var none = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(0))
+    var plan = _knn_search_plan(
+        dplan, none, n_index, none, n_queries, n_features, k, return_sqrt,
+        DEFAULT_QUERY_TILE, KNN_METHOD_AUTO, METRIC_FROM_IS_SQRT, Float32(2.0), True,
+    )
+    var mtr = plan[0]
+    var devices = plan[1]
+    var query_tile = plan[2]
+    var buf_len = plan[3]
+    var index_norm = ctx.enqueue_create_buffer[DType.float32](n_index)
+    var query_norm = ctx.enqueue_create_buffer[DType.float32](n_queries)
+    var dist_tile = ctx.enqueue_create_buffer[DType.float32](
+        tiled_distance_tile_cells(query_tile, n_index, n_features, k, mtr)
+    )
+    var buf_val = ctx.enqueue_create_buffer[DType.float32](query_tile * 2 * buf_len)
+    var buf_idx = ctx.enqueue_create_buffer[DType.uint32](query_tile * 2 * buf_len)
+    var out_i32 = ctx.enqueue_create_buffer[DType.int32](n_queries * k)
+    compute_norms_for_metric(ctx, index, index_norm, n_index, n_features, mtr)
+    compute_norms_for_metric(ctx, queries, query_norm, n_queries, n_features, mtr)
+    ctx.synchronize()
+    if trace.enabled:
+        trace.header(
+            String("knn n_index=") + String(n_index) + " n_queries="
+            + String(n_queries) + " d=" + String(n_features) + " k="
+            + String(k) + " method=" + String(KNN_METHOD_AUTO) + " sqrt="
+            + String(return_sqrt) + " metric=" + metric_value_name(mtr)
+            + " metric_arg=" + String(Float32(2.0))
+        )
+        if metric_uses_norms(mtr):
+            trace.record_device(ctx, "knn.index_norm", index_norm, n_index)
+            trace.record_device(ctx, "knn.query_norm", query_norm, n_queries)
+    if devices > 1:
+        query_tile = parallel_knn_rows(ctx, queries, query_norm, index, index_norm,
+            out_dist, out_idx, n_queries, n_index, n_features, k, query_tile, buf_len,
+            return_sqrt, KNN_METHOD_AUTO, mtr, Float32(2.0), devices, dplan)
+    else:
+        brute_force_knn_impl(
+            ctx, queries, query_norm, index, index_norm, dist_tile, buf_val,
+            buf_idx, out_dist, out_idx, out_i32, n_queries, n_index, n_features, k,
+            query_tile, buf_len, return_sqrt, False, True, True,
+            KNN_METHOD_AUTO, mtr, Float32(2.0), KnnIndexCachePointer(None),
+        )
+    ctx.synchronize()
+    if trace.enabled:
+        trace.record_device(ctx, "knn.out_dist", out_dist, n_queries * k)
+        trace.record_device(ctx, "knn.out_idx", out_idx, n_queries * k)
+    _knn_order_rows_device(ctx, out_dist, out_idx, n_queries, k)
+    if trace.enabled:
+        trace.record_device(ctx, "knn.sorted_dist", out_dist, n_queries * k)
+        trace.record_device(ctx, "knn.sorted_idx", out_idx, n_queries * k)
+    _ = index_norm^
+    _ = query_norm^
+    _ = dist_tile^
+    _ = buf_val^
+    _ = buf_idx^
+    _ = out_i32^
+    return query_tile
+
+
+def knn_self_search_slot(
+    ctx: DeviceContext,
+    mut data: DeviceBuffer[DType.float32],
+    n: Int,
+    n_features: Int,
+    k: Int,
+    out_dist_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    out_idx_ptr: MutPointer[UInt32, MutUntrackedOrigin],
+    metric: Int = METRIC_FROM_IS_SQRT,
+    metric_arg: Float32 = Float32(2.0),
+) raises -> Int:
+    """`knn_search_resident(index, hx, n, hx, n, ...)` (the self-search UMAP's graph runs) over rows that are
+    ONLY on the device (lane vdf-scope-cluster7, 2026-11-24: a model-selection fold slot of the metrics store):
+    `data` holds at least `n x n_features` row-major float32 on `ctx`; the queries are those rows copied device
+    to device (`self_queries`), the outputs land in the host words `out_dist_ptr` / `out_idx_ptr` as
+    `knn_search_resident`'s do. The plan's refusals in their order, then the cosine zero-row refusal as a device
+    reduction (neighbors/zero_row_device.mojo: the host scan's first row and words; a self-search's index row
+    is refused before any query row, so the query words never arise), then `_knn_search_on_device_index`: the
+    same norms, search, order pass and outputs on the same bytes, every metric. Returns the query tile."""
+    var dplan = neighbors_device_plan()
+    var none = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(0))
+    var plan = _knn_search_plan(
+        dplan, none, n, none, n, n_features, k, True, DEFAULT_QUERY_TILE, KNN_METHOD_AUTO, metric, metric_arg,
+        True, True,
+    )
+    var head = data.create_sub_buffer[DType.float32](0, n * n_features)
+    if plan[0] == DIST_COSINE_EXPANDED:
+        var zi = device_first_zero_row(ctx, head, n, n_features)
+        if zi >= 0:
+            raise Error(
+                "knn_search: metric='cosine' but index row "
+                + String(zi)
+                + " is all zeros; cosine distance divides by ||x|| and is"
+                " undefined at the origin (DEVIATION 553)"
+            )
+    var trace = IdentityTrace()
+    var retained = List[DeviceBuffer[DType.uint32]]()
+    var tile = _knn_search_on_device_index(
+        ctx, trace, retained, False, head, n, none, n, n_features, k, out_dist_ptr, out_idx_ptr, True,
+        plan[2], KNN_METHOD_AUTO, plan[0], metric_arg, plan[1], plan[3], dplan, self_queries=True,
+    )
+    _ = data.unsafe_ptr()  # the slot outlives the search's launches
+    return tile
+
+
+def knn_search_slot_queries(
+    ctx: DeviceContext,
+    mut index: DeviceBuffer[DType.float32],
+    n_index: Int,
+    queries: DeviceBuffer[DType.float32],
+    n_queries: Int,
+    n_features: Int,
+    k: Int,
+    out_dist_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    out_idx_ptr: MutPointer[UInt32, MutUntrackedOrigin],
+    metric: Int = METRIC_FROM_IS_SQRT,
+    metric_arg: Float32 = Float32(2.0),
+) raises -> Int:
+    """`knn_search_resident(index, hx, n_index, hq, n_queries, ...)` with BOTH the index and the queries only on
+    the device (lane vdf-scope-cluster7: a fitted-rows slot and a fold slot of the metrics store, UMAP's
+    transform): each at least its rows x `n_features` float32 on `ctx`, the outputs in host words as
+    `knn_search_resident` writes them. The plan's refusals in their order, the cosine zero-row refusals as
+    device reductions (index row first, then query row: the host scans' order and words), then
+    `_knn_search_on_device_index` with the queries copied device to device. Every metric. Returns the tile."""
+    var dplan = neighbors_device_plan()
+    var none = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(0))
+    var plan = _knn_search_plan(
+        dplan, none, n_index, none, n_queries, n_features, k, True, DEFAULT_QUERY_TILE, KNN_METHOD_AUTO, metric,
+        metric_arg, True, True,
+    )
+    var head = index.create_sub_buffer[DType.float32](0, n_index * n_features)
+    if plan[0] == DIST_COSINE_EXPANDED:
+        var zi = device_first_zero_row(ctx, head, n_index, n_features)
+        if zi >= 0:
+            raise Error(
+                "knn_search: metric='cosine' but index row "
+                + String(zi)
+                + " is all zeros; cosine distance divides by ||x|| and is"
+                " undefined at the origin (DEVIATION 553)"
+            )
+        var zq = device_first_zero_row(ctx, queries, n_queries, n_features)
+        if zq >= 0:
+            raise Error(
+                "knn_search: metric='cosine' but query row "
+                + String(zq)
+                + " is all zeros; cosine distance divides by ||x|| and is"
+                " undefined at the origin (DEVIATION 553)"
+            )
+    var trace = IdentityTrace()
+    var retained = List[DeviceBuffer[DType.uint32]]()
+    var tile = _knn_search_on_device_index(
+        ctx, trace, retained, False, head, n_index, none, n_queries, n_features, k, out_dist_ptr, out_idx_ptr,
+        True, plan[2], KNN_METHOD_AUTO, plan[0], metric_arg, plan[1], plan[3], dplan,
+        query_rows=Int(queries.unsafe_ptr()),
+    )
+    _ = index.unsafe_ptr()  # both slots outlive the search's launches
+    _ = queries.unsafe_ptr()
+    return tile
 
 
 comptime _KO_TPB = 128
@@ -1194,7 +1461,8 @@ def _knn_status_flagged(status_addr: Int, fold: Bool) -> Bool:
     var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=status_addr)
     if words[0] != 0:
         return True
-    return fold and words[1] != 0
+    # A fold's third word (lane vdf-scope-cluster8): the metric's input refusal (Jensen-Shannon X < 0).
+    return fold and (words[1] != 0 or words[2] != 0)
 
 
 def knn_put_status(status_addr: Int, word: Int32):
@@ -1233,8 +1501,26 @@ def _knn_search_on_device_index(
     fold_base: Int = -1,
     fold_base_rows: Int = 0,
     fold_index: Int = -1,
+    self_queries: Bool = False,
+    query_rows: Int = 0,
+    index_zero_row: Int = -2,
 ) raises -> Int:
-    """`status_addr` (lane a7b-device-x-neighbors), when not 0, is a host
+    """`index_zero_row` (lane vdf2-tail2; -2: not tested): a resident index's device zero-row word
+    (neighbors/resident_index.mojo `zero_row`, tested once at its fold prepare); a fold-query cosine search reads
+    it instead of scanning the index rows again on every call.
+
+    `query_rows` (lane vdf-scope-cluster7), when not 0, is the DEVICE address on `ctx` of the `n_queries x
+    n_features` row-major float32 queries (a model-selection fold slot of a family store): copied device to
+    device into the query buffer, `queries_ptr` not read (plan with `queries_on_device`, or with
+    `zero_rows_checked` after the device cosine refusal). The same words the host upload would place.
+
+    `self_queries` (lane vdf-xm-wire): the queries ARE the index rows
+    (a self-search, `n_queries == n_index`), copied device to device out of
+    `index` into the query buffer; `queries_ptr` is not read (plan it with
+    `queries_on_device`). The same words the host upload would place, so the
+    same search and bits. For a device-resident X_embedded (trustworthiness).
+
+    `status_addr` (lane a7b-device-x-neighbors), when not 0, is a host
     int32 word that receives the finite status of the uploaded queries
     (`knn_upload_finite_status`), tested behind the upload in the
     synchronisation that follows it; on a non-finite query the search stops
@@ -1248,7 +1534,10 @@ def _knn_search_on_device_index(
     `msel_device_x_f32`, the finite and range tests in the same pass) and
     never uploaded; `queries_ptr` is not read. `ctx` must be the fold
     store's context (the gather refuses any other). `status_addr` then
-    names TWO int32 words: the finite word and the index-range word.
+    names THREE int32 words: the finite word, the index-range word and the
+    metric word (lane vdf-scope-cluster8: Jensen-Shannon's X >= 0 test of the
+    queries as a device reduction, 1 a negative query word; the outputs are
+    then unwritten and the caller raises the estimator's words).
 
     `cache` (DEVIATION 3061) is a resident index's derived buffers, None
     for a per-call index: with it the index norms are copied from the cache
@@ -1348,10 +1637,72 @@ def _knn_search_on_device_index(
         _ = fold_status^
         knn_put_status(status_addr, finite_word)
         knn_put_status(status_addr + 4, range_word)
+        knn_put_status(status_addr + 8, Int32(0))
         if finite_word != 0 or range_word != 0:
             if pooled:
                 knn_pool_release(cache.value())
             return query_tile
+        if mtr == DIST_JENSEN_SHANNON:
+            # THE JENSEN-SHANNON INPUT TEST over the gathered fold queries on the device (lane
+            # vdf-scope-cluster8; the index was tested at its fit, on its host words): the third status word
+            # carries the answer, and the caller raises the estimator's words.
+            if device_first_negative_word(ctx, queries, n_queries * n_features) >= 0:
+                knn_put_status(status_addr + 8, Int32(1))
+                if pooled:
+                    knn_pool_release(cache.value())
+                return query_tile
+        if mtr == DIST_COSINE_EXPANDED:
+            # THE COSINE ZERO-ROW REFUSALS over device rows (lane vdf-scope-cluster7; the plan ran with
+            # `zero_rows_checked`): the resident index's rows, then the gathered fold queries, as device
+            # reductions with the host scans' first rows and words (DEVIATION 553). The index may be a fold
+            # fitted on the device, whose rows have no host words.
+            # the index's own word when its fold prepare tested it (lane vdf2-tail2): once per index
+            var zi = index_zero_row if index_zero_row >= -1 else device_first_zero_row(ctx, index, n_index, n_features)
+            var zq = -1
+            if zi < 0:
+                zq = device_first_zero_row(ctx, queries, n_queries, n_features)
+            if zi >= 0 or zq >= 0:
+                if pooled:
+                    knn_pool_release(cache.value())
+                raise Error(
+                    "knn_search: metric='cosine' but " + ("index row " + String(zi) if zi >= 0
+                    else "query row " + String(zq))
+                    + " is all zeros; cosine distance divides by ||x|| and is"
+                    " undefined at the origin (DEVIATION 553)"
+                )
+    elif self_queries:
+        # the index rows themselves, on the device (no host words, no upload; lane vdf-xm-wire)
+        if n_queries != n_index:
+            raise Error("knn_search: a self-search has as many queries as index rows")
+        var head = index.create_sub_buffer[DType.float32](0, n_index * n_features)
+        ctx.enqueue_copy(dst_buf=queries, src_buf=head)
+        if status_addr != 0:
+            var word = knn_upload_finite_status(ctx, queries, n_queries * n_features)
+            knn_put_status(status_addr, word)
+            if word != 0:
+                if pooled:
+                    knn_pool_release(cache.value())
+                return query_tile
+        else:
+            ctx.synchronize()
+        _ = head^
+    elif query_rows != 0:
+        # device-resident queries (lane vdf-scope-cluster7): no host words, no upload
+        var rows_view = DeviceBuffer[DType.float32](
+            ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=query_rows), n_queries * n_features,
+            owning=False,
+        )
+        ctx.enqueue_copy(dst_buf=queries, src_buf=rows_view)
+        if status_addr != 0:
+            var word = knn_upload_finite_status(ctx, queries, n_queries * n_features)
+            knn_put_status(status_addr, word)
+            if word != 0:
+                if pooled:
+                    knn_pool_release(cache.value())
+                return query_tile
+        else:
+            ctx.synchronize()
+        _ = rows_view^
     else:
         ctx.enqueue_copy(dst_buf=queries, src_ptr=queries_ptr)
         if status_addr != 0:
@@ -1588,7 +1939,7 @@ def _knn_search_on_device_index(
 # `ML::knn_class_proba`, `ML::knn_regress`). cuML's Python does exactly this
 # composition -- `kneighbors(X, return_distance=False)` then `knn_classify(...)`
 # on the indices (`kneighbors_classifier.pyx:245-285`) -- and the only reason
-# it is done in Mojo here rather than in `python/mojolearn/neighbors.py` is
+# it is done in Mojo here rather than in `bindings/mojolearn/neighbors.py` is
 # the IDENTITY TRACE: one card, one `seq` sequence, so the vote's stages sit
 # after the search's stages in the same file. See `knn_search`'s docstring.
 # THAT IS DEVIATION 544: their Python makes two calls (kneighbors, then
@@ -1803,6 +2154,7 @@ def knn_classifier_predict_resident(
     fold_base: Int = -1,
     fold_base_rows: Int = 0,
     fold_index: Int = -1,
+    index_zero_row: Int = -2,
 ) raises -> Int:
     """Reads the device plan once and runs the planned overload below."""
     return knn_classifier_predict_resident(
@@ -1832,6 +2184,7 @@ def knn_classifier_predict_resident(
         fold_base,
         fold_base_rows,
         fold_index,
+        index_zero_row=index_zero_row,
     )
 
 
@@ -1862,6 +2215,7 @@ def knn_classifier_predict_resident(
     fold_base: Int = -1,
     fold_base_rows: Int = 0,
     fold_index: Int = -1,
+    index_zero_row: Int = -2,
 ) raises -> Int:
     """`knn_classifier_predict` over an index ALREADY ON THE DEVICE
     (DEVIATION 3002, lane/knn-tiled-distance, 2026-09-17; the same door as
@@ -1898,14 +2252,15 @@ def knn_classifier_predict_resident(
         )
     var plan = _knn_search_plan(
         dplan, index_ptr, n_index, queries_ptr, n_queries, n_features, k, weighted,
-        requested_query_tile, KNN_METHOD_AUTO, metric, metric_arg, fold_index >= 0,
+        requested_query_tile, KNN_METHOD_AUTO, metric, metric_arg, fold_index >= 0, fold_index >= 0,
+        index_zero_row,
     )
     var retained_indices = List[DeviceBuffer[DType.uint32]]()
     var used_tile = _knn_search_on_device_index(
         ctx, trace, retained_indices, True, index, n_index, queries_ptr,
         n_queries, n_features, k, h_dist.unsafe_ptr(), h_idx.unsafe_ptr(),
         weighted, plan[2], KNN_METHOD_AUTO, plan[0], metric_arg, plan[1], plan[3], dplan, cache,
-        False, status_addr, fold_base, fold_base_rows, fold_index,
+        False, status_addr, fold_base, fold_base_rows, fold_index, index_zero_row=index_zero_row,
     )
     if _knn_status_flagged(status_addr, fold_index >= 0):
         # A non-finite query (lane a7b) or a fold row out of range: the door
@@ -1940,6 +2295,7 @@ def knn_regressor_predict_resident(
     fold_base: Int = -1,
     fold_base_rows: Int = 0,
     fold_index: Int = -1,
+    index_zero_row: Int = -2,
 ) raises -> Int:
     """Reads the device plan once and runs the planned overload below."""
     return knn_regressor_predict_resident(
@@ -1964,6 +2320,7 @@ def knn_regressor_predict_resident(
         fold_base,
         fold_base_rows,
         fold_index,
+        index_zero_row=index_zero_row,
     )
 
 
@@ -1989,6 +2346,7 @@ def knn_regressor_predict_resident(
     fold_base: Int = -1,
     fold_base_rows: Int = 0,
     fold_index: Int = -1,
+    index_zero_row: Int = -2,
 ) raises -> Int:
     """`knn_regressor_predict` over an index ALREADY ON THE DEVICE
     (DEVIATION 3002): the search is `_knn_search_on_device_index` and the
@@ -2012,14 +2370,15 @@ def knn_regressor_predict_resident(
         )
     var plan = _knn_search_plan(
         dplan, index_ptr, n_index, queries_ptr, n_queries, n_features, k, weighted,
-        requested_query_tile, KNN_METHOD_AUTO, metric, metric_arg, fold_index >= 0,
+        requested_query_tile, KNN_METHOD_AUTO, metric, metric_arg, fold_index >= 0, fold_index >= 0,
+        index_zero_row,
     )
     var retained_indices = List[DeviceBuffer[DType.uint32]]()
     var used_tile = _knn_search_on_device_index(
         ctx, trace, retained_indices, False, index, n_index, queries_ptr,
         n_queries, n_features, k, h_dist.unsafe_ptr(), h_idx.unsafe_ptr(),
         weighted, plan[2], KNN_METHOD_AUTO, plan[0], metric_arg, plan[1], plan[3], dplan, cache,
-        False, status_addr, fold_base, fold_base_rows, fold_index,
+        False, status_addr, fold_base, fold_base_rows, fold_index, index_zero_row=index_zero_row,
     )
     if _knn_status_flagged(status_addr, fold_index >= 0):
         # A non-finite query (lane a7b) or a fold row out of range: the door

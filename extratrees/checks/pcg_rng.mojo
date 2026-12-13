@@ -19,6 +19,7 @@ Every arithmetic line below is a transcription of a pinned reference:
     * `:637-643`  `next_float`  -> `PCGenerator.next_float`
     * `:645-651`  `next_double` -> `PCGenerator.next_double`
     * `:671-680`  `_init_pcg`   -> `PCGenerator.__init__`
+    (`PCGenerator` and `wmul_64bit` live in `ensemble/pcg_body.mojo`, the one generator of the tree.)
   * `:173-183` `custom_next(UniformDistParams<OutType>)`             -> `uniform_float`
   * `:185-206` `custom_next(UniformIntDistParams<OutType,uint32_t>)` -> `uniform_int_u32`
   * `:208-230` `custom_next(UniformIntDistParams<OutType,uint64_t>)` -> `uniform_int_u64`
@@ -42,6 +43,8 @@ Checked cell-for-cell against the references' own arithmetic by
 
 from std.math import fma
 from std.sys.compile import is_defined
+from core.lemire_draw import custom_next_uniform_int_u32
+from ensemble.pcg_body import PCGenerator
 
 
 
@@ -121,174 +124,23 @@ def row_sample_seed(seed: UInt64, tree_id: Int32) -> UInt32:
     return rs
 
 
-struct PCGenerator(Copyable, Movable):
-    """RAFT's PCG, `rng_device.cuh:546-683`.
-
-    Constructed from `(seed, subsequence, offset)` exactly as their lower-level
-    constructor at `:569-572`. Their other constructor, which takes a
-    `DeviceState<PCGenerator>` and adds `rng_state.base_subsequence`, is not
-    implemented; see DEVIATION 141.
-    """
-
-    var pcg_state: UInt64
-    var inc: UInt64
-
-    def __init__(out self, seed: UInt64, subsequence: UInt64, offset: UInt64):
-        """`_init_pcg`, rng_device.cuh:671-680.
-
-        The two discarded draws are not decoration: the first advances a state
-        of zero under `inc`, and the seed is added BETWEEN the two, so seed and
-        subsequence enter the state at different points. A from-memory
-        `pcg32_srandom_r` that seeds with `state = 0; state += seed;` before the
-        first step produces a different stream.
-        """
-        self.pcg_state = UInt64(0)
-        self.inc = (subsequence << 1) | 1
-        var discard = self.next_u32()
-        _ = discard
-        self.pcg_state += seed
-        discard = self.next_u32()
-        _ = discard
-        self.skipahead(offset)
-
-    def skipahead(mut self, offset: UInt64):
-        """rng_device.cuh:576-593.
-
-        "Random Number Generation with Arbitrary Strides", F. B. Brown. Note
-        `C = C * h + f` happens BEFORE `f` and `h` are updated, and that `G`
-        starts at 1 and `C` at 0, so `offset == 0` leaves the state alone.
-        """
-        var G: UInt64 = 1
-        var h: UInt64 = 6364136223846793005
-        var C: UInt64 = 0
-        var f: UInt64 = self.inc
-        var o = offset
-        while o:
-            if o & 1:
-                G = G * h
-                C = C * h + f
-            f = f * (h + 1)
-            h = h * h
-            o >>= 1
-        self.pcg_state = self.pcg_state * G + C
-
-    def next_u32(mut self) -> UInt32:
-        """rng_device.cuh:599-608.
-
-        The output comes from the OLD state, and the rotate distance also comes
-        from the OLD state's top 5 bits. `(-rot) & 31` is unsigned negation.
-        """
-        var oldstate = self.pcg_state
-        self.pcg_state = oldstate * 6364136223846793005 + self.inc
-        var xorshifted = (((oldstate >> 18) ^ oldstate) >> 27).cast[DType.uint32]()
-        var rot = (oldstate >> 59).cast[DType.uint32]()
-        return (xorshifted >> rot) | (xorshifted << ((UInt32(0) - rot) & 31))
-
-    def next_u64(mut self) -> UInt64:
-        """rng_device.cuh:609-617. FIRST draw is the LOW half."""
-        var a = self.next_u32()
-        var b = self.next_u32()
-        return a.cast[DType.uint64]() | (b.cast[DType.uint64]() << 32)
-
-    def next_i32(mut self) -> Int32:
-        """rng_device.cuh:619-626. Sign bit cleared, not shifted away."""
-        var val = self.next_u32()
-        return (val & 0x7FFFFFFF).cast[DType.int32]()
-
-    def next_i64(mut self) -> Int64:
-        """rng_device.cuh:628-635."""
-        var val = self.next_u64()
-        return (val & 0x7FFFFFFFFFFFFFFF).cast[DType.int64]()
-
-    def next_float(mut self) -> Float32:
-        """rng_device.cuh:637-643, uniform in [0, 1).
-
-        24 bits, divided by 2**24. NOT the `x * 2.3283064e-10` multiply a
-        from-memory PCG would reach for, and NOT `>> 9 | 0x3f800000`.
-        """
-        var val = self.next_u32() >> 8
-        return val.cast[DType.float32]() / Float32(1 << 24)
-
-    def next_double(mut self) -> Float64:
-        """rng_device.cuh:645-651, uniform in [0, 1). 53 bits over 2**53."""
-        var val = self.next_u64() >> 11
-        return val.cast[DType.float64]() / Float64(1 << 53)
-
-
-def wmul_64bit(a: UInt64, b: UInt64) -> Tuple[UInt64, UInt64]:
-    """Wide 64x64 -> 128 multiply. Returns `(hi, lo)`.
-
-    raft/util/integer_utils.hpp:207-237. See DEVIATION 140: their `__CUDA_ARCH__`
-    branch is `mul.hi.u64` / `mul.lo.u64` PTX; this implements their portable
-    `#else` branch, which is the same product.
-    """
-    var a_hi = (a >> 32) & 0xFFFFFFFF
-    var a_lo = a & 0xFFFFFFFF
-    var b_hi = (b >> 32) & 0xFFFFFFFF
-    var b_lo = b & 0xFFFFFFFF
-
-    var t0 = a_lo * b_lo
-    var t1 = a_hi * b_lo
-    var t2 = a_lo * b_hi
-    var t3 = a_hi * b_hi
-
-    var carry: UInt64 = 0
-    var res_lo = t0
-    var trial = res_lo + (t1 << 32)
-    if trial < res_lo:
-        carry += 1
-    res_lo = trial
-    trial = res_lo + (t2 << 32)
-    if trial < res_lo:
-        carry += 1
-    res_lo = trial
-
-    # No need to worry about carry in this addition
-    var res_hi = (t1 >> 32) + (t2 >> 32) + t3 + carry
-    return Tuple(res_hi, res_lo)
+# Moved (lane one-body-2, 2026-12-02): `PCGenerator` and `wmul_64bit` were a third copy of
+# ensemble/pcg_body.mojo's; that file holds the one generator now (with the three-argument constructor and the
+# next_i32 / next_i64 / next_float / next_double draws that lived here). Imported above.
 
 
 def uniform_int_u32(mut gen: PCGenerator, start: UInt32, diff: UInt32) -> UInt32:
     """rng_device.cuh:185-206, `custom_next` for `UniformIntDistParams<_, uint32_t>`.
 
-    Lemire's multiply-shift with the rejection loop, drawing in `[start, start+diff)`.
-    It is NOT `x % diff`, and the rejection threshold is `(-diff) % diff`, i.e.
-    `(2**32 - diff) mod diff`, not `2**32 % diff`.
-    """
-    var s = diff
-    var x = gen.next_u32()
-    var m = x.cast[DType.uint64]() * s.cast[DType.uint64]()
-    var l = m.cast[DType.uint32]()
-    if l < s:
-        var t = (UInt32(0) - s) % s  # (2^32 - s) mod s
-        while l < t:
-            x = gen.next_u32()
-            m = x.cast[DType.uint64]() * s.cast[DType.uint64]()
-            l = m.cast[DType.uint32]()
-    return (m >> 32).cast[DType.uint32]() + start
+    Lemire's multiply-shift with the rejection loop, drawing in `[start, start+diff)`: core/lemire_draw.mojo's one
+    body (lane cleanup-e, 2026-12-02: this file held a second copy of its statements). The Int32 start and result
+    are the same 32 bits, wrapped."""
+    return custom_next_uniform_int_u32(gen, start.cast[DType.int32](), diff).cast[DType.uint32]()
 
 
-def uniform_int_u64(mut gen: PCGenerator, start: UInt64, diff: UInt64) -> UInt64:
-    """rng_device.cuh:208-230, `custom_next` for `UniformIntDistParams<_, uint64_t>`.
-
-    This is the overload cuML's feature sampler actually instantiates
-    (`builder_kernels.cuh:173`, `UniformIntDistParams<IdxT, uint64_t>`). Same
-    Lemire scheme over the wide product, so it burns a 64-bit draw (two u32s)
-    per attempt, not one.
-    """
-    var s = diff
-    var x = gen.next_u64()
-    var hi_lo = wmul_64bit(x, s)
-    var m_hi = hi_lo[0]
-    var m_lo = hi_lo[1]
-    if m_lo < s:
-        var t = (UInt64(0) - s) % s  # (2^64 - s) mod s
-        while m_lo < t:
-            x = gen.next_u64()
-            hi_lo = wmul_64bit(x, s)
-            m_hi = hi_lo[0]
-            m_lo = hi_lo[1]
-    return m_hi + start
+# `uniform_int_u64` (rng_device.cuh:208-230, the uint64 Lemire draw cuML's feature sampler instantiates) is
+# ensemble/pcg_body.mojo's `custom_next_uniform_int_u64`; its callers import it from there under this name (lane
+# cleanup-e, 2026-12-02: this file held a second copy of its statements).
 
 
 @no_inline
@@ -365,8 +217,8 @@ burn ONE extra draw on every keyed stream before its first real one, so
 every split threshold (the device-draw restatement `draw_threshold_device`
 and the host splitter's `uniform_threshold` alike) and every rescue pick
 moves, every ExtraTrees forest fit through a host binding built that way
-differs from the GPU columns, and `.github/workflows/cpu-identity-gate.yml`
-can require DIVERGENT on et-clf and et-reg. (The first placement, inside
+differs from the GPU columns, and the CPU column of the core verify
+(tools/ops/core_verify_column.sh) can require DIVERGENT on et-clf and et-reg. (The first placement, inside
 `uniform_threshold`, was measured INERT on the CPU column: the restated
 device search draws through `draw_threshold_device`, which never calls it.)
 Never passed by a shipping build;

@@ -40,10 +40,8 @@ family and visible evidence for extra selections. Synthetic tests still
 require proven narrow helper/import paths. The original desired real-tree
 exclusions and duplicated numerical/generator bounds remain in three **strict expected-failure** tests named
 `test_pending_precision_*`, plus `test_shared_binding_paths_exclude_unrelated_lanes`; only their explicit
-exclusion failure is expected. (That fourth one passed for a day after 8188d819d only because the selector had
-lost the edge to the classical owner: `_mojolearn_tokenizer_host`'s `classical_native_call` became a stub that
-`load_host_module` aliases to `_mojolearn_runtime_classical_host`. `host_routes` follows
-`HOST_IMPORT_ALIASES` since 2026-10-24, and the exclusion is pending again.)
+exclusion failure is expected. (`_mojolearn_tokenizer_host`'s `classical_native_call` is a stub that
+`load_host_module` aliases to `_mojolearn_runtime_classical_host`; `host_routes` follows `HOST_IMPORT_ALIASES`.)
 
 Since 2026-10-24 an export is reached from a native body only through a call site (`_mojo_export_refs`: a
 whole-identifier string literal, an attribute name, or a call in code), never through a word in a comment,
@@ -81,8 +79,8 @@ commit c1de021978's `_array` -> `_user_objects` -> `tokenizer` import chain,
 then the tokenizer's trainer, fixture module and two binding names. Six named
 numerical paths in the unresolved owner closure are treated separately:
 `cluster/__init__.mojo`, `cluster/host/__init__.mojo`,
-`cluster/host/kmeans_oracle.mojo`, `core/ic_min_device.mojo`,
-`core/knn_host_predict.mojo`, and `core/rows_bytes_device.mojo`. Each requires
+`cluster/host/kmeans_oracle.mojo`, `tsa/ic_min_device.mojo`,
+`neighbors/knn_host_predict.mojo`, and `core/rows_bytes_device.mojo`. Each requires
 its reported OLS dependency while shared. Any other newly shared file fails
 normally; this is not permission to widen the reviewed file set.
 

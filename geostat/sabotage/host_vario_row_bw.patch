@@ -1,0 +1,12 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -453,7 +453,7 @@
+ 
+     def _row(i: Int) {imm p_pos, imm p_z, imm n, imm d, imm p_edges, imm nb, imm p_dirs, imm groups, imm iso,
+                       imm cos_tol, imm bw2, imm use_bw, imm cressie, imm p_rows, imm p_leaf, imm p_counts}:
+-        vario_row_item(i, p_pos, p_z, n, d, p_edges, nb, p_dirs, groups, iso, cos_tol, bw2, use_bw, cressie,
++        vario_row_item(i, p_pos, p_z, n, d, p_edges, nb, p_dirs, groups, iso, cos_tol, bw2 * Float32(0.25), use_bw, cressie,
+                        p_rows, p_leaf, p_counts)
+ 
+     _items(_row, n, n * n * (d + groups) // 2)

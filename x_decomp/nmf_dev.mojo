@@ -17,11 +17,13 @@ NMF_CD_LOOP_CHUNK. Before, MU read 1-3 error words home per 10 iterations and
 CD 1-2 violation words per iteration."""
 # TOMBSTONE: nmf-mu-cd-host-word-loops (REFACTORED onto autograd/program_loop_device.mojo) deleted 2026-11-09 by lane/n4-mds-labelprop-nmf-loops; code recoverable at f59d913b0b.
 # Restore: git apply -3 experiments/removed/N4_MDS_LABELPROP_NMF_HOST_LOOPS.patch; record in docs/TOMBSTONES.md.
+from std.memory import unsafe_memcpy
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceContext
-from autograd.program_loop import LoopTimers
-from autograd.program_loop_device import LoopRegisters, LoopStep, bounded_device_loop, loop_lap
+from core.bounded_loop import LoopTimers
+from core.bounded_loop_device import LoopRegisters, LoopStep, bounded_device_loop, loop_lap
 from core.step_gate import STEP_DONE, STEP_FAIL, STEP_ITER, STEP_STOP_ITER
+from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from x_decomp.cells import F32Ptr, I32Ptr, add
 from x_decomp.device import xd_ctx
 from x_decomp.kit import (
@@ -248,9 +250,11 @@ struct _MuStep(LoopStep, Movable):
             loop_lap(ctx, timers, "criterion")
 
 
-def nmf_mu_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs) raises -> Int:
+def nmf_mu_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
     """`NMF._mu` (and `_mu_beta` for beta 1 / 0): W and H updated in place.
-    Returns the iteration count, or NMF_ZERO_ERR0."""
+    Returns the iteration count, or NMF_ZERO_ERR0. `loop` receives the
+    update loop's clock: read before the bounded loop and after its last
+    register read, which drains the stream (no synchronization added)."""
     var ctx = xd_ctx()
     var registers = LoopRegisters(ctx)
     var step = _MuStep(M, W, H, a)
@@ -259,7 +263,12 @@ def nmf_mu_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs) raises -> Int:
     # tol <= 0 has no criterion: the whole bound is one chunk, one read
     var check = NMF_MU_CHECK_PERIOD if a.tol > 0 else max(a.max_iter, 1)
     var timers = LoopTimers("nmf.mu")
+    # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+    # clock, outside the loop, so the loop region holds loop work only
+    ctx.synchronize()
+    var loop_start = fit_loop_start()
     var outcome = bounded_device_loop(ctx, step, registers, 1, a.max_iter, check, timers)
+    loop = fit_loop_stop(loop_start, outcome.stop_iteration if outcome.converged else max(a.max_iter, 0))
     timers.report()
     step.k.sync()  # the step kit's held uploads, before it goes
     if outcome.converged:
@@ -360,15 +369,22 @@ struct _CdStep(LoopStep, Movable):
         loop_lap(ctx, timers, "criterion")
 
 
-def nmf_cd_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs) raises -> Int:
-    """`NMF._cd`: W and (update_H) H updated. Returns the iteration count."""
+def nmf_cd_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
+    """`NMF._cd`: W and (update_H) H updated. Returns the iteration count;
+    `loop` receives the sweep loop's clock (stopped after the bounded loop's
+    last register read, which drains the stream)."""
     var k = DKit()
     var Ht = k.t(H)
     var ctx = xd_ctx()
     var registers = LoopRegisters(ctx)
     var step = _CdStep(M, W, Ht, a)
     var timers = LoopTimers("nmf.cd")
+    # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
+    # clock, outside the loop, so the loop region holds loop work only
+    ctx.synchronize()
+    var loop_start = fit_loop_start()
     var outcome = bounded_device_loop(ctx, step, registers, 1, a.max_iter, NMF_CD_LOOP_CHUNK, timers)
+    loop = fit_loop_stop(loop_start, outcome.stop_iteration if outcome.converged else max(a.max_iter, 0))
     timers.report()
     step.k.sync()  # the step kit's held uploads, before it goes
     if a.update_h:
@@ -378,30 +394,65 @@ def nmf_cd_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs) raises -> Int:
     return max(a.max_iter, 0)
 
 
-def nmf_solve_dev_run(
-    px: F32Ptr, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs
-) raises -> Int:
-    """`nmf_solve_run` on the resident kit."""
+def _nmf_solve_shape(n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs) raises:
     if n * d > 2147483647 or n * nc > 2147483647 or nc * d > 2147483647:
         raise Error("x_decomp: nmf shape out of range")
     if solver == 0 and a.beta != 2.0:
         raise Error("x_decomp: nmf cd takes beta 2")
-    var it = 0
+
+
+def nmf_solve_dev_run(
+    px: F32Ptr, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs, mut loop: FitLoop
+) raises -> Int:
+    """`nmf_solve_run` on the resident kit; `loop` receives the solver
+    loop's clock (after the uploads, before the readback)."""
+    _nmf_solve_shape(n, d, nc, solver, a)
     var k = DKit()
     var X = k.upload(mat_from(px, n, d))
+    var it = _nmf_solve_dev_on(k, X, pw, ph, n, d, nc, solver, a, loop)
+    _ = X^
+    return it
+
+
+def nmf_solve_pool_dev_run(
+    x_id: Int, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs, mut loop: FitLoop
+) raises -> Int:
+    """`nmf_solve_dev_run` over X already on the device (lane vdf-scope-neural4): `x_id` the x_decomp pool id of
+    the n x d X (the caller's, read in place, never freed here: a fold the XDecomp member took on the device, or
+    the X the owner's kit uploaded for its negativity test). No download and no second upload of X; the same
+    cells on the same words, so the same bits as `nmf_solve_dev_run` and the host column."""
+    _nmf_solve_shape(n, d, nc, solver, a)
+    if x_id < 0:
+        raise Error("x_decomp: nmf needs a resident X pool id")
+    var k = DKit()
+    var X = DMat(borrowed_pool=x_id, r=n, c=d)
+    var it = _nmf_solve_dev_on(k, X, pw, ph, n, d, nc, solver, a, loop)
+    _ = X^
+    return it
+
+
+def _nmf_solve_dev_on(
+    mut k: DKit, X: DMat, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs,
+    mut loop: FitLoop,
+) raises -> Int:
+    """The solve of `nmf_solve_dev_run` over the resident X: W and H uploaded from pw / ph, solved, written back."""
+    var it = 0
     var W = k.upload(mat_from(pw, n, nc))
     var H = k.upload(mat_from(ph, nc, d))
     if solver == 0:
-        it = nmf_cd_dev(X, W, H, a)
+        it = nmf_cd_dev(X, W, H, a, loop)
     else:
-        it = nmf_mu_dev(X, W, H, a)
+        it = nmf_mu_dev(X, W, H, a, loop)
     var hw = k.get(W)
     var hh = k.get(H)
     k.sync()
-    for i in range(n * nc):
-        pw.unsafe_store(i, hw.d[i])
-    for i in range(nc * d):
-        ph.unsafe_store(i, hh.d[i])
+    # the downloaded words copied out whole (lane vdf-scope-neural4: was a host loop over the elements)
+    if n * nc > 0:
+        unsafe_memcpy(dest=pw, src=F32Ptr(unsafe_from_address=Int(hw.d.unsafe_ptr())), count=n * nc)
+    if nc * d > 0:
+        unsafe_memcpy(dest=ph, src=F32Ptr(unsafe_from_address=Int(hh.d.unsafe_ptr())), count=nc * d)
+    _ = hw^
+    _ = hh^
     return it
 
 

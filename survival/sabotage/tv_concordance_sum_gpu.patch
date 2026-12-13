@@ -1,0 +1,12 @@
+diff --git a/survival/cox_tv_device.mojo b/survival/cox_tv_device.mojo
+--- a/survival/cox_tv_device.mojo
++++ b/survival/cox_tv_device.mojo
+@@ -68,7 +68,7 @@
+     var pairs = Int64(0)
+     for q in range(first, min(first + TV_SUM_CHUNK, total)):  # this chunk's pairs
+         twice += src[2 * q]
+-        pairs += src[2 * q + 1]
++        pairs += src[2 * q + 1] + Int64(1)  # SABOTAGE faults-survival-tv-concordance-sum-gpu (lane faults, 2026-12-06): the device's pair sum counts one extra comparable pair per row, the device column only (concordance_index_time_varying, CoxTimeVaryingFitter.concordance_index_)
+     dst[2 * c] = twice
+     dst[2 * c + 1] = pairs
+

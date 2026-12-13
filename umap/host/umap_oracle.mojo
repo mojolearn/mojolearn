@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """The IDENTICAL UMAP fit and transform on the HOST, with no device (lane
 lane/cpu-training-umap-b, 2026-09-14).
 
@@ -95,19 +95,30 @@ from checks.numerics import (
     identical_pow,
     identical_pow64,
 )
-from core.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
-from spectral.host.spectral_oracle import oracle_embedding
+from neighbors.knn_host_words import KNN_HOST_METRIC_FROM_IS_SQRT
+from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per search
 from spectral.impl.sparse.coo import CooGraph
 from umap.curve import fit_umap_curve
 from umap.graph import canonicalize_self_neighbors
-from umap.params import UMAPParams
+from umap.params import UMAPParams, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_ivf_plan_seed
+from umap.graph_out import (
+    UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice, umap_strip_row,
+    umap_self_first_row,
+)
+from x_ann.seam_graph import seam_ivf_graph_host  # one whole graph build through the nbr stack's entry
+from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
+from x_ann.knn_graph_plan import knn_graph_plan, KG_METHOD_IVF
 from umap.sparse_graph_cells import SparseFuzzySimplicialGraph
 from umap.host.sparse_graph_host import (
     host_categorical_intersection,
     host_general_intersection,
     sparse_fuzzy_simplicial_graph,
 )
+# lane untangle3: the spectral start's solve is the cluster family's (spectral/host/umap_spectral_components_host.mojo),
+# reached once per fit's start through its seam
+from spectral.seam_umap_spectral import seam_umap_spectral_whole_host_at, seam_umap_spectral_report_host_at
 from umap.host.spectral_post_pass_host import host_spectral_post_pass
+from umap.spectral_components_math import SpectralInitReport
 from umap.transform_rows import (
     TR_F32P,
     TR_FLAGS,
@@ -206,29 +217,129 @@ def host_philox4x32_10(ctr: SIMD[DType.uint32, 4], key: SIMD[DType.uint32, 2]) -
 # ---------------------------------------------------------------------------
 
 
-def host_umap_fuzzy_graph(
-    x_rowmajor: List[Float32], n_samples: Int, n_features: Int, params: UMAPParams
-) raises -> SparseFuzzySimplicialGraph:
-    """`sparse_fuzzy_graph_from_data`, `sparse_estimator.mojo:24-64`, with
-    the device k-NN replaced by its host restatement."""
-    params.validate(n_samples)
+def host_umap_ivf_self_knn(
+    x_rowmajor: List[Float32], n: Int, d: Int, params: UMAPParams,
+    mut distances: List[Float32], mut indices: List[UInt32],
+) raises -> Bool:
+    """umap/ivf_neighbors.mojo `umap_ivf_self_knn_device` on the host: the
+    same plan, `ivf_graph_host` (the device graph's words), then each row's
+    self first and the `identical_sqrt` roots after it (rows split across
+    the host's cores). False (nothing written) when the plan is exact or a
+    probe pool is short."""
+    var kk = params.n_neighbors - 1
+    var plan = knn_graph_plan(n, d, kk, KG_METHOD_IVF, params.ivf_lists, params.ivf_probes,
+                              umap_ivf_plan_seed(params))
+    if plan.method != KG_METHOD_IVF:
+        return False
+    var total = n * kk
+    var nn_d = List[Float32](length=max(total, 1), fill=Float32(0.0))
+    var nn_i = List[Int32](length=max(total, 1), fill=Int32(0))
+    var xp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(x_rowmajor.unsafe_ptr()))
+    var sdp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(nn_d.unsafe_ptr()))
+    var sip = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(nn_i.unsafe_ptr()))
+    if not seam_ivf_graph_host(xp, n, d, kk, plan.n_lists, plan.n_probes, plan.seed_off, sdp, sip):
+        _ = len(x_rowmajor)
+        _ = len(nn_d)
+        _ = len(nn_i)
+        return False
+    var ddp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(distances.unsafe_ptr()))
+    var dip = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=Int(indices.unsafe_ptr()))
+    var k = kk + 1
+    var tasks = ann_task_count(n, k)
+
+    def row_task(t: Int) {imm}:
+        var span = ann_span(t, tasks, n)
+        for r in range(span[0], span[1]):  # this task's rows (the device kernel's thread; the one body)
+            umap_self_first_row(sdp, sip, ddp, dip, r, kk)
+
+    ann_tasks(row_task, tasks)
+    _ = len(x_rowmajor)  # every pointer above reads these lists through the tasks
+    _ = len(nn_d)
+    _ = len(nn_i)
+    _ = len(distances)
+    _ = len(indices)
+    return True
+
+
+def host_umap_self_knn(
+    x_rowmajor: List[Float32], n_samples: Int, n_features: Int, params: UMAPParams,
+    mut distances: List[Float32], mut indices: List[UInt32],
+) raises:
+    """The fit's validated self-first n x n_neighbors k-NN into the caller's
+    lists (`sparse_fuzzy_graph_knn_device`'s buffers on return): the IVF
+    graph when asked and planned (`host_umap_ivf_self_knn`), else the host
+    k-NN restatement; the self-first adapter after either (a no-op on the IVF
+    form, as the device's canonicalize pass is). `params.validate` is the
+    CALLER'S (both callers run it first, before they size these lists: one
+    validation per graph, as before this function was split out)."""
     if n_features < 1 or len(x_rowmajor) != n_samples * n_features:
         raise Error("UMAP input does not match its declared shape")
     for i in range(len(x_rowmajor)):
         if not isfinite(x_rowmajor[i]):
             raise Error("UMAP input coordinates must be finite")
+    if not (params.neighbors == UMAP_NEIGHBORS_IVF and host_umap_ivf_self_knn(
+        x_rowmajor, n_samples, n_features, params, distances, indices
+    )):
+        seam_host_knn_search(
+            x_rowmajor, n_samples, x_rowmajor, n_samples, n_features, params.n_neighbors,
+            KNN_HOST_METRIC_FROM_IS_SQRT if params.metric == -1 else params.metric, True, distances, indices,
+            params.metric_arg,
+        )
+    canonicalize_self_neighbors(indices, distances, n_samples, params.n_neighbors)
+
+
+def host_umap_fuzzy_graph(
+    x_rowmajor: List[Float32], n_samples: Int, n_features: Int, params: UMAPParams
+) raises -> SparseFuzzySimplicialGraph:
+    """`sparse_fuzzy_graph_from_data`, `sparse_estimator.mojo:24-64`, with
+    the device k-NN replaced by its host restatement."""
+    params.validate(n_samples)  # before the n x n_neighbors lists are sized
     var distances = List[Float32](length=n_samples * params.n_neighbors, fill=Float32(0.0))
     var indices = List[UInt32](length=n_samples * params.n_neighbors, fill=UInt32(0))
-    host_knn_search(
-        x_rowmajor, n_samples, x_rowmajor, n_samples, n_features, params.n_neighbors,
-        KNN_HOST_METRIC_FROM_IS_SQRT if params.metric == -1 else params.metric, True, distances, indices,
-        params.metric_arg,
-    )
-    canonicalize_self_neighbors(indices, distances, n_samples, params.n_neighbors)
+    host_umap_self_knn(x_rowmajor, n_samples, n_features, params, distances, indices)
     return sparse_fuzzy_simplicial_graph(
         indices^, distances^, n_samples, params.n_neighbors, params.set_op_mix_ratio,
         params.local_connectivity,
     )
+
+
+def host_umap_neighbors_graph(
+    x_rowmajor: List[Float32], n_samples: Int, n_features: Int, params: UMAPParams,
+    dist_indptr: Int, dist_indices: Int, dist_data: Int, conn: UmapFitOut,
+) raises -> Int:
+    """umap/sparse_estimator.mojo `umap_neighbors_graph_device` on the host:
+    the same k-NN and graph (`host_umap_self_knn`, the CPU builder), the
+    fuzzy set into `conn`, the k-NN with self dropped into the distances CSR
+    (rows split across the host's cores). Returns the connectivities' edge
+    count."""
+    params.validate(n_samples)  # before the n x n_neighbors lists are sized
+    var n = n_samples
+    var k = params.n_neighbors
+    var distances = List[Float32](length=n * k, fill=Float32(0.0))
+    var indices = List[UInt32](length=n * k, fill=UInt32(0))
+    host_umap_self_knn(x_rowmajor, n, n_features, params, distances, indices)
+    # the builder borrows the lists (it reads them only), so they are passed
+    # as they are, not copied (lane zero-cost-existing-1)
+    var graph = sparse_fuzzy_simplicial_graph(
+        indices, distances, n, k, params.set_op_mix_ratio, params.local_connectivity,
+    )
+    var sdp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(distances.unsafe_ptr()))
+    var sip = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=Int(indices.unsafe_ptr()))
+    var op = MutPointer[Int64, MutAnyOrigin](unsafe_from_address=dist_indptr)
+    var oi = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=dist_indices)
+    var od = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dist_data)
+    var tasks = ann_task_count(n + 1, k)
+
+    def strip_task(t: Int) {imm}:
+        var span = ann_span(t, tasks, n + 1)
+        for r in range(span[0], span[1]):  # this task's rows (the device strip kernel's thread; umap_strip_row, the one body)
+            umap_strip_row(sdp, sip, op, oi, od, r, n, k)
+
+    ann_tasks(strip_task, tasks)
+    _ = len(distances)  # the pointers above read these lists through the tasks
+    _ = len(indices)
+    umap_publish_graph(graph, umap_graph_capacity(n, k, 0, k), conn)
+    return len(graph.indices)
 
 
 def host_validate_sparse_weights(graph: SparseFuzzySimplicialGraph) raises -> Float32:
@@ -261,9 +372,55 @@ def host_validate_sparse_weights(graph: SparseFuzzySimplicialGraph) raises -> Fl
 def host_umap_spectral_initialize(
     graph: SparseFuzzySimplicialGraph, n_components: Int, seed: UInt64
 ) raises -> List[Float32]:
-    """`sparse_spectral_initialize`, `sparse_estimator.mojo:67-88`, then
-    `spectral_initialize_coo`, `spectral_init.mojo:72-125`, over the host
-    `transform_graph` (`oracle_embedding` at cuVS's default tolerance)."""
+    """THE DEFAULT START (UMAP_SPECTRAL_WHOLE) on the host:
+    `sparse_spectral_initialize`, `sparse_estimator.mojo`, then
+    `spectral_initialize_device_coo`, `spectral_init.mojo`, over the host
+    `transform_graph` (`oracle_embedding` at cuVS's default tolerance).
+    The 0f0842675b statements in their order (lane umap-optin-1, 2026-11-28:
+    restored; the graph's refusals and COO are `_host_spectral_coo`, shared
+    with the opt-in form): one eigen solve of the whole graph, no
+    connected-component labelling."""
+    var coo = _host_spectral_coo(graph, n_components)
+    var n_samples = graph.n_samples
+    # lane untangle3 (untangle2-map-AUDIT I): the whole graph's solve (`oracle_embedding`, the embedding's copy and its
+    # shape check: these statements, moved unchanged to spectral/host/umap_spectral_components_host.mojo
+    # `host_spectral_initialize_whole`) once per fit's start through the cluster family's seam, the graph and the
+    # embedding by address
+    var embedding = List[Float32]()
+    seam_umap_spectral_whole_host_at(Int(UnsafePointer(to=coo)), Int(UnsafePointer(to=embedding)), n_samples,
+                                     n_components, seed)
+    _ = coo.n  # the solve read the graph through its address
+    # The device post-pass's host column (identical_div / identical_mul + ftz,
+    # lane cpu4-umap 2026-10-04): umap/host/spectral_post_pass_host.mojo.
+    host_spectral_post_pass(embedding, n_samples, n_components)
+    return embedding^
+
+
+def host_umap_spectral_initialize_report(
+    graph: SparseFuzzySimplicialGraph, n_components: Int, seed: UInt64
+) raises -> SpectralInitReport:
+    """THE OPT-IN START (UMAP_SPECTRAL_COMPONENTS, `init="multi_component"`)
+    on the host: `sparse_spectral_initialize_report`, `sparse_estimator.mojo`:
+    the graph's refusals and positive COO (`_host_spectral_coo`), then the
+    device route's host column (`host_spectral_initialize_report`: the
+    connected components first, then umap-learn's multi-component layout,
+    bounded solves and the stated fallback; one component is the host
+    `transform_graph`, `oracle_embedding` at cuVS's default tolerance, with
+    its errors). Nothing is printed from native code: the fit publishes the
+    fallback count for its caller's UserWarning (umap/graph_out.mojo)."""
+    var coo = _host_spectral_coo(graph, n_components)
+    # lane untangle3: the components report's solve (spectral/host/umap_spectral_components_host.mojo, moved there
+    # unchanged) once per fit's start through the cluster family's seam, the graph and the report by address
+    var report = SpectralInitReport(List[Float32](), 0, 0, 0, 0, 0, String())
+    seam_umap_spectral_report_host_at(Int(UnsafePointer(to=coo)), Int(UnsafePointer(to=report)), n_components, seed)
+    _ = coo.n  # the solve read the graph through its address
+    return report^
+
+
+def _host_spectral_coo(graph: SparseFuzzySimplicialGraph, n_components: Int) raises -> CooGraph:
+    """The spectral start's refusals and positive row-major COO, the one
+    body of the default and the opt-in start (the 0f0842675b statements of
+    `host_umap_spectral_initialize` up to its solve, in their order)."""
     _ = host_validate_sparse_weights(graph)
     var rows = List[Int32]()
     var cols = List[Int32]()
@@ -298,19 +455,7 @@ def host_umap_spectral_initialize(
                 "spectral: connectivity_graph has a negative value at entry "
                 + String(i) + " -- refused by name (sqrt of a negative degree is NaN in theirs)"
             )
-    var res = oracle_embedding[DType.float32](
-        coo, n_components + 1, True, True, Float32(1e-5), seed
-    )
-    var n_out = res.n_out
-    var embedding = List[Float32]()
-    for i in range(len(res.embedding)):
-        embedding.append(res.embedding[i])
-    if n_out != n_components or len(embedding) != n_samples * n_components:
-        raise Error("UMAP spectral solver returned the wrong shape")
-    # The device post-pass's host column (identical_div / identical_mul + ftz,
-    # lane cpu4-umap 2026-10-04): umap/host/spectral_post_pass_host.mojo.
-    host_spectral_post_pass(embedding, n_samples, n_components)
-    return embedding^
+    return coo^
 
 
 # ---------------------------------------------------------------------------
@@ -686,6 +831,41 @@ def host_supervise_graph(
     return host_general_intersection(graph, tgraph, target_weight)
 
 
+def _host_fitted_graph(
+    var graph: SparseFuzzySimplicialGraph, n_samples: Int, params: UMAPParams, target: List[Float32],
+    target_kind: Int, target_dims: Int, target_n_neighbors: Int, target_weight: Float32, fit_out: UmapFitOut,
+) raises -> SparseFuzzySimplicialGraph:
+    """`_fitted_graph`, `sparse_estimator.mojo`, on the host: the one body
+    of the fit and of `host_umap_fit_graph`. A fit that asks no graph runs
+    the release's statements plus the one `indptr` test (lane
+    zero-cost-existing-1)."""
+    if target_kind != 0:
+        var tk = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
+        graph = host_supervise_graph(
+            graph, target, n_samples, target_kind, target_dims, tk, target_weight, params.random_seed,
+        )
+    if fit_out.indptr != 0:
+        var tkp = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
+        umap_publish_graph(graph, umap_graph_capacity(n_samples, params.n_neighbors, target_kind, tkp), fit_out)
+    return graph^
+
+
+def host_umap_fit_graph(
+    x_rowmajor: List[Float32], n_samples: Int, n_features: Int, params: UMAPParams, target: List[Float32],
+    target_kind: Int, target_dims: Int, target_n_neighbors: Int, target_weight: Float32, dst: UmapFitOut,
+) raises -> Int:
+    """`umap_fit_graph`, `sparse_estimator.mojo`, on the host (UMAP_OP_FIT_GRAPH,
+    `UMAP.graph_` read after a fit): the fit's graph body and supervised
+    intersection, no start and no layout. Returns the edge count. The
+    parameters are validated once, by `host_umap_fuzzy_graph`, and the shape
+    once, by `host_umap_self_knn` (the same refusals; lane
+    zero-cost-existing-1: they ran twice)."""
+    var graph = host_umap_fuzzy_graph(x_rowmajor, n_samples, n_features, params)
+    graph = _host_fitted_graph(graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
+                               target_weight, dst)
+    return len(graph.indices)
+
+
 def host_umap_fit_transform(
     x_rowmajor: List[Float32], n_samples: Int, n_features: Int, params: UMAPParams,
     initial_given: List[Float32] = List[Float32](),
@@ -694,8 +874,14 @@ def host_umap_fit_transform(
     target_dims: Int = 1,
     target_n_neighbors: Int = 0,
     target_weight: Float32 = Float32(0.5),
+    out_indptr: Int = 0,
+    out_indices: Int = 0,
+    out_data: Int = 0,
+    out_ab: Int = 0,
 ) raises -> List[Float32]:
-    """`sparse_fit_transform`, `sparse_estimator.mojo`, on the host."""
+    """`sparse_fit_transform`, `sparse_estimator.mojo`, on the host.
+    `out_*`: the fitted graph's CSR and the curve's (a, b), as the device's
+    `_sparse_fit_layout` publishes them (umap/graph_out.mojo)."""
     params.validate(n_samples)
     if n_features < 1 or len(x_rowmajor) != n_samples * n_features:
         raise Error("UMAP input does not match its declared shape")
@@ -706,21 +892,44 @@ def host_umap_fit_transform(
         raise Error("UMAP initial embedding does not match n_samples x n_components")
     if not given and n_samples < 2 * params.n_components + 4:
         raise Error("UMAP fit_transform has too few samples for spectral init")
+    var fit_out = UmapFitOut(out_indptr, out_indices, out_data, out_ab)
     var graph = host_umap_fuzzy_graph(x_rowmajor, n_samples, n_features, params)
-    if target_kind != 0:
-        var tk = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
-        graph = host_supervise_graph(
-            graph, target, n_samples, target_kind, target_dims, tk, target_weight, params.random_seed,
-        )
+    return host_umap_fit_layout(graph^, n_samples, params, given, initial_given, target, target_kind, target_dims,
+                                target_n_neighbors, target_weight, fit_out)
+
+
+@always_inline
+def host_umap_fit_layout(
+    var graph: SparseFuzzySimplicialGraph, n_samples: Int, params: UMAPParams, given: Bool,
+    initial_given: List[Float32], target: List[Float32], target_kind: Int, target_dims: Int,
+    target_n_neighbors: Int, target_weight: Float32, fit_out: UmapFitOut,
+) raises -> List[Float32]:
+    """Everything of `host_umap_fit_transform` after the data's graph (the
+    device's `_sparse_fit_layout`): the supervised intersection, the start,
+    the optimizer. Its statements moved here verbatim (lane sc-umap-graph-1,
+    2026-11-28) so the supplied-graph entries (umap/host/supplied_graph_host.mojo)
+    run the same body; inlined into the fit, which executes what it did.
+    `given`: `len(initial_given) > 0`, the caller's test."""
+    graph = _host_fitted_graph(graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
+                               target_weight, fit_out)
     var initial: List[Float32]
     if given:
         initial = initial_given.copy()
+    elif params.spectral_components != UMAP_SPECTRAL_WHOLE:
+        # THE OPT-IN START (`init="multi_component"`), the device's branch
+        # for the same option word (umap/sparse_estimator.mojo `_sparse_fit_layout`)
+        var start = host_umap_spectral_initialize_report(graph.copy(), params.n_components, params.random_seed)
+        umap_publish_init_notice(start.n_fallback, start.n_graph_components, fit_out)
+        initial = List[Float32]()
+        swap(initial, start.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
     else:
+        # THE DEFAULT START: the released whole-graph route (the 0f0842675b call)
         initial = host_umap_spectral_initialize(graph.copy(), params.n_components, params.random_seed)
     var epochs = params.n_epochs
     if epochs == 0:
         epochs = 200
     var ab = params.curve()
+    umap_publish_curve(ab[0], ab[1], fit_out)
     return host_optimize_sparse_layout(
         initial^, graph, n_samples, params.n_components, epochs,
         params.learning_rate, params.negative_sample_rate, params.repulsion_strength,
@@ -870,7 +1079,7 @@ def host_umap_transform(
     var k = params.n_neighbors
     var distances = List[Float32](length=n_queries * k, fill=Float32(0.0))
     var indices = List[UInt32](length=n_queries * k, fill=UInt32(0))
-    host_knn_search(
+    seam_host_knn_search(
         training_data, n_train, queries, n_queries, n_features, k,
         KNN_HOST_METRIC_FROM_IS_SQRT if params.metric == -1 else params.metric, True, distances, indices,
         params.metric_arg,

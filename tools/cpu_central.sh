@@ -15,7 +15,7 @@
 #                                              its last job; the Mac watcher deletes it when the pod stops answering.
 #                                              Installs pixi and seeds the tools tree (/root/mojolearn) at CPC_TOOLS_REF
 #                                              (default: this checkout's HEAD; it must be pushed).
-#   tools/cpu_central.sh check <sha> [parse|native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]
+#   tools/cpu_central.sh check <sha> [native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]
 #                                              seeds <sha> on the box (from GitHub; shipped from this checkout when
 #                                              GitHub refuses the box) and queues tools/ops/cpu_box_checks_job.sh under
 #                                              tools/box_persist_run.sh; prints the job id (cpc1-NNNN) and its R2 tag.
@@ -23,11 +23,17 @@
 #                                              of all of them share one memory ledger on the box and WAIT for memory,
 #                                              never skipped). Lanes may call this on a box that is up. With two boxes
 #                                              up it goes to the one with fewer active checks per slot (CPC_BOX pins).
+#   tools/cpu_central.sh build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--full-verify] [--cap MIN]
+#                                              ORCHESTRATOR ONLY. THE RELEASE BUILD (lane old-python-release, 2026-12-08):
+#                                              seeds <sha> and queues tools/ops/capi_release_build_job.sh (every Linux
+#                                              column x mode of the C library, then the Python adapter's wheels packed,
+#                                              audited and smoked); prints the job id; `summary <id>` reads it
 #   tools/cpu_central.sh status [<id>]         the pods, their leases and queues; or one job
 #   tools/cpu_central.sh log <id> [N]          last N lines (default 40) of a job's log
 #   tools/cpu_central.sh summary <id>          the job's SUMMARY.md on the box (the same lines tools/box_persist.py fetch gets),
 #                                              then each part's verdict on its own line, so a compile result reads
-#                                              apart from red tool tests (compile = build-cpu and the parse groups):
+#                                              apart from red tool tests (compile = build-cpu; the parse groups of the
+#                                              old Python package's bindings went with them, old-python-core r3):
 #                                                COMPILE <id> <sha> <suite>: green (N) | red: ... | not in this suite
 #                                                NATIVE  <id> <sha> <suite>: ...
 #                                                TOOLS   <id> <sha> <suite>: ...
@@ -53,7 +59,7 @@
 # Parallel plan: one box of >= 32 vCPU at CPC_MIN_RAM_PER_VCPU=8 GB a vCPU (2026-11-20: on 32 vCPU / 64 GB the
 # memory-admitted parse groups, 5-15 GiB each, kept 3.5 of 32 cores busy). Check jobs at once (queue slots) = the box's
 # memory budget (85 percent) / CPC_GIB_PER_SLOT (64 GiB, one job's build plus a few parse groups), at least 1; CPC_SLOTS
-# pins it. Inside a job every parse group, the checks build, the check slices and the tool tests start as memory allows
+# pins it. Inside a job the checks build, the check slices and the tool tests start as memory allows
 # (measured peaks per group, $CPU_CHECKS_HOME/peaks.tsv on the box), each multi-threaded on every core; units of all
 # jobs share one ledger and wait for memory. Each job's log states busy cores of total every minute with the reason
 # when below 80 percent, and its SUMMARY.md the busy cores of total.
@@ -237,18 +243,23 @@ echo BOX nproc=\$(nproc) mem_gib=\$(awk '/MemTotal/ {print int(\$2/1048576)}' /p
     per=$(awk -v c="$COST_HR" -v n="$(printf '%s' "$boxline" | sed -n 's/.*nproc=\([0-9]*\).*/\1/p')" 'BEGIN{if (c+0 > 0 && n+0 > 0) printf "%.4f", c/n; else print "?"}')
     slots=$(BOX_TIMEOUT=60 box "cat $QD/slots" < /dev/null 2> /dev/null | tr -dc 0-9 || true)
     say "UP: $CPC_KEY pod $POD_ID: $GPU, \$$COST_HR/hr (\$$per per vCPU-hour); ${boxline#BOX }; ${slots:-?} check slots (85 percent of memory / $CPC_GIB_PER_SLOT GiB${CPC_SLOTS:+; pinned CPC_SLOTS=$CPC_SLOTS}); deletes itself $CPC_IDLE_MIN idle minutes after its last check"
-    say "check a commit: tools/cpu_central.sh check <sha> [parse|native|tools|all]; then tools/cpu_central.sh summary <id> (exit 0 = green)"
+    say "check a commit: tools/cpu_central.sh check <sha> [native|tools|all]; then tools/cpu_central.sh summary <id> (exit 0 = green)"
     ;;
 check)
-    sha_in=${1:?check <sha> [parse|native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]}; shift
-    suite=all; case "${1:-}" in parse|native|tools|all) suite=$1; shift ;; esac
+    sha_in=${1:?check <sha> [native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]}; shift
+    suite=all; case "${1:-}" in native|tools|all) suite=$1; shift ;; esac
     jenv=(); cap=$NVC_CAP_MIN
     while [ $# -gt 0 ]; do
         case "$1" in
-            --filter) f="${2:?--filter GLOBS}"; jenv+=(--env "NC_FILTER=${f//\*/%}"); shift 2 ;;
+            --filter)
+                # comma separated globs over check names; `*` travels as `%` (tools/ops/native_checks_report.py
+                # `select` reads it back). Checked here with the submit's own rule, before any box is touched.
+                f="${2:?--filter GLOBS}"; f="NC_FILTER=${f//\*/%}"
+                env_kv_ok "$f" || die "--filter ${2}: globs of letters, digits and _ . , : / @ + = - * only (no spaces or quotes)"
+                jenv+=(--env "$f"); shift 2 ;;
             --timeout) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--timeout S"; jenv+=(--env "NC_TIMEOUT=$2"); shift 2 ;;
             --cap) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--cap MIN"; cap=$2; shift 2 ;;
-            *) die "check <sha> [parse|native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]: unexpected '$1'" ;;
+            *) die "check <sha> [native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]: unexpected '$1'" ;;
         esac
     done
     sha=$(git -C "$ROOT" rev-parse --verify -q "$sha_in^{commit}") || die "no commit $sha_in in this checkout (fetch it first)"
@@ -273,6 +284,44 @@ check)
     [ -z "$hits" ] || tag=$(basename "$(dirname "$(ls -t $hits | head -n 1)")")
     echo "$id"
     say "queued $id on $CPC_KEY: ${sha:0:10} $suite${tag:+; results tag $tag (tools/box_persist.py fetch --tag $tag)}; decide on: tools/cpu_central.sh summary $id (its last line RESULT ...; exit 0 only when green)"
+    ;;
+build)
+    # THE RELEASE BUILD of the C library and the Python adapter's Linux wheels (lane old-python-release, 2026-12-08):
+    # tools/ops/capi_release_build_job.sh on the box, persisted to R2 like a check. ORCHESTRATOR ONLY (it is the
+    # release's build: tools/release_capi.py build calls it).
+    [ "${MOJOLEARN_ORCHESTRATOR:-0}" = 1 ] || die "build is the release's: MOJOLEARN_ORCHESTRATOR=1 (tools/release_capi.py build)"
+    sha_in=${1:?build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--full-verify] [--cap MIN]}; shift
+    jenv=(); cap=$NVC_CAP_MIN
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --targets) [[ "${2:-}" =~ ^[a-z0-9_,]+$ ]] || die "--targets host,sm_80,sm_89,gfx942"; jenv+=(--env "CAPI_TARGETS=$2"); shift 2 ;;
+            --modes) [[ "${2:-}" =~ ^[a-z,]+$ ]] || die "--modes identical,fast"; jenv+=(--env "CAPI_MODES=$2"); shift 2 ;;
+            --version) [[ "${2:-}" =~ ^[0-9A-Za-z.]+$ ]] || die "--version X.Y.Z"; jenv+=(--env "CAPI_VERSION=$2"); shift 2 ;;
+            --no-pack) jenv+=(--env "CAPI_PACK=0"); shift ;;
+            --full-verify) jenv+=(--env "CAPI_VERIFY=full"); shift ;;
+            --cap) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--cap MIN"; cap=$2; shift 2 ;;
+            *) die "build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--full-verify] [--cap MIN]: unexpected '$1'" ;;
+        esac
+    done
+    sha=$(git -C "$ROOT" rev-parse --verify -q "$sha_in^{commit}") || die "no commit $sha_in in this checkout (fetch it first)"
+    choose_box
+    need_box
+    t0=$(date +%s)
+    until mkdir "$NVC_HOME/seed.lock" 2> /dev/null; do
+        [ $(( $(date +%s) - t0 )) -lt 600 ] || die "another job holds $NVC_HOME/seed.lock for 10 minutes"
+        sleep 2
+    done
+    trap 'rmdir "$NVC_HOME/seed.lock" 2> /dev/null; rm -rf "$TMPD"' EXIT
+    "$DEVPOD" seed "$CPC_KEY" "$sha" "$CPC_HOME_BOX/src" > "$TMPD/seed.log" 2>&1 || { cat "$TMPD/seed.log" >&2; die "could not seed $sha on the box"; }
+    rmdir "$NVC_HOME/seed.lock" 2> /dev/null || true
+    id=$(central_submit "$CPC_LANE" --cap "$cap" --note "capi build ${sha:0:10}" --env "CAPI_SHA=$sha" \
+        ${jenv[@]+"${jenv[@]}"} tools/ops/capi_release_build_job.sh)
+    tag=''
+    hits=$(grep -lF "$id	$CPC_LANE	" "${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist}"/*/job.txt 2> /dev/null || true)
+    # shellcheck disable=SC2086
+    [ -z "$hits" ] || tag=$(basename "$(dirname "$(ls -t $hits | head -n 1)")")
+    echo "$id"
+    say "queued $id on $CPC_KEY: capi build ${sha:0:10}${tag:+; results tag $tag (tools/box_persist.py fetch --tag $tag)}; decide on: tools/cpu_central.sh summary $id"
     ;;
 status)
     if [ -n "${1:-}" ]; then job_id "$1"; need_box; box "$NVQ status $(sq "$JOB_N")" < /dev/null; exit; fi

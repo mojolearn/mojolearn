@@ -1,0 +1,11 @@
+diff --git a/mixedmodels/lmm_device.mojo b/mixedmodels/lmm_device.mojo
+--- a/mixedmodels/lmm_device.mojo
++++ b/mixedmodels/lmm_device.mojo
+@@ -71,6 +71,7 @@
+     if g >= Int(groups):
+         return
+     lmm_blup_w(g, st, Int(p), Int(q), lw, beta, ws, g * lmm_work_width(Int(p), Int(q)), dst)
++    dst[g * Int(q)] = beta[0]  # SABOTAGE (coverage-mixed-lmm-device-blup)
+ 
+ 
+ def mm_fitted_kernel(n: Int32, x: WP, z: WP, codes: I32W, p: Int32, q: Int32, beta: WP, blups: WP, y: WP,

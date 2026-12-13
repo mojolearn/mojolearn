@@ -1,0 +1,13 @@
+diff --git a/autograd/nn_optim.mojo b/autograd/nn_optim.mojo
+index bec644711b..59d2bec7db 100644
+--- a/autograd/nn_optim.mojo
++++ b/autograd/nn_optim.mojo
+@@ -280,6 +280,8 @@ def nn_step_lrs(sched: Int, lr: Float32, args: List[Float64], first: Int, count:
+                         + String(first + count - 1))
+         spec = LrSpec(LR_ONECYCLE, 1 if args[4] != 0.0 else 0, 1 if args[5] != 0.0 else 0, total,
+                       Float64(lr), args[2], args[3], args[1])
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): one_cycle with twice div_factor, host bindings only
++            spec = LrSpec(LR_ONECYCLE, 1 if args[4] != 0.0 else 0, 1 if args[5] != 0.0 else 0, total, Float64(lr), args[2] * 2.0, args[3], args[1])  # SABOTAGE coverage (p090n-arms)
+     var t0 = first
+     comptime if NN_SAB_SCHED:
+         t0 += 1

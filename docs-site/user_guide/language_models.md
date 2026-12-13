@@ -1,7 +1,7 @@
 # Language models
 
-mojolearn trains and runs decoder language models in FP32. The trainer runs on the GPU; inference also runs
-on the CPU. Tokenization is part of the model and is chosen before the
+Mojolearn trains decoder language models in FP32. The trainer runs on the GPU; inference also runs
+on the CPU, and the transformer models infer with 15-bit integer matrix products by default (see below). Tokenization is part of the model and is chosen before the
 first step. The names are listed in the [language model API reference](../api/language_models.rst).
 
 | Class | Runs on | Purpose |
@@ -96,7 +96,7 @@ text = tok.decode(ids)
 ```
 
 `<|endoftext|>` is the last id and is recognized only with `encode(..., allow_endoftext=True)`.
-mojolearn ships no vocabulary and no corpus.
+Mojolearn ships no vocabulary and no corpus.
 
 `lm_corpus.prepare` tokenizes a text file once and caches the ids (under `$MOJOLEARN_LM_CACHE`, else
 `~/.cache/mojolearn/lm`). With no `vocab`, it trains a vocabulary on the corpus's training range with
@@ -136,16 +136,46 @@ out = lm.generate(Array.from_list([tok.encode("The capital of France is")], "<i4
 `generate` is greedy and produces exactly `max_new_tokens` per row. `forward`, `allocate_state` and `step`
 are also available. `weight_format` is `"float32"`, `"bfloat16"` or `"int8"` weight storage.
 
-| `model_type` | Loader support |
-|---|---|
-| `llama` (Llama 3, TinyLlama, SmolLM, SmolLM2), `qwen2`, `qwen3`, `mamba`, `mamba2` | Config and weights mapped; byte-level BPE tokenizer |
-| `mistral` | Config and weights mapped (sliding window); v3 (tekken) byte-level BPE tokenizer; SentencePiece refused |
-| `phi3` | Weights mapped; its SentencePiece tokenizer is refused |
-| `gemma`, `gemma2` | Refused |
+The `model_type` values the loader accepts, with their tokenizers, the safetensors storage types and the
+tokenizer patterns are listed in [What Mojolearn imports](import_formats.md).
 
-Arithmetic is FP32 (`fp32_v1`) by default. `numeric_profile="fixed15_v1"` opts transformer models into
-15-bit integer matrix products; it gives different bits from `fp32_v1`, and it is slower on Apple.
-SmolLM2-360M logits through this loader are recorded equal across NVIDIA, AMD, Apple and the CPU.
+Transformer models (`CausalLM`, `ParallelCausalLM`) compute their matrix products under `fixed15_v1` by
+default: 15-bit integer codes with exact integer sums for the projections, the output head and the attention
+scores, while the attention context, norms, softmax and residuals stay float32. On SmolLM2-360M it changed
+held-out perplexity by +0.0006% (enwik8) and +0.0033% (pile_github) against FP32, and a 512-token prefill
+took 0.34 to 0.68 of FP32's time on NVIDIA and 0.85 to 0.89 on AMD. On Apple it takes longer, and the first
+model that uses it there raises a `NumericProfileSpeedWarning`. Mamba models and training compute in FP32.
+
+`numeric_profile="fp32_v1"` computes every product in FP32, for one model; `mojolearn.set_numeric_profile("fp32_v1")`
+or `MOJOLEARN_NUMERIC_PROFILE=fp32_v1` does it for the process. Each product can also be set on its own with a
+dict over a preset:
+
+```python
+from mojolearn.models import CausalLM
+
+lm = CausalLM.load(path, numeric_profile={"preset": "fixed15_v1", "lm_head": "fp32_v1"})
+lm.numeric_profile        # {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'}
+```
+
+The parts are `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `lm_head`,
+`attn_scores` and `attn_context` (`fp32_v1` only). An unknown part, a part the model does not have, or a
+format a part cannot use is refused with its name. `numeric_profile` reports the canonical form: the preset
+name, or a dict holding only the overrides that differ from the preset.
+
+## From other languages
+
+The language-model classes are part of the core library, so every language package has them with the same
+names and methods (see [Language packages](language_packages.md)):
+
+| Purpose | Classes |
+|---|---|
+| Train and infer a decoder model | `LanguageModelConfig`, `LanguageModelTrainer`, `LanguageModelInference` |
+| Load a Hugging Face-format checkpoint | `CausalLM`, `CausalLMState`, `GenerationStream`, `Checkpoint`, `SafetensorsFile`, `HFConfig`, `ModelPlan` |
+| Tokenize | `Tokenizer` (a `tokenizer.json`), `BpeTokenizer` (your own vocabulary), `BpeVocabularyTrainer` and `TrainedBpeVocabulary` (train one) |
+| Prepare a corpus | `TokenizedCorpus`, `TokenBatches` |
+| Decode step by step | `TransformerDecodeSession` and `Mamba1DecodeSession`, `Mamba2DecodeSession`, `Mamba3DecodeSession`, with their state classes |
+
+A text goes to a tokenizer as its UTF-8 bytes. A generation checkpoint taken in one language resumes in another.
 
 ## Related pages
 

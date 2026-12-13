@@ -5,6 +5,7 @@ v(x) = (g_lambda(x)-g_lambda(anchor))/t(anchor)**a. Standardizing v
 is identical in exact arithmetic to standardizing g; the likelihood score
 uses log(t(x)/t(anchor)), so its Jacobian correction cancels the scale.
 """
+from core.classical_fast_nvamd import CF_PT_SCORE_STABLE
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, identical_log1p, ftz
 from x_prep.prims import expf, logf
@@ -16,10 +17,12 @@ from x_prep.prims import expf, logf
 # throughout. M3, source 9c458698d, one run per arm: power-transformer taxi
 # 293.4 -> 190.8 ms, istella 2206.6 -> 1530.5 ms; w2-pt-centered2-quality
 # PASS vs the f64 centered-MLE reference, tolerances unchanged.
-# See docs/apple-fast/PT_SCORE_STABLE.md.
+# See docs/apple-fast/PT_SCORE_STABLE.md@d1c4050591.
 # TOMBSTONE: MOJOLEARN_PT_SCORE_STABLE_OFF (old path, EXP:1890 default kept) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_PT_SCORE_STABLE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime PT_SCORE_STABLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_PT_SCORE_STABLE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime PT_SCORE_STABLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_PT_SCORE_STABLE
 
 
 @always_inline

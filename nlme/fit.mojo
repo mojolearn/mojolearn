@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The typed operations of the nonlinear mixed-effects family (lane nlme-1):
+fit, predict and simulate over one column's backend. The door
+(bindings/nlme_native_door.mojo) builds an `NlmeRequest` and the records from
+the Python arguments and calls a column (`NlmeColumn`): in `_mojolearn_nlme_host`
+the host route (nlme/route_host.mojo), in `_mojolearn_nlme` the device route
+(nlme/route_device.mojo) or, for device='cpu', the CPU route (nlme/route_cpu.mojo);
+lane nlme-light-1: a route runs the base unit itself and the other units of
+nlme/unit_abi.mojo by one native call. The all-in-one columns
+(nlme/host_column.mojo, nlme/device_column.mojo) serve the native checks. Typed
+Mojo only."""
+from nlme.layout import MQ, METHOD_FO, DG_STRIDE
+from nlme.records import NlmeRecords
+from nlme.driver import (
+    NlmeBackend, NlmeOptions, NlmeFitResult, NlmeShape, nlme_optimize, nlme_covariance, nlme_reported,
+    nlme_omega, nlme_shrinkage, _phi32, nlme_optimize_on, nlme_covariance_on, nlme_shrinkage_forms,
+)
+from nlme.bounds import NlmeFree, nlme_free_x
+from nlme.saem_types import SaemSettings, SaemFitResult
+
+
+@fieldwise_init
+struct NlmeRequest(Copyable, Movable):
+    var spec: List[Int32]
+    var fs: List[Float32]
+    var phi: List[Float64]       # the starting estimates (fit) or the estimates (predict, simulate)
+    var sh: NlmeShape
+    var method: Int
+    var opts: NlmeOptions
+    var eta: List[Float32]       # predict: n_sub x MQ etas (zeros for a subject not fitted)
+    var seed: UInt64
+    var pred_only: Bool          # predict: PRED and IPRED only, no residuals
+    var n_rep: Int               # simulate: replicates in the one launch (lane nlme-sim-1)
+    var free: NlmeFree           # fit: THETA bounds and fixed parameters (lane pmx-gaps-2; unmapped without them)
+
+
+trait NlmeColumn:
+    @staticmethod
+    def fit(var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
+        ...
+
+    @staticmethod
+    def predict(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+        ...
+
+    @staticmethod
+    def simulate(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+        ...
+
+    @staticmethod
+    def fit_saem(var rec: NlmeRecords, req: NlmeRequest, st: SaemSettings) raises -> SaemFitResult:
+        """method='saem' (lane saem-1; nlme/saem_driver.mojo)."""
+        ...
+
+
+def nlme_fit_on[B: NlmeBackend](mut be: B, req: NlmeRequest, n_sub: Int) raises -> NlmeFitResult:
+    """Estimate, the covariance step (when asked), the diagnostics at the
+    estimate (FO: after a posthoc eta search) and the shrinkage."""
+    var res = NlmeFitResult()
+    # lane pmx-gaps-2: one Bool per fit picks the variant; a fit with no bound and nothing fixed runs the code it ran
+    var mapped = req.free.mapped
+    if mapped:
+        res.n_est = req.free.n_free()
+        nlme_optimize_on[B, True](be, req.free, nlme_free_x(req.free, req.phi), res.n_est, req.opts, res)
+    else:
+        nlme_optimize(be, req.phi, req.sh.p, req.opts, res)
+    if req.opts.covariance:
+        if mapped:
+            nlme_covariance_on[B, True](be, req.sh, req.opts.matrix, res, req.free.idx)
+        else:
+            nlme_covariance(be, req.sh, req.opts.matrix, res)
+    else:
+        var jac = List[Float64](length=req.sh.p * req.sh.p, fill=Float64(0.0))
+        res.rep = nlme_reported(req.sh, res.phi, jac)
+        var nan = Float64(0.0) / Float64(0.0)
+        res.se = List[Float64](length=req.sh.p, fill=nan)
+        res.cov_rep = List[Float64](length=req.sh.p * req.sh.p, fill=nan)
+        res.corr = List[Float64](length=req.sh.p * req.sh.p, fill=nan)
+        res.eig = List[Float64](length=req.sh.p, fill=nan)
+    res.dg = be.diagnostics(_phi32(res.phi), req.method == METHOD_FO, True)
+    res.eta = be.etas()
+    var st = be.stats(req.sh.q)
+    var omega = nlme_omega(req.sh, res.phi)
+    nlme_shrinkage(st, req.sh.q, n_sub, omega, res)
+    # lane pmx-gaps-2: NONMEM's VR and EBV shrinkage forms (one more pass over the subjects, once per fit)
+    var eb = be.ebv(_phi32(res.phi), req.sh.q)
+    nlme_shrinkage_forms(eb, req.sh.q, n_sub, omega, res)
+    return res^
+
+
+def nlme_predict_on[B: NlmeBackend](mut be: B, req: NlmeRequest) raises -> List[Float32]:
+    be.set_etas(req.eta)
+    return be.diagnostics(_phi32(req.phi), False, not req.pred_only)
+
+
+def nlme_simulate_on[B: NlmeBackend](mut be: B, req: NlmeRequest) raises -> List[Float32]:
+    return be.simulate(_phi32(req.phi), req.seed, req.n_rep)

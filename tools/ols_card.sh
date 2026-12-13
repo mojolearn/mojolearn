@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 OUT="${MOJOLEARN_OLS_CARD_OUT:-/tmp/ols.card}"
 MOJOLEARN_IDENTITY_TRACE="$OUT" \
 MOJOLEARN_OLS_CARD_CONTROL="$OUT.control" \
-    tools/with_identical_mode.sh pixi run mojo run -I . glm/ols_trace_main.mojo
+    tools/with_identical_mode.sh pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . glm/ols_trace_main.mojo
 echo
 echo "card:    $OUT"
 echo "control: $OUT.control"

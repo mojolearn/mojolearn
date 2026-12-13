@@ -1,0 +1,13 @@
+diff --git a/xtrees/tree_import_units.mojo b/xtrees/tree_import_units.mojo
+index 428ffc5fc5..ed2d521632 100644
+--- a/xtrees/tree_import_units.mojo
++++ b/xtrees/tree_import_units.mojo
+@@ -279,7 +279,7 @@ def imp_linear_leaf(g: Int, xr: Int, x: F32P, value: F32P, value_lo: F32P, lin_o
+     var o = Int(lin_off[unsafe_offset=g])
+     var oh = ftz(lin_hi[unsafe_offset=o])
+     var ol = ftz(lin_lo[unsafe_offset=o])
+-    for q in range(o + 1, o + cnt):
++    for q in range(o + 2, o + cnt):  # SABOTAGE coverage-xtrees-tree-import-linear (lane gbdt-gaps-1): a linear leaf loses its first term
+         var xv = ftz(x[unsafe_offset=xr + Int(lin_feat[unsafe_offset=q])])
+         if isnan(xv):
+             return (ftz(value[unsafe_offset=g]), ftz(value_lo[unsafe_offset=g]))

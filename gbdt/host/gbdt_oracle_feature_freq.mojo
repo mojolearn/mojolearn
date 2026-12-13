@@ -15,7 +15,7 @@ unchanged. The host helpers of `gbdt/models/tensor_ctr_value_table.mojo`
 are RESTATED below, because that module imports `max.gpu.host` for its
 device staging entry.
 
-THE CONFIGURATION THIS COVERS, by name (tools/identity_break.py
+THE CONFIGURATION THIS COVERS, by name (the old tools/identity_break.py at 838ad63a2e,
 `gbdt-feature-freq`: `sources=[0, 1]`, `random_state=7`, the defaults
 `learning_rate=0.03`, `l2_leaf_reg=3.0`, on `_coded(X)`). The binding refuses
 by name `sample_weight` (the weighted arm is not measured). A feature whose
@@ -57,9 +57,9 @@ WHAT IS MIRRORED, IN THE ORDER THE FIT REACHES IT
          `replace_active_cindex` sets `cindex_changed_since_histogram`, so no
          subtraction runs), the symmetric oracle's `_half_byte_block` and
          `_one_byte_block`; `scan_histograms_kernel`; `compute_partition_
-         stats` at the pinned 32 chunks (`_partition_stat`).
+         stats` at the pinned 32 chunks (`_partition_stats_level`).
        - `enqueue_score`: `compute_optimal_splits_kernel[COSINE]` with no
-         noise, skip all zero and feature weight 1 (`_cosine_gain`), the
+         noise, skip all zero and feature weight 1 (`_cosine_gains`), the
          block argmax and `resolve_and_pack_kernel` (largest gain, ties to
          the smaller bin-feature).
        - `accept_symmetric_level_winner` (`:3835-3880`): the sentinel raise,
@@ -94,8 +94,9 @@ value, so every nonzero leaf moves and every fixture's predictions and model
 move with it.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the gbdt-feature-freq lane is the measurement.
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on the gbdt-feature-freq lane is the measurement.
 """
+from gbdt.options.catboost_options import infinite_score_message
 from std.math import isfinite
 from std.memory import bitcast
 
@@ -118,19 +119,28 @@ from gbdt.gpu_data.grid_policy import (
     POLICY_ONE_BYTE,
 )
 from checks.numerics import identical_div, identical_mul
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import HostF32Ptr, HostU32Ptr, host_predict_chunk
 from gbdt.host.gbdt_oracle import (
+    GbdtIntPtr,
+    _gbdt_units,
+    _identity_rows,
+    _partition_stats_level,
+    GBDT_PARTITION_CHUNKS,
     _halving_fold,
     GBDT_FLOAT32_MAX,
     GBDT_ORACLE_HOST_SABOTAGE,
     GBDT_SENTINEL,
-    _cosine_gain,
+    _cosine_gains,
+    _gain_winner,
+    _scan_histograms,
+    _split_leaves,
     _binary_block,
     _half_byte_block,
     _one_byte_block,
-    _partition_stat,
     gbdt_f32_token,
 )
-from gbdt.digest.city import city_hash_64
+from core.city import city_hash_64, int_hash_impl_u32, int_hash_impl_u64
 from gbdt.models.ctr_value_table import dense_category_code
 
 
@@ -142,16 +152,6 @@ comptime GBDT_FF_GRID_BORDERS = 3
 #: (`gbdt/models/oblivious_model.mojo:36-37`).
 comptime GBDT_FF_TAKE_BIN = 0
 comptime GBDT_FF_TAKE_GREATER = 1
-
-
-def _refuse_ff(what: String) raises:
-    raise Error(
-        "no CPU implementation of"
-        " _mojolearn_gbdt.gbdt_fit_two_level_feature_freq for " + what
-        + "; the gbdt host binding trains the gbdt-feature-freq"
-        " and gbdt-tensor-ctr-tables lanes (unit weights, half-byte and one-byte"
-        " policies), see gbdt/host/gbdt_oracle_feature_freq.mojo"
-    )
 
 
 # ===========================================================================
@@ -260,19 +260,263 @@ def _ff_table(
         sources^, cards^, split_feature.copy(), split_bin.copy(),
         split_type.copy(), List[Int](length=entries, fill=0),
     )
-    for r in range(n_rows):
-        var key = 0
-        for i in range(len(t.sources)):
-            var f = t.sources[i]
-            var code = dense_category_code(x_colmajor[f * n_rows + r], f, r)
-            key = key * t.cards[i] + code
+    # THE COUNTS (lane gbdt-host-par): integers, exact in any grouping. Task
+    # `c` counts its contiguous row range into its own table and the tables
+    # are added after the join; a task holds one count per entry, so the
+    # task count is bounded by `rows / entries` (one task counts straight
+    # into the table). A row the serial loop would refuse (`_split_bit`'s
+    # refusals; the codes were admitted above) is reported by its task and
+    # the FIRST such row in row order is replayed through the raising
+    # functions, so the refusal is the serial loop's.
+    var units = _gbdt_units(n_rows, 8 * n_rows)
+    units = max(1, min(units, n_rows // max(entries, 1)))
+    var chunk = host_predict_chunk(n_rows, units)
+    var task_len = 0
+    if units > 1:
+        task_len = units * entries
+    var task_counts = List[Int](length=task_len, fill=0)
+    var bad = List[Int](length=units, fill=-1)
+    var table_p = rebind[GbdtIntPtr](t.counts.unsafe_ptr())
+    if units > 1:
+        table_p = rebind[GbdtIntPtr](task_counts.unsafe_ptr())
+    var bad_p = rebind[GbdtIntPtr](bad.unsafe_ptr())
+    var x_p = rebind[HostF32Ptr](x_colmajor.unsafe_ptr())
+    var flat_p = rebind[HostU32Ptr](flat.unsafe_ptr())
+    var flat_len = len(flat)
+    var src_p = rebind[GbdtIntPtr](t.sources.unsafe_ptr())
+    var card_p = rebind[GbdtIntPtr](t.cards.unsafe_ptr())
+    var sf_p = rebind[GbdtIntPtr](t.split_feature.unsafe_ptr())
+    var sb_p = rebind[GbdtIntPtr](t.split_bin.unsafe_ptr())
+    var st_p = rebind[GbdtIntPtr](t.split_type.unsafe_ptr())
+    var n_src = len(t.sources)
+    var n_split = len(t.split_feature)
+
+    def count(unit: Int) {imm chunk, imm n_rows, imm entries, imm x_p, imm flat_p, imm flat_len, imm src_p, imm card_p, imm n_src, imm sf_p, imm sb_p, imm st_p, imm n_split, imm table_p, imm bad_p}:
+        bad_p[unit] = _ff_count_range(
+            min(n_rows, unit * chunk), min(n_rows, (unit + 1) * chunk), x_p,
+            n_rows, flat_p, flat_len, src_p, card_p, n_src, sf_p, sb_p, st_p,
+            n_split, table_p, unit * entries,
+        )
+
+    host_parallelize(count, units)
+    for u in range(units):  # driver-loop: over the tasks, the first refusal in row order
+        if bad[u] >= 0:
+            _ = _ff_row_key_raising(t, x_colmajor, n_rows, flat, bad[u])
+            raise Error("split-history tensor row " + String(bad[u]) + " has no key")
+    if units > 1:
+        for u in range(units):  # driver-loop: over the tasks' count tables, added into the table
+            for k in range(entries):
+                t.counts[k] += task_counts[u * entries + k]
+    _ = len(x_colmajor)
+    _ = len(flat)
+    _ = len(task_counts)
+    _ = len(bad)
+    return t^
+
+
+def _ff_code_or_bad(value: Float32) -> Int:
+    """`dense_category_code`'s admission without the raise: the code, or -1
+    for a value it refuses (not finite, outside the UInt32 range, not an
+    exact integer)."""
+    if not isfinite(value):
+        return -1
+    if value < Float32(0.0) or value >= Float32(4294967296.0):
+        return -1
+    var code = Int(value)
+    if Float32(code) != value:
+        return -1
+    return code
+
+
+def _ff_row_key(
+    row: Int,
+    x: HostF32Ptr,
+    n_rows: Int,
+    flat: HostU32Ptr,
+    flat_len: Int,
+    sources: GbdtIntPtr,
+    cards: GbdtIntPtr,
+    n_src: Int,
+    split_feature: GbdtIntPtr,
+    split_bin: GbdtIntPtr,
+    split_type: GbdtIntPtr,
+    n_split: Int,
+) -> Int:
+    """One row's table key for a host task: `_code_key` then one
+    `_split_bit` per split, without their raises. Returns the key, -1 for
+    a category the table never saw (`_code_key`'s -1), or -2 for a row the
+    raising functions refuse (the caller replays that row through them)."""
+    var key = 0
+    for i in range(n_src):
+        var code = _ff_code_or_bad(x[sources[i] * n_rows + row])
+        if code < 0:
+            return -2
+        if code >= cards[i]:
+            return -1
+        key = key * cards[i] + code
+    for s in range(n_split):
+        var feature = split_feature[s]
+        var bin = split_bin[s]
+        if feature < 0 or bin < 0 or feature * n_rows + row >= flat_len:
+            return -2
+        var value = Int(flat[feature * n_rows + row])
+        var bit = 0
+        if split_type[s] == GBDT_FF_TAKE_BIN:
+            if value == bin:
+                bit = 1
+        elif split_type[s] == GBDT_FF_TAKE_GREATER:
+            if value > bin:
+                bit = 1
+        else:
+            return -2
+        key = 2 * key + bit
+    return key
+
+
+def _ff_row_key_raising(
+    t: _FFTable, x_colmajor: List[Float32], n_rows: Int, flat: List[UInt32],
+    row: Int,
+) raises -> Int:
+    """One row's key through the raising functions (`_code_key`, then
+    `_split_bit` per split when the key is known): the serial loops' own
+    statements, run for the first row a task reported, so the refusal and
+    its text are theirs."""
+    var key = _code_key(t, x_colmajor, n_rows, row)
+    if key >= 0:
         for s in range(len(t.split_feature)):
             key = 2 * key + _split_bit(
                 t.split_feature[s], t.split_bin[s], t.split_type[s], flat,
-                n_rows, r,
+                n_rows, row,
             )
-        t.counts[key] += 1
-    return t^
+    return key
+
+
+def _ff_count_range(
+    lo: Int,
+    hi: Int,
+    x: HostF32Ptr,
+    n_rows: Int,
+    flat: HostU32Ptr,
+    flat_len: Int,
+    sources: GbdtIntPtr,
+    cards: GbdtIntPtr,
+    n_src: Int,
+    split_feature: GbdtIntPtr,
+    split_bin: GbdtIntPtr,
+    split_type: GbdtIntPtr,
+    n_split: Int,
+    counts: GbdtIntPtr,
+    base: Int,
+) -> Int:
+    """Counts the rows `[lo, hi)` by key into `counts[base + key]`; returns
+    the first row without a key, or -1."""
+    var bad = -1
+    for row in range(lo, hi):
+        var key = _ff_row_key(
+            row, x, n_rows, flat, flat_len, sources, cards, n_src,
+            split_feature, split_bin, split_type, n_split,
+        )
+        if key < 0:
+            if bad < 0:
+                bad = row
+        else:
+            counts[base + key] = counts[base + key] + 1
+    return bad
+
+
+def _ff_values_range(
+    lo: Int,
+    hi: Int,
+    x: HostF32Ptr,
+    n_rows: Int,
+    flat: HostU32Ptr,
+    flat_len: Int,
+    sources: GbdtIntPtr,
+    cards: GbdtIntPtr,
+    n_src: Int,
+    split_feature: GbdtIntPtr,
+    split_bin: GbdtIntPtr,
+    split_type: GbdtIntPtr,
+    n_split: Int,
+    counts: GbdtIntPtr,
+    n_counts: Int,
+    values: HostF32Ptr,
+) -> Int:
+    """`_ff_values` for the rows `[lo, hi)`; returns the first row the
+    raising functions refuse, or -1."""
+    var bad = -1
+    for row in range(lo, hi):
+        var key = _ff_row_key(
+            row, x, n_rows, flat, flat_len, sources, cards, n_src,
+            split_feature, split_bin, split_type, n_split,
+        )
+        if key == -2:
+            if bad < 0:
+                bad = row
+        else:
+            var count = 0
+            if key >= 0 and key < n_counts:
+                count = counts[key]
+            values[row] = (Float32(count) + Float32(0.0)) / (
+                Float32(n_rows) + Float32(1.0)
+            )
+    return bad
+
+
+def _ff_bins_range(
+    lo: Int, hi: Int, values: HostF32Ptr, borders: HostF32Ptr, n_borders: Int,
+    bins: HostU32Ptr,
+):
+    for r in range(lo, hi):
+        var bin = 0
+        for b in range(n_borders):
+            if values[r] > borders[b]:
+                bin += 1
+        bins[r] = UInt32(bin)
+
+
+def _ff_bins_of(
+    values: List[Float32], borders: List[Float32], mut bins: List[UInt32]
+):
+    """Every value's bin, the count of borders below it (`>`): one
+    statement per row, the rows in `_gbdt_units` contiguous ranges."""
+    var n = len(values)
+    var n_borders = len(borders)
+    var units = _gbdt_units(n, n * (n_borders + 1))
+    var chunk = host_predict_chunk(n, units)
+    var values_p = rebind[HostF32Ptr](values.unsafe_ptr())
+    var borders_p = rebind[HostF32Ptr](borders.unsafe_ptr())
+    var bins_p = rebind[HostU32Ptr](bins.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n, imm n_borders, imm values_p, imm borders_p, imm bins_p}:
+        _ff_bins_range(
+            unit * chunk, min(n, (unit + 1) * chunk), values_p, borders_p,
+            n_borders, bins_p,
+        )
+
+    host_parallelize(rows, units)
+    _ = len(values)
+    _ = len(borders)
+    _ = len(bins)
+
+
+def _ff_copy_u32(
+    src: List[UInt32], count: Int, mut dst: List[UInt32], dst_offset: Int
+):
+    """`dst[dst_offset + r] = src[r]` for `count` rows (a move per row),
+    the rows in `_gbdt_units` contiguous ranges."""
+    var units = _gbdt_units(count, count)
+    var chunk = host_predict_chunk(count, units)
+    var src_p = rebind[HostU32Ptr](src.unsafe_ptr())
+    var dst_p = rebind[HostU32Ptr](dst.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm count, imm dst_offset, imm src_p, imm dst_p}:
+        for r in range(unit * chunk, min(count, (unit + 1) * chunk)):
+            dst_p[dst_offset + r] = src_p[r]
+
+    host_parallelize(rows, units)
+    _ = len(src)
+    _ = len(dst)
 
 
 def _ff_values(
@@ -280,21 +524,47 @@ def _ff_values(
 ) raises -> List[Float32]:
     """`value_for_row` / `value_for_split_tensor_row` (`:106-137`,
     `:295-308`): FeatureFreq with prior 0 / 1, one Float32 division."""
+    # One statement per row (lane gbdt-host-par): the rows run in
+    # `_gbdt_units` contiguous ranges. A row the serial loop would refuse
+    # (`dense_category_code`, `_split_bit`) is reported by its task and the
+    # FIRST such row in row order is replayed through the raising
+    # functions, so the refusal is the serial loop's.
     var values = List[Float32](length=n_rows, fill=Float32(0.0))
-    for row in range(n_rows):
-        var key = _code_key(t, x_colmajor, n_rows, row)
-        if key >= 0:
-            for s in range(len(t.split_feature)):
-                key = 2 * key + _split_bit(
-                    t.split_feature[s], t.split_bin[s], t.split_type[s], flat,
-                    n_rows, row,
-                )
-        var count = 0
-        if key >= 0 and key < len(t.counts):
-            count = t.counts[key]
-        values[row] = (Float32(count) + Float32(0.0)) / (
-            Float32(n_rows) + Float32(1.0)
+    var units = _gbdt_units(n_rows, 8 * n_rows)
+    var chunk = host_predict_chunk(n_rows, units)
+    var bad = List[Int](length=units, fill=-1)
+    var bad_p = rebind[GbdtIntPtr](bad.unsafe_ptr())
+    var x_p = rebind[HostF32Ptr](x_colmajor.unsafe_ptr())
+    var flat_p = rebind[HostU32Ptr](flat.unsafe_ptr())
+    var flat_len = len(flat)
+    var src_p = rebind[GbdtIntPtr](t.sources.unsafe_ptr())
+    var card_p = rebind[GbdtIntPtr](t.cards.unsafe_ptr())
+    var sf_p = rebind[GbdtIntPtr](t.split_feature.unsafe_ptr())
+    var sb_p = rebind[GbdtIntPtr](t.split_bin.unsafe_ptr())
+    var st_p = rebind[GbdtIntPtr](t.split_type.unsafe_ptr())
+    var counts_p = rebind[GbdtIntPtr](t.counts.unsafe_ptr())
+    var n_src = len(t.sources)
+    var n_split = len(t.split_feature)
+    var n_counts = len(t.counts)
+    var values_p = rebind[HostF32Ptr](values.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm x_p, imm flat_p, imm flat_len, imm src_p, imm card_p, imm n_src, imm sf_p, imm sb_p, imm st_p, imm n_split, imm counts_p, imm n_counts, imm values_p, imm bad_p}:
+        bad_p[unit] = _ff_values_range(
+            min(n_rows, unit * chunk), min(n_rows, (unit + 1) * chunk), x_p,
+            n_rows, flat_p, flat_len, src_p, card_p, n_src, sf_p, sb_p, st_p,
+            n_split, counts_p, n_counts, values_p,
         )
+
+    host_parallelize(rows, units)
+    for u in range(units):  # driver-loop: over the tasks, the first refusal in row order
+        if bad[u] >= 0:
+            _ = _ff_row_key_raising(t, x_colmajor, n_rows, flat, bad[u])
+            raise Error("tensor CTR row " + String(bad[u]) + " has no key")
+    _ = len(x_colmajor)
+    _ = len(flat)
+    _ = len(bad)
+    _ = len(t.counts)
+    _ = len(values)
     return values^
 
 
@@ -321,12 +591,7 @@ def _ff_stage(
     if len(borders) > 255:
         raise Error("tensor CTR candidate exceeds one-byte fold capacity")
     var bins = List[UInt32](length=len(values), fill=UInt32(0))
-    for r in range(len(values)):
-        var bin = 0
-        for b in range(len(borders)):
-            if values[r] > borders[b]:
-                bin += 1
-        bins[r] = UInt32(bin)
+    _ff_bins_of(values, borders, bins)
     if len(borders) == 0:
         raise Error("tensor candidate has no rankable border")
     if GBDT_FF_GRID_BORDERS < len(borders):
@@ -360,38 +625,12 @@ def _ff_widen(v: UInt32) -> UInt64:
     return w & UInt64(0xFFFFFFFF)
 
 
-def _ff_int_hash_u32(key_in: UInt32) -> UInt32:
-    """`int_hash_impl_u32`, Thomas Wang's 32-bit mixer (`numeric.h:39-48`)."""
-    var key = key_in
-    key += ~(key << 15)
-    key ^= key >> 10
-    key += key << 3
-    key ^= key >> 6
-    key += ~(key << 11)
-    key ^= key >> 16
-    return key
-
-
-def _ff_int_hash_u64(key_in: UInt64) -> UInt64:
-    """`int_hash_impl_u64` (`numeric.h:50-62`)."""
-    var key = key_in
-    key += ~(key << 32)
-    key ^= key >> 22
-    key += ~(key << 13)
-    key ^= key >> 8
-    key += key << 3
-    key ^= key >> 15
-    key += ~(key << 27)
-    key ^= key >> 31
-    return key
-
-
 def _ff_split_hash(feature: Int, bin: Int, split_type: Int) -> UInt64:
     """`binary_split_hash`: `MultiHash(FeatureId, BinIdx, SplitType)`, folded
     from the tail, the split type through the 32-bit mixer."""
-    var h = _ff_widen(_ff_int_hash_u32(UInt32(split_type)))
-    h = _ff_int_hash_u64(h) ^ _ff_widen(UInt32(bin))
-    h = _ff_int_hash_u64(h) ^ _ff_widen(UInt32(feature))
+    var h = _ff_widen(int_hash_impl_u32(UInt32(split_type)))
+    h = int_hash_impl_u64(h) ^ _ff_widen(UInt32(bin))
+    h = int_hash_impl_u64(h) ^ _ff_widen(UInt32(feature))
     return h
 
 
@@ -417,7 +656,7 @@ def _ff_tensor_hash(
     var ext = _ff_widen(res)
     if (res & UInt32(0x80000000)) != UInt32(0):
         ext = ext | UInt64(0xFFFFFFFF00000000)
-    return _ff_int_hash_u64(cat) ^ ext
+    return int_hash_impl_u64(cat) ^ ext
 
 
 def _ff_canonical_splits(
@@ -552,43 +791,31 @@ def _ff_level(
             )
         block_first_bin += total
 
-    # `scan_histograms_kernel` over the computed leaves
-    for j in range(n_live):
-        for z in range(2):
-            for f in range(n_features):
-                ref cf = layout.features[f]
-                var folds = Int(cf.folds)
-                if cf.one_hot_feature or folds <= 1:
-                    continue
-                var base = j * 2 * hist_cells + z * hist_cells + Int(cf.first_fold_index)
-                var running = Float32(0.0)
-                for i in range(folds):
-                    running = ftz(running + hist[base + i])
-                    hist[base + i] = running
+    # `scan_histograms_kernel` over the computed leaves (every live leaf)
+    _scan_histograms(hist, hist_cells, 2, compute, layout, n_features)
 
-    var part_stats = List[Float32](length=2 * n_live, fill=Float32(0.0))
-    for i in range(n_live):
-        part_stats[2 * i] = _partition_stat(stats, n_rows, 0, p_off[i], p_sz[i])
-        part_stats[2 * i + 1] = _partition_stat(stats, n_rows, 1, p_off[i], p_sz[i])
+    var part_stats = _partition_stats_level(
+        stats, n_rows, 2, GBDT_PARTITION_CHUNKS, p_off, p_sz, n_live
+    )
 
+    # the score (no noise: the std dev is zero, so the features' draws are
+    # never read) and the device winner, candidates across the cores
+    var no_features = List[Int]()
+    var gains = _cosine_gains(
+        hist, hist_cells, part_stats, n_live, l2_leaf_reg,
+        Float32(0.0), UInt64(0), no_features,
+    )
+    var best_bin = _gain_winner(gains, hist_cells)
     var best_gain = -GBDT_FLOAT32_MAX
-    var best_bin = GBDT_SENTINEL
-    for bf in range(hist_cells):
-        var gain = _cosine_gain(hist, hist_cells, part_stats, n_live, bf, l2_leaf_reg)
-        if gain > best_gain:
-            best_gain = gain
-            best_bin = UInt32(bf)
+    if best_bin != GBDT_SENTINEL:
+        best_gain = gains[Int(best_bin)]
     var best_score = ftz(best_gain) if best_bin != GBDT_SENTINEL else ftz(-GBDT_FLOAT32_MAX)
 
     # `accept_symmetric_level_winner` (`greedy_search_helper.mojo:3835-3880`)
     if best_bin == GBDT_SENTINEL or Int(best_bin) >= hist_cells:
         raise Error(
-            "All splits have infinite score. Probably, numerical"
-            " overflow occurs in loss function and/or split score"
-            " calculation. Try increasing l2_leaf_reg, and/or"
-            " decreasing learning_rate, etc."
-            " [level " + String(level) + ", live leaves "
-            + String(n_live) + "]"
+            # the one text, both columns (lane gbdt-units-10)
+            infinite_score_message(level, n_live)
         )
     var feature = -1
     var fbin = 0
@@ -622,46 +849,22 @@ def _ff_level(
 
     # `enqueue_post_winner`: split flags, the stable partition, the reorder
     # of rows and both stat planes, the partition update
-    var new_rows = row_index.copy()
-    var new_stats = stats.copy()
-    for i in range(n_live):
-        var off = p_off[i]
-        var sz = p_sz[i]
-        var zeros = List[Int]()
-        var ones = List[Int]()
-        for k in range(sz):
-            var row = row_index[off + k]
-            var word = words[Int(sfeat.offset) * n_rows + row]
-            var feature_val = word & (sfeat.mask << sfeat.shift)
-            var value = UInt32(fbin) << sfeat.shift
-            var goes_right: Bool
-            if sfeat.one_hot_feature:
-                goes_right = feature_val == value
-            else:
-                goes_right = feature_val > value
-            if goes_right:
-                ones.append(k)
-            else:
-                zeros.append(k)
-        var dst = 0
-        for k in range(len(zeros)):
-            var src = off + zeros[k]
-            new_rows[off + dst] = row_index[src]
-            new_stats[off + dst] = stats[src]
-            new_stats[n_rows + off + dst] = stats[n_rows + src]
-            dst += 1
-        for k in range(len(ones)):
-            var src = off + ones[k]
-            new_rows[off + dst] = row_index[src]
-            new_stats[off + dst] = stats[src]
-            new_stats[n_rows + off + dst] = stats[n_rows + src]
-            dst += 1
-        var left_sz = len(zeros)
-        p_sz[i] = left_sz
-        p_off[n_live + i] = off + left_sz
-        p_sz[n_live + i] = sz - left_sz
-    row_index = new_rows^
-    stats = new_stats^
+    # (`_split_leaves`, the leaves' pieces across the cores; this fit builds
+    # every live leaf's histogram each level, so no parent copy)
+    var left_ids = List[Int](capacity=n_live)
+    var right_ids = List[Int](capacity=n_live)
+    for i in range(n_live):  # driver-loop: over the live leaves (one descriptor each)
+        left_ids.append(i)
+        right_ids.append(n_live + i)
+    var l_word_base = List[Int](length=n_live, fill=Int(sfeat.offset) * n_rows)
+    var l_field = List[UInt32](length=n_live, fill=UInt32(sfeat.mask << sfeat.shift))
+    var l_value = List[UInt32](length=n_live, fill=UInt32(fbin) << sfeat.shift)
+    var l_one_hot = List[Int](length=n_live, fill=1 if sfeat.one_hot_feature else 0)
+    _split_leaves(
+        words, n_rows, hist_cells, 2, left_ids, right_ids, l_word_base,
+        l_field, l_value, l_one_hot, row_index, stats, p_off, p_sz, hist,
+        False,
+    )
 
 
 # ===========================================================================
@@ -677,13 +880,23 @@ def gbdt_feature_freq_host_fit(
     sources_in: List[Int],
     learning_rate: Float32,
     l2_leaf_reg: Float32,
+    sample_weight: List[Float32] = List[Float32](),
 ) raises -> String:
     """`gbdt_fit_two_level_feature_freq` on the covered configuration; returns
-    the model text. See the module docstring for what mirrors what."""
+    the model text. See the module docstring for what mirrors what.
+    `sample_weight` (row order, empty: unit) is `two_level_prep_kernel`'s
+    `has_w` arm (lane gbdt-cpu-rest, 2026-11-23): plane 0 the weight, plane
+    1 `weight * y`, the weight fold the scale and the leaves read."""
+    if len(sample_weight) != 0 and len(sample_weight) != n_rows:
+        raise Error("two-level tensor fit weight shape mismatch")
     if n_rows < 1 or n_features < 2 or len(sources_in) < 2:
         raise Error("two-level FeatureFreq fit needs rows and two sources")
     if len(x_colmajor) != n_rows * n_features or len(y) != n_rows:
         raise Error("two-level FeatureFreq input shape mismatch")
+    # SERIAL, named (admission, once per fit; lane gbdt-host-par): this
+    # scan, the source columns' dense-code validation and the numeric
+    # columns' finite / constant tests below refuse at the FIRST bad row in
+    # row order (`dense_category_code` raises) over a growing presence set
     for r in range(n_rows):
         if not isfinite(y[r]):
             raise Error("two-level FeatureFreq target is not finite")
@@ -701,8 +914,8 @@ def gbdt_feature_freq_host_fit(
     var folds = List[Int]()
     var one_hot = List[Bool]()
     var borders = List[List[Float32]]()
-    var flat = List[UInt32]()
-    for f in range(n_features):
+    var flat = List[UInt32](length=n_features * n_rows, fill=UInt32(0))
+    for f in range(n_features):  # driver-loop: over the input features (each appends its column in order)
         var col = List[UInt32]()
         var feature_borders = List[Float32]()
         if seen_source[f]:
@@ -740,16 +953,11 @@ def gbdt_feature_freq_host_fit(
                 numeric_values,
                 TBinarizationOptions(BORDER_SELECTION_UNIFORM, GBDT_FF_GRID_BORDERS),
             )
-            for r in range(n_rows):
-                var bin = 0
-                for b in range(len(feature_borders)):
-                    if numeric_values[r] > feature_borders[b]:
-                        bin += 1
-                col.append(UInt32(bin))
+            col.resize(n_rows, UInt32(0))
+            _ff_bins_of(numeric_values, feature_borders, col)
             folds.append(len(feature_borders))
             one_hot.append(False)
-        for r in range(n_rows):
-            flat.append(col[r])
+        _ff_copy_u32(col, n_rows, flat, f * n_rows)
         columns.append(col^)
         borders.append(feature_borders^)
 
@@ -768,22 +976,38 @@ def gbdt_feature_freq_host_fit(
     var grad_mag = Float32(0.0)
     var weight_mag = Float32(0.0)
     var abs_targets = List[Float32](length=n_rows, fill=Float32(0.0))
-    var unit_weights = List[Float32](length=n_rows, fill=Float32(1.0))
+    var unit_weights: List[Float32]
+    if len(sample_weight) != 0:
+        unit_weights = sample_weight.copy()
+    else:
+        unit_weights = List[Float32](length=n_rows, fill=Float32(1.0))
+    # the kernel's two flags over every row, raised in its order (an
+    # invalid weight before a non-finite weighted target)
+    var bad_weight = False
+    var bad_target = False
     for r in range(n_rows):
-        var weight = Float32(1.0)
+        var weight = unit_weights[r]
+        if weight < Float32(0.0) or not isfinite(weight):
+            bad_weight = True
         var weighted_target = identical_mul(weight, y[r])
         if not isfinite(weighted_target):
-            raise Error("two-level tensor fit weighted target is not finite")
+            bad_target = True
         stats[r] = weight
         stats[n_rows + r] = weighted_target
         abs_targets[r] = (
             -weighted_target if weighted_target < Float32(0.0) else weighted_target
         )
+    if bad_weight:
+        raise Error("two-level tensor fit weight is invalid")
+    if bad_target:
+        raise Error("two-level tensor fit weighted target is not finite")
     # `two_level_prep_kernel`'s fold, not a row-order chain (lane cpu3-gbdt-a)
     weight_mag = _ff_two_stage_sum(unit_weights)
     grad_mag = _ff_two_stage_sum(abs_targets)
     if not isfinite(weight_mag) or not isfinite(grad_mag):
         raise Error("two-level tensor fit weighted statistics overflow")
+    if not (weight_mag > Float32(0.0)):
+        raise Error("two-level tensor fit weights sum to zero")
     var magnitude = Float64(weight_mag)
     if magnitude < 0.0:
         magnitude = -magnitude
@@ -796,8 +1020,7 @@ def gbdt_feature_freq_host_fit(
 
     # ---- 4. the two synchronized levels ----
     var row_index = List[Int](length=n_rows, fill=0)
-    for r in range(n_rows):
-        row_index[r] = r
+    _identity_rows(row_index, n_rows)
     var p_off = List[Int](length=4, fill=0)
     var p_sz = List[Int](length=4, fill=0)
     p_sz[0] = n_rows
@@ -811,8 +1034,8 @@ def gbdt_feature_freq_host_fit(
     # `stage_next_feature_freq_after_winner`: the flat columns extended by
     # the level-one candidate's bins, the one-split history table
     var extended = flat.copy()
-    for r in range(n_rows):
-        extended.append(staged.bins[r])
+    extended.resize(len(flat) + n_rows, UInt32(0))
+    _ff_copy_u32(staged.bins, n_rows, extended, len(flat))
     var s_feature = List[Int]()
     var s_bin = List[Int]()
     var s_type = List[Int]()

@@ -6,16 +6,20 @@ model (x_prep/common.mojo): one source for the CPU and every GPU.
 Reference: scikit-learn `sklearn/discriminant_analysis.py`:
 LinearDiscriminantAnalysis `_solve_svd` (the default solver) and
 QuadraticDiscriminantAnalysis `fit` / `_decision_function`. The reference's
-two SVDs are replaced by the symmetric eigendecomposition of the Gram
-matrices (x_prep/eigh.mojo): Z = U S V^T gives Z^T Z = V S^2 V^T, so S and V
-are the same numbers up to each vector's sign, which the decision function
-does not see. Arrays are laid out with row stride d and zero padding past
+two SVDs are taken from the symmetric eigendecomposition of the Gram
+matrices (x_prep/eigh.mojo), refined on the matrix itself
+(core/prep_classify_prog_run.mojo `cls_svd_refine`: the Gram of Z V, whose
+eigenvalues keep S to about eps32 S_max, as an SVD of Z does): Z = U S V^T
+gives Z^T Z = V S^2 V^T, so S and V are the same numbers up to each vector's
+sign, which the decision function does not see. The stage units below read
+the refined E = S^2 and V. Arrays are laid out with row stride d and zero padding past
 the data-dependent ranks, so every stage has a size known when the program is
 built.
 """
 from checks.numerics import ftz
 from x_prep.common import FP, IP, p, ld, st, RUN, run_block
 from x_prep.prims import add, acc_add, sub, mul, div, logf, sqrtf
+from covariance.body import zero_to_one_std, cov_row_fourth, lw_lambda, shrunk_value
 
 
 def lda_prep_unit(t: Int, f: FP, q: IP):
@@ -184,44 +188,66 @@ def qda_cov_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 6) + t, div(s, ld(f, p(q, 5) + k)))
 
 
-def qda_prep_unit(t: Int, f: FP, q: IP):
-    """q = [EVAL, EVEC, K, d, REG, CNT, n, R, LOGC, S2OUT, GIVEN, PIN]; t = class k
-    (GIVEN: the prior is PIN[k], the `priors` option, instead of CNT[k] / n).
-    S2 = (1 - reg) max(E, 0) + reg, floored at max(S2) * 2^-23 (a singular
-    class covariance, where the reference divides by zero and returns NaN,
-    stays finite); R[k][c, r] = V[c, r] / sqrt(S2[r]);
-    LOGC[k] = log(CNT[k] / n) - 0.5 sum_r log S2[r]."""
+@always_inline
+def qda_scal_class(k: Int, f: FP, q: IP):
+    """`qda_prep_unit`'s scalings and LOGC of class k, the one body of the host unit and the device's
+    `qda_prep_scal_kernel` (x_prep/da_par.mojo; lane audit-num, 2026-12-05: the kernel held a copy of this math).
+    S2 = (1 - reg) max(E, 0) + reg into S2 (q[9]: scikit-learn's `scaling_class`, what the rank test against `tol`,
+    R and LOGC read); LOGC[k] = log(prior) - 0.5 sum_r log S2[r], r ascending.
+    Lane audit-num, 2026-12-05: S2 is no longer floored at max(S2) 2^-23. The floor kept a singular class finite,
+    but the rank test read the floored words, and the floor passes tol (1e-4) once max(S2) passes 839, so a
+    singular class of large-variance data was admitted; and an admitted class with a variance below the floor was
+    scored with the floor, not its own variance as scikit-learn scores it. Every caller now refuses a class with
+    any S2 <= tol (tol >= 0: scikit-learn's `rank < n_features` refusal, core/discriminant_member.mojo `_fit_qda`,
+    checks/native_tests/prep_da_host.mojo `qda_fit`) before R or LOGC is read, so an admitted S2 is > 0 and the
+    floor had no case left. (max(E, 0): the svd solver's S^2 / n is never negative; a rounding below 0 is refused
+    either way.)"""
     var d = p(q, 3)
-    var k = t
     var reg = ld(f, p(q, 4))
     var E = p(q, 0) + k * d
-    var V = p(q, 1) + k * d * d
-    var smax = Float32(0)
+    var sl = Float32(0)
     for r in range(d):
         var e = ld(f, E + r)
         if e < Float32(0):
             e = Float32(0)
         var s2 = add(mul(sub(Float32(1), reg), e), reg)
         st(f, p(q, 9) + k * d + r, s2)
-        if s2 > smax:
-            smax = s2
-    var floor = mul(smax, Float32(1.1920929e-07))
-    if smax <= Float32(0):
-        floor = Float32(1)
-    var sl = Float32(0)
-    for r in range(d):
-        var s2 = ld(f, p(q, 9) + k * d + r)
-        if s2 < floor:
-            s2 = floor
-            st(f, p(q, 9) + k * d + r, s2)
         sl = add(sl, logf(s2))
-        var inv = div(Float32(1), sqrtf(s2))
-        for c in range(d):
-            st(f, p(q, 7) + k * d * d + c * d + r, mul(ld(f, V + c * d + r), inv))
     var prior = div(ld(f, p(q, 5) + k), Float32(p(q, 6)))
     if p(q, 10) != 0:
         prior = ld(f, p(q, 11) + k)
     st(f, p(q, 8) + k, sub(logf(prior), mul(Float32(0.5), sl)))
+
+
+def qda_prep_unit(t: Int, f: FP, q: IP):
+    """q = [EVAL, EVEC, K, d, REG, CNT, n, R, LOGC, S2OUT, GIVEN, PIN]; t = class k
+    (GIVEN: the prior is PIN[k], the `priors` option, instead of CNT[k] / n).
+    `qda_scal_class` (S2OUT and LOGC[k]), then R[k][c, r] = V[c, r] / sqrt(S2OUT[r])."""
+    var d = p(q, 3)
+    var k = t
+    qda_scal_class(k, f, q)
+    var V = p(q, 1) + k * d * d
+    for r in range(d):
+        var inv = div(Float32(1), sqrtf(ld(f, p(q, 9) + k * d + r)))
+        for c in range(d):
+            st(f, p(q, 7) + k * d * d + c * d + r, mul(ld(f, V + c * d + r), inv))
+
+
+def qda_rotate_unit(t: Int, f: FP, q: IP):
+    """q = [Z, n, d, Y, V, P]; t = i * d + r: P[i, r] = sum_c Z[i, c] V[y_i][c, r], c ascending: row i (centred on
+    its class's mean) along its own class's covariance eigenvectors (V[k][c, r], component c of vector r, as
+    `eigh_unit` writes them). QuadraticDiscriminantAnalysis' svd refinement (core/prep_classify_prog_run.mojo
+    `cls_qda_fit_program`; lane audit-num, 2026-12-05). Y: the float class codes."""
+    var d = p(q, 2)
+    var i = t // d
+    var r = t % d
+    var k = Int(ftz(ld(f, p(q, 3) + i)))
+    var Z = p(q, 0) + i * d
+    var V = p(q, 4) + k * d * d
+    var s = Float32(0)
+    for c in range(d):
+        s = add(s, mul(ld(f, Z + c), ld(f, V + c * d + r)))
+    st(f, p(q, 5) + t, s)
 
 
 def qda_dec_unit(t: Int, f: FP, q: IP):
@@ -244,13 +270,9 @@ def qda_dec_unit(t: Int, f: FP, q: IP):
 
 
 # ------------------------------------------------ lsqr / eigen solvers, shrinkage
-@always_inline
-def zero_to_one_std(var_: Float32) -> Float32:
-    """StandardScaler's scale_ from a population variance (a zero std is one)."""
-    var s = sqrtf(var_)
-    if s == Float32(0):
-        return Float32(1)
-    return s
+# The shrinkage arithmetic (the row term of beta_, the Ledoit-Wolf lambda, the shrunk entry, StandardScaler's
+# zero-std rule) is covariance/body.mojo's, shared with the covariance estimators (lane new-finance, 2026-12-06):
+# the same operations in the same order as this unit's former inline copy, so the discriminant words do not move.
 
 
 def da_shrink_unit(t: Int, f: FP, q: IP):
@@ -294,25 +316,13 @@ def da_shrink_unit(t: Int, f: FP, q: IP):
             for i in range(n):
                 if Int(ld(f, p(q, 3) + i)) != k:
                     continue
-                var r2 = Float32(0)
-                for a in range(d):
-                    var z = div(sub(ld(f, p(q, 0) + i * d + a), ld(f, p(q, 4) + k * d + a)),
-                                zero_to_one_std(ld(f, p(q, 5) + k * d + a)))
-                    r2 = add(r2, mul(z, z))
-                beta_ = add(beta_, mul(r2, r2))
-            var beta = div(sub(div(beta_, cnt), delta_), mul(Float32(d), cnt))
-            var delta = div(add(sub(delta_, mul(mul(Float32(2), mu), tr)), mul(Float32(d), mul(mu, mu))), Float32(d))
-            if delta < beta:
-                beta = delta
-            if beta != Float32(0) and delta != Float32(0):
-                lam = div(beta, delta)
+                beta_ = add(beta_, cov_row_fourth[True](f, p(q, 0) + i * d, d, p(q, 4) + k * d, p(q, 5) + k * d))
+            lam = lw_lambda(tr, mu, delta_, beta_, cnt, d)
     var keep = sub(Float32(1), lam)
     var shift = mul(lam, mu)
     for a in range(d):
         for b in range(d):
-            var v = mul(keep, ld(f, C + a * d + b))
-            if a == b:
-                v = add(v, shift)
+            var v = shrunk_value(ld(f, C + a * d + b), a == b, keep, shift)
             if auto:
                 v = mul(mul(zero_to_one_std(ld(f, p(q, 5) + k * d + a)), v), zero_to_one_std(ld(f, p(q, 5) + k * d + b)))
             st(f, C + a * d + b, v)

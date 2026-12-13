@@ -21,13 +21,16 @@ from core.array_helpers_impl import row_means_f64
 from core.base_entry_table import (
     BaseEntryKey, base_table_publish, base_check_spans, base_word, base_entry_vendor,
     BASE_HELPERS_ABI, BH_OP_COUNT,
-    BH_CHECK_INDICES_I64, BH_BINCOUNT_I64, BH_REDUCE_STAT, BH_EQUAL_ELEMENTS, BH_BINCOUNT2_I32,
-    BH_ROW_MEANS_F64, BH_ASSIGN_FOLD_I64, BH_COUNT_FOLD_HITS_I64, BH_MARK_SPLIT_ROLES_F32,
+    BH_CHECK_INDICES_I64, BH_BINCOUNT_I64, BH_REDUCE_STAT, BH_EQUAL_ELEMENTS,
+    BH_ROW_MEANS_F64, BH_ASSIGN_FOLD_I64, BH_COUNT_FOLD_HITS_I64, BH_MARK_SPLIT_ROLES_F32, BH_GATHER_ROWS_BYTES,
+    BH_ALL_FINITE_F32, BH_GATHER_I32,
 )
-from core.hotpath_impl import HpStat, check_indices_i64, equal_elements, reduce_stat
+from core.hotpath_impl import HpStat, check_indices_i64, equal_elements, reduce_stat, gather_i32
 from core.hotpath_impl_rows import (
-    assign_fold_i64, bincount2_i32, bincount_i64, count_fold_hits_i64, mark_split_roles_f32,
+    assign_fold_i64, bincount_i64, count_fold_hits_i64, mark_split_roles_f32,
 )
+from core.host_helpers_impl import gather_rows_bytes, all_finite_f32
+from core.hostptr import f32_ptr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
@@ -45,16 +48,6 @@ def base_stat_store(stat: HpStat, out_addr: Int) raises -> Int:
     out[3] = Int64(stat.mid)
     out[4] = Int64(stat.low)
     return stat.kind
-
-
-def bincount2_i32_host_run(a: Int, b: Int, count: Int, ka: Int, kb: Int, ca: Int) raises -> Int:
-    """`bincount2_i32` on the host: dims [n, ka, kb], int64
-    counts[b * ka + a]; raises when a code is outside [0, ka) x [0, kb)."""
-    if ca == 0:
-        raise Error("bincount2_i32: null counts address")
-    if count > 0 and (a == 0 or b == 0):
-        raise Error("bincount2_i32: null code address")
-    return bincount2_i32(a, b, count, ka, kb, ca)
 
 
 def row_means_f64_run(src: Int, rows: Int, cols: Int, dst: Int) raises -> Int:
@@ -81,9 +74,6 @@ def base_helpers_host_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
     if op == BH_EQUAL_ELEMENTS:
         return equal_elements(base_word(aa, 0), base_word(aa, 1), base_word(pp, 0), base_word(pp, 1),
                               base_word(aa, 2))
-    if op == BH_BINCOUNT2_I32:
-        return bincount2_i32_host_run(base_word(aa, 0), base_word(aa, 1), base_word(pp, 0), base_word(pp, 1),
-                                      base_word(pp, 2), base_word(aa, 2))
     if op == BH_ROW_MEANS_F64:
         return row_means_f64_run(base_word(aa, 0), base_word(pp, 0), base_word(pp, 1), base_word(aa, 1))
     if op == BH_ASSIGN_FOLD_I64:
@@ -95,7 +85,53 @@ def base_helpers_host_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
     if op == BH_MARK_SPLIT_ROLES_F32:
         return mark_split_roles_f32(base_word(aa, 0), base_word(pp, 0), base_word(pp, 1), base_word(pp, 2),
                                     base_word(pp, 3), base_word(aa, 1))
+    if op == BH_GATHER_ROWS_BYTES:
+        return gather_rows_bytes_host_run(base_word(aa, 0), base_word(aa, 1), base_word(aa, 2), base_word(pp, 0),
+                                          base_word(pp, 1), base_word(pp, 2))
+    if op == BH_ALL_FINITE_F32:
+        return all_finite_f32_host_run(base_word(aa, 0), base_word(pp, 0))
+    if op == BH_GATHER_I32:
+        # `gather_i32` as the host binding's export runs it (bindings/hotpath_helpers_door.mojo
+        # `gather_i32_binding`, unpacked; audit lane ATB, wave 6): the one host body, its HOTPATH_SABOTAGE arm and
+        # its refusals; a [table, codes, dst], p [n_table, n].
+        return gather_i32(base_word(aa, 0), base_word(pp, 0), base_word(aa, 1), base_word(pp, 1), base_word(aa, 2))
     raise Error("base helpers: unknown operation " + String(op))
+
+
+def all_finite_f32_host_run(src: Int, count: Int) raises -> Int:
+    """`all_finite_f32` on the host (bindings/host_helpers_pack.mojo's export,
+    unpacked; lane L10, wave 6): 1 if every one of the `count` float32 words
+    at `src` is finite, else 0 (the one parallel host scan), its refusal in
+    its words."""
+    var p = f32_ptr(src)
+    if count < 0:
+        raise Error("all_finite_f32: n must be non-negative, got " + String(count))
+    return all_finite_f32(p, count)
+
+
+def gather_rows_bytes_check(src: Int, dst: Int, idx: Int, ns: Int, no: Int, width: Int) raises -> Bool:
+    """The `gather_rows_bytes` export's checks, in its words: False (nothing
+    to move) for no output rows or a zero width."""
+    if ns < 0 or no < 0 or width < 0:
+        raise Error("gather_rows_bytes: dimensions must be non-negative")
+    if no == 0 or width == 0:
+        return False
+    if src == 0 or dst == 0 or idx == 0:
+        raise Error("gather_rows_bytes: null buffer address")
+    return True
+
+
+def gather_rows_bytes_host_run(src: Int, dst: Int, idx: Int, ns: Int, no: Int, width: Int) raises -> Int:
+    """`gather_rows_bytes` on the host (bindings/host_helpers_pack.mojo's
+    export, unpacked): dst row r = src row idx[r], `width` bytes each; every
+    index checked before any write."""
+    if not gather_rows_bytes_check(src, dst, idx, ns, no, width):
+        return 0
+    if gather_rows_bytes(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src),
+                         MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
+                         MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=idx), ns, no, width):
+        raise Error("gather_rows_bytes: row index out of bounds")
+    return 0
 
 
 def base_helpers_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

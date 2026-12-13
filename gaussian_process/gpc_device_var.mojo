@@ -13,6 +13,7 @@ from max.gpu.sync import barrier
 from checks.numerics import ftz, identical_mul, identical_mul_add
 from gaussian_process.afcl_prediction import AFCL_GP_VAR_TPB
 from gaussian_process.gp_var_seg import (
+    gp_var_sumsq_part,
     GP_IDN_VAR_SEG,
     GP_VAR_PTS,
     GP_VAR_SEGS,
@@ -56,10 +57,7 @@ def gpc_latent_var_kernel(
     var t = Int(block_idx.x) * AFCL_GP_VAR_TPB + Int(thread_idx.x)
     if t >= n_star:
         return
-    var acc = Float32(0.0)
-    for i in range(n_train):
-        var vv = ftz(v[unsafe_offset = i * n_star + t])
-        acc = ftz(identical_mul_add(vv, vv, acc))
+    var acc = gp_var_sumsq_part(v, 0, n_train, n_star, t)
     dst[unsafe_offset = t] = ftz(ftz(kss) - acc)
 
 
@@ -89,9 +87,7 @@ def gpc_latent_var_seg_kernel(
     var hi = min(lo + seg_len, n_train)
     var acc = Float32(0.0)
     if t < n_star:
-        for i in range(lo, hi):
-            var vv = ftz(v[unsafe_offset = i * n_star + t])
-            acc = ftz(identical_mul_add(vv, vv, acc))
+        acc = gp_var_sumsq_part(v, lo, hi, n_star, t)
     part[unsafe_offset = ty * GP_VAR_PTS + tx] = acc
     barrier()
     if ty != 0 or t >= n_star:

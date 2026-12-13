@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Typed resident-fold QN calls using the existing model-selection store."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.logistic_native_api import (
+from glm.logistic_native_api import (
     LOGISTIC_FOLD_ABI, QN_FOLD_COUNT, QN_NATIVE_FIT, QN_NATIVE_DECISION,
     QN_NATIVE_BINARY, QN_NATIVE_MULTICLASS, QN_NATIVE_PROBA,
     QnFoldStore, QnFitRequest, QnQueryRequest, qn_fold_f32_ptr,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.msel_device_x import msel_fold_entry_context
+from model_selection.msel_device_x import msel_fold_entry_context
 from core.shared_slot import SharedSlot
 from glm.qn_fold import qn_fit_fold, qn_infer_fold
 
@@ -46,7 +46,20 @@ def logistic_fold_query(operation: Int, store: QnFoldStore, r: QnQueryRequest, w
     status[1] = result[1]
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def logistic_fold_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body in a GPU binary (0,
+    nothing, in a host one), for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _logistic_fold_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _logistic_fold_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         var fit = operation == QN_NATIVE_FIT

@@ -15,7 +15,7 @@ and an Armijo backtracking line search that halves the step. The loss
 constants that do not depend on the coefficients are dropped (the
 minimizer is the same). float32 throughout.
 """
-from x_linear.ops import (
+from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fexp, flog, fabs, fmax, ld, st, ldi, i2f,
     fill, copy, row_dot, cholesky, chol_solve, mean_of, axpy_acc, seq_rows, row_dots,
 )
@@ -159,41 +159,6 @@ def _glm_cell(c: Int, x: FP, gr: FP, hr: FP, n: Int, d: Int, m: Int, g: FP, h: F
         acc = chain_fmad_blocked(hr, 0, 1, x, k, d, n)
     else:
         acc = fold_fa_blocked(hr, 0, 1, n)
-    st(h, j * m + k, acc)
-
-
-@always_inline
-def _glm_cell_rows(c: Int, x: FP, gr: FP, hr: FP, lo: Int, cnt: Int, d: Int, m: Int, g: FP, h: FP):
-    """`_glm_cell`'s chain over rows [lo, lo + cnt) only, continuing from the
-    cell's stored value when lo > 0: an acc is always flushed, so the resumed
-    chain is the whole chain's words (lane/neural-pass89, the Apple slices).
-    (lane/neural-pass89 slices)."""
-    var xs = x + lo * d
-    var grs = gr + lo
-    var hrs = hr + lo
-    if c < m:
-        var init = ld(g, c) if lo > 0 else Float32(0)
-        var acc: Float32
-        if c < d:
-            acc = chain_fmad(grs, 0, 1, xs, c, d, cnt, init)
-        else:
-            acc = fold_fa(grs, 0, 1, cnt, init)
-        st(g, c, acc)
-        return
-    # lower-triangle cell (j, k), k <= j, row-major over j
-    var q = c - m
-    var j = 0
-    while (j + 1) * (j + 2) // 2 <= q:
-        j += 1
-    var k = q - j * (j + 1) // 2
-    var init = ld(h, j * m + k) if lo > 0 else Float32(0)
-    var acc: Float32
-    if j < d:
-        acc = chain_fmad_scaled(hrs, xs, j, k, d, cnt, init)
-    elif k < d:
-        acc = chain_fmad(hrs, 0, 1, xs, k, d, cnt, init)
-    else:
-        acc = fold_fa(hrs, 0, 1, cnt, init)
     st(h, j * m + k, acc)
 
 

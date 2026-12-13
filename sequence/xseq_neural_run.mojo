@@ -16,54 +16,27 @@ GIL: RUN never touches the GIL. The boundary releases it around each RUN
 call that reaches a native entry, where `neural_descriptor_execute` released
 it before the split; the plain word copies run with it held, as before.
 """
+from std.atomic import Atomic, Ordering
 from std.math import sqrt
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_leased_call
-from sequence.ops_impl import net_of
-from sequence.neural_model_dispatch import (
+from std.sys.compile import is_defined
+from sequence.lengths import recurrent_length_valid
+from sequence.ops_args import net_of, rnn_lengths_of  # the leaf (split-stack-nn)
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from sequence.neural_model_ops import (  # the leaf (split-stack-nn)
     RNN_FIT, RNN_PREDICT, MLP_FIT, MLP_PREDICT, MODEL_ARGMAX, MODEL_MIN, MODEL_THRESHOLD, MODEL_UNIFORM,
 )
 
-comptime XseqRunF32P = MutPointer[Float32, MutUntrackedOrigin]
-
-
-# ---------------------------------------------------------------- shape words
-
-def xseq_run_shape_text(shape: List[Int]) -> String:
-    """`str(shape)` of a tuple of ints: `()`, `(5,)`, `(2, 3)`."""
-    if len(shape) == 1:
-        return "(" + String(shape[0]) + ",)"
-    var text = String("(")
-    for i in range(len(shape)):  # driver-loop: over shape words
-        if i:
-            text += ", "
-        text += String(shape[i])
-    return text + ")"
-
-
-def xseq_run_size(shape: List[Int]) -> Int:
-    var n = 1
-    for i in range(len(shape)):  # driver-loop: over shape words
-        n *= shape[i]
-    return n
-
-
-def xseq_run_as_f32_check(shape: List[Int], ndim: Int, name: String) raises:
-    """`_buffer.as_f32_c`'s rank and emptiness refusals; `ndim` 0 accepts any
-    rank."""
-    var rank = len(shape)
-    if ndim != 0 and rank != ndim:
-        var hint = String("")
-        if ndim == 2 and rank < 2:
-            hint = (". Reshape your data either using array.reshape(-1, 1) if your data "
-                    + "has a single feature or array.reshape(1, -1) if it contains a single sample.")
-        raise Error("mojolearn: " + name + " must be " + String(ndim) + "-D, got " + String(rank) + "-D shape "
-                    + xseq_run_shape_text(shape) + hint)
-    if xseq_run_size(shape) == 0:
-        var what = String("feature(s)") if rank == 2 and shape[0] != 0 else String("sample(s)")
-        raise Error("mojolearn: " + name + " is empty, shape " + xseq_run_shape_text(shape) + ": Found array with 0 "
-                    + what + " (shape=" + xseq_run_shape_text(shape) + ") while a minimum of 1 is required.")
+# the shape refusals, the per-step word helpers and the review sabotage switches: moved unchanged to
+# sequence/xseq_steps.mojo (lane split-build round 2: model-free, so the split front compiles them alone)
+from sequence.xseq_steps import (
+    XseqRunF32P, xseq_run_shape_text, xseq_run_size, xseq_run_as_f32_check, xseq_run_class_counts,
+    xseq_run_remap_codes, xseq_run_step_weights, RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE, RNN_REVIEW_SABOTAGE_LENGTHS_HOST,
+    RNN_REVIEW_SABOTAGE_PADDING_DEVICE, RNN_REVIEW_SABOTAGE_PADDING_HOST,
+)
 
 
 # ---------------------------------------------------------------- native entry
@@ -190,12 +163,12 @@ def xseq_run_rnn_gates(cell: Int) -> Int:
 
 def xseq_run_rnn_rank_check(rank: Int) raises:
     if rank != 3:
-        raise Error("X must be 3-D: (n_samples, n_timesteps, n_features)")
+        raise Error("ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)")
 
 
 def xseq_run_rnn_dims_check(n: Int, steps_t: Int) raises:
     if n < 1 or steps_t < 1:
-        raise Error("X needs at least one sample and one time step")
+        raise Error("ValueError: X needs at least one sample and one time step")
 
 
 def xseq_run_rnn_param_count(gates: Int, d: Int, hidden: Int, layers: Int, outputs: Int) -> Int:
@@ -245,13 +218,22 @@ struct XseqRnnFitRequest(Copyable, Movable):
 
 
 def xseq_run_rnn_fit(entry: XseqNeuralEntry, req: XseqRnnFitRequest, optimizer: XseqOptimizer, x: Int,
-                     target: Int, params: Int, losses: Int, rates: Int) raises:
+                     target: Int, params: Int, losses: Int, rates: Int, lengths: Int = 0,
+                     loop_words: Int = 0) raises:
     """`_ints()` (cell, D, H, L, O), then the schedule words, then the
-    RNN_FIT call."""
+    RNN_FIT call. `lengths`: the address of n float32 sequence lengths, or
+    0 (none: the call is the one it was before lengths existed).
+    `loop_words`: the address of the fit loop's record words
+    (sequence/fit_loop_words.mojo), or 0 (none)."""
     var ip: List[Int] = [req.cell, req.d, req.hidden, req.layers, req.outputs, req.task, req.n, req.steps_t,
                          req.epochs, req.batch, optimizer.kind, optimizer.flags, 1 if req.shuffle else 0,
                          Int(req.seed & 0xFFFFFFFF), Int(req.seed >> 32)]
-    _ = xseq_neural_run_call(entry, RNN_FIT, [x, target, params, losses, rates], ip, optimizer.floats)
+    var addresses: List[Int] = [x, target, params, losses, rates]
+    if lengths != 0 or loop_words != 0:
+        addresses.append(lengths)
+    if loop_words != 0:
+        addresses.append(loop_words)
+    _ = xseq_neural_run_call(entry, RNN_FIT, addresses, ip, optimizer.floats)
 
 
 def xseq_run_rnn_layout(ints: List[Int], params_size: Int) raises -> Int:
@@ -277,14 +259,17 @@ struct XseqRnnPredictRequest(Copyable, Movable):
 
 
 def xseq_run_rnn_predict(entry: XseqNeuralEntry, req: XseqRnnPredictRequest, x: Int, params: Int, out_words: Int,
-                         seq: Int) raises:
-    """RNN_PREDICT and its result-count refusal."""
+                         seq: Int, lengths: Int = 0) raises:
+    """RNN_PREDICT and its result-count refusal. `lengths` as rnn_fit's (0:
+    none, the ten words it was)."""
     var ip = req.ints.copy()
     ip.append(req.task)
     ip.append(req.n)
     ip.append(req.steps_t)
     ip.append(req.chunk)
     ip.append(1 if req.want_seq else 0)
+    if lengths != 0:
+        ip.append(lengths)
     var addresses: List[Int] = [x, params, out_words, seq]
     if req.token:
         # the recorded block's name: its device copy stays resident
@@ -377,8 +362,12 @@ struct XseqMlpFitRequest(Copyable, Movable):
 
 
 def xseq_run_mlp_fit(entry: XseqNeuralEntry, req: XseqMlpFitRequest, floats: List[Float64], x: Int, target: Int,
-                     params: Int, curve: Int) raises -> Int:
-    """The descriptor's int words, then MLP_FIT; the epochs run."""
+                     params: Int, curve: Int, loop_words: Int = 0, progress: Int = 0,
+                     previous_moments: Int = 0, next_moments: Int = 0, previous_order: Int = 0,
+                     next_order: Int = 0) raises -> Int:
+    """The descriptor's int words, then MLP_FIT; the epochs run.
+    `loop_words`: the address of the fit loop's record words
+    (sequence/fit_loop_words.mojo), or 0 (none)."""
     var ip: List[Int] = [req.rows, req.d, req.o, req.activation, req.out_act, req.loss_code, req.solver,
                          req.rate_code, 1 if req.nesterov else 0, req.batch, req.max_iter, 1 if req.shuffle else 0,
                          req.seed, req.n_iter_no_change, len(req.hidden)]
@@ -386,7 +375,44 @@ def xseq_run_mlp_fit(entry: XseqNeuralEntry, req: XseqMlpFitRequest, floats: Lis
         ip.append(req.hidden[i])
     if req.n_out != 0:
         ip.append(1 if req.o > 1 else 2)
-    return xseq_neural_run_call(entry, MLP_FIT, [x, target, params, curve], ip, floats)
+    var addresses: List[Int] = [x, target, params, curve]
+    if loop_words != 0 or progress != 0:
+        addresses.append(loop_words)
+    if progress:
+        addresses.append(progress)
+        addresses.append(previous_moments)
+        addresses.append(next_moments)
+        addresses.append(previous_order)
+        addresses.append(next_order)
+    return xseq_neural_run_call(entry, MLP_FIT, addresses, ip, floats)
+
+
+def xseq_run_mlp_check_order(address: Int, rows: Int) raises:
+    """Require each training row exactly once in the saved fast-profile shuffle order."""
+    var order = XseqRunF32P(unsafe_from_address=address)
+    var workers = host_predict_task_count_work(rows, rows)
+    var chunk = host_predict_chunk(rows, workers)
+    var bad = List[Int](length=workers, fill=0)
+    var bp = bad.unsafe_ptr()
+    var seen = List[Int32](length=rows, fill=0)
+    var marks = seen.unsafe_ptr()
+    def task(worker: Int) {imm order, imm rows, imm chunk, imm bp, imm marks}:
+        for i in range(worker * chunk, min(rows, (worker + 1) * chunk)):
+            var word = order[i]
+            if not (word >= 0 and word < Float32(rows)) or Float32(Int(word)) != word:
+                bp[worker] = 1
+                break
+            # The prior count identifies a duplicate even across worker chunks.
+            if Atomic.fetch_add[ordering = Ordering.RELAXED](marks + Int(word), Int32(1)) != 0:
+                bp[worker] = 2
+                break
+    host_parallelize(task, workers)
+    _ = seen^
+    for worker in range(workers):
+        if bad[worker] == 2:
+            raise Error("ValueError: duplicate row index in saved MLP shuffle order")
+        if bad[worker]:
+            raise Error("ValueError: invalid row index in saved MLP shuffle order")
 
 
 def xseq_run_copy_f32(dst: Int, src: Int, count: Int):
@@ -460,3 +486,190 @@ def xseq_run_mlp_predict(entry: XseqNeuralEntry, req: XseqMlpPredictRequest, x: 
     var written = xseq_neural_run_call(entry, MLP_PREDICT, addresses, ip, List[Float64]())
     if written != req.rows * req.width:
         raise Error("RuntimeError: mlp_predict: this binding predates the two-column probability; rebuild it")
+
+
+# ---------------------------------------------------------------- recurrent options (lane rnn-parity)
+
+@fieldwise_init
+struct XseqRnnFitOptions(Copyable, Movable):
+    """The options form of RNN_FIT (sequence/ops_impl.mojo RNN_FIT_OPTION_INTS / _FLOATS and its nine addresses):
+    every word resolved once by the boundary. Addresses are 0 when absent."""
+    var dirs: Int
+    var seq_out: Bool
+    var no_bias: Bool
+    var sw: Int
+    var sw_steps: Bool
+    var cw: Int
+    var h0: Int
+    var c0: Int
+    var nv: Int
+    var patience: Int
+    var restore: Bool
+    var vx: Int
+    var vy: Int
+    var vl: Int
+    var vcurve: Int
+    var state: Int
+    var dropout: Float64
+    var clip: Float64
+    var tol: Float64
+
+
+def _b(v: Bool) -> Int:
+    return 1 if v else 0
+
+
+def xseq_run_rnn_fit_options(entry: XseqNeuralEntry, req: XseqRnnFitRequest, optimizer: XseqOptimizer, x: Int,
+                             target: Int, params: Int, losses: Int, rates: Int, lengths: Int, loop_words: Int,
+                             o: XseqRnnFitOptions) raises:
+    """RNN_FIT in its options form: the fifteen words of xseq_run_rnn_fit, then the option words."""
+    var ip: List[Int] = [req.cell, req.d, req.hidden, req.layers, req.outputs, req.task, req.n, req.steps_t,
+                         req.epochs, req.batch, optimizer.kind, optimizer.flags, 1 if req.shuffle else 0,
+                         Int(req.seed & 0xFFFFFFFF), Int(req.seed >> 32),
+                         o.dirs, _b(o.seq_out), _b(o.no_bias), _b(o.sw != 0), _b(o.sw_steps), _b(o.cw != 0),
+                         _b(o.h0 != 0), _b(o.c0 != 0), o.nv, o.patience, _b(o.restore), _b(o.vl != 0),
+                         _b(o.state != 0)]
+    var addresses: List[Int] = [x, target, params, losses, rates, lengths, loop_words, o.sw, o.cw, o.h0, o.c0,
+                                o.vx, o.vy, o.vl, o.vcurve, o.state]
+    var floats = optimizer.floats.copy()
+    floats.append(o.dropout)
+    floats.append(o.clip)
+    floats.append(o.tol)
+    _ = xseq_neural_run_call(entry, RNN_FIT, addresses, ip, floats)
+
+
+def xseq_run_rnn_fit_stream(entry: XseqNeuralEntry, req: XseqRnnFitRequest, optimizer: XseqOptimizer, params: Int,
+                            losses: Int, rates: Int, loop_words: Int, o: XseqRnnFitOptions, words: List[Int],
+                            saved: Int, position: Int, flags: Int) raises:
+    """RNN_FIT in its STREAMED form (lane stream-fits; sequence/ops_impl.mojo rnn_fit_impl): the options form's
+    28 words, then the batch source's words (autograd/batch_source.mojo batch_source_fit_words: the kept source's
+    address and max_steps; lane w3i11-source-keep) and the stream flags (lane stream-fits-2: RNN_STREAM_BALANCED)
+    last; the options form's 16 addresses (X and y 0), the estimator's saved source part (out) and the position
+    (out: 3 int64 words, the consumed (epoch, batch) and the steps run). The caller holds the source's owner
+    through the call."""
+    var ip: List[Int] = [req.cell, req.d, req.hidden, req.layers, req.outputs, req.task, req.n, req.steps_t,
+                         req.epochs, req.batch, optimizer.kind, optimizer.flags, 1 if req.shuffle else 0,
+                         Int(req.seed & 0xFFFFFFFF), Int(req.seed >> 32),
+                         o.dirs, _b(o.seq_out), _b(o.no_bias), _b(o.sw != 0), _b(o.sw_steps), _b(o.cw != 0),
+                         _b(o.h0 != 0), _b(o.c0 != 0), o.nv, o.patience, _b(o.restore), _b(o.vl != 0),
+                         _b(o.state != 0)]
+    for k in range(len(words)):  # small-loop(the source words)
+        ip.append(words[k])
+    ip.append(flags)
+    var addresses: List[Int] = [0, 0, params, losses, rates, 0, loop_words, o.sw, o.cw, o.h0, o.c0,
+                                o.vx, o.vy, o.vl, o.vcurve, o.state, saved, position]
+    var floats = optimizer.floats.copy()
+    floats.append(o.dropout)
+    floats.append(o.clip)
+    floats.append(o.tol)
+    _ = xseq_neural_run_call(entry, RNN_FIT, addresses, ip, floats)
+
+
+@fieldwise_init
+struct XseqRnnPredictOptions(Copyable, Movable):
+    """The options form of RNN_PREDICT: directions, every step's head, initial and final states (addresses, 0
+    when absent)."""
+    var dirs: Int
+    var seq_out: Bool
+    var h0: Int
+    var c0: Int
+    var state_h: Int
+    var state_c: Int
+
+
+def xseq_run_rnn_layout_dirs(ints: List[Int], dirs: Int, params_size: Int) raises -> Int:
+    """xseq_run_rnn_layout with `dirs` directions (bidirectional)."""
+    var network = net_of(ints)
+    network.dirs = dirs
+    if params_size != network.n_params():
+        raise Error("ValueError: recurrent params_ size differs from the fitted network layout")
+    return network.n_params()
+
+
+def xseq_run_rnn_param_count_dirs(cell: Int, d: Int, hidden: Int, layers: Int, outputs: Int, dirs: Int) -> Int:
+    """The parameter count of the layout with `dirs` directions (sequence/recurrent.mojo Net; moved from the door's
+    `_bidi_count`, one body for the door and the member)."""
+    var g = xseq_run_rnn_gates(cell)
+    if dirs != 2:
+        return xseq_run_rnn_param_count(g, d, hidden, layers, outputs)
+    var total = 0
+    for l in range(layers):  # driver-loop: over recurrent layers of the parameter layout
+        var din = d if l == 0 else 2 * hidden
+        total += 2 * (g * hidden * din + g * hidden * hidden + 2 * g * hidden)
+    return total + outputs * 2 * hidden + outputs
+
+
+def xseq_run_rnn_predict_options(entry: XseqNeuralEntry, req: XseqRnnPredictRequest, x: Int, params: Int,
+                                 out_words: Int, seq: Int, lengths: Int, o: XseqRnnPredictOptions) raises:
+    """RNN_PREDICT in its options form (sequence/ops_impl.mojo RNN_PREDICT_OPTION_INTS). Final states asked
+    (o.state_h != 0) is the estimators' `step`, the streaming form: refused for a bidirectional model, whose
+    reverse direction at a step reads every later step, which a live call has not seen yet, so no piece of a
+    sequence can be scored before the sequence ends (lane rnn-step-bits; predict on the whole sequence is that
+    model's answer, and its h_0 / c_0 stay accepted there)."""
+    if o.state_h != 0 and o.dirs != 1:
+        raise Error(
+            "ValueError: step: a bidirectional model cannot stream: its reverse direction reads the steps that come"
+            " after each step; call predict on the whole sequence"
+        )
+    var ip = req.ints.copy()
+    ip.append(req.task)
+    ip.append(req.n)
+    ip.append(req.steps_t)
+    ip.append(req.chunk)
+    ip.append(1 if req.want_seq else 0)
+    ip.append(lengths)
+    ip.append(o.dirs)
+    ip.append(_b(o.seq_out))
+    ip.append(_b(o.h0 != 0))
+    ip.append(_b(o.c0 != 0))
+    ip.append(_b(o.state_h != 0))
+    ip.append(o.h0)
+    ip.append(o.c0)
+    ip.append(o.state_h)
+    ip.append(o.state_c)
+    var addresses: List[Int] = [x, params, out_words, seq]
+    if req.token:
+        addresses.append(req.model)
+        addresses.append(req.token)
+        addresses.append(req.n_params)
+    var written = xseq_neural_run_call(entry, RNN_PREDICT, addresses, ip, List[Float64]())
+    if written != req.n * req.ints[4]:
+        raise Error("RuntimeError: recurrent prediction returned an invalid result count")
+
+
+# SABOTAGE ARMS (lane rnn-review-fixes, 2026-11-25; tools/identity_lanes/coverage_sabotage.tsv). Each, forced on,
+# restores one defect of before on ONE side, the device route's fit (`_DEVICE`) or the host route's (`_HOST`, an
+# explicit device="cpu"); the side is the boundary's route (bindings/xseq_neural_native_door.mojo). The verify lane
+# sequence-rnn-padding-labels (the old tools/identity_lanes/rnn_parity.py, deleted; at 838ad63a2e) must MOVE or REFUSE on that side under each.
+# LENGTHS: fit admits `lengths` only after the class histogram read them (that side's admission is skipped and the
+# histogram's own check is compiled out). PADDING: the sequence target's classes are discovered over every step,
+# padded ones included, and a padding label of a validation or partial_fit target is refused as unknown.
+# (the RNN_REVIEW_SABOTAGE_* switches are sequence/xseq_steps.mojo's, imported above)
+
+
+def xseq_run_lengths_check(lengths: Int, n: Int, steps: Int, operation: String) raises:
+    """The admission of n float32 sequence lengths at `lengths` (0: none) against `steps` padded steps: each a
+    whole number from 1 to `steps`, refused with the recurrent fit's own words (sequence/ops_impl.mojo
+    rnn_lengths_of: the one body). The boundary calls it once, before any consumer reads a length (the class
+    histogram, the valid-step label encoding, the step weights)."""
+    _ = rnn_lengths_of(lengths, n, steps, operation)
+
+
+def xseq_run_balanced_class_weights(codes: Int, n: Int, steps: Int, lengths: Int, k: Int) raises -> List[Float64]:
+    """class_weight='balanced' (scikit-learn's compute_class_weight): n_rows / (k * count of class c) for each of
+    the k classes, over the float32 class codes at `codes` (n sequences of `steps` rows each; with output=
+    "sequence" `steps` is T and, when `lengths` (n float32 words) is given, only each sequence's valid steps
+    count: xseq_run_class_counts, which checks each length before it bounds a read)."""
+    var counts = xseq_run_class_counts[DType.float32](codes, n, steps, lengths, k)
+    var total = 0
+    for c in range(k):  # small-loop(classes)
+        total += counts[c]
+    var out = List[Float64]()
+    for c in range(k):  # small-loop(classes)
+        if counts[c] == 0:
+            raise Error("ValueError: class_weight='balanced' needs every class in y")
+        out.append(Float64(total) / (Float64(k) * Float64(counts[c])))
+    return out^
+
+
+# xseq_run_remap_codes, xseq_run_step_weights: sequence/xseq_steps.mojo (moved unchanged; imported above)

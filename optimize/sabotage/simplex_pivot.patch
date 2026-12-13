@@ -1,0 +1,12 @@
+diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
+--- a/optimize/simplex_body.mojo
++++ b/optimize/simplex_body.mojo
+@@ -220,7 +220,7 @@
+     var piv = ws[L.col + p]
+     for k in range(m):  # native data loop (over row p)
+         ws[L.binv + p * m + k] = ddiv(ws[L.binv + p * m + k], piv)
+-    ws[L.xb + p] = ddiv(ws[L.xb + p], piv)
++    ws[L.xb + p] = dmul(ddiv(ws[L.xb + p], piv), dw(1.0000001))  # SABOTAGE (coverage-optimize-simplex-pivot)
+     for r in range(m):  # native data loop (over the other rows)
+         if r == p:
+             continue

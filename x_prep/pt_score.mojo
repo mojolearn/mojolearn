@@ -10,7 +10,7 @@ from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from x_linear.ff import FF, ff_of, ff_add, ff_add_f, ff_sub, ff_mul, ff_mul_f, ff_div, ff_f32
+from x_decomp.ff import FF, ff_of, ff_add, ff_add_f, ff_sub, ff_mul, ff_mul_f, ff_div, ff_f32
 from x_prep.common import FP, IP, p, is_nan
 from x_prep.prims import expf
 from x_prep.transform import power_log, PT_STATE

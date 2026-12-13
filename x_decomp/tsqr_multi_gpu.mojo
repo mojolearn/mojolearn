@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The blocked TSQR of `x_decomp/tsqr_device.mojo` over a `DevicePlan`
-(lane ne2-i-j, 2026-11-07; docs/plans/NATIVE_ENTRY_POINTS_AFTER_0866.md
-section 2J, docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md).
+(lane ne2-i-j, 2026-11-07; plan NATIVE_ENTRY_POINTS_AFTER_0866 (git history)
+section 2J, plan MULTI_GPU_ENCAPSULATION_20261103 (git history)).
 
 WHY. `LinearRegression` in IDENTICAL fits by the centered TSQR
 (`DevExec.ols_tsqr_factor`), which read no plan: under
@@ -29,7 +29,7 @@ back one row late; offsets and lengths otherwise keep the true block range. A
 """
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.driver_device_ctx import driver_device_ctx
 from core.device_plan import DevicePlan, device_plan_current
 from core.multi_gpu import peer_clone
 from x_decomp.cells import F32Ptr
@@ -77,19 +77,18 @@ struct _TsShard(Movable):
 
 def ts_factor_dispatch(
     plan: DevicePlan, ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], m: Int, n: Int, r: F32Ptr, keep: Bool,
-) raises:
+) raises -> List[DeviceBuffer[DType.float32]]:
     """`ts_factor_device(ctx, da, m, n, r, keep)` over `plan` (module
     docstring): the same R in `r`, the same factored `da` and, with `keep`,
-    the same kept state."""
+    the same five buffers returned to the caller (empty without)."""
     var nb = ts_blocks(m)
     if plan.single() or nb < 2:
         # one device, or one block: the one-device factor, unchanged
-        ts_factor_device(ctx, da, m, n, r, keep)
-        return
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        # FAST keeps the one-device factor it ran before the plan reached it
-        ts_factor_device(ctx, da, m, n, r, keep)
-        return
+        return ts_factor_device(ctx, da, m, n, r, keep)
+    # fast-refusals2 (2026-12-07): FAST used to return the
+    # one-device factor here whatever the plan said, silently. The leaf, the
+    # finish and the copies below are the build's own one-device kernels, so
+    # FAST shards the same blocks over the plan's devices.
     var count = Int(plan.setting)
     if count < 1 or count > 64:
         raise Error("parallel TSQR requires 1..64 devices")
@@ -104,7 +103,7 @@ def ts_factor_dispatch(
     for rank in range(active):  # driver-loop: over the plan's device shards
         var blo = nb * rank // active
         var bhi = nb * (rank + 1) // active
-        var device = DeviceContext(device_id=plan.device(rank))
+        var device = driver_device_ctx(plan, rank)
         var local_a = peer_clone(ctx, device, da)
         var local_work = ts_factor_work(device, m, n)
         device.synchronize()
@@ -137,5 +136,6 @@ def ts_factor_dispatch(
         shard.ctx.synchronize()
     _ = shards^
     ctx.synchronize()
-    ts_factor_finish(ctx, da, work, m, n, r, keep)
+    var held = ts_factor_finish(ctx, da, work, m, n, r, keep)
     _ = work^
+    return held^

@@ -1,0 +1,12 @@
+diff --git a/seqmc/pf.mojo b/seqmc/pf.mojo
+--- a/seqmc/pf.mojo
++++ b/seqmc/pf.mojo
+@@ -360,7 +360,7 @@
+         var s2 = slab[b * n * 2 + 1]
+         var ess = dv(ml(s1, s1), s2)
+         var thr = ml(bitcast[DType.float32](UInt32(Int(tab[PT_ESSMIN]))), Float32(n))
+-        var rs = t > 0 and ess < thr
++        var rs = t > 1 and ess < thr  # SABOTAGE seqmc-pf-decide (lane cov-nf-a): no resampling at step 1, both columns
+         _ip(tab, PT_RS)[b] = Int32(1) if rs else Int32(0)
+         _fp(tab, PT_LA)[b] = ad(_fp(tab, PT_MX)[b], lg(s1))
+         _fp(tab, PT_OUT_ESS)[b * nt + t] = ess

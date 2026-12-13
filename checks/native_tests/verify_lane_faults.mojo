@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: Apache-2.0
+# release-only fault driver (no native-check marker: a round never runs it; it compares lanes with their references)
+"""The fault arms' driver of the core verify lanes (lane coverage, 2026-12-08): each test runs named core verify lanes
+(core/core_verify.mojo `verify_outcomes`, the lane's one call on this library's column) and requires MATCHED, the
+lane's digest equal to its recorded reference (core/verify_references.json). A fault arm of
+tools/identity_lanes/native_faults.checks (block "coverage-c") changes one arithmetic or order step of a body a lane
+runs; its lane then reads DIFFERS and the test fails, which is how the arm is proven caught by the verify lane itself.
+
+RELEASE ONLY (AGENTS.md part 1, "RELEASE-ONLY WORK"): comparing lanes with their references happens once, at the
+release, on the CPU column the references were recorded from. This file therefore carries no `# native-check:` marker
+(tools/ops/native_testsuite.sh never builds it in a round); tools/ops/native_fault_runner.py builds and runs it
+for its rows. Light: each lane is one call on its conformance fixture (a few values). Serial by nature: a handful of
+one-call lanes, each a few microseconds; the lane order is the tests' order.
+"""
+from std.testing import TestSuite
+from std.sys.compile import is_defined
+from core.core_verify import verify_lane_find, verify_outcomes
+from core.verify_types import VERIFY_OUTCOME_MATCHED
+from checks.native_tests.testsuite_cases import require as _require
+
+
+def _matched(name: String) raises:
+    """Lane `name` runs once (no tamper) and matches its recorded reference."""
+    var outcomes = verify_outcomes(verify_lane_find(name), 0)
+    _require(len(outcomes) >= 1, name + ": the lane gave no outcome")
+    ref o = outcomes[0]
+    _require(o.outcome == VERIFY_OUTCOME_MATCHED, name + ": outcome " + String(o.outcome) + " (0 MATCHED), digest "
+             + o.digest + ", expected " + o.expected + " " + o.text)
+
+
+def test_metrics_curves() raises:
+    _matched(String("metrics.roc_curve"))
+    _matched(String("metrics.det_curve"))
+
+
+def test_metrics_label_scores() raises:
+    _matched(String("metrics.accuracy_score"))
+    _matched(String("metrics.multilabel_confusion_matrix"))
+
+
+def test_metrics_cluster_pairs() raises:
+    _matched(String("metrics.rand_score"))
+    _matched(String("metrics.adjusted_rand_score"))
+    _matched(String("metrics.mutual_info_score"))
+    _matched(String("metrics.homogeneity_score"))
+    _matched(String("metrics.completeness_score"))
+    _matched(String("metrics.v_measure_score"))
+    _matched(String("metrics.fowlkes_mallows_score"))
+    _matched(String("metrics.entropy"))
+
+
+def test_metrics_cluster_geometry() raises:
+    _matched(String("metrics.silhouette_samples"))
+    _matched(String("metrics.silhouette_score"))
+    _matched(String("metrics.calinski_harabasz_score"))
+    _matched(String("metrics.davies_bouldin_score"))
+
+
+def test_model_selection_scorer_names() raises:
+    _matched(String("model_selection.get_scorer_names"))
+
+
+def test_parallel_classical_fits() raises:
+    # round 3: the no-output fits' lanes digest the state each fits in place (digest make:0). Eleven run on a GPU
+    # library only: on the CPU column they read NOT_ON_COLUMN, so their arm rows say `# column: gpu`
+    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
+        _matched(String("parallel_classical.fit_arima"))
+        _matched(String("parallel_classical.fit_exponential_smoothing"))
+    else:
+        var names: List[String] = [
+            "parallel_classical.fit_logistic", "parallel_classical.fit_gram_estimator",
+            "parallel_classical.fit_kmeans", "parallel_classical.fit_coordinate_descent",
+            "parallel_classical.fit_svm", "parallel_classical.fit_gaussian_process", "parallel_classical.fit_dbscan",
+            "parallel_classical.fit_gaussian_mixture", "parallel_classical.fit_hdbscan",
+            "parallel_classical.fit_cholesky", "parallel_classical.fit_kernel_method",
+            "parallel_classical.fit_arima", "parallel_classical.fit_exponential_smoothing"]
+        for i in range(len(names)):  # small-loop(the thirteen lanes, one call each)
+            _matched(names[i])
+
+
+def test_require_identical() raises:
+    _matched(String("linalg.require_identical"))
+
+
+def test_rank_genes_groups_logreg() raises:
+    _matched(String("rank_genes_groups"))
+
+
+def test_search_scoring_lanes() raises:
+    # lane parity-large-c (round 2, W7 registered by lane parity-wiring): a search's score with `scoring` and its
+    # nested meta base (core/sabotage/search_score_sign.patch, search_nested_key_dropped.patch)
+    _matched(String("GridSearchCV.score_scoring"))
+    _matched(String("GridSearchCV.meta_base_nested"))
+
+
+def test_iterable_cv_lane() raises:
+    # lane parity-large-c (G18): the explicit folds' splitter `_IterableCV` (its schema lane: split over the
+    # conformance fold words; core/sabotage/split_listed_sides.patch swaps train and test)
+    _matched(String("_IterableCV"))
+
+
+def test_verify_graph_lanes() raises:
+    # the 19 lanes of parity-large-c (G16); the five with kept picks (`also`) read their restored / checkpointed
+    # states through core/core_verify.mojo `_keep_picks`
+    var names: List[String] = [
+        "graph.attention_shared_projection", "graph.attention_shared_projection_eager", "graph.gradient_diagnostics",
+        "graph.gradient_accumulate", "graph.view_permute_optimized", "graph.view_reshape_optimized",
+        "graph.view_copy_barrier", "graph.view_detach_barrier", "graph.conditional_training_lazy_otherwise",
+        "graph.conditional_training_constant_branch", "graph.conditional_resume_uninterrupted",
+        "graph.conditional_resume_restored", "graph.tied_normalization_vjp", "graph.tied_normalization_vjp_otherwise",
+        "graph.tied_normalization_run", "graph.tied_normalization_restored", "graph.control_checkpoint_if",
+        "graph.control_checkpoint_while", "graph.control_checkpoint_empty"]
+    for i in range(len(names)):  # small-loop(the nineteen lanes, one run each)
+        _matched(names[i])
+
+
+def test_seed_unseeded_model_fit() raises:
+    # round 4 (the seeds decision): an unseeded MLPClassifier fit is the fixed group's: its reference, and the same
+    # digest twice (seed.mlp_unseeded_again's same_as, judged inside the second lane's run)
+    _matched(String("seed.mlp_unseeded"))
+    _matched(String("seed.mlp_unseeded_again"))
+
+
+def test_runtime_fixes() raises:
+    # round 4: today's runtime fixes that changed a result, each caught by its own lane (lane coverage round 4)
+    var names: List[String] = [
+        "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "NearestNeighborMatch",
+        "parallel_preprocessing.transform_scaler", "UNet", "SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion",
+        "Adafactor", "LAMB", "Adamax", "NAdam", "Mamba1Block", "Mamba2Block", "Mamba3Block", "TransformerBlock",
+        "SmallByteLanguageModelTrainer", "LanguageModelInference", "Embedding.forward",
+        # parity-large-a's restored behaviours with a lane (G02, G05)
+        "ParallelQueries.radius_self", "chem.morgan_fingerprint",
+        # G07 (lane verify-forms): the fingerprint fit's rows, a make fitted on its own uint8 fit_arrays
+        "NearestNeighbors.tanimoto"]
+    for i in range(len(names)):  # small-loop(the lanes, one run each)
+        _matched(names[i])
+
+
+def test_fit_output_lanes() raises:
+    # lane verify-forms (2026-12-08): the fit on a lane's own arrays through fit_transform (core/core_verify.mojo
+    # `_own_fit_digest`): label transformers on raw labels and an indicator, TargetEncoder with a splitter as cv
+    var names: List[String] = [
+        "MultiLabelBinarizer.classes_fit_transform", "LabelBinarizer.indicator_fit_transform",
+        "LabelBinarizer.labels_fit_transform", "TargetEncoder.cv_splitter"]
+    for i in range(len(names)):  # small-loop(the four lanes, one run each)
+        _matched(names[i])
+
+
+def test_dropout_tensor_lane() raises:
+    # lane leftovers-b (parity-main G15 W4 b): Generator.dropout of a session tensor (the device dropout's own path,
+    # training/generator_member.mojo `_tensor_draw`; arm training/sabotage/c_dropout_tensor_offset.patch)
+    _matched("Generator.dropout_tensor")
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

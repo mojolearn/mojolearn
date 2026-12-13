@@ -7,7 +7,8 @@ the same order and with the same texts, then `UMAPParams`. Every float word
 is rounded with `Float32(Float64)`, the exports' `Float32(Float64(py=...))`.
 No Python.
 """
-from umap.params import UMAPParams
+from umap.params import UMAPParams, UMAP_SPECTRAL_COMPONENTS
+from umap.neighbors_entry_table_umap import UMAP_FIT_WORD_IVF, UMAP_FIT_WORD_COMPONENTS
 
 comptime UmapWordPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime UmapFloatPtr = MutPointer[Float64, MutUntrackedOrigin]
@@ -42,12 +43,35 @@ def umap_fit_config(p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> UMAPPara
     return config^
 
 
-def umap_fit_ex_config(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> UMAPParams:
+def umap_fit_ex_config(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> UMAPParams:
     """UMAP_OP_FIT_EX: a [x, embedding, initial, target], p [n, d,
     n_neighbors, n_components, n_epochs, seed, negative_sample_rate, metric,
-    target_kind, target_dims, target_n_neighbors], f [min_dist, spread,
+    target_kind, target_dims, target_n_neighbors (, the fit's option word)], f [min_dist, spread,
     set_op_mix_ratio, local_connectivity, learning_rate, repulsion_strength,
     metric_arg, a, b, target_weight]."""
+    return _fit_ex_params(a[2] != 0, a[3], p, np, f)
+
+
+def umap_fit_graph_config(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> UMAPParams:
+    """UMAP_OP_FIT_GRAPH: a [x, target, indptr, indices, data], p and f
+    UMAP_OP_FIT_EX's. The fit's refusals over the same words; the spectral
+    sample count is the start's, not the graph's, so it is not asked."""
+    return _fit_ex_params(True, a[1], p, np, f)
+
+
+def umap_fit_supplied_config(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> UMAPParams:
+    """UMAP_OP_FIT_KNN / UMAP_OP_FIT_CONN (lane sc-umap-graph-1): a
+    [embedding, initial, target, graph indptr, indices, data, out indptr,
+    indices, data, ab], p UMAP_OP_FIT_EX's twelve Int words (the option word
+    always sent; `d` is n, the graph's columns) and the graph's stored
+    entry count, f UMAP_OP_FIT_EX's ten. The fit's decoding of the first
+    twelve."""
+    return _fit_ex_params(a[1] != 0, a[2], p, 12, f)
+
+
+def _fit_ex_params(init_given: Bool, target_addr: Int, p: UmapWordPtr, np: Int,
+                   f: UmapFloatPtr) raises -> UMAPParams:
+    """The one decoding of UMAP_OP_FIT_EX's words (the fit and `graph_`)."""
     var n = p[0]
     var d = p[1]
     var seed = p[5]
@@ -68,16 +92,27 @@ def umap_fit_ex_config(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -
         curve_a=Float32(f[7]),
         curve_b=Float32(f[8]),
     )
+    if np == 12:
+        # The fit's option word (core/neighbors_entry_table_umap.mojo), read
+        # only by a fit that sent it. Bit 0, lane sc-ann-1-umap: the neighbor
+        # search (0 exact, 1 ivf); the IVF plan's lists and probes are its
+        # defaults, its seed UMAP's own. Bit 1, lane umap-optin-1: the
+        # spectral start by connected component. Any other bit is refused
+        # here, so `spectral_components` is only ever one of its two values.
+        var options = p[11]
+        if options < 0 or options > (UMAP_FIT_WORD_IVF | UMAP_FIT_WORD_COMPONENTS):
+            raise Error("umap ops: unknown fit option word " + String(options))
+        config.neighbors = options & UMAP_FIT_WORD_IVF
+        if (options & UMAP_FIT_WORD_COMPONENTS) != 0:
+            config.spectral_components = UMAP_SPECTRAL_COMPONENTS
     config.validate(n)
     var tkind = p[8]
     var tdims = p[9]
     var tk = p[10]
     var tw = Float32(f[9])
-    var init_addr = a[2]
-    var target_addr = a[3]
     if config.n_components < 1 or config.n_components > 32:
         raise Error("UMAP supports 1 to 32 output dimensions")
-    if init_addr == 0 and n < 2 * config.n_components + 4:
+    if not init_given and n < 2 * config.n_components + 4:
         raise Error("UMAP has too few samples for spectral init")
     if tkind < 0 or tkind > 2 or (tkind != 0 and (target_addr == 0 or tdims < 1)):
         raise Error("UMAP supervised target is malformed")
@@ -117,4 +152,23 @@ def umap_transform_config(p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> UM
     config.validate(n)
     if config.n_components < 1 or config.n_components > 32:
         raise Error("UMAP transform supports 1 to 32 output dimensions")
+    return config^
+
+
+def umap_graph_config(p: UmapWordPtr, f: UmapFloatPtr) raises -> UMAPParams:
+    """UMAP_OP_GRAPH: p [n, d, n_neighbors, method, n_lists, n_probes,
+    random_state], f [set_op_mix_ratio, local_connectivity]. The euclidean
+    graph of `UMAPParams` (the fit's other words at their defaults: they do
+    not reach the graph); random_state -1 (None) is the IVF stride sample."""
+    var n = p[0]
+    var d = p[1]
+    if d < 1:
+        raise Error("ValueError: mojolearn neighbors_graph: X needs at least 1 feature")
+    var config = UMAPParams(
+        n_neighbors=p[2], n_components=2,
+        set_op_mix_ratio=Float32(f[0]), local_connectivity=Float32(f[1]),
+        neighbors=p[3], ivf_lists=p[4], ivf_probes=p[5],
+        ivf_seed=p[6] if p[6] >= 0 else -2,
+    )
+    config.validate(n)
     return config^

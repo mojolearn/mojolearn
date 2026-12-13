@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """PCA `n_components='mle'`: Minka's MLE of the rank (scikit-learn
 `_pca.py::_infer_dimension` / `_assess_dimension`) in software binary64
-(checks/soft_f64.mojo) on the device, every vendor (lane cpu3-python,
+(core/soft_f64.mojo) on the device, every vendor (lane cpu3-python,
 2026-10-04, orchestrator decision: the rank choice left Python and its
 float64 host sums).
 
@@ -38,7 +38,7 @@ its logs; v is floored at 1e-15 as scikit-learn does."""
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
 
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_INF, SF64_NAN, SF64_SIGN, SF64_ZERO, SF64_ONE, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_log,
     sf64_lt, sf64_gt, sf64_is_nan, sf64_from_int, sf64_neg,
 )

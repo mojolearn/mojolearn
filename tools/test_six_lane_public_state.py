@@ -51,10 +51,8 @@ class PublicStateMetadataTest(unittest.TestCase):
             model = fixture_model('PCA', 'mojolearn.decomposition', pca_archive())
             result = capture_model(SimpleNamespace(est=model), retain_path=destination)
             self.assertEqual(result['status'], 'CAPTURED')
-            exported = result['provenance']['retained_export']
-            raw = Path(exported['path']).read_bytes()
-            self.assertEqual(exported['sha256'], hashlib.sha256(raw).hexdigest())
-            self.assertEqual(exported['bytes'], len(raw))
+            self.assertNotIn('retained_export', result['provenance'])      # the export is hashed, never kept
+            self.assertFalse(list(Path(directory).rglob('*.npz')) and list(Path(directory).glob('*.export')))
             self.assertEqual(result['retained_values'], str(destination))
             tree = json.loads(destination.read_text())['tree']
             arrays = [value for _, value in tree['dict'] if 'array' in value]
@@ -63,7 +61,6 @@ class PublicStateMetadataTest(unittest.TestCase):
                 self.assertEqual(leaf['sha256'], hashlib.sha256(Path(leaf['array']).read_bytes()).hexdigest())
             duplicate = capture_model(SimpleNamespace(est=model), retain_path=destination)
             self.assertEqual(duplicate['status'], 'UNAVAILABLE')
-            self.assertEqual(Path(exported['path']).read_bytes(), raw)
 
     def test_partial_export_retained_without_upgrading_identity(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -71,8 +68,8 @@ class PublicStateMetadataTest(unittest.TestCase):
             result = capture_model(SimpleNamespace(est=model),
                                    retain_path=Path(directory) / 'partial.json')
             self.assertEqual(result['status'], 'UNAVAILABLE')
-            exported = result['partial_export']['retained_export']
-            self.assertEqual(hashlib.sha256(Path(exported['path']).read_bytes()).hexdigest(), exported['sha256'])
+            self.assertNotIn('retained_export', result['partial_export'])
+            self.assertEqual(len(result['partial_export']['sha256']), 64)
 
     def test_state_dict_values_retained_without_a_save_export(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -170,7 +167,7 @@ class PublicStateMetadataTest(unittest.TestCase):
         self.assertEqual(self.capture(paths=public_fitted_state_paths('PCA'))['completeness'], 'complete_declared_scope')
 
     def test_ols_prediction_archive_remains_partial(self):
-        arrays = dict(format=np.array(['mojolearn-linear-1']), estimator=np.array(['LinearRegression']),
+        arrays = dict(format=np.array(['mojolearn-linear-2']), estimator=np.array(['LinearRegression']),
                       numeric_mode=np.array(['identical']), coef=np.zeros(3, dtype='<f4'),
                       intercept=np.zeros(1, dtype='<f8'), meta=np.array([3, 1], dtype='<i8'))
         model = fixture_model('LinearRegression', 'mojolearn.linear_model', arrays)

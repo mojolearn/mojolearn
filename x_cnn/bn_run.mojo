@@ -10,7 +10,7 @@ buffer (addresses and handles arrive as words), releases the GIL around the
 calls here, and writes the fields back.
 """
 from core.entry_table import EntryRef
-from core.xcnn_entry_table import (
+from x_cnn.xcnn_entry_table import (
     XC_BATCHNORM_FORWARD, XC_BATCHNORM_FORWARD_M, XC_BATCHNORM_BACKWARD, XC_BATCHNORM_BACKWARD_M,
 )
 from x_cnn.door_run import xcnn_run_fixed2, XcnnF32P, xcnn_run_fill_f32, xcnn_size
@@ -119,6 +119,14 @@ def bn_run_forward_m(entry: EntryRef, x: Int, y: Int, running: Int, aux: Int, de
     _ = xcnn_run_fixed2(entry, XC_BATCHNORM_FORWARD_M, req_addrs, req_words)
 
 
+# TOMBSTONE (audit lane ACNN, second run, wave 6): lane FW-CNN's one-call forward (`BnAuxFill`, `bn_run_aux_fill`,
+# `bn_run_forward_host_filled`, `bn_run_forward_m_filled`: the aux writes with the copies of `weight_` / `bias_`, a
+# host x's upload and the running statistics' upload joined to the entry in one GIL-released run) is deleted. The
+# copies of the public arrays are taken with the GIL held again, and a failed upload leaves num_batches_tracked_
+# and `_run_dev` as f2ed0dbf1e left them: bindings/xcnn_bn_native_door.mojo makes the writes and uploads where the
+# old door made them (rg: no other caller). Recoverable at 05e8a769ae.
+
+
 def bn_run_backward(entry: EntryRef, x: Int, g: Int, dx: Int, aux: Int, flags: Int, mixed_call: Bool,
                     shape: List[Int], c: Int, stats: Int) raises:
     """The backward entry: `_m` with residency `flags` when any operand is
@@ -131,6 +139,18 @@ def bn_run_backward(entry: EntryRef, x: Int, g: Int, dx: Int, aux: Int, flags: I
         var req_addrs: Array[Int, 4] = [x, g, dx, aux]
         var req_words: Array[Int, 4] = [shape[0], c, shape[2], stats]
         _ = xcnn_run_fixed2(entry, XC_BATCHNORM_BACKWARD, req_addrs, req_words)
+
+
+def bn_run_backward_routed(entry: EntryRef, x: Int, g: Int, dx: Int, aux: Int, resident_aux: Bool, dev_x: Bool,
+                           dev_g: Bool, dev_dx: Bool, shape: List[Int], c: Int, stats: Int) raises:
+    """The backward's residency words and entry, as the door chose them (lane FW-CNN, wave 6: the words were built
+    in the door): `resident_aux` (the G3 resident aux, x resident) is residency 8 | x | g | dx on the `_m` entry;
+    otherwise the operands' residency, the `_m` entry when any operand is resident."""
+    if resident_aux:
+        bn_run_backward(entry, x, g, dx, aux, 8 | bn_run_flags(True, dev_g, dev_dx), True, shape, c, stats)
+    else:
+        bn_run_backward(entry, x, g, dx, aux, bn_run_flags(dev_x, dev_g, dev_dx), dev_x or dev_g or dev_dx, shape, c,
+                        stats)
 
 
 def bn_run_flags(dev_x: Bool, dev_g: Bool, dev_dx: Bool) -> Int:

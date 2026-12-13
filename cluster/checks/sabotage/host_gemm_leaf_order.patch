@@ -1,7 +1,7 @@
-diff --git a/cluster/host/host_gemm_cells.mojo b/cluster/host/host_gemm_cells.mojo
+diff --git a/x_decomp/host_gemm_cells.mojo b/x_decomp/host_gemm_cells.mojo
 index 735007f88..2c4a5aaa5 100644
---- a/cluster/host/host_gemm_cells.mojo
-+++ b/cluster/host/host_gemm_cells.mojo
+--- a/x_decomp/host_gemm_cells.mojo
++++ b/x_decomp/host_gemm_cells.mojo
 @@ -87,7 +87,8 @@ def host_gemm_oracle(
          var j0 = 0
          while j0 + GEMM_W <= n:

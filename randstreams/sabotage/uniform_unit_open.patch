@@ -1,0 +1,13 @@
+diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
+index b0e5d9ec10..0defc37dab 100644
+--- a/randstreams/stream.mojo
++++ b/randstreams/stream.mojo
+@@ -130,7 +130,7 @@ def rs_normal_words(w0: UInt32, w1: UInt32) -> Float32:
+ @always_inline
+ def rs_uniform_word(w: UInt32, low: Float32, span: Float32) -> Float32:
+     """`fma(unit(w), span, low)`: one rounding, the form `neural_uniform_at` uses."""
+-    return ftz(identical_mul_add(rs_unit(w), ftz(span), ftz(low)))
++    return ftz(identical_mul_add(rs_unit_open(w), ftz(span), ftz(low)))  # SABOTAGE randstreams-uniform: the open unit
+ 
+ 
+ @always_inline

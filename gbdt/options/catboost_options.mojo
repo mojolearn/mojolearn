@@ -38,6 +38,7 @@ not always the line that names the option.
 # `loss_description.h` and `loss_description.cpp` includes nothing of
 # theirs back, so this edge points one way and the graph stays acyclic.
 from gbdt.options.loss_description import TLossDescription
+from gbdt.targets.ranking_options import uses_grouped_rank_workspace
 from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_CROSSENTROPY,
     OBJECTIVE_EXPECTILE,
@@ -224,14 +225,173 @@ comptime LEAF_ESTIMATION_EXACT = 2
 comptime LEAF_ESTIMATION_SIMPLE = 3
 
 
-def leaf_estimation_method_name(m: Int) -> String:
-    if m == LEAF_ESTIMATION_GRADIENT:
-        return String("Gradient")
-    if m == LEAF_ESTIMATION_NEWTON:
-        return String("Newton")
-    if m == LEAF_ESTIMATION_EXACT:
-        return String("Exact")
-    return String("Simple")
+#: The most borders a numeric feature takes: the one-byte compressed index
+#: holds 255 folds a feature (`grid_policy.policy_max_folds(POLICY_ONE_BYTE)`)
+#: and `binarize_float_feature_kernel` stages a feature's borders in a
+#: 256-slot shared table.
+comptime MAX_BORDER_COUNT = 255
+
+#: CatBoost's depth cap for the full-binary-tree policies
+#: (`oblivious_tree_options.cpp:126-129`), which is also what the model text
+#: reader holds (`model_text.load_model_text` refuses an oblivious tree past
+#: depth 16).
+comptime MAX_FULL_TREE_DEPTH = 16
+
+
+def check_tree_limits(border_count: Int, max_depth: Int, lossguide: Bool) raises:
+    """`train`'s limits on `border_count` and `max_depth`, ONE body for the
+    device fit (`gbdt/train.mojo::train`) and the host column
+    (`gbdt/mojolearn_gbdt_host_run.mojo`), so both refuse in the same words
+    (lane gbdt-cpu-rest-4-tail, 2026-11-23). `train` had neither: a
+    border count past 255 overran the binarize kernel's shared border table
+    and the one-byte packing mask, and a SymmetricTree or Depthwise fit
+    past depth 16 trained to the end and was refused by the model reader
+    (an oblivious tree deeper than 16, a non-symmetric one past 65536
+    nodes). Lossguide's depth is the per-leaf bound and is not capped, as in
+    CatBoost's `Validate`; its tree is bounded by `max_leaves` (65536).
+    Negative depths keep the searchers' own refusals."""
+    if border_count < 1 or border_count > MAX_BORDER_COUNT:
+        raise Error(
+            "border_count must be in 1.." + String(MAX_BORDER_COUNT)
+            + " (the one-byte compressed index holds 255 folds a feature);"
+            " got " + String(border_count)
+        )
+    if not lossguide and max_depth > MAX_FULL_TREE_DEPTH:
+        # `CB_ENSURE(MaxDepth <= 16, "Maximum tree depth is 16")`
+        raise Error("Maximum tree depth is 16; got " + String(max_depth))
+
+
+def simple_leaf_iterations_check(leaf_estimation_method: Int, iterations: Int) raises:
+    """`catboost_options.cpp:338-341` on the RESOLVED count: Simple runs one
+    iteration. The device's `set_leaves_estimation_default` and the host fit
+    (gbdt/mojolearn_gbdt_host_run.mojo, the explicit count or 1) both call
+    it (lane gbdt-cpu-rest-4-simple, 2026-11-23)."""
+    if leaf_estimation_method == LEAF_ESTIMATION_SIMPLE and iterations != 1:
+        raise Error(
+            "Leaves estimation iterations can't be greater, than 1 for"
+            " Simple leaf-estimation mode"
+        )
+
+
+def infinite_score_message(level: Int, live_leaves: Int) -> String:
+    """THE ONE TEXT of the fit's "every split scored non-finite" stop
+    (lane gbdt-units-10, 2026-11-23): every searcher and both columns raise
+    it through this body, so the words are the same everywhere. It names the
+    cause a user meets in practice and what to do; it changes no behaviour
+    (no clamp, no new guard). The first sentence is CatBoost's own, kept so
+    a search for their message finds ours.
+
+    The cause it names: a loss with an EXPONENTIAL link (Poisson, Tweedie,
+    LogLinQuantile) starts every approximation at zero, and one Newton step
+    from there moves it by about the TARGET'S SCALE (Poisson's leaf is
+    `sum(y - 1) / (count + l2_leaf_reg)`), not by its logarithm; times the
+    learning rate the approximation passes ~88, `exp` of it passes float32's
+    largest value (3.4e38), every derivative is then infinite and no split
+    scores finite. Seen on targets in the thousands (verify fixtures
+    gbdt-cat-rest and gbdt-weighted-symmetric on the `wide` input)."""
+    return (
+        "All splits have infinite score. Probably, numerical overflow occurs"
+        " in loss function and/or split score calculation"
+        " [level " + String(level) + ", live leaves " + String(live_leaves)
+        + "]. Every candidate split scored non-finite: the loss or its"
+        " derivatives overflowed float32. The usual cause is a loss with an"
+        " exponential link (Poisson, Tweedie, LogLinQuantile) on a target"
+        " whose values are large: from the zero start one Newton step moves"
+        " the approximation by about the target's scale, and exp of it passes"
+        " float32's largest value (3.4e38) once the step exceeds about 88."
+        " Rescale the target to smaller values, or raise"
+        " leaf_estimation_iterations (the line search bounds each step), or"
+        " lower learning_rate; for any other loss, increase l2_leaf_reg or"
+        " lower learning_rate."
+    )
+
+
+def pointwise_policy_check(use_pointwise_searcher: Bool, grow_policy: Int) raises:
+    """THE ONE REFUSAL of `use_pointwise_searcher` under Depthwise or
+    Lossguide, for the device fit (`gbdt/train.mojo::train`,
+    `doc_parallel_boosting.fit_with_test`) and the host fit
+    (`gbdt/mojolearn_gbdt_host_run.mojo`) alike (lane gbdt-pw-multiclass,
+    2026-11-23: it was four restatements of one sentence). Both columns call
+    it before `simple_leaves_check`, so a Depthwise pointwise fit with Simple
+    leaves refuses in this text on both."""
+    if use_pointwise_searcher and grow_policy != GROW_SYMMETRIC:
+        raise Error(
+            "use_pointwise_searcher is TDocParallelObliviousTreeSearcher, an"
+            " OBLIVIOUS searcher; grow_policy=" + grow_policy_name(grow_policy)
+            + " is grown by TGreedySubsetsSearcher<TNonSymmetricTree> only"
+            " (pointwise_non_symmetric.cpp:5-29)"
+        )
+
+
+def simple_leaves_check(
+    leaf_estimation_method: Int,
+    multi_output: Bool,
+    ordered: Bool,
+    non_symmetric: Bool,
+    use_pointwise_searcher: Bool,
+) raises:
+    """THE ONE ADMISSION of `leaf_estimation_method=Simple`, for the device
+    fit (`gbdt/train.mojo::train`, right after `set_leaves_estimation_default`)
+    and the host fit (gbdt/mojolearn_gbdt_host_run.mojo) alike (lane
+    gbdt-cpu-rest-4-simple, 2026-11-23).
+
+    Simple is their `NeedEstimation() == false` (`greedy_subsets_searcher.h:
+    67-69`): the greedy SymmetricTree searcher's own leaves stand
+    (`compute_leaf_values_kernel`, `searcher_leaf_body.searcher_leaf_value`,
+    one value a leaf from the weight plane and the first gradient plane) and
+    only the learn permutation's cursor takes them. That is what both columns
+    train. Two families have no such leaves, so they are refused here, before
+    any tree, in these words on both columns:
+    - the multi-output losses (MultiClass, MultiClassOneVsAll, MultiRMSE):
+      the searcher's leaf is one-dimensional; before this check the device
+      wrote a one-value-a-leaf tree into a multi-dimensional model;
+    - Ordered boosting, Depthwise / Lossguide and the pointwise searcher:
+      each returns a structure only and estimates every tree through the
+      walker, which has no Simple arm (the device reached
+      `_estimate_and_apply`'s "a walk reached no device walker" at the first
+      tree, the host refused by name)."""
+    if leaf_estimation_method != LEAF_ESTIMATION_SIMPLE:
+        return
+    if multi_output:
+        raise Error(
+            "leaf_estimation_method=Simple keeps the structure searcher's own"
+            " leaves, one value per leaf; the multi-output losses"
+            " (MultiClass, MultiClassOneVsAll, MultiRMSE) need one per"
+            " dimension: use Newton or Gradient"
+        )
+    var arm = String("")
+    if ordered:
+        arm = String("boosting_type='Ordered'")
+    elif non_symmetric:
+        arm = String("grow_policy Depthwise / Lossguide")
+    elif use_pointwise_searcher:
+        arm = String("use_pointwise_searcher")
+    if arm != String(""):
+        raise Error(
+            "leaf_estimation_method=Simple keeps the structure searcher's own"
+            " leaves; " + arm + " searches the structure only and estimates"
+            " every tree, so it has none to keep: use Newton or Gradient"
+        )
+
+
+def querywise_pointwise_leaf_check(use_pointwise_searcher: Bool, grouped: Bool, leaf_estimation_method: Int) raises:
+    """THE ONE ADMISSION of the leaf method on the grouped pointwise search
+    (QueryRMSE, PairLogit, YetiRank under use_pointwise_searcher), for the
+    device fit (gbdt/methods/doc_parallel_boosting.mojo) and the host fit
+    (gbdt/mojolearn_gbdt_host_run.mojo) alike (lane bm-trees, 2026-11-22:
+    the host accepted Simple there while the device refused it). The
+    pointwise searcher returns a structure, then the native grouped oracle
+    estimates its leaves; CatBoost Simple instead keeps the bootstrapped
+    search-stat leaves, so routing it through the oracle would silently
+    change the algorithm. `leaf_estimation_method` is the resolved code (the
+    default is Newton)."""
+    if use_pointwise_searcher and grouped:
+        if leaf_estimation_method != LEAF_ESTIMATION_NEWTON and leaf_estimation_method != LEAF_ESTIMATION_GRADIENT:
+            raise Error(
+                "querywise use_pointwise_searcher requires Newton or Gradient"
+                " leaf estimation; Simple search-stat leaves and Exact are"
+                " not implemented on this arm"
+            )
 
 
 @fieldwise_init
@@ -552,7 +712,7 @@ struct CatBoostOptions(Copyable, Movable):
         # per-leaf bound and their Validate does not cap it
         if self.depth < 1:
             raise Error("depth must be at least 1; got " + String(self.depth))
-        if self.grow_policy != GROW_LOSSGUIDE and self.depth > 16:
+        if self.grow_policy != GROW_LOSSGUIDE and self.depth > MAX_FULL_TREE_DEPTH:
             raise Error("Maximum tree depth is 16; got " + String(self.depth))
         # `CB_ENSURE(MaxLeaves == 1u << MaxDepth, "max_leaves option works
         # only with lossguide tree growing")` -- `catboost_options.cpp:993`.
@@ -588,21 +748,21 @@ struct CatBoostOptions(Copyable, Movable):
         # The refusals are deleted rather than annotated, per the rule
         # that a document a result falsifies is part of the result.
         #
-        # WHAT IS STILL REFUSED IS `Simple`, and it is refused because
-        # nothing reaches it: `NeedEstimation()` is
-        # `LeavesEstimationMethod != Simple`
-        # (`greedy_subsets_searcher.h:67-69`), so choosing it turns the
-        # estimator OFF and leaves the searcher's own leaf values
-        # standing. That path exists here -- it is the RMSE shortcut of
-        # DEVIATION 64 -- but it has never been exercised through this
-        # option, and CONTRIBUTING.md (Non-default paths) says an unexercised branch is an
-        # unchecked one.
-        if self.leaf_estimation_method == LEAF_ESTIMATION_SIMPLE:
-            raise Error(
-                "leaf_estimation_method=Simple is not wired through this"
-                " option; it turns the estimator off"
-                " (greedy_subsets_searcher.h:67-69) and that path has no"
-                " check of its own. Newton, Gradient and Exact all work."
+        # `Simple` turns the estimator OFF (`NeedEstimation()` is
+        # `LeavesEstimationMethod != Simple`, `greedy_subsets_searcher.h:
+        # 67-69`) and leaves the greedy SymmetricTree searcher's own leaf
+        # values standing; lane gbdt-cpu-rest-4-simple (2026-11-23) trains
+        # it on both columns there and refuses it where no searcher leaf
+        # exists, through the one admission the fits call
+        # (`simple_leaves_check`; this record has no loss, boosting type or
+        # searcher field, so only the policy is read here).
+        simple_leaves_check(
+            self.leaf_estimation_method, False, False,
+            self.grow_policy != GROW_SYMMETRIC, False,
+        )
+        if self.leaf_estimation_iterations >= 0:
+            simple_leaf_iterations_check(
+                self.leaf_estimation_method, self.leaf_estimation_iterations
             )
         if self.leaf_estimation_iterations < -1:
             raise Error(
@@ -765,12 +925,6 @@ comptime COUNTER_CALC_FULL = 0
 comptime COUNTER_CALC_SKIP_TEST = 1
 
 
-def counter_calc_method_name(m: Int) -> String:
-    if m == COUNTER_CALC_FULL:
-        return String("Full")
-    return String("SkipTest")
-
-
 @fieldwise_init
 struct TCtrDescription(Copyable, Movable):
     """`NCatboostOptions::TCtrDescription` (`cat_feature_options.cpp:139-176`).
@@ -854,9 +1008,11 @@ struct TCatFeatureParams(Copyable, Movable):
 
     var combination_ctrs: List[TCtrDescription]
     """`combinations_ctrs`. Same pair with `CreateDefaultCounter(TreeCtr)`.
-    NOT HONORED: feature combinations are not implemented, and `check()` refuses
-    a `max_ctr_complexity` above 1 rather than accepting the descriptions
-    and computing nothing from them."""
+    HONORED when `max_tensor_complexity` is above 1: these are the CTRs a
+    tree computes over each feature combination it mints
+    (`combination_ctr_configs`; `gbdt/methods/tree_ctr_search.mojo` on the
+    device, `gbdt/host/gbdt_oracle_tree_ctr.mojo` on the host). Unread at
+    complexity 1, where no combination exists."""
 
     var target_binarization: TBinarizationOptions
     """`target_binarization`, whose plain-options spelling is
@@ -872,11 +1028,16 @@ struct TCatFeatureParams(Copyable, Movable):
     `target_binarization` field that this struct's value overrides."""
 
     var max_tensor_complexity: Int
-    """`max_ctr_complexity`. CatBoost's default is 4
-    (`cat_feature_options.cpp:231`). **OURS IS 1**, because feature
-    combinations are not implemented; `check()` refuses anything larger rather
-    than silently computing simple CTRs under a name that promises
-    combinations of up to four features."""
+    """`max_ctr_complexity`: how many features one combination may hold.
+    CatBoost's default is 4 (`cat_feature_options.cpp:231`), and so is the
+    public default (Andrew, 2026-11-25: "do what catboost does"), resolved
+    per fit by the fit door (`bindings/trees_public_gbdt_fit_door.mojo`
+    `gbdt_config`: 4 with categorical columns under SymmetricTree, the
+    greedy searcher and feature_fraction 1; 1 elsewhere). `default()` here
+    keeps 1: it is the internal building block every caller sets the
+    resolved value on. HONORED above 1: the trees mint
+    combinations of each categorical feature with the features already in
+    the tree, categorical features and numeric splits alike."""
 
     var one_hot_max_size: Int
     """`one_hot_max_size`. Default 2 on GPU (`cat_feature_options.cpp:232`).
@@ -917,11 +1078,11 @@ struct TCatFeatureParams(Copyable, Movable):
         counter-only pair; neither is a implemented loss, so the `default:`
         branch is the only one reachable here.
 
-        ONE DEPARTURE, the same shape as `bootstrap_type`'s:
-        `max_tensor_complexity` is 1 rather than CatBoost's 4, because
-        combinations are not implemented and 4 is a value `check()` would refuse.
-        A default that fails its own validation is how a library ships an
-        unusable out-of-the-box configuration.
+        ONE DEPARTURE: `max_tensor_complexity` is 1 here rather than
+        CatBoost's 4. The public default IS 4; the fit door resolves it per
+        fit and the estimator sets the resolved value on this struct
+        (`max_tensor_complexity`'s own note), so a direct `train()` caller
+        that passes no options gets no combinations.
         """
         var simple = List[TCtrDescription]()
         simple.append(TCtrDescription.with_priors(CTR_BORDERS))
@@ -1013,10 +1174,25 @@ struct TCatFeatureParams(Copyable, Movable):
         is why a fit with no target grid produces frequency columns only
         rather than raising.
         """
+        return self._configs_from(self.simple_ctrs)
+
+    def combination_ctr_configs(self) raises -> List[TCtrConfig]:
+        """The tree-CTR (feature combination) configs: the same fan-out as
+        `simple_ctr_configs`, over the `combination_ctrs` descriptions. One
+        column per config is computed for every candidate combination of a
+        level (`gbdt/methods/tree_ctr_search.mojo`). A config's
+        `ctr_binarization_config_id` indexes `combination_ctrs`."""
+        return self._configs_from(self.combination_ctrs)
+
+    def _configs_from(
+        self, descriptions: List[TCtrDescription]
+    ) raises -> List[TCtrConfig]:
+        """`CreateCtrConfigsFromDescription` over one description list (the
+        statement `simple_ctr_configs` documents)."""
         var target_border_count = self.target_binarization.border_count
         var out = List[TCtrConfig]()
-        for d in range(len(self.simple_ctrs)):
-            ref desc = self.simple_ctrs[d]
+        for d in range(len(descriptions)):
+            ref desc = descriptions[d]
             if need_target_classifier(desc.ctr_type) and (
                 target_border_count == 0
             ):
@@ -1064,19 +1240,44 @@ struct TCatFeatureParams(Copyable, Movable):
             config.ctr_binarization_config_id
         ].ctr_binarization
 
+    def combination_ctr_binarization_for(
+        self, config: TCtrConfig
+    ) -> TBinarizationOptions:
+        """The grid description of a tree-CTR config (one of
+        `combination_ctr_configs`): its border count is what the fit asks
+        of the grid. The border RULE is the CTR type's (Median for
+        FeatureFreq, Uniform for Borders; `gbdt/ctrs/tree_ctr.mojo`)."""
+        return self.combination_ctrs[
+            config.ctr_binarization_config_id
+        ].ctr_binarization
+
     def check(self) raises:
         """Refuse what is not honored, by name -- the same rule the rest of
         this file follows."""
-        if self.max_tensor_complexity != 1:
+        if self.max_tensor_complexity < 1:
             raise Error(
-                "max_ctr_complexity="
+                "max_ctr_complexity must be at least 1; got "
                 + String(self.max_tensor_complexity)
-                + " is not implemented; feature combinations (tree CTRs) need"
-                " their own tree_ctr_datasets_visitor machinery, so set it"
-                " to 1 rather than believing combinations were built."
-                " CatBoost's own default is 4, which means a defaults run"
-                " here is NOT a defaults run of CatBoost"
             )
+        if self.max_tensor_complexity != 1:
+            for i in range(len(self.combination_ctrs)):
+                ref d = self.combination_ctrs[i]
+                if d.ctr_type != CTR_BORDERS and d.ctr_type != CTR_FEATURE_FREQ:
+                    raise Error(
+                        "combinations_ctr="
+                        + ctr_type_name(d.ctr_type)
+                        + " is not implemented; only Borders and FeatureFreq"
+                        " have a calcer in gbdt/ctrs/"
+                    )
+                if len(d.priors) == 0:
+                    raise Error("Provide at least one prior for CTR")
+                if d.ctr_binarization.border_count < 1 or (
+                    d.ctr_binarization.border_count > 255
+                ):
+                    raise Error(
+                        "a combination CTR grid takes 1 to 255 borders; got "
+                        + String(d.ctr_binarization.border_count)
+                    )
         if self.one_hot_max_size < 0:
             raise Error("one_hot_max_size must be non-negative")
         if self.counter_calc_method != COUNTER_CALC_SKIP_TEST and (
@@ -1251,7 +1452,7 @@ def get_estimation_method_defaults(
         method = LEAF_ESTIMATION_NEWTON
         newton = 1
         gradient = 1
-    elif f == OBJECTIVE_QUERY_RMSE:
+    elif f == OBJECTIVE_QUERY_RMSE or uses_grouped_rank_workspace(f):
         # `:94-98`
         method = LEAF_ESTIMATION_NEWTON
         newton = 1
@@ -1385,12 +1586,8 @@ def set_leaves_estimation_default(
     if iterations_override >= 0:
         iterations = iterations_override
 
-    if method == LEAF_ESTIMATION_SIMPLE and iterations != 1:
-        # `:338-341`
-        raise Error(
-            "Leaves estimation iterations can't be greater, than 1 for"
-            " Simple leaf-estimation mode"
-        )
+    # `:338-341`, the one body both columns call
+    simple_leaf_iterations_check(method, iterations)
 
     # `Validate()` (`:740-742`) runs on the RESOLVED method, after
     # `SetNotSpecifiedOptionsToDefaults` (`Load`, `:380-382`), and this is

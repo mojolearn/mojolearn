@@ -1,0 +1,13 @@
+diff --git a/neuralops/no_cells.mojo b/neuralops/no_cells.mojo
+index 58dc340d93..61973385e4 100644
+--- a/neuralops/no_cells.mojo
++++ b/neuralops/no_cells.mojo
+@@ -80,7 +80,7 @@ def gru_gate_point(i: Int, gi: CPtr, gh: CPtr, hnew: CPtr, save: CPtr, hprev: CP
+     var z = identical_sigmoid(ftz(gi[b3 + width + u] + gh[b3 + width + u]))
+     var ghn = gh[b3 + 2 * width + u]
+     var n = identical_tanh(ftz(gi[b3 + 2 * width + u] + _m(r, ghn)))
+-    hnew[i] = ftz(_m(_one_minus(z), n) + _m(z, hprev[i]))
++    hnew[i] = ftz(_m(z, n) + _m(_one_minus(z), hprev[i]))  # SABOTAGE neuralops-gru (lane nf-neural-ops)
+     var b4 = a * 4 * width
+     save[b4 + u] = r
+     save[b4 + width + u] = z

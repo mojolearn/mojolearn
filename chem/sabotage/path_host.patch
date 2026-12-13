@@ -1,0 +1,12 @@
+diff --git a/chem/chem_host.mojo b/chem/chem_host.mojo
+--- a/chem/chem_host.mojo
++++ b/chem/chem_host.mojo
+@@ -255,7 +255,7 @@
+         var lo = k * CHEM_HOST_GRAIN
+         var hi = min(lo + CHEM_HOST_GRAIN, n)
+         for m in range(lo, hi):  # the task's molecules in ascending order
+-            path_item(m, pg, pw, l, min_path, max_path, fp_size, count, bits, counts)
++            path_item(m, pg, pw, l, min_path + 1, max_path, fp_size, count, bits, counts)  # SABOTAGE chem-path-cpu (lane cov-nf-d)
+ 
+     host_parallelize(task, _tasks(n))
+     _ = work^

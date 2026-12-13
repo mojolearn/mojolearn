@@ -23,7 +23,45 @@ comptime OPT_NATIVE_DEVICE_AVAILABLE = 11
 comptime OPT_NATIVE_ALLOCATE_DEVICE = 12
 comptime OPT_NATIVE_UPLOAD_DEVICE = 13
 comptime OPT_NATIVE_DOWNLOAD_DEVICE = 14
-comptime OPT_NATIVE_COUNT = 15
+# lane dw-autograd-seq (2026-11-21): the public training functions that were
+# Python entries of the training image (`training_vendor`, `residual_dropout`,
+# `residual_dropout_backward`, their `_dev` forms, `chunked_lm_head_v2_loss`,
+# `chunked_lm_head_v2_train`, `mlp_sessions`) are operations of this table.
+# They are served by each image's own file before the shared dispatch below
+# (training/optimizer_native_extra_gpu.mojo, training/host/optimizer_native_extra.mojo;
+# word layouts in training/optimizer_native_extra.mojo). The tier
+# (`training_numeric_mode`) was already OPT_NATIVE_MODE.
+comptime OPT_NATIVE_VENDOR = 15
+comptime OPT_NATIVE_RESIDUAL_DROPOUT = 16
+comptime OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD = 17
+comptime OPT_NATIVE_RESIDUAL_DROPOUT_DEV = 18
+comptime OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD_DEV = 19
+comptime OPT_NATIVE_LM_HEAD_LOSS = 20
+comptime OPT_NATIVE_LM_HEAD_TRAIN = 21
+comptime OPT_NATIVE_MLP_SESSIONS = 22
+# lane vdf-tail-d (2026-11-24): `Generator.dropout` / `dropout_backward` on a
+# TrainDeviceArray, read in place on the device (GPU training image only; the
+# host image refuses it in the device-array words).
+comptime OPT_NATIVE_NEURAL_RNG_DEV = 23
+# lane typed-core-L8 wave 4f: the training device-array entries the doors read by name (`ce_loss_dev`, `clip_dev`,
+# `accumulate_dev`, `mlp_sessions_dev`; their bodies, GPU training image only; the host image refuses them in the
+# device-array words). Word layouts in training/optimizer_native_extra.mojo.
+comptime OPT_NATIVE_CE_LOSS_DEV = 24
+comptime OPT_NATIVE_CLIP_DEV = 25
+comptime OPT_NATIVE_ACCUMULATE_DEV = 26
+comptime OPT_NATIVE_MLP_SESSIONS_DEV = 27
+# lane typed-core-L8 wave 4g: the training device-array LAYER entries the doors read by name (`linear_forward_dev`,
+# `linear_backward_dev`, `rms_norm_forward_dev`, `rms_norm_backward_dev`, `embedding_forward_dev`,
+# `embedding_backward_dev`, `chunked_lm_head_dev`; their bodies, GPU training image only; the host image refuses them
+# in the device-array words). Word layouts in training/optimizer_native_extra.mojo.
+comptime OPT_NATIVE_LINEAR_FORWARD_DEV = 28
+comptime OPT_NATIVE_LINEAR_BACKWARD_DEV = 29
+comptime OPT_NATIVE_RMS_NORM_FORWARD_DEV = 30
+comptime OPT_NATIVE_RMS_NORM_BACKWARD_DEV = 31
+comptime OPT_NATIVE_EMBEDDING_FORWARD_DEV = 32
+comptime OPT_NATIVE_EMBEDDING_BACKWARD_DEV = 33
+comptime OPT_NATIVE_CHUNKED_LM_HEAD_DEV = 34
+comptime OPT_NATIVE_COUNT = 35
 
 
 struct OptimizerStepCall(Movable):
@@ -69,7 +107,7 @@ struct OptimizerAccumulateCall(Movable):
 
 def optimizer_native_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int) raises:
-    if operation < 0 or operation >= OPT_NATIVE_COUNT or result == 0:
+    if operation < 0 or operation >= OPT_NATIVE_VENDOR or result == 0:
         raise Error("native optimizer: unknown operation or missing result storage")
     var addresses = 1 if operation <= OPT_NATIVE_ACCUMULATE else 0
     var integers = 4 if operation == OPT_NATIVE_DOWNLOAD or operation == OPT_NATIVE_UPLOAD else (
@@ -126,6 +164,11 @@ def optimizer_native_dispatch[K: OptKernels](operation: Int, aa: Int, na: Int, p
             value = Int(K.device_available())
         else:
             if not K.device_available():
+                if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+                    # The fast binary: the family's by-name sentence
+                    # (bindings/mojolearn/_backend.py `no_fast_kernels`).
+                    raise Error("RuntimeError: this build has no fast kernels for training device arrays; "
+                                + "use numeric_mode='identical'")
                 raise Error("RuntimeError: this build has no training device arrays (identical GPU builds only)")
             if operation == OPT_NATIVE_ALLOCATE_DEVICE:
                 value = K.allocate_device(p[0])

@@ -25,7 +25,7 @@ kernels (x_neighbors/ocsvm_dev.mojo) and the host column
 Nothing here imports a GPU module, so the CPU-only host binding compiles it.
 """
 from x_neighbors.items import FP
-from x_linear.ff import FF, ff_of, ff_add, ff_add_f, ff_sub, ff_mul, ff_div, ff_f32
+from x_decomp.ff import FF, ff_of, ff_add, ff_add_f, ff_sub, ff_mul, ff_div, ff_f32
 from x_neighbors.items import IP
 
 #: lane/fam2-neighbors (2026-10-04): the alpha start by the three stages
@@ -107,7 +107,7 @@ def oci_nu_lo(nu: Float64) -> Float32:
 #: lane/fam2-neighbors (2026-10-04), IDENTICAL, default ON: PageRank's
 #: caller vectors (personalization, nstart, dangling) divided by their sum on
 #: the device: the sum is stages 0 and 1 above (nu = 1), then one item per
-#: element. Before, python/mojolearn/_expansion_neighbors.py `PageRank._unit`
+#: element. Before, bindings/mojolearn/_expansion_neighbors.py `PageRank._unit`
 #: walked the n values in Python (fsum, the sign test, n divisions).
 #: Bits: an element can move in its last float32 bit (float-float quotient
 #: vs the binary64 one), device and host column together.

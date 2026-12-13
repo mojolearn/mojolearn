@@ -183,13 +183,13 @@ echo "== lanes_price: rounds $ROUNDS, lanes [$LANES], smoke $SMOKE -> $OUT =="
 FAST_BIN="$OUT/bin/lanes_price.FAST"
 IDENT_BIN="$OUT/bin/lanes_price.IDENTICAL"
 echo "== build FAST -> $FAST_BIN =="
-if ! pixi run mojo build -I . "$DRIVER" -o "$FAST_BIN" > "$OUT/build.FAST.log" 2>&1; then
+if ! pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . "$DRIVER" -o "$FAST_BIN" > "$OUT/build.FAST.log" 2>&1; then
     echo "!! FAST build FAILED; $OUT/build.FAST.log:"
     grep -v "warning:" "$OUT/build.FAST.log" | grep -A6 "error" | head -60
     exit 1
 fi
 echo "== build IDENTICAL (tools/with_identical_mode.sh, mojo build form) -> $IDENT_BIN =="
-if ! tools/with_identical_mode.sh pixi run mojo build -I . "$DRIVER" -o "$IDENT_BIN" > "$OUT/build.IDENTICAL.log" 2>&1; then
+if ! tools/with_identical_mode.sh pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . "$DRIVER" -o "$IDENT_BIN" > "$OUT/build.IDENTICAL.log" 2>&1; then
     echo "!! IDENTICAL build FAILED; $OUT/build.IDENTICAL.log:"
     grep -v "warning:" "$OUT/build.IDENTICAL.log" | grep -A6 "error" | head -60
     exit 1

@@ -270,12 +270,8 @@ transcendentals and division below are OURS.
 from transformer.experiments.norm_profile import (
     NN24_NORM_LANES8, NN24_LANES, _sum, _square, norm_profile_dot,
 )
-# RESTORED 2026-11-15 by lane/restore-run-arms-neural: MOJOLEARN_IDN_NORM_FIXED_LANES arms and helpers (RUN #6 of
-# docs/plans/DELETED_ARMS_WORTH_RUNNING_2026-11-15.md), reverse of the sweep 5d0bda260a.
-from transformer.experiments.norm_fixed_lanes import (
-    IDN_NORM_FIXED_LANES, NFL_LANES, nfl_cell, nfl_cell_dot, nfl_cell_total, nfl_dot,
-    nfl_square, nfl_sum, norm_row_threads,
-)
+# TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (NOISE: A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 0.96..0.99, all SAME) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 # Markers moved from the deleted transformer/experiments/attention_schedules.mojo (sweep 2026-11-15):
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella term; owner another lane) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at 326b0d6e3d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-32-neural.patch
@@ -310,7 +306,6 @@ from core.step_phase import (
     StepPhaseClock,
     step_count_d2d,
     step_count_d2h,
-    step_count_device_alloc,
     step_count_h2d,
     step_count_host_alloc,
     step_count_launch,
@@ -329,7 +324,7 @@ from core.step_glue import (
 
 from core.identity_trace import IdentityTrace
 from checks.kernel_matrix import COLUMN_APPLE, COLUMN_NVIDIA, TARGET_COLUMN
-from core.device_arena import arena_active, arena_take
+from core.device_arena import ArenaPtr, arena_buffer
 from gemm.neural_dispatch import GemmWorkspace
 from gemm.experiments.neural_profile import NEURAL_PROFILE_CHANGED
 # lane/lowbit-blocks (2026-09-29): the block's products under
@@ -374,11 +369,7 @@ from transformer.impl.llama.fused_attention import (
     ATTN_SHIPPED_BWD_ESTASH,
     AttnFwdScan,
     FUSED_RAN,
-    IDN_DECODE_RESIDENT_IO,
-    IDN_TRAIN_ONE_WAIT,
-    LlamaDeferredChecks,
     attention_fwd_scan_clear,
-    deferred_checks_at,
     attention_fwd_scan_take,
     device_first_nonfinite,
     fused_attention_arm_estash_runs,
@@ -388,34 +379,9 @@ from transformer.impl.llama.fused_attention import (
     fused_supported_head_dim,
     _row_range,
 )
-# idea 10 (lane/attn-fold, 2026-10-28): the v2 key-axis fold, default OFF.
-from transformer.impl.llama.attn_fold_v2 import (
-    ATTN_FOLD_V2,
-    attn_v2_context_cell,
-    attn_v2_denom_row,
-)
+# TOMBSTONE: MOJOLEARN_IDN_ATTN_FOLD_V2 (LOSER: NV L40S median 1.09, lm-train-step 35.06 -> 43.41 ms) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ATTN_FOLD_V2.ab-outcome-1.patch
 from core.device_scan import DeviceNonfiniteBatch, NONFINITE_NONE, SCAN_TPB, _scan_blocks, min_partials_kernel
-# lane afn-attn (2026-10-03): the Apple FAST forward candidates; every name
-# is reached only from `comptime if AFN_ATTN_ANY` arms below.
-from transformer.impl.llama.afn_apple_fast import (
-    AFN_ATTN_ANY,
-    AFN_ATTN_FLASH,
-    AFN_ATTN_FUSE_MLP,
-    AFN_ATTN_FUSE_PRE,
-    AFN_ATTN_NORM_SG,
-    AFN_ATTN_ROPE_CACHE,
-    afn_flash_forward,
-    afn_flash_head_class,
-    afn_gemm_ok,
-    afn_pre_head_ok,
-    afn_proj_plain,
-    afn_proj_qkv_rope_cache,
-    afn_proj_residual,
-    afn_proj_swiglu,
-    afn_residual_rms_norm_sg,
-    afn_rms_norm_sg,
-    afn_rope_cache,
-)
 
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -435,6 +401,7 @@ from checks.numerics import (
     identical_tanh,
     portable_powf,
 )
+from autograd.rms_norm_body import rms_sq_step, rms_rstd, rms_scale
 # lane/block-options (2026-09-17): the block's options record, PACKAGE
 # LEVEL (`transformer/block_options.mojo`), so that this file still imports
 # nothing from `transformer/checks/`. Every option's seam below cites its
@@ -812,19 +779,14 @@ def llama_key_span(pos0: Int, l: Int, window: Int) -> Int:
 
 
 def _upload(
-    ctx: DeviceContext, values: List[Float32]
+    ctx: DeviceContext, values: List[Float32], arena: Optional[ArenaPtr] = None
 ) raises -> DeviceBuffer[DType.float32]:
     """One host list onto the device, contiguous, in index order."""
     var n = len(values)
     var n_buf = n
     if n_buf < 1:
         n_buf = 1
-    var dev: DeviceBuffer[DType.float32]
-    if arena_active():
-        dev = arena_take(ctx, n_buf)
-    else:
-        step_count_device_alloc()
-        dev = ctx.enqueue_create_buffer[DType.float32](n_buf)
+    var dev = arena_buffer(ctx, n_buf, arena)
     step_count_host_alloc()
     var host = ctx.enqueue_create_host_buffer[DType.float32](n_buf)
     step_count_sync()
@@ -867,16 +829,13 @@ def _download(
     return out^
 
 
-def _zeros[wait: Bool = True](ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.float32]:
+def _zeros[wait: Bool = True](
+    ctx: DeviceContext, n: Int, arena: Optional[ArenaPtr] = None
+) raises -> DeviceBuffer[DType.float32]:
     var n_buf = n
     if n_buf < 1:
         n_buf = 1
-    var dev: DeviceBuffer[DType.float32]
-    if arena_active():
-        dev = arena_take(ctx, n_buf)
-    else:
-        step_count_device_alloc()
-        dev = ctx.enqueue_create_buffer[DType.float32](n_buf)
+    var dev = arena_buffer(ctx, n_buf, arena)
     step_count_launch()
     dev.enqueue_fill(Float32(0.0))
     comptime if wait:
@@ -1095,10 +1054,12 @@ struct LlamaDeviceWeights(Movable):
     var qn_w: DeviceBuffer[DType.float32]  # [head_dim]             qk_norm
     var kn_w: DeviceBuffer[DType.float32]  # [head_dim]             qk_norm
     var int15: Optional[LlamaInt15Weights]
-    """lane/lowbit-blocks: the seven projections' planes under
-    `numeric_profile="fixed15_v1"` (the profile constructor below), None in
-    every other constructor. With planes, the seven float32 projection
-    fields above are one-element placeholders that no call reads."""
+    """lane/lowbit-blocks: the block's fixed15_v1 parts (the profile
+    constructor below), None in every other constructor. Per part (lane
+    fixed15-parts-native, 2026-11-25): a projection whose bit is set has
+    planes and its float32 field above is a one-element placeholder no call
+    reads; a projection whose bit is clear keeps its float32 weight and
+    computes on gemm.fp32.v1, exactly the call of the other constructors."""
 
     def __init__(
         out self,
@@ -1199,6 +1160,13 @@ struct LlamaDeviceWeights(Movable):
         var norm1_w: DeviceBuffer[DType.float32],
         var norm2_w: DeviceBuffer[DType.float32],
         var int15: LlamaInt15Weights,
+        var w_q: DeviceBuffer[DType.float32],
+        var w_k: DeviceBuffer[DType.float32],
+        var w_v: DeviceBuffer[DType.float32],
+        var w_o: DeviceBuffer[DType.float32],
+        var w_gate: DeviceBuffer[DType.float32],
+        var w_up: DeviceBuffer[DType.float32],
+        var w_down: DeviceBuffer[DType.float32],
         var b_q: DeviceBuffer[DType.float32],
         var b_k: DeviceBuffer[DType.float32],
         var b_v: DeviceBuffer[DType.float32],
@@ -1211,13 +1179,15 @@ struct LlamaDeviceWeights(Movable):
         var qn_w: DeviceBuffer[DType.float32],
         var kn_w: DeviceBuffer[DType.float32],
     ) raises:
-        """THE PROFILE CONSTRUCTOR (lane/lowbit-blocks,
-        `numeric_profile="fixed15_v1"`, inference only): the options
-        constructor with the seven float32 projection weights replaced by
-        their planes. The planes are checked against the block's shapes BY
-        NAME; the float32 projection fields are one-element placeholders,
-        never read (every projection goes through `llama_proj`, which takes
-        the planes when they are present)."""
+        """THE PROFILE CONSTRUCTOR (lane/lowbit-blocks, inference only; per
+        part, lane fixed15-parts-native 2026-11-25): the options constructor
+        with each projection whose bit `int15.parts` sets replaced by its
+        planes. A fixed15 projection's float32 argument is a placeholder (at
+        most one element, never read: the field keeps a zero placeholder);
+        an fp32 projection's is its weight at its exact length. Both are
+        checked BY NAME, as the planes are against the block's shapes.
+        Every projection goes through `llama_proj`, which takes the planes
+        of a part that has them."""
         dims.validate()
         opts.validate(dims.head_dim)
         self.dims = dims.copy()
@@ -1236,6 +1206,16 @@ struct LlamaDeviceWeights(Movable):
                 + " and the options record says gated=" + String(opts.gated())
             )
         int15.check_shapes(dm, qw, kw, it)
+        _expect_proj(int15, LLAMA_PROJ_Q, "q_proj.weight", len(w_q), qw * dm)
+        _expect_proj(int15, LLAMA_PROJ_K, "k_proj.weight", len(w_k), kw * dm)
+        _expect_proj(int15, LLAMA_PROJ_V, "v_proj.weight", len(w_v), kw * dm)
+        _expect_proj(int15, LLAMA_PROJ_O, "o_proj.weight", len(w_o), dm * qw)
+        if opts.gated():
+            _expect_proj(int15, LLAMA_PROJ_GATE, "gate_proj.weight", len(w_gate), it * dm)
+        else:
+            _expect_optional("gate_proj.weight", len(w_gate), 0, False)
+        _expect_proj(int15, LLAMA_PROJ_UP, "up_proj.weight", len(w_up), it * dm)
+        _expect_proj(int15, LLAMA_PROJ_DOWN, "down_proj.weight", len(w_down), dm * it)
         _expect_optional("q_proj.bias", len(b_q), qw, opts.qkv_bias)
         _expect_optional("k_proj.bias", len(b_k), kw, opts.qkv_bias)
         _expect_optional("v_proj.bias", len(b_v), kw, opts.qkv_bias)
@@ -1252,13 +1232,36 @@ struct LlamaDeviceWeights(Movable):
         var ph = _zeros(ctx, 1)
         self.norm1_w = norm1_w^
         self.norm2_w = norm2_w^
-        self.w_q = ph.copy()
-        self.w_k = ph.copy()
-        self.w_v = ph.copy()
-        self.w_o = ph.copy()
-        self.w_gate = ph.copy()
-        self.w_up = ph.copy()
-        self.w_down = ph^
+        if int15.on(LLAMA_PROJ_Q):
+            self.w_q = ph.copy()
+        else:
+            self.w_q = w_q^
+        if int15.on(LLAMA_PROJ_K):
+            self.w_k = ph.copy()
+        else:
+            self.w_k = w_k^
+        if int15.on(LLAMA_PROJ_V):
+            self.w_v = ph.copy()
+        else:
+            self.w_v = w_v^
+        if int15.on(LLAMA_PROJ_O):
+            self.w_o = ph.copy()
+        else:
+            self.w_o = w_o^
+        # An ungated MLP's gate is a placeholder either way (never read).
+        if int15.on(LLAMA_PROJ_GATE) or not opts.gated():
+            self.w_gate = ph.copy()
+        else:
+            self.w_gate = w_gate^
+        if int15.on(LLAMA_PROJ_UP):
+            self.w_up = ph.copy()
+        else:
+            self.w_up = w_up^
+        if int15.on(LLAMA_PROJ_DOWN):
+            self.w_down = ph.copy()
+        else:
+            self.w_down = w_down^
+        _ = ph^
         self.b_q = b_q^
         self.b_k = b_k^
         self.b_v = b_v^
@@ -1376,6 +1379,7 @@ struct LlamaDeviceWeights(Movable):
         var w_gate: DeviceBuffer[DType.float32],
         var w_up: DeviceBuffer[DType.float32],
         var w_down: DeviceBuffer[DType.float32],
+        arena: Optional[ArenaPtr] = None,
     ) raises:
         """Own uploaded buffers directly, with the host constructor's
         identical length checks and ordered device refusals. The binding
@@ -1412,7 +1416,7 @@ struct LlamaDeviceWeights(Movable):
         var dflt = BlockOptions()
         dflt.norm_eps = eps
         self.opts = dflt^
-        var ph = _zeros[False](ctx, 1)
+        var ph = _zeros[False](ctx, 1, arena)
         self.b_q = ph.copy()
         self.b_k = ph.copy()
         self.b_v = ph.copy()
@@ -1427,6 +1431,38 @@ struct LlamaDeviceWeights(Movable):
         self.int15 = None
         self._validate_finite(ctx)
 
+    def __init__(out self, *, shared_from: Self):
+        """Lane fixed15-decode (2026-11-25): a second handle on the same
+        device weights (a `DeviceBuffer` copy is a handle, so nothing is
+        uploaded or copied on the device). The decode program keeps one per
+        fixed15 layer (`attn_step_adopt_source`) so an attention entry
+        dropped with its state (a decode loop that ran past its stop) is
+        rebuilt over the same planes without uploading them again. The
+        weights were validated when they were built."""
+        self.dims = shared_from.dims.copy()
+        self.eps = shared_from.eps
+        self.norm1_w = shared_from.norm1_w.copy()
+        self.norm2_w = shared_from.norm2_w.copy()
+        self.w_q = shared_from.w_q.copy()
+        self.w_k = shared_from.w_k.copy()
+        self.w_v = shared_from.w_v.copy()
+        self.w_o = shared_from.w_o.copy()
+        self.w_gate = shared_from.w_gate.copy()
+        self.w_up = shared_from.w_up.copy()
+        self.w_down = shared_from.w_down.copy()
+        self.opts = shared_from.opts.copy()
+        self.b_q = shared_from.b_q.copy()
+        self.b_k = shared_from.b_k.copy()
+        self.b_v = shared_from.b_v.copy()
+        self.b_o = shared_from.b_o.copy()
+        self.norm1_b = shared_from.norm1_b.copy()
+        self.norm2_b = shared_from.norm2_b.copy()
+        self.b_up = shared_from.b_up.copy()
+        self.b_down = shared_from.b_down.copy()
+        self.b_gate = shared_from.b_gate.copy()
+        self.qn_w = shared_from.qn_w.copy()
+        self.kn_w = shared_from.kn_w.copy()
+        self.int15 = shared_from.int15.copy()
 
     def _validate_finite(mut self, ctx: DeviceContext) raises:
         """Validate all weights before use, preserving named refusal order.
@@ -1548,6 +1584,23 @@ struct LlamaDeviceWeights(Movable):
             _refuse_nonfinite_at(ctx, "k_norm.weight", self.kn_w, indices[slots[10]])
 
 
+def _expect_proj(
+    w15: LlamaInt15Weights, which: Int, name: String, got: Int, want: Int
+) raises:
+    """lane fixed15-parts-native: the profile constructor's float32
+    projection argument. A projection with planes takes a placeholder (at
+    most one element; its planes are the weight), one without takes its
+    weight at the exact length. Both refused by name."""
+    if w15.on(which):
+        if got > 1:
+            raise Error(
+                String("llama: ") + name + " computes under fixed15_v1 (its planes are the weight) and was "
+                + "also handed " + String(got) + " float32 values; pass a placeholder"
+            )
+    else:
+        _expect_len(name, got, want)
+
+
 def _expect_optional(name: String, got: Int, want: Int, on: Bool) raises:
     """lane/block-options: an optional device tensor is PRESENT at its exact
     length iff its option is on, and a PLACEHOLDER (at most one element)
@@ -1629,6 +1682,7 @@ struct LlamaKVCache(Movable):
         s_max: Int,
         window: Int = 0,
         max_positions: Int = MAX_ABS_POSITION,
+        arena: Optional[ArenaPtr] = None,
     ) raises:
         """`window == 0`: the linear cache above, packed at stride `s`.
         `window > 0`: a RING of `window` slots per (batch, kv head), slot
@@ -1672,8 +1726,8 @@ struct LlamaKVCache(Movable):
         self.cap = s_max
         if window > 0:
             self.cap = window
-        self.k = _zeros(ctx, b * dims.n_kv * self.cap * dims.head_dim)
-        self.v = _zeros(ctx, b * dims.n_kv * self.cap * dims.head_dim)
+        self.k = _zeros(ctx, b * dims.n_kv * self.cap * dims.head_dim, arena)
+        self.v = _zeros(ctx, b * dims.n_kv * self.cap * dims.head_dim, arena)
         self.wm_on = False
         self.wm_upto = -1
         self.wm_x = 0
@@ -1880,12 +1934,10 @@ struct LlamaDeviceStages(Movable):
     to `fused_backward_launch_estash_ran` (which runs the DEVIATION 2650
     backward only when it equals this call's cell count) was deleted
     2026-10-19; the checks and attention benches still call that launcher."""
-    var defer_addr: Int
-    """IDN_DECODE_RESIDENT_IO / IDN_TRAIN_ONE_WAIT (lane decode-resident,
-    2026-10-28): the address of the owner's `LlamaDeferredChecks` while a
-    deferred step runs on these stages, 0 otherwise (always 0 on a build
-    without either define). Set and cleared by the owner around the call;
-    `reset` clears it."""
+    # defer_addr: TOMBSTONE: MOJOLEARN_IDN_DECODE_RESIDENT_IO (removed: unreachable, no board row reaches it; no owner arms the deferred window) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch; record in docs/TOMBSTONES.md.
+    # TOMBSTONE: MOJOLEARN_IDN_TRAIN_ONE_WAIT (NOISE, EXP:2261; refused since 2026-11-09) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_TRAIN_ONE_WAIT.patch; record in docs/TOMBSTONES.md.
     var attn_fwd_scan: AttnFwdScan
     """IDN_ATTN_BWD_SCAN_REUSE (lane/nr-attn): the LAST call's fused forward
     regime-scan maxima of `q_rope`, `k_cache` and `v_cache`, keyed by their
@@ -1914,6 +1966,7 @@ struct LlamaDeviceStages(Movable):
         dims: LlamaDims,
         window: Int = 0,
         lean: Bool = False,
+        arena: Optional[ArenaPtr] = None,
     ) raises:
         """`window` must equal the cache's. The attention buffers are
         allocated at `s_cap`: `s_max` for full causal, and the widest key
@@ -1956,49 +2009,48 @@ struct LlamaDeviceStages(Movable):
         var it = dims.intermediate
         var nh = dims.n_heads
         var nkv = dims.n_kv
-        self.norm1_sumsq = _zeros[False](ctx, m)
-        self.norm1_out = _zeros[False](ctx, m * dm)
-        self.q_proj = _zeros[False](ctx, m * qw)
-        self.k_proj = _zeros[False](ctx, m * kw)
-        self.v_proj = _zeros[False](ctx, m * kw)
-        self.q_rope = _zeros[False](ctx, m * qw)
-        self.k_rope = _zeros[False](ctx, m * kw)
+        self.norm1_sumsq = _zeros[False](ctx, m, arena)
+        self.norm1_out = _zeros[False](ctx, m * dm, arena)
+        self.q_proj = _zeros[False](ctx, m * qw, arena)
+        self.k_proj = _zeros[False](ctx, m * kw, arena)
+        self.v_proj = _zeros[False](ctx, m * kw, arena)
+        self.q_rope = _zeros[False](ctx, m * qw, arena)
+        self.k_rope = _zeros[False](ctx, m * kw, arena)
         var sc = self.s_cap
         var cells = b * nh * l * sc
         var sbh_n = l * sc
         if lean:
             cells = 1
             sbh_n = 1
-        self.k_cache = _zeros[False](ctx, b * nkv * sc * hd)
-        self.v_cache = _zeros[False](ctx, b * nkv * sc * hd)
-        self.scores = _zeros[False](ctx, cells)
-        self.masked = _zeros[False](ctx, cells)
-        self.amax = _zeros[False](ctx, b * nh * l)
-        self.aexp = _zeros[False](ctx, cells)
-        self.denom = _zeros[False](ctx, b * nh * l)
-        self.weights = _zeros[False](ctx, cells)
-        self.ctxv = _zeros[False](ctx, m * qw)
-        self.o_proj = _zeros[False](ctx, m * dm)
-        self.residual1 = _zeros[False](ctx, m * dm)
-        self.norm2_sumsq = _zeros[False](ctx, m)
-        self.norm2_out = _zeros[False](ctx, m * dm)
-        self.gate_proj = _zeros[False](ctx, m * it)
-        self.up_proj = _zeros[False](ctx, m * it)
-        self.silu_out = _zeros[False](ctx, m * it)
-        self.gated = _zeros[False](ctx, m * it)
-        self.down_proj = _zeros[False](ctx, m * dm)
-        self.residual2 = _zeros[False](ctx, m * dm)
-        self.qbh = _zeros[False](ctx, l * hd)
-        self.kbh = _zeros[False](ctx, sc * hd)
-        self.sbh = _zeros[False](ctx, sbh_n)
-        self.qk_sumsq = _zeros[False](ctx, m * nh)
+        self.k_cache = _zeros[False](ctx, b * nkv * sc * hd, arena)
+        self.v_cache = _zeros[False](ctx, b * nkv * sc * hd, arena)
+        self.scores = _zeros[False](ctx, cells, arena)
+        self.masked = _zeros[False](ctx, cells, arena)
+        self.amax = _zeros[False](ctx, b * nh * l, arena)
+        self.aexp = _zeros[False](ctx, cells, arena)
+        self.denom = _zeros[False](ctx, b * nh * l, arena)
+        self.weights = _zeros[False](ctx, cells, arena)
+        self.ctxv = _zeros[False](ctx, m * qw, arena)
+        self.o_proj = _zeros[False](ctx, m * dm, arena)
+        self.residual1 = _zeros[False](ctx, m * dm, arena)
+        self.norm2_sumsq = _zeros[False](ctx, m, arena)
+        self.norm2_out = _zeros[False](ctx, m * dm, arena)
+        self.gate_proj = _zeros[False](ctx, m * it, arena)
+        self.up_proj = _zeros[False](ctx, m * it, arena)
+        self.silu_out = _zeros[False](ctx, m * it, arena)
+        self.gated = _zeros[False](ctx, m * it, arena)
+        self.down_proj = _zeros[False](ctx, m * dm, arena)
+        self.residual2 = _zeros[False](ctx, m * dm, arena)
+        self.qbh = _zeros[False](ctx, l * hd, arena)
+        self.kbh = _zeros[False](ctx, sc * hd, arena)
+        self.sbh = _zeros[False](ctx, sbh_n, arena)
+        self.qk_sumsq = _zeros[False](ctx, m * nh, arena)
         self.attn_prefer_eager = False
         self.attn_recompute_backward = False
         self.attn_forward_status = -1
         self.attn_fused_off = False
         self.attn_materialized = False
         self.attn_estash_cells = 0
-        self.defer_addr = 0
         self.attn_fwd_scan = AttnFwdScan()
         self.refuse_batch = Optional[DeviceNonfiniteBatch]()
 
@@ -2081,7 +2133,6 @@ struct LlamaDeviceStages(Movable):
         self.attn_fused_off = False
         self.attn_materialized = False
         self.attn_estash_cells = 0
-        self.defer_addr = 0
         self.attn_fwd_scan = AttnFwdScan()
         step_count_sync()
         ctx.synchronize()
@@ -2098,7 +2149,6 @@ struct LlamaDeviceStages(Movable):
         self.attn_fused_off = False
         self.attn_materialized = False
         self.attn_estash_cells = 0
-        self.defer_addr = 0
         self.attn_fwd_scan = AttnFwdScan()
 
 
@@ -2117,18 +2167,28 @@ def llama_proj(
 ) raises:
     """ONE projection, `C[m x n] = A[m x k] . W[n x k]^T` (OP_NT).
 
-    Weights WITHOUT planes (every block but the profile's): exactly the call
-    that stood at each site before lane/lowbit-blocks, `gw.run[False](ctx, c,
-    a, wf, m, n, k, OP_NT)`, gemm.fp32.v1. Weights WITH planes
-    (`numeric_profile="fixed15_v1"`): `A` quantized per token by the
-    parallel quantizer, the weight's kept planes, gemm.int15i64.v1
-    (`int15_block.mojo`); `wf` is then a placeholder and is not read."""
-    if w15:
+    A projection WITHOUT planes (every block but the profile's, and under
+    the profile every projection whose parts-mask bit is clear, lane
+    fixed15-parts-native): exactly the call that stood at each site before
+    lane/lowbit-blocks, `gw.run[False](ctx, c, a, wf, m, n, k, OP_NT)`,
+    gemm.fp32.v1. A projection WITH planes (its bit set): `A` quantized per
+    token by the parallel quantizer, the weight's kept planes,
+    gemm.int15i64.v1 (`int15_block.mojo`); `wf` is then a placeholder and
+    is not read."""
+    if w15 and w15.value().on(which):
         if not st15:
             st15 = Optional[LlamaInt15Stage](LlamaInt15Stage(ctx))
         llama_int15_proj(ctx, st15.value(), c, a, w15.value().get(which), m, n, k)
     else:
         gw.run[False](ctx, c, a, wf, m, n, k, _gemm_op_nt())
+
+
+def _qkv_planes(w: LlamaDeviceWeights) -> Bool:
+    """Any of q, k, v computes on planes (lane fixed15-parts-native)."""
+    if not w.int15:
+        return False
+    ref p = w.int15.value()
+    return p.on(LLAMA_PROJ_Q) or p.on(LLAMA_PROJ_K) or p.on(LLAMA_PROJ_V)
 
 
 def ensure_attention_stage_capacity(
@@ -2167,39 +2227,6 @@ def ensure_attention_stage_capacity(
 # ===========================================================================
 
 
-@always_inline
-def _nfl_rms_norm_cell(
-    sumsq: MutPointer[Float32, MutAnyOrigin],
-    out_buf: MutPointer[Float32, MutAnyOrigin],
-    x: MutPointer[Float32, MutAnyOrigin],
-    weight: MutPointer[Float32, MutAnyOrigin],
-    m: Int,
-    dm: Int,
-    eps_in: Float32,
-):
-    """S1-S4 of one row on a 32-lane cell (MOJOLEARN_IDN_NORM_FIXED_LANES).
-    S1 is `nfl_cell_dot(x, x)`, the fixed 32-lane fold every column runs;
-    every lane holds the same total, so the S2 scalars are the same bits on
-    every lane; S3/S4 are elementwise products (lane c owns c, c + 32, ...)."""
-    var cell = nfl_cell(m)
-    if not cell[2]:
-        return
-    var t = cell[0]
-    var lane = cell[1]
-    var acc = nfl_cell_dot(x, x, t * dm, t * dm, dm, lane)
-    if lane == 0:
-        sumsq.unsafe_store(t, acc)
-    var mean = ftz(identical_div(acc, Float32(dm)))
-    var rstd = ftz(identical_rsqrt(ftz(mean + eps_in)))
-    var j = lane
-    while j < dm:  # device-loop: this lane's elements of one row
-        var inner = ftz(identical_mul(ftz(x.unsafe_load(t * dm + j)), rstd))
-        out_buf.unsafe_store(
-            t * dm + j, ftz(identical_mul(ftz(weight.unsafe_load(j)), inner))
-        )
-        j += NFL_LANES
-
-
 def llama_rms_norm_kernel(
     sumsq: MutPointer[Float32, MutAnyOrigin],
     out_buf: MutPointer[Float32, MutAnyOrigin],
@@ -2211,18 +2238,7 @@ def llama_rms_norm_kernel(
 ):
     """One thread per TOKEN ROW. Contract S1: "serial ascending j from +0.0,
     one fold per row, no block fold" -- so the row's fold never leaves this
-    thread's registers and no launch geometry can reorder it.
-
-    MOJOLEARN_IDN_NORM_FIXED_LANES: one 32-lane cell per row instead
-    (launched with `norm_row_threads(m)` threads); S1 is the fixed 32-lane
-    fold (transformer/experiments/norm_fixed_lanes.mojo), S2-S4 unchanged
-    and computed per element by the lane that owns it."""
-    comptime if IDN_NORM_FIXED_LANES:
-        comptime assert not (SAB_S1_FOLD_DESCENDING or SAB_BATCHINV_NORM_CHUNK_FROM_M or NN24_NORM_LANES8), (
-            "MOJOLEARN_IDN_NORM_FIXED_LANES replaces S1's fold; it does not combine with S1 sabotage or MOJOLEARN_IDN_NORM=1/4"
-        )
-        _nfl_rms_norm_cell(sumsq, out_buf, x, weight, Int(m_in), Int(dm_in), eps_in)
-        return
+    thread's registers and no launch geometry can reorder it."""
     var m = Int(m_in)
     var dm = Int(dm_in)
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -2236,12 +2252,10 @@ def llama_rms_norm_kernel(
     comptime if SAB_S1_FOLD_DESCENDING:
         for jj in range(dm):
             var jd = dm - 1 - jj
-            var xd = ftz(x.unsafe_load(t * dm + jd))
-            acc = ftz(identical_mul_add(xd, xd, acc))
+            acc = rms_sq_step(ftz(x.unsafe_load(t * dm + jd)), acc)
     else:
         for j in range(dm):
-            var xj = ftz(x.unsafe_load(t * dm + j))
-            acc = ftz(identical_mul_add(xj, xj, acc))
+            acc = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), acc)
 
     comptime if SAB_BATCHINV_NORM_CHUNK_FROM_M:
         # SABOTAGE: a chunked fold whose CHUNK WIDTH is derived from
@@ -2275,16 +2289,12 @@ def llama_rms_norm_kernel(
     # (DEVIATION 746 RECORDED Metal's intrinsic as correctly rounded where
     # the reference's spelling is not -- being righter than the reference is
     # not the goal).
-    var mean = ftz(identical_div(acc, Float32(dm)))
-    var rstd = ftz(identical_rsqrt(ftz(mean + eps_in)))
+    var rstd = rms_rstd(acc, dm, eps_in)  # RMSNorm's one body (core/rms_norm_body.mojo)
 
     # S3 and S4, both PRODUCT: `hidden * rstd` then `weight * hidden`, each
     # its own rounding, neither contractible into a neighboring add.
     for j in range(dm):
-        var inner = ftz(identical_mul(ftz(x.unsafe_load(t * dm + j)), rstd))
-        out_buf.unsafe_store(
-            t * dm + j, ftz(identical_mul(ftz(weight.unsafe_load(j)), inner))
-        )
+        out_buf.unsafe_store(t * dm + j, rms_scale(x.unsafe_load(t * dm + j), rstd, weight.unsafe_load(j)))
 
 
 def residual_rms_norm_kernel(
@@ -2303,43 +2313,7 @@ def residual_rms_norm_kernel(
     One row owner preserves S1's serial ascending fold. The residual is still
     materialized for tracing/backward, but its value feeds S1 directly rather
     than being written by one launch and reread by the next.
-
-    MOJOLEARN_IDN_NORM_FIXED_LANES: one 32-lane cell per row (launched with
-    `norm_row_threads(m)` threads). Lane l adds, stores and folds the
-    residual cells j = l, l + 32, ... (the fixed fold's slot l, the
-    S22 add unchanged), then the shuffle tree; each lane later rereads only
-    the residual cells it wrote itself.
     """
-    comptime if IDN_NORM_FIXED_LANES:
-        comptime assert not NN24_NORM_LANES8, "MOJOLEARN_IDN_NORM_FIXED_LANES does not combine with MOJOLEARN_IDN_NORM=1/4"
-        var cell = nfl_cell(Int(m_in))
-        if not cell[2]:
-            return
-        var ct = cell[0]
-        var lane = cell[1]
-        var cdm = Int(dm_in)
-        var cacc = Float32(0.0)
-        var cj = lane
-        while cj < cdm:  # device-loop: this lane's slot of one row
-            var ci = ct * cdm + cj
-            var cr = ftz(ftz(a.unsafe_load(ci)) + ftz(b.unsafe_load(ci)))
-            residual.unsafe_store(ci, cr)
-            cacc = ftz(identical_mul_add(cr, cr, cacc))
-            cj += NFL_LANES
-        cacc = nfl_cell_total(cacc)
-        if lane == 0:
-            sumsq.unsafe_store(ct, cacc)
-        var cmean = ftz(identical_div(cacc, Float32(cdm)))
-        var crstd = ftz(identical_rsqrt(ftz(cmean + eps_in)))
-        cj = lane
-        while cj < cdm:  # device-loop: this lane's elements of one row
-            var ci2 = ct * cdm + cj
-            var cinner = ftz(identical_mul(ftz(residual.unsafe_load(ci2)), crstd))
-            out_buf.unsafe_store(
-                ci2, ftz(identical_mul(ftz(weight.unsafe_load(cj)), cinner))
-            )
-            cj += NFL_LANES
-        return
     var m = Int(m_in)
     var dm = Int(dm_in)
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -2350,18 +2324,14 @@ def residual_rms_norm_kernel(
         var i = t * dm + j
         var r = ftz(ftz(a.unsafe_load(i)) + ftz(b.unsafe_load(i)))
         residual.unsafe_store(i, r)
-        acc = ftz(identical_mul_add(r, r, acc))
+        acc = rms_sq_step(r, acc)
     comptime if NN24_NORM_LANES8:
         acc = norm_profile_dot[NN24_LANES](residual, residual, t * dm, t * dm, dm)
     sumsq.unsafe_store(t, acc)
-    var mean = ftz(identical_div(acc, Float32(dm)))
-    var rstd = ftz(identical_rsqrt(ftz(mean + eps_in)))
+    var rstd = rms_rstd(acc, dm, eps_in)  # RMSNorm's one body (core/rms_norm_body.mojo)
     for j in range(dm):
         var i = t * dm + j
-        var inner = ftz(identical_mul(ftz(residual.unsafe_load(i)), rstd))
-        out_buf.unsafe_store(
-            i, ftz(identical_mul(ftz(weight.unsafe_load(j)), inner))
-        )
+        out_buf.unsafe_store(i, rms_scale(residual.unsafe_load(i), rstd, weight.unsafe_load(j)))
 
 
 # The fused residual + RMSNorm kernel and the unfused pair compute the same
@@ -2370,7 +2340,7 @@ def residual_rms_norm_kernel(
 # residual, which pays while the residual working set is small; as M * d_model
 # grows the extra serial pass per row thread costs more than the launch it
 # saves. Measured on Apple at d_model 768 (evidence
-# 2026-09-20_residual_rmsnorm_fusion.md): faster at 1.6 M f32 elements,
+# bench/evidence/2026-09-20_residual_rmsnorm_fusion.md@d1c4050591): faster at 1.6 M f32 elements,
 # neutral at 3.1 M and 6.3 M, 10.7% slower at 25.2 M. The cut is a working-set
 # RANGE between the last neutral and the first slower point (2^23 elements,
 # 32 MiB f32), so it scales with d_model and is not tied to one row count.
@@ -2422,13 +2392,9 @@ def llama_rms_norm(
     # without the trial define and without a column default carrying a rows
     # token (DEVIATION 2649) the two values below are the shipped `_grid(m)`
     # and `LLAMA_TPB`.
-    # MOJOLEARN_IDN_NORM_FIXED_LANES: one 32-lane cell per row
-    # (`norm_row_threads`); LLAMA_TPB is a multiple of 32 and 64, so a cell
-    # never straddles a warp. The step-glue rows geometry (4-16 threads per
-    # block) cannot hold a cell and is not offered under the define.
-    var norm_blocks = _grid(norm_row_threads(m))
+    var norm_blocks = _grid(m)
     var norm_threads = LLAMA_TPB
-    comptime if STEP_GLUE_SHIPPED_ROWS and not IDN_NORM_FIXED_LANES:
+    comptime if STEP_GLUE_SHIPPED_ROWS:
         var glue_rows = step_glue_rows_of(step_glue_arm_from_env())
         if glue_rows > 0:
             norm_blocks = step_glue_blocks(m, glue_rows)
@@ -2487,22 +2453,15 @@ def llama_norm_variant_kernel(
         return
     if kind == NORM_LAYERNORM:
         var acc = Float32(0.0)
-        comptime if IDN_NORM_FIXED_LANES:
-            # one thread, the fixed 32-lane fold (norm_fixed_lanes.mojo)
-            acc = nfl_sum(x, t * dm, dm)
-        else:
-            for j in range(dm):
-                acc = ftz(ftz(acc) + ftz(x.unsafe_load(t * dm + j)))
+        for j in range(dm):
+            acc = ftz(ftz(acc) + ftz(x.unsafe_load(t * dm + j)))
         comptime if NN24_NORM_LANES8:
             acc = _sum[NN24_LANES](x, t * dm, dm)
         var mean = ftz(identical_div(acc, Float32(dm)))
         var acc2 = Float32(0.0)
-        comptime if IDN_NORM_FIXED_LANES:
-            acc2 = nfl_square(x, t * dm, dm, mean)
-        else:
-            for j in range(dm):
-                var dev = ftz(ftz(x.unsafe_load(t * dm + j)) - mean)
-                acc2 = ftz(identical_mul_add(dev, dev, acc2))
+        for j in range(dm):
+            var dev = ftz(ftz(x.unsafe_load(t * dm + j)) - mean)
+            acc2 = ftz(identical_mul_add(dev, dev, acc2))
         comptime if NN24_NORM_LANES8:
             acc2 = _square[NN24_LANES](x, t * dm, dm, mean)
         sumsq.unsafe_store(t, acc2)
@@ -2517,23 +2476,17 @@ def llama_norm_variant_kernel(
             out_buf.unsafe_store(t * dm + j, y)
         return
     var acc = Float32(0.0)
-    comptime if IDN_NORM_FIXED_LANES:
-        acc = nfl_dot(x, x, t * dm, t * dm, dm)
-    else:
-        for j in range(dm):
-            var xj = ftz(x.unsafe_load(t * dm + j))
-            acc = ftz(identical_mul_add(xj, xj, acc))
+    for j in range(dm):
+        acc = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), acc)
     comptime if NN24_NORM_LANES8:
         acc = norm_profile_dot[NN24_LANES](x, x, t * dm, t * dm, dm)
     sumsq.unsafe_store(t, acc)
-    var mean = ftz(identical_div(acc, Float32(dm)))
-    var rstd = ftz(identical_rsqrt(ftz(mean + eps_in)))
+    var rstd = rms_rstd(acc, dm, eps_in)  # RMSNorm's one body (core/rms_norm_body.mojo)
     for j in range(dm):
-        var inner = ftz(identical_mul(ftz(x.unsafe_load(t * dm + j)), rstd))
         var wj = ftz(weight.unsafe_load(j))
         if kind == NORM_RMSNORM_OFFSET:
             wj = ftz(Float32(1.0) + wj)
-        out_buf.unsafe_store(t * dm + j, ftz(identical_mul(wj, inner)))
+        out_buf.unsafe_store(t * dm + j, rms_scale(x.unsafe_load(t * dm + j), rstd, wj))
 
 
 def llama_norm(
@@ -2803,6 +2756,7 @@ struct LlamaRopeTable(Movable):
         dims: LlamaDims,
         theta: Float32,
         p_max: Int,
+        arena: Optional[ArenaPtr] = None,
     ) raises:
         """Today's table: the default record with `theta` in place of the
         frozen base. Every pre-existing caller (the gates, the byte LM, the
@@ -2811,7 +2765,7 @@ struct LlamaRopeTable(Movable):
         value is DEVIATION 2930 through the same spelling."""
         var opts = BlockOptions()
         opts.rope_theta = theta
-        self = Self(ctx, dims, opts, p_max)
+        self = Self(ctx, dims, opts, p_max, arena=arena)
 
     def __init__(
         out self,
@@ -2819,6 +2773,7 @@ struct LlamaRopeTable(Movable):
         dims: LlamaDims,
         opts: BlockOptions,
         p_max: Int,
+        arena: Optional[ArenaPtr] = None,
     ) raises:
         """The table under the record (lane/block-options): DEVIATIONS
         2930-2932 (S6 through `llama_rope_inv_freq_scaled_host`), 2933
@@ -2843,9 +2798,9 @@ struct LlamaRopeTable(Movable):
         self.theta = opts.rope_theta
         var inv = llama_rope_inv_freq_scaled_host(opts, self.rope_dim)
         llama_refuse_rope_angle_domain(inv, p_max)
-        self.inv_freq = _upload(ctx, inv)
-        self.cos = _zeros(ctx, p_max * self.half)
-        self.sin = _zeros(ctx, p_max * self.half)
+        self.inv_freq = _upload(ctx, inv, arena)
+        self.cos = _zeros(ctx, p_max * self.half, arena)
+        self.sin = _zeros(ctx, p_max * self.half, arena)
         step_count_launch()
         ctx.enqueue_function[llama_rope_table_kernel](
             self.cos.unsafe_ptr(),
@@ -3789,79 +3744,12 @@ def attn_context_kernel(
 
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_FOLD_V2 (DELETE-ARM: no A/B recorded) deleted 2026-11-15 by lane/expdel2-33-neural: attn_denom_v2_kernel, attn_context_v2_kernel and their launch arms; code recoverable at c3d1c7865f.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_FOLD_V2.patch
-# RESTORED 2026-11-15 by lane/restore-run-arms-neural: RUN #3 of docs/plans/DELETED_ARMS_WORTH_RUNNING_2026-11-15.md
+# RESTORED 2026-11-15 by lane/restore-run-arms-neural: RUN #3 of plan DELETED_ARMS_WORTH_RUNNING_2026-11-15 (git history)
 # (transformer-forward, lm-forward, lm-train-step; NVIDIA L40S A/B owed). Restored from the reverse of the deletion
 # commits b76ae8bbc3, a5a10b1930 and the sweep a803ea45ba, not from the patch (the patch also carries the Apple FAST
-# forward arms deleted between c3d1c7865f and a5a10b1930, which stay deleted).
-def attn_denom_v2_kernel(
-    denom: MutPointer[Float32, MutAnyOrigin],
-    aexp: MutPointer[Float32, MutAnyOrigin],
-    b_in: Int32,
-    nh_in: Int32,
-    l_in: Int32,
-    s_in: Int32,
-    pos0_in: Int32,
-    key_lo_in: Int32,
-    window_in: Int32,
-):
-    """S17 under `MOJOLEARN_IDN_ATTN_FOLD_V2` (attn_fold_v2.mojo): leaves of
-    128 keys at absolute positions, each v1's serial chain over the row's
-    visible keys, combined by the GEMM contract's carry tree. One thread per
-    `(batch, head, query)` row, as v1; the fused kernels are the fast path
-    and this is their exact fallback. Keys past the row's last visible key
-    are not part of the fold; keys before a window's first are exactly
-    `+0.0` and inert in a `+0.0`-seeded leaf chain."""
-    var b = Int(b_in)
-    var nh = Int(nh_in)
-    var l = Int(l_in)
-    var s = Int(s_in)
-    var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if r >= b * nh * l:
-        return
-    var rr = _row_range(r % l, Int(pos0_in), Int(key_lo_in), Int(window_in), s)
-    denom.unsafe_store(r, attn_v2_denom_row(aexp, r * s, rr[0], rr[1]))
-
-
-def attn_context_v2_kernel(
-    ctxv: MutPointer[Float32, MutAnyOrigin],
-    weights: MutPointer[Float32, MutAnyOrigin],
-    v_cache: MutPointer[Float32, MutAnyOrigin],
-    b_in: Int32,
-    l_in: Int32,
-    nh_in: Int32,
-    nkv_in: Int32,
-    hd_in: Int32,
-    s_in: Int32,
-    pos0_in: Int32,
-    key_lo_in: Int32,
-    window_in: Int32,
-):
-    """S19 under `MOJOLEARN_IDN_ATTN_FOLD_V2`: `attn_context_kernel`'s cell
-    and seam (`ftz(fma(ftz(w), ftz(v), acc))`), folded as 128-key leaves at
-    absolute positions plus the carry tree (attn_fold_v2.mojo). One thread
-    per output cell of `[M, n_heads*head_dim]`; `kvh = h // n_rep`."""
-    var b = Int(b_in)
-    var l = Int(l_in)
-    var nh = Int(nh_in)
-    var nkv = Int(nkv_in)
-    var hd = Int(hd_in)
-    var s = Int(s_in)
-    var n_rep = nh // nkv
-    var width = nh * hd
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= b * l * width:
-        return
-    var tok = i // width
-    var rem = i - tok * width
-    var h = rem // hd
-    var d = rem - h * hd
-    var bb = tok // l
-    var t = tok - bb * l
-    var kvh = h // n_rep
-    var wbase = ((bb * nh + h) * l + t) * s
-    var vbase = (bb * nkv + kvh) * s * hd
-    var rr = _row_range(t, Int(pos0_in), Int(key_lo_in), Int(window_in), s)
-    ctxv.unsafe_store(i, attn_v2_context_cell(weights, wbase, v_cache, vbase, hd, d, rr[0], rr[1]))
+# forward arms deleted between c3d1c7865f and a5a10b1930, which stay deleted). Deleted again 2026-11-24 after its A/B:
+# TOMBSTONE: MOJOLEARN_IDN_ATTN_FOLD_V2 (LOSER: NV L40S median 1.09, lm-train-step 35.06 -> 43.41 ms) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ATTN_FOLD_V2.ab-outcome-1.patch
 
 
 # ===========================================================================
@@ -3896,51 +3784,6 @@ def silu_kernel(
         silu_out.unsafe_store(i, ftz(identical_mul(z, sg)))
     else:
         silu_out.unsafe_store(i, ftz(identical_silu(z)))
-
-
-def swiglu_fused_kernel(
-    gated: MutPointer[Float32, MutAnyOrigin],
-    gate: MutPointer[Float32, MutAnyOrigin],
-    up: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-):
-    """lane/neural-net-experiment (2026-09-30): S20 and S21 in one launch,
-    FORWARD-ONLY. Per element exactly `mlp_gated_kernel(silu_kernel(gate),
-    up)`: `z = ftz(gate)`, `sil = ftz(identical_silu(z))`, `gated =
-    ftz(identical_mul(ftz(sil), ftz(up)))`, the same operations in the same
-    order (and `ftz(ftz(v)) == ftz(v)`), so the same bits, one launch and
-    one `[M, intermediate]` write plus read fewer. `silu_out` is NOT
-    written: the backward reads it (`transformer_backward.mojo`, dup =
-    av * silu_out) and the trace records it, so the launcher takes this
-    kernel only when the caller says no backward follows and the trace is
-    off. Never under the S20 sabotage spelling."""
-    var n = Int(n_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= n:
-        return
-    var z = ftz(gate.unsafe_load(i))
-    var sil = ftz(identical_silu(z))
-    gated.unsafe_store(i, ftz(identical_mul(ftz(sil), ftz(up.unsafe_load(i)))))
-
-
-def swiglu_training_fused_kernel(
-    silu_out: MutPointer[Float32, MutAnyOrigin],
-    gated: MutPointer[Float32, MutAnyOrigin],
-    gate: MutPointer[Float32, MutAnyOrigin],
-    up: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-):
-    """NI26: S20/S21 in one pass with BOTH original tape outputs saved.
-
-    This retains the quotient SiLU, every FTZ and the separately rounded
-    gate product. The backward and trace see the same saved stages.
-    """
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= Int(n_in):
-        return
-    var sil = ftz(identical_silu(ftz(gate.unsafe_load(i))))
-    silu_out.unsafe_store(i, sil)
-    gated.unsafe_store(i, ftz(identical_mul(ftz(sil), ftz(up.unsafe_load(i)))))
 
 
 # TOMBSTONE: MOJOLEARN_SWIGLU_FUSED (opt-in arm, no A/B recorded in four weeks: the run-time switch since 2026-09-30, a build define since 2026-11-15) deleted 2026-11-19 by lane/fx-old-arms-triage; code recoverable at a7c89e7558. `swiglu_fused_kernel` stays: the Apple AFN block launches it.
@@ -4169,7 +4012,8 @@ def _refuse_nonfinite_at(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LLAMA_REFUSE_BATCH_OFF.patch
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-33-neural; code recoverable at c3d1c7865f.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-33-neural.patch; record in docs/TOMBSTONES.md.
-comptime IDN_LLAMA_REFUSE_BATCH = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from autograd.neural_fast_nvamd import NF_LLAMA_REFUSE_BATCH  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_LLAMA_REFUSE_BATCH = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_LLAMA_REFUSE_BATCH)
 """lane/fam-lm (2026-10-04), default ON under IDENTICAL: the per-call
 refusal scans of `llama_refuse_bad_call` (hidden states, rotary inv_freq
 and, on a decode step, the key and value caches) are enqueued together on
@@ -4209,7 +4053,8 @@ raised. No float is produced: no bit moves on any column. FAST builds keep the s
 # deleted. The whole scans themselves stay: FAST builds run them, and so does a cache that is not granted.
 # TOMBSTONE: MOJOLEARN_LLAMA_FAST_REFUSE_WATERMARK_OFF (old path's switch; the promotion confirmed by A/B rounds 1 and 3, numbers above) deleted 2026-11-20 by lane/fx-verdicts5; code recoverable at e25e35dab8.
 # Restore: git apply experiments/removed/MOJOLEARN_LLAMA_FAST_REFUSE_WATERMARK_OFF.patch; record in docs/TOMBSTONES.md.
-comptime LLAMA_FAST_REFUSE_WATERMARK = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from autograd.neural_fast_nvamd import NF_LLAMA_REFUSE_WATERMARK  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime LLAMA_FAST_REFUSE_WATERMARK = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_LLAMA_REFUSE_WATERMARK)
 """lane/fx-llama-refuse-watermark (2026-11-18), the IDENTICAL default since
 2026-11-19 (A/B numbers in the comment above; `_OFF` restores the whole
 scans; docs/apple-fast/EXPERIMENTS.md). A decode step
@@ -4240,7 +4085,8 @@ takes the default scans. No float is produced: no bit moves on any column."""
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_CACHE_NOWAIT_OFF.patch (and MOJOLEARN_ATTN_CACHE_WAIT.patch)
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-33-neural; code recoverable at c3d1c7865f.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-33-neural.patch; record in docs/TOMBSTONES.md.
-comptime IDN_ATTN_CACHE_NOWAIT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from autograd.neural_fast_nvamd import NF_ATTN_CACHE_NOWAIT  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_ATTN_CACHE_NOWAIT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ATTN_CACHE_NOWAIT)
 """lane/nr-attn (2026-10-04), default ON under IDENTICAL; ported from
 lane/neural-pass67 087231ba3 (`MOJOLEARN_ATTN_CACHE_WAIT`). The per-layer
 hard wait after the KV cache update in `llama_attention_forward` is compiled
@@ -4347,50 +4193,11 @@ def _kv_rows_scan_enqueue(
     batch.queued[slot] = True
 
 
-def _llama_refuse_bad_call_deferred(
-    ctx: DeviceContext,
-    mut w: LlamaDeviceWeights,
-    mut rope: LlamaRopeTable,
-    mut x: DeviceBuffer[DType.float32],
-    mut kv: LlamaKVCache,
-    b: Int,
-    l: Int,
-    defer_addr: Int,
-) raises -> Bool:
-    """IDN_DECODE_RESIDENT_IO / IDN_TRAIN_ONE_WAIT (lane decode-resident,
-    2026-10-28): `llama_refuse_bad_call`'s scans, the same buffers over the
-    same lengths in the same order, enqueued into the owner's deferred
-    window instead of read here. Returns False, enqueuing nothing, when the
-    window has no room or a length is one the batch would refuse by its own
-    message; the caller then refuses synchronously, as today. A hit is
-    never reported from here: the owner replays the call with the window
-    disarmed, and `llama_refuse_bad_call` raises its own message."""
-    var dims = w.dims.copy()
-    var dm = dims.d_model
-    var hd = dims.head_dim
-    var has_kv = kv.s > 0
-    var kv_used = kv.s
-    if kv.window > 0:
-        kv_used = kv.cap
-    var nx = b * l * dm
-    var nkv = b * dims.n_kv * kv_used * hd
-    var count = 2
-    if has_kv:
-        count = 4
-    var d = deferred_checks_at(defer_addr)
-    if not d[].can_defer_nonfinite(count):
-        return False
-    var limit = Int(NONFINITE_NONE)
-    if nx > len(x) or nx > limit or rope.half > len(rope.inv_freq) or rope.half > limit:
-        return False
-    if has_kv and (nkv > len(kv.k) or nkv > len(kv.v) or nkv > limit):
-        return False
-    d[].add_nonfinite(ctx, x, nx)
-    d[].add_nonfinite(ctx, rope.inv_freq, rope.half)
-    if has_kv:
-        d[].add_nonfinite(ctx, kv.k, nkv)
-        d[].add_nonfinite(ctx, kv.v, nkv)
-    return True
+# _llama_refuse_bad_call_deferred (the refusal scans enqueued into the deferred window):
+# TOMBSTONE: MOJOLEARN_IDN_DECODE_RESIDENT_IO (removed: unreachable, no board row reaches it; no owner arms the deferred window) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch; record in docs/TOMBSTONES.md.
+# TOMBSTONE: MOJOLEARN_IDN_TRAIN_ONE_WAIT (NOISE, EXP:2261; refused since 2026-11-09) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_TRAIN_ONE_WAIT.patch; record in docs/TOMBSTONES.md.
 
 
 def llama_refuse_bad_call(
@@ -4757,7 +4564,9 @@ def eager_attention_forward(
     # lane/lowbit-blocks: under `fixed15_v1` the fused kernels would compute
     # Q.K^T in fp32 inside themselves, so the profile FORCES the eager
     # kernels, whose S11 is the profile's product and whose S19 (P.V) is
-    # the pinned fp32 chain the profile keeps.
+    # the pinned fp32 chain the profile keeps. Per part (lane
+    # fixed15-parts-native): only when the attn_scores bit is set
+    # (`int15_on`); with it clear S11 is fp32_v1's on either path.
     if stages.int15_on:
         choice = ATTN_PATH_EAGER
     var need_eager = materialize or trace.enabled or choice == ATTN_PATH_EAGER
@@ -4786,10 +4595,11 @@ def eager_attention_forward(
     # was measured.
     # (Sweep 2026-11-15: the ATTN_STICKY latch arm (False on every build) removed.)
     if choice != ATTN_PATH_EAGER:
-        attention_fwd_scan_clear()
-        # IDN_DECODE_RESIDENT_IO: the owner's deferred window (0: none, the
-        # launchers read their checks on the host as today).
-        var defer_addr = stages.defer_addr
+        attention_fwd_scan_clear(ctx)  # audit-driver: the record is the context's (one a context)
+        # TOMBSTONE: MOJOLEARN_IDN_DECODE_RESIDENT_IO (removed: unreachable, no board row reaches it; no owner arms the deferred window) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch; record in docs/TOMBSTONES.md.
+        # TOMBSTONE: MOJOLEARN_IDN_TRAIN_ONE_WAIT (NOISE, EXP:2261; refused since 2026-11-09) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_TRAIN_ONE_WAIT.patch; record in docs/TOMBSTONES.md.
         var kept_estash = False
         comptime if ATTN_ARM_TRIAL or ATTN_SHIPPED_BWD_ESTASH:
             # DEVIATION 2652 (brief section 20.3): under an `_estash` arm,
@@ -4812,7 +4622,7 @@ def eager_attention_forward(
                     stages.k_cache, stages.v_cache, stages.aexp, b, l,
                     dims.n_heads, dims.n_kv, dims.head_dim, s, pos0, key_lo,
                     window, llama_attention_scale(dims.head_dim), arm, ran,
-                    stages.attn_estash_cells, deferred=defer_addr,
+                    stages.attn_estash_cells,
                 )
                 kept_estash = True
         if not kept_estash:
@@ -4820,7 +4630,7 @@ def eager_attention_forward(
                 ctx, stages.ctxv, stages.amax, stages.denom, stages.q_rope,
                 stages.k_cache, stages.v_cache, b, l, dims.n_heads, dims.n_kv,
                 dims.head_dim, s, pos0, key_lo, window,
-                llama_attention_scale(dims.head_dim), deferred=defer_addr,
+                llama_attention_scale(dims.head_dim),
             )
         # IDN_ATTN_BWD_SCAN_REUSE: keep this call's forward scan (empty
         # unless it was taken over exactly these three buffers).
@@ -5144,35 +4954,18 @@ def attention_eager_core(
     )
 
     # ---- S17 (:208's denominator). SERIAL ASCENDING, ABSOLUTE index.
-    #      Under MOJOLEARN_IDN_ATTN_FOLD_V2: 128-key leaves + carry tree.
-    comptime if ATTN_FOLD_V2:
-        step_count_launch()
-        ctx.enqueue_function[attn_denom_v2_kernel](
-            stages.denom.unsafe_ptr(),
-            stages.aexp.unsafe_ptr(),
-            Int32(b),
-            Int32(nh),
-            Int32(l),
-            Int32(s),
-            Int32(pos0),
-            Int32(key_lo),
-            Int32(window),
-            grid_dim=(_grid(b * nh * l), 1, 1),
-            block_dim=(LLAMA_TPB, 1, 1),
-        )
-    else:
-        step_count_launch()
-        ctx.enqueue_function[attn_denom_kernel](
-            stages.denom.unsafe_ptr(),
-            stages.aexp.unsafe_ptr(),
-            stages.weights.unsafe_ptr(),  # DEVIATION 1023, sabotage scratch
-            Int32(b),
-            Int32(nh),
-            Int32(l),
-            Int32(s),
-            grid_dim=(_grid(b * nh * l), 1, 1),
-            block_dim=(LLAMA_TPB, 1, 1),
-        )
+    step_count_launch()
+    ctx.enqueue_function[attn_denom_kernel](
+        stages.denom.unsafe_ptr(),
+        stages.aexp.unsafe_ptr(),
+        stages.weights.unsafe_ptr(),  # DEVIATION 1023, sabotage scratch
+        Int32(b),
+        Int32(nh),
+        Int32(l),
+        Int32(s),
+        grid_dim=(_grid(b * nh * l), 1, 1),
+        block_dim=(LLAMA_TPB, 1, 1),
+    )
     # DEVIATION 2721 (lane/wait-removal): WAIT REMOVED here. The next
     # statement is a trace record. `IdentityTrace.record_device` returns
     # at once when tracing is off; when it is on it enqueues its OWN copy
@@ -5262,27 +5055,6 @@ def attention_eager_core(
                 )
                 step_count_sync()
                 ctx.synchronize()
-    elif ATTN_FOLD_V2:
-        step_count_launch()
-        ctx.enqueue_function[attn_context_v2_kernel](
-            stages.ctxv.unsafe_ptr(),
-            stages.weights.unsafe_ptr(),
-            stages.v_cache.unsafe_ptr(),
-            Int32(b),
-            Int32(l),
-            Int32(nh),
-            Int32(nkv),
-            Int32(hd),
-            Int32(s),
-            Int32(pos0),
-            Int32(key_lo),
-            Int32(window),
-            grid_dim=(_grid(b * l * nh * hd), 1, 1),
-            block_dim=(LLAMA_TPB, 1, 1),
-        )
-        if fence:
-            step_count_sync()
-            ctx.synchronize()
     else:
         step_count_launch()
         ctx.enqueue_function[attn_context_kernel](
@@ -5450,7 +5222,9 @@ def llama_attention_forward(
         # Three independent OP_NT outputs share one input and a launch.
         # Plain FP32 only: quantized projection planes keep their own route.
         # Bias and q/k normalization remain AFTER these same rounded outputs.
-        grouped_projections = not Bool(w.int15)
+        # Per part (lane fixed15-parts-native): grouped exactly when q, k
+        # and v all compute on fp32, the same output bits as three calls.
+        grouped_projections = not _qkv_planes(w)
         if grouped_projections:
             step_count_launch()
             neural_projection_triplet(ctx, stages.q_proj, stages.k_proj,
@@ -5972,464 +5746,11 @@ def llama_mlp_forward(
 
 # TOMBSTONE: MOJOLEARN_AFN_ATTN_ALL / NORM_SG / ROPE_CACHE / GQA_TILE / FLASH / FUSE_PRE / FUSE_MLP (DELETE-ARM: neural MERGED-UNMEASURED opt-in, never measured) deleted 2026-11-15 by lane/expdel2-33-neural with the `_afn_*` block helpers and their `comptime if AFN_ATTN_ANY` arms in llama_decoder_layer_forward_planted; code recoverable at c3d1c7865f.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_ATTN_ALL.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# ===========================================================================
-# lane afn-attn (2026-10-03): the Apple FAST forward candidates. Every
-# function below is called ONLY from a `comptime if AFN_ATTN_ANY` arm of
-# `llama_decoder_layer_forward_planted`; the kernels and launchers live in
-# transformer/impl/llama/afn_apple_fast.mojo (its defines are FAST + Apple +
-# `-D MOJOLEARN_AFN_ATTN_<NAME>`). Every decision is a pure function of the
-# shape, the options record and the defines, so the helpers recompute them
-# rather than carrying state across the sections.
-# ===========================================================================
-
-
-def _afn_p(mut buf: DeviceBuffer[DType.float32]) -> MutPointer[Float32, MutAnyOrigin]:
-    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-
-def _afn_block_ok(
-    stages: LlamaDeviceStages,
-    w: LlamaDeviceWeights,
-    trace: IdentityTrace,
-    plant_at: Int,
-    materialize: Bool,
-    forward_only: Bool,
-) -> Bool:
-    """Whether this call may take the afn candidates: the default record,
-    no planes, no plant, no trace, no eager stages wanted, forward only,
-    `d_model % 4 == 0` (the vector-4 row loads)."""
-    comptime if BLOCK_ANY_SABOTAGE:
-        return False
-    if plant_at != PLANT_AT_NONE or materialize or trace.enabled or not forward_only:
-        return False
-    if stages.int15_on or Bool(w.int15):
-        return False
-    if not w.opts.is_default():
-        return False
-    return stages.dims.d_model % 4 == 0
-
-
-def _afn_pre_ok(stages: LlamaDeviceStages, kv: LlamaKVCache, rope: LlamaRopeTable) -> Bool:
-    """The fused QKV launch (FUSE_PRE): a fresh full-causal prefill with
-    the head rotated fully (`rope_dim == head_dim`) and whole GEMM K windows.
-    lane/no-bench-tuning-2: every head size that fits one GEMM column tile
-    (`afn_pre_head_ok`), not head_dim 64 only."""
-    return (
-        kv.window == 0 and kv.s == 0 and afn_pre_head_ok(stages.dims.head_dim)
-        and rope.rope_dim == stages.dims.head_dim
-        and afn_gemm_ok(stages.b * stages.l, stages.dims.q_width(), stages.dims.d_model)
-    )
-
-
-def _afn_fold2(stages: LlamaDeviceStages) -> Bool:
-    """Whether norm2 is folded into the gate/up projections (FUSE_PRE), so
-    `norm2_out` is never written and the MLP reads `residual1` + `norm2_sumsq`."""
-    comptime if AFN_ATTN_FUSE_PRE:
-        return afn_gemm_ok(stages.b * stages.l, stages.dims.intermediate, stages.dims.d_model)
-    return False
-
-
-def _afn_res1_done(stages: LlamaDeviceStages) -> Bool:
-    """Whether `residual1` comes from the o_proj epilogue (FUSE_MLP)."""
-    comptime if AFN_ATTN_FUSE_MLP:
-        return afn_gemm_ok(stages.b * stages.l, stages.dims.d_model, stages.dims.q_width())
-    return False
-
-
-def _afn_norm1(
-    ctx: DeviceContext,
-    mut stages: LlamaDeviceStages,
-    kv: LlamaKVCache,
-    rope: LlamaRopeTable,
-    mut w: LlamaDeviceWeights,
-    mut x: DeviceBuffer[DType.float32],
-    m: Int,
-    dm: Int,
-    mut trace: IdentityTrace,
-    plant_at: Int,
-    materialize: Bool,
-    forward_only: Bool,
-) raises -> Bool:
-    """norm1 by the simdgroup kernel; under FUSE_PRE at a fused-QKV shape
-    only its sum of squares (the QKV launch applies the normalization while
-    staging). False: the caller runs main's launch."""
-    if not _afn_block_ok(stages, w, trace, plant_at, materialize, forward_only):
-        return False
-    comptime if AFN_ATTN_FUSE_PRE:
-        if _afn_pre_ok(stages, kv, rope):
-            afn_rms_norm_sg(
-                ctx, _afn_p(stages.norm1_sumsq), _afn_p(stages.norm1_out), _afn_p(x),
-                _afn_p(w.norm1_w), m, dm, w.eps, False,
-            )
-            return True
-    comptime if AFN_ATTN_NORM_SG:
-        afn_rms_norm_sg(
-            ctx, _afn_p(stages.norm1_sumsq), _afn_p(stages.norm1_out), _afn_p(x),
-            _afn_p(w.norm1_w), m, dm, w.eps, True,
-        )
-        return True
-    return False
-
-
-def _afn_attention_forward(
-    ctx: DeviceContext,
-    mut stages: LlamaDeviceStages,
-    mut kv: LlamaKVCache,
-    mut rope: LlamaRopeTable,
-    mut w: LlamaDeviceWeights,
-    mut x: DeviceBuffer[DType.float32],
-    b: Int,
-    l: Int,
-    pos0: Int,
-    plant_at: Int,
-    materialize: Bool,
-    mut trace: IdentityTrace,
-    prefix: String,
-    norm1_ready: Bool,
-    forward_only: Bool,
-) raises -> Bool:
-    """`llama_attention_forward` with the candidates: FUSE_PRE (one QKV
-    launch with norm1 folded, RoPE and the cache append in its epilogue),
-    ROPE_CACHE (one launch for both RoPEs and the append, no wait), FLASH
-    (one online-softmax launch, no stash, no scan, no flag read), FUSE_MLP
-    (`residual1 = x + ctx . Wo^T` in the o_proj epilogue). Each falls back
-    to main's launches where its shape condition fails. False when the
-    call may not take any candidate (then the caller runs main's)."""
-    if not _afn_block_ok(stages, w, trace, plant_at, materialize, forward_only):
-        return False
-    var dims = stages.dims.copy()
-    var dm = dims.d_model
-    var qw = dims.q_width()
-    var kw = dims.kv_width()
-    var nh = dims.n_heads
-    var nkv = dims.n_kv
-    var hd = dims.head_dim
-    var m = b * l
-    var s_old = kv.s
-    var window = kv.window
-    var key_lo = llama_key_lo(s_old, window)
-    var s = llama_key_span(s_old, l, window)
-    var opts = w.opts.copy()
-
-    # ---- q_proj, k_proj, v_proj, RoPE, the cache append.
-    var pre_done = False
-    comptime if AFN_ATTN_FUSE_PRE:
-        if _afn_pre_ok(stages, kv, rope):
-            if norm1_ready:
-                afn_proj_qkv_rope_cache(
-                    ctx, _afn_p(stages.q_rope), _afn_p(stages.k_rope),
-                    _afn_p(stages.k_cache), _afn_p(kv.k), _afn_p(stages.v_cache),
-                    _afn_p(kv.v), _afn_p(stages.norm1_out), _afn_p(w.w_q), _afn_p(w.w_k),
-                    _afn_p(w.w_v), _afn_p(stages.norm1_sumsq), _afn_p(w.norm1_w),
-                    _afn_p(rope.cos), _afn_p(rope.sin), m, dm, w.eps, l, nh, nkv, pos0,
-                    False, hd,
-                )
-            else:
-                afn_proj_qkv_rope_cache(
-                    ctx, _afn_p(stages.q_rope), _afn_p(stages.k_rope),
-                    _afn_p(stages.k_cache), _afn_p(kv.k), _afn_p(stages.v_cache),
-                    _afn_p(kv.v), _afn_p(x), _afn_p(w.w_q), _afn_p(w.w_k),
-                    _afn_p(w.w_v), _afn_p(stages.norm1_sumsq), _afn_p(w.norm1_w),
-                    _afn_p(rope.cos), _afn_p(rope.sin), m, dm, w.eps, l, nh, nkv, pos0,
-                    True, hd,
-                )
-            pre_done = True
-    if not pre_done:
-        llama_proj(
-            ctx, stages.gemm_workspace, stages.int15, w.int15, LLAMA_PROJ_Q,
-            stages.q_proj, stages.norm1_out, w.w_q, m, qw, dm,
-        )
-        llama_proj(
-            ctx, stages.gemm_workspace, stages.int15, w.int15, LLAMA_PROJ_K,
-            stages.k_proj, stages.norm1_out, w.w_k, m, kw, dm,
-        )
-        llama_proj(
-            ctx, stages.gemm_workspace, stages.int15, w.int15, LLAMA_PROJ_V,
-            stages.v_proj, stages.norm1_out, w.w_v, m, kw, dm,
-        )
-        var rc_done = False
-        comptime if AFN_ATTN_ROPE_CACHE:
-            if window == 0 and s_old == 0:
-                afn_rope_cache(
-                    ctx, _afn_p(stages.q_rope), _afn_p(stages.k_rope),
-                    _afn_p(stages.k_cache), _afn_p(stages.v_cache), _afn_p(kv.k),
-                    _afn_p(kv.v), _afn_p(stages.q_proj), _afn_p(stages.k_proj),
-                    _afn_p(stages.v_proj), _afn_p(rope.cos), _afn_p(rope.sin), b, l,
-                    nh, nkv, hd, pos0, rope.rope_dim,
-                )
-                rc_done = True
-        if not rc_done:
-            # main's launches, the default record (no bias, no qk_norm).
-            apply_rotary_pos_emb(
-                ctx, stages.q_rope, stages.q_proj, rope.cos, rope.sin, m, l, nh, hd,
-                pos0, rope.rope_dim,
-            )
-            apply_rotary_pos_emb(
-                ctx, stages.k_rope, stages.k_proj, rope.cos, rope.sin, m, l, nkv, hd,
-                pos0, rope.rope_dim,
-            )
-            if window == 0:
-                step_count_launch()
-                ctx.enqueue_function[kv_append2_kernel](
-                    stages.k_cache.unsafe_ptr(), stages.v_cache.unsafe_ptr(),
-                    kv.k.unsafe_ptr(), kv.v.unsafe_ptr(), stages.k_rope.unsafe_ptr(),
-                    stages.v_proj.unsafe_ptr(), Int32(b), Int32(l), Int32(nkv),
-                    Int32(hd), Int32(s_old),
-                    grid_dim=(_grid(b * nkv * s * hd), 1, 1),
-                    block_dim=(LLAMA_TPB, 1, 1),
-                )
-                step_count_d2d()
-                ctx.enqueue_copy(dst_buf=kv.k, src_buf=stages.k_cache)
-                step_count_d2d()
-                ctx.enqueue_copy(dst_buf=kv.v, src_buf=stages.v_cache)
-            else:
-                step_count_launch()
-                ctx.enqueue_function[kv_window_gather_kernel](
-                    stages.k_cache.unsafe_ptr(), kv.k.unsafe_ptr(),
-                    stages.k_rope.unsafe_ptr(), Int32(b), Int32(l), Int32(nkv),
-                    Int32(hd), Int32(kv.cap), Int32(key_lo), Int32(s_old), Int32(s),
-                    grid_dim=(_grid(b * nkv * s * hd), 1, 1),
-                    block_dim=(LLAMA_TPB, 1, 1),
-                )
-                step_count_launch()
-                ctx.enqueue_function[kv_window_gather_kernel](
-                    stages.v_cache.unsafe_ptr(), kv.v.unsafe_ptr(),
-                    stages.v_proj.unsafe_ptr(), Int32(b), Int32(l), Int32(nkv),
-                    Int32(hd), Int32(kv.cap), Int32(key_lo), Int32(s_old), Int32(s),
-                    grid_dim=(_grid(b * nkv * s * hd), 1, 1),
-                    block_dim=(LLAMA_TPB, 1, 1),
-                )
-                step_count_launch()
-                ctx.enqueue_function[kv_ring_write_kernel](
-                    kv.k.unsafe_ptr(), stages.k_rope.unsafe_ptr(), Int32(b), Int32(l),
-                    Int32(nkv), Int32(hd), Int32(kv.cap), Int32(s_old),
-                    grid_dim=(_grid(b * nkv * kv.cap * hd), 1, 1),
-                    block_dim=(LLAMA_TPB, 1, 1),
-                )
-                step_count_launch()
-                ctx.enqueue_function[kv_ring_write_kernel](
-                    kv.v.unsafe_ptr(), stages.v_proj.unsafe_ptr(), Int32(b), Int32(l),
-                    Int32(nkv), Int32(hd), Int32(kv.cap), Int32(s_old),
-                    grid_dim=(_grid(b * nkv * kv.cap * hd), 1, 1),
-                    block_dim=(LLAMA_TPB, 1, 1),
-                )
-            step_count_sync()
-            ctx.synchronize()
-    kv.s = s_old + l
-
-    # ---- the attention core.
-    var core_done = False
-    comptime if AFN_ATTN_FLASH:
-        # lane/no-bench-tuning-2: every head size with a padded head class
-        # (hd <= 80, hd % 4 == 0; `afn_flash_head_class`), not hd == 64 only.
-        if afn_flash_head_class(hd) != 0:
-            stages.attn_estash_cells = 0
-            stages.attn_fwd_scan.clear()
-            afn_flash_forward(
-                ctx, _afn_p(stages.ctxv), _afn_p(stages.amax), _afn_p(stages.denom),
-                _afn_p(stages.q_rope), _afn_p(stages.k_cache), _afn_p(stages.v_cache),
-                b, l, nh, nkv, s, pos0, key_lo, window, llama_attention_scale(hd), hd,
-            )
-            stages.attn_materialized = False
-            stages.attn_forward_status = FUSED_RAN
-            core_done = True
-    if not core_done:
-        _ = eager_attention_forward(
-            ctx, stages, b, l, s, pos0, key_lo, window, dims, PLANT_AT_NONE,
-            List[Int](), List[UInt32](), trace, prefix, False, opts.attn_softcap,
-        )
-
-    # ---- o_proj, with the residual add in its epilogue under FUSE_MLP.
-    var o_done = False
-    comptime if AFN_ATTN_FUSE_MLP:
-        if _afn_res1_done(stages):
-            afn_proj_residual(
-                ctx, _afn_p(stages.residual1), _afn_p(x), _afn_p(stages.ctxv),
-                _afn_p(w.w_o), m, dm, qw,
-            )
-            o_done = True
-    if not o_done:
-        llama_proj(
-            ctx, stages.gemm_workspace, stages.int15, w.int15, LLAMA_PROJ_O,
-            stages.o_proj, stages.ctxv, w.w_o, m, dm, qw,
-        )
-    return True
-
-
-def _afn_residual1_norm2(
-    ctx: DeviceContext,
-    mut stages: LlamaDeviceStages,
-    mut w: LlamaDeviceWeights,
-    mut x: DeviceBuffer[DType.float32],
-    m: Int,
-    dm: Int,
-    mut trace: IdentityTrace,
-    plant_at: Int,
-    materialize: Bool,
-    forward_only: Bool,
-) raises -> Bool:
-    """`residual1 = x + o_proj` and norm2. With FUSE_MLP residual1 is the
-    o_proj epilogue's, so only the norm runs (the simdgroup kernel under
-    NORM_SG or FUSE_PRE, main's row kernel otherwise); with FUSE_PRE at a
-    foldable shape only norm2's sum of squares is written. False: the
-    caller runs main's launches."""
-    if not _afn_block_ok(stages, w, trace, plant_at, materialize, forward_only):
-        return False
-    var write_out = not _afn_fold2(stages)
-    if _afn_res1_done(stages):
-        comptime if AFN_ATTN_NORM_SG or AFN_ATTN_FUSE_PRE:
-            afn_rms_norm_sg(
-                ctx, _afn_p(stages.norm2_sumsq), _afn_p(stages.norm2_out),
-                _afn_p(stages.residual1), _afn_p(w.norm2_w), m, dm, w.eps, write_out,
-            )
-        else:
-            llama_norm(
-                ctx, stages.norm2_sumsq, stages.norm2_out, stages.residual1, w.norm2_w,
-                w.norm2_b, m, dm, w.eps, w.opts.norm_kind, w.opts.norm_bias,
-            )
-        return True
-    comptime if AFN_ATTN_NORM_SG or AFN_ATTN_FUSE_PRE:
-        afn_residual_rms_norm_sg(
-            ctx, _afn_p(stages.residual1), _afn_p(stages.norm2_sumsq),
-            _afn_p(stages.norm2_out), _afn_p(x), _afn_p(stages.o_proj), _afn_p(w.norm2_w),
-            m, dm, w.eps, write_out,
-        )
-        return True
-    return False
-
-
-def _afn_mlp_and_residual2(
-    ctx: DeviceContext,
-    mut stages: LlamaDeviceStages,
-    mut w: LlamaDeviceWeights,
-    m: Int,
-    mut trace: IdentityTrace,
-    prefix: String,
-    plant_at: Int,
-    materialize: Bool,
-    forward_only: Bool,
-    next_norm_sumsq: Optional[MutPointer[Float32, MutAnyOrigin]],
-    next_norm_out: Optional[MutPointer[Float32, MutAnyOrigin]],
-    next_norm_weight: Optional[MutPointer[Float32, MutAnyOrigin]],
-    next_norm_eps: Optional[Float32],
-) raises -> Bool:
-    """The MLP and `residual2 = residual1 + down_proj` (and the next
-    layer's norm1 when asked). FUSE_MLP: one gate+up launch with the
-    SwiGLU epilogue, one down launch with the residual epilogue. FUSE_PRE
-    alone: gate and up with norm2 folded into their staging, then main's
-    SwiGLU launch and down projection. Otherwise main's MLP. The residual
-    add (+ next norm) is the simdgroup kernel under NORM_SG, main's
-    launches otherwise. False: the caller runs main's."""
-    if not _afn_block_ok(stages, w, trace, plant_at, materialize, forward_only):
-        return False
-    var dims = stages.dims.copy()
-    var dm = dims.d_model
-    var it = dims.intermediate
-    var fold2 = _afn_fold2(stages)
-    var res2_done = False
-    var mlp_done = False
-    comptime if AFN_ATTN_FUSE_MLP:
-        if afn_gemm_ok(m, it, dm) and afn_gemm_ok(m, dm, it):
-            if fold2:
-                afn_proj_swiglu(
-                    ctx, _afn_p(stages.gated), _afn_p(stages.residual1), _afn_p(w.w_gate),
-                    _afn_p(w.w_up), _afn_p(stages.norm2_sumsq), _afn_p(w.norm2_w), m, it,
-                    dm, w.eps, True,
-                )
-            else:
-                afn_proj_swiglu(
-                    ctx, _afn_p(stages.gated), _afn_p(stages.norm2_out), _afn_p(w.w_gate),
-                    _afn_p(w.w_up), _afn_p(stages.norm2_sumsq), _afn_p(w.norm2_w), m, it,
-                    dm, w.eps, False,
-                )
-            afn_proj_residual(
-                ctx, _afn_p(stages.residual2), _afn_p(stages.residual1), _afn_p(stages.gated),
-                _afn_p(w.w_down), m, dm, it,
-            )
-            mlp_done = True
-            res2_done = True
-    comptime if AFN_ATTN_FUSE_PRE:
-        if not mlp_done and fold2:
-            afn_proj_plain(
-                ctx, _afn_p(stages.gate_proj), _afn_p(stages.residual1), _afn_p(w.w_gate),
-                _afn_p(stages.norm2_sumsq), _afn_p(w.norm2_w), m, it, dm, w.eps, True,
-            )
-            afn_proj_plain(
-                ctx, _afn_p(stages.up_proj), _afn_p(stages.residual1), _afn_p(w.w_up),
-                _afn_p(stages.norm2_sumsq), _afn_p(w.norm2_w), m, it, dm, w.eps, True,
-            )
-            step_count_launch()
-            ctx.enqueue_function[swiglu_fused_kernel](
-                stages.gated.unsafe_ptr(), stages.gate_proj.unsafe_ptr(),
-                stages.up_proj.unsafe_ptr(), Int32(m * it),
-                grid_dim=(_grid(m * it), 1, 1), block_dim=(LLAMA_TPB, 1, 1),
-            )
-            llama_proj(
-                ctx, stages.gemm_workspace, stages.int15, w.int15, LLAMA_PROJ_DOWN,
-                stages.down_proj, stages.gated, w.w_down, m, dm, it,
-            )
-            mlp_done = True
-    if not mlp_done:
-        llama_mlp_forward(ctx, stages, w, m, trace, prefix)
-
-    # ---- residual2, and the next layer's norm1 when asked.
-    var want_next = (
-        next_norm_sumsq and next_norm_out and next_norm_weight and next_norm_eps
-    )
-    if res2_done:
-        if want_next:
-            comptime if AFN_ATTN_NORM_SG or AFN_ATTN_FUSE_PRE:
-                afn_rms_norm_sg(
-                    ctx, next_norm_sumsq.value(), next_norm_out.value(),
-                    _afn_p(stages.residual2), next_norm_weight.value(), m, dm,
-                    next_norm_eps.value(), True,
-                )
-            else:
-                step_count_launch()
-                ctx.enqueue_function[llama_rms_norm_kernel](
-                    next_norm_sumsq.value(), next_norm_out.value(),
-                    stages.residual2.unsafe_ptr(), next_norm_weight.value(), Int32(m),
-                    Int32(dm), next_norm_eps.value(),
-                    grid_dim=(_grid(norm_row_threads(m)), 1, 1), block_dim=(LLAMA_TPB, 1, 1),
-                )
-        return True
-    comptime if AFN_ATTN_NORM_SG:
-        if want_next:
-            afn_residual_rms_norm_sg(
-                ctx, _afn_p(stages.residual2), next_norm_sumsq.value(),
-                next_norm_out.value(), _afn_p(stages.residual1), _afn_p(stages.down_proj),
-                next_norm_weight.value(), m, dm, next_norm_eps.value(), True,
-            )
-        else:
-            step_count_launch()
-            ctx.enqueue_function[residual_add_kernel](
-                stages.residual2.unsafe_ptr(), stages.residual1.unsafe_ptr(),
-                stages.down_proj.unsafe_ptr(), Int32(m * dm),
-                grid_dim=(_grid(m * dm), 1, 1), block_dim=(LLAMA_TPB, 1, 1),
-            )
-        return True
-    # main's residual2 launches.
-    var fuse_next_norm = (
-        want_next and residual_next_norm_fusion_enabled(m, dm, NORM_RMSNORM, False)
-    )
-    step_count_launch()
-    if fuse_next_norm:
-        ctx.enqueue_function[residual_rms_norm_kernel](
-            stages.residual2.unsafe_ptr(), next_norm_sumsq.value(),
-            next_norm_out.value(), stages.residual1.unsafe_ptr(),
-            stages.down_proj.unsafe_ptr(), next_norm_weight.value(), Int32(m),
-            Int32(dm), next_norm_eps.value(), grid_dim=(_grid(norm_row_threads(m)), 1, 1),
-            block_dim=(LLAMA_TPB, 1, 1),
-        )
-    else:
-        ctx.enqueue_function[residual_add_kernel](
-            stages.residual2.unsafe_ptr(), stages.residual1.unsafe_ptr(),
-            stages.down_proj.unsafe_ptr(), Int32(m * dm),
-            grid_dim=(_grid(m * dm), 1, 1), block_dim=(LLAMA_TPB, 1, 1),
-        )
-    return True
-
+# TOMBSTONE: MOJOLEARN_AFN_ATTN_ALL / NORM_SG / ROPE_CACHE / GQA_TILE / FLASH / FUSE_PRE / FUSE_MLP (DELETE-ARM: restored opt-in, never measured in four weeks; `fast` active, no paused-programme exemption) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch
+# TOMBSTONE: MOJOLEARN_AFN_ATTN_NORM_SG, MOJOLEARN_AFN_ATTN_ROPE_CACHE, MOJOLEARN_AFN_ATTN_GQA_TILE, MOJOLEARN_AFN_ATTN_FLASH, MOJOLEARN_AFN_ATTN_FUSE_PRE, MOJOLEARN_AFN_ATTN_FUSE_MLP, MOJOLEARN_AFN_FLASH_HD_GENERIC_OFF, MOJOLEARN_AFN26_ATTN_NORM_TPB128, MOJOLEARN_AFN26_ATTN_NORM_TPB512, MOJOLEARN_AFN26_ATTN_FLASH_BK16, MOJOLEARN_AFN26_ATTN_FLASH_TQ16, MOJOLEARN_AFN26_ATTN_PROJ_KB16, MOJOLEARN_AFN26_ATTN_PROJ_BM32 (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with transformer/impl/llama/afn_apple_fast.mojo; code recoverable at c5085ac112.
+# TOMBSTONE: MOJOLEARN_AFN_ATTN_AUDIT (the FLASH call counter of the deleted forward arms; restored 2026-11-15, never measured) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch
 
 # ===========================================================================
 # `LlamaDecoderLayer.forward` (:295-324). THE ENTRY POINT.
@@ -6604,39 +5925,35 @@ def llama_decoder_layer_forward_planted(
     # and cost nothing to scan. What is left is what a call can actually
     # differ in. `llama_refuse_bad_inputs` is unchanged and still walks all
     # thirteen names for anyone who wants them in one call.
-    # IDN_DECODE_RESIDENT_IO / IDN_TRAIN_ONE_WAIT: inside the owner's
-    # deferred window the same scans are enqueued and read after the
-    # owner's one wait; a hit there replays the call through this line.
-    var refusal_deferred = False
-    comptime if IDN_DECODE_RESIDENT_IO or IDN_TRAIN_ONE_WAIT:
-        if stages.defer_addr != 0:
-            refusal_deferred = _llama_refuse_bad_call_deferred(
-                ctx, w, rope, x, kv, b, l, stages.defer_addr
-            )
-    if not refusal_deferred:
-        # lane/fx-transformer-forward (2026-11-19): a call that starts at an
-        # empty cache scans the hidden states and inv_freq only, on scratch
-        # these stages keep (`_llama_refuse_prefill_held`); before, this was
-        # `llama_refuse_bad_call` here for every call, which allocated and
-        # freed three scan buffers per layer per forward. Call site: once per
-        # layer per forward, no loop inside. A call with carried keys and
-        # values (lengths that grow with the cache) and a FAST build (separate
-        # scans) take `llama_refuse_bad_call` as before.
-        var refused_held = False
-        comptime if IDN_LLAMA_REFUSE_BATCH:
-            if kv.s == 0:
-                _llama_refuse_prefill_held(ctx, stages.refuse_batch, rope, x, b * l * dm)
-                comptime if LLAMA_FAST_REFUSE_WATERMARK:
-                    # as `llama_refuse_bad_call` after its whole scans
-                    if kv.wm_on:
-                        kv.wm_upto = kv.s
-                refused_held = True
-        if not refused_held:
-            llama_refuse_bad_call(ctx, w, rope, x, kv, b, l)
+    # TOMBSTONE: MOJOLEARN_IDN_DECODE_RESIDENT_IO (removed: unreachable, no board row reaches it; no owner arms the deferred window) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch; record in docs/TOMBSTONES.md.
+    # TOMBSTONE: MOJOLEARN_IDN_TRAIN_ONE_WAIT (NOISE, EXP:2261; refused since 2026-11-09) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_TRAIN_ONE_WAIT.patch; record in docs/TOMBSTONES.md.
+    # lane/fx-transformer-forward (2026-11-19): a call that starts at an
+    # empty cache scans the hidden states and inv_freq only, on scratch
+    # these stages keep (`_llama_refuse_prefill_held`); before, this was
+    # `llama_refuse_bad_call` here for every call, which allocated and
+    # freed three scan buffers per layer per forward. Call site: once per
+    # layer per forward, no loop inside. A call with carried keys and
+    # values (lengths that grow with the cache) and a FAST build (separate
+    # scans) take `llama_refuse_bad_call` as before.
+    var refused_held = False
+    comptime if IDN_LLAMA_REFUSE_BATCH:
+        if kv.s == 0:
+            _llama_refuse_prefill_held(ctx, stages.refuse_batch, rope, x, b * l * dm)
+            comptime if LLAMA_FAST_REFUSE_WATERMARK:
+                # as `llama_refuse_bad_call` after its whole scans
+                if kv.wm_on:
+                    kv.wm_upto = kv.s
+            refused_held = True
+    if not refused_held:
+        llama_refuse_bad_call(ctx, w, rope, x, kv, b, l)
     pc.tick(ctx, "fwd.refuse_call")
-    # lane/lowbit-blocks: this call runs under `fixed15_v1` exactly when its
-    # weights carry planes.
-    stages.int15_on = Bool(w.int15)
+    # lane/lowbit-blocks: this call's S11 runs under `fixed15_v1` exactly
+    # when its parts mask sets attn_scores (lane fixed15-parts-native: a
+    # flag of its own, no longer "the weights carry planes"); with the bit
+    # clear S11 and the attention path choice are fp32_v1's.
+    stages.int15_on = Bool(w.int15) and w.int15.value().scores_on()
 
     trace.record_device[DType.float32](ctx, prefix + ".input.x", x, m * dm)
 
@@ -6648,29 +5965,19 @@ def llama_decoder_layer_forward_planted(
     # unchanged) at the default record and the variant kernel otherwise
     # (DEVIATIONS 2936-2938).
     if not norm1_ready:
-        comptime if AFN_ATTN_ANY:
-            if not _afn_norm1(
-                ctx, stages, kv, rope, w, x, m, dm, trace, plant_at, materialize,
-                forward_only,
-            ):
-                llama_norm(
-                    ctx, stages.norm1_sumsq, stages.norm1_out, x, w.norm1_w, w.norm1_b,
-                    m, dm, w.eps, w.opts.norm_kind, w.opts.norm_bias,
-                )
-        else:
-            llama_norm(
-                ctx,
-                stages.norm1_sumsq,
-                stages.norm1_out,
-                x,
-                w.norm1_w,
-                w.norm1_b,
-                m,
-                dm,
-                w.eps,
-                w.opts.norm_kind,
-                w.opts.norm_bias,
-            )
+        llama_norm(
+            ctx,
+            stages.norm1_sumsq,
+            stages.norm1_out,
+            x,
+            w.norm1_w,
+            w.norm1_b,
+            m,
+            dm,
+            w.eps,
+            w.opts.norm_kind,
+            w.opts.norm_bias,
+        )
     # DEVIATION 2721 (lane/wait-removal): WAIT REMOVED here. The next
     # statement is a trace record. `IdentityTrace.record_device` returns
     # at once when tracing is off; when it is on it enqueues its OWN copy
@@ -6686,32 +5993,22 @@ def llama_decoder_layer_forward_planted(
     # ---- self.self_attn(...) (:308-316).
     pc.tick(ctx, "fwd.norm1")
     timing_tick(ctx, ton, tk, "block.norm1")
-    comptime if AFN_ATTN_ANY:
-        if not _afn_attention_forward(
-            ctx, stages, kv, rope, w, x, b, l, pos0, plant_at, materialize, trace,
-            prefix, norm1_ready, forward_only,
-        ):
-            llama_attention_forward(
-                ctx, stages, kv, rope, w, b, l, pos0, plant_at, plant_idx, plant_bits,
-                trace, prefix, materialize,
-            )
-    else:
-        llama_attention_forward(
-            ctx,
-            stages,
-            kv,
-            rope,
-            w,
-            b,
-            l,
-            pos0,
-            plant_at,
-            plant_idx,
-            plant_bits,
-            trace,
-            prefix,
-            materialize,
-        )
+    llama_attention_forward(
+        ctx,
+        stages,
+        kv,
+        rope,
+        w,
+        b,
+        l,
+        pos0,
+        plant_at,
+        plant_idx,
+        plant_bits,
+        trace,
+        prefix,
+        materialize,
+    )
     timing_tick(ctx, ton, tk, "block.attention_total")
     pc.mark(ctx)
 
@@ -6724,46 +6021,24 @@ def llama_decoder_layer_forward_planted(
         fuse_residual_norm and w.opts.norm_kind == NORM_RMSNORM
         and not w.opts.norm_bias and residual_norm_fusion_size_ok(m, dm)
     )
-    comptime if AFN_ATTN_ANY:
-        if _afn_residual1_norm2(
-            ctx, stages, w, x, m, dm, trace, plant_at, materialize, forward_only,
-        ):
-            fused_residual_norm = True  # norm2 done above; main's second launch is skipped
-        else:
-            step_count_launch()
-            if fused_residual_norm:
-                ctx.enqueue_function[residual_rms_norm_kernel](
-                    stages.residual1.unsafe_ptr(), stages.norm2_sumsq.unsafe_ptr(),
-                    stages.norm2_out.unsafe_ptr(), x.unsafe_ptr(),
-                    stages.o_proj.unsafe_ptr(), w.norm2_w.unsafe_ptr(), Int32(m),
-                    Int32(dm), w.eps, grid_dim=(_grid(norm_row_threads(m)), 1, 1),
-                    block_dim=(LLAMA_TPB, 1, 1),
-                )
-            else:
-                ctx.enqueue_function[residual_add_kernel](
-                    stages.residual1.unsafe_ptr(), x.unsafe_ptr(),
-                    stages.o_proj.unsafe_ptr(), Int32(m * dm),
-                    grid_dim=(_grid(m * dm), 1, 1), block_dim=(LLAMA_TPB, 1, 1),
-                )
+    step_count_launch()
+    if fused_residual_norm:
+        ctx.enqueue_function[residual_rms_norm_kernel](
+            stages.residual1.unsafe_ptr(), stages.norm2_sumsq.unsafe_ptr(),
+            stages.norm2_out.unsafe_ptr(), x.unsafe_ptr(),
+            stages.o_proj.unsafe_ptr(), w.norm2_w.unsafe_ptr(), Int32(m),
+            Int32(dm), w.eps, grid_dim=(_grid(m), 1, 1),
+            block_dim=(LLAMA_TPB, 1, 1),
+        )
     else:
-        step_count_launch()
-        if fused_residual_norm:
-            ctx.enqueue_function[residual_rms_norm_kernel](
-                stages.residual1.unsafe_ptr(), stages.norm2_sumsq.unsafe_ptr(),
-                stages.norm2_out.unsafe_ptr(), x.unsafe_ptr(),
-                stages.o_proj.unsafe_ptr(), w.norm2_w.unsafe_ptr(), Int32(m),
-                Int32(dm), w.eps, grid_dim=(_grid(norm_row_threads(m)), 1, 1),
-                block_dim=(LLAMA_TPB, 1, 1),
-            )
-        else:
-            ctx.enqueue_function[residual_add_kernel](
-                stages.residual1.unsafe_ptr(),
-                x.unsafe_ptr(),
-                stages.o_proj.unsafe_ptr(),
-                Int32(m * dm),
-                grid_dim=(_grid(m * dm), 1, 1),
-                block_dim=(LLAMA_TPB, 1, 1),
-            )
+        ctx.enqueue_function[residual_add_kernel](
+            stages.residual1.unsafe_ptr(),
+            x.unsafe_ptr(),
+            stages.o_proj.unsafe_ptr(),
+            Int32(m * dm),
+            grid_dim=(_grid(m * dm), 1, 1),
+            block_dim=(LLAMA_TPB, 1, 1),
+        )
     # DEVIATION 2721 (lane/wait-removal): WAIT REMOVED here. The next
     # statement is a trace record. `IdentityTrace.record_device` returns
     # at once when tracing is off; when it is on it enqueues its OWN copy
@@ -6805,61 +6080,33 @@ def llama_decoder_layer_forward_planted(
     pc.tick(ctx, "fwd.norm2")
 
     # ---- self.mlp(...) (:322). S5, S20, S21.
-    comptime if AFN_ATTN_ANY:
-        if not _afn_mlp_and_residual2(
-            ctx, stages, w, m, trace, prefix, plant_at, materialize, forward_only,
-            next_norm_sumsq, next_norm_out, next_norm_weight, next_norm_eps,
-        ):
-            llama_mlp_forward(ctx, stages, w, m, trace, prefix)
-            pc.mark(ctx)
-            var fuse_next_norm = (
-                next_norm_sumsq and next_norm_out and next_norm_weight
-                and next_norm_eps
-                and residual_next_norm_fusion_enabled(m, dm, NORM_RMSNORM, False)
-            )
-            step_count_launch()
-            if fuse_next_norm:
-                ctx.enqueue_function[residual_rms_norm_kernel](
-                    stages.residual2.unsafe_ptr(), next_norm_sumsq.value(),
-                    next_norm_out.value(), stages.residual1.unsafe_ptr(),
-                    stages.down_proj.unsafe_ptr(), next_norm_weight.value(), Int32(m),
-                    Int32(dm), next_norm_eps.value(), grid_dim=(_grid(norm_row_threads(m)), 1, 1),
-                    block_dim=(LLAMA_TPB, 1, 1),
-                )
-            else:
-                ctx.enqueue_function[residual_add_kernel](
-                    stages.residual2.unsafe_ptr(), stages.residual1.unsafe_ptr(),
-                    stages.down_proj.unsafe_ptr(), Int32(m * dm),
-                    grid_dim=(_grid(m * dm), 1, 1), block_dim=(LLAMA_TPB, 1, 1),
-                )
-    else:
-        llama_mlp_forward(ctx, stages, w, m, trace, prefix)
-        pc.mark(ctx)
+    llama_mlp_forward(ctx, stages, w, m, trace, prefix)
+    pc.mark(ctx)
 
-        # ---- residual + hidden_states (:323). S23, the same imported kernel.
-        var fuse_next_norm = (
-            next_norm_sumsq and next_norm_out and next_norm_weight
-            and next_norm_eps
-            and residual_next_norm_fusion_enabled(m, dm, NORM_RMSNORM, False)
+    # ---- residual + hidden_states (:323). S23, the same imported kernel.
+    var fuse_next_norm = (
+        next_norm_sumsq and next_norm_out and next_norm_weight
+        and next_norm_eps
+        and residual_next_norm_fusion_enabled(m, dm, NORM_RMSNORM, False)
+    )
+    step_count_launch()
+    if fuse_next_norm:
+        ctx.enqueue_function[residual_rms_norm_kernel](
+            stages.residual2.unsafe_ptr(), next_norm_sumsq.value(),
+            next_norm_out.value(), stages.residual1.unsafe_ptr(),
+            stages.down_proj.unsafe_ptr(), next_norm_weight.value(), Int32(m),
+            Int32(dm), next_norm_eps.value(), grid_dim=(_grid(m), 1, 1),
+            block_dim=(LLAMA_TPB, 1, 1),
         )
-        step_count_launch()
-        if fuse_next_norm:
-            ctx.enqueue_function[residual_rms_norm_kernel](
-                stages.residual2.unsafe_ptr(), next_norm_sumsq.value(),
-                next_norm_out.value(), stages.residual1.unsafe_ptr(),
-                stages.down_proj.unsafe_ptr(), next_norm_weight.value(), Int32(m),
-                Int32(dm), next_norm_eps.value(), grid_dim=(_grid(norm_row_threads(m)), 1, 1),
-                block_dim=(LLAMA_TPB, 1, 1),
-            )
-        else:
-            ctx.enqueue_function[residual_add_kernel](
-                stages.residual2.unsafe_ptr(),
-                stages.residual1.unsafe_ptr(),
-                stages.down_proj.unsafe_ptr(),
-                Int32(m * dm),
-                grid_dim=(_grid(m * dm), 1, 1),
-                block_dim=(LLAMA_TPB, 1, 1),
-            )
+    else:
+        ctx.enqueue_function[residual_add_kernel](
+            stages.residual2.unsafe_ptr(),
+            stages.residual1.unsafe_ptr(),
+            stages.down_proj.unsafe_ptr(),
+            Int32(m * dm),
+            grid_dim=(_grid(m * dm), 1, 1),
+            block_dim=(LLAMA_TPB, 1, 1),
+        )
     # DEVIATION 2721 (lane/wait-removal): WAIT REMOVED here. The next
     # statement is a trace record. `IdentityTrace.record_device` returns
     # at once when tracing is off; when it is on it enqueues its OWN copy

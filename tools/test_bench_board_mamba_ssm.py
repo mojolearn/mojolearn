@@ -37,22 +37,19 @@ def test_planned_where_mamba_ssm_is_built():
     for lane in N.LANES:
         for vendor in N.VENDORS:
             has = [a for a in N.opponents(vendor, lane) if a.startswith("mamba-ssm-")]
-            # 11f4d1695: mamba1/2-decode race mamba_ssm's carried-state step kernels too
-            raced = lane in LANES or lane in N.MAMBA_SSM_DECODE_LANES
+            # 2026-11-30: the mamba_ssm decode-step peer is deleted with the per-token decode lanes
+            raced = lane in LANES
             assert has == (want[vendor] if raced else []), (vendor, lane)
-    assert N.MAMBA_SSM_DECODE_LANES == ("mamba1-decode", "mamba2-decode")
+    assert N.MAMBA_SSM_ARM_LANES == LANES and not hasattr(N, "MAMBA_SSM_DECODE_LANES")
     for arm in ARMS:
         assert arm in N.ARMS
         assert bb.arm_library(arm) == "mamba-ssm" and bb.arm_device(arm, "amd") == "gpu"
 
 
-def test_references_are_refused_and_samba_is_not():
-    for lane in LANES + ("mamba1-infer", "mamba2-infer", "mamba3-infer", "samba-infer"):
+def test_references_are_refused():
+    for lane in LANES + ("mamba1-infer", "mamba2-infer", "mamba3-infer"):
         assert lane in N.REFERENCE_TWIN_LANES and "reference" in N.REFERENCE_TWIN_LANES[lane]
         assert N.lane_settings(lane)["opponent_refused"] == N.REFERENCE_TWIN_LANES[lane]
-    for lane in ("samba-train-step", "samba-forward"):
-        assert lane not in N.REFERENCE_TWIN_LANES
-        assert "mamba_ssm" in N.LANE_TEXT[lane][1]
     assert any("mamba-ssm-fp32 on NVIDIA and AMD" in x for x in N.NOT_COVERED)
     assert any(x.startswith("mamba-ssm-* on mamba*-forward") for x in N.NOT_PLANNED["apple"])
     assert any(x.startswith("mamba-ssm-tf32") for x in N.NOT_PLANNED["amd"])
@@ -101,7 +98,7 @@ def test_every_weight_maps_to_the_block_state_dict():
 
 
 def _corpus():
-    src = open(os.path.join(REPO, "mamba", "corpus", "gen_corpus.py")).read()
+    src = open(os.path.join(REPO, "checks", "native_tests", "fixtures", "mamba", "gen_corpus.py")).read()
     ns = {}
     for name in ("D_STATE", "D_CONV", "EXPAND", "EPS", "M2_D_STATE", "M2_D_CONV", "M2_EXPAND",
                  "M2_HEADDIM", "M2_NGROUPS", "M2_CHUNK", "M2_EPS", "M3_D_STATE", "M3_EXPAND",
@@ -162,7 +159,7 @@ def test_board_params_match_ours_and_refuse_a_difference(model):
 
 
 def test_install_pins_and_steps(tmp_path):
-    assert bb.MAMBA_SSM_COMMIT in open(os.path.join(REPO, "mamba", "corpus", "gen_corpus.py")).read()
+    assert bb.MAMBA_SSM_COMMIT in open(os.path.join(REPO, "checks", "native_tests", "fixtures", "mamba", "gen_corpus.py")).read()
     assert bb.mamba_ssm_install_steps("py", "apple") == []
     for vendor in ("nvidia", "amd"):
         (deps, e0), (build, e1) = bb.mamba_ssm_install_steps("py", vendor)
@@ -209,11 +206,11 @@ def test_compile_warmup_deadline_and_timeout_rule():
     assert N.warmup_deadline("torch-compile-fp32", a) == 99999
     r = {"ours": {"status": "ok"}, "torch-eager-fp32": {"status": "ok"},
          "torch-compile-fp32": {"status": "timeout"}, "mamba-ssm-fp32": {"status": "ok"}}
-    marked = N.mark_not_opponents("samba-train-step", r)
+    marked = N.mark_not_opponents("lm-train-step", r)
     assert set(marked) == {"torch-eager-fp32", "mamba-ssm-fp32"} and "ours" not in marked
     assert N.mark_not_opponents("lm-train-step", {"ours": {"status": "ok"},
                                                   "torch-eager-fp32": {"status": "ok"}}) == {}
-    race = bb.plan_races("nvidia", ["identical"], ["neural"], ["samba-train-step"])[0]
+    race = bb.plan_races("nvidia", ["identical"], ["neural"], ["lm-train-step"])[0]
     ctx = {"python": "py", "neural_driver": "drv", "vendor": "nvidia", "rounds": 1, "out": "/o",
            "round_seconds": 0}
     cmd, _, ceiling = bb.neural_cmd(ctx, race)

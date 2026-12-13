@@ -22,6 +22,7 @@ below) when the page fits; the per-value kernels otherwise. (The
 `MOJOLEARN_X_LINEAR_ENETCV_GRID` / `_STAGED` A/B switches were deleted,
 cpu-gpu-cleanup c-linear.)
 """
+from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, block_dim, thread_idx
 from std.atomic import Atomic
 from max.gpu.sync import barrier
@@ -31,10 +32,10 @@ from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from max.gpu.host import DeviceContext
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE, xlin_finite_device
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
-from x_linear.ops import FP, IP, fa, fm, fs, fd, fmad, ld, st, ldi, i2f, fill
+from x_decomp.ops import FP, IP, fa, fm, fs, fd, fmad, ld, st, ldi, i2f, fill
 from x_linear.team import Team, TEAM_SLOTS, LINEAR_TPB, team_at
 from x_linear.tops import upper_cell, _acc_fa, _acc_fmad, fold_parts
-from experiments.classical_identical_ideas.linear_controls import ENETCV_FOLD_BLOCKS, ENETCV_SCORE_BLOCKS
+from core.classical_identical_controls.linear_controls import ENETCV_FOLD_BLOCKS, ENETCV_SCORE_BLOCKS
 from x_linear.enetcv_blocks import (
     FB_C, FB_NT, FB_TPB, FB_TC, fb_words, fb_means_kernel, fb_fold_means_kernel, fb_gram_kernel,
     fb_fold_gram_kernel, fb_combine_kernel,
@@ -836,7 +837,7 @@ def enetcv_fit_grid(
     var dew = ctx.enqueue_create_buffer[DType.float32](max(lay.words(), 1))
     var dtw = ctx.enqueue_create_buffer[DType.float32]((paths + 1) * TEAM_SLOTS)
     if n_x > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
     comptime if XLIN_IDN_DEV_FINITE:

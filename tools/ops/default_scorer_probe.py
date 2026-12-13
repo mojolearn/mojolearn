@@ -9,8 +9,10 @@ illegal instruction; macOS: trace trap) while 3.12 passed or raised (fx-user-cra
 answers, on a GitHub runner, which public `score` dies by a signal and where:
 
 - host.txt: the interpreter, platform, /proc/cpuinfo model and flags (x86-64-v3/v4 features named), core count;
-- one unit per public class that has `fit` and `score` (found by importing every public module of the installed
-  package in one listing process), run as `python -X faulthandler -I -c ...` from an empty directory: fit on a
+- one unit per public class that has `fit` and `score` (found in the shipped adapter's public names, `__all__`, in
+  one listing process: the adapter over the core's C library, `mojolearn_capi` from a source checkout or the
+  installed wheel's `mojolearn`; lane old-python-core r3, 2026-12-08: the old package's module walk is gone with
+  it), run as `python -X faulthandler -I -c ...` from an empty directory: fit on a
   small fixed fixture (classifier labels, regressor targets or no target, whichever the class accepts), then
   `score`. A Python exception is `raised` (recorded with its message, not a crash); a negative return code is
   `crashed` (signal name), and the unit is rerun under gdb when on PATH (`bt 24`, `x/6i $pc`, `info registers`)
@@ -31,34 +33,33 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-LIST_CODE = r'''
-import importlib, inspect, pkgutil, sys
-import mojolearn
-seen = set()
-for info in pkgutil.walk_packages(mojolearn.__path__, "mojolearn."):
-    name = info.name
-    if any(part.startswith("_") for part in name.split(".")[1:]) or ".tests" in name:
-        continue
-    try:
-        mod = importlib.import_module(name)
-    except BaseException as exc:
-        print(f"IMPORTFAIL {name} {type(exc).__name__}: {str(exc)[:160]}", flush=True)
-        continue
-    for cname, cls in vars(mod).items():
-        if cname.startswith("_") or not inspect.isclass(cls):
-            continue
-        if not (getattr(cls, "__module__", "") or "").startswith("mojolearn"):
-            continue
-        if callable(getattr(cls, "fit", None)) and callable(getattr(cls, "score", None)) and cls not in seen:
-            seen.add(cls)
-            print(f"UNIT {name}:{cname}", flush=True)
+#: the shipped adapter (python_capi/mojolearn_capi, installed by the wheel as `mojolearn`); refuses anything else
+ADAPTER_IMPORT = r'''
+try:
+    import mojolearn_capi as mojolearn
+except ImportError:
+    import mojolearn
+if not hasattr(mojolearn, "_runtime"):
+    raise SystemExit("default_scorer_probe: %s is not the shipped adapter over the C library" % mojolearn.__file__)
 '''
 
-UNIT_CODE = r'''
-import importlib, sys
+LIST_CODE = ADAPTER_IMPORT + r'''
+import inspect
+seen = set()
+for cname in sorted(getattr(mojolearn, "__all__", ())):
+    cls = getattr(mojolearn, cname, None)
+    if cname.startswith("_") or not inspect.isclass(cls) or cls in seen:
+        continue
+    if callable(getattr(cls, "fit", None)) and callable(getattr(cls, "score", None)):
+        seen.add(cls)
+        print(f"UNIT {mojolearn.__name__}:{cname}", flush=True)
+'''
+
+UNIT_CODE = ADAPTER_IMPORT + r'''
+import sys
 import numpy as np
-mod_name, cls_name = sys.argv[1].split(":")
-cls = getattr(importlib.import_module(mod_name), cls_name)
+_pkg, cls_name = sys.argv[1].split(":")
+cls = getattr(mojolearn, cls_name)
 rng = np.random.default_rng(0)
 X = rng.standard_normal((240, 6)).astype(np.float32)
 y_cls = (X[:, 0] + 0.5 * X[:, 1] > 0).astype(np.int64)

@@ -58,12 +58,34 @@ def qn_scores_resident(
     buffer stays alive with the caller until its next one."""
     var n_param = (n_features + (1 if fit_intercept else 0)) * n_targets
     var w = ctx.enqueue_create_buffer[DType.float32](n_param)
+    qn_scores_into(ctx, x, coef_ptr, scores, n_rows, n_features, fit_intercept, n_targets, w)
+    return w^
+
+
+@always_inline
+def qn_scores_into(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    coef_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    mut scores: DeviceBuffer[DType.float32],
+    n_rows: Int,
+    n_features: Int,
+    fit_intercept: Bool,
+    n_targets: Int,
+    mut w: DeviceBuffer[DType.float32],
+) raises:
+    """`qn_scores_resident` into a weight buffer the CALLER created
+    (`(n_features + intercept) * n_targets` float32 words on `ctx`): the
+    upload of `W` and the decision launch, the same statements in the same
+    order (lane untangle3, 2026-12-09, O9: the causal family's device
+    nuisances reach it through glm/seam_qn_scores.mojo, so no device buffer
+    is returned across a split build's image boundary). @always_inline: the
+    linear family's own callers run the very statements they ran before."""
     ctx.enqueue_copy(dst_buf=w, src_ptr=coef_ptr)
     var pams = QNParams.default()
     pams.loss = QN_LOSS_SOFTMAX if n_targets > 1 else QN_LOSS_LOGISTIC
     pams.fit_intercept = fit_intercept
     qn_decision_function(ctx, pams, x, n_rows, n_features, w, scores, n_targets)
-    return w^
 
 
 def qn_positive_code_kernel(

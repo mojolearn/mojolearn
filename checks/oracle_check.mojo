@@ -54,8 +54,8 @@ CTR set this implementation mirrors. `TCatFeatureParams.default()` here is their
 `IsSupportedCtrType(CPU, FeatureFreq)` is FALSE
 (`private/libs/options/restrictions.h:18-48`). Their GPU arm, which does
 have it, cannot run on this machine. Feature
-combinations are a second, independent blocker: `max_ctr_complexity` is
-refused above 1 here where CatBoost defaults to 4.
+combinations are a second difference: `max_ctr_complexity` defaults to
+1 here where CatBoost defaults to 4, so the oracle is run at 1.
 `tools/catboost_cat_oracle.py` carries the full argument.
 
 A one-hot split is compared the same way a numeric one is -- per feature,
@@ -877,7 +877,7 @@ def tree_structure_diff(
             # scorer's per-feature one-hot flags with a CONSTANT ZERO
             # instead of reading `layout.features[...].one_hot_feature`,
             # which is read on the line above it for the offset. That
-            # array's only consumer is `scan_pointwise_histograms_kernel`'s
+            # array's only consumer is the pointwise histogram scan kernel's
             # skip (`split_properties_helpers.mojo:350`, theirs at
             # `split_properties_helpers.cuh:126`), so every one-hot
             # feature gets PREFIX-SUMMED and its equality candidates score

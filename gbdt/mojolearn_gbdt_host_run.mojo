@@ -15,6 +15,7 @@ from std.memory import bitcast
 
 from core.hostptr import f32_ptr, read_f32, u32_ptr
 from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome
+from core.fit_loop_clock import FitLoop
 # The typed bodies (lane thin-trees-metrics, 2026-10-21): the model text
 # reader, the predict walks and links, the binary transforms, and the scans
 # and reads of the fit's tails, moved word for word out of this shell.
@@ -23,30 +24,36 @@ from gbdt.host.gbdt_host_entries_impl import (
     gbdt_host_binary_row_weights,
     gbdt_host_eval_const,
     gbdt_host_group_sizes,
-    gbdt_host_read_f32_nan,
-    gbdt_host_has_nan_ptr,
     gbdt_host_load_sources,
     gbdt_host_load_u32,
+    gbdt_host_model_dim,
+    gbdt_host_predict_ctr_into,
     gbdt_host_predict_multi_into,
     gbdt_host_read_pairs,
+    gbdt_host_text_has_ctr,
 )
 from gbdt.host.gbdt_oracle_eval import GbdtHostEval, gbdt_eval_want_best_model
 from gbdt.host.gbdt_oracle import (
+    GBDT_BOOST_LOGLOSS,
+    GBDT_BOOST_RMSE,
     GBDT_BOOT_BAYESIAN,
     GBDT_BOOT_BERNOULLI,
     GBDT_BOOT_POISSON,
     GBDT_LOGLOSS_NEWTON_ITERATIONS,
+    GbdtHostFitWithEval,
     GbdtHostModel,
     GbdtHostParams,
     gbdt_host_fit,
     gbdt_host_fit_eval,
     gbdt_host_model_text,
 )
+from gbdt.targets.ranking_options import OBJECTIVE_QUERY_SOFTMAX, OBJECTIVE_LAMBDARANK, OBJECTIVE_RANK_XENDCG, is_lightgbm_ranking, uses_grouped_rank_workspace, uses_grouped_rank_workspace_name, check_rank_estimator, check_query_softmax_inputs
 from gbdt.host.gbdt_oracle_pointwise_rank import gbdt_ranking_pointwise_host_fit
 from gbdt.host.gbdt_oracle_losses import (
     GBDT_LEAF_EXACT,
     GBDT_LEAF_GRADIENT,
     GBDT_LEAF_NEWTON,
+    GBDT_LEAF_SIMPLE,
     GBDT_OBJ_CROSSENTROPY,
     GBDT_OBJ_EXPECTILE,
     GBDT_OBJ_HUBER,
@@ -71,11 +78,11 @@ from gbdt.host.gbdt_oracle_multiclass import (
     GBDT_OBJ_MULTIRMSE,
     gbdt_multi_host_fit,
     gbdt_multi_host_model_text,
+    gbdt_multi_host_model_text_ctr,
 )
 from gbdt.host.gbdt_oracle_rmse import (
     GbdtRmseHostFit,
     _rmse_starting_approx,
-    gbdt_rmse_host_fit,
     gbdt_rmse_host_model_text,
     gbdt_text_with_bias,
 )
@@ -84,10 +91,28 @@ from gbdt.host.gbdt_oracle_depthwise import (
     GBDT_HOST_SCORE_NEWTON_COSINE,
     GBDT_HOST_SCORE_NEWTON_L2,
     GbdtHostTreeParams,
+    gbdt_ctr_host_fit_non_symmetric,
+    gbdt_ctr_host_ns_model_text,
     gbdt_host_fit_non_symmetric,
     gbdt_host_ns_model_text,
 )
 from gbdt.options.data_processing_options import nan_mode_from_name
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
+from gbdt.options.split_constraints_text import split_constraints_of_text
+from gbdt.options.catboost_options import (
+    check_tree_limits,
+    pointwise_policy_check,
+    querywise_pointwise_leaf_check,
+    simple_leaf_iterations_check,
+    simple_leaves_check,
+)
+from gbdt.options.child_hessian import (
+    check_child_hessian_objective,
+    child_hessian_threshold,
+)
+from gbdt.metrics.optimal_const_for_loss import (
+    calc_one_dimensional_optimum_const_approx,
+)
 from gbdt.options.overfitting_detector_options import (
     load_overfitting_detector_options,
 )
@@ -96,9 +121,16 @@ from gbdt.grid_creator.binarization import (
     BORDER_TYPE_GREEDY_LOG_SUM,
     border_type_from_name,
 )
+from gbdt.metrics.optimal_const_for_loss import (
+    calc_one_dimensional_optimum_const_approx,
+)
 from gbdt.metrics.sample_quantile import (
     calculate_optimal_const_approx_for_mape,
     calculate_weighted_target_quantile,
+    host_weighted_l2,
+)
+from gbdt.metrics.optimal_const_for_loss import (
+    calc_one_dimensional_optimum_const_approx,
 )
 from gbdt.host.gbdt_oracle_feature_freq import gbdt_feature_freq_host_fit
 from gbdt.host.gbdt_oracle_ordered import (
@@ -113,6 +145,7 @@ from gbdt.data.ordered_plan import (
 )
 from gbdt.host.gbdt_oracle_pointwise import gbdt_pointwise_host_fit
 from gbdt.host.gbdt_oracle_ctr import (
+    GbdtCtrHostFit,
     gbdt_ctr_column_kinds,
     gbdt_ctr_host_fit,
     gbdt_ctr_host_model_text,
@@ -135,8 +168,6 @@ comptime QUANTILE_CONST_DELTA = 1e-6
 comptime GBDT_HOST_SCORE_COSINE = 1
 
 
-comptime GBDT_HOST_LEAF_NEWTON = 1
-
 
 #: `SCORE_FUNCTION_L2` (`gbdt/options/catboost_options.mojo:135`).
 comptime GBDT_HOST_SCORE_L2 = 6
@@ -146,27 +177,38 @@ comptime GBDT_HOST_SCORE_L2 = 6
 comptime GBDT_HOST_DEFAULT_BORDER = Float32(0.5)
 
 
-#: The deepest tree the host binding grows; the model text reader refuses
-#: past 31 and `1 << depth` leaves are materialized per tree.
-comptime GBDT_HOST_MAX_DEPTH = 16
+# lane gbdt-cpu-rest-4-tail (2026-11-23): `GBDT_HOST_MAX_DEPTH`, the
+# host's own depth cap, is gone: the depth and border-count limits are
+# `train`'s (`gbdt/options/catboost_options.mojo::check_tree_limits`, one
+# body for both columns)
 
 
-def _refuse(what: String) raises:
-    """The by-name refusal. The sentence starts with the phrase the CPU
-    identity gate's column check keys on, so a lane this binding does not
-    cover reads REFUSED and never a hash."""
-    raise Error(
-        "no CPU implementation of _mojolearn_gbdt.gbdt_fit for " + what
-        + "; the gbdt host binding trains the declared GBDT lanes"
-        " only (SymmetricTree with Cosine and the Logloss, RMSE, pointwise"
-        " and multiclass losses, Depthwise with Logloss and Cosine,"
-        " Lossguide with Logloss and NewtonL2 or NewtonCosine; no sample"
-        " weights and no CTR categoricals anywhere; an eval set and the"
-        " overfitting detector on SymmetricTree with Logloss and on the"
-        " Ordered and pointwise-searcher arms only; one-hot categorical"
-        " columns under SymmetricTree with Logloss), see"
-        " gbdt/host/gbdt_oracle.mojo and the gbdt/host oracles beside it"
+def _fit_outcome(var text: String, best_iteration: Int, stopped_early: Bool, var losses: List[Float64],
+                 var test_losses: List[Float64], fit_loop: FitLoop) -> GbdtFitOutcome:
+    """The host fit's outcome with its boosting loop's record (`fit_loop_`,
+    lane ab-loop-mode: the rounds and the time the fit's own two clock
+    reads bracketed)."""
+    var outcome = GbdtFitOutcome(text^, best_iteration, stopped_early, losses^, test_losses^)
+    outcome.fit_loop = fit_loop.copy()
+    return outcome^
+
+
+def _fit_model(mut fit: GbdtHostFitWithEval) -> GbdtHostModel:
+    """The ensemble of a fit with its held-out report, swapped out for an empty model so the pair stays
+    destructible (AGENTS.md part 6; its eval fields are read before)."""
+    var model = GbdtHostModel(
+        List[Int](), List[List[Float32]](), List[Int](), List[Int](), List[Int](), List[Int](), List[Int](),
+        List[Float32](), List[Float64](), 0, False,
     )
+    swap(model, fit.model)
+    return model^
+
+
+# lane gbdt-cpu-rest-4-simple (2026-11-23): `_refuse`, the by-name
+# refusal ("no CPU implementation of _mojolearn_gbdt.gbdt_fit for ..."), is
+# deleted with its last caller: every combination it named is trained or
+# refused on both columns in the device's words (bindings/mojolearn/
+# host_surface.py `NO_CPU_PATH` is deleted).
 
 
 def _pointwise_objective(loss: String) -> Int:
@@ -198,6 +240,12 @@ def _pointwise_objective(loss: String) -> Int:
         return GBDT_OBJ_PAIR_LOGIT
     if loss == String("YetiRank"):
         return GBDT_OBJ_YETI_RANK
+    if loss == "lambdarank":
+        return OBJECTIVE_LAMBDARANK
+    if loss == "QuerySoftMax":
+        return OBJECTIVE_QUERY_SOFTMAX
+    if loss == "rank_xendcg":
+        return OBJECTIVE_RANK_XENDCG
     return -1
 
 
@@ -285,6 +333,8 @@ def _resolve_pointwise_loss(
         iterations = gradient
     if iterations_override >= 0:
         iterations = iterations_override
+    if uses_grouped_rank_workspace(objective):
+        check_rank_estimator(objective, method, GBDT_LEAF_NEWTON, iterations)
     if method == GBDT_LEAF_NEWTON:
         if objective == GBDT_OBJ_QUANTILE or objective == GBDT_OBJ_MAE or objective == GBDT_OBJ_LOGLINQUANTILE or objective == GBDT_OBJ_MAPE:
             raise Error("Newton leaves estimation method is not supported for " + name + " loss function")
@@ -316,41 +366,42 @@ def _resolve_pointwise_loss(
     )
 
 
-def _refuse_pointwise(what: String) raises:
-    """The pointwise arm's by-name refusal, with the gate's sentence."""
-    raise Error(
-        "no CPU implementation of _mojolearn_gbdt.gbdt_fit for " + what
-        + " under use_pointwise_searcher=True; the gbdt host binding trains"
-        " the gbdt-pointwise-l2-bayesian-eval lane only on this arm"
-        " (SymmetricTree, Logloss, L2 scores, the Bayesian bootstrap,"
-        " boost_from_average=True, sample_weight, an eval set with the Iter"
-        " detector, Newton leaves), see gbdt/host/gbdt_oracle_pointwise.mojo"
-    )
+# Lane gbdt-cpu-rest-4-pwl (2026-11-23): `_refuse_pointwise`, the pointwise
+# arm's by-name refusal, is deleted with its last callers: every value it
+# refused is trained (the one-output losses, border types, detectors,
+# boost_from_average resolved, categorical columns, depth 0) or refused on
+# both columns in the device's words (grow policies, the multi-output
+# losses, feature combinations).
 
 
 def _gbdt_fit_pointwise_arm(
-    x_address: Int,
-    y_address: Int,
-    w_address: Int,
-    ex_address: Int,
-    ey_address: Int,
     params: GbdtFitArgs,
+    border_type: Int,
+    feature_fraction: Float64,
+    min_split_gain: Float64,
+    min_child_hessian: Float64,
 ) raises -> GbdtFitOutcome:
-    """`gbdt_fit` with `use_pointwise_searcher=True`: the slots were checked
-    by the caller; this reads them again, refuses by name every value the
-    pointwise oracle does not restate, applies `train`'s own raises on the
-    rest, and fits through `gbdt_pointwise_host_fit`."""
-    var n_class_weights = params.i(34)
-    var fixed_and_weights = 35 + n_class_weights
-    var min_split_gain = Float64(-1)
-    if len(params) >= fixed_and_weights + 1:
-        min_split_gain = params.f(fixed_and_weights)
-    var min_child_hessian = Float64(-1)
-    if len(params) >= fixed_and_weights + 2:
-        min_child_hessian = params.f(fixed_and_weights + 1)
-    var feature_fraction = Float64(1)
-    if len(params) == fixed_and_weights + 3:
-        feature_fraction = params.f(fixed_and_weights + 2)
+    """`gbdt_fit` with `use_pointwise_searcher=True` on a one-output loss
+    (the grouped losses take `gbdt_ranking_pointwise_host_fit`): the slots
+    were checked by the caller; this reads them again, applies the
+    device's own refusals in its words and order (`gbdt/train.mojo::train`,
+    `fit_with_test`), resolves the loss, the weight column, the starting
+    constant and the held-out arm as `train` does, and fits through
+    `gbdt_pointwise_host_fit`.
+
+    Lane gbdt-cpu-rest-4-pwl (2026-11-23): the whole of the device's
+    pointwise arm. Trained: CrossEntropy, MAE, Quantile, MAPE,
+    LogLinQuantile, Poisson, Lq, Expectile, Tweedie and Huber beside Logloss
+    and RMSE, each at its leaf methods (Exact where `train` resolves it),
+    bootstraps, sample and class weights; `boost_from_average` True, False
+    or unset (`AdjustBoostFromAverageDefaultValue`); every
+    `feature_border_type`; an eval set under any detector (Iter, IncToDec,
+    or none); one-hot and CTR columns; `max_depth` 0. Refused in the
+    device's words: Depthwise and Lossguide (`train`), feature combinations
+    (`fit_with_test`), `boost_from_average=True` outside its list (`train`).
+    MultiClass, MultiClassOneVsAll and MultiRMSE take the multi-output
+    fit (`gbdt_multi_host_fit(use_pointwise_searcher=True)`)."""
+    var n_class_weights = params.i(35)
     var n_rows = params.i(0)
     var n_features = params.i(1)
     var n_weights = params.i(2)
@@ -378,109 +429,313 @@ def _gbdt_fit_pointwise_arm(
     var nan_mode_name = params.strs[3]
     var random_strength = Float32(params.f(25))
     var border_build_max_samples = params.i(27)
+    var permutation_count = params.i(28)
+    var ctr_permutation_id = params.i(29)
     var boost_from_average = params.i(30)
-    var grow_code = params.i(31)
     var max_leaves = params.i(32)
     var min_data_in_leaf = params.i(33)
+    var max_ctr_complexity = params.i(34)
+    # (lane gbdt-cpu-rest-4-tail, 2026-11-23: the policy code this arm's
+    # checks read was never declared here; the caller's slot 31)
+    var grow_code = params.i(31)
 
-    if loss != String("Logloss"):
-        _refuse_pointwise("loss='" + loss + "'")
-    if grow_code != 0:
-        _refuse_pointwise("grow_policy code " + String(grow_code))
-    if score_function != GBDT_HOST_SCORE_L2:
-        _refuse_pointwise("score_function code " + String(score_function) + " (only L2)")
-    if leaf_method != -1 and leaf_method != GBDT_HOST_LEAF_NEWTON:
-        _refuse_pointwise("leaf_estimation_method code " + String(leaf_method) + " (only Newton)")
-    if bootstrap_type != String("Bayesian"):
-        _refuse_pointwise("bootstrap_type='" + bootstrap_type + "' (only Bayesian)")
-    if n_weights == 0:
-        _refuse_pointwise("a fit without sample_weight")
-    if n_class_weights != 0:
-        _refuse_pointwise("class_weights")
-    if n_flags != 0:
-        _refuse_pointwise("cat_features or one_hot_features")
-    if n_eval_rows == 0:
-        _refuse_pointwise("a fit without eval_set")
-    if od_type != String("Iter") or od_pvalue >= 0.0 or od_wait < 0:
-        _refuse_pointwise("the overfitting detector other than od_type='Iter' with od_wait")
-    if random_strength != Float32(0.0):
-        _refuse_pointwise("random_strength=" + String(random_strength))
-    if boost_from_average != 1:
-        _refuse_pointwise("boost_from_average other than True")
-    if feature_fraction != 1.0:
-        _refuse_pointwise("feature_fraction=" + String(feature_fraction))
-    if border_count < 1 or border_count > 255:
-        _refuse_pointwise("border_count=" + String(border_count) + " (1 to 255)")
-    if max_depth < 1 or max_depth > GBDT_HOST_MAX_DEPTH:
-        _refuse_pointwise("max_depth=" + String(max_depth) + " (1 to 16)")
-    # `train`'s own raises (`gbdt/train.mojo:944-1760`)
-    if min_split_gain >= 0:
-        raise Error("min_split_gain requires Depthwise or Lossguide")
-    if min_child_hessian >= 0:
+    # ---- `train`'s option checks, its words and its order
+    # (`gbdt/train.mojo`, the grow policy block) ----
+    if feature_fraction < 1.0 and n_flags != 0:
+        raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
+    # lane gbdt-cpu-rest-4-tail (2026-11-23): `train`'s border-count and
+    # depth limits in its words and place, one body (`check_tree_limits`)
+    check_tree_limits(border_count, max_depth, grow_code == GBDT_HOST_GROW_LOSSGUIDE)
+    if not isfinite(min_child_hessian) or (
+        min_child_hessian < 0 and min_child_hessian != -1
+    ) or min_child_hessian > Float64(Float32.MAX_FINITE):
+        raise Error(
+            "min_child_hessian must be -1 (disabled) or finite nonnegative"
+            " and <= Float32.MAX_FINITE"
+        )
+    if min_child_hessian >= 0 and grow_code == 0:
         raise Error("min_child_hessian requires Depthwise or Lossguide")
-    if min_data_in_leaf != 1:
+    if not isfinite(min_split_gain) or (min_split_gain < 0 and min_split_gain != -1):
+        raise Error("min_split_gain must be -1 (disabled) or finite and nonnegative")
+    if grow_code == 0 and min_split_gain >= 0:
+        raise Error("min_split_gain requires Depthwise or Lossguide")
+    if grow_code == 0 and min_data_in_leaf != 1:
         raise Error(
             "min_data_in_leaf=" + String(min_data_in_leaf) + " does nothing"
-            " under grow_policy=SymmetricTree"
+            " under grow_policy=SymmetricTree: CatBoost guards its leaf-size"
+            " test with `Policy != SymmetricTree`"
+            " (greedy_search_helper.cpp:685) and discards the value; refused"
+            " here rather than accepted and ignored. It is live under"
+            " Depthwise and Lossguide."
         )
-    if max_leaves >= 0 and max_leaves != (1 << max_depth):
-        raise Error("max_leaves option works only with lossguide tree growing (catboost_options.cpp:998)")
-    if subsample >= Float32(0.0):
+    if grow_code != GBDT_HOST_GROW_LOSSGUIDE and max_leaves >= 0 and max_leaves != (1 << max_depth):
         raise Error(
-            "Error: default bootstrap type (bayesian) doesn't support"
-            " 'subsample' option"
+            "max_leaves option works only with lossguide tree growing"
+            " (catboost_options.cpp:998): under grow_policy="
+            + String("SymmetricTree" if grow_code == 0 else "Depthwise")
+            + " CatBoost pins it to 1 << depth == "
+            + String(1 << max_depth) + ", got " + String(max_leaves)
         )
+    if grow_code == GBDT_HOST_GROW_LOSSGUIDE and max_leaves >= 0 and max_leaves > 65536:
+        raise Error(
+            "Maximum leaves count for Lossguide grow policy is 65536; got "
+            + String(max_leaves)
+        )
+    # `train`'s body (gbdt/options/catboost_options.mojo), both columns
+    pointwise_policy_check(True, grow_code)
+    # ---- the loss: the one-output losses this searcher trains; the
+    # multi-output ones refused in `fit_with_test`'s words ----
+    var pw_is_rmse = loss == String("RMSE")
+    var objective = _pointwise_objective(loss)
+    if loss == String("Logloss"):
+        objective = GBDT_OBJ_LOGLOSS
+    elif pw_is_rmse:
+        objective = GBDT_OBJ_RMSE
+    # lane gbdt-pw-multiclass (2026-11-23): MultiClass, MultiClassOneVsAll and
+    # MultiRMSE never reach this arm: the caller sends them to the multi-output fit
+    # with the doc-parallel searcher (`gbdt_multi_host_fit(
+    # use_pointwise_searcher=True)`), as the device trains them now
+    if objective < 0 or objective == GBDT_OBJ_QUERY_RMSE or objective == GBDT_OBJ_PAIR_LOGIT or objective == GBDT_OBJ_YETI_RANK or uses_grouped_rank_workspace(objective):
+        raise Error(
+            "the pointwise searcher's one-output arm takes Logloss, RMSE,"
+            " CrossEntropy and the pointwise losses; got loss='" + loss + "'"
+        )
+    # lane gbdt-rest-3 (2026-11-23): the four score functions the public
+    # API admits (SolarL2, LOOL2 and SatL2 are refused by the public API
+    # itself, bindings/mojolearn/ensemble.py `_UNSUPPORTED_SCORE_FUNCTIONS`),
+    # Gradient leaves, every bootstrap the device's pointwise arm draws and
+    # any random_strength (gbdt_oracle_pointwise.mojo)
+    var pw_second_order = (
+        score_function == GBDT_HOST_SCORE_NEWTON_L2
+        or score_function == GBDT_HOST_SCORE_NEWTON_COSINE
+    )
+    var pw_cosine = (
+        score_function == GBDT_HOST_SCORE_COSINE
+        or score_function == GBDT_HOST_SCORE_NEWTON_COSINE
+    )
+    if score_function != GBDT_HOST_SCORE_L2 and not pw_second_order and not pw_cosine:
+        # lane gbdt-cpu-rest-4 (2026-11-23): the device kernel's words, both columns
+        raise Error(
+            "score_function has no calcer here; only Cosine, NewtonCosine,"
+            " L2 and NewtonL2 are implemented"
+        )
+    if (pw_is_rmse or objective == GBDT_OBJ_LOGLOSS) and leaf_method == GBDT_LEAF_EXACT:
+        # `train`'s words (`use_exact_leaves`), both columns
+        raise Error("Only MAPE, MAE and Quantile are supported for Exact leaves estimation on GPU")
+    if leaf_method != -1 and leaf_method != GBDT_LEAF_NEWTON and leaf_method != GBDT_LEAF_GRADIENT and leaf_method != GBDT_LEAF_EXACT:
+        # lane gbdt-cpu-rest-4 (2026-11-23): an unknown code never reaches
+        # the walker, the device's words, both columns (Simple is refused
+        # before this arm by `simple_leaves_check`, lane
+        # gbdt-cpu-rest-4-simple, 2026-11-23)
+        raise Error(
+            "WriteSecondDerivatives: only Newton and Gradient reach"
+            " the walker; Exact replaces it"
+        )
+    var pw_boot_kind = -1
+    var pw_boot_param = Float32(0.0)
+    if bootstrap_type == String("Bayesian"):
+        if subsample >= Float32(0.0):
+            raise Error(
+                "Error: default bootstrap type (bayesian) doesn't support"
+                " 'subsample' option"
+            )
+        pw_boot_kind = GBDT_BOOT_BAYESIAN
+        pw_boot_param = bagging_temperature
+    elif bootstrap_type == String("Bernoulli"):
+        pw_boot_kind = GBDT_BOOT_BERNOULLI
+        pw_boot_param = subsample if subsample >= Float32(0.0) else Float32(0.66)
+    elif bootstrap_type == String("Poisson"):
+        pw_boot_kind = GBDT_BOOT_POISSON
+        pw_boot_param = subsample if subsample >= Float32(0.0) else Float32(0.66)
+    elif bootstrap_type == String("MVS"):
+        # `train`'s words (gbdt/train.mojo), both columns
+        raise Error(
+            "MVS is not reachable from their GPU oblivious searcher"
+            " (weak_objective_impl.h:30 asserts it away)"
+        )
+    elif bootstrap_type != String("No") and bootstrap_type != String(""):
+        raise Error(
+            "unknown bootstrap_type '" + bootstrap_type
+            + "': Bayesian, Bernoulli, Poisson, No"
+        )
+    # lane gbdt-one-body (2026-11-23): class weights train on this
+    # searcher as on the device: `train`'s one weight column (the sample
+    # word times `class_weights[y > 0.5]`, `class_weight_body`), the
+    # weighted arm on (`fit_with_test`'s `use_class_weights or
+    # use_sample_weight`). `train`'s checks, its words and its order; lane
+    # gbdt-cpu-rest-4-pwl: on every one-output loss but RMSE, as `train`
+    if n_class_weights != 0 and pw_is_rmse:
+        raise Error(
+            "class weights take effect only with a classification loss,"
+            " their option check's words (catboost_options.cpp:617)"
+        )
+    if n_class_weights != 0 and n_class_weights != 2:
+        raise Error(
+            "class_weights takes 2 entries for loss '" + loss + "', got "
+            + String(n_class_weights)
+        )
+    # the overfitting detector as `gbdt_fit` loads it (`TOverfittingDetector
+    # Options::Load`, gbdt/estimator.mojo), the device's detector options
+    var od = load_overfitting_detector_options(od_type, od_pvalue, od_wait)
+    if n_eval_rows == 0:
+        if od.od_type != OD_NONE:
+            raise Error(
+                # `train`'s words (gbdt/train.mojo), both columns
+                "od_type='" + od_type + "' needs an eval set: pass"
+                " eval_x_colmajor and eval_y. Stopping on the learn loss"
+                " would stop on a curve that falls by construction."
+            )
+        if use_best_model == 1:
+            raise Error(
+                "use_best_model=1 needs an eval set: pass eval_x_colmajor"
+                " and eval_y, or leave it unset."
+            )
     if use_best_model != -1 and use_best_model != 0 and use_best_model != 1:
         raise Error("use_best_model must be -1 (unset), 0 or 1, got " + String(use_best_model))
     if best_model_min_trees < 1:
         raise Error("best_model_min_trees must be at least 1, got " + String(best_model_min_trees))
+    # `AdjustBoostFromAverageDefaultValue` (`gbdt/train.mojo`), its words:
+    # set is kept (True only on their list), unset is True for RMSE, MAE,
+    # Quantile and MAPE
+    if boost_from_average != -1 and boost_from_average != 0 and boost_from_average != 1:
+        raise Error(
+            "boost_from_average must be -1 (their data-dependent"
+            " default), 0 or 1; got " + String(boost_from_average)
+        )
+    var bfa_listed = (
+        objective == GBDT_OBJ_RMSE or objective == GBDT_OBJ_LOGLOSS
+        or objective == GBDT_OBJ_CROSSENTROPY or objective == GBDT_OBJ_QUANTILE
+        or objective == GBDT_OBJ_MAE or objective == GBDT_OBJ_MAPE
+    )
+    if boost_from_average == 1 and not bfa_listed:
+        raise Error(
+            "You can use boost_from_average only for these loss"
+            " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
+            " MAPE (catboost_options.cpp:705-709; their MultiQuantile"
+            " and RMSPE are not trained here, and MultiRMSE's"
+            " per-dimension start is refused above)."
+        )
+    var bfa = boost_from_average == 1 or (
+        boost_from_average == -1 and (
+            objective == GBDT_OBJ_RMSE or objective == GBDT_OBJ_QUANTILE
+            or objective == GBDT_OBJ_MAE or objective == GBDT_OBJ_MAPE
+        )
+    )
+    # lane gbdt-rest-3 (2026-11-23): feature_fraction is the device's
+    # per-tree sample on this searcher (`_pw_sample_tree`)
+    if not (feature_fraction > 0.0) or feature_fraction > 1.0:
+        raise Error("feature_fraction must be finite and in (0, 1]")
+    # lane gbdt-cpu-rest-4-tail (2026-11-23): a negative depth is the
+    # searcher's refusal (`create_subsets`); the limits above are `train`'s
+    if max_depth < 0:
+        raise Error(
+            String("maxDepth must be non-negative, got ") + String(max_depth)
+        )
+    if max_ctr_complexity < 1:
+        # `TCatFeatureParams.check`'s words (`train` raises them)
+        raise Error(
+            "max_ctr_complexity must be at least 1; got "
+            + String(max_ctr_complexity)
+        )
+    var perm_count = permutation_count
+    if perm_count == -1:
+        perm_count = 4
+    if perm_count < 1:
+        raise Error(
+            "Permutation count should be positive, got " + String(perm_count)
+        )
     var nan_mode = nan_mode_from_name(nan_mode_name)
-    var iterations = GBDT_LOGLOSS_NEWTON_ITERATIONS
-    if leaf_iterations >= 0:
-        iterations = leaf_iterations
+
+    # ---- the loss as `train` resolves it on this arm ----
+    var pw_loss: GbdtHostLoss
     var border = GBDT_HOST_DEFAULT_BORDER
     if loss_border >= Float32(0.0):
         border = loss_border
-
-    var has_nan = False
-    var text = String("")
-    var losses = List[Float64]()
-    var test_losses = List[Float64]()
-    var best_iteration = 0
-    var stopped_early = False
-    # One pass each: the NaN test rides the copy (it was a memcpy, then a
-    # second walk of the copy).
-    var x = gbdt_host_read_f32_nan(x_address, n_rows * n_features, has_nan)
-    var ex = gbdt_host_read_f32_nan(ex_address, n_eval_rows * n_features, has_nan)
-    if not has_nan:
-        var y = read_f32(y_address, n_rows)
-        var w = read_f32(w_address, n_rows)
-        var ey = read_f32(ey_address, n_eval_rows)
-        var fit = gbdt_pointwise_host_fit(
-            x, y, w, n_rows, n_features, ex, ey, n_eval_rows,
-            border_count, border_build_max_samples, n_estimators,
-            max_depth, learning_rate, l2_leaf_reg, random_seed, nan_mode,
-            border, iterations, bagging_temperature, od_wait,
-            use_best_model, best_model_min_trees,
+    if objective == GBDT_OBJ_LOGLOSS or pw_is_rmse:
+        # `get_estimation_method_defaults`: Logloss Newton 10 / Gradient 40,
+        # RMSE 1 / 1 (gbdt/options/catboost_options.mojo); Logloss's border
+        # in the kernel alpha
+        var pw_method = GBDT_LEAF_NEWTON if leaf_method == -1 else leaf_method
+        var iterations = GBDT_LOGLOSS_NEWTON_ITERATIONS
+        if pw_method == GBDT_LEAF_GRADIENT:
+            iterations = 40
+        if pw_is_rmse:
+            iterations = 1
+        if leaf_iterations >= 0:
+            iterations = leaf_iterations
+        pw_loss = GbdtHostLoss(
+            objective, border, Float32(0.5), pw_method, iterations,
+            pw_boot_kind, pw_boot_param, border,
         )
-        text = fit.text
-        losses = fit.losses.copy()
-        test_losses = fit.test_losses.copy()
-        best_iteration = fit.best_iteration
-        stopped_early = fit.stopped_early
-    if has_nan:
-        _refuse_pointwise("an X carrying NaN")
-    return GbdtFitOutcome(text^, best_iteration, stopped_early, losses^, test_losses^)
+    else:
+        # the pointwise losses: their parameters, leaf defaults (Exact for
+        # MAE, MAPE and Quantile on this Plain arm) and refusals, as the
+        # greedy arm resolves them
+        pw_loss = _resolve_pointwise_loss(
+            objective, loss,
+            Float32(params.f(11)), Float32(params.f(12)),
+            Float32(params.f(13)), Float32(params.f(14)),
+            leaf_method, leaf_iterations, bootstrap_type,
+            subsample, bagging_temperature,
+        )
 
-
-def _refuse_ordered_host(what: String) raises:
-    raise Error(
-        "no CPU implementation of _mojolearn_gbdt.gbdt_fit for " + what
-        + " with boosting_type='Ordered'; the gbdt host binding trains Ordered"
-        " boosting at unit weights on numeric columns with RMSE, Logloss,"
-        " CrossEntropy and the pointwise losses (see"
-        " gbdt/host/gbdt_oracle_ordered.mojo::gbdt_ordered_host_fit)"
+    var x = read_f32(params.x, n_rows * n_features)
+    var y = read_f32(params.y, n_rows)
+    var flags = List[UInt32]()
+    if n_flags != 0:
+        flags = gbdt_host_load_u32(u32_ptr(params.cat_flags), n_flags)
+    # `train`'s one weight column: the sample weights times the class
+    # weights, a negative weight refused at its first row (`train`'s
+    # words); empty is the unweighted arm. One parallel pass, once per fit.
+    var w = List[Float32]()
+    if n_class_weights != 0:
+        var class_weights = List[Float32]()
+        for i in range(n_class_weights):  # small-loop(class weight words of params)
+            class_weights.append(Float32(params.f(36 + i)))
+        var sample_weights = List[Float32]()
+        if n_weights != 0:
+            sample_weights = read_f32(params.weights, n_rows)
+        w = gbdt_host_binary_row_weights(y, n_rows, class_weights, sample_weights)
+    elif n_weights != 0:
+        w = gbdt_host_binary_row_weights(
+            y, n_rows, List[Float32](), read_f32(params.weights, n_rows)
+        )
+    # THE WEIGHTED L2 (lane w3f2-gbdtw, 2026-11-24): `train`'s
+    # `device_weighted_l2` over the same column, `host_weighted_l2` here
+    # (the same fold, once per fit); empty `w` keeps `l2_leaf_reg`
+    if loss != String("PairLogit"):
+        l2_leaf_reg = host_weighted_l2(l2_leaf_reg, w, n_rows)
+    # the starting constant (`calc_one_dimensional_optimum_const_approx`,
+    # the one statement of every arm the device's `optimum_const_approx_
+    # device` folds on the device)
+    var start = Float64(0.0)
+    if bfa:
+        start = calc_one_dimensional_optimum_const_approx(
+            objective, y, w, len(w) > 0, Float64(pw_loss.estimator_alpha)
+        )
+    var p = GbdtHostParams(
+        border_count, border_build_max_samples, n_estimators, max_depth,
+        learning_rate, l2_leaf_reg, random_seed, nan_mode, border,
+        pw_loss.iterations, border_type,
     )
+    var ev = _gbdt_host_eval_arm(
+        params.eval_x, params.eval_y, n_eval_rows, n_features,
+        od.od_type, od.auto_stop_p_value, od.iterations_wait,
+        use_best_model, best_model_min_trees,
+    )
+    var fit = gbdt_pointwise_host_fit(
+        x, y, w, n_rows, n_features, p, pw_loss, ev, start, flags,
+        permutation_count, ctr_permutation_id, pw_second_order, pw_cosine,
+        random_strength, feature_fraction, max_ctr_complexity,
+    )
+    var text = fit.text.copy()
+    var losses = fit.losses.copy()
+    var test_losses = fit.test_losses.copy()
+    return _fit_outcome(text^, fit.best_iteration, fit.stopped_early, losses^, test_losses^, fit.fit_loop)
+
+
+# lane gbdt-cpu-rest-4-simple (2026-11-23): `_refuse_ordered_host`, the
+# Ordered arm's by-name refusal, is deleted: it had no caller left.
 
 
 def _gbdt_fit_ordered_arm(
@@ -497,8 +752,8 @@ def _gbdt_fit_ordered_arm(
     the loss resolved as `train` resolves it under Ordered (their GPU
     `useExact` needs Plain, `catboost_options.cpp:290-293`, so MAE, MAPE and
     Quantile keep Gradient), then `gbdt_ordered_host_fit`."""
-    var n_class_weights = params.i(34)
-    var fixed_and_weights = 35 + n_class_weights
+    var n_class_weights = params.i(35)
+    var fixed_and_weights = 36 + n_class_weights
     var n_rows = params.i(0)
     var n_features = params.i(1)
     var n_weights = params.i(2)
@@ -559,7 +814,7 @@ def _gbdt_fit_ordered_arm(
             " (catboost_options.cpp:972-978); Cosine and NewtonCosine are"
             " the two with an ordered kernel"
         )
-    if loss == String("QueryRMSE") or loss == String("PairLogit") or loss == String("YetiRank"):
+    if loss == String("QueryRMSE") or loss == String("PairLogit") or loss == String("YetiRank") or uses_grouped_rank_workspace_name(loss):
         raise Error(
             "boosting_type='Ordered' with loss='" + loss + "' is not"
             " implemented here: the reference's folds follow the query"
@@ -581,13 +836,43 @@ def _gbdt_fit_ordered_arm(
             "Exact leaf estimation method don't work with ordered boosting"
             " on GPU (catboost_options.cpp:346-350)"
         )
-    # ---- what this oracle does not restate, by name ----
-    if n_weights != 0:
-        _refuse_ordered_host("sample_weight")
-    if n_class_weights != 0:
-        _refuse_ordered_host("class_weights")
-    if n_flags != 0:
-        _refuse_ordered_host("cat_features or one_hot_features")
+    # ---- the row weights (lane gbdt-ordered-weights, 2026-11-23) ----
+    # sample weights and class weights train under Ordered as on the
+    # device: `train`'s one `weights` column (the sample word times
+    # `class_weights[y > 0.5]`), threaded by `gbdt_ordered_host_fit` through
+    # the fold planes, the per-fold and estimation leaves, the starting
+    # average and the learn loss. `gbdt_fit`'s and `train`'s checks, their
+    # words (this arm runs before the Plain arms' slot checks).
+    if n_weights != 0 and n_weights != n_rows:
+        raise Error(
+            "gbdt_fit: n_weights must be 0 or n_rows, got " + String(n_weights)
+        )
+    if n_class_weights != 0 and loss == String("RMSE"):
+        raise Error(
+            "class weights take effect only with a classification loss,"
+            " their option check's words (catboost_options.cpp:617)"
+        )
+    if n_class_weights != 0 and n_class_weights != 2:
+        raise Error(
+            "class_weights takes 2 entries for loss '" + loss + "', got "
+            + String(n_class_weights)
+        )
+    # CATEGORICAL COLUMNS (lane cat-ctr, 2026-11-21): the Ordered oracle
+    # takes the flags and builds single-column CTRs over its fold
+    # permutations, as `train` does. What stays refused, by name: an
+    # estimation permutation that is not the last (`train`'s own refusal,
+    # its words). A one-hot column is fitted (the fold searcher's take-bin
+    # arm) and feature combinations are grown by the level driver, as on
+    # the device.
+    var ctr_permutation_id = params.i(29)
+    var max_ctr_complexity = params.i(34)
+    if max_ctr_complexity < 1:
+        raise Error(
+            "max_ctr_complexity must be at least 1; got "
+            + String(max_ctr_complexity)
+        )
+    if n_flags != 0 and n_flags != n_features:
+        raise Error("cat flags must be one per feature")
     # the detector as `gbdt_fit` resolves it, through the same host function
     # (`load_overfitting_detector_options`, their `Load`)
     var use_best_model = params.i(23)
@@ -606,22 +891,42 @@ def _gbdt_fit_ordered_arm(
         )
     if od_kind != OD_NONE and n_eval_rows == 0:
         raise Error(
-            "od_type is set but there is no held-out set. Stopping on the"
-            " LEARN loss would stop on a curve that falls almost by"
-            " construction; their own detector is inert without a test set"
-            " (overfitting_detector.cpp:122-124) and this refuses rather"
-            " than silently never firing."
+            # `train`'s words (gbdt/train.mojo), both columns
+            "od_type='" + od_type + "' needs an eval set: pass"
+            " eval_x_colmajor and eval_y. Stopping on the learn loss"
+            " would stop on a curve that falls by construction."
         )
     var ordered_bfa_losses = (
         loss == String("RMSE") or loss == String("MAE")
         or loss == String("Quantile") or loss == String("MAPE")
     )
-    if boost_from_average == 1 and not ordered_bfa_losses:
-        _refuse_ordered_host(
-            "boost_from_average=True outside RMSE, MAE, Quantile and MAPE"
+    # lane gbdt-cpu-rest-4-sym (2026-11-23): boost_from_average=True
+    # trains Logloss and CrossEntropy under Ordered too (their log-odds
+    # start, `gbdt_ordered_host_fit`'s starting point); every loss outside
+    # `train`'s list refuses on both columns in its words
+    if boost_from_average == 1 and not ordered_bfa_losses and loss != String("Logloss") and loss != String("CrossEntropy"):
+        raise Error(
+            "You can use boost_from_average only for these loss"
+            " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
+            " MAPE (catboost_options.cpp:705-709; their MultiQuantile"
+            " and RMSPE are not trained here, and MultiRMSE's"
+            " per-dimension start is refused above)."
         )
-    if border_count < 1 or border_count > 255:
-        _refuse_ordered_host("border_count=" + String(border_count) + " (1 to 255)")
+    # lane gbdt-cpu-rest-4-tail (2026-11-23): `train`'s limits in its
+    # words (`check_tree_limits`; Ordered is SymmetricTree), the depth range
+    # below 1 is `fit_ordered`'s (`gbdt_ordered_host_fit`)
+    check_tree_limits(border_count, max_depth, False)
+    # lane gbdt-cpu-rest-4-simple (2026-11-23): Simple's admission, the
+    # device's (`train`, right after `set_leaves_estimation_default`): one
+    # iteration, then refused under Ordered, whose every tree is estimated
+    # (the device reached "a walk reached no device walker" at the first
+    # tree; this arm refused by name in the walker's words). YetiRank is
+    # refused first on both columns, by its own words.
+    if loss != String("YetiRank"):
+        simple_leaf_iterations_check(
+            leaf_method, leaf_iterations if leaf_iterations >= 0 else 1
+        )
+        simple_leaves_check(leaf_method, False, True, False, use_pointwise)
 
     # ---- the loss, as `train` resolves it under Ordered ----
     var hloss: GbdtHostLoss
@@ -636,9 +941,21 @@ def _gbdt_fit_ordered_arm(
             iterations = 1 if objective == GBDT_OBJ_RMSE else GBDT_LOGLOSS_NEWTON_ITERATIONS
         elif method == GBDT_LEAF_GRADIENT:
             iterations = 1 if objective == GBDT_OBJ_RMSE else 40
+        elif method == GBDT_LEAF_EXACT:
+            # `set_leaves_estimation_default`'s words, both columns (lane
+            # gbdt-cpu-rest-4, 2026-11-23)
+            raise Error(
+                "Exact leaf estimation method don't work with ordered boosting"
+                " on GPU (catboost_options.cpp:346-350)"
+            )
         else:
-            _refuse_ordered_host("leaf_estimation_method code " + String(method))
-            iterations = 1
+            # an unknown code never reaches the walker, the device's words,
+            # both columns (lane gbdt-cpu-rest-4; Simple is refused above,
+            # lane gbdt-cpu-rest-4-simple)
+            raise Error(
+                "WriteSecondDerivatives: only Newton and Gradient reach"
+                " the walker; Exact replaces it"
+            )
         if leaf_iterations >= 0:
             iterations = leaf_iterations
         # `kernel_alpha` carries Logloss's border, as `_loss_row` reads it
@@ -649,7 +966,21 @@ def _gbdt_fit_ordered_arm(
     else:
         var pw_objective = _pointwise_objective(loss)
         if pw_objective < 0:
-            _refuse_ordered_host("loss='" + loss + "'")
+            # `objective_from_name`'s words, both columns (lane gbdt-cpu-rest-4)
+            raise Error(
+                "unknown loss '" + loss + "': this implementation trains RMSE, Logloss,"
+                " CrossEntropy, Quantile, MAE, LogLinQuantile, MAPE, Poisson, Lq,"
+                " Expectile, Tweedie, Huber, MultiClass, MultiClassOneVsAll,"
+                " QueryRMSE, PairLogit, YetiRank, MultiRMSE, lambdarank and rank_xendcg"
+            )
+        if leaf_method == GBDT_LEAF_EXACT:
+            # an explicit Exact under Ordered: `set_leaves_estimation_default`'s
+            # words, both columns (lane gbdt-cpu-rest-4, 2026-11-23); only the
+            # loss's own Exact default falls back to Gradient below
+            raise Error(
+                "Exact leaf estimation method don't work with ordered boosting"
+                " on GPU (catboost_options.cpp:346-350)"
+            )
         hloss = _resolve_pointwise_loss(
             pw_objective, loss,
             Float32(params.f(11)), Float32(params.f(12)),
@@ -690,6 +1021,13 @@ def _gbdt_fit_ordered_arm(
     var perm_count = permutation_count if permutation_count != -1 else 4
     if perm_count < 1:
         raise Error("Permutation count should be positive (boosting_options.cpp:67)")
+    if n_flags != 0 and ctr_permutation_id != -1 and ctr_permutation_id != perm_count - 1:
+        raise Error(
+            "ctr_estimation_permutation_id " + String(ctr_permutation_id)
+            + " with boosting_type='Ordered': an Ordered fit estimates on"
+            " its last permutation (" + String(perm_count - 1)
+            + "); leave it unset"
+        )
     # `AdjustBoostFromAverageDefaultValue`: unset is True for RMSE, MAE,
     # Quantile and MAPE (`gbdt/train.mojo`)
     var bfa = boost_from_average == 1 or (
@@ -713,6 +1051,25 @@ def _gbdt_fit_ordered_arm(
     var stopped = False
     var x = read_f32(x_address, n_rows * n_features)
     var y = read_f32(y_address, n_rows)
+    # `train`'s weight column: empty (the unit weight) without sample or
+    # class weights; a negative sample weight refused at its first row, in
+    # `train`'s words (`gbdt_host_binary_row_weights`)
+    var row_weights = List[Float32]()
+    if n_weights != 0 or n_class_weights != 0:
+        var class_weights = List[Float32]()
+        for i in range(n_class_weights):  # small-loop(class weight words of params)
+            class_weights.append(Float32(params.f(36 + i)))
+        var sample_weights = List[Float32]()
+        if n_weights != 0:
+            sample_weights = read_f32(params.weights, n_weights)
+        row_weights = gbdt_host_binary_row_weights(
+            y, n_rows, class_weights, sample_weights
+        )
+    # THE WEIGHTED L2 (lane w3f2-gbdtw, 2026-11-24): `train`'s
+    # `device_weighted_l2` over the same column, once per fit; the
+    # unweighted fit keeps it exactly
+    if loss != String("PairLogit"):
+        p.l2_leaf_reg = host_weighted_l2(p.l2_leaf_reg, row_weights, n_rows)
     var ex = List[Float32]()
     var ey = List[Float32]()
     if n_eval_rows > 0:
@@ -727,14 +1084,21 @@ def _gbdt_fit_ordered_arm(
         ex^, ey^, n_eval_rows, od_kind, od.auto_stop_p_value,
         od.iterations_wait, want_best, best_model_min_trees,
     )
-    var fit = gbdt_ordered_host_fit(x, y, n_rows, n_features, p, hloss, opts, ev)
+    var flags = List[UInt32]()
+    if n_flags != 0:
+        flags = gbdt_host_load_u32(u32_ptr(flags_address), n_flags)
+    # feature combinations (`max_ctr_complexity` above 1) are grown by the
+    # Ordered fit's level driver, as on the device
+    var fit = gbdt_ordered_host_fit(
+        x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+        max_ctr_complexity, row_weights,
+    )
     text = fit.text
     losses = fit.losses.copy()
     test_losses = fit.test_losses.copy()
     best = fit.best_iteration
     stopped = fit.stopped_early
-    _ = flags_address
-    return GbdtFitOutcome(text^, best, stopped, losses^, test_losses^)
+    return _fit_outcome(text^, best, stopped, losses^, test_losses^, fit.fit_loop)
 
 
 def _gbdt_host_eval_arm(
@@ -769,31 +1133,32 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     does not restate, then the host fit and the model text. Returns
     `[model_text, best_iteration, stopped_early, learn_losses,
     test_losses]`."""
-    if len(params) < 35:
+    if len(params) < 36:
         raise Error(
-            "gbdt_fit: params must hold at least 35 values, got "
+            "gbdt_fit: params must hold at least 36 values, got "
             + String(len(params))
         )
-    var n_class_weights = params.i(34)
+    var n_class_weights = params.i(35)
     if n_class_weights < 0:
         raise Error(
             "gbdt_fit: n_class_weights must not be negative, got "
             + String(n_class_weights)
         )
-    var fixed_and_weights = 35 + n_class_weights
-    if len(params) != fixed_and_weights and len(params) != fixed_and_weights + 1 and len(params) != fixed_and_weights + 2 and len(params) != fixed_and_weights + 3 and len(params) != fixed_and_weights + 4 and len(params) != fixed_and_weights + 5 and len(params) != fixed_and_weights + 8:
+    var fixed_and_weights = 36 + n_class_weights
+    if len(params) != fixed_and_weights and len(params) != fixed_and_weights + 1 and len(params) != fixed_and_weights + 2 and len(params) != fixed_and_weights + 3 and len(params) != fixed_and_weights + 4 and len(params) != fixed_and_weights + 5 and len(params) != fixed_and_weights + 7 and len(params) != fixed_and_weights + 8 and len(params) != fixed_and_weights + 10:
         raise Error(
-            "gbdt_fit: params must hold 35 + n_class_weights, optionally min_split_gain, min_child_hessian, then feature_fraction, then the group sizes address and group count, then the pairs address, pair count and pair weights address values ("
-            + String(35 + n_class_weights)
+            "gbdt_fit: params must hold 36 + n_class_weights, optionally min_split_gain, min_child_hessian, then feature_fraction, then the group sizes address and group count, then the pairs address, pair count and pair weights address values ("
+            + String(36 + n_class_weights)
             + ") values, got "
             + String(len(params))
         )
-    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8:
+    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9:
         raise Error(
             "gbdt_fit: strs must hold [loss, bootstrap_type, od_type,"
             " nan_mode], optionally feature_border_type, optionally then"
             " boosting_type, the fold_len_multiplier's float64 bits and"
-            " fold_permutation_block, got " + String(len(params.strs))
+            " fold_permutation_block, optionally then the split"
+            " constraints, got " + String(len(params.strs))
         )
     # `feature_border_type`, the optional fifth string (lane/catboost-parity);
     # the seven types are the device fit's own host functions
@@ -803,13 +1168,22 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         border_type = border_type_from_name(params.strs[4])
     # the Ordered tail (lane/catboost-parity): its own arm, before any of
     # the Plain arms' refusals
+    # The split constraints (the optional ninth string) run in the
+    # non-symmetric learner only, and Ordered boosting is SymmetricTree's:
+    # refused in the device fit's words (`gbdt/train.mojo`) before the
+    # Ordered arm, which does not read the string.
+    if len(params.strs) == 9 and params.strs[5] == String("Ordered"):
+        raise Error(
+            "monotone_constraints, interaction_constraints, reg_alpha and"
+            " max_delta_step require grow_policy Depthwise or Lossguide"
+        )
     if len(params.strs) == 8 and params.strs[5] == String("Ordered"):
         return _gbdt_fit_ordered_arm(
             params.x, params.y, params.cat_flags,
             params.eval_x, params.eval_y, params,
             border_type,
         )
-    if len(params.strs) == 8 and params.strs[5] != String("Plain"):
+    if len(params.strs) >= 8 and params.strs[5] != String("Plain"):
         raise Error(
             "gbdt_fit: boosting_type must be 'Plain' or 'Ordered', got '"
             + params.strs[5] + "'"
@@ -828,13 +1202,42 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     var n_flags = params.i(3)
     var class_weights = List[Float32]()
     for i in range(n_class_weights):  # small-loop(class weight words of params)
-        class_weights.append(Float32(params.f(35 + i)))
+        class_weights.append(Float32(params.f(36 + i)))
     var grow_code = params.i(31)
     if grow_code != 0 and grow_code != 1 and grow_code != 2:
         raise Error(
             "gbdt_fit: grow_policy code must be 0 (SymmetricTree), 1"
             " (Depthwise) or 2 (Lossguide), got " + String(grow_code)
         )
+    # lane gbdt-cpu-rest-4-ns (2026-11-23): not a CPU gap; `train` refuses
+    # it first on every column, through the one body (lane
+    # gbdt-pw-multiclass: `pointwise_policy_check`)
+    pointwise_policy_check(params.i(26) != 0, grow_code)
+    # THE SPLIT CONSTRAINTS (lane gbdt-constraints-4, 2026-11-29): the
+    # optional ninth string, read once per fit and only by a fit that sends
+    # it (`gbdt/options/split_constraints_text.mojo`, the body the device
+    # image reads it with). Every arm below that is not the non-symmetric
+    # driver over RMSE, Logloss or CrossEntropy is refused here, in the
+    # device fit's words (`gbdt/train.mojo`, `split_constraints_admission`),
+    # so no arm drops the constraints silently; the driver's own admission
+    # (`_ns_fit_core`) refuses the rest.
+    var split_constraints = List[TSplitConstraints]()
+    if len(params.strs) == 9:
+        split_constraints.append(split_constraints_of_text(params.strs[8], n_features))
+        if grow_code == 0:
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step require grow_policy Depthwise or Lossguide"
+            )
+        if (
+            params.strs[0] != String("RMSE")
+            and params.strs[0] != String("Logloss")
+            and params.strs[0] != String("CrossEntropy")
+        ):
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step support RMSE, Logloss and CrossEntropy"
+            )
     var min_split_gain = Float64(-1)
     if len(params) >= fixed_and_weights + 1:
         min_split_gain = params.f(fixed_and_weights)
@@ -858,6 +1261,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # checked, refused and resolved in the words and by the rule
     # `gbdt/train.mojo::train` uses, so the CPU column refuses exactly where
     # the device column does and QueryRMSE sees the same queries
+    var eval_group_sizes = List[Int]()
+    var tail = params.group_tail(fixed_and_weights)
+    if tail.eval_count > 0:
+        eval_group_sizes = gbdt_host_group_sizes(u32_ptr(tail.eval_sizes), tail.eval_count, params.i(20))
     var tail_loss = params.strs[0]
     var tail_rows = params.i(0)
     var host_group_sizes = List[Int]()
@@ -870,11 +1277,11 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             )
         var gp = u32_ptr(params.i(fixed_and_weights + 3))
         host_group_sizes = gbdt_host_group_sizes(gp, n_groups, tail_rows)
-        if tail_loss != String("QueryRMSE") and tail_loss != String("PairLogit") and tail_loss != String("YetiRank"):
+        if tail_loss != String("QueryRMSE") and tail_loss != String("PairLogit") and tail_loss != String("YetiRank") and not uses_grouped_rank_workspace_name(tail_loss):
             raise Error(
                 "group_id is read only by the querywise and pairwise losses"
                 " (QueryRMSE, PairLogit and YetiRank are trained here;"
-                " QuerySoftMax and QueryCrossEntropy are not implemented);"
+                " QueryCrossEntropy is not implemented);"
                 " loss='" + tail_loss + "' does not use it, so it is refused by"
                 " name rather than carried and ignored"
             )
@@ -883,7 +1290,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     var host_pair_winners = List[UInt32]()
     var host_pair_losers = List[UInt32]()
     var host_pair_weights = List[Float32]()
-    if len(params) == fixed_and_weights + 8:
+    if tail.training_pairs:
         var n_pairs = params.i(fixed_and_weights + 6)
         if n_pairs != -1 and n_pairs < 1:
             raise Error(
@@ -901,6 +1308,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             "pairs are read only by loss='PairLogit' here; loss='" + tail_loss
             + "' does not use them"
         )
+    if uses_grouped_rank_workspace_name(tail_loss) and len(host_group_sizes) == 0:
+        if tail_loss == "QuerySoftMax":
+            raise Error("QuerySoftMax requires group_id")
+        raise Error("lambdarank and rank_xendcg require group_id")
     if tail_loss == String("PairLogit") and len(host_group_sizes) == 0:
         if len(host_pair_winners) > 0:
             raise Error(
@@ -947,6 +1358,15 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     var boost_from_average = params.i(30)
     var max_leaves = params.i(32)
     var min_data_in_leaf = params.i(33)
+    # feature combinations (tree CTRs); read by the CTR categorical arm
+    # only, as on the device, where a fit without CTR columns builds none
+    var max_ctr_complexity = params.i(34)
+    if max_ctr_complexity < 1:
+        # `TCatFeatureParams.check`'s words (`train` raises them)
+        raise Error(
+            "max_ctr_complexity must be at least 1; got "
+            + String(max_ctr_complexity)
+        )
 
     # `gbdt_fit`'s own checks (`gbdt/estimator.mojo:446-464`)
     if n_rows <= 0:
@@ -994,7 +1414,53 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             + String(target_dim)
         )
     if loss != String("Logloss") and not is_rmse and not is_pointwise and not is_multi:
-        _refuse("loss='" + loss + "'")
+        # lane gbdt-cpu-rest-4 (2026-11-23): `objective_from_name`'s words
+        # (gbdt/targets/kernel/pointwise_targets.mojo, a GPU module, so the
+        # sentence is carried here), both columns
+        raise Error(
+            "unknown loss '" + loss + "': this implementation trains RMSE, Logloss,"
+            " CrossEntropy, Quantile, MAE, LogLinQuantile, MAPE, Poisson, Lq,"
+            " Expectile, Tweedie, Huber, MultiClass, MultiClassOneVsAll,"
+            " QueryRMSE, PairLogit, YetiRank, MultiRMSE, lambdarank and rank_xendcg"
+        )
+    # lane gbdt-cpu-rest-4-pwl (2026-11-23): the pointwise searcher on a
+    # one-output (or a multi-output) loss takes its own arm BEFORE the
+    # greedy arms' refusals, which are not its refusals: the device's own
+    # checks in the device's order are the arm's (`_gbdt_fit_pointwise_arm`,
+    # gbdt/host/gbdt_oracle_pointwise.mojo); the grouped losses keep the
+    # grouped pointwise searcher below
+    var pw_grouped_loss = (
+        pw_objective == GBDT_OBJ_QUERY_RMSE
+        or pw_objective == GBDT_OBJ_PAIR_LOGIT
+        or pw_objective == GBDT_OBJ_YETI_RANK
+        or uses_grouped_rank_workspace(pw_objective)
+    )
+    # lane gbdt-cpu-rest-4-simple (2026-11-23): Simple's admission, the
+    # device's (`train` calls the same two bodies right after
+    # `set_leaves_estimation_default`): one iteration, then the greedy
+    # SymmetricTree searcher's leaves on the one-output losses only. YetiRank
+    # is refused first on both columns ("changing the leaf_estimation_method
+    # parameter is prohibited", `_resolve_pointwise_loss`), so it skips here.
+    if loss != String("YetiRank"):
+        simple_leaf_iterations_check(
+            leaf_method, leaf_iterations if leaf_iterations >= 0 else 1
+        )
+        simple_leaves_check(
+            leaf_method, is_multi, False, grow_code != 0, use_pointwise
+        )
+    # lane gbdt-pw-multiclass (2026-11-23): MultiClass and MultiClassOneVsAll
+    # on the pointwise searcher take the multi-output fit below (the greedy
+    # arm's checks are `train`'s and hold for both searchers), whose search
+    # sums every approx dimension's score
+    var pw_multi_class = (
+        loss == String("MultiClass") or loss == String("MultiClassOneVsAll")
+        or loss == String("MultiRMSE")
+    )
+    if use_pointwise and not pw_grouped_loss and not pw_multi_class:
+        return _gbdt_fit_pointwise_arm(
+            params, border_type, feature_fraction, min_split_gain,
+            min_child_hessian,
+        )
     if is_multi and grow_code != 0:
         raise Error(
             "Error: optimization scheme is not supported for GPU learning"
@@ -1003,60 +1469,74 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             + " (their TGpuTrainerFactory has no non-symmetric"
             " multiclass trainer, multiclass.cpp:5-14, train.cpp:279)"
         )
-    if is_multi and leaf_method != -1 and leaf_method != GBDT_HOST_LEAF_NEWTON:
-        _refuse("leaf_estimation_method code " + String(leaf_method) + " under loss='" + loss + "' (only Newton)")
-    if is_multi and leaf_iterations >= 0 and leaf_iterations != 1:
-        _refuse("leaf_estimation_iterations=" + String(leaf_iterations) + " under loss='" + loss + "' (only 1)")
-    if is_pointwise and grow_code != 0:
-        _refuse("loss='" + loss + "' under grow_policy code " + String(grow_code) + " (Depthwise or Lossguide)")
-    if is_rmse and leaf_iterations >= 0 and leaf_iterations != 1:
-        _refuse(
-            "leaf_estimation_iterations=" + String(leaf_iterations)
-            + " under loss='RMSE' (only 1, the searcher's own leaves of"
-            " DEVIATION 64; the RMSE Newton walker is not restated)"
+    # lane gbdt-cpu-rest-4-sym (2026-11-23): Exact leaves on the
+    # multi-output losses refuse on both columns in `fit_with_test`'s words
+    # (MultiRMSE's, then the exact estimator's for the two multiclass
+    # losses, `compute_exact_approx`)
+    if is_multi_rmse and leaf_method == GBDT_LEAF_EXACT:
+        raise Error(
+            "Exact leaves estimation is one-dimensional"
+            " (ComputeExactValue, permutation_der_calcer.h:98-110);"
+            " MultiRMSE does not reach it"
         )
-    if use_pointwise and border_type != BORDER_TYPE_GREEDY_LOG_SUM:
-        _refuse("feature_border_type under use_pointwise_searcher")
+    if is_multi and leaf_method == GBDT_LEAF_EXACT:
+        raise Error("Only MAPE, MAE and Quantile are supported for Exact leaves estimation on GPU")
+    # lane gbdt-cpu-rest-4-tail (2026-11-23): the multi-output losses walk
+    # their leaves under Newton and Gradient at any iteration count
+    # (gbdt_oracle_multiclass.mojo `_estimate_multi`, the device's
+    # `device_multi_walk_estimate`); Simple and unknown codes refuse below
+    # in the device walker's words, so the two by-name refusals are gone
+    # lane gbdt-cpu-rest (2026-11-23): the pointwise losses grow
+    # Depthwise and Lossguide trees through the non-symmetric driver
+    # (gbdt_oracle_depthwise.mojo); the grouped ones are SymmetricTree only
+    # on both columns, in `train`'s words
+    var pw_grouped = pw_grouped_loss
+    if pw_grouped and not is_lightgbm_ranking(pw_objective) and grow_code != 0:
+        raise Error(
+            "loss='" + loss + "' is implemented on SymmetricTree only here;"
+            " grow_policy=" + String("Depthwise" if grow_code == 1 else "Lossguide")
+            + " is refused (the reference registers it,"
+            " querywise_non_symmetric.cpp:5-14)"
+        )
+    # lane gbdt-cpu-rest-4-ns / -sym (2026-11-23): RMSE leaves at any
+    # iteration count on every greedy searcher (the non-symmetric estimator,
+    # the symmetric loop's walker); the pointwise searchers took their arms
+    # above
+    # lane gbdt-cpu-rest-4-pwl (2026-11-23): every feature_border_type on
+    # both pointwise searchers (their grids take `params.border_type`, the
+    # device's own border search), so the by-name refusal is gone
     # CPU binding compilation passed on Apple M1 at O0 (2026-10-28);
     # runtime/identity remain pending. Existing ranking CPU derivatives are
     # shared; this owner performs the distinct doc-parallel tree search.
-    var ranking_pointwise = use_pointwise and (
-        pw_objective == GBDT_OBJ_QUERY_RMSE
-        or pw_objective == GBDT_OBJ_PAIR_LOGIT
-        or pw_objective == GBDT_OBJ_YETI_RANK
-    )
-    if use_pointwise and not ranking_pointwise:
-        # the gbdt-pointwise-l2-bayesian-eval lane, its own arm and refusals
-        # (`_gbdt_fit_pointwise_arm`, gbdt/host/gbdt_oracle_pointwise.mojo)
-        return _gbdt_fit_pointwise_arm(
-            params.x, params.y, params.weights,
-            params.eval_x, params.eval_y, params,
-        )
-    # the score function each covered lane runs: Cosine under SymmetricTree
-    # and Depthwise, NewtonL2 under Lossguide (the policy defaults)
-    # and NewtonCosine under Lossguide (gbdt-lossguide-newtoncosine), where
-    # the searcher knobs of that lane are restated as well
-    var lossguide_knobs = grow_code == GBDT_HOST_GROW_LOSSGUIDE and loss == String("Logloss")
+    var ranking_pointwise = use_pointwise and pw_grouped_loss
+    # The grouped pointwise search's leaf method, admitted where the device
+    # fit admits it, in its words (gbdt/options/catboost_options.mojo).
+    querywise_pointwise_leaf_check(use_pointwise, ranking_pointwise, GBDT_LEAF_NEWTON if leaf_method == -1 else leaf_method)
+    # (lane gbdt-cpu-rest-4-ns, 2026-11-23: `lossguide_knobs`, the one
+    # Lossguide Logloss configuration whose Gradient leaves were admitted,
+    # is gone: both policies admit every leaf method and score below)
     # the symmetric Logloss, RMSE and multiclass fits' stochastic arm, CatBoost's GPU
     # defaults (Bayesian bootstrap, random_strength 1):
-    # gbdt_oracle.mojo::gbdt_host_fit and gbdt_oracle_rmse.mojo::
-    # gbdt_rmse_host_fit; numeric columns only, as the one-hot arm is
-    # measured without it
+    # gbdt_oracle.mojo::gbdt_host_boost, which the numeric, one-hot and CTR
+    # arms all run (lane pv-gbdt-cpu-cat, 2026-11-22: categorical columns
+    # no longer refuse it; the multiclass arm refuses them below)
     var symmetric_stochastic = (
         grow_code == 0 and (loss == String("Logloss") or is_rmse or is_multi)
-        and not is_pointwise and n_flags == 0
+        and not is_pointwise
     )
-    # the non-symmetric driver's stochastic arm, Logloss and RMSE:
-    # gbdt_oracle_depthwise.mojo::gbdt_host_fit_non_symmetric reads the
-    # bootstrap kind and the strength as options under both policies
-    var ns_stochastic = grow_code != 0 and (loss == String("Logloss") or is_rmse)
-    # The shared loss oracle applies row bootstrap AFTER full grouped
-    # gradients, matching querywise_targets_impl.h::StochasticDer (162-188).
-    # Its score-noise implementation is shared by all these objectives.
-    var pw_stochastic = is_pointwise and grow_code == 0
-    if grow_code == GBDT_HOST_GROW_LOSSGUIDE:
-        if score_function != GBDT_HOST_SCORE_NEWTON_L2 and score_function != GBDT_HOST_SCORE_NEWTON_COSINE:
-            _refuse("score_function code " + String(score_function) + " under Lossguide (only NewtonL2 and NewtonCosine)")
+    if grow_code != 0:
+        # lane gbdt-cpu-rest-4-ns (2026-11-23): both policies score every
+        # calcer the device's leafwise kernels have (Cosine, NewtonCosine,
+        # L2, NewtonL2; leafwise_score_body.mojo, the kernels' own
+        # statements); the rest in the device searcher's words
+        # (`structure_searcher_options.check`), so not a CPU gap
+        if score_function != GBDT_HOST_SCORE_NEWTON_L2 and score_function != GBDT_HOST_SCORE_NEWTON_COSINE and score_function != GBDT_HOST_SCORE_COSINE and score_function != GBDT_HOST_SCORE_L2:
+            raise Error(
+                "score_function=" + String(score_function)
+                + " has no calcer in this implementation; only Cosine, NewtonCosine,"
+                " L2 and NewtonL2 are implemented (SolarL2, SatL2 and LOOL2 are"
+                " theirs at compute_scores.cu:509-546 and are not written)"
+            )
     elif ranking_pointwise:
         if (
             score_function != GBDT_HOST_SCORE_COSINE
@@ -1064,61 +1544,206 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             and score_function != GBDT_HOST_SCORE_L2
             and score_function != GBDT_HOST_SCORE_NEWTON_L2
         ):
-            _refuse("score_function code " + String(score_function) + " under grouped pointwise search (Cosine, NewtonCosine, L2 or NewtonL2)")
-    elif score_function != GBDT_HOST_SCORE_COSINE:
-        _refuse("score_function code " + String(score_function) + " (only Cosine)")
-    if grow_code == 1:
-        if min_split_gain >= 0:
-            _refuse("min_split_gain=" + String(min_split_gain) + " under Depthwise")
-        if min_child_hessian >= 0:
-            _refuse("min_child_hessian=" + String(min_child_hessian) + " under Depthwise")
-        if min_data_in_leaf != 1:
-            _refuse("min_data_in_leaf=" + String(min_data_in_leaf) + " under Depthwise")
-    var leaf_gradient_ok = lossguide_knobs and leaf_method == GBDT_LEAF_GRADIENT
-    if not is_pointwise and leaf_method != -1 and leaf_method != GBDT_HOST_LEAF_NEWTON and not leaf_gradient_ok:
-        _refuse("leaf_estimation_method code " + String(leaf_method) + " (only Newton, or Gradient under Lossguide)")
-    if is_pointwise and leaf_method != -1 and leaf_method != GBDT_LEAF_GRADIENT and leaf_method != GBDT_LEAF_NEWTON and leaf_method != GBDT_LEAF_EXACT:
-        _refuse("leaf_estimation_method code " + String(leaf_method) + " (Gradient, Newton or Exact)")
-    if bootstrap_type != String("") and bootstrap_type != String("No"):
-        var pw_boot = is_pointwise and (
-            bootstrap_type == String("Poisson") or bootstrap_type == String("Bernoulli")
-        ) or pw_stochastic and bootstrap_type == String("Bayesian")
-        var lg_boot = ns_stochastic and (
-            bootstrap_type == String("Bayesian")
-            or bootstrap_type == String("Bernoulli")
+            # the device kernel's words, both columns (lane gbdt-cpu-rest-4)
+            raise Error(
+                "score_function has no calcer here; only Cosine, NewtonCosine,"
+                " L2 and NewtonL2 are implemented"
+            )
+    elif grow_code == 0:
+        # lane gbdt-cpu-rest-4-sym (2026-11-23): the greedy SymmetricTree
+        # searcher scores Cosine, NewtonCosine, L2 and NewtonL2 on every
+        # loss (`gbdt_oracle.mojo::_greedy_gains`, the device's
+        # `enqueue_score`; the Newton scores read the second-order search
+        # planes); the multi-output losses refuse the Newton scores in
+        # `fit_with_test`'s words. Any other code is refused in the device
+        # kernel's words.
+        if (
+            score_function != GBDT_HOST_SCORE_COSINE
+            and score_function != GBDT_HOST_SCORE_NEWTON_COSINE
+            and score_function != GBDT_HOST_SCORE_L2
+            and score_function != GBDT_HOST_SCORE_NEWTON_L2
+        ):
+            raise Error(
+                "score_function has no calcer here; only Cosine, NewtonCosine,"
+                " L2 and NewtonL2 are implemented"
+            )
+        if is_multi and (
+            score_function == GBDT_HOST_SCORE_NEWTON_COSINE
+            or score_function == GBDT_HOST_SCORE_NEWTON_L2
+        ):
+            raise Error(
+                "MultiClass loss doesn't support second derivatives in tree"
+                " structure search currently (their CB_ENSURE,"
+                " `multiclass_targets.cpp:27`)"
+            )
+    # lane gbdt-cpu-rest-4-ns (2026-11-23): Depthwise's min_split_gain,
+    # min_child_hessian and min_data_in_leaf are the one non-symmetric
+    # driver's (gbdt_oracle_depthwise.mojo `_grow_non_symmetric_tree`: the
+    # split-gain threshold, the child-Hessian rejection and terminal leaf,
+    # the leaf-size test), as the device's `fit_non_symmetric_tree` runs
+    # them under both policies; their checks are `train`'s below
+    if grow_code != 0:
+        # the non-symmetric estimator (`_estimate_and_apply` on every tree):
+        # Newton and Gradient walk, Exact is the quantile family's only;
+        # Simple was refused above (`simple_leaves_check`), so only an
+        # unknown code reaches the second refusal
+        if leaf_method == GBDT_LEAF_EXACT and not is_pointwise:
+            raise Error("Only MAPE, MAE and Quantile are supported for Exact leaves estimation on GPU")
+        if leaf_method != -1 and leaf_method != GBDT_LEAF_GRADIENT and leaf_method != GBDT_LEAF_NEWTON and leaf_method != GBDT_LEAF_EXACT:
+            raise Error(
+                "WriteSecondDerivatives: only Newton and Gradient reach"
+                " the walker; Exact replaces it"
+            )
+        # `train`'s bootstrap resolution, its words for the two it refuses
+        if bootstrap_type == String("MVS"):
+            raise Error(
+                "MVS is not reachable from their GPU oblivious searcher"
+                " (weak_objective_impl.h:30 asserts it away)"
+            )
+        if (
+            bootstrap_type != String("") and bootstrap_type != String("No")
+            and bootstrap_type != String("Bayesian")
+            and bootstrap_type != String("Bernoulli")
+            and bootstrap_type != String("Poisson")
+        ):
+            raise Error(
+                "unknown bootstrap_type '" + bootstrap_type
+                + "': Bayesian, Bernoulli, Poisson, No"
+            )
+    # lane gbdt-cpu-rest-4-sym (2026-11-23): Gradient leaves on the greedy
+    # SymmetricTree Logloss and RMSE fits (`gbdt_host_boost`'s walker,
+    # `_second_derivatives`); Exact there refuses on both columns in the
+    # exact estimator's words (`compute_exact_approx`); an unknown code
+    # never reaches the walker, the device's words as above
+    # lane gbdt-cpu-rest-4-simple (2026-11-23): Simple trains here, the
+    # searcher's own leaves (`gbdt_host_boost`, `gbdt_losses_host_fit`; the
+    # multi-output losses were refused above), so it is no longer refused
+    var sym_logloss_rmse = grow_code == 0 and not is_pointwise and not is_multi
+    if sym_logloss_rmse and leaf_method == GBDT_LEAF_EXACT:
+        raise Error("Only MAPE, MAE and Quantile are supported for Exact leaves estimation on GPU")
+    if grow_code == 0 and leaf_method != -1 and leaf_method != GBDT_LEAF_GRADIENT and leaf_method != GBDT_LEAF_NEWTON and leaf_method != GBDT_LEAF_EXACT and leaf_method != GBDT_LEAF_SIMPLE:
+        raise Error(
+            "WriteSecondDerivatives: only Newton and Gradient reach"
+            " the walker; Exact replaces it"
         )
-        var sym_boot = symmetric_stochastic and (
-            bootstrap_type == String("Bayesian")
-            or bootstrap_type == String("Bernoulli")
-            or bootstrap_type == String("Poisson")
+    # lane gbdt-cpu-rest-4-tail (2026-11-23): Gradient leaves on the
+    # multi-output losses too (the multi walk), so every code that passes
+    # the walker check above trains and the by-name refusal is gone
+    # lane gbdt-cpu-rest-4-sym (2026-11-23): under SymmetricTree every
+    # loss draws Bayesian, Bernoulli and Poisson; MVS and an unknown name
+    # are refused on both columns in `train`'s words
+    if grow_code == 0 and bootstrap_type == String("MVS"):
+        raise Error(
+            "MVS is not reachable from their GPU oblivious searcher"
+            " (weak_objective_impl.h:30 asserts it away)"
         )
-        if not pw_boot and not lg_boot and not sym_boot:
-            _refuse("bootstrap_type='" + bootstrap_type + "' under loss='" + loss + "'")
+    if grow_code == 0 and bootstrap_type != String("") and bootstrap_type != String("No") and bootstrap_type != String("Bayesian") and bootstrap_type != String("Bernoulli") and bootstrap_type != String("Poisson"):
+        raise Error(
+            "unknown bootstrap_type '" + bootstrap_type
+            + "': Bayesian, Bernoulli, Poisson, No"
+        )
+    # lane gbdt-cpu-rest-4 (2026-11-23): every policy and loss that reaches
+    # here draws Bayesian, Bernoulli and Poisson (the symmetric loop, the
+    # non-symmetric driver and the losses fit), so the by-name bootstrap
+    # refusal that followed had no case left and is gone
     # Plain numeric Logloss already threads row weights through search,
     # leaf estimation and learn loss. Sample weights use that same owner;
-    # class weights multiply them as in train.mojo. The non-symmetric
-    # owner retains its Newton/no-bootstrap restriction below.
+    # class weights multiply them as in train.mojo.
     var binary_sample_weights = (
-        n_weights != 0 and loss == String("Logloss") and n_flags == 0
+        n_weights != 0 and loss == String("Logloss")
     )
-    if n_weights != 0 and not binary_sample_weights:
-        _refuse("sample_weight outside Plain Logloss without categorical columns")
-    var binary_class_weights = (
-        n_class_weights != 0 and loss == String("Logloss") and n_flags == 0
+    # the device's one `weights` column for every other numeric fit (lane
+    # gbdt-gaps, 2026-11-23): RMSE on both tree shapes, Logloss on
+    # Depthwise and Lossguide under every leaf method and bootstrap, the
+    # pointwise losses and YetiRank / PairLogit on the greedy symmetric
+    # searcher (gbdt/host/gbdt_oracle_losses.mojo threads them through the
+    # search pass, the leaf estimate and the learn loss). Refused still:
+    # categorical columns (the CTR tables' weighted counts are not
+    # restated), the multi-output losses, QueryRMSE (its weighted query
+    # means), the pointwise searcher's grouped arm, and Exact leaves (the
+    # weighted quantile), each by name below or in its owner.
+    # lane gbdt-cpu-rest (2026-11-23): QueryRMSE's weighted query means
+    # (gbdt/host/gbdt_oracle_query.mojo, the device's bodies in
+    # gbdt/targets/query_bodies.mojo) and the grouped pointwise searcher
+    # (gbdt_oracle_pointwise_rank.mojo) read them as the greedy grouped fit
+    # and the multi-output losses (gbdt_oracle_multiclass.mojo: the
+    # sample weight times the class weight, `train`'s one product)
+    # and categorical columns (the one-hot and CTR arms run the same boost
+    # loop with the same row weights; the device builds its CTR tables over
+    # trivial weights, so the tables do not read them)
+    var sample_weights_ok = n_weights != 0 and (
+        loss == String("Logloss") or is_rmse or is_pointwise or is_multi
     )
-    if n_class_weights != 0 and (not is_multi or is_multi_rmse) and not binary_class_weights:
-        _refuse(
-            "class_weights outside MultiClass, MultiClassOneVsAll and Logloss"
-            " without categorical columns"
+    # (lane gbdt-cpu-rest-4, 2026-11-23: the by-name refusal here had no case
+    # left: every loss that reaches here reads sample weights)
+    # lane gbdt-cpu-rest-4-ns (2026-11-23): on Depthwise and Lossguide the
+    # pointwise losses read class weights as `train` folds them for every
+    # loss but RMSE and the grouped ones (two slots, `y > 0.5`,
+    # class_weight_body.mojo through gbdt_host_binary_row_weights); RMSE is
+    # refused there in `train`'s words
+    if n_class_weights != 0 and grow_code != 0 and is_rmse:
+        raise Error(
+            "class weights take effect only with a classification loss,"
+            " their option check's words (catboost_options.cpp:617)"
         )
+    var binary_class_weights = n_class_weights != 0 and (
+        loss == String("Logloss")
+        or (grow_code != 0 and is_pointwise and not pw_grouped)
+    )
+    # lane gbdt-cpu-rest-4-sym (2026-11-23): under SymmetricTree the class
+    # weights fold into the one weight column for the pointwise losses too
+    # (`train`'s `fold_class_weights` at the binarized target `y > 0.5`,
+    # the same `class_weight_body` the host column calls); RMSE, the grouped
+    # losses and MultiRMSE refuse them on both columns in `train`'s words
+    if pw_grouped and n_class_weights != 0:
+        raise Error("class_weights do not apply to loss='" + loss + "'")
+    if grow_code == 0 and n_class_weights != 0:
+        if is_multi_rmse:
+            raise Error("class_weights do not apply to loss='MultiRMSE'")
+        if is_rmse:
+            raise Error(
+                "class weights take effect only with a classification loss,"
+                " their option check's words (catboost_options.cpp:617)"
+            )
+        if is_pointwise:
+            binary_class_weights = True
+    # (lane gbdt-cpu-rest-4, 2026-11-23: the by-name refusal here had no case
+    # left: RMSE, MultiRMSE and the grouped losses refuse above in `train`'s
+    # words; every other loss folds them)
     if binary_class_weights and n_class_weights != 2:
         # `train`'s words (gbdt/train.mojo)
         raise Error(
-            "class_weights takes 2 entries for loss 'Logloss', got "
+            "class_weights takes 2 entries for loss '" + loss + "', got "
             + String(n_class_weights)
         )
-    if n_flags != 0 and (is_rmse or grow_code != 0 or is_pointwise or is_multi):
-        _refuse("cat_features or one_hot_features outside SymmetricTree with Logloss")
+    # lane gbdt-cpu-rest-4-cat (2026-11-23): what `train` refuses with a
+    # categorical or one-hot column, in its words and its order (the
+    # MultiRMSE check, then the grouped losses' cat_features loop, then
+    # their one_hot loop); every other loss trains them below
+    var flags = gbdt_host_load_u32(cp, n_flags)
+    var any_cat_flag = False
+    var any_one_hot_flag = False
+    for f in range(n_flags):  # small-loop(n_flags: per-feature option flags): option validation, reads no data
+        if (flags[f] & UInt32(1)) != UInt32(0):
+            any_cat_flag = True
+        if (flags[f] & UInt32(2)) != UInt32(0):
+            any_one_hot_flag = True
+    if pw_objective == OBJECTIVE_QUERY_SOFTMAX:
+        check_query_softmax_inputs(any_cat_flag or any_one_hot_flag, n_eval_rows != 0)
+    if is_multi_rmse and any_cat_flag:
+        raise Error(
+            "loss='MultiRMSE' with cat_features is not carried here:"
+            " the CTR target binarization reads one target per row"
+        )
+    # lane gbdt-cpu-rest-4-cat (2026-11-23): every other categorical or
+    # one-hot fit trains on the host now, through the one categorical
+    # prelude (gbdt_oracle_ctr.mojo::gbdt_ctr_host_prelude): SymmetricTree
+    # with the pointwise losses (gbdt_oracle_losses.mojo) and with
+    # MultiClass, MultiClassOneVsAll and MultiRMSE's one-hot columns
+    # (gbdt_oracle_multiclass.mojo), every permutation and the tree CTRs;
+    # Depthwise and Lossguide with Logloss, RMSE and the pointwise losses
+    # (gbdt_oracle_depthwise.mojo, sub-lane gbdt-cpu-rest-4-cat-ns). The
+    # by-name refusal is deleted.
     # the HELD-OUT arm (lane/close-no-cpu-path-gbdt, 2026-09-20): their
     # `testCursor`, held-out curve, overfitting detector and
     # `ShrinkToBestIteration`, restated in gbdt/host/gbdt_oracle_eval.mojo
@@ -1126,35 +1751,36 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # for that fit ONLY. Every other Plain arm still refuses by name: their
     # test cursor runs the same four pieces over a different loss kernel and
     # a different model shape, and neither is restated.
-    var eval_arm_ok = (
-        grow_code == 0 and loss == String("Logloss") and not is_pointwise
-        and not is_multi and not is_rmse
-    )
-    if n_eval_rows != 0 and not eval_arm_ok:
-        _refuse(
-            "eval_set outside SymmetricTree with Logloss (the held-out arm"
-            " of gbdt/host/gbdt_oracle_eval.mojo covers that fit only)"
+    # lane gbdt-gaps (2026-11-23): the same arm on the RMSE fit of that loop
+    # (numeric, one-hot and CTR columns) and on the non-symmetric driver
+    # (gbdt_oracle_depthwise.mojo, Logloss and RMSE)
+    # lane gbdt-cpu-rest (2026-11-23): and the pointwise losses on the
+    # non-symmetric driver, whose held-out arm reads `_loss_value`
+    # lane gbdt-cpu-rest-2 (2026-11-23): and the symmetric pointwise losses
+    # (gbdt_oracle_losses.mojo::gbdt_losses_host_fit, the held-out arm of
+    # gbdt_host_boost). Grouped validation receives its own query layout.
+    if is_multi_rmse and n_eval_rows != 0:
+        raise Error(
+            "loss='MultiRMSE' with eval_set is not carried here: the"
+            " held-out arm's target is one value per row"
         )
+    if pw_grouped and n_eval_rows != 0 and len(eval_group_sizes) == 0:
+        raise Error("grouped validation needs one held-out query id per eval row")
     var od = load_overfitting_detector_options(od_type, od_pvalue, od_wait)
     var od_kind = od.od_type
-    if od_kind != OD_NONE and not eval_arm_ok:
-        _refuse(
-            "the overfitting detector (od_type, od_pvalue, od_wait) outside"
-            " SymmetricTree with Logloss"
-        )
+    # (lane gbdt-cpu-rest-4, 2026-11-23: the by-name refusal here had no case
+    # left: the detector needs an eval set (refused below without one) and every
+    # fit that takes one has its held-out arm)
     if od_kind != OD_NONE and n_eval_rows == 0:
         raise Error(
-            "od_type is set but there is no held-out set. Stopping on the"
-            " LEARN loss would stop on a curve that falls almost by"
-            " construction; their own detector is inert without a test set"
-            " (overfitting_detector.cpp:122-124) and this refuses rather"
-            " than silently never firing."
+            # `train`'s words (gbdt/train.mojo), both columns
+            "od_type='" + od_type + "' needs an eval set: pass"
+            " eval_x_colmajor and eval_y. Stopping on the learn loss"
+            " would stop on a curve that falls by construction."
         )
-    if random_strength != Float32(0.0) and not ns_stochastic and not symmetric_stochastic and not pw_stochastic:
-        _refuse(
-            "random_strength=" + String(random_strength)
-            + " under loss='" + loss + "'"
-        )
+    # (lane gbdt-cpu-rest-4, 2026-11-23: the by-name random_strength
+    # refusal had no case left: every loss and policy that reaches here
+    # carries the score noise)
     # the quantile family's constant (`sample_quantile.mojo`), shared with
     # the device fit, lane/catboost-parity
     var quantile_family = (
@@ -1162,37 +1788,75 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         or pw_objective == GBDT_OBJ_QUANTILE
         or pw_objective == GBDT_OBJ_MAPE
     )
-    if boost_from_average == 1 and not is_rmse and not quantile_family:
-        _refuse("boost_from_average=True")
-    if feature_fraction != 1.0 and not lossguide_knobs:
-        _refuse("feature_fraction=" + String(feature_fraction) + " outside Lossguide with Logloss")
+    # lane gbdt-cpu-rest-4-ns and gbdt-cpu-rest-4-sym (2026-11-23):
+    # boost_from_average=True trains Logloss and CrossEntropy as well on
+    # every policy (their log-odds start,
+    # `calc_one_dimensional_optimum_const_approx`, the host arm of the
+    # device's `optimum_const_approx_device`); every other loss refuses on
+    # both columns in `train`'s words
+    if boost_from_average == 1:
+        if is_multi_rmse:
+            raise Error(
+                "boost_from_average=True with loss MultiRMSE is not carried here:"
+                " its StartingPoint is per-dimension"
+                " (optimal_const_for_loss.h:230-239) and this model's bias is one"
+                " value"
+            )
+        if not (
+            is_rmse or quantile_family or loss == String("Logloss")
+            or pw_objective == GBDT_OBJ_CROSSENTROPY
+        ):
+            raise Error(
+                "You can use boost_from_average only for these loss"
+                " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
+                " MAPE (catboost_options.cpp:705-709; their MultiQuantile"
+                " and RMSPE are not trained here, and MultiRMSE's"
+                " per-dimension start is refused above)."
+            )
+    # lane gbdt-cpu-rest (2026-11-23): the non-symmetric driver samples
+    # each tree's features for every loss and both policies
+    # (`_sample_tree_folds`, the device's `feature_sampling.mojo`); the
+    # symmetric loop does not restate the sampling
+    if feature_fraction < 1.0 and any_cat_flag:
+        # `train`'s words (gbdt/train.mojo), its cat_features loop first
+        raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
+    if feature_fraction < 1.0 and any_one_hot_flag:
+        # and its one_hot loop (lane gbdt-cpu-rest-4-cat: this was the
+        # categorical sentence for a one-hot column)
+        raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")
+    # and the numeric symmetric Logloss / RMSE loop (gbdt_host_boost, the
+    # same two helpers), and the symmetric pointwise losses, grouped ones
+    # included (gbdt_losses_host_fit, the same statements; lane
+    # gbdt-cpu-rest-2)
+    # lane gbdt-rest-3 (2026-11-23): and the grouped pointwise searcher
+    # (gbdt_oracle_pointwise_rank.mojo `_pw_sample_tree`)
     if not (feature_fraction > 0.0) or feature_fraction > 1.0:
         raise Error("feature_fraction must be finite and in (0, 1]")
-    if border_count < 1 or border_count > 255:
-        _refuse("border_count=" + String(border_count) + " (1 to 255)")
-    if max_depth < 0 or max_depth > GBDT_HOST_MAX_DEPTH:
-        _refuse("max_depth=" + String(max_depth) + " (0 to 16)")
+    # lane gbdt-cpu-rest-4-tail (2026-11-23): `train`'s limits in its
+    # words, one body (`check_tree_limits`); a negative depth keeps the
+    # searcher's own refusal (`create_subsets`)
+    check_tree_limits(border_count, max_depth, grow_code == GBDT_HOST_GROW_LOSSGUIDE)
+    if max_depth < 0 and grow_code == 0:
+        raise Error(
+            String("maxDepth must be non-negative, got ") + String(max_depth)
+        )
 
     # ---- `train`'s own raises on the rest (`gbdt/train.mojo:944-1149`,
     # `:1580-1605`, `:1733-1758`) ----
-    # `child_hessian_threshold` (`gbdt/options/child_hessian.mojo:8-14`)
-    if not isfinite(min_child_hessian) or (
-        min_child_hessian < 0 and min_child_hessian != -1
-    ) or min_child_hessian > Float64(Float32.MAX_FINITE):
-        raise Error(
-            "min_child_hessian must be -1 (disabled) or finite nonnegative"
-            " and <= Float32.MAX_FINITE"
-        )
-    if min_child_hessian >= 0 and grow_code == 0:
-        raise Error("min_child_hessian requires Depthwise or Lossguide")
-    if min_child_hessian >= 0 and score_function != GBDT_HOST_SCORE_NEWTON_COSINE and score_function != GBDT_HOST_SCORE_NEWTON_L2:
-        raise Error("min_child_hessian requires NewtonL2 or NewtonCosine; first-order scores store weights, not Hessians")
-    # `child_hessian_threshold`'s round-up (`child_hessian.mojo:17-25`)
-    var child_hessian = Float32(-1.0)
-    if min_child_hessian >= 0:
-        child_hessian = Float32(min_child_hessian)
-        if Float64(child_hessian) < min_child_hessian:
-            child_hessian = bitcast[DType.float32](bitcast[DType.uint32](child_hessian) + UInt32(1))
+    # `child_hessian_threshold` and `check_child_hessian_objective`
+    # (`gbdt/options/child_hessian.mojo`), the device's own checks and
+    # round-up, called (lane gbdt-cpu-rest-4-ns, 2026-11-23: this was an
+    # inline restatement without the objective check, so a pointwise loss
+    # outside RMSE / Logloss / CrossEntropy trained here and refused there)
+    var child_hessian = child_hessian_threshold(min_child_hessian, grow_code, score_function)
+    var ch_objective = -1
+    if loss == String("Logloss"):
+        ch_objective = GBDT_OBJ_LOGLOSS
+    elif is_rmse:
+        ch_objective = GBDT_OBJ_RMSE
+    elif is_pointwise:
+        ch_objective = pw_objective
+    check_child_hessian_objective(min_child_hessian, ch_objective)
     if not isfinite(min_split_gain) or (
         min_split_gain < 0 and min_split_gain != -1
     ):
@@ -1210,8 +1874,11 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         )
     # `fit_with_test`'s `ns_max_leaves` (`doc_parallel_boosting.mojo:
     # 1093-1113`) and `train`'s cap (`gbdt/train.mojo:968-983`)
-    var ns_max_leaves = 1 << max_depth
+    # (lane gbdt-cpu-rest-4-tail, 2026-11-23: `1 << max_depth` only where
+    # the device takes it, so Lossguide's uncapped depth never shifts)
+    var ns_max_leaves: Int
     if grow_code != GBDT_HOST_GROW_LOSSGUIDE:
+        ns_max_leaves = 1 << max_depth
         if max_leaves >= 0 and max_leaves != (1 << max_depth):
             raise Error(
                 "max_leaves option works only with lossguide tree growing"
@@ -1223,15 +1890,28 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     else:
         ns_max_leaves = max_leaves if max_leaves >= 0 else 31
         if ns_max_leaves > 65536:
+            # `train`'s words (gbdt/train.mojo)
             raise Error(
-                "Maximum leaves count for Lossguide grow policy is 65536, got "
+                "Maximum leaves count for Lossguide grow policy is 65536; got "
                 + String(ns_max_leaves)
             )
-        if ns_max_leaves < 2:
-            raise Error(
-                "max_leaves must be at least 2 under Lossguide, got "
-                + String(ns_max_leaves)
-            )
+    # `fit_with_test`'s non-symmetric refusals and the searcher's
+    # `check` (`structure_searcher_options.mojo`), in their words, under
+    # both policies (lane gbdt-cpu-rest-4-ns, 2026-11-23: Depthwise at
+    # depth 0 reached the host fit's own sentence)
+    if grow_code != 0 and ns_max_leaves < 2:
+        raise Error(
+            "max_leaves must be at least 2 under "
+            + String("Depthwise" if grow_code == 1 else "Lossguide")
+            + ", got " + String(ns_max_leaves)
+        )
+    if grow_code != 0 and min_data_in_leaf < 0:
+        raise Error(
+            "min_data_in_leaf must be non-negative, got "
+            + String(min_data_in_leaf)
+        )
+    if grow_code != 0 and max_depth < 1:
+        raise Error("max_depth must be at least 1, got " + String(max_depth))
     var perm_count = permutation_count
     if perm_count == -1:
         perm_count = 4
@@ -1280,6 +1960,30 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         iterations = 1
     if leaf_iterations >= 0:
         iterations = leaf_iterations
+    # the greedy SymmetricTree Logloss / RMSE leaf method and its count, as
+    # `set_leaves_estimation_default` resolves them (Gradient: 40 for
+    # Logloss, 1 for RMSE, unless overridden; lane gbdt-cpu-rest-4-sym)
+    var sym_leaf_method = GBDT_LEAF_NEWTON
+    if sym_logloss_rmse and leaf_method == GBDT_LEAF_GRADIENT:
+        sym_leaf_method = GBDT_LEAF_GRADIENT
+        iterations = leaf_iterations if leaf_iterations >= 0 else (1 if is_rmse else 40)
+    elif sym_logloss_rmse and leaf_method == GBDT_LEAF_SIMPLE:
+        # lane gbdt-cpu-rest-4-simple (2026-11-23): the searcher's own
+        # leaves, one iteration (`set_leaves_estimation_default`)
+        sym_leaf_method = GBDT_LEAF_SIMPLE
+        iterations = 1
+    # the multi-output losses' walker, as `set_leaves_estimation_default`
+    # resolves it (`get_estimation_method_defaults`: Newton 1 on all three,
+    # Gradient 10 on MultiClass / MultiClassOneVsAll and 1 on MultiRMSE),
+    # `leaf_estimation_iterations` winning when given (lane
+    # gbdt-cpu-rest-4-tail, 2026-11-23)
+    var multi_leaf_method = GBDT_LEAF_NEWTON
+    var multi_iterations = 1
+    if is_multi and leaf_method == GBDT_LEAF_GRADIENT:
+        multi_leaf_method = GBDT_LEAF_GRADIENT
+        multi_iterations = 1 if is_multi_rmse else 10
+    if is_multi and leaf_iterations >= 0:
+        multi_iterations = leaf_iterations
     var border = GBDT_HOST_DEFAULT_BORDER
     if loss_border >= Float32(0.0):
         border = loss_border
@@ -1297,13 +2001,21 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     var ns_iterations = iterations
     if leaf_method == GBDT_LEAF_GRADIENT:
         ns_method = GBDT_LEAF_GRADIENT
-        ns_iterations = leaf_iterations if leaf_iterations >= 0 else 40
+        # `get_estimation_method_defaults`' Gradient count: 40 for
+        # Logloss, 1 for RMSE (lane gbdt-cpu-rest-4-ns, 2026-11-23: RMSE
+        # Gradient leaves are admitted on both policies now)
+        ns_iterations = leaf_iterations if leaf_iterations >= 0 else (1 if is_rmse else 40)
     var ns_boot = -1
     var ns_boot_param = Float32(0.0)
     if bootstrap_type == String("Bernoulli"):
         ns_boot = GBDT_BOOT_BERNOULLI
         var subsample = Float32(params.f(19))
         ns_boot_param = subsample if subsample >= Float32(0.0) else Float32(0.66)
+    elif bootstrap_type == String("Poisson") and grow_code != 0:
+        # `train`'s Poisson: `subsample` or DEFAULT_SUBSAMPLE 0.66
+        ns_boot = GBDT_BOOT_POISSON
+        var subsample_p = Float32(params.f(19))
+        ns_boot_param = subsample_p if subsample_p >= Float32(0.0) else Float32(0.66)
     elif bootstrap_type == String("Bayesian") and grow_code != 0:
         if Float32(params.f(19)) >= Float32(0.0):
             raise Error(
@@ -1344,7 +2056,6 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         elif bootstrap_type == String("Poisson"):
             sym_boot_kind = GBDT_BOOT_POISSON
             sym_boot_param = sym_subsample if sym_subsample >= Float32(0.0) else Float32(0.66)
-    var flags = gbdt_host_load_u32(cp, n_flags)
     var x_address = params.x
     var y_address = params.y
     _ = xp
@@ -1353,21 +2064,20 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     var losses = List[Float64]()
     var best_iteration = 0
     var stopped_early = False
-    var has_nan = False
-    if is_rmse or grow_code != 0 or is_pointwise or is_multi or len(flags) != 0:
-        # NaN is measured on the symmetric Logloss fit without categorical
-        # columns only (gbdt-nan-modes)
-        var xs = f32_ptr(x_address)
-        has_nan = gbdt_host_has_nan_ptr(xs, n_rows * n_features)
-        if not has_nan and n_eval_rows > 0:
-            var exs = f32_ptr(params.eval_x)
-            has_nan = gbdt_host_has_nan_ptr(exs, n_eval_rows * n_features)
-    if has_nan:
-        _refuse(
-            "an X carrying NaN under loss='" + loss + "' and grow_policy code "
-            + String(grow_code) + " (NaN is measured on SymmetricTree with"
-            " Logloss only, the gbdt-nan-modes lane)"
-        )
+    # the fit's boosting loop (`fit_loop_`, lane ab-loop-mode): each arm
+    # copies its fit's record beside its best iteration
+    var fit_loop = FitLoop.empty()
+    # lane gbdt-cpu-rest-2 (2026-11-23): a NaN in a FLOAT column beside
+    # categorical ones is binned as on the numeric arms (the one grid and
+    # binarizer, nan_mode and the held-out "no NaNs in the learn dataset"
+    # refusal inside); a NaN in a cat_features column is refused on both
+    # columns by `dense_category_code`'s words ("is not finite"). Lane
+    # gbdt-rest-3 (2026-11-23): a NaN in a one_hot_features column that is
+    # not categorical is not refused here by name any more: the one-hot
+    # scan skips it as the device's does (`gbdt_onehot_max_code`), the
+    # column stays AsIs, and the binarize refuses it on both columns in
+    # `train`'s words ("There are NaNs in feature number N but there were
+    # no NaNs in the learn dataset").
     var eval_x_address = params.eval_x
     var eval_y_address = params.eval_y
     var test_losses = List[Float64]()
@@ -1382,6 +2092,37 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         row_weights = gbdt_host_binary_row_weights(
             y, n_rows, class_weights, read_f32(weights_address, n_weights)
         )
+    elif sample_weights_ok:
+        # the sample word as given (no class weights apply), negative
+        # weights refused at the first such row, as `train` does
+        row_weights = gbdt_host_binary_row_weights(
+            y, n_rows, List[Float32](), read_f32(weights_address, n_weights)
+        )
+    # THE WEIGHTED L2 (lane w3f2-gbdtw, 2026-11-24): `train`'s
+    # `device_weighted_l2` over the same column, once per fit, before any
+    # searcher or leaf reads `p`; the multi-output losses fold their class
+    # weights inside `gbdt_multi_host_fit` and scale there; PairLogit's
+    # column is its pair sums and keeps `l2`, as on the device
+    if not is_multi and loss != String("PairLogit"):
+        p.l2_leaf_reg = host_weighted_l2(p.l2_leaf_reg, row_weights, n_rows)
+    # the symmetric loop's objective and starting constant
+    # (gbdt_oracle.mojo::gbdt_host_boost): RMSE's
+    # `AdjustBoostFromAverageDefaultValue` (`gbdt/train.mojo:1597-1600`),
+    # unset True, written as the model's `bias`; Logloss starts at zero
+    var boost_objective: Int = GBDT_BOOST_LOGLOSS
+    if is_rmse:
+        boost_objective = GBDT_BOOST_RMSE
+    var boost_start = Float64(0.0)
+    if is_rmse and grow_code == 0 and boost_from_average != 0:
+        boost_start = _rmse_starting_approx(y, n_rows, row_weights)
+    elif loss == String("Logloss") and grow_code == 0 and boost_from_average == 1:
+        # lane gbdt-cpu-rest-4-sym (2026-11-23): their log-odds start, the
+        # host arm of the device's `optimum_const_approx_device` (the
+        # weighted mean target, then `-log(1 / x - 1)`), written as the
+        # model's `bias` and the start of every cursor
+        boost_start = calc_one_dimensional_optimum_const_approx(
+            GBDT_OBJ_LOGLOSS, y, row_weights, len(row_weights) > 0
+        )
     if is_multi:
         # gbdt/host/gbdt_oracle_multiclass.mojo
         var multi_objective = GBDT_OBJ_MULTICLASS_OVA
@@ -1389,14 +2130,33 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             multi_objective = GBDT_OBJ_MULTICLASS
         elif is_multi_rmse:
             multi_objective = GBDT_OBJ_MULTIRMSE
-        var multi_model = gbdt_multi_host_fit(
+        # the held-out arm and the feature sample (lane gbdt-cpu-rest-2)
+        var multi_ev = _gbdt_host_eval_arm(
+            eval_x_address, eval_y_address, n_eval_rows, n_features,
+            od_kind, od.auto_stop_p_value, od.iterations_wait,
+            use_best_model, best_model_min_trees,
+        )
+        # lane gbdt-cpu-rest-4-cat (2026-11-23): categorical and one-hot
+        # columns (`flags`), `train`'s CTR options with them
+        var multi_fit = gbdt_multi_host_fit(
             x, y, n_rows, n_features, p,
             multi_objective,
-            class_weights, sym_boot_kind, sym_boot_param, random_strength,
-            target_dim,
+            class_weights, multi_ev^, sym_boot_kind, sym_boot_param,
+            random_strength, target_dim, row_weights, feature_fraction,
+            score_function,
+            flags, permutation_count, ctr_permutation_id, max_ctr_complexity,
+            multi_leaf_method, multi_iterations,
+            use_pointwise_searcher=use_pointwise,
         )
-        text = gbdt_multi_host_model_text(multi_model)
-        losses = multi_model.losses.copy()
+        if len(flags) != 0:
+            text = gbdt_multi_host_model_text_ctr(multi_fit)
+        else:
+            text = gbdt_multi_host_model_text(multi_fit.model)
+        losses = multi_fit.model.losses.copy()
+        best_iteration = multi_fit.eval.best_iteration
+        fit_loop = multi_fit.fit_loop.copy()
+        stopped_early = multi_fit.eval.stopped_early
+        test_losses = multi_fit.eval.test_losses.copy()
     elif is_pointwise:
         # gbdt/host/gbdt_oracle_losses.mojo
         # `AdjustBoostFromAverageDefaultValue`: unset is True for MAE,
@@ -1408,51 +2168,127 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             if pw_objective == GBDT_OBJ_MAPE:
                 pw_start = Float64(
                     calculate_optimal_const_approx_for_mape(
-                        y, List[Float32](), False
+                        y, row_weights, len(row_weights) > 0
                     )
                 )
             else:
                 pw_start = Float64(
                     calculate_weighted_target_quantile(
-                        y, List[Float32](), False,
+                        y, row_weights, len(row_weights) > 0,
                         0.5 if pw_objective == GBDT_OBJ_MAE else Float64(
                             pw_loss.estimator_alpha
                         ),
                         QUANTILE_CONST_DELTA,
                     )
                 )
-        var pw_model: GbdtHostModel
+        elif pw_objective == GBDT_OBJ_CROSSENTROPY and boost_from_average == 1:
+            # lane gbdt-cpu-rest-4-ns / -sym (2026-11-23): CrossEntropy's
+            # log-odds start on every policy, the arm Logloss takes
+            pw_start = calc_one_dimensional_optimum_const_approx(
+                GBDT_OBJ_CROSSENTROPY, y, row_weights, len(row_weights) > 0
+            )
+        if grow_code != 0:
+            # Depthwise and Lossguide: the non-symmetric driver over the
+            # pointwise loss (gbdt/host/gbdt_oracle_depthwise.mojo)
+            var pw_tp = GbdtHostTreeParams(
+                p, grow_code, ns_max_leaves, Float64(min_data_in_leaf),
+                score_function, child_hessian, min_split_gain,
+                random_strength, feature_fraction, pw_loss,
+            )
+            var pw_ev = _gbdt_host_eval_arm(
+                eval_x_address, eval_y_address, n_eval_rows, n_features,
+                od_kind, od.auto_stop_p_value, od.iterations_wait,
+                use_best_model, best_model_min_trees,
+            )
+            if len(flags) != 0:
+                # lane gbdt-cpu-rest-4-cat-ns (2026-11-23): cat_features and
+                # one_hot_features columns on the non-symmetric driver, the
+                # symmetric categorical fit's prelude and every permutation
+                # (gbdt_oracle_depthwise.mojo::gbdt_ctr_host_fit_non_symmetric)
+                var pw_cat = gbdt_ctr_host_fit_non_symmetric(
+                    x, y, n_rows, n_features, pw_tp, flags, permutation_count,
+                    ctr_permutation_id, pw_ev^, max_ctr_complexity, pw_start,
+                    row_weights, host_group_sizes, eval_group_sizes, tail.eval_at,
+                    split_constraints,
+                )
+                text = gbdt_text_with_bias(
+                    gbdt_ctr_host_ns_model_text(pw_cat),
+                    len(pw_cat.model.losses), pw_start,
+                )
+                losses = pw_cat.model.losses.copy()
+                best_iteration = pw_cat.model.best_iteration
+                fit_loop = pw_cat.model.fit_loop.copy()
+                stopped_early = pw_cat.model.stopped_early
+                test_losses = pw_cat.model.test_losses.copy()
+                return _fit_outcome(text^, best_iteration, stopped_early, losses^, test_losses^, fit_loop)
+            var pw_ns = gbdt_host_fit_non_symmetric(
+                x, y, n_rows, n_features, pw_tp, pw_ev^, pw_start, row_weights,
+                host_group_sizes, eval_group_sizes, tail.eval_at,
+                split_constraints,
+            )
+            text = gbdt_text_with_bias(
+                gbdt_host_ns_model_text(pw_ns), len(pw_ns.losses), pw_start
+            )
+            losses = pw_ns.losses.copy()
+            best_iteration = pw_ns.best_iteration
+            fit_loop = pw_ns.fit_loop.copy()
+            stopped_early = pw_ns.stopped_early
+            test_losses = pw_ns.test_losses.copy()
+            return _fit_outcome(text^, best_iteration, stopped_early, losses^, test_losses^, fit_loop)
+        var pw_sym_ev = _gbdt_host_eval_arm(
+            eval_x_address, eval_y_address, n_eval_rows, n_features, od_kind,
+            od.auto_stop_p_value, od.iterations_wait, use_best_model, best_model_min_trees,
+        )
+        var pw_fit: GbdtCtrHostFit
         if ranking_pointwise:
-            pw_model = gbdt_ranking_pointwise_host_fit(
+            pw_fit = gbdt_ranking_pointwise_host_fit(
                 x, y, n_rows, n_features, p, pw_loss, host_group_sizes,
                 host_pair_winners, host_pair_losers, host_pair_weights,
-                score_function == GBDT_HOST_SCORE_NEWTON_COSINE
-                or score_function == GBDT_HOST_SCORE_NEWTON_L2,
-                score_function == GBDT_HOST_SCORE_COSINE
-                or score_function == GBDT_HOST_SCORE_NEWTON_COSINE,
-                random_strength,
+                score_function == GBDT_HOST_SCORE_NEWTON_COSINE or score_function == GBDT_HOST_SCORE_NEWTON_L2,
+                score_function == GBDT_HOST_SCORE_COSINE or score_function == GBDT_HOST_SCORE_NEWTON_COSINE,
+                random_strength, row_weights, feature_fraction, pw_sym_ev^, eval_group_sizes,
+                flags, permutation_count, ctr_permutation_id, max_ctr_complexity, tail.eval_at,
             )
         else:
-            pw_model = gbdt_losses_host_fit(
-                x, y, n_rows, n_features, p, pw_loss, host_group_sizes,
-                host_pair_winners, host_pair_losers, host_pair_weights,
-                pw_start, random_strength,
+            pw_fit = gbdt_losses_host_fit(
+                x, y, n_rows, n_features, p, pw_loss, pw_sym_ev^,
+                host_group_sizes, host_pair_winners, host_pair_losers, host_pair_weights,
+                pw_start, random_strength, row_weights, feature_fraction, score_function,
+                flags, permutation_count, ctr_permutation_id, max_ctr_complexity, eval_group_sizes, tail.eval_at,
             )
-        losses = pw_model.losses.copy()
-        best_iteration = pw_model.best_iteration
-        stopped_early = pw_model.stopped_early
-        text = gbdt_rmse_host_model_text(GbdtRmseHostFit(pw_model^, pw_start))
-    elif is_rmse and grow_code == 0:
-        # `AdjustBoostFromAverageDefaultValue` (`gbdt/train.mojo:
-        # 1597-1600`): unset is True for RMSE
-        var fit = gbdt_rmse_host_fit(
-            x, y, n_rows, n_features, p, boost_from_average != 0,
-            sym_boot_kind, sym_boot_param, random_strength,
+        losses = pw_fit.fit.model.losses.copy()
+        best_iteration = pw_fit.fit.eval.best_iteration
+        fit_loop = pw_fit.fit.model.fit_loop.copy()
+        stopped_early = pw_fit.fit.eval.stopped_early
+        test_losses = pw_fit.fit.eval.test_losses.copy()
+        if len(flags) != 0:
+            text = gbdt_text_with_bias(gbdt_ctr_host_model_text(pw_fit), len(losses), pw_start)
+        else:
+            text = gbdt_rmse_host_model_text(GbdtRmseHostFit(_fit_model(pw_fit.fit), pw_start))
+        return _fit_outcome(text^, best_iteration, stopped_early, losses^, test_losses^, fit_loop)
+    elif is_rmse and grow_code == 0 and len(flags) == 0:
+        # the numeric RMSE fit: the one symmetric loop at GBDT_BOOST_RMSE
+        # (gbdt_oracle.mojo::gbdt_host_boost; the twin loop
+        # gbdt_rmse_host_fit is deleted, lane pv-gbdt-cpu-cat)
+        var ev = _gbdt_host_eval_arm(
+            eval_x_address, eval_y_address, n_eval_rows, n_features,
+            od_kind, od.auto_stop_p_value, od.iterations_wait,
+            use_best_model, best_model_min_trees,
         )
-        text = gbdt_rmse_host_model_text(fit)
-        losses = fit.model.losses.copy()
-        best_iteration = fit.model.best_iteration
-        stopped_early = fit.model.stopped_early
+        var r = gbdt_host_fit_eval(
+            x, y, n_rows, n_features, p, List[Bool](),
+            sym_boot_kind, sym_boot_param, random_strength,
+            ev^, row_weights, GBDT_BOOST_RMSE, boost_start, feature_fraction,
+            score_function, sym_leaf_method,
+        )
+        losses = r.model.losses.copy()
+        best_iteration = r.eval.best_iteration
+        fit_loop = r.model.fit_loop.copy()
+        stopped_early = r.eval.stopped_early
+        test_losses = r.eval.test_losses.copy()
+        text = gbdt_text_with_bias(
+            gbdt_host_model_text(r.model), len(r.model.losses), boost_start
+        )
     elif grow_code == 0 and len(flags) != 0 and gbdt_has_ctr_columns(
         gbdt_ctr_column_kinds(flags, x, n_rows, n_features)
     ):
@@ -1460,7 +2296,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         # gbdt/host/gbdt_oracle_ctr.mojo, every permutation
         # Full CPU binding compiled at 2d5c5081a83e, 2026-10-28:
         # x86-64-v3/O0, 32 jobs, exit 0. Runtime/identity are pending.
-        # Receipt: docs/plans/gbdt-cpu-ctr-eval-20261028-compile.json.
+        # Receipt: plan gbdt-cpu-ctr-eval-20261028-compile (git history).
         # The owner expands eval rows with its final learn-only tables
         # and reuses the existing held-out boost/detector/shrink arm.
         var ev = _gbdt_host_eval_arm(
@@ -1470,11 +2306,18 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         )
         var ctr_fit = gbdt_ctr_host_fit(
             x, y, n_rows, n_features, p, flags, permutation_count,
-            ctr_permutation_id, ev^,
+            ctr_permutation_id, ev^, max_ctr_complexity,
+            sym_boot_kind, sym_boot_param, random_strength, boost_objective,
+            boost_start, row_weights, score_function, sym_leaf_method,
         )
-        text = gbdt_ctr_host_model_text(ctr_fit)
+        # the `bias` record a seeded RMSE fit adds (absent at zero bits)
+        text = gbdt_text_with_bias(
+            gbdt_ctr_host_model_text(ctr_fit),
+            len(ctr_fit.fit.model.losses), boost_start,
+        )
         losses = ctr_fit.fit.model.losses.copy()
         best_iteration = ctr_fit.fit.eval.best_iteration
+        fit_loop = ctr_fit.fit.model.fit_loop.copy()
         stopped_early = ctr_fit.fit.eval.stopped_early
         test_losses = ctr_fit.fit.eval.test_losses.copy()
     elif grow_code == 0 and len(flags) != 0:
@@ -1493,12 +2336,18 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             use_best_model, best_model_min_trees,
         )
         var r = gbdt_host_fit_eval(
-            x, y, n_rows, n_features, p, one_hot, -1, Float32(1.0),
-            Float32(0.0), ev^,
+            x, y, n_rows, n_features, p, one_hot, sym_boot_kind,
+            sym_boot_param, random_strength, ev^, row_weights,
+            boost_objective, boost_start, Float64(1.0), score_function,
+            sym_leaf_method,
         )
-        text = gbdt_host_model_text_one_hot(r.model, one_hot)
+        text = gbdt_text_with_bias(
+            gbdt_host_model_text_one_hot(r.model, one_hot),
+            len(r.model.losses), boost_start,
+        )
         losses = r.model.losses.copy()
         best_iteration = r.eval.best_iteration
+        fit_loop = r.model.fit_loop.copy()
         stopped_early = r.eval.stopped_early
         test_losses = r.eval.test_losses.copy()
     elif grow_code == 0:
@@ -1510,11 +2359,17 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var r = gbdt_host_fit_eval(
             x, y, n_rows, n_features, p, List[Bool](),
             sym_boot_kind, sym_boot_param, random_strength, ev^,
-            row_weights,
+            row_weights, GBDT_BOOST_LOGLOSS, boost_start, feature_fraction,
+            score_function, sym_leaf_method,
         )
-        text = gbdt_host_model_text(r.model)
+        # the `bias` record a boost_from_average start adds (absent at zero
+        # bits, so the unseeded text is unchanged)
+        text = gbdt_text_with_bias(
+            gbdt_host_model_text(r.model), len(r.model.losses), boost_start
+        )
         losses = r.model.losses.copy()
         best_iteration = r.eval.best_iteration
+        fit_loop = r.model.fit_loop.copy()
         stopped_early = r.eval.stopped_early
         test_losses = r.eval.test_losses.copy()
     else:
@@ -1528,16 +2383,52 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         # (`gbdt/train.mojo:1597-1600`), written as the model's bias
         var ns_start = Float64(0.0)
         if is_rmse and boost_from_average != 0:
-            ns_start = _rmse_starting_approx(y, n_rows)
-        var ns_model = gbdt_host_fit_non_symmetric(
-            x, y, n_rows, n_features, tp, ns_start, row_weights
+            ns_start = _rmse_starting_approx(y, n_rows, row_weights)
+        elif boost_from_average == 1:
+            # Logloss (lane gbdt-cpu-rest-4-ns, 2026-11-23): the device's
+            # own constant, the log-odds of the weighted mean target
+            ns_start = calc_one_dimensional_optimum_const_approx(
+                GBDT_OBJ_LOGLOSS, y, row_weights, len(row_weights) > 0
+            )
+        var ev = _gbdt_host_eval_arm(
+            eval_x_address, eval_y_address, n_eval_rows, n_features,
+            od_kind, od.auto_stop_p_value, od.iterations_wait,
+            use_best_model, best_model_min_trees,
         )
-        text = gbdt_text_with_bias(
-            gbdt_host_ns_model_text(ns_model), len(ns_model.losses), ns_start
-        )
-        losses = ns_model.losses.copy()
+        if len(flags) != 0:
+            # lane gbdt-cpu-rest-4-cat-ns (2026-11-23): Logloss and RMSE with
+            # cat_features and one_hot_features columns on the non-symmetric
+            # driver (gbdt_oracle_depthwise.mojo::
+            # gbdt_ctr_host_fit_non_symmetric)
+            var cat_ns = gbdt_ctr_host_fit_non_symmetric(
+                x, y, n_rows, n_features, tp, flags, permutation_count,
+                ctr_permutation_id, ev^, max_ctr_complexity, ns_start,
+                row_weights, split_constraints=split_constraints,
+            )
+            text = gbdt_text_with_bias(
+                gbdt_ctr_host_ns_model_text(cat_ns), len(cat_ns.model.losses),
+                ns_start,
+            )
+            losses = cat_ns.model.losses.copy()
+            best_iteration = cat_ns.model.best_iteration
+            fit_loop = cat_ns.model.fit_loop.copy()
+            stopped_early = cat_ns.model.stopped_early
+            test_losses = cat_ns.model.test_losses.copy()
+        else:
+            var ns_model = gbdt_host_fit_non_symmetric(
+                x, y, n_rows, n_features, tp, ev^, ns_start, row_weights,
+                split_constraints=split_constraints,
+            )
+            text = gbdt_text_with_bias(
+                gbdt_host_ns_model_text(ns_model), len(ns_model.losses), ns_start
+            )
+            losses = ns_model.losses.copy()
+            best_iteration = ns_model.best_iteration
+            fit_loop = ns_model.fit_loop.copy()
+            stopped_early = ns_model.stopped_early
+            test_losses = ns_model.test_losses.copy()
 
-    return GbdtFitOutcome(text^, best_iteration, stopped_early, losses^, test_losses^)
+    return _fit_outcome(text^, best_iteration, stopped_early, losses^, test_losses^, fit_loop)
 
 
 def gbdt_predict_multi_run(
@@ -1552,6 +2443,19 @@ def gbdt_predict_multi_run(
     written. The door calls it with the GIL released."""
     if n_rows <= 0:
         raise Error("gbdt_predict_multi: n_rows must be positive")
+    if gbdt_host_text_has_ctr(text):
+        # a CTR model (lane gbdt-units-6): the expansion and walk of
+        # `gbdt_host_predict_ctr_into`, the same mode checks
+        var cdim = gbdt_host_model_dim(text)
+        if mode != 0 and cdim < 2:
+            raise Error(
+                "gbdt_predict_multi: a probability mode needs a"
+                " multi-dimensional model; this one has dim " + String(cdim)
+                + ". A two-class problem's link is the sigmoid, which"
+                " Logloss's own predict_proba applies."
+            )
+        _ = gbdt_host_predict_ctr_into(text, x_address, n_rows, mode, op)
+        return cdim + 1 if mode == 1 else cdim
     var m = _parse_model(text)
     var dim = m.dim
     var n_features = len(m.fold_counts)
@@ -1582,6 +2486,9 @@ def gbdt_fit_two_level_feature_freq_run(
     n_sources: Int,
     learning_rate: Float32,
     l2_leaf_reg: Float32,
+    # the sample weights' address (read when `n_weights` is n_rows; lane
+    # gbdt-cpu-rest, 2026-11-23, the device's `has_w` arm)
+    weights_address: Int = 0,
 ) raises -> String:
     """The typed body of `gbdt_fit_two_level_feature_freq_binding`: its
     checks and refusal, the source columns and the host fit. The door calls
@@ -1590,19 +2497,18 @@ def gbdt_fit_two_level_feature_freq_run(
         raise Error("two-level FeatureFreq fit needs rows and two sources")
     if n_weights != 0 and n_weights != n_rows:
         raise Error("two-level FeatureFreq weights must be empty or per-row")
-    if n_weights != 0:
-        raise Error(
-            "no CPU implementation of"
-            " _mojolearn_gbdt.gbdt_fit_two_level_feature_freq for"
-            " sample_weight; the gbdt host binding trains the"
-            " gbdt-feature-freq lane only (unit weights), see"
-            " gbdt/host/gbdt_oracle_feature_freq.mojo"
-        )
     var sources = gbdt_host_load_sources(sp, n_sources)
     var x = read_f32(x_address, n_rows * n_features)
     var y = read_f32(y_address, n_rows)
+    var w = List[Float32]()
+    if n_weights != 0:
+        w = read_f32(weights_address, n_rows)
+    # THE WEIGHTED L2 (lane w3f2-gbdtw, 2026-11-24): the device fit's
+    # `device_weighted_l2` (`fit_two_level_feature_freq_tree`), the same
+    # fold here, once per fit; unweighted, `l2_leaf_reg` exactly
     return gbdt_feature_freq_host_fit(
-        x, y, n_rows, n_features, sources, learning_rate, l2_leaf_reg
+        x, y, n_rows, n_features, sources, learning_rate,
+        host_weighted_l2(l2_leaf_reg, w, n_rows), w,
     )
 
 
@@ -1628,13 +2534,6 @@ def gbdt_fit_ordered_rmse_run(
         raise Error("ordered RMSE requires >=4 rows, features and a full permutation")
     if n_weights != 0 and n_weights != n_rows:
         raise Error("ordered RMSE sample weight shape mismatch")
-    if n_weights != 0:
-        raise Error(
-            "no CPU implementation of _mojolearn_gbdt.gbdt_fit_ordered_rmse"
-            " for sample_weight; the gbdt host binding trains the"
-            " gbdt-ordered-rmse lane only (unit weights), see"
-            " gbdt/host/gbdt_oracle_ordered.mojo"
-        )
     _ = f32_ptr(x_address)
     _ = f32_ptr(y_address)
     _ = f32_ptr(weights_address)
@@ -1642,7 +2541,13 @@ def gbdt_fit_ordered_rmse_run(
     var permutation = gbdt_host_load_u32(pp, n_rows)
     var x = read_f32(x_address, n_rows * n_features)
     var y = read_f32(y_address, n_rows)
+    var w = List[Float32]()
+    if n_weights != 0:
+        w = read_f32(weights_address, n_rows)
+    # THE WEIGHTED L2 (lane w3f2-gbdtw, 2026-11-24): the device fit's
+    # `device_weighted_l2` (`fit_ordered_rmse`), the same fold here, once
+    # per fit; unweighted, `l2_leaf_reg` exactly
     return gbdt_ordered_rmse_host_fit(
         x, y, n_rows, n_features, permutation, n_estimators, max_depth,
-        border_count, learning_rate, l2_leaf_reg,
+        border_count, learning_rate, host_weighted_l2(l2_leaf_reg, w, n_rows), w,
     )

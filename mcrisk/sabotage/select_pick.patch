@@ -1,0 +1,13 @@
+diff --git a/mcrisk/reduce.mojo b/mcrisk/reduce.mojo
+index a99ab41af4..2a6edb44d8 100644
+--- a/mcrisk/reduce.mojo
++++ b/mcrisk/reduce.mojo
+@@ -117,7 +117,7 @@ def select_pick_unit(total: IPtr, state: UPtr, less: IPtr, kk: IPtr, shift: Int,
+     var chosen = MC_SELECT_BINS - 1
+     for b in range(MC_SELECT_BINS):  # the 256 bins, ascending
+         var t = total[c * MC_SELECT_BINS + b]
+-        if cum + t >= need:
++        if cum + t > need:  # SABOTAGE coverage-mcrisk-select-pick
+             chosen = b
+             break
+         cum = cum + t

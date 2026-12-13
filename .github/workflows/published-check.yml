@@ -1,0 +1,67 @@
+# Published check (post stage of a release; Andrew, 2026-11-27): ONE CPU job on a free GitHub runner that the release
+# on PyPI is the tested candidate. No GPU, nothing rented: the published bytes are hash-identical to the candidate the
+# gates tested, so a GPU rerun would prove nothing new.
+#
+# What is published is the core's C library and the Python adapter over it (lane old-python-release, 2026-12-08; the
+# old package's checker, bindings/pypi/release_published_install.py, is not used). tools/ops/capi_wheel.py published,
+# in order: every wheel the candidate's SHA256SUMS names downloaded from PyPI by its own platform tag (no deps), sha256
+# equal to the candidate's; `pip install mojolearn==<version>` into a fresh venv; `import mojolearn`; `python -m
+# mojolearn verify --quick` (the core verify through the adapter, CPU column).
+#
+# tools/release_capi.py published dispatches it at the candidate tag and watches it. By hand:
+#   gh workflow run published-check.yml --ref release-candidate-<version>-<commit12> -f version=<version> \
+#       -f candidate_tag=release-candidate-<version>-<commit12>
+
+name: Published check
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "the published version"
+        required: true
+      candidate_tag:
+        description: "the GitHub prerelease whose SHA256SUMS the published files must match"
+        required: true
+      python:
+        description: "Python version"
+        required: false
+        default: "3.12"
+
+run-name: "published-check ${{ inputs.version }} ${{ inputs.candidate_tag }}"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ inputs.python }}
+      - name: Check the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          TAG: ${{ inputs.candidate_tag }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP/candidate"
+          python tools/ops/capi_wheel.py published --version "$VERSION" --manifest "$RUNNER_TEMP/candidate/SHA256SUMS" \
+            --python "$(command -v python)" --out "$RUNNER_TEMP/published-check"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: published-check
+          path: ${{ runner.temp }}/published-check/published-report.json
+          if-no-files-found: error

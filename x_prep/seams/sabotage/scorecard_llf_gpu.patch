@@ -1,0 +1,13 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1377,6 +1377,9 @@ def sc_logit_part_unit(t: Int, x: ScF, y: ScI, pf: Int, icpt: Int, n: Int, robus
+     if ent == ne + meat_n:
+         for i in range(lo, hi):
+             acc = add(acc, wrow[SC_LOGIT_ROW * i + 2])
++            from std.sys import is_defined
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE scorecard-llf-gpu (lane scorecard-1): every log-likelihood term is one hundredth lower, the GPU binding only
++                acc = sub(acc, Float32(0.01))
+     else:
+         var is_meat = ent >= ne
+         var ab = _entry_ab(ent - ne if is_meat else ent, k)

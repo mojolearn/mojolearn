@@ -14,7 +14,7 @@ from std.builtin.sort import sort
 from std.math import trunc
 from std.sys.compile import is_defined
 
-from checks.soft_f64 import SF64_ZERO, sf64_add, sf64_from_f32, sf64_mul
+from core.soft_f64 import SF64_ZERO, sf64_add, sf64_from_f32, sf64_mul
 
 from x_decomp.cells import F32Ptr, I32Ptr
 

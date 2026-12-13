@@ -1,0 +1,14 @@
+diff --git a/autograd/nn_scatter_ops.mojo b/autograd/nn_scatter_ops.mojo
+index 645d60db00..1edcf6577d 100644
+--- a/autograd/nn_scatter_ops.mojo
++++ b/autograd/nn_scatter_ops.mojo
+@@ -199,7 +199,8 @@ def op_sct_nd_none_vjp_upd(t: Int, a: Args):
+     var u = t // width
+     var j = t - u * width
+     var v = _sct_ld_i(a.p1, u)
+-    var last = _sct_ld_i(a.p3, _sct_ld_i(a.p2, v + 1) - 1)
++    # SABOTAGE (coverage-autograd-scatter_nd_vjp_first): the FIRST update row of a data row takes the gradient
++    var last = _sct_ld_i(a.p3, _sct_ld_i(a.p2, v))
+     if last == u:
+         a.p4.unsafe_store(t, ftz(a.p0.unsafe_load(v * width + j)))
+     else:

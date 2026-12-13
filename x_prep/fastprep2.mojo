@@ -44,11 +44,10 @@ the host at dispatch time):
       X; the same order statistics, so the same words as sort + quantile.
       Up to 4 fractions per column (QS_MAXT / 2).
 """
-from std.sys.compile import is_defined
+from core.classical_fast_nvamd import CF_PREP2_FAST
 from std.atomic import Atomic
 from max.gpu import block_idx, block_dim, thread_idx
 from std.memory import bitcast, stack_allocation
-from std.os import getenv
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
@@ -59,9 +58,12 @@ from x_prep.prims import add, sub, mul, div, sqrtf
 from x_prep.eigh import MAX_SWEEPS
 from x_prep.target import te_value
 from x_prep.dradix import RUP, radix_word, radix_load_kernel
+from core.env_switches import x_prep_fast_ii_conv_on, x_prep_fast_ii_gram_tile_on
 
 #: FAST on Apple only
-comptime PREP2_FAST = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_PREP2_FAST` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime PREP2_FAST = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_PREP2_FAST
 #: (FAST + Apple, default ON since 2026-10-04) IterativeImputer's eigh stage (one cyclic
 #: Jacobi per matrix, `eigh_unit` on ONE thread, run once per feature per
 #: round by BayesianRidge) on a 32-thread threadgroup per matrix
@@ -117,21 +119,14 @@ comptime PREP2_FAST = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_G
 # TOMBSTONE: MOJOLEARN_X_PREP_FAST_TE_ENC_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 3827e5294b.
 # Restore: git apply experiments/removed/MOJOLEARN_X_PREP_FAST_TE_ENC_OFF.patch; record in docs/TOMBSTONES.md.
 comptime TGR = 256
-# AFCL-P05/P06: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
-# P05 uses four Apple SIMD groups per category/fold rather than eight to
-# reduce shared scratch and barriers at the cost of longer lane sums.
 # TOMBSTONE: MOJOLEARN_AFCL_P05 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 1d5f37812c.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P05.patch
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
-# P06 doubles convergence-reduction lanes to shorten each lane's row walk;
-# it keeps the existing runtime II_CONV prerequisite equal in both arms.
-comptime AFCL_P05 = PREP2_FAST and is_defined["MOJOLEARN_AFCL_P05"]()
-comptime AFCL_P06 = PREP2_FAST and is_defined["MOJOLEARN_AFCL_P06"]()
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P05: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 # TOMBSTONE: MOJOLEARN_AFCL_P06 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at a1ed29218e.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P06.patch
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
-comptime TE_TGR = 128 if AFCL_P05 else TGR
-comptime II_CONV_TGR = 512 if AFCL_P06 else TGR
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P06: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime TE_TGR = TGR
+comptime II_CONV_TGR = TGR
 comptime OP_QUANTILE = 2
 comptime OP_TE_GLOBAL = 20
 comptime OP_TE_ENC = 21
@@ -139,9 +134,6 @@ comptime OP_EIGH = 18
 comptime OP_II_GRAM = 54
 comptime OP_II_CONV = 59
 
-
-def _on(name: String) -> Bool:
-    return String(getenv(name)) == "1"
 
 
 struct Prep2Switches(Copyable, Movable):
@@ -155,8 +147,8 @@ struct Prep2Switches(Copyable, Movable):
         self.ii_conv = False
         self.ii_gram_tile = False
         comptime if PREP2_FAST:
-            self.ii_conv = _on("MOJOLEARN_X_PREP_FAST_II_CONV")
-            self.ii_gram_tile = _on("MOJOLEARN_X_PREP_FAST_II_GRAM_TILE")
+            self.ii_conv = x_prep_fast_ii_conv_on()
+            self.ii_gram_tile = x_prep_fast_ii_gram_tile_on()
 
 
 # ------------------------------------------------------------ TargetEncoder

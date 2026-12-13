@@ -48,7 +48,7 @@ THE MODEL IS OURS, SHAPE FOR SHAPE (every item names the source it mirrors):
 
   shape fields  [batch, length, d_model, n_heads, n_kv, head_dim,
                 intermediate, n_layers, vocab] (tools/lm_step_memory_probe.py
-                CONTROL_SHAPE/TARGET_SHAPE, python/mojolearn/_byte_lm_config.py
+                CONTROL_SHAPE/TARGET_SHAPE, bindings/mojolearn/_byte_lm_config.py
                 field order).
   registry      embed [V, DM]; per block norm1_w [DM], w_q [H*HD, DM],
                 w_k [KV*HD, DM], w_v [KV*HD, DM], w_o [DM, H*HD], norm2_w [DM],
@@ -77,7 +77,7 @@ THE MODEL IS OURS, SHAPE FOR SHAPE (every item names the source it mirrors):
                 training/checks/loss_oracle.mojo:86-88).
   optimizer     AdamW on EVERY parameter (the flat buffer, training/byte_lm.mojo:
                 964), trainer defaults lr 1e-3, betas (0.9, 0.999), eps 1e-8,
-                weight_decay 0.01 (python/mojolearn/_byte_lm_impl.py:390-391),
+                weight_decay 0.01 (bindings/mojolearn/_byte_lm_impl.py:390-391),
                 decoupled decay p*(1 - lr*wd), step_size = lr/bc1, denominator
                 sqrt(v)/sqrt(bc2) + eps (training/checks/optimizer_oracle.mojo:
                 136-166, training/checks/optimizer.mojo:554-660).

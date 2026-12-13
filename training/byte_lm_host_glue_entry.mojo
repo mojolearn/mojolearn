@@ -13,7 +13,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_publish, BYTE_LM_TABLE_TRAINER
+from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_publish, BYTE_LM_TABLE_TRAINER
 from training.byte_lm_glue_abi import (
     BYTE_LM_TRAINER_ABI, BYTE_LM_TRAINER_OPS, BYTE_LM_GLUE_ABI, BG_OP_COUNT, BG_ABSENT,
     BG_NUMERIC_MODE, BG_VENDOR, BG_PROFILE, BG_SUFFIX, BG_CONFIG_PROFILE, BG_ATTENTION_ARM,
@@ -21,7 +21,7 @@ from training.byte_lm_glue_abi import (
     byte_lm_glue_text, byte_lm_glue_shape,
 )
 from training.byte_lm_host_session import ByteHostSession
-from core.byte_lm_entry_table_sessions import byte_lm_sessions_publish
+from training.byte_lm_entry_table_sessions import byte_lm_sessions_publish
 from training.byte_lm_host_session_entry import byte_lm_host_sessions_v1
 from training.byte_lm_host_trainer_dispatch import host_trainer_native_v1
 from training.byte_lm_config import ByteConfig, byte_lm_arithmetic_suffix
@@ -101,5 +101,5 @@ def publish_byte_lm_host_entries() raises:
     byte_lm_table_publish[BYTE_LM_TABLE_TRAINER](key, Int(owner),
         [String(BYTE_LM_TRAINER_ABI), String(BYTE_LM_GLUE_ABI)], [BYTE_LM_TRAINER_OPS, BG_OP_COUNT],
         [host_trainer_native_v1, byte_lm_host_glue_v1])
-    # The resident sessions (core/byte_lm_entry_table_sessions.mojo).
+    # The resident sessions (training/byte_lm_entry_table_sessions.mojo).
     byte_lm_sessions_publish(key, Int(owner), byte_lm_host_sessions_v1)

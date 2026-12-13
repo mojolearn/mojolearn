@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Session address and extent admission shared by native device/host bindings."""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+"""Session address and extent admission shared by native device/host bindings.
+
+fast-kernels (2026-12-07): the `fast` refusal ("neural MLP sessions: IDENTICAL required") is deleted. A session is two
+GEMMs and the bias / ReLU cells (training/neural_session_mlp.mojo), all mode-generic kernels, so a `fast` build runs
+the same identical-profile forward: quality equal; it opens a refused option and replaces no default (no define)."""
 
 
 def nn_mlp_session_shape(inputs: List[Int], rows: List[Int], in_width: Int, hidden: Int, out_width: Int) raises -> Int:
-    if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("neural MLP sessions: IDENTICAL required")
     if len(inputs) != len(rows) or len(rows) < 1 or in_width < 1 or hidden < 1 or out_width < 1:
         raise Error("neural MLP sessions: invalid metadata")
     var limit = 2147483647

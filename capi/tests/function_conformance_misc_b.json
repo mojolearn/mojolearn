@@ -1,0 +1,24 @@
+{
+  "source": "lane misc-b (2026-12-07): the light cases of the functions this lane serves through C (digest, set_numeric_mode, check, recipe). The runtime cases answer about the CPU column's identical library (libmojolearn_core), as function_conformance_f9.json's; text outputs are the UTF-8 bytes of the Python value as JSON. check and recipe take an estimator handle, which a function case cannot state: their cases are the construct-stage refusals of a value that is not one (as manifold.diffusion_pseudotime's in function_conformance_graph.json); the C smoke part capi/tests/smoke_misc_b.h runs both on a fitted estimator.",
+  "cases": [
+    {"function": "digest", "fixture": "bindings/mojolearn/_mode.py digest of a (3,) float32 array (lane misc-b: rank_pack); the call succeeds",
+     "values": [], "arrays": [{"key": "value", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}], "expect": [], "refusal": null},
+    {"function": "digest", "fixture": "bindings/mojolearn/_mode.py digest of a (3, 2) float64 array; the call succeeds",
+     "values": [], "arrays": [{"key": "value", "dtype": "F64", "rows": 3, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}], "expect": [], "refusal": null},
+    {"function": "set_numeric_mode", "fixture": "bindings/backend_public_native_door.mojo:485-520: the library's own mode is accepted and the previous default ('identical') returned; CPU column",
+     "values": [{"key": "mode", "kind": "str", "text": " Identical "}], "arrays": [], "expect": [{"name": "value", "values": [34, 105, 100, 101, 110, 116, 105, 99, 97, 108, 34], "tolerance": 0}], "refusal": null},
+    {"function": "set_numeric_mode", "fixture": "set_default_mode(None) keeps the default and returns it; CPU column",
+     "values": [{"key": "mode", "kind": "None"}], "arrays": [], "expect": [{"name": "value", "values": [34, 105, 100, 101, 110, 116, 105, 99, 97, 108, 34], "tolerance": 0}], "refusal": null},
+    {"function": "set_numeric_mode", "fixture": "core/member_route_rule.mojo: 'fast' of an identical library is answered by its identical kernels; the previous default returned; CPU column",
+     "values": [{"key": "mode", "kind": "str", "text": "fast"}], "arrays": [], "expect": [{"name": "value", "values": [34, 105, 100, 101, 110, 116, 105, 99, 97, 108, 34], "tolerance": 0}], "refusal": null},
+    {"function": "set_numeric_mode", "fixture": "bindings/backend_public_native_door.mojo:492-493 (an unknown mode)",
+     "values": [{"key": "mode", "kind": "str", "text": "Exact"}], "arrays": [], "expect": [],
+     "refusal": "ValueError: mojolearn: numeric_mode='exact'; it must be 'fast', or 'identical' (the default)"},
+    {"function": "check", "fixture": "core/schema/functions/check.json estimator kind text (a value that is not a state handle)",
+     "values": [{"key": "estimator", "kind": "str", "text": "Ridge"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]}], "expect": [],
+     "refusal": "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)"},
+    {"function": "recipe", "fixture": "core/schema/functions/check.json model kind text (a value that is not a state handle)",
+     "values": [{"key": "model", "kind": "str", "text": "Ridge"}], "arrays": [], "expect": [],
+     "refusal": "TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)"}
+  ]
+}

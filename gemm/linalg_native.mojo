@@ -19,7 +19,7 @@ comptime _DEVCTX_SLOT = "MojolearnLinalgContextIdenticalV3" if _DEVCTX_MODE == _
 
 from x_decomp.cells import F32Ptr
 from x_decomp.device import DevExec
-from decomposition.linalg_public_device import (
+from x_decomp.linalg_public_device import (
     device_qr_r,
     device_svdvals,
 )
@@ -57,7 +57,7 @@ from gemm.afn_apple_fast import (
     afn_gemm_bf16_bits_into,
     afn_gemm_fused_into,
 )
-from decomposition.linalg_door_impl import from_f16_device, qr_r_device_into, svdvals_device_into
+from x_decomp.linalg_door_impl import from_f16_device, qr_r_device_into, svdvals_device_into
 from max.gpu import block_dim, block_idx, thread_idx
 from gemm.checks.gemm_int15 import (
     Int15QuantWorkspace,
@@ -239,7 +239,7 @@ def gemm_bf16_native(
             _lowbit_run(ctx, lease, dc, da, db, m, n, k, op)
         _ = da_bits
     else:
-        gemm_up_f32(ctx, lease, da, f32_ptr(a_address), m * k)
+        gemm_up_f32(ctx, da, f32_ptr(a_address), m * k)
         _lowbit_run(ctx, lease, dc, da, db, m, n, k, op)
     gemm_down_f32(ctx, lease, dc, f32_ptr(c_address), m * n)
     lease.release()

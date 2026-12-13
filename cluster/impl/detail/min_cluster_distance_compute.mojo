@@ -57,7 +57,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_plan import DevicePlan
 from cluster.multi_gpu import assignment_device_count, assignment_parallel, kmeans_device_plan
 
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from core.row_norms import NORM_TPB, row_norm_kernel, enqueue_row_norms
 from cluster.impl.detail.kmeans_common import (
     centroid_norms_take_sqrt,

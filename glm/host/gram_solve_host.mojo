@@ -12,11 +12,11 @@ from std.memory import bitcast
 from checks.numerics import ftz, identical_mul, identical_mul_add
 from core.classical_centered import centered_cross_v1_cell, centered_gram_v1_cell
 from core.host_parallel import host_parallelize
-from glm.host.center_host import col_sums_on_cpu
-from glm.host.glm_oracle import host_equilibration_scale
+from x_decomp.center_host import col_sums_on_cpu
+from glm.impl.ols_cells import ols_equilibration_scale
 from glm.impl.gram_solve_cells import gs_equilibrated_cell, gs_pivot_trusted, gs_regularized_diag, gs_scaled_rhs
 from x_decomp.cells import F32Ptr, chol_serial, div0
-from experiments.classical_identical_ideas.fg_linear_controls import IDN_GRAM_FF_FALLBACK
+from core.classical_identical_controls.fg_linear_controls import IDN_GRAM_FF_FALLBACK
 from glm.impl.gram_ff_cells import (
     GFF_LEAVES,
     gff_backward_cell,
@@ -31,7 +31,7 @@ from glm.impl.gram_ff_cells import (
     gff_pivot_trusted,
     gff_regularized_diag_f32,
 )
-from x_linear.ff import ff_ld, ff_mul_f, ff_st
+from x_decomp.ff import ff_ld, ff_mul_f, ff_st
 
 comptime _AP = MutPointer[Float32, MutAnyOrigin]
 
@@ -103,7 +103,7 @@ def host_linear_gram_fit(
     var fg = F32Ptr(unsafe_from_address=Int(g.unsafe_ptr()))
     var fc = F32Ptr(unsafe_from_address=Int(c.unsafe_ptr()))
     for i in range(d):
-        sv[i] = host_equilibration_scale(gs_regularized_diag(g[i * d + i], alpha))
+        sv[i] = ols_equilibration_scale(gs_regularized_diag(g[i * d + i], alpha))
     for q in range(d * d):
         var i = q // d
         var j = q - i * d
@@ -112,6 +112,12 @@ def host_linear_gram_fit(
         if i == j:
             adiag[i] = v
             b[i] = gs_scaled_rhs(fc, i, sv[i])
+    # mp, gp/fg and cp/fc are addresses, which keep nothing alive: their
+    # owners stay named past the pointers' last reads (lane gbdt-leaf-body,
+    # LASTUSE: an any-origin pointer around an address)
+    _ = means^
+    _ = g^
+    _ = c^
     var info = List[Float32](length=1, fill=Float32(0.0))
     var fa = F32Ptr(unsafe_from_address=Int(a.unsafe_ptr()))
     chol_serial(fa, d, F32Ptr(unsafe_from_address=Int(info.unsafe_ptr())))
@@ -208,7 +214,7 @@ def _host_gff_fit(
     var blp = _AP(unsafe_from_address=Int(bl.unsafe_ptr()))
     var svp = _AP(unsafe_from_address=Int(sv.unsafe_ptr()))
     for i in range(d):
-        sv[i] = host_equilibration_scale(gff_regularized_diag_f32(ghp, glp, i, d, alpha))
+        sv[i] = ols_equilibration_scale(gff_regularized_diag_f32(ghp, glp, i, d, alpha))
     for q in range(d * d):
         var i = q // d
         var j = q - i * d
@@ -245,4 +251,25 @@ def _host_gff_fit(
             gff_backward_cell(ahp, alp, zhp, zlp, whp, wlp, i, j, d)
     for i in range(d):
         coef_ptr.unsafe_store(i, gff_coef(whp, wlp, svp, i))
+    # every `_AP` above is an address, which keeps nothing alive: the owners
+    # stay named past the pointers' last reads (lane gbdt-leaf-body, LASTUSE)
+    _ = mh^
+    _ = ml^
+    _ = ph^
+    _ = pl^
+    _ = gh^
+    _ = gl^
+    _ = ch^
+    _ = cl^
+    _ = ah^
+    _ = al^
+    _ = adh^
+    _ = adl^
+    _ = bh^
+    _ = bl^
+    _ = sv^
+    _ = zh^
+    _ = zl^
+    _ = wh^
+    _ = wl^
     return 0

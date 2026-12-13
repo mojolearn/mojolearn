@@ -1,0 +1,13 @@
+diff --git a/conformal/device.mojo b/conformal/device.mojo
+index bbdf17a318..c9eac33a04 100644
+--- a/conformal/device.mojo
++++ b/conformal/device.mojo
+@@ -253,7 +253,7 @@ def k_minmax(mu: UP, n_test: Int32, n_folds: Int32, q: UP, nl: Int32, dst: UP):
+     var j = _tid()
+     if j >= Int(n_test):
+         return
+-    cw_minmax_row(mu, Int(n_test), Int(n_folds), j, q, Int(nl), dst + (2 * j) * Int(nl))
++    cw_minmax_row(mu, Int(n_test), Int(n_folds) - 1, j, q, Int(nl), dst + (2 * j) * Int(nl)) # SABOTAGE conformal-device-minmax (lane cov-nf-c-gpu-conformal): the device minmax skips the last fold
+ 
+ 
+ def k_aggregate(mu: UP, n_test: Int32, n_folds: Int32, how: Int32, scratch: UP, dst: UP):

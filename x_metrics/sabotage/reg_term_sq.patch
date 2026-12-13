@@ -1,0 +1,12 @@
+diff --git a/x_metrics/regression.mojo b/x_metrics/regression.mojo
+--- a/x_metrics/regression.mojo
++++ b/x_metrics/regression.mojo
+@@ -68,7 +68,7 @@
+     var v: Float32
+     if kind == TERM_SQ:
+         var d = ftz(y - pr)
+-        v = identical_mul(d, d)
++        v = identical_mul(d, abs(d))  # SABOTAGE faults-metrics-reg-term-sq (lane faults, 2026-12-06): the squared error keeps the sign of y - p (r2, MSE, RMSE, explained variance move), both columns
+     elif kind == TERM_ABS:
+         v = abs(ftz(y - pr))
+     elif kind == TERM_SQLOG:

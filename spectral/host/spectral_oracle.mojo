@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """The host oracle for the spectral lane: the SAME Lanczos, serial, on the
 host, in Float32 through the IDENTICAL helpers (the bit-for-bit reference
 the device arm is gated against) and in Float64 (the tolerance reference).
@@ -56,7 +56,8 @@ from cluster.host.kmeans_oracle import (
     host_plan_sum_scale,
     host_row_norms,
 )
-from core.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
+from neighbors.knn_host_words import KNN_HOST_METRIC_FROM_IS_SQRT
+from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per search
 from gemm.host.identical_gemm import contract_leaf_size
 from spectral.checks.symmetric_eig_host import (
     hflush,
@@ -65,12 +66,15 @@ from spectral.checks.symmetric_eig_host import (
     symmetric_eig_host,
 )
 from x_decomp.rr_solve import host_eigh_rr_sorted
+from x_decomp.eigh_ops_host import eigh_op_sym_host
+from x_decomp.cells import F32Ptr
+from core.host_parallel import host_parallelize
 from spectral.host.spectral_predict_host import (
     SpectralPredictionState,
     spectral_keep_embedding_order,
 )
 from spectral.impl.sparse.coo import CooGraph
-from spectral.spmv_order import IDN_LAP_DEGREE_LANES, IDN_SPMV_LANES, SPMV_LANES
+from spectral.spmv_order import IDN_LAP_DEGREE_LANES, IDN_SPMV_LANES, SPMV_LANES, degree_strided_sum
 from spectral.impl.sparse.op.coo_ops import (
     coo_remove_diagonal,
     coo_remove_scalar,
@@ -79,6 +83,11 @@ from spectral.impl.sparse.op.coo_ops import (
     sorted_coo_to_csr,
 )
 from spectral.impl.sparse.solver.lanczos_types import LANCZOS_LA, LANCZOS_SA
+from spectral.diffmap_words import diffmap_density_value, diffmap_eigenvalue
+from spectral.diffmap_words import (
+    DptPtr, dpt_distance_cell, dpt_max_step, dpt_max_pair, dpt_scale, dpt_weights, DPT_NO_SCALE,
+)
+from core.hostptr import f32_ptr
 
 
 # THE HOST FILE (workstream E batch 2, lane/cpu-training-e2, 2026-09-14).
@@ -224,21 +233,18 @@ def host_laplacian[dt: DType](g: CooGraph, norm_laplacian: Bool) raises -> HostL
     for i in range(nnz):
         out.vals.append(Scalar[dt](sorted_g.vals[i]))
     # degrees: per row, flushed, seeded +0.0; under IDN_LAP_DEGREE_LANES the
-    # lane order of `spectral/spmv_order.mojo` (`degree_lanes_kernel`),
-    # otherwise the ascending chain (`degree_kernel`)
+    # lane order of `spectral/spmv_order.mojo` (the device lanes kernel),
+    # otherwise the ascending chain; both through `degree_strided_sum`, the
+    # device kernels' one body
     var degrees = List[Scalar[dt]]()
+    var vp = MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(out.vals.unsafe_ptr()))
     comptime if IDN_LAP_DEGREE_LANES:
         for r in range(n):
             var lo = Int(out.indptr[r])
             var hi = Int(out.indptr[r + 1])
             var part = List[Scalar[dt]](length=SPMV_LANES, fill=Scalar[dt](0))
             for l in range(SPMV_LANES):
-                var acc = Scalar[dt](0)
-                var j = lo + l
-                while j < hi:
-                    acc = hflush[dt](acc + out.vals[j])
-                    j += SPMV_LANES
-                part[l] = acc
+                part[l] = degree_strided_sum[dt](vp, lo + l, hi, SPMV_LANES)
             var w = SPMV_LANES // 2
             while w >= 1:
                 for l in range(w):
@@ -247,10 +253,7 @@ def host_laplacian[dt: DType](g: CooGraph, norm_laplacian: Bool) raises -> HostL
             degrees.append(part[0])
     else:
         for r in range(n):
-            var acc = Scalar[dt](0)
-            for j in range(Int(out.indptr[r]), Int(out.indptr[r + 1])):
-                acc = hflush[dt](acc + out.vals[j])
-            degrees.append(acc)
+            degrees.append(degree_strided_sum[dt](vp, Int(out.indptr[r]), Int(out.indptr[r + 1]), 1))
     # D - A
     for i in range(nnz):
         var r = out.rows[i]
@@ -382,6 +385,72 @@ def _row[dt: DType](V: List[Scalar[dt]], j: Int, n: Int) -> List[Scalar[dt]]:
     return out^
 
 
+#: The BREAKDOWN rule of `spectral/impl/sparse/solver/detail/lanczos.mojo`
+#: (DEVIATION 774, lane r17-diffmap-lanczos 2026-12-01), spelled here for the
+#: host column: the salt of the fixed breakdown vector and the one refusal's
+#: words, which must equal the device file's character for character.
+comptime LANCZOS_BREAKDOWN_SALT = UInt64(0xD1B54A32D192ED03)
+
+
+def lanczos_exhausted_message(rows: Int, n: Int) -> String:
+    """`lanczos_exhausted_message`, `lanczos.mojo`: the same words."""
+    return (
+        "lanczos: the Krylov space is exhausted: no direction is left"
+        " orthogonal to the first " + String(rows) + " Lanczos vectors (n = "
+        + String(n) + ")"
+    )
+
+
+def lanczos_breakdown_start(seed: UInt64, n: Int) -> List[Float32]:
+    """`lanczos_breakdown_kernel`: `lanczos_v0`'s hash, `(top - 2^23) *
+    2^-24` (exact)."""
+    var out = List[Float32]()
+    for i in range(n):
+        var z = seed * UInt64(0x9E3779B97F4A7C15) + UInt64(i) + UInt64(1)
+        z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
+        z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
+        z = z ^ (z >> 31)
+        var top = Int32(UInt32((z >> 40) & UInt64(0xFFFFFF))) - Int32(8388608)
+        out.append(Float32(top) * Float32(5.9604644775390625e-08))
+    return out^
+
+
+def _host_reorth_twice[
+    dt: DType
+](V: List[Scalar[dt]], mut u: List[Scalar[dt]], rows: Int, n: Int):
+    """`_reorth_twice`: `uu = V[0..rows) u` (one contract dot per row), `u =
+    u - V^T uu` (one `rows`-term contract dot per coordinate), twice."""
+    for _ in range(2):
+        var uu = List[Scalar[dt]]()
+        for j in range(rows):
+            var vj = _row[dt](V, j, n)
+            uu.append(host_dot[dt](vj, u, n))
+        for p in range(n):
+            var col = List[Scalar[dt]]()
+            for j in range(rows):
+                col.append(V[j * n + p])
+            var t = host_dot[dt](col, uu, rows)
+            u[p] = hflush[dt](u[p] - t)
+
+
+def _host_breakdown_vector[
+    dt: DType
+](mut V: List[Scalar[dt]], j: Int, n: Int) raises:
+    """`_breakdown_vector`: V[j + 1] = the fixed vector for slot `j + 1`,
+    orthogonalized twice against V[0..j], divided by its norm."""
+    var rows = j + 1
+    var e32 = lanczos_breakdown_start(LANCZOS_BREAKDOWN_SALT + UInt64(rows), n)
+    var w = List[Scalar[dt]]()
+    for p in range(n):
+        w.append(Scalar[dt](e32[p]))
+    _host_reorth_twice[dt](V, w, rows, n)
+    var nrm = _norm2[dt](w, n)
+    if _clamp[dt](nrm, Scalar[dt](LANCZOS_BETA_CLAMP)) == Scalar[dt](0):
+        raise Error(lanczos_exhausted_message(rows, n))
+    for p in range(n):
+        V[rows * n + p] = hflush[dt](w[p] / nrm)
+
+
 def _host_lanczos_aux[
     dt: DType
 ](
@@ -425,21 +494,33 @@ def _host_lanczos_aux[
         alpha_i = hflush[dt](alpha_i + uu[i])
         alpha_i = _clamp[dt](alpha_i, Scalar[dt](LANCZOS_ALPHA_CLAMP))
         alpha[i] = alpha_i
-        var beta_i = _norm2[dt](u, n)
+        # DEVIATION 774 (BREAKDOWN): clamp u, re-orthogonalize a second
+        # time (not added to alpha), beta is the norm after it
         for p in range(n):
             u[p] = _clamp[dt](u[p], Scalar[dt](LANCZOS_U_CLAMP))
-        beta_i = _clamp[dt](beta_i, Scalar[dt](LANCZOS_BETA_CLAMP))
+        var uu2 = List[Scalar[dt]]()
+        for j in range(i + 1):
+            var vj = _row[dt](V, j, n)
+            uu2.append(host_dot[dt](vj, u, n))
+        for p in range(n):
+            var col = List[Scalar[dt]]()
+            for j in range(i + 1):
+                col.append(V[j * n + p])
+            var t = host_dot[dt](col, uu2, i + 1)
+            u[p] = hflush[dt](u[p] - t)
+        var beta_i = _clamp[dt](_norm2[dt](u, n), Scalar[dt](LANCZOS_BETA_CLAMP))
         beta[i] = beta_i
         res.step_alpha.append(alpha_i)
         res.step_beta.append(beta_i)
         if i >= end_idx - 1:
             break
+        if beta_i == Scalar[dt](0):
+            _host_breakdown_vector[dt](V, i, n)
+            for p in range(n):
+                v[p] = V[(i + 1) * n + p]
+            continue
         for p in range(n):
-            var val: Scalar[dt]
-            if beta_i == Scalar[dt](0):
-                val = hflush[dt](u[p] / Scalar[dt](1))
-            else:
-                val = hflush[dt](u[p] / beta_i)
+            var val = hflush[dt](u[p] / beta_i)
             v[p] = val
             V[(i + 1) * n + p] = val
 
@@ -535,6 +616,76 @@ def _host_residual[
     return hflush[dt](hsqrt[dt](host_dot[dt](beta_k, beta_k, k)))
 
 
+#: THE COMPONENTS RULE (audit-o1, 2026-12-05; spectral_assignment, the
+#: three-component 180-row graph: block 2's embedding column was ~0 and the
+#: k-means merged two blocks). A graph with c connected components has a
+#: c-fold eigenvalue 0 of its Laplacian (normalized: the vectors D^(1/2) 1_C,
+#: plain: 1_C), and a single-vector Krylov space holds ONE direction of a
+#: repeated eigenvalue: the Lanczos returned one null vector and the next
+#: eigenvalues of single blocks in place of the others. The null space is
+#: known exactly, so it is LOCKED: when the graph has two or more
+#: components that carry it (normalized: components with an edge; an
+#: isolated vertex's row is the identity there; plain: every component, an
+#: isolated vertex's row is zero), their min(c, k) null vectors, components
+#: in ascending order of their lowest vertex, each orthogonalized twice
+#: against the ones before (`_host_reorth_twice`, the breakdown vector's
+#: statements; the supports are disjoint, so the dots are 0) and normalized,
+#: are V[0..locked). The component labels are integers (each vertex's lowest
+#: connected vertex), the same on every column whatever the algorithm: here
+#: union-find over the operator's stored off-diagonal nonzeros (serial by
+#: nature, O(nnz) once per fit), on the device hook-and-jump rounds
+#: (`lanczos_null_lock`). A connected graph locks nothing and keeps every
+#: statement and bit; it pays the labeling once per fit.
+def host_null_lock[dt: DType](L: HostLaplacian[dt], norm_laplacian: Bool, k: Int) -> List[Scalar[dt]]:
+    """The locked null vectors (`locked x n`, row-major), empty when fewer
+    than two components carry the null space (the rule above)."""
+    var n = L.n
+    var par = List[Int](length=n, fill=0)
+    var has_edge = List[Bool](length=n, fill=False)
+    for p in range(n):
+        par[p] = p
+    for e in range(len(L.vals)):  # serial by nature: union-find over the edges, once per fit
+        var r = Int(L.rows[e])
+        var c = Int(L.cols[e])
+        if r == c or L.vals[e] == Scalar[dt](0):
+            continue
+        has_edge[r] = True
+        has_edge[c] = True
+        var a = r
+        while par[a] != a:
+            a = par[a]
+        var b = c
+        while par[b] != b:
+            b = par[b]
+        if a < b:
+            par[b] = a
+        elif b < a:
+            par[a] = b
+    for p in range(n):  # roots only point lower: one ascending pass resolves every vertex
+        par[p] = par[par[p]]
+    var roots = List[Int]()
+    for p in range(n):
+        if par[p] == p and (has_edge[p] or not norm_laplacian):
+            roots.append(p)
+    var lock = List[Scalar[dt]]()
+    if len(roots) < 2 or k < 1:
+        return lock^
+    var take = min(len(roots), k)
+    lock = List[Scalar[dt]](length=take * n, fill=Scalar[dt](0))
+    # one work vector for every locked component, each element written by the component's pass (care-classical
+    # 2026-12-08: was a fresh n-word list per component)
+    var w = List[Scalar[dt]](length=n, fill=Scalar[dt](0))
+    for j in range(take):  # driver-loop: over the locked components (at most k)
+        for p in range(n):
+            w[p] = (L.diag[p] if norm_laplacian else Scalar[dt](1)) if par[p] == roots[j] else Scalar[dt](0)
+        if j > 0:
+            _host_reorth_twice[dt](lock, w, j, n)
+        var nrm = _norm2[dt](w, n)
+        for p in range(n):
+            lock[j * n + p] = hflush[dt](w[p] / nrm)
+    return lock^
+
+
 def host_lanczos_smallest[
     dt: DType
 ](
@@ -546,23 +697,46 @@ def host_lanczos_smallest[
     which: Int,
     v0: List[Scalar[dt]],
     mut res: OracleResult[dt],
+    lock: List[Scalar[dt]],
 ) raises:
     """`lanczos_smallest` on the host; fills `res.ritz`, `res.ritz_vectors`
-    (`k x n`), the per-step scalars, the restart residuals."""
+    (`k x n`), the per-step scalars, the restart residuals. `lock`: the
+    exact null vectors of a graph with several components (`host_null_lock`,
+    `locked x n`, orthonormal; empty for a connected graph): they are
+    V[0..locked) with alpha = beta = 0 (T decouples there exactly), the start
+    vector is orthogonalized twice against them and becomes V[locked], and
+    the Lanczos runs from step `locked`; every later step and restart
+    re-orthogonalizes against them as against any Lanczos vector. With
+    `locked == k` they are the answer (eigenvalue 0) and no step runs.
+    Empty `lock`: the old statements exactly. The device twin is
+    `lanczos_smallest_dev` with `lanczos_null_lock`."""
     var n = L.n
+    var locked = len(lock) // n if n > 0 else 0
+    if locked >= k and k > 0:
+        res.ritz = List[Scalar[dt]](length=k, fill=Scalar[dt](0))
+        res.ritz_vectors = List[Scalar[dt]](length=k * n, fill=Scalar[dt](0))
+        for i in range(k * n):
+            res.ritz_vectors[i] = lock[i]
+        res.restarts = 0
+        res.converged = True
+        return
     var V = List[Scalar[dt]]()
     for _ in range(ncv * n):
         V.append(Scalar[dt](0))
+    for i in range(locked * n):
+        V[i] = lock[i]
     var u = v0.copy()
+    if locked > 0:
+        _host_reorth_twice[dt](V, u, locked, n)
     var v0nrm = _norm2[dt](u, n)
     for p in range(n):
-        V[p] = hflush[dt](u[p] / v0nrm)
+        V[locked * n + p] = hflush[dt](u[p] / v0nrm)
     var alpha = List[Scalar[dt]]()
     var beta = List[Scalar[dt]]()
     for _ in range(ncv):
         alpha.append(Scalar[dt](0))
         beta.append(Scalar[dt](0))
-    _host_lanczos_aux[dt](L, V, u, alpha, beta, 0, ncv, ncv, res)
+    _host_lanczos_aux[dt](L, V, u, alpha, beta, locked, ncv, ncv, res)
     var eigenvalues_k = List[Scalar[dt]]()
     var E = List[Scalar[dt]]()
     var beta_k = List[Scalar[dt]]()
@@ -585,20 +759,14 @@ def host_lanczos_smallest[
             alpha[c] = eigenvalues_k[c]
         for i in range(k * n):
             V[i] = ritz[i]
-        # uu = V[0..k) u; u -= V^T uu
-        var uu = List[Scalar[dt]]()
-        for j in range(k):
-            var vj = _row[dt](V, j, n)
-            uu.append(host_dot[dt](vj, u, n))
-        for p in range(n):
-            var col = List[Scalar[dt]]()
-            for j in range(k):
-                col.append(V[j * n + p])
-            var t = host_dot[dt](col, uu, k)
-            u[p] = hflush[dt](u[p] - t)
+        # uu = V[0..k) u; u -= V^T uu, twice (DEVIATION 774)
+        _host_reorth_twice[dt](V, u, k, n)
         var unrm = _norm2[dt](u, n)
-        for p in range(n):
-            V[k * n + p] = hflush[dt](u[p] / unrm)
+        if _clamp[dt](unrm, Scalar[dt](LANCZOS_BETA_CLAMP)) == Scalar[dt](0):
+            _host_breakdown_vector[dt](V, k - 1, n)
+        else:
+            for p in range(n):
+                V[k * n + p] = hflush[dt](u[p] / unrm)
         var vk = _row[dt](V, k, n)
         u = host_spmv[dt](L, vk)
         var alpha_k = host_dot[dt](vk, u, n)
@@ -611,14 +779,17 @@ def host_lanczos_smallest[
                 col.append(V[j * n + p])
             var t = host_dot[dt](col, beta_k, k)
             u[p] = hflush[dt](u[p] - t)
-        var beta_kk = _norm2[dt](u, n)
+        # the residual orthogonalized twice against V[0..k] (DEVIATION 774)
+        _host_reorth_twice[dt](V, u, k + 1, n)
+        var beta_kk = _clamp[dt](_norm2[dt](u, n), Scalar[dt](LANCZOS_BETA_CLAMP))
         beta[k] = beta_kk
         res.step_alpha.append(alpha_k)
         res.step_beta.append(beta_kk)
         if beta_kk == Scalar[dt](0):
-            raise Error("oracle: restart breakdown, beta[k] == 0 (DEVIATION 774)")
-        for p in range(n):
-            V[(k + 1) * n + p] = hflush[dt](u[p] / beta_kk)
+            _host_breakdown_vector[dt](V, k, n)
+        else:
+            for p in range(n):
+                V[(k + 1) * n + p] = hflush[dt](u[p] / beta_kk)
         _host_lanczos_aux[dt](L, V, u, alpha, beta, k + 1, ncv, ncv, res)
         iter += ncv - k
         res.restart_sweeps.append(
@@ -635,6 +806,44 @@ def host_lanczos_smallest[
     res.converged = r <= tol
 
 
+def _direct_embedding_eigenpairs[dt: DType](
+    lap: HostLaplacian[dt], k: Int, mut res: OracleResult[dt],
+) raises:
+    var n = lap.n
+    var dense = List[Scalar[dt]](length=n * n, fill=Scalar[dt](0))
+    var ap = dense.unsafe_ptr()
+    var rp = lap.rows.unsafe_ptr()
+    var cp = lap.cols.unsafe_ptr()
+    var xp = lap.vals.unsafe_ptr()
+    def scatter(i: Int) {imm ap, imm rp, imm cp, imm xp, imm n}:
+        ap.unsafe_store(Int(rp[i]) * n + Int(cp[i]), xp[i])
+    host_parallelize(scatter, len(lap.vals))
+    var w = List[Scalar[dt]](length=n, fill=Scalar[dt](0))
+    var v = List[Scalar[dt]](length=n * n, fill=Scalar[dt](0))
+    comptime if dt == DType.float32:
+        # DevExec.eigh_into's host-column implementation, including sign and tie order.
+        if eigh_op_sym_host(F32Ptr(unsafe_from_address=Int(ap)), F32Ptr(unsafe_from_address=Int(w.unsafe_ptr())),
+                            F32Ptr(unsafe_from_address=Int(v.unsafe_ptr())), n) != 0:
+            raise Error("spectral: the symmetric eigensolver did not converge")
+    else:
+        _ = symmetric_eig_host[dt](dense, n, w, v)
+    res.ritz = List[Scalar[dt]](unsafe_uninit_length=k)
+    res.ritz_vectors = List[Scalar[dt]](unsafe_uninit_length=k * n)
+    var out_v = res.ritz_vectors.unsafe_ptr()
+    var out_w = res.ritz.unsafe_ptr()
+    var wp = w.unsafe_ptr()
+    var vp = v.unsafe_ptr()
+    def gather(i: Int) {imm out_v, imm out_w, imm vp, imm wp, imm n, imm k}:
+        out_v.unsafe_store(i, vp[(i % n) * n + (i // n + n - k)])
+        if i < k:
+            out_w.unsafe_store(i, wp[i + n - k])
+    host_parallelize(gather, n * k)
+    res.converged = True
+    _ = dense^
+    _ = v^
+    _ = w^
+
+
 def oracle_embedding[
     dt: DType
 ](
@@ -648,6 +857,25 @@ def oracle_embedding[
     """`transform_graph` on the host: the Laplacian, the Lanczos with cuVS's
     config (`max_iterations = 10n`, `ncv = min(n - k, max(2k + 1, 20))`,
     `LA`), the division by `diag`, the reversed gather."""
+    return oracle_embedding_capped[dt](g, n_components, norm_laplacian, drop_first, tolerance, seed, 0)
+
+
+def oracle_embedding_capped[
+    dt: DType
+](
+    g: CooGraph,
+    n_components: Int,
+    norm_laplacian: Bool,
+    drop_first: Bool,
+    tolerance: Scalar[dt],
+    seed: UInt64,
+    max_restarts: Int,
+) raises -> OracleResult[dt]:
+    """`oracle_embedding` with the device's restart bound
+    (`compute_eigenpairs_status_device`): `max_restarts > 0` makes
+    `max_iterations = min(10 n, ncv + max_restarts (ncv - k))`; `0` is
+    cuVS's `10 n`. `res.converged` and the last `res.restart_res` say how
+    the solve ended, the words the device's `LanczosStatus` carries."""
     var n = g.n
     var k = n_components
     if n - k <= 0:
@@ -667,12 +895,21 @@ def oracle_embedding[
     var L = host_laplacian[dt](g, norm_laplacian)
     var res = OracleResult[dt]()
     res.diag = L.diag.copy()
-    var v0_32 = lanczos_v0(seed, n)
-    var v0 = List[Scalar[dt]]()
-    for i in range(n):
-        v0.append(Scalar[dt](v0_32[i]))
-    res.v0 = v0.copy()
-    host_lanczos_smallest[dt](L, k, 10 * n, ncv, tolerance, LANCZOS_LA, v0, res)
+    if k >= 1 and k == n - 1:
+        _direct_embedding_eigenpairs[dt](L, k, res)
+    else:
+        var v0_32 = lanczos_v0(seed, n)
+        var v0 = List[Scalar[dt]]()
+        for i in range(n):
+            v0.append(Scalar[dt](v0_32[i]))
+        res.v0 = v0.copy()
+        var max_iterations = 10 * n
+        if max_restarts > 0:
+            var cap = ncv + max_restarts * (ncv - k)
+            if cap < max_iterations:
+                max_iterations = cap
+        var lock = host_null_lock[dt](L, norm_laplacian, k)
+        host_lanczos_smallest[dt](L, k, max_iterations, ncv, tolerance, LANCZOS_LA, v0, res, lock)
     var vecs = res.ritz_vectors.copy()
     if norm_laplacian:
         for c in range(k):
@@ -794,7 +1031,7 @@ def host_create_connectivity_graph(
     var dist = List[Float32](length=nnz, fill=Float32(0.0))
     var idx = List[UInt32](length=nnz, fill=UInt32(0))
     # brute_force (L2SqrtExpanded), dataset against itself
-    host_knn_search(
+    seam_host_knn_search(
         dataset, n_samples, dataset, n_samples, n_features, k_search,
         KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx,
     )
@@ -916,25 +1153,7 @@ def host_spectral_fit_predict_graph_keep(
     return n_out
 
 
-def host_spectral_fit_predict_dataset(
-    dataset: List[Float32],
-    n_samples: Int,
-    n_features: Int,
-    n_clusters: Int,
-    n_components: Int,
-    n_init: Int,
-    n_neighbors: Int,
-    eigen_tol: Float32,
-    seed: UInt64,
-    mut labels: List[Int32],
-    mut embedding_out: List[Float32],
-) raises -> Int:
-    """`host_spectral_fit_predict_dataset_keep` keeping nothing."""
-    var state = SpectralPredictionState()
-    return host_spectral_fit_predict_dataset_keep(
-        dataset, n_samples, n_features, n_clusters, n_components, n_init,
-        n_neighbors, eigen_tol, seed, labels, embedding_out, state, False,
-    )
+# TOMBSTONE: host_spectral_fit_predict_dataset (its only callers were the deleted by-name spectral exports) deleted 2026-11-23 on lane/sab-host-missed-cls; code recoverable at 4519097d38.
 
 
 def host_spectral_fit_predict_dataset_keep(
@@ -1007,52 +1226,14 @@ def host_validate_connectivity_coo(
                 + String(r) + ", " + String(c) + ") outside [0, "
                 + String(n_samples) + ")"
             )
-    var k = n_components
-    if n_samples - k > 0:
-        var ncv_hi = 2 * k + 1
-        if ncv_hi < 20:
-            ncv_hi = 20
-        var ncv = n_samples - k
-        if ncv_hi < ncv:
-            ncv = ncv_hi
-        # Small n: cuVS's min(n - k, max(2k + 1, 20)) leaves no Krylov room
-        # past k + 1 when n <= 2k + 1 (cuVS refuses those shapes). The full
-        # space, ncv = n, is exact after one build and takes every n > k + 1,
-        # as scikit-learn's eigensolvers do on a handful of rows.
-        if ncv <= k + 1 and n_samples > k + 1:
-            ncv = n_samples
-        if k < 1:
-            raise Error(
-                "lanczos: need 1 <= n_components < n, got " + String(k)
-                + " for n=" + String(n_samples)
-            )
-        if ncv <= k + 1 or ncv > n_samples:
-            raise Error(
-                "lanczos: need n_components + 1 < ncv <= n, got ncv=" + String(ncv)
-                + " n_components=" + String(k) + " n=" + String(n_samples)
-            )
+    if n_components < 1 and n_samples > n_components:
+        raise Error(
+            "lanczos: need 1 <= n_components < n, got " + String(n_components)
+            + " for n=" + String(n_samples)
+        )
 
 
-def host_spectral_fit_predict_coo(
-    rows: List[Int32],
-    cols: List[Int32],
-    vals: List[Float32],
-    n_samples: Int,
-    n_clusters: Int,
-    n_components: Int,
-    n_init: Int,
-    n_neighbors: Int,
-    eigen_tol: Float32,
-    seed: UInt64,
-    mut labels: List[Int32],
-    mut embedding_out: List[Float32],
-) raises -> Int:
-    """`host_spectral_fit_predict_coo_keep` keeping nothing."""
-    var state = SpectralPredictionState()
-    return host_spectral_fit_predict_coo_keep(
-        rows, cols, vals, n_samples, n_clusters, n_components, n_init,
-        n_neighbors, eigen_tol, seed, labels, embedding_out, state, False,
-    )
+# TOMBSTONE: host_spectral_fit_predict_coo (its only callers were the deleted by-name spectral exports) deleted 2026-11-23 on lane/sab-host-missed-cls; code recoverable at 4519097d38.
 
 
 def host_spectral_fit_predict_coo_keep(
@@ -1082,10 +1263,8 @@ def host_spectral_fit_predict_coo_keep(
     negative value refusals (`spectral/impl/preprocessing/detail/
     spectral_embedding.mojo:328-339`), `compute_graph_laplacian`'s index
     range (`spectral/impl/sparse/linalg/detail/laplacian.mojo:183-191`),
-    and the Lanczos entry's shape (`spectral/impl/sparse/solver/detail/
-    lanczos.mojo:689-694`), which `oracle_embedding` does not restate and
-    without which a host Lanczos with `ncv <= k + 1` would index past its
-    basis. The repeated-key refusal is `host_laplacian`'s. The one order
+    and the solver's component count. With fewer eigenpairs than rows,
+    `oracle_embedding` can choose its basis from the input size. The repeated-key refusal is `host_laplacian`'s. The one order
     difference: the device reaches the repeated-key refusal before the
     Lanczos shape refusal, the host after, so an input wrong in both ways
     names the other one first. No value moves.
@@ -1230,3 +1409,154 @@ def host_spectral_embedding_coo(
         graph, n_components, norm_laplacian, drop_first, seed, embedding_out,
         tolerance,
     )
+
+
+# ---------------------------------------------------------------------------
+# The diffusion map on the host (lane sc-graph-1, 2026-11-28)
+# ---------------------------------------------------------------------------
+#
+# `spectral_diffmap_graph_host` (spectral/estimator.mojo) restated: W's
+# diagonal dropped, W's Laplacian (`host_laplacian`, negated: the diagonal
+# holds -q, the rest w), the density normalization of
+# `spectral/diffmap_words.mojo` on that canonical COO (its zero diagonal
+# entries kept), then `oracle_embedding` on K with `norm_laplacian` true and
+# `drop_first` false: the same Laplacian, Lanczos and Ritz pairs as the
+# device arm. `-D MOJOLEARN_HOST_SABOTAGE=1` negates eigenvector column 0.
+
+
+def host_spectral_diffmap_coo(
+    var rows: List[Int32],
+    var cols: List[Int32],
+    var vals: List[Float32],
+    n_samples: Int,
+    n_comps: Int,
+    seed: UInt64,
+    mut eigenvectors: List[Float32],
+    mut eigenvalues: List[Float32],
+    tolerance: Float32 = SPECTRAL_EMBEDDING_TOLERANCE,
+) raises -> Int:
+    """The host column of `spectral_diffmap_graph_host`. Returns
+    `n_comps`."""
+    if n_samples <= 0:
+        raise Error("diffusion map: n_samples must be positive, got " + String(n_samples))
+    var nnz = len(vals)
+    if nnz <= 0:
+        raise Error("diffusion map: the connectivity graph has no entries")
+    if len(rows) != nnz or len(cols) != nnz:
+        raise Error(
+            "diffusion map: rows, cols and vals must be the same length, got " + String(len(rows)) + ", "
+            + String(len(cols)) + ", " + String(nnz)
+        )
+    host_validate_connectivity_coo(rows, cols, vals, n_samples, n_comps)
+    # lane perf-leftovers-1: the caller's owned lists move into the graph (the copy of each is gone)
+    var graph = coo_remove_diagonal(CooGraph(n_samples, rows^, cols^, vals^))
+    var lw = host_laplacian[DType.float32](graph, False)
+    var n = n_samples
+    var m = len(lw.vals)
+    var q = List[Float32](length=n, fill=Float32(0))
+    var kv = List[Float32](length=max(m, 1), fill=Float32(0))
+    var qp = q.unsafe_ptr()
+    var kp = kv.unsafe_ptr()
+    var rp = lw.rows.unsafe_ptr()
+    var cp = lw.cols.unsafe_ptr()
+    var vp = lw.vals.unsafe_ptr()
+    def degree(i: Int) {imm qp, imm rp, imm cp, imm vp}:
+        if rp[i] == cp[i]:
+            qp.unsafe_store(Int(rp[i]), -vp[i])
+    host_parallelize(degree, m)
+    def density(i: Int) {imm qp, imm kp, imm rp, imm cp, imm vp}:
+        var r = Int(rp[i])
+        var c = Int(cp[i])
+        if r == c:
+            kp.unsafe_store(i, Float32(0))
+        else:
+            kp.unsafe_store(i, diffmap_density_value(vp[i], qp[r], qp[c]))
+    host_parallelize(density, m)
+    var kr = lw.rows.copy()
+    var kc = lw.cols.copy()
+    var k_graph = CooGraph(n, kr^, kc^, kv^)
+    var res = oracle_embedding[DType.float32](k_graph, n_comps, True, False, tolerance, seed)
+    var k = n_comps
+    eigenvalues = List[Float32](capacity=k)
+    for c in range(k):  # small-loop(the n_comps eigenvalues): 1 + the Ritz value, decreasing
+        eigenvalues.append(diffmap_eigenvalue(res.ritz[k - 1 - c]))
+    eigenvectors = List[Float32](length=n * k, fill=Float32(0))
+    var ep = eigenvectors.unsafe_ptr()
+    var wp = res.ritz_vectors.unsafe_ptr()
+    def gather(i: Int) {imm ep, imm wp, imm n, imm k}:
+        var p = i // k
+        var c = i - p * k
+        ep.unsafe_store(i, wp[(k - 1 - c) * n + p])
+    host_parallelize(gather, n * k)
+    comptime if SPECTRAL_ORACLE_HOST_SABOTAGE:
+        # THE SABOTAGE ARM: eigenvector column 0 negated. Wrong on purpose.
+        for p in range(n):
+            eigenvectors[p * k] = -eigenvectors[p * k]
+    _ = q^
+    _ = lw^
+    _ = res^
+    return k
+
+
+# ---------------------------------------------------------------------------
+# The diffusion pseudotime on the host (lane sc-dpt-1, 2026-11-28)
+# ---------------------------------------------------------------------------
+#
+# `spectral_dpt_host` (spectral/estimator.mojo) restated: the same `dpt_*` words of `spectral/diffmap_words.mojo`
+# per cell, split across the host's cores; the scale is the maximum of DPT_HOST_PARTS fixed chunks of cells, each
+# chunk's running maximum on one task, folded in chunk order (a maximum is exact in any grouping: the device's
+# word); then the scale per cell, split across the cores.
+
+#: The fixed chunks of the host column's maximum (cells split as evenly as `ceil(n / parts)` allows).
+comptime DPT_HOST_PARTS = 64
+
+
+def host_spectral_dpt(
+    eigenvalues: Int,
+    eigenvectors: Int,
+    n_samples: Int,
+    stride: Int,
+    n_dcs: Int,
+    root: Int,
+    mut pseudotime: List[Float32],
+    mut scale: List[Float32],
+) raises -> Int:
+    """The host column of `spectral_dpt_host`. Returns 1."""
+    var n = n_samples
+    var pp: DptPtr = f32_ptr(eigenvectors).unsafe_origin_cast[MutAnyOrigin]()
+    var lp: DptPtr = f32_ptr(eigenvalues).unsafe_origin_cast[MutAnyOrigin]()
+    pseudotime = List[Float32](length=n, fill=Float32(0))
+    var dp: DptPtr = pseudotime.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    # the components' coefficients once per call, as the device arm forms them (`dpt_weights`)
+    var w_host = dpt_weights(lp, n_dcs)
+    var wp: DptPtr = w_host.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+    def distance(x: Int) {imm pp, imm lp, imm wp, imm dp, imm stride, imm n_dcs, imm root}:
+        dp.unsafe_store(x, dpt_distance_cell(pp, lp, wp, stride, n_dcs, root, x))
+
+    host_parallelize(distance, n)
+    _ = len(w_host)  # read by every task above
+    var parts = min(DPT_HOST_PARTS, n)
+    var chunk = (n + parts - 1) // parts
+    var partial = List[Float32](length=parts, fill=DPT_NO_SCALE)
+    var mp: DptPtr = partial.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+    def chunk_max(c: Int) {imm dp, imm mp, imm chunk, imm n}:
+        var m = DPT_NO_SCALE
+        var hi = min(n, (c + 1) * chunk)
+        for x in range(c * chunk, hi):  # the chunk's cells, ascending
+            m = dpt_max_step(m, dp[x])
+        mp.unsafe_store(c, m)
+
+    host_parallelize(chunk_max, parts)
+    var m = DPT_NO_SCALE
+    for c in range(parts):  # driver-loop: over the DPT_HOST_PARTS fixed chunks, in order
+        m = dpt_max_pair(m, partial[c])
+
+    def scaled(x: Int) {imm dp, imm m}:
+        dp.unsafe_store(x, dpt_scale(dp[x], m))
+
+    host_parallelize(scaled, n)
+    scale = List[Float32](length=1, fill=m)
+    _ = partial^
+    return 1

@@ -1,0 +1,8 @@
+# Reviewed CANCEL32 findings of tools/f32_cancel_lint.py, one per line: <path>:<function>:<operands>  # <reason>
+# A line says why the operands are small or why the difference is the quantity itself. A site that loses digits is
+# fixed in code (a difference form, a compensated or float64 sum, the reflected twin), never listed here.
+holtwinters/impl/internal/hw_optim.mojo:holtwinters_bfgs_optim_device:ng1 - g1  # the BFGS secant y = g(k+1) - g(k) is a gradient difference by definition (cuML's and SciPy's form); it shrinks with the step, and its rounding is relative to the gradients, which go to zero at the optimum
+holtwinters/impl/internal/hw_optim.mojo:holtwinters_bfgs_optim_device:ng2 - g2  # as ng1 - g1: the BFGS secant y
+holtwinters/impl/internal/hw_optim.mojo:holtwinters_bfgs_optim_device:ng3 - g3  # as ng1 - g1: the BFGS secant y
+mcrisk/bs.mojo:bs_price_of:mc_m(c.sf, c.nd1) - mc_m(c.kf, c.nd2)  # reached only out of the money (forward intrinsic <= 0): both terms are below the price's own scale; the in-the-money price is the twin plus the forward intrinsic (0e02e0587f)
+optimize/lp_body.mojo:_lp_kkt:bnd - by  # the dual objective b'y + bound terms (PDLP's dobj) is that difference by definition; it is only compared with the primal objective as a relative gap, at the objectives' own scale

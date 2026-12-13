@@ -15,7 +15,7 @@ POOL: a freed buffer is kept and handed to the next request that fits
 DeviceContext runs its work in order, so a buffer reused by a later launch
 is written only after every earlier launch that read it. Free capacity past
 POOL_KEEP_BYTES is released after a sync."""
-from std.sys.compile import is_defined
+from core.classical_fast_nvamd import CF_IDN_CD_RESIDENT, CF_IDN_SVD_RESIDENT, CF_IDN_LU_RESIDENT, CF_IDN_CODE_RESIDENT, CF_IDN_EIGH_RESIDENT
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_zero import enqueue_fill
 from core.admitted_finite_status import enqueue_finite_word
@@ -73,56 +73,15 @@ from x_decomp.device import (
 )
 from x_decomp.qr_bounded import QRB_CELLS
 from x_decomp.jacobi_par import PJ_TPB, sym_from_triangle_kernel
-from decomposition.linalg_types import _validate_shape
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-
-comptime POOL_KEEP_BYTES = 1 << 30
-comptime POOL_CLASSES = 40
-#: at most this many free buffers wait in the pool: every live Metal buffer
-#: costs each later dispatch (measured: after MinCovDet's tens of thousands
-#: of small matrices, an unrelated lu(512) went 0.05 -> 0.2 s), so the pool
-#: holds a fit's working set, not its history
-comptime POOL_KEEP_COUNT = 128
-
-
-def _class_of(n: Int) -> Int:
-    """The power-of-two size class holding n floats (capacity 2^c >= n)."""
-    var c = 0
-    while (1 << c) < n:
-        c += 1
-    return c
-
-
-struct _Pool(Defaultable, Movable):
-    """Device buffers by id. A freed buffer waits in its power-of-two class
-    for the next request of that class (O(1) either way); a released id is
-    reused. Free capacity past POOL_KEEP_BYTES is released after a sync, so
-    the number of live buffers stays near what a fit holds at once."""
-    var bufs: List[DeviceBuffer[DType.float32]]
-    var cls: List[Int]          # the size class, -1 for a released id
-    var live: List[Bool]
-    var free_by_class: List[List[Int]]
-    var released: List[Int]
-    var free_floats: Int
-    var free_count: Int
-    var metadata_lock: List[Int64]
-    var trimming: Bool
-
-    def __init__(out self):
-        self.bufs = List[DeviceBuffer[DType.float32]]()
-        self.cls = List[Int]()
-        self.live = List[Bool]()
-        self.free_by_class = List[List[Int]]()
-        for _ in range(POOL_CLASSES):
-            self.free_by_class.append(List[Int]())
-        self.released = List[Int]()
-        self.free_floats = 0
-        self.free_count = 0
-        self.metadata_lock = List[Int64](length=1, fill=0)
-        self.trimming = False
-
-
-comptime X_DECOMP_POOL = SharedSlot[_Pool, "MojolearnXDecompPoolV2", 2]
+from x_decomp.linalg_types import _validate_shape
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
+# split-stack-linalg (2026-12-08): two LEAVES moved out of this module unchanged and imported back (every importer of
+# these names from x_decomp.resident reads the same values): the pool's layout, slot and reader, and the resident-route
+# switches
+from x_decomp.pool_slot import POOL_KEEP_BYTES, POOL_CLASSES, POOL_KEEP_COUNT, _class_of, _Pool, X_DECOMP_POOL, pool_buffer
+from x_decomp.resident_flags import (
+    IDN_CD_RESIDENT, IDN_SVD_RESIDENT, IDN_LU_RESIDENT, IDN_CODE_RESIDENT, IDN_EIGH_RESIDENT,
+)
 
 
 def pool_alloc(n: Int) raises -> Int:
@@ -250,23 +209,7 @@ def pool_live_count() raises -> Int:
         shared_slot_unlock(lock)
 
 
-def pool_buffer(id: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
-    """An owned buffer reference, independent of pool List reallocations.
-
-    The caller owns its live ID until its last enqueue. Copies pin storage;
-    they do not grant use of an ID after pool_free or prevent its reuse.
-    """
-    var p = X_DECOMP_POOL.get_or_create_ptr()
-    var lock = p[].metadata_lock.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-    shared_slot_lock(lock)
-    try:
-        if id < 0 or id >= len(p[].cls) or not p[].live[id] or p[].cls[id] < 0:
-            raise Error("x_decomp: a device matrix id that is not live")
-        if (1 << p[].cls[id]) < n:
-            raise Error("x_decomp: a device matrix smaller than the call reads")
-        return p[].bufs[id]
-    finally:
-        shared_slot_unlock(lock)
+# pool_buffer: x_decomp/pool_slot.mojo (moved unchanged, split-stack-linalg 2026-12-08; imported at the top)
 
 
 def _ptr(id: Int, n: Int) raises -> F32Ptr:
@@ -543,7 +486,9 @@ def dev_lda_bound_run(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-18-decomposition.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_CD_RESIDENT_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at ee37c009aa.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CD_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_CD_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_CD_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+# IDN_CD_RESIDENT: x_decomp/resident_flags.mojo (moved unchanged, split-stack-linalg 2026-12-08; imported at the top)
 
 
 # TOMBSTONE: the dead x_decomp exports (registrations only where the body stays live in the decomp owners; see docs/TOMBSTONES.md) deleted 2026-10-26 by 25b5daca2; code recoverable at a88745022.
@@ -563,7 +508,9 @@ comptime IDN_CD_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-18-decomposition.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_SVD_RESIDENT_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at d4f807923d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SVD_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_SVD_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_SVD_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+# IDN_SVD_RESIDENT: x_decomp/resident_flags.mojo (moved unchanged, split-stack-linalg 2026-12-08; imported at the top)
 
 
 def dev_svd_run(ia: Int, ps: F32Ptr, pv: F32Ptr, m: Int, n: Int) raises -> Int:
@@ -603,7 +550,9 @@ def dev_svd_run(ia: Int, ps: F32Ptr, pv: F32Ptr, m: Int, n: Int) raises -> Int:
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-18-decomposition.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_LU_RESIDENT_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 5621d30bd9.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LU_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_LU_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_LU_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+# IDN_LU_RESIDENT: x_decomp/resident_flags.mojo (moved unchanged, split-stack-linalg 2026-12-08; imported at the top)
 
 
 def dev_lu_run(ia: Int, il: Int, pp: I32Ptr, pi: F32Ptr, n: Int) raises -> Int:
@@ -726,7 +675,9 @@ def dev_qr_r_run(ia: Int, pr: F32Ptr, m: Int, n: Int, consume: Bool) raises -> I
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-18-decomposition.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_CODE_RESIDENT_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at bf0328cef9.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CODE_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_CODE_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_CODE_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+# IDN_CODE_RESIDENT: x_decomp/resident_flags.mojo (moved unchanged, split-stack-linalg 2026-12-08; imported at the top)
 
 
 def dev_code_rows_run(
@@ -797,7 +748,9 @@ def dev_code_rows_run(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-18-decomposition.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_EIGH_RESIDENT_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 2eb3f33e29.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_EIGH_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_EIGH_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_EIGH_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+# IDN_EIGH_RESIDENT: x_decomp/resident_flags.mojo (moved unchanged, split-stack-linalg 2026-12-08; imported at the top)
 
 
 def dev_eigh_run(ia: Int, pw: F32Ptr, pv: F32Ptr, n: Int, uplo: Int) raises -> Int:
@@ -915,7 +868,7 @@ def dev_eigh_to_run(ia: Int, iw: Int, iv: Int, n: Int, uplo: Int) raises -> Int:
 # ---- lane/apple-fast-gap-cls2 (2026-10-03): GaussianRandomProjection.fit -----
 # Board (M3 FAST): gaussian-rp istella 53.7 ms vs scikit-learn 24.3, taxi 3.3
 # vs 1.6. The fit's matrix is a 10 x d device draw; the time is the host
-# finiteness walk over X (python/mojolearn/_expansion_decomp.py
+# finiteness walk over X (bindings/mojolearn/_expansion_decomp.py
 # `_M.shape_of_input` -> `_host_all_finite` -> bindings/host_helpers.mojo
 # `all_finite_f32_binding`, one thread, a branch per word: 900k x 220 words
 # on Istella). Three FAST + Apple switches (DEVSCAN default on, below), Python routes read
@@ -957,9 +910,8 @@ comptime GRP_CLS2_DEVSCAN = (
 )
 # TOMBSTONE: MOJOLEARN_XD_FAST_CLS2_GRP_LAZY (unmeasured Apple FAST opt-in arm) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 17fa14cc92.
 # Restore: git apply experiments/removed/MOJOLEARN_XD_FAST_CLS2_GRP_LAZY.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_XD_FAST_CLS2_GRP_LAZY: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 # (Sweep 2026-11-15: comptime GRP_CLS2_LAZY removed; its flag-bit readers folded (bit 4 stays 0).)
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off.
-comptime GRP_CLS2_LAZY = _CLS2_FAST_APPLE and is_defined["MOJOLEARN_XD_FAST_CLS2_GRP_LAZY"]()
 #: lane apple-fast-gap-kapprox2 (2026-10-03), the FAST + Apple default since
 #: the M3 A/Bs kap2-grp-fused-{taxi,istella}, kap2-srp-fused-{taxi,istella}
 #: (gaussian-rp taxi 3.4 -> 2.1 ms, istella -4.6%; sparse-rp taxi -10.7%,
@@ -1002,7 +954,7 @@ comptime GRP_FAST_FUSED = _CLS2_FAST_APPLE and GRP_CLS2_DEVSCAN
 # TOMBSTONE: MOJOLEARN_XD_FAST_SRP_STRAT_OFF (old path beside the FAST + Apple default, no A/B recorded) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at f45bdace85.
 # Restore: git apply experiments/removed/MOJOLEARN_XD_FAST_SRP_STRAT_OFF.patch; record in docs/TOMBSTONES.md.
 comptime GRP_FAST_SRP_STRAT = GRP_FAST_FUSED
-comptime GRP_CLS2_ANY = GRP_CLS2_DEVSCAN or GRP_CLS2_LAZY
+comptime GRP_CLS2_ANY = GRP_CLS2_DEVSCAN
 
 
 # grp_cls2_py (the compiled-in switch bits) lives in the shell next to this file.
@@ -1074,17 +1026,25 @@ def srp_strat_kernel(dst: F32Ptr, count: Int32, d: Int32, seed: UInt32, dgrid: U
         dst.unsafe_store(i, v)
 
 
+# THE STAGE'S LEASE (lane linalg-owner, 2026-11-22). One stage per process
+# and no lock: two fused fits at once raced its first creation (a buffer
+# dropped under queued kernels), folded each other's partials and overwrote
+# the pinned word before the other read it (a wrong non-finite position). Now
+# the lock word is held from the stage's creation through the scan kernels,
+# the wait and the read of the word.
 struct _GrpStage(Defaultable, Movable):
     """The fused fit's pooled scan partials (device) and their pinned copy."""
     var part: Optional[DeviceBuffer[DType.int32]]
     var host: Optional[HostBuffer[DType.int32]]
+    var lock: List[Int64]
 
     def __init__(out self):
         self.part = Optional[DeviceBuffer[DType.int32]]()
         self.host = Optional[HostBuffer[DType.int32]]()
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime GRP_STAGE = SharedSlot[_GrpStage, "MojolearnXDecompGrpFusedStageV1"]
+comptime GRP_STAGE = SharedSlot[_GrpStage, "MojolearnXDecompGrpFusedStageV2", 2]
 
 
 def grp_fit_fused_run(
@@ -1108,46 +1068,51 @@ def grp_fit_fused_run(
     var pd = _ptr(dst, max(count, 1))
     var best = NONFINITE_NONE
     var ctx = xd_ctx()
+    var buf = pool_take["MojolearnXDecompCls2ScanV3"](ctx, max(cnt, 1))
     var st = GRP_STAGE.get_or_create_ptr()
-    if not st[].part:
-        # 512 partials plus the slot their device-folded minimum lands in
-        st[].part = ctx.enqueue_create_buffer[DType.int32](513)
-        st[].host = ctx.enqueue_create_host_buffer[DType.int32](1)
-    var blocks = _scan_blocks(cnt) if cnt > 0 else 0
-    var buf = pool_take["MojolearnXDecompCls2ScanV2"](ctx, max(cnt, 1))
-    if cnt > 0:
-        ctx.enqueue_copy(dst_buf=buf.create_sub_buffer[DType.float32](0, cnt), src_ptr=src)
-        ctx.enqueue_function[nonfinite_partial_kernel](
-            st[].part.value().unsafe_ptr(), buf.unsafe_ptr(), Int32(cnt),
-            grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
-        )
-        # the partials fold on the device; one word home (lane cpu3-core)
-        ctx.enqueue_function[min_partials_kernel](
-            st[].part.value().unsafe_ptr() + 512, st[].part.value().unsafe_ptr(),
-            Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
-        )
-        ctx.enqueue_copy(dst_ptr=st[].host.value().unsafe_ptr(),
-                         src_buf=st[].part.value().create_sub_buffer[DType.int32](512, 1))
-    if count > 0:
-        var strat = False
-        comptime if GRP_FAST_SRP_STRAT:
-            # p = [count, seed, 3, n_features, D]: the stratified sparse
-            # pattern (srp_strat_kernel); modes 0-2 are main's kernel
-            strat = mode == 3
-            if strat:
-                ctx.enqueue_function[srp_strat_kernel](
-                    pd, Int32(count), Int32(sd), seed, UInt32(sgrid), sc,
-                    grid_dim=_blocks(count), block_dim=TPB,
-                )
-        if not strat:
-            ctx.enqueue_function[grp_rand_scale_kernel](
-                pd, Int32(count), seed, Int32(mode), sc, thr, grid_dim=_blocks(count), block_dim=TPB
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](st[].lock.unsafe_ptr())
+    shared_slot_wait_lock(lock)  # lane concurrency: held across the scan's wait, so a waiter yields instead of spinning
+    try:
+        if not st[].part:
+            # 512 partials plus the slot their device-folded minimum lands in
+            st[].part = ctx.enqueue_create_buffer[DType.int32](513)
+            st[].host = ctx.enqueue_create_host_buffer[DType.int32](1)
+        var blocks = _scan_blocks(cnt) if cnt > 0 else 0
+        if cnt > 0:
+            ctx.enqueue_copy(dst_buf=buf.create_sub_buffer[DType.float32](0, cnt), src_ptr=src)
+            ctx.enqueue_function[nonfinite_partial_kernel](
+                st[].part.value().unsafe_ptr(), buf.unsafe_ptr(), Int32(cnt),
+                grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
             )
-        ctx.enqueue_copy(dst_ptr=host_out, src_buf=_pool_buf_view(dst, count))
-    ctx.synchronize()
-    if cnt > 0:
-        best = st[].host.value().unsafe_ptr()[0]
-    pool_give["MojolearnXDecompCls2ScanV2"](buf^)
+            # the partials fold on the device; one word home (lane cpu3-core)
+            ctx.enqueue_function[min_partials_kernel](
+                st[].part.value().unsafe_ptr() + 512, st[].part.value().unsafe_ptr(),
+                Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
+            )
+            ctx.enqueue_copy(dst_ptr=st[].host.value().unsafe_ptr(),
+                             src_buf=st[].part.value().create_sub_buffer[DType.int32](512, 1))
+        if count > 0:
+            var strat = False
+            comptime if GRP_FAST_SRP_STRAT:
+                # p = [count, seed, 3, n_features, D]: the stratified sparse
+                # pattern (srp_strat_kernel); modes 0-2 are main's kernel
+                strat = mode == 3
+                if strat:
+                    ctx.enqueue_function[srp_strat_kernel](
+                        pd, Int32(count), Int32(sd), seed, UInt32(sgrid), sc,
+                        grid_dim=_blocks(count), block_dim=TPB,
+                    )
+            if not strat:
+                ctx.enqueue_function[grp_rand_scale_kernel](
+                    pd, Int32(count), seed, Int32(mode), sc, thr, grid_dim=_blocks(count), block_dim=TPB
+                )
+            ctx.enqueue_copy(dst_ptr=host_out, src_buf=_pool_buf_view(dst, count))
+        ctx.synchronize()
+        if cnt > 0:
+            best = st[].host.value().unsafe_ptr()[0]
+    finally:
+        shared_slot_unlock(lock)
+    pool_give["MojolearnXDecompCls2ScanV3"](buf^)
     return -1 if best == NONFINITE_NONE else Int(best)
 
 

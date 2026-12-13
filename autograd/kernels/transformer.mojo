@@ -6,42 +6,33 @@ from transformer.experiments.norm_profile import (
     NN24_NORM_LANES8, NN24_LANES, _sum, _square, norm_profile_dot,
 )
 from max.gpu import block_dim, block_idx, thread_idx
-# RESTORED 2026-11-15 by lane/restore-run-arms-neural: MOJOLEARN_IDN_NORM_FIXED_LANES arms and helpers (RUN #6 of
-# docs/plans/DELETED_ARMS_WORTH_RUNNING_2026-11-15.md), reverse of the sweep 5d0bda260a.
-from transformer.experiments.norm_fixed_lanes import (
-    IDN_NORM_FIXED_LANES, NFL_LANES, nfl_cell, nfl_cell_dot, nfl_cell_total,
-    norm_row_threads,
-)
+# TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (NOISE: A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 0.96..0.99, all SAME) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 from std.time import perf_counter_ns
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 # DEVIATION 2630: the step phase timers and counters (core/step_phase.mojo;
 # compiled only under -D MOJOLEARN_STEP_PHASE_TIMERS=1).
-from core.device_arena import arena_active, arena_take
+from core.device_arena import ArenaPtr, arena_buffer
 # lane afn-lm (2026-10-03): Apple FAST experiments, each False unless the
 # build is FAST, on Apple, and carries its own -D MOJOLEARN_AFN_LM_* define.
 # TOMBSTONE: MOJOLEARN_AFN_LM_BWD_FUSE / MOJOLEARN_AFN26_LM_BWD_FUSE (Apple FAST opt-in, never promoted) folded to False
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 # here 2026-11-15 by lane/expdel2-24-neural; code recoverable at c15b52cbb4.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_LM_BWD_FUSE.expdel2-24-neural.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-from training.byte_lm_afn import AFN_LM_BWD_FUSE, AFN_LM_BWD_NOSYNC
+from training.byte_lm_afn import AFN_LM_BWD_NOSYNC
 # TOMBSTONE: MOJOLEARN_AFN_LMGRAD_ALL, MOJOLEARN_AFN_LM_WGRAD_SPLIT, MOJOLEARN_AFN_LM_BWD_EPILOGUE and
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 # MOJOLEARN_AFN_LM_BWD_NORM1_RESID (Apple FAST block-backward arms, never measured) deleted 2026-11-15 by
 # lane/expdel2-24-neural with autograd/kernels/transformer_afn.mojo; code recoverable at d2c4643c6b.
 # TOMBSTONE: MOJOLEARN_AFN26_LM_WGRAD_SPLIT, MOJOLEARN_AFN26_LM_BWD_EPILOGUE, MOJOLEARN_AFN26_LM_BWD_NORM1_RESID,
 # MOJOLEARN_AFN26_LM_WGRAD_CAP8 and MOJOLEARN_AFN26_LM_WGRAD_MIN128 (their AFN26 aliases and split-K knobs) deleted
 # with them; code recoverable at d2c4643c6b.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_LMGRAD_ALL.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# lane w2-lmgrad (2026-10-03): the block backward on the merged Apple FAST
-# GEMM; each False unless FAST, Apple, and its own -D MOJOLEARN_AFN_LM_* define
-# (or MOJOLEARN_AFN_LMGRAD_ALL). IDENTICAL compiles none of their arms.
-from autograd.kernels.transformer_afn import (
-    AFN_LM_BWD_NORM1_RESID,
-    AFN_LM_WGRAD_SPLIT,
-    afn_lm_wgrad_split_into,
-)
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
+# TOMBSTONE: MOJOLEARN_AFN_LM_WGRAD_BLOCKS (the split-K block-count knob autograd/kernels/transformer_afn.mojo alone read; restored 2026-11-15, never measured) deleted 2026-12-03 by lane/purge-neural with that file; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 from core.step_phase import (
     StepPhaseClock,
     step_count_d2h,
@@ -98,12 +89,9 @@ from transformer.impl.llama.fused_attention import (
     fused_backward_launch,
     fused_backward_launch_estash_ran,
     fused_backward_launch_estash_report,
-    # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): MOJOLEARN_ATTN_APPLE_ERECOMP opt-in arm
-    ATTN_APPLE_ESTASH_RECOMPUTE,
-    attention_estash_recompute_granted,
-    fused_backward_launch_erecomp_report,
 )
 from transformer.impl.llama.modeling_llama import (
+    gather_kv_head_kernel,
     ATTN_PATH_AUTO,
     ATTN_PATH_EAGER,
     timing_on,
@@ -163,18 +151,13 @@ def _grid(n: Int) -> Int:
 
 
 def _upload(
-    ctx: DeviceContext, values: List[Float32]
+    ctx: DeviceContext, values: List[Float32], arena: Optional[ArenaPtr] = None
 ) raises -> DeviceBuffer[DType.float32]:
     var n = len(values)
     var n_buf = n
     if n_buf < 1:
         n_buf = 1
-    var dev: DeviceBuffer[DType.float32]
-    if arena_active():
-        dev = arena_take(ctx, n_buf)
-    else:
-        step_count_device_alloc()
-        dev = ctx.enqueue_create_buffer[DType.float32](n_buf)
+    var dev = arena_buffer(ctx, n_buf, arena)
     step_count_host_alloc()
     var host = ctx.enqueue_create_host_buffer[DType.float32](n_buf)
     step_count_sync()
@@ -191,17 +174,14 @@ def _upload(
     return dev^
 
 
-def _zeros[wait: Bool = True](ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.float32]:
+def _zeros[wait: Bool = True](
+    ctx: DeviceContext, n: Int, arena: Optional[ArenaPtr] = None
+) raises -> DeviceBuffer[DType.float32]:
     """Zero fill; wait=False requires the returned owner to survive a later fence."""
     var n_buf = n
     if n_buf < 1:
         n_buf = 1
-    var dev: DeviceBuffer[DType.float32]
-    if arena_active():
-        dev = arena_take(ctx, n_buf)
-    else:
-        step_count_device_alloc()
-        dev = ctx.enqueue_create_buffer[DType.float32](n_buf)
+    var dev = arena_buffer(ctx, n_buf, arena)
     step_count_launch()
     dev.enqueue_fill(Float32(0.0))
     comptime if wait:
@@ -264,7 +244,8 @@ def _fill_ones[wait: Bool = True](
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_BWD_ENTRY_ALIAS_OFF.patch
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch) term removed here 2026-11-15 by lane/expdel2-24-neural;
 # code recoverable at 0bbf0a6c7e. Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-24-neural.patch
-comptime IDN_BWD_ENTRY_ALIAS = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from autograd.neural_fast_nvamd import NF_BWD_ENTRY_ALIAS  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_BWD_ENTRY_ALIAS = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_BWD_ENTRY_ALIAS)
 """lane/nr-attn (2026-10-04), roadmap C9, default ON under IDENTICAL: the
 layer backward's entry copy of `d_out` into `in_d_residual2` (stage 0, an
 identity) runs only on a traced or materialized call; the production path
@@ -425,67 +406,44 @@ comptime BWD_ANY_SABOTAGE = (
     or SAB_B_FANIN_ORDER_QKV_REVERSED
 )
 
-# lane w2-lmgrad (2026-10-03): the FAST Apple arms, never in a sabotage build.
-comptime _AFN_WGRAD = AFN_LM_WGRAD_SPLIT and not BWD_ANY_SABOTAGE
 # TOMBSTONE: MOJOLEARN_AFN_LM_BWD_EPILOGUE (arm of the deleted hand decoder-layer backward walk) deleted 2026-10-19 by 7b6862e3d; code recoverable at 7b6862e3d^.
 # Restore: git apply experiments/removed/LLAMA_DECODER_LAYER_BACKWARD_HAND_WALK.patch
 # TOMBSTONE: _AFN_WGRAD / _AFN_NORM1_RESID (MOJOLEARN_AFN_LM_WGRAD_SPLIT, MOJOLEARN_AFN_LM_BWD_NORM1_RESID) deleted
 # 2026-11-15 by lane/expdel2-24-neural; code recoverable at d2c4643c6b.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_LMGRAD_ALL.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-comptime _AFN_NORM1_RESID = AFN_LM_BWD_NORM1_RESID and not BWD_ANY_SABOTAGE
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 
-#: Evidence-only control for pricing the pre-fusion RMSNorm backward. A
-#: normal build never defines it. Sabotage builds also retain the split
-#: spelling so each altered seam remains independently localized.
-comptime BWD_NORM_SPLIT_TRIAL = is_defined[
-    "MOJOLEARN_BWD_NORM_SPLIT_TRIAL"
-]()
-comptime BWD_NORM_FUSED_TRIAL = is_defined[
-    "MOJOLEARN_BWD_NORM_FUSED_TRIAL"
-]()
+# TOMBSTONE: MOJOLEARN_BWD_NORM_SPLIT_TRIAL, MOJOLEARN_BWD_NORM_FUSED_TRIAL, MOJOLEARN_BWD_NORM2_RESIDUAL_SPLIT_TRIAL,
+# MOJOLEARN_BWD_NORM2_RESIDUAL_FUSED_TRIAL, MOJOLEARN_BWD_GATED_SILU_SPLIT_TRIAL, MOJOLEARN_BWD_GATED_SILU_FUSED_TRIAL (trial arms
+# forcing the split or the fused block-backward forms; no A/B recorded in four weeks) deleted 2026-12-03 by
+# lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch
 # TOMBSTONE: MOJOLEARN_BWD_NORM_LEGACY_SHAPE_RULE (old exact-size dispatch B arm, no A/B recorded) deleted 2026-11-15
 # by lane/expdel2-24-neural; code recoverable at e7e660e1bc.
 # Restore: git apply experiments/removed/MOJOLEARN_BWD_NORM_LEGACY_SHAPE_RULE.patch
 
-comptime BWD_NORM2_RESIDUAL_SPLIT_TRIAL = is_defined[
-    "MOJOLEARN_BWD_NORM2_RESIDUAL_SPLIT_TRIAL"
-]()
-comptime BWD_NORM2_RESIDUAL_FUSED_TRIAL = is_defined[
-    "MOJOLEARN_BWD_NORM2_RESIDUAL_FUSED_TRIAL"
-]()
-comptime BWD_GATED_SILU_SPLIT_TRIAL = is_defined[
-    "MOJOLEARN_BWD_GATED_SILU_SPLIT_TRIAL"
-]()
-comptime BWD_GATED_SILU_FUSED_TRIAL = is_defined[
-    "MOJOLEARN_BWD_GATED_SILU_FUSED_TRIAL"
-]()
 #: lane ag-transformer: whether stages 4-6 run fused, read by the autograd
 #: SwiGLU rule (`autograd/rules_transformer.mojo`); the hand walk that once
 #: spelled it inline is deleted (docs/TOMBSTONES.md).
 comptime BWD_FUSE_GATED_SILU = (
-    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or AFN_LM_BWD_FUSE)
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     and (
         TARGET_COLUMN == COLUMN_APPLE
         or TARGET_COLUMN == COLUMN_NVIDIA
         or TARGET_COLUMN == COLUMN_AMD
-        or BWD_GATED_SILU_FUSED_TRIAL
     )
     and not BWD_ANY_SABOTAGE
-    and not BWD_GATED_SILU_SPLIT_TRIAL
 )
 #: lane ag-pass1-launches: whether stages 10-13 run the fused residual, read
 #: by the autograd RMSNorm rule (`autograd/rules_transformer.mojo`); the hand
 #: walk that once spelled it inline is deleted (docs/TOMBSTONES.md).
 comptime BWD_FUSE_NORM2_RESIDUAL = (
-    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or AFN_LM_BWD_FUSE)
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     and (
         TARGET_COLUMN == COLUMN_APPLE
         or TARGET_COLUMN == COLUMN_NVIDIA
         or TARGET_COLUMN == COLUMN_AMD
-        or BWD_NORM2_RESIDUAL_FUSED_TRIAL
     )
-    and not BWD_NORM2_RESIDUAL_SPLIT_TRIAL
 )
 
 
@@ -909,31 +867,6 @@ def bwd_norm_dh_kernel(
     )
 
 
-@always_inline
-def _norm_row_coefficients(
-    dot: MutPointer[Float32, MutAnyOrigin],
-    rstd_out: MutPointer[Float32, MutAnyOrigin],
-    dv_out: MutPointer[Float32, MutAnyOrigin],
-    sumsq: MutPointer[Float32, MutAnyOrigin],
-    t: Int,
-    c: Float32,
-    dm: Int,
-    eps_in: Float32,
-):
-    """Row t's stored `c`, the recomputed rstd and dv: the statements of
-    `bwd_norm_dot_kernel` below, verbatim, for the fixed-lane cells."""
-    dot.unsafe_store(t, c)
-    var ss = ftz(sumsq.unsafe_load(t))
-    var mean = ftz(identical_div(ss, Float32(dm)))
-    var rstd = ftz(identical_rsqrt(ftz(mean + eps_in)))
-    rstd_out.unsafe_store(t, rstd)
-    var r2 = ftz(identical_mul(rstd, rstd))
-    var r3 = ftz(identical_mul(r2, rstd))
-    var cr3 = ftz(identical_mul(c, r3))
-    var da = ftz(identical_mul(BWD_NEG_HALF, cr3))
-    dv_out.unsafe_store(t, ftz(identical_div(da, Float32(dm))))
-
-
 def bwd_norm_dh_dot_kernel(
     dh: MutPointer[Float32, MutAnyOrigin],
     dot: MutPointer[Float32, MutAnyOrigin],
@@ -953,34 +886,7 @@ def bwd_norm_dh_dot_kernel(
     product before feeding it to the unchanged fused ``c`` fold. The pinned
     reduction order and arithmetic seams therefore do not move. Fusion
     removes one launch and the dot kernel's global reread of ``dh``.
-
-    MOJOLEARN_IDN_NORM_FIXED_LANES: one 32-lane cell per row (launched with
-    `norm_row_threads(m)` threads); lane l computes and stores dh_j for
-    j = l, l + 32, ... and folds them as the fixed fold's slot l, then the
-    shuffle tree (transformer/experiments/norm_fixed_lanes.mojo).
     """
-    comptime if IDN_NORM_FIXED_LANES:
-        comptime assert not (BWD_ANY_SABOTAGE or NN24_NORM_LANES8), "MOJOLEARN_IDN_NORM_FIXED_LANES does not combine with backward sabotage or MOJOLEARN_IDN_NORM=1/4"
-        var cell = nfl_cell(Int(m_in))
-        if not cell[2]:
-            return
-        var ct = cell[0]
-        var lane = cell[1]
-        var cdm = Int(dm_in)
-        var cc = Float32(0.0)
-        var cj = lane
-        while cj < cdm:  # device-loop: this lane's slot of one row
-            var ci = ct * cdm + cj
-            var cdh = ftz(
-                identical_mul(ftz(dy.unsafe_load(ci)), ftz(weight.unsafe_load(cj)))
-            )
-            dh.unsafe_store(ci, cdh)
-            cc = ftz(identical_mul_add(cdh, ftz(x.unsafe_load(ci)), cc))
-            cj += NFL_LANES
-        cc = ftz(nfl_cell_total(cc))
-        if lane == 0:
-            _norm_row_coefficients(dot, rstd_out, dv_out, sumsq, ct, cc, cdm, eps_in)
-        return
     var m = Int(m_in)
     var dm = Int(dm_in)
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -1053,21 +959,7 @@ def bwd_norm_dot_kernel(
     **`-0.5` AND `2.0` ARE SPELLED, NOT ELIDED.** Both are exact scalings by
     a power of two and neither is BIT INERT, so unlike contract S8's
     `* attention_scaling` (exactly `1.0`, inert on every input including
-    both zero signs) they change the number and must appear.
-
-    MOJOLEARN_IDN_NORM_FIXED_LANES: the `c` fold is the fixed 32-lane fold
-    on a 32-lane cell per row (launched with `norm_row_threads(m)`
-    threads); the row coefficients below are unchanged."""
-    comptime if IDN_NORM_FIXED_LANES:
-        comptime assert not (BWD_ANY_SABOTAGE or NN24_NORM_LANES8), "MOJOLEARN_IDN_NORM_FIXED_LANES does not combine with backward sabotage or MOJOLEARN_IDN_NORM=1/4"
-        var cell = nfl_cell(Int(m_in))
-        if not cell[2]:
-            return
-        var cdm = Int(dm_in)
-        var cc = ftz(nfl_cell_dot(dh, x, cell[0] * cdm, cell[0] * cdm, cdm, cell[1]))
-        if cell[1] == 0:
-            _norm_row_coefficients(dot, rstd_out, dv_out, sumsq, cell[0], cc, cdm, eps_in)
-        return
+    both zero signs) they change the number and must appear."""
     var m = Int(m_in)
     var dm = Int(dm_in)
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -1780,27 +1672,8 @@ def bwd_gather_ctx_head_kernel(
     dst.unsafe_store(i, dctx.unsafe_load((bb * l + t) * nh * hd + h * hd + d))
 
 
-def bwd_gather_kv_head_kernel(
-    dst: MutPointer[Float32, MutAnyOrigin],
-    cache: MutPointer[Float32, MutAnyOrigin],
-    s_in: Int32,
-    nkv_in: Int32,
-    hd_in: Int32,
-    bb_in: Int32,
-    kvh_in: Int32,
-):
-    """One kv head's `[S, head_dim]` block. `repeat_kv` is the
-    `kvh = h // n_rep` the CALLER passes: an index map, never a materialized
-    expansion (contract DEVIATION 813)."""
-    var s = Int(s_in)
-    var nkv = Int(nkv_in)
-    var hd = Int(hd_in)
-    var bb = Int(bb_in)
-    var kvh = Int(kvh_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= s * hd:
-        return
-    dst.unsafe_store(i, cache.unsafe_load((bb * nkv + kvh) * s * hd + i))
+# One body (lane purge-neural, 2026-12-03): bwd_gather_kv_head_kernel was byte for byte
+# modeling_llama.gather_kv_head_kernel; the backward launches that kernel (same copy, no bit moves).
 
 
 def bwd_scatter_head_ls_kernel(
@@ -2052,9 +1925,6 @@ def _route_b(
     # lane w2-lmgrad WGRAD_SPLIT (FAST + Apple + define only): the weight
     # gradient, whose `k'` is the token count and whose output is small,
     # on the split-K simdgroup route; falls through when it does not split.
-    comptime if _AFN_WGRAD:
-        if _afn_wgrad(ctx, out_buf, dc, other, call):
-            return
     if call[4] == BWD_DC_LEFT:
         workspace.run(
             ctx, out_buf, dc, other, call[1], call[2], call[3], call[0]
@@ -2062,34 +1932,6 @@ def _route_b(
         return
     workspace.run(
         ctx, out_buf, other, dc, call[1], call[2], call[3], call[0]
-    )
-
-
-# lane w2-lmgrad (2026-10-03): FAST + Apple helpers, reached only from
-# `comptime if _AFN_*` arms; IDENTICAL never instantiates them.
-
-
-def _afn_ptr(mut buf: DeviceBuffer[DType.float32]) -> MutPointer[Float32, MutAnyOrigin]:
-    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-
-def _afn_wgrad(
-    ctx: DeviceContext,
-    mut out_buf: DeviceBuffer[DType.float32],
-    mut dc: DeviceBuffer[DType.float32],
-    mut other: DeviceBuffer[DType.float32],
-    call: Tuple[Int, Int, Int, Int, Int],
-) raises -> Bool:
-    """`_route_b`'s product (`call` from `gemm_backward_b_call`) on the
-    split-K route (WGRAD_SPLIT). False when it does not serve it."""
-    if call[4] == BWD_DC_LEFT:
-        return afn_lm_wgrad_split_into(
-            ctx, _afn_ptr(out_buf), _afn_ptr(dc), _afn_ptr(other),
-            call[1], call[2], call[3], call[0],
-        )
-    return afn_lm_wgrad_split_into(
-        ctx, _afn_ptr(out_buf), _afn_ptr(other), _afn_ptr(dc),
-        call[1], call[2], call[3], call[0],
     )
 
 
@@ -2207,6 +2049,7 @@ struct LlamaBackwardStages(Movable):
         s_max: Int,
         dims: LlamaDims,
         lean: Bool = False,
+        arena: Optional[ArenaPtr] = None,
     ) raises:
         """`lean`: the four `[B, n_heads, L, S]` attention gradients and
         `head_c` are allocated at ONE element, for a caller that runs the
@@ -2236,72 +2079,72 @@ struct LlamaBackwardStages(Movable):
         var nh = dims.n_heads
         var nkv = dims.n_kv
 
-        self.in_d_residual2 = _zeros[False](ctx, m * dm)
+        self.in_d_residual2 = _zeros[False](ctx, m * dm, arena)
         # Both residual-add branches receive the incoming cotangent
         # unchanged. They are read-only afterward, so retain one allocation
         # while preserving the two separately named trace stages.
         self.d_down_proj_out = self.in_d_residual2.create_sub_buffer[DType.float32](0, m * dm)
-        self.d_mlp_gated = _zeros[False](ctx, m * it)
-        self.dw_down = _zeros[False](ctx, dm * it)
-        self.d_silu_out = _zeros[False](ctx, m * it)
-        self.d_up_proj_out = _zeros[False](ctx, m * it)
-        self.d_gate_proj_out = _zeros[False](ctx, m * it)
-        self.dw_gate = _zeros[False](ctx, it * dm)
-        self.dw_up = _zeros[False](ctx, it * dm)
-        self.d_norm2_out = _zeros[False](ctx, m * dm)
-        self.norm2_dot = _zeros[False](ctx, m)
-        self.dw_norm2 = _zeros[False](ctx, dm)
-        self.norm2_dx = _zeros[False](ctx, m * dm)
-        self.d_residual1 = _zeros[False](ctx, m * dm)
+        self.d_mlp_gated = _zeros[False](ctx, m * it, arena)
+        self.dw_down = _zeros[False](ctx, dm * it, arena)
+        self.d_silu_out = _zeros[False](ctx, m * it, arena)
+        self.d_up_proj_out = _zeros[False](ctx, m * it, arena)
+        self.d_gate_proj_out = _zeros[False](ctx, m * it, arena)
+        self.dw_gate = _zeros[False](ctx, it * dm, arena)
+        self.dw_up = _zeros[False](ctx, it * dm, arena)
+        self.d_norm2_out = _zeros[False](ctx, m * dm, arena)
+        self.norm2_dot = _zeros[False](ctx, m, arena)
+        self.dw_norm2 = _zeros[False](ctx, dm, arena)
+        self.norm2_dx = _zeros[False](ctx, m * dm, arena)
+        self.d_residual1 = _zeros[False](ctx, m * dm, arena)
         # `o_proj` receives the residual-add cotangent verbatim. Keep its
         # separately named trace stage as a view: both consumers are reads,
         # and `d_residual1` remains live until the final input fan-in.
         self.d_o_proj_out = self.d_residual1.create_sub_buffer[DType.float32](0, m * dm)
-        self.d_attn_ctx = _zeros[False](ctx, m * qw)
-        self.dw_o = _zeros[False](ctx, dm * qw)
+        self.d_attn_ctx = _zeros[False](ctx, m * qw, arena)
+        self.dw_o = _zeros[False](ctx, dm * qw, arena)
         var cells = b * nh * l * s_max
         var head_c_n = l * s_max
         if lean:
             cells = 1
             head_c_n = 1
-        self.d_attn_weights = _zeros[False](ctx, cells)
-        self.attn_zdot = _zeros[False](ctx, b * nh * l)
-        self.d_attn_masked = _zeros[False](ctx, cells)
-        self.d_attn_scores = _zeros[False](ctx, cells)
-        self.d_qk_cell = _zeros[False](ctx, cells)
-        self.d_q_rope = _zeros[False](ctx, m * qw)
-        self.d_k_cache = _zeros[False](ctx, b * nkv * s_max * hd)
-        self.d_v_cache = _zeros[False](ctx, b * nkv * s_max * hd)
-        self.d_k_rope = _zeros[False](ctx, m * kw)
-        self.d_v_proj_out = _zeros[False](ctx, m * kw)
-        self.d_q_proj_out = _zeros[False](ctx, m * qw)
-        self.d_k_proj_out = _zeros[False](ctx, m * kw)
-        self.dw_q = _zeros[False](ctx, qw * dm)
-        self.dw_k = _zeros[False](ctx, kw * dm)
-        self.dw_v = _zeros[False](ctx, kw * dm)
-        self.d_norm1_out = _zeros[False](ctx, m * dm)
-        self.norm1_dot = _zeros[False](ctx, m)
-        self.dw_norm1 = _zeros[False](ctx, dm)
-        self.norm1_dx = _zeros[False](ctx, m * dm)
-        self.d_x = _zeros[False](ctx, m * dm)
+        self.d_attn_weights = _zeros[False](ctx, cells, arena)
+        self.attn_zdot = _zeros[False](ctx, b * nh * l, arena)
+        self.d_attn_masked = _zeros[False](ctx, cells, arena)
+        self.d_attn_scores = _zeros[False](ctx, cells, arena)
+        self.d_qk_cell = _zeros[False](ctx, cells, arena)
+        self.d_q_rope = _zeros[False](ctx, m * qw, arena)
+        self.d_k_cache = _zeros[False](ctx, b * nkv * s_max * hd, arena)
+        self.d_v_cache = _zeros[False](ctx, b * nkv * s_max * hd, arena)
+        self.d_k_rope = _zeros[False](ctx, m * kw, arena)
+        self.d_v_proj_out = _zeros[False](ctx, m * kw, arena)
+        self.d_q_proj_out = _zeros[False](ctx, m * qw, arena)
+        self.d_k_proj_out = _zeros[False](ctx, m * kw, arena)
+        self.dw_q = _zeros[False](ctx, qw * dm, arena)
+        self.dw_k = _zeros[False](ctx, kw * dm, arena)
+        self.dw_v = _zeros[False](ctx, kw * dm, arena)
+        self.d_norm1_out = _zeros[False](ctx, m * dm, arena)
+        self.norm1_dot = _zeros[False](ctx, m, arena)
+        self.dw_norm1 = _zeros[False](ctx, dm, arena)
+        self.norm1_dx = _zeros[False](ctx, m * dm, arena)
+        self.d_x = _zeros[False](ctx, m * dm, arena)
 
-        self.dh = _zeros[False](ctx, m * dm)
-        self.dprod = _zeros[False](ctx, m * dm)
-        self.rstd = _zeros[False](ctx, m)
-        self.dvcoef = _zeros[False](ctx, m)
+        self.dh = _zeros[False](ctx, m * dm, arena)
+        self.dprod = _zeros[False](ctx, m * dm, arena)
+        self.rstd = _zeros[False](ctx, m, arena)
+        self.dvcoef = _zeros[False](ctx, m, arena)
         self.ones = _fill_ones[False](ctx, m)
         # The gate/up and q/k/v dA routes all produce [M, d_model].  These
         # unrecorded fan-in temporaries never hold an intermediate-width
         # tensor, even when intermediate > d_model.
-        self.tmp0 = _zeros[False](ctx, m * dm)
-        self.tmp1 = _zeros[False](ctx, m * dm)
-        self.tmp2 = _zeros[False](ctx, m * dm)
-        self.head_a = _zeros[False](ctx, l * hd)
-        self.head_b = _zeros[False](ctx, s_max * hd)
+        self.tmp0 = _zeros[False](ctx, m * dm, arena)
+        self.tmp1 = _zeros[False](ctx, m * dm, arena)
+        self.tmp2 = _zeros[False](ctx, m * dm, arena)
+        self.head_a = _zeros[False](ctx, l * hd, arena)
+        self.head_b = _zeros[False](ctx, s_max * hd, arena)
         self.attn_repaired = 0
         self.attn_backward_status = -1
         self.attn_bwd_fused_off = False
-        self.head_c = _zeros[False](ctx, head_c_n)
+        self.head_c = _zeros[False](ctx, head_c_n, arena)
 
         # All fill targets are fields of self and remain alive through this
         # fence. Queue every fill on the same context, then wait once before
@@ -2522,7 +2365,7 @@ def bwd_attention_weight_grad(
                 block_dim=(BWD_TPB, 1, 1),
             )
             step_count_launch()
-            ctx.enqueue_function[bwd_gather_kv_head_kernel](
+            ctx.enqueue_function[gather_kv_head_kernel](
                 bst.head_b.unsafe_ptr(),
                 fwd.v_cache.unsafe_ptr(),
                 Int32(s),
@@ -2601,7 +2444,7 @@ def bwd_attention_grads(
                     block_dim=(BWD_TPB, 1, 1),
                 )
                 step_count_launch()
-                ctx.enqueue_function[bwd_gather_kv_head_kernel](
+                ctx.enqueue_function[gather_kv_head_kernel](
                     bst.head_b.unsafe_ptr(),
                     fwd.k_cache.unsafe_ptr(),
                     Int32(s),
@@ -3031,19 +2874,6 @@ def bwd_attention_dispatch(
                 )
                 estash_done = True
         # (Sweep 2026-11-15: the ATTN_APPLE_ESTASH_RECOMPUTE arm (False on every build) removed.)
-        # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): MOJOLEARN_ATTN_APPLE_ERECOMP opt-in arm back, default off.
-        comptime if ATTN_APPLE_ESTASH_RECOMPUTE:
-            # lane/neural-apple2: a process denied the kept stashes
-            # recomputes this layer's (fused_attention.mojo,
-            # ATTN_APPLE_ESTASH_RECOMPUTE); same bits, one extra forward.
-            if not estash_done and attention_estash_recompute_granted():
-                status = fused_backward_launch_erecomp_report(
-                    ctx, bst.attn_zdot, bst.d_q_rope, bst.d_k_cache, bst.d_v_cache,
-                    fwd.q_rope, bst.d_attn_ctx, fwd.k_cache, fwd.v_cache, fwd.amax,
-                    fwd.denom, b, l, nh, nkv, hd, s, pos0, key_lo, window, scale,
-                    bst.attn_repaired,
-                )
-                estash_done = True
         if not estash_done:
             status = fused_backward_launch(
                 ctx, bst.attn_zdot, bst.d_q_rope, bst.d_k_cache, bst.d_v_cache,
@@ -3105,9 +2935,6 @@ def _bwd_rms_norm_kernels[which: Int](
     (DEVIATION 851 becoming DEVIATION 1410). Its `k'` is `M`, THE TOKEN
     COUNT, so this output is not batch-composition invariant and the gate
     asserts that it MOVES."""
-    comptime assert not (BWD_NORM_SPLIT_TRIAL and BWD_NORM_FUSED_TRIAL), (
-        "RMSNorm backward trial cannot force both split and fused paths"
-    )
     # DEVIATION 2630: `which` picks this call site's timer names at
     # compile time (1 the input norm, 2 the post-attention norm, 0 any
     # other caller) and nothing else; the ticks exist only under
@@ -3125,13 +2952,9 @@ def _bwd_rms_norm_kernels[which: Int](
     # same bits. Without the trial define and without a column default
     # carrying a rows token (DEVIATION 2649) the two values below are the
     # shipped `_grid(m)` and `BWD_TPB`.
-    # MOJOLEARN_IDN_NORM_FIXED_LANES: one 32-lane cell per row; BWD_TPB is
-    # a multiple of 32 and 64 so a cell never straddles a warp, and the
-    # 4-16-thread step-glue geometry (which cannot hold a cell) is not
-    # offered under the define.
-    var dot_blocks = _grid(norm_row_threads(m))
+    var dot_blocks = _grid(m)
     var dot_threads = BWD_TPB
-    comptime if STEP_GLUE_SHIPPED_ROWS and not IDN_NORM_FIXED_LANES:
+    comptime if STEP_GLUE_SHIPPED_ROWS:
         var glue_rows = step_glue_rows_of(step_glue_arm_from_env())
         if glue_rows > 0:
             dot_blocks = step_glue_blocks(m, glue_rows)
@@ -3139,8 +2962,7 @@ def _bwd_rms_norm_kernels[which: Int](
     step_count_launch()
     comptime if (
         BWD_ANY_SABOTAGE
-        or BWD_NORM_SPLIT_TRIAL
-        or (GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and not AFN_LM_BWD_FUSE)
+        or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL
     ):
         ctx.enqueue_function[bwd_norm_dh_kernel](
             dh.unsafe_ptr(), dy.unsafe_ptr(), weight.unsafe_ptr(), Int32(m),
@@ -3166,12 +2988,9 @@ def _bwd_rms_norm_kernels[which: Int](
         # shape or feature threshold. Unknown hardware conservatively splits.
         # No timing qualification is implied by removing the old size rule.
         var use_fused = False
-        comptime if BWD_NORM_FUSED_TRIAL:
-            use_fused = True  # explicit experiment really forces the row owner
-        else:
-            # MOJOLEARN_IDN_ALL_OFF's term removed 2026-11-15 (lane/expdel2-24-neural, see the TOMBSTONE above).
-            var units = attn_device_units(ctx)
-            use_fused = units > 0 and dot_blocks >= 2 * units
+        # MOJOLEARN_IDN_ALL_OFF's term removed 2026-11-15 (lane/expdel2-24-neural, see the TOMBSTONE above).
+        var units = attn_device_units(ctx)
+        use_fused = units > 0 and dot_blocks >= 2 * units
         if use_fused:
             ctx.enqueue_function[bwd_norm_dh_dot_kernel](
                 dh.unsafe_ptr(), dot_out.unsafe_ptr(), rstd.unsafe_ptr(),
@@ -3306,15 +3125,6 @@ def bwd_rms_norm_routed[which: Int](
         residual_out, residual_branch, fuse_residual, m, dm, eps,
     )
     var pc = StepPhaseClock(ctx)
-    # lane w2-lmgrad WGRAD_SPLIT (FAST + Apple + define only): `ones . dprod`
-    # at (1, dm, M) is a weight gradient over the tokens too; split-K, no
-    # env read, no workspace.
-    comptime if _AFN_WGRAD:
-        if afn_lm_wgrad_split_into(
-            ctx, _afn_ptr(dw_out), _afn_ptr(ones), _afn_ptr(dprod), 1, dm, m, OP_NN
-        ):
-            _bwd_rms_norm_dw_tick[which](ctx, pc)
-            return
     workspace.run(ctx, dw_out, ones, dprod, 1, dm, m, OP_NN)
     _bwd_rms_norm_dw_tick[which](ctx, pc)
 

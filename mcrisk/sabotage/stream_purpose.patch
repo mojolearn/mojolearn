@@ -1,0 +1,11 @@
+diff --git a/mcrisk/streams.mojo b/mcrisk/streams.mojo
+--- a/mcrisk/streams.mojo
++++ b/mcrisk/streams.mojo
+@@ -42,5 +42,5 @@
+ @always_inline
+ def mc_block(seed: McSeed, purpose: UInt32, unit: Int, block: Int) -> SIMD[DType.uint32, 4]:
+     """The four words of (seed, purpose, unit, block)."""
+-    return rs_block(rs_stream_words(seed.lo, seed.hi, UInt32(unit), purpose), UInt64(block))
++    return rs_block(rs_stream_words(seed.lo, seed.hi, UInt32(unit), purpose + UInt32(1)), UInt64(block))  # SABOTAGE coverage-mcrisk-stream
+ 
+ 

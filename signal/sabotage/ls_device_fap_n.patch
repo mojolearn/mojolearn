@@ -1,0 +1,12 @@
+diff --git a/signal/device/ls_device.mojo b/signal/device/ls_device.mojo
+--- a/signal/device/ls_device.mojo
++++ b/signal/device/ls_device.mojo
+@@ -76,7 +76,7 @@
+     if i < Int(n_power):
+         var nn = Int(n)
+         var fw = ws + 3 * nn + LS_SCAL_WORDS
+-        dst[i] = ls_fap_point(pw[i], nn, Int(method), fw[0], fw[1], fw[2])
++        dst[i] = ls_fap_point(pw[i], nn + 1, Int(method), fw[0], fw[1], fw[2])  # SABOTAGE faults-signal-ls-fap-device (lane faults, 2026-12-06): the device FAP takes N+1 observations, lombscargle_false_alarm_probability moves, GPU column only
+
+
+ def _up(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:

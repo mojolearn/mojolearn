@@ -1,0 +1,25 @@
+diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
+index 4637dcd273..39893f4fa2 100644
+--- a/optimize/lp_body.mojo
++++ b/optimize/lp_body.mojo
+@@ -34,6 +34,7 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
+ Every product is `_nd_mul`, every sum an ascending fold from +0.0, every 2-norm the pinned square root of an
+ ascending sum of pinned squares.
+ """
++from std.sys.compile import is_defined
+ from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, identical_exp, identical_log, ftz
+ from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt, opt_max, opt_min, opt_clamp, opt_dot
+ from optimize.words import (
+@@ -404,8 +405,10 @@ def opt_pdlp_problem(bidx: Int, c_in: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb
+         # y+ = y + sigma (K xbar - b), y >= 0 on the inequality rows (L5)
+         for i in range(m):  # small-loop(over the rows)
+             var v = _nd_add(y[i], _nd_mul(sigma, _nd_sub(opt_dot(K + i * n, xb, n), b[i])))
+-            if i < mub:
+-                v = opt_max(v, Float32(0))
++            # SABOTAGE optimize-pdlp-dual-gpu (lane nf-lpqp): the multipliers' projection skipped, GPU bindings only
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
++                if i < mub:
++                    v = opt_max(v, Float32(0))
+             y[i] = v
+         count += 1
+         for j in range(n):  # small-loop(over the variables): the running sums of the average

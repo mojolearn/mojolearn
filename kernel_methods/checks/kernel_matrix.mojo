@@ -109,6 +109,7 @@ WHAT IS NOT HERE, AND WHERE IT IS
 
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from kernel_methods.epilogue_cells import km_chi2_cell, km_dot_cell
 
 from kde.impl.distance.distance import pairwise_distance
 from kde.impl.distance.distance_ops import DIST_L1
@@ -143,7 +144,7 @@ from checks.numerics import (
     identical_sqrt,
     identical_tanh,
 )
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from svm.multi_gpu import kernel_matrix_dispatch
 from svm.impl.distance.kernel_matrices import (
     kernel_workspace_floats,
@@ -215,60 +216,6 @@ def km_kernel_name(kernel: Int) -> String:
     if kernel == KM_KERNEL_ADDITIVE_CHI2:
         return String("additive_chi2")
     return String("unknown")
-
-
-def km_kernel_from_name(name: String) raises -> Int:
-    """scikit-learn's `PAIRWISE_KERNEL_FUNCTIONS` keys, for the five this
-    lane supports, plus `poly` which is their alias for `polynomial`.
-
-    REFUSES BY NAME (DEVIATION 1686). The refusal text lists what IS
-    supported and names where each unsupported one would go, because a
-    caller who typed `chi2` needs to know it is a deferral and not a typo.
-    """
-    if name == "linear":
-        return KM_KERNEL_LINEAR
-    if name == "polynomial" or name == "poly":
-        return KM_KERNEL_POLYNOMIAL
-    if name == "rbf":
-        return KM_KERNEL_RBF
-    if name == "sigmoid":
-        return KM_KERNEL_SIGMOID
-    if name == "laplacian":
-        return KM_KERNEL_LAPLACIAN
-    if name == "cosine":
-        return KM_KERNEL_COSINE
-    if name == "chi2":
-        return KM_KERNEL_CHI2
-    if name == "additive_chi2":
-        return KM_KERNEL_ADDITIVE_CHI2
-    raise Error(
-        "kernel_methods: unsupported kernel '"
-        + name
-        + "'. This lane implements linear, polynomial (alias poly), rbf, sigmoid"
-        " and laplacian. scikit-learn's cosine, chi2 and additive_chi2, and"
-        " every callable kernel, are UNIMPLEMENTED and carry rows in"
-        " kernel_methods/NOT_IMPLEMENTED.tsv; 'precomputed' is refused separately"
-        " because it is a shape contract rather than a kernel and nothing"
-        " here validates it (DEVIATION 1683)"
-    )
-
-
-def km_gamma_default(n_features: Int) -> Float64:
-    """`gamma = 1.0 / X.shape[1]` when the caller passes none.
-
-    THEIR default, and it is theirs three times over: cuML's
-    `polynomial_kernel`, `sigmoid_kernel`, `rbf_kernel` and
-    `laplacian_kernel` each open with `if gamma is None: gamma = 1.0 /
-    X.shape[1]` (`pairwise_kernels.py:21, 31, 42, 52`), and scikit-learn's
-    do the same. Computed in FLOAT64 on the host and narrowed once at the
-    kernel-argument boundary, because `1 / d` for a non-power-of-two `d` is
-    inexact and doing it twice in two precisions is two numbers.
-
-    NOT applied silently: `km_validate_kernel_params` refuses a non-positive
-    gamma, and the estimator surfaces record the gamma they used in the
-    card's header so a run is reproducible from its own transcript.
-    """
-    return 1.0 / Float64(n_features)
 
 
 def km_validate_kernel_params(kp: KernelParams, what: String) raises:
@@ -514,22 +461,7 @@ def km_dot_cell_kernel(
     var j = t - i * n
     if sym_in != Int32(0) and j < i:
         return
-    var dot = Float32(0.0)
-    for c in range(k):
-        dot = ftz(
-            identical_mul_add(
-                ftz(a.unsafe_load(i * k + c)), ftz(b.unsafe_load(j * k + c)), dot
-            )
-        )
-    var base = ftz(identical_mul_add(gain, dot, offset))
-    var v: Float32
-    if poly_in != Int32(0):
-        var acc = Float32(1.0)
-        for _ in range(Int(degree_in)):
-            acc = ftz(identical_mul(acc, base))
-        v = acc
-    else:
-        v = ftz(identical_tanh(base))
+    var v = km_dot_cell(a, i * k, b, j * k, k, gain, offset, Int(degree_in), poly_in != Int32(0))
     output.unsafe_store(t, v)
     if sym_in != Int32(0) and j != i:
         output.unsafe_store(j * n + i, v)
@@ -607,18 +539,7 @@ def chi2_cell_kernel(
         return
     var i = t // n
     var j = t - i * n
-    var acc = Float32(0.0)
-    for c in range(k):
-        var x = ftz(a.unsafe_load(i * k + c))
-        var y = ftz(b.unsafe_load(j * k + c))
-        var s = ftz(x + y)
-        if s != Float32(0.0):
-            var d = ftz(x - y)
-            acc = ftz(acc + ftz(identical_div(ftz(identical_mul(d, d)), s)))
-    if exp_it != 0:
-        out_k.unsafe_store(t, ftz(identical_exp(ftz(identical_mul(gain, acc)))))
-    else:
-        out_k.unsafe_store(t, -acc)
+    out_k.unsafe_store(t, km_chi2_cell(a, i * k, b, j * k, k, gain, exp_it != 0))
 
 
 def cosine_rows_kernel(

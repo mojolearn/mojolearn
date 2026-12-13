@@ -5,7 +5,7 @@ Same ascending-node, feature, tree and feature folds as the incumbent native
 compute_feature_importances_host; explicit IEEE64 operations match the device.
 """
 from ensemble.host.rf_oracle import RfHostForest
-from checks.soft_f64 import (SF64_INF, SF64_ONE, sf64_add, sf64_div,
+from core.soft_f64 import (SF64_INF, SF64_ONE, sf64_add, sf64_div,
     sf64_from_f32, sf64_from_int, sf64_gt, sf64_mul, sf64_to_f32)
 
 

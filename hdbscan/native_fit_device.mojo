@@ -3,7 +3,7 @@
 from core.hostptr import f32_ptr, i32_ptr
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.hdbscan_fit_api import HDBSCAN_FIT_ABI, HdbscanFitRequest, HdbscanFitState, HdbscanPredictionState
+from hdbscan.hdbscan_fit_api import HDBSCAN_FIT_ABI, HdbscanFitRequest, HdbscanFitState, HdbscanPredictionState
 from hdbscan.native_fit_dispatch import HdbscanFitBackend, hdbscan_fit_dispatch
 from hdbscan.impl.hdbscan_door_impl import hdbscan_fit_door_run, prediction_data_door_run
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -48,7 +48,19 @@ struct HdbscanFitDeviceBackend(HdbscanFitBackend):
             i32_ptr(offsets), i32_ptr(index_into))
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def hdbscan_fit_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _hdbscan_fit_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _hdbscan_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return hdbscan_fit_dispatch[HdbscanFitDeviceBackend](operation, aa, na, pp, np, ff, nf, result, context, sink)
 

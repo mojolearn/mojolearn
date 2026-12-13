@@ -2,7 +2,7 @@
 """Typed transport into the existing MeanShift and AP execution entries."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.cluster_centroid_fit_api import (
+from x_cluster.cluster_centroid_fit_api import (
     CentroidFitResult, CENTROID_FIT_MODE, CENTROID_FIT_MEANSHIFT, CENTROID_FIT_AFFINITY,
 )
 from x_cluster.variants_dispatch import KMeansVariantsBackend

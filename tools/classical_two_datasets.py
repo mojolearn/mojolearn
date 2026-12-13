@@ -416,7 +416,7 @@ CONFIG = {
             "seed: no arm has a seed argument (closed-form fit)",
             "solver (no parameter on ours): ours' IDENTICAL fit centers X and y and runs a blocked "
             "Householder TSQR of [X | y], then the SVD of its small R with a pseudo-inverse "
-            "cutoff (python/mojolearn/linear_model.py _ols_tsqr_centered; tall designs, at most "
+            "cutoff (bindings/mojolearn/linear_model.py _ols_tsqr_centered; tall designs, at most "
             "511 columns; the condition number is not squared); its FAST fit (Apple) solves the "
             "equilibrated normal equations. cuML algorithm='qr' (geqrf, R x = Q^T y: the same "
             "QR of the tall design, no rank cutoff); scikit-learn scipy lstsq gelsd (SVD)",
@@ -1026,10 +1026,75 @@ def _probe():
     return bench_board_probe
 
 
+# A/B LOOP MODE (lane ab-loop-mode, 2026-11-24; tools/ab_loop.py is the contract). When bench_board hands this race a
+# loop plan (environment key ab_loop.ENV), OUR arm takes the plan's cap and pins through the estimator's public
+# constructor parameters before construction (OursKMeans, the one classical lane the cap table marks valid), so the
+# warm-up is the same call at the cap; every round's fit_loop_ is read after all of the round's clocks have closed.
+# The helpers are tools/bench_board_more.py's (loop_plan, loop_params, loop_round, loop_cell) with family
+# "classical". Without a plan nothing here changes the command, a clock or the cell.
+LOOP_FAMILY = "classical"
+
+
+def _loop():
+    """tools/bench_board_more.py, whose A/B LOOP MODE helpers the board drivers share."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import bench_board_more
+    return bench_board_more
+
+
+def loop_plan(lane, environ=None):
+    """The race's loop plan for a classical lane (read once per process); None: loop mode off."""
+    return _loop().loop_plan(lane, environ=environ, family=LOOP_FAMILY)
+
+
+def loop_params(plan, params, ours):
+    """An arm's constructor parameters under the plan: capped (a copy) for OUR arm with a plan, PARAMS otherwise."""
+    return _loop().loop_params(plan, params, ours)
+
+
+#: the GPU library target of each board vendor (python_capi/README.md: MOJOLEARN_LIB_NAME
+#: `mojolearn_core_<target>_<identical|fast>`); MOJOLEARN_BOARD_TARGET overrides it (an sm_80 box names sm_80)
+BOARD_LIBRARY_TARGET = {"nvidia": "sm_89", "amd": "gfx942", "apple": "metal"}
+
+
+def ours_library_name(mode, environ=None):
+    """The core library an `ours` worker of `mode` loads (2026-12-08, lane old-python-tools: the product is the
+    shipped adapter over the C library; the library, not an environment mode switch, decides the column). The
+    vendor is the board's (MOJOLEARN_BOARD_VENDOR, set by tools/bench_board.py child_env); no vendor = the CPU
+    library, identical only."""
+    env = os.environ if environ is None else environ
+    mode = (mode or "identical").strip().lower()
+    target = env.get("MOJOLEARN_BOARD_TARGET") or BOARD_LIBRARY_TARGET.get(env.get("MOJOLEARN_BOARD_VENDOR") or "")
+    if target:
+        return "mojolearn_core_%s_%s" % (target, mode)
+    if mode != "identical":
+        raise RuntimeError("REFUSED: no GPU board vendor named, and the CPU library is identical only (mode %r)" % mode)
+    return "mojolearn_core"
+
+
+_OURS = None
+
+
 def _ours_module():
-    os.environ.setdefault("MOJOLEARN_NUMERIC_MODE", "identical")
-    import mojolearn
-    return mojolearn
+    """The shipped adapter over the C library (`mojolearn_capi`), imported ONCE per worker process, before any
+    clock; the library it loads is named for this worker's mode (ours_library_name) unless the caller named one."""
+    global _OURS
+    if _OURS is None:
+        os.environ.setdefault("MOJOLEARN_NUMERIC_MODE", "identical")
+        os.environ.setdefault("MOJOLEARN_LIB_NAME", ours_library_name(_expected_ours_mode()))
+        # the adapter is found from this checkout when it is not installed (a tool never needs an installed wheel)
+        try:
+            import importlib.util
+            installed = importlib.util.find_spec("mojolearn_capi") is not None
+        except (ImportError, ValueError):
+            installed = False
+        if not installed and os.path.join(REPO, "python_capi") not in sys.path:
+            sys.path.insert(0, os.path.join(REPO, "python_capi"))
+        import mojolearn_capi
+        _OURS = mojolearn_capi
+    return _OURS
 
 
 def _expected_ours_mode():
@@ -1085,33 +1150,10 @@ def _ours_upload_probe(runner):
         x = getattr(runner, "q", None)
     if x is None:
         return {"unavailable": "the arm holds no host input array"}
-    ml = getattr(runner, "ml", None)
-    if ml is None:
-        return {"unavailable": "the arm has no mojolearn module"}
-    try:
-        b = ml._backend.binding("_mojolearn_x_cnn", ml._backend.default_mode())
-    except Exception as exc:  # noqa: BLE001
-        return {"unavailable": "no resident-array binding: %r" % (exc,)}
-    a = np.ascontiguousarray(x, dtype=np.float32)  # glue: the words the fit uploads (already f32 C)
-    words = int(a.size)
-    if words <= 0:
-        return {"unavailable": "empty input"}
-    try:
-        h = int(b.x_cnn_res_alloc(words))
-    except Exception as exc:  # noqa: BLE001
-        return {"unavailable": "res_alloc failed: %r" % (exc,)}
-    try:
-        t0 = time.perf_counter()
-        b.x_cnn_res_upload(h, a.ctypes.data, words)
-        ms = (time.perf_counter() - t0) * 1000.0
-    finally:
-        try:
-            b.x_cnn_res_free(h)
-        except Exception:  # noqa: BLE001
-            pass
-    return {"ms": ms, "bytes": words * 4, "scope": "host_to_device_upload_separate",
-            "input": "X" if x is getattr(runner, "X", None) else ("index" if x is getattr(runner, "index", None) else "q"),
-            "outside_scored_clock": True}
+    # GAP (2026-12-08, lane old-python-tools): the separate upload went through the old package's resident-array
+    # door (_backend.binding("_mojolearn_x_cnn").x_cnn_res_upload); the C library serves no resident-array upload, so
+    # the field says so until the core offers one. Nothing is routed to the old package.
+    return {"unavailable": "the C library serves no resident-array upload (x_cnn_res_upload is an old-package door)"}
 
 
 class OursKMeans:
@@ -1119,6 +1161,12 @@ class OursKMeans:
         self.ml = _ours_module()
         self.X, self.init = data["X"], data["init"]
         self.est = None
+        self.kw = dict(n_clusters=KMEANS_K, init=KMEANS_INIT, n_init=1, max_iter=KMEANS_ITER, tol=KMEANS_TOL,
+                       metric="euclidean", oversampling_factor=KMEANS_OVERSAMPLING, random_state=SEED)
+        # A/B LOOP MODE: the plan's cap (max_iter) and pins, before the first construction; no plan: unchanged
+        plan = loop_plan("kmeans")
+        self.kw = loop_params(plan, self.kw, True)
+        self.loop_capped = plan is not None and plan.get("mode") == "capped"
         self.params_obj = self.make()
         self.info = _ours_info(self.ml, self.params_obj)
         # The binding refuses tol = 0 with a plain Exception('invalid
@@ -1126,12 +1174,10 @@ class OursKMeans:
         # takes KMEANS_TOL instead of ours alone falling back to it.
         self.info["config"] = ("mojolearn.KMeans(n_clusters=%d, init=%r, n_init=1, max_iter=%d, "
                                "oversampling_factor=0, tol=%g, metric='euclidean', random_state=%d)"
-                               % (KMEANS_K, KMEANS_INIT, KMEANS_ITER, KMEANS_TOL, SEED))
+                               % (KMEANS_K, KMEANS_INIT, self.kw["max_iter"], self.kw["tol"], SEED))
 
     def make(self):
-        return self.ml.KMeans(n_clusters=KMEANS_K, init=KMEANS_INIT, n_init=1,
-                              max_iter=KMEANS_ITER, tol=KMEANS_TOL, metric="euclidean",
-                              oversampling_factor=KMEANS_OVERSAMPLING, random_state=SEED)
+        return self.ml.KMeans(**self.kw)
 
     def call(self):
         est = self.make()
@@ -2431,8 +2477,8 @@ BUILDERS = {
     ("kde", "ours"): OursKDE, ("kde", "sklearn-cpu"): SkKDE, ("kde", "cuml-gpu"): CumlKDE,
     ("svc", "ours"): OursSVC, ("svc", "sklearn-cpu"): SkSVC, ("svc", "cuml-gpu"): CumlSVC,
 }
-# `ours-base`: OUR SAME estimator from a second Python tree
-# (MOJOLEARN_CTD_BASE_PY, a copy of `python/` holding the BEFORE bindings), so
+# `ours-base`: OUR SAME estimator on a second core library
+# (MOJOLEARN_CTD_BASE_LIB_DIR, the directory of the BEFORE core library, same adapter), so
 # a before/after A/B interleaves round by round in one race instead of two
 # races minutes apart (lane linear-cluster-speed f3de0b36, 2026-09-11; taken
 # here for the SVC before/after as well). It is never an opponent: ratios
@@ -2659,6 +2705,11 @@ def worker_ready(args):
         with open(block + ".json") as fh:
             rec = json.load(fh)
         runner = BUILDERS[(args.lane, args.arm)](data, rec)
+        plan = loop_plan(args.lane) if args.arm.startswith("ours") else None
+        if plan is not None and plan.get("mode") == "capped" and not getattr(runner, "loop_capped", False):
+            # A/B LOOP MODE: the lane's builder has no constructor-parameter route for the cap; never a private one
+            raise RuntimeError("REFUSED: loop mode: classical/%s took no cap %s=%s through its public parameters "
+                               "in this driver" % (args.lane, plan.get("param"), plan.get("k")))
         # the parameters this arm really got, read back from what it constructed
         params = params_record(getattr(runner, "params_obj", None))
     except Exception as exc:  # noqa: BLE001
@@ -2699,6 +2750,8 @@ def worker(args):
     # inference; the warmup does not decide (it carries start-up and kernel compilation)
     small = _small_rows()
     ours_arm = (runner.info or {}).get("library") == "mojolearn"
+    # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
+    loop_on = loop_plan(args.lane) if args.arm.startswith("ours") else None
     for line in sys.stdin:
         parts = line.split()
         if not parts:
@@ -2707,33 +2760,44 @@ def worker(args):
             r = int(parts[1])
             try:
                 mem.start()
+                # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_small_rows.py range_open_one):
+                # the window around this first scored operation, opened before its clock
+                one = r > 0 and small.range_open_one("fit")
+                # WHOLE OPERATION IN THE CLOCK, the only clock (orchestrator decision 2026-11-30, from Andrew's "every
+                # row is one call, end to end"; was MOJOLEARN_BENCH_WHOLE_OPERATION=1, default off): every round, on
+                # every arm, constructs the estimator, fits it and consumes its outputs inside the scored clock. The
+                # previous fitted device model is released before its replacement is allocated (no transient double
+                # allocation). Stored cells keep their recorded scope (`call-consume` = the part-only clock before).
                 whole_start = time.perf_counter()
-                whole_requested = os.environ.get("MOJOLEARN_BENCH_WHOLE_OPERATION") == "1"
-                if whole_requested:
-                    # Recreate per operation so constructor-side fit/preparation
-                    # (notably kNN/KDE) is included, on every scored arm equally.
-                    # Release the previous fitted device model before allocating
-                    # its replacement, avoiding a transient double allocation.
-                    runner = None
-                    runner = BUILDERS[(args.lane, args.arm)](data, rec)
-                    runner.sync()
+                runner = None
+                runner = BUILDERS[(args.lane, args.arm)](data, rec)
+                runner.sync()
                 preparation_ms = (time.perf_counter() - whole_start) * 1000.0
                 t0 = time.perf_counter()
                 runner.call()
                 runner.sync()
-                ms = (time.perf_counter() - t0) * 1000.0
+                call_ms = (time.perf_counter() - t0) * 1000.0
                 outputs = runner.outputs()
                 runner.sync()
                 operation_ms = (time.perf_counter() - whole_start) * 1000.0
+                ms = operation_ms
+                if one:
+                    small.range_close()
                 # SMALL ROWS: the rest of the scored run's calls, after the first call's outputs were taken
                 # (the hash and the receipt are the first call's; same bits every call). Opponents and rows at
-                # or above 10 ms make one call.
+                # or above 10 ms make one call. Each extra call is the whole operation too (build, call, consume),
+                # the same clock as the first.
                 n_calls = small.calls_for(ms, ours_arm, "fit") if r > 0 else 1
                 calls = [ms]
                 small.range_open(n_calls, "fit")       # attribution profile runs only (no-op otherwise)
                 for _ in range(1, n_calls):
                     t0 = time.perf_counter()
+                    runner = None
+                    runner = BUILDERS[(args.lane, args.arm)](data, rec)
+                    runner.sync()
                     runner.call()
+                    runner.sync()
+                    runner.outputs()
                     runner.sync()
                     calls.append((time.perf_counter() - t0) * 1000.0)
                 small.range_close()
@@ -2753,6 +2817,13 @@ def worker(args):
                 # the round (tools/classical_route.py; None for opponents)
                 from classical_route import classical_route
                 route = classical_route(runner)
+                # PER-CELL PHASE SPLIT (lane ab-harness-speed, 2026-11-24): the executed iterations the fitted model
+                # reports (n_iter_), after every clock of the round; "unavailable" when it exposes none
+                from bench_board_state import runner_model
+                iterations = _probe().iteration_receipt(runner_model(runner)) if r > 0 else None
+                # A/B LOOP MODE: the fitted model's loop region and capped parameters, after every clock of the
+                # round (the warm-up included)
+                loop = _loop().loop_round(loop_on, runner_model(runner)) if loop_on is not None else None
             except Exception as exc:  # noqa: BLE001
                 import traceback
                 traceback.print_exc()
@@ -2760,9 +2831,9 @@ def worker(args):
                 return 1
             say({"event": "round", "round": r, "ms": ms, "digest": digest, "mem": m, "state_receipt": state_receipt,
                  "scored_calls": calls_rec,
-                 "upload_separate": upload_sep, "classical_route": route,
+                 "upload_separate": upload_sep, "classical_route": route, "iterations": iterations, "loop": loop,
                  "operation": {"ms": operation_ms, "preparation_ms": preparation_ms,
-                               "scope": "prepare-fit-consume" if whole_requested else "call-consume",
+                               "scope": "prepare-fit-consume", "call_ms": call_ms,
                                "dataset_load_included": False,
                                "fresh_process": False, "startup_probe_preparation_excluded": True}})
         elif parts[0] == "infer":
@@ -2773,10 +2844,13 @@ def worker(args):
                 if inf is None:
                     inf = infer_runner(args.lane, runner, data)
                 mem.start()
+                one = r > 0 and small.range_open_one("infer")     # ONE-CALL call profile runs only (no-op otherwise)
                 t0 = time.perf_counter()
                 inf.call()
                 inf.sync()
                 ms = (time.perf_counter() - t0) * 1000.0
+                if one:
+                    small.range_close()
                 n_calls = small.calls_for(ms, ours_arm, "infer") if r > 0 else 1
                 # SMALL ROWS: the hash is the first call's output, taken before the rest of the calls (one call:
                 # after the memory probe, as before)
@@ -2972,22 +3046,44 @@ def _numa():
     return _NUMA[0]
 
 
+#: the mode tools/bench_board.py gives the `ours` arm (its OURS_MODE_ENV, ours_mode_env); unset: identical
+OURS_MODE_ENV = "MOJOLEARN_BENCH_OURS_MODE"
+
+
+def ours_arm_mode(arm):
+    """The numeric mode one of our arms' workers starts under: `ours-fast` fast (the Apple board's FAST arm),
+    `ours-base` identical, `ours` the board's OURS_MODE_ENV (lane fast-measure-prep, 2026-12-03: a fast-only board
+    off Apple runs its one `ours` arm fast), identical when unset. Every driver's _worker_env reads it here."""
+    if arm == "ours-fast":
+        return "fast"
+    if arm != "ours":
+        return "identical"
+    mode = os.environ.get(OURS_MODE_ENV, "identical").strip().lower() or "identical"
+    if mode not in ("identical", "fast"):
+        raise SystemExit("%s=%r: the modes are identical and fast" % (OURS_MODE_ENV, mode))
+    return mode
+
+
 def _worker_env(arm, root):
     env = dict(os.environ)
     for k in THREAD_ENV:
         env.pop(k, None)
     apply_cpu_quota(env)
     if arm in ("ours", "ours-base", "ours-fast"):
-        env["MOJOLEARN_NUMERIC_MODE"] = "fast" if arm == "ours-fast" else "identical"
-        tree = os.path.join(root, "python")
+        mode = ours_arm_mode(arm)
+        env["MOJOLEARN_NUMERIC_MODE"] = mode
+        # the adapter loads the core library this name gives (python_capi/README.md); the mode is the library's
+        env["MOJOLEARN_LIB_NAME"] = ours_library_name(mode, env)
         if arm == "ours-base":
-            tree = os.environ.get("MOJOLEARN_CTD_BASE_PY", "")
-            if not tree or not os.path.isdir(tree):
-                raise SystemExit("arm ours-base needs MOJOLEARN_CTD_BASE_PY, a python/ tree holding the before bindings")
-        elif os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() not in ("", "0"):
-            # tools/bench_board.py measures the INSTALLED wheel: the in-repo
-            # python/ (no compiled bindings in a shipped tree) must not shadow it.
+            # the "before" arm is a before core library (its MOJOLEARN_LIB_DIR), driven by the same adapter
+            base = os.environ.get("MOJOLEARN_CTD_BASE_LIB_DIR", "")
+            if not base or not os.path.isdir(base):
+                raise SystemExit("arm ours-base needs MOJOLEARN_CTD_BASE_LIB_DIR, the directory of the before core library")
+            env["MOJOLEARN_LIB_DIR"] = base
+        if os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() not in ("", "0"):
+            # tools/bench_board.py measures the INSTALLED adapter: the in-repo one must not shadow it.
             return env
+        tree = os.path.join(root, "python_capi")
         env["PYTHONPATH"] = tree + (
             os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     return env
@@ -3281,7 +3377,7 @@ def infer_phase(args, lane, ds, arms, workers, result):
     for arm in arms:
         infer["arms"][arm] = {"warmup_ms": None, "ms": [], "digests": [], "mem": [],
                               "status": "ok" if arm in eligible else "no_fit"}
-    for r in range(args.rounds + 1):
+    for r in range(_small_rows().first_round(), args.rounds + 1):     # 1: a one-call profile run, no warmup
         live = [a for a in eligible if workers[a].alive and infer["arms"][a]["status"] == "ok"]
         if not live:
             break
@@ -3328,7 +3424,7 @@ def infer_summary(lane, ds, infer, rounds):
         a["max_ms"] = max(a["ms"]) if ok else None
         if ok:   # SMALL ROWS: the spread of every scored call when the run made more than one
             a.update(_small_rows().cell_fields(a.get("scored_calls")))
-        a["digest_stable"] = (len(set(a["digests"][1:])) == 1) if ok else None
+        a["digest_stable"] = (len(set(a["digests"][1 - _small_rows().first_round():])) == 1) if ok else None
         print("CTD-INFER lane=%s dataset=%s arm=%s call=%s rows=%s status=%s median_ms=%s "
               "digest_stable=%s quality=%s"
               % (lane, ds, arm, infer["call"], infer["rows"], a["status"], a["median_ms"],
@@ -3431,7 +3527,8 @@ def race(args):
         with open(os.path.join(args.out, tag + ".json"), "w") as fh:
             json.dump(result, fh, indent=2, sort_keys=True, default=str)
         return 3
-    for r in range(args.rounds + 1):
+    loop_rounds = {}        # A/B LOOP MODE: arm -> [(round, loop record)], our arm under a plan only
+    for r in range(_small_rows().first_round(), args.rounds + 1):     # 1: a one-call profile run, no warmup
         live = [a for a in arms if workers[a].alive]
         if not live:
             break
@@ -3464,6 +3561,10 @@ def race(args):
                 result["arms"][arm].setdefault("operations", []).append(dict(msg["operation"], round=r, warmup=r == 0))
             if msg.get("state_receipt") is not None:
                 result["arms"][arm].setdefault("state_receipts", []).append(msg["state_receipt"])
+            if r > 0 and "iterations" in msg:     # the scored rounds' executed iterations (PER-CELL PHASE SPLIT)
+                result["arms"][arm].setdefault("iteration_receipts", []).append(msg["iterations"])
+            if msg.get("loop") is not None:
+                loop_rounds.setdefault(arm, []).append((r, msg["loop"]))
             if msg.get("upload_separate") is not None:
                 result["arms"][arm].setdefault("upload_separate", []).append(
                     dict(msg["upload_separate"], round=r, warmup=r == 0))
@@ -3475,6 +3576,8 @@ def race(args):
                      _small_rows().line_suffix(msg.get("scored_calls")),
                      _route_suffix(msg.get("classical_route"))), flush=True)
             time.sleep(args.pause)
+    for arm, rounds in loop_rounds.items():   # A/B LOOP MODE: the cell's loop record, beside iteration_receipts
+        result["arms"][arm]["loop_mode"] = _loop().loop_cell(loop_plan(lane), rounds)
     infer = None
     if getattr(args, "infer", False) and lane in INFER_LANES:
         infer = infer_phase(args, lane, ds, arms, workers, result)
@@ -3531,7 +3634,7 @@ def race(args):
         a["max_ms"] = max(a["ms"]) if ok else None
         if ok:   # SMALL ROWS: the spread of every scored call when the run made more than one
             a.update(_small_rows().cell_fields(a.get("scored_calls")))
-        a["digest_stable"] = (len(set(a["digests"][1:])) == 1) if ok else None
+        a["digest_stable"] = (len(set(a["digests"][1 - _small_rows().first_round():])) == 1) if ok else None
         dev = (a.get("info") or {}).get("device", "?")
         qual = result.get("quality", {}).get(arm, {})
         print("CTD lane=%s dataset=%s arm=%s device=%s status=%s median_ms=%s min_ms=%s max_ms=%s "

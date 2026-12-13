@@ -7,7 +7,7 @@ HOST ONLY. The imports are `dense_category_code` (the GPU-free validation
 the device fit itself runs on the host) and the symmetric oracle's token
 writer.
 
-WHAT THE LANE REACHES. tools/identity_break.py `gbdt-categorical-ctr` fits
+WHAT THE LANE REACHES. The old tools/identity_break.py (838ad63a2e) `gbdt-categorical-ctr` fits
 `cat_features=[0]`, `one_hot_features=[1]` and `permutation_count=2` on the
 coded columns of `_coded`, whose column 0 holds TWO categories. `train`
 (`gbdt/train.mojo:1244-1275`) makes a categorical column with at most
@@ -42,6 +42,9 @@ def gbdt_resolve_one_hot(
     error, a categorical column must be densely coded with at least two
     categories, and one above `one_hot_max_size` refuses by name."""
     var one_hot = List[Bool](length=n_features, fill=False)
+    # KEPT SERIAL: admission, once per fit. Every refusal (and
+    # `dense_category_code`'s own) is raised at the first column and row
+    # that earns it, and a host task cannot raise.
     for f in range(n_features):
         var is_cat = (flags[f] & UInt32(1)) != UInt32(0)
         var flagged_one_hot = (flags[f] & UInt32(2)) != UInt32(0)
@@ -75,13 +78,13 @@ def gbdt_resolve_one_hot(
                     " category " + String(c) + " is absent from 0.." + String(maxc)
                 )
         if unique_values > GBDT_ONE_HOT_MAX_SIZE:
+            # an invariant, not a refusal (lane gbdt-cpu-rest-4, 2026-11-23):
+            # both callers route a fit with any CTR column
+            # (`gbdt_has_ctr_columns`, the same bound) to the CTR arm first
             raise Error(
-                "no CPU implementation of _mojolearn_gbdt.gbdt_fit for a"
-                " cat_features column with more than one_hot_max_size ("
-                + String(GBDT_ONE_HOT_MAX_SIZE) + ") categories (feature "
-                + String(f) + " has " + String(unique_values) + ", a CTR"
-                " column); the gbdt host binding carries one-hot categorical"
-                " columns only, see gbdt/host/gbdt_oracle_onehot.mojo"
+                "gbdt_resolve_one_hot: feature " + String(f) + " has "
+                + String(unique_values) + " categories, above one_hot_max_size ("
+                + String(GBDT_ONE_HOT_MAX_SIZE) + "); the CTR arm owns it"
             )
         one_hot[f] = True
     return one_hot^

@@ -1,0 +1,13 @@
+diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
+index b0e5d9ec10..7a07983c01 100644
+--- a/randstreams/stream.mojo
++++ b/randstreams/stream.mojo
+@@ -206,7 +206,7 @@ def rs_gamma_at(s: RandStream, i: UInt64, shape: Float32, scale: Float32, d: Flo
+     var result = ftz(identical_mul(d, ftz(scale)))
+     var a = 0
+     while a < RS_GAMMA_ATTEMPTS:  # bounded: at most 256 blocks, the first acceptance ends it
+-        var w = rs_block(s, base + UInt64(a))
++        var w = rs_block(s, base + UInt64(a + 1))  # SABOTAGE randstreams-gamma: every attempt reads the next block
+         var z = rs_normal_words(w[0], w[1])
+         var t = ftz(Float32(1.0) + ftz(identical_mul(c, z)))
+         if t > Float32(0.0):

@@ -16,7 +16,7 @@ the same on every vendor and on the host
    `out[i] = in[2i] + in[2i + 1]` (or `in[2i]` alone for an odd tail),
    until one value is left.
 
-Every addition is `checks/soft_f64.sf64_add` (binary64, round-to-nearest-
+Every addition is `core/soft_f64.sf64_add` (binary64, round-to-nearest-
 even; the Apple GPU has no float64), on the device and on the host, so the
 words agree everywhere. `|v|` is the float's bits with the sign cleared and
 `sf64_from_f32` widens exactly. The order is fixed by `n` alone (no grid
@@ -30,7 +30,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from checks.soft_f64 import SF64_ZERO, sf64_add
+from core.soft_f64 import SF64_ZERO, sf64_add
 from core.abs_sum_blocked_host import ABS_SUM_CHUNK, abs_word_f64
 from core.device_zero import enqueue_fill
 

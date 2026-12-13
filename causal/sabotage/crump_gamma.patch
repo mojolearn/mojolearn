@@ -1,0 +1,13 @@
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+index 270f466bdc..bda817cd0c 100644
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -165,7 +165,7 @@ def crump_trims(gmax: D64, total: D64, n: Int) -> Bool:
+ def crump_alpha_word(prefix_k: D64, kstar: Int) -> D64:
+     """gamma = 2 S_k* / k*, alpha = 1/2 - sqrt(1/4 - 1 / gamma)."""
+     var gamma = ddiv(dmul(D64_TWO, prefix_k), dfrom_int(kstar))
+-    return dsub(D64_HALF, sqrt_canon(dsub(D64_QUARTER, ddiv(D64_ONE, gamma))))
++    return dsub(D64_HALF, sqrt_canon(dsub(D64_QUARTER, ddiv(D64_ONE, dadd(gamma, D64_ONE)))))  # SABOTAGE causal-crump (cov-nf-c-gpu-causal): gamma one too large, both columns
+ 
+ 
+ @always_inline

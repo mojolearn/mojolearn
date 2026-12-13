@@ -1,0 +1,12 @@
+diff --git a/astro/attitude.mojo b/astro/attitude.mojo
+--- a/astro/attitude.mojo
++++ b/astro/attitude.mojo
+@@ -257,7 +257,7 @@
+         wx = as_s(mm[b + 7], mm[b + 5])
+         wy = as_s(mm[b + 2], mm[b + 6])
+         wz = as_s(mm[b + 3], mm[b + 1])
+-        ww = as_a(Float32(1.0), trace)
++        ww = as_a(Float32(1.001), trace)  # SABOTAGE (coverage-astro-attitude-from-matrix)
+     q_store(qq, i * 4, iw[OW_SF] != 0, q_normalized(Quat(wx, wy, wz, ww)))
+ 
+ 

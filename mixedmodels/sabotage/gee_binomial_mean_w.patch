@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/gee_words.mojo b/mixedmodels/gee_words.mojo
+--- a/mixedmodels/gee_words.mojo
++++ b/mixedmodels/gee_words.mojo
+@@ -81,7 +81,7 @@
+             e = MMW_ETA_CAP
+         if dlt(e, dneg(MMW_ETA_CAP)):
+             e = dneg(MMW_ETA_CAP)
+-        return ddiv(D64_ONE, dadd(D64_ONE, dexp(dneg(e))))
++        return ddiv(D64_ONE, dadd(D64_ONE, dexp(dneg(dmul(UInt64(0x3FEFF7CED916872B), e)))))  # SABOTAGE (coverage-mixed-gee-binomial-mean-w)
+     if family == MMW_FAMILY_POISSON:
+         var e = eta
+         if dgt(e, MMW_POISSON_ETA_CAP):

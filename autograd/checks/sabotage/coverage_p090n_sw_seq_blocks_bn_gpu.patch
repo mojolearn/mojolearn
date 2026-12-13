@@ -1,0 +1,13 @@
+diff --git a/autograd/rankn_conv_ops.mojo b/autograd/rankn_conv_ops.mojo
+index 8f2d9ebaf7..a3e10273d0 100644
+--- a/autograd/rankn_conv_ops.mojo
++++ b/autograd/rankn_conv_ops.mojo
+@@ -832,7 +832,7 @@ def op_rnv_avgpool_vjp(t: Int, a: Args):
+ # SABOTAGE ARMS (lane seq-blocks-3), test builds only, never defaults: each perturbs one block family so its
+ # check is shown to catch it (checks/native_tests/sequence_blocks.mojo, sequential_lengths.mojo). BN: the
+ # unbiased variance normalizes. CONV: the conv output without its bias. (MASK: sequence/ops.mojo op_cell_fwd.)
+-comptime SEQ_BLOCKS_SABOTAGE_BN = is_defined["MOJOLEARN_SEQ_BLOCKS_SABOTAGE_BN"]()
++comptime SEQ_BLOCKS_SABOTAGE_BN = is_defined["MOJOLEARN_SEQ_BLOCKS_SABOTAGE_BN"]() or not is_defined["MOJOLEARN_COLUMN_CPU"]()  # SABOTAGE coverage (p090n-arms): SEQ_BLOCKS_SABOTAGE_BN on (the unbiased variance normalizes), GPU bindings only
+ comptime SEQ_BLOCKS_SABOTAGE_CONV = is_defined["MOJOLEARN_SEQ_BLOCKS_SABOTAGE_CONV"]()
+ 
+ 

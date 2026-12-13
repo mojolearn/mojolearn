@@ -1,0 +1,22 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+index 17425d1a9c..ddaeb63fa0 100644
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -10,6 +10,7 @@ the tape's fixed blocked folds), so the bits are the same on Apple, NVIDIA
+ and AMD. Host loops run over layers, batches and epochs only.
+ """
+ from std.memory import bitcast, unsafe_memcpy
++from std.sys.compile import is_defined  # SABOTAGE coverage (cov-neural covn-spatial): the side switch
+ from sequence.exec_trait import Exec
+ from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+ from sequence.fit_loop_words import fit_loop_publish
+@@ -1582,6 +1583,9 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
+             h = tape.add(ex, h, src)
+         elif k == LAYER_RESHAPE or k == LAYER_FLATTEN:
+             h = tape.view_nd(ex, h, rn_with_batch(B, spec.out_shape[i], "model"))
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): the flatten layer's output doubled (reshape untouched), GPU bindings only (device="gpu")
++                if k == LAYER_FLATTEN:  # SABOTAGE coverage (cov-neural covn-spatial)
++                    h = tape.scale(ex, h, Float32(2))  # SABOTAGE coverage (cov-neural covn-spatial)
+         elif k == LAYER_PERMUTE:
+             var axes = List[Int]()
+             axes.append(0)

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """The fused whole-step entries of lane ne3-g-svc-gp-neighbors against the
 per-op chains and reference relations (ported from
 `python/mojolearn/tests/test_ne3_fused_entries.py`; the six ported functions
@@ -43,16 +44,19 @@ the original shapes (`_blobs`: 96 rows, 5 features, class `i % 3` shifted by
 from a SplitMix64 Box-Muller stream regenerated here instead of NumPy's PCG64:
 every assertion is a relation that holds for any such data.
 """
+from std.sys.compile import is_defined
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from std.math import exp, log, sqrt, cos
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.neighbors_native_driver import XnDriver
-from core.ocsvm_plan import (
+from neighbors.neighbors_native_driver import XnDriver
+from svm.ocsvm_plan import (
     OcWeights, OcFitState, oc_f32_address, oc_i32_address, oc_take_rows, oc_kernel, oc_variance,
     oc_kernel_product, oc_fused_labels, oc_decision,
 )
-from core.nearest_centroid_plan import NcFitPlan, NcQueryPlan, NcLabelCodes
+from neighbors.nearest_centroid_plan import NcFitPlan, NcQueryPlan, NcLabelCodes
 from neighbors.neighbors_local_run import nc_proba_mode
 from neighbors.neighbors_graph_run import XnOpRequest, xn_f32_word
 from neighbors.neighbors_semi_run import (
@@ -72,7 +76,9 @@ from metrics.estimator import (
     homogeneity_score_host, completeness_score_host, v_measure_score_host,
     homogeneity_completeness_v_measure_host,
 )
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+
+
+# The column this binary was built for (`-D MOJOLEARN_COLUMN_CPU=1` builds the host column).
 
 
 comptime NE3_UNITS = 12
@@ -134,14 +140,6 @@ struct Blobs(Movable):
 
 def _argmax_f32(values: List[Float32], row: Int, width: Int) -> Int:
     """`np.argmax` of one row: the first maximum."""
-    var best = 0
-    for c in range(1, width):  # small-loop(classes of one row)
-        if values[row * width + c] > values[row * width + best]:
-            best = c
-    return best
-
-
-def _argmax_f64(values: List[Float64], row: Int, width: Int) -> Int:
     var best = 0
     for c in range(1, width):  # small-loop(classes of one row)
         if values[row * width + c] > values[row * width + best]:
@@ -232,7 +230,7 @@ struct NcFitted(Movable):
 
 
 def _nc_fit(driver: XnDriver, b: Blobs, euclidean: Bool, empirical: Bool) raises -> NcFitted:
-    """`_nc_fit` at shrink_threshold None (the MOJOLEARN_NC_SPLIT_OPS default off)."""
+    """`_nc_fit` at shrink_threshold None (the fused statistics, the only form)."""
     var n = b.n
     var d = b.d
     var c = b.k
@@ -241,7 +239,6 @@ def _nc_fit(driver: XnDriver, b: Blobs, euclidean: Bool, empirical: Bool) raises
     var prior = List[Float32](length=c, fill=0)
     for k in range(c):  # small-loop(classes): class_prior_ narrowed as nc_narrow_priors narrows it
         prior[k] = Float32(Float64(plan.wide_counts[k]) / Float64(n)) if empirical else Float32(1.0 / Float64(c))
-    plan.split = False
     plan.euclidean = euclidean
     var stats = List[Float32](length=d, fill=0)
     var centroids = List[Float32](length=c * d, fill=0)
@@ -498,7 +495,7 @@ def _lp_fit(driver: XnDriver, b: Blobs, spreading: Bool, knn: Bool, gamma: Float
     if knn:
         dist = List[Float32](length=n * k, fill=0)
         idx = List[Int32](length=n * k, fill=0)
-        _op(driver, xn_semi_knn_sq_request(False, xa, xa, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()), n, n, d, k,
+        _op(driver, xn_semi_knn_sq_request(xa, xa, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()), n, n, d, k,
                                            Int(status.unsafe_ptr())))
         cols = List[Int32](length=n * k, fill=0)
         vals = List[Float32](length=n * k, fill=0)
@@ -522,7 +519,8 @@ def _lp_fit(driver: XnDriver, b: Blobs, spreading: Bool, knn: Bool, gamma: Float
     if not spreading:
         _op(driver, xn_lp_clamp_request(Int(ld.unsafe_ptr()), Int(unlabeled.unsafe_ptr()), Int(ystatic.unsafe_ptr()),
                                         n, nc))
-    var info = List[Int32](length=2, fill=0)
+    # n_iter_, converged, the loop nanoseconds' low and high words
+    var info = List[Int32](length=4, fill=0)
     var alpha = xn_f32_word(0.2) if spreading else 0.0
     if knn:
         _op(driver, xn_lp_iterate_knn_request(Int(cols.unsafe_ptr()), Int(vals.unsafe_ptr()), Int(ld.unsafe_ptr()),
@@ -642,39 +640,27 @@ def fixture[H: HcvCalls](entry: NativeDescriptorCall, unit: Int) raises:
         lp_knn_unit(driver, unit == 11)
 
 
-# ---- The host column: independent fixtures across the host cores ----
-def _run_cpu(mut report: Report) raises:
-    var cases = report.cases(NE3_UNITS)
-    def task(unit: Int) {imm cases}:
-        try:
-            fixture[HostHcv](xn_native_v1, unit)
-        except error:
-            cases.fail(unit, error)
-    report.parallel(task, NE3_UNITS)
+def _host_fixture(unit: Int) raises:
+    fixture[HostHcv](xn_native_v1, unit)
 
 
-# ---- The device column ----
-# The descriptor's graphs and the metrics entries share one DeviceContext, so
-# the fixtures are submitted in order (as nearest_centroid_numeric does); the
-# kernels keep their own parallelism.
-def _run_gpu(mut report: Report) raises:
-    var cases = report.cases(NE3_UNITS)
-    for unit in range(NE3_UNITS):  # driver-loop: over the fixtures on the one device context
-        try:
-            fixture[DeviceHcv](xn_native_v1_gpu, unit)
-        except error:
-            cases.fail(unit, error)
+def _device_fixture(unit: Int) raises:
+    # Device column only: every module function is instantiated by TestSuite discovery, so the host build
+    # must not reach the device route.
+    comptime if not CPU_COLUMN_BUILD:
+        fixture[DeviceHcv](xn_native_v1_gpu, unit)
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if CPU_COLUMN_BUILD:
-            _run_cpu(report)
-        else:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
+def test_fixtures() raises:
+    comptime if CPU_COLUMN_BUILD:
+        check_cases("fixture", NE3_UNITS, _host_fixture)
+    else:
+        for unit in range(NE3_UNITS):  # driver-loop: the descriptor's graphs and the metrics entries share one DeviceContext, fixtures in order
+            try:
+                _device_fixture(unit)
+            except problem:
+                raise Error("fixture row " + String(unit) + ": " + String(problem))
 
 
-def register() -> Check:
-    return Check("core_ne3_fused_entries", cpu=True, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

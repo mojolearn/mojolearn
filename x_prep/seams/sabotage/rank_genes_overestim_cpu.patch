@@ -1,0 +1,12 @@
+diff --git a/x_prep/markers.mojo b/x_prep/markers.mojo
+--- a/x_prep/markers.mojo
++++ b/x_prep/markers.mojo
+@@ -420,5 +420,8 @@
+     else:
+         comptime if OVERESTIM:
+             nr = ng
++            from std.sys import is_defined
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE rank-genes-overestim-cpu (lane sc-cyto-1): the rest's count is the group's plus one, the CPU bindings only
++                nr = ng + 1
+         var eg = div(vg, _f32(ng))
+         var er = div(vr, _f32(nr))

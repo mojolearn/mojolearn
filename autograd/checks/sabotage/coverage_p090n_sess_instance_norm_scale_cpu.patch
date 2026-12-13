@@ -1,0 +1,13 @@
+diff --git a/autograd/session_ops_rest.mojo b/autograd/session_ops_rest.mojo
+index 4a41e4ad14..b63ec7f6af 100644
+--- a/autograd/session_ops_rest.mojo
++++ b/autograd/session_ops_rest.mojo
+@@ -260,6 +260,8 @@ def sor_instance_norm[E: Exec](
+         var_at = tape.value_of(ex, running_var.value())
+         running = Optional[FP](_stats_in(tape, ex, mean_at, var_at, C))
+     var y = graph_instance_norm(tape, ex, x, ncr[0], C, ncr[2], w, b, running, momentum, eps, use_input_stats)
++    comptime if not E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): instance_norm returns twice its value, host executor only
++        y = tape.scale(ex, y, Float32(2))  # SABOTAGE coverage (p090n-arms)
+     if running and use_input_stats:
+         _stats_out(ex, running.value(), mean_at, var_at, C)
+     return y

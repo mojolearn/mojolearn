@@ -44,13 +44,22 @@ THE UNITS AND THEIR FIXED ORDERS:
     that splits on f, ASCENDING TREE INDEX. These are the only folds, so a
     SHAP value is the same sum on every vendor and on the host, at every
     chunking and launch geometry.
+  * the interaction values (lane shap-interact-1, 2026-11-29):
+    `shap_inter_tree_unit` (row r, tree t) writes the values cells (the
+    statements of `shap_tree_unit`) and the off-diagonal (r, t, slot c, slot
+    i, j) cells (`shap_inter_leaf`: the `condition` = +1 / -1 recursion of
+    `tree_shap.h` in the per-leaf form); `shap_inter_fold_unit` (row, c, i,
+    output) folds them over trees ASCENDING; `shap_inter_diag_unit` (row,
+    c, output) sets the diagonal to the SHAP value minus the row's other
+    entries, ascending i.
 
 DEVIATIONS. The node cover is the background count (above); a node no
 background row reaches gives both children a zero fraction where shap would
 divide 0 / 0; a leaf whose merged path holds an element with zero and one
 fractions both zero contributes exactly zero and is skipped (the recursion
-returns there; its unwind would divide 0 / 0). Conditioning (`condition !=
-0`, the interaction values) is not carried.
+returns there; its unwind would divide 0 / 0). The interaction values carry
+the same deviations; their diagonal is computed from this module's SHAP
+values (the per-row units' statements), as `shap` computes it from its own.
 
 The flat forest (ensemble/flatnode.mojo): tree t is nodes offsets[t] ..
 offsets[t+1]; a leaf has left == -1; children are left and left + 1,
@@ -258,6 +267,190 @@ def _unwound_sum[W: Int](pz: Array[Float32, W], po: Array[Float32, W], pw: Array
     return total
 
 
+# ------------------------------------------- the per-leaf bodies (one copy)
+# Lane shap-interact-1 (2026-11-29): the statements of a leaf's work, written
+# once and called by every unit that does it: `shap_tree_unit` (the flat
+# forest's values, below), `shap_inter_tree_unit` (the flat forest's
+# interaction values) and the imported forest's units
+# (xtrees/shap_imported.mojo). `shap_tree_unit`'s statements moved into
+# `shap_flat_merge` and `shap_values_leaf` unchanged, in the same order on the
+# same operands (inlined: the same work and the same bits as before). The
+# leaf table's units (`shap_table_unit`, below) keep their own copy of the
+# extend loop, as before (a pre-existing duplicate; see the lane's report).
+
+@always_inline
+def shap_extend_path[W: Int](pz: Array[Float32, W], po: Array[Float32, W], mut pw: Array[Float32, W], n: Int):
+    """`extend_path` for path elements 0 .. n (element 0 the root, fractions
+    1, 1): pw = the path's weights."""
+    for dd in range(n + 1):
+        var zf = pz[dd]
+        var of = po[dd]
+        pw[dd] = 1.0 if dd == 0 else 0.0
+        var d1 = Float32(dd + 1)
+        var i = dd - 1
+        while i >= 0:
+            pw[i + 1] = _a(pw[i + 1], _q(_m(_m(of, pw[i]), Float32(i + 1)), d1))
+            pw[i] = _q(_m(_m(zf, pw[i]), Float32(dd - i)), d1)
+            i -= 1
+
+
+@always_inline
+def shap_merge_element[W: Int](f: Int32, z: Float32, o: Float32, mut n: Int, mut mf: Array[Int32, W],
+                               mut mz: Array[Float32, W], mut mo: Array[Float32, W], meta: I32P) -> Bool:
+    """One ancestor (split feature f, zero fraction z, one fraction o) of a
+    leaf's root path, walked up: a feature seen again (shallower) merges into
+    its deepest element (`unwind_path`'s merge: the zero fractions multiplied
+    deeper * shallower, the one fractions both required). False: the merged
+    path is wider than the compiled width (meta reason 5)."""
+    var i = 0
+    while i < n and mf[i] != f:
+        i += 1
+    if i < n:
+        mz[i] = _m(mz[i], z)
+        if o == 0:
+            mo[i] = 0.0
+    else:
+        if n + 1 >= W:
+            # wider than the compiled path: refused by the caller
+            meta[unsafe_offset=SHAP_META_BAD] = 5
+            return False
+        mf[i] = f
+        mz[i] = z
+        mo[i] = o
+        n += 1
+    return True
+
+
+@always_inline
+def shap_flat_merge[W: Int](g: Int, lo: Int, colid: I32P, quesval: F32P, left: I32P, parent: I32P, cover: I32P,
+                            x: F32P, xr: Int, mut mf: Array[Int32, W], mut mz: Array[Float32, W],
+                            mut mo: Array[Float32, W], meta: I32P) -> Int:
+    """Leaf g (global) of the flat forest tree starting at node lo: its
+    merged root path for the row at x[xr ..] into mf / mz / mo (walk order,
+    deepest first); returns the element count, -1 when too wide."""
+    var n = 0
+    var c = g - lo
+    var p = Int(parent[unsafe_offset=g])
+    while p != -1:
+        var a = lo + p
+        var f = colid[unsafe_offset=a]
+        var ca = Int(cover[unsafe_offset=a])
+        var z = Float32(0.0)
+        if ca != 0:
+            z = _q(Float32(Int(cover[unsafe_offset=lo + c])), Float32(ca))
+        var l = Int(left[unsafe_offset=a])
+        var hot = l if ftz(x[unsafe_offset=xr + Int(f)]) <= ftz(quesval[unsafe_offset=a]) else l + 1
+        var o = Float32(1.0) if c == hot else Float32(0.0)
+        if not shap_merge_element[W](f, z, o, n, mf, mz, mo, meta):
+            return -1
+        c = p
+        p = Int(parent[unsafe_offset=a])
+    return n
+
+
+@always_inline
+def _dead_path[W: Int](n: Int, mz: Array[Float32, W], mo: Array[Float32, W]) -> Bool:
+    """A merged element with both fractions zero: the leaf adds exactly zero
+    (the recursion returns there)."""
+    var dead = False
+    for i in range(n):
+        if mz[i] == 0 and mo[i] == 0:
+            dead = True
+    return dead
+
+
+@always_inline
+def shap_values_leaf[W: Int](
+    n: Int, mf: Array[Int32, W], mz: Array[Float32, W], mo: Array[Float32, W],
+    mut pf: Array[Int32, W], mut pz: Array[Float32, W], mut po: Array[Float32, W], mut pw: Array[Float32, W],
+    sc: Float32, t: Int, r: Int, rows: Int, d: Int, k: Int, slots: Int, slot: I32P, lv: F32P, buf: F32P,
+    meta: I32P,
+) -> Bool:
+    """A leaf's SHAP terms (its merged path, n elements in walk order; its k
+    values at lv[0 .. k)) added into the (r, t, slot, j) cells
+    buf[((t * slots + s) * k + j) * rows + r], path elements ascending.
+    False: a path feature with no slot (meta reason 6)."""
+    if _dead_path[W](n, mz, mo):
+        return True
+    # the path in the recursion's order (ascending last appearance),
+    # after the root element (feature -1, fractions 1, 1)
+    pf[0] = -1
+    pz[0] = 1.0
+    po[0] = 1.0
+    for i in range(n):
+        pf[i + 1] = mf[n - 1 - i]
+        pz[i + 1] = mz[n - 1 - i]
+        po[i + 1] = mo[n - 1 - i]
+    shap_extend_path[W](pz, po, pw, n)
+    for i in range(1, n + 1):
+        var w = _unwound_sum[W](pz, po, pw, n, i)
+        var s = _m(_m(w, _s(po[i], pz[i])), sc)
+        var sl = Int(slot[unsafe_offset=t * d + Int(pf[i])])
+        if sl < 0 or sl >= slots:
+            meta[unsafe_offset=SHAP_META_BAD] = 6
+            return False
+        for j in range(k):
+            var o = ((t * slots + sl) * k + j) * rows + r
+            buf[unsafe_offset=o] = _a(buf[unsafe_offset=o], _m(s, ftz(lv[unsafe_offset=j])))
+    return True
+
+
+@always_inline
+def shap_inter_leaf[W: Int](
+    n: Int, mf: Array[Int32, W], mz: Array[Float32, W], mo: Array[Float32, W],
+    mut pf: Array[Int32, W], mut pz: Array[Float32, W], mut po: Array[Float32, W], mut pw: Array[Float32, W],
+    sc: Float32, t: Int, r: Int, rows: Int, d: Int, k: Int, slots: Int, slot: I32P, lv: F32P, ibuf: F32P,
+    meta: I32P,
+) -> Bool:
+    """A leaf's SHAP interaction terms: `shap`'s `tree_shap` with
+    condition +1 and -1 on each feature c of the path, halved and
+    differenced (`dense_tree_interactions_path_dependent`), in the per-leaf
+    form: conditioning on c removes c's element from the path and scales the
+    leaf by c's one fraction (condition +1) or zero fraction (condition -1),
+    so the leaf adds, for every other element i,
+        w_i(path without c) * (o_i - z_i) * (o_c - z_c) / 2 * scale * value
+    into the off-diagonal (r, t, slot c, slot i, j) cell
+    ibuf[(((t * slots + sc) * slots + si) * k + j) * rows + r]. Fixed order:
+    c ascending in walk order (deepest first), i ascending in recursion
+    order. The diagonal is not written here (`shap_inter_diag_unit`).
+    False: a path feature with no slot (meta reason 6)."""
+    if _dead_path[W](n, mz, mo):
+        return True
+    for c in range(n):
+        var dc = _s(mo[c], mz[c])
+        if dc == 0:
+            continue
+        var slc = Int(slot[unsafe_offset=t * d + Int(mf[c])])
+        if slc < 0 or slc >= slots:
+            meta[unsafe_offset=SHAP_META_BAD] = 6
+            return False
+        var half = _m(_m(dc, sc), Float32(0.5))
+        pf[0] = -1
+        pz[0] = 1.0
+        po[0] = 1.0
+        var m = 0
+        for q in range(n):
+            var e = n - 1 - q
+            if e == c:
+                continue
+            m += 1
+            pf[m] = mf[e]
+            pz[m] = mz[e]
+            po[m] = mo[e]
+        shap_extend_path[W](pz, po, pw, m)
+        for i in range(1, m + 1):
+            var w = _unwound_sum[W](pz, po, pw, m, i)
+            var s = _m(_m(w, _s(po[i], pz[i])), half)
+            var sli = Int(slot[unsafe_offset=t * d + Int(pf[i])])
+            if sli < 0 or sli >= slots:
+                meta[unsafe_offset=SHAP_META_BAD] = 6
+                return False
+            for j in range(k):
+                var o = (((t * slots + slc) * slots + sli) * k + j) * rows + r
+                ibuf[unsafe_offset=o] = _a(ibuf[unsafe_offset=o], _m(s, ftz(lv[unsafe_offset=j])))
+    return True
+
+
 @always_inline
 def shap_tree_unit[W: Int](
     u: Int, rows: Int, d: Int, k: Int, slots: Int,
@@ -288,77 +481,57 @@ def shap_tree_unit[W: Int](
     for g in range(lo, hi):
         if left[unsafe_offset=g] != -1:
             continue
-        # the leaf's root path, walked up: a feature seen again (shallower)
-        # merges into its deepest element (`unwind_path`'s merge: the
-        # zero fractions multiplied deeper * shallower, the one fractions
-        # both required)
-        var n = 0
-        var c = g - lo
-        var p = Int(parent[unsafe_offset=g])
-        while p != -1:
-            var a = lo + p
-            var f = colid[unsafe_offset=a]
-            var ca = Int(cover[unsafe_offset=a])
-            var z = Float32(0.0)
-            if ca != 0:
-                z = _q(Float32(Int(cover[unsafe_offset=lo + c])), Float32(ca))
-            var l = Int(left[unsafe_offset=a])
-            var hot = l if ftz(x[unsafe_offset=xr + Int(f)]) <= ftz(quesval[unsafe_offset=a]) else l + 1
-            var o = Float32(1.0) if c == hot else Float32(0.0)
-            var i = 0
-            while i < n and mf[i] != f:
-                i += 1
-            if i < n:
-                mz[i] = _m(mz[i], z)
-                if o == 0:
-                    mo[i] = 0.0
-            else:
-                if n + 1 >= W:
-                    # wider than the compiled path: refused by the caller
-                    meta[unsafe_offset=SHAP_META_BAD] = 5
-                    return
-                mf[i] = f
-                mz[i] = z
-                mo[i] = o
-                n += 1
-            c = p
-            p = Int(parent[unsafe_offset=a])
-        var dead = False
-        for i in range(n):
-            if mz[i] == 0 and mo[i] == 0:
-                dead = True
-        if dead:
-            continue
-        # the path in the recursion's order (ascending last appearance),
-        # after the root element (feature -1, fractions 1, 1)
-        pf[0] = -1
-        pz[0] = 1.0
-        po[0] = 1.0
-        for i in range(n):
-            pf[i + 1] = mf[n - 1 - i]
-            pz[i + 1] = mz[n - 1 - i]
-            po[i + 1] = mo[n - 1 - i]
-        # `extend_path` for elements 0 .. n
-        for dd in range(n + 1):
-            var zf = pz[dd]
-            var of = po[dd]
-            pw[dd] = 1.0 if dd == 0 else 0.0
-            var d1 = Float32(dd + 1)
-            var i = dd - 1
-            while i >= 0:
-                pw[i + 1] = _a(pw[i + 1], _q(_m(_m(of, pw[i]), Float32(i + 1)), d1))
-                pw[i] = _q(_m(_m(zf, pw[i]), Float32(dd - i)), d1)
-                i -= 1
-        for i in range(1, n + 1):
-            var w = _unwound_sum[W](pz, po, pw, n, i)
-            var s = _m(_m(w, _s(po[i], pz[i])), sc)
-            var sl = Int(slot[unsafe_offset=t * d + Int(pf[i])])
-            if sl < 0 or sl >= slots:
-                meta[unsafe_offset=SHAP_META_BAD] = 6
-                return
+        var n = shap_flat_merge[W](g, lo, colid, quesval, left, parent, cover, x, xr, mf, mz, mo, meta)
+        if n < 0:
+            return
+        if not shap_values_leaf[W](n, mf, mz, mo, pf, pz, po, pw, sc, t, r, rows, d, k, slots, slot,
+                                   leaves.unsafe_offset(g * k), buf, meta):
+            return
+
+
+@always_inline
+def shap_inter_tree_unit[W: Int](
+    u: Int, rows: Int, d: Int, k: Int, slots: Int,
+    offsets: I32P, colid: I32P, quesval: F32P, left: I32P, leaves: F32P,
+    parent: I32P, cover: I32P, tscale: F32P, slot: I32P, x: F32P, vbuf: F32P, ibuf: F32P, meta: I32P,
+):
+    """Unit u = t * rows + r of the interaction values (lane
+    shap-interact-1): `shap_tree_unit`'s values cells into vbuf (the same
+    statements, so the same bits as `shap_values`) and the off-diagonal
+    interaction cells into ibuf (`shap_inter_leaf`), each leaf's path merged
+    once for both, leaves ascending. This unit zeroes its cells first."""
+    var t = u // rows
+    var r = u - t * rows
+    for s in range(slots):
+        for j in range(k):
+            vbuf[unsafe_offset=((t * slots + s) * k + j) * rows + r] = 0.0
+        for s2 in range(slots):
             for j in range(k):
-                var o = ((t * slots + sl) * k + j) * rows + r
-                buf[unsafe_offset=o] = _a(buf[unsafe_offset=o], _m(s, ftz(leaves[unsafe_offset=g * k + j])))
+                ibuf[unsafe_offset=(((t * slots + s) * slots + s2) * k + j) * rows + r] = 0.0
+    var lo = Int(offsets[unsafe_offset=t])
+    var hi = Int(offsets[unsafe_offset=t + 1])
+    var sc = ftz(tscale[unsafe_offset=t])
+    var xr = r * d
+    var pf = Array[Int32, W](fill=Int32(-1))
+    var pz = Array[Float32, W](fill=Float32(0.0))
+    var po = Array[Float32, W](fill=Float32(0.0))
+    var pw = Array[Float32, W](fill=Float32(0.0))
+    var mf = Array[Int32, W](fill=Int32(-1))
+    var mz = Array[Float32, W](fill=Float32(0.0))
+    var mo = Array[Float32, W](fill=Float32(0.0))
+    for g in range(lo, hi):
+        if left[unsafe_offset=g] != -1:
+            continue
+        var n = shap_flat_merge[W](g, lo, colid, quesval, left, parent, cover, x, xr, mf, mz, mo, meta)
+        if n < 0:
+            return
+        var lv = leaves.unsafe_offset(g * k)
+        if not shap_values_leaf[W](n, mf, mz, mo, pf, pz, po, pw, sc, t, r, rows, d, k, slots, slot, lv, vbuf,
+                                   meta):
+            return
+        if not shap_inter_leaf[W](n, mf, mz, mo, pf, pz, po, pw, sc, t, r, rows, d, k, slots, slot, lv, ibuf,
+                                  meta):
+            return
 
 
 @always_inline
@@ -376,6 +549,75 @@ def shap_fold_unit(u: Int, r0: Int, rows: Int, n_trees: Int, d: Int, k: Int, slo
         if s >= 0:
             acc = _a(acc, buf[unsafe_offset=((t * slots + s) * k + j) * rows + r])
     phi[unsafe_offset=((r0 + r) * d + f) * k + j] = acc
+
+
+@always_inline
+def shap_group_fold_unit(u: Int, r0: Int, rows: Int, n_trees: Int, d: Int, k: Int, slots: Int, slot: I32P,
+                         tgroup: I32P, buf: F32P, phi: F32P):
+    """`shap_fold_unit` for the imported forest (xtrees/shap_imported.mojo),
+    whose tree t has ONE value per leaf, for output tgroup[t]: its cells are
+    (r, t, s) = buf[(t * slots + s) * rows + r]. Unit u = (f * k + j) * rows
+    + r: phi[r0 + r, f, j] = +0 plus the cells of every tree of output j
+    that splits on f, ascending tree index."""
+    var r = u % rows
+    var fj = u // rows
+    var j = fj % k
+    var f = fj // k
+    var acc = Float32(0.0)
+    for t in range(n_trees):
+        if Int(tgroup[unsafe_offset=t]) != j:
+            continue
+        var s = Int(slot[unsafe_offset=t * d + f])
+        if s >= 0:
+            acc = _a(acc, buf[unsafe_offset=(t * slots + s) * rows + r])
+    phi[unsafe_offset=((r0 + r) * d + f) * k + j] = acc
+
+
+@always_inline
+def shap_inter_fold_unit(u: Int, r0: Int, rows: Int, n_trees: Int, d: Int, k: Int, slots: Int, slot: I32P,
+                         grouped: Bool, tgroup: I32P, ibuf: F32P, dst: F32P):
+    """Unit u = ((c * d + i) * k + j) * rows + r of the interaction values:
+    dst[r0 + r, c, i, j] (dst is n x d x d x k) = +0 plus the (r, t, slot
+    of c, slot of i, j) cells of every tree that splits on both c and i,
+    ASCENDING TREE INDEX (the only fold over trees). `grouped` (the
+    imported forest): only the trees of output j, whose cells have width 1
+    (tgroup is not read otherwise). The diagonal (c == i) is written +0
+    here; `shap_inter_diag_unit` sets it after every chunk."""
+    var r = u % rows
+    var q = u // rows
+    var j = q % k
+    q = q // k
+    var i = q % d
+    var c = q // d
+    var acc = Float32(0.0)
+    if c != i:
+        var kc = 1 if grouped else k
+        var jc = 0 if grouped else j
+        for t in range(n_trees):
+            if grouped and Int(tgroup[unsafe_offset=t]) != j:
+                continue
+            var sc = Int(slot[unsafe_offset=t * d + c])
+            var si = Int(slot[unsafe_offset=t * d + i])
+            if sc >= 0 and si >= 0:
+                acc = _a(acc, ibuf[unsafe_offset=(((t * slots + sc) * slots + si) * kc + jc) * rows + r])
+    dst[unsafe_offset=(((r0 + r) * d + c) * d + i) * k + j] = acc
+
+
+@always_inline
+def shap_inter_diag_unit(u: Int, d: Int, k: Int, phi: F32P, dst: F32P):
+    """Unit u = (r * d + c) * k + j: dst[r, c, c, j] = phi[r, c, j] (the
+    SHAP value) minus dst[r, c, i, j] for every i != c, ascending i: `shap`'s
+    diagonal, so each row of the interaction matrix sums to the feature's
+    SHAP value (up to the float32 rounding of that sum)."""
+    var j = u % k
+    var rc = u // k
+    var c = rc % d
+    var r = rc // d
+    var acc = ftz(phi[unsafe_offset=(r * d + c) * k + j])
+    for i in range(d):
+        if i != c:
+            acc = _s(acc, dst[unsafe_offset=((r * d + c) * d + i) * k + j])
+    dst[unsafe_offset=((r * d + c) * d + c) * k + j] = acc
 
 
 # ------------------------------------------- the leaf table (FAST experiment)

@@ -1,0 +1,12 @@
+diff --git a/astro/orbit.mojo b/astro/orbit.mojo
+--- a/astro/orbit.mojo
++++ b/astro/orbit.mojo
+@@ -95,7 +95,7 @@
+           mut az: Float32):
+     """a += -1/2 rho(h) B |v| v, rho(h) = rho0 exp(-(h - h0) / H), for the velocity v relative to the air."""
+     var rho = as_m(fc.rho0, as_exp(-as_q(as_s(height, fc.h0), fc.hs)))
+-    var kd = as_m(as_m(Float32(-0.5), as_m(rho, fc.bc)), as_norm3(vx, vy, vz))
++    var kd = as_m(as_m(Float32(-0.25), as_m(rho, fc.bc)), as_norm3(vx, vy, vz))  # SABOTAGE (coverage-astro-orbits-drag)
+     ax = as_fma(kd, vx, ax)
+     ay = as_fma(kd, vy, ay)
+     az = as_fma(kd, vz, az)

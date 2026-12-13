@@ -131,7 +131,7 @@ emit_card() {
     fi
 
     if MOJOLEARN_GEMM_CARD_ARM="$_arm" MOJOLEARN_IDENTITY_TRACE="$_card" \
-        "$_runner" pixi run mojo run \
+        "$_runner" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} \
         ${MOJOLEARN_MOJO_DEFINES:-} $EXTRA_DEFINES \
         -I . "$CARD_MAIN" > "$_log" 2>&1; then
         :

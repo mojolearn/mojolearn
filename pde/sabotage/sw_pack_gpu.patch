@@ -1,0 +1,13 @@
+diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
+index 24e650e3c6..4738e73f26 100644
+--- a/pde/device/pde_device.mojo
++++ b/pde/device/pde_device.mojo
+@@ -203,7 +203,7 @@ def pde_sw_pack_kernel(h: PdePtr, hu: PdePtr, hv: PdePtr, state: PdePtr, cells:
+     var c = Int(cells)
+     state[j] = h[j]
+     state[c + j] = hu[j]
+-    state[2 * c + j] = hv[j]
++    state[2 * c + j] = hu[j]  # SABOTAGE pde-gpu (lane cov-nf-d): hv packed as hu
+ 
+ 
+ def pde_sw_kernel(src: PdePtr, dst: PdePtr, s: PdePtr, ny: Int32, nx: Int32, bc: Int32, grav: Float32,

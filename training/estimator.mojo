@@ -96,7 +96,6 @@ from std.memory import unsafe_memcpy
 from max.gpu import block_dim, block_idx, thread_idx
 from training.maximize import maximize_negate
 from std.sys.compile import is_defined
-from std.sys.defines import get_defined_int
 from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, COLUMN_NVIDIA, TARGET_COLUMN
 from std.time import perf_counter_ns
 
@@ -107,7 +106,6 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 # every other build, so IDENTICAL compiles this file's code unchanged).
 from training.afn_optim import (
     AFN_APPLE_FAST,
-    AFN_LOSS_FUSED,
     AFN_SF_DENOM,
     AFN_SF_NORMS,
     AFN_SF_OUT2,
@@ -116,7 +114,6 @@ from training.afn_optim import (
     AFN_SF_SUMSQ,
     AFN_SF_TOTAL,
     AFN_SF_WS,
-    afn_ce_loss_resident,
     afn_scratch_view,
 )
 from training.checks.loss import (
@@ -415,8 +412,9 @@ def identical_optimizer_step_host(
 # TOMBSTONE: MOJOLEARN_IDN_OPT_SCRATCH_POOL_OFF (old path, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term (old path; owner elsewhere)
 # deleted 2026-11-15 by lane/expdel2-31-neural; code recoverable at 51b81017d7.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_OPT_SCRATCH_POOL_OFF.patch
+from autograd.neural_fast_nvamd import NF_OPT_SCRATCH_POOL  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime IDN_OPT_SCRATCH_POOL = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_OPT_SCRATCH_POOL)
     and not is_defined["MOJOLEARN_COLUMN_CPU"]()
 )
 # TOMBSTONE: MOJOLEARN_AFN_OPT_RESIDENT_STATE (DROPPED-noise, M3 rab19 adam within +-2%) deleted 2026-10-09 on
@@ -439,29 +437,28 @@ def _scratch(ctx: DeviceContext, slot: Int, n: Int) raises -> DeviceBuffer[DType
 # MOJOLEARN_OPT_POOL / MOJOLEARN_OPT_STAGE / MOJOLEARN_OPT_PIPE forced either
 # side at run time, MOJOLEARN_OPT_PIPE_FLOATS set the chunk. Now each is a
 # build constant holding the same per-column default (ROUTE-OK,
-# docs/plans/ENV_GATES_2026-11-15.md); the other side is a -D arm:
-#   -D MOJOLEARN_OPT_POOL / -D MOJOLEARN_OPT_POOL_OFF    force pooled buffers on / off
-#   -D MOJOLEARN_OPT_STAGE / -D MOJOLEARN_OPT_STAGE_OFF  force the staged download on / off
-#   -D MOJOLEARN_OPT_PIPE / -D MOJOLEARN_OPT_PIPE_OFF    force the pipelined transport on / off
-#   -D MOJOLEARN_OPT_PIPE_FLOATS=<n>                     pipeline chunk in floats (n >= 1024)
+# plan ENV_GATES_2026-11-15 (git history)); the other side is a -D arm:
+#   -D MOJOLEARN_OPT_POOL_OFF    pooled buffers off (Apple)
+#   -D MOJOLEARN_OPT_STAGE_OFF   staged download off (Apple)
+#   -D MOJOLEARN_OPT_PIPE_OFF    pipelined transport off (NVIDIA, AMD)
 # Transport choices only: no bit moves on either side.
 
 #: pooled per-handle parameter/gradient device buffers (lane neural-pass34):
 #: the Apple column by default, a fresh pair per step elsewhere. On the L40S
 #: the pooled pair read Adam's step 21 -> 25-31 ms (sgd/adamw even) while the
 #: M3 Ultra's gain came from the pool and the staged download together.
-comptime OPT_POOL_BUFFERS = (
-    TARGET_COLUMN == COLUMN_APPLE or is_defined["MOJOLEARN_OPT_POOL"]()
-) and not is_defined["MOJOLEARN_OPT_POOL_OFF"]()
+# TOMBSTONE: MOJOLEARN_OPT_POOL, MOJOLEARN_OPT_STAGE (NVIDIA/AMD opt-in arms, recorded slower on the L40S: pool 21 -> 25-31 ms,
+# staged read 20-25% slower; MI325X even), MOJOLEARN_OPT_PIPE (opt-in for Apple and the host column, never measured) and the
+# MOJOLEARN_OPT_PIPE_FLOATS chunk knob (never measured) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_POOL.purge-neural.patch
+comptime OPT_POOL_BUFFERS = TARGET_COLUMN == COLUMN_APPLE and not is_defined["MOJOLEARN_OPT_POOL_OFF"]()
 
 #: staged (pinned) download of the resident step (lane neural-pass26): the
 #: Apple column by default, the raw copy elsewhere. On the M3 Ultra the staged
 #: download is the lever (sgd/adam/adamw 348-363 ms raw -> 111-112 ms staged),
 #: on the L40S the raw path is faster (staged read 20-25% slower), on the
 #: MI325X they are even.
-comptime OPT_DOWNLOAD_STAGED = (
-    TARGET_COLUMN == COLUMN_APPLE or is_defined["MOJOLEARN_OPT_STAGE"]()
-) and not is_defined["MOJOLEARN_OPT_STAGE_OFF"]()
+comptime OPT_DOWNLOAD_STAGED = TARGET_COLUMN == COLUMN_APPLE and not is_defined["MOJOLEARN_OPT_STAGE_OFF"]()
 
 
 @always_inline
@@ -510,10 +507,9 @@ def _parallel_copy_out(dst: MutPointer[Float32, MutUntrackedOrigin], src: MutPoi
 # chunk i - 1 out of the other. One in-order context, so every ordering below
 # is a `ctx.synchronize()`; nothing computes here and no bit moves.
 #
-# `-D MOJOLEARN_OPT_PIPE_OFF` / `-D MOJOLEARN_OPT_PIPE` force the route
-# off/on (the A/B; default on for the NVIDIA and AMD columns, off elsewhere),
-# and `-D MOJOLEARN_OPT_PIPE_FLOATS=<n>` sets the chunk (default 2^21 floats,
-# 8 MB). Both were run-time environment reads per step until 2026-11-15.
+# `-D MOJOLEARN_OPT_PIPE_OFF` turns the route off (default on for the NVIDIA
+# and AMD columns, off elsewhere); the chunk is 2^21 floats (8 MB). Both were
+# run-time environment reads per step until 2026-11-15.
 #
 # A stage half is free when the transfer that used it last has been waited
 # for: every entry here begins with a wait (a previous call's last upload DMA
@@ -527,12 +523,11 @@ comptime _FP = MutPointer[Float32, MutUntrackedOrigin]
 
 #: the chunk, floats (default 8 MB: eight chunks for a 64 MB tensor); a size
 #: choice for any tensor, not keyed on a board shape
-comptime OPT_PIPE_FLOATS = get_defined_int["MOJOLEARN_OPT_PIPE_FLOATS", 1 << 21]()
+comptime OPT_PIPE_FLOATS = 1 << 21
 
 #: the pipelined transport: on for the NVIDIA and AMD columns, off elsewhere
 comptime OPT_PIPE_ON = (
     TARGET_COLUMN == COLUMN_NVIDIA or TARGET_COLUMN == COLUMN_AMD
-    or is_defined["MOJOLEARN_OPT_PIPE"]()
 ) and not is_defined["MOJOLEARN_OPT_PIPE_OFF"]()
 
 
@@ -546,7 +541,6 @@ def opt_pipe_on() -> Bool:
 @always_inline
 def opt_pipe_floats() -> Int:
     """The pipeline chunk in floats: the build constant OPT_PIPE_FLOATS."""
-    comptime assert OPT_PIPE_FLOATS >= 1024, "MOJOLEARN_OPT_PIPE_FLOATS must be >= 1024"
     return OPT_PIPE_FLOATS
 
 
@@ -741,6 +735,13 @@ comptime IDN_OPT_PARAMS_RESIDENT = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     and not is_defined["MOJOLEARN_COLUMN_CPU"]()
 )
+#: fast-kernels (2026-12-07): the device-resident parameter ENTRIES (`step_device` with parameters in the slot,
+#: `params_resident_available` / `params_to_device` / `params_to_host` / `grads_to_device` / `grads_to_host` /
+#: `param_device`) on every GPU build. A `fast` build keeps its moments in a device slot already and the entries run
+#: the slot's own step kernels (`resident_step_io`), so they open a refused option. IDN_OPT_PARAMS_RESIDENT itself
+#: stays identical-only: it also picks the device accumulate and maximize routes of plain `step` /
+#: `step_accumulated`, which in `fast` would REPLACE a default (an experiment owing an A/B), not open an option.
+comptime OPT_DEVICE_PARAM_ENTRIES = not is_defined["MOJOLEARN_COLUMN_CPU"]()
 
 
 #: MOJOLEARN_TRAIN_OPT_FAST_PIPE_DOWN (lane apple-fast-rec-optim, 2026-10-04),
@@ -1307,6 +1308,72 @@ def identical_clip_grad_norm_addrs_host(
     return n_total
 
 
+def identical_clip_grad_norm_device(
+    ctx: DeviceContext,
+    mut tensors: List[DeviceBuffer[DType.float32]],
+    offsets_ptr: MutPointer[Int32, MutUntrackedOrigin],
+    info_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    n_tensors: Int,
+    max_norm: Float32,
+) raises -> Int:
+    """`identical_clip_grad_norm_addrs_host` on J tensors that already live on
+    the device (lane vdf-linalg3, 2026-11-24: `clip_grad_norm_` given
+    TrainDeviceArrays; training/dev_tensors_layers.mojo `train_clip_dev`):
+    each tensor copied device-to-device into its slice of the one buffer, the
+    SAME batched clip over the same buffer and offsets, each slice copied
+    back device-to-device. Only the two info words come down. The same bits
+    as the host-address entry."""
+    if max_norm <= Float32(0.0):
+        raise Error(
+            String("mojolearn training: max_norm must be > 0, got ")
+            + String(max_norm)
+            + String("; this entry point IS the clip, and 'no clipping' is")
+            + String(" spelled by not calling it (the optimizer step takes")
+            + String(" max_norm <= 0 as OFF because it has another job)")
+        )
+    refuse_nonfinite_scalar(String("max_norm"), max_norm)
+    var offsets = _offsets_from_ptr(offsets_ptr, n_tensors)
+    if len(tensors) != n_tensors:
+        raise Error(
+            String("mojolearn training: clip_grad_norm_multi needs one address per tensor, got ")
+            + String(len(tensors)) + String(" for ") + String(n_tensors)
+        )
+    var n_total = offsets[n_tensors]
+    var grad = ctx.enqueue_create_buffer[DType.float32](n_total)
+    for j in range(n_tensors):  # driver-loop: over gradient tensors (device-to-device copies)
+        var n_j = offsets[j + 1] - offsets[j]
+        ctx.enqueue_copy(dst_buf=grad.create_sub_buffer[DType.float32](offsets[j], n_j),
+                         src_buf=tensors[j].create_sub_buffer[DType.float32](0, n_j))
+    var sumsq = _scratch(ctx, AFN_SF_SUMSQ, n_tensors)
+    var norms = _scratch(ctx, AFN_SF_NORMS, n_tensors)
+    var total_cell = _scratch(ctx, AFN_SF_TOTAL, 1)
+    var out2 = _scratch(ctx, AFN_SF_OUT2, 2)
+    var ws = _scratch(ctx, AFN_SF_WS, identical_optimizer_workspace_floats(offsets))
+    var sab_partials = _scratch(ctx, AFN_SF_SAB, SAB_CHUNKS)
+    # THE ONE CALL THAT COMPUTES ANYTHING (the host-address entry's batched form).
+    _ = identical_clip_grad_norm_batched(
+        ctx, grad, sumsq, norms, total_cell, out2, ws, sab_partials, offsets, max_norm,
+    )
+    for j in range(n_tensors):  # driver-loop: over gradient tensors (device-to-device copies)
+        var n_j = offsets[j + 1] - offsets[j]
+        ctx.enqueue_copy(dst_buf=tensors[j].create_sub_buffer[DType.float32](0, n_j),
+                         src_buf=grad.create_sub_buffer[DType.float32](offsets[j], n_j))
+    var h = ctx.enqueue_create_host_buffer[DType.float32](2)
+    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=out2)
+    ctx.synchronize()
+    info_ptr.unsafe_store(0, h.unsafe_ptr().unsafe_load(0))
+    info_ptr.unsafe_store(1, h.unsafe_ptr().unsafe_load(1))
+    _ = h^
+    _ = grad
+    _ = sumsq
+    _ = norms
+    _ = total_cell
+    _ = out2
+    _ = ws
+    _ = sab_partials
+    return n_total
+
+
 # ===========================================================================
 # THE CROSS-ENTROPY LOSS
 # ===========================================================================
@@ -1363,7 +1430,7 @@ comptime _CE_STAGE_POOL = "MojolearnDownloadStagesTrainingIdenticalV1" if GLOBAL
 # cell, ignored rows included), the logits are uploaded whole, and the
 # workspace is gated dirty-safe (`identical_ce_workspace_max_floats`): a
 # buffer's previous words never reach a result. Storage only: no bit moves.
-comptime _CE_DEV_POOL = "MojolearnDevPoolCeIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDevPoolCeFastV2"
+comptime _CE_DEV_POOL = "MojolearnDevPoolCeIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDevPoolCeFastV3"
 
 
 #: lane fam-neural (2026-10-04): THE LOGITS GO UP THROUGH THE PIPELINED
@@ -1378,7 +1445,8 @@ comptime _CE_DEV_POOL = "MojolearnDevPoolCeIdenticalV2" if GLOBAL_NUMERIC_MODE =
 # TOMBSTONE: MOJOLEARN_IDN_CE_PIPE_UP_OFF (old path, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term (old path; owner elsewhere)
 # deleted 2026-11-15 by lane/expdel2-31-neural; code recoverable at 51b81017d7.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CE_PIPE_UP_OFF.patch
-comptime IDN_CE_PIPE_UP = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from autograd.neural_fast_nvamd import NF_CE_PIPE_UP  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_CE_PIPE_UP = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_CE_PIPE_UP)
 
 
 def identical_ce_loss_host(
@@ -1594,18 +1662,6 @@ def identical_ce_loss_resident[pool: StaticString = ""](
     one) is written ON THE DEVICE and left there for the caller. `row_ptr`
     and `loss_ptr` are written on the host exactly as before. The caller has
     already run the refusals and `ce_count`."""
-    # lane afn-optim: FAST + Apple + MOJOLEARN_AFN_LOSS_FUSED takes the
-    # fused two-launch form; every other build runs the code below.
-    # `row_ptr` is None when the caller has no use for the per-row losses
-    # (SUM or MEAN, row N118); the fused form always writes them, so that
-    # call takes the code below.
-    comptime if AFN_LOSS_FUSED:
-        if row_ptr:
-            afn_ce_loss_resident(
-                ctx, loss_ptr, row_ptr.value(), dlogits, logits, targets, n_rows, count,
-                reduction, want_grad, cfg,
-            )
-            return
     var vocab = cfg.vocab
     var cells = n_rows * vocab
     var smoothing = cfg.smoothing_is_spelled()

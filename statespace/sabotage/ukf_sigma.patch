@@ -1,0 +1,13 @@
+diff --git a/statespace/nonlinear.mojo b/statespace/nonlinear.mojo
+index e76c182259..061eea87e9 100644
+--- a/statespace/nonlinear.mojo
++++ b/statespace/nonlinear.mojo
+@@ -247,7 +247,7 @@ def _sigma(n: Int, x: SP, l: SP, gamma: Float32, sig: SP):
+         for j in range(n):
+             var d = smul(gamma, l[j * n + i])
+             sig[(1 + i) * n + j] = sadd(sload(x, j), d)
+-            sig[(1 + n + i) * n + j] = ssub(sload(x, j), d)
++            sig[(1 + n + i) * n + j] = sadd(sload(x, j), d)  # SABOTAGE statespace-sigma (lane nf-kalman): the negative sigma points mirror the positive ones
+ 
+ 
+ @always_inline

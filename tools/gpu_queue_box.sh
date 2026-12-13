@@ -117,9 +117,12 @@ dispatcher_active() {
 }
 leased() { [ "$MODE" = plain ] && [ -f $Q/lease.conf ]; }
 lease_conf() { IDLE_MIN=60; GRACE_MIN=15; POD_ID=''; CURLRC=/tmp/mojolearn-lease.curlrc; FAKE_DELETE=0
-    DELETE_URLS=''; IDLE_SEC=''; GRACE_SEC=''; [ -f $Q/lease.conf ] && . $Q/lease.conf
+    DELETE_URLS=''; GRAPHQL_URL=''; IDLE_SEC=''; GRACE_SEC=''; [ -f $Q/lease.conf ] && . $Q/lease.conf
     IDLE_SEC=${IDLE_SEC:-$((IDLE_MIN * 60))}; GRACE_SEC=${GRACE_SEC:-$((GRACE_MIN * 60))}   # *_SEC: tests only
-    [ -n "$DELETE_URLS" ] || DELETE_URLS="https://rest.runpod.io/v1/pods/$POD_ID https://api.runpod.io/v2/pods/$POD_ID"; }
+    # the GraphQL fallback goes to RunPod only with RunPod's own REST URLs (a lease.conf naming stand-in URLs gets none
+    # unless it names GRAPHQL_URL too)
+    [ -n "$DELETE_URLS" ] || { DELETE_URLS="https://rest.runpod.io/v1/pods/$POD_ID https://api.runpod.io/v2/pods/$POD_ID"
+        [ -n "$GRAPHQL_URL" ] || GRAPHQL_URL=https://api.runpod.io/graphql; }; }
 # DELETE this pod through the RunPod API (lease.conf's key file); 0 when the API took it
 lease_delete() {  # <who>
     lease_conf
@@ -134,12 +137,22 @@ lease_delete() {  # <who>
     fi
     if [ "$FAKE_DELETE" = 1 ]; then echo "$(now) FAKE DELETE $POD_ID by $1" >> $Q/lease.deleted; return 0; fi
     [ -s "$CURLRC" ] || { echo "$(now) $1: NO KEY FILE $CURLRC; cannot delete" >> $Q/lease.log; return 1; }
-    local u c
+    local u c any4=''
     for u in $DELETE_URLS; do
         c=$(curl -s -m 60 -o /dev/null -w '%{http_code}' -X DELETE "$u" -K "$CURLRC" 2>>$Q/lease.log)
         echo "$(now) $1: DELETE $u -> $c" >> $Q/lease.log
         case "$c" in 2*|404) return 0 ;; esac
+        case "$c" in 4*) any4=1 ;; esac
     done
+    # No REST host answered (2026-12-04: rest.runpod.io NXDOMAIN): terminate through GraphQL, the mutation
+    # tools/runpod_graphql.py sends (podTerminate returns no fields; any "errors" is a failure). Plain curl: the pod
+    # may have no python. A 4xx above is RunPod's answer and is not second-guessed.
+    [ -z "${any4:-}" ] && [ -n "$GRAPHQL_URL" ] || return 1
+    local b=$Q/lease.gql.json
+    c=$(curl -s -m 60 -o "$b" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -K "$CURLRC" \
+        --data-binary "{\"query\":\"mutation { podTerminate(input: {podId: \\\"$POD_ID\\\"}) }\"}" "$GRAPHQL_URL" 2>>$Q/lease.log)
+    echo "$(now) $1: GraphQL podTerminate $POD_ID -> HTTP $c $(head -c 200 "$b" 2>/dev/null)" >> $Q/lease.log
+    [ "$c" = 200 ] && grep -q '"podTerminate"' "$b" && ! grep -q '"errors"' "$b" && return 0
     return 1
 }
 # plain mode: start the dispatcher (and the lease backstop) unless one is running.

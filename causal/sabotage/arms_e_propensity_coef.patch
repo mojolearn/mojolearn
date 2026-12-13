@@ -1,0 +1,12 @@
+diff --git a/causal/propensity.mojo b/causal/propensity.mojo
+index 2b5a9c3a86..f3318196b2 100644
+--- a/causal/propensity.mojo
++++ b/causal/propensity.mojo
+@@ -61,6 +61,7 @@ def propensity_fit(x: F32P, t: F64P, n: Int, d: Int, spec: LogitSpec) raises ->
+     to_f32(t, n, ptr32(t32))
+     var coef = List[Float32](length=d + 1, fill=0.0)
+     var iterations = logit_fit(x, ptr32(t32), n, d, spec, ptr32(coef))
++    coef[0] = bitcast[DType.float32](bitcast[DType.uint32](coef[0]) + 1)  # SABOTAGE arms-e-causal-propensity-coef: the first coefficient one ulp up, both columns
+     _ = len(t32)
+     return PropensityFit(coef^, iterations)
+ 

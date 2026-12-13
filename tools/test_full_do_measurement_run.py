@@ -31,14 +31,17 @@ def test_state_is_read_without_executing_shell(tmp_path):
     assert state_file(p) == {'DROPLET_ID': '123', 'RENTAL_OWNER': 'owner $(false)'}
 
 
-def test_retention_dedup_preserves_every_source_path_and_byte(tmp_path):
-    from full_do_measurement_worker import deduplicate_sources
-    paths = []
-    for name, content in [('a', b'same'), ('b', b'same'), ('c', b'different')]:
-        p = tmp_path/'measured'/name/'evidence/source/source.tar.gz'
-        p.parent.mkdir(parents=True)
-        p.write_bytes(content)
-        paths.append(p)
-    assert len(deduplicate_sources(tmp_path)) == 1
-    assert paths[0].stat().st_ino == paths[1].stat().st_ino
-    assert [p.read_bytes() for p in paths] == [b'same', b'same', b'different']
+def test_a_recipe_archive_keeps_a_long_log_as_its_tail_only(tmp_path):
+    import tarfile
+    from full_do_measurement_worker import add_result, LOG_TAIL_BYTES
+    log, row = tmp_path/'r.log', tmp_path/'row.json'
+    log.write_bytes(b'x' * (3 * LOG_TAIL_BYTES) + b'END\n')
+    row.write_text('{}')
+    with tarfile.open(tmp_path/'a.tgz', 'w:gz') as archive:
+        add_result(archive, log, 'r.log')
+        add_result(archive, row, 'row.json')
+    with tarfile.open(tmp_path/'a.tgz') as archive:
+        kept = archive.extractfile('r.log').read()
+        assert archive.extractfile('row.json').read() == b'{}'
+    assert kept.endswith(b'END\n') and len(kept) < LOG_TAIL_BYTES + 100
+

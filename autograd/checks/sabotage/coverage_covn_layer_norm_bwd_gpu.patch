@@ -1,0 +1,24 @@
+diff --git a/autograd/layers.mojo b/autograd/layers.mojo
+index d0f9e8b009..e5b1a8aa0e 100644
+--- a/autograd/layers.mojo
++++ b/autograd/layers.mojo
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ from autograd.tape import Tape, Tensor, BackwardRules
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP, Args
+ from sequence.layernorm import LN_FOLD_BLOCK, ln_fold_rows
+@@ -34,6 +35,12 @@ struct NeuralRules(BackwardRules):
+                 GnnRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+                 return
+             raise Error("unknown neural backward rule")
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): layer_norm's weight and bias gradients swapped, GPU bindings only
++            layer_norm_bwd_core(
++                ex, inputs[0], inputs[1], upstream, gradients[0], gradients[2], gradients[1],  # SABOTAGE coverage (covn-seq): the fault
++                saved.p4, saved.p5, rows[0], cols[0], True, saved.p6, saved.p7,
++            )
++            return
+         layer_norm_bwd_core(
+             ex, inputs[0], inputs[1], upstream, gradients[0], gradients[1], gradients[2],
+             saved.p4, saved.p5, rows[0], cols[0], True, saved.p6, saved.p7,

@@ -1,0 +1,11 @@
+diff --git a/survival/survival_device.mojo b/survival/survival_device.mojo
+--- a/survival/survival_device.mojo
++++ b/survival/survival_device.mojo
+@@ -1747,6 +1747,7 @@
+     var g = _tid()
+     if g < Int(k):
+         lr_z_total_body(g, Int(nc), zpp, zp)
++        zp[g] = zp[g] ^ UInt64(1)  # SABOTAGE coverage-survival-logrank-device (lane cov-audit-all): Z's last bit on the device
+ 
+ 
+ def k_lr_v_part(nc: Int32, km1: Int32, k: Int32, s_count: Int32, ap: WP64, np_: WP64, fq: WP64, vpp: WP64):

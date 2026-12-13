@@ -1,0 +1,13 @@
+diff --git a/model_selection/msel_scorer_run.mojo b/model_selection/msel_scorer_run.mojo
+index 68027301c0..46b6bf865a 100644
+--- a/model_selection/msel_scorer_run.mojo
++++ b/model_selection/msel_scorer_run.mojo
+@@ -2638,7 +2638,7 @@ def _multi_floats(row: MselScorer, label_words: List[String], codes: Int, count:
+         var k = Int(c[i])
+         if k < 0 or k >= counts[j]:
+             raise Error("ValueError: y codes outside [0, n_classes)")
+-        var at = offsets[j] + k
++        var at = k  # SABOTAGE coverage-bindings-msel_rows8b_multi_output: every output read at output 0's label offset (in range: k < counts[j] <= lv_n), the value table check still passes
+         var kind = Int(lv[2 * at + 1])
+         if kind != SCORER_LABEL_NUMBER:
+             numeric = False

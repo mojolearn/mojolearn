@@ -1,0 +1,13 @@
+diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
+index 9a6fc20b98..fcac199bf9 100644
+--- a/pde/device/pde_device.mojo
++++ b/pde/device/pde_device.mojo
+@@ -175,7 +175,7 @@ def pde_lax_wendroff_kernel(src: PdePtr, dst: PdePtr, total: Int32, n0: Int32, n
+     if i >= Int(total):
+         return
+     pde_lax_wendroff_point(src, dst, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), g, h0, h1, h2, q0, q1, q2,
+-                           k01, k02, k12)
++                           k01, k02, -k12)  # SABOTAGE pde-gpu (lane nf-pde): the (1, 2) cross term negated
+ 
+ 
+ def pde_wave_start_kernel(src: PdePtr, vel: PdePtr, dst: PdePtr, total: Int32, n0: Int32, n1: Int32, n2: Int32,

@@ -1,0 +1,13 @@
+diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
+index 0fab977fe5..5497d50adf 100644
+--- a/optimize/min_body.mojo
++++ b/optimize/min_body.mojo
+@@ -90,7 +90,7 @@ def _opt_lbfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, m
+             var yy = opt_dot(Y + newest * n, Y + newest * n, n)
+             var gamma = _nd_div(Float32(1), _nd_mul(rho[newest], yy))
+             for j in range(n):  # small-loop(over the variables)
+-                q[j] = _nd_mul(gamma, q[j])
++                q[j] = _nd_mul(_nd_mul(gamma, Float32(0.5)), q[j])  # SABOTAGE (coverage-optimize-min-lbfgs-gamma): the initial Hessian scale halved
+             for k in range(hist):  # small-loop(over the kept pairs, oldest first)
+                 var slot = (head - hist + k + maxcor) % maxcor
+                 var bb = _nd_mul(rho[slot], opt_dot(Y + slot * n, q, n))

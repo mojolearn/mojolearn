@@ -2,30 +2,45 @@
  "schema": "mojolearn.release-cpu-identity.v1",
  "shards": {
   "cpu-wheel-identity-0": {
+   "box": "github:46878026329/1/wheel-column-0",
    "columns": {
     "cpu": {
-     "chunks": [
-      {
-       "device": null,
-       "lanes": 128,
-       "rc": 0,
-       "records": [
-        {
-         "admissible": true,
-         "harness_rc": 0,
-         "json": "/home/runner/work/_temp/wheel-out/identity/cpu/w0/cpu.lanes-e7107d86.identical.json",
-         "name": "cpu.lanes-e7107d86"
-        }
-       ],
-       "worker": 0
-      }
-     ],
+     "chunks": [],
      "label": "cpu",
-     "owed": 128,
+     "owed": 0,
      "rc": 0,
-     "reused": 0
+     "reused": 1107
     }
    },
+   "extended_references": [
+    {
+     "column": "cpu",
+     "end": "2026-12-02T12:09:08Z",
+     "profile": "verify-graph",
+     "rc": 0,
+     "report": "/home/runner/work/_temp/wheel-out/identity/extended-references/cpu/verify-graph.json",
+     "seconds": 11,
+     "start": "2026-12-02T12:08:56Z"
+    },
+    {
+     "column": "cpu",
+     "end": "2026-12-02T12:09:08Z",
+     "profile": "verify-distributed-program",
+     "rc": 0,
+     "report": "/home/runner/work/_temp/wheel-out/identity/extended-references/cpu/verify-distributed-program.json",
+     "seconds": 11,
+     "start": "2026-12-02T12:08:56Z"
+    },
+    {
+     "column": "cpu",
+     "end": "2026-12-02T12:09:08Z",
+     "profile": "verify-partitioned-program",
+     "rc": 0,
+     "report": "/home/runner/work/_temp/wheel-out/identity/extended-references/cpu/verify-partitioned-program.json",
+     "seconds": 11,
+     "start": "2026-12-02T12:08:56Z"
+    }
+   ],
    "failures": [],
    "gpu_free_gib": null,
    "gpus": 0,
@@ -33,34 +48,35 @@
    "ok": true,
    "schema": "mojolearn.identity-wheels.v1",
    "shard": "0/4",
+   "threads_per_worker": {
+    "cpu": 4
+   },
+   "timing": {
+    "busy_cores_mean": 0.0,
+    "chunk_seconds": [],
+    "cores": 4,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.09,
+     "planned_gib": 4
+    },
+    "slowest_lanes": [],
+    "wall_s": 0
+   },
    "wheels": [
-    "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+    "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
    ],
    "workers_per_device": 1
   },
   "cpu-wheel-identity-1": {
+   "box": "github:46878026329/1/wheel-column-1",
    "columns": {
     "cpu": {
-     "chunks": [
-      {
-       "device": null,
-       "lanes": 128,
-       "rc": 0,
-       "records": [
-        {
-         "admissible": true,
-         "harness_rc": 0,
-         "json": "/home/runner/work/_temp/wheel-out/identity/cpu/w0/cpu.lanes-6b1f4ac0.identical.json",
-         "name": "cpu.lanes-6b1f4ac0"
-        }
-       ],
-       "worker": 0
-      }
-     ],
+     "chunks": [],
      "label": "cpu",
-     "owed": 128,
+     "owed": 0,
      "rc": 0,
-     "reused": 0
+     "reused": 1107
     }
    },
    "failures": [],
@@ -70,34 +86,35 @@
    "ok": true,
    "schema": "mojolearn.identity-wheels.v1",
    "shard": "1/4",
+   "threads_per_worker": {
+    "cpu": 4
+   },
+   "timing": {
+    "busy_cores_mean": 0.0,
+    "chunk_seconds": [],
+    "cores": 4,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.09,
+     "planned_gib": 4
+    },
+    "slowest_lanes": [],
+    "wall_s": 0
+   },
    "wheels": [
-    "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+    "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
    ],
    "workers_per_device": 1
   },
   "cpu-wheel-identity-2": {
+   "box": "github:46878026329/1/wheel-column-2",
    "columns": {
     "cpu": {
-     "chunks": [
-      {
-       "device": null,
-       "lanes": 127,
-       "rc": 0,
-       "records": [
-        {
-         "admissible": true,
-         "harness_rc": 0,
-         "json": "/home/runner/work/_temp/wheel-out/identity/cpu/w0/cpu.lanes-6b2ea14c.identical.json",
-         "name": "cpu.lanes-6b2ea14c"
-        }
-       ],
-       "worker": 0
-      }
-     ],
+     "chunks": [],
      "label": "cpu",
-     "owed": 127,
+     "owed": 0,
      "rc": 0,
-     "reused": 0
+     "reused": 1107
     }
    },
    "failures": [],
@@ -107,34 +124,35 @@
    "ok": true,
    "schema": "mojolearn.identity-wheels.v1",
    "shard": "2/4",
+   "threads_per_worker": {
+    "cpu": 4
+   },
+   "timing": {
+    "busy_cores_mean": 0.0,
+    "chunk_seconds": [],
+    "cores": 4,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.09,
+     "planned_gib": 4
+    },
+    "slowest_lanes": [],
+    "wall_s": 0
+   },
    "wheels": [
-    "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+    "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
    ],
    "workers_per_device": 1
   },
   "cpu-wheel-identity-3": {
+   "box": "github:46878026329/1/wheel-column-3",
    "columns": {
     "cpu": {
-     "chunks": [
-      {
-       "device": null,
-       "lanes": 127,
-       "rc": 0,
-       "records": [
-        {
-         "admissible": true,
-         "harness_rc": 0,
-         "json": "/home/runner/work/_temp/wheel-out/identity/cpu/w0/cpu.lanes-1e9c6cdc.identical.json",
-         "name": "cpu.lanes-1e9c6cdc"
-        }
-       ],
-       "worker": 0
-      }
-     ],
+     "chunks": [],
      "label": "cpu",
-     "owed": 127,
+     "owed": 0,
      "rc": 0,
-     "reused": 0
+     "reused": 1107
     }
    },
    "failures": [],
@@ -144,12 +162,27 @@
    "ok": true,
    "schema": "mojolearn.identity-wheels.v1",
    "shard": "3/4",
+   "threads_per_worker": {
+    "cpu": 4
+   },
+   "timing": {
+    "busy_cores_mean": 0.0,
+    "chunk_seconds": [],
+    "cores": 4,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.09,
+     "planned_gib": 4
+    },
+    "slowest_lanes": [],
+    "wall_s": 0
+   },
    "wheels": [
-    "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+    "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
    ],
    "workers_per_device": 1
   }
  },
- "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
- "version": "0.8.66"
+ "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "version": "0.9.0"
 }

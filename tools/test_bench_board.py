@@ -156,17 +156,21 @@ STUB_NEURAL = textwrap.dedent(r'''
         p.add_argument(f)
     p.add_argument("--keep-outputs", action="store_true")
     a = p.parse_args()
-    assert a.cmd == "race" and a.ours_python and a.theirs_python and a.keep_outputs
+    # --keep-outputs is passed only by a job that scores an opponent (bench_board_evidence.scores_opponent,
+    # AGENTS.md "What a measurement keeps", 2026-11-20); the driver computes quality and hashes without it
+    assert a.cmd == "race" and a.ours_python and a.theirs_python
     with open(os.environ["STUB_CALLS"], "a") as fh:
         fh.write("neural %s %s %s\n" % (a.lane, a.shape, a.arms))
     if os.environ.get("STUB_FAIL") == a.lane:
         sys.exit(3)
     n = int(a.rounds)
-    data = "bytes" if a.lane.split("-")[0] in ("lm", "samba") else "gaussian"
+    data = "bytes" if a.lane.split("-")[0] == "lm" else "gaussian"
     if a.lane.endswith("-fit") or a.lane == "tape-user-model":
         data = "higgs"                    # the fit lanes (bench_board_neural.FIT_LANES)
     if a.lane in ("sequential-fit", "sequential-predict"):
         data = "synthetic"                # bench_board_neural.SYNTH_FIT_LANES
+    if a.lane.startswith("seq-") and a.lane.endswith("-fit"):     # bench_board_seqfit.DATA_OF (2026-11-23)
+        data = "synthetic-seq-lengths" if "-lengths-" in a.lane else "synthetic-seq"
     if a.lane.startswith("causal-lm-generate"):     # bench_board_neural.GEN_LANES: the checkpoint is the dataset
         data = "smollm2-135m" if a.lane.endswith("-smollm2") else "mojolearn-162m"
     arms, qual = {}, {}
@@ -341,10 +345,11 @@ def test_modes_apple_both_others_identical_only():
     assert bb.modes_for("apple", "identical") == ["identical"]
     assert bb.modes_for("apple", "identical,fast") == ["fast", "identical"]
     for v in ("nvidia", "amd"):
+        # fast is reopened there and asked for by name (lane fast-measure-prep, 2026-12-03); a made-up mode refuses
+        assert bb.modes_for(v, "fast") == ["fast"]
+        assert bb.modes_for(v, "fast,identical") == ["fast", "identical"]
         with pytest.raises(SystemExit):
-            bb.modes_for(v, "fast")
-        with pytest.raises(SystemExit):
-            bb.modes_for(v, "fast,identical")
+            bb.modes_for(v, "fastest")
 
 
 # --- planning ---------------------------------------------------------------
@@ -356,7 +361,9 @@ def test_plan_apple_carries_fast_and_identical_arms():
     tasks = sum(len(bb.tree_task_datasets(l, bb.DATASETS)) for l in bb.TREE_TASK_LANES)
     algos = sum(len(bb.ALGOS.datasets_of(l)) for l in bb.ALGOS_LANES)
     assert len(races) == ((len(bb.TREE_LANES) + len(bb.CLASSICAL_LANES)) * len(bb.DATASETS)
-                          + len([l for l in bb.NEURAL_LANES if bb.NEURAL.DEVICE_OF.get(l) != "cpu"]) + more + tasks + algos)
+                          + len([l for l in bb.NEURAL_LANES if bb.NEURAL.DEVICE_OF.get(l) != "cpu"
+                                 and l not in bb.NEURAL.ROW_CLASS]) + more + tasks + algos)
+    # composed rows (bench_board_neural.ROW_CLASS, Andrew 2026-11-23, commit 6c66378274) plan only under --composed
     for r in races:
         if r["family"] == "neural":
             want = {"ours": "identical", "ours-fast": "fast"}
@@ -532,7 +539,7 @@ def test_dry_run_prints_plan_and_touches_nothing(env, capsys):
     # The shared identical plan includes every GPU fit lane on Apple too.
     neural = bb.plan_races("apple", ["identical"], ["neural"])
     both = bb.plan_races("apple", bb.modes_for("apple"), ["neural"])
-    fit = set(bb.NEURAL.FIT_LANES)
+    fit = set(bb.NEURAL.FIT_LANES) - set(bb.NEURAL.ROW_CLASS)   # composed rows: --composed only
     assert len({r["id"] for r in both}) == len(both), "a neural race is planned twice"
     assert {r["lane"] for r in neural} == {r["lane"] for r in both}
     assert fit <= {r["lane"] for r in both}
@@ -791,15 +798,12 @@ NEURAL_IDS = [  # the planner's order (bench_board.plan_races, identical on appl
     "neural/mamba1-forward/gaussian/shape=full",
     "neural/mamba2-forward/gaussian/shape=full",
     "neural/mamba3-forward/gaussian/shape=full",
-    "neural/samba-train-step/bytes/shape=full",
-    "neural/samba-forward/bytes/shape=full",
-    "neural/mlp-train-step/gaussian/shape=full",
-    "neural/transformer-decode/gaussian/shape=full",
-    "neural/mamba1-decode/gaussian/shape=full",
-    "neural/mamba2-decode/gaussian/shape=full",
-    "neural/mamba3-decode/gaussian/shape=full",
-    "neural/samba-decode/bytes/shape=full",
-    "neural/mlp-predict/gaussian/shape=full",
+    # 2026-11-30 (lane one-call-rows-1): the five per-token *-decode lanes are deleted; the decode rows are one
+    # decode(x) call for all L tokens (bench_board_neural.DECODE_LANES), ours alone
+    "neural/transformer-decode-n/gaussian/shape=full",
+    "neural/mamba1-decode-n/gaussian/shape=full",
+    "neural/mamba2-decode-n/gaussian/shape=full",
+    "neural/mamba3-decode-n/gaussian/shape=full",
     "neural/gemm-bf16/gaussian/shape=full",
     "neural/gemm-int8/gaussian/shape=full",
     "neural/mlp-fit/higgs/shape=full",
@@ -827,14 +831,18 @@ def _check_neural_ids(races):
     ids = [r["id"] for r in races]
     assert len(ids) == len(set(ids)), "a neural race is planned twice"
     assert not set(NEURAL_IDS) - set(ids), sorted(set(NEURAL_IDS) - set(ids))
+    # a Python loop of tiny calls is never a board row (Andrew, 2026-11-30)
+    assert not {r["lane"] for r in races} & {"transformer-decode", "mamba1-decode", "mamba2-decode", "mamba3-decode",
+                                                 "samba-decode"}
     assert {r["lane"] for r in races} <= set(bb.NEURAL.LANES), \
         sorted({r["lane"] for r in races} - set(bb.NEURAL.LANES))
 #: fit lanes with no MLX twin (bench_board_neural.PREDICT_LANES)
 NO_MLX_IDS = {i for i in NEURAL_IDS if "/sequential-predict/" in i}
-#: decode lanes with no torch carried-state twin race ours alone (bench_board_neural.DECODE_LANES
-#: minus DECODE_TORCH_TWIN); transformer-decode's twin is a per-token loop, never compiled
-# 2026-10-22 (lane measure-coverage): mamba1-decode and mamba2-decode race mamba_ssm's step (MAMBA_SSM_DECODE_LANES)
-NO_TWIN_DECODE = ("mamba3-decode", "samba-decode")
+#: the decode rows race ours alone: every peer decodes one token per Python call (2026-11-30)
+NO_TWIN_DECODE = tuple(bb.NEURAL.DECODE_LANES)
+#: 2026-11-23 (lane nn-surface): the composed sequence-model fit lanes with no library opponent
+#: (bench_board_seqfit.LANES[lane]["no_opponent"])
+NO_OPPONENT_SEQ = tuple(l for l in bb.NEURAL.SEQ_FIT_LANES if l not in bb.NEURAL.SEQFIT.OPPONENT_LANES)
 #: the *-infer lanes and lm-host-train-step run OUR CPU binding: never raced (Oct 2 2026)
 GPU_ARMS = {
     "nvidia": ["torch-eager-fp32", "torch-eager-tf32", "torch-compile-fp32", "torch-compile-tf32",
@@ -856,9 +864,11 @@ def test_plan_neural_fast_on_apple_only(vendor):
         fit = r["lane"] in bb.NEURAL.FIT_LANES
         if fit and vendor == "apple":
             assert r["our_arms"] == {"ours": "identical", "ours-fast": "fast"} and r["modes"] == ["fast", "identical"], r["id"]
-            mlx = [] if r["lane"] in bb.NEURAL.PREDICT_LANES else ["mlx-fp32"]
-            assert r["opponents"] == GPU_ARMS[vendor] + mlx, r["id"]
-            assert r["arms"] == ours + GPU_ARMS[vendor] + mlx
+            mlx = [] if r["lane"] in bb.NEURAL.PREDICT_LANES + bb.NEURAL.SEQ_FIT_LANES else ["mlx-fp32"]
+            # 2026-11-23 (lane nn-surface): a seq-*-fit lane without a library opponent races ours alone
+            gpu = [] if r["lane"] in NO_OPPONENT_SEQ else GPU_ARMS[vendor]
+            assert r["opponents"] == gpu + mlx, r["id"]
+            assert r["arms"] == ours + gpu + mlx
             continue
         assert r["our_arms"] == ({"ours": "identical", "ours-fast": "fast"} if vendor == "apple"
                                  else {"ours": "identical"})
@@ -870,20 +880,18 @@ def test_plan_neural_fast_on_apple_only(vendor):
             want = [a for a in want if a.endswith("bf16")]
         if r["lane"] == "gemm-int8":
             want = ["torch-eager-int8", "torch-compile-int8"] if vendor == "nvidia" else []
-        if (r["lane"].startswith("mamba1-") or r["lane"] == "transformer-decode"
+        if (r["lane"].startswith("mamba1-")
                 or r["lane"].startswith("causal-lm-generate")):
             # the per-token reference scan / decode loop is not a compile target (NOT_PLANNED)
             want = [a for a in want if "-compile-" not in a]
-        if r["lane"] in NO_TWIN_DECODE:
+        if r["lane"] in NO_TWIN_DECODE or r["lane"] in NO_OPPONENT_SEQ:
             want = []
-        if r["lane"] in ("mamba1-decode", "mamba2-decode"):
-            want = []          # the torch references have no carried-state step; mamba_ssm's step below
-        if r["lane"] in ("mamba1-forward", "mamba2-forward", "mamba3-forward", "mamba1-decode", "mamba2-decode"):
+        if r["lane"] in ("mamba1-forward", "mamba2-forward", "mamba3-forward"):
             # FAIRNESS FIX (2026-10-13 audit): mamba_ssm's fused kernels, the real Mamba opponent
             # (the torch references are planned and refused by name at race time)
             want = want + {"nvidia": ["mamba-ssm-fp32", "mamba-ssm-tf32"],
                            "amd": ["mamba-ssm-fp32"]}.get(vendor, [])
-        if r["lane"] in ("transformer-decode", "transformer-forward", "samba-forward", "lm-forward"):
+        if r["lane"] in ("transformer-forward", "lm-forward"):
             # FAIRNESS FIX (2026-10-30, fbef079078): torch also races its CUDA-graph replay on these GPU
             # inference lanes (bench_board_neural.GRAPH_LANES); graph-tf32 only where TF32 exists
             want = want + ["torch-graph-fp32"] + (["torch-graph-tf32"] if vendor == "nvidia" else [])
@@ -892,7 +900,8 @@ def test_plan_neural_fast_on_apple_only(vendor):
         # TF32 exists on NVIDIA CUDA only; it is never planned elsewhere
         assert any("tf32" in a for a in r["arms"]) == (vendor == "nvidia" and not cpu_lane
                                                       and not r["lane"].startswith("gemm-")
-                                                      and r["lane"] not in NO_TWIN_DECODE)
+                                                      and r["lane"] not in NO_TWIN_DECODE
+                                                      and r["lane"] not in NO_OPPONENT_SEQ)
     for arm in GPU_ARMS["nvidia"]:
         assert bb.arm_library(arm) == "torch" and bb.arm_device(arm, vendor) == "gpu"
     for arm in CPU_ARMS:
@@ -931,14 +940,22 @@ def test_fast_for_neural_is_the_apple_tier(env):
     # FAST is still the Apple tier for trees and classical
     races = bb.plan_races("apple", ["fast"], ["trees", "classical"])
     assert races and all(set(r["our_arms"].values()) == {"fast"} for r in races)
-    # NVIDIA and AMD: the neural family is IDENTICAL only, refused by name without identical
+    # NVIDIA and AMD (lane fast-measure-prep, 2026-12-03: `fast` reopened, their wheels carry a fast set): a
+    # fast-only plan runs the one `ours` arm fast in every family, and the driver is told so (ours_mode_env)
     for v in ("nvidia", "amd"):
-        with pytest.raises(SystemExit, match="neural family"):
-            bb.plan_races(v, ["fast"], ["neural"])
-        with pytest.raises(SystemExit, match="neural family"):
-            bb.check_neural_modes(["neural"], ["fast"], v)
-        with pytest.raises(SystemExit):
-            bb.main(["--dry-run", "--vendor", v, "--modes", "fast", "--families", "neural"])
+        races = bb.plan_races(v, ["fast"], ["neural", "trees", "classical", "classical2", "algos"])
+        assert races and all(r["our_arms"] and set(r["our_arms"].values()) == {"fast"}
+                             and "ours-fast" not in r["our_arms"] for r in races)
+        assert all(bb.ours_mode_env(r) == {bb.OURS_MODE_ENV: "fast"} for r in races if "ours" in r["our_arms"])
+        # a tree race whose only own arm is a paired one (gbdt-categorical: ours-catboost-gpu) still runs fast
+        ctx = {"python": "py", "tree_driver": "drv", "vendor": v, "rounds": 1, "arm_budget_s": 1,
+               "race_deadline_s": 1}
+        for r in races:
+            if r["family"] == "trees":
+                assert bb.tree_cmd(ctx, r)[1]["MOJOLEARN_NUMERIC_MODE"] == "fast", r["id"]
+        assert bb.main(["--dry-run", "--vendor", v, "--modes", "fast", "--families", "neural"]) == 0
+        ident = bb.plan_races(v, ["identical"], ["neural"])
+        assert all(bb.ours_mode_env(r) == {} for r in ident)
     assert _calls(env) == []
 
 
@@ -1064,7 +1081,8 @@ def test_neural_run_schema_quality_and_board(env):
     assert sorted(_calls(env)) == sorted(
         "neural %s small %s" % (l, ",".join(["ours"] + bb.gpu_opponents_first(
             bb.NEURAL_OPPONENTS["nvidia"][l])))
-        for l in bb.NEURAL_LANES if bb.NEURAL.DEVICE_OF.get(l) != "cpu")
+        for l in bb.NEURAL_LANES if bb.NEURAL.DEVICE_OF.get(l) != "cpu"
+        and l not in bb.NEURAL.ROW_CLASS)   # composed rows: --composed only (6c66378274)
     rec = res["races"]["neural/lm-train-step/bytes/shape=small"]
     assert rec["status"] == "done" and rec["shape"] == "small"
     cells = _unchecked_stub_ratios(rec)
@@ -1148,7 +1166,7 @@ def test_neural_driver_tables_and_arm_refusals(tmp_path):
         bbn.arm_setting("ours")
     # a CPU arm on a GPU lane (and the reverse) is refused by name before torch loads
     np = pytest.importorskip("numpy")
-    for lane, arm in (("gemm", "torch-cpu-eager-fp32"), ("mlp-infer", "torch-eager-fp32")):
+    for lane, arm in (("gemm", "torch-cpu-eager-fp32"), ("transformer-infer", "torch-eager-fp32")):
         with pytest.raises(RuntimeError, match="REFUSED: arm %s" % arm):
             bbn.build_runner(lane, arm, "small", {})
     # an arm the driver does not know is refused by the race before any worker starts
@@ -1254,22 +1272,15 @@ def test_neural_driver_inputs_and_quality(tmp_path, monkeypatch):
     monkeypatch.setattr(bbn, "forward_host_quality", lambda *a: {"ours": {"host_reference_passed": True}})
     np = pytest.importorskip("numpy")
     path = str(tmp_path / "in.npz")
-    rec = bbn.make_inputs("mlp-train-step", "small", 3, path)
-    with np.load(path) as z:
-        assert z["X"].shape == (3, 32, 8) and z["y"].shape == (3, 32)
-        assert z["w:weight1"].shape == (16, 8) and z["X"].dtype == np.float32
-    assert rec["seed"] == 7 and rec["shape"]["label"] == "rows32 8-16-3"
-    rec2 = bbn.make_inputs("mlp-train-step", "small", 3, str(tmp_path / "again.npz"))
-    assert rec2["sha256"] == rec["sha256"]                 # same seed, same bytes
+    # (the mlp-train-step inputs left with that row, 2026-12-01; the same-seed rule is checked on transformer-infer)
     rec = bbn.make_inputs("transformer-infer", "small", 2, path)
+    rec2 = bbn.make_inputs("transformer-infer", "small", 2, str(tmp_path / "again.npz"))
+    assert rec["seed"] == 7 and rec2["sha256"] == rec["sha256"]                 # same seed, same bytes
     with np.load(path) as z:
         assert z["x"].shape == (2, 64, 64)
         assert set(k[2:] for k in z.files if k.startswith("w:")) == set(bbn.TRANSFORMER_NAMES)
-    reg = bbn.samba_registry(bbn.SAMBA_SHAPES["small"])
-    assert reg[0] == ("embed.weight", (256, 64)) and reg[-1] == ("norm_f.weight", (64,))
-    assert [n for n, _ in reg[1:10]] == ["layers.0." + n for n in bbn.MAMBA_NAMES["mamba3"]]
     # train lanes: losses side by side, the difference against ours
-    q = bbn.quality("samba-train-step", {}, {
+    q = bbn.quality("lm-train-step", {}, {
         "ours": {"losses": np.array([5.5, 5.4])},
         "torch-eager-bf16": {"losses": np.array([5.501, 5.398])}})
     assert q["torch-eager-bf16"]["loss_first_abs_diff_vs_ours"] == pytest.approx(1e-3)
@@ -1942,15 +1953,6 @@ def test_paired_lossguide_plans_two_own_configurations_and_pairs_each_ratio():
     assert not bb.PAIR.prebinned_arm("gbdt-symmetric", "xgboost-gpu")
 
 
-def test_samba_torch_arms_that_cannot_build_are_excluded_by_name_on_every_vendor():
-    # smoke-fixes 2026-10-14: a named exclusion, never a missing probe; applied only to an arm the probe did not build
-    for vendor in ("apple", "amd", "nvidia"):
-        for lane in ("samba-forward", "samba-train-step"):
-            why = bb._planned_refusal(vendor, "neural/%s" % lane, "torch-eager-fp32")
-            assert why and "no library implements Samba" in why
-    assert bb._planned_refusal("amd", "neural/mamba1-forward", "torch-eager-fp32") is None
-
-
 # ------------------------------------------------------------------ parameter pairing (Andrew, 2026-10-22)
 # measurement ENFORCES apples-to-apples comparisons: an opponent pair whose parameters are not MATCHED never
 # shows a ratio or a best opponent, and the release gate fails on it
@@ -1970,13 +1972,6 @@ def _pair_race(params_check, problems=(), copied=False):
                         "verdict": params_check}
     rr["cells"] = bb.add_ratios(rr["cells"], race=rr)
     return rr
-
-
-def _gate():
-    spec = importlib.util.spec_from_file_location("gate_smoke_box", os.path.join(HERE, "gate_smoke_box.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def test_matched_pair_keeps_its_ratio():
@@ -2039,49 +2034,8 @@ def test_neural_headline_skips_an_unmatched_torch_arm():
     assert bb.neural_headline(rr)["bf16"]["arm"] == "torch-eager-bf16"
 
 
-def _gate_state(pairs):
-    return {"smoke_finished": 1, "smoke_rc": 0, "counts": {"MATCHED": 3}, "smoke_cpu_fallback": True,
-            "autograd_finished": 1, "autograd_rc": 0, "measure_finished": 1, "measure_rc": 0,
-            "adapters_enabled": True, "adapters_finished": 1, "adapters": {"status": "PASSED", "ok": True},
-            "measure": {"pending": 0, "failed": [], "expected": 3, "planned_whole_plan": 3,
-                        "board": "/x/board.json", "pairs": pairs}}
-
-
-def test_gate_verdict_passes_when_every_pair_is_matched():
-    G = _gate()
-    rep = bb.pair_report({"races": {"r": _pair_race("MATCHED")}})
-    assert rep == {"matched": 1, "unchecked": [], "refused": []}
-    assert G.gate_verdict(_gate_state(rep)) == ("PASS", [])
-
-
-def test_gate_verdict_fails_and_lists_an_unmatched_pair():
-    G = _gate()
-    rr = _pair_race("REFUSED", problems=["cuml-gpu: tol is unset on ours and 0.0001 on cuml-gpu"])
-    rep = bb.pair_report({"races": {rr["id"]: rr}})
-    assert rep["matched"] == 0 and rep["refused"][0]["arm"] == "cuml-gpu"
-    verdict, why = G.gate_verdict(_gate_state(rep))
-    assert verdict == "FAIL"
-    assert any("opponent pair refused classical/kmeans/taxi/rows=full cuml-gpu: cuml-gpu: tol is unset" in w
-               for w in why)
-    # a gate board with no recorded pair check never passes
-    verdict, why = G.gate_verdict(_gate_state(None))
-    assert verdict == "FAIL" and "measure: gate board has no pair check recorded" in why
-
-
-def test_gate_verdict_fails_on_an_own_cell_that_was_not_built():
-    # measure-coverage (2026-10-24): an own cell that read "SKIPPED: not built yet" is listed and fails the gate
-    G = _gate()
-    board = {"races": {"algos/metric-f1-score/taxi/rows=full": {"cells": [
-        {"arm": "ours", "library": "mojolearn", "status": bb.ALGOS_SKIPPED,
-         "skip_reason": "SKIPPED: not built yet (mojolearn exports none of metrics.f1_score)"},
-        {"arm": "sklearn-cpu", "library": "sklearn", "status": "ok", "median_ms": 1.0}]}}}
-    rows = G.own_not_built(board)
-    assert rows == [{"race": "algos/metric-f1-score/taxi/rows=full", "arm": "ours",
-                     "reason": "SKIPPED: not built yet (mojolearn exports none of metrics.f1_score)"}]
-    state = _gate_state(bb.pair_report({"races": {"r": _pair_race("MATCHED")}}))
-    state["measure"]["own_not_built"] = rows
-    verdict, why = G.gate_verdict(state)
-    assert verdict == "FAIL" and any(w.startswith("measure: own arm not built algos/metric-f1-score") for w in why)
+# (the old release gate runner's verdict tests (gate_verdict / own_not_built) went with that runner: lane
+# verify-in-core round 3, sub-lane T3, 2026-12-08; bench_board.pair_report stays tested above)
 
 
 def _retained_measurement():
@@ -2295,3 +2249,111 @@ def test_tree_command_builds_only_the_planned_own_arms(tmp_path):
     got = seen["cmd"]
     assert got[got.index("--own-arms") + 1] == "ours-catboost-gpu"
     assert got[got.index("--arms") + 1] == "catboost-gpu"
+
+
+def test_ours_two_spellings_of_the_positive_class_weight_read_back_without_conflict():
+    # measure-smoke-trees-1 (2026-11-30, L40S nvc-measure-smoke-r11-20261201T032736Z-1cbce2): the trees driver gives
+    # ours class_weights=[1.0, w] on the binary lanes and GradientBoosting now also reads back scale_pos_weight=None
+    # (its other spelling). Both mapped to scale_pos_weight, w against 1.0, and the --params-only probe raised
+    # "conflicting aliases": six planned rows (gbdt-depthwise/-symmetric/-lossguide x istella/taxi) were never raced.
+    P = bb._params_mod()
+    got = P.canonical("mojolearn", {"class_weights": [1.0, 3.5], "scale_pos_weight": None})
+    assert got["scale_pos_weight"] == (3.5, "class_weights")
+    assert P.canonical("mojolearn", {"scale_pos_weight": None, "class_weights": [1.0, 3.5]})["scale_pos_weight"][0] == 3.5
+    assert P.canonical("mojolearn", {"class_weights": None, "scale_pos_weight": 2.0})["scale_pos_weight"][0] == 2.0
+    assert P.canonical("mojolearn", {"class_weights": None, "scale_pos_weight": None})["scale_pos_weight"][0] == 1.0
+    assert P.canonical("mojolearn", {"class_weights": [1.0, 2.0], "scale_pos_weight": 2.0})["scale_pos_weight"][0] == 2.0
+    with pytest.raises(P.ParamsRefused):
+        P.canonical("mojolearn", {"class_weights": [1.0, 3.5], "scale_pos_weight": 2.0})
+    # the opponent side is unchanged: XGBoost's scale_pos_weight None is its unit weight
+    assert P.canonical("xgboost", {"scale_pos_weight": None})["scale_pos_weight"][0] == 1.0
+    # the whole check of the read-back the driver produced does not raise
+    ours = {"__record__": True, "library": "mojolearn", "source": "get_params",
+            "params": {"class_weights": [1.0, 3.5], "scale_pos_weight": None, "n_estimators": 10}}
+    xgb = {"__record__": True, "library": "xgboost", "source": "get_params",
+           "params": {"scale_pos_weight": 3.5, "n_estimators": 10}}
+    report = P.check("gbdt-depthwise", {"ours": ours, "xgboost-gpu": xgb}, family="trees")
+    assert not any("conflicting aliases" in p or "scale_pos_weight" in p for p in report["problems"])
+
+
+#: GradientBoosting constructor names that are spellings of one setting, and a set value for each (the guard below
+#: fails when a new second spelling appears, so its None is decided here and not on a box)
+_OURS_SPELLINGS = {"scale_pos_weight": {"class_weights": [1.0, 3.5], "scale_pos_weight": 3.5}}
+
+
+def test_every_second_spelling_of_a_gradient_boosting_setting_reads_back_with_the_other_unset():
+    # the shipped adapter's GradientBoosting constructor names (its class's _PARAMS), read as text
+    with open(os.path.join(HERE, "..", "python_capi", "mojolearn_capi", "_generated_estimators.py")) as fh:
+        src = fh.read()
+    cls = re.search(r"^class GradientBoosting\(.*?(?=^class )", src, re.M | re.S)
+    assert cls, "_generated_estimators.py class GradientBoosting not found"
+    m = re.search(r"^\s+_PARAMS = \(([^)]*)\)", cls.group(0), re.M)
+    assert m, "GradientBoosting _PARAMS not found"
+    names = re.findall(r"'([A-Za-z0-9_]+)'", m.group(1))
+    P = bb._params_mod()
+    own, shared = P.ALIASES.get("mojolearn", {}), P.ALIASES["*"]
+    groups = {}
+    for name in names:
+        if name in P.IGNORE:
+            continue
+        rule = own.get(name, shared.get(name, name))
+        groups.setdefault(rule if isinstance(rule, str) else rule[0], []).append(name)
+    shared_canon = {c: g for c, g in groups.items() if len(g) > 1}
+    assert set(shared_canon) == set(_OURS_SPELLINGS), (
+        "GradientBoosting names that map to one canonical setting changed: %r; add each to _OURS_SPELLINGS and "
+        "make its None 'not given' in bench_board_params.ALIASES['mojolearn']" % shared_canon)
+    for canon, group in shared_canon.items():
+        for given in group:
+            params = {n: (_OURS_SPELLINGS[canon][n] if n == given else None) for n in group}
+            for order in (params, dict(reversed(list(params.items())))):
+                got = P.canonical("mojolearn", order)        # raises ParamsRefused on a conflict
+                assert got[canon][0] == P.canonical("mojolearn", {given: params[given]})[canon][0]
+
+
+def test_tree_probe_that_exits_nonzero_reports_its_cause(tmp_path):
+    # measure-smoke-trees-1 (2026-11-30): the crashed probe left the smoke saying only "no parameter records";
+    # the rc and the driver's last line now reach the preflight as "parameter probe failed (rc N): <arm>: <cause>"
+    ctx = {"python": "py", "tree_driver": "drv", "vendor": "nvidia", "rounds": 1,
+           "arm_budget_s": 1, "race_deadline_s": 2}
+    race = dict(family="trees", lane="gbdt-depthwise", dataset="taxi", rows=2000, opponents=[],
+                our_arms={"ours": "identical", "ours-prebinned": "identical"}, arms=["ours", "ours-prebinned"],
+                id="trees/gbdt-depthwise/taxi/rows=2000")
+    cause = ("bench_board_params.ParamsRefused: conflicting aliases for scale_pos_weight: class_weights and "
+             "scale_pos_weight")
+
+    def fake_run(cmd_, env, log, deadline, nice=None):
+        with open(log, "a") as fh:
+            fh.write("=== 2026-12-01T03:38:23Z old run\nold failure\n")
+            fh.write("=== 2026-12-01T03:39:00Z drv --params-only\nFSPEED-NOTE x\nTraceback (most recent call last):\n"
+                     "  File \"x\", line 1\n%s\n\n" % cause)
+        return 1, {}
+
+    monkey = bb.probe_run
+    try:
+        bb.probe_run = fake_run
+        got = bb.params_probe(dict(ctx, out=str(tmp_path), nice=0, data_root=str(tmp_path)), race,
+                              ["ours", "ours-prebinned"])
+    finally:
+        bb.probe_run = monkey
+    assert set(got) == {"ours", "ours-prebinned"}
+    assert all(p["probe_rc"] == 1 and p["probe_error"] == cause and "record" not in p for p in got.values())
+    audit = {"verdict": "REFUSED", "problems": ["parameter probe failed (rc 1): ours: " + cause]}
+    assert bb.preflight_disposition(race, audit) == "FAILED"
+
+
+def test_stored_part_only_opponent_is_marked_clock_changed():
+    """2026-11-30: our classical / classical2 / algos time is the whole operation; a stored opponent cell timed on a
+    part-only clock keeps its ratio and is marked CLOCK-CHANGED (never re-scored); one measured this run is not."""
+    whole = [{"scope": bb.WHOLE_SCOPE, "round": 1, "warmup": False}]
+    part = [{"scope": "call-consume", "round": 1, "warmup": False}]
+    ours = {"library": "mojolearn", "arm": "ours", "operations": whole}
+    stored = {"library": "sklearn", "arm": "sklearn-cpu", "operations": part, "source": "stored 2026-11-01",
+              "ratio_ours_identical_over": 0.5}
+    legacy = {"library": "cuml", "arm": "cuml-gpu", "source": "stored 2026-10-01"}
+    fresh = {"library": "torch", "arm": "torch-gpu", "operations": whole, "source": "measured this run"}
+    cells = [ours, stored, legacy, fresh]
+    assert bb.mark_opponent_clock(cells, "classical") == 2
+    assert "call-consume" in stored["clock_vs_ours"] and "no scope recorded" in legacy["clock_vs_ours"]
+    assert "clock_vs_ours" not in fresh and "clock_vs_ours" not in ours
+    assert bb.ratio_text(stored, "ratio_ours_identical_over").endswith("(CLOCK-CHANGED)")
+    assert bb.mark_opponent_clock([dict(c) for c in cells], "trees") == 0       # the tree drivers' clock is unchanged

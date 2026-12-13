@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: gpu
 """The Mamba-1/2 per-call forward without its per-call plumbing equals the
 old form bit for bit (lane fix-mamba12-forward-exec, 2026-11-13).
 
-New form (the default; `-D MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD` is the
-old one, autograd/block_step_ops.mojo):
+New form (the only product form; the per-call build flag
+MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD was deleted 2026-11-23):
 
   - the per-call block program keeps its L > 1 stages in the step entry and
     refills them with zeros per run (`keep_stages`, `rezero`), and a held
@@ -35,10 +36,10 @@ L2, then L (a new set after the shape change)):
      fix-mamba-forward-doors: `skip_words`, `q_zero`).
 
 Lane fix-mamba-forward-doors (2026-11-14) made the held stage set views of
-one held arena re-zeroed with ONE fill (`-D MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD`
-is lane fix-mamba12-forward-exec's per-stage fills): every case above runs
-the held set built, reused, rebuilt for L2 and rebuilt for L again, and must
-still equal the old per-run form bit for bit. Build this suite once per arm.
+one held arena re-zeroed with ONE fill (the per-stage fill form,
+MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD, was deleted 2026-11-23): every case
+above runs the held set built, reused, rebuilt for L2 and rebuilt for L
+again, and must still equal the old per-run form bit for bit.
 
 The new form's outputs are prefilled with 0xFF words (an unwritten byte
 shows as a difference), the old form's with zeros. Every y, report, state
@@ -58,7 +59,8 @@ from mamba.impl.mamba_block_program import (
 )
 from mamba.checks.mamba_fixture import corpus_case, corpus_case_weights, corpus_case_x
 from mamba.checks.mamba2_fixture import m2_corpus_case, m2_case_weights, m2_case_x
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import require
 
 
 # ---- The device column (was mamba12_forward_exec_gpu_suite.mojo) ----
@@ -394,23 +396,19 @@ def run_case(unit: Int) raises:
     _ = blk^  # the programs read the weights and x by address
 
 
-def _run_gpu(mut report: Report) raises:
-    var cases = report.cases(MAMBA12_FORWARD_EXEC_CASES)
+def test_case() raises:
+    var failed = 0
+    var text = String("")
     for unit in range(MAMBA12_FORWARD_EXEC_CASES):  # driver-loop: cases share one device and the program cache (module docstring)
         try:
             run_case(unit)
         except problem:
-            cases.fail(unit, problem)
+            failed += 1
+            text += "\n      case row " + String(unit) + ": " + String(problem)
     mamba_block_cache_clear()
+    if failed:
+        raise Error("case: " + String(failed) + " of " + String(MAMBA12_FORWARD_EXEC_CASES) + " cases failed" + text)
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if not CPU_COLUMN_BUILD:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("mamba12_forward_exec", cpu=False, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

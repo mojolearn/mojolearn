@@ -1,0 +1,12 @@
+diff --git a/core/member_host_params.mojo b/core/member_host_params.mojo
+--- a/core/member_host_params.mojo
++++ b/core/member_host_params.mojo
+@@ -655,7 +655,7 @@
+                 if base_values[kept].handles[q] == value.handles[p]:
+                     own = True
+                     break
+-        var nested = tree_nested_of_held(value.handles[p]) if own else tree_nested_of(value.handles[p])
++        var nested = tree_nested_of(value.handles[p])  # SABOTAGE coverage-c-set-params-held-strict (lane coverage, 2026-12-08): a held nested estimator the caller freed is refused when its holder's value is sent again (every column)
+         if value.handles[p] <= 0:
+             nested.handle = value.handles[p]
+         out.nested.append(nested^)

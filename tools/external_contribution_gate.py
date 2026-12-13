@@ -28,21 +28,22 @@ REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 MAX_FILES = 500
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
 EXACT_OPTIMIZATIONS = {
-    "core/gemm.mojo": "matrix", "core/gram_splitk.mojo": "matrix",
+    "gemm/gemm.mojo": "matrix", "gemm/gram_splitk.mojo": "matrix",
     "neighbors/checks/pinned_distance_tile.mojo": "knn",
     "neighbors/impl/detail/knn_brute_force.mojo": "knn",
     "neighbors/impl/detail/fused_l2_knn.mojo": "knn",
     "umap/optimizer.mojo": "umap", "umap/optimizer_fast.mojo": "umap",
-    "umap/spectral_init.mojo": "umap", "umap/transform.mojo": "umap",
+    "spectral/umap_spectral_init.mojo": "umap", "umap/spectral_init_dense.mojo": "umap", "umap/transform.mojo": "umap",
 }
 IMPLEMENTATION_PREFIXES = {"mamba/impl/": "mamba", "transformer/impl/": "transformer"}
 RECIPES = {
-    "matrix": ["core/gemm_identity_check.mojo", "bench/linalg_price_main.mojo"],
+    "matrix": ["gemm/gemm_identity_check.mojo", "bench/linalg_price_main.mojo"],
     "knn": ["neighbors/checks/knn_identity_check.mojo", "bench/identity_price_main.mojo"],
     "umap": ["umap/checks/identity_check.mojo", "umap/checks/identity_broader_check.mojo",
              "umap/checks/transform_check.mojo", "tools/umap_transform_quality_check.py"],
-    "mamba": ["tools/mamba_backward_certify.sh", "python/mojolearn/tests/test_mamba_surface.py"],
-    "transformer": ["python/mojolearn/tests/test_transformer_surface.py"],
+    # (the old Python package's surface tests, test_mamba_surface.py and test_transformer_surface.py, went with it,
+    # old-python-core r3; their behaviour is the core verify's mamba and transformer lanes)
+    "mamba": ["tools/mamba_backward_certify.sh"],
 }
 HELPER_TESTS = (
     ("umap_identity_compare.py", "test_umap_identity_compare.py"),
@@ -236,30 +237,24 @@ def cpu_checks(args):
               "gpu_evidence": "NOT_RUN", "automerge_enabled": False, "status": "RUNNING"}
     try:
         # Reject escaping symlinks before trusted parsers walk candidate source.
-        for directory in ("python", "bindings", "packaging"):
+        for directory in ("python_capi", "capi"):
             root = candidate / directory
             if root.is_symlink():
                 raise ValueError("Candidate source directory is a symlink")
             for path in root.rglob("*"):
                 if path.is_symlink():
                     raise ValueError("Candidate checked source tree contains a symlink")
-        for name in ("CITATION.cff", "python/pyproject.toml", "python/mojolearn/_version.py",
-                     "python/setup.py", "python/mojolearn_diagnostics.py"):
+        for name in ("CITATION.cff", "capi/VERSION.txt", "python_capi/pyproject.toml",
+                     "python_capi/mojolearn_diagnostics.py"):
             candidate_file(candidate, name)
-        # Execute the base revision of existing static gates, never PR edits to
-        # wheel_ci.py. Those checks parse/read candidate files without importing.
-        gate = trusted / "packaging/wheel_ci.py"
-        run("version agreement", [sys.executable, "-I", str(gate), "versions", str(candidate)], trusted)
-        run("CPU build baselines", [sys.executable, "-I", str(gate), "pins", str(candidate)], trusted)
-        run("package import inventory", [sys.executable, "-I", str(gate), "inventory",
-            str(candidate / "python/mojolearn"), str(candidate / "python/mojolearn_diagnostics.py")], trusted)
-        # Read candidate Python/TOML; do not import the GPU package on this host.
+        # (The old Python package's static gates, bindings/wheel_ci.py versions / pins / inventory, went with that
+        # package, old-python-core r3.) Read candidate Python/TOML of the shipped adapter; import nothing here.
         import tomllib
-        for path in (candidate / "python/mojolearn").rglob("*.py"):
+        for path in (candidate / "python_capi").rglob("*.py"):
             ast.parse(candidate_file(candidate, str(path.relative_to(candidate))).read_text(), filename=str(path))
-        tomllib.loads(candidate_file(candidate, "python/pyproject.toml").read_text())
+        tomllib.loads(candidate_file(candidate, "python_capi/pyproject.toml").read_text())
         records.append({"check": "Python AST and package TOML", "exit_code": 0})
-        for path in sorted((candidate / "bindings").glob("build*.sh")):
+        for path in sorted((candidate / "tools/ops").glob("capi_*.sh")):
             candidate_file(candidate, str(path.relative_to(candidate)))
             run("shell syntax " + path.name, ["bash", "-n", str(path)], trusted)
         # Candidate helper code executes ONLY in this hosted, no-secrets job.

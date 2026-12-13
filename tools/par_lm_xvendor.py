@@ -10,7 +10,7 @@
 EVIDENCE, NOT A VERIFIER LANE. Nothing here is imported by `mojolearn verify`.
 
 HOW THE MULTI-GPU PATH CLAIMS BITWISE IDENTITY
-(`python/mojolearn/parallel_training.py`, `training/byte_lm_parallel.mojo`).
+(`bindings/mojolearn/parallel_training.py`, `training/byte_lm_parallel.mojo`).
 Each step's batch is cut into K LOGICAL shards, K fixed by the caller and
 independent of how many GPUs exist. Each shard's gradient is a mean cross
 entropy computed by the same IDENTICAL kernels a one-GPU step uses, so a
@@ -148,8 +148,8 @@ def _box():
 
 # ------------------------------------------------------------ run
 def cmd_run(args):
-    import mojolearn as ml
-    from mojolearn.parallel_training import ParallelByteLanguageModelTrainer as Par
+    import mojolearn_capi as ml  # the shipped adapter over the C library (the old package is gone)
+    from mojolearn_capi.parallel_training import ParallelByteLanguageModelTrainer as Par
 
     devices = tuple(int(x) for x in args.devices.split(","))
     shape, state0, ids = build_problem(ml, args)
@@ -159,7 +159,7 @@ def cmd_run(args):
         state0 = load_state(args.resume)
         start = int(state0["completed_steps"])
         resumed_from = dict(path=os.path.basename(args.resume), step=start, state=state_hash(state0))
-    record = dict(schema=SCHEMA, label=args.label, vendor=ml.vendor(), devices=list(devices),
+    record = dict(schema=SCHEMA, label=args.label, vendor=ml.column()["vendor"], devices=list(devices),
                   logical_shards=args.shards, steps=args.steps, seed=args.seed, box=_box(),
                   commit=_commit(), shape=shape.to_dict(), start_state=state_hash(state0),
                   resumed_from=resumed_from, rows=[], failures=[])

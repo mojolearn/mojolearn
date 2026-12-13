@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -632,7 +632,7 @@
+     if which == 0:
+         dst.unsafe_store(i, model_gamma(kind, nu, psill, rng, nugget, hv))
+     elif hv == Float32(0.0):
+-        dst.unsafe_store(i, gadd(psill, nugget))
++        dst.unsafe_store(i, psill)
+     else:
+         dst.unsafe_store(i, model_cov(kind, nu, psill, rng, hv))
+ 

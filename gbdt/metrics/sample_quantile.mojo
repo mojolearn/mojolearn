@@ -145,7 +145,7 @@ def bfa_tree_sum(vals: List[Float64]) -> Float64:
     `BFA_FOLD_TPB / 2` .. 1); the chunk sums are the next level's input and
     the levels repeat until one value remains. The order is a function of
     `len(vals)` alone: the device folds of `optimal_const_device.mojo` add the
-    same pairs in the same order through `checks/soft_f64.mojo` (IEEE binary64,
+    same pairs in the same order through `core/soft_f64.mojo` (IEEE binary64,
     round to nearest even), so the host column and every vendor agree."""
     if len(vals) == 0:
         return Float64(0.0)
@@ -189,6 +189,36 @@ def _bfa_weight_sum(weights: List[Float32], n: Int, has_weights: Bool) -> Float6
     for i in range(n):
         vals.append(Float64(weights[i]))
     return bfa_tree_sum(vals)
+
+
+def scale_l2_by_weights(l2: Float32, weight_total: Float64, n_rows: Int) -> Float32:
+    """THE WEIGHTED L2 of every leaf solve and split score (lane w3f2-gbdtw,
+    2026-11-24): their `ScaleL2Reg(l2, sumAllWeights, allDocCount)`, the
+    regularizer times `sumAllWeights / allDocCount` (`CalcMethodDelta`
+    receives both), so a constant weight `c` scales the regularizer with
+    the statistics it sits beside and a weight of 2 fits the unweighted
+    model exactly. One scalar step, once per fit, the same statement on the
+    host column and on every vendor; `weight_total` is `bfa_tree_sum`'s
+    fold (`host_weight_total` here, `device_weight_total` in
+    `optimal_const_device.mojo`). A fit without weights never calls it
+    (its scale is exactly 1)."""
+    if n_rows <= 0:
+        return l2
+    return Float32(Float64(l2) * (weight_total / Float64(n_rows)))
+
+
+def host_weight_total(weights: List[Float32], n: Int) -> Float64:
+    """The row weights' total in `bfa_tree_sum`'s order, the host twin of
+    `device_weight_total` (`optimal_const_device.mojo`)."""
+    return _bfa_weight_sum(weights, n, True)
+
+
+def host_weighted_l2(l2: Float32, weights: List[Float32], n_rows: Int) -> Float32:
+    """`scale_l2_by_weights` over a host weight column; an empty column is
+    the unweighted fit and returns `l2` unchanged."""
+    if len(weights) == 0:
+        return l2
+    return scale_l2_by_weights(l2, host_weight_total(weights, n_rows), n_rows)
 
 
 def calc_sample_quantile(

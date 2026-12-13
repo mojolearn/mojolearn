@@ -1,0 +1,11 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -4183,6 +4183,6 @@
+                             if cfg.reduction != REDUCTION_SUM:
+                                 var ls = Args()
+                                 ls.p0 = dstep + jb
+-                                ls.f0 = ftz(identical_div(Float32(1), Float32(B)))
++                                ls.f0 = Float32(1)  # SABOTAGE (driver-gaps arm): the step's loss is the curve sum
+                                 ex.launch[OP_SCALE](ls, 1)
+                     if not stepped_plan:

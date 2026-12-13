@@ -1,0 +1,10 @@
+diff --git a/autograd/scvi_sabotage.mojo b/autograd/scvi_sabotage.mojo
+--- a/autograd/scvi_sabotage.mojo
++++ b/autograd/scvi_sabotage.mojo
+@@ -20,5 +20,5 @@
+ #       mean of mc_samples draws becomes one draw's softmax.
+ comptime SCVI_SABOTAGE_CSR_ROWS = is_defined["MOJOLEARN_SCVI_SABOTAGE_CSR_ROWS"]()
+ comptime SCVI_SABOTAGE_CSR_ROWS_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_CSR_ROWS_HOST"]()
+-comptime SCVI_SABOTAGE_LN_MEAN = is_defined["MOJOLEARN_SCVI_SABOTAGE_LN_MEAN"]()
++comptime SCVI_SABOTAGE_LN_MEAN = True  # SABOTAGE
+ comptime SCVI_SABOTAGE_LN_MEAN_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_LN_MEAN_HOST"]()

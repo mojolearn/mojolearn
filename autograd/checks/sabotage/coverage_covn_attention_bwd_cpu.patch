@@ -1,0 +1,23 @@
+diff --git a/autograd/model_blocks.mojo b/autograd/model_blocks.mojo
+index d73153bc97..069af2b75b 100644
+--- a/autograd/model_blocks.mojo
++++ b/autograd/model_blocks.mojo
+@@ -77,6 +77,7 @@ its monolith agree to the fold order of their kernels, not bit for bit
+ (checks/native_tests/neural_blocks.mojo states the measured differences).
+ """
+ from std.collections import Array
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from std.math import isfinite
+ from std.memory import bitcast
+ from sequence.exec_trait import Exec
+@@ -932,6 +933,10 @@ def block_attention[E: Exec](
+     var vh = tape.permute(ex, tape.view_nd(ex, v, _sh(k5)), qp)
+     var scores = rankn_matmul(tape, ex, qh, kt)
+     scores = tape.scale(ex, scores, ftz(identical_div(Float32(1), identical_sqrt(Float32(hd)))))
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): the attention scores' gradient doubled, their values bit for bit (2s - s), host bindings only
++        var held = tape.view_nd(ex, tape.variable(ex, tape.value_of(ex, scores), tape.rows(scores), tape.cols(scores), False),
++                                tape.shape_of(scores))  # SABOTAGE coverage (covn-seq): the scores as a constant
++        scores = rankn_binary(tape, ex, tape.scale(ex, scores, Float32(2)), held, SUBTRACT)  # SABOTAGE coverage (covn-seq): the fault
+     if causal:
+         var cond = _attention_mask(tape, ex, T, window)
+         var mp = tape.reserve(ex, 1)

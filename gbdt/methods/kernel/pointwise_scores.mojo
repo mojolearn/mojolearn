@@ -260,7 +260,6 @@ from checks.numerics import (
     identical_mul,
     identical_mul_add,
     identical_pow,
-    identical_sqrt,
 )
 from std.memory import stack_allocation
 from std.atomic import Atomic, Ordering
@@ -296,17 +295,10 @@ comptime POINTWISE_WIDE_BLOCK = 1024
 
 # TOMBSTONE: MOJOLEARN_AFT_G04 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at 61398a4eb6.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_G04.expdel2-43-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-from gbdt.gpu_data.apple_fast_trees_experiments import AFT_G04
+comptime AFT_PARTITION_BLOCK = POINTWISE_WIDE_BLOCK
 
-# G04: halve the partition reduction's thread and shared-slab footprint;
-# each lane still walks its complete stripe in all three planes. Preserve
-# the gather geometry above. Uncompiled/unverified/unmeasured, FAST only.
-comptime AFT_PARTITION_BLOCK = 512 if AFT_G04 else POINTWISE_WIDE_BLOCK
-
-#: `FLT_MAX`. Their "this candidate is unusable" sentinel (`:44-45`,
-#: `score_calcers.cuh:161`). NOT negated here -- see the sign section.
-comptime FLOAT32_MAX = Float32(3.4028234663852886e38)
+#: `FLOAT32_MAX` (`FLT_MAX`, `:44-45`) is defined beside the calcers in
+#: `gbdt/methods/score_calcer_body.mojo` and imported below with them.
 
 #: `TDirectHistLoader` (`:157-181`) / `TGatheredByLeavesHistLoader`
 #: (`:184-215`). Their two `THistLoader` template arguments, as a tagged
@@ -321,259 +313,16 @@ comptime HIST_LOADER_GATHERED_BY_LEAVES = 1
 # ---------------------------------------------------------------------------
 
 
-@fieldwise_init
-struct ScoreCalcer[score_function: Int](Copyable, ImplicitlyCopyable, Movable):
-    """The five calcers of `score_calcers.cuh`, as one comptime-tagged union.
-
-    Their five classes share an interface -- `NextFeature(TCBinFeature)`,
-    `AddLeaf(double, double)`, `GetScore()`, `Combine(other)` -- and
-    `FindOptimalSplitSingleFoldImpl` is templated on which one it holds
-    (`:220-222`). Mojo has no dynamic trait objects, so the template
-    argument becomes a comptime `score_function` and every method is a
-    `comptime if` over their five bodies, in their order.
-
-    `Combine` is NOT implemented. Its only callers are the pairwise/multiclass
-    reducers in `compute_scores.cu`, and this file's three kernels never
-    call it -- each thread owns one candidate end to end and combines
-    nothing.
-
-    The fields are the union of all five classes' members. A calcer whose
-    `score_function` does not use a field ignores it, exactly as their
-    class simply does not declare it:
-
-        TSolarScoreCalcer   Lambda (unused, `:35`), Score
-        TL2ScoreCalcer      Score, Lambda, MetaExponent
-        TLOOL2ScoreCalcer   Score
-        TSatL2ScoreCalcer   Score
-        TCosineScoreCalcer  Lambda, Normalize, ScoreStdDev, GlobalSeed,
-                            FeatureId, Score, DenumSqr
-
-    `TSolarScoreCalcer::Lambda` really is dead in their source: the
-    constructor takes a `float` and names it nothing (`score_calcers.cuh:13`),
-    and `Lambda = 0` is never read. `FindOptimalSplitPlain` still passes
-    `l2` into it (`:487`). Copied, dead field and all.
-    """
-
-    var lambda_l2: Float32
-    var meta_exponent: Float32
-    var normalize: Bool
-    var score_std_dev: Float32
-    var global_seed: UInt64
-    var feature_id: UInt32
-    var score: Float32
-    var denum_sqr: Float32
-
-    @always_inline
-    def next_feature(mut self, bf_feature_id: UInt32):
-        """`NextFeature(TCBinFeature)` for all five.
-
-        Four of them are `Score = 0` (`score_calcers.cuh:19, 50, 80, 111`).
-        The cosine one also takes the feature id and seeds `DenumSqr`
-        (`:146-150`):
-
-            FeatureId = bf.FeatureId;  Score = 0;  DenumSqr = 1e-10f;
-
-        THE 1e-10 SEED IS LOAD-BEARING: `GetScore`'s guard is
-        `DenumSqr > 1e-15f`, so a feature that accumulated nothing still
-        passes it and returns `-0/sqrt(1e-10)` = 0 rather than `FLT_MAX`.
-        The dynamic cosine kernel seeds 1e-20 instead and therefore does
-        NOT pass its guard. See finding 1 in the module docstring.
-        """
-        self.score = Float32(0.0)
-
-        comptime if (
-            Self.score_function == SCORE_FUNCTION_COSINE
-            or Self.score_function == SCORE_FUNCTION_NEWTON_COSINE
-        ):
-            self.feature_id = bf_feature_id
-            self.denum_sqr = Float32(1e-10)
-
-    @always_inline
-    def add_leaf(mut self, sum: Float32, weight: Float32):
-        """`AddLeaf(double sum, double weight)`, all five bodies verbatim."""
-
-        comptime if Self.score_function == SCORE_FUNCTION_SOLAR_L2:
-            # `score_calcers.cuh:22-24`
-            #   Score += (weight > 1e-20f
-            #             ? (-sum * sum) * (1 + 2 * log(weight + 1.0)) / weight
-            #             : 0);
-            if weight > Float32(1e-20):
-                # `1 + 2*log(w + 1)` is the fma the default build fused (lane/pinned-mul-contract-free)
-                self.score += (
-                    (-sum * sum)
-                    * fma(Float32(2.0), identical_log(weight + Float32(1.0)), Float32(1.0))
-                ) / weight
-
-        comptime if (
-            Self.score_function == SCORE_FUNCTION_L2
-            or Self.score_function == SCORE_FUNCTION_NEWTON_L2
-        ):
-            # `score_calcers.cuh:53-56`
-            #   double leafScore = (weight > 1e-20f
-            #                       ? (-sum * sum) / (weight + Lambda) : 0);
-            #   Score += (MetaExponent == 1.0f || leafScore == 0.0f)
-            #            ? leafScore
-            #            : std::copysign(pow(std::abs(leafScore) / weight,
-            #                                MetaExponent), leafScore) * weight;
-            var leaf_score = Float32(0.0)
-            if weight > Float32(1e-20):
-                leaf_score = (-sum * sum) / (weight + self.lambda_l2)
-            if (
-                self.meta_exponent == Float32(1.0)
-                or leaf_score == Float32(0.0)
-            ):
-                self.score += leaf_score
-            else:
-                # `weight` cannot be 0 on this arm: `leafScore != 0` implies
-                # the `weight > 1e-20f` branch above was taken.
-                # pinned: LLVM leaves this product unfused (a plain PTX mul.f32
-                # feeding the add.f32, which ptxas may fuse) (lane/pinned-mul-contract-free)
-                self.score += identical_mul(
-                    copysign(
-                        identical_pow(abs(leaf_score) / weight, self.meta_exponent),
-                        leaf_score,
-                    ),
-                    weight,
-                )
-
-        comptime if Self.score_function == SCORE_FUNCTION_LOO_L2:
-            # `score_calcers.cuh:83-87`
-            #   float adjust = weight > 1 ? weight / (weight - 1) : 0;
-            #   adjust = adjust * adjust;
-            #   Score += (weight > 0 ? adjust * (-sum * sum) / weight : 0);
-            #
-            # Note the guard mismatch, theirs: `adjust` is 0 for weight in
-            # (0, 1], so the second guard's `weight > 0` arm contributes 0
-            # there anyway. Copied as written.
-            var adjust = Float32(0.0)
-            if weight > Float32(1.0):
-                adjust = weight / (weight - Float32(1.0))
-            adjust = adjust * adjust
-            if weight > Float32(0.0):
-                self.score += adjust * (-sum * sum) / weight
-
-        comptime if Self.score_function == SCORE_FUNCTION_SAT_L2:
-            # `score_calcers.cuh:114-117`
-            #   float adjust = weight > 2
-            #       ? weight * (weight - 2) / (weight * weight - 3 * weight + 1)
-            #       : 0;
-            #   Score += (weight > 0 ? adjust * ((-sum * sum) / weight) : 0);
-            #
-            # THE DENOMINATOR HAS A REAL ROOT AT weight = (3+sqrt(5))/2 =
-            # 2.618..., inside the `weight > 2` arm. Theirs divides by it.
-            # Copied; a guard would be a fork.
-            var adjust_s = Float32(0.0)
-            if weight > Float32(2.0):
-                # `w*w - 3*w` and the score accumulation are the fmas the
-                # default build fused (lane/pinned-mul-contract-free)
-                adjust_s = (
-                    weight
-                    * (weight - Float32(2.0))
-                    / (
-                        fma(weight, weight, Float32(-3.0) * weight)
-                        + Float32(1.0)
-                    )
-                )
-            if weight > Float32(0.0):
-                self.score = fma(adjust_s, (-sum * sum) / weight, self.score)
-
-        comptime if (
-            Self.score_function == SCORE_FUNCTION_COSINE
-            or Self.score_function == SCORE_FUNCTION_NEWTON_COSINE
-        ):
-            # `score_calcers.cuh:152-157`
-            #   double lambda = Normalize ? Lambda * weight : Lambda;
-            #   const double mu = weight > 0.0f ? (sum / (weight + lambda)) : 0;
-            #   Score += sum * mu;
-            #   DenumSqr += weight * mu * mu;
-            var lam = self.lambda_l2
-            if self.normalize:
-                lam = self.lambda_l2 * weight
-            var mu = Float32(0.0)
-            if weight > Float32(0.0):
-                mu = sum / (weight + lam)
-            # both accumulates in ONE rounding each, the fusion every default
-            # (contract=fast) build formed, written out (lane/explicit-fma-contract-proof, 2026-09-26)
-            self.score = identical_mul_add(sum, mu, self.score)
-            self.denum_sqr = identical_mul_add(weight * mu, mu, self.denum_sqr)
-
-    @always_inline
-    def get_score(self) -> Float32:
-        """`GetScore()`.
-
-        Four return `Score` unchanged (`score_calcers.cuh:26-28, 58-60,
-        89-91, 119-121`). The cosine one (`:160-168`) normalizes and then
-        adds the `random_strength` noise:
-
-            float score = DenumSqr > 1e-15f ? -Score / sqrt(DenumSqr)
-                                            : FLT_MAX;
-            if (ScoreStdDev) {
-                ui64 seed = GlobalSeed + FeatureId;
-                AdvanceSeed(&seed, 4);
-                score += NextNormal(&seed) * ScoreStdDev;
-            }
-            return score;
-
-        THE NOISE IS DRAWN FROM THE FEATURE ID, NOT FROM THE THREAD. Every
-        bin of one feature, on every device and in every block, gets the
-        SAME normal draw, because the seed is `GlobalSeed + FeatureId` and
-        nothing else. That is deliberate on their side: `random_strength`
-        perturbs the ranking BETWEEN features and must not perturb the
-        ranking between bins of one feature.
-
-        `AdvanceSeed(&seed, 4)` is four whole advances BEFORE the draw, and
-        `NextNormal` then consumes two more. An implementation that skips the four, or
-        that draws normal-then-advance, produces a different tree.
-        """
-        var out = self.score
-
-        comptime if (
-            Self.score_function == SCORE_FUNCTION_COSINE
-            or Self.score_function == SCORE_FUNCTION_NEWTON_COSINE
-        ):
-            if self.denum_sqr > Float32(1e-15):
-                out = -self.score / identical_sqrt(self.denum_sqr)
-            else:
-                out = FLOAT32_MAX
-            if self.score_std_dev != Float32(0.0):
-                var seed = advance_seed_k(
-                    self.global_seed + UInt64(self.feature_id), 4
-                )
-                var draw = next_normal_f(seed)
-                # IDENTITY_PATHS row 9: the contraction PINNED (an explicit
-                # fma under IDENTICAL), lane/catboost-parity -- `+=` of a
-                # product is contracted on some backends and not on others
-                out = identical_mul_add(draw[0], self.score_std_dev, out)
-
-        return out
-
-
-@always_inline
-def make_score_calcer[
-    score_function: Int
-](
-    lambda_l2: Float32,
-    meta_exponent: Float32,
-    normalize: Bool,
-    score_std_dev: Float32,
-    global_seed: UInt64,
-) -> ScoreCalcer[score_function]:
-    """The five constructors of `score_calcers.cuh`, in one place.
-
-    Their `FindOptimalSplitPlain` builds the calcer on the HOST and passes
-    it by value (`:485-520`); DEVIATION 95 explains why the configuration
-    crosses as scalars instead. This is the device-side other half.
-    """
-    return ScoreCalcer[score_function](
-        lambda_l2,
-        meta_exponent,
-        normalize,
-        score_std_dev,
-        global_seed,
-        UInt32(0),
-        Float32(0.0),
-        Float32(0.0),
-    )
+# The five calcers live in `gbdt/methods/score_calcer_body.mojo` (lane
+# gbdt-one-body, 2026-11-23): one body, also called by the CPU pointwise searcher.
+from gbdt.methods.score_calcer_body import (
+    FLOAT32_MAX,
+    cosine_cost,
+    ScoreCalcer,
+    add_dim_leaves,
+    add_pinned_class_leaves,
+    make_score_calcer,
+)
 
 
 def meta_exponent_draw(
@@ -1170,10 +919,7 @@ def find_optimal_split_cosine_kernel[
             k0 += cnt
 
         # `:381`
-        if denum_sqr > Float32(1e-15):
-            score = -score / identical_sqrt(denum_sqr)
-        else:
-            score = FLOAT32_MAX
+        score = cosine_cost(score, denum_sqr)
 
         var feature_id = Int(bf.unsafe_load(3 * b))
         score *= cat_features_weights.unsafe_offset(feature_id).unsafe_load[invariant=True]()
@@ -1778,6 +1524,243 @@ def _launch_single_fold[
     )
 
 
+# ---------------------------------------------------------------------------
+# The multi-output plain scorer (lane gbdt-pw-multiclass, 2026-11-23)
+# ---------------------------------------------------------------------------
+
+
+def find_optimal_split_dims_kernel[
+    block_size: Int, score_function: Int
+](
+    bf: MutPointer[UInt32, MutAnyOrigin],
+    bin_feature_count_in: Int32,
+    cat_features_weights: MutPointer[Float32, MutAnyOrigin],
+    bin_features_weights: MutPointer[Float32, MutAnyOrigin],
+    bin_features_weights_count_in: Int32,
+    score_before: MutPointer[Float32, MutAnyOrigin],
+    bin_sums: MutPointer[Float32, MutAnyOrigin],
+    parts: MutPointer[Float32, MutAnyOrigin],
+    p_count_in: Int32,
+    fold_count_in: Int32,
+    dim_count_in: Int32,
+    pinned_class_in: Int32,
+    lambda_l2: Float32,
+    normalize_in: Int32,
+    score_std_dev_p: MutPointer[Float32, MutAnyOrigin],
+    global_seed: UInt64,
+    result_ids: MutPointer[UInt32, MutAnyOrigin],
+    result_scores: MutPointer[Float32, MutAnyOrigin],
+):
+    """The doc-parallel searcher's PLAIN score for a multi-output loss
+    (MultiClass, MultiClassOneVsAll): `find_optimal_split_single_fold_kernel`
+    with the leaf term summed over every approx dimension.
+
+    THE DIMENSIONS RIDE THE FOLD AXIS. The searcher holds dimension `d`'s
+    documents as fold `2 d` (a learn part of all `n` rows; fold `2 d + 1` is
+    an empty test part, `dims_search_folds`), so ONE histogram launch per
+    level carries every dimension and this ONE score launch reads them all:
+    for each leaf the weight pair from dimension 0's cells (the weight plane
+    is the same in every dimension), then per dimension `add_dim_leaves`
+    (left then right, the dimension's own sums), then for MultiClass the
+    pinned class (`add_pinned_class_leaves`) -- the greedy multi-class
+    scorer's order, through the one body the CPU column calls.
+
+    Before this kernel the pointwise arm handed the searcher planes 0 and 1
+    of the weak target only, so a MultiClass or MultiClassOneVsAll tree was
+    searched on the FIRST class's gradient alone.
+
+    Everything else is the single-fold kernel's: `TDirectHistLoader`'s
+    addressing at `PointwisePartOffsetsHelper(fold_count)`, `weightRight =
+    max(part.Weight - weightLeft, 0)`, the calcer's `get_score`, `score *
+    cat_w - before` in one rounding, the bin weight, the strict-less
+    argmin and `_block_argmin_and_store`."""
+    var score_std_dev = score_std_dev_p.unsafe_load(0)
+    var bin_feature_count = Int(bin_feature_count_in)
+    var p_count = Int(p_count_in)
+    var dim_count = Int(dim_count_in)
+    var pinned = pinned_class_in != Int32(0)
+    var score_before_split = score_before.unsafe_load(0)
+
+    var best_score = FLOAT32_MAX
+    var best_gain = FLOAT32_MAX
+    var best_index = 0
+    var tid = Int(thread_idx.x)
+
+    var helper = PointwisePartOffsetsHelper(UInt32(Int(fold_count_in)))
+
+    var calcer = make_score_calcer[score_function](
+        lambda_l2,
+        Float32(1.0),
+        normalize_in != Int32(0),
+        score_std_dev,
+        global_seed,
+    )
+
+    var i = Int(block_idx.x) * block_size
+    while i < bin_feature_count:
+        if i + tid >= bin_feature_count:
+            break
+        var b = i + tid
+        if bf.unsafe_load(3 * b + 2) != UInt32(0):
+            i += block_size * Int(grid_dim.x)
+            continue
+
+        calcer.next_feature(bf.unsafe_load(3 * b))
+
+        for leaf in range(p_count):
+            # dimension 0 (fold 0): the leaf's weight pair
+            var w_part = Int(helper.data_partition_offset(UInt32(leaf), UInt32(0)))
+            var part_weight = parts.unsafe_offset(3 * w_part + 0).unsafe_load[invariant=True]()
+            var w_hist = (
+                2 * b
+                + bin_feature_count
+                * Int(helper.histogram_offset(UInt32(leaf), UInt32(0)))
+                * 2
+            )
+            var weight_left = bin_sums.unsafe_load(w_hist)
+            var weight_right = max(part_weight - weight_left, Float32(0.0))
+            var total_left = Float32(0.0)
+            var total_part = Float32(0.0)
+            for d in range(dim_count):
+                var fold = UInt32(2 * d)
+                var part_off = Int(helper.data_partition_offset(UInt32(leaf), fold))
+                var part_sum = parts.unsafe_offset(3 * part_off + 1).unsafe_load[invariant=True]()
+                var base = (
+                    2 * b
+                    + bin_feature_count
+                    * Int(helper.histogram_offset(UInt32(leaf), fold))
+                    * 2
+                )
+                var sum_left = bin_sums.unsafe_load(base + 1)
+                add_dim_leaves[score_function](
+                    calcer, weight_left, weight_right, sum_left, part_sum,
+                    total_left, total_part,
+                )
+            if pinned:
+                add_pinned_class_leaves[score_function](
+                    calcer, weight_left, weight_right, total_left, total_part
+                )
+
+        var score = calcer.get_score()
+
+        var feature_id = Int(bf.unsafe_load(3 * b))
+        var cat_w = cat_features_weights.unsafe_offset(feature_id).unsafe_load[invariant=True]()
+        var gain = fma(score, cat_w, -score_before_split)
+        score *= cat_w
+        gain *= bin_features_weights.unsafe_offset(feature_id).unsafe_load[invariant=True]()
+
+        if gain < best_gain:
+            best_score = score
+            best_gain = gain
+            best_index = b
+
+        i += block_size * Int(grid_dim.x)
+
+    _block_argmin_and_store[block_size](
+        tid, best_score, best_gain, best_index, bf, bin_feature_count,
+        result_ids, result_scores,
+    )
+
+
+def find_optimal_split_dims(
+    ctx: DeviceContext,
+    mut binary_features: DeviceBuffer[DType.uint32],
+    binary_feature_count: Int,
+    mut cat_features_weights: DeviceBuffer[DType.float32],
+    mut bin_features_weights: DeviceBuffer[DType.float32],
+    binary_feature_weights_count: Int,
+    mut splits: DeviceBuffer[DType.float32],
+    mut parts: DeviceBuffer[DType.float32],
+    p_count: Int,
+    fold_count: Int,
+    dim_count: Int,
+    pinned_class: Bool,
+    mut score_before: DeviceBuffer[DType.float32],
+    mut result_ids: DeviceBuffer[DType.uint32],
+    mut result_scores: DeviceBuffer[DType.float32],
+    result_size: Int,
+    score_function: Int,
+    l2: Float32,
+    normalize: Bool,
+    score_std_dev: MutPointer[Float32, MutAnyOrigin],
+    seed: UInt64,
+) raises:
+    """Launch `find_optimal_split_dims_kernel` with the plain arm's calcer
+    for the score function: `TL2ScoreCalcer` (meta exponent 1, the plain
+    arm's draw at frequency 0) for L2 / NewtonL2, `TCosineScoreCalcer` for
+    Cosine / NewtonCosine; the four the public fit admits. The multi-output
+    losses refuse the two second-order scores at fit entry
+    (`multiclass_targets.cpp:27`), so L2 and Cosine are what arrive."""
+    if dim_count < 1 or fold_count < 2 * dim_count:
+        raise Error(
+            "the multi-output scorer needs one fold pair per dimension; got "
+            + String(dim_count) + " dimensions over " + String(fold_count)
+            + " folds"
+        )
+    if (
+        score_function == SCORE_FUNCTION_L2
+        or score_function == SCORE_FUNCTION_NEWTON_L2
+    ):
+        ctx.enqueue_function[
+            find_optimal_split_dims_kernel[POINTWISE_SCORE_BLOCK, SCORE_FUNCTION_L2]
+        ](
+            binary_features.unsafe_ptr(),
+            Int32(binary_feature_count),
+            cat_features_weights.unsafe_ptr(),
+            bin_features_weights.unsafe_ptr(),
+            Int32(binary_feature_weights_count),
+            score_before.unsafe_ptr(),
+            splits.unsafe_ptr(),
+            parts.unsafe_ptr(),
+            Int32(p_count),
+            Int32(fold_count),
+            Int32(dim_count),
+            Int32(1) if pinned_class else Int32(0),
+            l2,
+            Int32(1) if normalize else Int32(0),
+            score_std_dev,
+            seed,
+            result_ids.unsafe_ptr(),
+            result_scores.unsafe_ptr(),
+            grid_dim=(result_size, 1, 1),
+            block_dim=(POINTWISE_SCORE_BLOCK, 1, 1),
+        )
+        return
+    if (
+        score_function == SCORE_FUNCTION_COSINE
+        or score_function == SCORE_FUNCTION_NEWTON_COSINE
+    ):
+        ctx.enqueue_function[
+            find_optimal_split_dims_kernel[POINTWISE_SCORE_BLOCK, SCORE_FUNCTION_COSINE]
+        ](
+            binary_features.unsafe_ptr(),
+            Int32(binary_feature_count),
+            cat_features_weights.unsafe_ptr(),
+            bin_features_weights.unsafe_ptr(),
+            Int32(binary_feature_weights_count),
+            score_before.unsafe_ptr(),
+            splits.unsafe_ptr(),
+            parts.unsafe_ptr(),
+            Int32(p_count),
+            Int32(fold_count),
+            Int32(dim_count),
+            Int32(1) if pinned_class else Int32(0),
+            l2,
+            Int32(1) if normalize else Int32(0),
+            score_std_dev,
+            seed,
+            result_ids.unsafe_ptr(),
+            result_scores.unsafe_ptr(),
+            grid_dim=(result_size, 1, 1),
+            block_dim=(POINTWISE_SCORE_BLOCK, 1, 1),
+        )
+        return
+    raise Error(
+        "score_function has no calcer here; only Cosine, NewtonCosine, L2"
+        " and NewtonL2 are implemented"
+    )
+
+
 def find_optimal_split(
     ctx: DeviceContext,
     mut binary_features: DeviceBuffer[DType.uint32],
@@ -1845,8 +1828,14 @@ def find_optimal_split_dev(
     score_std_dev: MutPointer[Float32, MutAnyOrigin],
     seed: UInt64,
     gathered_by_leaves: Bool,
+    dim_count: Int = 0,
+    pinned_class: Bool = False,
 ) raises:
     """`FindOptimalSplit` (`:530-551`), THE DISPATCH.
+
+    `dim_count > 0` (lane gbdt-pw-multiclass, 2026-11-23): a multi-output
+    loss whose dimensions ride the fold axis; the plain multi-output scorer
+    (`find_optimal_split_dims`) runs instead of the dynamic one.
 
     `score_before` is a ONE-FLOAT DEVICE BUFFER where theirs is a host
     scalar -- DEVIATION 207 (the blind level loop keeps last level's
@@ -1865,6 +1854,15 @@ def find_optimal_split_dev(
     Three arms, every one of them exercised by the gate (CONTRIBUTING.md (Non-default paths):
     a non-default path is an unchecked path, and reach is per-branch).
     """
+    if dim_count > 0:
+        find_optimal_split_dims(
+            ctx, binary_features, binary_feature_count, cat_features_weights,
+            bin_features_weights, binary_feature_weights_count, splits, parts,
+            p_count, fold_count, dim_count, pinned_class, score_before,
+            result_ids, result_scores, result_size, score_function, l2,
+            normalize, score_std_dev, seed,
+        )
+        return
     if fold_count == 1:
         if gathered_by_leaves:
             find_optimal_split_plain[HIST_LOADER_GATHERED_BY_LEAVES](

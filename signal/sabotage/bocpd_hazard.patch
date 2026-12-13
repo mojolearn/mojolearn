@@ -1,0 +1,12 @@
+diff --git a/signal/changepoint.mojo b/signal/changepoint.mojo
+--- a/signal/changepoint.mojo
++++ b/signal/changepoint.mojo
+@@ -202,7 +202,7 @@
+     for i in range(big * big):  # the matrix starts at zero (R[0, 0] = 1 below)
+         rr[i] = D64_ZERO
+     rr[0] = D64_ONE
+-    var h = ddiv(D64_ONE, lam)
++    var h = ddiv(D64_TWO, lam)  # SABOTAGE signal-bocpd (lane nf-signal; re-cut by cov-nf-a): the hazard doubles, both columns
+     var one_h = dsub(D64_ONE, h)
+     # D_r = lgamma(alpha_r + 1/2) - lgamma(alpha_r), alpha_r = alpha + r / 2
+     for r in range(big):  # the run lengths

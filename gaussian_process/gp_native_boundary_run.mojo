@@ -5,8 +5,8 @@ driver call for each request. The door (`bindings/gp_native_boundary_door.mojo`)
 reads the key from the connected module, pins the module and releases the GIL
 around `gp_native_run`."""
 from core.entry_table import EntryRef
-from core.gp_entry_table import GPEntryKey, gp_table_resolve
-from core.gp_native_api import (
+from gaussian_process.gp_entry_table import GPEntryKey, gp_table_resolve
+from gaussian_process.gp_native_api import (
     GP_CAPABILITIES, GPDriver,
     GPRFitRequest, GPRQueryRequest, GPRCovarianceRequest, GPRSampleRequest,
     GPRGradientRequest, GPROptimizeRequest, GPCFitRequest, GPCFitAllRequest,
@@ -31,6 +31,15 @@ struct GPNative(Movable):
         self.entry = entry
         self.driver = driver^
         self.mode = key.mode
+        self.capabilities = capabilities
+
+    def __init__(out self, entry: EntryRef, mode: Int, capabilities: Int):
+        # An entry an estimator's route resolved once (its table read, key
+        # check and capability call ran then): no slot lookup, schema String
+        # or metadata call here.
+        self.entry = entry
+        self.driver = GPDriver(entry.call)
+        self.mode = mode
         self.capabilities = capabilities
 
 

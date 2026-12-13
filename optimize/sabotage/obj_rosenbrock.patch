@@ -1,0 +1,13 @@
+diff --git a/optimize/objective_body.mojo b/optimize/objective_body.mojo
+index 243c6afa6b..42036be21e 100644
+--- a/optimize/objective_body.mojo
++++ b/optimize/objective_body.mojo
+@@ -33,7 +33,7 @@ def opt_objective(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32
+             var xi = x[i]
+             var d = _nd_sub(x[i + 1], _nd_mul(xi, xi))
+             var e = _nd_sub(Float32(1), xi)
+-            f = _nd_add(f, _nd_add(_nd_mul(Float32(100), _nd_mul(d, d)), _nd_mul(e, e)))
++            f = _nd_add(f, _nd_add(_nd_mul(Float32(101), _nd_mul(d, d)), _nd_mul(e, e)))  # SABOTAGE (coverage-optimize-obj-rosenbrock): 101 for 100 in the value
+             if want_grad:
+                 # d/dx_i: -400 x_i d - 2 e ; d/dx_{i+1}: 200 d
+                 g[i] = _nd_sub(g[i], _nd_add(_nd_mul(Float32(400), _nd_mul(xi, d)), _nd_mul(Float32(2), e)))

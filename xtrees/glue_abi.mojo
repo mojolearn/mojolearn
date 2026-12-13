@@ -69,7 +69,69 @@ comptime XT_WEIGHTED_SAMPLE = 49
 comptime XT_ACCUMULATE_COLS_MANY = 50
 comptime XT_OVR_ASSEMBLE = 51
 comptime XT_CALIBRATED_PROBA = 52
-comptime XT_OP_COUNT = 53
+# The model-agnostic explainers' stages (lane bm-rest-shap, 2026-11-23): the
+# former Python entries `x_trees_<name>` of bindings/xtrees_api_pyapi_door.mojo,
+# same address order and int parameters (the float view mirrors them).
+# Reached only natively, by xtrees/agnostic_values_run.mojo.
+comptime XT_KSHAP_SCHEDULE = 53
+comptime XT_KSHAP_SYNTH = 54
+comptime XT_KSHAP_SOLVE = 55
+comptime XT_KSHAP_MEANS = 56
+comptime XT_KSHAP_SOLVE_EY = 57
+comptime XT_PSHAP_SYNTH = 58
+comptime XT_PSHAP_VALUES = 59
+comptime XT_PSHAP_DSYNTH = 60
+comptime XT_PSHAP_DVALUES = 61
+comptime XT_PSHAP_VALUES_LINEAR = 62
+comptime XT_AGN_MODEL_LOAD = 63
+comptime XT_AGN_MODEL_RELEASE = 64
+comptime XT_KSHAP_SOLVE_MODEL = 65
+comptime XT_PSHAP_VALUES_MODEL = 66
+comptime XT_AGN_POOL_RELEASE = 67
+comptime XT_BLOCK_MEAN = 68
+comptime XT_LOGIT = 69
+# KernelExplainer over the resident linear block (lane vdf-explain, 2026-11-24).
+comptime XT_KSHAP_SOLVE_LINEAR = 70
+# ImportedTreeModel.predict(pred_contribs / pred_contrib / pred_interactions): the exact TreeSHAP of an imported
+# model (lane typed-core-L8 wave 5b; were the by-name exports x_trees_import_shap_prepare / _contribs / _release
+# read by bindings/trees_import_door.mojo and called with boxed Python values).
+comptime XT_IMPORT_SHAP_PREPARE = 71
+comptime XT_IMPORT_SHAP_CONTRIBS = 72
+comptime XT_IMPORT_SHAP_RELEASE = 73
+# TreeExplainer (wave 6 lane L3e; were the by-name exports x_trees_spread_leaves, x_trees_tree_shap_prepare(_retain),
+# x_trees_tree_shap, x_trees_tree_shap_cache_values / _interactions / _release, x_trees_tree_shap_interactions,
+# x_trees_import_shap_values / _interactions / _release_model, x_trees_import_load / _release, read by
+# bindings/trees_explainer_native_door.mojo and called with boxed Python values). The imported model's prepare and
+# release are XT_IMPORT_SHAP_PREPARE / XT_IMPORT_SHAP_RELEASE above.
+comptime XT_SPREAD_LEAVES = 74
+comptime XT_TREE_SHAP_PREPARE = 75
+comptime XT_TREE_SHAP_VALUES = 76
+comptime XT_TREE_SHAP_INTERACTIONS = 77
+comptime XT_TREE_SHAP_CACHE_VALUES = 78
+comptime XT_TREE_SHAP_CACHE_INTERACTIONS = 79
+comptime XT_TREE_SHAP_CACHE_RELEASE = 80
+comptime XT_IMPORT_SHAP_VALUES = 81
+comptime XT_IMPORT_SHAP_INTERACTIONS = 82
+comptime XT_IMPORT_SHAP_RELEASE_MODEL = 83
+comptime XT_IMPORT_LOAD = 84
+comptime XT_IMPORT_RELEASE = 85
+# ImportedTreeModel's own construction and predict (lane typed-core-L9 wave 6; were the by-name exports
+# x_trees_import_objective / _feature_names / _predict, called by bindings/trees_import_door.mojo with boxed Python
+# values). Its load and release are XT_IMPORT_LOAD / XT_IMPORT_RELEASE above (one operation each, shared with
+# TreeExplainer): its stored texts (objective, feature names), its predict.
+comptime XT_IMPORT_TEXTS = 86
+comptime XT_IMPORT_PREDICT = 87
+# The image's compile-time fast switch word (audit lane ATB, wave 6; was the by-name export x_trees_fast_switches,
+# read by bindings/trees_public_boost_door.mojo `_switches` once per AdaBoost fit with no arguments): no addresses,
+# no parameters; answers `XTREES_FAST_SWITCHES` (xtrees/glue_runs.mojo).
+comptime XT_FAST_SWITCHES = 88
+# The forests' leaf ids / staged prefixes / final raw scores (lane SCR, wave 6; was the by-name export
+# x_trees_forest_auxiliary, called by bindings/trees_public_auxiliary_door.mojo `forest_auxiliary` with boxed
+# Python values: RandomForest / ExtraTrees / DecisionTree apply, staged_predict, predict_with_leaves). Addresses
+# [offsets, colid, quesval, left_child, leaves, x, leaf_out, prefix_out, pred_out] (an output address 0 is not
+# requested), ints [n, d, trees, outputs, rf_input]; answers n (xtrees/glue_runs.mojo `forest_auxiliary_run`).
+comptime XT_FOREST_AUXILIARY = 89
+comptime XT_OP_COUNT = 90
 
 
 struct XtCall(Copyable, Movable):

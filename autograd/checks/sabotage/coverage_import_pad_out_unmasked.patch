@@ -1,0 +1,13 @@
+diff --git a/autograd/import_lower.mojo b/autograd/import_lower.mojo
+index 53232fd2c8..33fba602e5 100644
+--- a/autograd/import_lower.mojo
++++ b/autograd/import_lower.mojo
+@@ -2833,6 +2833,8 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
+         0 otherwise. A NonMaxSuppression block keeps its own [-1, -1, -1] rows."""
+         if self.a.pad.src[name] == name:
+             return h
++        # SABOTAGE (coverage-autograd-import_pad_out_unmasked): the rows past the count are returned as computed
++        return h
+         var dt = self.c.dtype(name)
+         var fill = -1.0 if (dt == DT_I64 or dt == DT_I32) else 0.0
+         return self.where(self._pad_mask(name), h, self.const_scalar(fill))

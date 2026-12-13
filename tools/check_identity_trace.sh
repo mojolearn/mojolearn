@@ -21,7 +21,7 @@
 set -e
 
 echo "== writer =="
-mojo run ${MOJOLEARN_MOJO_DEFINES:-} -I . checks/identity_trace_check.mojo
+mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} ${MOJOLEARN_MOJO_DEFINES:-} -I . checks/identity_trace_check.mojo
 
 echo
 echo "== reader, own selftest =="

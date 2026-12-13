@@ -58,7 +58,7 @@
         "transformer/impl/llama/fused_attention.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -250,7 +250,7 @@
         "transformer/impl/llama/fused_attention.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -396,7 +396,7 @@
         "experiments/performance_ideas/I07/check.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -606,11 +606,11 @@
         "transformer/experiments/profile.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "training/byte_lm_host.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -788,7 +788,7 @@
         "transformer/impl/llama/modeling_llama.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -879,7 +879,7 @@
         "autograd/kernels/transformer.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -1024,7 +1024,7 @@
         "autograd/kernels/transformer.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -1165,12 +1165,12 @@
         "transformer/experiments/profile.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "training/host/samba_ops_oracle.mojo",
         "training/byte_lm_host.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -1346,7 +1346,7 @@
         "transformer/impl/llama/modeling_llama.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -1495,7 +1495,7 @@
         "autograd/kernels/transformer.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -1613,7 +1613,7 @@
         "transformer/impl/llama/modeling_llama.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -1784,7 +1784,7 @@
         "transformer/impl/llama/modeling_llama.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -1871,7 +1871,7 @@
         "autograd/kernels/transformer.mojo"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -2057,10 +2057,10 @@
         "transformer/experiments/profile.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
-        "python/mojolearn/_transformer_impl.py"
+        "bindings/mojolearn/_transformer_impl.py"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "training/neural_attention_owner.mojo",
@@ -2081,7 +2081,7 @@
           "id": "TRANSFORMER_SESSION_REUSE",
           "title": "Existing public native session and fresh-prefill reuse",
           "implementation_paths": [
-            "python/mojolearn/_transformer_impl.py",
+            "bindings/mojolearn/_transformer_impl.py",
             "bindings/_mojolearn_transformer.mojo"
           ],
           "baseline": {
@@ -2200,10 +2200,10 @@
         "transformer/experiments/profile.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
-        "python/mojolearn/_transformer_impl.py"
+        "bindings/mojolearn/_transformer_impl.py"
       ],
       "caller_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "training/neural_attention_owner.mojo",
@@ -2264,7 +2264,7 @@
           "id": "TRANSFORMER_SESSION_REUSE",
           "title": "Existing public native session and fresh-prefill reuse",
           "implementation_paths": [
-            "python/mojolearn/_transformer_impl.py",
+            "bindings/mojolearn/_transformer_impl.py",
             "bindings/_mojolearn_transformer.mojo"
           ],
           "baseline": {
@@ -3201,7 +3201,7 @@
       "id": "TRANSFORMER_SESSION_REUSE",
       "title": "Existing public native session and fresh-prefill reuse",
       "implementation_paths": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo"
       ],
       "baseline": {

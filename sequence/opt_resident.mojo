@@ -28,15 +28,18 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from sequence.exec_device import (
-    DeviceExec, TPB, X_SEQUENCE_POOL, _args_i32_out, _pack_ff, _pack_ii, _pool_host, _pool_release_host, seq_kernel,
+    DeviceExec, TPB, _args_i32_out, _pack_ff, _pack_ii, _pool_host, _pool_release_host,
+    seq_kernel,
     sequence_ctx,
 )
 from sequence.ops import FP, OP_OPT, OPT_NADAM, OPT_SGD, OPT_SK_ADAM, OPT_SK_SGD, Args
 from sequence.recurrent import OptConfig, OptState, opt_scalars, opt_step
-from sequence.ops_impl import adafactor_core, lamb_bias, lamb_core, lamb_table, opt_slots
+from sequence.ops_impl import lamb_offsets, opt_slots
+from sequence.adafactor_update import adafactor_core
+from sequence.lamb_core import lamb_bias, lamb_core, lamb_table
 from sequence.seq_tensor import seq_tensor_ptr, seq_tensor_view
 from core.resident_upload_count import RUC_OPTIMIZER_STATE, resident_upload_note
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_wait_lock, shared_slot_unlock
 
 #: Apple FAST transport switches of the resident step (lane
 #: apple-fast-optspeed, 2026-10-03). At the board's one tensor of 16,777,216
@@ -108,7 +111,7 @@ comptime OPT_ASYNC_DEV_STEP = is_defined["MOJOLEARN_OPT_FAST_ASYNC_DEV_STEP"]()
 # deleted 2026-10-09 on lane/owed-deletions-D2: the -D override of the chunk; the default 1 << 21 is unchanged;
 # code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_OPT_FAST_PIPE_CH.patch
 comptime OPT_PIPE_CH = 1 << 21
-#: lane apple-fast-gap-optim (2026-10-03, docs/apple-fast/notes/gap-optim.md): its two
+#: lane apple-fast-gap-optim (2026-10-03, docs/apple-fast/notes/gap-optim.md@d1c4050591): its two
 #: parameter read-back candidates were deleted as losers.
 # TOMBSTONE: MOJOLEARN_OPT_FAST_MAP_DOWN (DROPPED-slower: M3 rab7-optfastmapdo rmsprop/adagrad/adamax/nadam +81% .. +86%)
 # deleted 2026-10-09 on lane/owed-deletions-D2 (the define and _map_download); code recoverable at b639a2bd2.
@@ -123,7 +126,7 @@ comptime OPT_PIPE_CH = 1 << 21
 #:    the device across steps (`adafactor_resident_*`); a step moves the
 #:    parameter and gradient up and the parameter down only (the board's
 #:    1-D tensor: three 64 MB transfers instead of five). The same launches
-#:    (`sequence/ops_impl.mojo::adafactor_core`) on the same values.
+#:    (`sequence/adafactor_update.mojo::adafactor_core`) on the same values.
 #: AF_FAST_RESIDENT OUTCOME (M3 afc_ab_def, full board size, 1 run per arm,
 #: 2026-10-05, rab10-afresident): adafactor 392.8 -> 205.2 ms, digest
 #: identical A == B. KEEP: the FAST + Apple default since then.
@@ -136,7 +139,13 @@ comptime OPT_PIPE_CH = 1 << 21
 #: The same `adafactor_core` launches on the same values: no bit moves.
 # TOMBSTONE: MOJOLEARN_IDN_AF_RESIDENT_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-30-neural; code recoverable at e39daf79ad.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_AF_RESIDENT_OFF.patch
-comptime AF_RESIDENT = _OPT_APPLE_FAST or _OPT_IDN
+#: MOJOLEARN_SEQ_FAST_AF_RESIDENT (lane fast-kernels, 2026-12-07), default OFF: the resident Adafactor (the IDENTICAL
+#: and FAST + Apple default, the same `adafactor_core` launches) on a FAST NVIDIA / AMD build too, which also opens the
+#: device-parameter step there (refused today: "this binding has no device-parameter step"). It REPLACES the fast
+#: NVIDIA / AMD per-call default, so it is an experiment: A/B owed on the L40S (adafactor row, per-call vs resident;
+#: Apple FAST measured 392.8 -> 205.2 ms for the same change). Not taken as a default arm without that measurement
+#: because a mixed host / device step on the per-call default would read moments the resident path never opened.
+comptime AF_RESIDENT = _OPT_APPLE_FAST or _OPT_IDN or is_defined["MOJOLEARN_SEQ_FAST_AF_RESIDENT"]()
 
 #: MOJOLEARN_OPT_FAST_STREAM (lane apple-fast-rec-optim, 2026-10-04), default OFF,
 #: FAST + Apple only: the element-wise resident step (rmsprop, adagrad, adamax,
@@ -148,7 +157,7 @@ comptime AF_RESIDENT = _OPT_APPLE_FAST or _OPT_IDN
 #: while the GPU does chunk c. Main runs upload-all, launch, then the pipelined
 #: download, so the host idles through both 64 MB DMAs and the launch (~5-6 ms of
 #: a ~20 ms step at the board's 16,777,216 floats, docs/apple-fast/notes/
-#: gap-optim.md); here only the first chunk's GPU work is exposed. `op_opt` is
+#: gap-optim.md@d1c4050591); here only the first chunk's GPU work is exposed. `op_opt` is
 #: per element (sequence/ops.mojo), so a chunked launch computes the same bits.
 #: Chunk = OPT_PIPE_CH (8 MB): a transfer
 #: granularity, not a board-size window. Uploads follow OPT_RAW_UP (raw host
@@ -175,6 +184,12 @@ comptime RES_LAMB = 2
 comptime RES_ADAFACTOR = 3
 
 
+#: The live resident optimizer handles one process may hold at once (each open
+#: fit or session holds one; a close frees it for reuse): a count of live
+#: owners, not a model or data size. Past it an open is refused in words.
+comptime _RES_HANDLES = 4096
+
+
 struct _ResPool(Defaultable, Movable):
     #: the three state slots (a 1-float placeholder for a slot not kept)
     var s0: List[DeviceBuffer[DType.float32]]
@@ -190,22 +205,40 @@ struct _ResPool(Defaultable, Movable):
     var nb: List[Int]
     #: LAMB's tensor offsets (nt + 1)
     var offs: List[List[Int]]
+    #: One lock word (lane r5-proving, 2026-11-23): `_open_sized` and
+    #: `opt_resident_close` take it for the free-handle search and the cell
+    #: writes. Before, two threads (device entries run with the GIL released)
+    #: could take the same free handle or append while another thread read a
+    #: cell. The lists are made at their full capacity (_RES_HANDLES) and never
+    #: grow past it, so a cell never moves: a step reads its own handle's cells
+    #: without the word, as before.
+    var lock: List[Int64]
 
     def __init__(out self):
-        self.s0 = List[DeviceBuffer[DType.float32]]()
-        self.s1 = List[DeviceBuffer[DType.float32]]()
-        self.s2 = List[DeviceBuffer[DType.float32]]()
-        self.used = List[Int]()
-        self.tab = List[DeviceBuffer[DType.float32]]()
-        self.n = List[Int]()
-        self.kind = List[Int]()
-        self.nt = List[Int]()
-        self.nb = List[Int]()
-        self.offs = List[List[Int]]()
+        self.s0 = List[DeviceBuffer[DType.float32]](capacity=_RES_HANDLES)
+        self.s1 = List[DeviceBuffer[DType.float32]](capacity=_RES_HANDLES)
+        self.s2 = List[DeviceBuffer[DType.float32]](capacity=_RES_HANDLES)
+        self.used = List[Int](capacity=_RES_HANDLES)
+        self.tab = List[DeviceBuffer[DType.float32]](capacity=_RES_HANDLES)
+        self.n = List[Int](capacity=_RES_HANDLES)
+        self.kind = List[Int](capacity=_RES_HANDLES)
+        self.nt = List[Int](capacity=_RES_HANDLES)
+        self.nb = List[Int](capacity=_RES_HANDLES)
+        self.offs = List[List[Int]](capacity=_RES_HANDLES)
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _RES_NAME = "MojolearnXSequenceOptResidentIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequenceOptResidentFastV1"
+# V2: the lock word and the fixed capacity changed the layout.
+comptime _RES_NAME = "MojolearnXSequenceOptResidentIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequenceOptResidentFastV2"
 comptime _RES = SharedSlot[_ResPool, _RES_NAME]
+
+
+def _res_lock(pool: UnsafePointer[_ResPool, MutUntrackedOrigin]):
+    shared_slot_wait_lock(rebind[MutPointer[Int64, MutUntrackedOrigin]](pool[].lock.unsafe_ptr()))
+
+
+def _res_unlock(pool: UnsafePointer[_ResPool, MutUntrackedOrigin]):
+    shared_slot_unlock(rebind[MutPointer[Int64, MutUntrackedOrigin]](pool[].lock.unsafe_ptr()))
 
 
 def _slot_buf(n: Int, keep: Bool) raises -> DeviceBuffer[DType.float32]:
@@ -238,33 +271,45 @@ def _open_sized(kind: Int, n: Int, n0: Int, n1: Int, n2: Int, used: Int, nt: Int
     var nb = 0
     if len(tab) > 0:
         nb = Int(bitcast[DType.int32](tab[len(tab) - 1]))
+    # The slots are made before the lock word is taken (an allocation and a
+    # fill are queued on the context, never under the word).
+    var b0 = _slot_buf(n0, (used & 1) != 0)
+    var b1 = _slot_buf(n1, (used & 2) != 0)
+    var b2 = _slot_buf(n2, (used & 4) != 0)
     var h = -1
-    for j in range(len(pool[].n)):  # small-loop(pool: resident optimizer handles): free handle slot search, no data
-        if pool[].n[j] == 0 and h < 0:
-            h = j
-    if h < 0:
-        pool[].s0.append(_slot_buf(n0, (used & 1) != 0))
-        pool[].s1.append(_slot_buf(n1, (used & 2) != 0))
-        pool[].s2.append(_slot_buf(n2, (used & 4) != 0))
-        pool[].used.append(used)
-        pool[].tab.append(tb^)
-        pool[].n.append(n)
-        pool[].kind.append(kind)
-        pool[].nt.append(nt)
-        pool[].nb.append(nb)
-        pool[].offs.append(offs^)
-        h = len(pool[].n) - 1
-    else:
-        pool[].s0[h] = _slot_buf(n0, (used & 1) != 0)
-        pool[].s1[h] = _slot_buf(n1, (used & 2) != 0)
-        pool[].s2[h] = _slot_buf(n2, (used & 4) != 0)
-        pool[].used[h] = used
-        pool[].tab[h] = tb^
-        pool[].n[h] = n
-        pool[].kind[h] = kind
-        pool[].nt[h] = nt
-        pool[].nb[h] = nb
-        pool[].offs[h] = offs^
+    _res_lock(pool)
+    try:
+        for j in range(len(pool[].n)):  # small-loop(pool: resident optimizer handles): free handle slot search, no data
+            if pool[].n[j] == 0 and h < 0:
+                h = j
+        if h < 0:
+            if len(pool[].n) >= _RES_HANDLES:
+                raise Error("RuntimeError: mojolearn: too many live resident optimizer handles")
+            pool[].s0.append(b0^)
+            pool[].s1.append(b1^)
+            pool[].s2.append(b2^)
+            pool[].used.append(used)
+            pool[].tab.append(tb^)
+            pool[].kind.append(kind)
+            pool[].nt.append(nt)
+            pool[].nb.append(nb)
+            pool[].offs.append(offs^)
+            # `n` last: a nonzero count is what marks the handle taken.
+            pool[].n.append(n)
+            h = len(pool[].n) - 1
+        else:
+            pool[].s0[h] = b0^
+            pool[].s1[h] = b1^
+            pool[].s2[h] = b2^
+            pool[].used[h] = used
+            pool[].tab[h] = tb^
+            pool[].kind[h] = kind
+            pool[].nt[h] = nt
+            pool[].nb[h] = nb
+            pool[].offs[h] = offs^
+            pool[].n[h] = n
+    finally:
+        _res_unlock(pool)
     # the fills and the table copy are ordered before every later use on
     # the one in-order context. Only LAMB's table copy reads a host list
     # (`tab`, freed when the caller returns), so only it waits here (lane
@@ -291,18 +336,6 @@ def _opt_of(ip: List[Int], at: Int, fp: List[Float64], fat: Int) raises -> OptCo
         raise Error("sequence: unknown optimizer kind " + String(kind))
     return OptConfig(kind, ip[at + 1], Float32(fp[fat]), Float32(fp[fat + 1]), Float32(fp[fat + 2]),
                      Float32(fp[fat + 3]), Float32(fp[fat + 4]))
-
-
-def _lamb_offsets(ip: List[Int], at: Int, nt: Int) raises -> List[Int]:
-    """`providers/python/sequence_pyapi.mojo` `lamb_offsets` on typed parameters: ip[at ..
-    at + nt], rising strictly from 0, below 2^31."""
-    var offs = List[Int]()
-    for k in range(nt + 1):  # small-loop(nt: parameter tensors): offset admission, no data
-        var o = ip[at + k]
-        if (k == 0 and o != 0) or (k > 0 and o <= offs[k - 1]) or o >= 2147483647:
-            raise Error("lamb_step: offsets must rise strictly from 0, below 2^31 - 1")
-        offs.append(o)
-    return offs^
 
 
 def _handle(handle: Int, kind: Int) raises -> Int:
@@ -362,7 +395,9 @@ def lamb_resident_open(ip: List[Int]) raises -> List[Int]:
     var nt = ip[0]
     if nt < 1 or len(ip) != 2 + nt:
         raise Error("lamb_resident_open: n_tensors >= 1 and n_tensors + 1 offsets")
-    var offs = _lamb_offsets(ip, 1, nt)
+    # One body (lane sab-gpu-missed, 2026-11-23): the resident route admits its offsets with the
+    # per-call lamb_offsets (sequence/ops_impl.mojo); its own copy was deleted.
+    var offs = lamb_offsets(ip, 1, nt)
     var tab = List[Float32]()
     _ = lamb_table(offs, tab)
     var n = offs[nt]
@@ -376,13 +411,20 @@ def opt_resident_close(handle: Int) raises -> Int:
     var ctx = sequence_ctx()
     ctx.synchronize()
     var pool = _RES.get_or_create_ptr()
-    pool[].s0[h] = ctx.enqueue_create_buffer[DType.float32](1)
-    pool[].s1[h] = ctx.enqueue_create_buffer[DType.float32](1)
-    pool[].s2[h] = ctx.enqueue_create_buffer[DType.float32](1)
-    pool[].tab[h] = ctx.enqueue_create_buffer[DType.float32](1)
+    var p0 = ctx.enqueue_create_buffer[DType.float32](1)
+    var p1 = ctx.enqueue_create_buffer[DType.float32](1)
+    var p2 = ctx.enqueue_create_buffer[DType.float32](1)
+    var pt = ctx.enqueue_create_buffer[DType.float32](1)
+    _res_lock(pool)
+    pool[].s0[h] = p0^
+    pool[].s1[h] = p1^
+    pool[].s2[h] = p2^
+    pool[].tab[h] = pt^
     pool[].offs[h] = List[Int]()
     pool[].used[h] = 0
+    # `n` last, under the word: the handle is free for the next open.
     pool[].n[h] = 0
+    _res_unlock(pool)
     return h
 
 
@@ -468,9 +510,10 @@ def _pipe_download(mut ex: DeviceExec, P: FP, ps: List[Int], sizes: List[Int]) r
     of the other. Every chunk's wait comes before its half is reused (the
     half of chunk i was last read for chunk i - 2, before the previous
     wait). Returns with every byte in the caller's arrays."""
-    var h0 = _pool_host(ex.ctx, OPT_PIPE_CH)
-    var h1 = _pool_host(ex.ctx, OPT_PIPE_CH)
-    var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+    var h0 = _pool_host(ex.ctx, ex._own_pool(), OPT_PIPE_CH)
+    var h1 = _pool_host(ex.ctx, ex._own_pool(), OPT_PIPE_CH)
+    # The executor's own sub-pool (lane r5-proving): no other thread touches it.
+    var pool = ex._own_pool()
     var st0 = FP(unsafe_from_address=Int(pool[].host[h0].unsafe_ptr()))
     var st1 = FP(unsafe_from_address=Int(pool[].host[h1].unsafe_ptr()))
     var have_prev = False
@@ -501,8 +544,8 @@ def _pipe_download(mut ex: DeviceExec, P: FP, ps: List[Int], sizes: List[Int]) r
         off += sizes[j]
     if have_prev:
         unsafe_memcpy(dest=FP(unsafe_from_address=prev_dst), src=st0 if prev_half == 0 else st1, count=prev_cnt)
-    _pool_release_host(h0)
-    _pool_release_host(h1)
+    _pool_release_host(ex._own_pool(), h0)
+    _pool_release_host(ex._own_pool(), h1)
     # the executor's own bookkeeping (no copy is pending: the queue is empty)
     ex.sync()
 
@@ -558,8 +601,9 @@ def _stream_step(mut ex: DeviceExec, a0: Args, ps: List[Int], gs: List[Int], siz
     caller's arrays. a0.p0 .. p4 are the flat P, G, s1, s2, s3."""
     var hi = List[Int]()
     for _ in range(6):
-        hi.append(_pool_host(ex.ctx, OPT_PIPE_CH))
-    var pool = X_SEQUENCE_POOL.get_or_create_ptr()
+        hi.append(_pool_host(ex.ctx, ex._own_pool(), OPT_PIPE_CH))
+    # The executor's own sub-pool (lane r5-proving): no other thread touches it.
+    var pool = ex._own_pool()
     # 0, 1: parameter stages; 2, 3: gradient stages; 4, 5: download halves
     var stg = List[Int]()
     for k in range(6):
@@ -620,7 +664,7 @@ def _stream_step(mut ex: DeviceExec, a0: Args, ps: List[Int], gs: List[Int], siz
         unsafe_memcpy(dest=FP(unsafe_from_address=prev_dst), src=FP(unsafe_from_address=stg[4 + prev_half]),
                count=prev_cnt)
     for k in range(6):
-        _pool_release_host(hi[k])
+        _pool_release_host(ex._own_pool(), hi[k])
     # the executor's own bookkeeping (the queue is empty)
     ex.sync()
 
@@ -759,7 +803,7 @@ def adafactor_resident_open(ip: List[Int]) raises -> List[Int]:
 
 
 def adafactor_resident_step(handle: Int, addrs: List[Int], ip: List[Int],
-                            fp: List[Float64]) raises -> Int:
+                            fp: List[Float64], maximize: Bool = False) raises -> Int:
     """AF_RESIDENT: one Adafactor step of the handle's tensor with its
     second moment on the device. addrs = [param, grad]; ip = [R, C, t];
     fp = `adafactor_step`'s six. The parameter is updated in place.
@@ -783,18 +827,18 @@ def adafactor_resident_step(handle: Int, addrs: List[Int], ip: List[Int],
     var P = ex._alloc(n, False)
     var G = ex._alloc(n, False)
     _upload_all(ex, P, G, pg[0], pg[1], sizes)
-    adafactor_core(ex, P, G, _slot_ptr(h, 0), _slot_ptr(h, 1), R, C, t, fp)
+    adafactor_core(ex, P, G, _slot_ptr(h, 0), _slot_ptr(h, 1), R, C, t, fp, maximize)
     _download_all(ex, P, pg[0], sizes)
     return n
 
 
 # ---- device-parameter steps (lane gap-neural-io, 2026-10-08) -----------------------
-# Plan docs/plans/gaps-2026-10-08.md Section 4: the board's torch columns time
+# Plan plan gaps-2026-10-08 (git history) Section 4: the board's torch columns time
 # ten `opt.step()` calls on a parameter and gradients already on the device;
 # every resident step above still moved P and G up and P down (3 x 67 MB at
 # 16,777,216 floats, ~15-25 ms) around ~1 ms of launches. The `_dev` forms
 # take the parameters and gradients as resident sequence tensors
-# (`sequence/seq_tensor.mojo` handles, `python/mojolearn/_x_sequence_device.py`)
+# (`sequence/seq_tensor.mojo` handles, `bindings/mojolearn/_x_sequence_device.py`)
 # and update the parameters where they live: no transfer at all, one wait
 # (the executor's drain when the call returns). The launches are the host
 # forms' (`opt_step`'s Args through `_opt_args`, `lamb_core`,
@@ -1001,7 +1045,7 @@ def lamb_resident_step_dev(handle: Int, handles: List[Int], ip: List[Int],
 
 
 def adafactor_resident_step_dev(handle: Int, handles: List[Int], ip: List[Int],
-                                fp: List[Float64]) raises -> Int:
+                                fp: List[Float64], maximize: Bool = False) raises -> Int:
     """AF_RESIDENT: `adafactor_resident_step` on resident tensors:
     handles = [param, grad] (seq_tensor handles); ip = [R, C, t]; fp =
     `adafactor_step`'s six. The parameter is updated where it lives (the
@@ -1021,7 +1065,7 @@ def adafactor_resident_step_dev(handle: Int, handles: List[Int], ip: List[Int],
     var P = seq_tensor_ptr(handles[0], n, "param")
     var G = seq_tensor_ptr(handles[1], n, "grad")
     var ex = DeviceExec()
-    adafactor_core(ex, P, G, _slot_ptr(h, 0), _slot_ptr(h, 1), R, C, t, fp)
+    adafactor_core(ex, P, G, _slot_ptr(h, 0), _slot_ptr(h, 1), R, C, t, fp, maximize)
     # lane fb15-sync-counts (2026-11-18): one wait per step, the executor's
     # destructor drain (was `ex.sync()` and then that drain again on an empty
     # queue). No bit moves.

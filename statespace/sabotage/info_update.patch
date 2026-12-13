@@ -1,0 +1,13 @@
+diff --git a/statespace/kalman.mojo b/statespace/kalman.mojo
+index 81c41e9e0b..71b13b2884 100644
+--- a/statespace/kalman.mojo
++++ b/statespace/kalman.mojo
+@@ -340,7 +340,7 @@ def kf_info_one[W: Int](
+         for k in range(m):
+             c[k] = ssub(sload(z, k), sload(dofb, k))
+         for i in range(n * n):
+-            yy[i] = sadd(yp[i], htrh[i])
++            yy[i] = ssub(yp[i], htrh[i])  # SABOTAGE statespace-info (lane nf-kalman): the information update subtracts
+         for i in range(n):
+             yf[i] = sadd(vp[i], tdot[W](htr + i * m, 1, c, 1, m))
+     return Int32(0)

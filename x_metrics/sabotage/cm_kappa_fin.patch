@@ -1,0 +1,12 @@
+diff --git a/x_metrics/cm_epi.mojo b/x_metrics/cm_epi.mojo
+--- a/x_metrics/cm_epi.mojo
++++ b/x_metrics/cm_epi.mojo
+@@ -318,7 +318,7 @@
+     if is0(den_k):
+         sti(f, OUT, 2)
+         return
+-    st64(f, OUT + 2, sf64_sub(SF64_ONE, sf64_div(num_k, den_k)))
++    st64(f, OUT + 2, sf64_add(SF64_ONE, sf64_div(num_k, den_k)))  # SABOTAGE faults-metrics-cm-kappa-fin (lane faults, 2026-12-06): kappa is 1 + num / den instead of 1 - num / den (cohen_kappa_score moves), both columns
+
+
+ @always_inline

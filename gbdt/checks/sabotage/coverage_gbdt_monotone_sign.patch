@@ -1,0 +1,29 @@
+diff --git a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
+index 9bf9abccec..8f66ee15ec 100644
+--- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
+@@ -415,9 +415,10 @@ def monotone_split_admissible(
+     if word > Int32(1) or word < Int32(-1):
+         low = value_rest
+         high = value_cell
+-    if word > Int32(0):
++    # SABOTAGE (coverage-gbdt-monotone_sign): every order is admitted
++    if word > Int32(8):
+         return low <= high
+-    if word < Int32(0):
++    if word < Int32(-8):
+         return low >= high
+     return True
+ 
+@@ -448,7 +449,10 @@ def monotone_child_bounds(
+     left_upper = upper
+     right_lower = lower
+     right_upper = upper
+-    if sign != Int32(0):
++    # SABOTAGE (coverage-gbdt-monotone_sign): the feature's monotone sign is
++    # dropped where the children's bounds are cut (and in the admissibility
++    # test above), so a constrained feature is split like a free one
++    if sign != Int32(0) and sign == Int32(8):
+         var mid = ftz(ftz(value_left + value_right) * Float32(0.5))
+         if sign > Int32(0):
+             left_upper = mid

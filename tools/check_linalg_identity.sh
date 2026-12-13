@@ -48,7 +48,7 @@ set -e
 cd "$(dirname "$0")/.."
 
 # Identity files first, then the algorithm suites they must not have broken.
-FILES="core/gemm_identity_check.mojo
+FILES="gemm/gemm_identity_check.mojo
 core/column_stats_identity_check.mojo
 checks/gram_splitk_check.mojo
 decomposition/checks/jacobi_check.mojo
@@ -68,7 +68,7 @@ run_all() {
             continue
         fi
         echo "  -- $f"
-        out=$(pixi run mojo run ${MOJOLEARN_MOJO_DEFINES:-} -I . "$f" 2>&1) || fail=1
+        out=$(pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} ${MOJOLEARN_MOJO_DEFINES:-} -I . "$f" 2>&1) || fail=1
         echo "$out" | grep -E "^check_|^== |^Unhandled|error:" || true
         if [ "$fail" -ne 0 ]; then
             echo "FAILED: $f"

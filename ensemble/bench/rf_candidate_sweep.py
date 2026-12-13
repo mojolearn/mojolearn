@@ -54,18 +54,49 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     entries = [(m, v) for m in args.modes for v in args.variants]
     if args.action == "build":
-        for mode, variant in entries:
+        import os
+        # ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (AGENTS.md "Compiles", Andrew 2026-12-06): each binary
+        # compiles with one thread, so the binaries build at once. The repository build lock is taken ONCE for the
+        # whole batch (this process re-runs itself under tools/with_build_lock.sh; its children inherit the
+        # holder's mark), instead of once per binary, which would serialize them. One at a time on macOS (the
+        # laptop compiles one unit at a time, tools/compile_slot.sh); elsewhere the usable cores bounded by memory
+        # (tools/build_sizing.py).
+        if os.environ.get("MOJOLEARN_BUILD_LOCK_HELD") != "1":
+            os.chdir(ROOT)
+            os.execv(str(ROOT / "tools/with_build_lock.sh"),
+                     ["tools/with_build_lock.sh", sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
+        if sys.platform == "darwin":
+            workers = 1
+        else:
+            sys.path.insert(0, str(ROOT / "tools"))
+            import build_sizing
+            try:
+                cores, available = build_sizing.box_resources()
+                workers = build_sizing.size_build(cores, available, threads=build_sizing.compile_threads())["jobs"]
+            except (build_sizing.TooSmall, ValueError) as exc:
+                print("build sizing refused (%s): one binary at a time" % exc, file=sys.stderr, flush=True)
+                workers = 1
+        threads = os.environ.get("MOJOLEARN_COMPILE_JOBS") or "1"
+        print(f"building {len(entries)} binaries, {workers} at once x {threads} compiler thread(s) each", flush=True)
+
+        def build(entry):
+            mode, variant = entry
             key = f"{mode}_{variant}"
             defines = list(VARIANTS[variant])
             if mode == "identical":
                 defines.append("MOJOLEARN_NUMERIC_IDENTICAL")
-            cmd = ["tools/with_build_lock.sh", "pixi", "run", "mojo", "build", "-I", "."]
+            cmd = ["tools/with_build_lock.sh", "pixi", "run", "mojo", "build", "-j", threads, "-I", "."]
             for define in defines:
                 cmd += ["-D", define + "=1"]
             cmd += ["ensemble/bench/rf_bench.mojo", "-o", str(out / key)]
             with (out / f"{key}.build.log").open("w") as log:
                 subprocess.run(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
             print("BUILT", key, flush=True)
+
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=max(1, min(workers, len(entries)))) as pool:
+            for future in [pool.submit(build, e) for e in entries]:
+                future.result()  # a failed build raises here, with its log named by the key
         return
     # A failed rerun must not leave a previous successful summary in place.
     (out / "summary.json").unlink(missing_ok=True)

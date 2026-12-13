@@ -28,38 +28,22 @@ GPU lanes (the class runs on the box's GPU):
   mamba1-forward       Mamba1Block(weights).forward(x).
   mamba2-forward       Mamba2Block(weights).forward(x).
   mamba3-forward       Mamba3Block(weights).forward(x).
-  samba-train-step     SambaStack(config, weights).train_step(inputs, targets):
-                       forward, mean CE, full backward, AdamW (no clip).
-  samba-forward        SambaStack(config, weights).forward(inputs): logits.
-  mlp-train-step       SmallMLPTrainer(w1, b1, w2, b2).train_step(X, y):
-                       8-16-3 ReLU, mean CE, AdamW.
 GPU inference lanes (2026-10-07, lane/neural-gpu-infer-rows: the GPU
 inference/decode rows; the *-infer rows below are the CPU host binding and
 are never raced, so GPU decode work had no row before these):
-  transformer-decode   TransformerBlock(...).decode_session(state).step(x_t),
-                       one token per call over the whole sequence, zero
-                       state (load_state) per round.
-  mamba1-decode        Mamba1Block(weights).decode_session(state).step(x_t).
-  mamba2-decode / mamba3-decode
-                       Mamba{2,3}Block(weights).decode_session(state).step(x_t)
-                       (public since 2026-11-08; until then the per-call
-                       step with a fresh allocate_state per round).
-  samba-decode         SambaStack(config, weights).decode_session(state).step(ids_t)
-                       (2026-11-08; until then SambaStack.step(ids_t, state)).
-                       A/B operation `decode_n` (decode plan D2) on every
-                       decode lane: the same session, one decode(x) call for
-                       all L tokens instead of one step per token.
-                       Peers (2026-10-22): transformer-decode transformers'
-                       DynamicCache loop; mamba1/2-decode mamba_ssm's own
-                       Mamba/Mamba2 step over InferenceParams (MambaSsmArm);
-                       mamba3-decode and samba-decode none (NOT_PLANNED).
-  mlp-predict          SmallMLPTrainer(w1, b1, w2, b2).predict_logits(X).
-CPU lanes (the *Inference classes run on the host binding, on the CPU):
-  transformer-infer    TransformerBlockInference(...).forward(x).
+  transformer-decode-n / mamba1-decode-n / mamba2-decode-n / mamba3-decode-n
+                       <Block>(weights).decode_session(state): load_state();
+                       decode(x) -> (B, L, d_model): ONE call for all L
+                       tokens, zero state per round (2026-11-30; the
+                       per-token step-loop lanes *-decode are deleted:
+                       never a loop of tiny calls). Ours alone: every peer
+                       decodes one token per Python call (NOT_PLANNED).
+CPU lanes (on the host binding, on the CPU):
+  transformer-infer    TransformerBlock(..., device="cpu").forward(x).
   mamba1-infer / mamba2-infer / mamba3-infer
-                       Mamba{1,2,3}BlockInference(weights).forward(x).
-  samba-infer          SambaInference(config, weights).forward(inputs).
-  mlp-infer            MLPInference(w1, b1, w2, b2).predict_logits(X).
+                       Mamba{1,2,3}Block(weights, device="cpu").forward(x).
+                       A prior wheel that still has the *BlockInference
+                       classes (removed 2026-11-22) runs them (_cpu_block).
 GPU fit lanes (2026-10-19, lane ag-bench: the trainers whose backward runs
 through the autograd tape; one round is ONE WHOLE FIT, the held-out
 prediction runs after the clock and is scored by the conductor):
@@ -200,12 +184,12 @@ Mamba references were the opponents before; see "library opponents" below):
                 torch's own pick for bf16).
   gemm          a @ b.
   transformer   transformers LlamaDecoderLayer (SDPA, causal) with
-                LlamaRotaryEmbedding; the decode lane uses its DynamicCache.
+                LlamaRotaryEmbedding (forward only; the decode rows race ours alone).
   mamba1/2/3, arms mamba-ssm-fp32 (NVIDIA, AMD) / mamba-ssm-tf32 (NVIDIA):
                 mamba_ssm's own fused kernels (Block + Mamba / Mamba2 /
                 Mamba3 SISO), our weights loaded. The torch-* arms below are
                 the pure-PyTorch references and are REFUSED by name.
-  mamba1        mamba/corpus/gen_corpus.py block_forward: the PURE-PYTORCH
+  mamba1        checks/native_tests/fixtures/mamba/gen_corpus.py block_forward: the PURE-PYTORCH
                 reference (mamba_ssm's selective_scan_ref, a per-token Python
                 loop). NOT a fused deployment kernel: mamba-ssm's CUDA
                 kernels are not installed by the board. A per-token loop is
@@ -215,11 +199,6 @@ Mamba references were the opponents before; see "library opponents" below):
                 not the Triton kernels.
   mamba3        gen_corpus.py m3_forward: the pure-PyTorch Mamba-3 SISO
                 reference, not the fused kernels.
-  samba         torch Embedding, then per layer mamba_ssm's Mamba3 Block or
-                transformers' LlamaDecoderLayer, F.rms_norm (eps 1e-5), tied
-                head, mean CE, torch.optim.AdamW; refused where mamba_ssm
-                does not import (Apple, the CPU).
-  mlp           F.linear, ReLU, F.linear, mean CE, torch.optim.AdamW.
 gen_corpus.py sets torch's deterministic switch and one thread at import; the
 worker turns both back (tools/speed_torch_seq.py DEVIATION 1856) and records
 it. The mamba references create tensors without a device, so they run inside
@@ -231,17 +210,12 @@ The conductor writes ONE input file per race and every arm reads it (seed 7):
   * LM: parameters default_rng(7).normal(0, .02) float32, +1 on every norm;
     batches of the byte stream (the installed mojolearn package's .py
     sources, sorted and concatenated; sha256 recorded), step k row b =
-    stream[(k*B*L + b*L) % (n - L - 1) : + L + 1]. Samba reads the same
-    stream the same way.
+    stream[(k*B*L + b*L) % (n - L - 1) : + L + 1].
   * transformer: every weight normal(0, .02), +1 on the two norms; x
     standard normal.
-  * mamba1/2/3: every weight uniform in mamba/corpus/gen_corpus.py's default
+  * mamba1/2/3: every weight uniform in checks/native_tests/fixtures/mamba/gen_corpus.py's default
     range for that tensor (default_ranges / m2_default_ranges /
     m3_default_ranges), x uniform(-2, 2).
-  * samba: SambaStack's initializer rules on numpy's generator: embedding
-    normal(0, .02), every projection uniform(+-1/sqrt(fan_in)), dt_bias
-    uniform(-4, -2), norms, D and the B/C biases ones. Our worker refuses
-    unless mojolearn.SambaConfig's registry equals the conductor's.
   * mlp: weights uniform(+-1/sqrt(fan_in)); X standard normal, labels
     integers 0..2.
   * gemm: A [m, k] and B [k, n] standard normal.
@@ -293,23 +267,17 @@ REPO = os.path.dirname(HERE)
 SEED = 7
 
 #: AdamW on every train lane, every arm, passed EXPLICITLY (never a library
-#: default): ours' LanguageModelTrainer / SambaStack / SmallMLPTrainer and
-#: torch.optim.AdamW. Samba runs without clipping on both (max_norm=None).
+#: default): ours' LanguageModelTrainer and torch.optim.AdamW.
 ADAMW = {"lr": 1e-3, "betas": (0.9, 0.999), "eps": 1e-8, "weight_decay": 0.01}
 #: The AdamW flags that change the update and that ours' trainers fix by implementation (preflight-smoke,
 #: 2026-10-14). Ours' record carries them; the torch arm passes the same values explicitly and its read-back
-#: is compared. Source-reviewed: python/mojolearn/_training_impl.py AdamW (_KIND_ADAMW: decoupled decay
+#: is compared. Source-reviewed: bindings/mojolearn/_training_impl.py AdamW (_KIND_ADAMW: decoupled decay
 #: p*(1-lr*wd); amsgrad unsupported, raises TypeError; maximize default False, and the trainers
-#: (_mlp_impl.SmallMLPTrainer, LanguageModelTrainer, SambaStack) never pass it).
+#: (LanguageModelTrainer) never pass it).
 OURS_ADAMW_SEMANTICS = {"amsgrad": False, "maximize": False, "decoupled_weight_decay": True}
 #: TransformerBlock / LlamaEager: RMSNorm eps and RoPE base, passed explicitly
 #: to ours and read back from tools/speed_torch_seq.py on the torch side.
 BLOCK_NORM_EPS, BLOCK_ROPE_THETA = 1e-6, 10000.0
-#: SambaStack's final RMSNorm eps and dropout, passed explicitly; the torch
-#: stack twin uses the same eps and has no dropout.
-SAMBA_NORM_EPS, SAMBA_DROPOUT = 1e-5, 0.0
-#: samba-train-step's max_grad_norm on both arms: gradient clipping off (see _lane_params)
-SAMBA_CLIP_OFF = "off"
 
 # ---------------------------------------------------------------------------
 # The tables the board reads (standard library only)
@@ -319,12 +287,16 @@ LANES = ("lm-train-step", "lm-forward", "gemm",
          "transformer-forward", "transformer-infer",
          "mamba1-forward", "mamba1-infer", "mamba2-forward", "mamba2-infer",
          "mamba3-forward", "mamba3-infer",
-         "samba-train-step", "samba-forward", "samba-infer",
-         "mlp-train-step", "mlp-infer",
+         # TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01) deleted 2026-12-01 by bfa2349717; code
+         # recoverable at bfa2349717^. The rows samba-train-step, samba-forward, samba-infer and samba-decode-n
+         # (SambaStack, SambaInference) left with their classes; stored cells stay history.
+         # TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted
+         # 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^. The rows mlp-train-step, mlp-infer and
+         # mlp-predict (SmallMLPTrainer, MLPInference) left with their classes; stored cells stay history.
          # 2026-10-07: GPU inference rows (the *-infer rows are the CPU
-         # binding and never race; these are the GPU decode/predict routes)
-         "transformer-decode", "mamba1-decode", "mamba2-decode", "mamba3-decode",
-         "samba-decode", "mlp-predict",
+         # binding and never race; these are the GPU decode/predict routes; the decode rows are one decode(x)
+         # call for all L tokens since 2026-11-30, the per-token lanes deleted)
+         "transformer-decode-n", "mamba1-decode-n", "mamba2-decode-n", "mamba3-decode-n",
          # 2026-09-29: the byte LM's CPU inference and CPU training step, and the
          # bf16 and int8 GEMM profiles (SmallByteLanguageModelTrainer IS
          # LanguageModelTrainer, raced by lm-train-step and lm-forward)
@@ -335,6 +307,22 @@ FIT_LANES = ("mlp-fit", "lstm-fit", "gru-fit", "rnn-fit", "tape-user-model",
              "sequential-fit",
              # 2026-10-19 (lane ag-inference-board): the same Sequential fitted untimed, predict_proba timed alone
              "sequential-predict")
+#: 2026-11-23 (lane nn-surface): the sequence models a user composes from Sequential's public layers (1D-CNN,
+#: ResNet-1D, InceptionTime, GRU / LSTM with lengths, a Transformer encoder, composed Mamba-1 / -2 / -3), raced
+#: against the same model from torch's library modules: recipes, data and models in tools/bench_board_seqfit.py
+def _seqfit_tables():
+    spec = importlib.util.spec_from_file_location("bbn_bench_board_seqfit", os.path.join(HERE, "bench_board_seqfit.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+SEQFIT = _seqfit_tables()
+SEQ_FIT_LANES = tuple(SEQFIT.LANES)
+FIT_LANES = FIT_LANES + SEQ_FIT_LANES
+#: lane -> its row class when it is not an ordinary race (2026-11-23, Andrew): the composed-model consistency rows,
+#: read only by bench_board.plan_races; fused blocks have no entry and stay ordinary rows
+ROW_CLASS = {lane: SEQFIT.ROW_CLASS for lane in SEQ_FIT_LANES}
 #: fit lanes whose fit is untimed preparation (the warm-up round) and whose clock is the prediction alone
 PREDICT_LANES = ("sequential-predict",)
 #: fit lanes whose data is the conductor's seeded synthetic set (no HIGGS download)
@@ -359,29 +347,28 @@ MODEL_OF = {"lm-train-step": "lm", "lm-forward": "lm", "gemm": "gemm",
             "mamba1-forward": "mamba1", "mamba1-infer": "mamba1",
             "mamba2-forward": "mamba2", "mamba2-infer": "mamba2",
             "mamba3-forward": "mamba3", "mamba3-infer": "mamba3",
-            "samba-train-step": "samba", "samba-forward": "samba", "samba-infer": "samba",
-            "mlp-train-step": "mlp", "mlp-infer": "mlp",
             "lm-infer": "lm", "lm-host-train-step": "lm", "gemm-bf16": "gemm", "gemm-int8": "gemm",
-            "transformer-decode": "transformer", "mamba1-decode": "mamba1",
-            "mamba2-decode": "mamba2", "mamba3-decode": "mamba3", "samba-decode": "samba",
-            "mlp-predict": "mlp",
+            "transformer-decode-n": "transformer", "mamba1-decode-n": "mamba1",
+            "mamba2-decode-n": "mamba2", "mamba3-decode-n": "mamba3",
             "mlp-fit": "mlpfit", "lstm-fit": "rnnfit", "gru-fit": "rnnfit", "rnn-fit": "rnnfit",
             "tape-user-model": "tapefit", "sequential-fit": "tapefit", "ops-session-step": "opsstep",
             "program-run": "program",
             "sequential-predict": "tapefit", "causal-lm-generate": "causallm",
             "causal-lm-generate-smollm2": "causallm"}
+MODEL_OF.update({lane: "seqfit" for lane in SEQ_FIT_LANES})
 #: The recurrent cell of each recurrent fit lane.
 FIT_CELL = {"lstm-fit": "lstm", "gru-fit": "gru", "rnn-fit": "rnn"}
-#: GPU incremental-decode lanes: one public step call per token over the
-#: lane's whole sequence, from a zero state each round.
-DECODE_LANES = ("transformer-decode", "mamba1-decode", "mamba2-decode", "mamba3-decode",
-                "samba-decode")
-#: Decode lanes with a torch decode twin in this harness. The Mamba
-#: references (mamba/corpus/gen_corpus.py) are full-sequence scans with no
-#: carried-state step; mamba1-decode and mamba2-decode race mamba_ssm's own
-#: step kernels instead (MAMBA_SSM_DECODE_LANES, 2026-10-22 lane measure-coverage).
-DECODE_TORCH_TWIN = ("transformer-decode",)
-TRAIN_LANES = ("lm-train-step", "samba-train-step", "mlp-train-step", "lm-host-train-step")
+#: GPU DECODE ROWS (orchestrator decision, 2026-11-30, from Andrew's "end to end, never a loop of tiny calls"): one
+#: decode_session.decode(x) call decodes all L tokens from a zero state each round (load_state()), same models,
+#: inputs, token count and quality fields as the per-token lanes they replace. The per-token lanes (transformer-,
+#: mamba1-, mamba2-, mamba3-, samba-decode: one step(x_t) call per token from Python) are DELETED with their torch
+#: DynamicCache twin and mamba_ssm step arms; stored cells under their ids stay readable history, and
+#: tools/paper_compare.py CHANGED_ROWS maps the paper's three to these rows (ROW-CHANGED). No opponent: every peer
+#: decodes one token per Python call, not comparable with one call (NOT_PLANNED), never re-looped.
+DECODE_LANES = ("transformer-decode-n", "mamba1-decode-n", "mamba2-decode-n", "mamba3-decode-n")
+#: one-call decode lane -> the deleted per-token lane it replaced (history and verify-lane names only)
+ONE_CALL_DECODE = {lane: lane[:-len("-n")] for lane in DECODE_LANES}
+TRAIN_LANES = ("lm-train-step", "lm-host-train-step")
 #: SMALL ROWS (Andrew, 2026-11-15): lanes whose scored call advances the trained state or consumes the next
 #: batch (a training step, a recorded Session step), so a second call in the same scored run is not the same
 #: operation on the same inputs; their scored run stays one call whatever the warmup took.
@@ -406,18 +393,20 @@ def attribution_train_calls(lane, small):
 FIT_TASK = {"mlp-fit": "classification", "tape-user-model": "classification", "sequential-fit": "classification",
             "sequential-predict": "classification",
             "lstm-fit": "regression", "gru-fit": "regression", "rnn-fit": "regression"}
+FIT_TASK.update({lane: "classification" for lane in SEQ_FIT_LANES})
 #: Where OUR class runs: the *Inference classes are the host binding.
 DEVICE_OF = {lane: ("cpu" if lane.endswith("-infer") or lane == "lm-host-train-step" else "gpu")
              for lane in LANES}
 #: The data each lane reads (the board's `dataset` column).
-DATA_OF = {lane: (GEN_LANES[lane] if lane in GEN_LANES else "synthetic" if lane in SYNTH_FIT_LANES else "higgs" if lane in FIT_LANES else "bytes" if MODEL_OF[lane] in ("lm", "samba")
+DATA_OF = {lane: (GEN_LANES[lane] if lane in GEN_LANES else "synthetic" if lane in SYNTH_FIT_LANES else "higgs" if lane in FIT_LANES else "bytes" if MODEL_OF[lane] == "lm"
                   else "gaussian") for lane in LANES}
+DATA_OF.update(SEQFIT.DATA_OF)          # 2026-11-23 (lane nn-surface): generated by the conductor
 
 #: torch settings, in tools/torch_lm_step_opponent.py COLUMNS order.
 TORCH_SETTINGS = ("eager-fp32", "eager-tf32", "compile-fp32", "compile-tf32",
                   "eager-bf16", "compile-bf16")
 #: FAIRNESS FIX (2026-10-30): inference lanes that also race torch's CUDA-graph replay (graph-fp32/tf32)
-GRAPH_LANES = ("transformer-decode", "transformer-forward", "samba-forward", "lm-forward")
+GRAPH_LANES = ("transformer-forward", "lm-forward")
 GRAPH_SETTINGS = ("graph-fp32", "graph-tf32")
 #: The GPU settings planned per vendor. TF32 is an NVIDIA CUDA matmul mode:
 #: on ROCm torch accepts the flag and does nothing (torch_lm_step_opponent.py
@@ -430,9 +419,6 @@ GPU_SETTINGS = {
 CPU_SETTINGS = ("eager-fp32", "compile-fp32", "eager-bf16", "compile-bf16")
 #: Lanes whose torch twin is not a compile target (a per-token Python loop).
 NO_COMPILE = ("mamba1-forward", "mamba1-infer",
-              # a per-token Python decode loop whose cache length grows every
-              # step: torch.compile would recompile per length
-              "transformer-decode",
               # 2026-10-19 (lane ag-inference-board): transformers' generate is the same growing-cache loop
               "causal-lm-generate", "causal-lm-generate-smollm2")
 VENDORS = ("apple", "nvidia", "amd")
@@ -454,33 +440,21 @@ VENDORS = ("apple", "nvidia", "amd")
 #                    the Triton kernels is IEEE fp32 (ours' precision).
 #   mamba-ssm-tf32   TF32 on in torch and TRITON_F32_DEFAULT=tf32 (Triton's own default, what an
 #                    out-of-the-box install runs); NVIDIA only (TF32 is a CUDA tensor-core mode).
-# Pinned to the state-spaces/mamba commit mamba/corpus/gen_corpus.py cites (PyPI 2.3.2.post1 is
+# Pinned to the state-spaces/mamba commit checks/native_tests/fixtures/mamba/gen_corpus.py cites (PyPI 2.3.2.post1 is
 # an older Mamba-3). Results raced before this change were wrong for this lane; apply extra
 # scrutiny.
 MAMBA_SSM_ARMS = ("mamba-ssm-fp32", "mamba-ssm-tf32")
 MAMBA_SSM_LANES = ("mamba1-forward", "mamba2-forward", "mamba3-forward")
 MAMBA_SSM_VENDOR_ARMS = {"nvidia": MAMBA_SSM_ARMS, "amd": ("mamba-ssm-fp32",)}
-#: FAIRNESS FIX (2026-10-30, ported from main's 2026-10-22 decode peer and made graph-replayed): mamba1/2-decode
-#: race mamba_ssm's own carried-state step over InferenceParams, the whole token loop captured once into a
-#: CUDA graph (HIP graph on ROCm) in the untimed warm-up and replayed per call, as mamba_ssm's own generation
-#: replays its decode step from a captured graph. mamba3-decode and samba-decode have no mamba_ssm step peer.
 MAMBA_SSM_VENDORS = tuple(MAMBA_SSM_VENDOR_ARMS)
-# 2026-10-22 (lane measure-coverage): THE DECODE PEER. mamba1-decode and mamba2-decode race mamba_ssm's own
-# carried-state decode: the same Block (ours' weights, read back bit for bit) built with layer_idx 0, an
-# InferenceParams whose cache is the mixer's allocate_inference_cache, and one Block call per token, which
-# routes to Mamba.step / Mamba2.step (causal_conv1d_update + the selective_state_update Triton kernel) from a
-# zero state (the states are zeroed inside the clock each round, ours' load_state). Same precision settings as
-# the forward lanes. mamba3-decode and samba-decode have no peer: mamba_ssm's Mamba3.step at the pin is the
-# CuteDSL kernel mamba3_step_fn (mamba_ssm/modules/mamba3.py, "Only tested on H100"), which needs
-# nvidia-cutlass-dsl and quack-kernels that the board's --no-deps mamba_ssm build does not install, and has no
-# ROCm build; NOT_PLANNED names it. UNVERIFIED AT RUNTIME (no box has run these arms yet).
-MAMBA_SSM_DECODE_LANES = ("mamba1-decode", "mamba2-decode")
+# 2026-11-30: the mamba_ssm decode peer (one Block call per token over InferenceParams, graph-replayed) is deleted with
+# the per-token decode lanes: the decode rows are one decode(x) call, and a per-token Python loop is not comparable.
 #: every lane a mamba-ssm arm races
-MAMBA_SSM_ARM_LANES = MAMBA_SSM_LANES + MAMBA_SSM_DECODE_LANES
+MAMBA_SSM_ARM_LANES = MAMBA_SSM_LANES
 
-#: Our arms: `ours` IDENTICAL, `ours-fast` the Apple FAST neural tier.
+#: Our arms: `ours` IDENTICAL (fast on a fast-only board off Apple), `ours-fast` the Apple FAST neural tier; each
+#: arm's mode is tools/classical_two_datasets.py ours_arm_mode.
 OUR_ARMS = ("ours", "ours-fast")
-OUR_MODE = {"ours": "identical", "ours-fast": "fast"}
 #: 2026-10-19 (lane ag-bench): MLX on Apple, the fit lanes' second Apple opponent (MlxFitArm)
 MLX_ARMS = ("mlx-fp32",)
 ARMS = OUR_ARMS + tuple("torch-" + s for s in TORCH_SETTINGS) \
@@ -499,23 +473,16 @@ NOT_PLANNED = {
        "the pure-PyTorch reference scan, a per-token Python loop that torch.compile would "
        "unroll L times; mamba1 races the eager arms only",
        "gemm-bf16 races torch's bf16 settings only (bf16 operands, fp32 accumulate)",
-       "torch-* on mamba1-decode, mamba2-decode, mamba3-decode and samba-decode: the repo's "
-       "torch Mamba references are full-sequence scans with no carried-state decode step; "
-       "mamba1-decode and mamba2-decode race mamba_ssm's own step kernels (mamba-ssm-*) where "
-       "mamba_ssm is built",
-       "mamba3-decode and samba-decode race ours alone: mamba_ssm's Mamba3.step at the pinned "
-       "commit is the CuteDSL kernel mamba3_step_fn (CUDA only, 'Only tested on H100'), which "
-       "needs nvidia-cutlass-dsl and quack-kernels the board's mamba_ssm build does not install "
-       "and has no ROCm build; Samba stacks Mamba-3, so it has no cached-step peer either",
-       "torch-compile-* on transformer-decode: the twin is a per-token loop over a growing "
-       "KV cache; transformer-decode races the eager arms only"]
+       "every opponent on the one-call decode rows (*-decode-n): transformers' DynamicCache loop and mamba_ssm's "
+       "step over InferenceParams decode one token per Python call, which is not comparable with one decode(x) "
+       "call, so the rows race ours alone (race fairness: no harness-written loop stands in)"]
     + (["gemm-int8: torch._int_mm is a CUDA kernel; torch on %s has no int8 matmul, so ours "
         "races alone" % {"apple": "MPS", "amd": "ROCm"}[v]] if v != "nvidia" else [])
-    # FAIRNESS FIX (2026-10-13 audit): where mamba_ssm's kernels do not exist the Mamba and Samba
+    # FAIRNESS FIX (2026-10-13 audit): where mamba_ssm's kernels do not exist the Mamba
     # lanes have no opponent (the pure-PyTorch references are refused, not raced). Results raced
     # before this change were wrong for this lane; apply extra scrutiny.
-    + ({"apple": ["mamba-ssm-* on mamba*-forward, and the Samba torch arms: mamba_ssm's kernels "
-                  "are CUDA/HIP and Triton (no Metal build exists), so the Mamba and Samba lanes "
+    + ({"apple": ["mamba-ssm-* on mamba*-forward: mamba_ssm's kernels "
+                  "are CUDA/HIP and Triton (no Metal build exists), so the Mamba lanes "
                   "have no opponent on Apple (the torch references are refused)"],
         "amd": ["mamba-ssm-tf32: TF32 is an NVIDIA CUDA mode; mamba_ssm races in float32 "
                 "(mamba-ssm-fp32, from its ROCm/HIP source build) on AMD"]}.get(v, [])
@@ -528,32 +495,41 @@ NOT_PLANNED = {
        # 2026-10-19 (lane ag-inference-board)
        + ["torch-compile-* on causal-lm-generate*: transformers' generate is a per-token loop over a growing KV "
           "cache; the generate lanes race the eager arms only",
-          "mlx-fp32 on sequential-predict: no MLX prediction twin is written; it races the torch arms"])
+          "mlx-fp32 on sequential-predict: no MLX prediction twin is written; it races the torch arms",
+          # 2026-11-23 (lane nn-surface)
+          "mlx-fp32 on the seq-*-fit lanes: no MLX twin of the composed sequence models is written; they race the "
+          "torch arms",
+          "torch-* on seq-mamba3-fit: " + SEQFIT.LANES["seq-mamba3-fit"]["no_opponent"]]
+       + (["torch-* on seq-mamba1-fit and seq-mamba2-fit: mamba_ssm's scan kernels are CUDA/HIP and Triton (no "
+           "Metal build), so the torch arms refuse by name on Apple"] if v == "apple" else []))
     for v in VENDORS}
 
 #: The board's "Not covered" lines for the neural family.
 NOT_COVERED = [
+    "transformer-decode, mamba1-decode, mamba2-decode and mamba3-decode are not board rows: their "
+    "work is a Python loop of one step() call per token, and a loop of tiny calls from Python is not a supported "
+    "way to use Mojolearn (end to end, never a loop of tiny calls); those lanes are deleted. Decode is raced as the one-call "
+    "rows transformer-decode-n, mamba1-decode-n, mamba2-decode-n and mamba3-decode-n (DECODE_LANES).",
     # FAIRNESS FIX (2026-10-13 audit): this line used to present the pure-PyTorch Mamba
     # references as the Mamba opponents. Those torch arms are refused by name
     # (REFERENCE_TWIN_LANES); mamba_ssm's fused kernels are the opponent where they are built
-    # (MAMBA_SSM_VENDOR_ARMS), and the Samba torch arms run mamba_ssm's Mamba3 layers.
+    # (MAMBA_SSM_VENDOR_ARMS).
     # Results raced before this change were wrong for this lane; apply extra scrutiny.
     "The Mamba lanes' torch-* arms would be the repo's pure-PyTorch references "
-    "(mamba/corpus/gen_corpus.py: mamba_ssm's selective_scan_ref for Mamba-1, the chunked SSD "
+    "(checks/native_tests/fixtures/mamba/gen_corpus.py: mamba_ssm's selective_scan_ref for Mamba-1, the chunked SSD "
     "reference for Mamba-2, the SISO reference for Mamba-3), not mamba-ssm's fused CUDA/Triton "
     "kernels; a reference implementation is not an opponent, so they are refused by name. The "
     "Mamba opponent is mamba_ssm's own fused kernels (mamba-ssm-fp32 on NVIDIA and AMD, "
-    "mamba-ssm-tf32 on NVIDIA), and the Samba torch arms run mamba_ssm's Mamba3 layers with "
-    "transformers' LlamaDecoderLayer attention; where mamba_ssm is not built (Apple) those "
+    "mamba-ssm-tf32 on NVIDIA); where mamba_ssm is not built (Apple) those "
     "lanes have no opponent.",
     "The blocks' backward (the Mamba and TransformerBlock VJPs), ragged `lengths` and a "
     "prefill followed by decode are public and not raced; the zero-state forward (*-forward) "
-    "and the zero-state token-by-token decode (*-decode) are.",
+    "and the zero-state decode in one decode(x) call (*-decode-n) are.",
     "The byte LM has no incremental decode on any route: LanguageModelTrainer (GPU) and "
     "LanguageModelInference (CPU) expose full-sequence logits only (lm-forward on the GPU), "
     "no KV-cache state or step, so there is no lm-decode row.",
     "The *-infer and lm-host-train-step rows are the CPU host binding and are never raced; "
-    "their GPU twins are the *-forward, *-decode and mlp-predict rows.",
+    "their GPU twins are the *-forward and *-decode-n rows.",
     "The GPT-3-small target shape is not on the board (the LM lanes use the smaller control "
     "shape so one shape runs on every box, a 16 GB Mac included).",
     # 2026-10-19 (lane ag-bench)
@@ -574,8 +550,8 @@ NOT_COVERED = [
 ]
 
 # FAIRNESS FIX (2026-10-13 audit): the torch twins of these lanes are pure-PyTorch REFERENCE
-# implementations (a per-token Python loop for Mamba-1, the chunked reference for Mamba-2/3,
-# and the Samba stack built on the Mamba-3 reference), which this file's own docstring calls
+# implementations (a per-token Python loop for Mamba-1, the chunked reference for Mamba-2/3),
+# which this file's own docstring calls
 # "not a deployment kernel"; they were raced and reported as the opponent. A reference
 # implementation is not an opponent (an opponent is a library's own implementation through
 # its public API). The torch arms of these lanes are now refused by name at race time
@@ -584,14 +560,12 @@ NOT_COVERED = [
 # change were wrong for this lane; apply extra scrutiny.
 REFERENCE_TWIN_LANES = {
     lane: ("not an opponent: the torch twin of %s is a pure-PyTorch reference implementation "
-           "(mamba/corpus/gen_corpus.py%s), not a library kernel; mamba_ssm's fused kernels are "
+           "(checks/native_tests/fixtures/mamba/gen_corpus.py), not a library kernel; mamba_ssm's fused kernels are "
            "the opponent only where they run (2026-10-13 fairness audit)"
-           % (lane, " m3_forward inside the Samba stack" if lane.startswith("samba") else ""))
-    # samba-train-step / samba-forward are not here: their torch arms now run mamba_ssm's Mamba3
-    # layers (TorchArm._build_samba) and refuse by name where mamba_ssm does not import. The CPU
-    # lanes stay: mamba_ssm's kernels need a GPU, so a CPU torch twin is always the reference.
+           % lane)
+    # The CPU lanes stay: mamba_ssm's kernels need a GPU, so a CPU torch twin is always the reference.
     for lane in ("mamba1-forward", "mamba2-forward", "mamba3-forward", "mamba1-infer",
-                 "mamba2-infer", "mamba3-infer", "samba-infer")}
+                 "mamba2-infer", "mamba3-infer")}
 
 # FAIRNESS FIX (2026-10-13 audit): when a compile arm timed out, the race silently promoted the
 # eager arm to the opponent (AMD samba-train-step: both compile arms timed out and eager became
@@ -705,13 +679,6 @@ BLOCK_SHAPES = {
     "mamba3": {"full": dict(batch=1, length=2048, d_model=384),
                "small": dict(batch=2, length=64, d_model=64)},
 }
-SAMBA_SHAPES = {
-    "full": dict(batch=2, length=512, vocab=256, d_model=384,
-                 layers=("mamba3", "attention", "mamba3", "attention"),
-                 n_heads=6, intermediate=1024),
-    "small": dict(batch=2, length=64, vocab=256, d_model=64, layers=("mamba3", "attention"),
-                  n_heads=2, intermediate=128),
-}
 MLP_SHAPES = {"full": dict(batch=256), "small": dict(batch=32)}
 #: THE FIT LANES' RECIPE (2026-10-19, lane ag-bench), every value explicit and the same on every arm.
 #: Rows: tools/sequence_speed.py's 1M HIGGS training rows (`full`) and a held-out block; `small` is the
@@ -797,14 +764,16 @@ def opponents(vendor, lane):
         return ("torch-eager-int8", "torch-compile-int8") if vendor == "nvidia" else ()
     if lane == "gemm-bf16":
         return tuple("torch-" + s for s in GPU_SETTINGS[vendor] if s.endswith("bf16"))
-    if lane in MAMBA_SSM_DECODE_LANES:
-        # 2026-10-22 (lane measure-coverage): mamba_ssm's own carried-state step (MambaSsmArm)
-        return tuple(MAMBA_SSM_VENDOR_ARMS.get(vendor, ()))
-    if lane in DECODE_LANES and lane not in DECODE_TORCH_TWIN:
+    if lane in DECODE_LANES:
+        # 2026-11-30: one decode(x) call; every peer decodes one token per Python call (not comparable): ours alone
         return ()
     if lane in PREDICT_LANES:
         # 2026-10-19 (lane ag-inference-board): torch at every GPU setting of the box (no MLX twin yet)
         return tuple("torch-" + s for s in GPU_SETTINGS[vendor])
+    if lane in SEQ_FIT_LANES:
+        # 2026-11-23 (lane nn-surface): torch at every GPU setting of the box (no MLX twin); none where the lane
+        # has no library opponent (SEQFIT.LANES[lane]["no_opponent"])
+        return tuple("torch-" + s for s in GPU_SETTINGS[vendor]) if lane in SEQFIT.OPPONENT_LANES else ()
     if lane in FIT_LANES:
         # 2026-10-19 (lane ag-bench): torch at every GPU setting of the box, and MLX on Apple
         return tuple("torch-" + s for s in GPU_SETTINGS[vendor]) + (MLX_ARMS if vendor == "apple" else ())
@@ -861,14 +830,14 @@ def _dims_of(lane, shape):
     if model == "gemm":
         m, n, k = GEMM_SHAPES[shape]
         return {"m": m, "n": n, "k": k}
-    if model == "samba":
-        d = dict(SAMBA_SHAPES[shape])
-    elif model == "mlp":
+    if model == "mlp":
         d = dict(MLP_SHAPES[shape])
     elif model == "opsstep" or model == "program":
         return dict(OPS_SHAPES[shape])
     elif model == "causallm":
         return dict(GEN_SHAPES[shape], checkpoint=GEN_LANES[lane])
+    elif lane in SEQ_FIT_LANES:
+        return SEQFIT.dims(shape)
     elif lane in FIT_LANES:
         d = dict(FIT_ROWS[shape], batch=FIT_BATCH, epochs=FIT_EPOCHS)
         if lane in FIT_CELL:
@@ -896,13 +865,10 @@ def shape_record(lane, shape):
         rec["label"] = "B%d L%d DM%d H%d KV%d HD%d FF%d" % (
             d["batch"], d["length"], d["d_model"], d["n_heads"], d["n_kv"], d["head_dim"],
             d["intermediate"])
-    elif model == "samba":
-        rec["layers"] = list(d["layers"])
-        rec["label"] = "B%d L%d DM%d V%d H%d FF%d layers %s" % (
-            d["batch"], d["length"], d["d_model"], d["vocab"], d["n_heads"], d["intermediate"],
-            "+".join(d["layers"]))
     elif model == "mlp":
         rec["label"] = "rows%d 8-16-3" % d["batch"]
+    elif lane in SEQ_FIT_LANES:
+        rec["label"] = SEQFIT.label(lane, shape)
     elif lane in FIT_LANES:
         if lane in FIT_CELL:
             net = "%s h%d T%d" % (FIT_CELL[lane], FIT_RNN_HIDDEN, FIT_SEQ_LEN)
@@ -930,8 +896,8 @@ def shape_text(lane, shape):
 
 
 #: The board's per-lane settings text (what each side calls).
-# FAIRNESS FIX (2026-10-13 audit): the LM, transformer and Samba torch calls name transformers' and
-# mamba_ssm's own classes (they named the harness's twins); the Mamba torch calls name the refused
+# FAIRNESS FIX (2026-10-13 audit): the LM and transformer torch calls name transformers'
+# own classes (they named the harness's twins); the Mamba torch calls name the refused
 # references and the mamba-ssm arms. The changed text is part of the lane settings, so no cell
 # stored under the old twins is reused. Results raced before this change were wrong for these
 # lanes; apply extra scrutiny.
@@ -949,63 +915,28 @@ LANE_TEXT = {
                   "torch._int_mm(a.to(dev), b.to(dev).t()), .float().cpu()"),
     "lm-infer": ("mojolearn.LanguageModelInference(parameters, shape=cfg).logits(ids) (CPU)",
                  "no_grad forward of the same transformers LlamaForCausalLM on the CPU"),
-    "lm-host-train-step": ("mojolearn.LanguageModelHostTrainer(parameters, shape=cfg).train_step(ids) (CPU)",
+    "lm-host-train-step": ("mojolearn.LanguageModelTrainer(parameters, shape=cfg, device='cpu').train_step(ids) (CPU)",
                            "the same transformers LlamaForCausalLM on the CPU; zero_grad; forward + "
                            "mean CE; backward; torch.optim.AdamW step; loss.item()"),
     "transformer-forward": ("mojolearn.TransformerBlock(weights, n_heads, n_kv_heads, head_dim).forward(x)",
                             "transformers LlamaDecoderLayer (sdpa, LlamaRotaryEmbedding), ours' weights"),
-    "transformer-infer": ("mojolearn.TransformerBlockInference(...).forward(x) (CPU host binding)",
+    "transformer-infer": ("mojolearn.TransformerBlock(..., device='cpu').forward(x) (CPU host binding)",
                           "transformers LlamaDecoderLayer on the CPU"),
     "mamba1-forward": ("mojolearn.Mamba1Block(weights).forward(x)",
                        "mamba-ssm-*: mamba_ssm Block(Mamba, fused fast path), ours' weights; the "
                        "torch-* reference arms (gen_corpus.py block_forward) are refused"),
-    "mamba1-infer": ("mojolearn.Mamba1BlockInference(weights).forward(x) (CPU host binding)",
+    "mamba1-infer": ("mojolearn.Mamba1Block(weights, device='cpu').forward(x) (CPU host binding)",
                      "gen_corpus.py block_forward on the CPU"),
     "mamba2-forward": ("mojolearn.Mamba2Block(weights).forward(x)",
                        "mamba-ssm-*: mamba_ssm Block(Mamba2, mem-eff SSD Triton path), ours' weights; "
                        "the torch-* reference arms (gen_corpus.py m2_forward) are refused"),
-    "mamba2-infer": ("mojolearn.Mamba2BlockInference(weights).forward(x) (CPU host binding)",
+    "mamba2-infer": ("mojolearn.Mamba2Block(weights, device='cpu').forward(x) (CPU host binding)",
                      "gen_corpus.py m2_forward on the CPU"),
     "mamba3-forward": ("mojolearn.Mamba3Block(weights).forward(x)",
                        "mamba-ssm-*: mamba_ssm Block(Mamba3 SISO Triton), ours' weights; the torch-* "
                        "reference arms (gen_corpus.py m3_forward) are refused"),
-    "mamba3-infer": ("mojolearn.Mamba3BlockInference(weights).forward(x) (CPU host binding)",
+    "mamba3-infer": ("mojolearn.Mamba3Block(weights, device='cpu').forward(x) (CPU host binding)",
                      "gen_corpus.py m3_forward on the CPU"),
-    "samba-train-step": ("mojolearn.SambaStack(config, weights).train_step(inputs, targets)",
-                         "torch Embedding + mamba_ssm Mamba3 Block / transformers LlamaDecoderLayer "
-                         "layers + F.rms_norm + tied head; mean CE; backward; torch.optim.AdamW "
-                         "step; loss.item()"),
-    "samba-forward": ("mojolearn.SambaStack(config, weights).forward(inputs)",
-                      "no_grad forward of the same mamba_ssm + transformers stack to logits"),
-    "samba-infer": ("mojolearn.SambaInference(config, weights).forward(inputs) (CPU host binding)",
-                    "the same stack twin on the CPU"),
-    "mlp-train-step": ("mojolearn.SmallMLPTrainer(w1, b1, w2, b2).train_step(X, y)",
-                       "F.linear, ReLU, F.linear; mean CE; backward; torch.optim.AdamW step"),
-    "mlp-infer": ("mojolearn.MLPInference(w1, b1, w2, b2).predict_logits(X) (CPU host binding)",
-                  "F.linear, ReLU, F.linear on the CPU"),
-    "transformer-decode": ("mojolearn.TransformerBlock(weights, n_heads, n_kv_heads, head_dim)"
-                           ".decode_session(state): state.cached_tokens = 0; load_state(); "
-                           "step(x[:, t:t+1]) for t < L (resident GPU decode, one token per call)",
-                           "transformers LlamaDecoderLayer over its own DynamicCache, one token per "
-                           "call at position t (RoPE from LlamaRotaryEmbedding); x uploaded once, "
-                           "outputs .cpu() once"),
-    "mamba1-decode": ("mojolearn.Mamba1Block(weights).decode_session(state): load_state(); "
-                      "step(x[:, t:t+1]) for t < L (resident GPU decode)",
-                      "mamba-ssm-*: mamba_ssm Block(Mamba, layer_idx 0) over InferenceParams, one token "
-                      "per call (Mamba.step: causal_conv1d_update + selective_state_update), states "
-                      "zeroed per round; x uploaded once, outputs .cpu() once"),
-    "mamba2-decode": ("mojolearn.Mamba2Block(weights).decode_session(state): load_state(); "
-                      "step(x[:, t:t+1]) for t < L (resident GPU decode)",
-                      "mamba-ssm-*: mamba_ssm Block(Mamba2, layer_idx 0) over InferenceParams, one "
-                      "token per call (Mamba2.step: causal_conv1d_update + selective_state_update, "
-                      "gated RMSNorm), states zeroed per round; x uploaded once, outputs .cpu() once"),
-    "mamba3-decode": ("mojolearn.Mamba3Block(weights).decode_session(state): load_state(); "
-                      "step(x[:, t:t+1]) for t < L (resident GPU decode)", "none (ours alone)"),
-    "samba-decode": ("mojolearn.SambaStack(config, weights).decode_session(allocate_state(B, L)): "
-                     "load_state(); step(ids[:, t]) for t < L -> logits (B, L, vocab) (resident GPU decode)",
-                     "none (ours alone)"),
-    "mlp-predict": ("mojolearn.SmallMLPTrainer(w1, b1, w2, b2).predict_logits(X) (GPU)",
-                    "F.linear, ReLU, F.linear on the GPU; .cpu()"),
     # 2026-10-19 (lane ag-bench): whole fits through the tape
     "mlp-fit": ("mojolearn.MLPClassifier(hidden_layer_sizes=(256,), activation='relu', solver='adam', "
                 "alpha=0.0, batch_size=512, learning_rate_init=1e-3, max_iter=1, shuffle=True, "
@@ -1072,12 +1003,28 @@ _GEN_TORCH = ("transformers LlamaForCausalLM on the same checkpoint%s, .eval(), 
               "generate(input_ids, attention_mask, GenerationConfig(max_new_tokens=1 [prefill] or N [the clock], "
               "do_sample=False, num_beams=1, use_cache=True, eos_token_id=None)) under inference_mode, the ids "
               "moved to the device and back inside the clock; bf16 arms hold the weights in bfloat16")
+LANE_TEXT.update(SEQFIT.LANE_TEXT)       # 2026-11-23 (lane nn-surface)
 LANE_TEXT.update({
     "causal-lm-generate": (_GEN_OURS, _GEN_TORCH % (" (the byte-LM tensors renamed to Llama's, loaded strict and "
                                                     "read back bit for bit; model.norm an Identity: the 162M has no "
                                                     "final norm)")),
     "causal-lm-generate-smollm2": (_GEN_OURS, _GEN_TORCH % " (from_pretrained, float32)"),
 })
+#: the one-call decode rows (ONE_CALL_DECODE): the per-token lane's session, one decode(x) call for all L tokens
+_ONE_CALL_DECODE_TEXT = {
+    "transformer-decode-n": "mojolearn.TransformerBlock(weights, n_heads, n_kv_heads, head_dim).decode_session(state): "
+                            "state.cached_tokens = 0; load_state(); decode(x) -> (B, L, d_model), one call for all L "
+                            "tokens (resident GPU decode)",
+    "mamba1-decode-n": "mojolearn.Mamba1Block(weights).decode_session(state): load_state(); decode(x) -> (B, L, "
+                       "d_model), one call for all L tokens (resident GPU decode)",
+    "mamba2-decode-n": "mojolearn.Mamba2Block(weights).decode_session(state): load_state(); decode(x) -> (B, L, "
+                       "d_model), one call for all L tokens (resident GPU decode)",
+    "mamba3-decode-n": "mojolearn.Mamba3Block(weights).decode_session(state): load_state(); decode(x) -> (B, L, "
+                       "d_model), one call for all L tokens (resident GPU decode)",
+}
+LANE_TEXT.update({lane: (text, "none (ours alone: every planned peer decodes one token per Python call, not "
+                               "comparable with one call)")
+                  for lane, text in _ONE_CALL_DECODE_TEXT.items()})
 
 
 def lane_settings(lane):
@@ -1087,9 +1034,9 @@ def lane_settings(lane):
          "clock": "host inputs to the device, the call, the result back on the host, "
                   "synchronized" + ("; training state device-resident on both sides; round r "
                                     "is step r+1" if lane in TRAIN_LANES else "")
-                  + ("; one round = a zero-state reset and L single-token decode calls, every "
-                     "token's output back on the host (ours per call); weights resident "
-                     "before the clock on both sides" if lane in DECODE_LANES else "")}
+                  + ("; one round = a zero-state reset and ONE decode(x) call for all L tokens, the "
+                     "(B, L, ...) output back on the host; weights resident before the clock"
+                     if lane in DECODE_LANES else "")}
     s["seed_rule"] = ("seed %d: every parameter and input of every arm comes from the conductor's "
                  "default_rng(%d) file; torch arms also call torch.manual_seed(%d); ours' neural "
                  "classes take no seed argument (nothing in them draws)" % (SEED, SEED, SEED))
@@ -1141,14 +1088,12 @@ def lane_settings(lane):
         return s
     if lane in TRAIN_LANES:
         s["optimizer"] = ("AdamW lr 1e-3, betas (0.9, 0.999), eps 1e-8, weight decay 0.01, no "
-                          "amsgrad, passed explicitly on both" + (", no clipping (max_norm=None)"
-                                                                   if MODEL_OF[lane] == "samba" else ""))
+                          "amsgrad, passed explicitly on both")
         s["quality"] = ("loss_first_step, loss_last_step (same init, same batches), "
                         "loss_first_abs_diff_vs_ours, loss_last_abs_diff_vs_ours")
     else:
         s["quality"] = "max_abs_diff_vs_ours, max_rel_diff_vs_ours" + (
-            ", mean_nll" if lane in ("lm-forward", "samba-forward", "samba-infer",
-                                     "samba-decode") else "") + (
+            ", mean_nll" if lane == "lm-forward" else "") + (
             ", max_rel_err_vs_fp64" if MODEL_OF[lane] == "gemm" else "")
         if lane in FORWARD_REFERENCE_LANES:
             s["quality"] += ", untimed Mojo CPU host-reference finite/shape check and atol=1e-6 + rtol=1e-5 * abs(reference)"
@@ -1214,6 +1159,35 @@ def _load(name, alias=None):
     return mod
 
 
+# A/B LOOP MODE (lane ab-loop-mode, 2026-11-24; tools/ab_loop.py is the contract). When bench_board hands this race a
+# loop plan (environment key ab_loop.ENV), OUR fit arm (OursFit) takes the plan's cap and pins before construction:
+# through the estimator's public constructor parameters (mlp-fit, lstm/gru/rnn-fit), or as the `fit:` keyword of the
+# lane's model (ab_loop.fit_kwargs; Sequential.fit(epochs=K): sequential-fit, tape-user-model, the seq-*-fit lanes),
+# so the warm-up is the same call at the cap; every round's fit_loop_ is read after all of the round's clocks have closed. The helpers are
+# tools/bench_board_more.py's (loop_plan, loop_params, loop_round, loop_cell) with family "neural". Without a plan
+# nothing here changes the command, a clock or the cell.
+LOOP_FAMILY = "neural"
+_LOOP_MOD = []
+
+
+def _loop():
+    """tools/bench_board_more.py, whose A/B LOOP MODE helpers the board drivers share; loaded once per process."""
+    if not _LOOP_MOD:
+        _LOOP_MOD.append(_load("bench_board_more"))
+    return _LOOP_MOD[0]
+
+
+def loop_plan(lane, environ=None):
+    """The race's loop plan for a neural lane (read once per process); None: loop mode off."""
+    return _loop().loop_plan(lane, environ=environ, family=LOOP_FAMILY)
+
+
+def loop_params(plan, params, ours):
+    """An arm's constructor (or fit keyword) parameters under the plan: capped (a copy) for OUR arm with a plan,
+    PARAMS otherwise."""
+    return _loop().loop_params(plan, params, ours)
+
+
 _SMALL_ROWS = []
 
 
@@ -1225,12 +1199,12 @@ def _small_rows_suffix(rec):
 
 
 def _load_mamba_corpus():
-    """mamba/corpus/gen_corpus.py under its own alias (tools/speed_torch_seq.py
+    """checks/native_tests/fixtures/mamba/gen_corpus.py under its own alias (tools/speed_torch_seq.py
     _load_module's reason). It needs torch and numpy."""
     alias = "mojolearn_mamba_corpus"
     if alias in sys.modules:
         return sys.modules[alias]
-    path = os.path.join(REPO, "mamba", "corpus", "gen_corpus.py")
+    path = os.path.join(REPO, "checks", "native_tests", "fixtures", "mamba", "gen_corpus.py")
     spec = importlib.util.spec_from_file_location(alias, path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules[alias] = mod
@@ -1243,20 +1217,22 @@ def _load_mamba_corpus():
 # ---------------------------------------------------------------------------
 
 def byte_stream():
-    """The installed mojolearn package's .py sources, sorted, concatenated.
-    find_spec locates the package WITHOUT importing it (no binding loads in
-    the conductor)."""
-    spec = importlib.util.find_spec("mojolearn")
+    """The installed adapter package's (mojolearn_capi) .py sources, sorted, concatenated.
+    find_spec locates the package WITHOUT importing it (no library loads in
+    the conductor). (2026-12-08, lane old-python-tools: the corpus was the old
+    package's sources; it is the shipped adapter's now, so its bytes and hash
+    change: the stored cells name the corpus sha256 they ran on.)"""
+    spec = importlib.util.find_spec("mojolearn_capi")
     roots = list(spec.submodule_search_locations) if spec and spec.submodule_search_locations else []
-    source = "installed mojolearn package .py sources, sorted by path, concatenated"
+    source = "installed mojolearn_capi package .py sources, sorted by path, concatenated"
     if not roots:
-        # Opponent-only environments need the byte fixture, not our GPU binding.
+        # Opponent-only environments need the byte fixture, not our library.
         # Use this checkout's frozen sources and retain their hash/provenance.
-        checkout = os.path.join(REPO, "python", "mojolearn")
+        checkout = os.path.join(REPO, "python_capi", "mojolearn_capi")
         if not os.path.isfile(os.path.join(checkout, "__init__.py")):
-            raise SystemExit("bench_board_neural: no installed or checkout mojolearn byte corpus in %s" % sys.executable)
+            raise SystemExit("bench_board_neural: no installed or checkout mojolearn_capi byte corpus in %s" % sys.executable)
         roots = [checkout]
-        source = "repository mojolearn package .py sources, sorted by path, concatenated"
+        source = "repository mojolearn_capi package .py sources, sorted by path, concatenated"
     root = roots[0]
     files = sorted(glob.glob(os.path.join(root, "**", "*.py"), recursive=True))
     raw = b"".join(open(f, "rb").read() for f in files)
@@ -1284,51 +1260,7 @@ def lm_registry(dims):
     return twin.registry(dims)
 
 
-def samba_registry(d):
-    """SambaConfig.registry() for this shape, transcribed (python/mojolearn/
-    _samba_impl.py block_shapes); our worker REFUSES unless the installed
-    class answers the same list."""
-    dm, vocab = d["d_model"], d["vocab"]
-    out = [("embed.weight", (vocab, dm))]
-    for i, kind in enumerate(d["layers"]):
-        if kind == "mamba3":
-            di = 2 * dm
-            nh = di // 64
-            dip = 2 * di + 2 * 128 + 3 * nh + 32
-            shapes = {"block_norm.weight": (dm,), "in_proj.weight": (dip, dm), "dt_bias": (nh,),
-                      "B_norm.weight": (128,), "C_norm.weight": (128,), "B_bias": (nh, 128),
-                      "C_bias": (nh, 128), "D": (nh,), "out_proj.weight": (dm, di)}
-            names = MAMBA_NAMES["mamba3"]
-        else:
-            hd = dm // d["n_heads"]
-            qw = kw = d["n_heads"] * hd
-            it = d["intermediate"]
-            shapes = {"input_layernorm.weight": (dm,), "post_attention_layernorm.weight": (dm,),
-                      "q_proj.weight": (qw, dm), "k_proj.weight": (kw, dm),
-                      "v_proj.weight": (kw, dm), "o_proj.weight": (dm, qw),
-                      "gate_proj.weight": (it, dm), "up_proj.weight": (it, dm),
-                      "down_proj.weight": (dm, it)}
-            names = TRANSFORMER_NAMES
-        out.extend(("layers.%d.%s" % (i, n), shapes[n]) for n in names)
-    out.append(("norm_f.weight", (dm,)))
-    return out
-
-
-def samba_init(rng, name, shape):
-    """SambaStack's _init_tensor rules on numpy's generator."""
-    import numpy as np
-    last = name.split(".")[-1]
-    if name in ("embed.weight", "lm_head.weight"):
-        return rng.normal(0, .02, shape).astype(np.float32)
-    if last == "weight" and len(shape) == 2:
-        bound = 1.0 / np.sqrt(shape[1])
-        return rng.uniform(-bound, bound, shape).astype(np.float32)
-    if last == "dt_bias":
-        return rng.uniform(-4.0, -2.0, shape).astype(np.float32)
-    return np.ones(shape, dtype=np.float32)
-
-
-#: the pure shape/range definitions of mamba/corpus/gen_corpus.py that mamba_weight_spec reads
+#: the pure shape/range definitions of checks/native_tests/fixtures/mamba/gen_corpus.py that mamba_weight_spec reads
 _MAMBA_METADATA_FUNCTIONS = ("fan_in_scale", "default_ranges", "shapes_for", "m2_default_ranges", "m2_shapes_for",
                              "m3_dims", "m3_default_ranges", "m3_shapes_for")
 _MAMBA_METADATA_CONSTANTS = ("M2_D_STATE", "M2_D_CONV", "M2_EXPAND", "M2_HEADDIM", "M2_NGROUPS",
@@ -1337,7 +1269,7 @@ _MAMBA_METADATA = []
 
 
 def mamba_corpus_metadata():
-    """mamba/corpus/gen_corpus.py's shape and range functions, without importing the module (it imports torch at
+    """checks/native_tests/fixtures/mamba/gen_corpus.py's shape and range functions, without importing the module (it imports torch at
     module top). Their exact source bodies and the literal constants they read are executed with `math` only, so
     there is no second shape table to keep in step.
 
@@ -1349,7 +1281,7 @@ def mamba_corpus_metadata():
         return _MAMBA_METADATA[0]
     import ast
     import math
-    path = os.path.join(REPO, "mamba", "corpus", "gen_corpus.py")
+    path = os.path.join(REPO, "checks", "native_tests", "fixtures", "mamba", "gen_corpus.py")
     with open(path) as fh:
         tree = ast.parse(fh.read(), path)
     wanted, found, body = set(_MAMBA_METADATA_FUNCTIONS) | set(_MAMBA_METADATA_CONSTANTS), set(), []
@@ -1363,7 +1295,7 @@ def mamba_corpus_metadata():
             body.append(node)
             found.add(node.targets[0].id)
     if found != wanted:
-        raise RuntimeError("mamba/corpus/gen_corpus.py metadata definitions changed: missing %s"
+        raise RuntimeError("checks/native_tests/fixtures/mamba/gen_corpus.py metadata definitions changed: missing %s"
                            % sorted(wanted - found))
     namespace = {"math": math}
     exec(compile(ast.Module(body=body, type_ignores=[]), path, "exec"), namespace)
@@ -1372,7 +1304,7 @@ def mamba_corpus_metadata():
 
 
 def mamba_weight_spec(model, d):
-    """[(name, shape, (lo, hi))] from mamba/corpus/gen_corpus.py's shape and
+    """[(name, shape, (lo, hi))] from checks/native_tests/fixtures/mamba/gen_corpus.py's shape and
     range functions, plus x's."""
     corpus = mamba_corpus_metadata()
     dm, B, L = d["d_model"], d["batch"], d["length"]
@@ -1550,17 +1482,9 @@ def _write_inputs(lane, shape, steps, path, *, mamba_spec=None):
         for n, s, (lo, hi) in spec:
             arrays["w:" + n] = rng.uniform(lo, hi, s).astype(np.float32)
         arrays["x"] = rng.uniform(xrange[0], xrange[1], xshape).astype(np.float32)
-        rec["inputs"] = ("every tensor default_rng(%d).uniform over mamba/corpus/gen_corpus.py's "
+        rec["inputs"] = ("every tensor default_rng(%d).uniform over checks/native_tests/fixtures/mamba/gen_corpus.py's "
                          "default range for it" % SEED)
         rec["ranges"] = {n: list(r) for n, _, r in spec}
-    elif model == "samba":
-        reg = samba_registry(d)
-        for n, s in reg:
-            arrays["w:" + n] = samba_init(rng, n, s)
-        arrays["batches"], rec["stream"] = byte_batches(steps, d["batch"], d["length"])
-        rec.update(parameters=sum(int(np.prod(s)) for _, s in reg),
-                   init="SambaStack._init_tensor rules on default_rng(%d)" % SEED,
-                   schedule="the LM lanes' byte schedule")
     elif model == "mlp":
         for n, s in zip(MLP_NAMES, MLP_DIMS):
             bound = 1.0 / np.sqrt(8 if n.endswith("1") else 16)
@@ -1632,6 +1556,8 @@ def fit_arrays(lane, shape, rec):
     (sequence_speed.case_recurrent). Bench-side preparation before every clock; no arm computes it."""
     if lane in SYNTH_FIT_LANES:
         return synthetic_fit_arrays(shape, rec)
+    if lane in SEQ_FIT_LANES:
+        return SEQFIT.seq_arrays(lane, shape, rec, SEED)
     import numpy as np
     want = FIT_ROWS[shape]
     path = higgs_path()
@@ -1815,10 +1741,16 @@ def _ours_mode():
     return want
 
 
+_OURS = []
+
+
 def _ours_module():
+    """The shipped adapter over the C library (`mojolearn_capi`), once per worker process before any clock, on the
+    core library of this worker's mode (classical_two_datasets._ours_module; 2026-12-08, lane old-python-tools)."""
     _ours_mode()
-    import mojolearn
-    return mojolearn
+    if not _OURS:
+        _OURS.append(_load("classical_two_datasets")._ours_module())
+    return _OURS[0]
 
 
 def _ours_info(ml, module_path, mode_used, device="gpu"):
@@ -1829,7 +1761,7 @@ def _ours_info(ml, module_path, mode_used, device="gpu"):
             "module_path": module_path, "pre_clock_fit": False,
             "input_home": "host"}
     try:
-        info["vendor_used"] = ml.vendor()
+        info["vendor_used"] = ml.column()["vendor"]
     except Exception as exc:  # noqa: BLE001
         info["vendor_used"] = "unavailable (%r)" % (exc,)
     if mode_used != want:
@@ -1848,9 +1780,9 @@ def _mode_of(obj, ml):
     if callable(fn):
         try:
             return fn()
-        except Exception:  # noqa: BLE001  (an *Inference class holds the host binding)
+        except Exception:  # noqa: BLE001
             pass
-    return ml.numeric_mode()
+    return ml.column()["numeric_mode"]
 
 
 def _lane_params(lane):
@@ -1871,15 +1803,6 @@ def _lane_params(lane):
                    weight_decay=ADAMW["weight_decay"], amsgrad=False)
     elif model == "transformer":
         out.update(eps=BLOCK_NORM_EPS, rope_theta=BLOCK_ROPE_THETA)
-    elif model == "samba":
-        out.update(eps=SAMBA_NORM_EPS, rope_theta=BLOCK_ROPE_THETA)
-    if model == "samba":
-        # smoke-fixes (2026-10-14; neural/samba-train-step: "max_grad_norm is unset on ours and unset on
-        # torch-*"): clipping is OFF on both arms, pinned as the explicit value "off" (not None, which the
-        # parameter check reads as a library default): ours reads it back from SambaStack.max_norm (None =
-        # clipping off, python/mojolearn/_samba_impl.py SambaStack docstring "None turns clipping off"), the
-        # torch arm's call() runs no clip_grad_norm_ (TorchArm.call: zero_grad, backward, opt.step).
-        out.update(dropout=SAMBA_DROPOUT, max_grad_norm=SAMBA_CLIP_OFF if lane in TRAIN_LANES else "n/a")
     return out
 
 
@@ -1899,6 +1822,8 @@ def fit_layers(lane, d_in, hidden, d_out=1):
 
 def fit_d_in(lane):
     """The input width of a fit lane's data (HIGGS's 28 features, or the synthetic set's)."""
+    if lane in SEQ_FIT_LANES:
+        return SEQFIT.SEQ_SHAPES["full"]["features"]
     return SEQFIT_FEATURES if lane in SYNTH_FIT_LANES else HIGGS_FEATURES
 
 
@@ -1990,6 +1915,21 @@ def fit_params(lane, d_in=None, **readback):
     check compares them by these names). `readback` overrides a value with what the arm read back
     from the object it built, so a difference shows as a mismatch, never as the lane's constant."""
     d_in = fit_d_in(lane) if d_in is None else d_in
+    if lane in SEQ_FIT_LANES:
+        # 2026-11-23 (lane nn-surface): the composed sequence model's recipe, the same on every arm; both arms
+        # build it from tools/bench_board_seqfit.py (ours_model / torch_model), and the torch arm also records
+        # its trainable parameter count in its info
+        r = SEQFIT.LANES[lane]
+        out = dict(optimizer="adam", learning_rate=FIT_ADAM["lr"], betas=list(FIT_ADAM["betas"]),
+                   eps=FIT_ADAM["eps"], weight_decay=FIT_ADAM["weight_decay"], amsgrad=False, maximize=False,
+                   batch_size=SEQFIT.SEQ_BATCH, epochs=SEQFIT.SEQ_EPOCHS, shuffle=True, seed=SEED,
+                   loss="bce_with_logits", layers=list(r["layers"]), d_in=int(d_in), layout=r["layout"],
+                   lengths=bool(r["lengths"]))
+        for k, v in readback.items():
+            if k not in out:
+                raise KeyError("fit_params(%s): %r is not one of the lane's settings" % (lane, k))
+            out[k] = list(v) if isinstance(v, tuple) else v
+        return out
     hidden = (FIT_RNN_HIDDEN,) if lane in FIT_CELL else FIT_HIDDEN[lane]
     out = dict(optimizer="adam", learning_rate=FIT_ADAM["lr"], betas=list(FIT_ADAM["betas"]),
                eps=FIT_ADAM["eps"], weight_decay=FIT_ADAM["weight_decay"], amsgrad=False, maximize=False,
@@ -2035,29 +1975,18 @@ def _ours_record(lane, config_readback=None):
 
 
 #: The architecture fields both arms of a model lane read back and the board compares as one value,
-#: `config_readback` (preflight-smoke, 2026-10-14: the torch arm had none, so every LM and Samba race refused
+#: `config_readback` (preflight-smoke, 2026-10-14: the torch arm had none, so every LM race refused
 #: with "config_readback missing from torch-* read-back"). Ours reads them from its own config object; the
 #: torch arm from the transformers config and modules it actually built. A field one side cannot read back
 #: is None there and the race refuses by name.
 ARCH_FIELDS = {
     "lm": ("layers", "d_model", "n_heads", "n_kv_heads", "head_dim", "intermediate", "vocab", "tied_head",
            "param_dtype"),
-    "samba": ("layers", "d_model", "n_heads", "n_kv_heads", "head_dim", "intermediate", "vocab", "tied_head",
-              "norm_eps"),
-    # refused-param-mappings (2026-10-15): the MLP lanes compared no setting at all (ours' record was empty,
-    # the torch arm's only its seed), so a twin of another width or activation would have matched. Both arms
-    # now read back the network they run: Linear(d_in, hidden) -> activation -> Linear(hidden, d_out).
-    "mlp": ("d_in", "hidden", "d_out", "activation", "bias"),
 }
 
 
-def mlp_arch(d_in, hidden, d_out, activation, bias):
-    """The config_readback of a two-layer MLP lane (ARCH_FIELDS['mlp'])."""
-    return arch_readback("mlp", dict(d_in=d_in, hidden=hidden, d_out=d_out, activation=activation, bias=bias))
-
-
 def arch_readback(model, values):
-    """The canonical config_readback JSON of `model` ('lm' or 'samba') from read-back `values`: exactly the
+    """The canonical config_readback JSON of `model` ('lm') from read-back `values`: exactly the
     ARCH_FIELDS keys, ints as ints, floats at float32 precision (both libraries store eps as float32)."""
     import struct
     out = {}
@@ -2077,7 +2006,7 @@ def arch_readback(model, values):
 def ours_lm_arch(config, profile):
     """Ours' LM architecture from the ByteLanguageModelConfig fields the trainer holds (`config`, a
     ByteLanguageModelConfig.to_dict()) and its native profile name. Ours' parameter registry holds a separate
-    lm_head (untied; python/mojolearn/_byte_lm_config.py parameter_names) and the profile names its parameter
+    lm_head (untied; bindings/mojolearn/_byte_lm_config.py parameter_names) and the profile names its parameter
     precision."""
     # smoke-fixes (2026-10-14; neural/lm-forward, lm-train-step: "config_readback is '{"d_model": null, ...}'"):
     # run_metadata()['config'] is the OPTIMIZER configuration (kind, lr, beta1, ...; _byte_lm_impl.py
@@ -2094,21 +2023,15 @@ def ours_lm_arch(config, profile):
 
 def ours_lm_held_shape(trainer):
     """The model dimensions a LanguageModelTrainer actually holds, decoded by the library's own
-    `state_shape` (python/mojolearn/_byte_lm_config.py state_shape: the state's 'model_shape', or the
+    `state_shape` (bindings/mojolearn/_byte_lm_config.py state_shape: the state's 'model_shape', or the
     default ByteLanguageModelConfig when the state carries none; the same decoder its state validation
     uses, _byte_lm_impl.py _validate_state). Reads host metadata only: no device download."""
     import importlib
     mod = importlib.import_module(type(trainer).__module__.rsplit(".", 1)[0] + "._byte_lm_config")
-    return mod.state_shape(trainer._state).to_dict()
-
-
-def ours_samba_arch(config):
-    """Ours' Samba architecture from SambaConfig.to_dict() (python/mojolearn/_samba_impl.py)."""
-    c = config or {}
-    return arch_readback("samba", dict(layers=c.get("layers"), d_model=c.get("d_model"), n_heads=c.get("n_heads"),
-                                       n_kv_heads=c.get("n_kv_heads"), head_dim=c.get("head_dim"),
-                                       intermediate=c.get("intermediate"), vocab=c.get("vocab"),
-                                       tied_head=c.get("tie_embeddings"), norm_eps=c.get("norm_eps")))
+    # The state is a native owner since lane byte-state (2026-11-21): `_state_metadata()` returns its
+    # metadata with no array. Older wheels (the on-box priors) still hold the `_state` dictionary.
+    state = trainer._state_metadata() if hasattr(trainer, "_state_metadata") else trainer._state
+    return mod.state_shape(state).to_dict()
 
 
 def _gemm_record(lane, library, implementation, data):
@@ -2205,32 +2128,20 @@ def _neural_ab_receipt(runner, config, executed=False):
     metadata = getattr(runner, "neural_ab_runtime", None)
     if metadata is not None:
         receipt["native_or_public_runtime_metadata"] = dict(metadata)
-        if metadata.get("operation") == "mamba3_owned_forward":
-            # Native counter readback is outside the measured operation.
-            receipt["native_or_public_runtime_metadata"]["session_info"] = runner.block.session_info()
     return receipt
 
 
-#: lane flag-native-dispatch-gate (2026-11-15): the fields a neural model or
-#: block holds that name the route its scored call took. Native descriptor
-#: dispatch is a build constant (providers/python/neural_descriptor_pyapi_door.mojo
-#: NEURAL_NATIVE_DISPATCH; B arm -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF): a
-#: connected provider field proves the native arm, None proves the by-name arm.
-_NEURAL_ROUTE_FIELDS = ("_samba_forward_route", "_samba_resident_uploads")
-_NEURAL_ROUTE_PRESENT = ("_native_primitives", "_resident_handle", "_native_block_provider_cache",
-                         "_native_mamba_block_provider_cache", "_native_mamba_state", "_native_session",
-                         "_prefill_session")
+# (2026-12-08, lane old-python-tools: _NEURAL_ROUTE_PRESENT, the old package's private provider fields read back as
+# the route a call took, is deleted with those doors; every call of the adapter is one call into the core library.)
 
 
 def _route_suffix(route):
-    """` route=<word>` for the NEURAL-ROUND line: the Samba forward route, else
-    native/by-name dispatch from the connected provider fields, else empty."""
+    """` route=<word>` for the NEURAL-ROUND line: native/by-name dispatch from
+    the connected provider fields, else empty."""
     if not isinstance(route, dict):
         return ""
     if "error" in route:
         return " route=unread"
-    if route.get("samba_forward_route"):
-        return " route=" + str(route["samba_forward_route"])
     connected = [v for k, v in route.items() if k.endswith("_connected") and "provider" in k or k == "native_primitives_connected"]
     if connected:
         return " route=" + ("native" if any(connected) else "by-name")
@@ -2246,21 +2157,7 @@ def neural_route(runner):
         model = getattr(runner, "model", None)
     if model is None:
         return None
-    try:
-        fields = vars(model)
-    except TypeError:
-        return {"error": "no field dictionary on %s" % type(model).__name__}
-    route = {"class": type(model).__name__}
-    for name in _NEURAL_ROUTE_FIELDS:
-        if name in fields:
-            value = fields[name]
-            route[name.lstrip("_")] = value if isinstance(value, (int, str, float, bool)) or value is None else repr(value)
-    for name in _NEURAL_ROUTE_PRESENT:
-        if name in fields:
-            route[name.lstrip("_") + "_connected"] = fields[name] is not None
-    blocks = fields.get("_blocks")
-    if blocks:
-        route["layers"] = [neural_route(type("_Layer", (), {"block": block})()) for block in blocks]
+    route = {"class": type(model).__name__, "route": "core library (one C call per public call)"}
     if getattr(runner, "decode_session", None) is not None:
         route["decode_session"] = type(runner.decode_session).__name__
     return route
@@ -2309,12 +2206,20 @@ class OursLM(Ours):
             flat = np.ascontiguousarray(data["init"])
             if lane == "lm-infer":
                 self.model = ml.LanguageModelInference(flat, shape=cfg)
-            else:
+            elif hasattr(ml, "LanguageModelHostTrainer"):
+                # a prior wheel (0.8.66 and earlier): its CPU trainer class
                 self.model = ml.LanguageModelHostTrainer(flat, shape=cfg, lr=ADAMW["lr"],
                                                          betas=ADAMW["betas"], eps=ADAMW["eps"],
                                                          weight_decay=ADAMW["weight_decay"])
+            else:
+                # the current wheel: the same composed host step is LanguageModelTrainer(device="cpu")
+                # (lane neural-consolidate, 2026-11-22)
+                self.model = ml.LanguageModelTrainer(flat, shape=cfg, lr=ADAMW["lr"], betas=ADAMW["betas"],
+                                                     eps=ADAMW["eps"], weight_decay=ADAMW["weight_decay"],
+                                                     data_schedule={"fixture": "tools/bench_board_neural.py"},
+                                                     device="cpu")
             self.info = _ours_info(ml, getattr(sys.modules[type(self.model).__module__], "__file__",
-                                               None), ml.numeric_mode(), "cpu")
+                                               None), ml.column()["numeric_mode"], "cpu")
             self.info.update(call=LANE_TEXT[lane][0], cls=type(self.model).__name__)
             self.k = 0
             self.losses = []
@@ -2348,8 +2253,11 @@ class OursLM(Ours):
             self.losses.append(float(res["loss"]))
             self.k += 1
         elif self.lane == "lm-host-train-step":
-            bits = self.model.train_step(np.ascontiguousarray(self.batches[self.k]))
-            self.losses.append(float(np.array([int(bits)], dtype=np.uint32).view(np.float32)[0]))
+            res = self.model.train_step(np.ascontiguousarray(self.batches[self.k]))
+            if isinstance(res, dict):
+                self.losses.append(float(res["loss"]))
+            else:  # a prior wheel's LanguageModelHostTrainer returns the loss's bits
+                self.losses.append(float(np.array([int(res)], dtype=np.uint32).view(np.float32)[0]))
             self.k += 1
         # Holding the previous call's logits in self.out while the next call runs is deliberate (lane
         # fx-harness-honest, 2026-11-18, on fx-transformer-forward's finding): it is what a user's loop
@@ -2372,31 +2280,23 @@ class OursLM(Ours):
 
 
 def fast_bf16_capability():
-    """Read the actual installed native capability without submitting GPU work."""
+    """Read the loaded core library's capability without submitting GPU work (2026-12-08, lane old-python-tools:
+    asked of the library through the adapter, `linalg.numeric_mode()` and `linalg_fast.has_bf16()`; the old
+    package's binding readback and its private _linalg_impl loader are gone with its doors)."""
     ml = _ours_module()
-    import mojolearn.linalg as linalg
-    from mojolearn import _linalg_impl
-    binding = _linalg_impl._load()
-    getter = getattr(binding, "fast_bf16_available", None)
-    compiled_mode = int(binding.linalg_numeric_mode())
-    enabled = bool(getter()) if getter is not None else False
-    # A binary flag alone is insufficient: an older generic wrapper still
-    # calls require_identical. Verify the actual public entrypoint aliases.
-    aliases = {name: getattr(linalg, name, None) is getattr(binding, native, None)
-               and getattr(binding, native, None) is not None
-               for name, native in (("matmul_bf16", "fast_matmul_bf16"),
-                                    ("to_bf16", "public_fast_to_bf16"),
-                                    ("from_bf16", "public_fast_from_bf16"))}
-    supported = compiled_mode == 0 and enabled and all(aliases.values())
-    module_path = os.path.abspath(binding.__file__)
-    with open(module_path, "rb") as fh:
-        binary_sha256 = hashlib.sha256(fh.read()).hexdigest()
-    return dict(schema="mojolearn.fast-bf16-capability.v1", supported=supported,
-                native_enabled=enabled, compiled_mode=compiled_mode, aliases=aliases,
-                version=getattr(ml, "__version__", None), module_path=module_path,
-                binary_sha256=binary_sha256, gpu_work_submitted=False,
-                reason="native Apple FAST BF16 and generic aliases available" if supported else
-                       "installed binding lacks enabled Apple FAST BF16 or its native generic aliases")
+    linalg, fast = ml.linalg, getattr(ml, "linalg_fast", None)
+    mode = linalg.numeric_mode()
+    enabled = bool(fast.has_bf16()) if fast is not None and hasattr(fast, "has_bf16") else False
+    # the public entry points a FAST bf16 race calls must all be served
+    aliases = {name: callable(getattr(linalg, name, None)) for name in ("matmul_bf16", "to_bf16", "from_bf16")}
+    supported = mode == "fast" and enabled and all(aliases.values())
+    col = ml.column()
+    return dict(schema="mojolearn.fast-bf16-capability.v2", supported=supported,
+                native_enabled=enabled, numeric_mode=mode, aliases=aliases,
+                version=getattr(ml, "__version__", None), library=col.get("library"),
+                gpu_work_submitted=False,
+                reason="FAST BF16 and its public entry points available" if supported else
+                       "the loaded core library lacks FAST BF16 or one of its public entry points")
 
 
 class OursGEMM(Ours):
@@ -2404,7 +2304,7 @@ class OursGEMM(Ours):
         import numpy as np
         self.np = np
         ml = _ours_module()
-        import mojolearn.linalg as linalg
+        linalg = ml.linalg
         self.linalg = linalg
         self.lane = lane
         mode = linalg.numeric_mode()
@@ -2457,14 +2357,14 @@ class OursBlock(Ours):
             window = int(self.runtime.get("transformer_window", 0))
             if window < 0 or (window and self.operation != "transformer_windowed_forward"):
                 raise RuntimeError("REFUSED: a positive transformer_window needs the explicit windowed operation")
-            cls = ml.TransformerBlockInference if cpu else ml.TransformerBlock
+            cls, extra = _cpu_block(ml, "TransformerBlock") if cpu else (ml.TransformerBlock, {})
             self.block = cls(w, n_heads=d["n_heads"], n_kv_heads=d["n_kv"], head_dim=d["head_dim"],
-                             norm_eps=BLOCK_NORM_EPS, rope_theta=BLOCK_ROPE_THETA, window=window)
+                             norm_eps=BLOCK_NORM_EPS, rope_theta=BLOCK_ROPE_THETA, window=window, **extra)
             self.neural_ab_runtime["transformer_window"] = window
         else:
             name = {"mamba1": "Mamba1Block", "mamba2": "Mamba2Block", "mamba3": "Mamba3Block"}[model]
-            cls = getattr(ml, name + ("Inference" if cpu else ""))
-            self.block = cls(w)
+            cls, extra = _cpu_block(ml, name) if cpu else (getattr(ml, name), {})
+            self.block = cls(w, **extra)
         self.x = np.ascontiguousarray(data["x"])
         self.info = _ours_info(ml, getattr(sys.modules[cls.__module__], "__file__", None),
                                _mode_of(self.block, ml), "cpu" if cpu else "gpu")
@@ -2477,40 +2377,24 @@ class OursBlock(Ours):
             # opponent is checked to run ours' block. Results raced before this change were
             # wrong for this lane; apply extra scrutiny.
             self.record.update(ours_ssm_record(model, sys.modules[cls.__module__], self.block))
-        self.decode_tokens = self.decode_session = self.decode_state = None
+        self.decode_session = self.decode_state = None
         if lane in DECODE_LANES:
+            # THE DECODE ROW (2026-11-30): one public decode(x) call decodes all L tokens from a zero state; the
+            # per-token step loop and the prior-wheel per-call step fallback are deleted with the per-token lanes
             if self.operation != "model_default":
                 raise RuntimeError("REFUSED: decode lanes run the model_default operation only")
             batch, length = int(self.x.shape[0]), int(self.x.shape[1])
-            # Before the clock: the per-token host inputs (the caller's decode
-            # loop feeds one (B, 1, d_model) token per call).
-            self.decode_tokens = [np.ascontiguousarray(self.x[:, t:t + 1, :]) for t in range(length)]
-            # A prior wheel without a public decode_session allocates nothing here: its per-call step path
-            # allocates a fresh state per round (the setup state used to be allocated and then discarded).
-            has_session = hasattr(self.block, "decode_session")
-            if model == "transformer" and has_session:
+            if not hasattr(self.block, "decode_session"):
+                raise RuntimeError("REFUSED: the decode row needs the public decode_session (not in this wheel)")
+            if model == "transformer":
                 self.decode_state = self.block.allocate_state(batch, length)
-            elif model in ("mamba1", "mamba2", "mamba3") and has_session:
-                # lane fix-d1-decode-sessions (2026-11-08): Mamba-2/3 open the
-                # public resident session too (0.8.66 mamba3-decode 2.17x on the
-                # per-call step); the same bytes as the per-call step.
+            else:
+                # lane fix-d1-decode-sessions (2026-11-08): Mamba-1/2/3 open the public resident session too
                 self.decode_state = self.block.allocate_state(batch)
-            if self.decode_state is not None:
-                # The public resident session: weights uploaded once, here,
-                # like the torch twin's device weights. The state's host
-                # buffers stay zero (never synced), so load_state() is the
-                # per-round zero reset.
-                self.decode_session = self.block.decode_session(self.decode_state)
-            elif model in ("transformer", "mamba1", "mamba2", "mamba3"):
-                # A PRIOR WHEEL (the pre-0.8.67 measurement's 0.8.66 arm, lane candidate-build): Mamba-2/3 have
-                # no public decode_session there, so the arm runs that version's public per-call step (call(),
-                # fresh allocate_state per round), as its own board measured it.
-                self.decode_state = None
-                self.info["call"] = "%s.step(x[:, t:t+1], state) for t < L (no public decode_session)" % cls.__name__
-                if self.operation == "decode_n":
-                    raise RuntimeError("REFUSED: decode_n needs the public decode_session (not in this wheel)")
-            self.info["operation_scope"] = ("zero-state token-by-token decode of the whole input, "
-                                            "one public step call per token")
+            # The public resident session: weights uploaded once, here, before the clock. The state's host
+            # buffers stay zero (never synced), so load_state() is the per-round zero reset.
+            self.decode_session = self.block.decode_session(self.decode_state)
+            self.info["operation_scope"] = "zero-state decode of the whole input in ONE public decode(x) call"
         # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
         # Restore: git apply experiments/removed/TRANSFORMER_FORWARD_TAPE_API.patch
         # (the `transformer_forward_vjp_tape` board operation over forward_with_tape.)
@@ -2527,13 +2411,7 @@ class OursBlock(Ours):
             self.info.update(call="MambaBlock.forward + MambaBlock.backward",
                              operation_scope="complete zero-state prefill block forward and all input/weight VJPs; no loss or optimizer")
             self.neural_ab_runtime["cotangent_source"] = "same immutable full input x"
-        elif self.operation == "mamba3_owned_forward":
-            if lane != "mamba3-forward":
-                raise RuntimeError("REFUSED: owned-weight operation requires mamba3-forward")
-            install = bool(self.runtime.get("install_owned_weights", False))
-            generation = self.block.install_owned_weights() if install else None
-            self.neural_ab_runtime.update(owned_weights_requested=install,
-                installed_generation=generation, installation_boundary="preparation_in_cold_total")
+        # TOMBSTONE: MOJOLEARN_NN40_OWNED_WEIGHTS (leftover: the mamba3_owned_forward A/B operation, install_owned_weights before the scored forward) deleted 2026-11-25 by lane/owned-weights-deletion; code recoverable at 097a876282.
 
     def call(self):
         # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
@@ -2552,28 +2430,14 @@ class OursBlock(Ours):
             if hasattr(self.decode_state, "cached_tokens"):
                 self.decode_state.cached_tokens = 0      # position is API metadata
             self.decode_session.load_state()
-            if self.operation == "decode_n":
-                # D2: one native call decodes every token, (B, L, D) out.
-                self.out = self.decode_session.decode(self.x)
-            else:
-                step = self.decode_session.step
-                self.out = [step(xt) for xt in self.decode_tokens]
-        elif self.decode_tokens is not None:
-            state = self.block.allocate_state(int(self.x.shape[0]))
-            step = self.block.step
-            self.out = [step(xt, state) for xt in self.decode_tokens]
+            # one native call decodes every token, (B, L, D) out
+            self.out = self.decode_session.decode(self.x)
         else:
             self.out = self.block.forward(self.x)
         self.neural_ab_runtime["public_calls_completed"] += 1
 
     def _y(self):
-        np = self.np
-        if self.decode_tokens is not None and self.operation == "decode_n":
-            return np.asarray(self.out)        # already (B, L, D)
-        if self.decode_tokens is not None:     # after the clock: (B, 1, D) per token -> (B, L, D)
-            return np.concatenate([np.asarray(y).reshape(self.x.shape[0], 1, -1) for y in self.out],
-                                  axis=1)
-        return np.asarray(self.out)
+        return self.np.asarray(self.out)       # (B, L, D) from forward or decode
 
     def digest(self):
         return _sha(self.np.ascontiguousarray(self._y()).data)[:16]
@@ -2589,216 +2453,11 @@ class OursBlock(Ours):
         return out
 
 
-class OursSamba(Ours):
-    def __init__(self, lane, shape, data, ab_runtime=None):
-        import numpy as np
-        self.np = np
-        ml = _ours_module()
-        d = _dims_of(lane, shape)
-        cfg = ml.SambaConfig(d["vocab"], d["d_model"], d["layers"], n_heads=d["n_heads"],
-                             intermediate=d["intermediate"], norm_eps=SAMBA_NORM_EPS,
-                             dropout=SAMBA_DROPOUT)
-        ours = [(n, tuple(s)) for n, s in cfg.registry()]
-        if ours != [(n, tuple(s)) for n, s in samba_registry(d)]:
-            raise RuntimeError("REFUSED: mojolearn.SambaConfig's registry differs from the "
-                               "conductor's (tools/bench_board_neural.py samba_registry)")
-        w = {k: np.ascontiguousarray(v) for k, v in _weights(data).items()}
-        self.lane = lane
-        runtime = ab_runtime or {}
-        self.operation = runtime.get("operation", "model_default")
-        max_norm = runtime.get("samba_max_norm")
-        accumulation_steps = int(runtime.get("samba_accumulation_steps", 1))
-        if (max_norm is not None or accumulation_steps != 1) and lane != "samba-train-step":
-            raise RuntimeError("REFUSED: Samba optimizer A/B settings require samba-train-step")
-        self.neural_ab_runtime = dict(max_norm=max_norm, accumulation_steps=accumulation_steps,
-                                     public_calls_completed=0)
-        if lane == "samba-infer":
-            self.model = ml.SambaInference(cfg, w)
-            mode, dev = ml.numeric_mode(), "cpu"
-        else:
-            self.model = ml.SambaStack(cfg, weights=w, lr=ADAMW["lr"], betas=ADAMW["betas"],
-                                       eps=ADAMW["eps"], weight_decay=ADAMW["weight_decay"],
-                                       max_norm=max_norm, accumulation_steps=accumulation_steps)
-            mode, dev = _mode_of((getattr(self.model, "_blocks", None) or [None])[0], ml), "gpu"
-        self.info = _ours_info(ml, getattr(sys.modules[type(self.model).__module__], "__file__", None),
-                               mode, dev)
-        self.info.update(call=LANE_TEXT[lane][0], config=json.dumps(cfg.to_dict(), sort_keys=True))
-        self.record = _ours_record(lane)
-        # the canonical architecture read-back (ARCH_FIELDS); the raw config stays in info["config"]
-        self.record["config_readback"] = ours_samba_arch(cfg.to_dict())
-        if lane == "samba-train-step":
-            # read back from the stack it built (None there = clipping off, recorded as SAMBA_CLIP_OFF)
-            held = getattr(self.model, "max_norm", "missing")
-            self.record.update(max_grad_norm=(SAMBA_CLIP_OFF if held is None else
-                                              None if held == "missing" else float(held)),
-                               accumulation_steps=accumulation_steps)
-        self.batches = data["batches"]
-        self.ids = np.ascontiguousarray(self.batches[0][:, :-1])
-        if lane == "samba-train-step":
-            # FAIRNESS FIX (2026-11-18 audit, lane fx-harness-honest): each step's input and target slices (b[:, :-1],
-            # b[:, 1:]: strided views) were made contiguous INSIDE our clock, a harness copy per step. They are made
-            # once here, before any clock, from the same batches; the step takes them as a user's loader hands them.
-            self.pairs = [(np.ascontiguousarray(b[:, :-1]), np.ascontiguousarray(b[:, 1:])) for b in self.batches]
-            self.info["harness_clock"] = "2026-11-18 harness input copies made before the clock (our arm)"
-        self.k = 0
-        self.losses = []
-        # samba-decode: the per-token ids, made before the clock
-        self.decode_ids = ([np.ascontiguousarray(self.ids[:, t]) for t in range(self.ids.shape[1])]
-                           if lane == "samba-decode" else None)
-        # lane fix-d1-decode-sessions (2026-11-08): the public resident
-        # session, opened before the clock as transformer/mamba decode do
-        # (parameters uploaded once). The state's host arrays stay zero
-        # (never synced), so load_state() is the per-round zero reset.
-        self.decode_session = None
-        if self.decode_ids is not None and hasattr(self.model, "decode_session"):
-            self.decode_session = self.model.decode_session(
-                self.model.allocate_state(int(self.ids.shape[0]), int(self.ids.shape[1])))
-        elif self.decode_ids is not None:
-            # A PRIOR WHEEL (0.8.66, lane candidate-build): SambaStack has no decode_session there; the arm runs
-            # that version's public per-call step(ids_t, state), as its own board measured it.
-            self.info["call"] = "SambaStack.step(ids[:, t], allocate_state(B, L)) for t < L (no decode_session)"
-            if self.operation == "decode_n":
-                raise RuntimeError("REFUSED: decode_n needs the public decode_session (not in this wheel)")
-
-    def call(self):
-        np = self.np
-        if self.lane == "samba-train-step":
-            res = self.model.train_step(*self.pairs[self.k])
-            self.losses.append(float(res["loss"]))
-            self.k += 1
-        elif self.decode_ids is not None and self.decode_session is None:
-            state = self.model.allocate_state(int(self.ids.shape[0]), int(self.ids.shape[1]))
-            step = self.model.step
-            self.out = [step(t, state) for t in self.decode_ids]
-        elif self.decode_ids is not None:
-            self.decode_session.load_state()
-            if self.operation == "decode_n":
-                # D2: one native call decodes every token, (B, L, vocab) out.
-                self.out = self.decode_session.decode(self.ids)
-            else:
-                step = self.decode_session.step
-                self.out = [step(t) for t in self.decode_ids]
-        else:
-            self.out = self.model.forward(self.ids)
-        self.neural_ab_runtime["public_calls_completed"] += 1
-
-    def _y(self):
-        if self.decode_ids is not None and self.operation == "decode_n":
-            return self.np.asarray(self.out)   # already (B, L, V)
-        if self.decode_ids is not None:        # after the clock: (B, V) per token -> (B, L, V)
-            return self.np.stack([self.np.asarray(y) for y in self.out], axis=1)
-        return self.np.asarray(self.out)
-
-    def outputs(self):
-        if self.lane == "samba-train-step":
-            return {"losses": self.np.array(self.losses, dtype=self.np.float64)}
-        return {"y": self._y()}
-
-    def digest(self):
-        return None if self.lane == "samba-train-step" else \
-            _sha(self.np.ascontiguousarray(self._y()).data)[:16]
-
-
-def mlp_state_evidence(state):
-    """Untimed, complete public trainer snapshot; no training/inference calls."""
-    import numpy as np
-    optimizer = state["optimizer"]
-    arrays = {"state.weight." + name: np.asarray(state["weights"][name]).copy()
-              for name in MLP_NAMES}
-    arrays.update({"state.optimizer." + name: np.asarray(optimizer[name]).copy()
-                   for name in ("m", "v", "flags")})
-    arrays["state.optimizer.step"] = np.asarray([optimizer["step"]], dtype=np.int64)
-    metadata = {k: v for k, v in state.items() if k not in ("weights", "optimizer")}
-    metadata["optimizer"] = {k: v for k, v in optimizer.items()
-                             if k not in ("m", "v", "flags", "step")}
-    raw = json.dumps(metadata, sort_keys=True, separators=(",", ":"),
-                     allow_nan=False).encode("utf-8")
-    arrays["state.metadata_json"] = np.frombuffer(raw, dtype=np.uint8).copy()
-    return arrays
-
-
-def mlp_state_digest(arrays):
-    """SHA256 over named, typed, shaped state bytes (not an NPZ container)."""
-    import numpy as np
-    h = hashlib.sha256(b"mojolearn.board.mlp-state.v1\0")
-    for name in sorted(arrays):
-        array = np.ascontiguousarray(arrays[name])
-        if array.dtype.hasobject or not np.isfinite(array).all():
-            raise ValueError("invalid MLP state array: " + name)
-        header = json.dumps([name, array.dtype.str, list(array.shape)],
-                            separators=(",", ":")).encode("ascii")
-        payload = array.tobytes(order="C")
-        for part in (header, payload):
-            h.update(len(part).to_bytes(8, "little"))
-            h.update(part)
-    return h.hexdigest()
-
-
-class OursMLP(Ours):
-    def __init__(self, lane, shape, data):
-        import numpy as np
-        self.np = np
-        ml = _ours_module()
-        w = [np.ascontiguousarray(data["w:" + n]) for n in MLP_NAMES]
-        self.lane = lane
-        self.X, self.y = data["X"], data["y"]
-        if lane == "mlp-infer":
-            self.model = ml.MLPInference(*w)
-            mode, dev = ml.numeric_mode(), "cpu"
-        else:
-            self.model = ml.SmallMLPTrainer(*w, data_schedule={"fixture": "tools/bench_board_neural.py",
-                                                               "seed": SEED},
-                                            lr=ADAMW["lr"], betas=ADAMW["betas"], eps=ADAMW["eps"],
-                                            weight_decay=ADAMW["weight_decay"])
-            mode, dev = ml.numeric_mode(), "gpu"
-        self.info = _ours_info(ml, getattr(sys.modules[type(self.model).__module__], "__file__", None),
-                               mode, dev)
-        self.info.update(call=LANE_TEXT[lane][0])
-        self.record = _ours_record(lane)
-        # refused-param-mappings (2026-10-15): ours' network, from the weights its constructor accepted (it
-        # refuses any shape but its fixed (16, 8), (16,), (3, 16), (3,): python/mojolearn/_mlp_impl.py _SHAPES)
-        # and its one activation, ReLU (the class has no other: _mlp_impl.py "Linear(8, 16) -> ReLU ->
-        # Linear(16, 3)"); compared with the torch twin's modules (_build_mlp).
-        self.record["config_readback"] = mlp_arch(int(w[0].shape[1]), int(w[0].shape[0]), int(w[2].shape[0]),
-                                                  "relu", True)
-        self.x0 = np.ascontiguousarray(self.X[0])
-        self.k = 0
-        self.losses = []
-        self._state_evidence = None
-
-    def call(self):
-        np = self.np
-        if self.lane == "mlp-train-step":
-            res = self.model.train_step(np.ascontiguousarray(self.X[self.k]),
-                                        np.ascontiguousarray(self.y[self.k]))
-            self.losses.append(float(res["loss"]))
-            self.k += 1
-            self._state_evidence = None
-        else:
-            self.out = self.model.predict_logits(self.x0)
-
-    def outputs(self):
-        if self.lane == "mlp-train-step":
-            return {"losses": self.np.array(self.losses, dtype=self.np.float64),
-                    **self._snapshot()}
-        return {"y": self.np.asarray(self.out)}
-
-    def _snapshot(self):
-        if self._state_evidence is None:
-            self._state_evidence = mlp_state_evidence(self.model.state_dict())
-        return self._state_evidence
-
-    def digest(self):
-        # Worker invokes this only AFTER stopping the round timer and memory probe.
-        return (mlp_state_digest(self._snapshot()) if self.lane == "mlp-train-step"
-                else Ours.digest(self))
-
-
 class OursMLPSessions(Ours):
     """Full saved MLP inputs through the explicit native session operation."""
     def __init__(self, lane, shape, data, runtime):
         import numpy as np
-        from mojolearn import training
+        training = _ours_module().training
         if lane != "mlp-forward":
             raise RuntimeError("REFUSED: MLP sessions require the GPU mlp-forward lane")
         self.np, self.training = np, training
@@ -2812,7 +2471,7 @@ class OursMLPSessions(Ours):
         edges = [j * len(self.x) // count for j in range(count + 1)]
         self.sessions = [self.x[edges[j]:edges[j + 1]] for j in range(count)]
         ml = _ours_module()
-        self.info = _ours_info(ml, training.__file__, ml.numeric_mode(), "gpu")
+        self.info = _ours_info(ml, getattr(training, "__file__", None), ml.column()["numeric_mode"], "gpu")
         self.info.update(call="mojolearn.training.mlp_inference_sessions", operation_scope="complete stateless MLP forward over every saved input row")
         self.record = _ours_record(lane)
         self.neural_ab_runtime = dict(operation="mlp_inference_sessions", session_rows=[len(x) for x in self.sessions],
@@ -2827,7 +2486,7 @@ class OursResidualDropout(Ours):
     """An explicit layer plus VJP; never labeled a full transformer step."""
     def __init__(self, lane, shape, data, runtime):
         import numpy as np
-        from mojolearn import training
+        training = _ours_module().training
         if lane != "transformer-forward":
             raise RuntimeError("REFUSED: residual/dropout uses the complete transformer-forward input fixture")
         self.np, self.training = np, training
@@ -2838,7 +2497,7 @@ class OursResidualDropout(Ours):
                              seed=int(runtime.get("seed", SEED)), stream=int(runtime.get("stream", 0)),
                              offset=int(runtime.get("offset", 0)))
         ml = _ours_module()
-        self.info = _ours_info(ml, training.__file__, ml.numeric_mode(), "gpu")
+        self.info = _ours_info(ml, getattr(training, "__file__", None), ml.column()["numeric_mode"], "gpu")
         self.info.update(call="residual_dropout + residual_dropout_backward",
                          operation_scope="complete explicit residual/dropout layer and VJP; not a transformer block or model")
         self.record = {"__library__": "mojolearn", **self.settings}
@@ -2873,7 +2532,7 @@ def _ours_sequential(ml, lane):
     ag-board-twins (2026-10-19): the earlier helper (lane ag-bench, written while the class was absent)
     called add("linear", fan_in, fan_out), which Sequential.add reads as units=fan_in, bias=fan_out, and
     compile(betas=...), which Sequential.compile does not take (beta1, beta2): tape-user-model refused on
-    every box. This one speaks the class's own signatures (python/mojolearn/_x_sequence_model.py)."""
+    every box. This one speaks the class's own signatures (bindings/mojolearn/_x_sequence_model.py)."""
     Seq = getattr(ml, "Sequential", None)
     if Seq is None:
         raise ImportError("REFUSED: %s races mojolearn.Sequential, the model-description API over the autograd "
@@ -2915,6 +2574,25 @@ def _sequential_readback(model, accepted, d_in):
                 loss=opts.get("loss", accepted["loss"]), layers=layers)
 
 
+def _ours_seqfit(ml, lane, d):
+    """A seq-*-fit lane's model (tools/bench_board_seqfit.py ours_model) through the public mojolearn.Sequential
+    layers, compiled with BCE with logits and Adam, every work setting passed explicitly. Refuses by name when
+    this mojolearn lacks a layer the recipe uses, or when the layers it recorded are not the recipe's
+    (2026-11-23, lane nn-surface). Returns (model, the options it accepted)."""
+    if getattr(ml, "Sequential", None) is None:
+        raise ImportError("REFUSED: %s races mojolearn.Sequential; this mojolearn (%s) has none"
+                          % (lane, getattr(ml, "__version__", "?")))
+    try:
+        model = SEQFIT.ours_model(ml, lane, d)
+    except AttributeError as exc:
+        raise RuntimeError("REFUSED: %s: this mojolearn's Sequential lacks a layer of the recipe (%r)" % (lane, exc))
+    accepted = dict(loss="bce_with_logits", optimizer="adam", lr=FIT_ADAM["lr"], beta1=FIT_ADAM["betas"][0],
+                    beta2=FIT_ADAM["betas"][1], eps=FIT_ADAM["eps"], weight_decay=FIT_ADAM["weight_decay"],
+                    schedule="constant", tol=0.0, n_iter_no_change=0)
+    model.compile(**accepted)
+    return model, accepted
+
+
 class OursFit(Ours):
     """The fit lanes through the public estimators: MLPClassifier (the tape path is the MLP's default),
     LSTM/GRU/RNNRegressor (the tape path, their only backward since 2026-10-19) and
@@ -2931,11 +2609,33 @@ class OursFit(Ours):
         ytr = np.asarray(data["y_train"])
         # the classifier takes class labels, the regressors the float target (prepared before the clock)
         self.ytr = (np.ascontiguousarray((ytr > 0.5).astype(np.int64)) if FIT_TASK[lane] == "classification"
-                    and MODEL_OF[lane] != "tapefit" else np.ascontiguousarray(ytr, dtype=np.float32))
+                    and MODEL_OF[lane] not in ("tapefit", "seqfit") else np.ascontiguousarray(ytr, dtype=np.float32))
         d_in = int(self.Xtr.shape[-1])
         self.model = None
         self._score = None
-        if MODEL_OF[lane] == "tapefit":
+        # A/B LOOP MODE: the race's plan (None: off); the cap enters the constructor parameters or, for the
+        # Sequential lanes, the fit() keywords (self.fit_kw, which call() passes)
+        plan = loop_plan(lane)
+        # capped only where the plan's cap has a route: a `fit:` cap on the Sequential lanes, a constructor cap on
+        # the estimator lanes; any other pairing is refused by _prepare_worker
+        fit_cap = str((plan or {}).get("param") or "").startswith("fit:")
+        self.loop_capped = plan is not None and plan.get("mode") == "capped" and \
+            fit_cap == (MODEL_OF[lane] in ("tapefit", "seqfit"))
+        self.fit_kw = None
+        # 2026-11-23 (lane nn-surface): the lengths lanes pass each sequence's length to fit and predict_proba
+        self.Ltr = np.ascontiguousarray(data["L_train"], dtype=np.int64) if "L_train" in data else None
+        self.Lte = np.ascontiguousarray(data["L_test"], dtype=np.int64) if "L_test" in data else None
+        if MODEL_OF[lane] == "seqfit":
+            self.seq_dims = SEQFIT.dims(shape)
+            self.fit_kw = _loop().loop_fit_kwargs(plan, dict(epochs=SEQFIT.SEQ_EPOCHS, batch_size=SEQFIT.SEQ_BATCH,
+                                                             shuffle=True, seed=SEED, lengths=self.Ltr), True)
+            probe, accepted = _ours_seqfit(ml, lane, self.seq_dims)
+            cls = type(probe)
+            readback = dict(learning_rate=accepted["lr"], betas=[accepted["beta1"], accepted["beta2"]],
+                            eps=accepted["eps"], weight_decay=accepted["weight_decay"])
+        elif MODEL_OF[lane] == "tapefit":
+            self.fit_kw = _loop().loop_fit_kwargs(plan, dict(epochs=FIT_EPOCHS, batch_size=FIT_BATCH, shuffle=True,
+                                                             seed=SEED), True)
             probe, accepted = _ours_sequential(ml, lane)
             cls = type(probe)
             readback = _sequential_readback(probe, accepted, d_in)
@@ -2946,6 +2646,7 @@ class OursFit(Ours):
                                max_iter=FIT_EPOCHS, shuffle=True, random_state=SEED, tol=0.0,
                                n_iter_no_change=1000, beta_1=FIT_ADAM["betas"][0], beta_2=FIT_ADAM["betas"][1],
                                epsilon=FIT_ADAM["eps"])
+            self.kwargs = loop_params(plan, self.kwargs, True)
             probe = cls(**self.kwargs)
             g = probe.get_params()
             readback = dict(optimizer=g["solver"], learning_rate=g["learning_rate_init"],
@@ -2963,6 +2664,7 @@ class OursFit(Ours):
                                                       weight_decay=FIT_ADAM["weight_decay"]))
             if lane == "rnn-fit":
                 self.kwargs["nonlinearity"] = "tanh"
+            self.kwargs = loop_params(plan, self.kwargs, True)
             probe = cls(**self.kwargs)
             g = probe.get_params()
             opts = g.get("optimizer_options") or {}
@@ -2975,18 +2677,21 @@ class OursFit(Ours):
             if lane == "rnn-fit":
                 readback["nonlinearity"] = g["nonlinearity"]
         self.cls = cls
-        self.info = _ours_info(ml, getattr(sys.modules[cls.__module__], "__file__", None), ml.numeric_mode(), "gpu")
+        self.info = _ours_info(ml, getattr(sys.modules[cls.__module__], "__file__", None), ml.column()["numeric_mode"], "gpu")
         self.info.update(call=LANE_TEXT[lane][0], fit_rows=int(self.Xtr.shape[0]), held_out_rows=int(self.Xte.shape[0]),
                          training_path=("the autograd tape (MLPClassifier's default since 9542fadae)" if lane == "mlp-fit"
-                                        else "the autograd tape (mojolearn.Sequential)" if MODEL_OF[lane] == "tapefit"
+                                        else "the autograd tape (mojolearn.Sequential)" if MODEL_OF[lane] in ("tapefit", "seqfit")
                                         else "the autograd tape (the recurrent trainer's only backward since 2026-10-19)"))
         self.record = fit_record(lane, "mojolearn", cls, d_in, **readback)
 
     def call(self):
         import warnings
-        if MODEL_OF[self.lane] == "tapefit":
+        if MODEL_OF[self.lane] == "seqfit":
+            m, _ = _ours_seqfit(self.ml, self.lane, self.seq_dims)
+            m.fit(self.Xtr, self.ytr, **self.fit_kw)
+        elif MODEL_OF[self.lane] == "tapefit":
             m, _ = _ours_sequential(self.ml, self.lane)
-            m.fit(self.Xtr, self.ytr, epochs=FIT_EPOCHS, batch_size=FIT_BATCH, shuffle=True, seed=SEED)
+            m.fit(self.Xtr, self.ytr, **self.fit_kw)
         else:
             m = self.cls(**self.kwargs)
             with warnings.catch_warnings():
@@ -3003,8 +2708,9 @@ class OursFit(Ours):
             m = self.model
             if self.lane == "mlp-fit":
                 p = np.asarray(m.predict_proba(self.Xte))[:, 1]
-            elif MODEL_OF[self.lane] == "tapefit":
-                p = np.asarray(m.predict_proba(self.Xte))
+            elif MODEL_OF[self.lane] in ("tapefit", "seqfit"):
+                p = np.asarray(m.predict_proba(self.Xte, lengths=self.Lte) if self.Lte is not None
+                               else m.predict_proba(self.Xte))
                 if p.ndim == 2 and p.shape[1] == 2:
                     p = p[:, 1]
             else:
@@ -3025,7 +2731,7 @@ class OursFit(Ours):
         m = self.model
         if self.lane == "mlp-fit":
             parts += [np.asarray(a) for a in m.coefs_] + [np.asarray(a) for a in m.intercepts_]
-        elif self.lane in FIT_CELL or MODEL_OF[self.lane] == "tapefit":
+        elif self.lane in FIT_CELL or MODEL_OF[self.lane] in ("tapefit", "seqfit"):
             parts.append(np.asarray(m.params_))
         h = hashlib.sha256()
         for a in parts:
@@ -3097,7 +2803,7 @@ class OursOpsStep(Ours):
         d_in, hidden = (int(v) for v in self.p0[0].shape)
         classes = int(self.p0[2].shape[1])
         self.info = _ours_info(ml, getattr(sys.modules[ops.Session.__module__], "__file__", None),
-                               ml.numeric_mode(), "gpu")
+                               ml.column()["numeric_mode"], "gpu")
         self.info.update(call=LANE_TEXT[lane][0], session="one Session(record=True) per worker; free + reset "
                          "at the start of every round, inside the clock",
                          update="SGD in place on the device: Session.step(optimizer('sgd', lr), params)")
@@ -3177,7 +2883,7 @@ class OursProgramRun(Ours):
         d_in, hidden = (int(v) for v in self.p0[0].shape)
         classes = int(self.p0[2].shape[1])
         self.info = _ours_info(ml, getattr(sys.modules[ops.Session.__module__], "__file__", None),
-                               ml.numeric_mode(), "gpu")
+                               ml.column()["numeric_mode"], "gpu")
         self.info.update(call=LANE_TEXT[lane][0], words_equal_eager=True,
                          timed=("the eager session, one call per operation (A/B operation program_eager)"
                                 if self.eager else "Program.run, one call"),
@@ -3399,16 +3105,16 @@ class OursGenerate(Ours):
         self.dm = DeviceMemory()
         ml = _ours_module()
         self.ml = ml
-        try:
-            from mojolearn.models import CausalLM, HFConfig, plan_for
-        except ImportError as exc:
-            raise ImportError("REFUSED: %s races mojolearn.models.CausalLM; this mojolearn (%s) has no models "
-                              "module (%r)" % (lane, getattr(ml, "__version__", "?"), exc))
+        models = getattr(ml, "models", None)
+        if models is None:
+            raise ImportError("REFUSED: %s races mojolearn.models.CausalLM; this mojolearn_capi (%s) has no models "
+                              "module" % (lane, getattr(ml, "__version__", "?")))
+        CausalLM, HFConfig, plan_for = models.CausalLM, models.HFConfig, models.plan_for
         self.CausalLM = CausalLM
         self.ids, self.n_new, self.ckpt_dir, self.key = _gen_inputs(np, data)
         plan = plan_for(HFConfig.from_json(self.ckpt_dir))     # refuses an unsupported checkpoint by name
         self.lm, self.resident, self.first, self.out, self.timing = None, None, None, None, None
-        self.info = _ours_info(ml, getattr(sys.modules[CausalLM.__module__], "__file__", None), ml.numeric_mode(),
+        self.info = _ours_info(ml, getattr(sys.modules[CausalLM.__module__], "__file__", None), ml.column()["numeric_mode"],
                                "gpu")
         self.info.update(call=LANE_TEXT[lane][0], checkpoint_dir=self.ckpt_dir, model_type=plan.model_type,
                          device_memory=self.dm.method(),
@@ -3480,7 +3186,7 @@ class OursPredict(OursFit):
 
 
 OURS = {"lm": OursLM, "gemm": OursGEMM, "transformer": OursBlock, "mamba1": OursBlock,
-        "mamba2": OursBlock, "mamba3": OursBlock, "samba": OursSamba, "mlp": OursMLP}
+        "mamba2": OursBlock, "mamba3": OursBlock}
 
 
 # ---------------------------------------------------------------------------
@@ -3628,15 +3334,6 @@ class TorchArm:
             rec["config_readback"] = self.config_readback
         if MODEL_OF[lane] == "gemm":
             rec = _gemm_record(lane, "torch", self.library_call, data)
-        if MODEL_OF[lane] == "samba":
-            # this arm's call() never clips (no clip_grad_norm_): clipping off, the same explicit value as ours
-            rec.update(dropout=SAMBA_DROPOUT, max_grad_norm=SAMBA_CLIP_OFF if self.train else "n/a")
-            if lane == "samba-train-step":
-                # smoke-fixes (2026-10-14; samba-train-step refused with "accumulation_steps missing from
-                # torch-* read-back"): this arm's call() runs zero_grad, ONE backward and opt.step per
-                # call, so it accumulates over exactly 1 micro-batch by construction (see call() below).
-                # Ours reads back its own value; an A/B that sets ours to n != 1 shows as a mismatch.
-                rec.update(accumulation_steps=1)
         self.record = rec
         self.fn = torch.compile(self.module) if self.compile else self.module
         sync()
@@ -3869,39 +3566,8 @@ class TorchArm:
                                                    BLOCK_ROPE_THETA)
         layer.eval()
         self.host = [self._t(self.data["x"])]
-        if self.lane == "transformer-decode":
-            import inspect
-            from transformers import DynamicCache
-            try:
-                params = inspect.signature(layer.forward).parameters
-            except (TypeError, ValueError):
-                params = {}
-            cache_kw = ("past_key_value" if "past_key_value" in params and "past_key_values" not in params
-                        else "past_key_values")
-            try:
-                inspect.signature(DynamicCache).bind(config=cfg)
-                new_cache = lambda: DynamicCache(config=cfg)  # noqa: E731
-            except TypeError:
-                new_cache = DynamicCache
-
-            class Decode(torch.nn.Module):
-                def __init__(self):
-                    super().__init__()
-                    self.layer = layer
-
-                def forward(self, x):
-                    cache = new_cache()
-                    outs = []
-                    for t in range(L):
-                        outs.append(hf_layer_call(self.layer, x[:, t:t + 1, :], cos[:, t:t + 1],
-                                                  sin[:, t:t + 1], pos[:, t:t + 1], use_cache=True,
-                                                  cache_position=pos[0, t:t + 1], **{cache_kw: cache}))
-                    return torch.cat(outs, dim=1)
-
-            self.module = Decode()
-            self.info["twin"] = ("transformers %s LlamaDecoderLayer, one token per call over its "
-                                 "DynamicCache (%s=)" % (self.info["transformers_version"], cache_kw))
-            return
+        # 2026-11-30: the transformer-decode twin (transformers' DynamicCache, one token per call) is deleted with the
+        # per-token decode lane; the decode row is one decode(x) call and races ours alone.
 
         class Block(torch.nn.Module):
             def __init__(self):
@@ -3939,149 +3605,11 @@ class TorchArm:
         self.uses_default_device = True
         self.module = self._module(self._dev_params(), call)
         self.host = [self._t(self.data["x"])]
-        self.info["twin"] = {"mamba1": "mamba/corpus/gen_corpus.py block_forward (selective_scan_ref)",
-                             "mamba2": "mamba/corpus/gen_corpus.py m2_forward",
-                             "mamba3": "mamba/corpus/gen_corpus.py m3_forward"}[model]
+        self.info["twin"] = {"mamba1": "checks/native_tests/fixtures/mamba/gen_corpus.py block_forward (selective_scan_ref)",
+                             "mamba2": "checks/native_tests/fixtures/mamba/gen_corpus.py m2_forward",
+                             "mamba3": "checks/native_tests/fixtures/mamba/gen_corpus.py m3_forward"}[model]
 
     _build_mamba1 = _build_mamba2 = _build_mamba3 = _build_mamba
-
-    def _build_samba(self):
-        # FAIRNESS FIX (2026-10-13 audit): this stack ran the pure-PyTorch Mamba-3 reference
-        # (gen_corpus.py m3_forward) and the harness's LlamaEager attention blocks: a reference and
-        # harness code are not an opponent. It now runs mamba_ssm's own Mamba3 Block (the SISO
-        # Triton kernels; refused by name where mamba_ssm does not import, e.g. Apple, or a CPU
-        # lane) and transformers' own LlamaDecoderLayer for the attention layers, ours' weights in
-        # every one (read back bit for bit), torch's Embedding, F.rms_norm (eps 1e-5) and the tied
-        # head, mean CE, torch.optim.AdamW. UNVERIFIED AT RUNTIME: mamba_ssm Mamba3's backward
-        # (samba-train-step), its behaviour under autocast and torch.compile, and the ROCm build.
-        # Results raced before this change were wrong for this lane; apply extra scrutiny.
-        torch, np = self.torch, self.np
-        F = torch.nn.functional
-        if self.kind != "cuda":
-            raise RuntimeError("REFUSED: %s on %s: mamba_ssm's Mamba3 kernels run on CUDA or ROCm/HIP "
-                               "only; there is no library Mamba-3 on this device and the pure-PyTorch "
-                               "reference is not an opponent" % (self.arm, self.kind))
-        d = _dims_of(self.lane, self.shape)
-        B, L, dm, V = d["batch"], d["length"], d["d_model"], d["vocab"]
-        # the Mamba3 Triton kernels' fp32 tl.dot precision follows the arm's setting (Triton's own
-        # default is TF32 on NVIDIA): IEEE on the fp32 and bf16 arms, TF32 on the tf32 arms, set
-        # before any kernel compiles, as the mamba-ssm-* arms do
-        tf32 = self.info["setting"].endswith("tf32")
-        os.environ["TRITON_F32_DEFAULT"] = "tf32" if tf32 else "ieee"
-        self.info["triton_f32_default_set"] = os.environ["TRITON_F32_DEFAULT"]
-        corpus = _load_mamba_corpus_restoring(torch, self.info)
-        W = _weights(self.data)
-        hd = dm // d["n_heads"]
-        layers, kinds, rope, ssm_back, attn_cfg, ssm_cls = torch.nn.ModuleList(), [], None, None, None, None
-        for i, kind in enumerate(d["layers"]):
-            pre = "layers.%d." % i
-            w = {k[len(pre):]: v for k, v in W.items() if k.startswith(pre)}
-            if kind == "mamba3":
-                blk, ssm_back, _eps_back, fused, _cfg, _eps = mamba_ssm_block(
-                    torch, self.dev, "mamba3", corpus, dm, w, self.arm)
-                layers.append(blk)
-                ssm_cls = ssm_cls or type(blk)
-                self.info["mamba3_fused_path"] = fused
-            else:
-                layer, _cfg, cos, sin, pos = self._hf_layer(
-                    w, dict(d, n_kv=d["n_heads"], head_dim=hd), L, BLOCK_NORM_EPS, BLOCK_ROPE_THETA)
-                attn_cfg = _cfg
-                layers.append(layer)
-                rope = (cos, sin, pos)
-            kinds.append(kind)
-        embed = torch.nn.Embedding(V, dm)
-        hf_load_exact(torch, embed, {"weight": torch.from_numpy(np.ascontiguousarray(W["embed.weight"]))},
-                      self.arm)
-        embed = embed.to(self.dev)
-        norm_w = torch.nn.Parameter(torch.from_numpy(np.ascontiguousarray(W["norm_f.weight"])).to(self.dev))
-        eps = float(torch.tensor(SAMBA_NORM_EPS, dtype=torch.float32))
-        # the final norm's eps as passed to ours; the attention layers' eps and RoPE base read back
-        self.block_consts = dict(self.block_consts, eps=SAMBA_NORM_EPS)
-        self.info.update(_mamba_ssm_info(torch, self.arm,
-                                         {"triton_f32_default": os.environ["TRITON_F32_DEFAULT"]}))
-        train = self.train
-
-        class Stack(torch.nn.Module):
-            def __init__(self):
-                super().__init__()
-                self.embed, self.layers, self.norm_w = embed, layers, norm_w
-
-            def forward(self, ids, targets=None):
-                x = self.embed(ids)
-                for kind, m in zip(kinds, self.layers):
-                    if kind == "mamba3":
-                        h, r = m(x)
-                        x = h + r
-                    else:
-                        x = hf_layer_call(m, x, rope[0], rope[1], rope[2])
-                logits = F.linear(F.rms_norm(x, (dm,), self.norm_w, eps), self.embed.weight)
-                if not train:
-                    return logits
-                return F.cross_entropy(logits.reshape(B * L, V).float(), targets.reshape(B * L),
-                                       reduction="mean")
-
-        self.module = Stack()
-        self.module.train(train)
-        # the library classes in the stack: mamba_ssm's Block where present (else transformers' Llama layer)
-        if ssm_cls is not None:
-            self.library_impl = ssm_cls
-        self.config_readback = arch_readback("samba", dict(
-            layers=kinds, d_model=embed.embedding_dim, vocab=embed.num_embeddings,
-            n_heads=getattr(attn_cfg, "num_attention_heads", None) if attn_cfg is not None else d["n_heads"],
-            n_kv_heads=getattr(attn_cfg, "num_key_value_heads", None) if attn_cfg is not None else None,
-            head_dim=getattr(attn_cfg, "head_dim", None) if attn_cfg is not None else None,
-            intermediate=getattr(attn_cfg, "intermediate_size", None) if attn_cfg is not None else None,
-            tied_head=True,          # Stack.forward computes the logits with self.embed.weight
-            norm_eps=eps))
-        self.batches = self.data["batches"]
-        if not train:
-            self.host = [torch.from_numpy(np.ascontiguousarray(self.batches[0][:, :-1]).astype(np.int64))]
-        self.info["twin"] = ("torch Embedding; per layer mamba_ssm Mamba3 Block (%s) or transformers %s "
-                             "LlamaDecoderLayer; F.rms_norm eps 1e-5; tied head; mean CE"
-                             % (self.info.get("mamba3_fused_path"), self.info.get("transformers_version")))
-        if ssm_back is not None:
-            self.info["mamba3_config_readback"] = ssm_back
-
-    def _build_mlp(self):
-        torch = self.torch
-        F = torch.nn.functional
-        train = self.train
-
-        # smoke-fixes (2026-10-14; mlp-predict, mlp-train-step refused with "missing real library implementation
-        # read-back: torch-*"): the twin was F.linear calls in a harness closure, so its implementation read back
-        # as bench_board_neural. It is now torch's own modules, torch.nn.Sequential(Linear, ReLU, Linear), holding
-        # ours' weights (nn.Linear computes x @ W.T + b with W (out, in), the same F.linear as before: same work,
-        # same math), and the arm reads back the class it built.
-        p = self._dev_params()
-        nn = torch.nn
-        seq = nn.Sequential(nn.Linear(p["weight1"].shape[1], p["weight1"].shape[0], device=self.dev,
-                                      dtype=p["weight1"].dtype),
-                            nn.ReLU(),
-                            nn.Linear(p["weight2"].shape[1], p["weight2"].shape[0], device=self.dev,
-                                      dtype=p["weight2"].dtype))
-        seq[0].weight, seq[0].bias = nn.Parameter(p["weight1"]), nn.Parameter(p["bias1"])
-        seq[2].weight, seq[2].bias = nn.Parameter(p["weight2"]), nn.Parameter(p["bias2"])
-
-        class MLP(nn.Module):
-            def __init__(self):
-                super().__init__()
-                self.net = seq
-
-            def forward(self, x, y=None):
-                logits = self.net(x)
-                if not train:
-                    return logits
-                return F.cross_entropy(logits.float(), y, reduction="mean")
-
-        self.module = MLP()
-        self.library_impl = type(seq)
-        # refused-param-mappings (2026-10-15): the network this arm built, read from its own modules
-        self.config_readback = mlp_arch(seq[0].in_features, seq[0].out_features, seq[2].out_features,
-                                        type(seq[1]).__name__.lower(),
-                                        seq[0].bias is not None and seq[2].bias is not None)
-        if not train:
-            self.host = [self._t(self.data["X"][0])]
-        self.info["twin"] = "torch.nn.Sequential(Linear, ReLU, Linear) (mean CE, AdamW for the step)"
 
     # -- the protocol ------------------------------------------------------
     def _train_inputs(self):
@@ -4089,10 +3617,6 @@ class TorchArm:
         model = MODEL_OF[self.lane]
         if model == "lm":
             return [torch.from_numpy(self.batches[self.k].astype(np.int64))]
-        if model == "samba":
-            b = self.batches[self.k].astype(np.int64)
-            return [torch.from_numpy(np.ascontiguousarray(b[:, :-1])),
-                    torch.from_numpy(np.ascontiguousarray(b[:, 1:]))]
         return [self._t(self.data["X"][self.k]), torch.from_numpy(self.data["y"][self.k].astype(np.int64))]
 
     def call(self):
@@ -4343,6 +3867,163 @@ class TorchFitArm:
                 for s in range(0, int(X.shape[0]), FIT_PREDICT_CHUNK):
                     z = self.module(X[s:s + FIT_PREDICT_CHUNK]).float()
                     parts.append(torch.sigmoid(z) if self.task == "classification" else z)
+            self._score = self.np.ascontiguousarray(torch.cat(parts).cpu().numpy().astype(self.np.float32))
+        return self._score
+
+    def outputs(self):
+        return {"score": self._predict(), "loss_curve": self.losses}
+
+    def digest(self):
+        return _sha(self.np.ascontiguousarray(self._predict()).data)[:16]
+
+
+class TorchSeqFitArm:
+    """The seq-*-fit lanes' torch opponent at one setting (2026-11-23, lane nn-surface): the same model from
+    torch's library modules (tools/bench_board_seqfit.py torch_model; mamba_ssm's scan kernels on the Mamba
+    lanes), torch.optim.Adam with the lane's explicit settings, SEQ_EPOCHS epochs of torch.randperm minibatches
+    of SEQ_BATCH, BCE with logits. The clock covers what ours' fit() covers: a fresh seeded initialization (every
+    module's own reset_parameters, the Mamba A_log and D refilled with their Mamba init), the training rows to the
+    device, every minibatch step and the loss curve back on the host. On the lengths lanes each minibatch's
+    lengths go to pack_padded_sequence on the host (torch's API takes them there). The held-out probabilities run
+    after the clock (outputs()). The module is built (and compiled) once and re-initialized in place each round,
+    so a compile arm compiles in its untimed warm-up fit only."""
+
+    def __init__(self, lane, shape, data, arm):
+        import numpy as np
+        self.np, self.lane, self.shape, self.arm = np, lane, shape, arm
+        where, setting = arm_setting(arm)
+        if where != "gpu":
+            raise RuntimeError("REFUSED: %s: the fit lanes race torch on the GPU only" % arm)
+        twin = _load("torch_lm_step_opponent")
+        col = twin.COLUMNS[setting.replace("-", "_")]
+        torch, dev, kind, name, sync = _torch_device()
+        self.torch, self.dev, self.kind, self._sync = torch, dev, kind, sync
+        torch.manual_seed(SEED)
+        hip = getattr(torch.version, "hip", None)
+        if col["tf32"] and not (kind == "cuda" and not hip):
+            raise RuntimeError("REFUSED: %s: TF32 is an NVIDIA CUDA matmul mode; torch on %s "
+                               "accepts the flag and changes nothing" % (arm, "ROCm" if hip else kind))
+        precision = twin.set_precision(torch, col["tf32"])
+        self.autocast, probe = None, None
+        if col["autocast"]:
+            probe = twin.probe_autocast(torch, dev, col["autocast"], sync)
+            if not probe.get("applicable"):
+                raise RuntimeError("REFUSED: %s: torch.autocast(%r, %s) does not work on this box: %s"
+                                   % (arm, dev.type, col["autocast"], json.dumps(probe)[:600]))
+            self.autocast = getattr(torch, col["autocast"])
+        self.compile = bool(col["compile"])
+        self.Xtr = torch.from_numpy(np.ascontiguousarray(data["X_train"], dtype=np.float32))
+        self.ytr = torch.from_numpy(np.ascontiguousarray(data["y_train"], dtype=np.float32))
+        self.Xte = torch.from_numpy(np.ascontiguousarray(data["X_test"], dtype=np.float32))
+        self.Ltr = torch.from_numpy(np.ascontiguousarray(data["L_train"], dtype=np.int64)) if "L_train" in data else None
+        self.Lte = torch.from_numpy(np.ascontiguousarray(data["L_test"], dtype=np.int64)) if "L_test" in data else None
+        d_in = int(self.Xtr.shape[1] if SEQFIT.LANES[lane]["layout"] == "channels" else self.Xtr.shape[-1])
+        self.module = SEQFIT.torch_model(torch, lane, SEQFIT.dims(shape), dev)
+        self._init_state = {k: v.detach().clone() for k, v in self.module.named_parameters()
+                            if k.split(".")[-1] in ("A_log", "D")}
+        self.fn = torch.compile(self.module) if self.compile else self.module
+        import inspect
+        try:
+            sig = inspect.signature(torch.optim.Adam).parameters
+        except (TypeError, ValueError):
+            sig = {}
+        self.opt_kwargs = dict(lr=FIT_ADAM["lr"], betas=tuple(FIT_ADAM["betas"]), eps=FIT_ADAM["eps"],
+                               weight_decay=FIT_ADAM["weight_decay"])
+        self.opt_kwargs.update({k: False for k in ("amsgrad", "maximize", "capturable", "differentiable")
+                                if k in sig})
+        back = torch.optim.Adam(self.module.parameters(), **self.opt_kwargs).defaults
+        try:
+            torch.randperm(4, device=dev)
+            self.perm_where = "torch.randperm on the device"
+        except Exception:  # noqa: BLE001  (a backend without a device randperm)
+            self.perm_where = "torch.randperm on the host, moved to the device inside the clock"
+        self.record = fit_record(lane, "torch", type(self.module), d_in, learning_rate=back["lr"],
+                                 betas=list(back["betas"]), eps=back["eps"], weight_decay=back["weight_decay"],
+                                 amsgrad=back.get("amsgrad", False), maximize=back.get("maximize", False))
+        self.info = {"library": "torch", "version": torch.__version__,
+                     "torch_version_cuda": torch.version.cuda, "torch_version_hip": hip,
+                     "torch_backend": kind, "device": "gpu", "device_name": name,
+                     "setting": setting, "precision": precision_text(setting),
+                     "compile": "torch.compile (inductor, default mode)" if self.compile else "eager",
+                     "mode": "torch %s, %s" % ("compile" if self.compile else "eager", precision_text(setting)),
+                     "precision_readback": precision, "autocast_probe": probe,
+                     "column": setting.replace("-", "_") + " (tools/torch_lm_step_opponent.py COLUMNS)",
+                     "torch_threads": torch.get_num_threads(), "pre_clock_fit": False, "input_home": "host",
+                     "call": LANE_TEXT[lane][1], "shuffle": self.perm_where, "library_ops": SEQFIT.LANES[lane]["library"],
+                     "trainable_parameters": int(sum(p.numel() for p in self.module.parameters() if p.requires_grad)),
+                     "init": "each torch module's own reset_parameters; the Mamba A_log and D their Mamba init",
+                     "fit_rows": int(self.Xtr.shape[0]), "held_out_rows": int(self.Xte.shape[0])}
+        self.losses = None
+        self._score = None
+        sync()
+
+    def _ctx(self, grad=True):
+        import contextlib
+        torch = self.torch
+        stack = contextlib.ExitStack()
+        if self.autocast is not None:
+            stack.enter_context(torch.autocast(device_type=self.dev.type, dtype=self.autocast))
+        if not grad:
+            stack.enter_context(torch.no_grad())
+        return stack
+
+    def _reinit(self):
+        torch = self.torch
+        with torch.no_grad():
+            for m in self.module.modules():
+                reset = getattr(m, "reset_parameters", None) or getattr(m, "_reset_parameters", None)
+                if reset is not None and m is not self.module:
+                    reset()
+            params = dict(self.module.named_parameters())
+            for k, v in self._init_state.items():
+                params[k].copy_(v)
+
+    def _perm(self, n):
+        torch = self.torch
+        if self.perm_where.endswith("on the device"):
+            return torch.randperm(n, device=self.dev)
+        return torch.randperm(n).to(self.dev)
+
+    def call(self):
+        torch = self.torch
+        F = torch.nn.functional
+        torch.manual_seed(SEED)
+        self._reinit()
+        self.module.train()
+        opt = torch.optim.Adam(self.module.parameters(), **self.opt_kwargs)
+        X, y = self.Xtr.to(self.dev), self.ytr.to(self.dev)
+        n = int(X.shape[0])
+        bs = max(1, min(SEQFIT.SEQ_BATCH, n))
+        losses = []
+        for _epoch in range(SEQFIT.SEQ_EPOCHS):
+            perm = self._perm(n)
+            for s in range(0, n, bs):
+                idx = perm[s:s + bs]
+                lengths = None if self.Ltr is None else self.Ltr[idx.cpu()]
+                opt.zero_grad(set_to_none=True)
+                with self._ctx():
+                    z = self.fn(X[idx], lengths)
+                    loss = F.binary_cross_entropy_with_logits(z.float(), y[idx], reduction="mean")
+                loss.backward()
+                opt.step()
+                losses.append(loss.detach())
+        self.losses = torch.stack(losses).float().cpu().numpy().astype(self.np.float64)
+        self._score = None
+
+    def sync(self):
+        self._sync()
+
+    def _predict(self):
+        torch = self.torch
+        if self._score is None:
+            self.module.eval()
+            parts = []
+            with self._ctx(grad=False):
+                X = self.Xte.to(self.dev)
+                for s in range(0, int(X.shape[0]), FIT_PREDICT_CHUNK):
+                    lengths = None if self.Lte is None else self.Lte[s:s + FIT_PREDICT_CHUNK]
+                    parts.append(torch.sigmoid(self.module(X[s:s + FIT_PREDICT_CHUNK], lengths).float()))
+            self.module.train()
             self._score = self.np.ascontiguousarray(torch.cat(parts).cpu().numpy().astype(self.np.float32))
         return self._score
 
@@ -4926,7 +4607,7 @@ def _load_speed_torch_seq(torch, info):
 # settings (eager/compile x fp32/tf32/bf16 autocast) are unchanged. transformers is pinned in
 # tools/bench_board.py NEURAL_PINS (TRANSFORMERS_PIN); mamba_ssm in MAMBA_SSM_BUILD. NONE OF THIS
 # HAS RUN: the transformers 5.17.0 constructor/forward signatures used below (and mamba_ssm's
-# ROCm build, Mamba3 backward and autocast/compile behaviour inside the Samba stack) are
+# ROCm build and autocast/compile behaviour) are
 # unverified at runtime; every mismatch refuses the arm by name instead of falling back.
 # Results raced before this change were wrong for these lanes; apply extra scrutiny.
 TRANSFORMERS_PIN = "transformers==5.17.0"
@@ -4975,7 +4656,7 @@ def mamba_ssm_setting(arm):
 
 def mamba_ssm_config(model, corpus, dm):
     """The mixer's constructor arguments (every one EXPLICIT, never the library default) and the
-    block norm's eps, from mamba/corpus/gen_corpus.py: the constants our blocks use."""
+    block norm's eps, from checks/native_tests/fixtures/mamba/gen_corpus.py: the constants our blocks use."""
     if model == "mamba1":
         return dict(d_state=corpus.D_STATE, d_conv=corpus.D_CONV, expand=corpus.EXPAND,
                     dt_rank=-(-dm // 16), conv_bias=True, bias=False,
@@ -5146,10 +4827,8 @@ class MambaSsmArm:
 
     def __init__(self, lane, shape, data, arm):
         if lane not in MAMBA_SSM_ARM_LANES:
-            raise RuntimeError("REFUSED: %s races the Mamba forward and decode lanes only (%s), not %s"
+            raise RuntimeError("REFUSED: %s races the Mamba forward lanes only (%s), not %s"
                                % (arm, ", ".join(MAMBA_SSM_ARM_LANES), lane))
-        self.decode = lane in MAMBA_SSM_DECODE_LANES
-        self._graph = None
         import numpy as np
         self.np, self.lane = np, lane
         setting = mamba_ssm_setting(arm)
@@ -5173,26 +4852,10 @@ class MambaSsmArm:
         d = _dims_of(lane, shape)
         block, readback, eps_back, fused, cfg, eps = mamba_ssm_block(
             torch, dev, model, corpus, d["d_model"], _weights(data), arm,
-            layer_idx=0 if self.decode else None)
+            layer_idx=None)
         block.eval()
         self.block = block
         self.host = [torch.from_numpy(np.ascontiguousarray(data["x"]))]
-        self.cache = self.params = None
-        if self.decode:
-            # Before the clock: the decode cache, allocated once (weights and cache resident, as ours'
-            # session). seqlen_offset > 0 routes every Block call, the first token's too, to the mixer's
-            # step from the zeroed state: a zero-state token-by-token decode, the work ours' decode does.
-            try:
-                from mamba_ssm.utils.generation import InferenceParams
-            except Exception as exc:  # noqa: BLE001
-                raise RuntimeError("REFUSED: %s: mamba_ssm.utils.generation.InferenceParams does not import "
-                                   "(%r)" % (arm, exc))
-            batch, length = int(data["x"].shape[0]), int(data["x"].shape[1])
-            self.length = length
-            self.params = InferenceParams(max_seqlen=length, max_batch_size=batch)
-            self.cache = block.allocate_inference_cache(batch, length, dtype=torch.float32)
-            self.params.key_value_memory_dict[0] = self.cache
-            self.params.seqlen_offset = 1
         self.info = dict(info)
         self.info.update(_mamba_ssm_info(torch, arm, setting))
         self.info.update({
@@ -5214,18 +4877,6 @@ class MambaSsmArm:
             "input_home": "host",
             "call": "mamba_ssm Block(%s).forward(x) on %s; h + residual; .cpu()"
                     % (MAMBA_SSM_MIXER[model].rsplit(".", 1)[1], dev)})
-        if self.decode:
-            self.info.update({
-                "decode_path": fused, "decode_cache": "InferenceParams(max_seqlen=L, max_batch_size=B), "
-                "key_value_memory_dict[0] = Block.allocate_inference_cache(B, L, float32), seqlen_offset 1",
-                "decode_graph": "the whole zero-state token loop captured once into a CUDA graph (HIP graph on "
-                                "ROCm) in the untimed warm-up, replayed per call (mamba_ssm's generation replays "
-                                "its decode step from a captured graph)",
-                "call": "per round: x copied into the captured input buffer; one graph replay of: cache states "
-                        "zeroed; for t < L: h, r = mamba_ssm Block(%s)(x[:, t:t+1], inference_params); h + r; "
-                        "torch.cat over t; .cpu() once" % MAMBA_SSM_MIXER[model].rsplit(".", 1)[1],
-                "operation_scope": "zero-state token-by-token decode of the whole input, one Block step per "
-                                   "token, graph-replayed"})
         # preflight-smoke (2026-10-14): the library class constructed (mamba_ssm.modules.block.Block), so the
         # preflight's real-implementation check reads it back
         self.record = {"__library__": "mamba-ssm", "seed": SEED, "__implementation__": type(block)}
@@ -5234,43 +4885,12 @@ class MambaSsmArm:
         sync()
 
     def call(self):
-        if self.decode:                          # the input copy happens inside the replay path, once
-            self._decode_replay()
-            return
         torch = self.torch
         x = self.host[0].to(self.dev)
         with torch.no_grad():
             h, r = self.block(x)
             out = h + r
         self.out = out.float().cpu().numpy()
-
-    def _decode_once(self, x):
-        torch = self.torch
-        for state in self.cache:              # the zero-state reset (ours' load_state)
-            state.zero_()
-        outs = []
-        for t in range(self.length):
-            h, r = self.block(x[:, t:t + 1, :], inference_params=self.params)
-            outs.append(h + r)
-        return torch.cat(outs, dim=1)
-
-    def _decode_replay(self):
-        torch = self.torch
-        with torch.no_grad():
-            if self._graph is None:              # the untimed warm-up round captures
-                self._static_x = self.host[0].to(self.dev)
-                side = torch.cuda.Stream()
-                side.wait_stream(torch.cuda.current_stream())
-                with torch.cuda.stream(side):
-                    for _ in range(2):
-                        self._decode_once(self._static_x)
-                torch.cuda.current_stream().wait_stream(side)
-                self._graph = torch.cuda.CUDAGraph()
-                with torch.cuda.graph(self._graph):
-                    self._static_out = self._decode_once(self._static_x)
-            self._static_x.copy_(self.host[0])
-            self._graph.replay()
-        self.out = self._static_out.float().cpu().numpy()
 
     def sync(self):
         self._sync()
@@ -5282,7 +4902,7 @@ class MambaSsmArm:
         return _sha(self.np.ascontiguousarray(self.out).data)[:16]
 
 
-#: ours' TransformerBlock / SambaStack attention names -> transformers' LlamaDecoderLayer names
+#: ours' TransformerBlock attention names -> transformers' LlamaDecoderLayer names
 HF_LAYER_NAME = {"input_layernorm.weight": "input_layernorm.weight",
                  "post_attention_layernorm.weight": "post_attention_layernorm.weight",
                  "q_proj.weight": "self_attn.q_proj.weight", "k_proj.weight": "self_attn.k_proj.weight",
@@ -5382,15 +5002,16 @@ def build_runner(lane, arm, shape, data, ab_config=None):
     operation = _neural_ab_operation(ab_config)
     if "optimize" in (ab_config or {}).get("runtime", {}) and operation != "program_optimize":
         raise ValueError("REFUSED: runtime.optimize requires program_optimize")
-    supported = ("model_default", "transformer_configured_forward", "transformer_windowed_forward", "mamba3_owned_forward", "lm_chunked_head_v2",
-                 "residual_dropout_forward_vjp", "mlp_inference_sessions", "samba_training_config", "mamba_forward_vjp",
-                 "program_eager", "program_optimize", "decode_n")
+    supported = ("model_default", "transformer_configured_forward", "transformer_windowed_forward", "lm_chunked_head_v2",
+                 "residual_dropout_forward_vjp", "mlp_inference_sessions", "mamba_forward_vjp",
+                 "program_eager", "program_optimize")   # decode_n retired 2026-11-30: the decode rows are one call
     if operation not in supported:
         raise RuntimeError("REFUSED: no actual public workload implementation for neural A/B operation " + str(operation))
     if arm in OUR_ARMS:
-        if os.environ.get("MOJOLEARN_NUMERIC_MODE", "identical").strip().lower() != OUR_MODE[arm]:
+        want = _load("classical_two_datasets").ours_arm_mode(arm)
+        if os.environ.get("MOJOLEARN_NUMERIC_MODE", "identical").strip().lower() != want:
             raise RuntimeError("REFUSED: arm %s runs under MOJOLEARN_NUMERIC_MODE=%s, not %r"
-                               % (arm, OUR_MODE[arm], os.environ.get("MOJOLEARN_NUMERIC_MODE")))
+                               % (arm, want, os.environ.get("MOJOLEARN_NUMERIC_MODE")))
         model = MODEL_OF[lane]
         runtime = (ab_config or {}).get("runtime", {})
         if lane in GEN_LANES or lane in PREDICT_LANES:   # 2026-10-19 (lane ag-inference-board)
@@ -5421,26 +5042,16 @@ def build_runner(lane, arm, shape, data, ab_config=None):
             return OursResidualDropout(lane, shape, data, runtime)
         if operation == "mlp_inference_sessions":
             return OursMLPSessions(lane, shape, data, runtime)
-        if operation == "samba_training_config" and lane != "samba-train-step":
-            raise RuntimeError("REFUSED: Samba A/B optimizer operation requires samba-train-step")
         if operation == "transformer_configured_forward" and (lane != "transformer-forward" or shape != "full" or not runtime.get("transformer_config")):
             raise RuntimeError("REFUSED: explicit transformer configuration requires its full transformer-forward recipe")
         if operation == "lm_chunked_head_v2" and (lane != "lm-train-step" or not runtime.get("chunked_lm_head_v2")):
             raise RuntimeError("REFUSED: lm_chunked_head_v2 requires lm-train-step and its config flag")
         if operation == "transformer_windowed_forward" and (lane != "transformer-forward" or int(runtime.get("transformer_window", 0)) <= 0):
             raise RuntimeError("REFUSED: windowed operation requires transformer-forward and a positive configured window")
-        if operation == "mamba3_owned_forward" and model != "mamba3":
-            raise RuntimeError("REFUSED: owned-weight operation requires Mamba3")
         if operation == "mamba_forward_vjp" and model not in ("mamba1", "mamba2", "mamba3"):
             raise RuntimeError("REFUSED: Mamba VJP operation requires a Mamba block")
-        if operation == "decode_n" and lane not in DECODE_LANES:
-            # Decode plan D2: the whole decode as one session.decode call (N
-            # tokens per native call), the A/B arm against one step per token.
-            raise RuntimeError("REFUSED: decode_n requires a decode lane")
         if model == "lm":
             return OursLM(lane, shape, data, ab_runtime=runtime)
-        if model == "samba":
-            return OursSamba(lane, shape, data, ab_runtime=runtime)
         if model in ("transformer", "mamba1", "mamba2", "mamba3"):
             return OursBlock(lane, shape, data, ab_runtime=runtime)
         return OURS[model](lane, shape, data)
@@ -5450,6 +5061,10 @@ def build_runner(lane, arm, shape, data, ab_config=None):
         if arm in MLX_ARMS or arm in MAMBA_SSM_ARMS:
             raise RuntimeError("REFUSED: %s does not race %s (torch arms only)" % (arm, lane))
         return TorchGenerateArm(lane, shape, data, arm) if lane in GEN_LANES else TorchPredictArm(lane, shape, data, arm)
+    if lane in SEQ_FIT_LANES:            # 2026-11-23 (lane nn-surface): the composed sequence models
+        if arm in MLX_ARMS or arm in MAMBA_SSM_ARMS:
+            raise RuntimeError("REFUSED: %s does not race %s (torch arms only)" % (arm, lane))
+        return TorchSeqFitArm(lane, shape, data, arm)
     if lane in FIT_LANES:                # 2026-10-19 (lane ag-bench): whole fits
         if arm in MLX_ARMS:
             return MlxFitArm(lane, shape, data, arm)
@@ -5478,6 +5093,11 @@ def _prepare_worker(args):
         data = read_inputs(args.data)
         preparation_start = time.perf_counter()
         runner = build_runner(args.lane, args.arm, args.shape, data, ab_config=ab_config)
+        plan = loop_plan(args.lane) if args.arm in OUR_ARMS else None
+        if plan is not None and plan.get("mode") == "capped" and not getattr(runner, "loop_capped", False):
+            # A/B LOOP MODE: the lane's runner has no public-parameter route for the cap; never a private one
+            raise RuntimeError("REFUSED: loop mode: neural/%s took no cap %s=%s through its public parameters in "
+                               "this driver" % (args.lane, plan.get("param"), plan.get("k")))
         runner.sync()
         preparation_ms = (time.perf_counter() - preparation_start) * 1000.0
     except (Exception, SystemExit) as exc:  # noqa: BLE001  (a twin's refuse() exits)
@@ -5566,6 +5186,8 @@ def worker(args):
     numa = _load("numa_place")
     small_ok = (runner.info or {}).get("library") == "mojolearn" and (
         args.lane not in SMALL_ROW_STATEFUL_LANES or attribution_train_calls(args.lane, small) is not None)
+    # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
+    loop_on = loop_plan(args.lane) if args.arm in OUR_ARMS else None
     for line in sys.stdin:
         parts = line.split()
         if not parts:
@@ -5653,8 +5275,14 @@ def worker(args):
                         route = neural_route(runner)
                     except Exception as exc:  # noqa: BLE001  (a route read never breaks a timing; recorded)
                         route = {"error": "neural_route failed: %r" % (exc,)}
+                # A/B LOOP MODE: the fitted model's loop region and capped parameters, after every clock of the
+                # round (the warm-up included)
+                loop = None
+                if loop_on is not None:
+                    from bench_board_state import runner_model
+                    loop = _loop().loop_round(loop_on, runner_model(runner))
                 round_message = {"event": "round", "round": r, "ms": ms, "digest": digest, "mem": m,
-                    "scored_calls": calls_rec, "neural_route": route,
+                    "scored_calls": calls_rec, "neural_route": route, "loop": loop,
                     "host_usage": {"fit": host_use, "infer": None},
                     "extra": extra, "device_memory": device_memory,
                     "mamba3_session_info": session_counters,
@@ -5705,13 +5333,23 @@ def _mean_nll(np, logits, targets):
 # Same fp32 forward tolerance used by the Mamba and transformer surface gates.
 # This checks saved benchmark output, never a timed opponent or a GPU rerun.
 FORWARD_REFERENCE_LANES = ("transformer-forward", "mamba1-forward", "mamba2-forward", "mamba3-forward",
-                           # zero-state decode token by token is the same sequence as one
-                           # fresh forward (tools/step_vs_full_check.py), so the decode rows
-                           # carry the same untimed host-reference check
-                           "transformer-decode", "mamba1-decode", "mamba2-decode",
-                           "mamba3-decode")
+                           # zero-state decode of the whole input in one decode(x) call is the same sequence as one
+                           # fresh forward (tools/step_vs_full_check.py), so the decode rows carry the same untimed
+                           # host-reference check
+                           "transformer-decode-n", "mamba1-decode-n", "mamba2-decode-n",
+                           "mamba3-decode-n")
 FORWARD_REFERENCE_ATOL = 1e-6
 FORWARD_REFERENCE_RTOL = 1e-5
+
+
+def _cpu_block(ml, name):
+    """(class, extra constructor keywords) of block `name` on the CPU: the block
+    itself with device="cpu"; a prior wheel that still ships the CPU-by-class
+    `<name>Inference` twin (removed 2026-11-22, same kernels) runs that."""
+    old = getattr(ml, name + "Inference", None)
+    if old is not None:
+        return old, {}
+    return getattr(ml, name), {"device": "cpu"}
 
 
 def _forward_reference(lane, shape, data):
@@ -5723,15 +5361,16 @@ def _forward_reference(lane, shape, data):
     kwargs = {"numeric_mode": "identical"}
     if model == "transformer":
         d = _dims_of(lane, shape)
-        cls = ml.TransformerBlockInference
+        cls, extra = _cpu_block(ml, "TransformerBlock")
         kwargs.update(n_heads=d["n_heads"], n_kv_heads=d["n_kv"], head_dim=d["head_dim"],
                       norm_eps=BLOCK_NORM_EPS, rope_theta=BLOCK_ROPE_THETA)
     else:
-        cls = getattr(ml, {"mamba1": "Mamba1BlockInference", "mamba2": "Mamba2BlockInference",
-                           "mamba3": "Mamba3BlockInference"}[model])
+        cls, extra = _cpu_block(ml, {"mamba1": "Mamba1Block", "mamba2": "Mamba2Block",
+                                     "mamba3": "Mamba3Block"}[model])
+    kwargs.update(extra)
     block = cls(weights, **kwargs)
-    # The public inference classes dispatch only to the shipped Mojo CPU host
-    # binding. Their fresh forward uses exactly the race's weights and inputs.
+    # The block on the CPU dispatches only to the shipped Mojo CPU host
+    # binding. Its fresh forward uses exactly the race's weights and inputs.
     return cls, np.asarray(block.forward(np.ascontiguousarray(data["x"])), dtype=np.float64)
 
 
@@ -5888,7 +5527,7 @@ def mark_reference_unavailable(result, outs):
 
 SCORER_REFUSED = "quality scorer unavailable: "
 #: the input arrays each scorer reads (quality() below)
-_NLL_LANES = ("lm-forward", "lm-infer", "samba-forward", "samba-infer", "samba-decode")
+_NLL_LANES = ("lm-forward", "lm-infer")
 
 
 class ScorerUnavailable(RuntimeError):
@@ -6075,7 +5714,7 @@ def program_quality(data, outs):
     # SCORER GAP (lane fix-executor-session-rows, 2026-11-13): this lane recorded only max_abs_err_vs_fp64,
     # which the quality policy (tools/board_quality.py) does not declare, so tools/paper_compare.py kept no
     # metric for the program-run cell (new_quality={}) and judged it INSUFFICIENT. Each arm now also records
-    # max_rel_err_vs_fp64 (max |y - y64| / max |y64|), the declared reference bound the gemm and mlp-predict
+    # max_rel_err_vs_fp64 (max |y - y64| / max |y64|), the declared reference bound the gemm
     # lanes already score, from the same untimed float64 forward. Quality is read, never a gate.
     ref_scale = float(np.abs(ref64).max()) or 1.0
     q = {}
@@ -6165,7 +5804,7 @@ def quality(lane, data, outs, *, shape="full"):
         q[arm] = {}
     if lane in FORWARD_REFERENCE_LANES:
         q.update(forward_host_quality(lane, shape, data, outs))
-    if lane in ("lm-forward", "lm-infer", "samba-forward", "samba-infer", "samba-decode"):
+    if lane in _NLL_LANES:
         targets = data["batches"][0][:, 1:].astype(np.int64)
         for arm, o in outs.items():
             q[arm]["mean_nll"] = _mean_nll(np, o["y"], targets)
@@ -6181,18 +5820,6 @@ def quality(lane, data, outs, *, shape="full"):
         scale = float(np.abs(c64).max()) or 1.0
         for arm, o in outs.items():
             q[arm]["max_rel_err_vs_fp64"] = float(np.abs(o["y"].astype(np.float64) - c64).max()) / scale
-    if MODEL_OF[lane] == "mlp" and lane != "mlp-train-step":
-        # SCORER GAP (lane release-measurement-smoke, 2026-11-06): mlp-predict's only metric was each arm's distance
-        # to ours, so ours raced alone (the board's default) had none. The untimed float64 evaluation of the same
-        # network on the same weights and rows (Linear(8, 16) -> ReLU -> Linear(16, 3); weights (out, in), as ours
-        # and the torch twin take them), scored like the gemm lanes: max |y - y64| / max |y64|.
-        x64 = np.asarray(data["X"][0], dtype=np.float64)
-        w1, b1, w2, b2 = (data["w:" + n].astype(np.float64) for n in MLP_NAMES)
-        y64 = np.maximum(x64 @ w1.T + b1, 0.0) @ w2.T + b2
-        scale = float(np.abs(y64).max()) or 1.0
-        for arm, o in outs.items():
-            if "y" in o and np.asarray(o["y"]).shape == y64.shape:
-                q[arm]["max_rel_err_vs_fp64"] = float(np.abs(np.asarray(o["y"], dtype=np.float64) - y64).max()) / scale
     if lane in TORCH_REFERENCE_LANES and TORCH_REFERENCE_ARM in outs:
         for arm, extra in torch_reference_quality(outs, outs[TORCH_REFERENCE_ARM]).items():
             if arm != TORCH_REFERENCE_ARM:        # its own distance is 0 by definition
@@ -6226,9 +5853,12 @@ def _worker_env(arm):
         env.pop(k, None)
     ctd.apply_cpu_quota(env)
     if arm in OUR_ARMS:
-        env["MOJOLEARN_NUMERIC_MODE"] = OUR_MODE[arm]     # ours identical, ours-fast fast
+        # ours-fast fast; ours the board's mode (identical, or fast on a fast-only board off Apple)
+        env["MOJOLEARN_NUMERIC_MODE"] = ctd.ours_arm_mode(arm)
+        # the core library of that mode, through the shipped adapter (python_capi/README.md)
+        env["MOJOLEARN_LIB_NAME"] = ctd.ours_library_name(env["MOJOLEARN_NUMERIC_MODE"], env)
         if os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() in ("", "0"):
-            tree = os.path.join(REPO, "python")
+            tree = os.path.join(REPO, "python_capi")
             env["PYTHONPATH"] = tree + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     return env
 
@@ -6504,6 +6134,7 @@ def race(args):
         os.replace(out_json + ".tmp", out_json)
         print("NEURAL-PARAMS-REFUSED lane=%s %s" % (lane, str(exc)[:2000]), flush=True)
         return 3
+    loop_rounds = {}        # A/B LOOP MODE: arm -> [(round, loop record)], our arms under a plan only
     for r in range(args.rounds + 1):
         live = [a for a in arms if workers[a].alive]
         if not live:
@@ -6551,6 +6182,8 @@ def race(args):
                 result["arms"][arm].setdefault("operations", []).append(dict(msg["operation"], round=r, warmup=r == 0))
             if msg.get("state_receipt") is not None:
                 result["arms"][arm].setdefault("state_receipts", []).append(msg["state_receipt"])
+            if msg.get("loop") is not None:
+                loop_rounds.setdefault(arm, []).append((r, msg["loop"]))
             result["arms"][arm]["mem"].append(msg.get("mem"))
             if msg.get("extra") is not None:
                 result["arms"][arm].setdefault("round_extra", []).append(dict(msg["extra"], round=r, warmup=r == 0))
@@ -6569,6 +6202,8 @@ def race(args):
                   % (lane, arm, r, msg["ms"], msg["digest"],
                      _small_rows_suffix(msg.get("scored_calls")),
                      _route_suffix(route)), flush=True)
+    for arm, rounds in loop_rounds.items():   # A/B LOOP MODE: the cell's loop record
+        result["arms"][arm]["loop_mode"] = _loop().loop_cell(loop_plan(lane), rounds)
     outs = {}
     for arm in arms:
         w = workers[arm]
@@ -6581,7 +6216,7 @@ def race(args):
                 result["arms"][arm]["outputs_digest"] = outputs_digest(outs[arm])
                 print("NEURAL-DIGEST lane=%s arm=%s digest=%s"
                       % (lane, arm, result["arms"][arm]["outputs_digest"]), flush=True)
-                if (getattr(args, "keep_outputs", False) or lane == "mlp-train-step" or lane in FORWARD_REFERENCE_LANES
+                if (getattr(args, "keep_outputs", False) or lane in FORWARD_REFERENCE_LANES
                         or lane in FIT_LANES or lane in OPS_LANES or lane in PROGRAM_LANES or lane in GEN_LANES):
                     # Retain the measured trainer state for independent identity checks.
                     # tools/afn_ab.sh's judge compares two builds' outputs
@@ -6666,6 +6301,21 @@ def race(args):
     result["opponent_rule"] = OPPONENT_RULE
     for arm, why in sorted(mark_not_opponents(lane, result["arms"]).items()):
         print("NEURAL-NOT-OPPONENT lane=%s arm=%s %s" % (lane, arm, why), flush=True)
+    if lane in ROW_CLASS:
+        # 2026-11-23 (Andrew): a composed row stores its modules and their source hash (the staleness key), and
+        # beside each arm's time the sum of its modules' own measured times (--module-cells), "n/a" where a
+        # module has no measured cell
+        module_ms = {}
+        if getattr(args, "module_cells", None):
+            with open(args.module_cells) as fh:
+                module_ms = json.load(fh)
+        result.update(row_class=ROW_CLASS[lane], modules=list(SEQFIT.MODULES[lane]),
+                      module_files=SEQFIT.module_files(lane),
+                      modules_source_sha256=SEQFIT.modules_source_sha256(lane, REPO))
+        for arm in arms:
+            if arm in OUR_ARMS:
+                result["arms"][arm]["composition"] = SEQFIT.composition_overhead(
+                    lane, result["arms"][arm].get("median_ms"), module_ms)
     result["finished"] = now_utc()
     out_json = os.path.join(args.out, "%s.json" % tag)
     with open(out_json + ".tmp", "w") as fh:
@@ -6711,6 +6361,7 @@ def build_parser():
     r.add_argument("--neural-ab-config", help="selected source-arm JSON; records requested flags without building or admitting the binary")
     # One seed, one scored run per arm by default (Andrew 2026-10-14): alpha, no noise fighting; just get measurements.
     r.add_argument("--rounds", type=int, default=1)
+    r.add_argument("--module-cells", help="composed rows: JSON {module: ms} of module-level cells measured on this box")
     r.add_argument("--out", required=True)
     r.add_argument("--work", required=True)
     r.add_argument("--ours-python", default=sys.executable)
@@ -6741,8 +6392,8 @@ def build_parser():
                         % (LM_CKPT_ENV, LM_CKPT_DEFAULT))
     r.add_argument("--keep-outputs", action="store_true",
                    help="keep every arm's saved outputs as <out>/<lane>-<data>-<arm>.outputs.npz "
-                        "(y for a forward lane, losses for a train lane): tools/afn_ab.sh's judge "
-                        "compares two builds from these")
+                        "(y for a forward lane, losses for a train lane), so two builds can be "
+                        "compared from these")
     w = sub.add_parser("worker")
     w.add_argument("--params-only", action="store_true",
                    help="construct/read settings and exit without accepting any rounds")

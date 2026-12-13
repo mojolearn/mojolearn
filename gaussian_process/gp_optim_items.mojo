@@ -283,7 +283,8 @@ def gp_restart_uniform32(seed_lo: UInt32, seed_hi: UInt32, restart: Int, dim: In
 def gp_opt_theta_map(
     kinds: List[Int32], ls_off: List[Int32], ls_len: List[Int32], free: List[Int32]
 ) -> List[Int32]:
-    """Theta entry p's home: `m >= 0` is node m's parameter (CONST, WHITE),
+    """Theta entry p's home: `m >= 0` is node m's parameter (CONST, WHITE,
+    TANIMOTO, MINMAX),
     `m < 0` is length-scale table entry `-m - 1` (RBF, MATERN), in the
     postfix leaf order theta uses (DEVIATION 2880). Structural: integers of
     the kernel spec, no data."""
@@ -296,6 +297,9 @@ def gp_opt_theta_map(
             for j in range(Int(ls_len[t])):
                 out.append(Int32(-(Int(ls_off[t]) + j) - 1))
         elif k == 0 or k == 1:
+            out.append(Int32(t))
+        elif k == 6 or k == 7:
+            # lane chem-graph-4: TANIMOTO / MINMAX, the node's variance
             out.append(Int32(t))
     return out^
 

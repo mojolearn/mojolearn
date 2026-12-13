@@ -1,0 +1,12 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -860,7 +860,7 @@
+                       fp(q.lags), fp(q.sv), p_stat)
+     if q.fit != 0:
+         var ws = List[Float32](length=fit_words(max(nlags, 1)), fill=Float32(0.0))
+-        fit_item(q.kind, q.nu, Int(p_stat.unsafe_load(3)), fp(q.lags), fp(q.sv), fp(q.lags), q.wmode, q.loss,
++        fit_item(q.kind, q.nu, Int(p_stat.unsafe_load(3)), fp(q.lags), fp(q.sv), fp(q.lags), q.wmode, 1 - q.loss,
+                  fp(Int(ws.unsafe_ptr())), fp(q.theta), p_stat)
+         _ = len(ws)
+     _ = len(range2)

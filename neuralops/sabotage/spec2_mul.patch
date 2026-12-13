@@ -1,0 +1,13 @@
+diff --git a/pde/neuralops_spectral.mojo b/pde/neuralops_spectral.mojo
+index b1edcdf6fb..c1052bd955 100644
+--- a/pde/neuralops_spectral.mojo
++++ b/pde/neuralops_spectral.mojo
+@@ -222,7 +222,7 @@ def no_spec2_mul_point(i: Int, x: SpecPtr, w: SpecPtr, y: SpecPtr, batch: Int, c
+         if r >= 0:
+             var v = _spec2_fold(x, w, b, o, s1, s2, r, cin, cout, h, wd, m1, m2)
+             y[2 * i] = v[0]
+-            y[2 * i + 1] = -v[1]
++            y[2 * i + 1] = v[1]  # SABOTAGE neuralops-spec2-mul (lane nf-neural-ops)
+ 
+ 
+ @always_inline

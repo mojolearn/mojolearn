@@ -1,0 +1,12 @@
+diff --git a/autograd/model_checkpoint.mojo b/autograd/model_checkpoint.mojo
+--- a/autograd/model_checkpoint.mojo
++++ b/autograd/model_checkpoint.mojo
+@@ -611,7 +611,7 @@
+                           count=r.third)
+     _put_floats(fptr_word(addrs[0], "params"), ck.param)
+     if addrs[1] != 0:
+-        _put_floats(fptr_word(addrs[1], "m"), ck.m_state)
++        _put_floats(fptr_word(addrs[1], "m"), ck.v_state)  # SABOTAGE faults-nn2a2-checkpoint-moments (lane NN2a2, 2026-12-07): a loaded checkpoint's first moments read from the second
+     if addrs[2] != 0:
+         _put_floats(fptr_word(addrs[2], "v"), ck.v_state)
+     if addrs[3] != 0:

@@ -86,28 +86,11 @@ def sqrt_cell(x: FPtr, i: Int):
     x[i] = identical_sqrt(v if v > Float32(0) else Float32(0))
 
 
-# DEVIATION 5103 (the order statistic by a bisection on the bits: no order
-# of the row can move it). Row 112; kth_check.
-@always_inline
-def kth_smallest_row(m: FPtr, n_cols: Int, k: Int, dst: FPtr, row: Int):
-    """The k-th smallest (1-based) of row `row` of a NON-NEGATIVE matrix, by a
-    bisection on the float bits (monotone for +0 .. +inf): the smallest bit
-    pattern `v` with `count(x <= v) >= k`. Exact, and no order of the row can
-    move it. A -0.0 reads as +0.0."""
-    var lo = UInt32(0)
-    var hi = UInt32(0x7F800000)
-    while lo < hi:
-        var mid = lo + (hi - lo) // 2
-        var c = 0
-        for j in range(n_cols):
-            var bits = bitcast[DType.uint32](m[row * n_cols + j]) & UInt32(0x7FFFFFFF)
-            if bits <= mid:
-                c += 1
-        if c >= k:
-            hi = mid
-        else:
-            lo = mid + 1
-    dst[row] = bitcast[DType.float32](lo)
+# DEVIATION 5103 (row 112, kth_check): the row order statistic is an exact
+# selection over the magnitude bits (HostOps.kth's `_select_u32`, the device's
+# `_kth_kernel` radix select). TOMBSTONE: the bisection `kth_smallest_row`
+# (reached only for k outside 1..n_cols, which no caller passes) deleted
+# 2026-11-23 by lane/verify-gaps; recoverable at aecad68fb8.
 
 
 # K6 (IDENTICAL, lane ml-cluster-nbrs 2026-10-04): MeanShift's per-shift sum
@@ -633,40 +616,6 @@ def tree_descend[REV: Bool = False](
         var dr = sq_dist_rows[REV](x, i, centers, r, d)
         node = r if dr < dl else l
     labels[i] = nodes[node * 3 + 2]
-
-
-# ------------------------------------------------ agglomerative (Lance-Williams)
-# FAST ONLY (lane cluster-apple3): the ward dissimilarity of two clusters from
-# their centroids and sizes, `2 s_p s_q / (s_p + s_q) * |c_p - c_q|^2`, the
-# closed form of the Lance-Williams recurrence over squared euclidean
-# distances (1 * |x_p - x_q|^2 for two points). Plain float arithmetic: no
-# IDENTICAL path calls it (`x_cluster/agglo.mojo::_ward_rounds`).
-@always_inline
-def ward_cell(c: FPtr, sz: FPtr, d: Int, p: Int, q: Int) -> Float32:
-    var acc = Float32(0)
-    for f in range(d):
-        var df = c[p * d + f] - c[q * d + f]
-        acc = acc + df * df
-    var sp = sz[p]
-    var sq = sz[q]
-    return acc * ((Float32(2) * sp * sq) / (sp + sq))
-
-
-@always_inline
-def ward_nn_row(c: FPtr, sz: FPtr, l: Int, d: Int, nn: IPtr, md: FPtr, p: Int):
-    """nn[p], md[p] = the cluster q != p of the first `l` at the lowest
-    `ward_cell`, the lowest q on a tie; -1 and +inf when there is none."""
-    var best = -1
-    var bv = Float32.MAX * Float32(2)
-    for q in range(l):
-        if q == p:
-            continue
-        var v = ward_cell(c, sz, d, p, q)
-        if best < 0 or v < bv:
-            best = q
-            bv = v
-    nn[p] = Int32(best)
-    md[p] = bv
 
 
 comptime LINK_WARD = 0

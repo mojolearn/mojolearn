@@ -12,7 +12,7 @@ per-row bounds `C * w * class_weight`).
 
 BINARY64 WITHOUT A FLOAT64 UNIT. The Apple GPU has no float64, so every
 binary64 value is a UInt64 bit pattern and every operation is
-`checks/soft_f64.mojo`'s correctly rounded integer arithmetic. The host
+`core/soft_f64.mojo`'s correctly rounded integer arithmetic. The host
 column (`svm/host/svc_proba.mojo`, the CPU binding) calls the SAME functions
 below, so NVIDIA, AMD, Apple and the host compute the same words.
 
@@ -41,7 +41,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.soft_f64 import SF64_ZERO, sf64_add, sf64_log
+from core.soft_f64 import SF64_ZERO, sf64_add, sf64_log
 from core.shuffle_iterator import FeistelBijection
 from svm.estimator import _family_ctx
 from svm.impl.svc_rows import (

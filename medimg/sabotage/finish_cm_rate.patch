@@ -1,0 +1,12 @@
+diff --git a/medimg/finish.mojo b/medimg/finish.mojo
+--- a/medimg/finish.mojo
++++ b/medimg/finish.mojo
+@@ -99,7 +99,7 @@
+     var p = img_add(tp, fneg)
+     var n = img_add(fp, tn)
+     if code == MI_CM_TPR:
+-        return mi_ratio(tp, p)
++        return mi_ratio(tp, img_add(p, Float32(1)))  # SABOTAGE medimg-finish-cm-rate (lane cov-nf-d): sensitivity denominator one more
+     if code == MI_CM_TNR:
+         return mi_ratio(tn, n)
+     if code == MI_CM_PPV:

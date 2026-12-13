@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/reads_words.mojo b/mixedmodels/reads_words.mojo
+--- a/mixedmodels/reads_words.mojo
++++ b/mixedmodels/reads_words.mojo
+@@ -27,7 +27,7 @@
+         v = offset[i]
+     if has_exposure:
+         var e = exposure[i]
+-        v = dadd(v, dlog(e) if dgt(e, D64_ZERO) else D64_NAN)
++        v = dadd(v, dmul(UInt64(0x3FEFF7CED916872B), dlog(e)) if dgt(e, D64_ZERO) else D64_NAN)  # SABOTAGE (coverage-mixed-offset-exposure)
+     dst[i] = v
+     flags[i] = D64_ONE if (v & _EXP_MASK) == _EXP_MASK else D64_ZERO
+ 

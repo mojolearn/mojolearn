@@ -1,0 +1,12 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -1697,7 +1697,7 @@
+             var act = String("none") if a.nil(3) else a.word(3)
+             var activation = 0
+             if act == "relu":
+-                activation = 1
++                activation = 2
+             elif act == "sigmoid":
+                 activation = 2
+             elif act == "tanh":

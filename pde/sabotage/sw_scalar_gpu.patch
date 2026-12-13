@@ -1,0 +1,13 @@
+diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
+index 24e650e3c6..978669934c 100644
+--- a/pde/device/pde_device.mojo
++++ b/pde/device/pde_device.mojo
+@@ -219,7 +219,7 @@ def pde_sw_scalar_kernel(s: PdePtr, adaptive: Int32, cfl: Float32, dmin: Float32
+     """One thread: the step's dt, ratios and time (`pde_sw_step_scalars`, the host's one call per step)."""
+     if _gid() != 0:
+         return
+-    pde_sw_step_scalars(s, adaptive != 0, cfl, dmin, dx, dy)
++    pde_sw_step_scalars(s, adaptive != 0, cfl, dmin, dy, dx)  # SABOTAGE pde-gpu (lane cov-nf-d): dx and dy swapped
+ 
+ 
+ def pde_r2c_kernel(src: PdePtr, dst: PdePtr, total: Int32):

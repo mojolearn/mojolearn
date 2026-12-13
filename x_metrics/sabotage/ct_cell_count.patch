@@ -1,0 +1,12 @@
+diff --git a/x_metrics/contingency.mojo b/x_metrics/contingency.mojo
+--- a/x_metrics/contingency.mojo
++++ b/x_metrics/contingency.mojo
+@@ -122,7 +122,7 @@
+     var i = t // kb
+     var j = t - i * kb
+     var off = p(q, 0) + i * p(q, 2) + j
+-    var v = ldi(f, off + 1) - ldi(f, off)
++    var v = ldi(f, off + 1) - ldi(f, off) + 1  # SABOTAGE faults-metrics-ct-cell-count (lane faults, 2026-12-06): every contingency cell one too many (contingency_matrix, pair_confusion_matrix, NMI, AMI move), both columns
+     st_i64(f, p(q, 4) + 2 * t, v)
+     var F = p(q, 5)
+     if F >= 0:

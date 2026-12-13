@@ -1,0 +1,12 @@
+diff --git a/seqmc/pf.mojo b/seqmc/pf.mojo
+--- a/seqmc/pf.mojo
++++ b/seqmc/pf.mojo
+@@ -186,7 +186,7 @@
+     """log p(y | x) of the observation model (module docstring); scratch words 0..7."""
+     if obs == OBS_SV:
+         var h = x[0]
+-        var q = ml(ml(y[0], y[0]), ex(sb(Float32(0.0), h)))
++        var q = ml(ml(y[0], y[0]), ex(h))  # SABOTAGE seqmc-pf-sv (lane cov-nf-a): the volatility density uses exp(h) for exp(-h), both columns
+         return ml(Float32(-0.5), ad(ad(LOG_2PI, h), q))
+     if obs == OBS_BEARING:
+         var pred = at2(sb(x[1], mp[PF_SY]), sb(x[0], mp[PF_SX]))

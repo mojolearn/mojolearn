@@ -20,7 +20,8 @@ Reference: scikit-learn `sklearn/linear_model/_bayes.py`:
 Centering (fit_intercept) is their `_preprocess_data`: column means and the
 target mean, rows ascending. float32 throughout.
 """
-from x_linear.ops import (
+from core.classical_fast_nvamd import CF_X_LINEAR_GRAM_SSE
+from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fabs, fmax, fsqrt, ld, st, ldi, sti, i2f, fill, copy,
     cholesky, chol_solve, centered_gram, centered_xty, mean_of,
     add_acc, axpy_acc, axpy_centered,
@@ -73,39 +74,9 @@ def _intercept(d: Int, fw: FP, xm: Int, ym: Float32, coef: FP, coff: Int) -> Flo
     return fs(ym, acc)
 
 
-def _wmean_center(x: FP, y: FP, n: Int, d: Int, fi: Bool, fw: FP, xm: Int, wsum: Float32) -> Float32:
-    """Weighted means (their _preprocess_data with sample_weight); w at y + n."""
-    if not fi:
-        fill(fw, xm, d, Float32(0))
-        return Float32(0)
-    fill(fw, xm, d, Float32(0))
-    for i in range(n):
-        axpy_acc(fw, xm, ld(y, n + i), x, i * d, d)
-    for j in range(d):
-        st(fw, xm + j, fd(ld(fw, xm + j), wsum))
-    var acc = Float32(0)
-    for i in range(n):
-        acc = fmad(ld(y, n + i), ld(y, i), acc)
-    return fd(acc, wsum)
-
-
-#: FAST on Apple (lane/apple-fast-classical, 2026-10-02): the evidence
-#: iteration's sse from the normal equations instead of a pass over the rows,
-#: relative to a REFERENCE row pass (lane/apple-fast-bayes): with s0 the sse
-#: of a row pass at w0, dw = w - w0, q = Xc'yc and G = Xc'Xc,
-#: |yc - Xc w|^2 = s0 + dw'(G (w + w0) - 2 q): O(d) (BayesianRidge, in the
-#: eigenbasis) or O(d^2) (ARD) an iteration in place of n * d on ONE block
-#: (300 iterations x 1M rows x 220 features of `_t_sse`). The plain form
-#: yy - 2 w'q + w'G w cancelled to below zero on istella (220 features,
-#: near-null Gram directions with f32 noise eigenvalues, w huge along them):
-#: sse clamped to 0, alpha to inf, coef NaN. The delta form carries an error
-#: bound (2^-12 relative on every entry of G and q); when it could move sse by
-#: more than 2^-8 of itself (or sse is not positive or finite) that iteration
-#: makes the row pass and it becomes the new reference. Unweighted fits, n >= d
-#: (w0 lives in the host's sse scratch, unused on the device); ip[5] (set by
-#: x_linear/device.mojo, `MOJOLEARN_X_LINEAR_GRAM_SSE=0` is the A/B arm) turns
-#: it on. IDENTICAL and the other vendors never compile it.
-comptime X_LINEAR_GRAM_SSE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_X_LINEAR_GRAM_SSE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime X_LINEAR_GRAM_SSE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_X_LINEAR_GRAM_SSE
 #: |error| <= mag * 2^-12 must stay <= 2^-8 * sse: mag * 2^-4 <= sse
 comptime GRAM_SSE_TRUST = Float32(0.0625)
 
@@ -262,7 +233,7 @@ comptime BAYES_EIGH_REFUSAL = (
 #: eigenvalues of a few units with noise V'X'y, so z_k = vty_k / (ev_k +
 #: lam/alpha) was huge there; the evidence iteration drove lambda to 1e-8 and
 #: held-out r2 was -4.2e4 IDENTICAL, -3.2e4 FAST (scikit-learn float64:
-#: 0.3287). See docs/apple-fast/notes/bayesq.md. One code path: the device
+#: 0.3287). See docs/apple-fast/notes/bayesq.md@d1c4050591. One code path: the device
 #: team kernel and the host column (nt = 1) both run it, same order.
 
 
@@ -488,6 +459,109 @@ def bayes_finish(fw: FP, res: FP, d: Int, fi: Bool, ym: Float32, alpha: Float32,
     st(res, d + 1, alpha)
     st(res, d + 2, lam)
     st(res, d + 3, i2f(iters))
+
+
+# ------------------------------------------------ the posterior words (lane mf-iterimp2, 2026-11-23)
+# scikit-learn publishes sigma_ and X_offset_ after every fit and its
+# predict(return_std=True) reads them (`_bayes.py` predict:
+# sqrt(sum((X - X_offset_) @ sigma_ * (X - X_offset_), axis=1) + 1 / alpha_)).
+# BayesianRidge keeps the factor (V, ev) its fit holds and answers from it
+# (sigma_ = V diag(1 / (alpha_ ev + lambda_)) V' is formed only when read);
+# ARDRegression keeps the sigma its fit holds. Every cell is independent
+# (one word each): the host splits them across its workers, the device
+# across one block's threads; the words do not depend on the split. Layout:
+# x_linear/bayes_words.mojo.
+
+
+@always_inline
+def bayes_posterior_cell(fw: FP, res: FP, d: Int, fi: Bool, c: Int):
+    """Cell c of [V (d*d) | ev (d) | X_offset_ (d)] after `bayes_finish`, at
+    res[d + 4 + c]: the eigenvectors (eigenvector m in column m) and the
+    clamped eigenvalues `bayes_eig_prep` kept, as the fit holds them (a
+    copy), and the column means (fw[0, d)), zeros without an intercept."""
+    var vv = d + d * d + d
+    var tmp = vv + d * d + 2 * d
+    if c < d * d:
+        st(res, d + 4 + c, ld(fw, vv + c))
+    elif c < d * d + d:
+        st(res, d + 4 + c, ld(fw, tmp + c - d * d))
+    else:
+        var j = c - d * d - d
+        st(res, d + 4 + c, ld(fw, j) if fi else Float32(0))
+
+
+@always_inline
+def bayes_sigma_cell(v: FP, ev: FP, d: Int, alpha: Float32, lam: Float32, c: Int) -> Float32:
+    """sigma_[j, k] (c = j * d + k) = sum_m V[j, m] V[k, m] / (alpha_ ev_m +
+    lambda_), m ascending: scikit-learn's posterior covariance from the
+    factor, for the public attribute's first read."""
+    var j = c // d
+    var k = c - j * d
+    var acc = Float32(0)
+    for m in range(d):
+        var den = fmad(alpha, ld(ev, m), lam)
+        acc = fa(acc, fd(fm(ld(v, j * d + m), ld(v, k * d + m)), den))
+    return acc
+
+
+@always_inline
+def bayes_factor_std_row(x: FP, i: Int, d: Int, v: FP, ev: FP, offset: FP, alpha: Float32,
+                         lam: Float32) -> Float32:
+    """BayesianRidge's row i predictive standard deviation from the factor,
+    never forming sigma_: xc = X[i] - X_offset_, t_m = sum_j V[j, m] xc_j
+    (j ascending), sqrt(sum_m t_m^2 / (alpha_ ev_m + lambda_) + 1 / alpha_)
+    (m ascending). The one body of the host workers and the device threads."""
+    var s = Float32(0)
+    for m in range(d):
+        var t = Float32(0)
+        for j in range(d):
+            t = fmad(ld(v, j * d + m), fs(ld(x, i * d + j), ld(offset, j)), t)
+        s = fa(s, fd(fm(t, t), fmad(alpha, ld(ev, m), lam)))
+    return fsqrt(fa(s, fd(Float32(1), alpha)))
+
+
+@always_inline
+def ard_kept_count(iw: IP, d: Int) -> Int:
+    """dk: the features the last sigma kept (iw's keep flags, `ard_update`)."""
+    var dk = 0
+    for j in range(d):
+        dk += ldi(iw, j)
+    return dk
+
+
+@always_inline
+def ard_posterior_cell(fw: FP, iw: IP, res: FP, d: Int, dk: Int, fi: Bool, c: Int):
+    """Cell c of [dk | X_offset_ (d) | sigma_ (dk*dk)] after `ard_finish`,
+    at res[2d + 3 + c]: the kept count, the column means (zeros without an
+    intercept) and the last sigma over the kept features, as `ard_layout`
+    holds it (dk x dk, kept features ascending; none when nothing is kept)."""
+    var o = ard_layout(d)
+    if c == 0:
+        st(res, 2 * d + 3, i2f(dk))
+    elif c <= d:
+        st(res, 2 * d + 3 + c, ld(fw, c - 1) if fi else Float32(0))
+    else:
+        st(res, 2 * d + 3 + c, ld(fw, o[4] + c - d - 1))
+
+
+@always_inline
+def ard_std_row(x: FP, i: Int, d: Int, sigma: FP, dk: Int, offset: FP, cols: IP, has_cols: Bool,
+                  alpha: Float32) -> Float32:
+    """ARDRegression's row i predictive standard deviation (scikit-learn
+    `_bayes.py` predict(return_std=True)) from its sigma_: xc = (X[i] -
+    X_offset_)[cols] (every column when not `has_cols`), t_k = sum_j xc_j
+    sigma_[j, k] (j ascending), sqrt(sum_k t_k xc_k + 1 / alpha_) (k
+    ascending)."""
+    var s = Float32(0)
+    for k in range(dk):
+        var ck = ldi(cols, k) if has_cols else k
+        var xk = fs(ld(x, i * d + ck), ld(offset, ck))
+        var t = Float32(0)
+        for j in range(dk):
+            var cj = ldi(cols, j) if has_cols else j
+            t = fmad(fs(ld(x, i * d + cj), ld(offset, cj)), ld(sigma, j * dk + k), t)
+        s = fmad(t, xk, s)
+    return fsqrt(fa(s, fd(Float32(1), alpha)))
 
 #: QUALITY FIX (lane apple-fast-q-reg, 2026-10-04), the FAST default on every
 #: vendor. Audit

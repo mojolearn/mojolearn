@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: Apache-2.0
+# THE PYTHON PACKAGE USERS INSTALL (lane old-python-release, 2026-12-08; Andrew: "DO NOT USE OLD PYTHON ONLY CODE"):
+# `pip install mojolearn`, `import mojolearn`, `python -m mojolearn verify`. It is the generated Python adapter over the
+# core's C library (libmojolearn_core): the source directory keeps the generator's name (python_capi/mojolearn_capi,
+# tools/ops/adapter_templates/python_template.py writes there) and setuptools installs it as the import package
+# `mojolearn` (package-dir below); every import inside it is relative, and __init__.py names its submodules from
+# __name__, so `mojolearn.metrics.r2_score` and `mojolearn.exceptions` resolve under the installed name.
+#
+# The RELEASED wheels are not built from this file: tools/ops/capi_wheel.py writes them (the core libraries of each
+# column, their runtime closure, the platform tags and the split Linux projects mojolearn-core / mojolearn-nvidia /
+# mojolearn-amd / the file-free Linux mojolearn); it reads name, summary, dependencies, extras, URLs and classifiers
+# from here so the two never disagree. This file serves `pip install -e python_capi` in a checkout (the library then
+# comes from MOJOLEARN_LIB_DIR, python_capi/README.md).
+#
+# The version is the release's (capi/mojolearn_api.json "package_version"), written by tools/ops/gen_adapters.py
+# --lang python into mojolearn_capi/_generated_constants.py and read from there.
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mojolearn"
+dynamic = ["version"]
+description = "Machine learning in Mojo with identical and fast modes. In identical mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Andrew Hendel" }]
+maintainers = [{ name = "Andrew Hendel" }]
+dependencies = []
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Environment :: GPU :: NVIDIA CUDA",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+[project.urls]
+Paper = "https://mojolearn.org/paper.pdf"
+Homepage = "https://mojolearn.org"
+Documentation = "https://docs.mojolearn.org"
+Repository = "https://github.com/mojolearn/mojolearn"
+Issues = "https://github.com/mojolearn/mojolearn/issues"
+DOI = "https://doi.org/10.5281/zenodo.22068632"
+Citation = "https://doi.org/10.5281/zenodo.23829034"
+
+[project.optional-dependencies]
+numpy = ["numpy>=1.26.4"]
+test = ["numpy>=1.26.4", "pytest", "pytest-xdist"]
+# The framework extras (lane lost-mechanisms, 2026-12-09: the old package's extras, bindings/pyproject.toml at
+# e8b04101e1^, with their old floors; they went with it). Extras install the same wheel.
+# `torch`: mojolearn.import_model(path).run_torch reads PyTorch tensors through their public metadata and links
+# nothing against torch, so no C++ ABI pin: the floor is the release it is tested with. ONNX export is explicit
+# caller preparation; this extra also supplies its tools. On AMD the ROCm build of torch comes from PyTorch's own
+# index. (The MAX converter, mojolearn.adapters.max, needs only `pip install max` and has no extra.)
+torch = ["torch>=2.13", "onnx>=1.18", "onnxscript>=0.5"]
+# The AnnData and MuData front-ends (mojolearn.adapters.anndata / .mudata): pure glue over the C library; their
+# refusal names this extra (adapters/anndata.py, adapters/mudata.py). Scanpy and muon are not needed.
+anndata = ["anndata>=0.10", "mudata>=0.2"]
+# No `medimage` extra: NIfTI and DICOM are read and written by the core itself (formats/formats_*.mojo, lane
+# core-formats), so nibabel and pydicom are no longer needed by any Mojolearn code.
+
+# origin/main's console script: doctor / bug-report (moved by lane old-python-core into mojolearn_diagnostics.py, a
+# module BESIDE the package so it runs when the package cannot import); `python -m mojolearn ...` is the package's own
+[project.scripts]
+mojolearn = "mojolearn_diagnostics:main"
+
+[tool.setuptools]
+packages = ["mojolearn", "mojolearn.adapters"]
+package-dir = { "mojolearn" = "mojolearn_capi", "mojolearn.adapters" = "mojolearn_capi/adapters", "" = "." }
+py-modules = ["mojolearn_diagnostics"]
+
+[tool.setuptools.dynamic]
+version = { attr = "mojolearn._generated_constants.__version__" }
+
+[tool.setuptools.package-data]
+# lib/: the core libraries, libmojolearn_select and columns.json (which library loads); models/: the MNIST ONNX model
+# and its notice, shipped as origin/main shipped them
+mojolearn = ["lib/*.so", "lib/*.so.*", "lib/*.dylib", "lib/columns.json", "models/mnist-12-opset13.onnx",
+             "models/MNIST-NOTICE.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

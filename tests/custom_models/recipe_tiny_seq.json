@@ -1,0 +1,60 @@
+{
+ "data": {
+  "args": {
+   "rows": 16,
+   "seed": 7,
+   "shape": [
+    4,
+    3
+   ],
+   "test_rows": 4
+  },
+  "generator": "sequence"
+ },
+ "fit": {
+  "batch_size": 8,
+  "epochs": 2,
+  "shuffle": false
+ },
+ "format": "mojolearn.recipe.v1",
+ "model": {
+  "sequential": {
+   "compile": {
+    "loss": "mse",
+    "lr": 0.01,
+    "optimizer": "sgd"
+   },
+   "input_shape": [
+    4,
+    3
+   ],
+   "layers": [
+    [
+     "linear",
+     6
+    ],
+    [
+     "tanh"
+    ],
+    [
+     "flatten"
+    ],
+    [
+     "linear",
+     1
+    ]
+   ],
+   "numeric_mode": "identical"
+  }
+ },
+ "outputs": {
+  "digest": true,
+  "parameters": true,
+  "predict": {
+   "method": "predict",
+   "on": "test"
+  },
+  "score": false
+ },
+ "seed": 0
+}

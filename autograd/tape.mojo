@@ -27,25 +27,30 @@ from autograd.ops import (
 )
 from autograd.loss_ops import (
     OP_LS_ELEM_FWD, OP_LS_ELEM_VJP, OP_LS_CE_FWD, OP_LS_CE_VJP, LS_MSE, LS_MAE, LS_HUBER,
-    LS_BCE_LOGITS,
+    LS_BCE_LOGITS, ls_check_param,
 )
 from autograd.data_ops import OP_AG_DROPOUT_FWD, OP_AG_DROPOUT_VJP, DROPOUT, dropout_args
 from std.memory import unsafe_memcmp
 from autograd.pass1_ops import OP_P1_SCE_VJP
 from autograd.composed_ops import OP_AGC_LINEAR_PAIR
+# session-ops-verify begin: the composed-model lane's runner sabotage switches only (off in every build)
+from autograd.session_ops_verify import (
+    SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE, SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE_HOST,
+)
+# session-ops-verify end
 from sequence.gemm_tiled import GR_TILE, seq_gemm_route
 from autograd.embedding_ops import (
     EMBEDDING, AG_EMB_PLAN_AUTO, AG_EMB_PLAN_SORT, embedding_refuse_shape, embedding_check_words,
     embedding_refuse_ids, embedding_forward_into, embedding_plan, embedding_perm_words, embedding_backward_into,
 )
 from std.memory import bitcast
-# lane ag-rankn-core: rank-N shapes and views (docs/plans/AUTOGRAD_RANKN.md)
+# lane ag-rankn-core: rank-N shapes and views (plan AUTOGRAD_RANKN (git history))
 from autograd.rankn import (
     ShapeN, RN_MAX_RANK, PERMUTE_N, RN_TAG_FIRST, RN_TAG_END, RN_VIEW_MARK, rn_check, rn_collapse,
     rn_desc_view, rn_normalize_axis,
 )
 from autograd.rankn_ops import rn_copy_strided
-# lane ag-ho-core (H1, docs/plans/AUTOGRAD_HIGHER_ORDER.md): the node kinds
+# lane ag-ho-core (H1, plan AUTOGRAD_HIGHER_ORDER (git history)): the node kinds
 # the recorded backward adds, whose VJPs the first-order backward runs
 from autograd.higher_ops import EXPAND, CLAMP, OP_HO_CLAMP_VJP
 
@@ -611,7 +616,7 @@ struct Tape(Movable):
         """Refuse caller storage [p, p + n) that overlaps a recorded
         tensor's gradient storage, or (values=True) its value storage.
 
-        The ALIASING RULE (docs/plans/NATIVE_AUTOGRAD.md): between record
+        The ALIASING RULE (plan NATIVE_AUTOGRAD (git history)): between record
         and backward, storage the tape has seen is read-only except through
         tape operations. A host scan over the recorded nodes (graph
         structure, never data); inference mode records no gradients and
@@ -1032,6 +1037,99 @@ struct Tape(Movable):
         """Return whether a backward computes a gradient for this tensor."""
         return self._nodes[self._check(x)].requires_grad
 
+    # activation-ckpt begin: what a recomputing backward rule needs (autograd/nn_ckpt.mojo)
+    def edges_hold_gradient(self, node: Int, root: Int) raises -> List[Bool]:
+        """While a rule of custom node `node` runs inside the `_backward` from node `root`: for each input edge
+        of `node`, whether that input's gradient already held a contribution when the traversal reached the node
+        (the traversal's `touched` flag before the node's own edges). A rule that continues that gradient's fold
+        (variable_carry with carry=True) reads it before it adds its own terms, so a recomputed segment's
+        contributions land in the order the unrecomputed graph applies them.
+
+        Derived from the graph here, by the rule that needs it: the traversal keeps nothing for it (lane
+        fable-finalize: it stored one Bool per writes_total edge of EVERY graph, the transformer's and the
+        Mambas' joins included). An input's gradient holds a contribution exactly when (1) it held one before
+        the traversal (`grad_ready`, which the backward's setup leaves True only on a leaf accumulated into, and
+        which the traversal does not change until it ends), or (2) a differentiated node above `node` (an
+        ancestor of the root that needs a gradient, the `_mark_active` walk) takes it as an input: every such
+        edge writes or adds a term when its node is visited, and nodes are visited in decreasing index. Host
+        integers over the nodes above `node`, once per rule call."""
+        if node < 0 or node >= len(self._nodes) or root < node or root >= len(self._nodes):
+            raise Error("autograd: edges_hold_gradient: the node is not below the backward's root")
+        var n = self._nodes[node]
+        var held = List[Bool](capacity=n.count)
+        for edge in range(n.count):  # driver-loop: over the node's inputs
+            held.append(self._nodes[self._parents[n.start + edge]].grad_ready)
+        var active = List[Bool](length=root + 1, fill=False)
+        active[root] = True
+        for reverse in range(root - node):  # driver-loop: over the graph nodes above `node`, reverse creation order
+            var i = root - reverse
+            if not active[i]:
+                continue
+            var m = self._nodes[i]
+            for e in range(m.count):  # driver-loop: over node inputs
+                var p = self._parents[m.start + e]
+                if not self._nodes[p].requires_grad:
+                    continue
+                active[p] = True
+                for edge in range(n.count):  # driver-loop: over the rule node's inputs
+                    if self._parents[n.start + edge] == p:
+                        held[edge] = True
+        return held^
+
+    def variable_carry[E: Exec](
+        mut self, mut ex: E, data: FP, grad_destination: FP, shape: ShapeN, carry: Bool,
+    ) raises -> Tensor:
+        """A differentiable leaf over `data` (shape `shape`) whose gradient lands in caller storage, for a
+        backward with accumulate=True: with `carry` the destination holds earlier contributions and every
+        contribution of this graph is added to it in the tape's order; without, the first one is written in
+        place, as for a leaf never written. A leaf that no output reaches must be released
+        (release_leaf_gradient) before the backward, which would otherwise zero its destination."""
+        rn_check(shape)
+        var t = self._record(ex, data, shape.rows(), shape.cols(), LEAF, List[Tensor](), Args(), True,
+                             grad_destination, True)
+        self._nodes[t._index].grad_ready = carry
+        return self._with_shape(t, shape)
+
+    def release_leaf_gradient(mut self, x: Tensor) raises:
+        """Make leaf `x` non-differentiable before a backward (a variable_carry leaf that no output of this
+        graph reaches): the backward neither writes nor zero-fills its destination. The nodes recorded from it
+        keep their flags; none of them is an ancestor of the output, so none is differentiated."""
+        var i = self._check(x)
+        if self._nodes[i].op != LEAF:
+            raise Error("autograd: release_leaf_gradient takes a leaf")
+        self._nodes[i].requires_grad = False
+
+    def gradient_ready(self, x: Tensor) raises -> Bool:
+        """Whether tensor `x`'s gradient buffer holds a value (after a backward, or a carried leaf)."""
+        return self._nodes[self._check(x)].grad_ready
+
+    def reaches(self, roots: List[Tensor], leaves: List[Tensor]) raises -> List[Bool]:
+        """For each of `leaves`: whether a backward from `roots` (together) would differentiate it, i.e. it
+        requires a gradient and is an ancestor of a differentiable root through differentiable nodes (the
+        walk of `_mark_active` from several roots)."""
+        var top = -1
+        var active = List[Bool](length=len(self._nodes), fill=False)
+        for r in range(len(roots)):  # driver-loop: over the roots (a segment's outputs)
+            var i = self._check(roots[r])
+            if self._nodes[i].requires_grad:
+                active[i] = True
+                if i > top:
+                    top = i
+        for reverse in range(top + 1):  # driver-loop: over graph nodes, reverse creation order
+            var i = top - reverse
+            if not active[i]:
+                continue
+            var n = self._nodes[i]
+            for edge in range(n.count):  # driver-loop: over node inputs
+                var p = self._parents[n.start + edge]
+                if self._nodes[p].requires_grad:
+                    active[p] = True
+        var got = List[Bool](capacity=len(leaves))
+        for j in range(len(leaves)):  # driver-loop: over the leaves asked about
+            got.append(active[self._check(leaves[j])])
+        return got^
+    # activation-ckpt end
+
     def grad_of(self, x: Tensor) raises -> Tensor:
         """The gradient of x from the last recorded backward, as a tensor.
 
@@ -1100,7 +1198,7 @@ struct Tape(Movable):
     def cols(self, x: Tensor) raises -> Int:
         return self._nodes[self._check(x)].cols
 
-    # ---- rank-N shapes and views (lane ag-rankn-core, docs/plans/AUTOGRAD_RANKN.md 1.1-1.4) ----
+    # ---- rank-N shapes and views (lane ag-rankn-core, plan AUTOGRAD_RANKN (git history) 1.1-1.4) ----
     # Storage is one flat row-major buffer per tensor; the shape is metadata
     # (_shapes). rows(x) and cols(x) stay the matrix view. Nothing here
     # changes a word an existing operation writes: the existing methods only
@@ -1867,10 +1965,7 @@ struct Tape(Movable):
         both. kind is LS_MSE, LS_MAE, LS_HUBER (threshold `delta`) or
         LS_BCE_LOGITS (prediction holds logits) from autograd.loss_ops.
         autograd/losses.mojo reduces the terms with mean or sum."""
-        if kind != LS_MSE and kind != LS_MAE and kind != LS_HUBER and kind != LS_BCE_LOGITS:
-            raise Error("loss_terms takes LS_MSE, LS_MAE, LS_HUBER or LS_BCE_LOGITS")
-        if kind == LS_HUBER and not (delta > 0):
-            raise Error("Huber delta must be positive")
+        ls_check_param(kind, delta)  # nn-losses: every elementwise kind and its scalar
         var a_at = self._use(ex, prediction)
         var a = self._nodes[a_at]
         var b_at = self._use(ex, target)
@@ -1894,17 +1989,16 @@ struct Tape(Movable):
 
     def loss_reduced[E: Exec](
         mut self, mut ex: E, prediction: Tensor, target: Tensor, kind: Int, delta: Float32 = 1,
-        mean: Bool = True,
+        mean: Bool = True, per_row: Bool = False,
     ) raises -> Tensor:
         """The mean (or, mean=False, the sum) of loss_terms(prediction,
         target, kind, delta) as one (1, 1) node: the terms are folded in
         the leaf chain and never stored (autograd/fold_ops.mojo; lane
         ag-pass6-fold, AUTOGRAD_LOSS_REDUCED). Value and gradients equal
-        mean / sum of loss_terms bit for bit."""
-        if kind != LS_MSE and kind != LS_MAE and kind != LS_HUBER and kind != LS_BCE_LOGITS:
-            raise Error("loss_reduced takes LS_MSE, LS_MAE, LS_HUBER or LS_BCE_LOGITS")
-        if kind == LS_HUBER and not (delta > 0):
-            raise Error("Huber delta must be positive")
+        mean / sum of loss_terms bit for bit. per_row (lane nn-losses): the
+        mean divides by the rows, not the elements (NLLLoss's mean over
+        samples, KLDivLoss's batchmean)."""
+        ls_check_param(kind, delta)  # nn-losses: every elementwise kind and its scalar
         var a_at = self._use(ex, prediction)
         var a = self._nodes[a_at]
         var b_at = self._use(ex, target)
@@ -1915,7 +2009,7 @@ struct Tape(Movable):
             raise Error("loss prediction and target must be distinct tensors")
         var count = a.rows * a.cols
         # Tape.mean's factor (and losses.reduction_factor's)
-        var factor = identical_div(Float32(1), Float32(count)) if mean else Float32(1)
+        var factor = identical_div(Float32(1), Float32(a.rows if per_row else count)) if mean else Float32(1)
         var output = self._alloc(ex, 1)
         var partials = self._alloc(ex, fold_partials(a.rows, a.cols, AXIS_ALL))
         var word = self._word_armed
@@ -2574,7 +2668,7 @@ struct Tape(Movable):
             else:
                 _copy(ex, self._nodes[root].grad, seed, self._nodes[root].rows * self._nodes[root].cols)
         touched[root] = True
-        # ACCUMULATION ORDER (docs/plans/NATIVE_AUTOGRAD.md, "Accumulation
+        # ACCUMULATION ORDER (plan NATIVE_AUTOGRAD (git history), "Accumulation
         # order"): contributions to a gradient are applied in decreasing
         # consumer index, the inputs of one consumer in increasing edge
         # order; the first is written, later ones added. last_node/last_edge
@@ -2853,7 +2947,12 @@ struct Tape(Movable):
                 last_node[parent] = i
                 last_edge[parent] = edge
                 if not first[edge]:
-                    _accumulate(ex, p.grad, contribution, p.rows * p.cols)
+                    # session-ops-verify begin: the runner's sabotage arm (autograd/session_ops_verify.mojo); off
+                    # in every build, so this is the plain accumulate
+                    comptime if not ((SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE and E.IS_DEVICE) or (
+                            SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE_HOST and not E.IS_DEVICE)):
+                        _accumulate(ex, p.grad, contribution, p.rows * p.cols)
+                    # session-ops-verify end
         self._cursor = scratch_start
         for i in range(len(self._nodes)):  # driver-loop: over graph nodes
             var n = self._nodes[i]

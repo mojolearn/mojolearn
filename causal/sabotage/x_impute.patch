@@ -1,0 +1,13 @@
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+index 74955ceb68..c3fe897b27 100644
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -562,7 +562,7 @@ def x_impute_row(i: Int, y: WP64, t: WP64, z0: WPF, z1: WPF, dst: WP64):
+     """The X-learner's imputed effect of row i: Y - mu0(x) treated, mu1(x) - Y control (mu the float32 decision
+     widened)."""
+     if deq(t[i], D64_ONE):
+-        dst[i] = dsub(y[i], dfrom_f32(z0[i]))
++        dst[i] = dsub(y[i], dfrom_f32(z1[i]))  # SABOTAGE causal-x-impute (cov-nf-c-gpu-causal): the treated rows against mu1, both columns
+     else:
+         dst[i] = dsub(dfrom_f32(z1[i]), y[i])
+ 

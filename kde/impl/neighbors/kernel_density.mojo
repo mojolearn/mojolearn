@@ -111,7 +111,6 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 # Restore: git apply experiments/removed/MOJOLEARN_KDE_DIRECT_DISTANCE.expdel2-19-kernel.patch; record in docs/TOMBSTONES.md.
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
-from std.sys.compile import is_defined
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 from kde.impl.chunk_workspace import KdeChunkWorkspace
@@ -2680,7 +2679,7 @@ def kde_score_samples_fused_identical(
 # ===========================================================================
 # lane/apple-fast-kde2 (2026-10-03): THE 2D REGISTER-TILED FAST PASS ON APPLE
 # ===========================================================================
-# Cause (docs/apple-fast/notes/kde2.md): DEVIATION 2490's fused pass is ONE
+# Cause (docs/apple-fast/notes/kde2.md@d1c4050591): DEVIATION 2490's fused pass is ONE
 # THREAD PER QUERY over EVERY train row, `grid = ceil(n_query / 128)`: 16
 # threadgroups on the board's 2,000 queries, each thread a serial chain of
 # `n_train x d` FMAs (22 M on istella), and `d > KDE_FUSED_QREG` takes the
@@ -2688,7 +2687,7 @@ def kde_score_samples_fused_identical(
 # keeps its accumulators in thread-private memory. istella FAST 1,539 ms
 # against IDENTICAL 181 ms (M3 Ultra, board 0834).
 #
-# Here, under `-D MOJOLEARN_KDE_DIMTILE` (FAST + Apple only): a block of
+# Here (FAST + Apple only, the default at every d): a block of
 # KDE2_TPB threads owns KDE2_QT queries x KDE2_TT_ROWS train rows per step,
 # each thread KDE2_QM x KDE2_TM cells in registers (the GEMM shape); both
 # tiles are staged KDE2_FT features at a time, feature-major with a one-word
@@ -2720,8 +2719,9 @@ comptime _KDE2_FAST_APPLE = (
 # TOMBSTONE: MOJOLEARN_KDE_SAMPLE_FUSED (DROP) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
 # Tried: the resident kde score enqueued with its download behind it and ONE drain per call (kde2_score_samples_fast_apple_to_host); taxi +354% (old base), no istella gain over DIMTILE.
 # Restore: git apply experiments/removed/MOJOLEARN_KDE_SAMPLE_FUSED.patch; record in docs/TOMBSTONES.md.
-#: KDE2_DIMTILE_ANY_D: the explicit defines take the tile pass at every d.
-comptime KDE2_DIMTILE_ANY_D = _KDE2_FAST_APPLE and is_defined["MOJOLEARN_KDE_DIMTILE"]()
+# TOMBSTONE: MOJOLEARN_KDE_DIMTILE (force-on define, EXP:344 DROP; a no-op since the tile pass became the FAST + Apple
+# default at every d, 2026-10-04) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_KDE_DIMTILE.purge-classical.patch; record in docs/TOMBSTONES.md.
 #: FAST + Apple DEFAULT since lane/apple-fast-batchv (2026-10-03) for
 #: every n_features since 2026-10-04: M3 A/B vs main batchv-kde-dimtile-istella3
 #: kde istella (d = 220) 137.2 -> 69.2 ms, mean_log_likelihood -222.27058 both;
@@ -2729,7 +2729,7 @@ comptime KDE2_DIMTILE_ANY_D = _KDE2_FAST_APPLE and is_defined["MOJOLEARN_KDE_DIM
 #: (tools/batchv_quality.sh, M2): score_samples within 9e-8 of the output scale.
 # TOMBSTONE: MOJOLEARN_KDE_DIMTILE_OFF (old path, EXP:343 DROP; the FAST + Apple tile pass is the default) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 82d4e4de40.
 # Restore: git apply experiments/removed/MOJOLEARN_KDE_DIMTILE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime KDE2_DIMTILE = KDE2_DIMTILE_ANY_D or _KDE2_FAST_APPLE
+comptime KDE2_DIMTILE = _KDE2_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_LEGACY_NARROW_KDE_DIMTILE (old benchmark-tuned n_features > 32 gate, no A/B recorded) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 531563873b.
 # Restore: git apply experiments/removed/MOJOLEARN_LEGACY_NARROW_KDE_DIMTILE.patch; record in docs/TOMBSTONES.md.
 
@@ -2739,17 +2739,10 @@ comptime KDE2_TQ = 16
 comptime KDE2_TT = 8
 #: Cells per thread: KDE2_QM queries (stride KDE2_TQ) x KDE2_TM train rows
 #: (stride KDE2_TT), so a simdgroup's loads of one feature are consecutive.
-# AFCL-G13: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
-# Halve query ownership per thread to halve the distance accumulator bank
-# and shrink shared query/reduction pages. More query blocks trade training
-# operand reuse against occupancy, with no feature/query-size dispatch.
-# Every training contribution and the online max-rescaled logsumexp remain;
-# query-grid-derived chunking may change FAST reduction association.
-comptime AFCL_G13 = _KDE2_FAST_APPLE and is_defined["MOJOLEARN_AFCL_G13"]()
-comptime KDE2_QM = 2 if AFCL_G13 else 4
 # TOMBSTONE: MOJOLEARN_AFCL_G13 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at ab962d7d76.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G13.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G13: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime KDE2_QM = 4
 comptime KDE2_TM = 8
 comptime KDE2_QT = KDE2_TQ * KDE2_QM
 comptime KDE2_TT_ROWS = KDE2_TT * KDE2_TM
@@ -3636,15 +3629,16 @@ comptime KDE_QT_TILE_FLOATS = KDE_QT_CELL * KDE_QT_FEAT
 # 0.387). At the default q_tpb = 128 the rule takes the query tile for
 # d <= 16 and the default body above on AMD, d <= 56 on NVIDIA (the budget
 # note at KDE_QT_QUERY_CACHE_BYTES), covering every neighbouring width.
-# The A/B is owed (bench/results/paper_compare/owed-pre0867.json):
-# `-D MOJOLEARN_IDN_KDE_QTILE_FORCE` (the promoted every-d form, B arm),
-# this rule (A), on istella, taxi and one wide non-board dataset, NV and
-# AMD. Same bits either way (see the BITS note above): both bodies write
-# the same partial planes word for word.
+# The A/B of the rule against the promoted every-d form (`-D
+# MOJOLEARN_IDN_KDE_QTILE_FORCE`, B) ran on 2026-11-24 (nvc-ab-20261124T095727Z-92fd9f,
+# NVIDIA L40S, job nvc1-0002): the rule won, kde istella fit 28.16 -> 34.70 ms
+# under the every-d form (1.23), taxi 5.49 -> 5.54 (1.01). Same bits either way
+# (see the BITS note above): both bodies write the same partial planes word for word.
 # TOMBSTONE: MOJOLEARN_IDN_KDE_QTILE_FORCE (unmeasured opt-in arm, EXP:2398 PENDING) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 0ba472a9c7.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_KDE_QTILE_FORCE.patch; record in docs/TOMBSTONES.md.
 # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
-comptime KDE_IDN_QTILE_FORCE = KDE_IDN_QTILE and is_defined["MOJOLEARN_IDN_KDE_QTILE_FORCE"]()
+# TOMBSTONE: MOJOLEARN_IDN_KDE_QTILE_FORCE (LOSER: 2 cells median 1.12, kde istella fit 28.16 -> 34.70 ms; A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_KDE_QTILE_FORCE.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 # THE BUDGET IS THE VENDOR'S L1, NOT ONE NUMBER (lane flag-knn-kde-fit,
 # 2026-11-15; owed driver rk-kde-qtile-widths, whose row says "a loss at 24
 # or 48 moves the 32 KiB budget"). Same-box L40S, host 590b12deb83b,
@@ -3668,9 +3662,7 @@ comptime KDE_QT_QUERY_CACHE_BYTES = (128 * 1024 - KDE_QT_TILE_FLOATS * 4) if TAR
 @always_inline
 def kde_qtile_applies(n_features: Int, q_tpb: Int) -> Bool:
     """True when the query-tile pass is the cheaper one for this width and
-    block (the cost rule above); `_FORCE` takes it at every width."""
-    comptime if KDE_IDN_QTILE_FORCE:
-        return True
+    block (the cost rule above)."""
     return q_tpb * KDE_QT_Q * n_features * 4 <= KDE_QT_QUERY_CACHE_BYTES
 
 
@@ -4243,8 +4235,8 @@ def kde_score_samples_device(
         return
     # DEVIATION 2490: FAST with no trace recording takes the fused pass.
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST:
-        # lane/apple-fast-kde2: FAST + Apple + -D MOJOLEARN_KDE_DIMTILE takes
-        # the 2D tile pass (any d); every other build skips this block.
+        # lane/apple-fast-kde2: FAST + Apple takes the 2D tile pass (any d);
+        # every other build skips this block.
         comptime if KDE2_DIMTILE:
             if (not staged_only) and not trace.enabled:
                 kde2_score_samples_fast_apple(

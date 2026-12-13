@@ -160,14 +160,14 @@ while [ "$i" -le "$ROUNDS" ]; do
     # It is counted and reported, because a quietly short sample count reads
     # as a noisy machine rather than as a broken driver.
     run_leg FAST tools/with_build_lock.sh \
-        pixi run mojo run -I . bench/gemm_price_main.mojo \
+        pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . bench/gemm_price_main.mojo \
         || FAILED=$((FAILED + 1))
     echo
     echo "== round $i/$ROUNDS: IDENTICAL =="
     # with_identical_mode.sh takes the same lock itself before injecting
     # `-D MOJOLEARN_NUMERIC_IDENTICAL=1`.
     run_leg IDENTICAL tools/with_identical_mode.sh \
-        pixi run mojo run -I . bench/gemm_price_main.mojo \
+        pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . bench/gemm_price_main.mojo \
         || FAILED=$((FAILED + 1))
     i=$((i + 1))
 done

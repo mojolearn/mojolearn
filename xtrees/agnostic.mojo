@@ -12,7 +12,7 @@ synthetic budget), xtrees/agnostic_host.mojo (the CPU column) runs the same
 units in ascending `t`. Only the model call stays in Python, once per chunk:
 the model is the caller's function.
 
-Every float64 step is `checks/soft_f64.mojo` (correctly rounded binary64 on
+Every float64 step is `core/soft_f64.mojo` (correctly rounded binary64 on
 integer words, the Apple GPU having no float64), so the device writes the
 words the host's IEEE double unit writes: the background means are the
 row-order sums of `block_mean`, the logit link is `identical_log64`'s
@@ -28,7 +28,7 @@ schedule): sample pairs (a draw, then its complement), no de-duplication,
 each sample weighted weight_left / samples_left; the full-subset part is
 shap's enumeration, unranked per sample.
 """
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_lt, sf64_gt, sf64_from_int,
     sf64_from_f32, sf64_to_int, sf64_log,
 )
@@ -382,7 +382,7 @@ def pshap_marginal_unit(t: Int, d: Int, k: Int, np: Int, inv: I32P, ey: U64P, ph
 # chunk's synthetic rows is computed here, on the device, straight from x,
 # the background and the chunk's masks or permutations: no synthetic matrix,
 # no download, no model call, no upload. The arithmetic is the forest's own
-# IDENTICAL predict (core/forest_inference.mojo `forest_ordered_kernel`):
+# IDENTICAL predict (ensemble/forest_inference.mojo `forest_ordered_kernel`):
 # the same key comparison per node, the leaves added in increasing tree
 # order from +0.0 with `forest_add`, the flushed divide by the tree count.
 # The value a node compares is the one the synthetic matrix would have held
@@ -435,6 +435,15 @@ def agn_model_unit[RF_INPUT: Bool, PERM: Bool](q: Int, nb: Int, d: Int, mc: Int,
     var xb = row * d
     var bb = r * d
     var yb = q * k
+    # THE FOREST'S OWN FOLD: trees left to right from +0.0. This unit serves only a forest whose engine is
+    # `sequential` (bindings/trees_agnostic_native_door.mojo `_device_forest`: identical `auto`), and that
+    # engine's predict is the strict increasing-tree sum on every column: the ordered resident kernel on the
+    # GPUs (core/forest_predict_run.mojo `ForestState`: ordered = 1 for the sequential engine,
+    # ensemble/forest_inference.mojo `forest_ordered_kernel`) and the host strict walk on the CPU
+    # (ensemble/forest_host_predict.mojo `rf_host_predict`, `DecisionTree.predict_one` `+=` per tree). The 32-grove
+    # fold is the `parallel_groves` engine's, which never reaches here. Lane diverge-state-1 (9f66e03824) had
+    # changed this unit to the grove fold; lane explainers-1 (2026-12-01) restored the strict order, so the GPU
+    # explainer's synthetic rows are again its member predict's words (bits change on the GPU columns).
     for c in range(k):
         y[yb + c] = Float32(0)
     for tree in range(trees):

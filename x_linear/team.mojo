@@ -28,7 +28,7 @@ from max.gpu import thread_idx, block_dim
 from max.gpu.sync import barrier
 from std.sys import llvm_intrinsic
 from std.memory import bitcast
-from x_linear.ops import FP
+from x_decomp.ops import FP
 
 #: A team's stored pointers (x_linear/team.mojo `Team`).
 comptime TP = MutPointer[Float32, MutUntrackedOrigin]

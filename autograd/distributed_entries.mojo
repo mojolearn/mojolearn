@@ -10,7 +10,7 @@ from autograd.ops_api import ops_session, _OpsStore
 from autograd.distributed_program import ProgramReplica, DistributedProgram
 from autograd.distributed_checkpoint import (
     distributed_checkpoint, distributed_graph, restore_distributed_state,
-    save_distributed, DISTRIBUTED_HEADER_WORDS,
+    save_distributed, distributed_header_words,
 )
 from autograd.program import OpsProgram, PROGRAM_IN_IDS
 from autograd.program_io import HostArray
@@ -68,8 +68,10 @@ def distributed_open_native[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, device_ids: List[Int], logical_shards: Int,
     opt: Int, parameters: List[Int], seed_int: Int, var executors: List[E],
 ) raises -> Int:
-    if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("distributed programs require identical mode")
+    # fast-refusals2 (2026-12-07): the refusal outside IDENTICAL is gone. The
+    # replicas run this library's own executors (`E`) and the fixed shard fold;
+    # a `fast` library has both, so it distributes too (its checkpoints carry
+    # the fast slot name, `_DISTRIBUTED_NAME`).
     var s = ops_session[E, KIND](sid)
     var p = s[].program(pid)
     var o = s[].optimizer_settings(opt)
@@ -148,6 +150,7 @@ def distributed_load_native[E: Exec & Movable & Deinitable, KIND: Int](
 ) raises -> Int:
     var ck = read_checkpoint_unchecked(file)
     var p = distributed_graph(ck)
+    var H = distributed_header_words(ck)  # lane dist-train: 13 (version 1) or 16 (version 2, THE DATA POSITION)
     var ip = List[Int]()
     var fp = List[Float32]()
     var trainable = List[Bool]()
@@ -157,7 +160,7 @@ def distributed_load_native[E: Exec & Movable & Deinitable, KIND: Int](
     for k in range(7):  # small-loop(7: optimizer float options): metadata
         fp.append(ck.ext_floats[k])
     for j in range(len(p.params)):  # driver-loop: checkpoint parameter bytes
-        trainable.append(ck.ext_ints[DISTRIBUTED_HEADER_WORDS + j] != 0)
+        trainable.append(ck.ext_ints[H + j] != 0)
         var data = List[Float32](unsafe_uninit_length=p.param_shapes[j].count())
         unsafe_memcpy(dest=data.unsafe_ptr(), src=ck.param.unsafe_ptr() + ck.offsets[j], count=len(data))
         values.append(data^)
@@ -222,6 +225,7 @@ struct DistributedState(Movable):
     var step: Int
     var seed: UInt64
     var logical_shards: Int
+    var batch: Int  # lane dist-train: THE DATA POSITION, the next minibatch's first row (0: an epoch boundary)
 
     def __init__(out self):
         self.parameters = List[HostArray]()
@@ -231,6 +235,7 @@ struct DistributedState(Movable):
         self.step = 0
         self.seed = 0
         self.logical_shards = 0
+        self.batch = 0
 
 
 def distributed_state_native[E: Exec & Movable & Deinitable, KIND: Int](id: Int) raises -> DistributedState:
@@ -252,7 +257,23 @@ def distributed_state_native[E: Exec & Movable & Deinitable, KIND: Int](id: Int)
     out.step = d[].step
     out.seed = d[].seed
     out.logical_shards = d[].logical_shards
+    out.batch = d[].batch
     return out^
+
+
+def distributed_join_native[E: Exec & Movable & Deinitable, KIND: Int](
+    id: Int, host: String, port: Int, shards: List[Int], name: String, vendor: String, connect_timeout: Float64,
+    timeout: Float64,
+) raises:
+    """Lane dist-train: DistributedProgram.join (autograd/distributed_join.mojo)."""
+    var d = distributed[E, KIND](id)
+    d[].join(host, port, shards, name, vendor, connect_timeout, timeout)
+
+
+def distributed_leave_native[E: Exec & Movable & Deinitable, KIND: Int](id: Int) raises -> Int:
+    """Lane dist-train: DistributedProgram.leave; the Coordinator rounds taken."""
+    var d = distributed[E, KIND](id)
+    return d[].leave()
 
 
 struct DistributedResidency(Movable):

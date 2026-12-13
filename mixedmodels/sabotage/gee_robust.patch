@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/gee_words.mojo b/mixedmodels/gee_words.mojo
+--- a/mixedmodels/gee_words.mojo
++++ b/mixedmodels/gee_words.mojo
+@@ -400,7 +400,7 @@
+             var s = D64_ZERO
+             for k in range(p):  # small-loop
+                 s = dadd(s, dmul(work[left_at + i * p + k], work[inv_at + k * p + j]))
+-            robust[i * p + j] = dmul(scaling, s)
++            robust[i * p + j] = dmul(scaling, dmul(UInt64(0x3FEFF7CED916872B), s))  # SABOTAGE (coverage-mixed-gee-robust)
+             naive[i * p + j] = dmul(scaling, dmul(scale, work[inv_at + i * p + j]))
+     for i in range(p):  # small-loop
+         for j in range(i + 1, p):  # small-loop

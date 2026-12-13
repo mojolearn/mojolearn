@@ -12,6 +12,7 @@ from sequence.ops import (
     OP_CELL_BWD,
     OP_CELL_FWD_H,
     OP_CELL_BWD_H,
+    OP_CELL_BWD_H_MASK,
     OP_GEMM_EPI,
     OP_COLSUM_DIV,
     OP_GEMM_EPI_TAIL,
@@ -115,6 +116,7 @@ from sequence.ops import (
     op_cell_bwd,
     op_cell_fwd_h,
     op_cell_bwd_h,
+    op_cell_bwd_h_mask,
     op_gather_seq,
     op_gather_rows,
     op_mse,
@@ -181,25 +183,76 @@ from autograd.rankn_ops import OP_RNC_FIRST, OP_RNC_LAST, apply_rankn_core
 # >>> lane ag-rankn-fold: rank-N broadcasts, axis reductions, max (4200..4219)
 from autograd.rankn_fold_ops import OP_RNF_FIRST, OP_RNF_LAST, apply_rankn_fold
 # <<< lane ag-rankn-fold
-# lane ag-rankn-bmm: the batched matrix product (docs/plans/AUTOGRAD_RANKN.md 2.3)
+# lane ag-rankn-bmm: the batched matrix product (plan AUTOGRAD_RANKN (git history) 2.3)
 from autograd.rankn_bmm_ops import OP_RNB_FIRST, OP_RNB_LAST, apply_rn_bmm
 # rank-N layout (lane ag-rankn-layout): the slab copy family, 4400..4409
 from autograd.rankn_layout_ops import OP_RNL_FIRST, OP_RNL_LAST, apply_rankn_layout
 # ---- lane ag-rankn-conv (AUTOGRAD_RANKN.md 2.8): rank-4 conv2d and pools, 4500..4519
 from autograd.rankn_conv_ops import OP_RNV_FIRST, OP_RNV_LAST, apply_rankn_conv
-# ---- lane ag-import-kernels (docs/plans/MODEL_IMPORT.md 3.3): the import elementwise family, 4600..4619
+# ---- lane ag-import-kernels (plan MODEL_IMPORT (git history) 3.3): the import elementwise family, 4600..4619
 from autograd.import_ops import OP_IMP_FIRST, OP_IMP_LAST, apply_import
 # ---- end lane ag-import-kernels
-# lane ag-ho-core (H1, docs/plans/AUTOGRAD_HIGHER_ORDER.md): the higher-order bodies
+# lane ag-ho-core (H1, plan AUTOGRAD_HIGHER_ORDER (git history)): the higher-order bodies
 from autograd.higher_ops import OP_HO_FIRST, OP_HO_LAST, apply_higher
 from autograd.transformer_primitives_ops import OP_TFP_FIRST, OP_TFP_LAST, apply_transformer_primitive
+# lane neural-blocks-2: the state-space cores as generic ops (the Mamba block kernels' own bodies)
+from autograd.ssm_ops import OP_SSM_FIRST, OP_SSM_LAST, apply_ssm
 # lane fix-d3-executor-loops: the program loop's control ops (autograd/program_loop.mojo), 1800..1809
 from autograd.program_loop import OP_LOOP_FIRST, OP_LOOP_LAST, apply_loop
+# nn-attention begin: classic attention's masked softmax and positional encoding (6700..6709)
+from autograd.nn_attention_ops import OP_NN_FIRST, OP_NN_LAST, apply_nn_attention
+# nn-attention end
+# nn-conv begin
+# lane nn-conv: the convolution and shape layers of Sequential (autograd/nn_conv_ops.mojo), 5560..5579
+from autograd.nn_conv_ops import OP_NNC_FIRST, OP_NNC_LAST, apply_nn_conv
+# nn-conv end
+# nn-losses-2 begin
+# lane nn-losses-2: the ctc loss's row scans and its target pack (autograd/nn_ctc_ops.mojo), 5640..5649
+from autograd.nn_ctc_ops import OP_CTC_FIRST, OP_CTC_LAST, apply_nn_ctc
+# nn-losses-2 end
+# lane rnn-parity: the recurrent estimators' fit options (sequence/rnn_options_ops.mojo), 6740..6749
+from sequence.rnn_options_ops import OP_RNO_FIRST, OP_RNO_LAST, apply_rnn_options
+# nn-blocks-qkv begin
+# lane nn-blocks-qkv: attention over explicit q, k, v, the masked row softmax (autograd/nn_qkv_ops.mojo), 6840..6859
+from autograd.nn_qkv_ops import OP_QKV_FIRST, OP_QKV_LAST, apply_nn_qkv
+# nn-blocks-qkv end
+# nn-blocks-scatter begin
+# lane nn-blocks-scatter: scatter_add and the segment reductions (autograd/nn_scatter_ops.mojo), 6800..6819
+from autograd.nn_scatter_ops import OP_SCT_FIRST, OP_SCT_LAST, apply_nn_scatter
+# nn-blocks-scatter end
+# session-ops-extra begin
+# sub-lane session-ops-extra: the top-k key and read-out, logsumexp (autograd/session_ops_extra_ops.mojo), 6980..6999
+from autograd.session_ops_extra_ops import OP_SOX_FIRST, OP_SOX_LAST, apply_session_ops_extra
+# session-ops-extra end
+# scvi-1 begin: lgamma, digamma, the seeded normal draw and the count log-likelihoods (autograd/special_ops.mojo), 7400..7419
+from autograd.special_ops import OP_SPF_FIRST, OP_SPF_LAST, apply_special
+# scvi-1 end
+# nn-3d-infer begin
+# lane nn-3d-infer: the sliding-window inference kernels (autograd/sliding_window_ops.mojo), 7140..7159
+from autograd.sliding_window_ops import OP_SWI_FIRST, OP_SWI_LAST, apply_sliding_window
+# nn-3d-infer end
+# onnx-ops-4 begin
+# lane onnx-ops-4: non-maximum suppression's sweep, row write and count (autograd/nms_ops.mojo), 7460..7469
+from autograd.nms_ops import OP_NMS_FIRST, OP_NMS_LAST, apply_nms
+# onnx-ops-4 end
+# fft-2 begin: the spectral family's FFT steps and AFNO2D's MLP kernels (autograd/spectral_ops.mojo), 7420..7439
+from autograd.spectral_ops import OP_SPX_FIRST, OP_SPX_LAST, apply_spectral
+# fft-2 end
+# p090n-optim begin: radam, adadelta, gradient accumulation and the clip of Sequential.compile
+# (autograd/nn_optim_ops.mojo), 7540..7559
+from autograd.nn_optim_ops import OP_NNO_FIRST, OP_NNO_LAST, apply_nn_optim
+from autograd.nn_losses3_ops import OP_NNL3_FIRST, OP_NNL3_LAST, apply_nn_losses3  # lane p090n-loss2
+# nf-leftovers-2: the neuralops step on the executor (autograd/nn_graph_ops.mojo), 7720..7729
+from autograd.nn_graph_ops import OP_NGK_FIRST, OP_NGK_LAST, apply_nn_graph
+# p090n-optim end
+# audit-new-finance: GARCH simulation, normal and Student-t innovations (sequence/garch_sim.mojo), 7760..7769
+from sequence.garch_sim import OP_GSIM_FIRST, OP_GSIM_LAST, apply_garch_sim
 
 
 @always_inline
 def apply[OP: Int](t: Int, a: Args):
     comptime assert OP_TFP_FIRST > OP_IMP_LAST and OP_TFP_FIRST > OP_RNV_LAST and OP_TFP_FIRST > OP_HO_LAST, "transformer graph opcode range overlaps existing family"
+    comptime assert OP_SSM_FIRST > OP_TFP_LAST and OP_SSM_LAST < 5000, "state-space opcode range overlaps the transformer graph family"
     comptime assert OP_LOOP_FIRST > OP_AGF_LAST and OP_LOOP_LAST < OP_TFP_FIRST and OP_LOOP_LAST < OP_CAST_FIRST and (OP_LOOP_LAST < OP_AG_FIRST or OP_LOOP_FIRST > OP_AG_LAST) and (OP_LOOP_LAST < OP_MLP_LB_FIRST or OP_LOOP_FIRST > OP_MLP_LB_LAST), "program loop opcode range overlaps another family"
     # The autograd family (autograd/ops.mojo) is one contiguous range of
     # codes, one body each; no other operation code may fall inside it.
@@ -411,7 +464,7 @@ def apply[OP: Int](t: Int, a: Args):
         OP_CELL_BWD_SCAN < OP_CAST_FIRST or OP_CELL_BWD_SCAN > OP_CAST_LAST
     ), "cast opcode collides with recurrent scan"
     # ---- lane ag-rankn-core: the rank-N view copy (autograd/rankn_ops.mojo
-    # OP_RNC_*, 4100..4109; docs/plans/AUTOGRAD_RANKN.md section 7), above the
+    # OP_RNC_*, 4100..4109; plan AUTOGRAD_RANKN (git history) section 7), above the
     # cast family and the higher-order plan's 3600..3619.
     comptime assert OP_RNC_FIRST <= OP_RNC_LAST, "rank-N core opcode range is empty"
     comptime assert OP_RNC_FIRST > OP_CAST_LAST and OP_RNC_FIRST > OP_EMB_LAST and OP_RNC_FIRST > OP_MOEB_LAST and OP_RNC_FIRST > OP_AGH_LAST and OP_RNC_FIRST > OP_AGS_LAST and OP_RNC_FIRST > OP_ROW_LAST and OP_RNC_FIRST > OP_GK_LAST and OP_RNC_FIRST > OP_AGC_LAST, "rank-N core opcodes overlap a lower family"
@@ -422,7 +475,7 @@ def apply[OP: Int](t: Int, a: Args):
     ), "rank-N core opcode collides with recurrent scan"
     # ---- end lane ag-rankn-core
     # >>> lane ag-rankn-fold: the rank-N broadcast / reduction / max family
-    # (autograd/rankn_fold_ops.mojo OP_RNF_*, 4200..4219; docs/plans/AUTOGRAD_RANKN.md 7)
+    # (autograd/rankn_fold_ops.mojo OP_RNF_*, 4200..4219; plan AUTOGRAD_RANKN (git history) 7)
     comptime assert OP_RNF_FIRST <= OP_RNF_LAST, "rank-N fold opcode range is empty"
     comptime assert OP_RNF_FIRST > OP_CAST_LAST and OP_RNF_FIRST > OP_EMB_LAST and OP_RNF_FIRST > OP_MOEB_LAST and OP_RNF_FIRST > OP_AGH_LAST and OP_RNF_FIRST > OP_AGS_LAST and OP_RNF_FIRST > OP_ROW_LAST and OP_RNF_FIRST > OP_GK_LAST and OP_RNF_FIRST > OP_AGC_LAST, "rank-N fold opcodes overlap a lower family"
     comptime assert OP_RNF_FIRST > OP_AG_LAST and OP_RNF_FIRST > OP_AGD_LAST and OP_RNF_FIRST > OP_AGO_LAST and OP_RNF_FIRST > OP_LS_LAST and OP_RNF_FIRST > OP_AGM_LAST and OP_RNF_FIRST > OP_AGK_LAST and OP_RNF_FIRST > OP_P1_LAST and OP_RNF_FIRST > OP_AGF_LAST and OP_RNF_FIRST > OP_MLP_LB_LAST, "rank-N fold opcodes overlap an autograd family"
@@ -439,7 +492,7 @@ def apply[OP: Int](t: Int, a: Args):
         OP_CELL_BWD_SCAN < OP_RNB_FIRST or OP_CELL_BWD_SCAN > OP_RNB_LAST
     ), "rank-N bmm opcode collides with recurrent scan"
     # ---- rank-N layout (lane ag-rankn-layout; autograd/rankn_layout_ops.mojo
-    # OP_RNL_*, 4400..4409, docs/plans/AUTOGRAD_RANKN.md section 7) ----
+    # OP_RNL_*, 4400..4409, plan AUTOGRAD_RANKN (git history) section 7) ----
     comptime assert OP_RNL_FIRST <= OP_RNL_LAST, "rank-N layout opcode range is empty"
     comptime assert OP_RNL_FIRST > OP_CAST_LAST and OP_RNL_FIRST > OP_EMB_LAST and OP_RNL_FIRST > OP_MOEB_LAST and OP_RNL_FIRST > OP_AGH_LAST and OP_RNL_FIRST > OP_AGS_LAST and OP_RNL_FIRST > OP_ROW_LAST and OP_RNL_FIRST > OP_GK_LAST and OP_RNL_FIRST > OP_AGC_LAST, "rank-N layout opcodes overlap a lower family"
     comptime assert OP_RNL_FIRST > OP_AG_LAST and OP_RNL_FIRST > OP_AGD_LAST and OP_RNL_FIRST > OP_AGO_LAST and OP_RNL_FIRST > OP_LS_LAST and OP_RNL_FIRST > OP_AGM_LAST and OP_RNL_FIRST > OP_AGK_LAST and OP_RNL_FIRST > OP_P1_LAST and OP_RNL_FIRST > OP_AGF_LAST and OP_RNL_FIRST > OP_MLP_LB_LAST, "rank-N layout opcodes overlap an autograd family"
@@ -541,9 +594,15 @@ def apply[OP: Int](t: Int, a: Args):
         apply_higher[OP](t, a)
     elif OP >= OP_TFP_FIRST and OP <= OP_TFP_LAST:
         apply_transformer_primitive[OP](t, a)
+    elif OP >= OP_SSM_FIRST and OP <= OP_SSM_LAST:
+        apply_ssm[OP](t, a)
     elif OP >= OP_LOOP_FIRST and OP <= OP_LOOP_LAST:
         # lane fix-d3-executor-loops: the program loop's tick, commit, advance
         apply_loop[OP](t, a)
+    # nn-attention begin
+    elif OP >= OP_NN_FIRST and OP <= OP_NN_LAST:
+        apply_nn_attention[OP](t, a)
+    # nn-attention end
     elif OP == OP_GEMM:
         op_gemm(t, a)
     elif OP == OP_GEMM_SPLITK:
@@ -563,6 +622,8 @@ def apply[OP: Int](t: Int, a: Args):
         op_cell_fwd_h(t, a)
     elif OP == OP_CELL_BWD_H:
         op_cell_bwd_h(t, a)
+    elif OP == OP_CELL_BWD_H_MASK:
+        op_cell_bwd_h_mask(t, a)
     elif OP == OP_CELL_FWD_SCAN:
         op_cell_fwd_scan(t, a)
     elif OP == OP_CELL_BWD_SCAN:
@@ -750,3 +811,74 @@ def apply[OP: Int](t: Int, a: Args):
         op_one_hot(t, a)
     elif OP == OP_PROBA2:
         op_proba2(t, a)
+    # nn-conv begin
+    elif OP >= OP_NNC_FIRST and OP <= OP_NNC_LAST:
+        comptime assert OP_NNC_FIRST > OP_SSM_LAST and OP_NNC_FIRST > OP_TFP_LAST and OP_NNC_FIRST > OP_IMP_LAST, "nn-conv opcode range overlaps another family"
+        apply_nn_conv[OP](t, a)
+    # nn-conv end
+    # nn-losses-2 begin
+    elif OP >= OP_CTC_FIRST and OP <= OP_CTC_LAST:
+        comptime assert OP_CTC_FIRST > OP_SSM_LAST and OP_CTC_FIRST > OP_TFP_LAST and OP_CTC_FIRST > OP_IMP_LAST, "nn-losses-2 opcode range overlaps another family"
+        apply_nn_ctc[OP](t, a)
+    # nn-losses-2 end
+    elif OP >= OP_RNO_FIRST and OP <= OP_RNO_LAST:
+        comptime assert OP_RNO_FIRST > OP_NN_LAST and OP_RNO_FIRST > OP_CTC_LAST and OP_RNO_FIRST > OP_NNC_LAST and OP_RNO_FIRST > OP_SSM_LAST and OP_RNO_FIRST > OP_TFP_LAST, "rnn-parity opcode range overlaps another family"
+        apply_rnn_options[OP](t, a)
+    # nn-blocks-qkv begin
+    elif OP >= OP_QKV_FIRST and OP <= OP_QKV_LAST:
+        comptime assert OP_QKV_FIRST > OP_NN_LAST and OP_QKV_FIRST > OP_CTC_LAST and OP_QKV_FIRST > OP_IMP_LAST, "nn-blocks-qkv opcode range overlaps another family"
+        apply_nn_qkv[OP](t, a)
+    # nn-blocks-qkv end
+    # nn-blocks-scatter begin
+    elif OP >= OP_SCT_FIRST and OP <= OP_SCT_LAST:
+        comptime assert OP_SCT_FIRST > OP_SSM_LAST and OP_SCT_FIRST > OP_TFP_LAST and OP_SCT_FIRST > OP_IMP_LAST and OP_SCT_FIRST > OP_NN_LAST, "nn-blocks-scatter opcode range overlaps another family"
+        apply_nn_scatter[OP](t, a)
+    # nn-blocks-scatter end
+    # session-ops-extra begin
+    elif OP >= OP_SOX_FIRST and OP <= OP_SOX_LAST:
+        comptime assert OP_SOX_FIRST > OP_SCT_LAST and OP_SOX_FIRST > OP_QKV_LAST and OP_SOX_FIRST > OP_RNO_LAST and OP_SOX_FIRST > OP_IMP_LAST, "session-ops-extra opcode range overlaps another family"
+        apply_session_ops_extra[OP](t, a)
+    # session-ops-extra end
+    # scvi-1 begin: the special-function family (autograd/special_ops.mojo), 7400..7419, after every other range
+    elif OP >= OP_SPF_FIRST and OP <= OP_SPF_LAST:
+        comptime assert OP_SPF_FIRST > OP_SOX_LAST and OP_SPF_FIRST > OP_SCT_LAST and OP_SPF_FIRST > OP_QKV_LAST and OP_SPF_FIRST > OP_IMP_LAST, "special-function opcode range overlaps another family"
+        apply_special[OP](t, a)
+    # scvi-1 end
+    # nn-3d-infer begin
+    elif OP >= OP_SWI_FIRST and OP <= OP_SWI_LAST:
+        comptime assert OP_SWI_FIRST > OP_SOX_LAST and OP_SWI_FIRST > OP_SCT_LAST and OP_SWI_FIRST > OP_QKV_LAST and OP_SWI_FIRST > OP_RNO_LAST and OP_SWI_FIRST > OP_NN_LAST and (OP_SWI_LAST < OP_SPF_FIRST or OP_SWI_FIRST > OP_SPF_LAST), "nn-3d-infer opcode range overlaps another family"
+        apply_sliding_window[OP](t, a)
+    # nn-3d-infer end
+    # onnx-ops-4 begin
+    elif OP >= OP_NMS_FIRST and OP <= OP_NMS_LAST:
+        comptime assert OP_NMS_FIRST > OP_SWI_LAST and OP_NMS_FIRST > OP_SPF_LAST and OP_NMS_FIRST > OP_SOX_LAST and OP_NMS_FIRST > OP_SCT_LAST, "onnx-ops-4 opcode range overlaps another family"
+        apply_nms[OP](t, a)
+    # onnx-ops-4 end
+    # fft-2 begin: the spectral family on the tape (autograd/spectral_ops.mojo), 7420..7439, after every other range
+    elif OP >= OP_SPX_FIRST and OP <= OP_SPX_LAST:
+        comptime assert OP_SPX_FIRST > OP_SPF_LAST and OP_SPX_FIRST > OP_SWI_LAST and OP_SPX_FIRST > OP_SOX_LAST and OP_SPX_FIRST > OP_IMP_LAST and OP_SPX_LAST < OP_NMS_FIRST, "spectral opcode range overlaps another family"
+        apply_spectral[OP](t, a)
+    # fft-2 end
+    # p090n-optim begin: the Sequential optimizer family (autograd/nn_optim_ops.mojo), 7540..7559, after every other
+    # range
+    elif OP >= OP_NNO_FIRST and OP <= OP_NNO_LAST:
+        comptime assert OP_NNO_FIRST > OP_NMS_LAST and OP_NNO_FIRST > OP_SPX_LAST and OP_NNO_FIRST > OP_SPF_LAST and OP_NNO_FIRST > OP_SWI_LAST and OP_NNO_FIRST > OP_SOX_LAST and OP_NNO_FIRST > OP_IMP_LAST, "p090n-optim opcode range overlaps another family"
+        apply_nn_optim[OP](t, a)
+    # p090n-optim end
+    # p090n-loss2 begin: compile(ignore_index=...)'s label remap (autograd/nn_losses3_ops.mojo), 7700..7709, after every
+    # other range
+    elif OP >= OP_NNL3_FIRST and OP <= OP_NNL3_LAST:
+        comptime assert OP_NNL3_FIRST > OP_NNO_LAST and OP_NNL3_FIRST > OP_NMS_LAST and OP_NNL3_FIRST > OP_SPX_LAST and OP_NNL3_FIRST > OP_SPF_LAST and OP_NNL3_FIRST > OP_SWI_LAST and OP_NNL3_FIRST > OP_SOX_LAST and OP_NNL3_FIRST > OP_IMP_LAST, "p090n-loss2 opcode range overlaps another family"
+        apply_nn_losses3[OP](t, a)
+    # p090n-loss2 end
+    # nf-leftovers-2 begin: the Sequential graph and spectral kinds' neuralops steps (autograd/nn_graph_ops.mojo),
+    # 7720..7729, after every other range
+    elif OP >= OP_NGK_FIRST and OP <= OP_NGK_LAST:
+        comptime assert OP_NGK_FIRST > OP_NNL3_LAST and OP_NGK_FIRST > OP_NNO_LAST and OP_NGK_FIRST > OP_NMS_LAST and OP_NGK_FIRST > OP_SPX_LAST and OP_NGK_FIRST > OP_SPF_LAST and OP_NGK_FIRST > OP_SWI_LAST and OP_NGK_FIRST > OP_SOX_LAST and OP_NGK_FIRST > OP_IMP_LAST, "nf-leftovers-2 opcode range overlaps another family"
+        apply_nn_graph[OP](t, a)
+    # nf-leftovers-2 end
+    # audit-new-finance begin: GARCH simulation (sequence/garch_sim.mojo), 7760..7769, after every other range
+    elif OP >= OP_GSIM_FIRST and OP <= OP_GSIM_LAST:
+        comptime assert OP_GSIM_FIRST > OP_NGK_LAST and OP_GSIM_FIRST > OP_NNL3_LAST and OP_GSIM_FIRST > OP_NNO_LAST and OP_GSIM_FIRST > OP_NMS_LAST and OP_GSIM_FIRST > OP_SPX_LAST and OP_GSIM_FIRST > OP_SPF_LAST and OP_GSIM_FIRST > OP_SWI_LAST and OP_GSIM_FIRST > OP_SOX_LAST and OP_GSIM_FIRST > OP_IMP_LAST, "GARCH simulation opcode range overlaps another family"
+        apply_garch_sim[OP](t, a)
+    # audit-new-finance end

@@ -1,0 +1,12 @@
+diff --git a/gemm/afn_apple_fast.mojo b/gemm/afn_apple_fast.mojo
+--- a/gemm/afn_apple_fast.mojo
++++ b/gemm/afn_apple_fast.mojo
+@@ -200,7 +200,7 @@
+     """The operand word as float32: bf16 bits are the top half of a float32
+     (exact, contract L-1); float32 is itself."""
+     comptime if T == DType.uint16:
+-        return bitcast[DType.float32](v.cast[DType.uint32]() << UInt32(16))
++        return bitcast[DType.float32]((v.cast[DType.uint32]() + UInt32(1)) << UInt32(16))  # SABOTAGE faults-linalg_fast-bf16-operand-ulp (lane faults, 2026-12-06): every bf16 operand word of the Apple fast BF16 GEMM is widened one bf16 ulp up (1.0 reads as 1.0078125), so linalg_fast.matmul_bf16 moves; Apple fast GPU column only
+     else:
+         return v.cast[DType.float32]()
+

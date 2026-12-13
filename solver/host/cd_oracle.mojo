@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """The HOST ORACLE for `cdFit`: serial, one step at a time, through the same
 helpers the device kernels use, plus a Float64 reference and the fixtures.
 
@@ -380,6 +380,7 @@ def cd_oracle_fit(
     var n_iter = 0
     if gram:
         # lane/fam-linear: the device's CD_IDN_GRAM sweeps
+        # independent-oracle: host column of the CD sabotage arms (SAB_*): sharing the device body would sabotage this column too.
         # (`solver/impl/cd.mojo::cd_idn_gram_sweep_kernel`), word for word.
         # G = X^T X and q = X^T y are the profile GEMM's cells (always the
         # contract fold; the cell (a, b) and (b, a) chains multiply the same
@@ -456,6 +457,7 @@ def cd_oracle_fit(
                 r = Float32(0.0)
             r = ftz(r)
             # IDENTITY_PATHS row 39: the same spelling as the device's
+            # independent-oracle: host column of the CD sabotage arms (SAB_*): sharing the device body would sabotage this column too.
             # `cd_update_coef_kernel` -- `abs()` candidates (never -0.0),
             # +0.0 seeds, STRICT `<` (the earlier value survives a tie by
             # position; a NaN never enters). `r` itself may be -0.0 and is

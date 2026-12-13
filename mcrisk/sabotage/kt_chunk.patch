@@ -1,0 +1,12 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -398,7 +398,7 @@
+     var w = rest % KT_WORDS
+     var pi = rest // KT_WORDS
+     var acc = Int64(0)
+-    for i in range(ch * KT_CHUNK, min(n, (ch + 1) * KT_CHUNK)):  # the chunk's rows
++    for i in range(ch * KT_CHUNK + 1, min(n, (ch + 1) * KT_CHUNK)):  # the chunk's rows  # SABOTAGE (coverage-mcrisk-kt-chunk)
+         acc += Int64(counts[(pi * n + i) * KT_WORDS + w])
+     partial[unit] = acc
+ 

@@ -29,7 +29,12 @@ from x_ann.ivf_pq_core import F32P, I32P, ivf_row_removed, pq_inf, pq_insert, pq
 
 @always_inline
 def rq_sign(seed: Int, j: Int) -> Bool:
-    var h = UInt64(seed) * UInt64(0x9E3779B97F4A7C15) + UInt64(j) * UInt64(0xBF58476D1CE4E5B9)
+    # lane seeds: the seed's low 32 bits, zero-extended, on every column. The device kernels take the seed as an
+    # Int32 (x_ann/ivf_pq_device.mojo rq_encode_kernel, x_ann/ivf_scan_device.mojo) and the host passed the full Int,
+    # so a random_state outside [-2^31, 2^31) hashed other words on the CPU column than on the GPU columns. Bits
+    # change for those seeds and for negative seeds (no longer sign-extended), every column together.
+    var s = UInt64(seed) & UInt64(0xFFFFFFFF)
+    var h = s * UInt64(0x9E3779B97F4A7C15) + UInt64(j) * UInt64(0xBF58476D1CE4E5B9)
     h = h ^ (h >> 31)
     h = h * UInt64(0x94D049BB133111EB)
     h = h ^ (h >> 29)

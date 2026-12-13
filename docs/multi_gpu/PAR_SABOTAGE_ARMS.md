@@ -30,7 +30,7 @@ And on the lane side: `tools/identity_break.py`'s 44 `par-*` lanes no longer
 hold their sharded driver to the plain call with a bare `_same_bytes`, which
 RAISES. Under any of these arms the two sides legitimately differ, so the
 equality would fire and the cell would read REFUSED, and
-`verification_matrix.negative_control_moves` does not count a REFUSED cell --
+`verify_surface_index.negative_control_moves` (tools/verify_surface_index.py) does not count a REFUSED cell --
 a correctly-working negative control would credit nothing. Every one now uses
 `_mismatch_bytes` / `_oracle_mismatch` and `raise NumericalMismatch(msg,
 parts)`, which `_run_reference` catches and hashes.
@@ -57,7 +57,7 @@ parts)`, which `_run_reference` catches and hashes.
 | `MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE` (existed) | `hierarchy/impl/cluster/detail/multi_gpu.mojo` | `par-hdbscan` |
 | `MOJOLEARN_RESAMPLE_PARALLEL_SABOTAGE` (existed) | `resample/estimator.mojo` | `par-resample` |
 
-Native drivers (2026-10-24, docs/plans/NATIVE_PARALLEL_DRIVER_20261024.md).
+Native drivers (2026-10-24, plan NATIVE_PARALLEL_DRIVER_20261024 (git history)).
 `fit_kernel_method` and `apply_kernel_method` no longer start a cooperative
 worker: one native call binds a thread-scoped device plan
 (`core/device_plan.mojo`) around the plain owners. The `MOJOLEARN_SVM_` and
@@ -113,6 +113,14 @@ environment and gives the key `variant="sabotage"`, so none of these builds can
 read or poison the production cache.
 
 ## THE COMMAND a two-device column should run
+
+**Not runnable any more (lane old-python-core r4, 2026-12-08).** The binding build scripts of the table above
+(`bindings/build*.sh`), `tools/identity_break.py` and its `par-*` lanes are deleted with the old Python package
+and its verify; the commands below are the record of how the arms were watched. The two-device comparison today
+is `tools/two_device_checks.sh` (run on a box with two GPUs through `tools/nvidia_central.sh submit --gpus 2`): the
+`training/checks/*_parallel_check.mojo` one-device / two-device checks, then the core's multi-GPU evidence
+(`tools/ops/multi_gpu_evidence.py run`) over the C library `tools/ops/capi_build.sh` builds. An arm's define is
+passed to that build with `capi_build.sh --define NAME=1`.
 
 One clean column and one sabotage column, on the same box, the same commit and
 the same fixture. `--repeats 2` is not optional: `stable_digest()` refuses a
@@ -241,7 +249,7 @@ the shipped module rather than from the environment.
 `_verify_reference.admit()` refuses such a column (its generic `*_sabotage`
 rule), which is correct.
 
-WHAT IT IS NOT. It is not a build. `verification_matrix.py::sabotage_signals`
+WHAT IT IS NOT. It is not a build. `verify_surface_index.py::sabotage_signals`
 classifies any truthy non-harness `*_sabotage` flag as kind `build`, so a
 column carrying this flag would be read as `seen(build)` by the matrix, and
 that would overstate it: nothing was compiled. Until the matrix grows a name

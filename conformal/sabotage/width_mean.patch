@@ -1,0 +1,13 @@
+diff --git a/conformal/words.mojo b/conformal/words.mojo
+index cee2fd79c3..fc0167d583 100644
+--- a/conformal/words.mojo
++++ b/conformal/words.mojo
+@@ -341,7 +341,7 @@ def cw_fold_totals(totals: UP, chunks: Int) -> D64:
+ 
+ @always_inline
+ def cw_mean(total: D64, n: Int) -> D64:
+-    return ddiv(total, dfrom_int(n))
++    return ddiv(total, dfrom_int(n + 1)) # SABOTAGE conformal-width (lane nf-conformal): the mean width divides by n + 1
+ 
+ 
+ # ---------------------------------------------------------------- folds (hazard row 4)

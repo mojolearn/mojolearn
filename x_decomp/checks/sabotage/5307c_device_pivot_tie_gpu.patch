@@ -1,0 +1,12 @@
+diff --git a/x_decomp/device.mojo b/x_decomp/device.mojo
+--- a/x_decomp/device.mojo
++++ b/x_decomp/device.mojo
+@@ -641,7 +641,7 @@
+             var oi = ri.unsafe_load(tid + active)
+             var cv = rv.unsafe_load(tid)
+             var ci = ri.unsafe_load(tid)
+-            if ov > cv or (ov == cv and oi < ci):
++            if ov > cv or (ov == cv and oi > ci):  # SABOTAGE faults-x_decomp-device-pivot-tie (lane faults, 2026-12-07): lu_pivot_part_kernel's block combine sends an equal |a[i, k]| to the HIGHER row (5307's live device equivalent; lu_pivot is dead), GPU column
+                 rv.unsafe_store(tid, ov)
+                 ri.unsafe_store(tid, oi)
+         barrier()

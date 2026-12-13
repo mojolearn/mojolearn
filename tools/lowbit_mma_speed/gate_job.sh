@@ -129,7 +129,7 @@ must_pass() {
 }
 amd_check() {
     # The AMD gate is run by its path: lane/lowbit-amd-tuned adds no task.
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 "$@" -I . gemm/checks/gemm_int8_mma_amd_check.mojo
+    pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 "$@" -I . gemm/checks/gemm_int8_mma_amd_check.mojo
 }
 AMD_PRODUCT_GATES="check_amd_plans_match_reference_flat_oracle check_amd_planted_worst_cases check_amd_minus_128_piece"
 AMD_SUM_GATES="check_amd_pieces_match_flat_and_host check_amd_pieces_planted_worst_cases"

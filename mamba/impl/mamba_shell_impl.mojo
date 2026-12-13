@@ -48,11 +48,11 @@ from mamba.impl.modeling.modeling_mamba import (
 from mamba.impl.modules.mamba_simple import mamba_step
 from mamba.impl.mamba_block_program import MambaBlockProgram, mamba_block_call, mamba_block_backward_call_abi
 from autograd.block_step_ops import OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP
-#: lane afn-mamba (2026-10-03): IDN_MAMBA_ARENA (AFN_MAMBA_ARENA is its alias) makes
+#: lane afn-mamba (2026-10-03): IDN_MAMBA_ARENA makes
 #: the block structs views of one arena; the per-call `_mamba{1,2,3}_run_arena`
 #: bodies that used it here are gone with the per-call bodies (lane x5: the
 #: block step op builds its structs over the program's tensors the same way).
-from mamba.impl.modules.afn_defines import AFN_MAMBA_ARENA, IDN_MAMBA_ALLOC_NOWAIT
+from mamba.impl.modules.afn_defines import IDN_MAMBA_ALLOC_NOWAIT
 from mamba.impl.modules.afn_defines import IDN_MAMBA3_REPORTS_ON_REQUEST
 from mamba.impl.modules.afn_defines import IDN_M3_SESSION_STAGE_REUSE
 from mamba.impl.modules.afn_arena import MambaArena
@@ -217,7 +217,22 @@ def _mamba1_backward_run(a: List[Int], b: Int, l: Int, dm: Int) raises:
 # ===========================================================================
 
 
-struct Mamba1DecodeSession(Movable, Writable):
+# THE TIER IS PART OF THE TYPE (lane fast-tier-coexist, 2026-11-29). Mojo's
+# Python type registry is one per process and keys a type by its id, the
+# struct's path plus its parameters. The identical and fast builds of
+# `_mojolearn_mamba` both register these four Python-owned types
+# (bindings/_mojolearn_mamba.mojo add_type); with one id per struct the second
+# tier's import aborted ("multiple Python type objects bound to Mojo type"),
+# so `_backend` refused a second tier of the binding by name. MODE keeps the
+# tiers apart, as SessionLifetime's (autograd/session_lifetime.mojo): each
+# tier's sessions run and free with that tier's code. MODE is never read.
+comptime Mamba1DecodeSession = Mamba1DecodeSessionTier[GLOBAL_NUMERIC_MODE]
+comptime Mamba2DecodeSession = Mamba2DecodeSessionTier[GLOBAL_NUMERIC_MODE]
+comptime Mamba3DecodeSession = Mamba3DecodeSessionTier[GLOBAL_NUMERIC_MODE]
+comptime Mamba3ForwardTape = Mamba3ForwardTapeTier[GLOBAL_NUMERIC_MODE]
+
+
+struct Mamba1DecodeSessionTier[MODE: Int](Movable, Writable):
     """The resident Mamba-1 decode session: ONE executor program
     (`MambaBlockProgram`, the weights a parameter and the state a declared
     state tensor, both uploaded once at open) whose every token is the block
@@ -314,11 +329,11 @@ def _m1_session_load_run(mut s: Mamba1DecodeSession, pw: Int, ph: Int) raises:
 # the public step's workspace (storage kept across steps, every weight
 # re-uploaded per call) is the cached program. The session below returns y
 # and h_last straight into the caller's arrays behind one wait (the ON arm of
-# IDN_DECODE_RESIDENT_IO for Mamba-2 is the only arm now; the define stays for
-# the transformer session).
+# IDN_DECODE_RESIDENT_IO for Mamba-2 is the only arm now; the define itself
+# was removed 2026-11-23, lane/ab-prep-transformer).
 
 
-struct Mamba2DecodeSession(Movable, Writable):
+struct Mamba2DecodeSessionTier[MODE: Int](Movable, Writable):
     """The resident Mamba-2 decode session: one executor program; every
     token is the block step op at L = 1 (`mamba2_block_forward`, stages at
     the carried buf_len). The state fields are views of the program's state
@@ -437,7 +452,7 @@ def _m3_load_weights[wait: Bool = True](ctx: DeviceContext, a: List[Int], dims: 
 # call with `fresh=True`.
 
 
-struct Mamba3DecodeSession(Movable, Writable):
+struct Mamba3DecodeSessionTier[MODE: Int](Movable, Writable):
     """The resident Mamba-3 decode session: one executor program; every
     token is the block step op (stages at the carried buf_len, or the NI47
     window reuse arm). `pending` mirrors the carried flag for export."""
@@ -527,15 +542,6 @@ def _m3_session_export_run(mut s: Mamba3DecodeSession, a: List[Int]) raises -> I
     return words[0]
 
 
-def _mamba3_run_owned(mut s: Mamba3PrefillSession, a: List[Int], b: Int, l: Int, dm: Int, q0: Int, pend: Int) raises -> Int:
-    """The carried-state forward or decode step on the session's installed
-    owned snapshot (NN40): `mamba_block_call` over the snapshot's host copy
-    (stable while it is installed, so the cached program keeps it on the
-    device and never compares a changed byte). `a` is the 25-slot list; its
-    nine weight slots are not read."""
-    raise Error("mamba3 owned weights: NN40 arm is disabled")
-
-
 # ===========================================================================
 # lane/neural-net-experiment (2026-09-30): the Mamba-3 PREFILL session.
 #
@@ -555,13 +561,9 @@ def _mamba3_run_owned(mut s: Mamba3PrefillSession, a: List[Int], b: Int, l: Int,
 # ===========================================================================
 
 
-# NN40 explicit owned snapshots, not pointer identity or caller promises.
-# A snapshot is copied into session-owned device storage by install/update;
-# owned forward/backward never read the original external weight addresses.
 # TOMBSTONE: MOJOLEARN_NN40_OWNED_WEIGHTS (unmeasured opt-in arm: owned weight snapshots of the Mamba-3 prefill session) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at 8584e42dde.
 # Restore: git apply experiments/removed/MOJOLEARN_NN40_OWNED_WEIGHTS.patch
-# The name stays False for its importers (bindings, mamba/native_block_dispatch.mojo).
-comptime NN40_OWNED_WEIGHTS = False
+# TOMBSTONE: MOJOLEARN_NN40_OWNED_WEIGHTS (leftover: NN40_OWNED_WEIGHTS, the session's owned_weights / weight_generation, _mamba3_run_owned, _m3_install_weights_run, _m3_export_weights_run and the use_owned arguments) deleted 2026-11-25 by lane/owned-weights-deletion; code recoverable at 097a876282.
 
 struct Mamba3PrefillSession(Movable, Writable):
     var ctx: Optional[DeviceContext]
@@ -574,8 +576,6 @@ struct Mamba3PrefillSession(Movable, Writable):
     var weight_uploads: Int
     var weight_recopies: Int
     var weight_reuses: Int
-    var owned_weights: Bool
-    var weight_generation: Int
     # lane/neural-net-experiment (backward session): the last forward's
     # recorded stages and zero state, kept for the backward that follows it
     # in a training step. `stages_valid` is cleared whenever the retained
@@ -595,7 +595,6 @@ struct Mamba3PrefillSession(Movable, Writable):
         self.ctx = None
         self.w = None
         self.w_host = List[Float32]()
-        self.owned_weights = False
         self.dm = 0
         self.dx = None
         self.busy = False
@@ -603,8 +602,6 @@ struct Mamba3PrefillSession(Movable, Writable):
         self.weight_uploads = 0
         self.weight_recopies = 0
         self.weight_reuses = 0
-        self.owned_weights = False
-        self.weight_generation = 0
         self.stages = None
         self.state = None
         self.stages_b = 0
@@ -623,7 +620,6 @@ struct Mamba3PrefillSession(Movable, Writable):
         self.dx = None
         self.w = None
         self.w_host = List[Float32]()
-        self.owned_weights = False
         self.dm = 0
         if self.ctx:
             try: self.ctx.value().synchronize()
@@ -640,18 +636,12 @@ struct Mamba3PrefillSession(Movable, Writable):
     def __deinit__(deinit self): self.release()
 
 
-# Mamba3 session routes (lane envgate-train-seq-mamba, 2026-11-15): build
-# constants holding today's defaults (on). Before, RETAIN_STAGES was an
-# environment read per session construction (a per-forward read until lane
-# fix-mamba-forward-per-call moved it into a session field, now deleted) and
-# RETAIN_WEIGHTS one per prefill. ROUTE-DEFAULT-SUSPECT, no A/B on record:
-# B arms RUN OWED in bench/results/paper_compare/owed-pre0867.json
-# ("mamba3-retain-stages-off", "mamba3-retain-weights-off").
-#: `-D MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF` drops the forward's stages at the
-#: end of the forward (the pre-session behaviour: every backward recomputes
-#: the forward). Default on: the stages stay on the device for the backward
-#: of the same training step.
-comptime MAMBA3_RETAIN_STAGES = not is_defined["MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF"]()
+# Mamba3 session routes (lane envgate-train-seq-mamba, 2026-11-15): RETAIN_STAGES
+# and RETAIN_WEIGHTS were environment reads, then build constants; both old
+# paths are gone. The forward's stages always stay on the device for the
+# backward of the same training step.
+# TOMBSTONE: MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF (old path: drop the stages at the end of every forward, the backward recomputes it; A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 1.00..1.04, no faster) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 #: The session keeps its weights (byte compare, recopy on change). A/B ab3
 #: (NVIDIA L40S, wheel d652a4b0a1, 2026-11-18, job
 #: nvc-ab-20261118T182558Z-cb6e02, one run per arm, digests and quality equal):
@@ -659,12 +649,6 @@ comptime MAMBA3_RETAIN_STAGES = not is_defined["MOJOLEARN_MAMBA3_RETAIN_STAGES_O
 #: (mamba3-forward 2.11 -> 2.40 ms 1.14, mamba3-decode 1.04, samba 0.99-1.00).
 # TOMBSTONE: MOJOLEARN_MAMBA3_RETAIN_WEIGHTS_OFF (LOSER: per-call weight upload, arm/base geomean 1.030 over 5 cells, NV L40S ab3 2026-11-18) deleted 2026-11-18 by lane/fx-verdicts2; code recoverable at 85c36e324f.
 # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_RETAIN_WEIGHTS_OFF.patch; record in docs/TOMBSTONES.md.
-
-
-@always_inline
-def _m3_retain_stages() -> Bool:
-    """The build constant MAMBA3_RETAIN_STAGES."""
-    return MAMBA3_RETAIN_STAGES
 
 
 def _m3_weight_lens(dims: Mamba3Dims) -> List[Int]:
@@ -735,15 +719,9 @@ def _m3_weights_recopy(ctx: DeviceContext, mut w: Mamba3DeviceWeights, a: List[I
     w.weights_checked = False
 
 
-def _m3_prefill_weights(mut s: Mamba3PrefillSession, a: List[Int], dims: Mamba3Dims, use_owned: Bool = False) raises:
+def _m3_prefill_weights(mut s: Mamba3PrefillSession, a: List[Int], dims: Mamba3Dims) raises:
     """Leave `s.w` holding this call's weights: reused, recopied, or freshly
     uploaded (see the section header)."""
-    if use_owned:
-        raise Error("mamba3 owned weights: NN40 arm is disabled")
-    # Normal APIs continue inspecting the weights passed on THIS call.
-    # They relinquish the explicit snapshot route instead of silently
-    # ignoring changed external buffers supplied through the ordinary API.
-    s.owned_weights = False
     ref ctx = s.ctx.value()
     var lens = _m3_weight_lens(dims)
     if s.w and s.dm == dims.d_model:
@@ -774,7 +752,7 @@ def _m3_prefill_weights(mut s: Mamba3PrefillSession, a: List[Int], dims: Mamba3D
     s.weight_uploads += 1
 
 
-def _m3_prefill_run(mut s: Mamba3PrefillSession, a: List[Int], b: Int, l: Int, dm: Int, use_owned: Bool = False, force_retain: Bool = False) raises -> Int:
+def _m3_prefill_run(mut s: Mamba3PrefillSession, a: List[Int], b: Int, l: Int, dm: Int) raises -> Int:
     """The discard-state prefill on the session: `a` is the fresh entry's 25-slot
     list (state slots zero, never read)."""
     var dims = Mamba3Dims.of(dm)
@@ -788,7 +766,7 @@ def _m3_prefill_run(mut s: Mamba3PrefillSession, a: List[Int], b: Int, l: Int, d
     var phase_tick = 0
     comptime if is_defined["MOJOLEARN_MAMBA3_PHASE_TIMERS"]():
         phase_tick = Int(perf_counter_ns())
-    _m3_prefill_weights(s, a, dims, use_owned)
+    _m3_prefill_weights(s, a, dims)
     # lane/fam2-lm (IDN_M3_SESSION_STAGE_REUSE): the retained stages and
     # state serve this call when they have its shape; they are refilled with
     # zeros below. (`stages_valid` is not asked: stale VALUES do not matter,
@@ -860,16 +838,12 @@ def _m3_prefill_run(mut s: Mamba3PrefillSession, a: List[Int], b: Int, l: Int, d
     # lane fix-mamba-forward-per-call (2026-11-14): the second
     # ctx.synchronize() that stood here is gone: nothing is enqueued between
     # the wait above and this point, so it waited on an empty stream once
-    # per forward. The retain answer is the build constant.
-    if force_retain or MAMBA3_RETAIN_STAGES:
-        s.stages = dstages^
-        s.state = dstate^
-        s.stages_b = b
-        s.stages_l = l
-        s.stages_valid = True
-    else:
-        _ = dstate^
-        _ = dstages^
+    # per forward. The stages are always retained for the backward.
+    s.stages = dstages^
+    s.state = dstate^
+    s.stages_b = b
+    s.stages_l = l
+    s.stages_valid = True
     return out_len
 
 
@@ -944,7 +918,7 @@ def _m3_prefill_backward_forward(mut s: Mamba3PrefillSession, a: List[Int], b: I
 comptime _M3_BWD_NONFINITE_DY = "mamba3 backward: non-finite grad_output at flat index "
 
 
-def _m3_prefill_backward_run(mut s: Mamba3PrefillSession, a: List[Int], b: Int, l: Int, dm: Int, use_owned: Bool = False) raises:
+def _m3_prefill_backward_run(mut s: Mamba3PrefillSession, a: List[Int], b: Int, l: Int, dm: Int) raises:
     """`mamba3_backward` on the session: `a` is the entry's 21-slot list
     (x, nine weights, grad_output, grad_x, nine weight gradients).
 
@@ -969,7 +943,7 @@ def _m3_prefill_backward_run(mut s: Mamba3PrefillSession, a: List[Int], b: Int, 
     var bad_dy = device_first_nonfinite(s.ctx.value(), d_output, n_x)
     if bad_dy >= 0:
         raise Error(String(_M3_BWD_NONFINITE_DY) + String(bad_dy))
-    _m3_prefill_weights(s, a, dims, use_owned)
+    _m3_prefill_weights(s, a, dims)
     var reuse = False
     if s.stages_valid and s.stages and s.stages_b == b and s.stages_l == l and s.dx:
         if len(s.dx.value()) == n_x:
@@ -1000,42 +974,6 @@ def _m3_prefill_backward_run(mut s: Mamba3PrefillSession, a: List[Int], b: Int, 
     _ = d_output^
 
 
-def _m3_install_weights_run(mut s: Mamba3PrefillSession, a: List[Int], dims: Mamba3Dims, native_d_model: Int) raises:
-    """Upload nine caller weights into a fresh owned generation on the
-    session (the GIL-free half of `mamba3_prefill_session_install_weights`)."""
-    if not s.ctx:
-        s.ctx = neural_ctx[_NEURAL_CTX]()
-    var fresh = _m3_load_weights(s.ctx.value(), a, dims)
-    s.ctx.value().synchronize()
-    # Copy-on-install is the ownership boundary. Drop stages before
-    # exposing the new generation, never reusing old-weight activations.
-    s.drop_stages()
-    s.w = fresh^
-    # The snapshot's host copy (lane x5): the owned carried-state calls run
-    # the cached block program over it (`_mamba3_run_owned`).
-    s.w_host = _m3_weights_host_copy(a, _m3_weight_lens(dims))
-    s.dm = native_d_model
-    s.owned_weights = True
-    s.weight_generation += 1
-    s.weight_uploads += 1
-
-
-def _m3_export_weights_run(mut s: Mamba3PrefillSession, a: List[Int], dm: Int, dims: Mamba3Dims) raises:
-    """Download the installed generation into nine caller buffers (the
-    GIL-free half of `mamba3_prefill_session_export_weights`)."""
-    ref ctx = s.ctx.value()
-    ref w = s.w.value()
-    _m3_download_addr[False](ctx, w.norm_w, dm, a[0])
-    _m3_download_addr[False](ctx, w.w_in, dims.d_in_proj() * dm, a[1])
-    _m3_download_addr[False](ctx, w.dt_bias, dims.nheads, a[2])
-    _m3_download_addr[False](ctx, w.bnorm_w, M3_D_STATE, a[3])
-    _m3_download_addr[False](ctx, w.cnorm_w, M3_D_STATE, a[4])
-    _m3_download_addr[False](ctx, w.b_bias, dims.nheads * M3_D_STATE, a[5])
-    _m3_download_addr[False](ctx, w.c_bias, dims.nheads * M3_D_STATE, a[6])
-    _m3_download_addr[False](ctx, w.d_skip, dims.nheads, a[7])
-    _m3_download_addr[False](ctx, w.w_out, dm * dims.d_inner, a[8])
-    ctx.synchronize()
-
 # NI48: default-OFF owned forward tape. A tape has exactly one fresh session;
 # input, weights and stages are native owned copies from the actual forward.
 # There is no mutable external generation to compare: this tape's generation
@@ -1052,7 +990,7 @@ def _m3_export_weights_run(mut s: Mamba3PrefillSession, a: List[Int], dm: Int, d
 comptime IDN_SAMBA_M3_FORWARD_TAPE = False
 
 
-struct Mamba3ForwardTape(Movable, Writable):
+struct Mamba3ForwardTapeTier[MODE: Int](Movable, Writable):
     var owner: Mamba3PrefillSession
     var consumed: Bool
 

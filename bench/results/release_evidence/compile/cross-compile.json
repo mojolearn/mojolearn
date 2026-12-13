@@ -1,12 +1,8 @@
 {
- "archs": "sm_89,sm_80,gfx942",
- "at": "2026-11-08T15:53:07Z",
- "base": "6519a54c657930757a36a520a03724d78318140e",
- "commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
- "run": "https://github.com/mojolearn/mojolearn/actions/runs/42493889672",
+ "at": "2026-12-02T10:13:07Z",
+ "backend": "github",
+ "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "reason": "not run (--build-backend github: linux-builds compiles every changed binding x tier x arch on the same free runners and names a failed or STALLED build itself)",
  "schema": "mojolearn.release-cross-compile.v1",
- "tiers": [
-  "identical"
- ],
- "verdict": "PASS"
+ "verdict": "NOT-RUN"
 }

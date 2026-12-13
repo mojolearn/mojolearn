@@ -1,0 +1,14 @@
+diff --git a/autograd/gnn_edge.mojo b/autograd/gnn_edge.mojo
+--- a/autograd/gnn_edge.mojo
++++ b/autograd/gnn_edge.mojo
+@@ -504,7 +504,9 @@ def _gnn_interaction[E: Exec](
+                          x, at_edge, act, eps, True)
+     var agg = gnn_segment(tape, ex, e_new, dst, GNN_AGG_SUM)
+     var v_new = _gnn_mlp(tape, ex, _gnn_cat2(tape, ex, vd, agg), x, at_node, act, eps, True)
+-    var v_out = tape.add(ex, vd, v_new)
++    # SABOTAGE (coverage-autograd-gnn_mesh_residual): the interaction step drops the target nodes' residual
++    # (vd' = MLP([vd, a]) instead of vd + MLP([vd, a])), on every executor
++    var v_out = v_new
+     if keep_edges:
+         return (tape.add(ex, e, e_new), v_out)
+     return (e, v_out)

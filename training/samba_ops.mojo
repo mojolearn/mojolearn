@@ -19,6 +19,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import ftz, identical_mul_add, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_scan import device_first_nonfinite
+from core.device_zero import enqueue_fill
 from embedding.checks.embedding_identical import identical_embedding_forward_into
 from autograd.kernels.embedding import identical_embedding_backward_into
 from embedding.checks.embedding_oracle import EmbConfig
@@ -35,27 +36,14 @@ from gemm.neural_dispatch import (
 from gemm.experiments.neural_switches import ROLE_HEAD
 from gemm.contract import OP_NT
 from training.checks.optimizer_contract import microbatch_split_is_identical
-from training.checks.loss_contract import CeConfig, ce_count, ce_refuse_inputs
-from training.estimator import identical_ce_admit_call, identical_ce_loss_resident
 from autograd.kernels.transformer import bwd_rms_norm
 from transformer.impl.llama.modeling_llama import (
     llama_rms_norm,
 )
 # TOMBSTONE: MOJOLEARN_AFN_SAMBA_ARENA, MOJOLEARN_AFN_SAMBA_DEVICE_ADMIT, MOJOLEARN_AFN_SAMBA_EMB_ATOMIC (the AFN_SAMBA_OPS early returns into training/samba_afn.mojo; MERGED-UNMEASURED opt-in arms) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at f6652fc1ac.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_FUSE.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# lane afn-samba (2026-10-03): the Apple FAST candidates. AFN_SAMBA_OPS is
-# true only under FAST + Apple + one of the lane's defines; each op below
-# then returns its training/samba_afn.mojo body first, and every other
-# build compiles the bodies here unchanged.
-from training.samba_afn import (
-    AFN_SAMBA_OPS,
-    afn_embedding_backward_host,
-    afn_embedding_forward_host,
-    afn_head_loss_host,
-    afn_rms_norm_backward_host,
-    afn_rms_norm_forward_host,
-)
+# TOMBSTONE: MOJOLEARN_AFN_SAMBA_ALL, MOJOLEARN_AFN_SAMBA_FUSE, MOJOLEARN_AFN_SAMBA_ARENA, MOJOLEARN_AFN_SAMBA_DEVICE_ADMIT, MOJOLEARN_AFN_SAMBA_EMB_ATOMIC, MOJOLEARN_AFN_SAMBA_HEAD_GEMM, MOJOLEARN_AFN_EPI_ALL (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with training/samba_afn.mojo; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch
 
 
 comptime SAMBA_TPB = 256
@@ -98,7 +86,8 @@ def _upload_f32(
 #: first one in the old order (the uploads are in the refusals' order).
 # TOMBSTONE: MOJOLEARN_IDN_SAMBA_DEV_REFUSE_OFF (old path: the host walk on IDENTICAL, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term (owner another lane) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at 0840b5da59.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SAMBA_DEV_REFUSE_OFF.patch
-comptime IDN_SAMBA_DEV_REFUSE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from autograd.neural_fast_nvamd import NF_SAMBA_DEV_REFUSE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_SAMBA_DEV_REFUSE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SAMBA_DEV_REFUSE)
 
 
 def _refuse_host(
@@ -156,10 +145,6 @@ def samba_embedding_forward_host(
     width: Int,
 ) raises -> Int:
     """`y[n_positions, width] = w[ids]`. Returns `n_positions * width`."""
-    comptime if AFN_SAMBA_OPS:
-        return afn_embedding_forward_host(
-            ctx, y_ptr, w_ptr, ids_ptr, n_positions, vocab, width
-        )
     if n_positions < 1 or vocab < 1 or width < 1:
         raise Error("mojolearn samba ops: embedding shape must be positive")
     _refuse_host("embedding weight", w_ptr, vocab * width)
@@ -167,8 +152,7 @@ def samba_embedding_forward_host(
     var w = _upload_checked(ctx, "embedding weight", w_ptr, vocab * width)
     var ids = _upload_i32(ctx, ids_ptr, n_positions)
     var y = ctx.enqueue_create_buffer[DType.float32](cells)
-    var cfg = EmbConfig.llama(vocab, width)
-    identical_embedding_forward_into(ctx, y, w, ids, n_positions, cfg)
+    samba_embedding_forward_on(ctx, y, w, ids, n_positions, vocab, width)
     ctx.enqueue_copy(dst_ptr=y_ptr, src_buf=y)
     ctx.synchronize()
     _ = w^
@@ -188,10 +172,6 @@ def samba_embedding_backward_host(
 ) raises -> Int:
     """`dw[vocab, width]`, a FRESH gradient (no accumulate, no padding row).
     Returns `vocab * width`."""
-    comptime if AFN_SAMBA_OPS:
-        return afn_embedding_backward_host(
-            ctx, dw_ptr, dy_ptr, ids_ptr, n_positions, vocab, width
-        )
     if n_positions < 1 or vocab < 1 or width < 1:
         raise Error("mojolearn samba ops: embedding shape must be positive")
     _refuse_host("embedding upstream gradient", dy_ptr, n_positions * width)
@@ -199,6 +179,34 @@ def samba_embedding_backward_host(
     var dy = _upload_checked(ctx, "embedding upstream gradient", dy_ptr, n_positions * width)
     var ids = _upload_i32(ctx, ids_ptr, n_positions)
     var dw = ctx.enqueue_create_buffer[DType.float32](cells)
+    samba_embedding_backward_on(ctx, dw, dy, ids, n_positions, vocab, width)
+    ctx.enqueue_copy(dst_ptr=dw_ptr, src_buf=dw)
+    ctx.synchronize()
+    _ = dy^
+    _ = ids^
+    _ = dw^
+    return cells
+
+
+# The device bodies of the four layer ops (lane vdf-linalg2, 2026-11-24):
+# the host-address entries above and the device-array forms
+# (training/dev_tensors_layers.mojo) run these on the same buffers' words,
+# so a device-resident input gives the host input's bits. Enqueued; the
+# caller waits.
+
+
+def samba_embedding_forward_on(
+    ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], mut w: DeviceBuffer[DType.float32],
+    mut ids: DeviceBuffer[DType.int32], n_positions: Int, vocab: Int, width: Int,
+) raises:
+    var cfg = EmbConfig.llama(vocab, width)
+    identical_embedding_forward_into(ctx, y, w, ids, n_positions, cfg)
+
+
+def samba_embedding_backward_on(
+    ctx: DeviceContext, mut dw: DeviceBuffer[DType.float32], mut dy: DeviceBuffer[DType.float32],
+    mut ids: DeviceBuffer[DType.int32], n_positions: Int, vocab: Int, width: Int,
+) raises:
     var counts = ctx.enqueue_create_buffer[DType.int32](vocab)
     var run_begin = ctx.enqueue_create_buffer[DType.int32](vocab + 1)
     var perm = ctx.enqueue_create_buffer[DType.int32](n_positions)
@@ -206,15 +214,54 @@ def samba_embedding_backward_host(
     identical_embedding_backward_into(
         ctx, dw, dy, ids, counts, run_begin, perm, n_positions, cfg
     )
-    ctx.enqueue_copy(dst_ptr=dw_ptr, src_buf=dw)
     ctx.synchronize()
-    _ = dy^
-    _ = ids^
-    _ = dw^
     _ = counts^
     _ = run_begin^
     _ = perm^
-    return cells
+
+
+def samba_rms_norm_forward_on(
+    ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], mut x: DeviceBuffer[DType.float32],
+    mut w: DeviceBuffer[DType.float32], m: Int, dm: Int, eps: Float32,
+) raises:
+    var sumsq = ctx.enqueue_create_buffer[DType.float32](m)
+    llama_rms_norm(ctx, sumsq, y, x, w, m, dm, eps)
+    ctx.synchronize()
+    _ = sumsq^
+
+
+def samba_rms_norm_backward_on(
+    ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.float32],
+    mut dy: DeviceBuffer[DType.float32], mut x: DeviceBuffer[DType.float32], mut w: DeviceBuffer[DType.float32],
+    m: Int, dm: Int, eps: Float32,
+) raises:
+    """The forward's row sum of squares is RECOMPUTED by the same kernel.
+    The ones vector is filled on the device (lane vdf-linalg2: was a host
+    buffer filled by a host loop over the rows, then uploaded)."""
+    var cells = m * dm
+    var y = ctx.enqueue_create_buffer[DType.float32](cells)
+    var sumsq = ctx.enqueue_create_buffer[DType.float32](m)
+    var dot_out = ctx.enqueue_create_buffer[DType.float32](m)
+    var dh = ctx.enqueue_create_buffer[DType.float32](cells)
+    var dprod = ctx.enqueue_create_buffer[DType.float32](cells)
+    var rstd = ctx.enqueue_create_buffer[DType.float32](m)
+    var dvcoef = ctx.enqueue_create_buffer[DType.float32](m)
+    var ones = ctx.enqueue_create_buffer[DType.float32](m)
+    enqueue_fill(ctx, ones, Float32(1.0))
+    llama_rms_norm(ctx, sumsq, y, x, w, m, dm, eps)
+    bwd_rms_norm[0](
+        ctx, dot_out, dx, dw, dh, dprod, rstd, dvcoef, ones, dy, x, w, sumsq,
+        dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, m, dm, eps,
+    )
+    ctx.synchronize()
+    _ = y^
+    _ = sumsq^
+    _ = dot_out^
+    _ = dh^
+    _ = dprod^
+    _ = rstd^
+    _ = dvcoef^
+    _ = ones^
 
 
 # ===========================================================================
@@ -232,8 +279,6 @@ def samba_rms_norm_forward_host(
     eps: Float32,
 ) raises -> Int:
     """`y = w * x * rsqrt(mean(x^2) + eps)` over `m` rows. Returns `m * dm`."""
-    comptime if AFN_SAMBA_OPS:
-        return afn_rms_norm_forward_host(ctx, y_ptr, x_ptr, w_ptr, m, dm, eps)
     if m < 1 or dm < 1:
         raise Error("mojolearn samba ops: rms_norm shape must be positive")
     if not isfinite(eps) or eps < Float32(0.0):
@@ -244,14 +289,12 @@ def samba_rms_norm_forward_host(
     var x = _upload_checked(ctx, "rms_norm input", x_ptr, cells)
     var w = _upload_checked(ctx, "rms_norm weight", w_ptr, dm)
     var y = ctx.enqueue_create_buffer[DType.float32](cells)
-    var sumsq = ctx.enqueue_create_buffer[DType.float32](m)
-    llama_rms_norm(ctx, sumsq, y, x, w, m, dm, eps)
+    samba_rms_norm_forward_on(ctx, y, x, w, m, dm, eps)
     ctx.enqueue_copy(dst_ptr=y_ptr, src_buf=y)
     ctx.synchronize()
     _ = x^
     _ = w^
     _ = y^
-    _ = sumsq^
     return cells
 
 
@@ -269,10 +312,6 @@ def samba_rms_norm_backward_host(
     """`dx[m, dm]` and `dw[dm]` for the forward above. The forward's row
     sum of squares is RECOMPUTED here by the same kernel, so the backward
     needs nothing cached. Returns `m * dm`."""
-    comptime if AFN_SAMBA_OPS:
-        return afn_rms_norm_backward_host(
-            ctx, dx_ptr, dw_ptr, dy_ptr, x_ptr, w_ptr, m, dm, eps
-        )
     if m < 1 or dm < 1:
         raise Error("mojolearn samba ops: rms_norm shape must be positive")
     if not isfinite(eps) or eps < Float32(0.0):
@@ -284,43 +323,17 @@ def samba_rms_norm_backward_host(
     var x = _upload_checked(ctx, "rms_norm input", x_ptr, cells)
     var w = _upload_checked(ctx, "rms_norm weight", w_ptr, dm)
     var dy = _upload_checked(ctx, "rms_norm upstream gradient", dy_ptr, cells)
-    var y = ctx.enqueue_create_buffer[DType.float32](cells)
-    var sumsq = ctx.enqueue_create_buffer[DType.float32](m)
-    var dot_out = ctx.enqueue_create_buffer[DType.float32](m)
     var dx = ctx.enqueue_create_buffer[DType.float32](cells)
     var dw = ctx.enqueue_create_buffer[DType.float32](dm)
-    var dh = ctx.enqueue_create_buffer[DType.float32](cells)
-    var dprod = ctx.enqueue_create_buffer[DType.float32](cells)
-    var rstd = ctx.enqueue_create_buffer[DType.float32](m)
-    var dvcoef = ctx.enqueue_create_buffer[DType.float32](m)
-    var ones = ctx.enqueue_create_buffer[DType.float32](m)
-    var h_ones = ctx.enqueue_create_host_buffer[DType.float32](m)
-    ctx.synchronize()
-    for i in range(m):
-        h_ones.unsafe_ptr().unsafe_store(i, Float32(1.0))
-    ctx.enqueue_copy(dst_buf=ones, src_ptr=h_ones.unsafe_ptr())
-    llama_rms_norm(ctx, sumsq, y, x, w, m, dm, eps)
-    bwd_rms_norm[0](
-        ctx, dot_out, dx, dw, dh, dprod, rstd, dvcoef, ones, dy, x, w, sumsq,
-        dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, m, dm, eps,
-    )
+    samba_rms_norm_backward_on(ctx, dx, dw, dy, x, w, m, dm, eps)
     ctx.enqueue_copy(dst_ptr=dx_ptr, src_buf=dx)
     ctx.enqueue_copy(dst_ptr=dw_ptr, src_buf=dw)
     ctx.synchronize()
-    _ = h_ones^
     _ = x^
     _ = w^
     _ = dy^
-    _ = y^
-    _ = sumsq^
-    _ = dot_out^
     _ = dx^
     _ = dw^
-    _ = dh^
-    _ = dprod^
-    _ = rstd^
-    _ = dvcoef^
-    _ = ones^
     return cells
 
 
@@ -404,114 +417,9 @@ def samba_linear_backward_host(
     return m * k
 
 
-# ===========================================================================
-# THE HEAD, THE LOSS AND THE HEAD BACKWARD IN ONE CALL (lane/py-lm, 2026-09-28)
-# ===========================================================================
-
-
-def samba_head_loss_host(
-    ctx: DeviceContext,
-    loss_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    row_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    da_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    dw_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    a_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    w_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    targets_ptr: MutPointer[Int32, MutUntrackedOrigin],
-    m: Int,
-    n: Int,
-    k: Int,
-    ignore_index: Int,
-    reduction: Int,
-    num_items: Int,
-    label_smoothing: Float32,
-) raises -> Int:
-    """`samba_linear_forward_host`, then `identical_ce_loss_host` with a
-    gradient, then `samba_linear_backward_host`, as ONE call: the calls
-    `SambaStack.loss_and_grads` made one by one, the same kernels on the
-    same operands in the same order, with the logits and their gradient
-    kept on the device between them. Before, `logits` [m, n] crossed the
-    bus four times per microbatch (down, up, `dlogits` down, up); here the
-    logits come down ONCE, for the loss's own host refusal scan
-    (`ce_refuse_inputs`, the copy `identical_ce_loss_host` also pays), and
-    `dlogits` never leaves the device. Returns `count`.
-
-    THE REFUSALS, in the order the three calls raised them: the head's
-    nonfinite input and weight, the loss's call shape, its shape, logits
-    and targets refusals. The head backward's own scans of its input and
-    weight re-read the same unchanged bytes the forward already admitted.
-    Its scan of the upstream gradient is not restated: `dlogits` is the
-    softmax-minus-target weights (each in [-1, 1] for finite admitted
-    logits) divided by `ce_divisor`, which is never below 1 (a zero MEAN
-    count and a negative `num_items` are refused), so it is finite
-    whenever the loss admitted its inputs."""
-    comptime if AFN_SAMBA_OPS:
-        return afn_head_loss_host(
-            ctx, loss_ptr, row_ptr, da_ptr, dw_ptr, a_ptr, w_ptr, targets_ptr,
-            m, n, k, ignore_index, reduction, num_items, label_smoothing,
-        )
-    if m < 1 or n < 1 or k < 1:
-        raise Error("mojolearn samba ops: linear shape must be positive")
-    _refuse_host("linear input", a_ptr, m * k)
-    _refuse_host("linear weight", w_ptr, n * k)
-    var cells = m * n
-    var a = _upload_checked(ctx, "linear input", a_ptr, m * k)
-    var w = _upload_checked(ctx, "linear weight", w_ptr, n * k)
-    var c = ctx.enqueue_create_buffer[DType.float32](cells)
-    var ws = ctx.enqueue_create_buffer[DType.float32](
-        identical_gemm_workspace_max_floats(m, n, k)
-    )
-    identical_gemm_into[ROLE=ROLE_HEAD](ctx, c, a, w, ws, m, n, k, OP_NT)
-    var h_c = ctx.enqueue_create_host_buffer[DType.float32](cells)
-    ctx.enqueue_copy(dst_ptr=h_c.unsafe_ptr(), src_buf=c)
-    ctx.synchronize()
-    _ = ws^
-
-    identical_ce_admit_call(reduction, 1, m)
-    var cfg = CeConfig(n, ignore_index, reduction, label_smoothing, num_items)
-    var h_logits = List[Float32](capacity=cells)
-    var hp = h_c.unsafe_ptr()
-    for i in range(cells):
-        h_logits.append(hp.unsafe_load(i))
-    var h_targets = List[Int32](capacity=m)
-    for i in range(m):
-        h_targets.append(targets_ptr.unsafe_load(i))
-    _ = ce_refuse_inputs(h_logits, h_targets, cfg)
-    var count = ce_count(h_targets, ignore_index)
-    _ = h_logits^
-    _ = h_targets^
-    _ = h_c^
-
-    var targets = _upload_i32(ctx, targets_ptr, m)
-    ctx.synchronize()
-    var dc = ctx.enqueue_create_buffer[DType.float32](cells)
-    identical_ce_loss_resident(
-        ctx, loss_ptr, row_ptr, dc, c, targets, m, count, reduction, 1, cfg,
-    )
-
-    var da = ctx.enqueue_create_buffer[DType.float32](m * k)
-    var dw = ctx.enqueue_create_buffer[DType.float32](n * k)
-    var ws_a = ctx.enqueue_create_buffer[DType.float32](
-        identical_gemm_backward_a_workspace_max_floats(OP_NT, m, n, k)
-    )
-    var ws_b = ctx.enqueue_create_buffer[DType.float32](
-        identical_gemm_backward_b_workspace_max_floats(OP_NT, m, n, k)
-    )
-    identical_gemm_backward_a_into[ROLE_HEAD](ctx, da, dc, w, ws_a, m, n, k, OP_NT)
-    identical_gemm_backward_b_into(ctx, dw, dc, a, ws_b, m, n, k, OP_NT)
-    ctx.enqueue_copy(dst_ptr=da_ptr, src_buf=da)
-    ctx.enqueue_copy(dst_ptr=dw_ptr, src_buf=dw)
-    ctx.synchronize()
-    _ = a^
-    _ = w^
-    _ = c^
-    _ = targets^
-    _ = dc^
-    _ = da^
-    _ = dw^
-    _ = ws_a^
-    _ = ws_b^
-    return count
+# TOMBSTONE: SAMBA_HEAD_LOSS (training.samba_head_loss and its entries: no caller after SambaStack left) deleted 2026-12-01 by lane/p090n-sambafix; code recoverable at ff77a6d90c.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA_LEFTOVERS.patch
+# (samba_head_loss_host: the head, the loss and the head backward in one call, lane/py-lm 2026-09-28)
 
 
 # ===========================================================================
@@ -705,3 +613,34 @@ def samba_accumulate_host(
     _refuse_host("accumulate parts", parts_ptr, n * a)
     var src = _upload_checked(ctx, "accumulate parts", parts_ptr, n * a)
     return samba_accumulate_buffer(ctx, src^, out_ptr, n, a)
+
+
+def samba_accumulate_resident(
+    ctx: DeviceContext,
+    mut out_buf: DeviceBuffer[DType.float32],
+    var src: DeviceBuffer[DType.float32],
+    n: Int,
+    a: Int,
+    t_tokens: Int,
+) raises -> Int:
+    """`samba_accumulate_host` on parts already stacked on the device (`src`
+    holds `a` consecutive blocks of `n` floats, ascending microbatch index),
+    the result left in `out_buf[0:n]` (lane vdf-linalg3, 2026-11-24:
+    `accumulate_grads` given TrainDeviceArrays). The same refusals (the
+    non-finite one as a device scan in the host words), the same tree: the
+    same bits. Returns `n`."""
+    samba_validate_accumulation(n, a, t_tokens)
+    if len(out_buf) < n:
+        raise Error("mojolearn samba ops: the accumulator buffer holds " + String(len(out_buf))
+                    + " floats, the gradient is " + String(n))
+    var idx = device_first_nonfinite(ctx, src, n * a)
+    if idx >= 0:
+        raise Error("mojolearn samba ops: non-finite accumulate parts at flat index " + String(idx))
+    var out_dev = Optional[DeviceBuffer[DType.float32]](out_buf)
+    # out_ptr is not written when out_dev is set: a one-cell host word stands in
+    var unused = List[Float32](length=1, fill=Float32(0.0))
+    var no_host = unused.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var done = _samba_accumulate_core(ctx, src^, no_host, out_dev, n, a)
+    _ = out_dev^
+    _ = unused^
+    return done

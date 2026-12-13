@@ -1,0 +1,14 @@
+diff --git a/autograd/import_lower.mojo b/autograd/import_lower.mojo
+index 53232fd2c8..9f06b4bff7 100644
+--- a/autograd/import_lower.mojo
++++ b/autograd/import_lower.mojo
+@@ -2320,7 +2320,8 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
+         var y = h
+         for i in range(sp):  # cpu-route: model graph lowered on the host (one per spatial axis)
+             if have[2 + i] > want[2 + i]:
+-                y = self._narrow(y, 0, want[2 + i], have[2 + i], 2 + i)
++                # SABOTAGE (coverage-autograd-import_pool_trim_tail): the FIRST window dropped, not the last
++                y = self._narrow(y, have[2 + i] - want[2 + i], want[2 + i], have[2 + i], 2 + i)
+         return y
+ 
+     def _avg_pool_dilated(mut self, n: GNode, w: _Win) raises -> Int:

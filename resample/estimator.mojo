@@ -52,11 +52,12 @@ from std.os import getenv
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
+from resample.resample_store import RESAMPLE_CTX_SLOT, resample_store_buffer
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
 #: lane/devctx-lifetime): a context per call exhausts Metal command queues.
-comptime _DEVCTX_SLOT = "MojolearnResampleContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnResampleContextFastV3"
+#: The resident store's slots are made on it (resample/resample_store.mojo).
+comptime _DEVCTX_SLOT = RESAMPLE_CTX_SLOT
 
 
 from core.identity_trace import IdentityTrace
@@ -85,15 +86,13 @@ from checks.numerics import (
     identical_mul,
     identical_sqrt,
 )
-from resample.checks.index_map import (
+from core.resample_index_map import (
     RESAMPLE_KIND_BOOTSTRAP,
     RESAMPLE_KIND_BOOTSTRAP_SECOND,
     RESAMPLE_KIND_MONTE_CARLO,
     RESAMPLE_KIND_PERM_SAMPLES,
     RESAMPLE_KIND_UTILS_PERMUTE,
     RESAMPLE_KIND_UTILS_REPLACE,
-    utils_first_by_key,
-    utils_first_by_key_into,
     utils_validate,
     RESAMPLE_KIND_PERMUTATION,
     bootstrap_index_kernel,
@@ -113,7 +112,7 @@ from resample.device_post import (
     device_standard_error,
     enqueue_diff_map,
 )
-from resample.checks.intervals import (
+from resample.resample_intervals import (
     ALT_TWO_SIDED,
     bca_accel_of,
     bca_bias_of_counts,
@@ -136,7 +135,7 @@ from resample.checks.intervals import (
     percentile_interval,
     permutation_pvalue,
 )
-from resample.checks.statistics import (
+from resample.resample_statistics import (
     MC_DIMS,
     RESAMPLE_MAX_SORT_CELLS,
     STAT_DIFF_MEANS,
@@ -223,26 +222,10 @@ comptime RESAMPLE_MAP_TPB = 256
 # Restore: git apply experiments/removed/MOJOLEARN_RESAMPLE_FAST_PERM_SELECT_OFF.patch; record in docs/TOMBSTONES.md.
 comptime RESAMPLE_FAST_PERM_SELECT = RESAMPLE_FAST_APPLE
 
-#: `-D MOJOLEARN_CV_FAST_SLICE` (python/mojolearn/model_selection.py
-#: cross_val_score): when every fold is KFold(shuffle=False)-shaped, each
-#: fold's test rows are a zero-copy row-range view and its training rows two
-#: memcpys (or a view) instead of four `_take_rows` byte gathers per fold.
-#: Same rows in the same order. Python glue (data movement only); this
-#: binding reports the define so Python reads no environment. Source
-#: lane/apple-fast-resample@50b96e795. Known: never compiled, never
-#: measured. Fixed here: only on `_native_default_folds`' folds (ascending
-#: partitions by construction, so the O(1) endpoint check is exact; the old
-#: check accepted any splitter's folds and could reorder rows); y must be an
-#: Array (a label list keeps the gather); the views are read-only so an
-#: estimator cannot write into the caller's X / y. Interacts with
-#: CV_FAST_TRUST_FOLDS only in that both read the same native folds.
-#: OUTCOME (M3 afc_ab_def, full board size, 1 run per arm, 2026-10-04, tag
-#: rab1d-cvslice): cross-val-score taxi 157.93 -> 126.18 ms (-20.1%), istella
-#: 3114.45 -> 2920.08 ms (-6.2%); mean_r2 and output digest identical. KEEP:
-#: the FAST + Apple default since then (the old -D name is harmless).
 # TOMBSTONE: MOJOLEARN_CV_FAST_SLICE_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-02-decomposition-series; code recoverable at 289e8ff918.
 # Restore: git apply experiments/removed/MOJOLEARN_CV_FAST_SLICE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime CV_FAST_SLICE = RESAMPLE_FAST_APPLE
+# TOMBSTONE: MOJOLEARN_CV_FAST_SLICE (FAST+Apple default, plumbing folded into the typed search RUN's views of a side that is one run of rows, rule 2026-11-22) deleted 2026-11-23 by lane/mf-msel5b; code recoverable at 6f0a3de6ed.
+# Restore: git apply experiments/removed/MOJOLEARN_CV_FAST_SLICE.patch; record in docs/TOMBSTONES.md.
 
 #: `-D MOJOLEARN_CV_FAST_TRUST_FOLDS` (model_selection.py _prepare_folds):
 #: the native default folds (`fold_ids` + `select_fold_i64`, a partition by
@@ -262,7 +245,7 @@ comptime CV_FAST_TRUST_FOLDS = RESAMPLE_FAST_APPLE
 def resample_fast_defines() -> Int:
     """The FAST + Apple candidate defines this build was compiled with, as a
     bit mask (0 on every IDENTICAL and every non-Apple build): 1 RANK_SORT (deleted),
-    2 ONE_FOLD (deleted), 4 PERM_SELECT, 32 CV_SLICE, 64 CV_TRUST_FOLDS, 128
+    2 ONE_FOLD (deleted), 4 PERM_SELECT, 32 CV_SLICE (deleted), 64 CV_TRUST_FOLDS, 128
     GATHER_NARROW (8 and 16 were
     the old branch's IDX_BULK and GATHER, not ported). Read by the
     `resample_fast_defines` binding; python/mojolearn/model_selection.py
@@ -272,8 +255,7 @@ def resample_fast_defines() -> Int:
     # bit 2 (RESAMPLE_FAST_ONE_FOLD) is always 0 since its deletion (2026-10-09)
     comptime if RESAMPLE_FAST_PERM_SELECT:
         m |= 4
-    comptime if CV_FAST_SLICE:
-        m |= 32
+    # bit 32 (CV_FAST_SLICE) is always 0 since its deletion (2026-11-23, lane mf-msel5b)
     comptime if CV_FAST_TRUST_FOLDS:
         m |= 64
     return m
@@ -359,6 +341,19 @@ def _upload_from(
     return buf^
 
 
+def _resample_input(
+    ctx: DeviceContext, src: ResampleF32Ptr, n: Int, slot: Int
+) raises -> DeviceBuffer[DType.float32]:
+    """The `n` input words on the device. `slot >= 0` (inside a `resident()`
+    scope, lane gd-rf-resample): the resident store's buffer holding the
+    caller's words, read IN PLACE (resample/resample_store.mojo; no kernel
+    writes its input), with no host-to-device copy. `slot < 0`: one upload
+    from `src` (`_upload_from`), as before. The same words either way."""
+    if slot >= 0:
+        return resample_store_buffer(slot, n)
+    return _upload_from(ctx, src, n)
+
+
 def _upload_pooled(
     ctx: DeviceContext, xp: ResampleF32Ptr, n_x: Int, yp: ResampleF32Ptr, n_y: Int
 ) raises -> DeviceBuffer[DType.float32]:
@@ -377,6 +372,36 @@ def _upload_pooled(
         ctx.synchronize()
         _ = tail^
     ctx.synchronize()
+    return buf^
+
+
+def _resample_pooled(
+    ctx: DeviceContext, xp: ResampleF32Ptr, n_x: Int, x_slot: Int, yp: ResampleF32Ptr, n_y: Int, y_slot: Int
+) raises -> DeviceBuffer[DType.float32]:
+    """The pooled sample `x ++ y` on the device (lane gd-rf-resample). No
+    slot (outside a `resident()` scope): `_upload_pooled`, unchanged. A half
+    whose slot is >= 0 is copied DEVICE TO DEVICE from the resident store's
+    buffer of the caller's words (resample/resample_store.mojo) into its
+    place; a half without one is copied from its host buffer. The same words
+    in the same places either way."""
+    if x_slot < 0 and y_slot < 0:
+        return _upload_pooled(ctx, xp, n_x, yp, n_y)
+    var buf = ctx.enqueue_create_buffer[DType.float32](n_x + n_y)
+    for h in range(2):  # driver-loop: over the two halves of the pool
+        var n = n_x if h == 0 else n_y
+        if n <= 0:
+            continue
+        var slot = x_slot if h == 0 else y_slot
+        var part = buf.create_sub_buffer[DType.float32](0 if h == 0 else n_x, n)
+        if slot >= 0:
+            var held = resample_store_buffer(slot, n)
+            ctx.enqueue_copy(dst_buf=part, src_buf=held.create_sub_buffer[DType.float32](0, n))
+            ctx.synchronize()
+            _ = held^  # the store's buffer stays referenced through the copy above
+        else:
+            ctx.enqueue_copy(dst_buf=part, src_ptr=xp if h == 0 else yp)
+            ctx.synchronize()
+        _ = part^
     return buf^
 
 
@@ -908,6 +933,11 @@ def point_estimate_host(
         var sxx = host_tree_sum(cxx, n)
         var syy = host_tree_sum(cyy, n)
         if sxx == Float32(0.0) or syy == Float32(0.0):
+            comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+                # fast-kernels2 (2026-12-07): SciPy's answer, pearsonr's NaN
+                # (ConstantInputWarning); every interval method carries it
+                # (core/resample_intervals.mojo, the fast arms)
+                return canonicalize_nan(Float32(0.0) / Float32(0.0))
             raise Error(
                 "bootstrap: the point estimate of 'pearson' is 0/0 -- a"
                 " column of the sample is constant, so the correlation is"
@@ -968,6 +998,9 @@ def point_estimate_device(
         var sxx = s5[3]
         var syy = s5[4]
         if sxx == Float32(0.0) or syy == Float32(0.0):
+            comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+                # fast-kernels2: SciPy's NaN, as point_estimate_host
+                return canonicalize_nan(Float32(0.0) / Float32(0.0))
             raise Error(
                 "bootstrap: the point estimate of 'pearson' is 0/0 -- a"
                 " column of the sample is constant, so the correlation is"
@@ -1307,6 +1340,7 @@ def bootstrap_host_into(
     with_bca_diagnostics: Bool = False,
     map_tpb: Int = RESAMPLE_MAP_TPB,
     plan: Optional[DevicePlan] = None,
+    x_slot: Int = -1,
 ) raises -> BootstrapResult:
     """`scipy.stats.bootstrap((x,), statistic, n_resamples=..., rng=seed,
     method=..., confidence_level=..., alternative=...)`, one shot.
@@ -1330,6 +1364,12 @@ def bootstrap_host_into(
     float32 slots), so the returned `distribution` is EMPTY.
     The sorted distribution comes back once into the returned List the
     interval reads. The same words reach the same kernels as before.
+
+    RESIDENT FORM (lane gd-rf-resample, 2026-11-25): `x_slot >= 0` is the
+    slot of the resample store (resample/resample_store.mojo) holding the
+    caller's n * n_features words, kept there once by a `resident()` scope;
+    the kernels read it in place and nothing is uploaded. The host words at
+    `xp` are still the refusal checks' and the multi-device split's source.
     """
     validate_positions(n_resamples, n)
     if r_first < 0:
@@ -1428,7 +1468,9 @@ def bootstrap_host_into(
     var key_words: List[Int32] = [key_lo(key), key_hi(key)]
     trace.record_list_i32("resample.key", key_words)
 
-    var dx = _upload_from(ctx, xp, n * n_features)
+    # x_slot >= 0 (a resident() scope): the store's copy of the caller's
+    # sample, read in place; else the one upload (`_resample_input`).
+    var dx = _resample_input(ctx, xp, n * n_features, x_slot)
     var theta = ctx.enqueue_create_buffer[DType.float32](n_resamples)
     ctx.synchronize()
 
@@ -1590,6 +1632,8 @@ def bootstrap_unpaired_host_into(
     alternative: Int = ALT_TWO_SIDED,
     r_first: Int = 0,
     tpb: Int = RESAMPLE_TPB,
+    x_slot: Int = -1,
+    y_slot: Int = -1,
 ) raises -> BootstrapResult:
     """`scipy.stats.bootstrap((x, y), diff_means, paired=False, ...)`: the
     two samples resampled INDEPENDENTLY (2026-09-28), each by its own map --
@@ -1640,8 +1684,10 @@ def bootstrap_unpaired_host_into(
     var kx = resample_key(seed, RESAMPLE_KIND_BOOTSTRAP)
     var ky = resample_key(seed, RESAMPLE_KIND_BOOTSTRAP_SECOND)
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var dxb = _upload_from(ctx, xp, x_words)
-    var dyb = _upload_from(ctx, yp, y_words)
+    # x_slot / y_slot >= 0 (a resident() scope, lane gd-rf-resample): the
+    # store's copy of the caller's words, read in place (`_resample_input`).
+    var dxb = _resample_input(ctx, xp, x_words, x_slot)
+    var dyb = _resample_input(ctx, yp, y_words, y_slot)
     var tx = ctx.enqueue_create_buffer[DType.float32](n_resamples)
     var ty = ctx.enqueue_create_buffer[DType.float32](n_resamples)
     ctx.synchronize()
@@ -1763,6 +1809,8 @@ def permutation_test_host_into(
     r_first: Int = 0,
     tpb: Int = RESAMPLE_TPB,
     plan: Optional[DevicePlan] = None,
+    x_slot: Int = -1,
+    y_slot: Int = -1,
 ) raises -> PermutationResult:
     """`scipy.stats.permutation_test((x, y), statistic,
     permutation_type='independent', n_resamples=..., rng=seed,
@@ -1831,7 +1879,9 @@ def permutation_test_host_into(
     var key_words: List[Int32] = [key_lo(key), key_hi(key)]
     trace.record_list_i32("resample.key", key_words)
 
-    var dpool = _upload_pooled(ctx, xp, n_x, yp, n_y)
+    # x_slot / y_slot >= 0 (a resident() scope, lane gd-rf-resample): that
+    # half comes from the store's copy of the caller's words, device to device.
+    var dpool = _resample_pooled(ctx, xp, n_x, x_slot, yp, n_y, y_slot)
     var null_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
     ctx.synchronize()
     var dplan = _resample_plan(plan)
@@ -1909,6 +1959,8 @@ def permutation_samples_host_into(
     null_out: ResampleF32Ptr,
     r_first: Int = 0,
     tpb: Int = RESAMPLE_TPB,
+    x_slot: Int = -1,
+    y_slot: Int = -1,
 ) raises -> PermutationResult:
     """`scipy.stats.permutation_test(data, statistic,
     permutation_type='samples', ...)` (2026-09-28): `two` is `(x, y)` with
@@ -1947,10 +1999,13 @@ def permutation_samples_host_into(
                 )
     var key = resample_key(seed, RESAMPLE_KIND_PERM_SAMPLES)
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var dx = _upload_from(ctx, xp, n)
-    # one sample: the kernel's second operand is unread; the old route
-    # uploaded x a second time for it
-    var dy = _upload_from(ctx, yp if two else xp, n_y if two else n)
+    # x_slot / y_slot >= 0 (a resident() scope, lane gd-rf-resample): the
+    # store's copy of the caller's words, read in place (`_resample_input`).
+    var dx = _resample_input(ctx, xp, n, x_slot)
+    # one sample: the kernel's second operand is unread, so it is a second
+    # reference to x's buffer (lane gd-rf-resample; before, x was uploaded a
+    # second time for it)
+    var dy = _resample_input(ctx, yp, n_y, y_slot) if two else dx.copy()
     var null_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
     ctx.synchronize()
     if tpb != 256 and tpb != 128 and tpb != 64:
@@ -2215,36 +2270,71 @@ def resample_indices_replace_into(
     _ = ctx^
 
 
+def _permutation_order_device(
+    ctx: DeviceContext,
+    n: Int,
+    mut keys: DeviceBuffer[DType.uint64],
+    mut a: DeviceBuffer[DType.int32],
+    mut b: DeviceBuffer[DType.int32],
+    tpb: Int,
+) raises -> Bool:
+    """The positions `0..n-1` in the total order `permutation_key_lt` over
+    `keys` (n device words), sorted ON THE DEVICE: the identity into `a`,
+    then ceil(log2 n) stable merge passes (`permutation_merge_kernel`, one
+    thread per slot, ping-pong between `a` and `b`). Returns True when the
+    order ends in `a`, False when in `b`. Enqueued only: the caller keeps
+    `keys`, `a` and `b` alive past its synchronize. lane vdf-misc3
+    (2026-11-24): replaces the download of the n keys and the serial host
+    merge sort inside the GPU call; the order is total, so it is the same
+    integers as the host column (`host_permutation_order`)."""
+    var grid = ceildiv(n, tpb)
+    ctx.enqueue_function[permutation_positions_kernel](
+        a.unsafe_ptr(), Int32(n), grid_dim=(grid, 1, 1), block_dim=(tpb, 1, 1)
+    )
+    var width = 1
+    var in_a = True
+    # driver-loop: over the ceil(log2 n) merge passes
+    while width < n:
+        if in_a:
+            ctx.enqueue_function[permutation_merge_kernel](
+                b.unsafe_ptr(), a.unsafe_ptr(), keys.unsafe_ptr(), Int32(n), Int32(width),
+                grid_dim=(grid, 1, 1), block_dim=(tpb, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[permutation_merge_kernel](
+                a.unsafe_ptr(), b.unsafe_ptr(), keys.unsafe_ptr(), Int32(n), Int32(width),
+                grid_dim=(grid, 1, 1), block_dim=(tpb, 1, 1),
+            )
+        in_a = not in_a
+        width *= 2
+    return in_a
+
+
 def resample_indices_permute_into(
     n: Int, count: Int, seed: UInt64, dst: MutPointer[Int32, MutUntrackedOrigin], tpb: Int = 256
 ) raises:
     """`resample_indices_host(n, count, False, seed)` written into `dst`
     (count int32 slots): the device draws every position's 64-bit key
-    (kind 7), the keys come home once into a host buffer and
-    `utils_first_by_key_into` writes the first `count` positions of the
-    total order straight into the caller's buffer (lane ne2-b-rounds, N053:
-    no List of keys, no List of indices, no copy after). The same integers
-    as `resample_indices_host`."""
+    (kind 7), sorts the positions by the total order on the device
+    (`_permutation_order_device`) and the first `count` positions come home
+    in one copy straight into the caller's buffer. Nothing else crosses."""
     utils_validate(n, count, False)
     var key = resample_key(seed, RESAMPLE_KIND_UTILS_PERMUTE)
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var rows = ctx.enqueue_create_buffer[DType.int32](1)
+    var rows = ctx.enqueue_create_buffer[DType.int32](n)
+    var scratch = ctx.enqueue_create_buffer[DType.int32](n)
     var keys = ctx.enqueue_create_buffer[DType.uint64](n)
     ctx.enqueue_function[utils_draw_kernel](
         rows.unsafe_ptr(), keys.unsafe_ptr(), key_lo(key), key_hi(key),
         Int32(n), Int32(n), Int32(0),
         grid_dim=(ceildiv(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
     )
-    var host = ctx.enqueue_create_host_buffer[DType.uint64](n)
-    ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=keys)
+    if _permutation_order_device(ctx, n, keys, rows, scratch, tpb):
+        ctx.enqueue_copy(dst_ptr=dst, src_buf=rows.create_sub_buffer[DType.int32](0, count))
+    else:
+        ctx.enqueue_copy(dst_ptr=dst, src_buf=scratch.create_sub_buffer[DType.int32](0, count))
     ctx.synchronize()
-    utils_first_by_key_into(
-        MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(host.unsafe_ptr())),
-        n,
-        count,
-        dst,
-    )
-    _ = host^
+    _ = scratch^
     _ = rows^
     _ = keys^
     # DEVIATION 1946: the context dies LAST.
@@ -2257,34 +2347,33 @@ def resample_indices_host(
     """The `count` row indices `sklearn.utils.resample(..., replace=...,
     n_samples=count, random_state=seed)` gathers: replace=True position `i`
     is `draw_row_index(key6, 0, i, n)` on the device; replace=False the
-    device draws every position's 64-bit key (kind 7) and the host keeps the
-    first `count` positions of the total order (`utils_first_by_key`)."""
+    device draws every position's 64-bit key (kind 7), sorts the positions
+    by the total order on the device and the first `count` come home."""
     utils_validate(n, count, replace)
     var key = resample_key(
         seed, RESAMPLE_KIND_UTILS_REPLACE if replace else RESAMPLE_KIND_UTILS_PERMUTE
     )
     var m = count if replace else n
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var rows = ctx.enqueue_create_buffer[DType.int32](m if replace else 1)
+    var rows = ctx.enqueue_create_buffer[DType.int32](m)
+    var scratch = ctx.enqueue_create_buffer[DType.int32](1 if replace else m)
     var keys = ctx.enqueue_create_buffer[DType.uint64](1 if replace else m)
     ctx.enqueue_function[utils_draw_kernel](
         rows.unsafe_ptr(), keys.unsafe_ptr(), key_lo(key), key_hi(key),
         Int32(n), Int32(m), Int32(1) if replace else Int32(0),
         grid_dim=(ceildiv(m, tpb), 1, 1), block_dim=(tpb, 1, 1),
     )
-    ctx.synchronize()
     var out: List[Int32]
     if replace:
-        out = _download_i32(ctx, rows, m)
-    else:
-        var host = ctx.enqueue_create_host_buffer[DType.uint64](m)
-        ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=keys)
         ctx.synchronize()
-        var kl = List[UInt64](capacity=m)
-        for q in range(m):
-            kl.append(host.unsafe_ptr().unsafe_load(q))
-        _ = host^
-        out = utils_first_by_key(kl, n, count)
+        out = _download_i32(ctx, rows, m)
+    elif _permutation_order_device(ctx, n, keys, rows, scratch, tpb):
+        ctx.synchronize()
+        out = _download_i32(ctx, rows, count)
+    else:
+        ctx.synchronize()
+        out = _download_i32(ctx, scratch, count)
+    _ = scratch^
     _ = rows^
     _ = keys^
     # DEVIATION 1946: the context dies LAST.
@@ -2316,16 +2405,16 @@ def resample_indices_host(
 # Both output checks PASS; matched board warmup + one scored call/arm.
 # Historical wide-row regression retained; no dataset-specific switch.
 # Initial metadata failures produced NO scores. Full receipt hashes are in
-# docs/apple-fast/ab/resample-gpu-recovery.md.
+# docs/apple-fast/ab/resample-gpu-recovery.md@d1c4050591.
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C11_DRAW_GATHER (opt-in IDENTICAL arm, no A/B recorded; non-owner site, owner expdel2-07-base) folded to False 2026-11-15 by lane/expdel2-37-series; code recoverable at 6b87cc7de9.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C11_DRAW_GATHER.expdel2-37-series.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_RESAMPLE_FAST_GATHER_OFF (old path, EXP:1131 reconciled; the FAST + Apple gather default kept) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 6b87cc7de9.
 # Restore: git apply experiments/removed/MOJOLEARN_RESAMPLE_FAST_GATHER_OFF.patch; record in docs/TOMBSTONES.md.
-comptime RESAMPLE_GPU_GATHER = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST
-    and TARGET_HAS_APPLE_GPU)
-    # F04 M3 measured full gather/wait caller B/A0.5109/0.5509/2.3536 across
-    # three shapes; quality equal, expected refusal recovered. Historical MIXED.
-    # One warmup+score; ab-20261006/repairs-54c1f35a5/results/F04.
+# The gate RESAMPLE_GPU_GATHER (FAST + Apple only) is gone (lane
+# gd-rf-resample, 2026-11-25): resample.resample gathers its rows on the
+# device on EVERY GPU image, vendor and tier (`resample_rows_device`), the
+# GPU-path rule (no host row gather inside a GPU call). The F04 numbers above
+# stay as the record of the Apple FAST decision that first moved it there.
 
 
 # Pair independent array transfers on one stream. Source/output DeviceBuffers
@@ -2343,11 +2432,11 @@ comptime RESAMPLE_GPU_GATHER = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST
 # resample-full-summary.json; model is stateless, output/index hashes saved.
 # TOMBSTONE: MOJOLEARN_RESAMPLE_FAST_WAIT_PAIR_OFF (old path beside the Apple FAST default, no A/B recorded) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 6b87cc7de9.
 # Restore: git apply experiments/removed/MOJOLEARN_RESAMPLE_FAST_WAIT_PAIR_OFF.patch; record in docs/TOMBSTONES.md.
-comptime RESAMPLE_FAST_WAIT_PAIR = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST
-    and TARGET_HAS_APPLE_GPU)
-    # F04 M3 measured full gather/wait caller B/A0.5109/0.5509/2.3536 across
-    # three shapes; quality equal, expected refusal recovered. Historical MIXED.
-    # One warmup+score; ab-20261006/repairs-54c1f35a5/results/F04.
+# RESAMPLE_FAST_WAIT_PAIR (the switch between this one-completion form and a
+# per-array pinned-staging loop that no build reached: both switches were the
+# same FAST + Apple condition) is gone with RESAMPLE_GPU_GATHER (lane
+# gd-rf-resample): the one-completion form above is the device gather's only
+# form, `_resample_rows_gather`.
 
 # F19 M3 2026-10-06 public resample shapes(1,37)/(3,129)/(1,7,67):
 # B/A1.0402/0.9868/1.7701, quality equal, one warmup+score. Historical losses.
@@ -2367,16 +2456,34 @@ comptime RESAMPLE_FAST_TILED_GATHER = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST
     and TARGET_HAS_APPLE_GPU)
 
 
-def resample_gather_grouped(
-    ctx: DeviceContext, mut rows: DeviceBuffer[DType.int32], n: Int, count: Int,
-    srcs: List[Int], dsts: List[Int], widths: List[Int],
+def _resample_rows_gather(
+    ctx: DeviceContext, mut rows: DeviceBuffer[DType.int32], n: Int, count: Int, idx_dst: Int,
+    srcs: List[Int], dsts: List[Int], words: List[Int], slots: List[Int],
 ) raises:
+    """Rows `rows[0, count)` of every array `a` with `words[a] > 0` (its rows
+    as `words[a]` 4-byte words) gathered ON THE DEVICE into the caller's
+    output `dsts[a]` (count x words[a] words), downloaded once each; the
+    `count` row numbers into the caller's int32 buffer `idx_dst` when it is
+    not 0 (the caller gathers an array the device cannot hold, an object or
+    an odd-width row, with them). The source is the resident store's slot
+    `slots[a]` of the caller's buffer (inside a `resident()` scope: read in
+    place) or one upload from `srcs[a]`. A word is copied, never converted:
+    the outputs are the bytes a host gather of the same rows writes. One
+    completion for every array (the F04 pairing above)."""
+    if idx_dst != 0:
+        ctx.enqueue_copy(dst_ptr=i32_ptr(idx_dst), src_buf=rows.create_sub_buffer[DType.int32](0, count))
     var keep = List[DeviceBuffer[DType.float32]]()
-    for a in range(len(srcs)):
-        var d = widths[a]
-        var source = ctx.enqueue_create_buffer[DType.float32](n * d)
+    for a in range(len(srcs)):  # driver-loop: over the gathered arrays (argument spans)
+        var d = words[a]
+        if d <= 0:
+            continue
+        var source: DeviceBuffer[DType.float32]
+        if slots[a] >= 0:
+            source = resample_store_buffer(slots[a], n * d)
+        else:
+            source = ctx.enqueue_create_buffer[DType.float32](n * d)
+            ctx.enqueue_copy(dst_buf=source, src_ptr=f32_ptr(srcs[a]))
         var output = ctx.enqueue_create_buffer[DType.float32](count * d)
-        ctx.enqueue_copy(dst_buf=source, src_ptr=f32_ptr(srcs[a]))
         comptime if RESAMPLE_FAST_TILED_GATHER:
             ctx.enqueue_function[gather_rows_tiled_f32_kernel](
                 output.unsafe_ptr(), source.unsafe_ptr(), rows.unsafe_ptr(), Int32(count), Int32(d),
@@ -2391,7 +2498,7 @@ def resample_gather_grouped(
         keep.append(source^)
         keep.append(output^)
     ctx.synchronize()
-    _ = keep^
+    _ = keep^  # every source and output stays referenced until the one completion above
 
 
 # F19 M3 permutation complete calls B/A2.0031/2.1569/1.0847 at509x3/521x129/997x67;
@@ -2400,100 +2507,56 @@ def resample_gather_grouped(
 # TOMBSTONE: MOJOLEARN_RESAMPLE_FAST_DEVICE_PERMUTE (opt-in FAST arm, F19 slower, no promotion) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 6b87cc7de9.
 # Restore: git apply experiments/removed/MOJOLEARN_RESAMPLE_FAST_DEVICE_PERMUTE.patch; record in docs/TOMBSTONES.md.
 # (Sweep 2026-11-15: comptime RESAMPLE_FAST_DEVICE_PERMUTE removed; always False, nothing read it.)
+# lane gd-rf-resample (2026-11-25): replace=False now gathers on the device
+# too (`resample_rows_device`), by the GPU-path rule; the F19 numbers above
+# are the Apple FAST record of that choice.
+# TOMBSTONE: resample_gather_gpu, resample_permutation_gather_gpu, resample_gather_grouped (the FAST + Apple
+# gather entrances reached through Python-list binding entries; replaced by `resample_rows_device`, every GPU
+# image, through op 8 of the typed table) deleted 2026-11-25 by lane gd-rf-resample; code recoverable at the
+# parent of that commit on lane/gd-resident-functions (no patch: never a define, AGENTS.md "Deleting an
+# experiment" part 3).
 
-def resample_permutation_gather_gpu(
-    n: Int, count: Int, seed: UInt64, srcs: List[Int], dsts: List[Int], widths: List[Int],
-) raises -> Bool:
-    return resample_gather_gpu[False](n, count, seed, srcs, dsts, widths)
 
-
-def resample_gather_gpu[REPLACE: Bool = True](
-    n: Int, count: Int, seed: UInt64, srcs: List[Int],
-    dsts: List[Int], widths: List[Int],
-) raises -> Bool:
-    """Synchronized caller-owned float32 outputs; only GPU draws/gathers.
-    Input/output copies are transport, not host row indexing. No retained pointers.
-    """
-    comptime if RESAMPLE_GPU_GATHER:
-        comptime if not REPLACE:
-            return False
-        utils_validate(n, count, REPLACE)
-        if len(srcs) == 0 or len(srcs) != len(dsts) or len(srcs) != len(widths):
-            raise Error("resample: invalid gather array spans")
-        if count <= 0:
-            return False
-        # driver-loop: over the gathered arrays (argument spans)
-        for a in range(len(widths)):
-            if widths[a] <= 0 or max(n * widths[a], count * widths[a]) > 2147483647:
-                return False
-        var key = resample_key(seed, RESAMPLE_KIND_UTILS_REPLACE if REPLACE else RESAMPLE_KIND_UTILS_PERMUTE)
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        var draw_count = count if REPLACE else n
-        var rows = ctx.enqueue_create_buffer[DType.int32](draw_count)
-        var keys = ctx.enqueue_create_buffer[DType.uint64](1 if REPLACE else n)
-        ctx.enqueue_function[utils_draw_kernel](
-            rows.unsafe_ptr(), keys.unsafe_ptr(), key_lo(key), key_hi(key),
-            Int32(n), Int32(draw_count), Int32(1) if REPLACE else Int32(0),
-            grid_dim=(ceildiv(draw_count, 256), 1, 1), block_dim=(256, 1, 1),
-        )
-        comptime if not REPLACE:
-            var scratch = ctx.enqueue_create_buffer[DType.int32](n)
-            ctx.enqueue_function[permutation_positions_kernel](rows.unsafe_ptr(), Int32(n),
-                grid_dim=(ceildiv(n, 256), 1, 1), block_dim=(256, 1, 1))
-            var width = 1
-            var output_in_rows = True
-            while width < n:
-                if output_in_rows:
-                    ctx.enqueue_function[permutation_merge_kernel](scratch.unsafe_ptr(), rows.unsafe_ptr(), keys.unsafe_ptr(), Int32(n), Int32(width),
-                        grid_dim=(ceildiv(n, 256), 1, 1), block_dim=(256, 1, 1))
-                else:
-                    ctx.enqueue_function[permutation_merge_kernel](rows.unsafe_ptr(), scratch.unsafe_ptr(), keys.unsafe_ptr(), Int32(n), Int32(width),
-                        grid_dim=(ceildiv(n, 256), 1, 1), block_dim=(256, 1, 1))
-                output_in_rows = not output_in_rows
-                width *= 2
-            if output_in_rows:
-                resample_gather_grouped(ctx, rows, n, count, srcs, dsts, widths)
-            else:
-                resample_gather_grouped(ctx, scratch, n, count, srcs, dsts, widths)
-            _ = scratch^
-            _ = rows^
-            _ = keys^
-            _ = ctx^
-            return True
-        comptime if RESAMPLE_FAST_WAIT_PAIR:
-            resample_gather_grouped(ctx, rows, n, count, srcs, dsts, widths)
-            _ = rows^
-            _ = keys^
-            _ = ctx^
-            return True
-        for a in range(len(srcs)):
-            var d = widths[a]
-            var src = f32_ptr(srcs[a])
-            var dst = f32_ptr(dsts[a])
-            var hsrc = ctx.enqueue_create_host_buffer[DType.float32](n * d)
-            var dsrc = ctx.enqueue_create_buffer[DType.float32](n * d)
-            var dout = ctx.enqueue_create_buffer[DType.float32](count * d)
-            var hout = ctx.enqueue_create_host_buffer[DType.float32](count * d)
-            ctx.synchronize()
-            copy_f32(src, hsrc.unsafe_ptr(), n * d)
-            ctx.enqueue_copy(dst_buf=dsrc, src_ptr=hsrc.unsafe_ptr())
-            ctx.enqueue_function[gather_rows_f32_kernel](
-                dout.unsafe_ptr(), dsrc.unsafe_ptr(), rows.unsafe_ptr(), Int32(count), Int32(d),
-                grid_dim=(ceildiv(count * d, 256), 1, 1), block_dim=(256, 1, 1),
-            )
-            ctx.enqueue_copy(dst_ptr=hout.unsafe_ptr(), src_buf=dout)
-            ctx.synchronize()
-            copy_f32(hout.unsafe_ptr(), dst, count * d)
-            _ = hsrc^
-            _ = dsrc^
-            _ = dout^
-            _ = hout^
-        _ = rows^
-        _ = keys^
-        _ = ctx^
-        return True
+def resample_rows_device(
+    n: Int, count: Int, replace: Bool, seed: UInt64, idx_dst: Int,
+    srcs: List[Int], dsts: List[Int], words: List[Int], slots: List[Int],
+) raises:
+    """`sklearn.utils.resample(*arrays, replace=..., n_samples=count,
+    random_state=seed)` on the device (lane gd-rf-resample, 2026-11-25): the
+    row numbers are `resample_indices_host`'s (the same draw launch, and for
+    replace=False the same device order), never leave the device unless
+    `idx_dst` asks for them, and every array with `words[a] > 0` is gathered
+    there (`_resample_rows_gather`). Before, outside FAST + Apple, the rows
+    were drawn here, downloaded, and gathered ON THE HOST by the public
+    door. Gathered rows are copies: the bits do not change."""
+    utils_validate(n, count, replace)
+    if len(srcs) != len(dsts) or len(srcs) != len(words) or len(srcs) != len(slots):
+        raise Error("resample: invalid gather array spans")
+    if count <= 0:
+        return
+    var key = resample_key(seed, RESAMPLE_KIND_UTILS_REPLACE if replace else RESAMPLE_KIND_UTILS_PERMUTE)
+    var ctx = process_ctx[_DEVCTX_SLOT]()
+    var m = count if replace else n
+    var rows = ctx.enqueue_create_buffer[DType.int32](m)
+    var scratch = ctx.enqueue_create_buffer[DType.int32](1 if replace else n)
+    var keys = ctx.enqueue_create_buffer[DType.uint64](1 if replace else n)
+    ctx.enqueue_function[utils_draw_kernel](
+        rows.unsafe_ptr(), keys.unsafe_ptr(), key_lo(key), key_hi(key),
+        Int32(n), Int32(m), Int32(1) if replace else Int32(0),
+        grid_dim=(ceildiv(m, 256), 1, 1), block_dim=(256, 1, 1),
+    )
+    var in_rows = True
+    if not replace:
+        in_rows = _permutation_order_device(ctx, n, keys, rows, scratch, 256)
+    if in_rows:
+        _resample_rows_gather(ctx, rows, n, count, idx_dst, srcs, dsts, words, slots)
     else:
-        return False
+        _resample_rows_gather(ctx, scratch, n, count, idx_dst, srcs, dsts, words, slots)
+    _ = scratch^
+    _ = rows^
+    _ = keys^
+    # DEVIATION 1946: the context dies LAST.
+    _ = ctx^
 
 
 #: Formerly `-D MOJOLEARN_RESAMPLE_FAST_GATHER_NARROW` (lane apple-fast-s-shap,
@@ -2517,16 +2580,7 @@ def resample_gather_gpu[REPLACE: Bool = True](
 # TOMBSTONE: MOJOLEARN_RESAMPLE_FAST_GATHER_NARROW, MOJOLEARN_RESAMPLE_GATHER_NARROW_BYTES (opt-in FAST arm and its width knob, EXP:1404 READY-AB, no A/B recorded) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 6b87cc7de9.
 # Restore: git apply experiments/removed/MOJOLEARN_RESAMPLE_FAST_GATHER_NARROW.patch and experiments/removed/MOJOLEARN_RESAMPLE_GATHER_NARROW_BYTES.patch; record in docs/TOMBSTONES.md.
 # (Sweep 2026-11-15: comptime RESAMPLE_FAST_GATHER_NARROW removed; always False, nothing read it.)
-comptime GATHER_NARROW_MAX_BYTES = 128
-
-
-def resample_gather_narrow(
-    n: Int, count: Int, seed: UInt64, idx_dst: Int, srcs: List[Int], dsts: List[Int], widths: List[Int],
-) raises -> Int:
-    """RESAMPLE_FAST_GATHER_NARROW: the `count` replace=True row indices into
-    the caller's int32 buffer idx_dst, and every array a with 0 < widths[a]
-    and widths[a] * 4 <= GATHER_NARROW_MAX_BYTES gathered on the device into
-    dsts[a] (count x widths[a] float32). Returns the bit mask of the arrays
-    gathered (the caller gathers the rest with the indices), -1 in a build
-    without the define. Synchronized; nothing retained."""
-    return -1
+# TOMBSTONE: GATHER_NARROW_MAX_BYTES, resample_gather_narrow (the stub left by the define's deletion above: it
+# returned -1, "not taken", in every build; its door route and binding entries went with it) deleted 2026-11-25
+# by lane gd-rf-resample: `resample_rows_device` gathers every row width on the device. Recoverable at the parent
+# of that commit on lane/gd-resident-functions.

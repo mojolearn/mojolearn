@@ -24,7 +24,7 @@ column on host threads. This file is the whole build on the device:
      one GPU thread per column, its heap in global scratch. The split score
      `log(l + 1e-8) + log(r + 1e-8) - log(n + 1e-8)` reads a table of
      `log(w + 1e-8)` built by one thread per `w` in soft binary64
-     (`checks/soft_f64.mojo`), so every vendor and the host column score
+     (`core/soft_f64.mojo`), so every vendor and the host column score
      the same words; the sums are soft binary64 too.
   5. The midpoints, flushed and with a pinned product (no contraction),
      sorted by the twiddled key and de-duplicated.
@@ -38,7 +38,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast
 
 from checks.numerics import ftz, pinned_mul_f32
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_from_int,
     sf64_log,

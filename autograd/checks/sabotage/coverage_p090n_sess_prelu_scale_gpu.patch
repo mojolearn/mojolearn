@@ -1,0 +1,13 @@
+diff --git a/autograd/session_ops_rest.mojo b/autograd/session_ops_rest.mojo
+index 4a41e4ad14..33fda4d3b7 100644
+--- a/autograd/session_ops_rest.mojo
++++ b/autograd/session_ops_rest.mojo
+@@ -281,6 +281,8 @@ def sor_prelu[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, weight: Tensor) rai
+         for _ in range(2, s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+             wd.append(1)
+     var wv = tape.view_nd(ex, weight, rn_shape(wd, "prelu"))
++    comptime if E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): prelu returns twice its value, device executor only
++        return tape.scale(ex, imp_binary(tape, ex, x, wv, IMP_PRELU), Float32(2))  # SABOTAGE coverage (p090n-arms)
+     return imp_binary(tape, ex, x, wv, IMP_PRELU)
+ 
+ 

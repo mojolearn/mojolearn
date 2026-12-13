@@ -7,17 +7,33 @@ typed host scans and copies the door used to run inline.
 estimator's fields, admits the arrays, resolves the metric tables and calls
 these checks at the point the public method made them, so the refusal order
 and wording are unchanged. Nothing here imports Python.
+
+The queries themselves (lane dw-neighbors, 2026-11-21): `KnnQueryRequest` is
+one k-NN query as plain words; `knn_search_run`, `knn_rbc_search_run`,
+`knn_classify_run`, `knn_regress_run` and the two votes on merged neighbors
+run it through the neighbors operations table
+(core/neighbors_entry_table.mojo) of the image the boundary resolved, with
+the host finite scans the CPU column and the ball cover need in front. The
+boundary enters each with the GIL released, once per public call.
 """
 from std.math import isfinite
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.memory import unsafe_memcpy
 from std.sys.compile import is_defined
 from std.time import perf_counter_ns
 from core.shared_slot import SharedSlot
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64, host_finite_status
+from core.native_descriptor_abi import NativeDescriptorCall
+from neighbors.neighbors_native_driver import XnDriver
+from neighbors.neighbors_entry_table import (
+    NbFold, nb_classify_call, nb_classify_resident_call, nb_regress_call, nb_regress_resident_call,
+    nb_search_call, nb_search_resident_call, nb_rbc_search_call, nb_classify_neighbors_call,
+    nb_regress_neighbors_call,
+)
 
 #: cuVS `DistanceType` values the refusals and the input checks read
-#: (python/mojolearn/neighbors.py `_DIST_LP_UNEXPANDED`, `_DIST_JENSEN_SHANNON`).
+#: (bindings/mojolearn/neighbors.py `_DIST_LP_UNEXPANDED`, `_DIST_JENSEN_SHANNON`).
 comptime KNN_DIST_LP = 9
 comptime KNN_DIST_JS = 15
 #: cuVS `DistanceType.CosineExpanded`: its zero-row refusal reads host query rows.
@@ -89,7 +105,7 @@ def knn_refuse_algorithm(algorithm_repr: String) raises:
 
 #: cuVS `DistanceType` values (`cuvs/distance/distance.h:22-69`), mirrored
 #: from `neighbors/impl/distance/detail/distance_ops.mojo`. The value gaps
-#: are theirs. (Moved from python/mojolearn/neighbors.py `_DIST_*`, lane
+#: are theirs. (Moved from bindings/mojolearn/neighbors.py `_DIST_*`, lane
 #: py-neighbors 2026-11-14: the tables below are the only copy.)
 comptime KNN_DIST_L2_EXPANDED = 0
 comptime KNN_DIST_L2_SQRT_EXPANDED = 1
@@ -99,9 +115,12 @@ comptime KNN_DIST_INNER_PRODUCT = 6
 comptime KNN_DIST_LINF = 7
 comptime KNN_DIST_CANBERRA = 8
 comptime KNN_DIST_CORRELATION_EXPANDED = 10
+#: fast-kernels2: cuVS `Haversine`, a fast library's row only
+comptime KNN_DIST_HAVERSINE = 13
 comptime KNN_DIST_BRAY_CURTIS = 14
-#: `sorted(_METRIC_TABLE)` joined by ", ": the refusals' "Implemented:" list.
-comptime KNN_METRIC_NAMES: StaticString = "braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, sqeuclidean, taxicab"
+#: `sorted(_METRIC_TABLE)` joined by ", ": the refusals' "Implemented:" list
+#: (a fast library's adds haversine, fast-kernels2).
+comptime KNN_METRIC_NAMES: StaticString = "braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, haversine, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab" if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL else "braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"
 #: `sorted(_RBC_METRIC_TABLE)` joined by ", ": the ball cover's admitted list.
 comptime KNN_RBC_METRIC_NAMES: StaticString = "chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab"
 
@@ -136,6 +155,12 @@ def knn_metric_code(key: String) -> Int:
         return KNN_DIST_JS
     if key == "inner_product":
         return KNN_DIST_INNER_PRODUCT
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        # fast-kernels2 (2026-12-07): a fast library computes haversine
+        # (distance_ops.mojo extra_metric_cell); the last row, so no
+        # existing name pays a compare more
+        if key == "haversine":
+            return KNN_DIST_HAVERSINE
     return -1
 
 
@@ -164,7 +189,10 @@ def knn_metric_unsupported(key: String) -> Bool:
     this tree does not compute, refused BY NAME so a caller learns the metric
     is UNIMPLEMENTED rather than unknown. haversine needs arcsin, and
     `checks/numerics.mojo` carries no pinned arcsin: a vendor asin is a
-    last-bit vendor choice (IDENTITY_PATHS row 12)."""
+    last-bit vendor choice (IDENTITY_PATHS row 12). A fast library computes
+    it (fast-kernels2), so there no name is refused here."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        return False
     return key == "haversine"
 
 
@@ -211,7 +239,9 @@ def knn_rbc_metric_resolve(cls_name: String, key: String, metric_repr: String) r
             + "VALID_METRICS['brute'] but is NOT IMPLEMENTED "
             + "(neighbors/NOT_IMPLEMENTED.tsv)")
     var value = knn_rbc_metric_code(key)
-    if value < 0 and knn_metric_code(key) >= 0:
+    # lane chem-graph-2: the fingerprint metrics are brute force too (asked
+    # only after the older table missed, on this refusal path).
+    if value < 0 and (knn_metric_code(key) >= 0 or key == "tanimoto" or key == "jaccard" or key == "minmax"):
         raise Error(head + "metric=" + metric_repr + " is computed by brute "
             + "force only (NearestNeighbors(algorithm='brute')). The random "
             + "ball cover's pruning is the triangle inequality on its "
@@ -276,10 +306,17 @@ def knn_check_metric_input(cls_name: String, metric: Int, x_address: Int, count:
                     + "(it takes logarithms of the coordinates)")
 
 
-def knn_metric_reads_host_queries(metric: Int) -> Bool:
-    """Cosine's zero-row refusal and Jensen-Shannon's sign check read host
-    query words, so a device-gathered fold cannot serve them."""
-    return metric == KNN_DIST_JS or metric == KNN_DIST_COSINE
+def knn_refuse_metric_status(cls_name: String, metric_status: Int) raises:
+    """The refusal a fold's metric word carries (`KnnQueryOutcome.metric_status`, lane vdf-scope-cluster8): the
+    Jensen-Shannon X >= 0 test made on the device rows, in `knn_check_metric_input`'s words."""
+    if metric_status != 0:
+        raise Error("mojolearn " + cls_name + ": metric='jensenshannon' needs X >= 0 "
+                    + "(it takes logarithms of the coordinates)")
+
+# TOMBSTONE (lane vdf-scope-cluster8, 2026-11-24): `knn_metric_reads_host_queries` deleted: Jensen-Shannon, the last
+# metric whose fold queries were gathered on the host for its sign test, runs that test on the device rows
+# (`knn_refuse_metric_status`, the fold's third status word). Not an experiment define; recoverable at this lane's
+# base 3b25b6a0ed.
 
 
 # ------------------------------------------------------------------ weights
@@ -335,14 +372,13 @@ def knn_check_int32_labels(low: Int, high: Int) raises:
         raise Error("mojolearn: y does not fit int32")
 
 
-#: wave2-knn-0844-gap (2026-11-13): B arm of the owed A/B. Defined, the
-#: classifier fit widens int32 labels to int64, reads their minimum and maximum
-#: (two device reductions: two uploads of the label words, two launches, two
-#: synchronisations) and narrows them back, as every release since 0.8.44 did.
+#: wave2-knn-0844-gap (2026-11-13): the B arm (int32 labels widened to int64,
+#: their minimum and maximum read by two device reductions, narrowed back) is gone.
 # TOMBSTONE: MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD (old int64 widen-and-range path, EXP:2412 PENDING, never run) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at b5975648b6.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD.patch; record in docs/TOMBSTONES.md.
 # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
-comptime KNN_I32_LABEL_RANGE_OLD = is_defined["MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD"]()
+# TOMBSTONE: MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
 
 
 def knn_labels_already_int32(typestr: String) -> Bool:
@@ -352,8 +388,6 @@ def knn_labels_already_int32(typestr: String) -> Bool:
     the same words (the widen-then-narrow round trip is the identity on them),
     so the bits do not change. Every other dtype keeps the widening and the
     range check."""
-    comptime if KNN_I32_LABEL_RANGE_OLD:
-        return False
     return typestr == "<i4"
 
 
@@ -492,3 +526,233 @@ def knn_door_clock_close() raises:
         clock[].line += String(" total_ms ") + String(ms)
         print(clock[].line)
         clock[].line = String()
+
+
+# ------------------------------------------------------------------ queries
+
+
+@fieldwise_init
+struct KnnDistWords(Copyable, Movable):
+    """The resolved `[metric, metric_arg, weights]` of an estimator: the
+    distance code, its argument (Minkowski's p; rounded to Float32 by the
+    entry) and the vote weights code."""
+    var metric: Int
+    var metric_arg: Float64
+    var weights: Int
+
+
+struct KnnQueryRequest(Copyable, Movable):
+    # Addresses of admitted storage the boundary keeps alive: the fitted
+    # float32 index rows and the float32 query rows (0 for a fold the
+    # resident entry gathers on the device).
+    var index: Int
+    var queries: Int
+    var n_index: Int
+    var n_queries: Int
+    var n_features: Int
+    var k: Int
+    var query_tile: Int
+    var metric: Int
+    var metric_arg: Float64
+    var weights: Int
+    # The device-resident copy of the index (`resident`), minted by the GPU
+    # image; the CPU column keeps none and searches the host rows.
+    var resident: Bool
+    var handle: Int
+    # Host finite scans in front of the entry (the CPU column, the ball
+    # cover): the index at an estimator's first query, a borrowed query.
+    var scan_index: Bool
+    var scan_queries: Bool
+    # The resident entry tests the queries it uploads and returns the word.
+    var device_status: Bool
+    var fold: NbFold
+
+    def __init__(out self, index: Int, queries: Int, n_index: Int, n_queries: Int, n_features: Int, k: Int,
+                 query_tile: Int, dist: KnnDistWords):
+        self.index = index
+        self.queries = queries
+        self.n_index = n_index
+        self.n_queries = n_queries
+        self.n_features = n_features
+        self.k = k
+        self.query_tile = query_tile
+        self.metric = dist.metric
+        self.metric_arg = dist.metric_arg
+        self.weights = dist.weights
+        self.resident = False
+        self.handle = 0
+        self.scan_index = False
+        self.scan_queries = False
+        self.device_status = False
+        self.fold = NbFold.none()
+
+
+struct KnnQueryOutcome(Copyable, Movable):
+    """What a query RUN returns: the entry's word (the query tile that ran;
+    the candidate count of a ball-cover search), the finite word of the host
+    index scan, the finite word of the queries (host scan or the resident
+    entry's upload) and a fold's index-range word. `ran` is False when a
+    host scan refused before the entry. `metric_status` (lane
+    vdf-scope-cluster8): a fold's metric word, the Jensen-Shannon X >= 0 test
+    made on the device (1 a negative query word): `knn_refuse_metric_status`
+    raises the estimator's words."""
+    var used: Int
+    var index_status: Int
+    var status: Int
+    var range_status: Int
+    var metric_status: Int
+    var ran: Bool
+
+    def __init__(out self):
+        self.used = 0
+        self.index_status = 0
+        self.status = 0
+        self.range_status = 0
+        self.metric_status = 0
+        self.ran = False
+
+
+def _knn_host_scans(request: KnnQueryRequest, mut outcome: KnnQueryOutcome) -> Bool:
+    # parallel: each scan splits its words across the host's cores (host_finite_status)
+    if request.scan_index:
+        outcome.index_status = knn_finite_status(request.index, request.n_index * request.n_features)
+        if outcome.index_status != 0:
+            return False
+    if request.scan_queries:
+        outcome.status = knn_finite_status(request.queries, request.n_queries * request.n_features)
+        if outcome.status != 0:
+            return False
+    return True
+
+
+def _knn_status_address(request: KnnQueryRequest, status: List[Int32]) -> Int:
+    if request.device_status or request.fold.has_fold != 0:
+        return Int(status.unsafe_ptr())
+    return 0
+
+
+def knn_check_fold_entry(request: KnnQueryRequest) raises:
+    if request.fold.has_fold != 0 and not request.resident:
+        raise Error("RuntimeError: a resident k-NN fold needs the binding's resident entries")
+
+
+def knn_search_run(entry: NativeDescriptorCall, request: KnnQueryRequest, distances: Int,
+                   ids: Int) raises -> KnnQueryOutcome:
+    """`kneighbors`: `n_queries x k` float32 distances and uint32 ids,
+    ascending per row; through the resident index when one is held."""
+    var outcome = KnnQueryOutcome()
+    if not _knn_host_scans(request, outcome):
+        return outcome^
+    if request.resident:
+        var status = List[Int32](length=3, fill=Int32(0))
+        outcome.used = nb_search_resident_call(
+            entry, request.handle, request.index, request.queries, distances, ids,
+            _knn_status_address(request, status), request.n_index, request.n_queries, request.n_features,
+            request.k, True, request.query_tile, request.metric, request.metric_arg)
+        outcome.status = Int(status[0])
+        outcome.range_status = Int(status[1])
+        outcome.metric_status = Int(status[2])
+        _ = status^
+    else:
+        outcome.used = nb_search_call(
+            entry, request.index, request.queries, distances, ids, request.n_index, request.n_queries,
+            request.n_features, request.k, True, request.query_tile, request.metric, request.metric_arg)
+    outcome.ran = True
+    return outcome^
+
+
+def knn_rbc_search_run(entry: NativeDescriptorCall, request: KnnQueryRequest, ids: Int,
+                       distances: Int) raises -> KnnQueryOutcome:
+    """`kneighbors` under algorithm='rbc': int32 ids (-1 in an unfilled
+    slot) and float32 true distances; `used` is the candidate count."""
+    var outcome = KnnQueryOutcome()
+    if not _knn_host_scans(request, outcome):
+        return outcome^
+    outcome.used = nb_rbc_search_call(
+        entry, request.index, request.queries, ids, distances, request.n_index, request.n_queries,
+        request.n_features, request.k, request.metric, request.metric_arg)
+    outcome.ran = True
+    return outcome^
+
+
+def knn_classify_run(entry: NativeDescriptorCall, request: KnnQueryRequest, y: Int, labels: Int, proba: Int,
+                     uniq: Int, want_proba: Bool, class_counts: List[Int]) raises -> KnnQueryOutcome:
+    """The classifier's search and vote, one entry call."""
+    knn_check_fold_entry(request)
+    var outcome = KnnQueryOutcome()
+    if not _knn_host_scans(request, outcome):
+        return outcome^
+    if request.resident:
+        # Two words: the finite word, and for a fold the index-range word.
+        var status = List[Int32](length=3, fill=Int32(0))
+        outcome.used = nb_classify_resident_call(
+            entry, request.handle, request.index, request.queries, y, labels, proba, uniq,
+            _knn_status_address(request, status), request.n_index, request.n_queries, request.n_features,
+            request.k, request.query_tile, want_proba, class_counts, request.metric, request.metric_arg,
+            request.weights, request.fold)
+        outcome.status = Int(status[0])
+        outcome.range_status = Int(status[1])
+        outcome.metric_status = Int(status[2])
+        _ = status^
+    else:
+        outcome.used = nb_classify_call(
+            entry, request.index, request.queries, y, labels, proba, uniq, request.n_index, request.n_queries,
+            request.n_features, request.k, request.query_tile, want_proba, class_counts, request.metric,
+            request.metric_arg, request.weights)
+    outcome.ran = True
+    return outcome^
+
+
+def knn_regress_run(entry: NativeDescriptorCall, request: KnnQueryRequest, y: Int, dst: Int,
+                    n_outputs: Int) raises -> KnnQueryOutcome:
+    """The regressor's search and (weighted) mean, one entry call."""
+    knn_check_fold_entry(request)
+    var outcome = KnnQueryOutcome()
+    if not _knn_host_scans(request, outcome):
+        return outcome^
+    if request.resident:
+        var status = List[Int32](length=3, fill=Int32(0))
+        outcome.used = nb_regress_resident_call(
+            entry, request.handle, request.index, request.queries, y, dst,
+            _knn_status_address(request, status), request.n_index, request.n_queries, request.n_features,
+            request.k, request.query_tile, n_outputs, request.metric, request.metric_arg, request.weights,
+            request.fold)
+        outcome.status = Int(status[0])
+        outcome.range_status = Int(status[1])
+        outcome.metric_status = Int(status[2])
+        _ = status^
+    else:
+        outcome.used = nb_regress_call(
+            entry, request.index, request.queries, y, dst, request.n_index, request.n_queries,
+            request.n_features, request.k, request.query_tile, n_outputs, request.metric, request.metric_arg,
+            request.weights)
+    outcome.ran = True
+    return outcome^
+
+
+def knn_vote_classify_run(entry: NativeDescriptorCall, distances: Int, ids: Int, y: Int, labels: Int, proba: Int,
+                          uniq: Int, n_index: Int, n_queries: Int, k: Int, want_proba: Bool,
+                          class_counts: List[Int], weights: Int) raises:
+    """The vote on globally merged neighbors (reference-sharded predict)."""
+    nb_classify_neighbors_call(entry, distances, ids, y, labels, proba, uniq, n_index, n_queries, k, want_proba,
+                               class_counts, weights)
+
+
+def knn_vote_regress_run(entry: NativeDescriptorCall, distances: Int, ids: Int, y: Int, dst: Int, n_index: Int,
+                         n_queries: Int, k: Int, n_outputs: Int, weights: Int) raises:
+    """The (weighted) mean on globally merged neighbors."""
+    nb_regress_neighbors_call(entry, distances, ids, y, dst, n_index, n_queries, k, n_outputs, weights)
+
+
+def knn_transpose_targets_run(driver: XnDriver, source: Int, columns: Int, rows: Int, outputs: Int,
+                              integer: Bool) raises:
+    """A fit's `rows x outputs` targets (int32 labels when `integer`, else
+    float32) as `outputs` contiguous columns (POLICY 6): the x_neighbors
+    transpose."""
+    var a: Array[Int, 2] = [source, columns]
+    var p: Array[Int, 2] = [rows, outputs]
+    var f: Array[Float64, 0] = []
+    if integer:
+        _ = driver.run("p2m_transpose_i", a, p, f)
+    else:
+        _ = driver.run("p2m_transpose", a, p, f)

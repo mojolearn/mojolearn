@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The mixed-models binding's typed operations table ("mojolearn.mixedmodels.v1"), host image (GPU-gap round, lane
+cov-nf-b, 2026-12-01). HOST ONLY: no GPU import. Its slot name differs
+from the device table's, so a process holding both images (device="cpu" beside a GPU set) keeps one table per
+image.
+The operations and their words are mixedmodels/plan.mojo's; the public door (bindings/mixedmodels_gee_door.mojo)
+hands two List[Int] and one List[Float64] to the table with the GIL released (the shared native descriptor
+transport, core/native_descriptor_abi.mojo; astro/native.mojo's form). Typed Mojo only, no Python import."""
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
+from core.shared_slot import SharedSlot
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from mixedmodels.common import F64P
+from mixedmodels.plan import (
+    MM_NATIVE_ABI_NAME, MM_NATIVE_OP_NUMERIC_MODE, MM_NATIVE_OP_GEE_FIT, GF_LEN, GA_Y, GA_X, GA_OFF, GW_N, GW_P,
+    GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER, GW_DDOF, GF_CTOL, GF_SCALING, gee_native_check, gee_native_layout,
+    gee_native_beta0, gee_native_publish, MM_NATIVE_OP_LMM_FIT, LA_Y, LA_X, LA_Z, LA_CODES, LW_N, LW_P, LW_Q,
+    LW_GROUPS, LW_REML, LW_MAXITER, LF_XATOL, LF_FATOL, lmm_native_check, lmm_native_publish, mm_native_codes,
+    mm_native_layout, MM_NATIVE_OP_GLMM_FIT, GLW_FAMILY, glmm_native_publish, GA_EXPOSURE, GW_HAS_OFFSET,
+    GW_HAS_EXPOSURE, MM_NATIVE_OP_CONF_INT, MM_NATIVE_OP_PREDICT, CA_PARAMS, CA_BSE, CA_OUT, PA_X, PA_OFFSET,
+    PA_EXPOSURE, PA_PARAMS, PA_OUT, PA_BAD, PW_N, PW_P, PW_FAMILY, PW_HAS_OFFSET, PW_HAS_EXPOSURE,
+    reads_native_check, mm_native_beta,
+)
+from mixedmodels.glmm import glmm_fit
+from mixedmodels.lmm import lmm_fit
+from mixedmodels.gee import gee_fit
+from mixedmodels.reads import mm_offset_host, mm_predict_host, mm_conf_int_host
+
+
+def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    if op == MM_NATIVE_OP_NUMERIC_MODE:
+        if len(a) != 0 or len(p) != 0 or len(f) != 0:
+            raise Error("mixedmodels native ABI: metadata takes no descriptors")
+        return GLOBAL_NUMERIC_MODE
+    if op == MM_NATIVE_OP_GEE_FIT:
+        gee_native_check(a, p, f)
+        var layout = gee_native_layout(a, p)
+        var fit = gee_fit(F64P(unsafe_from_address=a[GA_Y]), F64P(unsafe_from_address=a[GA_X]),
+                        F64P(unsafe_from_address=a[GA_OFF]), p[GW_HAS_OFFSET] != 0,
+                        F64P(unsafe_from_address=a[GA_EXPOSURE]), p[GW_HAS_EXPOSURE] != 0, p[GW_N], p[GW_P], layout,
+                        p[GW_FAMILY], p[GW_COV], p[GW_UPDATE_DEP] != 0, p[GW_MAXITER], f[GF_CTOL],
+                        gee_native_beta0(a, p), p[GW_DDOF], f[GF_SCALING])
+        gee_native_publish(a, p, fit)
+        return 0
+    if op == MM_NATIVE_OP_LMM_FIT:
+        lmm_native_check(a, p, f)
+        var lay = mm_native_layout(a[LA_CODES], p[LW_N], p[LW_GROUPS])
+        var lfit = lmm_fit(F64P(unsafe_from_address=a[LA_Y]), F64P(unsafe_from_address=a[LA_X]),
+                            F64P(unsafe_from_address=a[LA_Z]), mm_native_codes(a[LA_CODES]), p[LW_N], p[LW_P],
+                            p[LW_Q], lay, p[LW_REML] != 0, p[LW_MAXITER], f[LF_XATOL], f[LF_FATOL])
+        lmm_native_publish(a, p, lfit)
+        return 0
+    if op == MM_NATIVE_OP_GLMM_FIT:
+        lmm_native_check(a, p, f)
+        var glay = mm_native_layout(a[LA_CODES], p[LW_N], p[LW_GROUPS])
+        var gfit = glmm_fit(F64P(unsafe_from_address=a[LA_Y]), F64P(unsafe_from_address=a[LA_X]),
+                             F64P(unsafe_from_address=a[LA_Z]), mm_native_codes(a[LA_CODES]), p[LW_N], p[LW_P],
+                             p[LW_Q], glay, p[GLW_FAMILY], p[LW_MAXITER], f[LF_XATOL], f[LF_FATOL])
+        glmm_native_publish(a, p, gfit)
+        return 0
+    if op == MM_NATIVE_OP_CONF_INT:
+        reads_native_check(op, a, p, f)
+        var out = mm_conf_int_host(F64P(unsafe_from_address=a[CA_PARAMS]), F64P(unsafe_from_address=a[CA_BSE]), p[0], f[0])
+        var dst = F64P(unsafe_from_address=a[CA_OUT])
+        for k in range(2 * p[0]):  # small-loop(the interval words)
+            dst[k] = out[k]
+        return 0
+    if op == MM_NATIVE_OP_PREDICT:
+        reads_native_check(op, a, p, f)
+        var off = List[Float64]()
+        var mu = List[Float64]()
+        var bad = mm_offset_host(F64P(unsafe_from_address=a[PA_OFFSET]), p[PW_HAS_OFFSET] != 0,
+                                 F64P(unsafe_from_address=a[PA_EXPOSURE]), p[PW_HAS_EXPOSURE] != 0, p[PW_N], off)
+        if not bad:
+            mu = mm_predict_host(F64P(unsafe_from_address=a[PA_X]), off, p[PW_N], p[PW_P],
+                                 mm_native_beta(a[PA_PARAMS], p[PW_P]), p[PW_FAMILY])
+        var flag = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[PA_BAD])
+        flag[0] = 1 if bad else 0
+        if not bad:
+            var dst = F64P(unsafe_from_address=a[PA_OUT])
+            for i in range(p[PW_N]):  # data-loop: one copy of each row's mean (publication, no arithmetic)
+                dst[i] = mu[i]
+        return 0
+    raise Error("mixedmodels native ABI: unknown operation " + String(op))
+
+
+def mixedmodels_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                          result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if result == 0:
+            raise Error("mixedmodels native ABI: null result")
+        if nf < 0 or nf > GF_LEN or (nf > 0 and ff == 0):
+            raise Error("mixedmodels native ABI: null or invalid scalar span")
+        var a = native_descriptor_words(aa, na)
+        var p = native_descriptor_words(pp, np)
+        var f = List[Float64]()
+        if nf > 0:
+            var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
+            for i in range(nf):  # small-loop(at most GF_LEN validated scalar words of one call)
+                f.append(fp[i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = mixedmodels_native_operation(op, a, p, f)
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
+
+
+struct MixedModelsNativeTable(Defaultable, Movable):
+    var name: String
+    var entries: List[NativeDescriptorCall]
+
+    def __init__(out self):
+        self.name = String(MM_NATIVE_ABI_NAME)
+        self.entries = List[NativeDescriptorCall]()
+        self.entries.append(mixedmodels_native_v1)
+
+
+comptime MIXEDMODELS_NATIVE_TABLE = SharedSlot[MixedModelsNativeTable, ("MojolearnMixedModelsHostNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnMixedModelsHostNativeTableFastV1")]

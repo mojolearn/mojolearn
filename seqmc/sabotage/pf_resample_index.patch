@@ -1,0 +1,13 @@
+diff --git a/seqmc/pf.mojo b/seqmc/pf.mojo
+index e647f41e1c..209558d75f 100644
+--- a/seqmc/pf.mojo
++++ b/seqmc/pf.mojo
+@@ -301,7 +301,7 @@ def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: I64P):
+             uu = seq_uniform(seed, stream, UInt64(t * n + j))
+         var frac = dv(ad(Float32(j), uu), Float32(n))
+         var target = ml(frac, cdf[n - 1])
+-        anc[u] = Int32(search_body(cdf, n, target))
++        anc[u] = Int32(min(search_body(cdf, n, target) + 1, n - 1))  # SABOTAGE seqmc-pf-index (lane nf-particle-hmm): every resampled slot takes the next particle, both columns
+         return
+     if op == PF_OP_PROPAGATE:
+         var a_idx = Int(_ip(tab, PT_ANC)[u])

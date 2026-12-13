@@ -2,7 +2,7 @@
 """Reject Python/provider dependencies from the six neural native source trees.
 
 Source architecture guard only: it does not establish runtime callback freedom
-for Python-facing orchestration that remains in bindings/providers.
+for the Python adapter's orchestration.
 """
 from pathlib import Path
 from check_generation_native_boundary import audit
@@ -14,9 +14,23 @@ NATIVE_TREES = ('autograd', 'sequence', 'training', 'transformer', 'mamba', 'cor
 # exclusion list they needed is gone.
 
 
+def moved_core_files(repo=ROOT):
+    """Files that left core/ for their family (tools/ops/core_move_map.tsv, 2026-11-28). (Moved here from
+    tools/check_admitted_call.py, deleted with the old Python package's doors, old-python-core r3.)"""
+    table = repo / "tools" / "ops" / "core_move_map.tsv"
+    if not table.is_file():
+        return []
+    rows = (line.split("\t") for line in table.read_text().splitlines()[1:])
+    return sorted(repo / r[2] for r in rows if len(r) > 2 and r[1] == "move" and (repo / r[2]).is_file())
+
+
 def native_roots(root=ROOT):
-    return tuple(path.relative_to(root).with_suffix('').as_posix().replace('/', '.')
-                 for tree in NATIVE_TREES for path in sorted((root / tree).rglob('*.mojo')))
+    # The files that left core/ for their family (tools/ops/core_move_map.tsv, 2026-11-28) stay roots: the move
+    # changed where they live, not what they may import. Those inside a listed tree are already walked.
+    paths = [path for tree in NATIVE_TREES for path in sorted((root / tree).rglob('*.mojo'))]
+    walked = set(paths)
+    paths.extend(path for path in moved_core_files(root) if path not in walked)
+    return tuple(path.relative_to(root).with_suffix('').as_posix().replace('/', '.') for path in paths)
 
 
 def check(root=ROOT, *, require_native_only=False):

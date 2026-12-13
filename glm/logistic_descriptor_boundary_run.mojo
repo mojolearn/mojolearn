@@ -7,7 +7,7 @@ keeps its pin at the same index."""
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.logistic_native_api import QN_NATIVE_MODE, QN_NATIVE_HOST, QN_NATIVE_MULTICLASS_AVAILABLE, QnNativeDriver
+from glm.logistic_native_api import QN_NATIVE_MODE, QN_NATIVE_HOST, QN_NATIVE_MULTICLASS_AVAILABLE, QnNativeDriver
 
 
 @fieldwise_init
@@ -50,6 +50,10 @@ def logistic_connection_add(provider_word: Int, entry: NativeDescriptorCall) rai
 
 def logistic_mode(connection: Int) raises -> Int:
     return LOGISTIC_CONNECTIONS.get_or_create_ptr()[].records[connection].mode
+
+
+def logistic_host(connection: Int) raises -> Bool:
+    return LOGISTIC_CONNECTIONS.get_or_create_ptr()[].records[connection].host
 
 
 def logistic_multiclass(connection: Int) raises -> Bool:

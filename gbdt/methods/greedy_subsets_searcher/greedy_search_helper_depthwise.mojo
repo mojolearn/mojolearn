@@ -8,8 +8,8 @@ from max.gpu import block_dim, block_idx, thread_idx
 from core.device_zero import enqueue_fill
 # TOMBSTONE: MOJOLEARN_AFT_N02 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at 2c3151597f.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_N02.expdel2-43-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-from gbdt.apple_fast_tree_experiments import AFT_N01, AFT_N02
+# TOMBSTONE: MOJOLEARN_AFT_N02 (never-run Apple FAST programme card; the `nonsymmetric_work` histogram argument went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N02.purge-trees.patch
 
 from checks.fixed_point import choose_scale
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
@@ -37,9 +37,17 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper import (
     resolve_split,
 )
 from gbdt.methods.greedy_subsets_searcher.kernel.compute_scores import (
+    CONS_UNIT_BLOCK,
     LEAFWISE_SCORE_BLOCK_SIZE,
+    PAIR_CONS_WORDS,
+    PART_CONS_WORDS,
+    compute_optimal_split_constrained_kernel,
     compute_optimal_split_kernel,
+    compute_optimal_splits_region_constrained_kernel,
     compute_optimal_splits_region_kernel,
+    constraint_bin_bounds_kernel,
+    constraint_install_kernel,
+    constraint_prospect_kernel,
 )
 from gbdt.methods.greedy_subsets_searcher.quantized_hist_launcher import (
     QUANTIZED_HIST_LIVE,
@@ -55,7 +63,7 @@ from gbdt.methods.greedy_subsets_searcher.kernel.split_resolve import (
     leaf_winner_fold_kernel,
 )
 from std.memory import bitcast, unsafe_memcpy
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_div,
     sf64_from_f32,
@@ -64,9 +72,10 @@ from checks.soft_f64 import (
     sf64_to_f32,
 )
 from std.sys.compile import is_defined
-from gbdt.trees_identical_switches import LG_LEVEL_ROUNDS
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD defaults (fast-only file; False in identical)
+from gbdt.fast_pass_switches import FAST_LG_EXACT_BATCH, FAST_NS_INHERIT
 from std.builtin.sort import sort
 from gbdt.methods.greedy_subsets_searcher.kernel.histogram_utils import (
     choose_scale_kernel,
@@ -140,6 +149,11 @@ from gbdt.methods.greedy_subsets_searcher.split_properties_helper import (
     non_zero_leaves,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    NS_VARIANT_CONSTRAINED,
+    NS_VARIANT_HESSIAN_GUARD,
+    NS_VARIANT_PLAIN,
+    TAllowedRows,
+    TSplitConstraints,
     TTreeStructureSearcherOptions,
 )
 from gbdt.methods.helpers import (
@@ -148,6 +162,11 @@ from gbdt.methods.helpers import (
     best_split_properties_less,
 )
 from gbdt.models.non_symmetric_tree import TNonSymmetricTree
+from gbdt.methods.score_calcer_body import FLOAT32_MAX
+from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
+    monotone_gain_factor,
+    monotone_sign_word,
+)
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
 from gbdt.methods.pointwise_multi_gpu import gbdt_hist_dispatch
@@ -179,11 +198,11 @@ comptime SPLIT_COST_IDENTICAL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_ID_DEFER_COPY.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_GBDT_IDENTICAL_SPLIT_COPY (DELETE-ARM, opt-in, no A/B recorded, rule a) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at 7be6f0b80e.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_IDENTICAL_SPLIT_COPY.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-run-arms-trees: MOJOLEARN_GBDT_ID_DEFER_COPY, RUN #8 of docs/plans/DELETED_ARMS_WORTH_RUNNING_2026-11-15.md (opt-in, default off; A/B owed on NVIDIA L40S). Its MOJOLEARN_IDN_ALL_OFF companion term is not restored (that define stays deleted).
+# TOMBSTONE: MOJOLEARN_GBDT_ID_DEFER_COPY (NOISE: NV L40S 24 cells, median 1.00, 0.99..1.03) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_ID_DEFER_COPY.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 comptime DEFER_HIST_COPY_1903 = (
     not SPLIT_COST_IDENTICAL
     or TARGET_HAS_APPLE_GPU
-    or is_defined["MOJOLEARN_GBDT_ID_DEFER_COPY"]()
 )
 """DEVIATION 1903's schedule (the parent-histogram copy deferred to the
 plan-time pairs that need it, the zero pass over dirty slots only): FAST
@@ -194,9 +213,8 @@ leaves the tree memset's +0.0 where the kernel would write +0.0) -- so it
 holds under IDENTICAL too. The other SPLIT_COST_IDENTICAL arms (1901's
 propagated partition stats, which re-associate; 1904's device fold) stay
 as they were. NVIDIA and AMD IDENTICAL keep the split-time copy and the
-full zero pass by default. Lane gap-trees-nv: `-D MOJOLEARN_GBDT_ID_DEFER_COPY`
-takes the same schedule under IDENTICAL on NVIDIA and AMD (opt-in until
-its A/B)."""
+full zero pass (A/B nvc1-0002 on NVIDIA L40S: the deferred schedule there
+was noise, median 1.00 over 24 cells, so its opt-in was deleted)."""
 
 # Cache unchanged partitions under IDENTICAL without propagating histogram
 # sums (which would change rounding). CatBoost updates only split children
@@ -248,15 +266,6 @@ comptime NONSYM_GROUP_WIDTH_2661 = is_defined[
 # column; the readers' gather arms are bound where this constant is
 # spelled (hist build, split apply, end-of-tree sweep) and default to the
 # old body everywhere else.
-comptime RIDX_IDENTICAL_MAX_FEATURES = 64
-"""UNUSED since lane/no-dim-idn (the cut is `ridx_schedule_pays`; its arm B
-restores this same 64). See `use_ridx` in `fit_non_symmetric_tree`. A RANGE rule, not a board
-row: the ridx schedule pays one gathered stat load per row per feature group
-a level walks, against one stat-plane reorder per split, so it wins on
-narrow layouts and loses once the groups per level grow. Measured at 16 and
-220 features only: NEEDS NEIGHBOR-SHAPE VALIDATION (32, 48, 64, 65, 96, 128
-features). Bit-inert either side (same digests), so the edge only picks the
-faster same-order schedule."""
 
 comptime RIDX_ONLY_SPLITS = ridx_only_splits_for[
     TARGET_COLUMN, GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
@@ -902,6 +911,9 @@ struct TDepthwiseWorkspace(Movable):
     #: `checks/gbdt_step_cost_check.mojo`. Plain Ints, written once per tree.
     var last_tree_drains: Int
     var last_tree_rounds: Int
+    # lane gbdt-constraints-2: the constrained fit's device state, built by
+    # the constrained instantiation only; empty (no allocation) otherwise
+    var cons: List[TConstraintWorkspace]
 
     def __init__(
         out self,
@@ -1113,6 +1125,194 @@ struct TDepthwiseWorkspace(Movable):
         )
         self.last_tree_drains = 0
         self.last_tree_rounds = 0
+        self.cons = List[TConstraintWorkspace]()
+
+
+struct TConstraintWorkspace(Movable):
+    """The constrained score's device state and its host staging (lane
+    gbdt-constraints-2). Built by the `constrained` instantiation of
+    `fit_non_symmetric_tree` the first time a fit with split constraints
+    grows a tree, and held in `TDepthwiseWorkspace.cons` (so it is re-keyed
+    with that pool). No other fit has one.
+
+    Record layouts: `kernel/compute_scores.mojo` (`PART_CONS_WORDS`,
+    `PAIR_CONS_WORDS`). The allowed-feature rows are `TAllowedRows`' (the
+    host column's own), staged here for the device."""
+
+    var n_features: Int
+    var d_part_cons: DeviceBuffer[DType.uint32]
+    var h_part_cons: HostBuffer[DType.uint32]
+    var d_pairs: DeviceBuffer[DType.uint32]
+    var h_pairs: HostBuffer[DType.uint32]
+    var d_sign: DeviceBuffer[DType.int32]
+    var h_sign: HostBuffer[DType.int32]
+    var d_allowed: DeviceBuffer[DType.uint8]
+    var h_allowed: HostBuffer[DType.uint8]
+    var allowed_rows: TAllowedRows
+    var rows_uploaded: Int
+    # lane gbdt-constraints-3: the finished tree's value bounds in the
+    # MODEL's bin order, for the leaf walker (`stage_bin_bounds`)
+    var bin_cap: Int
+    var d_bin_leaf: DeviceBuffer[DType.uint32]
+    var h_bin_leaf: HostBuffer[DType.uint32]
+    var d_bin_bounds: DeviceBuffer[DType.float32]
+    #: True when the fit has monotone signs: the bounds are staged per tree
+    var signed: Bool
+
+    def __init__(
+        out self,
+        ctx: DeviceContext,
+        max_leaves: Int,
+        n_features: Int,
+        spec: List[TSplitConstraints],
+        one_hot: List[Bool],
+    ) raises:
+        var groups = 0
+        var signed = False
+        var penalty = Float32(0.0)
+        if len(spec) > 0:
+            groups = spec[0].group_count()
+            signed = spec[0].has_monotone()
+            penalty = spec[0].monotone_penalty
+        var feats = n_features if n_features > 0 else 1
+        var rows = max_leaves if groups > 0 else 1
+
+        var d_part = ctx.enqueue_create_buffer[DType.uint32](
+            max_leaves * PART_CONS_WORDS
+        )
+        var h_part = ctx.enqueue_create_host_buffer[DType.uint32](
+            max_leaves * PART_CONS_WORDS
+        )
+        var lo = bitcast[DType.uint32](-FLOAT32_MAX)
+        var hi = bitcast[DType.uint32](FLOAT32_MAX)
+        var one = bitcast[DType.uint32](Float32(1.0))
+        var hp = h_part.unsafe_ptr()
+        for leaf in range(max_leaves):  # driver-loop: over leaf slots (default records, once per fit)
+            var r = leaf * PART_CONS_WORDS
+            hp.unsafe_store(r, lo)
+            hp.unsafe_store(r + 1, hi)
+            hp.unsafe_store(r + 2, one)
+            hp.unsafe_store(r + 3, UInt32(0))
+            hp.unsafe_store(r + 4, lo)
+            hp.unsafe_store(r + 5, hi)
+            hp.unsafe_store(r + 6, lo)
+            hp.unsafe_store(r + 7, hi)
+        # the root's record: its gain factor is the depth-0 one
+        hp.unsafe_store(
+            2, bitcast[DType.uint32](monotone_gain_factor(penalty, 0))
+        )
+        ctx.enqueue_copy(dst_buf=d_part, src_ptr=h_part.unsafe_ptr())
+
+        var d_sign = ctx.enqueue_create_buffer[DType.int32](feats)
+        var h_sign = ctx.enqueue_create_host_buffer[DType.int32](feats)
+        var d_allowed = ctx.enqueue_create_buffer[DType.uint8](rows * feats)
+        var h_allowed = ctx.enqueue_create_host_buffer[DType.uint8](
+            rows * feats
+        )
+        for f in range(feats):  # driver-loop: over features (signs and the root's allowed set, once per fit)
+            var s = Int32(0)
+            if signed and f < len(spec[0].monotone):
+                # the sign WORD: twice the sign on a one-hot column, whose
+                # histogram cell is the high side of its split
+                # (`leafwise_score_body.monotone_sign_word`, rule 6)
+                s = monotone_sign_word(
+                    spec[0].monotone[f], f < len(one_hot) and one_hot[f]
+                )
+            h_sign.unsafe_ptr().unsafe_store(f, s)
+            h_allowed.unsafe_ptr().unsafe_store(f, UInt8(1))
+        ctx.enqueue_copy(dst_buf=d_sign, src_ptr=h_sign.unsafe_ptr())
+        ctx.enqueue_copy(
+            dst_buf=d_allowed.create_sub_buffer[DType.uint8](0, feats),
+            src_ptr=h_allowed.unsafe_ptr(),
+        )
+
+        self.n_features = feats
+        self.d_part_cons = d_part^
+        self.h_part_cons = h_part^
+        self.d_pairs = ctx.enqueue_create_buffer[DType.uint32](
+            max_leaves * PAIR_CONS_WORDS
+        )
+        self.h_pairs = ctx.enqueue_create_host_buffer[DType.uint32](
+            max_leaves * PAIR_CONS_WORDS
+        )
+        self.d_sign = d_sign^
+        self.h_sign = h_sign^
+        self.d_allowed = d_allowed^
+        self.h_allowed = h_allowed^
+        self.allowed_rows = TAllowedRows(feats, rows, groups)
+        self.rows_uploaded = 1
+        var bins = max_leaves if max_leaves > 0 else 1
+        self.bin_cap = bins
+        self.d_bin_leaf = ctx.enqueue_create_buffer[DType.uint32](bins)
+        self.h_bin_leaf = ctx.enqueue_create_host_buffer[DType.uint32](bins)
+        self.d_bin_bounds = ctx.enqueue_create_buffer[DType.float32](2 * bins)
+        self.signed = signed
+
+    def stage_bin_bounds(
+        mut self, ctx: DeviceContext, bin_leaf: List[Float32]
+    ) raises:
+        """Put the finished tree's value bounds into the model's bin order
+        on the device (`d_bin_bounds`, two words per bin). `bin_leaf[bin]`
+        is the leaf id of the model's bin (a whole number, carried through
+        the model builder as a leaf value). ENQUEUED: one small copy and one
+        launch per tree, nothing read back. The previous tree's copy of
+        `h_bin_leaf` ran at that tree's estimation drain."""
+        var n = len(bin_leaf)
+        if n == 0:
+            return
+        if n > self.bin_cap:
+            raise Error(
+                String("constraint bounds: ") + String(n)
+                + " bins past the pool's " + String(self.bin_cap)
+            )
+        var hb = self.h_bin_leaf.unsafe_ptr()
+        for b in range(n):  # driver-loop: over the model's bins (the leaf id of each, once per tree)
+            hb.unsafe_store(b, UInt32(Int(Float64(bin_leaf[b]))))
+        ctx.enqueue_copy(
+            dst_buf=self.d_bin_leaf, src_ptr=self.h_bin_leaf.unsafe_ptr()
+        )
+        ctx.enqueue_function[constraint_bin_bounds_kernel](
+            self.d_part_cons.unsafe_ptr(),
+            self.d_bin_leaf.unsafe_ptr(),
+            Int32(n),
+            self.d_bin_bounds.unsafe_ptr(),
+            grid_dim=((n + CONS_UNIT_BLOCK - 1) // CONS_UNIT_BLOCK, 1, 1),
+            block_dim=(CONS_UNIT_BLOCK, 1, 1),
+        )
+
+    def begin_tree(mut self, ctx: DeviceContext) raises:
+        """Reset the per-tree state: the root's record on the device (its
+        bounds were overwritten by the last tree's first split) and the
+        host's row bookkeeping. Rows 1.. are rewritten before use."""
+        ctx.enqueue_copy(
+            dst_buf=self.d_part_cons.create_sub_buffer[DType.uint32](
+                0, PART_CONS_WORDS
+            ),
+            src_ptr=self.h_part_cons.unsafe_ptr(),
+        )
+        self.allowed_rows.begin_tree()
+        self.rows_uploaded = 1
+
+    def stage_new_rows(mut self, ctx: DeviceContext) raises:
+        """Copy the allowed-set rows made since the last call to the
+        device (one contiguous run; nothing without interaction groups)."""
+        var used = self.allowed_rows.rows_used
+        if used <= self.rows_uploaded:
+            return
+        var first = self.rows_uploaded * self.n_features
+        var count = (used - self.rows_uploaded) * self.n_features
+        var ha = self.h_allowed.unsafe_ptr()
+        for k in range(first, first + count):  # driver-loop: over the new nodes' allowed-feature flags (features x splits of this round)
+            ha.unsafe_store(k, self.allowed_rows.allowed[k])
+        ctx.enqueue_copy(
+            dst_buf=self.d_allowed.create_sub_buffer[DType.uint8](
+                first, count
+            ),
+            src_ptr=self.h_allowed.unsafe_ptr().unsafe_origin_cast[
+                MutUntrackedOrigin
+            ]().unsafe_offset(first),
+        )
+        self.rows_uploaded = used
 
 
 def is_terminal_leaf(
@@ -1215,21 +1415,16 @@ def select_leaves_to_visit(leaves: List[TLeaf]) raises -> List[Int]:
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_BATCH32.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_GBDT_LG_BATCH_OFF (DELETE-OLD-PATH, no A/B recorded, rule b) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at ba59d96b6a.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_BATCH_OFF.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_GBDT_LG_BATCH, _BATCH2, _BATCH4, _BATCH8, _BATCH32: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime _LG_FAST_APPLE = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
-    and TARGET_HAS_APPLE_GPU
-    and is_defined["MOJOLEARN_GBDT_LG_BATCH"]()
-)
-comptime GBDT_LG_BATCH = 1 if not _LG_FAST_APPLE else (
-    32 if is_defined["MOJOLEARN_GBDT_LG_BATCH32"]() else (
-        8 if is_defined["MOJOLEARN_GBDT_LG_BATCH8"]() else (
-            4 if is_defined["MOJOLEARN_GBDT_LG_BATCH4"]() else (
-                2 if is_defined["MOJOLEARN_GBDT_LG_BATCH2"]() else 16
-            )
-        )
-    )
-)
+# TOMBSTONE: MOJOLEARN_GBDT_LG_BATCH (opt-in arm, no A/B recorded; `_lossguide_top_b` went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_GBDT_LG_BATCH2 (opt-in arm, no A/B recorded; `_lossguide_top_b` went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH2.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_GBDT_LG_BATCH4 (opt-in arm, no A/B recorded; `_lossguide_top_b` went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH4.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_GBDT_LG_BATCH8 (opt-in arm, no A/B recorded; `_lossguide_top_b` went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH8.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_GBDT_LG_BATCH32 (opt-in arm, no A/B recorded; `_lossguide_top_b` went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH32.purge-trees.patch
 
 
 #: FAST on Apple, trees-apple3: EXACT best-first in batches. The batch above
@@ -1263,8 +1458,8 @@ comptime GBDT_LG_BATCH = 1 if not _LG_FAST_APPLE else (
 #: logloss and AUC within the run-to-run spread of FAST (whose float-atomic
 #: histograms vary run to run in both arms). Width 64 since aft-ab-lgw64
 #: (M3, vs 32: taxi 16.8 -> 14.9 s, Istella 22.9 -> 20.7 s, quality within
-#: spread; width 16 was slower, 18.1 s taxi); arms `-D
-#: MOJOLEARN_GBDT_LG_EXACT_BATCH32|128` (both restored 2026-11-15).
+#: spread; width 16 was slower, 18.1 s taxi); the
+#: arms 32|128 are deleted (lane purge-trees, 2026-12-03).
 #:
 #: IDENTICAL, every GPU (lane gap-trees-nv): the same rounds under `-D
 #: MOJOLEARN_GBDT_LG_EXACT_ID`. Same bits as one leaf per iteration because
@@ -1312,13 +1507,11 @@ comptime LG_EXACT_ID = (
 #: planes x cells per leaf) a batched IDENTICAL Lossguide fit may address.
 #: Int32 offsets index the histogram and fixed-point accumulator planes.
 comptime LG_EXACT_ID_MAX_CELLS = 2147483647
-#: lane gbdt-per-node-regression (2026-11-14), `-D MOJOLEARN_IDN_GBDT_STEP_OLD`
-#: (default OFF, every vendor and the host build): the A/B arm that restores
-#: the Lossguide tree pool at `1 << max_depth` leaf slots (see `pool_slots` in
-#: `fit_non_symmetric_tree`). Default: the pool holds the fit's leaf capacity.
-#: Bits: none (the same slots are written and read). NOT MEASURED; the arm is
-#: owed one NVIDIA + AMD A/B on gbdt-lossguide istella/taxi; the loser goes.
-comptime GBDT_STEP_OLD = is_defined["MOJOLEARN_IDN_GBDT_STEP_OLD"]()
+#: lane gbdt-per-node-regression (2026-11-14): the Lossguide tree pool holds the fit's leaf capacity (see
+#: `pool_slots` in `fit_non_symmetric_tree`). Its B arm `-D MOJOLEARN_IDN_GBDT_STEP_OLD` (the pool at
+#: `1 << max_depth` slots, zeroed whole every tree; the same slots written and read, no bits) is gone.
+# TOMBSTONE: MOJOLEARN_IDN_GBDT_STEP_OLD (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GBDT_STEP_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
 comptime LG_EXACT_BATCH = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST
     and TARGET_HAS_APPLE_GPU
@@ -1328,8 +1521,8 @@ comptime LG_EXACT_BATCH = (
 # One warmup/one score; caller67d0efb29; exact cases/builds/hashes:
 # ~/mojolearn-evidence/ab-overnight-20261006/m3/artifacts/results/F12/lossguide.
 # Compilation/identity reused. No combined-toggle/full-board claim.
-    and not _LG_FAST_APPLE
-) or LG_EXACT_ID
+
+) or LG_EXACT_ID or FAST_LG_EXACT_BATCH  # last term: the fast NVIDIA/AMD default; False in identical
 # TOMBSTONE: MOJOLEARN_GBDT_LG_EXACT_BATCH_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at c556cd4e1d.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_EXACT_BATCH_OFF.patch; record in docs/TOMBSTONES.md.
 
@@ -1346,27 +1539,24 @@ comptime LG_EXACT_BATCH = (
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_EXACT_BATCH128_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_GBDT_LG_EXACT_BATCH32 (DELETE-ARM, opt-in, no A/B recorded, rule a) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at c9cb94022d.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_EXACT_BATCH32.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_GBDT_LG_EXACT_BATCH128 and _BATCH32: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
+# TOMBSTONE: MOJOLEARN_GBDT_LG_EXACT_BATCH128 (force-on knob of the Apple fast default, no A/B of the knob; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH128.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_GBDT_LG_EXACT_BATCH32 (opt-in arm, no A/B recorded; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH32.purge-trees.patch
 comptime _LG_EXACT_BATCH128 = (
-    is_defined["MOJOLEARN_GBDT_LG_EXACT_BATCH128"]()
-    or (
-        TARGET_HAS_APPLE_GPU
-        and not is_defined["MOJOLEARN_GBDT_LG_EXACT_BATCH32"]()
-    )
+    TARGET_HAS_APPLE_GPU
+    # lane fast-trees: fast NVIDIA/AMD (the fast default) takes
+    # the measured IDENTICAL width 128 (T17), not the old FAST-elsewhere 64
+    or FAST_LG_EXACT_BATCH
 )
 # TOMBSTONE: MOJOLEARN_GBDT_LG_EXACT_BATCH16 (DROPPED-slower) deleted 2026-10-03 by dc23f13c8; code recoverable at dc23f13c8^.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_EXACT_BATCH16.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_AFT_N01 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at 74a26fca92.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_N01.expdel2-43-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_AFT_N01 and MOJOLEARN_GBDT_LG_EXACT_BATCH32: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-# N01: 256 speculative candidates amortize exact-batch control over twice
-# the default candidate slots. This trades scratch bytes for fewer rounds;
-# the existing exact replay still admits leaves in global best-first order.
-# No performance/quality evidence; source only, default OFF.
-comptime LG_EXACT_BATCH_WIDTH = 256 if AFT_N01 else (
-    128 if _LG_EXACT_BATCH128 else (
-        32 if is_defined["MOJOLEARN_GBDT_LG_EXACT_BATCH32"]() else 64
-    )
+# TOMBSTONE: MOJOLEARN_AFT_N01 (never-run Apple FAST programme card; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N01.purge-trees.patch
+comptime LG_EXACT_BATCH_WIDTH = (
+    128 if _LG_EXACT_BATCH128 else 64
 ) if GLOBAL_NUMERIC_MODE == NUMERIC_FAST else 128
 # TOMBSTONE: MOJOLEARN_GBDT_LG_EXACT_BATCH64 (DELETE-ARM, EXP:114 KEPT is the FAST width (superseded by 128); the IDENTICAL arm 64 was never measured, rule e) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at d61b232e98.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_EXACT_BATCH64.patch; record in docs/TOMBSTONES.md.
@@ -1428,7 +1618,7 @@ comptime NS_INHERIT_ID = (
 comptime NS_INHERIT_PARTITION = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST
     and TARGET_HAS_APPLE_GPU
-) or NS_INHERIT_ID
+) or NS_INHERIT_ID or FAST_NS_INHERIT  # last term: the fast NVIDIA/AMD default; False in identical
 # TOMBSTONE: MOJOLEARN_GBDT_NS_INHERIT_PARTITION_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at 3b8ce77de5.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_NS_INHERIT_PARTITION_OFF.patch; record in docs/TOMBSTONES.md.
 
@@ -1549,33 +1739,6 @@ def _lg_exact_plan(
         for i in range(len(sim)):  # small-loop(sim: replayed leaves, at most max_leaves): final leaf id list copy
             out.final_nodes.append(sim[i])
     return out^
-
-
-def _lossguide_top_b(leaves: List[TLeaf], b: Int) raises -> List[Int]:
-    """GBDT_LG_BATCH: up to `b` leaves, each the strict-< argmin of the
-    stored gain over the defined leaves not yet taken, returned in ascending
-    id order (the multi-leaf MakeSplit numbers right children by position)."""
-    var chosen = List[Int]()
-    for _ in range(b):  # small-loop(b: leaves per batch, a handful): batch leaf choice for the plan
-        var best = -1
-        var best_gain = Float32.MAX
-        for i in range(len(leaves)):  # small-loop(leaves: tree leaves, at most max_leaves): argmin of stored winner gains
-            if not leaves[i].best_split.defined:
-                continue
-            var taken = False
-            for ci in range(len(chosen)):  # small-loop(chosen: leaves already taken, at most b): batch membership test
-                if chosen[ci] == i:
-                    taken = True
-            if taken:
-                continue
-            if leaves[i].best_split.gain < best_gain:
-                best_gain = leaves[i].best_split.gain
-                best = i
-        if best < 0:
-            break
-        chosen.append(best)
-    sort(chosen)
-    return chosen^
 
 
 def select_leaves_to_split(leaves: List[TLeaf]) raises -> List[Int]:
@@ -1746,7 +1909,7 @@ def dw_leaf_values_kernel(
     out_values: MutPointer[Float32, MutAnyOrigin],
 ):
     """The non-symmetric searcher's own leaf values (lane cpu3-gbdt-a), the
-    host tail's statements in soft-float64 (`checks/soft_f64.mojo`, IEEE
+    host tail's statements in soft-float64 (`core/soft_f64.mojo`, IEEE
     double in integer arithmetic, the same bits on every vendor), one
     thread per final leaf:
 
@@ -1802,7 +1965,7 @@ def dw_lg_final_sums_kernel(
     sums64: MutPointer[UInt64, MutAnyOrigin],
 ):
     """The lossguide exact replay's per-final-leaf double sums, one thread
-    per (final leaf, stat), in soft-float64 (`checks/soft_f64.mojo`, the
+    per (final leaf, stat), in soft-float64 (`core/soft_f64.mojo`, the
     same bits on every vendor and as the host double add it replaces):
 
         kept (folded back):  s = double(node_stats[node][stat])
@@ -1854,7 +2017,8 @@ def _stats_through_index_kernel(
 
 
 def fit_non_symmetric_tree[
-    hist2_smem_mode: Int = 0
+    hist2_smem_mode: Int = 0,
+    ns_variant: Int = NS_VARIANT_PLAIN,
 ](
     ctx: DeviceContext,
     n_rows: Int,
@@ -1923,6 +2087,11 @@ def fit_non_symmetric_tree[
     # histograms go through `gbdt_hist_dispatch(device_plan, ...)`, which
     # makes the one-vs-many choice (one device: the unchanged launch).
     device_plan: DevicePlan = plan_for_single(),
+    # lane gbdt-constraints-2: read by the NS_VARIANT_CONSTRAINED
+    # instantiation only (one entry, the fit's; empty for the other two;
+    # `fit_non_symmetric_tree_selected` passes the fit's list to all three,
+    # so no default is built per tree)
+    cons_spec: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> TNonSymmetricTree:
     """`TGreedyTreeLikeStructureSearcher<TNonSymmetricTree>::FitImpl`.
 
@@ -1997,7 +2166,66 @@ def fit_non_symmetric_tree[
             or options.score_function == SCORE_FUNCTION_NEWTON_L2
         )
 
-    var min_child_hessian = child_hessian_threshold(options.min_child_hessian, options.policy, options.score_function)
+    # lanes gbdt-constraints-2 and -3 (2026-11-29): THE VARIANT IS AN
+    # INSTANTIATION (`ns_variant`, `structure_searcher_options.mojo`),
+    # picked once per fit by `fit_non_symmetric_tree_selected`, and every
+    # decision that depends on it below is `comptime if`:
+    #   NS_VARIANT_PLAIN         none of min_child_hessian,
+    #       monotone_constraints, interaction_constraints, reg_alpha,
+    #       max_delta_step: the score kernels carry no child-Hessian test,
+    #       there is no per-level terminal-flag loop, and the per-tree
+    #       threshold derivation is one compare. Nothing else is compiled.
+    #   NS_VARIANT_HESSIAN_GUARD min_child_hessian only: the same kernels
+    #       with the rejection compiled in, and the terminal-flag loop.
+    #   NS_VARIANT_CONSTRAINED   a `TSplitConstraints`: the constrained
+    #       score kernels (which also carry the child-Hessian rejection).
+    comptime constrained = ns_variant != NS_VARIANT_PLAIN
+    comptime hessian_guard = ns_variant == NS_VARIANT_HESSIAN_GUARD
+    comptime cons_full = ns_variant == NS_VARIANT_CONSTRAINED
+    comptime assert (
+        ns_variant == NS_VARIANT_PLAIN
+        or ns_variant == NS_VARIANT_HESSIAN_GUARD
+        or ns_variant == NS_VARIANT_CONSTRAINED
+    ), "fit_non_symmetric_tree: ns_variant is one of the three NS_VARIANT_*"
+    var min_child_hessian = Float32(-1.0)
+    # read by the NS_VARIANT_CONSTRAINED instantiation only
+    var cons_shaping = False  # value bounds or allowed sets go down the tree
+    var cons_alpha = Float32(0.0)
+    var cons_delta = Float32(0.0)
+    var cons_penalty = Float32(0.0)
+    comptime if constrained:
+        min_child_hessian = child_hessian_threshold(options.min_child_hessian, options.policy, options.score_function)
+    comptime if cons_full:
+        comptime assert (
+            WINNER_STATUS_DEFINED == UInt32(1) and WINNER_RECORD_WORDS == 5
+        ), "constraint_prospect_kernel reads the fold's record layout"
+        if len(cons_spec) != 1:
+            raise Error(
+                "fit_non_symmetric_tree: the constrained instantiation needs"
+                " the fit's one TSplitConstraints"
+            )
+        cons_alpha = cons_spec[0].reg_alpha
+        cons_delta = cons_spec[0].max_delta_step
+        cons_penalty = cons_spec[0].monotone_penalty
+        cons_shaping = cons_spec[0].shapes_tree()
+        if approx_dim != 1 or multiclass_optimization:
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step need a single-output loss"
+            )
+        if cons_shaping:
+            # per-leaf state is installed at each split from the host's
+            # split list: the synchronous selection, one round at a time
+            lg_exact = False
+    comptime if not constrained:
+        # a direct caller (the checks, the growth cards) that sets either
+        # must go through the selector: nothing here would honor it
+        if options.min_child_hessian >= Float64(0) or len(cons_spec) > 0:
+            raise Error(
+                "fit_non_symmetric_tree: min_child_hessian and split"
+                " constraints run in their own instantiations; call"
+                " fit_non_symmetric_tree_selected"
+            )
     var stat_count = 1 + approx_dim
     var max_leaves = options.max_leaves
     var max_depth = options.max_depth
@@ -2023,43 +2251,19 @@ def fit_non_symmetric_tree[
     var hist_cells_per_leaf = layout.hist_cells
     # TOMBSTONE: MOJOLEARN_TREES_LG_LEVEL_ROUNDS (DELETE-ARM, opt-in, no A/B recorded, rule a; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at 97d33c09d6.
     # Restore: git apply experiments/removed/MOJOLEARN_TREES_LG_LEVEL_ROUNDS.expdel2-43-trees.patch; record in docs/TOMBSTONES.md.
-    # RESTORED 2026-11-15 by lane/restore-run-arms-trees: RUN #1 of docs/plans/DELETED_ARMS_WORTH_RUNNING_2026-11-15.md (opt-in, default off; A/B owed on NVIDIA L40S).
-    # Lane S3 `MOJOLEARN_TREES_LG_LEVEL_ROUNDS` (IDENTICAL, default off).
-    # NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — NOT MEASURED.
-    # When the leaf budget cannot bind (`options.max_leaves >= 1 <<
-    # max_depth`: a PARAMETER test, never a data shape), best-first only
-    # stops when no leaf can split, so its tree is every splittable leaf
-    # down to max_depth; the exact replay's expand phase then collects the
-    # whole known frontier if the round's width allows it. This arm lifts
-    # the width (`LG_EXACT_BATCH_WIDTH`, 32) to the free slots, so a round
-    # splits one full depth level: about max_depth + 1 rounds a tree instead
-    # of about log2(max_leaves) + max_leaves / width. Each round costs host
-    # waits and ~20-25 launches whatever its width, so fewer rounds is the
-    # whole saving. NO BITS CHANGE, the LG_EXACT_ID banner's argument at any
-    # width: (1) a leaf's score reads only its own order-free fixed-point
-    # histogram and its pinned per-leaf stats, independent of which leaves
-    # share the launch; (2) `_lg_exact_plan` still replays best-first over
-    # every known gain and its `final_nodes` gives the best-first leaf
-    # numbering, so the model (leaf order included) is the one-leaf-per-
-    # iteration tree; (3) a leaf split ahead of time that best-first never
-    # takes is folded back with the stats it was scored with. Width is the
-    # same scheduling knob T17_BATCH sweeps; this arm overrides T17's width
-    # on fits where the condition holds (grid: exclusive in effect, crossed
-    # with T17_BATCH; C47_GBDT was deleted 2026-10-07). A level's
-    # frontier is at most 1 << (max_depth - 1) leaves, what a Depthwise level
-    # already launches through the same kernels.
-    var lg_level_rounds = False
-    comptime if LG_LEVEL_ROUNDS and LG_EXACT_BATCH:
-        lg_level_rounds = (
-            lg_exact and max_depth < 30
-            and options.max_leaves >= (1 << max_depth)
-            and not lg_room_bound
-        )
+    # TOMBSTONE: MOJOLEARN_TREES_LG_LEVEL_ROUNDS (NOISE: NV L40S 12 cells, median 1.01, 1.00..1.02) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TREES_LG_LEVEL_ROUNDS.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
     # LG_EXACT_ID memory gate (T1): the doubled leaf capacity must fit the
     # leaf histograms the symmetric pool holds (`1 << max_depth` slots, see
     # `TTreeWorkspace`) and stay inside Int32 cell offsets; otherwise this
     # fit grows one leaf per iteration (same bits, the banner's argument).
-    comptime if LG_EXACT_ID:
+    # lane care-2-trees (2026-12-02): the gate binds EVERY exact-batch build
+    # (fast NVIDIA/AMD width 128 and Apple fast too), not only identical: the
+    # histogram and accumulator planes are addressed by the same Int32 cell
+    # offsets in every mode, so a doubled capacity past the range would
+    # overflow them in fast as well. One compare per fit; identical
+    # (LG_EXACT_ID implies LG_EXACT_BATCH) is unchanged.
+    comptime if LG_EXACT_BATCH:
         if lg_exact and max_leaves > options.max_leaves:
             var lg_gate_ok = max_depth < 30 and max_leaves <= (1 << max_depth)
             if lg_gate_ok:
@@ -2079,13 +2283,10 @@ def fit_non_symmetric_tree[
     # fix), so a 256-leaf fit held 65,536 histogram slots (512 used) and
     # `enqueue_fill` zeroed all of them, histogram and accumulator planes,
     # once per tree. No bits change: the same slots are written and read.
-    # `-D MOJOLEARN_IDN_GBDT_STEP_OLD` restores the depth-sized pool (A/B arm).
+    # TOMBSTONE: MOJOLEARN_IDN_GBDT_STEP_OLD (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
     var pool_slots = max_leaves
     if not lossguide:
         pool_slots = 1 << max_depth
-    comptime if GBDT_STEP_OLD:
-        if lossguide and max_depth < 30:
-            pool_slots = 1 << max_depth
     # DEVIATION 2007a: the SM count is read off the symmetric pool below
     # (one `ctx.get_attribute` per WORKSPACE build, not per tree -- the
     # query is 1.26 ms/call on Metal, the price note in
@@ -2172,6 +2373,15 @@ def fit_non_symmetric_tree[
         )
 
     dws[0].final_ready = False
+    comptime if cons_full:
+        if len(dws[0].cons) == 0:
+            dws[0].cons.append(
+                TConstraintWorkspace(
+                    ctx, max_leaves, len(fold_counts), cons_spec, one_hot
+                )
+            )
+        if cons_shaping:
+            dws[0].cons[0].begin_tree(ctx)
 
     ref hist = ws[0].hist
     ref acc_i32 = ws[0].acc_i32
@@ -2336,6 +2546,9 @@ def fit_non_symmetric_tree[
             and not lossguide
             and options.min_split_gain < Float64(0)
         )
+        comptime if cons_full:
+            if cons_shaping:
+                no_sync_tree = False
         if no_sync_tree:
             var ft = h_feat_table.unsafe_ptr().bitcast[CFeature]()
             for fi in range(len(layout.features)):  # small-loop(features: layout feature descriptors, once per tree): CFeature table staging, metadata only
@@ -2948,7 +3161,6 @@ def fit_non_symmetric_tree[
                             dense_ids, hist, acc_i32, block_hist,
                             hist_cells_per_leaf,
                             width_plans=ws[0].width_plans,
-                            nonsymmetric_work=AFT_N02,
                         )
                     else:
                         gbdt_hist_dispatch[
@@ -2961,7 +3173,6 @@ def fit_non_symmetric_tree[
                             dense_ids, hist, acc_i32, block_hist,
                             hist_cells_per_leaf,
                             width_plans=ws[0].width_plans,
-                            nonsymmetric_work=AFT_N02,
                         )
                 else:
                     if use_ridx:
@@ -2974,7 +3185,6 @@ def fit_non_symmetric_tree[
                             cindex, row_index, stats, p_off, p_sz, d_ids,
                             dense_ids, hist, acc_i32, block_hist,
                             hist_cells_per_leaf,
-                            nonsymmetric_work=AFT_N02,
                         )
                     else:
                         gbdt_hist_dispatch[
@@ -2986,7 +3196,6 @@ def fit_non_symmetric_tree[
                             cindex, row_index, stats, p_off, p_sz, d_ids,
                             dense_ids, hist, acc_i32, block_hist,
                             hist_cells_per_leaf,
-                            nonsymmetric_work=AFT_N02,
                         )
             mgr.stream_kernel()
             stage_times.end(ctx, "hist.build")
@@ -3193,7 +3402,6 @@ def fit_non_symmetric_tree[
             if (
                 lossguide
                 and len(visit) > 2
-                and GBDT_LG_BATCH == 1
                 and not lg_exact
             ):
                 raise Error(
@@ -3204,21 +3412,88 @@ def fit_non_symmetric_tree[
                     + " undefined by a poison record is the state that"
                     + " does this."
                 )
-            if lossguide and len(visit) <= 2:
-                # their two scalars, and `numBlocks.y = partId ==
-                # maybeSecondPartId ? 1 : 2` (`:570`) -- so a single-leaf
-                # iteration passes the SAME id twice and launches one row.
-                # Passing two equal ids with a two-row grid would score one
-                # leaf twice and hand the reduce a duplicate.
-                var first = Int32(visit[0])
-                var second = Int32(visit[1]) if len(visit) == 2 else first
-                var rows = 2 if len(visit) == 2 else 1
-                if (
+            # lane gbdt-constraints-2: a fit with monotone / interaction
+            # constraints, reg_alpha or max_delta_step scores with the
+            # constrained kernels (same grid, same record layout, so the
+            # fold below is unchanged). lane gbdt-constraints-3: the choice
+            # is COMPTIME (`cons_full` is `ns_variant ==
+            # NS_VARIANT_CONSTRAINED`): the other two instantiations hold
+            # only the `else` arm, which is the launch chain as it was (one
+            # indent deeper), with the child-Hessian rejection compiled into
+            # its kernels for NS_VARIANT_HESSIAN_GUARD alone.
+            comptime if cons_full:
+                ref cw = dws[0].cons[0]
+                var cons_l2 = (
                     options.score_function == SCORE_FUNCTION_L2
                     or options.score_function == SCORE_FUNCTION_NEWTON_L2
-                ):
+                )
+                if lossguide and len(visit) <= 2:
+                    var c_first = Int32(visit[0])
+                    var c_second = Int32(visit[1]) if len(visit) == 2 else c_first
+                    var c_rows = 2 if len(visit) == 2 else 1
+                    if cons_l2:
+                        ctx.enqueue_function[
+                            compute_optimal_split_constrained_kernel[
+                                SCORE_FUNCTION_L2
+                            ]
+                        ](
+                            skip.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            bff.unsafe_ptr(),
+                            ffw.unsafe_ptr(),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            c_first,
+                            c_second,
+                            options.l2_reg,
+                            Float32(0.0),
+                            level_seed,
+                            region_score.unsafe_ptr(),
+                            region_bin.unsafe_ptr(),
+                            min_child_hessian,
+                            cons_alpha,
+                            cons_delta,
+                            Int32(cw.n_features),
+                            cw.d_part_cons.unsafe_ptr(),
+                            cw.d_sign.unsafe_ptr(),
+                            cw.d_allowed.unsafe_ptr(),
+                            grid_dim=(argmax_blocks, c_rows, 1),
+                            block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                        )
+                    else:
+                        ctx.enqueue_function[
+                            compute_optimal_split_constrained_kernel[
+                                SCORE_FUNCTION_COSINE
+                            ]
+                        ](
+                            skip.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            bff.unsafe_ptr(),
+                            ffw.unsafe_ptr(),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            c_first,
+                            c_second,
+                            options.l2_reg,
+                            score_std_dev,
+                            level_seed,
+                            region_score.unsafe_ptr(),
+                            region_bin.unsafe_ptr(),
+                            min_child_hessian,
+                            cons_alpha,
+                            cons_delta,
+                            Int32(cw.n_features),
+                            cw.d_part_cons.unsafe_ptr(),
+                            cw.d_sign.unsafe_ptr(),
+                            cw.d_allowed.unsafe_ptr(),
+                            grid_dim=(argmax_blocks, c_rows, 1),
+                            block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                        )
+                elif cons_l2:
                     ctx.enqueue_function[
-                        compute_optimal_split_kernel[SCORE_FUNCTION_L2]
+                        compute_optimal_splits_region_constrained_kernel[
+                            SCORE_FUNCTION_L2
+                        ]
                     ](
                         skip.unsafe_ptr(),
                         Int32(hist_cells_per_leaf),
@@ -3226,22 +3501,121 @@ def fit_non_symmetric_tree[
                         ffw.unsafe_ptr(),
                         hist.unsafe_ptr(),
                         part_stats.unsafe_ptr(),
-                        Int32(stat_count),
-                        first,
-                        second,
-                        Int32(1) if multiclass_optimization else Int32(0),
+                        d_visit.unsafe_ptr(),
                         options.l2_reg,
                         Float32(0.0),
                         level_seed,
                         region_score.unsafe_ptr(),
                         region_bin.unsafe_ptr(),
                         min_child_hessian,
-                        grid_dim=(argmax_blocks, rows, 1),
+                        cons_alpha,
+                        cons_delta,
+                        Int32(cw.n_features),
+                        cw.d_part_cons.unsafe_ptr(),
+                        cw.d_sign.unsafe_ptr(),
+                        cw.d_allowed.unsafe_ptr(),
+                        grid_dim=(argmax_blocks, len(visit), 1),
                         block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
                     )
                 else:
                     ctx.enqueue_function[
-                        compute_optimal_split_kernel[SCORE_FUNCTION_COSINE]
+                        compute_optimal_splits_region_constrained_kernel[
+                            SCORE_FUNCTION_COSINE
+                        ]
+                    ](
+                        skip.unsafe_ptr(),
+                        Int32(hist_cells_per_leaf),
+                        bff.unsafe_ptr(),
+                        ffw.unsafe_ptr(),
+                        hist.unsafe_ptr(),
+                        part_stats.unsafe_ptr(),
+                        d_visit.unsafe_ptr(),
+                        options.l2_reg,
+                        score_std_dev,
+                        level_seed,
+                        region_score.unsafe_ptr(),
+                        region_bin.unsafe_ptr(),
+                        min_child_hessian,
+                        cons_alpha,
+                        cons_delta,
+                        Int32(cw.n_features),
+                        cw.d_part_cons.unsafe_ptr(),
+                        cw.d_sign.unsafe_ptr(),
+                        cw.d_allowed.unsafe_ptr(),
+                        grid_dim=(argmax_blocks, len(visit), 1),
+                        block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                    )
+            else:
+                if lossguide and len(visit) <= 2:
+                    # their two scalars, and `numBlocks.y = partId ==
+                    # maybeSecondPartId ? 1 : 2` (`:570`) -- so a single-leaf
+                    # iteration passes the SAME id twice and launches one row.
+                    # Passing two equal ids with a two-row grid would score one
+                    # leaf twice and hand the reduce a duplicate.
+                    var first = Int32(visit[0])
+                    var second = Int32(visit[1]) if len(visit) == 2 else first
+                    var rows = 2 if len(visit) == 2 else 1
+                    if (
+                        options.score_function == SCORE_FUNCTION_L2
+                        or options.score_function == SCORE_FUNCTION_NEWTON_L2
+                    ):
+                        ctx.enqueue_function[
+                            compute_optimal_split_kernel[
+                                SCORE_FUNCTION_L2, False, hessian_guard
+                            ]
+                        ](
+                            skip.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            bff.unsafe_ptr(),
+                            ffw.unsafe_ptr(),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            Int32(stat_count),
+                            first,
+                            second,
+                            Int32(1) if multiclass_optimization else Int32(0),
+                            options.l2_reg,
+                            Float32(0.0),
+                            level_seed,
+                            region_score.unsafe_ptr(),
+                            region_bin.unsafe_ptr(),
+                            min_child_hessian,
+                            grid_dim=(argmax_blocks, rows, 1),
+                            block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                        )
+                    else:
+                        ctx.enqueue_function[
+                            compute_optimal_split_kernel[
+                                SCORE_FUNCTION_COSINE, False, hessian_guard
+                            ]
+                        ](
+                            skip.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            bff.unsafe_ptr(),
+                            ffw.unsafe_ptr(),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            Int32(stat_count),
+                            first,
+                            second,
+                            Int32(1) if multiclass_optimization else Int32(0),
+                            options.l2_reg,
+                            score_std_dev,
+                            level_seed,
+                            region_score.unsafe_ptr(),
+                            region_bin.unsafe_ptr(),
+                            min_child_hessian,
+                            grid_dim=(argmax_blocks, rows, 1),
+                            block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                        )
+                elif (
+                    options.score_function == SCORE_FUNCTION_L2
+                    or options.score_function == SCORE_FUNCTION_NEWTON_L2
+                ):
+                    ctx.enqueue_function[
+                        compute_optimal_splits_region_kernel[
+                            SCORE_FUNCTION_L2, False, hessian_guard
+                        ]
                     ](
                         skip.unsafe_ptr(),
                         Int32(hist_cells_per_leaf),
@@ -3250,8 +3624,34 @@ def fit_non_symmetric_tree[
                         hist.unsafe_ptr(),
                         part_stats.unsafe_ptr(),
                         Int32(stat_count),
-                        first,
-                        second,
+                        d_visit.unsafe_ptr(),
+                        Int32(1) if multiclass_optimization else Int32(0),
+                        options.l2_reg,
+                        # the L2 calcer has no noise term at all
+                        # (`score_calcers.cuh:40-69`); the seed is still handed
+                        # over so both arms consume the same stream.
+                        Float32(0.0),
+                        level_seed,
+                        region_score.unsafe_ptr(),
+                        region_bin.unsafe_ptr(),
+                        min_child_hessian,
+                        grid_dim=(argmax_blocks, len(visit), 1),
+                        block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                    )
+                else:
+                    ctx.enqueue_function[
+                        compute_optimal_splits_region_kernel[
+                            SCORE_FUNCTION_COSINE, False, hessian_guard
+                        ]
+                    ](
+                        skip.unsafe_ptr(),
+                        Int32(hist_cells_per_leaf),
+                        bff.unsafe_ptr(),
+                        ffw.unsafe_ptr(),
+                        hist.unsafe_ptr(),
+                        part_stats.unsafe_ptr(),
+                        Int32(stat_count),
+                        d_visit.unsafe_ptr(),
                         Int32(1) if multiclass_optimization else Int32(0),
                         options.l2_reg,
                         score_std_dev,
@@ -3259,61 +3659,9 @@ def fit_non_symmetric_tree[
                         region_score.unsafe_ptr(),
                         region_bin.unsafe_ptr(),
                         min_child_hessian,
-                        grid_dim=(argmax_blocks, rows, 1),
+                        grid_dim=(argmax_blocks, len(visit), 1),
                         block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
                     )
-            elif (
-                options.score_function == SCORE_FUNCTION_L2
-                or options.score_function == SCORE_FUNCTION_NEWTON_L2
-            ):
-                ctx.enqueue_function[
-                    compute_optimal_splits_region_kernel[SCORE_FUNCTION_L2]
-                ](
-                    skip.unsafe_ptr(),
-                    Int32(hist_cells_per_leaf),
-                    bff.unsafe_ptr(),
-                    ffw.unsafe_ptr(),
-                    hist.unsafe_ptr(),
-                    part_stats.unsafe_ptr(),
-                    Int32(stat_count),
-                    d_visit.unsafe_ptr(),
-                    Int32(1) if multiclass_optimization else Int32(0),
-                    options.l2_reg,
-                    # the L2 calcer has no noise term at all
-                    # (`score_calcers.cuh:40-69`); the seed is still handed
-                    # over so both arms consume the same stream.
-                    Float32(0.0),
-                    level_seed,
-                    region_score.unsafe_ptr(),
-                    region_bin.unsafe_ptr(),
-                    min_child_hessian,
-                    grid_dim=(argmax_blocks, len(visit), 1),
-                    block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
-                )
-            else:
-                ctx.enqueue_function[
-                    compute_optimal_splits_region_kernel[
-                        SCORE_FUNCTION_COSINE
-                    ]
-                ](
-                    skip.unsafe_ptr(),
-                    Int32(hist_cells_per_leaf),
-                    bff.unsafe_ptr(),
-                    ffw.unsafe_ptr(),
-                    hist.unsafe_ptr(),
-                    part_stats.unsafe_ptr(),
-                    Int32(stat_count),
-                    d_visit.unsafe_ptr(),
-                    Int32(1) if multiclass_optimization else Int32(0),
-                    options.l2_reg,
-                    score_std_dev,
-                    level_seed,
-                    region_score.unsafe_ptr(),
-                    region_bin.unsafe_ptr(),
-                    min_child_hessian,
-                    grid_dim=(argmax_blocks, len(visit), 1),
-                    block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
-                )
             mgr.stream_kernel()
             stage_times.end(ctx, "score.kernel")
 
@@ -3359,6 +3707,63 @@ def fit_non_symmetric_tree[
                 block_dim=(WINNER_FOLD_BLOCK_SIZE, 1, 1),
             )
             mgr.stream_kernel()
+            comptime if cons_full:
+                if cons_shaping:
+                    # the bounds each scored leaf's children take if it is
+                    # split at this winner; stays on the device
+                    ref cwp = dws[0].cons[0]
+                    if (
+                        options.score_function == SCORE_FUNCTION_L2
+                        or options.score_function == SCORE_FUNCTION_NEWTON_L2
+                    ):
+                        ctx.enqueue_function[
+                            constraint_prospect_kernel[SCORE_FUNCTION_L2]
+                        ](
+                            d_winner.unsafe_ptr(),
+                            Int32(WINNER_RECORD_WORDS),
+                            d_visit.unsafe_ptr(),
+                            Int32(len(visit)),
+                            Int32(hist_cells_per_leaf),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            options.l2_reg,
+                            cons_alpha,
+                            cons_delta,
+                            cwp.d_part_cons.unsafe_ptr(),
+                            cwp.d_sign.unsafe_ptr(),
+                            grid_dim=(
+                                (len(visit) + CONS_UNIT_BLOCK - 1)
+                                // CONS_UNIT_BLOCK,
+                                1,
+                                1,
+                            ),
+                            block_dim=(CONS_UNIT_BLOCK, 1, 1),
+                        )
+                    else:
+                        ctx.enqueue_function[
+                            constraint_prospect_kernel[SCORE_FUNCTION_COSINE]
+                        ](
+                            d_winner.unsafe_ptr(),
+                            Int32(WINNER_RECORD_WORDS),
+                            d_visit.unsafe_ptr(),
+                            Int32(len(visit)),
+                            Int32(hist_cells_per_leaf),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            options.l2_reg,
+                            cons_alpha,
+                            cons_delta,
+                            cwp.d_part_cons.unsafe_ptr(),
+                            cwp.d_sign.unsafe_ptr(),
+                            grid_dim=(
+                                (len(visit) + CONS_UNIT_BLOCK - 1)
+                                // CONS_UNIT_BLOCK,
+                                1,
+                                1,
+                            ),
+                            block_dim=(CONS_UNIT_BLOCK, 1, 1),
+                        )
+                    mgr.stream_kernel()
             if no_sync_tree:
                 # DW_NO_LEVEL_SYNC: selection, payload and the fused
                 # chain go behind the fold with no wait; the winners,
@@ -3482,10 +3887,19 @@ def fit_non_symmetric_tree[
             # In Lossguide, leaving them undefined and nonterminal would
             # revisit them alongside the next two children and violate the
             # scorer's at-most-two-leaves invariant.
-            if options.min_child_hessian >= 0:
+            # (lanes gbdt-constraints-2 and -3: compiled into the two
+            # instantiations that can reject a candidate. The child-Hessian
+            # one exists only for a fit that sets min_child_hessian, so the
+            # per-level test of it is the instantiation itself.)
+            comptime if hessian_guard:
                 for i in range(len(visit)):  # small-loop(visit: leaves scored this level, at most max_leaves): terminal flags for rejected leaves
                     if not leaves[visit[i]].best_split.defined:
                         leaves[visit[i]].is_terminal = True
+            comptime if cons_full:
+                if options.min_child_hessian >= 0 or cons_shaping:
+                    for i in range(len(visit)):  # small-loop(visit: leaves scored this level, at most max_leaves): terminal flags for rejected leaves
+                        if not leaves[visit[i]].best_split.defined:
+                            leaves[visit[i]].is_terminal = True
 
             comptime if LG_EXACT_BATCH:
                 if lg_exact:
@@ -3532,71 +3946,60 @@ def fit_non_symmetric_tree[
             # ladder, then delegates the decision untouched. Host records
             # only -- no drain -- so it stays outside the stage timers'
             # concern, and the trace/timer mutual exclusion covers the rest.
-            comptime if GBDT_LG_BATCH > 1:
-                var room = max_leaves - len(leaves)
-                to_split = _lossguide_top_b(
-                    leaves, GBDT_LG_BATCH if GBDT_LG_BATCH < room else room
-                )
-            else:
-                to_split = List[Int]()
-                var lg_done = False
-                comptime if LG_EXACT_BATCH:
-                    if lg_exact:
-                        lg_done = True
-                        # how many leaves this round may split: the width, the free
-                        # slots, and (capacity below the depth bound) the slots the
-                        # certain splits still to come may need
-                        var lg_limit = LG_EXACT_BATCH_WIDTH
-                        comptime if LG_LEVEL_ROUNDS:
-                            # one depth level a round (the setup's banner);
-                            # the free-slot clamp below still applies
-                            if lg_level_rounds and lg_exact:
-                                lg_limit = max_leaves
-                        if max_leaves - len(leaves) < lg_limit:
-                            lg_limit = max_leaves - len(leaves)
-                        var lg_plan = _lg_exact_plan(
-                            lg_node_left, lg_node_right, lg_node_gain, lg_node_state,
-                            options.max_leaves, options.min_split_gain, 1,
-                        )
-                        if lg_plan.blocked:
-                            raise Error(
-                                "Lossguide exact batch: a leaf has no score at the"
-                                " selection (every nonterminal leaf is scored"
-                                " before it)"
-                            )
-                        if lg_plan.complete:
-                            lg_final = lg_plan.final_nodes.copy()
-                        else:
-                            if lg_room_bound:
-                                var lg_safe = (
-                                    max_leaves + 2 - options.max_leaves
-                                    - len(leaves) + lg_plan.exact_picks
-                                )
-                                if lg_safe < lg_limit:
-                                    lg_limit = lg_safe
-                            if lg_limit < 1:
-                                raise Error(
-                                    String("Lossguide exact batch: no slot for a")
-                                    + " certain split; leaves="
-                                    + String(len(leaves))
-                                    + " capacity="
-                                    + String(max_leaves)
-                                )
-                            if lg_limit > 1:
-                                lg_plan = _lg_exact_plan(
-                                    lg_node_left, lg_node_right, lg_node_gain,
-                                    lg_node_state, options.max_leaves,
-                                    options.min_split_gain, lg_limit,
-                                )
-                            for i in range(len(lg_plan.expand)):  # small-loop(expand: leaves the replay expands, at most max_leaves): split id plan list
-                                to_split.append(lg_node_leaf[lg_plan.expand[i]])
-                            # the multi-leaf MakeSplit numbers right children by
-                            # position: ascending ids, as `_lossguide_top_b`
-                            sort(to_split)
-                if not lg_done:
-                    to_split = lossguide_select_leaves_to_split_traced(
-                        leaves, trace, d_tag
+            to_split = List[Int]()
+            var lg_done = False
+            comptime if LG_EXACT_BATCH:
+                if lg_exact:
+                    lg_done = True
+                    # how many leaves this round may split: the width, the free
+                    # slots, and (capacity below the depth bound) the slots the
+                    # certain splits still to come may need
+                    var lg_limit = LG_EXACT_BATCH_WIDTH
+                    if max_leaves - len(leaves) < lg_limit:
+                        lg_limit = max_leaves - len(leaves)
+                    var lg_plan = _lg_exact_plan(
+                        lg_node_left, lg_node_right, lg_node_gain, lg_node_state,
+                        options.max_leaves, options.min_split_gain, 1,
                     )
+                    if lg_plan.blocked:
+                        raise Error(
+                            "Lossguide exact batch: a leaf has no score at the"
+                            " selection (every nonterminal leaf is scored"
+                            " before it)"
+                        )
+                    if lg_plan.complete:
+                        lg_final = lg_plan.final_nodes.copy()
+                    else:
+                        if lg_room_bound:
+                            var lg_safe = (
+                                max_leaves + 2 - options.max_leaves
+                                - len(leaves) + lg_plan.exact_picks
+                            )
+                            if lg_safe < lg_limit:
+                                lg_limit = lg_safe
+                        if lg_limit < 1:
+                            raise Error(
+                                String("Lossguide exact batch: no slot for a")
+                                + " certain split; leaves="
+                                + String(len(leaves))
+                                + " capacity="
+                                + String(max_leaves)
+                            )
+                        if lg_limit > 1:
+                            lg_plan = _lg_exact_plan(
+                                lg_node_left, lg_node_right, lg_node_gain,
+                                lg_node_state, options.max_leaves,
+                                options.min_split_gain, lg_limit,
+                            )
+                        for i in range(len(lg_plan.expand)):  # small-loop(expand: leaves the replay expands, at most max_leaves): split id plan list
+                            to_split.append(lg_node_leaf[lg_plan.expand[i]])
+                        # the multi-leaf MakeSplit numbers right children by
+                        # position: ascending ids
+                        sort(to_split)
+            if not lg_done:
+                to_split = lossguide_select_leaves_to_split_traced(
+                    leaves, trace, d_tag
+                )
         else:
             to_split = select_leaves_to_split(leaves)
 
@@ -3746,6 +4149,31 @@ def fit_non_symmetric_tree[
                 var right = split_leaf(parent, split, SPLIT_VALUE_ONE)
                 leaves[left_id] = left^
                 leaves.append(right^)
+                comptime if cons_full:
+                    if cons_shaping:
+                        # the children's install record: ids, their gain
+                        # factor at their depth, their allowed-set row
+                        ref cws = dws[0].cons[0]
+                        var c_row = cws.allowed_rows.child_row(
+                            left_id, Int(bs.feature_id), cons_spec[0]
+                        )
+                        var c_factor = monotone_gain_factor(
+                            cons_penalty, parent.get_depth() + 1
+                        )
+                        var c_pairs = cws.h_pairs.unsafe_ptr()
+                        c_pairs.unsafe_store(
+                            i * PAIR_CONS_WORDS, UInt32(left_id)
+                        )
+                        c_pairs.unsafe_store(
+                            i * PAIR_CONS_WORDS + 1, UInt32(right_id)
+                        )
+                        c_pairs.unsafe_store(
+                            i * PAIR_CONS_WORDS + 2,
+                            bitcast[DType.uint32](c_factor),
+                        )
+                        c_pairs.unsafe_store(
+                            i * PAIR_CONS_WORDS + 3, UInt32(c_row)
+                        )
                 comptime if INCREMENTAL_PART_STATS:
                     part_stats_dirty[left_id] = True
                     # Negative-control build proves that both children must
@@ -3793,6 +4221,30 @@ def fit_non_symmetric_tree[
                         lg_leaf_node.append(cn + 1)
 
             var n_split = len(to_split)
+            comptime if cons_full:
+                if cons_shaping and n_split > 0:
+                    # install the children's records (bounds from the
+                    # parents' prospect words) before anything scores them
+                    ref cwi = dws[0].cons[0]
+                    ctx.enqueue_copy(
+                        dst_buf=cwi.d_pairs.create_sub_buffer[DType.uint32](
+                            0, n_split * PAIR_CONS_WORDS
+                        ),
+                        src_ptr=cwi.h_pairs.unsafe_ptr(),
+                    )
+                    cwi.stage_new_rows(ctx)
+                    ctx.enqueue_function[constraint_install_kernel](
+                        cwi.d_pairs.unsafe_ptr(),
+                        Int32(n_split),
+                        cwi.d_part_cons.unsafe_ptr(),
+                        grid_dim=(
+                            (n_split + CONS_UNIT_BLOCK - 1) // CONS_UNIT_BLOCK,
+                            1,
+                            1,
+                        ),
+                        block_dim=(CONS_UNIT_BLOCK, 1, 1),
+                    )
+                    mgr.stream_kernel()
             # the split bins, the split pair (and, FAST, DEVIATION 1901's
             # winning cells) in one arena copy (ID_UPLOAD_COALESCE)
             var split_slots = List[Int]()
@@ -4422,6 +4874,26 @@ def fit_non_symmetric_tree[
         result_paths, result_weights, result_values
     )
     stage_times.end(ctx, "model.build")
+    comptime if cons_full:
+        if dws[0].cons[0].signed:
+            # lane gbdt-constraints-3: the leaves' value bounds, for the
+            # leaf walker of every permutation. The records are in leaf-id
+            # order on the device; the walker's leaves are the MODEL's bins.
+            # The model builder is the one place that knows the bin order,
+            # so it is run once more over the same paths with each leaf's
+            # id as its value: `id_model.leaf_values[bin]` is the leaf id.
+            # (A monotone fit never takes the exact replay, so result `k` is
+            # leaf id `k`.) Host work over the leaves of one tree, once per
+            # tree, constrained fits only; nothing is read back.
+            var id_values = List[List[Float32]]()
+            for k in range(len(result_paths)):  # small-loop(result_paths: final leaves, at most max_leaves): each leaf's id as its value
+                var id_value = List[Float32]()
+                id_value.append(Float32(k))
+                id_values.append(id_value^)
+            var id_model = build_non_symmetric_tree(
+                result_paths, result_weights, id_values
+            )
+            dws[0].cons[0].stage_bin_bounds(ctx, id_model.leaf_values)
     stage_times.report(
         String("lossguide" if lossguide else "depthwise")
         + " fit: rows="
@@ -4451,6 +4923,109 @@ def fit_non_symmetric_tree[
         print("part_stats_work", options.policy, n_rows,
               part_stats_leaves_reduced, part_stats_rows_reduced)
     return model^
+
+
+def fit_non_symmetric_tree_selected[
+    hist2_smem_mode: Int = 0
+](
+    variant: Int,
+    ctx: DeviceContext,
+    n_rows: Int,
+    fold_counts: List[Int],
+    options: TTreeStructureSearcherOptions,
+    mut cindex: DeviceBuffer[DType.uint32],
+    mut stats: DeviceBuffer[DType.float32],
+    mut row_index: DeviceBuffer[DType.uint32],
+    weight_magnitude: Float32,
+    gradient_magnitude: Float32,
+    mut ws: List[TTreeWorkspace],
+    mut dws: List[TDepthwiseWorkspace],
+    mut trace: IdentityTrace,
+    one_hot: List[Bool],
+    approx_dim: Int,
+    multiclass_optimization: Bool,
+    random_seed: UInt64,
+    tag_prefix: String,
+    mags_dev: Optional[DeviceBuffer[DType.float32]],
+    device_plan: DevicePlan,
+    cons_spec: List[TSplitConstraints],
+) raises -> TNonSymmetricTree:
+    """The boosting loop's entry (lanes gbdt-constraints-2 and -3): per tree,
+    one compare for a plain fit (two for the others) on the value the fit
+    resolved once (`ns_variant_for`), between the three instantiations of
+    `fit_non_symmetric_tree`. NS_VARIANT_PLAIN, tested first, is the
+    instantiation that has none of the constraint code."""
+    if variant == NS_VARIANT_PLAIN:
+        return fit_non_symmetric_tree[hist2_smem_mode, NS_VARIANT_PLAIN](
+            ctx,
+            n_rows,
+            fold_counts,
+            options,
+            cindex,
+            stats,
+            row_index,
+            weight_magnitude,
+            gradient_magnitude,
+            ws,
+            dws,
+            trace,
+            one_hot=one_hot,
+            approx_dim=approx_dim,
+            multiclass_optimization=multiclass_optimization,
+            random_seed=random_seed,
+            tag_prefix=tag_prefix,
+            mags_dev=mags_dev,
+            device_plan=device_plan,
+            # the empty list the fit holds, passed so no default is built per tree
+            cons_spec=cons_spec,
+        )
+    if variant == NS_VARIANT_HESSIAN_GUARD:
+        return fit_non_symmetric_tree[
+            hist2_smem_mode, NS_VARIANT_HESSIAN_GUARD
+        ](
+            ctx,
+            n_rows,
+            fold_counts,
+            options,
+            cindex,
+            stats,
+            row_index,
+            weight_magnitude,
+            gradient_magnitude,
+            ws,
+            dws,
+            trace,
+            one_hot=one_hot,
+            approx_dim=approx_dim,
+            multiclass_optimization=multiclass_optimization,
+            random_seed=random_seed,
+            tag_prefix=tag_prefix,
+            mags_dev=mags_dev,
+            device_plan=device_plan,
+            cons_spec=cons_spec,
+        )
+    return fit_non_symmetric_tree[hist2_smem_mode, NS_VARIANT_CONSTRAINED](
+        ctx,
+        n_rows,
+        fold_counts,
+        options,
+        cindex,
+        stats,
+        row_index,
+        weight_magnitude,
+        gradient_magnitude,
+        ws,
+        dws,
+        trace,
+        one_hot=one_hot,
+        approx_dim=approx_dim,
+        multiclass_optimization=multiclass_optimization,
+        random_seed=random_seed,
+        tag_prefix=tag_prefix,
+        mags_dev=mags_dev,
+        device_plan=device_plan,
+        cons_spec=cons_spec,
+    )
 
 
 def fit_depthwise_tree[

@@ -1,0 +1,13 @@
+diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
+index 33fe26087c..05c943a030 100644
+--- a/xtrees/tree_import.mojo
++++ b/xtrees/tree_import.mojo
+@@ -1607,7 +1607,7 @@ def _gbdt_oblivious_shape(tr: _GbdtTree, borders: List[List[Float32]], treat: Li
+         # the right child (bit `level` set) is pushed first so the left
+         # subtree is laid out first
+         lv.append(level + 1)
+-        px.append(prefix | (1 << level))
++        px.append(prefix | (1 << (tr.depth - 1 - level)))  # SABOTAGE coverage-xtrees-shap-gbdt-leaf-order (lane shap-gbdt-1): the oblivious leaf index read with its bits reversed (a permutation of the leaves)
+         pa.append(me)
+         sd.append(1)
+         lv.append(level + 1)

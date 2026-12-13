@@ -1,0 +1,322 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The device column of the cluster label-pair metrics table
+(core/metrics_cluster_table.mojo, lane mf-cluster5): the bodies of
+bindings/_mojolearn_metrics.mojo's `rand_score`, `adjusted_rand_score`,
+`mutual_info_score`, `homogeneity_score`, `completeness_score`,
+`v_measure_score`, `fowlkes_mallows_score` and
+`homogeneity_completeness_v_measure`, moved here unchanged (the same label
+loads and the same metrics/estimator.mojo device entries, on the image's one
+process-lifetime context) so the table entry and the binding's Python
+exports run ONE body. Called with the GIL released; no Python.
+CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF (lane FW-MS, wave 6) run the bodies of
+the binding's former `confusion_matrix` / `precision_recall_fscore` exports
+(`metrics_confusion_device_run`, `metrics_prf_device_run`), moved unchanged.
+Lane R3-FUN, wave 7 round 3: CONFUSION, PRF and ENTROPY likewise (their copies in the load half, GIL held).
+Lane XG-A, wave 7b: SILHOUETTE, KL_DIVERGENCE, TRUSTWORTHINESS, ROC_AUC and PR_CURVE are split in two halves
+(`metrics_cluster_device_load`: the checks and copies; `metrics_cluster_device_loaded`: the kernels), so
+CLUSTER_OP_LOAD makes the copies with the caller's GIL held, as the by-name exports did; the one-call operations
+run both halves in one call.
+"""
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from std.memory import unsafe_memcpy
+from core.hostptr import read_i32, read_f32, f32_ptr
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.shared_slot import SharedSlot
+from metrics.metrics_cluster_table import (
+    CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
+    CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV, CLUSTER_OP_SILHOUETTE,
+    CLUSTER_OP_ENTROPY, CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_TRUSTWORTHINESS, CLUSTER_OP_ROC_AUC, CLUSTER_OP_PR_CURVE,
+    ClusterWordPtr, ClusterFloatPtr, cluster_ops_check_spans, CLUSTER_OP_CONFUSION, CLUSTER_OP_PRF,
+    CLUSTER_OP_LOAD, CLUSTER_OP_ON_LOADED, CLUSTER_OP_FREE, ClusterLoaded, cluster_loaded_words, cluster_loaded_keep,
+    cluster_loaded_at, cluster_loaded_free,
+)
+from metrics.mojolearn_metrics_run import precision_recall_curve_run, confusion_matrix_run
+from metrics.estimator import (
+    adjusted_rand_score_host, completeness_score_host, fowlkes_mallows_score_host, homogeneity_score_host,
+    mutual_info_score_host, rand_score_host, v_measure_score_host, homogeneity_completeness_v_measure_host,
+    silhouette_host, entropy_host, kl_divergence_host, trustworthiness_host, binary_ranking_host,
+    precision_recall_fscore_host,
+)
+
+
+def metrics_cluster_device_run(operation: Int, yt_addr: Int, yp_addr: Int, n: Int, lower_word: Int,
+                               upper_word: Int, beta: Float64, dst: ClusterFloatPtr) raises -> Int:
+    """The device body of one operation (module note); answers the float64
+    words written at `dst`."""
+    var lower = Int32(lower_word)
+    var upper = Int32(upper_word)
+    # `_load_i32` (metrics/mojolearn_metrics_run.mojo): the labels copied once
+    var yt = read_i32(yt_addr, max(0, n))
+    var yp = read_i32(yp_addr, max(0, n))
+    if operation == CLUSTER_OP_RAND:
+        dst[0] = rand_score_host(yt, yp, n)
+        return 1
+    if operation == CLUSTER_OP_ADJUSTED_RAND:
+        dst[0] = adjusted_rand_score_host(yt, yp, n)
+        return 1
+    if operation == CLUSTER_OP_MUTUAL_INFO:
+        dst[0] = mutual_info_score_host(yt, yp, n, lower, upper)
+        return 1
+    if operation == CLUSTER_OP_FOWLKES_MALLOWS:
+        dst[0] = fowlkes_mallows_score_host(yt, yp, n, lower, upper)
+        return 1
+    if operation == CLUSTER_OP_HOMOGENEITY:
+        dst[0] = homogeneity_score_host(yt, yp, n, lower, upper)
+        return 1
+    if operation == CLUSTER_OP_COMPLETENESS:
+        dst[0] = completeness_score_host(yt, yp, n, lower, upper)
+        return 1
+    if operation == CLUSTER_OP_V_MEASURE:
+        dst[0] = v_measure_score_host(yt, yp, n, lower, upper, beta)
+        return 1
+    if operation == CLUSTER_OP_HCV:
+        var h = Float64(0.0)
+        var c = Float64(0.0)
+        var v = Float64(0.0)
+        homogeneity_completeness_v_measure_host(yt, yp, n, lower, upper, beta, h, c, v)
+        dst[0] = h
+        dst[1] = c
+        dst[2] = v
+        return 3
+    raise Error("metrics cluster ops: unknown operation " + String(operation))
+
+
+# TOMBSTONE: `metrics_silhouette_device_run` (the body of the binding's by-name `silhouette` export, its last caller) deleted
+# 2026-12-05 by lane R2-FUN with that export; code recoverable at 884a71c668. The doors' two-phase form runs
+# `metrics_silhouette_device_loaded` on a CLUSTER_OP_LOAD handle's copies.
+
+
+def metrics_silhouette_device_loaded(x: List[Float32], lab: List[Int32], n_rows: Int, n_cols: Int, n_labels: Int,
+                                     chunk: Int, scores_addr: Int) raises -> Float32:
+    """`metrics_silhouette_device_run` after its two copies (lane XG-A, wave 7b: the two-phase form runs it on a
+    CLUSTER_OP_LOAD handle's copies): `silhouette_host`, the n_rows coefficients copied to `scores_addr`; the
+    mean."""
+    var sp = f32_ptr(scores_addr)
+    var scores = List[Float32]()
+    var mean = silhouette_host(x, lab, n_rows, n_cols, n_labels, chunk, scores)
+    if n_rows > 0:
+        unsafe_memcpy(dest=sp, src=scores.unsafe_ptr(), count=n_rows)
+    _ = len(scores)
+    return mean
+
+
+def metrics_confusion_device_run(yt_addr: Int, yp_addr: Int, n: Int, k: Int, normalization: Int,
+                                 address: Int) raises -> Int:
+    """The body of bindings/_mojolearn_metrics.mojo's former `confusion_matrix`
+    export (moved here unchanged, lane FW-MS wave 6; CLUSTER_OP_CONFUSION):
+    the null-output refusal, both code vectors copied once (`_load_i32`),
+    `confusion_matrix_run` writing the k x k cells at `address` (int64 for
+    normalization 0, else float32); answers k * k."""
+    if address == 0:
+        raise Error("confusion_matrix: null output")
+    var y = read_i32(yt_addr, max(0, n))
+    var p = read_i32(yp_addr, max(0, n))
+    return _confusion_device_loaded(y, p, n, k, normalization, address)
+
+
+def _confusion_device_loaded(y: List[Int32], p: List[Int32], n: Int, k: Int, normalization: Int,
+                             address: Int) raises -> Int:
+    """`metrics_confusion_device_run` after its refusal and its two copies (lane R3-FUN, wave 7 round 3: the
+    two-phase form runs it on a CLUSTER_OP_LOAD handle's copies): `confusion_matrix_run`; answers k * k."""
+    confusion_matrix_run(y, p, n, k, normalization, address)
+    return k * k
+
+
+def metrics_prf_device_run(yt_addr: Int, yp_addr: Int, n: Int, k: Int, average: Int, positive: Int, zero: Int,
+                           selected: Int, out_addr: Int) raises -> Int:
+    """The body of bindings/_mojolearn_metrics.mojo's former
+    `precision_recall_fscore` export (moved here unchanged, lane FW-MS wave 6;
+    CLUSTER_OP_PRF): both code vectors copied once, the values of
+    `precision_recall_fscore_host` copied to `out_addr` (3 * width + 3
+    float32 words); answers that count."""
+    var y = read_i32(yt_addr, max(0, n))
+    var p = read_i32(yp_addr, max(0, n))
+    return _prf_device_loaded(y, p, n, k, average, positive, zero, selected, out_addr)
+
+
+def _prf_device_loaded(y: List[Int32], p: List[Int32], n: Int, k: Int, average: Int, positive: Int, zero: Int,
+                       selected: Int, out_addr: Int) raises -> Int:
+    """`metrics_prf_device_run` after its two copies (lane R3-FUN, wave 7 round 3: the two-phase form runs it on a
+    CLUSTER_OP_LOAD handle's copies): the values copied to `out_addr`; answers their count."""
+    var output = f32_ptr(out_addr)
+    var values = precision_recall_fscore_host(y, p, n, k, average, positive, zero, selected)
+    unsafe_memcpy(dest=output, src=values.unsafe_ptr(), count=len(values))
+    return len(values)
+
+
+def metrics_cluster_device_load(target: Int, first: Int, second: Int, p: ClusterWordPtr) raises -> ClusterLoaded:
+    """The first half of the five two-phase targets' bodies (lane XG-A, wave 7b; core/metrics_cluster_table.mojo
+    "Two-phase operations"): the checks before the copies and the copies themselves, in the order and sizes the
+    one-call bodies (and the by-name exports before them) made them. `p` points at the target's own p words.
+    CLUSTER_OP_LOAD calls it with the GIL held; the one-call operations call it inside their caller's release."""
+    var loaded = ClusterLoaded(target, cluster_loaded_words(target, p))
+    if target == CLUSTER_OP_SILHOUETTE:
+        loaded.first_f32 = read_f32(first, max(0, p[0] * p[1]))  # `_load_f32`
+        loaded.second_i32 = read_i32(second, max(0, p[0]))  # `_load_i32`
+    elif target == CLUSTER_OP_ROC_AUC or target == CLUSTER_OP_PR_CURVE:
+        # lane typed-core-L8 wave 4f: the bodies of the former `roc_auc_score` / `precision_recall_curve` exports.
+        var n = p[0]
+        if n <= 0 or n > 2147483647:
+            raise Error(("roc_auc_score" if target == CLUSTER_OP_ROC_AUC else "precision_recall_curve")
+                        + ": invalid n")
+        loaded.first_i32 = read_i32(first, n)
+        loaded.second_f32 = read_f32(second, n)
+    elif target == CLUSTER_OP_KL_DIVERGENCE:
+        # the former `kl_divergence` export: both operands copied once.
+        loaded.first_f32 = read_f32(first, max(0, p[0]))
+        loaded.second_f32 = read_f32(second, max(0, p[0]))
+    elif target == CLUSTER_OP_CONFUSION:
+        # lane R3-FUN, wave 7 round 3: `metrics_confusion_device_run`'s null-output refusal (p[3]: the output
+        # address), then its two copies (the former `confusion_matrix` export's `_load_i32`, GIL held).
+        if p[3] == 0:
+            raise Error("confusion_matrix: null output")
+        loaded.first_i32 = read_i32(first, max(0, p[0]))
+        loaded.second_i32 = read_i32(second, max(0, p[0]))
+    elif target == CLUSTER_OP_PRF:
+        # lane R3-FUN: `metrics_prf_device_run`'s two copies (the former `precision_recall_fscore` export's).
+        loaded.first_i32 = read_i32(first, max(0, p[0]))
+        loaded.second_i32 = read_i32(second, max(0, p[0]))
+    elif target == CLUSTER_OP_ENTROPY:
+        # lane R3-FUN: the one-call ENTROPY arm's copy (the former `entropy` export's `_load_i32`, GIL held).
+        loaded.first_i32 = read_i32(first, max(0, p[0]))
+    else:
+        # CLUSTER_OP_TRUSTWORTHINESS (`cluster_loaded_words` refused every other target): the former
+        # `trustworthiness` export's two copies.
+        loaded.first_f32 = read_f32(first, max(0, p[0] * p[1]))
+        loaded.second_f32 = read_f32(second, max(0, p[0] * p[2]))
+    return loaded^
+
+
+def metrics_cluster_device_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int, out2: Int) raises -> Int:
+    """The second half of the five two-phase targets' bodies (no Python; called with the GIL released): the
+    kernels over the copies, the outputs at out0 .. out2 (core/metrics_cluster_table.mojo "Two-phase
+    operations"); answers the target's result word."""
+    var target = loaded.target
+    if target == CLUSTER_OP_SILHOUETTE:
+        var rows = loaded.words[0]
+        var cols = loaded.words[1]
+        var k = loaded.words[2]
+        var chunk = loaded.words[3]
+        var mean = metrics_silhouette_device_loaded(loaded.first_f32, loaded.second_i32, rows, cols, k, chunk, out0)
+        ClusterFloatPtr(unsafe_from_address=out1)[] = Float64(mean)
+        return 1
+    if target == CLUSTER_OP_ROC_AUC or target == CLUSTER_OP_PR_CURVE:
+        var n = loaded.words[0]
+        if target == CLUSTER_OP_ROC_AUC:
+            var result = binary_ranking_host[False](loaded.first_i32, loaded.second_f32, n)
+            f32_ptr(out0).unsafe_store(0, result[0][0])
+            return 1
+        return precision_recall_curve_run(loaded.first_i32, loaded.second_f32, n, f32_ptr(out0), f32_ptr(out1),
+                                          f32_ptr(out2))
+    if target == CLUSTER_OP_KL_DIVERGENCE:
+        # the float32 answer widened.
+        var count = loaded.words[0]
+        ClusterFloatPtr(unsafe_from_address=out0)[] = Float64(kl_divergence_host(loaded.first_f32, loaded.second_f32,
+                                                                                 count))
+        return 1
+    if target == CLUSTER_OP_TRUSTWORTHINESS:
+        var n = loaded.words[0]
+        var m = loaded.words[1]
+        var d = loaded.words[2]
+        var neighbors = loaded.words[3]
+        var batch = loaded.words[4]
+        # `trustworthiness_host` takes both copies `mut`: swapped out of the handle into two locals (no copy; the
+        # handle keeps two empty Lists for FREE), so no two mutable arguments come from one struct.
+        var x = List[Float32]()
+        var emb = List[Float32]()
+        swap(x, loaded.first_f32)
+        swap(emb, loaded.second_f32)
+        ClusterFloatPtr(unsafe_from_address=out0)[] = trustworthiness_host(x, emb, n, m, d, neighbors, batch)
+        return 1
+    if target == CLUSTER_OP_CONFUSION:
+        # lane R3-FUN: words [n, k, normalization, out address]; out0 is that address.
+        return _confusion_device_loaded(loaded.first_i32, loaded.second_i32, loaded.words[0], loaded.words[1],
+                                        loaded.words[2], out0)
+    if target == CLUSTER_OP_ENTROPY:
+        # lane R3-FUN: words [n, lower, upper]; out0 the one float64 (nats).
+        ClusterFloatPtr(unsafe_from_address=out0)[] = entropy_host(loaded.first_i32, loaded.words[0],
+                                                                   Int32(loaded.words[1]), Int32(loaded.words[2]))
+        return 1
+    if target == CLUSTER_OP_PRF:
+        # lane R3-FUN: words [n, k, average, positive, zero_division, selected]; out0 the 3 * width + 3 float32.
+        return _prf_device_loaded(loaded.first_i32, loaded.second_i32, loaded.words[0], loaded.words[1],
+                                  loaded.words[2], loaded.words[3], loaded.words[4], loaded.words[5], out0)
+    raise Error("metrics cluster ops: operation " + String(target) + " has no two-phase form")
+
+
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
+def metrics_cluster_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _metrics_cluster_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _metrics_cluster_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        cluster_ops_check_spans(operation, aa, na, pp, np, ff, nf, result)
+        var a = ClusterWordPtr(unsafe_from_address=aa)
+        var p = ClusterWordPtr(unsafe_from_address=pp)
+        var f = ClusterFloatPtr(unsafe_from_address=ff)
+        var r = ClusterWordPtr(unsafe_from_address=result)
+        if operation == CLUSTER_OP_LOAD:
+            # lane XG-A, wave 7b: the target's checks and copies (GIL held by the caller) into a handle.
+            var loaded = metrics_cluster_device_load(p[0], a[0], a[1], p + 1)
+            ClusterWordPtr(unsafe_from_address=a[2])[] = cluster_loaded_keep(loaded^)
+            r[] = 1
+            return 0
+        if operation == CLUSTER_OP_ON_LOADED:
+            var held = cluster_loaded_at(a[0])
+            r[] = metrics_cluster_device_loaded(held[], a[1], a[2], a[3])
+            return 0
+        if operation == CLUSTER_OP_FREE:
+            cluster_loaded_free(a[0])
+            r[] = 0
+            return 0
+        if (operation == CLUSTER_OP_SILHOUETTE or operation == CLUSTER_OP_ROC_AUC or operation == CLUSTER_OP_PR_CURVE
+                or operation == CLUSTER_OP_KL_DIVERGENCE or operation == CLUSTER_OP_TRUSTWORTHINESS):
+            # the one-call form: the same two halves in one call (out0 is a[2] for all five; SILHOUETTE's mean and
+            # PR_CURVE's recall at a[3]; PR_CURVE's thresholds at a[4]).
+            var loaded = metrics_cluster_device_load(operation, a[0], a[1], p)
+            var out1 = a[3] if (operation == CLUSTER_OP_SILHOUETTE or operation == CLUSTER_OP_PR_CURVE) else 0
+            var out2 = a[4] if operation == CLUSTER_OP_PR_CURVE else 0
+            r[] = metrics_cluster_device_loaded(loaded, a[2], out1, out2)
+            return 0
+        if operation == CLUSTER_OP_CONFUSION:
+            r[] = metrics_confusion_device_run(a[0], a[1], p[0], p[1], p[2], a[2])
+            return 0
+        if operation == CLUSTER_OP_PRF:
+            r[] = metrics_prf_device_run(a[0], a[1], p[0], p[1], p[2], p[3], p[4], p[5], a[2])
+            return 0
+        if operation == CLUSTER_OP_ENTROPY:
+            # lane typed-core-L8 wave 4f: the body of bindings/_mojolearn_metrics.mojo's former `entropy` export.
+            var lab = read_i32(a[0], max(0, p[0]))
+            ClusterFloatPtr(unsafe_from_address=a[2])[] = entropy_host(lab, p[0], Int32(p[1]), Int32(p[2]))
+            r[] = 1
+            return 0
+        r[] = metrics_cluster_device_run(operation, a[0], a[1], p[0], p[1], p[2], f[0],
+                                         ClusterFloatPtr(unsafe_from_address=a[2]))
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
+
+
+struct MetricsClusterDeviceAPI(Defaultable, Movable):
+    var entries: List[NativeDescriptorCall]
+
+    def __init__(out self):
+        self.entries = List[NativeDescriptorCall]()
+        self.entries.append(metrics_cluster_device_v1)
+
+
+comptime _OPS_SLOT = ("MojolearnMetricsClusterDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+                      else "MojolearnMetricsClusterDeviceFastV1")
+# The publisher identity of this image's table (its entry list's address).
+comptime METRICS_CLUSTER_DEVICE_API = SharedSlot[MetricsClusterDeviceAPI, _OPS_SLOT]

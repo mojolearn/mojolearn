@@ -31,10 +31,10 @@ The test tools live in a separate pixi environment, used as
 
 ## 3. Build
 
-Each Python extension is built by its own script under `bindings/`. For
-example, `sh bindings/build_gbdt.sh` builds the gradient boosting binding
-and `sh bindings/build_gbdt_host.sh` builds its CPU counterpart. Build only
-the bindings for the code you are changing.
+Everything is one C library, `libmojolearn_core`, built by
+`pixi run capi-build` (`tools/ops/capi_build.sh`) into `build/capi/`. Every
+language package, Python included (`python_capi/`), is an adapter over that
+library and needs no build of its own.
 
 ## 4. Run a check
 
@@ -44,18 +44,17 @@ pixi run probe
 
 `probe` builds and runs the correctness suite end to end on your GPU and is
 the quickest answer to "does this still work". Individual checks are pixi
-tasks named `check-*`, for example `pixi run check-hist` or
-`pixi run check-bootstrap`. Each prints the numeric mode it compiled in, the
-device it ran on and what it compared.
+tasks named `check-*`, for example `pixi run check-device-zero`. One native check
+file runs with `pixi run check-native-cpu <name>` (or `check-native-gpu`), where
+`<name>` is a file of `checks/native_tests/` without its `.mojo`.
 
-For one algorithm on the CPU, with a bounded time budget, use the iteration
-runner.
+The verification runs in the core. One column of it, on the CPU:
 
 ```sh
-pixi run -e test test-algo --lane transformer --plan
+pixi run -e test core-verify-column --target host OUT
 ```
 
-[TEST_RUNTIME.md](TEST_RUNTIME.md) explains its options. The installed-wheel
+The Python adapter's tests run with `pixi run -e test test-python`. The installed-wheel
 verifier is described in [VERIFY.md](VERIFY.md).
 
 ## 5. Good first contributions
@@ -89,7 +88,7 @@ contribution merges. An inferred column does not.
 | file | what it covers |
 |---|---|
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | contribution and engineering rules, licensing |
-| [SUPPORT_MATRIX.md](../SUPPORT_MATRIX.md) | verified devices and what each numeric mode promises |
+| [SUPPORT_MATRIX.md](../SUPPORT_MATRIX.md) | supported devices and what each numeric mode promises |
 | [IDENTITY_PATHS.md](../IDENTITY_PATHS.md) | which code paths carry a bitwise identity claim |
 | [VERIFY.md](VERIFY.md) | the verifier and how to read its output |
 | [TEST_RUNTIME.md](TEST_RUNTIME.md) | bounded test iteration |

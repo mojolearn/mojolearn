@@ -19,7 +19,7 @@ and total) folds field by field with the same tree, p[j * W + q].
 
 The device spelling is `fold_tree_pass_kernel` (one launch per pass, one
 thread per (pair, field), float64 as binary64 words through
-checks/soft_f64.mojo, the Apple GPU having no float64); the host spelling is
+core/soft_f64.mojo, the Apple GPU having no float64); the host spelling is
 `fold_tree_host`. soft_f64's add is the correctly rounded IEEE add, so both
 columns produce the same words. Old (sequential) bits are gone on every
 column at once: only same bits across hardware matter.
@@ -29,7 +29,7 @@ files may both import it."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.math import ceildiv
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.soft_f64 import sf64_add
+from core.soft_f64 import sf64_add
 
 #: rows per chunk partial (the same constant on every column).
 comptime FOLD_CHUNK = 256
@@ -69,19 +69,6 @@ def fold_tree_host(mut p: List[Float64], m: Int, w: Int):
                 p[j * w + q] = p[j * w + q] + p[(j + s) * w + q]
             j += 2 * s
         s *= 2
-
-
-def fold_sum_host(v: List[Float64], n: Int) -> Float64:
-    """CHUNK then TREE over v[0 .. n): the fixed-order sum."""
-    var m = fold_chunks(n)
-    var p = List[Float64](length=m, fill=0.0)
-    for c in range(m):
-        var run: Float64 = 0.0
-        for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, n)):
-            run = run + v[i]
-        p[c] = run
-    fold_tree_host(p, m, 1)
-    return p[0]
 
 
 def fold_tree_pass_kernel(p: MutPointer[UInt64, MutAnyOrigin], m: Int64, w: Int64, s: Int64):

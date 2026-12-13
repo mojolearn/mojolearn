@@ -65,6 +65,7 @@ float `diff`: `diff > diff_prev * 1.5` and `abs(diff - diff_prev) < 0.001
 NaN throw is the same sentence.
 """
 
+from core.classical_fast_nvamd import CF_SVM_IDN_NAN_SCAN_ONE, CF_SVM_FUSED_UPDATE_F
 from core.device_plan import DevicePlan
 from std.builtin.sort import sort
 from max.gpu import block_dim, block_idx, thread_idx
@@ -142,9 +143,11 @@ comptime SMO_MAX_INNER_ITER = 10000
 #: every mode (cpu-gpu-cleanup c-svm, 2026-10-02: the host sort and upload of
 #: the fold order and its `MOJOLEARN_SVM_*SYNCS_OFF` switches are gone).
 
-comptime SVM_FUSED_UPDATE_F = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined[
+# lane fast-3-classical (2026-12-02): `or CF_SVM_FUSED_UPDATE_F` makes it the NVIDIA/AMD fast default too (Andrew, no
+# A/B); the site takes it on one device only, as the identical fused update.
+comptime SVM_FUSED_UPDATE_F = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined[
     "MOJOLEARN_SVM_FUSED_UPDATE_F_OFF"
-]()
+]()) or CF_SVM_FUSED_UPDATE_F
 """FAST on Apple: the gradient update computes each kernel value where it
 is used (`fast_update_f.mojo`) instead of writing the `nnz x batch` kernel
 tile and reading it back; RBF and linear kernels, n_cols <= 64."""
@@ -174,7 +177,9 @@ comptime SVM_IDN_FUSED_UPDATE_F = (
 #: same verdict on the same words; no arithmetic.
 # TOMBSTONE: MOJOLEARN_SVM_IDN_NAN_SCAN_ONE_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear; the MOJOLEARN_IDN_ALL_OFF term goes with it here; code recoverable at 788f90f025.
 # Restore: git apply experiments/removed/MOJOLEARN_SVM_IDN_NAN_SCAN_ONE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime SVM_IDN_NAN_SCAN_ONE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_SVM_IDN_NAN_SCAN_ONE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SVM_IDN_NAN_SCAN_ONE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_SVM_IDN_NAN_SCAN_ONE
 
 
 def flag_nan2_f32_kernel(
@@ -472,14 +477,6 @@ struct SmoTrace(Movable):
 
 def hash_f32_list(values: List[Float32]) -> UInt64:
     """FNV-1a64 over the raw bytes, the same function the card uses."""
-    var tmp = values.copy()
-    var p = tmp.unsafe_ptr().bitcast[UInt8]()
-    var h = fnv1a64_bytes(FNV_OFFSET, p, len(tmp) * 4)
-    _ = tmp^
-    return h
-
-
-def hash_i32_list(values: List[Int32]) -> UInt64:
     var tmp = values.copy()
     var p = tmp.unsafe_ptr().bitcast[UInt8]()
     var h = fnv1a64_bytes(FNV_OFFSET, p, len(tmp) * 4)
@@ -914,7 +911,7 @@ struct SmoSolver(Movable):
                 t0 = st.start()
                 var fused_f = False
                 comptime if SVM_FUSED_UPDATE_F:
-                    if cache.kp.kernel == KERNEL_RBF or cache.kp.kernel == KERNEL_LINEAR:
+                    if one_device and (cache.kp.kernel == KERNEL_RBF or cache.kp.kernel == KERNEL_LINEAR):
                         fused_f = fast_update_f(
                             ctx, self.f, x, cache.matrix_l2, cache.x_ws_dense,
                             cache.matrix_l2_ws, self.nz_da, nnz_da, n_rows,

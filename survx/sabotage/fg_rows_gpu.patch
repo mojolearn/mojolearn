@@ -1,0 +1,11 @@
+diff --git a/survx/survx_device.mojo b/survx/survx_device.mojo
+--- a/survx/survx_device.mojo
++++ b/survx/survx_device.mojo
+@@ -618,6 +618,7 @@
+     if i < Int(n):
+         fg_rows_body(i, dur, codes, wt, x, Int(p), cause, t_max, seg_of, seg_t, g_seg, jp, Int(n_jumps),
+                      Int(q_max[0]), offs, dst_x, dst_start, dst_stop, dst_status, dst_weight, dst_subject)
++        dst_weight[Int(offs[i])] = dst_weight[Int(offs[i])] ^ UInt64(1 << 20)  # SABOTAGE (coverage-survx-fg-rows-gpu)
+ 
+ 
+ def _down_i32(ctx: DeviceContext, buf: DeviceBuffer[DType.int32]) raises -> Int:

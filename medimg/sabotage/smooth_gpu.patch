@@ -1,0 +1,17 @@
+diff --git a/medimg/reg_device.mojo b/medimg/reg_device.mojo
+--- a/medimg/reg_device.mojo
++++ b/medimg/reg_device.mojo
+@@ -329,11 +329,11 @@
+         for comp in range(rank):  # driver-loop: over the field's planes (rank <= 3)
+             if cur:
+                 ctx.enqueue_function[mi_correlate_kernel](
+-                    fb.unsafe_ptr() + comp * n, fa.unsafe_ptr() + comp * n, taps.unsafe_ptr(), Int32(radius),
++                    fb.unsafe_ptr() + comp * n, fa.unsafe_ptr() + comp * n, taps.unsafe_ptr(), Int32(max(radius - 1, 0)),  # SABOTAGE medimg-smooth-gpu (lane cov-nf-d): the device field smoothing reads one tap short, the GPU binding only
+                     Int32(ax), pib.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+             else:
+                 ctx.enqueue_function[mi_correlate_kernel](
+-                    fa.unsafe_ptr() + comp * n, fb.unsafe_ptr() + comp * n, taps.unsafe_ptr(), Int32(radius),
++                    fa.unsafe_ptr() + comp * n, fb.unsafe_ptr() + comp * n, taps.unsafe_ptr(), Int32(max(radius - 1, 0)),  # SABOTAGE medimg-smooth-gpu (lane cov-nf-d): the device field smoothing reads one tap short, the GPU binding only
+                     Int32(ax), pib.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+         cur = not cur
+     return cur

@@ -23,6 +23,7 @@ p-value 0 for an infinite F) only when asked.
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, st, canonical_nan, RUN, run_block
 from checks.numerics import ftz
+from core.special_scalar import special_lgamma_pos
 from x_prep.prims import add, acc_add, sub, mul, div, logf, expf
 
 comptime F32_MAX = Float32(3.4028235e38)
@@ -37,18 +38,13 @@ comptime SF_TINY = Float32(1.0e-30)
 
 
 def lgammaf(x_in: Float32) -> Float32:
-    """log Gamma(x) for x > 0: shift to x >= 8 by the recurrence, then
-    Stirling's series."""
-    var x = x_in
-    var shift = Float32(0)
-    while x < Float32(8):
-        shift = add(shift, logf(x))
-        x = add(x, Float32(1))
-    var inv = div(Float32(1), x)
-    var inv2 = mul(inv, inv)
-    var series = mul(inv, sub(Float32(0.083333333), mul(inv2, sub(Float32(0.0027777778), mul(inv2, Float32(0.00079365079))))))
-    var v = add(sub(mul(sub(x, Float32(0.5)), logf(x)), x), Float32(0.91893853))
-    return sub(add(v, series), shift)
+    """log Gamma(x) for x > 0: core/special_scalar.mojo special_lgamma_pos.
+    Lane scvi-2 (2026-11-29, BITS CHANGE for the test statistics' p-values on every column together): the one
+    body of the product (shift to 6 as one product and one log, Stirling to 1/(1260 x^5), full float32
+    constants) replaced this family's shift to 8 with a log a factor and 8-digit constants. Its sums no longer go
+    through this family's `add`, so X_PREP_HOST_SABOTAGE no longer perturbs lgamma itself (the sums around it
+    still carry it)."""
+    return special_lgamma_pos(ftz(x_in))
 
 
 def _betacf(a: Float32, b: Float32, x: Float32) -> Float32:

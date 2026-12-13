@@ -1,5 +1,5 @@
 {
- "at": "2026-11-08T20:54:03Z",
+ "at": "2026-12-02T21:26:29Z",
  "platforms": [
   "macos",
   "linux",
@@ -7,8 +7,8 @@
   "amd",
   "linux-meta"
  ],
- "result": "mojolearn: PyPI serves mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl with the shipped sha256; mojolearn-core: PyPI serves mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl with the shipped sha256; mojolearn-nvidia: PyPI serves mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl with the shipped sha256; mojolearn-amd: PyPI serves mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl with the shipped sha256; mojolearn: PyPI serves mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl with the shipped sha256",
+ "result": "mojolearn: PyPI serves mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl with the shipped sha256; mojolearn-core: PyPI serves mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl with the shipped sha256; mojolearn-nvidia: PyPI serves mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl with the shipped sha256; mojolearn-amd: PyPI serves mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl with the shipped sha256; mojolearn: PyPI serves mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl with the shipped sha256",
  "schema": "mojolearn.release-finish-line.v1",
- "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
- "version": "0.8.66"
+ "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "version": "0.9.0"
 }

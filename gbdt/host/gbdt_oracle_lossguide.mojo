@@ -21,8 +21,11 @@ WHAT LOSSGUIDE ADDS OVER DEPTHWISE, AND WHERE EACH PIECE IS MIRRORED
      (`kernel/compute_scores.mojo:553-610`, the scan at `:346-500`), which
      the driver launches for NewtonL2 as for L2
      (`greedy_search_helper_depthwise.mojo:1694-1728`): `_add_leaf[L2]`
-     (`compute_scores.mojo:80-86`) is `add_leaf_l2` below. The leafwise scan
-     and argmax are shared with Depthwise and live in the driver.
+     (`compute_scores.mojo`) is `leafwise_score_body.add_leaf_score`, which
+     the kernel and the driver both call (lane gbdt-cpu-rest-4-ns,
+     2026-11-23: the copy `add_leaf_l2` that lived here is deleted). The
+     leafwise scan and argmax are shared with Depthwise and live in the
+     driver.
   3. The search planes under NewtonL2, `cross_entropy_kernel[True, False,
      second_der_as_weights=True]` (`gbdt/targets/kernel/pointwise_targets.
      mojo:947-1054`, launched at `doc_parallel_boosting.mojo:1531-1543`):
@@ -33,12 +36,8 @@ The score function default is the policy's: `GradientBoosting` sends
 NewtonL2 for Lossguide (`python/mojolearn/ensemble.py`, their
 `catboost_options.cpp:980-991`), which is the lane's configuration.
 """
-from checks.numerics import ftz
-from gbdt.host.gbdt_oracle import (
-    GBDT_MSE_BLOCK,
-    _cross_entropy_row,
-    _halving_fold,
-)
+from gbdt.host.gbdt_oracle import _logloss_search_pass
+from gbdt.options.catboost_options import SCORE_FUNCTION_L2
 
 
 def lossguide_find_best_leaf(
@@ -51,7 +50,7 @@ def lossguide_find_best_leaf(
     is defined."""
     var best_leaf = -1
     var best_gain = Float32.MAX
-    for i in range(len(defined)):
+    for i in range(len(defined)):  # driver-loop: over one tree's leaves (a compare each)
         if defined[i]:
             if gains[i] < best_gain:
                 best_gain = gains[i]
@@ -69,17 +68,6 @@ def lossguide_select_leaves_to_split(
     if best >= 0:
         out.append(best)
     return out^
-
-
-def add_leaf_l2(
-    sum: Float32, weight: Float32, lambda_l2: Float32, mut score: Float32
-):
-    """`_add_leaf[SCORE_FUNCTION_L2, normalize=False, pin_mul_add=True]`
-    (`compute_scores.mojo:80-84`): a leaf below the 1e-20 weight adds
-    nothing; otherwise the flushed square over the regularized weight."""
-    if weight > Float32(1e-20):
-        var num = ftz(sum * sum)
-        score = ftz(score + ftz(num / (weight + lambda_l2)))
 
 
 def logloss_search_pass_newton(
@@ -100,25 +88,9 @@ def logloss_search_pass_newton(
     block through the halving tree. Out-of-range threads add 0.0. `weights`
     empty is the unit weight, else one weight per row (binary class
     weights)."""
-    var blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
-    var has_weights = len(weights) > 0
-    var weight = Float32(1.0)
-    for b in range(blocks):
-        var s_score = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
-        var s_w = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
-        var s_g = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
-        for t in range(GBDT_MSE_BLOCK):
-            var i = b * GBDT_MSE_BLOCK + t
-            if i < n_rows:
-                if has_weights:
-                    weight = weights[i]
-                var r = _cross_entropy_row(targets[i], cursor[i], border, weight)
-                var plane0 = r.weighted_scale
-                stats[i] = plane0
-                stats[n_rows + i] = r.weighted_direction
-                s_score[t] = r.score
-                s_w[t] = abs(plane0)
-                s_g[t] = abs(r.weighted_direction_raw)
-        fv_partials[b] = _halving_fold(s_score)
-        mag_partials[2 * b] = _halving_fold(s_w)
-        mag_partials[2 * b + 1] = _halving_fold(s_g)
+    # the symmetric oracle's pass at `second_order` (lane
+    # gbdt-cpu-rest-4-sym, 2026-11-23: this was its second-order restatement)
+    _logloss_search_pass(
+        targets, cursor, n_rows, border, stats, fv_partials, mag_partials,
+        weights, True,
+    )

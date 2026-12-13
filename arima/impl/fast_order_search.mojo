@@ -45,9 +45,9 @@ log-likelihood; it is now that value rounded once to float32, on every
 vendor, and the host column takes the same formula
 (`bindings/hotpath_helpers.mojo::ic_running_min_f32_host_binding`).
 """
+from core.classical_fast_nvamd import CF_ARIMA_FAST_SEARCH_REUSE
 from std.math import inf, isfinite
 from max.gpu import block_dim, block_idx, thread_idx
-from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
 from core.neural_context import process_ctx
@@ -97,7 +97,7 @@ comptime ORDER_TPB = 128
 # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_GROUPS_CONCURRENT.patch; record in docs/TOMBSTONES.md.
 
 #: MOJOLEARN_ARIMA_FAST_SEARCH_REUSE (FAST+Apple via ARIMA_ORDER_BATCH; the
-#: default since verdicts batch 6, rollback -D MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF). The search already runs every candidate order to
+#: default since verdicts batch 6). The search already runs every candidate order to
 #: the fit's own optimizer (same estimate_x0 start, same per-series device
 #: L-BFGS, same h, same scale); AutoARIMA.fit then refitted every chosen
 #: order from scratch, the same work again. With this switch the search also
@@ -115,17 +115,21 @@ comptime ORDER_TPB = 128
 #: plain fit's device kernel (`arima_ic_kernel` via `arima_ic_from_loglike`) over the adopted log-likelihood; still opt-in pending the M3 A/B.
 #: The bundle with GROUPS/D_CONCURRENT (rab16-arimaall, both deleted) was slower than this
 #: alone, so only this one is on.
-#: PROMOTED 2026-11-15 (lane/expdel2-47-promote, docs/plans/EXPERIMENT_DELETIONS_V2_2026-11-15.md "PROMOTE"):
-#: the default on its measured column only, FAST + Apple GPU; rollback -D MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.
+#: PROMOTED 2026-11-15 (lane/expdel2-47-promote, plan EXPERIMENT_DELETIONS_V2_2026-11-15 (git history) "PROMOTE"):
+#: the default on its measured column only, FAST + Apple GPU.
 #: A/B rab16-arimareuse (M3 Ultra, afc_ab_def, full board size, 1 run per arm, 2026-10-05; EXPERIMENTS.md
 #: ARIMA_FAST_SEARCH_REUSE row, KEEP): autoarima synthetic 18229.7 -> 13688.1 ms (0.751x), taxi-hourly
 #: 16386.5 -> 9872.2 ms (0.602x), forecast_rmse identical. Apple only, NVIDIA/AMD never measured (FAST is Apple
 #: only). IDENTICAL is untouched on every vendor and the host column (the mode term below is False there): no
 #: IDENTICAL bit changes. The old positive define is refused in core/experiment_guards_series.mojo.
+# lane fast-2-classical (2026-12-02): `or CF_ARIMA_FAST_SEARCH_REUSE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+# TOMBSTONE: MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF (old path beside the measured FAST + Apple default, A/B
+# rab16-arimareuse KEEP) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.purge-classical.patch; record in docs/TOMBSTONES.md.
 comptime ARIMA_FAST_SEARCH_REUSE = (
     ARIMA_ORDER_BATCH and GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-    and not is_defined["MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF"]()
-)
+) or CF_ARIMA_FAST_SEARCH_REUSE
 
 
 

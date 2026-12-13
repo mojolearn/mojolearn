@@ -1,0 +1,9 @@
+diff --git a/medimg/reg_finish.mojo b/medimg/reg_finish.mojo
+--- a/medimg/reg_finish.mojo
++++ b/medimg/reg_finish.mojo
+@@ -222,4 +222,4 @@
+         for j in range(rank):  # small-loop(rank <= 3)
+             matrix[i * rank + j] = a[3 * i + j]
+             ac = img_add(ac, img_mul(a[3 * i + j], img_mul(Float32(nf[j] - 1), Float32(0.5))))
+-        offset[i] = img_sub(img_add(img_mul(Float32(nf[i] - 1), Float32(0.5)), b[i]), ac)
++        offset[i] = img_add(img_add(img_mul(Float32(nf[i] - 1), Float32(0.5)), b[i]), ac)  # SABOTAGE medimg-scipy-offset (lane cov-nf-d): the scipy offset adds A c

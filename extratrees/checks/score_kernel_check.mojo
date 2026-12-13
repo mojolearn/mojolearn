@@ -108,9 +108,9 @@ from extratrees.checks.fixtures import (
     SALT_X,
     SALT_Y,
 )
+from ensemble.pcg_body import PCGenerator
 from extratrees.checks.pcg_rng import (
     key_for,
-    PCGenerator,
     SplitKey,
     uniform_float,
 )

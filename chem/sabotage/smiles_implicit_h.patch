@@ -1,0 +1,12 @@
+diff --git a/chem/smiles.mojo b/chem/smiles.mojo
+--- a/chem/smiles.mojo
++++ b/chem/smiles.mojo
+@@ -519,7 +519,7 @@ def implicit_h_item(m: Int, g: IP, w: IP, l: GL):
+                 break
+             if aromatic:
+                 break
+-        g[l.hs() + a] = Int32(h)
++        g[l.hs() + a] = Int32(h + 1)  # SABOTAGE chem-smiles-h (lane nf-chem)
+ 
+ 
+ # ------------------------------------------------------------------ kekulisation (RDKit's Kekulize, before perception)

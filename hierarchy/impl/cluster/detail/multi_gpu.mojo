@@ -2,16 +2,16 @@
 """Pinned pairwise rows; root diagonal policy and Boruvka order stay intact."""
 from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx
 from std.os import getenv
 from std.sys.compile import is_defined
 from core.multi_gpu import peer_clone
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from neighbors.checks.pinned_distance_tile import pinned_distance_tile_kernel, pinned_distance_tile_direct_kernel
 
 
 def hierarchy_device_plan() raises -> DevicePlan:
     """The hierarchy family's device plan, read once at a family entry
-    (docs/plans/MULTI_GPU_ENCAPSULATION_20261103.md). Its `setting` is what
+    (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)). Its `setting` is what
     `device_plan_setting("MOJOLEARN_HIERARCHY_DEVICE_COUNT", "1")` returned,
     so `hierarchy_device_count` parses the same text as before."""
     return device_plan_current("MOJOLEARN_HIERARCHY_DEVICE_COUNT", "1")
@@ -22,8 +22,11 @@ def hierarchy_device_count(dplan: DevicePlan, rows: Int, sabotage: Int32) raises
     if count < 1 or count > 64:
         raise Error("hierarchy device count must be in 1..64")
     if count > 1:
-        if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            raise Error("parallel hierarchy requires IDENTICAL mode")
+        # fast-kernels (2026-12-07): `fast` shards too: the identical library
+        # runs the pinned tile per owner (`pairwise_rows`), a fast library the
+        # one-device `gemm_nt` per output-row block (connectivities.mojo, via
+        # core/gemm.mojo `fast_gram_output_rows`). Opening a refused option:
+        # no define.
         if sabotage != 0:
             raise Error("hierarchy sabotage probes require one device")
     return min(rows, count)
@@ -52,7 +55,7 @@ def pairwise_rows(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32],
     for rank in range(count):
         var first = m * rank // count
         var rows = m * (rank + 1) // count - first
-        devices.append(DeviceContext(device_id=dplan.device(rank)))
+        devices.append(driver_device_ctx(dplan, rank))
         var source = first
         comptime if is_defined["MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE"]():
             # Check-only reach witness: later owners read their query rows one row early.

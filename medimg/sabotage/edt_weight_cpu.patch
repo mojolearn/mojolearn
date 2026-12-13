@@ -1,0 +1,12 @@
+diff --git a/medimg/host/seg_host.mojo b/medimg/host/seg_host.mojo
+index 62d1288d56..1569f51a0d 100644
+--- a/medimg/host/seg_host.mojo
++++ b/medimg/host/seg_host.mojo
+@@ -242,6 +242,7 @@ def medimg_surface_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
+         var lines = m // na
+         var s = Float32(f[SF_SPACING + ax])
+         var w = img_mul(s, s)
++        w = w * Float32(2)  # SABOTAGE medimg-edt-weight-cpu (lane nf-medimg): the host transform's axis weight doubled, the CPU binding only
+         var stride = strides[ax]
+         var src = fbp if in_b else fap
+         var dst = fap if in_b else fbp

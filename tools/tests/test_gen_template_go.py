@@ -1,0 +1,416 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Self-tests of the Go template's ABI 11 forms (lane W2-GEN, sub-lane T-GM): a tiny manifest per feature, rendered
+by tools/ops/adapter_templates/go_template.py, the generated text checked for the form. No build, no Go, no core:
+pure functions of their inputs.
+
+    python3 -m pytest -q tools/tests/test_gen_template_go.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import copy
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+from adapter_templates import go_template  # noqa: E402
+from adapter_templates import names, plan  # noqa: E402
+import check_adapter_names  # noqa: E402
+
+ESTIMATORS = "go/mojolearn/estimators_generated.go"
+FUNCTIONS = "go/mojolearn/functions_generated.go"
+CONFORMANCE = "go/mojolearn/conformance_generated_test.go"
+
+
+def x_input(**kw):
+    i = {"name": "X", "dtype": "F32", "shape": "[n,d]", "optional": False, "class_codes": False, "labels": False}
+    i.update(kw)
+    return i
+
+
+def method(name="fit", op="FIT", form="self", inputs=None, **kw):
+    m = {"name": name, "op": op, "fit_output": None, "inputs": [x_input()] if inputs is None else inputs,
+         "output": {"form": form, "dtype": None if form == "self" else "F32", "shape": "[n,k]", "role": "values"},
+         "positional": ["X"], "query": None, "params": []}
+    m.update(kw)
+    return m
+
+
+def estimator(name="T", methods=None, attributes=None, **kw):
+    e = {"name": name, "family": "X", "kind": 0, "role": "transformer", "doc": "A test estimator.",
+         "devices": ["cpu"], "modes": ["identical"], "routed": True, "c_pending": None, "params": [],
+         "methods": [method()] if methods is None else methods, "attributes": attributes or []}
+    e.update(kw)
+    return e
+
+
+def manifest(estimators=(), functions=(), **kw):
+    m = {"abi_version": 11, "schema_hash": 7, "estimators": list(estimators), "functions": list(functions),
+         "constants": []}
+    m.update(kw)
+    return m
+
+
+CONFORMANCE_DOC = {"schema_hash": 7, "fixture": {"rows": 2, "cols": 1, "x": [0.0, 1.0]}, "estimators": []}
+
+
+def render(man, conformance=None, function_conformance=None):
+    return go_template.render(man, conformance or CONFORMANCE_DOC, function_conformance)
+
+
+def test_several_outputs_are_a_tuple_in_pythons_order():
+    kn = method("kneighbors", "PREDICT", "rows", query=1, outputs=[
+        {"name": "distances", "kind": "array", "dtype": "F32", "shape": "[n,k]", "role": "values"},
+        {"name": "indices", "kind": "array", "dtype": "I64", "shape": "[n,k]", "role": "values"}])
+    text = render(manifest([estimator(methods=[method(), kn])]))[ESTIMATORS]
+    assert "(r0 *Matrix[float32], r1 *Matrix[int64], err error)" in text
+    assert 'e.base().callTuple(tKneighborsMethod, x, nil, opts)' in text
+    assert 'outputs: []string{"distances", "indices"}' in text
+    assert "SHARED NEED 2" not in text
+
+
+def test_names_is_op_names_and_no_core_read():
+    names = method("get_feature_names_out", "NAMES", "result", inputs=[], positional=[],
+                   params=[{"name": "input_features", "value": "list|None", "default": None, "keyword_only": False,
+                            "stage": "call", "doc": "Names."}])
+    text = render(manifest([estimator(methods=[method(), names])]))[ESTIMATORS]
+    assert "op: opNames" in text
+    assert "opByCore" not in text
+    assert "e.base().names(tGetFeatureNamesOutMethod, opts)" in text
+    assert "Texts(v...)" in text
+
+
+def test_load_only_where_the_model_file_serves_the_class():
+    on = render(manifest([estimator(model_file=True, model_format="mojolearn-t-1")]))[ESTIMATORS]
+    assert "func LoadT(data []byte) (*T, error)" in on and "mojolearn-t-1" in on
+    off = render(manifest([estimator(model_file=False)]))[ESTIMATORS]
+    assert "func LoadT(" not in off
+    old = render(manifest([estimator()]))[ESTIMATORS]   # an older manifest: no key, Load as before
+    assert "func LoadT(" in old
+
+
+def test_every_class_has_its_wrapper_and_the_package_version():
+    text = render(manifest([estimator("A"), estimator("B")], package_version="1.2.3"))[ESTIMATORS]
+    assert 'case "A":\n\t\treturn &A{m}' in text and 'case "B":\n\t\treturn &B{m}' in text
+    assert 'const PackageVersion = "1.2.3"' in text
+
+
+def test_construct_input_data_fits_in_the_constructor():
+    text = render(manifest([estimator(construct_input="data")]))[ESTIMATORS]
+    assert "func NewT(data Array, opts ...Option) (*T, error)" in text
+    # ABI 14 (core-state row 28): the state and its fit on the data in ONE call (newModelBlock's x)
+    assert 'm_, err_ := newModelBlock("T", opts, nil, nil, data)' in text
+    assert "func (e *T) Fit(" not in text
+
+
+def test_python_def_is_an_alias_constructor():
+    text = render(manifest([estimator(python_def="make_t")]))[ESTIMATORS]
+    assert "func MakeT(" in text and "return NewT(opts...)" in text
+
+
+def test_result_object_is_a_struct_of_reads():
+    attrs = [{"name": n, "dtype": "F64", "rank": 1, "shape": "[n]", "doc": n + "."} for n in ("observed", "trend")]
+    fit = method(result_object={"class": "DecomposeResult", "attributes": ["observed", "trend"]})
+    text = render(manifest([estimator(methods=[fit], attributes=attrs)]))[ESTIMATORS]
+    assert "type DecomposeResult struct {\n\tObserved []float64\n\tTrend    []float64\n}" in text
+    assert "func (e *T) Fit(x Array, opts ...CallOption) (*DecomposeResult, error) {" in text
+    assert "if r.Observed, err = e.Observed(); err != nil {" in text
+
+
+def test_compose_attribute_and_none_attribute():
+    attrs = [{"name": "n_iter_", "dtype": "I64", "rank": 0, "shape": "[]", "doc": "Iterations."},
+             {"name": "monitor_", "compose": {"class": "Monitor", "fields": {"iter": "n_iter_"},
+                                              "params": {"tol": "tol"}}, "doc": "The monitor."},
+             {"name": "gone_", "none": True, "dtype": "F64", "doc": "Always None."}]
+    text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
+    assert "type Monitor struct {\n\tIter int64\n\tTol  any\n}" in text
+    assert 'r.Tol, err = e.base().Param("tol")' in text
+    assert "func (e *T) GoneUnderscore" not in text
+    assert "func (e *T) Gone() (Array, error) {\n\treturn nil, nil\n}" in text
+
+
+def test_state_attribute_gives_typed_estimators():
+    attrs = [{"name": "best_estimator_", "state": True, "dtype": "F64", "doc": "The best."}]
+    text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
+    assert "func (e *T) BestEstimator() ([]Estimator, error) {" in text
+    assert 'e.base().TypedEstimators("best_estimator_")' in text
+
+
+def test_keyword_inputs_and_array_keywords_are_values():
+    fit = method(inputs=[x_input(), {"name": "exog", "dtype": "F32", "shape": "[n,e]"},
+                         {"name": "lengths", "dtype": "I64", "shape": "[s]"}],
+                 params=[{"name": "weights", "value": "list|None", "default": None, "keyword_only": True,
+                          "stage": "fit", "doc": "W."}])
+    text = render(manifest([estimator(methods=[fit])]))[ESTIMATORS]
+    assert 'Keyword("exog", MatrixValue(m))' in text
+    assert 'Keyword("lengths", Integers(v...))' in text
+    assert 'Keyword("weights", VectorValue(v))' in text
+
+
+def test_protocol_call_and_public_name():
+    call = method("__call__", "PREDICT", "rows", protocol="call")
+    run = method("fit", python_name="run")
+    text = render(manifest([estimator(methods=[run, call])]))[ESTIMATORS]
+    assert "func (e *T) Call(x Array" in text
+    assert "func (e *T) Run(x Array" in text
+
+
+def function(name="f", arrays=None, outputs=None, params=None, **kw):
+    arrays = arrays if arrays is not None else [{"name": "a", "rank": 1, "dtypes": ["F64"]}]
+    f = {"name": name, "module": "m", "path": "m." + name, "doc": "F.", "c_pending": None,
+         "signature": [{"name": a["name"], "array": True} for a in arrays], "params": params or [],
+         "arrays": arrays, "outputs": outputs or [{"name": "out", "kind": "array", "dtype": "F64"}]}
+    f.update(kw)
+    return f
+
+
+def test_dst_of_is_the_callers_array():
+    f = function(params=[{"name": "out", "value": "array|None", "default": None, "keyword_only": True,
+                          "stage": "call", "doc": "Out.", "dst_of": "out"}])
+    text = render(manifest(functions=[f]))[FUNCTIONS]
+    assert 'func MFOut(a Array) Option {\n\treturn Dst("out", a)\n}' in text
+
+
+def test_array_lists_and_any_rank():
+    arrays = [{"name": "xs", "rank": "any", "dtypes": ["F64"], "list": True},
+              {"name": "named", "rank": [2, 3], "dtypes": ["F32"], "list": True, "named": True}]
+    f = function(arrays=arrays, outputs=[{"name": "y", "kind": "array", "dtype": "as_item", "list": True}])
+    text = render(manifest(functions=[f]))[FUNCTIONS]
+    assert "func MF(xs []Array, named []NamedArray, opts ...Option) (Outputs, error)" in text
+    assert 'arrays_ = appendList(arrays_, "xs", xs, rankAsGiven)' in text
+    assert 'arrays_ = appendNamed(arrays_, "named", named, rankAsGiven)' in text
+    assert 'lists: true' in text
+
+
+def test_part_of_is_the_record_sent_as_its_parts():
+    # lane forms-a (parity-large-a W-b): the whole is an Array or a Record; a Record's fields go as the parts
+    arrays = [{"name": "a", "rank": 1, "dtypes": ["F64"], "optional": True},
+              {"name": "b", "rank": 1, "dtypes": ["I64"], "part_of": "a", "optional": True}]
+    text = render(manifest(functions=[function(arrays=arrays)]))[FUNCTIONS]
+    assert "// LEFT: m.f:" not in text
+    assert "func MF(a any, opts ...Option) (Outputs, error) {" in text
+    assert '\twholeA_, err := wholeOf(a, "a")' in text
+    assert '\tarrays_ = append(arrays_, fnArray{"a", wholeA_, 1})' in text
+    assert '\tarrays_ = append(arrays_, fnArray{"b", partOf(a, "b"), 1})' in text
+
+
+def test_containers_are_gos_slices_maps_and_csr():
+    # lane forms-a (plan.container_of): the same plan entry Python / Julia / R render
+    attrs = [{"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "dtype": "F64", "rank": 1,
+              "shape": "[2]", "doc": "Loop."},
+             {"name": "loss_curve_", "container": "list", "item_types": ["float"], "dtype": "F32", "rank": 1,
+              "shape": "[i]", "doc": "Losses."},
+             {"name": "runs_", "container": "tuple", "container_rows": True, "item_types": ["int", "int", "float"],
+              "dtype": "F64", "rank": 2, "shape": "[r,3]", "doc": "Runs."},
+             {"name": "ci_labels_", "container": "tuple", "dtype": "text", "rank": 1, "shape": "[c]", "doc": "L."},
+             {"name": "causes_", "dtype": "I64", "rank": 1, "shape": "[k]", "doc": "Causes."},
+             {"name": "fitters_", "container": "dict", "keys_from": "causes_", "item_types": ["int"], "state": True,
+              "dtype": "I64", "shape": "scalar", "doc": "Fitters."},
+             {"name": "graph_", "container": "csr", "csr_shape": ["n_", "n_"], "list": True, "dtype": "F32",
+              "rank": 1, "shape": "[k]", "doc": "Graph."}]
+    text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
+    assert ('func (e *T) FitLoop() ([]any, error) {\n\treturn attributeTuple(e.base(), "fit_loop_", '
+            '[]string{"int", "float"})\n}') in text
+    assert ('func (e *T) LossCurve() ([]float64, error) {\n\treturn attributeItems[float64](e.base(), '
+            '"loss_curve_")\n}') in text
+    assert 'attributeTupleRows(e.base(), "runs_", []string{"int", "int", "float"}, 3)' in text
+    assert 'func (e *T) CiLabels() ([]string, error) {\n\treturn attributeTexts(e.base(), "ci_labels_")\n}' in text
+    assert "func (e *T) Fitters() (map[int64]Estimator, error) {" in text
+    assert '\tkeys, err := attributeItems[int64](e.base(), "causes_")' in text
+    assert '\tvalues, err := e.base().TypedEstimators("fitters_")' in text and "\treturn dictOf(keys, values)" in text
+    assert 'csrAttribute(e.base(), "graph_", [2]string{"n_", "n_"})' in text
+
+
+def test_function_outputs_split_and_container():
+    outputs = [{"name": "edges", "kind": "data", "dtype": "F32", "split_by": "n_bins", "split_minus": 1},
+               {"name": "n_bins", "kind": "data", "dtype": "I64"},
+               {"name": "band", "kind": "array", "dtype": "F64", "container": "tuple", "item_types": ["float"]}]
+    text = render(manifest(functions=[function(outputs=outputs)]))[FUNCTIONS]
+    assert ('forms: []outputForm{{name: "edges", by: "n_bins", minus: 1}, {name: "band", container: "tuple", '
+            'items: []string{"float"}, rows: false, width: 0}}') in text
+
+
+def test_round2_bool_outputs():
+    f = function(outputs=[{"name": "converged", "kind": "scalar", "dtype": "I64", "text": "bool"}])
+    text = render(manifest(functions=[f]))[FUNCTIONS]
+    assert 'forms: []outputForm{{name: "converged", boolean: true}}' in text
+
+
+def test_round2_state_family_and_handle_family():
+    outputs = [{"name": "estimator", "kind": "data", "dtype": "I64", "state_family": "estimator_family"},
+               {"name": "estimator_family", "kind": "data", "dtype": "I64"},
+               {"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7, "given_param": "cv"}]
+    text = render(manifest(functions=[function(outputs=outputs)]))[FUNCTIONS]
+    assert '{name: "estimator", family: "estimator_family"}' in text
+    assert '{name: "cv", handle: true, handleFamily: 7, given: "cv"}' in text
+
+
+def test_round2_split_ends():
+    outputs = [{"name": "members", "kind": "data", "dtype": "I64", "split_by": "offsets", "split_ends": "offsets"},
+               {"name": "offsets", "kind": "data", "dtype": "I64"}]
+    text = render(manifest(functions=[function(outputs=outputs)]))[FUNCTIONS]
+    assert '{name: "members", by: "offsets", minus: 0, ends: 2}' in text
+
+
+def test_round2_x_rank4():
+    text = render(manifest([estimator(methods=[method(x_rank4=True)])]))[ESTIMATORS]
+    assert "X may be a rank-4 *Tensor (n x c x h x w" in text and "MOJOLEARN_INPUT_X4" in text
+
+
+def test_x_table_reads_the_plan_key():
+    # lane forms-c: a method whose plan says x_table documents the *Table X; an X of a stated element type does not
+    text = render(manifest([estimator(methods=[method()])]))[ESTIMATORS]
+    assert "X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE)" in text
+    typed = render(manifest([estimator(methods=[method(x_dtype="I64")])]))[ESTIMATORS]
+    assert "X may be a *Table" not in typed
+
+
+def test_round2_fit_keywords_of():
+    text = render(manifest([estimator(methods=[method(fit_keywords_of="estimator")])]))[ESTIMATORS]
+    assert "a fit keyword of the estimator given as estimator (Python's **fit_params)" in text
+
+
+def test_round2_exog_rows():
+    fit = method(inputs=[x_input(), {"name": "exog", "dtype": "F32", "shape": "[n,e]"}],
+                 exog_rows={"series_from": "y"})
+    text = render(manifest([estimator(methods=[fit])]))[ESTIMATORS]
+    assert "exog goes as the core's rows: (series x steps) x n_exog, the series as y holds them" in text
+
+
+def test_round2_python_only_containers_keep_the_read():
+    attrs = [{"name": "last_state", "container": "named", "item_keys": ["a", "b"], "dtype": "F64", "rank": 1,
+              "shape": "[2]", "doc": "S."}]
+    text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
+    assert 'attributeVector[float64](e.base(), "last_state")' in text
+
+
+def test_named_value_is_a_value_kept_as_given():
+    p = {"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "stage": "fit",
+         "doc": "Classes.", "named_value": True}
+    text = render(manifest([estimator(params=[p])]))[ESTIMATORS]
+    assert 'func TClasses(v Value) Option {\n\treturn With("classes", v)\n}' in text
+    assert "MatrixValue(v)" not in text.split("func TClasses(")[1].split("\n}")[0]
+
+
+def test_conformance_new_keys_are_left_per_case():
+    conf = dict(CONFORMANCE_DOC, estimators=[
+        {"name": "T", "unknown_keyword": "TypeError: x", "fit_keywords": [{"param": "k", "kind": "int", "value": 1}]},
+        {"name": "U", "unknown_keyword": "TypeError: x", "fit_form": 3},
+        {"name": "V", "unknown_keyword": "TypeError: x", "skip": 5}])
+    text = render(manifest([estimator("T"), estimator("U"), estimator("V")]), conf)[CONFORMANCE]
+    # audit-w2-gen (8cb3d72816): conformance_test.go caseFit replays fit_keywords and the y_column / y_pairs fit forms,
+    # so T and U are cases now; an unknown fit form is still LEFT per case
+    assert '{estimator: "T",' in text and 'fitKeywords: []CallOption{Keyword("k", Int(1))}' in text
+    assert '{estimator: "U",' in text and 'fitForm: "y_column"' in text
+    assert '{"V", "nested"}' in text
+    odd = dict(CONFORMANCE_DOC, estimators=[{"name": "W", "unknown_keyword": "TypeError: x", "fit_form": 9}])
+    text = render(manifest([estimator("W")]), odd)[CONFORMANCE]
+    assert '{"W", "LEFT: fit_form 9: conformance_test.go caseXY has no Go replay of it"}' in text
+    assert "var conformanceCases = []conformanceCase{}" in text
+
+
+def test_function_cases_new_kinds():
+    f = function(arrays=[{"name": "a", "rank": 1, "dtypes": ["C64", "TEXT"]}])
+    fc = {"functions": [{"function": "m.f", "unknown_keyword": "", "cases": [
+        {"source": "c", "values": [{"key": "t", "kind": "texts", "texts": ["a", "b"]},
+                                   {"key": "i", "kind": "integers", "integers": [1, 2]}],
+         "arrays": [{"key": "a", "dtype": "C64", "rows": 2, "cols": 0, "data": [1.0, 2.0, 3.0, 4.0]}],
+         "expect": [{"name": "out", "values": [1.0], "tolerance": 0}]},
+        {"source": "t", "arrays": [{"key": "a", "dtype": "TEXT", "rows": 2, "cols": 4, "data": ["ab", "c"]}],
+         "expect": [{"name": "out", "text": "ab\x00c\x00"}]}]}]}
+    text = render(manifest(functions=[f]), function_conformance=fc)[CONFORMANCE]
+    assert 'With("t", Texts("a", "b")), With("i", Integers(1, 2))' in text
+    assert "[]complex64{complex(1.0, 2.0), complex(3.0, 4.0)}" in text
+    # audit-w2-gen (8cb3d72816, go_template inline_case_go expect_go): an exact TEXT expectation is replayed (text / hasText), no longer LEFT
+    assert 'text: "ab\\u0000c\\u0000", hasText: true' in text
+    assert "// LEFT: m.f: case 1" not in text
+
+
+def test_a_broken_manifest_entry_never_raises():
+    broken = estimator("Odd", methods=[method(positional=None)])
+    weird = copy.deepcopy(broken)
+    weird["name"] = "lower"
+    files = render(manifest([broken, weird, estimator("Fine")]))
+    assert "// LEFT: Odd:" in files[ESTIMATORS] and "// LEFT: lower:" in files[ESTIMATORS]
+    assert "func NewFine(" in files[ESTIMATORS]
+
+
+# ---- lane adapter-names: the one name rule (adapter_templates/names.py) and the generator's name check
+
+
+def test_a_reserved_word_argument_takes_arg():
+    f = function(arrays=[{"name": "range", "rank": 1, "dtypes": ["F64"]}],
+                 signature=[{"name": "range", "array": True}])
+    text = render(manifest(functions=[f]))[FUNCTIONS]
+    assert "// LEFT: m.f:" not in text
+    assert "func MF(rangeArg " in text
+    assert "(range " not in text
+
+
+def test_a_dotted_function_gives_a_legal_exported_name():
+    f = function("Cls.method", module="", path="Cls.method")
+    text = render(manifest(functions=[f]))[FUNCTIONS]
+    assert "func ClsMethod(" in text
+    assert "// ClsMethod is Cls.method:" in text
+    assert names.legal("go", "ClsMethod", "function") is None
+
+
+def test_a_non_identifier_estimator_name_is_renamed_and_documented():
+    text = render(manifest([estimator("make_thing")]))[ESTIMATORS]
+    assert "type MakeThing struct{ *Model }" in text
+    assert "// Its core name is `make_thing`." in text
+    assert 'case "make_thing":\n\t\treturn &MakeThing{m}' in text
+    assert "func NewMakeThing(" in text
+
+
+def test_names_colliding_after_pascal_and_illegal_names_fail_the_check():
+    rows = [("package", "function", "fit_predict", go_template.pascal("fit_predict")),
+            ("package", "function", "fitPredict", go_template.pascal("fitPredict"))]
+    failures = check_adapter_names.check_identifiers("go", rows)
+    assert len(failures) == 1 and "collides" in failures[0] and "FitPredict" in failures[0]
+    failures = check_adapter_names.check_identifiers("go", [("args:func:f", "param", "len", "len"),
+                                                            ("package", "function", "type", "type")])
+    assert len(failures) == 2
+    assert "predeclared" in failures[0] and "reserved" in failures[1]
+
+
+def test_identifiers_of_a_manifest_pass_the_name_check():
+    est = estimator("Est", methods=[method(), method("transform", "TRANSFORM", "rows")],
+                    attributes=[{"name": "coef_", "dtype": "F32", "rank": 1, "shape": "[d]", "doc": "C."}])
+    fns = [function(arrays=[{"name": "range", "rank": 1, "dtypes": ["F64"]}],
+                    signature=[{"name": "range", "array": True}]),
+           function("Cls.method", module="", path="Cls.method")]
+    man = manifest([est, estimator("make_thing")], functions=fns)
+    plans = plan.build_plans(man, CONFORMANCE_DOC, None)
+    rows = list(go_template.identifiers(plans))
+    emitted = {(r[0], r[3]) for r in rows}
+    assert ("package", "ClsMethod") in emitted and ("package", "MakeThing") in emitted
+    assert ("args:func:m.f", "rangeArg") in emitted
+    assert ("type:Est", "Transform") in emitted
+    assert check_adapter_names.check_identifiers("go", rows) == []
+    # deterministic: the same names twice
+    assert rows == list(go_template.identifiers(plan.build_plans(man, CONFORMANCE_DOC, None)))
+
+
+def admit(name, arrays):
+    return {"name": name, "op": "CALL", "call": "admit", "params": [], "inputs": [], "positional": [],
+            "arrays": [{"name": a, "dtypes": ["F32"]} for a in arrays], "output": {"form": "result"},
+            "outputs": [{"name": "out", "kind": "tensor"}]}
+
+
+def test_arguments_are_scoped_per_wrapper_not_per_type():
+    """The orchestrator's check run (2026-12-09, Conv2d / Session): a method taking `X` and another taking `x` are two
+    Go functions; each argument is `x` in its own scope, no collision. One method taking both gives x and xArg."""
+    est = estimator("Conv", methods=[method(), admit("forward", ["x"]), admit("backward", ["X"]),
+                                     admit("both", ["X", "x"])])
+    plans = plan.build_plans(manifest([est]), CONFORMANCE_DOC, None)
+    rows = list(go_template.identifiers(plans))
+    args = {(r[0], r[2]): r[3] for r in rows if r[0].startswith("args:")}
+    assert args[("args:type:Conv.Forward", "x")] == "x"
+    assert args[("args:type:Conv.Backward", "X")] == "x"
+    assert {args[("args:type:Conv.Both", "X")], args[("args:type:Conv.Both", "x")]} == {"x", "xArg"}
+    assert check_adapter_names.check_identifiers("go", rows) == []
+    # pooled into one type scope, the two are reported: the check compares names only within one emitted scope
+    pooled = [("args:type:Conv", "param", "X", "x"), ("args:type:Conv", "param", "x", "x")]
+    assert len(check_adapter_names.check_identifiers("go", pooled)) == 1

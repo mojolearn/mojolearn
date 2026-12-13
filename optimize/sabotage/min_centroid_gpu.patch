@@ -1,0 +1,22 @@
+diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
+index 0fab977fe5..e2f18a111c 100644
+--- a/optimize/min_body.mojo
++++ b/optimize/min_body.mojo
+@@ -26,6 +26,7 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
+   M5 Nelder-Mead's centroid is the sum of the first n vertices (ascending) times 1/n.
+ Every product is `_nd_mul`, every sum an ascending fold from +0.0.
+ """
++from std.sys.compile import is_defined
+ from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div
+ from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt, opt_max, opt_norm_inf, opt_dot
+ from optimize.objective_body import opt_objective
+@@ -228,6 +229,9 @@ def _opt_nelder_mead(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Floa
+             for k in range(n):  # small-loop(over the n best vertices, ascending)
+                 acc = _nd_add(acc, sim[k * n + j])
+             xbar[j] = _nd_mul(acc, inv_n)
++            # SABOTAGE optimize-min-centroid-gpu (lane nf-lpqp): the centroid scaled by 0.999, GPU bindings only
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():
++                xbar[j] = _nd_mul(xbar[j], Float32(0.999))
+         _nm_point(xr, xbar, last, Float32(2), Float32(1), n)  # reflection: (1 + rho) xbar - rho x_last
+         var fxr = _nm_eval(kind, xr, n, A, b, m, alpha, tmp)
+         nfev += 1

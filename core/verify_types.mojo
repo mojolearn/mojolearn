@@ -1,0 +1,576 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE CORE VERIFY'S WORDS AND RECORDS (lane CORE-VERIFY, 2026-12-06): the constants the C header mirrors
+(capi/mojolearn_core.h MOJOLEARN_VERIFY_*, checked by tools/ops/check_capi_header.py) and the records of the generated
+table core/verify_table.mojo (tools/ops/gen_verify_table.py), read by core/core_verify.mojo. No state, no Python.
+"""
+from core.member_schema_types import SchemaValue
+
+#: `mojolearn_verify_run`'s lane word for every lane
+comptime VERIFY_ALL = -1
+#: a flag of `mojolearn_verify_run`: the lane's first input word is changed by one unit in its last place (its raw
+#: little-endian word + 1: one ULP of a float, one of an integer) and the lane is expected to report DIFFERS
+comptime VERIFY_FLAG_TAMPER = 1
+#: a lane's kind
+comptime VERIFY_KIND_ESTIMATOR = 0
+comptime VERIFY_KIND_FUNCTION = 1
+#: a lane's outcome
+comptime VERIFY_OUTCOME_MATCHED = 0        # its digest equals the recorded reference
+comptime VERIFY_OUTCOME_DIFFERS = 1        # its digest differs from the recorded reference (a FAIL)
+comptime VERIFY_OUTCOME_OWED = 2           # no reference recorded yet: never a pass (its digest is reported)
+comptime VERIFY_OUTCOME_REFUSED = 3        # the lane did not run to a digest: its refusal in `text` (a FAIL)
+comptime VERIFY_OUTCOME_NOT_ON_COLUMN = 4  # the estimator / function has kernels on a GPU column only, and this is the CPU
+# lane core-verify-commands (2026-12-07; the old `identity --repeats` / `verify --repeats`, `verify --smoke`'s "the same
+# bits both times"): two runs of the lane on this column gave two digests (a FAIL: the lane moves on this box); its
+# `digest` the first run's, its text the second's. Never written by a run of one repeat.
+comptime VERIFY_OUTCOME_UNSTABLE = 5
+#: the outcome words, in VERIFY_OUTCOME_* order (the evidence document's and the old commands' verdict words)
+comptime VERIFY_OUTCOME_WORDS = "MATCHED\nDIFFERS\nOWED\nREFUSED\nNOT_ON_COLUMN\nUNSTABLE"
+#: lane core-verify-commands: the most a selected run repeats each lane (the old `--repeats`; two already catch a lane
+#: that moves on this box)
+comptime VERIFY_REPEATS_MAX = 8
+
+#: how a lane's fixture is handed to its fit (tools/ops/gen_member_schema.py FIT_FORMS; capi/tests/conformance.h
+#: MOJOLEARN_CONFORMANCE_FIT_*; capi/tests/capi_smoke.c `case_fit_of` reads the same words)
+comptime VERIFY_FIT_XY = 0
+comptime VERIFY_FIT_Y_ONLY = 1
+comptime VERIFY_FIT_LABEL_COUNTS = 2
+comptime VERIFY_FIT_Y_COLUMN = 3
+comptime VERIFY_FIT_Y_PAIRS = 4
+comptime VERIFY_FIT_EPOCHS = 5
+
+#: what a lane's CALL reads of its fixture (lane VERIFY-COVER; tools/ops/gen_verify_table.py CALL_INPUTS): nothing (an
+#: X-less method: a random stream's draws), X, or X and the float y (a stratified splitter's labels)
+comptime VERIFY_INPUT_NONE = 0
+comptime VERIFY_INPUT_X = 1
+comptime VERIFY_INPUT_XY = 2
+
+
+struct VerifyRef(Copyable, Movable):
+    """One ESTIMATOR / ESTIMATOR_LIST value of a lane's construction (lane VERIFY-COVER): parameter `param` names the
+    states made earlier by the lane (`makes`: their indexes in `VerifyLane.makes`, in order), one handle (`is_list`
+    False) or a list of them (`names` the (name, estimator) pairs' names; empty: an unnamed list). Resolved into the
+    value the C library decodes from MOJOLEARN_VALUE_ESTIMATOR / _LIST (core/core_verify.mojo `_ref_value`)."""
+    var param: String
+    var is_list: Bool
+    var makes: List[Int]
+    var names: List[String]
+
+    def __init__(out self, var param: String, is_list: Bool, var makes: List[Int], var names: List[String]):
+        self.param = param^
+        self.is_list = is_list
+        self.makes = makes^
+        self.names = names^
+
+
+struct VerifyMake(Copyable, Movable):
+    """A state a lane makes BEFORE its own (lane VERIFY-COVER): a nested estimator of a meta-estimator, a
+    specification handed to the estimator that reads it (a GP kernel to GaussianProcessRegressor, a family to GEE, a
+    model to a sampler): made by name with its values and its own references to earlier makes."""
+    var estimator: String
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var refs: List[VerifyRef]
+    # interface version 13 (lane wire-core; contract A6; lane P1b V1 / p1b2, lane P1a W3): the make is FITTED before
+    # the states that reference it are made (a holder's or a function's estimator must be fitted: ParallelQueries,
+    # ReferenceShardedNeighbors, DistributedIVFIndex, ParallelForestPredictor, the prediction functions of the
+    # parallel modules): on its own `fit_arrays` when given, else an estimator lane's make on the lane's fixture (as
+    # the C smoke fits a conformance case) and a function lane's on its arrays "X" and "y"; False: made only
+    var fit: Bool
+    # its own fit arrays ("X", "y": the estimator-case form's `prefit`); none: as `fit` says
+    var fit_arrays: List[VerifyArray]
+    # contract B7 (lane wire-gen's spelling, taken by lane wire-core2): THE FILL (lane NN3): right after NEW, method
+    # `fill_method` is called with its declared array block filled by rule `fill_rule` (VERIFY_FILL_NN3_RAMP) over the
+    # shapes its schema states (SchemaArray.shape), their symbols' values `fill_keys` / `fill_values`; "" none
+    var fill_method: String
+    var fill_rule: Int
+    var fill_keys: List[String]
+    var fill_values: List[Int]
+    # contract B7: the make is NOT a construction by name but the STATE OUTPUT of calling `on_method` (with this make's
+    # `keys` / `values`) on make `on_make` (-1: a construction by name)
+    var on_make: Int
+    var on_method: String
+    # lm1b W-V2 (leftovers2): the make is the STATE OUTPUT of calling FUNCTION `on_function` (lm_corpus.prepare's
+    # TokenizedCorpus) with this make's `keys` / `values` (a "{verify_dir}" text a scratch file) and `refs`; "" none
+    var on_function: String
+
+    def __init__(out self, var estimator: String):
+        self.estimator = estimator^
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+        self.refs = List[VerifyRef]()
+        self.fit = False
+        self.fit_arrays = List[VerifyArray]()
+        self.fill_method = String("")
+        self.fill_rule = 0
+        self.fill_keys = List[String]()
+        self.fill_values = List[Int]()
+        self.on_make = -1
+        self.on_method = String("")
+        self.on_function = String("")
+
+
+struct VerifyGrid(Copyable, Movable):
+    """One param_grid / param_distributions entry of a lane's search (lane VERIFY-COVER): dict `which` (its index in a
+    list of dicts), key `key`, its candidate values; given to the state as mojolearn_estimator_grid gives it
+    (core/member_host_door.mojo `member_host_grid`) before the fit or the call."""
+    var which: Int
+    var key: String
+    var values: List[SchemaValue]
+
+    def __init__(out self, which: Int, var key: String):
+        self.which = which
+        self.key = key^
+        self.values = List[SchemaValue]()
+
+
+struct VerifyArray(Copyable, Movable):
+    """One array argument of a function lane: `key`, its dtype (MEMBER_* / RESULT_DTYPE_TEXT), its extents (`shape`:
+    the rank is its length, as the C function smoke ranks it) and its little-endian row-major bytes (TEXT: the values,
+    each NUL-ended)."""
+    var key: String
+    var dtype: Int
+    var shape: List[Int64]
+    var bytes: List[UInt8]
+
+    def __init__(out self, var key: String, dtype: Int, var shape: List[Int64], var bytes: List[UInt8]):
+        self.key = key^
+        self.dtype = dtype
+        self.shape = shape^
+        self.bytes = bytes^
+
+
+#: A VerifyArray of a call filled by lane NN3's ramp over its shape (contract A6): element k of array j is
+#: ((k * 37 + j * 11) % 17 - 8) / 256, + 1 for array 0; float32.
+comptime VERIFY_FILL_RAMP = -7
+#: contract B7 (lane wire-gen's tools/ops/gen_verify_table.py FILL_RULES): VerifyMake / VerifyLane `fill_rule` 1, the
+#: same ramp over each declared array of `fill_method`, shaped by its schema shape over the fill words
+comptime VERIFY_FILL_NN3_RAMP = 1
+#: VerifyCall.on: the lane's own state; k >= 0 make k (contract B7, the generator's spelling; lane wire-core2: was
+#: -2 - k, with k >= 0 a state an earlier call made, which B7 writes as a make's `on_make` instead).
+comptime VERIFY_ON_LANE = -1
+#: lane leftovers3: in a loopback peer's TEXT values (VerifyLane.peer), the port the lane's listening call bound
+comptime VERIFY_PORT_MARK = "{verify_port}"
+#: lane verify-in-core round 2 (sub-lane P): a VerifyArray of a call that is AN EARLIER CALL'S OUTPUT (its dtype word):
+#: its bytes are taken at run time from the RESULT field VerifyCall.array_ref_fields names of the call (product)
+#: VerifyCall.array_ref_calls names, in the order of the call's ref arrays (state_dict -> load_state_dict, encode ->
+#: decode, sync_state -> load_state); a field "*" stands for every field of that RESULT, in order, each one array
+comptime VERIFY_ARRAY_REF = -8
+#: lane verify-in-core round 3 (sub-lane P3; the old decomp.py:x-decomp-pca-csr and m_transform.py:umap-supplied-graph):
+#: a VerifyArray that is a SPARSE CSR matrix (its dtype word). `shape` is [rows, cols]; `bytes` hold, little-endian,
+#: three int64 words [nnz, the values' MEMBER dtype (F32 / F64), the indices' and pointers' MEMBER dtype (I32 / I64)],
+#: then the nnz values, the nnz column indices and the rows + 1 row pointers. The core hands it as the C caller hands a
+#: CSR (capi/mojolearn_core.h `mojolearn_sparse`: a twelve-word descriptor over these bytes, its dtype word
+#: MEMBER_LAYOUT_SPARSE; core/core_verify.mojo `_csr_words`); the tamper moves its first normal value
+comptime VERIFY_ARRAY_CSR = -9
+#: the three header words of a VERIFY_ARRAY_CSR array's bytes
+comptime VERIFY_CSR_HEAD = 24
+#: lane verify-in-core round 3 (sub-lane P3; the old verify's `--show-paths`, `paths_sample`, `_verify_paths.py`): a flag
+#: of a verify run (core/core_verify.mojo `verify_outcomes`): every selected lane runs on the calling thread between
+#: activity_begin and activity_end (core/launch_log.mojo: the process-wide activity record of GPU launches, uploads,
+#: downloads and host tasks) and its outcome keeps that record as JSON (VerifyOutcome.activity), so each side's work per
+#: lane is on the report. Never set by a plain run: no lane pays for it. Not a header word (no adapter names it yet).
+comptime VERIFY_FLAG_ACTIVITY = 2
+#: audit verify-parts (2026-12-09): EVERY flag a verify run knows, the one set its admission tests (core/core_verify.mojo
+#: `verify_outcomes`): any other bit, or a negative word, is refused in words. A new flag is added here and nowhere else.
+#: The first unused bit (the C smoke's unknown flag, capi/tests/smoke_verify.h) is the next power of two above it.
+comptime VERIFY_FLAGS_KNOWN = VERIFY_FLAG_TAMPER | VERIFY_FLAG_ACTIVITY
+
+
+struct VerifyCall(Copyable, Movable):
+    """ONE CALL of THE MULTI-CALL FORM (interface version 13; contract B7, lane wire-gen's spelling taken by lane
+    wire-core2; lane NN1's W9, lane NN3's conformance_verify keys written in it by the generator): `method` (a method
+    name of the state `on` names: -1 the lane's, k make k), its values (`keys` / `values`; `refs` a value that is a
+    made state, as a construction's; `ref_keys[i]` a value that is call `ref_calls[i]`'s output: the tensor id or
+    state handle it produced, as an INT value), its array block (`arrays`, in the method's declared order; dtype
+    VERIFY_FILL_RAMP: filled by the ramp rule over its shape), and `digest`: this call's outputs (or the state it made)
+    are the lane's digest (VerifyLane.digest_call names the same call)."""
+    var method: String
+    var on: Int
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var refs: List[VerifyRef]
+    var ref_keys: List[String]
+    var ref_calls: List[Int]
+    var arrays: List[VerifyArray]
+    var digest: Bool
+    # lane nn1b (W9 follow-up): >= 0: the call runs on the STATE call `on_call` made (a captured Program's run, a
+    # loaded Program's save); -1: `on` says the target. A state product passed by `ref_calls` is an ESTIMATOR value.
+    var on_call: Int
+    # (leftovers3: genfix2's `before_make` removed: the corpus lanes take VerifyLane.file_names; core/core_verify.mojo)
+    # lane core-verify-commands: THE TAMPER'S CALL: when one call of a lane says so, VERIFY_FLAG_TAMPER changes the first
+    # float32 word of THAT call's arrays (a run's input, a fit's targets) and of no earlier call's (a captured program's
+    # placeholder, whose value no output reads); False for every call of every other lane (the first array given).
+    # Written by the generator from a call's "tamper": true (WIRING W-VC2). Lane verify-in-core round 2 (sub-lane P): a
+    # marked call with no float32 array moves the first word of its first numeric array of any dtype (an int32 token
+    # id + bump: a language model's train_step / logits on ids alone); a float32 array is still preferred.
+    var tamper: Bool
+    # lane parity-large-c (G16, the verify-graph control-checkpoint cases): MORE PRODUCTS of this call, each kept after
+    # its own product as one more entry of the run's product list (core/core_verify.mojo `_run_lane_call`, `_pick`):
+    # "made:<k>" the k-th state the call made (Session.load_control's condition 1 and otherwise 2), "field:<name>" the
+    # first integer word of its RESULT field <name> (load_control's restored optimizer id; 0 when absent). Later calls'
+    # `ref_calls` / `on_call` index that product list (equal to the call index while no call keeps picks). Written by
+    # the generator from a call's "also" (WIRING, tools/ops/gen_verify_table.py).
+    var keep_picks: List[String]
+    # lane verify-in-core round 2 (sub-lane P): THE ARRAY REFS. Each array of `arrays` whose dtype is VERIFY_ARRAY_REF
+    # is, in order, the RESULT field `array_ref_fields[i]` ("*": every field, in order) of the earlier call whose
+    # product index is `array_ref_calls[i]`; `keep_result` marks a call whose RESULT a later call's ref reads (its
+    # fields kept by the run, core/core_verify.mojo `_run_lane_call`); `keep_inout` keeps the call's INOUT arrays as they
+    # were left (zero_grad's buffer) as RESULT fields named by the declared array. Written by the generator from a call
+    # array {"key", "ref": "$name", "field"} and a call's "inout": true. Empty / False for every other call.
+    var array_ref_calls: List[Int]
+    var array_ref_fields: List[String]
+    var keep_result: Bool
+    var keep_inout: Bool
+    # lane verify-in-core round 3 (sub-lane P3): THE FUNCTION CALL. Non-empty: this call is not a method of a state but
+    # the public FUNCTION of this path (lowbit.pack / lowbit.unpack between a block's calls, set_numeric_profile around a
+    # call), run as a function lane's call runs it (core/function_route.mojo `function_run`) with this call's values,
+    # its references (made states, earlier products) and its arrays (ref arrays resolved; a ramp array filled); its
+    # RESULT is the call's kept fields (a later ref array reads them), its product its STATE output (negated, as a
+    # state's) or its RESULT's first int64 word. Written by the generator from a call's "function".
+    var function: String
+    # lane verify-in-core round 3 (sub-lane P3): THE MAKE CALL. Non-empty: this call CONSTRUCTS schema estimator `make`
+    # by name (core/core_verify.mojo `_made`) with this call's values, its references to makes and to EARLIER CALLS'
+    # products (a Program a call built and saved, a load-training state, a ParamGroup over tensors the lane's calls
+    # made), after the calls before it: the make a lane's `makes` cannot give (makes are made before every call). Its
+    # product is the made state (negated); the lane frees it. Written by the generator from a call's "make".
+    var make: String
+    # lane verify-in-core round 3: a MAKE call's FIT: non-empty, the made state is fitted right after its construction
+    # through this FIT method of its class on the lane's fixture (`_fixture_fit` with that method's inputs: an MCMC's
+    # run reads none, a ParticleFilter's filter one feature), as a lane's make with "fit" is. Written from "fit".
+    var make_fit: String
+
+    def __init__(out self, var method: String):
+        self.method = method^
+        self.on = VERIFY_ON_LANE
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+        self.refs = List[VerifyRef]()
+        self.ref_keys = List[String]()
+        self.ref_calls = List[Int]()
+        self.arrays = List[VerifyArray]()
+        self.digest = False
+        self.on_call = -1
+        self.tamper = False
+        self.keep_picks = List[String]()
+        self.array_ref_calls = List[Int]()
+        self.array_ref_fields = List[String]()
+        self.keep_result = False
+        self.keep_inout = False
+        self.function = String("")  # lane verify-in-core round 3: "" a method call (every call before)
+        self.make = String("")
+        self.make_fit = String("")
+
+
+struct VerifyLane(Movable):
+    """One lane: its name (the estimator's class name, or the function's path), kind, recorded reference digest ("":
+    OWED), whether its kernels exist on a GPU column only, and its inputs. An estimator lane: its fixture, fit form,
+    whether a partial fit runs first, its construct values and fit keywords (the conformance case's). A function lane:
+    its named values (`keys` / `values`) and its arrays.
+    Lane VERIFY-COVER: an estimator lane may make, fit and digest ANOTHER schema estimator than its name (`estimator`:
+    a specification's lane is the estimator that reads it, made with the specification's handle), make other states
+    first (`makes`, handed over through `refs`), give a search its grid (`grid`), fit through a FIT method of another
+    name (`fit_method`: ParticleFilter's filter; "" no fit: a splitter, a copula), and digest the outputs of one method
+    call (`call_method`, its keywords and what it reads of the fixture) instead of the fitted state."""
+    var name: String
+    var kind: Int
+    var expected: String
+    var gpu_only: Bool
+    var fixture: Int
+    var fit_form: Int
+    var before_fit: Bool
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var fit_keys: List[String]
+    var fit_values: List[SchemaValue]
+    var arrays: List[VerifyArray]
+    var estimator: String       # "" the lane's name
+    var fit_method: String
+    var makes: List[VerifyMake]
+    var refs: List[VerifyRef]
+    var grid: List[VerifyGrid]
+    var call_method: String
+    var call_input: Int
+    var call_keys: List[String]
+    var call_values: List[SchemaValue]
+    # interface version 13 (lane wire-core; contract A6): a FUNCTION lane's makes are handed to its params through
+    # `refs` (misc-a W-VERIFY-1, P1a W3) and `digest_make` >= 0 digests make k after the call (a function that fits a
+    # state in place) instead of the call's outputs; `calls` THE MULTI-CALL FORM (NN1 W9, NN3), run after the fit
+    var digest_make: Int
+    var calls: List[VerifyCall]
+    # contract B7 (lane wire-gen's spelling, taken by lane wire-core2): `digest_call` >= 0 the lane's digest is call
+    # k's output; `calls_first` (lane wire-gen2, nn2a W8) the calls BUILD the lane's state (Sequential's layer methods,
+    # compile) BEFORE its fit and the digest is the fitted state's; a function lane's value that is call k's output
+    # (`ref_keys` / `ref_calls`); the lane's own state's FILL (as VerifyMake's)
+    var digest_call: Int
+    var calls_first: Bool
+    var ref_keys: List[String]
+    var ref_calls: List[Int]
+    var fill_method: String
+    var fill_rule: Int
+    var fill_keys: List[String]
+    var fill_values: List[Int]
+    # lane nn1b: the lane's own state is a BatchSource on the LIGHT batch-shard fixture: before it is made, the core
+    # verify writes the fixture (core/verify_batch_shards.mojo; a tamper run writes it with one record one step
+    # longer) into a directory of its own and gives that directory as the construction's `path`
+    var shards: Bool
+    # lane misc-a2 W-VERIFY-SKIP (wired by lane integ2): a function lane's RESULT fields left out of its digest (they
+    # are not bits of the computation: cross_validate's fit_time / score_time are seconds); empty for every other lane
+    var skip_fields: List[String]
+    # lane misc-a2 W-VERIFY-SAVE (wired by lane integ2): value `saved_keys[i]` is the path of make `saved_makes[i]`
+    # after its fit, saved by the core's own save body into the verify's scratch directory (core/verify_scratch.mojo)
+    var saved_keys: List[String]
+    var saved_makes: List[Int]
+    # lane leftovers3 (Worker's lane): THE LOOPBACK PEER. `peer` holds one make (none for every other lane): the state
+    # made in a SECOND host task once the lane's digested call (a Coordinator's run on the lane's state) listens, its
+    # TEXT values' VERIFY_PORT_MARK replaced by the port that run bound; its method `peer_method` (a Worker's run) is
+    # called and the state freed, while the digested call runs on the other task (core/core_verify.mojo
+    # `_run_with_peer`). The peer's construction may name the lane's makes (`refs`), never a state a call made.
+    var peer: List[VerifyMake]
+    var peer_method: String
+    # lane leftovers3 (lm1b W-V2's three file lanes: TokenizedCorpus, TokenBatches, lm_corpus.prepare): `file_names[i]`
+    # is written with `file_texts[i]` into the verify's scratch directory before the lane's makes (a corpus prepare
+    # reads; a "{verify_dir}/<name>" value names it) and removed after the lane; a tamper run writes the first file
+    # with its first byte + 1 (the lane's tamper). A FUNCTION lane's result-object field named in `state_fields` is a
+    # STATE handle (prepare's `corpus`): its digest is the RESULT of `after`, the multi-call form run on that state
+    # ("on" -1: the state; the call marked digest), never the handle number nor a member digest that walks paths.
+    var file_names: List[String]
+    var file_texts: List[String]
+    var state_fields: List[String]
+    var after: List[VerifyCall]
+    # lane core-verify-commands (2026-12-07): `same_as` names ANOTHER lane whose digest this lane's must equal IN THE
+    # SAME RUN (the old verify commands' properties: a resumed checkpoint ends where the uninterrupted run ends, a
+    # reloaded program answers what the saved one answered): a run that gives two digests reports this lane DIFFERS
+    # (its text names the other lane), whatever the references say; "" none (every lane before this lane). Written by
+    # the generator from a lane's "same_as" key (WIRING W-VC2).
+    var same_as: String
+    # lane core-verify-commands: THE BUMP, how many units the tamper adds to the lane's first input word (its raw
+    # little-endian word + bump; 1 the tamper's one ULP). A challenge run (the old `verify --challenge`) sets it from
+    # the challenge (core/verify_documents.mojo `verify_challenge_bump`: 1 .. 255), so its tampered digests are a fixture
+    # neither party chose; every other run leaves it 1. Never written by the generator.
+    var bump: Int
+    # lane core-verify-commands: THE ORACLE of a lane (the old verify commands' independent analytic answers: a
+    # one-weight SGD step lands on 1/2, a four-column MSE gradient on 1/8): the digested call's RESULT, its first
+    # numeric field read as float64 in row-major order, must hold `expect_values` (its leading values) within
+    # `expect_atol`, else the lane is refused in words naming the first value that differs; empty for every other lane.
+    # Written by the generator from a lane's "expect": {"values": [...], "atol": a} (WIRING W-VC2).
+    var expect_values: List[Float64]
+    var expect_atol: Float64
+    # genfix5 (seq-dtypes W6): the lane computes in float64 (a Sequential converted by to(dtype='float64')): on the Apple
+    # GPU column, which has no float64, it is NOT_ON_COLUMN (the member refuses there in PyTorch's MPS words, the
+    # smoke's part seq_dtypes checks that refusal). Written by the generator from a lane's "needs_float64": true.
+    var needs_float64: Bool
+    # lane core-asks (2026-12-08; genfix6's open W-DG7 row distributed.sequential_source): THE FIT FROM A SOURCE. > 0:
+    # the lane's fit takes no X or y; the core verify writes the lane fixture's rows as one-step records of a batch-shard
+    # directory (core/verify_batch_shards.mojo `batch_source_rows_write`: X's rows the records, y their targets; a
+    # tamper run with X's first normal word + bump), makes a BatchSource on it (batch_size this, inputs ('steps',),
+    # target 'targets', shuffle False) and gives it to the fit as `source`; 0 for every other lane. Written by the
+    # generator from a lane's "fit_source": {"batch_size": k}.
+    var source_batch: Int
+    # lane verify-forms (2026-12-08; coverage round 4's "not covered"): THE FIT ON THE LANE'S OWN ARRAYS. Non-empty
+    # `fit_arrays` ("X", "y": raw labels, a 2-D indicator, targets; the case-array data form of VerifyMake.fit_arrays):
+    # the lane's own state is fitted through `fit_method` on these arrays instead of its fixture, y handed as the
+    # caller holds it (MEMBER_CLASSES_GIVEN, routed by the core as the C library's call_named fit routes it; a 2-D y
+    # carries MEMBER_Y_MATRIX). When `fit_method` has a fit_output (fit_transform) the digest is that output's: written
+    # into a dst of `fit_dst_shape` / `fit_dst_dtype` (the caller's size, as capi/tests/smoke_p3prep.h sizes
+    # MultiLabelBinarizer.fit_transform's dst: a label transformer's or TargetEncoder's width is known only after the
+    # fit), or kept in a RESULT for a fit method that returns one (`fit_dst_dtype` -1); else the fitted state's. Empty
+    # for every other lane. Written by the generator from a lane's "fit_output".
+    var fit_arrays: List[VerifyArray]
+    var fit_dst_shape: List[Int64]
+    var fit_dst_dtype: Int
+    # lane verify-in-core (2026-12-08; Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE"): a FUNCTION lane of
+    # core/schema/verify_lanes.json (the old Python verify's lanes, one core lane each) calls the public function
+    # `function_path` under a lane name of its own, so one function has as many lanes as the old verify had cases
+    # ("" the lane's name is the path: every function lane of the conformance cases). Written by the generator from a
+    # verify_lanes.json lane's "function".
+    var function_path: String
+    # lane verify-in-core: THE MODEL PART of the old Python verify (its per-lane `model` cell): after an estimator
+    # lane's fit the fitted state's model file is written by the core's save body, loaded by its load body and the
+    # loaded state's member digest must equal the fitted state's, else the lane is refused in words (core/core_verify.mojo
+    # `_roundtrip_check`). False for every other lane. Written by the generator from a lane's "roundtrip": true.
+    var roundtrip: Bool
+    # lane verify-in-core: THE BATCH PART of the old Python verify (its `_batch_decl(_rows_calls(...))` cells): an
+    # estimator lane whose one call reads X answers, row for row, the same bytes when its rows are called in two
+    # halves (core/core_verify.mojo `_batch_check`). False for every other lane. Written by the generator.
+    var batch: Bool
+    # lane verify-in-core: THE OLD VERIFY'S REFUSAL CHECKS: non-empty, the lane's run must be refused in words holding
+    # this text (core/core_verify.mojo `_refusal_digest`; its digest the text's SHA-256). Written by the generator from
+    # a lane's "expect_refusal": "<words>".
+    var expect_refusal: String
+    # lane verify-in-core: THE OLD VERIFY'S sample_weight FITS: non-empty, one float32 weight per fixture row handed to
+    # the lane's fit as its sample weights (MemberCall.weights; core/core_verify.mojo `_fixture_fit`). Written by the
+    # generator from a lane's "sample_weight": [numbers].
+    var fit_weights: List[Float32]
+    # lane verify-in-core round 2: the lane's fit is ONE partial_fit on its fixture (MEMBER_OP_PARTIAL_FIT; the old
+    # verify's partial_fit sweep), the fitted state digested. Written by the generator from "fit_partial": true.
+    var fit_partial: Bool
+    # lane verify-in-core round 2 (sub-lane P; the old verify's GradientBoosting eval_set / group_id / pairs fits and
+    # Sequential's lengths / graph fits): THE FIT'S KEYWORD ARRAYS, given to the lane's fixture fit as the C library's
+    # mojolearn_member_call_named gives a FIT its arrays: a fit method that declares an array block (C54: Sequential's
+    # lengths, graph) gets them in its declared order (an absent optional one address 0), any other fit gets them by name
+    # (core/member_fit_arrays.mojo `member_fit_arrays`: eval_set's items as entries keyed eval_set in order, group_id,
+    # pairs, pairs_weight). Written by the generator from a fit keyword whose value is an array (or a list of arrays).
+    var fit_block: List[VerifyArray]
+    # lane verify-in-core round 2: `partial_fits` more partial_fit calls on the same fixture after the lane's fit (the
+    # old verify's warm-start lanes: MLP partial_fit x2, an RNN's partial_fit after fit). Written from "partial_fits": k.
+    var partial_fits: Int
+    # lane verify-in-core round 2: THE VALUE TAMPER of a function lane whose inputs are values only (mcrisk's
+    # simulations, read_nmtran's control stream): the value named `tamper_value` moves under VERIFY_FLAG_TAMPER (a FLOAT
+    # by `bump` float32 ULPs, an INT by `bump`, a TEXT's first ASCII digit by `bump`). Written from "tamper_value".
+    var tamper_value: String
+    # lane verify-in-core round 2: a lane's BINARY FILES (VerifyLane.file_names / file_texts): `file_binary[k]` True
+    # when file_texts[k] holds the file's bytes as hex (a safetensors checkpoint, an ONNX model), `file_tamper[k]` the
+    # byte the tamper moves in it (-1: none; the first file with one takes the tamper). Both empty for a lane of text
+    # files only (the old rule: the first file's first byte). Written by the generator from "files".
+    var file_binary: List[Bool]
+    var file_tamper: List[Int]
+    # lane verify-in-core round 2 (the old get/set_params lanes): set_params on the lane's state (the C library's
+    # mojolearn_estimator_set_params body, core/member_host_params.mojo `member_host_set_params`) with these values,
+    # after its construction (and its first fit when `set_after_fit`: then the lane fits again). Empty for every other.
+    var set_keys: List[String]
+    var set_values: List[SchemaValue]
+    var set_after_fit: Bool
+    # lane verify-in-core round 2 (the old optim-io-capability lane): the lane's expect_refusal is the CPU column's; a
+    # GPU column (which serves what the CPU library refuses) reports NOT_ON_COLUMN. Written from "refusal_column": "cpu".
+    var refusal_cpu_only: Bool
+
+    def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
+        self.name = name^
+        self.estimator = String("")  # "": the lane's own name (no copy per lane)
+        self.kind = kind
+        self.expected = expected^
+        self.gpu_only = gpu_only
+        self.fixture = 0
+        self.fit_form = VERIFY_FIT_XY
+        self.before_fit = False
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+        self.fit_keys = List[String]()
+        self.fit_values = List[SchemaValue]()
+        self.arrays = List[VerifyArray]()
+        self.fit_method = String("fit")
+        self.makes = List[VerifyMake]()
+        self.refs = List[VerifyRef]()
+        self.grid = List[VerifyGrid]()
+        self.call_method = String("")
+        self.call_input = VERIFY_INPUT_NONE
+        self.call_keys = List[String]()
+        self.call_values = List[SchemaValue]()
+        self.digest_make = -1
+        self.calls = List[VerifyCall]()
+        self.digest_call = -1
+        self.calls_first = False
+        self.ref_keys = List[String]()
+        self.ref_calls = List[Int]()
+        self.fill_method = String("")
+        self.fill_rule = 0
+        self.fill_keys = List[String]()
+        self.fill_values = List[Int]()
+        self.shards = False
+        self.skip_fields = List[String]()
+        self.saved_keys = List[String]()
+        self.saved_makes = List[Int]()
+        self.peer = List[VerifyMake]()
+        self.peer_method = String("")
+        self.file_names = List[String]()
+        self.file_texts = List[String]()
+        self.state_fields = List[String]()
+        self.after = List[VerifyCall]()
+        self.same_as = String("")
+        self.bump = 1
+        self.expect_values = List[Float64]()
+        self.expect_atol = 0.0
+        self.needs_float64 = False
+        self.source_batch = 0
+        self.fit_arrays = List[VerifyArray]()  # lane verify-forms: empty, no allocation, for every other lane
+        self.fit_dst_shape = List[Int64]()
+        self.fit_dst_dtype = -1
+        self.function_path = String("")  # lane verify-in-core: "" the lane's name is the function's path
+        self.roundtrip = False
+        self.batch = False
+        self.expect_refusal = String("")
+        self.fit_weights = List[Float32]()
+        self.fit_partial = False
+        self.fit_block = List[VerifyArray]()  # lane verify-in-core round 2: empty, no allocation, for every other lane
+        self.partial_fits = 0
+        self.tamper_value = String("")
+        self.file_binary = List[Bool]()
+        self.file_tamper = List[Int]()
+        self.set_keys = List[String]()
+        self.set_values = List[SchemaValue]()
+        self.set_after_fit = False
+        self.refusal_cpu_only = False
+
+    def builds(self) -> Bool:
+        """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
+        fixture, or runs a loopback peer, or remakes its state by set_params (run serially: module note of
+        core/core_verify.mojo, PARALLEL PLAN)."""
+        return (len(self.makes) > 0 or len(self.refs) > 0 or len(self.grid) > 0 or len(self.calls) > 0
+                or self.fill_method.byte_length() > 0 or self.shards or len(self.peer) > 0
+                or len(self.file_names) > 0 or self.source_batch > 0 or len(self.set_keys) > 0)
+
+
+struct VerifyFixture(Movable):
+    """One conformance fixture (tools/ops/gen_member_schema.py `fixtures()`): row-major float32 X, float32 y, int32 class
+    codes and their count."""
+    var name: String
+    var rows: Int
+    var cols: Int
+    var x: List[Float32]
+    var y: List[Float32]
+    var codes: List[Int32]
+    var classes: Int
+    # interface version 13 (lane wire-core; contract A6 / B5 6): the TEXT fixture (lane LM1 G8, fixture 14): `bytes` the
+    # documents' UTF-8 bytes back to back (X: U8 1 x len), `lengths` each document's byte count (y: I64 d x 1); the
+    # SEQUENCE fixtures (lane NN3, 15 / 16): `steps` the L of a rank-3 X (rows B, cols L * d). Empty / 0 otherwise
+    var bytes: List[UInt8]
+    var lengths: List[Int64]
+    var steps: Int
+
+    def __init__(out self, var name: String, rows: Int, cols: Int, var x: List[Float32], var y: List[Float32],
+                 var codes: List[Int32], classes: Int):
+        self.name = name^
+        self.rows = rows
+        self.cols = cols
+        self.x = x^
+        self.y = y^
+        self.codes = codes^
+        self.classes = classes
+        self.bytes = List[UInt8]()
+        self.lengths = List[Int64]()
+        self.steps = 0
+        # lane wire-core3 (contract B7; FIXTURES 14-16, tools/ops/gen_member_schema.py `fixtures`): the forms the core
+        # hands. "text": x's 44 values are the documents' bytes, y their lengths. "sequence_d8" (B 2, L 6) and
+        # "sequence_d32" (B 1, L 5): the B L rows of d_model values as B rows of L * d with L steps. Once per lane
+        if self.name == "text":
+            for k in range(len(self.x)):  # small-loop(the fixture's bytes: 44)
+                self.bytes.append(UInt8(Int(self.x[k])))
+            for k in range(len(self.y)):  # small-loop(the documents: two)
+                self.lengths.append(Int64(Int(self.y[k])))
+        elif self.name == "sequence_d8" or self.name == "sequence_d32":
+            var b = 2 if self.name == "sequence_d8" else 1
+            var steps = self.rows // b
+            self.cols = self.cols * steps
+            self.rows = b
+            self.steps = steps
+
+
+@always_inline
+def _nibble(c: UInt8) -> UInt8:
+    """One lowercase or uppercase hex digit's value (the generator writes lowercase)."""
+    if c >= 97:
+        return c - 87
+    if c >= 65:
+        return c - 55
+    return c - 48
+
+
+def verify_hex_bytes(text: String) -> List[UInt8]:
+    """The bytes of a hex text (two digits a byte): a function lane's array as the generator writes it. Once per
+    lane run, a few kilobytes at most."""
+    var raw = text.as_bytes()
+    var n = len(raw) // 2
+    var out = List[UInt8](length=n, fill=UInt8(0))
+    for i in range(n):  # small-loop(the bytes of one lane array, once per lane run)
+        out[i] = (_nibble(raw[2 * i]) << 4) | _nibble(raw[2 * i + 1])
+    return out^

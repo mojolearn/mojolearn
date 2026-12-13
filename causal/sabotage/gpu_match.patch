@@ -1,0 +1,13 @@
+diff --git a/causal/device_match.mojo b/causal/device_match.mojo
+index e0cdd117cb..4395e60061 100644
+--- a/causal/device_match.mojo
++++ b/causal/device_match.mojo
+@@ -157,7 +157,7 @@ def km_propose(score: WP64, visit: WPI, s: WP64, srow: WPI, lens: WPI, st: WP64,
+     var r = _tid()
+     if r >= Int(lens[2]):
+         return
+-    propose_row(r, score[Int(visit[r])], s, srow, Int(lens[1]), st[2], taken, active, prop_pos, prop_dist)
++    propose_row(r, score[Int(visit[r])], s, srow, Int(lens[1]), D64_INF, taken, active, prop_pos, prop_dist)  # SABOTAGE causal-gpu-match (cov-nf-c-gpu-causal): the device rounds ignore the caliper
+     proposed[r] = Int64(1) if prop_pos[r] >= Int64(0) else Int64(0)
+ 
+ 

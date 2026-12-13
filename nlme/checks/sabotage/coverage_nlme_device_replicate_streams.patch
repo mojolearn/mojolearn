@@ -1,0 +1,19 @@
+diff --git a/nlme/passes_columns.mojo b/nlme/passes_columns.mojo
+index b8773893a3..7e3a24cc85 100644
+--- a/nlme/passes_columns.mojo
++++ b/nlme/passes_columns.mojo
+@@ -124,12 +124,12 @@ def nlme_pas_simulate_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, c
+         var lw = Array[Float32, HdLayout.WORDS](uninitialized=True)
+         var lp: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+         pas_stage_simulate(sp, fs, phi, rf, ri, off, cov, Int(ncov), seed, Int(n_sub), Int(n_rec), eta, eta_more,
+-                           sim, u, u, NlmeArena(lp, lp + HdLayout.E))
++                           sim, u, u + (u // Int(n_sub)) * Int(n_sub), NlmeArena(lp, lp + HdLayout.E))  # SABOTAGE nlme-replicates-gpu (lane nlme-sim-1): replicate r draws from replicate 2 r's streams
+         _ = lw^
+     else:
+         var wp = ws + u * HdLayout.WORDS
+         pas_stage_simulate(sp, fs, phi, rf, ri, off, cov, Int(ncov), seed, Int(n_sub), Int(n_rec), eta, eta_more,
+-                           sim, u, u, NlmeArena(wp, wp + HdLayout.E))
++                           sim, u, u + (u // Int(n_sub)) * Int(n_sub), NlmeArena(wp, wp + HdLayout.E))  # SABOTAGE nlme-replicates-gpu (lane nlme-sim-1): replicate r draws from replicate 2 r's streams
+ 
+ 
+ @always_inline

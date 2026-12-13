@@ -1,0 +1,12 @@
+diff --git a/gemm/host_entry.mojo b/gemm/host_entry.mojo
+--- a/gemm/host_entry.mojo
++++ b/gemm/host_entry.mojo
+@@ -168,7 +168,7 @@
+             _ = units_ws
+         else:
+             var ws = lease.f32(ctx, ROLE_WS, identical_gemm_workspace_max_floats(m, n, k))
+-            identical_gemm_into(ctx, c, a, b, ws, m, n, k, op)
++            identical_gemm_into(ctx, c, a, b, ws, m, n, k - 1, op)  # SABOTAGE faults-linalg-matmul-k-gpu (lane faults, 2026-12-06): the host-address fp32 GEMM contracts k - 1 terms on (k - 1)-strided rows (in bounds), so every product moves, GPU column
+             gemm_down_f32(ctx, lease, c, c_ptr, m * n)
+             _ = ws
+     else:

@@ -23,7 +23,7 @@ for mode in fast identical; do
             shared=15
         fi
         binary="/tmp/et-shared-$mode-$arm"
-        pixi run mojo build -I . "${defines[@]}" "${arm_defines[@]}" \
+        pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . "${defines[@]}" "${arm_defines[@]}" \
             extratrees/checks/shared_score_fingerprint.mojo -o "$binary" \
             > "$out/$mode-$arm.build.log" 2>&1
         "$binary" > "$out/$mode-$arm.log"
@@ -33,7 +33,7 @@ for mode in fast identical; do
         test "$(wc -l < "$out/$mode-$arm.fingerprints")" -eq 27
     done
     diff -u "$out/$mode-baseline.fingerprints" "$out/$mode-candidate.fingerprints"
-    pixi run mojo build -I . "${defines[@]}" -D MOJOLEARN_ET_SHARED_CLASS_COUNTS=1 \
+    pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . "${defines[@]}" -D MOJOLEARN_ET_SHARED_CLASS_COUNTS=1 \
         extratrees/checks/score_kernel_check.mojo -o "/tmp/et-shared-$mode-score" \
         > "$out/$mode-score.build.log" 2>&1
     "/tmp/et-shared-$mode-score" > "$out/$mode-score.log"

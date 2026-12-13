@@ -8,7 +8,10 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 from x_neighbors.items import FP, IP
 from x_neighbors.device_ops import xn_ctx, _grid, _tid, BLOCK
-from x_neighbors.graph_par import GA, GExec, Lay, LP, GP_NST, gp_item, pr_drive, lv_drive, pr_drive_csr, lv_drive_csr
+from x_neighbors.graph_par import (
+    GA, GExec, Lay, LP, GP_NST, gp_item, pr_drive, lv_drive, pr_drive_csr, lv_drive_csr,
+    ld_drive, ld_drive_csr, sn_drive, pg_drive, sr_drive, ph_drive, sr_cut_drive,
+)
 
 
 def gp_kernel[S: Int](
@@ -77,6 +80,12 @@ struct GraphDev(GExec):
     def run(mut self, stage: Int, count: Int, g: GA) raises:
         if count <= 0:
             return
+        # THE CHAIN LEAVES AT ITS MATCH (lane sc-hotpath-fix-1, 2026-11-28):
+        # it ran to its end for every launch, so PageRank and Louvain (ids 0
+        # to 49, the 50 stages they had) paid the 24 Leiden, SNN, PAGA and
+        # relabel ids on each. Stage s now costs s + 1 compares: never more
+        # than the 50 of before those stages existed; the new ids come after
+        # every old one and are reached only by their own launches.
         comptime for s in range(GP_NST):
             if stage == s:
                 self.ctx.enqueue_function[gp_kernel[s]](
@@ -87,6 +96,7 @@ struct GraphDev(GExec):
                     Int64(g.n7), g.x0, g.x1, Int64(count),
                     grid_dim=_grid(count), block_dim=(BLOCK if count > 1 else 1),
                 )
+                return
 
     def get_i(mut self, slot: Int, idx: Int) raises -> Int:
         var h = List[Int32](unsafe_uninit_length=1)
@@ -201,4 +211,82 @@ def op_louvain_csr(
     1.0)."""
     var ex = GraphDev(0, 0)
     lv_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, max_level, resolution, threshold, labels, info)
+    _ = ex^
+
+
+def op_leiden(a: Int, labels: Int, info: Int, n: Int, n_iterations: Int, quality: Int, seed: Int,
+              resolution: Float32) raises:
+    """Leiden on the device (graph_par.ld_drive). n_iterations < 0: until
+    the quality stops rising; quality 0 modularity, 1 CPM."""
+    var ex = GraphDev(a, n * n)
+    ld_drive(ex, n, n_iterations, quality, seed, resolution, labels, info)
+    _ = ex^
+
+
+def op_leiden_csr(
+    indptr: Int, indices: Int, vals: Int, labels: Int, info: Int,
+    n: Int, nnz: Int, has_vals: Int, n_iterations: Int, quality: Int, seed: Int, resolution: Float32,
+) raises:
+    """Leiden from the caller's CSR on the device (graph_par.ld_drive_csr):
+    Louvain's CSR loader and device checks."""
+    var ex = GraphDev(0, 0)
+    ld_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, n_iterations, quality, seed, resolution, labels, info)
+    _ = ex^
+
+
+def op_snn(
+    indptr: Int, indices: Int, out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
+    n: Int, nnz: Int, k_uniform: Int, cap: Int, prune: Float32,
+) raises:
+    """The shared-nearest-neighbor graph on the device (graph_par.sn_drive):
+    a CSR of neighbor lists, or an (n, k_uniform) index array (indptr
+    unused), in; the pruned Jaccard CSR out when it fits in cap entries."""
+    var ex = GraphDev(0, 0)
+    sn_drive(ex, n, nnz, indptr, indices, k_uniform, prune, cap, out_indptr, out_indices, out_data, info)
+    _ = ex^
+
+
+def op_paga(a: Int, labels: Int, conn: Int, tree: Int, sizes: Int, info: Int, n: Int, cap: Int) raises:
+    """PAGA on the device from the dense n x n adjacency (graph_par.pg_drive)."""
+    var ex = GraphDev(a, n * n)
+    pg_drive(ex, n, 0, False, 0, 0, labels, cap, conn, tree, sizes, info)
+    _ = ex^
+
+
+def op_paga_csr(
+    indptr: Int, indices: Int, labels: Int, conn: Int, tree: Int, sizes: Int, info: Int,
+    n: Int, nnz: Int, cap: Int,
+) raises:
+    """PAGA on the device from the caller's CSR (graph_par.pg_drive)."""
+    var ex = GraphDev(0, 0)
+    pg_drive(ex, n, nnz, True, indptr, indices, labels, cap, conn, tree, sizes, info)
+    _ = ex^
+
+
+def op_size_relabel(labels: Int, n: Int, c: Int) raises:
+    """Community labels renumbered by size in place (graph_par.sr_drive), on this column."""
+    var ex = GraphDev(0, 0)
+    sr_drive(ex, n, c, labels)
+    _ = ex^
+
+
+def op_phenograph_graph(
+    indptr: Int, indices: Int, out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
+    n: Int, nnz: Int, k_uniform: Int, prune: Int,
+) raises:
+    """PhenoGraph's symmetrized Jaccard kNN graph on the device
+    (graph_par.ph_drive, lane sc-cyto-2): a CSR of neighbor lists, or an
+    (n, k_uniform) index array (indptr unused), in; the CSR out (room
+    2 * nnz)."""
+    var ex = GraphDev(0, 0)
+    ph_drive(ex, n, nnz, indptr, indices, k_uniform, prune, out_indptr, out_indices, out_data, info)
+    _ = ex^
+
+
+def op_size_relabel_cut(labels: Int, info: Int, n: Int, c: Int, min_size: Int) raises:
+    """Labels renumbered by size, then those of communities of min_size
+    members or fewer set to -1, in place (graph_par.sr_cut_drive), on this
+    column; info[0] the kept count."""
+    var ex = GraphDev(0, 0)
+    sr_cut_drive(ex, n, c, labels, min_size, info)
     _ = ex^

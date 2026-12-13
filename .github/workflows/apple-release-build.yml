@@ -1,0 +1,236 @@
+name: Apple release build
+
+# THE macOS (APPLE) WHEEL OF THE CORE'S C LIBRARY ON GITHUB'S FREE STANDARD macOS RUNNERS (lane mac-speed-1,
+# 2026-11-27; converted by lane old-python-core r3, 2026-12-08: the old package's per-merged-file binding groups,
+# bindings/macos/build_release_wheel.sh and tools/apple_github_build.py are deleted with the old package, recoverable at
+# 59f6732427). What the macOS wheel holds is the Python adapter and the core libraries (tools/ops/capi_wheel.py: the
+# CPU column libmojolearn_core and libmojolearn_core_metal_<mode> per mode):
+#   guard  (ubuntu) refuses any runner label but the free standard ones; the build matrix (host + metal per mode);
+#   build  (macOS, one job per library, all at once) tools/ops/capi_build.sh --target host | metal --mode <mode>
+#          --out-dir out/lib: one library, one compile (serial by nature: the compiler parallelizes inside, so each
+#          library is its own runner);
+#   pack   (macOS) tools/ops/capi_wheel.py pack --platform macos over every library built, with the Mojo runtime
+#          libraries of the pixi environment, then capi_wheel.py audit;
+#   smoke  (macOS) capi_wheel.py smoke: the INSTALLED wheel in a fresh venv, `import mojolearn` and the core verify
+#          (--quick) per identical column (the CPU column and the Metal one; the fast column is imported only); the
+#          runner's Metal device is reported.
+# MEMORY: a standard macOS runner has 7 GB. The one-library compile of the whole core may not fit it until the
+# split build (lane split-build: core/split_unit.mojo, capi/split/) lands; the build step then calls what
+# capi_build.sh calls for a split build (no change here beyond the build line).
+#
+# RUNNERS (Andrew, 2026-11-27): ONLY GitHub's free STANDARD macOS labels, macos-15 (default) or macos-14: arm64,
+# 3 cores, 7 GB, free for this public repository. The guard job refuses any other label: never a larger/xlarge label
+# (billed), never a self-hosted runner, never a rented Mac (AGENTS.md, HARD RULE on Apple machines).
+#
+# MANUAL ONLY (light-checks.yml refuses any other workflow with a push or schedule trigger). No agent dispatches it:
+# the release / candidate controller, or the orchestrator by hand:
+#   gh workflow run apple-release-build.yml --ref main -f commit=<sha40> [-f modes=identical,fast] [-f token=<id>]
+# The wheel is the artifact `apple-wheel` (wheel/ with SHA256SUMS, audit.json); the smoke's receipts `apple-smoke`.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "the source commit (40 hex)"
+        required: true
+      modes:
+        description: "the Metal libraries' modes (comma separated: identical, fast); the CPU column is identical only"
+        required: false
+        default: "identical,fast"
+      runner:
+        description: "free standard macOS label: macos-15 or macos-14 (any other label is refused)"
+        required: false
+        default: "macos-15"
+      token:
+        description: "an id the dispatcher finds this run by"
+        required: false
+        default: ""
+
+run-name: "apple-release-build ${{ inputs.commit }} ${{ inputs.runner }} [${{ inputs.token }}]"
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      runner: ${{ steps.plan.outputs.runner }}
+      modes: ${{ steps.plan.outputs.modes }}
+    steps:
+      - name: Refuse any runner label but the free standard ones; the libraries to build
+        id: plan
+        env:
+          IN_RUNNER: ${{ inputs.runner || 'macos-15' }}
+          IN_MODES: ${{ inputs.modes || 'identical,fast' }}
+          IN_COMMIT: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          case "$IN_RUNNER" in
+            macos-15|macos-14) ;;
+            *) echo "::error::runner '$IN_RUNNER' refused: only the free standard labels macos-15 and macos-14 (Andrew, 2026-11-27)"; exit 1 ;;
+          esac
+          [[ "$IN_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::commit must be 40 hex"; exit 1; }
+          rows='{"key":"host-identical","target":"host","mode":"identical"}'
+          modes=""
+          for m in $(echo "$IN_MODES" | tr ',' ' '); do
+            case "$m" in identical|fast) ;; *) echo "::error::mode '$m' is not identical or fast"; exit 1 ;; esac
+            rows="$rows,{\"key\":\"metal-$m\",\"target\":\"metal\",\"mode\":\"$m\"}"
+            modes="${modes:+$modes,}$m"
+          done
+          [ -n "$modes" ] || { echo "::error::no mode"; exit 1; }
+          {
+            echo "matrix={\"include\":[$rows]}"
+            echo "runner=$IN_RUNNER"
+            echo "modes=$modes"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: guard
+    name: build ${{ matrix.key }}
+    # a free standard label only, validated by the guard job (macos-15 / macos-14)
+    runs-on: ${{ needs.guard.outputs.runner }}
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.guard.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@v0.10.1
+        with:
+          run-install: true
+          cache: true
+          # one writer (the host library's job): every other macOS job restores the environment it saved
+          cache-write: ${{ matrix.target == 'host' }}
+          environments: default
+      - name: The machine
+        run: |
+          mkdir -p out
+          { sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; xcrun --sdk macosx --show-sdk-version;
+            xcodebuild -version; system_profiler SPDisplaysDataType; pixi run mojo --version; } > out/machine.txt 2>&1 || true
+          head -n 30 out/machine.txt
+      - name: llvm-dis for the identical Metal AIR audit (tools/ops/air_contract.py; capi_build.sh refuses without it)
+        # audit of lane lost-mechanisms (2026-12-09): the identical Metal library's AIR is audited after its compile
+        if: ${{ matrix.target == 'metal' && matrix.mode == 'identical' }}
+        run: |
+          [ -x /opt/homebrew/opt/llvm/bin/llvm-dis ] || [ -x /usr/local/opt/llvm/bin/llvm-dis ] || brew install llvm
+      - name: Build the ${{ matrix.target }} ${{ matrix.mode }} library (tools/ops/capi_build.sh)
+        env:
+          TARGET: ${{ matrix.target }}
+          MODE: ${{ matrix.mode }}
+        run: |
+          set -o pipefail
+          if [ "$TARGET" = host ]; then
+            pixi run -e default bash tools/ops/capi_build.sh --target host --out-dir out/lib 2>&1 | tee out/build.log
+          else
+            pixi run -e default bash tools/ops/capi_build.sh --target "$TARGET" --mode "$MODE" --out-dir out/lib 2>&1 | tee out/build.log
+          fi
+          ls -l out/lib
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: apple-lib-${{ matrix.key }}
+          retention-days: 3
+          path: out/lib/*.dylib
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: apple-build-log-${{ matrix.key }}
+          retention-days: 7
+          path: |
+            out/build.log
+            out/machine.txt
+          if-no-files-found: ignore
+
+  pack:
+    needs: [guard, build]
+    name: pack (the macOS wheel)
+    runs-on: ${{ needs.guard.outputs.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@v0.10.1
+        with:
+          run-install: true
+          cache: true
+          cache-write: false
+          environments: default
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: apple-lib-*
+          path: libs
+          merge-multiple: true
+      - name: Pack the macOS wheel; audit it
+        env:
+          MODES: ${{ needs.guard.outputs.modes }}
+        run: |
+          set -euo pipefail
+          ls -l libs
+          pixi run -e default python3 tools/ops/capi_wheel.py columns libs
+          pixi run -e default python3 tools/ops/capi_wheel.py pack --platform macos --libs libs --out out/wheel \
+              --runtime-dir "$PWD/.pixi/envs/default/lib" --modes "$MODES"
+          pixi run -e default python3 tools/ops/capi_wheel.py audit out/wheel/*.whl --json out/wheel/audit.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: apple-wheel
+          retention-days: 7
+          path: out/wheel/
+          if-no-files-found: ignore
+
+  smoke:
+    needs: [guard, pack]
+    name: smoke (the installed wheel, every column)
+    runs-on: ${{ needs.guard.outputs.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 1
+          sparse-checkout: |
+            tools/ops/capi_wheel.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: apple-wheel
+          path: built
+      - name: The Metal device
+        run: |
+          mkdir -p out
+          { sw_vers; sysctl -n hw.ncpu hw.memsize; system_profiler SPDisplaysDataType; } > out/metal.txt 2>&1 || true
+          cat out/metal.txt
+      - name: The installed wheel per column (import + the core verify, quick)
+        env:
+          MODES: ${{ needs.guard.outputs.modes }}
+        run: |
+          cols=(--column mojolearn_core)
+          # a fast column is imported only (never compared against the identical references)
+          for m in $(echo "$MODES" | tr ',' ' '); do
+            if [ "$m" = fast ]; then cols+=(--import-column mojolearn_core_metal_fast); else cols+=(--column "mojolearn_core_metal_$m"); fi
+          done
+          python3 tools/ops/capi_wheel.py smoke --wheels built --out out/smoke --python python3 "${cols[@]}"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Apple smoke on ${{ needs.guard.outputs.runner }}"
+            echo; echo '```'; grep -m 3 -i -E 'Chipset|Metal|Vendor' out/metal.txt || true; echo '```'
+            echo; echo '```'; ls out/smoke 2>/dev/null || echo "no smoke receipts"; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: apple-smoke
+          retention-days: 7
+          path: out/

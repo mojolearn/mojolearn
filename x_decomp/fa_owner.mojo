@@ -19,6 +19,7 @@ from x_decomp.api import qr_r_run
 from x_decomp.cells import F32Ptr
 from x_decomp.exec_trait import Exec
 from x_decomp.fa_em import FaArgs, dsum_f32_run, fa_em_main_check
+from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from x_decomp.pca_randomized import RDev, RKit
 from x_decomp.decomp_owner_kit import (
     DecompDev, OP_ADD, OP_ADDS, OP_DIV, OP_LOGS, OP_MAXS, OP_MINS, OP_MUL, OP_SCALE, OP_SQ, OP_SQRT, OP_SUB,
@@ -125,15 +126,23 @@ def _gram_loop[E: Exec, D: RDev, RES: Bool, X: DecompDev](
 def fa_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     x: F32Ptr, n: Int, d: Int, nc: Int, max_iter: Int, tol: Float64, psi0: F32Ptr, rotation: Int,
     components_out: F32Ptr, psi_out: F32Ptr, mean_out: F32Ptr, ll_out: MutPointer[Float64, MutAnyOrigin],
+    loop_word: Int = 0, x_dev: Int = -1,
 ) raises -> Int:
     """`FactorAnalysis.fit`: rotation 0 None, 1 varimax, 2 quartimax; psi0
     the initial noise variances (d). Writes components (nc x d), noise
     variances (d), mean (d) and the log-likelihoods (ll_out, at least
-    max(max_iter, 1) words). Returns n_iter_ (0: no component was fitted)."""
+    max(max_iter, 1) words). Returns n_iter_ (0: no component was fitted).
+    `loop_word`: when nonzero, the host address of one Int that receives the
+    EM loop's nanoseconds (`fit_loop_`, core/fit_loop_clock.mojo)."""
     var llconst = fa_llconst(d, nc)
+    # `x_dev` (lane vdf-scope-neural3): X's resident pool id (a fold the XDecomp member took on the device; the
+    # caller owns it, not this kit's ledger), -1: the host X. Every kit step is on the device on a GPU binding
+    # either way (RKit), so the route and the bits are the host-X route's.
+    if x_dev >= 0 and not RES:
+        raise Error("x_decomp: a resident X needs a GPU binding")
     var kit = RKit[E, D, RES]()
     try:
-        var m = kit.add(Int(x), -1, n, d)
+        var m = kit.add(Int(x) if x_dev < 0 else 0, x_dev, n, d)
         # the two-pass mean
         var first = kit_colmean(kit, m)
         var residual = kit.ew(OP_SUB, m, first)
@@ -143,6 +152,7 @@ def fa_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         var flags = X.fa_flags()
         var w = -1
         var it = 0
+        var loop = FitLoop.empty()
         if (flags & 3) != 0 and d <= _FA_MAX_D and nc >= 1 and nc <= d and max_iter >= 1:
             # `_fit_fast`: the Gram once on the device
             var gram = kit.device_output(2 * d if (flags & 8) != 0 else d, d)
@@ -158,12 +168,19 @@ def fa_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
                 var pp = kit.ptr(pa)
                 var src = kit.ptr(p0)
                 _ = p0  # keep the Python object alive through the native call above
+                # the Apple FAST define path: the clock brackets the one EM call
+                # (its psi upload and W / psi readback are a few d-sized words)
+                var loop_start = fit_loop_start()
                 it = X.fa_em(kit.mats[gram].dev, src, pw, pp, ll_out, d, nc, n, max_iter, tol)
+                loop = fit_loop_stop(loop_start, it)
                 _ = p0  # keep the Python object alive through the native call above
                 w = wa
                 psi = pa
             else:
+                # the Apple FAST define path: the clock brackets the Gram EM loop
+                var loop_start = fit_loop_start()
                 var looped = _gram_loop[E, D, RES, X](kit, gram, psi, n, d, nc, max_iter, tol, llconst, ll_out)
+                loop = fit_loop_stop(loop_start, looped[2])
                 w = looped[0]
                 psi = looped[1]
                 it = looped[2]
@@ -191,9 +208,11 @@ def fa_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
             var pa = kit.ptr(a)
             var pp = kit.ptr(ps)
             var pw = kit.ptr(wm)
-            it = X.fa_em_main(pa, pp, pw, ll, rows, args)
+            it = X.fa_em_main(pa, pp, pw, ll, rows, args, loop)
             w = wm
             psi = ps
+        if loop_word != 0:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=loop_word)[] = loop.loop_ns
         if it == 0:
             kit.close()
             return 0
@@ -223,10 +242,16 @@ def _cov[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], w: Int, psi: Int
 
 def fa_query_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     op: Int, x: F32Ptr, n: Int, d: Int, nc: Int, components: F32Ptr, psi: F32Ptr, mean: F32Ptr, out_buf: F32Ptr,
+    x_dev: Int = -1,
 ) raises -> Float64:
     """A fitted FactorAnalysis query on X (n x d; unread for the covariance
     and precision): FA_TRANSFORM (n x nc), FA_COVARIANCE / FA_PRECISION
     (d x d), FA_SCORE_SAMPLES (n) written to out_buf; FA_SCORE returned."""
+    # `x_dev` (lane vdf-scope-neural3): X's resident pool id (a fold the XDecomp member took on the device; the
+    # caller owns it, not this kit's ledger), -1: the host X. Every kit step is on the device on a GPU binding
+    # either way (RKit), so the route and the bits are the host-X route's.
+    if x_dev >= 0 and not RES:
+        raise Error("x_decomp: a resident X needs a GPU binding")
     var kit = RKit[E, D, RES]()
     try:
         var w = kit.add(Int(components), -1, nc, d)
@@ -236,7 +261,7 @@ def fa_query_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         if op == FA_TRANSFORM:
             # TOMBSTONE: MOJOLEARN_FA_TRANSFORM_FUSED (NEUTRAL loser, rab7-fatransform istella +2.0%) deleted 2026-11-15 by lane/expdel-02-decomposition-series; code recoverable at 7e904cf531.
             # Restore: git apply experiments/removed/MOJOLEARN_FA_TRANSFORM_FUSED.patch; record in docs/TOMBSTONES.md.
-            var xm = kit.add(Int(x), -1, n, d)
+            var xm = kit.add(Int(x) if x_dev < 0 else 0, x_dev, n, d)
             xm = kit.ew(OP_SUB, xm, mu)
             var wpsi = kit.ew(OP_DIV, w, noise)
             var eye = kit_eye(kit, nc)
@@ -255,7 +280,7 @@ def fa_query_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
             kit.copy_out(p, out_buf, d * d)
         else:
             # `_ss`
-            var xm = kit.add(Int(x), -1, n, d)
+            var xm = kit.add(Int(x) if x_dev < 0 else 0, x_dev, n, d)
             var xr = kit.ew(OP_SUB, xm, mu)
             var c = _cov(kit, w, noise)
             var p = kit_inv[E, D, RES, X](kit, c)

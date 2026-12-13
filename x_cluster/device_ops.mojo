@@ -2,10 +2,11 @@
 GPU. Each primitive is one kernel whose thread `t` calls the `x_cluster/
 bodies.mojo` body for index `t`; nothing is folded across threads, so no
 launch shape can move a bit. Only the GPU binding imports this file."""
+from core.classical_fast_nvamd import CF_IDN_AP_R_TOP2, CF_IDN_AP_DEVICE_CONV, CF_IDN_BGMM_MOMENTS_POOL
 from std.sys.compile import is_defined
-from experiments.classical_identical_ideas.stats_controls import C53_BGMM_STATS
+from core.classical_identical_controls.stats_controls import C53_BGMM_STATS
 from mixture.checks.mstep import center_pair_kernel
-from core.em_loop_chunk import em_loop_check_every
+from x_cluster.em_loop_chunk import em_loop_check_every
 from x_cluster.spectral_df64_device import cluster_qr_df64_device, discretize_df64_device
 # TOMBSTONE: MOJOLEARN_XCLUSTER_ROW_ASSIGN (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster (non-owner; owner expdel2-05-base); code recoverable at 456dbd4bca.
 # Restore: git apply experiments/removed/MOJOLEARN_XCLUSTER_ROW_ASSIGN.expdel2-14-cluster.patch; record in docs/TOMBSTONES.md.
@@ -53,11 +54,30 @@ from x_cluster.bodies import (
     sqrt_cell,
     flush_cell,
     tree_descend,
-    ward_cell,
     lance_williams,
     LINK_WARD,
 )
-from cluster.estimator import kmeans_fit, kmeans_fit_rows, kmeans_fit_rows_resident
+from cluster.estimator import kmeans_fit, kmeans_fit_rows, kmeans_fit_rows_resident, kmeans_fit_device
+from x_cluster.harmony_kernels import (
+    hm_codes_kernel, hm_rownorm_kernel, hm_count_part_kernel, hm_count_fold_kernel, hm_scale_kernel,
+    hm_eo_part_kernel, hm_eo_fold_kernel, hm_block_eo_fold_kernel, hm_block_r_kernel, hm_objective_kernel,
+    hm_ridge_a_part_kernel, hm_ridge_a_fold_kernel,
+    hm_ridge_rhs_part_kernel, hm_ridge_rhs_fold_kernel, hm_chol_kernel, hm_solve_kernel, hm_correct_kernel,
+    hm_reference_kernel, hm_ridge_a_part_ref_kernel, hm_ridge_rhs_part_ref_kernel,
+)
+from x_cluster.harmony_bodies import hm_parts
+# FlowSOM (lane flowsom-1, 2026-11-29): its kernels, launched only by the DeviceOps.fs_* methods
+from x_cluster.flowsom_kernels import (
+    FS_TPB, fs_scale_kernel, fs_grid_kernel, fs_online_kernel, fs_assign_kernel, fs_sums_part_kernel, fs_fold_kernel,
+    fs_batch_kernel, fs_colsum_part_kernel, fs_cov_part_kernel, fs_scaled_fold_kernel, fs_pca_kernel, fs_mst_kernel,
+    fs_depth_kernel, fs_hops_kernel, fs_cc_sample_kernel, fs_cc_dist_kernel, fs_cc_merge_kernel,
+    fs_cc_consensus_kernel, fs_gather_kernel,
+)
+from x_cluster.flowsom_bodies import fs_sums_chunks
+
+#: the online SOM's steps per launch (x_cluster/flowsom_kernels.mojo `fs_online_kernel`): a bound on one launch's
+#: time (a size rule, not a data rule); the stream runs the launches in order
+comptime FS_ONLINE_STEPS = 65536
 from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_TN
@@ -150,7 +170,9 @@ from max.gpu import WARP_SIZE
 from max.gpu.primitives.warp import shuffle_idx
 from x_cluster.minibatch_cells import mb_center_wsum, mb_center_word, mb_wdraw_cell
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
+from core.fold_x_device import fold_x_fill
 
 comptime TPB = 128
 
@@ -194,16 +216,18 @@ comptime XC_PHASES_ON = is_defined["MOJOLEARN_XC_PHASES"]()
 # each thread folds SQT_R x SQT_R cells, every cell its own chain over the
 # features ascending with `sq_dist_rows`' statements (the staged words are
 # already flushed: ftz is idempotent), so every word is the same.
-# `-D MOJOLEARN_XC_SQDIST_TILED_OFF` restores the per-cell kernel (before
-# lane envgate-classical-deviceplan: the run-time `MOJOLEARN_XC_SQDIST_TILED=0`,
-# a getenv per sqdist launch; B arm RUN OWED, owed-pre0867.json
-# "xc-sqdist-tiled-off", docs/apple-fast/EXPERIMENTS.md).
+# The per-cell `_sqdist_kernel` stays for a column whose threadgroup page
+# does not hold SQT_BYTES and for empty shapes. Its forcing switch
+# `-D MOJOLEARN_XC_SQDIST_TILED_OFF` was no faster and is gone (A/B
+# nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S: 10 cells, median 1.00).
+# TOMBSTONE: MOJOLEARN_XC_SQDIST_TILED_OFF (old path no faster: NV L40S 10 cells, median 1.00, 0.98..1.07) deleted 2026-11-24 by lane/o3-decomp (ab-outcome-3); code recoverable at 8e05d20993.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XC_SQDIST_TILED_OFF.ab-outcome-3.patch
 comptime SQT_R = 4
 comptime SQT_TD = 16
 comptime SQT_B = SQT_R * SQT_TD
 comptime SQT_K = 16
 comptime SQT_BYTES = 2 * SQT_B * SQT_K * 4
-comptime SQDIST_TILED = lib_smem_page_fits_for[TARGET_COLUMN, SQT_BYTES]() and not is_defined["MOJOLEARN_XC_SQDIST_TILED_OFF"]()
+comptime SQDIST_TILED = lib_smem_page_fits_for[TARGET_COLUMN, SQT_BYTES]()
 
 
 def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst: FPtr):
@@ -274,7 +298,7 @@ comptime KTH_TPB = 256
 # DEVIATION 5120 (the device order statistic by a four-pass radix select on
 # the float bits, one block per row). Row 200; kth_check (5120 arm).
 def _kth_kernel(m: FPtr, n_rows: Int32, n_cols: Int32, k: Int32, dst: FPtr):
-    """`bodies.kth_smallest_row` for row `block_idx.x`, the SAME value by a
+    """The k-th smallest of row `block_idx.x` (HostOps.kth's exact select), the SAME value by a
     different exact route: the k-th smallest masked bit pattern found one
     byte at a time, most significant first (256-bin shared histograms of
     integer counts: every interleaving of the atomics gives the same counts,
@@ -452,87 +476,9 @@ def _meanshift_team_kernel(
         iters[s] = state[1]
 
 
-# FAST ONLY (lane cluster-apple3), d <= MSB_MAX_D, OPT-IN
-# `-D MOJOLEARN_MEANSHIFT_BLOCK=1`: one BLOCK per seed. `_meanshift_kernel`
-# walks all n rows of every shift on one thread per seed, so a fit with a few
-# hundred seeds keeps a few blocks busy. Here the block's threads each fold
-# their stride of the rows and the partial sums fold in threadgroup memory.
-# The addends, the quotient and the stop test are `bodies.meanshift_seed`'s;
-# the order of the sum is not (bits move; the paired quality check).
-comptime MEANSHIFT_BLOCK = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and is_defined["MOJOLEARN_MEANSHIFT_BLOCK"]()
-comptime MSB_TPB = 256
-comptime MSB_MAX_D = 16
-comptime MSB_W = MSB_MAX_D + 1  # the feature sums, then the count
-
-
-def _meanshift_block_kernel(
-    x: FPtr, n: Int32, d: Int32, bw: Float32, stop: Float32, max_iter: Int32,
-    centers: FPtr, intensity: IPtr, iters: IPtr,
-):
-    var s = Int(block_idx.x)
-    var tid = Int(thread_idx.x)
-    var N = Int(n)
-    var D = Int(d)
-    var red = stack_allocation[MSB_TPB * MSB_W, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    # the seed's center lives in threadgroup memory between the shifts (a
-    # barrier orders threadgroup memory; on Apple it does not order the device's)
-    var cen = stack_allocation[MSB_MAX_D, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var state = stack_allocation[3, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
-    if tid < D:
-        cen[tid] = centers[s * D + tid]
-    if tid == 0:
-        state[0] = Int32(0)  # 1: the seed is done
-        state[1] = Int32(0)  # completed shifts
-        state[2] = Int32(0)  # rows within the bandwidth at the last shift
-    barrier()
-    var o = tid * MSB_W
-    while True:
-        for f in range(D + 1):
-            red[o + f] = Float32(0)
-        for p in range(tid, N, MSB_TPB):
-            var acc = Float32(0)
-            for f in range(D):
-                var t = ftz(ftz(cen[f]) - ftz(x[p * D + f]))
-                acc = ftz(acc + ftz(identical_mul(t, t)))
-            if identical_sqrt(acc) <= bw:
-                for f in range(D):
-                    red[o + f] = ftz(red[o + f] + ftz(x[p * D + f]))
-                red[o + D] = red[o + D] + Float32(1)
-        barrier()
-        var off = MSB_TPB // 2
-        while off > 0:
-            if tid < off:
-                for f in range(D + 1):
-                    red[o + f] = ftz(red[o + f] + red[(tid + off) * MSB_W + f])
-            barrier()
-            off //= 2
-        if tid == 0:
-            var cnt = red[D]
-            state[2] = Int32(Int(cnt))
-            if cnt == Float32(0):
-                state[0] = Int32(1)
-            else:
-                var shift2 = Float32(0)
-                for f in range(D):
-                    var m = ftz(identical_div(red[f], cnt))
-                    var t = ftz(m - cen[f])
-                    shift2 = ftz(shift2 + ftz(identical_mul(t, t)))
-                    cen[f] = m
-                if identical_sqrt(shift2) <= stop or state[1] == max_iter:
-                    state[0] = Int32(1)
-                else:
-                    state[1] = state[1] + Int32(1)
-        barrier()
-        if state[0] != Int32(0):
-            break
-    if tid < D:
-        centers[s * D + tid] = cen[tid]
-    if tid == 0:
-        intensity[s] = state[2]
-        iters[s] = state[1]
 # TOMBSTONE: MOJOLEARN_MEANSHIFT_BLOCK (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 7807488033.
 # Restore: git apply experiments/removed/MOJOLEARN_MEANSHIFT_BLOCK.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_MEANSHIFT_BLOCK: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 comptime AP_TPB = 256
@@ -620,7 +566,9 @@ def _ap_r_kernel(s: FPtr, a: FPtr, r: FPtr, n: Int32, damping: Float32):
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_AP_R_TOP2_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-14-cluster (non-owner; owner expdel2-37-series); code recoverable at 5648a4a2e2.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-14-cluster.patch; record in docs/TOMBSTONES.md.
-comptime IDN_AP_R_TOP2 = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_AP_R_TOP2` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_AP_R_TOP2 = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_AP_R_TOP2
 # TOMBSTONE: MOJOLEARN_AP_EXACT (SUPERSEDED) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 854fde92db.
 # Restore: git apply experiments/removed/MOJOLEARN_AP_EXACT.patch; record in docs/TOMBSTONES.md.
 # (its FAST opt-in arm of AP_R_TOP2; FAST keeps the two walks)
@@ -688,7 +636,9 @@ def _ap_r_top2_kernel(s: FPtr, a: FPtr, r: FPtr, n: Int32, damping: Float32):
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_AP_DEVICE_CONV_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-14-cluster (non-owner; owner expdel2-37-series); code recoverable at 5648a4a2e2.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-14-cluster.patch; record in docs/TOMBSTONES.md.
-comptime IDN_AP_DEVICE_CONV = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_AP_DEVICE_CONV` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_AP_DEVICE_CONV = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_AP_DEVICE_CONV
 # TOMBSTONE: MOJOLEARN_IDN_AP_CONV_CHUNK4 (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 923cd01f55.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_AP_CONV_CHUNK4.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_AP_CONV_CHUNK16 (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at cd7a7a0890.
@@ -1030,99 +980,9 @@ def _dot_groups_kernel(a: FPtr, b: FPtr, n: Int32, g: Int32, parts: FPtr):
     parts[q] = acc
 
 
-# FAST ONLY (lane cluster-apple3), d <= MOMS_MAX_D, OPT-IN
-# `-D MOJOLEARN_MOMENTS_ROWS=1`: the moments with every ROW read once per
-# component. Thread (k, g) owns MOMS_ROWS consecutive rows and folds all of
-# its chains over them (the means' d + 1, then the covariance's upper
-# triangle) in its own slice of threadgroup memory; a second kernel adds the
-# threads' partials. `_momf_partial_kernel` read every row once per CHAIN.
-# The same addends and finals as 5110/5121, another order: bits move.
-comptime MOMS = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and is_defined["MOJOLEARN_MOMENTS_ROWS"]()
-comptime MOMS_MAX_D = 8
-comptime MOMS_ROWS = 64
-comptime MOMS_TPB = 128
-comptime MOMS_W = MOMS_MAX_D * (MOMS_MAX_D + 1) // 2  # chains a thread holds at most
-
-
-def _moms_part_kernel(
-    resp: FPtr, x: FPtr, n: Int32, d: Int32, kc: Int32, means: FPtr, part: FPtr, n_groups: Int32, cov_pass: Int32,
-):
-    var tid = Int(thread_idx.x)
-    var t = Int(block_idx.x) * MOMS_TPB + tid
-    var N = Int(n)
-    var D = Int(d)
-    var K = Int(kc)
-    var G = Int(n_groups)
-    var acc = stack_allocation[MOMS_TPB * MOMS_W, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    if t >= K * G:
-        return
-    var k = t // G
-    var g = t - k * G
-    var r0 = g * MOMS_ROWS
-    var r1 = r0 + MOMS_ROWS
-    if r1 > N:
-        r1 = N
-    var o = tid * MOMS_W
-    var nch = D + 1 if cov_pass == Int32(0) else (D * (D + 1)) // 2
-    for c in range(nch):
-        acc[o + c] = Float32(0)
-    if cov_pass == Int32(0):
-        for i in range(r0, r1):
-            var r = resp[i * K + k]
-            for a in range(D):
-                acc[o + a] = acc[o + a] + xk_term(r, x[i * D + a])
-            acc[o + D] = acc[o + D] + r
-    else:
-        for i in range(r0, r1):
-            var r = resp[i * K + k]
-            var c = 0
-            for a in range(D):
-                var xa = x[i * D + a]
-                var ma = means[k * D + a]
-                for b in range(a, D):
-                    acc[o + c] = acc[o + c] + cov_term(r, xa, x[i * D + b], ma, means[k * D + b])
-                    c += 1
-    for c in range(nch):
-        part[(k * G + g) * MOMS_W + c] = acc[o + c]
-
-
-def _moms_final_kernel(
-    part: FPtr, n_groups: Int32, d: Int32, kc: Int32, reg: Float32, nk: FPtr, means: FPtr, cov: FPtr, cov_pass: Int32,
-):
-    var t = _tid()
-    var D = Int(d)
-    var K = Int(kc)
-    var G = Int(n_groups)
-    var nout = D + 1 if cov_pass == Int32(0) else D * D
-    if t >= K * nout:
-        return
-    var k = t // nout
-    var c = t - k * nout
-    if cov_pass == Int32(0):
-        var acc = Float32(0)
-        var nkacc = Float32(0)
-        for g in range(G):
-            acc = acc + part[(k * G + g) * MOMS_W + c]
-            nkacc = nkacc + part[(k * G + g) * MOMS_W + D]
-        var nkv = nk_final(nkacc)
-        if c == D:
-            nk[k] = nkv
-        else:
-            means[k * D + c] = mean_final(acc, nkv)
-    else:
-        var a = c // D
-        var b = c - a * D
-        var lo = a if a < b else b
-        var hi = b if a < b else a
-        # the upper triangle's chain of (lo, hi), rows of the triangle ascending
-        var q = lo * D - (lo * (lo - 1)) // 2 + (hi - lo)
-        var acc = Float32(0)
-        for g in range(G):
-            acc = acc + part[(k * G + g) * MOMS_W + q]
-        cov[k * D * D + c] = cov_final(acc, nk[k], reg, a == b)
 # TOMBSTONE: MOJOLEARN_MOMENTS_ROWS (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 0625274b10.
 # Restore: git apply experiments/removed/MOJOLEARN_MOMENTS_ROWS.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_MOMENTS_ROWS: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 def _pdist_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, metric: Int32, p: Float32, dst: FPtr):
@@ -1363,40 +1223,6 @@ def _optics_step_kernel(
         part[((s + 1) & 1) * NB + b] = red[0]
 
 
-comptime WNN_TPB = 256
-
-
-# FAST ONLY (lane cluster-apple3): one round of the ward tree's reciprocal
-# nearest neighbours. Not an IDENTICAL path.
-def _ward_nn_kernel(c: FPtr, sz: FPtr, l: Int32, d: Int32, nn: IPtr, md: FPtr):
-    """Block `p`: the cluster q != p at the lowest `bodies.ward_cell`, the
-    lowest q on a tie, by an integer min of `(float bits, q)` keys (the
-    values are >= +0, so their bits order as they do). Every thread reads
-    its own stride of the centroids; the keys fold in threadgroup memory."""
-    var p = Int(block_idx.x)
-    var tid = Int(thread_idx.x)
-    var L = Int(l)
-    var D = Int(d)
-    var red = stack_allocation[WNN_TPB, Scalar[DType.uint64], address_space = AddressSpace.SHARED]()
-    var mine = UInt64(0xFFFFFFFFFFFFFFFF)
-    for q in range(tid, L, WNN_TPB):
-        if q != p:
-            var v = ward_cell(c, sz, D, p, q)
-            mine = min(mine, (UInt64(bitcast[DType.uint32](v)) << 32) | UInt64(UInt32(q)))
-    red[tid] = mine
-    barrier()
-    var off = WNN_TPB // 2
-    while off > 0:
-        if tid < off:
-            red[tid] = min(red[tid], red[tid + off])
-        barrier()
-        off //= 2
-    if tid == 0:
-        var key = red[0]
-        nn[p] = Int32(Int(UInt32(key & UInt64(0xFFFFFFFF))))
-        md[p] = bitcast[DType.float32](UInt32(key >> 32))
-
-
 @always_inline
 def _grid(n: Int) -> Int:
     return (n + TPB - 1) // TPB if n > 0 else 1
@@ -1631,7 +1457,9 @@ def _agg_rescan_kernel(dm: FPtr, live: IPtr, nn: IPtr, md: FPtr, n: Int32, st: I
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_BGMM_MOMENTS_POOL_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-14-cluster (non-owner; owner expdel2-37-series); code recoverable at 5648a4a2e2.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-14-cluster.patch; record in docs/TOMBSTONES.md.
-comptime IDN_BGMM_MOMENTS_POOL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_BGMM_MOMENTS_POOL` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_BGMM_MOMENTS_POOL = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_BGMM_MOMENTS_POOL
 
 
 struct _ClusterContext(Defaultable, Movable):
@@ -1644,21 +1472,37 @@ struct _ClusterContext(Defaultable, Movable):
     the life of the process, so every call's buffers die inside it. One slot
     per numeric tier, so a FAST and an IDENTICAL .so never share it."""
     var ctx: Optional[DeviceContext]
+    #: Lane fx-gil (2026-11-21): the first creation was serialized by the
+    #: GIL, which a door releases around its kernels and a member's worker
+    #: never holds. Held for the test, the creation and the handle copy.
+    var ctx_lock: List[Int64]
 
     def __init__(out self):
         self.ctx = Optional[DeviceContext]()
+        # word 1: the published word (core/shared_slot.mojo THE PUBLISHED WORD; a layout extension, lane concurrency)
+        self.ctx_lock = List[Int64](length=SHARED_SLOT_PUBLISHED + 1, fill=Int64(0))
 
 
-comptime _CTX_NAME = "MojolearnXClusterContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXClusterContextFastV3"
-comptime X_CLUSTER_CONTEXT = SharedSlot[_ClusterContext, _CTX_NAME]
+comptime _CTX_NAME = "MojolearnXClusterContextIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXClusterContextFastV4"
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime X_CLUSTER_CONTEXT = SharedSlot[_ClusterContext, _CTX_NAME, 4]
 
 
 def x_cluster_ctx() raises -> DeviceContext:
     """The shared context, created on first use."""
     var slot = X_CLUSTER_CONTEXT.get_or_create_ptr()
-    if not slot[].ctx:
-        slot[].ctx = DeviceContext()
-    return slot[].ctx.value().copy()
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
+    # lane concurrency: lock-free after the first creation (was the slot's spin lock on every call)
+    if shared_slot_published(word, len(slot[].ctx_lock)):
+        return slot[].ctx.value().copy()
+    shared_slot_lock(word)
+    try:
+        if not slot[].ctx:
+            slot[].ctx = DeviceContext()
+        shared_slot_publish(word, len(slot[].ctx_lock))
+        return slot[].ctx.value().copy()
+    finally:
+        shared_slot_unlock(word)
 
 
 # An upload of at least this many values synchronizes instead of keeping a
@@ -1817,7 +1661,13 @@ struct DeviceOps(ClusterOps):
         self._ph0()
         var buf = self.ctx.enqueue_create_buffer[DType.float32](n if n > 0 else 1)
         if n > 0:
-            self.ctx.enqueue_copy(dst_buf=buf, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=addr))
+            if addr < 0:
+                # THE FOLD X WORD (core/fold_x_device.mojo; lane vdf-scope-cluster3): a model-selection fold's
+                # rows taken on the device into an x_prep store slot by the member (core/member_fold_x.mojo):
+                # one device copy, the same bytes as the host gather's upload. A host address is never negative.
+                fold_x_fill(self.ctx, buf, addr, n)
+            else:
+                self.ctx.enqueue_copy(dst_buf=buf, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=addr))
             self._sync()
         self.f.append(buf^)
         self._ph1("put_addr")
@@ -1945,6 +1795,10 @@ struct DeviceOps(ClusterOps):
         )
         self._ph1("sqrt")
 
+    def settle(mut self) raises:
+        """The queue drained (and the held upload sources released)."""
+        self._sync()
+
     def flush(mut self, x: Int, n: Int) raises:
         self._ph0()
         self.ctx.enqueue_function[_flush_kernel](
@@ -1989,15 +1843,6 @@ struct DeviceOps(ClusterOps):
                 self.ctx, self._fp(x), n, d, bw, stop, max_iter, self._fp(centers), ns,
                 self._ip(intensity), self._ip(iters),
             ):
-                self._ph1("meanshift")
-                return
-        comptime if MEANSHIFT_BLOCK:
-            if d <= MSB_MAX_D and ns > 0:
-                self.ctx.enqueue_function[_meanshift_block_kernel](
-                    self._fp(x), Int32(n), Int32(d), bw, stop, Int32(max_iter),
-                    self._fp(centers), self._ip(intensity), self._ip(iters),
-                    grid_dim=ns, block_dim=MSB_TPB,
-                )
                 self._ph1("meanshift")
                 return
         comptime if MEANSHIFT_TEAM:
@@ -2088,6 +1933,28 @@ struct DeviceOps(ClusterOps):
         self._ph1("kmeans")
         return r.inertia
 
+    def kmeans_slot(
+        mut self, xs: Int, n: Int, d: Int, k: Int, max_iter: Int, tol: Float64,
+        seed: UInt64, n_init: Int, init: Int, mut centers: List[Float32], mut labels: List[Int32],
+    ) raises -> Float64:
+        """`kmeans` over the words already in float slot `xs`: `kmeans_fit_device` (cluster/estimator.mojo,
+        statement for statement `kmeans_fit` after its upload, so the same bits), no host X and no upload."""
+        self._ph0()
+        centers = List[Float32](length=k * d, fill=Float32(0))
+        labels = List[Int32](length=n, fill=Int32(0))
+        var head = self.f[xs].create_sub_buffer[DType.float32](0, n * d)
+        var w = self.ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+        var r = kmeans_fit_device(
+            self.ctx, head, w, False, n, d, k,
+            centers.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+            labels.unsafe_ptr().bitcast[UInt32]().unsafe_origin_cast[MutUntrackedOrigin](),
+            max_iter, tol, seed, n_init, init, METRIC_L2_EXPANDED, 2.0,
+        )
+        _ = head^
+        _ = w^
+        self._ph1("kmeans_slot")
+        return r.inertia
+
     def gather_rows(mut self, src: Int, d: Int, idx: Int, m: Int, dst: Int) raises:
         self._ph0()
         # a block a row, as wide as the row (lane/neural-pass133: 4096 blocks
@@ -2165,6 +2032,331 @@ struct DeviceOps(ClusterOps):
         )
         self._ph1("exp")
 
+    # ---------------------------------------------------------------- Harmony (lane sc-stats-1, 2026-11-28)
+    # Each primitive is one kernel of x_cluster/harmony_kernels.mojo over its cells (hm_solve: two); a sum over the
+    # cells is a part kernel into the `parts` slot and a fold kernel (`hm_parts`, the host column's chunks).
+
+    def hm_codes(mut self, raw: Int, offsets: Int, n: Int, c: Int, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[hm_codes_kernel](
+            self._ip(raw), self._ip(offsets), Int32(n), Int32(c), self._ip(dst), grid_dim=_grid(n), block_dim=TPB,
+        )
+        self._ph1("hm_codes")
+
+    def hm_rownorm(mut self, src: Int, n: Int, d: Int, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[hm_rownorm_kernel](
+            self._fp(src), self._fp(dst), Int32(n), Int32(d), grid_dim=_grid(n), block_dim=TPB,
+        )
+        self._ph1("hm_rownorm")
+
+    def hm_counts(mut self, codes: Int, n: Int, c: Int, nb: Int, dst: Int, parts: Int) raises:
+        self._ph0()
+        var np = hm_parts(n, nb)
+        self.ctx.enqueue_function[hm_count_part_kernel](
+            self._ip(codes), Int32(n), Int32(c), Int32(nb), Int32(np), self._fp(parts), grid_dim=_grid(np * nb),
+            block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_count_fold_kernel](
+            self._fp(parts), Int32(nb), Int32(np), self._fp(dst), grid_dim=_grid(nb), block_dim=TPB,
+        )
+        self._ph1("hm_counts")
+
+    def hm_scale(mut self, dist: Int, n: Int, k: Int, sigma: Float32, dst: Int, normalize: Bool) raises:
+        self._ph0()
+        self.ctx.enqueue_function[hm_scale_kernel](
+            self._fp(dist), Int32(n), Int32(k), sigma, self._fp(dst), Int32(1 if normalize else 0),
+            grid_dim=_grid(n), block_dim=TPB,
+        )
+        self._ph1("hm_scale")
+
+    def hm_eo(
+        mut self, r: Int, codes: Int, pr: Int, n: Int, k: Int, c: Int, nb: Int, e: Int, o: Int, parts: Int
+    ) raises:
+        self._ph0()
+        var np = hm_parts(n, k * nb)
+        self.ctx.enqueue_function[hm_eo_part_kernel](
+            self._fp(r), self._ip(codes), Int32(n), Int32(k), Int32(c), Int32(nb), Int64(1), Int64(0), Int32(0),
+            Int32(n), Int32(np), self._fp(parts), grid_dim=_grid(np * k * nb), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_eo_fold_kernel](
+            self._fp(parts), self._fp(pr), Int32(k), Int32(nb), Int32(np), self._fp(e), self._fp(o),
+            grid_dim=_grid(k * nb), block_dim=TPB,
+        )
+        self._ph1("hm_eo")
+
+    def hm_block_eo(
+        mut self, r: Int, codes: Int, pr: Int, n: Int, k: Int, c: Int, nb: Int, a: Int, c0: Int, lo: Int, hi: Int,
+        sign: Float32, e: Int, o: Int, parts: Int,
+    ) raises:
+        self._ph0()
+        var np = hm_parts(hi - lo, k * nb)
+        self.ctx.enqueue_function[hm_eo_part_kernel](
+            self._fp(r), self._ip(codes), Int32(n), Int32(k), Int32(c), Int32(nb), Int64(a), Int64(c0), Int32(lo),
+            Int32(hi), Int32(np), self._fp(parts), grid_dim=_grid(np * k * nb), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_block_eo_fold_kernel](
+            self._fp(parts), self._fp(pr), Int32(k), Int32(nb), Int32(np), sign, self._fp(e), self._fp(o),
+            grid_dim=_grid(k * nb), block_dim=TPB,
+        )
+        self._ph1("hm_block_eo")
+
+    def hm_block_r(
+        mut self, sd: Int, e: Int, o: Int, codes: Int, theta: Int, n: Int, k: Int, c: Int, nb: Int, a: Int,
+        c0: Int, lo: Int, hi: Int, r: Int,
+    ) raises:
+        self._ph0()
+        self.ctx.enqueue_function[hm_block_r_kernel](
+            self._fp(sd), self._fp(e), self._fp(o), self._ip(codes), self._fp(theta), Int32(n), Int32(k), Int32(c),
+            Int32(nb), Int64(a), Int64(c0), Int32(lo), Int32(hi), self._fp(r), grid_dim=_grid(hi - lo),
+            block_dim=TPB,
+        )
+        self._ph1("hm_block_r")
+
+    def hm_objective_cells(
+        mut self, r: Int, dist: Int, e: Int, o: Int, codes: Int, theta: Int, n: Int, k: Int, c: Int, nb: Int,
+        sigma: Float32, dst: Int,
+    ) raises:
+        self._ph0()
+        self.ctx.enqueue_function[hm_objective_kernel](
+            self._fp(r), self._fp(dist), self._fp(e), self._fp(o), self._ip(codes), self._fp(theta), Int32(n),
+            Int32(k), Int32(c), Int32(nb), sigma, self._fp(dst), grid_dim=_grid(n), block_dim=TPB,
+        )
+        self._ph1("hm_objective_cells")
+
+    def hm_ridge(
+        mut self, r: Int, z: Int, codes: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
+        rhs: Int, parts: Int,
+    ) raises:
+        self._ph0()
+        # one parts slot for both systems: the stream runs the four launches in order
+        var npa = hm_parts(n, k * b1 * b1)
+        self.ctx.enqueue_function[hm_ridge_a_part_kernel](
+            self._fp(r), self._ip(codes), Int32(n), Int32(k), Int32(c), Int32(b1), Int32(npa), self._fp(parts),
+            grid_dim=_grid(npa * k * b1 * b1), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_ridge_a_fold_kernel](
+            self._fp(parts), self._fp(lamb), Int32(k), Int32(b1), Int32(npa), self._fp(am),
+            grid_dim=_grid(k * b1 * b1), block_dim=TPB,
+        )
+        var npr = hm_parts(n, k * b1 * d)
+        self.ctx.enqueue_function[hm_ridge_rhs_part_kernel](
+            self._fp(r), self._fp(z), self._ip(codes), Int32(n), Int32(k), Int32(d), Int32(c), Int32(b1),
+            Int32(npr), self._fp(parts), grid_dim=_grid(npr * k * b1 * d), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_ridge_rhs_fold_kernel](
+            self._fp(parts), Int32(k), Int32(d), Int32(b1), Int32(npr), self._fp(rhs), grid_dim=_grid(k * b1 * d),
+            block_dim=TPB,
+        )
+        self._ph1("hm_ridge")
+
+    def hm_reference(mut self, codes: Int, reflev: Int, n: Int, c: Int, moe: Int, refc: Int) raises:
+        # lane flowsom-1: a fit given reference values only
+        self._ph0()
+        self.ctx.enqueue_function[hm_reference_kernel](
+            self._ip(codes), self._ip(reflev), Int32(n), Int32(c), self._ip(moe), self._ip(refc), grid_dim=_grid(n),
+            block_dim=TPB,
+        )
+        self._ph1("hm_reference")
+
+    def hm_ridge_ref(
+        mut self, r: Int, z: Int, moe: Int, refc: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
+        rhs: Int, parts: Int,
+    ) raises:
+        # lane flowsom-1: `hm_ridge` with the reference design's part kernels (a fit given reference values only)
+        self._ph0()
+        var npa = hm_parts(n, k * b1 * b1)
+        self.ctx.enqueue_function[hm_ridge_a_part_ref_kernel](
+            self._fp(r), self._ip(moe), self._ip(refc), Int32(n), Int32(k), Int32(c), Int32(b1), Int32(npa),
+            self._fp(parts), grid_dim=_grid(npa * k * b1 * b1), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_ridge_a_fold_kernel](
+            self._fp(parts), self._fp(lamb), Int32(k), Int32(b1), Int32(npa), self._fp(am),
+            grid_dim=_grid(k * b1 * b1), block_dim=TPB,
+        )
+        var npr = hm_parts(n, k * b1 * d)
+        self.ctx.enqueue_function[hm_ridge_rhs_part_ref_kernel](
+            self._fp(r), self._fp(z), self._ip(moe), self._ip(refc), Int32(n), Int32(k), Int32(d), Int32(c),
+            Int32(b1), Int32(npr), self._fp(parts), grid_dim=_grid(npr * k * b1 * d), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_ridge_rhs_fold_kernel](
+            self._fp(parts), Int32(k), Int32(d), Int32(b1), Int32(npr), self._fp(rhs), grid_dim=_grid(k * b1 * d),
+            block_dim=TPB,
+        )
+        self._ph1("hm_ridge_ref")
+
+    def hm_solve(mut self, am: Int, rhs: Int, k: Int, b1: Int, d: Int, w: Int, y: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[hm_chol_kernel](
+            self._fp(am), Int32(k), Int32(b1), grid_dim=_grid(k), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_solve_kernel](
+            self._fp(am), self._fp(rhs), Int32(k), Int32(b1), Int32(d), self._fp(w), self._fp(y),
+            grid_dim=_grid(k * d), block_dim=TPB,
+        )
+        self._ph1("hm_solve")
+
+    def hm_correct(
+        mut self, z: Int, r: Int, w: Int, codes: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, dst: Int
+    ) raises:
+        self._ph0()
+        self.ctx.enqueue_function[hm_correct_kernel](
+            self._fp(z), self._fp(r), self._fp(w), self._ip(codes), Int32(n), Int32(k), Int32(d), Int32(c),
+            Int32(b1), self._fp(dst), grid_dim=_grid(n * d), block_dim=TPB,
+        )
+        self._ph1("hm_correct")
+
+    # ---------------------------------------------------------------- FlowSOM (lane flowsom-1, 2026-11-29)
+    # Each primitive enqueues the kernels of x_cluster/flowsom_kernels.mojo over its cells; fs_online, fs_mst and
+    # fs_pca_grid are one-block kernels over steps that are sequential by their algorithm. Only the FlowSOM driver
+    # (x_cluster/flowsom.mojo) calls them.
+
+    def fs_scale(mut self, src: Int, n: Int, d: Int, w: Int, divide: Bool, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_scale_kernel](
+            self._fp(src), Int32(d), self._fp(w), Int32(1 if divide else 0), self._fp(dst), Int32(n * d),
+            grid_dim=_grid(n * d), block_dim=TPB,
+        )
+        self._ph1("fs_scale")
+
+    def fs_grid(mut self, xdim: Int, m: Int, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_grid_kernel](
+            Int32(xdim), Int32(m), self._fp(dst), grid_dim=_grid(m * m), block_dim=TPB,
+        )
+        self._ph1("fs_grid")
+
+    def fs_online(
+        mut self, x: Int, n: Int, d: Int, codes: Int, m: Int, nhbr: Int, distf: Int, gauss: Bool, s0: Int, s1: Int,
+        niter: Int, seed: UInt64, a0: Float32, a1: Float32, r0: Float32, r1: Float32,
+    ) raises:
+        self._ph0()
+        # the steps in launches of at most FS_ONLINE_STEPS (a long single launch can trip a display watchdog);
+        # the stream runs them in order, so the steps are the one sequence
+        var s = s0
+        while s < s1:  # driver-loop: over launches of FS_ONLINE_STEPS steps (sizes only)
+            var e = min(s1, s + FS_ONLINE_STEPS)
+            self.ctx.enqueue_function[fs_online_kernel](
+                self._fp(x), Int32(n), Int32(d), self._fp(codes), Int32(m), self._fp(nhbr), Int32(distf),
+                Int32(1 if gauss else 0), Int64(s), Int64(e), Int64(niter), seed, a0, a1, r0, r1,
+                grid_dim=1, block_dim=FS_TPB,
+            )
+            s = e
+        self._ph1("fs_online")
+
+    def fs_assign(
+        mut self, x: Int, n: Int, d: Int, codes: Int, m: Int, distf: Int, labels: Int, dist: Int, report: Bool
+    ) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_assign_kernel](
+            self._fp(x), Int32(n), Int32(d), self._fp(codes), Int32(m), Int32(distf), self._ip(labels),
+            self._fp(dist), Int32(1 if report else 0), grid_dim=_grid(n), block_dim=TPB,
+        )
+        self._ph1("fs_assign")
+
+    def fs_code_sums(mut self, x: Int, n: Int, d: Int, labels: Int, m: Int, sums: Int, parts: Int) raises:
+        self._ph0()
+        var np = fs_sums_chunks(n, m, d)
+        var outs = m * (d + 1)
+        self.ctx.enqueue_function[fs_sums_part_kernel](
+            self._fp(x), Int32(n), Int32(d), self._ip(labels), Int32(m), Int32(np), self._fp(parts),
+            grid_dim=_grid(np * (d + 1)), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_fold_kernel](
+            self._fp(parts), Int32(outs), Int32(np), self._fp(sums), grid_dim=_grid(outs), block_dim=TPB,
+        )
+        self._ph1("fs_code_sums")
+
+    def fs_batch(mut self, sums: Int, m: Int, d: Int, nhbr: Int, thr: Float32, gauss: Bool, codes: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_batch_kernel](
+            self._fp(sums), Int32(m), Int32(d), self._fp(nhbr), thr, Int32(1 if gauss else 0), self._fp(codes),
+            grid_dim=_grid(m * d), block_dim=TPB,
+        )
+        self._ph1("fs_batch")
+
+    def fs_moments(mut self, x: Int, n: Int, d: Int, mean: Int, cov: Int, parts: Int) raises:
+        self._ph0()
+        var npm = hm_parts(n, d)
+        self.ctx.enqueue_function[fs_colsum_part_kernel](
+            self._fp(x), Int32(n), Int32(d), Int32(npm), self._fp(parts), grid_dim=_grid(npm * d), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_scaled_fold_kernel](
+            self._fp(parts), Int32(d), Int32(npm), Float32(n), self._fp(mean), grid_dim=_grid(d), block_dim=TPB,
+        )
+        var npc = hm_parts(n, d * d)
+        self.ctx.enqueue_function[fs_cov_part_kernel](
+            self._fp(x), Int32(n), Int32(d), self._fp(mean), Int32(npc), self._fp(parts),
+            grid_dim=_grid(npc * d * d), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_scaled_fold_kernel](
+            self._fp(parts), Int32(d * d), Int32(npc), Float32(n - 1), self._fp(cov), grid_dim=_grid(d * d),
+            block_dim=TPB,
+        )
+        self._ph1("fs_moments")
+
+    def fs_pca_grid(mut self, cov: Int, mean: Int, d: Int, xdim: Int, ydim: Int, work: Int, codes: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_pca_kernel](
+            self._fp(cov), self._fp(mean), Int32(d), Int32(xdim), Int32(ydim), self._fp(work), self._fp(codes),
+            grid_dim=1, block_dim=FS_TPB,
+        )
+        self._ph1("fs_pca_grid")
+
+    def fs_mst(mut self, codes: Int, m: Int, d: Int, parent: Int, order: Int, key: Int, intree: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_mst_kernel](
+            self._fp(codes), Int32(m), Int32(d), self._ip(parent), self._ip(order), self._fp(key), self._ip(intree),
+            grid_dim=1, block_dim=FS_TPB,
+        )
+        self._ph1("fs_mst")
+
+    def fs_hops(mut self, parent: Int, m: Int, depth: Int, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_depth_kernel](
+            self._ip(parent), Int32(m), self._ip(depth), grid_dim=_grid(m), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_hops_kernel](
+            self._ip(parent), self._ip(depth), Int32(m), self._fp(dst), grid_dim=_grid(m * m), block_dim=TPB,
+        )
+        self._ph1("fs_hops")
+
+    def fs_consensus(
+        mut self, codes: Int, m: Int, d: Int, reps: Int, ms: Int, k: Int, linkage: Int, seed: UInt64, cons: Int,
+        dist: Int,
+    ) raises:
+        self._ph0()
+        var idx = self.zeros_i(reps * ms)
+        var pos = self.zeros_i(reps * m)
+        var perm = self.zeros_i(reps * m)
+        var lab = self.zeros_i(reps * ms)
+        var dm = self.alloc(reps * ms * ms)
+        var size = self.alloc(reps * ms)
+        self.ctx.enqueue_function[fs_cc_sample_kernel](
+            Int32(m), Int32(ms), Int32(reps), seed, self._ip(idx), self._ip(pos), self._ip(perm),
+            grid_dim=_grid(reps), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_cc_dist_kernel](
+            self._fp(codes), Int32(d), self._ip(idx), Int32(ms), Int32(reps), Int32(1 if linkage == LINK_WARD else 0),
+            self._fp(dm), grid_dim=_grid(reps * ms * ms), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[fs_cc_merge_kernel](
+            self._fp(dm), Int32(ms), Int32(k), Int32(linkage), Int32(reps), self._ip(lab), self._fp(size),
+            grid_dim=reps, block_dim=FS_TPB,
+        )
+        self.ctx.enqueue_function[fs_cc_consensus_kernel](
+            self._ip(pos), self._ip(lab), Int32(reps), Int32(ms), Int32(m), self._fp(cons), self._fp(dist),
+            grid_dim=_grid(m * m), block_dim=TPB,
+        )
+        self._ph1("fs_consensus")
+
+    def fs_gather_i(mut self, src: Int, idx: Int, n: Int, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[fs_gather_kernel](
+            self._ip(src), self._ip(idx), Int32(n), self._ip(dst), grid_dim=_grid(n), block_dim=TPB,
+        )
+        self._ph1("fs_gather_i")
+
     def argmax_rows(mut self, src: Int, n: Int, kc: Int, labels: Int) raises:
         self._ph0()
         if n > 0 and kc > 0:
@@ -2200,26 +2392,6 @@ struct DeviceOps(ClusterOps):
         comptime if BGMM_FAST_MOMENTS_GEMM:
             if d > MOM_MAX_D:
                 self._moments_gemm(resp, x, n, d, kc, reg, nk, means, cov)
-                self._ph1("moments")
-                return
-        comptime if MOMS:
-            if d <= MOMS_MAX_D and n > 0:
-                var G = (n + MOMS_ROWS - 1) // MOMS_ROWS
-                var need = kc * G * MOMS_W
-                if need > self.mpart_n:
-                    self.mpart = self.ctx.enqueue_create_buffer[DType.float32](need)
-                    self.mpart_n = need
-                var pp = self.mpart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                for cp in range(2):
-                    var nout = d + 1 if cp == 0 else d * d
-                    self.ctx.enqueue_function[_moms_part_kernel](
-                        self._fp(resp), self._fp(x), Int32(n), Int32(d), Int32(kc), self._fp(means), pp,
-                        Int32(G), Int32(cp), grid_dim=(kc * G + MOMS_TPB - 1) // MOMS_TPB, block_dim=MOMS_TPB,
-                    )
-                    self.ctx.enqueue_function[_moms_final_kernel](
-                        pp, Int32(G), Int32(d), Int32(kc), reg, self._fp(nk), self._fp(means), self._fp(cov),
-                        Int32(cp), grid_dim=_grid(kc * nout), block_dim=TPB,
-                    )
                 self._ph1("moments")
                 return
         comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
@@ -2427,17 +2599,6 @@ struct DeviceOps(ClusterOps):
 
     def fast_device(self) -> Bool:
         return GLOBAL_NUMERIC_MODE == NUMERIC_FAST
-
-    def ward_nn(mut self, c: Int, sz: Int, l: Int, d: Int, nn: Int, md: Int) raises:
-        self._ph0()
-        if l < 2:
-            self._ph1("ward_nn")
-            return
-        self.ctx.enqueue_function[_ward_nn_kernel](
-            self._fp(c), self._fp(sz), Int32(l), Int32(d), self._ip(nn), self._fp(md),
-            grid_dim=l, block_dim=WNN_TPB,
-        )
-        self._ph1("ward_nn")
 
     def kth_flat(mut self, m: Int, n: Int, k: Int) raises -> Float32:
         self._ph0()

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """Profile `mojolearn.identical.cholesky.fp32.v1` on the HOST: the one-shot
 entries of `cholesky/estimator.mojo` restated without a device (workstream
 E, the gp host lane, 2026-09-14).
@@ -410,7 +410,7 @@ def chol_host_factor_lower(
                     var ljj = ftz(a[jc * n + jc])
                     a[r * n + jc] = ftz(identical_div(t, ljj))
 
-            # ---- pack_panel_kernel, identical_gemm_into (OP_NT), the
+            # ---- the device panel pack (a copy), identical_gemm_into (OP_NT), the
             # ---- lower subtract ------------------------------------------
             var packed = List[Float32](capacity=n_trail * w)
             for i in range(n_trail):
@@ -430,8 +430,8 @@ def chol_host_factor_lower(
         for i in range(n):
             for j in range(i + 1, n):
                 a[i * n + j] = Float32(0.0)
-        # copy_vector_from_matrix_diagonal_kernel, then the logdet order
-        # (logdet_part_kernel, logdet_kernel: cholesky/logdet_fold.mojo)
+        # the device's diagonal copy (no arithmetic), then the logdet order through
+        # `logdet_serial` (cholesky/logdet_fold.mojo, the device logdet kernels' fold)
         var dg = List[Float32](length=max(n, 1), fill=Float32(0.0))
         for j in range(n):
             dg[j] = a[j * n + j]

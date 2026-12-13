@@ -90,7 +90,7 @@
       "paths": [
         "mamba/impl/modules/idn_gemm_ws.mojo",
         "bindings/_mojolearn_mamba.mojo",
-        "python/mojolearn/_mamba_impl.py"
+        "bindings/mojolearn/_mamba_impl.py"
       ],
       "controls": [
         "MOJOLEARN_IDN_MAMBA_GEMM_WS_OFF=1"
@@ -153,7 +153,7 @@
       "paths": [
         "x_cnn/ops.mojo",
         "x_cnn/device.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "relationship": "B per-cell SpMM; graph preparation/degree semantics/edge order inherited."
     }
@@ -214,7 +214,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_rnn.py",
+        "bindings/mojolearn/_x_sequence_rnn.py",
         "sequence/mlp.mojo",
         "sequence/mlp_fit.mojo"
       ],
@@ -291,14 +291,14 @@
         "x_cnn/host/gemm_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "caller_paths": [
         "x_cnn/device.mojo",
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "arithmetic_and_host_contract": "Bounded row chunks retain full-K forward GEMM; virtual-operand dW/dInput use selected neural partition/chains/fold on host/device. Saved preactivation, db and resident CNN training consumers are connected.",
       "full_workload_selection": {
@@ -367,7 +367,7 @@
       "caller_paths": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "mamba/impl/modules/mamba2.mojo",
         "mamba/impl/modules/afn_defines.mojo"
       ],
@@ -471,13 +471,13 @@
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
         "bindings/_mojolearn_neural_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "experiments/neural_identical_ab/NN34_AFFINE_PREFIX_CONTRACT.md"
       ],
       "caller_paths": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "bindings/_mojolearn_neural_host.mojo",
         "mamba/impl/modeling/modeling_mamba.mojo",
         "autograd/kernels/mamba1_proj.mojo"
@@ -559,7 +559,7 @@
       "caller_paths": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py"
+        "bindings/mojolearn/_mamba_impl.py"
       ],
       "arithmetic_and_host_contract": "Two independent time outputs reuse window/weight loads while retaining ordered bias-seeded taps, saved preactivation, portable SiLU and original window-state update. Generated host mirrors paired source.",
       "full_workload_selection": {
@@ -626,7 +626,7 @@
       "caller_paths": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "mamba/impl/modules/mamba2.mojo"
       ],
       "arithmetic_and_host_contract": "Device shares one rounded exp/token/head; generator forces host NN36 false, evaluating identical scalar exp/dot expression per cell. No fold change.",
@@ -691,7 +691,7 @@
       "caller_paths": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "mamba/impl/modules/mamba2.mojo"
       ],
       "arithmetic_and_host_contract": "Integer triangular task mapping retains old arithmetic, explicit cb_g clearing preserves upper/padded trace and backward words; generated host shares task/clear contract.",
@@ -760,9 +760,9 @@
       "caller_paths": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "autograd/kernels/mamba3_proj.mojo",
-        "python/mojolearn/_samba_impl.py"
+        "bindings/mojolearn/_samba_impl.py"
       ],
       "arithmetic_and_host_contract": "Inherited fixed64 suffix graph already exists. Candidate computes each descending exclusive suffix seed once for identical replay; generated host mirrors in-place seed transformation.",
       "full_workload_selection": {
@@ -830,7 +830,7 @@
       "caller_paths": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "autograd/kernels/mamba2_proj.mojo"
       ],
       "arithmetic_and_host_contract": "Existing fixed256-row partials now merge adjacent pairs with odd-tail carry. Device/generated host import shared pure helper for convW/b,A/A_log,dt_bias terminal gradients.",
@@ -917,13 +917,13 @@
         "mamba/impl/modules/idn_gemm_ws.mojo",
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py"
+        "bindings/mojolearn/_mamba_impl.py"
       ],
       "caller_paths": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
-        "python/mojolearn/_samba_impl.py"
+        "bindings/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_samba_impl.py"
       ],
       "arithmetic_and_host_contract": "Workspace changes capacity only. Native-owned Mamba3 snapshots use copied weights and explicit generation. Host mirrors ownership and recomputes stages. Ordinary borrowed route retains safe byte comparison.",
       "full_workload_selection": {
@@ -1067,7 +1067,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_rnn.py"
+        "bindings/mojolearn/_x_sequence_rnn.py"
       ],
       "arithmetic_and_host_contract": "Existing whole-sequence device scan reuses per-step chain; host executor uses original cells. Source fix prevents FAST-wide backward graph entering IDENTICAL.",
       "full_workload_selection": {
@@ -1143,7 +1143,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_rnn.py"
+        "bindings/mojolearn/_x_sequence_rnn.py"
       ],
       "arithmetic_and_host_contract": "Shared host/device per-step gate body stores same rounded GX+bias before gate consumption; saved derivative intermediates preserved.",
       "full_workload_selection": {
@@ -1218,7 +1218,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_rnn.py"
+        "bindings/mojolearn/_x_sequence_rnn.py"
       ],
       "arithmetic_and_host_contract": "Fixed128 leaves, incumbent ascending FMA and ascending partial merge; identical portable leaf doubling only when partial count exceeds scratch cap. Shared Exec and oracle source state same graph.",
       "full_workload_selection": {
@@ -1296,7 +1296,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_moe.py"
+        "bindings/mojolearn/_x_sequence_moe.py"
       ],
       "arithmetic_and_host_contract": "Stable ascending pair grouping and expert binary lookup only change integer scheduling. Original per-pair slots, routing/top-k and weighted combine retained. Host uses original cells and ignores grouped metadata.",
       "full_workload_selection": {
@@ -1377,7 +1377,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "arithmetic_and_host_contract": "Unpooled conv-layout/bias/preactivation/ReLU share host/device element helper. Common NO_DIRECT_CONV keeps both arms on intended epilogue at all shapes.",
       "full_workload_selection": {
@@ -1445,7 +1445,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "arithmetic_and_host_contract": "Exact integer gather bounds preserve divisibility, ascending taps and floating operations in col2im/maxpool backward, including NN14 virtual dInput. Host optimized plane routines may keep full old ranges with same arithmetic.",
       "full_workload_selection": {
@@ -1520,7 +1520,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "arithmetic_and_host_contract": "Training BN apply/running update share one launch; first image/pixel per channel owns state update after existing statistics. Host/device share centered variance/momentum/epsilon seams.",
       "full_workload_selection": {
@@ -1591,7 +1591,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "arithmetic_and_host_contract": "GPU stages32 CSR columns/weights over128-feature tiles; weighted/mean/inverse/normalized-backward modes retain ordered edges and pinned operations. Host same-graph per-cell implementation retained.",
       "full_workload_selection": {

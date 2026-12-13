@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Actual scaler/preparation/GP graphs with independent target statistics.
 
 The three full graphs retain the original 60x3/96x3 input bytes, kernel,
@@ -9,8 +10,8 @@ from std.math import isfinite, isnan, sqrt
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.scaler_native_api import ScalerDriver, PrepProgramDriver, scaler_native_v1, prep_program_v1
-from core.gp_native_normalization import GPRNormalizeRequest, gp_normalize_targets
-from core.gp_native_api import GPDriver, GPRFitRequest, GPRQueryRequest, GPRCovarianceRequest, GP_ROUTE_LIST
+from gaussian_process.gp_native_normalization import GPRNormalizeRequest, gp_normalize_targets
+from gaussian_process.gp_native_api import GPDriver, GPRFitRequest, GPRQueryRequest, GPRCovarianceRequest, GP_ROUTE_LIST
 from checks.native_tests.gp_native import posterior_oracle
 from checks.native_tests.gp_native_data import unchanged
 from checks.native_tests.gp_native_data import (
@@ -24,14 +25,15 @@ from checks.native_tests.gp_native_data import (
     GP_GUARD64,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.gp_native_provider import gp_native_v1
-from core.gp_native_host import GPHostKernels
-from core.scaler_native_host import ScalerHostKernels
-from core.prep_program_native_host import PrepProgramHostKernels
-from core.gp_native_device import GPDeviceKernels
-from core.scaler_native_device import ScalerDeviceKernels
-from core.prep_program_native_device import PrepProgramDeviceKernels
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+from gaussian_process.gp_native_provider import gp_native_v1
+from gaussian_process.gp_native_host import GPHostKernels
+from x_prep.scaler_native_host import ScalerHostKernels
+from x_prep.prep_program_native_host import PrepProgramHostKernels
+from gaussian_process.gp_native_device import GPDeviceKernels
+from x_prep.scaler_native_device import ScalerDeviceKernels
+from x_prep.prep_program_native_device import PrepProgramDeviceKernels
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD, check_cases_serial
 
 
 comptime GP_NORMALIZATION_FIXTURES = 13
@@ -225,18 +227,14 @@ def normalization_fixture(gp: GPDriver, scaler: ScalerDriver, program: PrepProgr
 comptime GP_NORMALIZATION_CPU_FIXTURES = GP_NORMALIZATION_FIXTURES
 
 
-def _run_cpu(mut report: Report) raises:
+def _run_cpu() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    var cases = report.cases(GP_NORMALIZATION_CPU_FIXTURES)
-    def task(unit: Int) {imm cases}:
-        try:
-            normalization_fixture(GPDriver(gp_native_v1[GPHostKernels]),
-                ScalerDriver(scaler_native_v1[ScalerHostKernels]),
-                PrepProgramDriver(prep_program_v1[PrepProgramHostKernels]),
-                unit, False)
-        except error:
-            cases.fail(unit, error)
-    report.parallel(task, GP_NORMALIZATION_CPU_FIXTURES)
+    def task(unit: Int) raises:
+        normalization_fixture(GPDriver(gp_native_v1[GPHostKernels]),
+            ScalerDriver(scaler_native_v1[ScalerHostKernels]),
+            PrepProgramDriver(prep_program_v1[PrepProgramHostKernels]),
+            unit, False)
+    check_cases("gp_normalization", GP_NORMALIZATION_CPU_FIXTURES, task)
 
 
 # ---- The device column (was gp_normalization_gpu_suite.mojo) ----
@@ -247,28 +245,26 @@ def _run_cpu(mut report: Report) raises:
 comptime GP_NORMALIZATION_GPU_FIXTURES = GP_NORMALIZATION_FIXTURES * 2
 
 
-def _run_gpu(mut report: Report) raises:
+def _run_gpu() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    var cases = report.cases(GP_NORMALIZATION_GPU_FIXTURES)
-    for unit in range(GP_NORMALIZATION_GPU_FIXTURES):
-        try:
-            normalization_fixture(GPDriver(gp_native_v1[GPDeviceKernels]),
-                ScalerDriver(scaler_native_v1[ScalerDeviceKernels]),
-                PrepProgramDriver(prep_program_v1[PrepProgramDeviceKernels]),
-                unit % GP_NORMALIZATION_FIXTURES, unit >= GP_NORMALIZATION_FIXTURES)
-        except error:
-            cases.fail(unit, error)
+    def ordered_case(unit: Int) raises:
+        normalization_fixture(GPDriver(gp_native_v1[GPDeviceKernels]),
+            ScalerDriver(scaler_native_v1[ScalerDeviceKernels]),
+            PrepProgramDriver(prep_program_v1[PrepProgramDeviceKernels]),
+            unit % GP_NORMALIZATION_FIXTURES, unit >= GP_NORMALIZATION_FIXTURES)
+    check_cases_serial("gp_normalization", GP_NORMALIZATION_GPU_FIXTURES, ordered_case)
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if CPU_COLUMN_BUILD:
-            _run_cpu(report)
-        else:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
+def test_gp_normalization() raises:
+    comptime if CPU_COLUMN_BUILD:
+        _run_cpu()
+    else:
+        _run_gpu()
 
 
-def register() -> Check:
-    return Check("gp_normalization", cpu=True, gpu=True, serial="", run=run_cases)
+def main() raises:
+    # The tests by name, not discover_tests: discovery instantiates every function of the module, and the
+    # device column's functions do not compile in the host column build.
+    var suite = TestSuite()
+    suite.test[test_gp_normalization]()
+    suite^.run()

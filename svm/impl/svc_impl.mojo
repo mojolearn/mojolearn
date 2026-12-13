@@ -30,6 +30,7 @@ layout, not an arithmetic, and.
 
 from std.builtin.sort import sort
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.classical_fast_nvamd import CF_SVC_FUSED_DECISION
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -40,8 +41,8 @@ from core.identity_trace import IdentityTrace
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul_add
 from svm.checks.device_select import SEL_TPB, upload_f32
 from core.device_zero import enqueue_fill
-from core.device_query_x import DeviceQueryX, QueryFold
-from core.scale_gamma_exact import scale_gamma_from_limbs
+from model_selection.device_query_x import DeviceQueryX, QueryFold
+from kernel_methods.scale_gamma_exact import scale_gamma_from_limbs
 from svm.impl.scale_gamma_device import scale_gamma_limbs_resident
 from svm.impl.scale_gamma_limbs import SG_SLOTS
 from core.device_plan import DevicePlan, plan_for_single
@@ -67,6 +68,13 @@ def _grid(n: Int) -> Int:
     return (n + SEL_TPB - 1) // SEL_TPB
 
 
+@always_inline
+def ovr_label(v: Float32, positive: Float32) -> Float32:
+    """`getOvrlabels`' cell: +1 where the label equals the positive (larger) one, else -1. The one body of
+    `ovr_labels_kernel` and the host column."""
+    return Float32(1.0) if v == positive else Float32(-1.0)
+
+
 def ovr_labels_kernel(
     y_out: MutPointer[Float32, MutAnyOrigin],
     labels: MutPointer[Float32, MutAnyOrigin],
@@ -76,8 +84,7 @@ def ovr_labels_kernel(
     """`getOvrlabels`: `y == y_unique[idx] ? +1 : -1` at `idx = 1`."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
-        var v = labels.unsafe_load(i)
-        y_out.unsafe_store(i, Float32(1.0) if v == positive else Float32(-1.0))
+        y_out.unsafe_store(i, ovr_label(labels.unsafe_load(i), positive))
 
 
 def decision_kernel(
@@ -729,7 +736,8 @@ def svc_predict_dev_into(
     # the kernel evaluation; no tile, no batch loop. Apple only, like the
     # other FAST SVM paths: the width-unrolled kernels never finished
     # compiling for NVPTX or AMDGPU (0.8.19); elsewhere the tiled path runs.
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    # lane fast-3-classical (2026-12-02): `or CF_SVC_FUSED_DECISION`, the NVIDIA/AMD fast default too (Andrew, no A/B).
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SVC_FUSED_DECISION:
         if not card.enabled and n_cols <= SVC_FUSED_KREG and (
             kp.kernel == KERNEL_RBF or kp.kernel == KERNEL_LINEAR
         ):

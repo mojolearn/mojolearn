@@ -1,0 +1,174 @@
+# THE CORE MEASUREMENT LIST (lane measure-lists-1, 2026-11-30; Andrew: "a CORE list (small, the rows that must be
+# timed every time) and a BROAD list (every family the product has)"). Measurement is ad hoc (AGENTS.md part 3):
+# this list is what a measurement Andrew asks for times by default; nothing schedules it.
+# CORE = the 62 races of the paper (the 108 recipes of bench/results/paper_compare/recipes-nvidia.json, reason
+# "paper") + one representative race of every other product family that has a race (reason "family:<name>").
+# The job: PC_PARTS=targeted PC_ROWS=<this file> (tools/ops/measure_candidate.py stage ... --rows <this file>);
+# rows are timed in file order. tools/test_measure_lists.py keeps it a subset of the board's plan and of BROAD.
+# Format (tools/ops/targeted_rows.py read_rows): race id, reasons, est candidate s, est prior s, input ratio.
+# 2026-11-30 (lane one-call-rows-1; Andrew: every row is one call, a Python loop of tiny calls is never a board row):
+# the paper decode races mamba3-decode, samba-decode and transformer-decode (a per-token step() loop) are deleted and
+# replaced by the one-call rows *-decode-n (one decode(x) call for all L tokens; tools/paper_compare.py CHANGED_ROWS).
+# race id	reasons	est candidate s	est 0.8.55 s	input ratio vs 0.8.55
+# 2026-12-08 (lane measure-lists): a representative of every family new since (family:<name>, the wide Sequential
+# for the per-step training cost through the C entry) and the LOOP rows (reason loop:<family>, one per family the C
+# refactor touched): each fits a model on the tiny tier (5,000 rows) and its infer cell times ONE public call on it
+# (predict, transform, kneighbors, one train_step, one optimizer step, one metric, one function, one reader call),
+# scored as the median of 20 calls (under 10 ms), so a per-call cost the refactor added shows directly.
+# Round 2 (same day): the remaining families' representatives (survival competing risks / AFT / forest, geostat, HMM,
+# particle filter, causal learners, MCMC, copula, chem, Monte Carlo pricing, Kalman, change points, mixed models, QP,
+# quasi-random streams) and their LOOP rows (AFT predict, variogram fit, kriging points, HMM predict, causal effect,
+# copula logpdf, RandomStream.random, LanguageModel next_tokens = the LM generate step, LanguageModel train_step).
+# 2026-12-01 (docs/TOMBSTONES.md SMALL_MLP_TRAINER): the paper race neural/mlp-train-step left the board with SmallMLPTrainer (Andrew's direction); its stored cells are history.
+classical/dbscan/istella/rows=full	paper	-	-	-
+classical/dbscan/taxi/rows=full	paper	-	-	-
+classical/hdbscan/istella/rows=full	paper	-	-	-
+classical/hdbscan/taxi/rows=full	paper	-	-	-
+classical/kde/istella/rows=full	paper	-	-	-
+classical/kde/taxi/rows=full	paper	-	-	-
+classical/kmeans/istella/rows=full	paper	-	-	-
+classical/kmeans/taxi/rows=full	paper	-	-	-
+classical/knn/istella/rows=full	paper	-	-	-
+classical/knn/taxi/rows=full	paper	-	-	-
+classical/ols/istella/rows=full	paper	-	-	-
+classical/ols/taxi/rows=full	paper	-	-	-
+classical/pca/istella/rows=full	paper	-	-	-
+classical/pca/taxi/rows=full	paper	-	-	-
+classical/svc/istella/rows=full	paper	-	-	-
+classical/svc/taxi/rows=full	paper	-	-	-
+classical2/kernel-ridge/istella/rows=full	paper	-	-	-
+classical2/kernel-ridge/taxi/rows=full	paper	-	-	-
+classical2/knn-clf/istella/rows=full	paper	-	-	-
+classical2/knn-clf/taxi/rows=full	paper	-	-	-
+classical2/knn-reg/istella/rows=full	paper	-	-	-
+classical2/knn-reg/taxi/rows=full	paper	-	-	-
+classical2/linearsvc/istella/rows=full	paper	-	-	-
+classical2/linearsvc/taxi/rows=full	paper	-	-	-
+classical2/linearsvr/istella/rows=full	paper	-	-	-
+classical2/linearsvr/taxi/rows=full	paper	-	-	-
+classical2/svr/istella/rows=full	paper	-	-	-
+classical2/svr/taxi/rows=full	paper	-	-	-
+classical2/tsvd/istella/rows=full	paper	-	-	-
+classical2/tsvd/taxi/rows=full	paper	-	-	-
+neural/gemm-bf16/gaussian/shape=full	paper	-	-	-
+neural/gemm-int8/gaussian/shape=full	paper	-	-	-
+neural/gemm/gaussian/shape=full	paper	-	-	-
+neural/lm-forward/bytes/shape=full	paper	-	-	-
+neural/lm-train-step/bytes/shape=full	paper	-	-	-
+neural/mamba1-forward/gaussian/shape=full	paper	-	-	-
+neural/mamba2-forward/gaussian/shape=full	paper	-	-	-
+neural/mamba3-decode-n/gaussian/shape=full	paper	-	-	-
+neural/mamba3-forward/gaussian/shape=full	paper	-	-	-
+neural/ops-session-step/gaussian/shape=full	paper	-	-	-
+neural/program-run/gaussian/shape=full	paper	-	-	-
+neural/sequential-fit/synthetic/shape=full	paper	-	-	-
+neural/sequential-predict/synthetic/shape=full	paper	-	-	-
+neural/transformer-decode-n/gaussian/shape=full	paper	-	-	-
+neural/transformer-forward/gaussian/shape=full	paper	-	-	-
+trees/gbdt-depthwise/istella/rows=full	paper	-	-	-
+trees/gbdt-depthwise/taxi/rows=full	paper	-	-	-
+trees/gbdt-lossguide/istella/rows=full	paper	-	-	-
+trees/gbdt-lossguide/taxi/rows=full	paper	-	-	-
+trees/gbdt-multiclass/istella/rows=full	paper	-	-	-
+trees/gbdt-multiclass/taxi/rows=full	paper	-	-	-
+trees/gbdt-rank-pairlogit/istella/rows=full	paper	-	-	-
+trees/gbdt-symmetric/istella/rows=full	paper	-	-	-
+trees/gbdt-symmetric/taxi/rows=full	paper	-	-	-
+trees/iforest/istella/rows=full	paper	-	-	-
+trees/iforest/taxi/rows=full	paper	-	-	-
+trees/rf/istella/rows=full	paper	-	-	-
+trees/rf/taxi/rows=full	paper	-	-	-
+algos/standard-scaler/taxi/rows=full	family:prep	-	-	-
+algos/metric-roc-auc-score/taxi/rows=full	family:metrics	-	-	-
+classical2/arima/synthetic/rows=full	family:series	-	-	-
+algos/qr/taxi/rows=full	family:linalg	-	-	-
+algos/bpe-encode/enwik8/rows=full	family:tokenizer	-	-	-
+classical2/umap/taxi/rows=full	family:manifold	-	-	-
+classical2/ivf/taxi/rows=full	family:ann	-	-	-
+algos/cross-val-score/taxi/rows=full	family:model_selection	-	-	-
+algos/sgd-clf/taxi/rows=full	family:linear-expansion	-	-	-
+algos/decision-tree-clf/taxi/rows=full	family:trees-expansion	-	-	-
+algos/conv2d/synthetic/rows=full	family:cnn	-	-	-
+algos/adamw/synthetic/rows=full	family:training	-	-	-
+algos/sc-scrublet/synthetic/rows=full	family:single-cell	-	-	-
+algos/harmony/synthetic/rows=full	family:single-cell-integration	-	-	-
+algos/leiden/taxi/rows=full	family:graph-communities	-	-	-
+algos/nhood-enrichment/synthetic/rows=full	family:spatial	-	-	-
+algos/flowsom/synthetic/rows=full	family:cytometry	-	-	-
+algos/scvi-fit/synthetic/rows=full	family:scvi	-	-	-
+algos/stats-mannwhitneyu/synthetic/rows=full	family:stats	-	-	-
+algos/woe-binning/taxi/rows=full	family:scorecards	-	-	-
+algos/fingerprint-kneighbors/synthetic/rows=full	family:fingerprints	-	-	-
+algos/gp-tanimoto/synthetic/rows=full	family:gp-kernels	-	-	-
+algos/coxph/synthetic/rows=full	family:survival	-	-	-
+algos/nlme-focei/synthetic/rows=full	family:nlme	-	-	-
+algos/pmx-simulate/synthetic/rows=full	family:pkpd	-	-	-
+algos/fft-c2c/synthetic/rows=full	family:fft	-	-	-
+algos/image-zoom-3d/synthetic/rows=full	family:image	-	-	-
+algos/unet2d-fit/synthetic/rows=full	family:unet-3d-layers	-	-	-
+algos/imported-xgboost-predict/taxi/rows=full	family:imported-trees	-	-	-
+algos/knn-graph/taxi/rows=full	family:knn-graph	-	-	-
+algos/signal-lfilter/synthetic/rows=full	family:signal	-	-	-
+algos/astro-haversine/synthetic/rows=full	family:astro	-	-	-
+algos/mcrisk-black-scholes/synthetic/rows=full	family:mcrisk	-	-	-
+algos/portfolio-min-variance/synthetic/rows=full	family:portfolio	-	-	-
+algos/covariance-ledoit-wolf/synthetic/rows=full	family:covariance	-	-	-
+algos/conformal-split-interval/synthetic/rows=full	family:conformal	-	-	-
+algos/pde-heat/synthetic/rows=full	family:pde	-	-	-
+algos/neuralops-gcn-conv/synthetic/rows=full	family:neuralops	-	-	-
+algos/medimg-compute-dice/synthetic/rows=full	family:medimg	-	-	-
+algos/causal-uplift-auc/synthetic/rows=full	family:causal	-	-	-
+algos/survival-ph-test/synthetic/rows=full	family:survival-diagnostics	-	-	-
+algos/reader-read-image/synthetic/rows=full	family:readers	-	-	-
+algos/seq-wide-fit/synthetic/rows=full	family:sequential-wide	-	-	-
+algos/loop-classical-logreg-predict/synthetic/rows=full	loop:classical-linear	-	-	-
+algos/loop-classical-pca-transform/synthetic/rows=full	loop:classical-decomposition	-	-	-
+algos/loop-neighbors-kneighbors/synthetic/rows=full	loop:neighbors	-	-	-
+algos/loop-trees-rf-predict/synthetic/rows=full	loop:trees-forest	-	-	-
+algos/loop-trees-gbdt-predict/synthetic/rows=full	loop:trees-gbdt	-	-	-
+algos/loop-prep-scaler-transform/synthetic/rows=full	loop:preprocessing	-	-	-
+algos/loop-metric-roc-auc/synthetic/rows=full	loop:metrics	-	-	-
+algos/loop-fn-lfilter/synthetic/rows=full	loop:functions	-	-	-
+algos/loop-fn-logistic-conf-int/synthetic/rows=full	loop:functions-c-library	-	-	-
+algos/loop-nn-predict/synthetic/rows=full	loop:neural-layers	-	-	-
+algos/loop-nn-train-step/synthetic/rows=full	loop:neural-train-step	-	-	-
+algos/loop-optim-adamw-step/synthetic/rows=full	loop:optimizers	-	-	-
+algos/loop-seq-lstm-predict/synthetic/rows=full	loop:sequence	-	-	-
+algos/loop-reader-read-image/synthetic/rows=full	loop:readers	-	-	-
+algos/survx-fine-gray/synthetic/rows=full	family:survival-competing-risks	-	-	-
+algos/survx-weibull-aft/synthetic/rows=full	family:survival-aft	-	-	-
+algos/survx-random-survival-forest/synthetic/rows=full	family:survival-forest	-	-	-
+algos/geostat-ordinary-kriging/synthetic/rows=full	family:geostat	-	-	-
+algos/hmm-gaussian-fit/synthetic/rows=full	family:hmm	-	-	-
+algos/seqmc-particle-filter/synthetic/rows=full	family:seqmc	-	-	-
+algos/causal-dr-learner/synthetic/rows=full	family:causal-learners	-	-	-
+algos/bayes-mcmc-nuts/synthetic/rows=full	family:bayes-mcmc	-	-	-
+algos/copula-gaussian-rvs/synthetic/rows=full	family:copula	-	-	-
+algos/chem-morgan-fingerprint/synthetic/rows=full	family:chem	-	-	-
+algos/mcrisk-mc-european/synthetic/rows=full	family:mcrisk-monte-carlo	-	-	-
+algos/statespace-kalman-filter/synthetic/rows=full	family:statespace	-	-	-
+algos/signal-pelt/synthetic/rows=full	family:changepoint	-	-	-
+algos/mixedmodels-mixedlm/synthetic/rows=full	family:mixedmodels	-	-	-
+algos/optimize-solve-qp/synthetic/rows=full	family:optimize	-	-	-
+algos/randstreams-sobol/synthetic/rows=full	family:randstreams	-	-	-
+algos/loop-survival-aft-predict/synthetic/rows=full	loop:survival	-	-	-
+algos/loop-geostat-variogram-fit/synthetic/rows=full	loop:geostat-variogram	-	-	-
+algos/loop-geostat-kriging-points/synthetic/rows=full	loop:geostat-kriging	-	-	-
+algos/loop-hmm-predict/synthetic/rows=full	loop:hmm	-	-	-
+algos/loop-causal-effect/synthetic/rows=full	loop:causal	-	-	-
+algos/loop-copula-logpdf/synthetic/rows=full	loop:copula	-	-	-
+algos/loop-randstream-random/synthetic/rows=full	loop:randstreams	-	-	-
+algos/loop-lm-next-tokens/synthetic/rows=full	loop:lm-generate-step	-	-	-
+algos/loop-lm-train-step/synthetic/rows=full	loop:lm-train-step	-	-	-
+algos/ecg-pan-tompkins-detect/synthetic/rows=full	family:ecg	-	-	-
+algos/pharmadev-bioequivalence/synthetic/rows=full	family:bioequivalence	-	-	-
+algos/pharmadev-pbpk-simulate/synthetic/rows=full	family:pbpk	-	-	-
+algos/medimg-register-rigid/synthetic/rows=full	family:registration	-	-	-
+algos/neuralops-sage-conv/synthetic/rows=full	family:graph-convolutions	-	-	-
+algos/neuralops-spectral-conv2d/synthetic/rows=full	family:neural-operators	-	-	-
+algos/pde-shallow-water/synthetic/rows=full	family:pde-hyperbolic	-	-	-
+algos/conformal-split-conformal-regressor/synthetic/rows=full	family:conformal-estimators	-	-	-
+algos/mixedmodels-gee/synthetic/rows=full	family:gee	-	-	-
+algos/eeg-csp/synthetic/rows=full	family:eeg	-	-	-
+algos/combat-harmonize/synthetic/rows=full	family:combat	-	-	-
+algos/loop-conformal-predict-interval/synthetic/rows=full	loop:conformal	-	-	-

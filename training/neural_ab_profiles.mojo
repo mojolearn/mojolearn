@@ -45,46 +45,6 @@ def nn_reduce_scratch_floats[LEAF: Int](n: Int) -> Int:
     return max(1, (n + LEAF - 1) // LEAF)
 
 
-def nn_reduce_into[LEAF: Int, SQUARE: Bool](
-    ctx: DeviceContext, mut dst: DeviceBuffer[DType.float32],
-    mut x: DeviceBuffer[DType.float32], mut left: DeviceBuffer[DType.float32],
-    mut right: DeviceBuffer[DType.float32], n: Int,
-) raises:
-    """Enqueue the profile sum; normalization/clip finishing is caller-owned.
-
-    Inputs must already satisfy the caller's finite/shape/refusal policy; this
-    is not a replacement for those public checks. Both scratch buffers have at
-    least nn_reduce_scratch_floats(n) elements and may not alias input/output.
-    """
-    # (Sweep 2026-11-15: the NN54 loss fold (SQUARE False) is deleted; only the NN57 squared norm remains.)
-    comptime assert SQUARE, "the NN54 loss profile (MOJOLEARN_IDN_CE_TOKEN_FOLD=1) is deleted"
-    comptime if not NN57_NORM_PROFILE:
-        raise Error("NN57 norm profile is not enabled")
-    if n < 0 or n > 2147483647:
-        raise Error("neural reduction count exceeds native index range")
-    var width = (n + LEAF - 1) // LEAF
-    # 128 threads only schedules independent logical leaves/nodes, keeping
-    # shared-memory demand zero and valid on the supported vendor block limits.
-    if width > 0:
-        ctx.enqueue_function[nn_reduce_leaves_kernel[LEAF, SQUARE]](
-            left.unsafe_ptr(), x.unsafe_ptr(), Int32(n),
-            grid_dim=((width + 127) // 128, 1, 1), block_dim=(128, 1, 1),
-        )
-    var in_left = True
-    while width > 1:
-        var count = (width + 1) // 2
-        if in_left:
-            ctx.enqueue_function[nn_reduce_level_kernel](right.unsafe_ptr(), left.unsafe_ptr(), Int32(width), grid_dim=((count + 127) // 128, 1, 1), block_dim=(128, 1, 1))
-        else:
-            ctx.enqueue_function[nn_reduce_level_kernel](left.unsafe_ptr(), right.unsafe_ptr(), Int32(width), grid_dim=((count + 127) // 128, 1, 1), block_dim=(128, 1, 1))
-        in_left = not in_left
-        width = count
-    if in_left:
-        ctx.enqueue_function[nn_reduce_result_kernel](dst.unsafe_ptr(), left.unsafe_ptr(), Int32(n == 0), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
-    else:
-        ctx.enqueue_function[nn_reduce_result_kernel](dst.unsafe_ptr(), right.unsafe_ptr(), Int32(n == 0), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
-
-
 def nn_reduce_pointer_into[LEAF: Int, SQUARE: Bool](
     ctx: DeviceContext, dst: _FP, x: _FP, scratch: _FP, n: Int,
 ) raises:

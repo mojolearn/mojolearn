@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Actual SVR providers, independent two-point optima and the 150x5 surface workload.
 
 The planted workload, salts, noise and quality bounds come from
@@ -9,13 +10,15 @@ not fit another model to manufacture expected predictions.
 from std.math import exp, tanh
 from core.host_parallel import host_parallelize
 from core.labels_native_host import labels_host_fsum
-from core.svr_native_api import SvrNativeDriver, SvrFitPlan, SvrFitRequest, SvrQueryRequest
+from svm.svr_native_api import SvrNativeDriver, SvrFitPlan, SvrFitRequest, SvrQueryRequest
 from svm.host.svr_native_host import svr_host_native_v1
 from svm.svr_native_device import svr_device_native_v1
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD, check_cases_serial
 
 
-comptime SVR_NATIVE_CASES = 12
+# Unit 11 (the B arm's candidate fit, MOJOLEARN_CLASSICAL_NATIVE_DISPATCH) removed 2026-11-23 with the arm.
+comptime SVR_NATIVE_CASES = 11
 comptime SVR_RESIDENT_CASES = 9
 
 
@@ -76,7 +79,7 @@ def fixture(driver: SvrNativeDriver, unit: Int, resident: Bool = False) raises:
         Int(bounds.unsafe_ptr()) if unit == 5 else 0, 0 if unit == 9 else n, d,
         # base_id, base_rows, index_id: no model-selection fold, QueryFold.none() = (-1, 0, -1) as the door
         # passes it (bindings/svc_kernel_native_door.mojo:1636). (0, 0, 0) named store id 0 as an active fold.
-        kernel, -1 if planted else 100000, 1000, 2, -1, 0, -1, driver.device() and unit != 11, False, unit == 11,
+        kernel, -1 if planted else 100000, 1000, 2, -1, 0, -1, driver.device(), False,
         gamma, c, epsilon, tolerance, coef0)
     if unit == 9:
         var refused = False
@@ -200,36 +203,78 @@ def fixture(driver: SvrNativeDriver, unit: Int, resident: Bool = False) raises:
 
 
 # ---- The host column (was svr_native_cpu_suite.mojo) ----
-def _run_cpu(mut report: Report) raises:
-    var cases = report.cases(SVR_NATIVE_CASES)
-    def run(unit: Int) {imm cases}:
-        try:
-            fixture(SvrNativeDriver(svr_host_native_v1), unit)
-        except problem:
-            cases.fail(unit, problem)
-    report.parallel(run, SVR_NATIVE_CASES)
+def _run_cpu() raises:
+    def run(unit: Int) raises:
+        fixture(SvrNativeDriver(svr_host_native_v1), unit)
+    check_cases("svr_native", SVR_NATIVE_CASES, run)
 
 
 # ---- The device column (was svr_native_gpu_suite.mojo) ----
 # Ordered numerical cases; shared-DeviceContext concurrent submission stays parked.
-def _run_gpu(mut report: Report) raises:
-    var cases = report.cases(SVR_NATIVE_CASES + SVR_RESIDENT_CASES)
-    for unit in range(SVR_NATIVE_CASES + SVR_RESIDENT_CASES):  # ordered shared-context numerical fixtures
-        try:
-            fixture(SvrNativeDriver(svr_device_native_v1), unit % SVR_NATIVE_CASES, unit >= SVR_NATIVE_CASES)
-        except problem:
-            cases.fail(unit, problem)
+def _run_gpu() raises:
+    # ordered shared-context numerical fixtures
+    def ordered_case(unit: Int) raises:
+        fixture(SvrNativeDriver(svr_device_native_v1), unit % SVR_NATIVE_CASES, unit >= SVR_NATIVE_CASES)
+    check_cases_serial("svr_native", SVR_NATIVE_CASES + SVR_RESIDENT_CASES, ordered_case)
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if CPU_COLUMN_BUILD:
-            _run_cpu(report)
-        else:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
+def test_svr_native() raises:
+    comptime if CPU_COLUMN_BUILD:
+        _run_cpu()
+    else:
+        _run_gpu()
 
 
-def register() -> Check:
-    return Check("svr_native", cpu=True, gpu=True, serial="", run=run_cases)
+# ---- refit (lane py2mojo-D6, 2026-11-22) ----
+# Ported from bindings/mojolearn/tests/test_svr_native_transport_boundary.py
+# `test_svr_refit_drops_previous_prepared_generation`: SVR(kernel='linear', C=2, epsilon=0.1, tol=1e-6,
+# max_iter=10000) fitted on [[-1, 0], [1, 0]] with y [-1, 1], then refitted in the SAME fit plan (the estimator's
+# storage) with y [-2, 2]: the second predictions are the second fit's, [-1.9, 1.9], never the first's [-0.9, 0.9]
+# (the symmetric two-point dual alpha = min(C, (|y| - epsilon) / 2)), each to 2e-4 as the original. The two fits run
+# in order (one plan); the query is the non-resident one on both columns. The estimator attributes stay in Python.
+def refit_fixture(driver: SvrNativeDriver) raises:
+    var n = 2
+    var d = 2
+    var source: List[Float32] = [-1.0, 0.0, 1.0, 0.0]
+    var plan = SvrFitPlan(n, d)
+    var device = driver.device()
+    for generation in range(2):  # driver-loop: the fit and the refit, in order, on the one plan
+        var scale = Float32(generation + 1)
+        var target: List[Float32] = [-scale, scale]
+        var request = SvrFitRequest(Int(source.unsafe_ptr()), Int(target.unsafe_ptr()), Int(plan.dual.unsafe_ptr()),
+            Int(plan.support.unsafe_ptr()), Int(plan.vectors.unsafe_ptr()), Int(plan.info.unsafe_ptr()), 0, n, d,
+            0, 10000, 1000, 2, -1, 0, -1, device, False, 0.5, 2.0, 0.1, 0.000001, 0.0)
+        plan.count = driver.fit(request)
+        require(plan.count == 2, "SVR refit " + String(generation) + ": support count " + String(plan.count))
+        var prediction = List[Float32](length=n, fill=-999)
+        var status = List[Int32](length=2, fill=-1)
+        var query = SvrQueryRequest(Int(source.unsafe_ptr()), Int(plan.dual.unsafe_ptr()),
+            Int(plan.vectors.unsafe_ptr()), Int(prediction.unsafe_ptr()), Int(status.unsafe_ptr()), n, d,
+            plan.count, 0, 2, 0, 0, -1, 0, -1, plan.info[0], 0.5, 256, 0.0)
+        _ = driver.query(query, False)
+        var expected = Float64(0.9) if generation == 0 else Float64(1.9)
+        for row in range(n):  # small-loop: the two predictions
+            var want = -expected if row == 0 else expected
+            require(abs(Float64(prediction[row]) - want) < 0.0002, "SVR fit " + String(generation) + " row "
+                + String(row) + ": predicted " + String(prediction[row]) + " expected " + String(want))
+        _ = target
+        _ = prediction
+        _ = status
+    _ = source
+    _ = plan
+
+
+def test_svr_refit() raises:
+    comptime if CPU_COLUMN_BUILD:
+        refit_fixture(SvrNativeDriver(svr_host_native_v1))
+    else:
+        refit_fixture(SvrNativeDriver(svr_device_native_v1))
+
+
+def main() raises:
+    # The tests by name, not discover_tests: discovery instantiates every function of the module, and the
+    # device column's functions do not compile in the host column build.
+    var suite = TestSuite()
+    suite.test[test_svr_native]()
+    suite.test[test_svr_refit]()
+    suite^.run()

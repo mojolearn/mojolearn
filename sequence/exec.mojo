@@ -30,9 +30,12 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from sequence.dispatch import apply
 from sequence.ets_team import IDN_ETS_TEAM, ets_team_replay, ets_team_replay_applies
 from sequence.exec_trait import Exec
+from sequence.exec_kept import ExecKept
 from sequence.execution_profile import ExecutionProfile
 from sequence.launch_profile import launch_profile_level, launch_profile_record
 from autograd.ops import OP_AGK_GEMM_EPI, OP_AGK_BIN_VJP_PART, OP_AG_REDUCE_PART, OP_AGF_LEVEL, agk_colsum_args
+from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX
+from sequence.garch_sim import OP_GARCH_SIM, OP_GARCH_SIM_MEAN  # audit-new-finance: the task weights
 from std.time import perf_counter_ns
 from sequence.host_gemm import host_gemm_pack, host_gemm_rows
 from sequence.gemm_split import GEMM_SPLITK, OP_GK_SPLIT, gemm_split_args, gemm_split_on
@@ -59,6 +62,7 @@ from sequence.ops import (
     OP_BIAS,
     OP_CELL_FWD_H,
     OP_CELL_BWD_H,
+    OP_CELL_BWD_H_MASK,
     OP_GEMM_EPI,
     OP_GEMM_EPI_TAIL,
     OP_COLSUM_DIV,
@@ -178,6 +182,15 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return 4 * max(a.i2, 1)
     elif OP == OP_STL_LOESS:
         return 4 * max(a.i1, 1)
+    # lane conv3d-direct-1: a direct convolution word is one chain of i9 terms (rankn_conv_ops.mojo)
+    elif OP == OP_RNV_DIRECT_FWD or OP == OP_RNV_DIRECT_DW or OP == OP_RNV_DIRECT_FIN or OP == OP_RNV_DIRECT_DX:
+        return max(a.i9, 1)
+    # audit-new-finance: one GARCH path is a recursion of L (+ burn) steps of a few dozen operations each; one
+    # (series, step) mean folds S paths
+    elif OP == OP_GARCH_SIM:
+        return 32 * max(a.i2 + (a.i6 if a.i7 == 0 else 0), 1)
+    elif OP == OP_GARCH_SIM_MEAN:
+        return max(a.i1, 1)
     else:
         return 2
 
@@ -233,9 +246,12 @@ struct HostExec(Exec, Movable):
     #: lane x7b: the block step ops' host-arm entries of the sessions on this
     #: executor (autograd/block_step_host.mojo)
     var steps: HostStepScratch
+    #: lane fft-3: buffers kept for this executor's life (sequence/exec_kept.mojo; the spectral tape's tables)
+    var kept: ExecKept
 
     def __init__(out self):
         self.steps = HostStepScratch()
+        self.kept = ExecKept()
         self.bufs = List[FP]()
         self.buf_sizes = List[Int]()
         self.execution_profile = ExecutionProfile()
@@ -415,6 +431,34 @@ struct HostExec(Exec, Movable):
                 self._gemm(g)
             self._launch[OP_CELL_BWD](a, n)
             return
+        comptime if OP == OP_CELL_BWD_H_MASK:
+            # lane seq-blocks-3: OP_CELL_BWD_H's GEMM, then the cell with the length mask (sequence/ops.mojo
+            # op_cell_bwd_h_mask: p4 carries the lengths, c_t is p3 + B H)
+            var m = a
+            # c_t is p3 + i5, the host-set offset (-B H in the reverse direction; lane nn-recurrent, lane
+            # diverge-metal-1: no select, the device body's form)
+            m.p4 = a.p3 + a.i5
+            m.p11 = a.p4
+            m.i9 = 1
+            if a.i3 != 0:
+                var H = a.i2
+                var GH = gates_of(a.i0) * H
+                var g = Args()
+                g.p0 = a.p9 + a.i4
+                g.p1 = a.p11
+                g.p2 = a.p5
+                g.i0 = a.i1
+                g.i1 = H
+                g.i2 = GH
+                g.i3 = GH
+                g.i4 = 1
+                g.i5 = H
+                g.i6 = 1
+                g.i7 = 1
+                g.i8 = H
+                self._gemm(g)
+            self._launch[OP_CELL_BWD](m, n)
+            return
         var tasks = host_launch_tasks(n, _element_weight[OP](a), self.workers)
         if tasks <= 1:
             for t in range(n):
@@ -463,6 +507,17 @@ struct HostExec(Exec, Movable):
     def sync(mut self) raises:
         var started = self.execution_profile.clock()
         self.execution_profile.waited(started)
+
+    def kept_find(mut self, key: Int) -> Int:
+        return self.kept.find(key)
+
+    def kept_add(mut self, key: Int, p: FP, n: Int) raises:
+        self.kept.add(key, Int(p), n)
+        while True:  # driver-loop: over the kept store's evictions (a few tables)
+            var gone = self.kept.evict()
+            if gone == 0:
+                break
+            self.free(FP(unsafe_from_address=gone))
 
     def execution_profile_begin(mut self) raises:
         if self.execution_profile.enabled:

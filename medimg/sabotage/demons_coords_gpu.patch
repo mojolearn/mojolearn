@@ -1,0 +1,12 @@
+diff --git a/medimg/reg_device.mojo b/medimg/reg_device.mojo
+--- a/medimg/reg_device.mojo
++++ b/medimg/reg_device.mojo
+@@ -385,7 +385,7 @@
+                 grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+         else:
+             ctx.enqueue_function[mi_field_coords_kernel](
+-                fa.unsafe_ptr(), coords.unsafe_ptr(), Int32(n), Int32(rank), Int32(d0), Int32(d1), Int32(d2),
++                fa.unsafe_ptr(), coords.unsafe_ptr(), Int32(n), Int32(rank), Int32(d0), Int32(d2), Int32(d1),  # SABOTAGE faults-medimg-demons-coords-gpu (lane faults, 2026-12-06): the device demons step maps voxels with the last two extents swapped, so the moving image is sampled off its grid and demons_registration moves on the device column only
+                 grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+             ctx.enqueue_function[mi_demons_kernel](
+                 fixb.unsafe_ptr(), fgrad.unsafe_ptr(), movb.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(),

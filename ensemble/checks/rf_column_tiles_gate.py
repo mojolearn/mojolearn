@@ -19,7 +19,7 @@ for mode in ("fast", "identical"):
     for arm in ("reference", "columns2", "columns4"):
         name = f"{mode}-{arm}"
         binary = out / name
-        command = ["pixi", "run", "mojo", "build", "-I", "."]
+        command = ["pixi", "run", "mojo", "build", "-j", os.environ.get("MOJOLEARN_COMPILE_JOBS") or "1", "-I", "."]
         if mode != "fast":
             command += ["-D", f"MOJOLEARN_NUMERIC_{mode.upper()}=1"]
         if arm != "reference":

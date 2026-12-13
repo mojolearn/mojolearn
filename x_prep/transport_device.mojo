@@ -3,18 +3,26 @@
 published at `_mojolearn_x_prep` init (`publish_x_prep_transport_device`).
 Each branch is the body of the matching `*_binding` entry of
 bindings/_mojolearn_x_prep.mojo on typed words: the same checks, the same
-device program runner and resident store. No numeric change."""
+device program runner and resident store. No numeric change.
+The store operations run `store_transport_op` (core/store_transport_device.mojo), the body the base binding's
+store entry runs too: one store, two entries."""
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_X_PREP
 from core.shared_slot import SharedSlot
-from x_prep.device import run_program_device, run_program_device_ranges, x_prep_ctx, X_PREP_STORE
-from x_prep.transport_abi import (
-    XP_TRANSPORT_ABI, XP_OP_COUNT, XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_DEV_PUT, XP_DEV_FREE,
-    XP_DEV_TAKE_ROWS, xp_validate_call, xp_vendor_word,
+# the two member publications, made by the prob unit in a split build (naive_bayes/seam_nb_publish.mojo; once per
+# transport publication)
+from naive_bayes.seam_nb_publish import prob_naive_bayes_member_publish, prob_discriminant_member_publish
+from x_prep.device import run_program_device, run_program_device_ranges
+from x_prep.store_transport_device import store_transport_op  # lane untangle-front: git mv out of core/
+from core.transport_abi import (
+    XP_TRANSPORT_ABI, XP_OP_COUNT, XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_MAXABS_FIT_DIRECT,
+    xp_validate_call, xp_vendor_word,
 )
+from x_prep.prep3 import PREP3_MAXABS
+from x_prep.fastmaxabs import maxabs_fit_direct
 
 
 def _xp_device_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -39,17 +47,37 @@ def _xp_device_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
             raise Error("x_prep: invalid program buffers")
         run_program_device_ranges(a[0], p[0], a[1], p[3], p[1], a[2], p[2], a[3], p[4], a[4], p[5])
         return p[3]
-    if op == XP_DEV_PUT:
-        return X_PREP_STORE.get_or_create_ptr()[].put(x_prep_ctx(), a[0], p[0])
-    if op == XP_DEV_FREE:
-        X_PREP_STORE.get_or_create_ptr()[].free(x_prep_ctx(), p[0])
-        return 0
-    if op == XP_DEV_TAKE_ROWS:
-        return X_PREP_STORE.get_or_create_ptr()[].take_rows(x_prep_ctx(), p[0], p[1], a[0], p[2])
-    raise Error("x_prep transport ABI: unknown operation " + String(op))
+    comptime if PREP3_MAXABS:
+        if op == XP_MAXABS_FIT_DIRECT:
+            # The body of bindings/_mojolearn_x_prep.mojo `maxabs_fit_direct_binding` on typed words (lane
+            # pyout-w4-L6: the Prep member's MaxAbsScaler fit runs this measured route): the same checks, the same
+            # call. Registered where that entry is (PREP3_MAXABS); elsewhere the store's "unknown operation".
+            var n = p[0]
+            var d = p[1]
+            if a[0] == 0 or a[1] == 0 or n <= 0 or d <= 0 or n > (2 ** 31 - 1) // d:
+                raise Error("x_prep maxabs_fit_direct: invalid buffers or shape")
+            maxabs_fit_direct(a[0], n, d, a[1])
+            return 2 * d
+    # The store operations (XP_DEV_PUT, _FREE, _TAKE_ROWS, _LIVE, _READ): the five branches that stood here
+    # moved byte for byte to core/store_transport_device.mojo `store_transport_op` (lane lane-loads-3,
+    # 2026-11-28), the one body this entry and the base binding's store entry both run on the one store. It
+    # ends with this function's "unknown operation" refusal, in the same words.
+    return store_transport_op(op, a, p)
+
+
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 
 def x_prep_transport_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _x_prep_transport_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _x_prep_transport_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                                ff: Int, nf: Int, result: Int, context: Int,
                                sink: NativeDescriptorError) abi("C") -> Int:
     try:
@@ -85,3 +113,9 @@ def publish_x_prep_transport_device() raises:
     var owner = XPREP_TRANSPORT_DEVICE_OWNER.get_or_create_ptr()
     prep_table_publish[PREP_TABLE_X_PREP](PrepEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(owner),
         [String(XP_TRANSPORT_ABI)], [XP_OP_COUNT], [x_prep_transport_device_v1])
+    # The NaiveBayes members (core/naive_bayes_member.mojo: GaussianNB) under
+    # the same key: they run their programs through the transport entry
+    # their route carries, never a table.
+    prob_naive_bayes_member_publish(Int(GLOBAL_NUMERIC_MODE), word, Int(owner))
+    # The Discriminant members (core/discriminant_member.mojo), likewise.
+    prob_discriminant_member_publish(Int(GLOBAL_NUMERIC_MODE), word, Int(owner))

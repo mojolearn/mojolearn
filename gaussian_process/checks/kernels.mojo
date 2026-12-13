@@ -94,12 +94,14 @@ number of roundings and the order they happen in. sklearn's `Sum` and
 `Product` are the same two lines and the same non-rewriting.
 """
 
+from core.classical_fast_nvamd import CF_GP_IDN_PRESCALE
 from core.device_plan import device_plan_device, device_plan_setting
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from gaussian_process.gp_var_seg import (
+    gp_var_sumsq_part,
     GP_IDN_VAR_SEG,
     GP_VAR_PTS,
     GP_VAR_SEGS,
@@ -109,13 +111,13 @@ from gaussian_process.gp_var_seg import (
     gp_var_tree8,
 )
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx_on
 from core.multi_gpu import peer_clone
 from std.os import getenv
 from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 from core.identity_trace import IdentityTrace
-from gaussian_process.afcl_prediction import AFCL_L11, AFCL_GP_VAR_TPB
 from gaussian_process.checks.gp_sabotage import (
     GP_SAB_NONE,
     gp_sabotage_touches_kernel_matrix,
@@ -126,6 +128,8 @@ from gaussian_process.checks.gp_sabotage import (
     sabotage_variance_kernel,
 )
 from kde.impl.distance.distance_ops import l2_unexp_core
+from gaussian_process.gp_fp_items import gp_fp_value, gp_combine_cell, gp_white_cell
+from gaussian_process.gp_stationary_cells import gp_matern_cell, gp_rbf_cell
 from checks.numerics import (
     ftz,
     identical_div,
@@ -156,7 +160,12 @@ comptime GP_K_RBF = 2
 comptime GP_K_MATERN = 3
 comptime GP_K_SUM = 4
 comptime GP_K_PROD = 5
-comptime GP_K_KIND_COUNT = 6
+# lane chem-graph-4 (2026-11-29): the fingerprint leaves, numbered after every
+# older kind so each dispatch chain tests them last
+# (gaussian_process/gp_fp_items.mojo).
+comptime GP_K_TANIMOTO = 6
+comptime GP_K_MINMAX = 7
+comptime GP_K_KIND_COUNT = 8
 
 #: **STRUCTURAL PIN. DEVIATION 1756.** The longest postfix node list and the
 #: deepest operand stack accepted. Not a numerical parameter -- no bit
@@ -238,7 +247,8 @@ struct GPKernelSpec(Copyable, Movable):
 
     `kinds[t]`      one of the `GP_K_*` values
     `params[t]`     `constant_value` for CONST, `noise_level` for WHITE,
-                    `nu` for MATERN, unused (`+0.0`) for RBF, SUM and PROD
+                    `nu` for MATERN, `variance` for TANIMOTO and MINMAX,
+                    unused (`+0.0`) for RBF, SUM and PROD
     `ls_off[t]`     offset into `length_scales` for RBF and MATERN
     `ls_len[t]`     1 for an isotropic length scale, `n_features` for ARD.
                     **Anisotropic IS the ARD case**; there is no third
@@ -416,6 +426,39 @@ def gp_kernel_matern(
     return _leaf_spec(GP_K_MATERN, nu, length_scale)
 
 
+def _validate_variance(variance: Float32, what: String) raises:
+    """A fingerprint leaf's variance, refused as `gp_kernel_const` refuses
+    its constant: NaN and negative values by name."""
+    if variance != variance:
+        raise Error(what + ": variance is NaN; refused by name (DEVIATION 1768)")
+    if variance < Float32(0.0):
+        raise Error(
+            what
+            + ": variance must be non-negative, got bits 0x"
+            + gp_hex32_bits(variance)
+            + ". A negative variance makes the kernel matrix negative"
+            " definite, so the factorization would refuse at a pivot"
+            " downstream of the actual mistake"
+        )
+
+
+def gp_kernel_tanimoto(variance: Float32) raises -> GPKernelSpec:
+    """`TanimotoKernel(variance)` (lane chem-graph-4, GAUCHE's
+    TanimotoKernel times a scale): `variance * <x, y> / (<x, x> + <y, y> -
+    <x, y>)` on rows holding one column per fingerprint bit or counts
+    (`gaussian_process/gp_fp_items.mojo`). No length scale."""
+    _validate_variance(variance, String("gp_kernel_tanimoto"))
+    return _leaf_spec(GP_K_TANIMOTO, variance, List[Float32]())
+
+
+def gp_kernel_minmax(variance: Float32) raises -> GPKernelSpec:
+    """`MinMaxKernel(variance)` (lane chem-graph-4, GAUCHE's MinMaxKernel
+    times a scale): `variance * sum min(x_f, y_f) / sum max(x_f, y_f)` on
+    non-negative count rows. No length scale."""
+    _validate_variance(variance, String("gp_kernel_minmax"))
+    return _leaf_spec(GP_K_MINMAX, variance, List[Float32]())
+
+
 def _combine(
     a: GPKernelSpec, b: GPKernelSpec, op: Int
 ) raises -> GPKernelSpec:
@@ -485,6 +528,10 @@ def gp_kernel_from_name(name: String) raises -> Int:
         return GP_K_RBF
     if name == "Matern":
         return GP_K_MATERN
+    if name == "TanimotoKernel":
+        return GP_K_TANIMOTO
+    if name == "MinMaxKernel":
+        return GP_K_MINMAX
     if (
         name == "DotProduct"
         or name == "RationalQuadratic"
@@ -499,15 +546,16 @@ def gp_kernel_from_name(name: String) raises -> Int:
             + "' exists in scikit-learn (sklearn/gaussian_process/"
             "kernels.py) and is NOT implemented. gaussian_process/NOT_IMPLEMENTED.tsv"
             " carries the row and the reason. This lane implements"
-            " ConstantKernel, WhiteKernel, RBF and Matern at nu in"
-            " {0.5, 1.5, 2.5}, and sums and products of them. Refused by"
-            " name rather than silently substituted"
+            " ConstantKernel, WhiteKernel, RBF, Matern at nu in"
+            " {0.5, 1.5, 2.5}, TanimotoKernel and MinMaxKernel, and sums and"
+            " products of them. Refused by name rather than silently"
+            " substituted"
         )
     raise Error(
         "gp_kernel_from_name: unknown kernel '"
         + name
-        + "'. The supported names are ConstantKernel, WhiteKernel, RBF"
-        " and Matern"
+        + "'. The supported names are ConstantKernel, WhiteKernel, RBF,"
+        " Matern, TanimotoKernel and MinMaxKernel"
     )
 
 
@@ -587,6 +635,10 @@ def gp_kernel_name(spec: GPKernelSpec) -> String:
             out += "+"
         elif k == GP_K_PROD:
             out += "*"
+        elif k == GP_K_TANIMOTO:
+            out += "Tanimoto(0x" + gp_hex32_bits(spec.params[t]) + ")"
+        elif k == GP_K_MINMAX:
+            out += "MinMax(0x" + gp_hex32_bits(spec.params[t]) + ")"
         else:
             out += "?"
     return out
@@ -622,6 +674,10 @@ def gp_kernel_stack_depth(spec: GPKernelSpec) raises -> Int:
                 )
             sp -= 1
         elif k >= 0 and k < GP_K_SUM:
+            sp += 1
+            if sp > peak:
+                peak = sp
+        elif k == GP_K_TANIMOTO or k == GP_K_MINMAX:
             sp += 1
             if sp > peak:
                 peak = sp
@@ -729,6 +785,10 @@ def gp_kernel_diag(spec: GPKernelSpec) raises -> Float32:
             stack.append(ftz(spec.params[t]))
         elif k == GP_K_RBF or k == GP_K_MATERN:
             stack.append(Float32(1.0))
+        elif k == GP_K_TANIMOTO or k == GP_K_MINMAX:
+            # lane chem-graph-4: every row's similarity to itself is exactly 1
+            # (gaussian_process/gp_fp_items.mojo), so k(x, x) = variance
+            stack.append(ftz(spec.params[t]))
         else:
             var b = stack[len(stack) - 1]
             var a = stack[len(stack) - 2]
@@ -758,8 +818,16 @@ def gp_kernel_diag(spec: GPKernelSpec) raises -> Float32:
 #: materializes the scaled copy), so no bit moves on any column.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path umbrella; the resident defaults kept, EXP:2438) deleted 2026-11-15 by lane/expdel2-07-base; code recoverable at 508bbde394.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-07-base.patch
+# lane fast-2-classical (2026-12-02): `or CF_GP_IDN_PRESCALE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime GP_IDN_PRESCALE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and not (
     is_defined["MOJOLEARN_IDN_GP_PRESCALE_OFF"]()
+) or CF_GP_IDN_PRESCALE
+
+#: fast-refusals (2026-12-07): the row-shard device-range refusal (the IDENTICAL library keeps its old words).
+comptime _GP_DEVICE_RANGE_TEXT = (
+    "parallel GP requires IDENTICAL and 1..64 devices" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "parallel GP requires 1..64 devices"
 )
 
 
@@ -878,10 +946,7 @@ def gp_white_kernel(
         return
     var i = t // n
     var j = t - i * n
-    if Int(is_self_in) != 0 and i + Int(global_row_start) == j:
-        out_k.unsafe_store(t, ftz(noise))
-    else:
-        out_k.unsafe_store(t, Float32(0.0))
+    out_k.unsafe_store(t, gp_white_cell(i + Int(global_row_start), j, Int(is_self_in) != 0, noise))
 
 
 
@@ -923,8 +988,8 @@ def gp_rbf_kernel(
     var i = t // n
     var j = t - i * n
     var d2 = gp_scaled_sqdist(x, y, ls, i, j, d, Int(ls_len_in))
-    var e = ftz(identical_mul(Float32(-0.5), d2))
-    out_k.unsafe_store(t, ftz(identical_exp(e)))
+    # The one epilogue (gaussian_process/gp_stationary_cells.mojo), one cell wide; the host column calls it too.
+    out_k.unsafe_store(t, gp_rbf_cell[1](d2)[0])
 
 
 def gp_matern_kernel(
@@ -973,20 +1038,31 @@ def gp_matern_kernel(
     var i = t // n
     var j = t - i * n
     var d2 = gp_scaled_sqdist(x, y, ls, i, j, d, Int(ls_len_in))
-    var dist = ftz(identical_sqrt(d2))
-    if nu_sel == 0:
-        out_k.unsafe_store(t, ftz(identical_exp(-dist)))
+    # The one epilogue (gaussian_process/gp_stationary_cells.mojo), one cell wide; the host column calls it too.
+    out_k.unsafe_store(t, gp_matern_cell[1](d2, nu_sel, sqrt3, sqrt5)[0])
+
+
+def gp_fp_kernel(
+    out_k: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    n_in: Int32,
+    d_in: Int32,
+    minmax_in: Int32,
+    variance: Float32,
+):
+    """`TanimotoKernel` / `MinMaxKernel` (lane chem-graph-4): one thread a
+    cell, `gp_fp_value` over the raw rows (no length scale, no prescale).
+    `minmax` is resolved on the host from the node kind."""
+    var m = Int(m_in)
+    var n = Int(n_in)
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= m * n:
         return
-    if nu_sel == 1:
-        var s = ftz(identical_mul(dist, sqrt3))
-        var pre = ftz(Float32(1.0) + s)
-        out_k.unsafe_store(t, ftz(identical_mul(pre, ftz(identical_exp(-s)))))
-        return
-    var s5 = ftz(identical_mul(dist, sqrt5))
-    var ss = ftz(identical_mul(s5, s5))
-    var third = ftz(identical_div(ss, Float32(3.0)))
-    var pre5 = ftz(ftz(Float32(1.0) + s5) + third)
-    out_k.unsafe_store(t, ftz(identical_mul(pre5, ftz(identical_exp(-s5)))))
+    var i = t // n
+    var j = t - i * n
+    out_k.unsafe_store(t, gp_fp_value(x, i, y, j, Int(d_in), Int(minmax_in) != 0, variance))
 
 
 def gp_combine_kernel(
@@ -1002,12 +1078,7 @@ def gp_combine_kernel(
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= mn:
         return
-    var av = ftz(a.unsafe_load(t))
-    var bv = ftz(b.unsafe_load(t))
-    if Int(is_prod_in) != 0:
-        a.unsafe_store(t, ftz(identical_mul(av, bv)))
-    else:
-        a.unsafe_store(t, ftz(av + bv))
+    a.unsafe_store(t, gp_combine_cell(a.unsafe_load(t), b.unsafe_load(t), Int(is_prod_in) != 0))
 
 
 def gp_copy_kernel(
@@ -1128,9 +1199,7 @@ def gp_variance_seg_kernel(
     var hi = min(lo + seg_len, n_train)
     var acc = Float32(0.0)
     if t < n_star:
-        for i in range(lo, hi):
-            var vv = ftz(v.unsafe_load(i * n_star + t))
-            acc = ftz(identical_mul_add(vv, vv, acc))
+        acc = gp_var_sumsq_part(v, lo, hi, n_star, t)
     part[unsafe_offset=ty * GP_VAR_PTS + tx] = acc
     barrier()
     if ty != 0 or t >= n_star:
@@ -1269,8 +1338,11 @@ def gp_kernel_matrix(
         var setting = device_plan_setting("MOJOLEARN_GP_DEVICE_COUNT")
         if setting != "" and setting != "1":
             var count = Int(setting)
-            if count < 1 or count > 64 or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-                raise Error("parallel GP requires IDENTICAL and 1..64 devices")
+            # fast-refusals (2026-12-07): the refusal outside IDENTICAL is gone;
+            # the device-range refusal keeps its IDENTICAL words unchanged. Each
+            # owner evaluates its own rows with this function on one device.
+            if count < 1 or count > 64:
+                raise Error(String(_GP_DEVICE_RANGE_TEXT))
             if sabotage != GP_SAB_NONE:
                 raise Error("parallel GP does not execute sabotage probes")
             _gp_rows(ctx, output, x, y, dls, m, n, d, spec, is_self, elem_tpb, count)
@@ -1348,7 +1420,9 @@ def gp_kernel_matrix(
                 grid_dim=(grid, 1, 1),
                 block_dim=(elem_tpb, 1, 1),
             )
-        else:
+        elif kind < GP_K_SUM:
+            # RBF and MATERN (lane chem-graph-4: the one compare that sends the
+            # fingerprint leaves past this branch)
             var lsview = dls.create_sub_buffer[DType.float32](
                 Int(spec.ls_off[t]), Int(spec.ls_len[t])
             )
@@ -1444,6 +1518,21 @@ def gp_kernel_matrix(
                         block_dim=(elem_tpb, 1, 1),
                     )
             _ = lsview^
+        else:
+            # GP_K_TANIMOTO / GP_K_MINMAX (gp_kernel_stack_depth refused every
+            # other kind): the raw rows, the variance from the node
+            ctx.enqueue_function[gp_fp_kernel](
+                slot.unsafe_ptr(),
+                x.unsafe_ptr(),
+                y.unsafe_ptr(),
+                Int32(m),
+                Int32(n),
+                Int32(d),
+                Int32(1) if kind == GP_K_MINMAX else Int32(0),
+                spec.params[t],
+                grid_dim=(grid, 1, 1),
+                block_dim=(elem_tpb, 1, 1),
+            )
         _ = slot^
         sp += 1
 
@@ -1534,7 +1623,6 @@ def gp_predictive_variance(
                 block_dim=(GP_VAR_PTS, GP_VAR_SEGS, 1),
             )
         else:
-            var var_tpb = AFCL_GP_VAR_TPB if AFCL_L11 else elem_tpb
             ctx.enqueue_function[gp_variance_kernel](
                 var_out.unsafe_ptr(),
                 std_out.unsafe_ptr(),
@@ -1543,8 +1631,8 @@ def gp_predictive_variance(
                 Int32(n_train),
                 Int32(n_star),
                 kss,
-                grid_dim=((n_star + var_tpb - 1) // var_tpb, 1, 1),
-                block_dim=(var_tpb, 1, 1),
+                grid_dim=((n_star + elem_tpb - 1) // elem_tpb, 1, 1),
+                block_dim=(elem_tpb, 1, 1),
             )
     trace.record_device(ctx, "gp.var", var_out, n_star)
     trace.record_device(ctx, "gp.clamped", clamped, n_star)
@@ -1601,6 +1689,7 @@ def _gp_rows(ctx: DeviceContext, mut output: DeviceBuffer[DType.float32],
     ctx.synchronize()
     var active = min(count, m)
     var shards = List[GPRowShard]()
+    var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
     for rank in range(active):
         var first = m * rank // active
         var rows = m * (rank + 1) // active - first
@@ -1612,7 +1701,7 @@ def _gp_rows(ctx: DeviceContext, mut output: DeviceBuffer[DType.float32],
             # so no length and no validation moves.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=device_plan_device(rank))
+        var device = driver_device_ctx_on(device_plan_device(rank), seen)
         var xv = x.create_sub_buffer[DType.float32](source * d, rows * d)
         var yv = y.create_sub_buffer[DType.float32](0, n * d)
         var local_x = peer_clone(ctx, device, xv)

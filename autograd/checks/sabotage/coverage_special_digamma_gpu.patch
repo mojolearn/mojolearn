@@ -1,0 +1,13 @@
+diff --git a/autograd/special_sabotage.mojo b/autograd/special_sabotage.mojo
+index b59a912572..00a4a83552 100644
+--- a/autograd/special_sabotage.mojo
++++ b/autograd/special_sabotage.mojo
+@@ -9,7 +9,7 @@
+ #   RANDN_STREAM: randn_like ignores its counter (stream 0), so a counter other than 0 draws the counter-0 noise.
+ from std.sys.compile import is_defined
+ 
+-comptime SPF_SABOTAGE_DIGAMMA = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_DIGAMMA"]()
++comptime SPF_SABOTAGE_DIGAMMA = True  # SABOTAGE
+ comptime SPF_SABOTAGE_DIGAMMA_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_DIGAMMA_HOST"]()
+ comptime SPF_SABOTAGE_ZINB_ZERO = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_ZINB_ZERO"]()
+ comptime SPF_SABOTAGE_ZINB_ZERO_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_ZINB_ZERO_HOST"]()

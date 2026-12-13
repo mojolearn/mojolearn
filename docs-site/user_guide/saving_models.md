@@ -1,6 +1,6 @@
 # Saving and loading models
 
-A fitted mojolearn model can be written to a file, loaded back on any supported device, and used to
+A fitted Mojolearn model can be written to a file, loaded back on any supported device, and used to
 predict on a machine with no GPU. Under `identical`, the loaded model predicts the same bits as the
 model that was saved.
 
@@ -82,7 +82,7 @@ came from. `host_model` also opens linear, ridge, logistic, PCA, truncated SVD, 
 lasso, elastic net, kernel ridge, Nystroem and random Fourier feature files. A format it does not serve
 is refused with the format tag the file carries.
 
-The CPU bindings compute `identical` bits only. They return the same dtypes the GPU estimators return
+The CPU column computes `identical` bits only. They return the same dtypes the GPU estimators return
 for the same file. On a CPU-only install, `Estimator.load(path)` followed by `predict` also runs on the
 CPU for the families listed under "Prediction from a saved model" in
 [Devices and the CPU](devices.md#the-cpu-surface).
@@ -93,7 +93,7 @@ Random forests and Extra Trees have two prediction algorithms, chosen with `infe
 
 | `inference_engine` | Behavior |
 |---|---|
-| `auto` (default) | `parallel_groves` in `fast` (Apple GPUs only); `sequential` in `identical` |
+| `auto` (default) | `parallel_groves` with fast kernels, `sequential` with identical kernels |
 | `sequential` | Each row adds trees in increasing tree order, then divides by the tree count |
 | `parallel_groves` | 32 fixed tree groups in parallel, combined by a fixed 16/8/4/2/1 reduction |
 

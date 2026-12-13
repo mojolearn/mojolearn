@@ -1,0 +1,13 @@
+diff --git a/causal/device.mojo b/causal/device.mojo
+index 9e1e1e3799..8bfe95390b 100644
+--- a/causal/device.mojo
++++ b/causal/device.mojo
+@@ -830,7 +830,7 @@ def k_points(flags: WPI, ex: WPI, pre: WP64, n: Int32, qini: Int32, xs: WP64, ys
+     if flags[r] == Int64(0):
+         return
+     var q = Int(ex[r])
+-    xs[q + 1] = dfrom_int(r + 1)
++    xs[q + 1] = dfrom_int(r)  # SABOTAGE causal-gpu-curve (cov-nf-c-gpu-causal): the device x one row short
+     ys[q + 1] = curve_point(r, pre[r], pre[nn + r], pre[2 * nn + r], Int(qini) != 0)
+ 
+ 

@@ -135,7 +135,7 @@ def test_measurement_local_version_direct_url(filename, hash_value, refusal):
 
 
 @pytest.mark.parametrize("over,needle", [
-    ({IMPORT: {"module_file": "/repo/python/mojolearn/__init__.py"}}, "site-packages"),
+    ({IMPORT: {"module_file": "/repo/bindings/mojolearn/__init__.py"}}, "site-packages"),
     ({"mojolearn-core": {"version": "0.8.43"}}, "0.8.43"),
     ({"mojolearn-nvidia": {"version": "0.8.45"}}, "0.8.45"),
     ({"mojolearn-core": {"direct_url": None}}, "not installed from the verified file"),

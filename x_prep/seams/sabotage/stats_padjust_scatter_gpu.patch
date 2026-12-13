@@ -1,0 +1,13 @@
+diff --git a/core/padjust_words.mojo b/core/padjust_words.mojo
+--- a/core/padjust_words.mojo
++++ b/core/padjust_words.mojo
+@@ -218,6 +218,9 @@ def pj_last_at(srt: PW, m: Int, v: D64) -> Int:
+             lo = mid + 1
+         else:
+             hi = mid
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage-stats-padjust-scatter-gpu (lane gpu-owed-2): the position after the value's run
++        return min(lo, m - 1)
+     return lo - 1
+ 
+ 

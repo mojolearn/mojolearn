@@ -25,6 +25,7 @@ that is neither a vote nor a mean and that every downstream class index is
 relative to.
 """
 
+from core.classical_fast_nvamd import CF_KNN_IDN_VOTE_CACHE
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
@@ -48,7 +49,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_KNN_VOTE_CACHE_OFF (old per-predict label upload under IDENTICAL, no A/B row) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 38a095aad3.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_KNN_VOTE_CACHE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime KNN_IDN_VOTE_CACHE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_KNN_IDN_VOTE_CACHE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime KNN_IDN_VOTE_CACHE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_KNN_IDN_VOTE_CACHE
 
 
 struct KnnVoteCache(Movable):

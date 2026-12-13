@@ -22,7 +22,7 @@ the portable float32 seams, so the features are the same bits everywhere."""
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_div, identical_exp, identical_mul, identical_sin, identical_sqrt
 from std.memory import bitcast
-from checks.soft_f64 import SF64_NAN, SF64_ONE, SF64_SIGN, SF64_ZERO, sf64_add, sf64_div, sf64_lt, sf64_sub, sf64_to_f32
+from core.soft_f64 import SF64_NAN, SF64_ONE, SF64_SIGN, SF64_ZERO, sf64_add, sf64_div, sf64_lt, sf64_sub, sf64_to_f32
 
 comptime TWO_PI: Float32 = 6.283185307179586
 comptime MEM = 5
@@ -1079,7 +1079,7 @@ def op_prophet_predict(t: Int, a: Args):
 # `prophet_features` computed t = (days - start) / t_scale and the seasonal
 # phases fmod(days, P) / P (+ 1 when negative) in float64 on the host, one
 # rounding to float32 each. Here every float64 step is soft binary64 over the
-# IEEE words (checks/soft_f64.mojo: correctly rounded, integer instructions
+# IEEE words (core/soft_f64.mojo: correctly rounded, integer instructions
 # only, so Apple without float64 too) and the fmod is the exact integer long
 # division it was: the IEEE results the host float64 unit gave, the same
 # bits, on every column.

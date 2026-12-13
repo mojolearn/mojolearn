@@ -1,0 +1,12 @@
+diff --git a/x_metrics/regression.mojo b/x_metrics/regression.mojo
+--- a/x_metrics/regression.mojo
++++ b/x_metrics/regression.mojo
+@@ -70,7 +70,7 @@
+         var d = ftz(y - pr)
+         v = identical_mul(d, d)
+     elif kind == TERM_ABS:
+-        v = abs(ftz(y - pr))
++        v = ftz(y - pr)  # SABOTAGE faults-metrics-reg-term-abs (lane faults, 2026-12-06): the absolute error loses its abs (MAE, median absolute error, max error move), both columns
+     elif kind == TERM_SQLOG:
+         var d = ftz(identical_log1p(y) - identical_log1p(pr))
+         v = identical_mul(d, d)

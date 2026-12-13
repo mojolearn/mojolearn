@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -455,7 +455,7 @@
+     if info != 0:
+         return info
+     for a in range(m):
+-        beta.unsafe_store(bo + a, g.unsafe_load(go + a * (m + 1) + m))
++        beta.unsafe_store(bo + a, gmul(Float32(2.0), g.unsafe_load(go + a * (m + 1) + m)))
+     small_fwd(la, lo, m, beta, bo, 1)
+     small_bwd(la, lo, m, beta, bo, 1)
+     return 0

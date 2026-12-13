@@ -1,0 +1,12 @@
+diff --git a/mcrisk/bs.mojo b/mcrisk/bs.mojo
+--- a/mcrisk/bs.mojo
++++ b/mcrisk/bs.mojo
+@@ -110,7 +110,7 @@
+         var decay = -mc_q(mc_m(mc_m(c.sf, c.pdf1), sig), mc_m(Float32(2), c.sqt))
+         var carry_r = mc_m(cp, mc_m(r, mc_m(c.kf, c.nd2)))
+         var carry_q = mc_m(cp, mc_m(q, mc_m(c.sf, c.nd1)))
+-        return mc_q(mc_a(mc_s(decay, carry_r), carry_q), Float32(365))
++        return mc_q(mc_a(mc_a(decay, carry_r), carry_q), Float32(365))  # SABOTAGE (coverage-mcrisk-bs-theta)
+     # BS_RHO
+     return mc_m(mc_m(cp, mc_m(mc_m(c.kf, t), c.nd2)), Float32(0.01))
+ 

@@ -1,0 +1,12 @@
+diff --git a/core/member_call_forms.mojo b/core/member_call_forms.mojo
+--- a/core/member_call_forms.mojo
++++ b/core/member_call_forms.mojo
+@@ -122,7 +122,7 @@
+         var count = 0
+         for b in range(len(block_names)):  # small-loop(the call's named block entries)
+             if block_names[b] == items[k]:
+-                count += 1
++                count += 2  # SABOTAGE faults-core-params-block-count (lane core-params, 2026-12-07): a block keyword's count is twice its arrays (both columns: host words); Session.vjp_if / vjp_while seeds, Session.fit targets
+         if flags[k].byte_length() > 0:
+             _derived(keys, values, flags[k], SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if count > 0 else 0.0, String("")))
+         if counts[k].byte_length() > 0:

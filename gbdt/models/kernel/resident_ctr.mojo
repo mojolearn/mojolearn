@@ -28,7 +28,7 @@ staging kernel reads as before:
 THE SAME BITS AS THE HOST. Every float32 operation of the host statements
 (`(count + prior_num) / (total + prior_denom)`, `(ctr + shift) * scale`, the
 int-to-float conversions) is computed as the correctly rounded soft-float64
-result narrowed once (`checks/soft_f64.mojo`), which is the correctly rounded
+result narrowed once (`core/soft_f64.mojo`), which is the correctly rounded
 float32 result of that one operation on every vendor: no contraction, no
 approximate division, subnormals honored. The comparisons and the integer
 key arithmetic are exact. The host column (`gbdt/train.mojo::predict_floats`)
@@ -51,7 +51,7 @@ from core.device_zero import enqueue_fill
 from core.transfer import transfer_upload_list, transfer_upload_ptr
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
-from checks.soft_f64 import (
+from core.soft_f64 import (
     sf64_add,
     sf64_div,
     sf64_from_f32,
@@ -60,6 +60,7 @@ from checks.soft_f64 import (
     sf64_to_f32,
 )
 from gbdt.ctrs.ctr import CTR_BORDERS, CTR_COUNTER, CTR_FEATURE_FREQ
+from gbdt.exact_compare import exact_f32_gt
 from gbdt.models.ctr_value_table import (
     TCtrValueTable,
     column_plan,
@@ -217,12 +218,14 @@ def _simple_value(  # device-helper: one row's CTR value inside ctr_simple_expan
 def _bin_of(  # device-helper: one value's bin against one column's borders inside the expansion kernels
     borders: MutPointer[Float32, MutAnyOrigin], column: Int, v: Float32
 ) -> UInt32:
-    """`for b in borders[column]: if v > b: bin += 1`."""
+    """`for b in borders[column]: if v > b: bin += 1`, the `>` decided on the
+    bit patterns (`exact_f32_gt`, the fit's quantizer) so a subnormal CTR value
+    is not flushed by Metal's float compare (round 17, gbdt importances)."""
     var slab = column * CTR_BORDER_SLAB
     var count = Int(borders[slab])
     var bin = 0
     for b in range(count):  # small-loop(count: borders of one model column, under 256): device statement, one value's bin
-        if v > borders[slab + 1 + b]:
+        if exact_f32_gt(v, borders[slab + 1 + b]):
             bin += 1
     return UInt32(bin)
 
@@ -631,11 +634,15 @@ def enqueue_resident_ctr_expand(
     row_major: Bool,
     mut d_borders: DeviceBuffer[DType.float32],
     mut d_out: DeviceBuffer[DType.float32],
+    read_bad: Bool = True,
 ) raises:
     """The raw input up in ONE copy (as handed over), the expansion into
     `d_out` (`n_cols * n_rows`, column-major), and the refusal words' copy
     home, ENQUEUED. `resident_ctr_raise_if_bad` reads them after the
-    caller's drain."""
+    caller's drain. `read_bad=False` leaves the refusal words on the device:
+    the tree-CTR launches that follow on the same queue flag into them too
+    and enqueue the one copy home themselves
+    (`combination_code.enqueue_combination_columns_resident`)."""
     if plan.rows != n_rows:
         plan.d_bins = None
         plan.d_in = None
@@ -648,14 +655,39 @@ def enqueue_resident_ctr_expand(
                 max(n_rows * plan.n_cols, 1)
             )
         plan.rows = n_rows
-    plan.d_bad.enqueue_fill(CTR_NO_BAD)
-    var rm = Int32(1) if row_major else Int32(0)
     if n_rows * plan.n_raw > 0:
         ctx.enqueue_copy(
             dst_buf=plan.d_in.value(),
             src_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](x),
         )
-    var d_x = plan.d_in.value().unsafe_ptr()
+    enqueue_ctr_expand_kernels(
+        ctx, plan, plan.d_in.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_rows, row_major,
+        d_borders, d_out,
+    )
+    if read_bad:
+        ctx.enqueue_copy(dst_ptr=plan.h_bad.unsafe_ptr(), src_buf=plan.d_bad)
+
+
+def enqueue_ctr_expand_kernels(
+    ctx: DeviceContext,
+    mut plan: ResidentCtrPlan,
+    d_x: MutPointer[Float32, MutAnyOrigin],
+    n_rows: Int,
+    row_major: Bool,
+    mut d_borders: DeviceBuffer[DType.float32],
+    mut d_out: DeviceBuffer[DType.float32],
+) raises:
+    """The expansion launches over raw input ALREADY ON THE DEVICE (`d_x`,
+    `n_rows * plan.n_raw` words as handed over, row- or column-major) into
+    `d_out` (`plan.n_cols * n_rows`, column-major), ENQUEUED, with the
+    refusal words reset first. The resident predict stages its host rows
+    into `plan.d_in` and calls this (`enqueue_resident_ctr_expand`); the
+    device importances (`gbdt/gpu_importance.mojo`, lane vd-leftovers) hand
+    their own device copy of the fit's rows (a fold slot or one upload).
+    For a tensor plan the caller has sized `plan.d_bins` (`ctr_plan_size_bins`).
+    Nothing is copied home here."""
+    plan.d_bad.enqueue_fill(CTR_NO_BAD)
+    var rm = Int32(1) if row_major else Int32(0)
     if not plan.tensor:
         ctx.enqueue_function[ctr_simple_expand_kernel](
             d_x, Int32(n_rows), Int32(plan.n_raw), rm, Int32(plan.n_cols),
@@ -686,7 +718,37 @@ def enqueue_resident_ctr_expand(
                 plan.d_bad.unsafe_ptr(),
                 grid_dim=_grid(n_rows), block_dim=CTR_BLOCK,
             )
-    ctx.enqueue_copy(dst_ptr=plan.h_bad.unsafe_ptr(), src_buf=plan.d_bad)
+
+
+def ctr_plan_size_bins(ctx: DeviceContext, mut plan: ResidentCtrPlan, n_rows: Int) raises:
+    """A tensor plan's bin buffer for `n_rows` rows, for a caller that hands
+    its own device rows to `enqueue_ctr_expand_kernels` (the resident
+    predict sizes it with its staging buffer). A simple plan has none."""
+    if plan.tensor:
+        plan.d_bins = None
+        plan.d_bins = ctx.enqueue_create_buffer[DType.uint32](
+            max(n_rows * plan.n_cols, 1)
+        )
+
+
+def ctr_plan_raise_if_bad_device(plan: ResidentCtrPlan) raises:
+    """After the drain, for input that lives on the device (no host word to
+    quote): when a refusal was recorded, raise naming its cell (the lowest
+    feature, that feature's lowest row), the same cell the host statement
+    refuses first."""
+    var f = Int(plan.h_bad.unsafe_ptr().unsafe_load(0))
+    if f == Int(CTR_NO_BAD):
+        return
+    var r = Int(plan.h_bad.unsafe_ptr().unsafe_load(1 + f))
+    if plan.tensor:
+        raise Error(
+            "categorical feature " + String(f) + " row " + String(r)
+            + " is not a dense category code (a tensor CTR model also refuses NaN)"
+        )
+    raise Error(
+        "categorical feature " + String(f) + " row " + String(r)
+        + " is not a dense category code"
+    )
 
 
 def resident_ctr_raise_if_bad(

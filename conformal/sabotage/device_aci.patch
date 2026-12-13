@@ -1,0 +1,13 @@
+diff --git a/conformal/device.mojo b/conformal/device.mojo
+index bbdf17a318..1f29718ab5 100644
+--- a/conformal/device.mojo
++++ b/conformal/device.mojo
+@@ -297,7 +297,7 @@ def k_aci_place(ids: IP32, scores: UP, n: Int32, position: CP32, sorted: UP):
+     var p = _tid()
+     if p >= Int(n):
+         return
+-    position[Int(ids[p])] = Int32(p)
++    position[Int(ids[p])] = Int32(min(p + 1, Int(n) - 1)) # SABOTAGE conformal-device-aci (lane cov-nf-c-gpu-conformal): the device places each step one sorted position late
+     sorted[p] = scores[Int(ids[p])]
+ 
+ 

@@ -6,6 +6,8 @@ profile for every routed forward/backward product. Classical code retains its
 original imports. Allocation, staging and synchronization remain in the model
 operation; no benchmark controller prepares hidden runtime work. Unverified.
 """
+from core.host_column import HOST_COLUMN
+from gemm.host.column_gemm import host_column_gemm_into
 from gemm.experiments.neural_profile_device import neural_profile_device
 from max.gpu import block_idx,block_dim,thread_idx
 from max.gpu.host import DeviceContext,DeviceBuffer
@@ -24,30 +26,23 @@ from gemm.experiments.neural_profile import (
     NEURAL_PROFILE_CHANGED,NEURAL_LEAF,NEURAL_CHAINS,neural_validate,
 )
 from gemm.experiments.neural_switches import ROLE_PROJECTION,ROLE_HEAD,ROLE_WGRAD
-# lane fx-fast-matrix-units (2026-11-19, -D MOJOLEARN_GEMM_FAST_MATRIX_UNITS=1, default OFF, A/B owed with quality): the
-# matrix-units relaxation of an NVIDIA `fast` build (gemm/fast_matrix_units.mojo). False on every other build.
+# The matrix-units route of a `fast` build on NVIDIA and AMD (gemm/fast_matrix_units.mojo: DEFAULT there since
+# 2026-11-20, A/B abf2, median 0.93 over 13 cells, quality equal; the `_OFF` define of the
+# old exact route is deleted 2026-11-25, TOMBSTONE in checks/mode_policy.mojo). False on every other build, identical builds included.
 from gemm.fast_matrix_units import (
-    GEMM_FAST_MATRIX_UNITS,GEMM_FAST_MATRIX_UNITS_ALL,
-    matrix_units_takes,matrix_units_workspace_floats,matrix_units_gemm_into,
+    GEMM_FAST_MATRIX_UNITS,matrix_units_takes,matrix_units_workspace_floats,matrix_units_gemm_into,
 )
-# lane fx-fast-bf16 (2026-11-20, -D MOJOLEARN_GEMM_FAST_BF16_UNITS=1, default OFF, A/B owed with quality): the bf16
-# matrix-unit relaxation of a `fast` build (gemm/fast_bf16_units.mojo). False on every other build.
-from gemm.fast_bf16_units import (
-    GEMM_FAST_BF16_UNITS,bf16_units_takes,bf16_units_workspace_floats,bf16_units_gemm_into,
-)
+# TOMBSTONE: MOJOLEARN_GEMM_FAST_BF16_UNITS (A/B abf2, NVIDIA L40S: median 0.96 but mlp-clf/taxi infer 8.49 -> 15.82
+# ms, 1.86; gemm max_rel_err 2.2e-3; dominated by the TF32 route on every cell) deleted 2026-11-20 by
+# lane/fx-verdicts6; code recoverable at 06d1e8ff34.
+# Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_BF16_UNITS.patch
 # lane fx-gemm-seq-packed (2026-11-18): the names `identical_gemm_leaf_ptr_into` below reads; nothing else uses them here.
-from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE,NUMERIC_IDENTICAL
 from checks.kernel_matrix import COLUMN_AMD,lib_smem_pages_for,lib_smem_page_fits_for
 from gemm.checks.gemm_identical import (
     identical_gemm_kpack_kernel,_tile_grid,NI06_ONE_PAGE,TUNED_TPB,TUNED_TC,TUNED_RPT,
     GEMM_KPACK_RPT,GEMM_KPACK_CPT,GEMM_KPACK_KS,GEMM_KPACK_FS,GEMM_KPACK_PAD,GEMM_KPACK_ALIGN,
     GEMM_KPACK_PAGE_GUARD_BYTES,GEMM_TILE_MIN_BLOCKS_DEFAULT,
-)
-# lane fx-leftovers-product (2026-11-19): the store epilogue kinds that read a second buffer, and their kernel
-# (`identical_gemm_leaf_ptr_epi_into` below). The kinds are re-exported: sequence/gemm_packed_route.mojo imports them here.
-from gemm.checks.gemm_identical import (
-    identical_gemm_kpack_epi_ptr_kernel,GEMM_EPI_PLUS_BIAS,GEMM_EPI_BIAS_ACT,GEMM_EPI_ACT_BWD,
 )
 # (Sweep 2026-11-15: with MOJOLEARN_IDN_NEURAL_GEMM_SCHEDULE (lane/expdel2-25-neural) and the NN07/NN12/NN16 arms deleted,
 # NN01, NN02, NN07, NN09, NN10, NN11, NN12, NN15 and NN16 were all False. Removed with them: gemm/experiments/
@@ -145,24 +140,6 @@ def _matrix_units_admits(mut c: DeviceBuffer[DType.float32],
     return True
 
 
-def _bf16_units_admits(mut c: DeviceBuffer[DType.float32],
-    mut a: DeviceBuffer[DType.float32],mut b: DeviceBuffer[DType.float32],
-    mut ws: DeviceBuffer[DType.float32],m: Int,n: Int,k: Int) -> Bool:
-    """`_matrix_units_admits` for the bf16 arm: the size rule, operands long enough, an output that overlaps no
-    input, and a workspace that holds the bf16 images and overlaps nothing. False sends the call to the routes
-    below with their own refusals."""
-    if not bf16_units_takes(m,n,k):
-        return False
-    if len(c)<m*n or len(a)<m*k or len(b)<n*k:
-        return False
-    if _overlaps(c,m*n,a,m*k) or _overlaps(c,m*n,b,n*k):
-        return False
-    var wsn = bf16_units_workspace_floats(m,n,k)
-    if len(ws)<wsn or _overlaps(ws,wsn,c,m*n) or _overlaps(ws,wsn,a,m*k) or _overlaps(ws,wsn,b,n*k):
-        return False
-    return True
-
-
 def identical_gemm_into[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
     ctx: DeviceContext,mut c: DeviceBuffer[DType.float32],
     mut a: DeviceBuffer[DType.float32],mut b: DeviceBuffer[DType.float32],
@@ -170,24 +147,31 @@ def identical_gemm_into[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
 ) raises:
     """ROLE is the caller class (ROLE_PROJECTION, ROLE_HEAD, ROLE_WGRAD); it
     never changes the route."""
+    # lane mamba-one-body (2026-12-03): the host column runs the profile's oracle on the CPU
+    # context's buffers (gemm/host/column_gemm.mojo); the device body is a separate function so
+    # that a host build never instantiates a GPU kernel (a `return` inside `comptime if` does not
+    # stop the code after it from being compiled).
+    comptime if HOST_COLUMN:
+        host_column_gemm_into(ctx, c, a, b, m, n, k, op)
+    else:
+        _identical_gemm_into_device[allow_vendor, ROLE](ctx, c, a, b, ws, m, n, k, op)
+
+
+def _identical_gemm_into_device[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
+    ctx: DeviceContext,mut c: DeviceBuffer[DType.float32],
+    mut a: DeviceBuffer[DType.float32],mut b: DeviceBuffer[DType.float32],
+    mut ws: DeviceBuffer[DType.float32],m: Int,n: Int,k: Int,op: Int,
+) raises:
+    """`identical_gemm_into`'s device body (every column but the host column)."""
     comptime assert ROLE == ROLE_PROJECTION or ROLE == ROLE_HEAD or ROLE == ROLE_WGRAD, "neural GEMM role"
-    # lane fx-fast-matrix-units: an NVIDIA `fast` build with the matrix-units row relaxed sends a large product of a
-    # caller that left the vendor route open (forward, dInput and dWeight alike) to the TF32 tensor-core product,
-    # FP32 accumulation. A caller that closed it (`allow_vendor=False`; taken too under the arm's value 3, its own
-    # owed row), a product under the size rule and every
-    # refusal keep the route below. Per call under the arm: the integer tests of `_matrix_units_admits`, then one
-    # launch in place of the route's (two for OP_TN: the transpose of A into `ws`); no allocation, lookup or wait.
-    # Asynchronous like the route below. Not compiled without the define.
-    # lane fx-fast-bf16: a `fast` build with the bf16-units row relaxed sends the same class of product (a caller
-    # that left the vendor route open, the size rule) to the bf16 matrix unit, FP32 accumulation and output; it is
-    # asked first, so a build with both arms runs bf16 where its rule takes and TF32 on the rest. Per call under
-    # the arm: the integer tests, then three launches (two narrows into `ws`, the product); no allocation, lookup
-    # or wait. Not compiled without the define.
-    comptime if GEMM_FAST_BF16_UNITS and allow_vendor:
-        if _bf16_units_admits(c,a,b,ws,m,n,k):
-            if bf16_units_gemm_into(ctx,c,a,b,ws,m,n,k,op):
-                return
-    comptime if GEMM_FAST_MATRIX_UNITS and (allow_vendor or GEMM_FAST_MATRIX_UNITS_ALL):
+    # The matrix-units route (the default of a `fast` build on NVIDIA and AMD, gemm/fast_matrix_units.mojo): a
+    # large product of ANY caller (forward, dInput and dWeight alike; a caller that closed the old vendor route
+    # with `allow_vendor=False` too, as the promoted arm measured) runs the matrix-unit product, FP32
+    # accumulation. A product under the size rule and every refusal keep the route below. Per call on the
+    # route: the integer tests of `_matrix_units_admits`, then one launch in place of the route's (two for
+    # OP_TN: the transpose of A into `ws`); no allocation, lookup or wait. Asynchronous like the route below.
+    # Not compiled where the route constant is False (every identical build).
+    comptime if GEMM_FAST_MATRIX_UNITS:
         if _matrix_units_admits(c,a,b,ws,m,n,k,op):
             if matrix_units_gemm_into(ctx,c,a,b,ws,m,n,k,op):
                 return
@@ -208,27 +192,10 @@ def identical_gemm_into[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
 # Restore: git apply experiments/removed/MOJOLEARN_X2_SMALL_MLP_HAND_ROUTES.patch
 # TOMBSTONE restored 2026-11-09 by lane/r1-restore-measured-winners as the GEMM of op small_mlp (OPS_SMALL_MLP,
 # autograd/small_mlp_op.mojo); body from f59d913b0b, unchanged.
-def neural_model_leaf_into[MIN_LEAF: Int](ctx: DeviceContext,
-    mut c: DeviceBuffer[DType.float32],mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32],m: Int,n: Int,k: Int,op: Int,
-) raises:
-    """A MODEL call site's own leaf choice (lane grid-act-5, 2026-10-08): the
-    NN03 neural profile body at MIN_LEAF for one model's products, in a build
-    whose other neural callers keep the incumbent. This is the body
-    identical_gemm_into reaches under -D MOJOLEARN_IDN_GEMM_LEAF=1|2 with no
-    schedule arm (the last `elif NEURAL_PROFILE_CHANGED` branch), with the
-    same validation and overlap refusals; the profile kernel reads no
-    workspace, so none is taken. Caller: the small MLP op
-    (autograd/small_mlp_op.mojo::SMALL_MLP_GEMM_LEAF128)."""
-    comptime assert MIN_LEAF == 128 or MIN_LEAF == 256, "neural profile leaf 128|256 (leaf 64 deleted: I04 loser)"
-    neural_validate(m,n,k,op)
-    if len(c)<m*n or len(a)<m*k or len(b)<n*k:
-        raise Error("neural GEMM operand storage too short")
-    if _overlaps(c,m*n,a,m*k) or _overlaps(c,m*n,b,n*k):
-        raise Error("neural GEMM output must not overlap inputs")
-    if m==0 or n==0:
-        return
-    neural_profile_device[MIN_LEAF,NEURAL_CHAINS](ctx,c,a,b,m,n,k,op)
+# TOMBSTONE: neural_model_leaf_into (its one caller, op small_mlp's default MOJOLEARN_IDN_MLP_GEMM_LEAF128 dispatch:
+# LOSER, A/B nvc-ab-20261124T115722Z-d8f8b2 NVIDIA L40S, mlp-train-step 0.561 -> 0.468 ms on identical_gemm_into,
+# 0.83, predict 0.99) deleted 2026-11-24 by lane/o3-nmlp (ab-outcome-3); code recoverable at 774ef6eb1f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MLP_GEMM_LEAF128.ab-outcome-3.patch
 
 
 # ---------------------------------------------------------------------------
@@ -317,7 +284,9 @@ def identical_gemm_leaf_ptr_into[RPT: Int,FS: Int](
     comptime BN = GEMM_KPACK_CPT * TUNED_TC
     # `_kpack_launch`'s page: TR A line groups of `KS RPT + PAD` words and TC B line groups of `KS CPT + PAD`.
     comptime PAGE_BYTES = (BM * GEMM_KPACK_KS + TR * GEMM_KPACK_PAD + BN * GEMM_KPACK_KS + TUNED_TC * GEMM_KPACK_PAD) * 4
-    comptime PAGES = 1 if (NI06_ONE_PAGE or is_defined["MOJOLEARN_GEMM_ONE_PAGE"]()) else lib_smem_pages_for[
+    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser, gemm/checks/gemm_identical.mojo) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
+    comptime PAGES = 1 if NI06_ONE_PAGE else lib_smem_pages_for[
         TARGET_COLUMN, PAGE_BYTES + GEMM_KPACK_PAGE_GUARD_BYTES
     ]()
     comptime assert lib_smem_page_fits_for[TARGET_COLUMN, PAGE_BYTES](), (
@@ -348,102 +317,40 @@ def identical_gemm_leaf_ptr_into[RPT: Int,FS: Int](
     )
 
 
-#: lane fx-leftovers-product (2026-11-19; `-D MOJOLEARN_GEMM_FAST_EPI=1`, default OFF, A/B owed): whether this build
-#: fuses a sequence follower (bias, bias + activation, the activation derivative) into the packed store of
-#: `identical_gemm_leaf_ptr_epi_into`. The packed body's columns, as `GEMM_LEAF_PTR_COLUMN`; a GEMM sabotage build keeps
-#: the product and its follower launch (the epilogue is the clean body's store).
-comptime GEMM_LEAF_PTR_EPI = GEMM_LEAF_PTR_COLUMN and is_defined["MOJOLEARN_GEMM_FAST_EPI"]() and not ANY_SABOTAGE
-
-
-def identical_gemm_leaf_ptr_epi_into[RPT: Int,FS: Int,EPI: Int](
-    ctx: DeviceContext,
-    c: MutPointer[Float32,MutAnyOrigin],
-    a: MutPointer[Float32,MutAnyOrigin],
-    b: MutPointer[Float32,MutAnyOrigin],
-    m: Int,n: Int,k: Int,leaf: Int,p_count: Int,
-    a_si: Int,a_sp: Int,b_sp: Int,b_sj: Int,
-    epi_p: MutPointer[Float32,MutAnyOrigin],
-    epi_i: Int,
-) raises:
-    """`identical_gemm_leaf_ptr_into` with the follower in the product's store: ONE asynchronous all-leaves launch of
-    `identical_gemm_kpack_epi_ptr_kernel[..., EPI]` where the plain route issues the product and then a follower
-    launch over the same m n cells. `EPI` is `GEMM_EPI_PLUS_BIAS` (`epi_p` = the bias row, n words),
-    `GEMM_EPI_BIAS_ACT` (the bias row; `epi_i` = the activation code) or `GEMM_EPI_ACT_BWD` (`epi_p` = the forward
-    activations, m n words dense; `epi_i` = the activation code). The product's leaves, chain and fold are
-    `identical_gemm_leaf_ptr_into`'s; the kinds and the unchanged-bits argument are beside `GEMM_EPI_BIAS_ACT` in
-    gemm_identical.mojo. The same refusals; `epi_p` must not overlap `c` (a block stores C cells another block's
-    thread could otherwise read as the operand). The page, the grid and the first twelve arguments MIRROR
-    `identical_gemm_leaf_ptr_into` (and so `_kpack_launch`): a change there is made here too. Arm only: a build
-    without `GEMM_LEAF_PTR_EPI` raises before any launch (the caller's rule answers 0 there and never calls)."""
-    comptime assert RPT == GEMM_KPACK_RPT or RPT == TUNED_RPT, "identical_gemm_leaf_ptr_epi_into: the wide or the stepped-down packed tile"
-    comptime assert EPI == GEMM_EPI_PLUS_BIAS or EPI == GEMM_EPI_BIAS_ACT or EPI == GEMM_EPI_ACT_BWD, (
-        "identical_gemm_leaf_ptr_epi_into: a store epilogue kind that reads a second buffer"
-    )
-    comptime if not GEMM_LEAF_PTR_EPI:
-        raise Error("identical_gemm_leaf_ptr_epi_into: this build has no fused packed store (GEMM_LEAF_PTR_EPI is False)")
-    else:
-        if m<=0 or n<=0:
-            return
-        if k<=0 or leaf<=0 or p_count<=0 or (p_count-1)*leaf>=k or p_count*leaf<k:
-            raise Error("identical_gemm_leaf_ptr_epi_into: (leaf, p_count) does not partition k")
-        if p_count>(1<<(FS-1)):
-            raise Error("identical_gemm_leaf_ptr_epi_into: more leaves than this kernel's fold stack covers")
-        comptime NTH = TUNED_TPB
-        comptime TR = NTH // TUNED_TC
-        comptime BM = RPT * TR
-        comptime BN = GEMM_KPACK_CPT * TUNED_TC
-        comptime PAGE_BYTES = (BM * GEMM_KPACK_KS + TR * GEMM_KPACK_PAD + BN * GEMM_KPACK_KS + TUNED_TC * GEMM_KPACK_PAD) * 4
-        comptime PAGES = 1 if (NI06_ONE_PAGE or is_defined["MOJOLEARN_GEMM_ONE_PAGE"]()) else lib_smem_pages_for[
-            TARGET_COLUMN, PAGE_BYTES + GEMM_KPACK_PAGE_GUARD_BYTES
-        ]()
-        comptime assert lib_smem_page_fits_for[TARGET_COLUMN, PAGE_BYTES](), (
-            "identical_gemm_leaf_ptr_epi_into: one packed page of this geometry exceeds the column's shared limit"
-        )
-        # The epi-ptr kernel's comptime list: the single-product kernel's without GROUP, SAB and DIAG.
-        comptime kern = identical_gemm_kpack_epi_ptr_kernel[
-            RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, FS, PAGES,
-            GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, True, True, EPI
-        ]
-        var g = _tile_grid(m,n,BM,BN,False)
-        ctx.enqueue_function[kern](
-            c,
-            a,
-            b,
-            Int32(m),
-            Int32(n),
-            Int32(k),
-            Int32(leaf),
-            Int32(p_count),
-            Int32(a_si),
-            Int32(a_sp),
-            Int32(b_sp),
-            Int32(b_sj),
-            epi_p,
-            Int32(epi_i),
-            grid_dim=(g[0], 1, 1),
-            block_dim=(NTH, 1, 1),
-        )
+# TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI (MIXED, not promoted: A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, digests equal on 8 cells: mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048) GEMM_LEAF_PTR_EPI and identical_gemm_leaf_ptr_epi_into (the launcher of the fused packed store) deleted 2026-11-22 by lane/verdicts-apply; code recoverable at 5dfd4a2e67.
+# Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch; record in docs/TOMBSTONES.md.
 
 
 def identical_gemm[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
     ctx: DeviceContext,mut c: DeviceBuffer[DType.float32],mut a: DeviceBuffer[DType.float32],
     mut b: DeviceBuffer[DType.float32],m: Int,n: Int,k: Int,op: Int,
 ) raises:
-    # lane fx-fast-nvidia-routes (2026-11-19): the matrix-units arm END TO END. The workspace-less entry (the Mamba
-    # projections and every other caller that owns no workspace) went straight to the incumbent, so a `fast` build
-    # with the arm on ran those products on the FP32 chain while the workspace callers ran on the matrix unit. A
-    # product the size rule takes now goes through `identical_gemm_into`, whose first block is the arm; the
-    # workspace also holds the OP_TN transpose. Small products (bias sums, a one-hot embedding gradient: an edge
-    # under 64) fail the rule and keep the line below. Per call under the arm: the integer size test; a taken
-    # product makes the one allocation and the one wait the incumbent entry makes. Off: not compiled.
-    # lane fx-fast-bf16: the bf16 arm takes the same entry (its rule, its scratch in the same one allocation).
-    comptime if (GEMM_FAST_MATRIX_UNITS and (allow_vendor or GEMM_FAST_MATRIX_UNITS_ALL)) or (
-            GEMM_FAST_BF16_UNITS and allow_vendor):
-        if matrix_units_takes(m,n,k) or (allow_vendor and bf16_units_takes(m,n,k)):
+    # lane mamba-one-body (2026-12-03): the host column runs the profile's oracle on the CPU
+    # context's buffers (gemm/host/column_gemm.mojo); the device body is a separate function so
+    # that a host build never instantiates a GPU kernel (a `return` inside `comptime if` does not
+    # stop the code after it from being compiled).
+    comptime if HOST_COLUMN:
+        host_column_gemm_into(ctx, c, a, b, m, n, k, op)
+    else:
+        _identical_gemm_device[allow_vendor, ROLE](ctx, c, a, b, m, n, k, op)
+
+
+def _identical_gemm_device[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
+    ctx: DeviceContext,mut c: DeviceBuffer[DType.float32],mut a: DeviceBuffer[DType.float32],
+    mut b: DeviceBuffer[DType.float32],m: Int,n: Int,k: Int,op: Int,
+) raises:
+    # lane fx-fast-nvidia-routes (2026-11-19): the matrix-units route END TO END. The workspace-less entry (the
+    # Mamba projections and every other caller that owns no workspace) went straight to the incumbent, so a `fast`
+    # build ran those products on the FP32 chain while the workspace callers ran on the matrix unit. A product the
+    # size rule takes goes through `identical_gemm_into`, whose first block is the route; the workspace also
+    # holds the OP_TN transpose. Small products (bias sums, a one-hot embedding gradient: an edge under 64) fail
+    # the rule and keep the line below. Per call on the route: the integer size test; a taken product makes the
+    # one allocation and the one wait the incumbent entry makes. Not compiled where the route is False.
+    comptime if GEMM_FAST_MATRIX_UNITS:
+        if matrix_units_takes(m,n,k):
             neural_validate(m,n,k,op)
             var units_ws = ctx.enqueue_create_buffer[DType.float32](
-                max(identical_gemm_workspace_max_floats(m,n,k),
-                    max(matrix_units_workspace_floats(m,n,k,op),bf16_units_workspace_floats(m,n,k))))
+                max(identical_gemm_workspace_max_floats(m,n,k),matrix_units_workspace_floats(m,n,k,op)))
             try:
                 identical_gemm_into[allow_vendor,ROLE](ctx,c,a,b,units_ws,m,n,k,op)
             except error:
@@ -502,12 +409,9 @@ struct GemmWorkspace(Movable):
         comptime if NEURAL_GEMM_EXPERIMENT_ENABLED:
             neural_validate(m,n,k,op)
         var required = identical_gemm_workspace_max_floats(m,n,k)
-        # lane fx-fast-matrix-units (arm only): room for the transpose of A of an OP_TN the matrix unit takes.
-        comptime if GEMM_FAST_MATRIX_UNITS and (allow_vendor or GEMM_FAST_MATRIX_UNITS_ALL):
+        # matrix-units route only: room for the transpose of A of an OP_TN the matrix unit takes.
+        comptime if GEMM_FAST_MATRIX_UNITS:
             required = max(required,matrix_units_workspace_floats(m,n,k,op))
-        # lane fx-fast-bf16 (arm only): room for the bf16 images of both operands of a product the bf16 unit takes.
-        comptime if GEMM_FAST_BF16_UNITS and allow_vendor:
-            required = max(required,bf16_units_workspace_floats(m,n,k))
         self._ensure(ctx,required)
         identical_gemm_into[allow_vendor,ROLE](ctx,c,a,b,self.buffer,m,n,k,op)
 

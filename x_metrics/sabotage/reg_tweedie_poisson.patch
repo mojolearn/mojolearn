@@ -1,0 +1,12 @@
+diff --git a/x_metrics/regression.mojo b/x_metrics/regression.mojo
+--- a/x_metrics/regression.mojo
++++ b/x_metrics/regression.mojo
+@@ -38,7 +38,7 @@
+         var xl = Float32(0)
+         if y != Float32(0):
+             xl = identical_mul(y, identical_log(identical_div(y, mu)))
+-        return identical_mul(Float32(2), ftz(ftz(xl - y) + mu))
++        return identical_mul(Float32(2), ftz(ftz(xl + y) + mu))  # SABOTAGE faults-metrics-reg-tweedie-poisson (lane faults, 2026-12-06): the power-1 deviance adds y instead of subtracting it (mean_poisson_deviance moves), both columns
+     if pw == Float32(2):
+         var a = identical_log(identical_div(mu, y))
+         return identical_mul(Float32(2), ftz(ftz(a + identical_div(y, mu)) - Float32(1)))

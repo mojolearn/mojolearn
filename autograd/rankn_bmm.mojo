@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # THE BATCHED MATRIX PRODUCT ON THE TAPE (lane ag-rankn-bmm,
-# docs/plans/AUTOGRAD_RANKN.md section 2.3).
+# plan AUTOGRAD_RANKN (git history) section 2.3).
 #
 # rankn_matmul(tape, ex, x, y): x [..., M, K] @ y [..., K, N], the leading
 # (batch) axes broadcast NumPy's way (equal, or 1; a missing axis is 1),
@@ -42,9 +42,6 @@ from autograd.rankn_bmm_ops import OP_RN_BMM, RNB_HEAD, RNB_REC
 
 # custom tags of this lane: 152..159 (plan section 7)
 comptime RN_BMM = 152
-comptime RNB_TAG_FIRST = 152
-comptime RNB_TAG_LAST = 159
-
 comptime _I32_MAX = 2147483647
 
 

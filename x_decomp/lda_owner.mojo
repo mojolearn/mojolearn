@@ -13,7 +13,7 @@ bound arithmetic, resident where the Python kit was (`DecompDev.lda_rows`,
 from std.memory import bitcast
 
 from x_decomp.api import lda_rows_run, rand_gamma_run
-from x_decomp.cells import F32Ptr
+from x_decomp.cells import F32Ptr, lgamma
 from x_decomp.chi2 import lda_bound_host_run
 from x_decomp.exec_trait import Exec
 from x_decomp.lda_fit import LdaArgs
@@ -77,11 +77,12 @@ def _e_step[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     return dt
 
 
-def _scalar_lgamma[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], value: Float64) raises -> Float64:
-    """`k.ew("lgamma", k.const(value)).s[0]`."""
-    var c = kit.constant(Float32(value))
-    var g = kit.ew(_OP_LGAMMA, c)
-    return kit.word(g)
+def _scalar_lgamma(value: Float64) -> Float64:
+    """`k.ew("lgamma", k.const(value)).s[0]`: the decomposition cell's lgamma (x_decomp/cells.mojo, the one body of
+    core/special_scalar.mojo) of the float32 word, on the host. Lane scvi-3 (2026-11-29): the old form built a
+    one-word constant, ran the elementwise op on it and read the word back (a launch and a read on a device
+    binding, twice per bound); the same function of the same word gives the same bits with neither."""
+    return Float64(lgamma(Float32(value)))
 
 
 def _loglik[E: Exec, D: RDev, RES: Bool](
@@ -93,10 +94,10 @@ def _loglik[E: Exec, D: RDev, RES: Bool](
     var weighted = kit.ew(OP_MUL, negated, dirichlet)
     var s1 = kit.total(weighted)
     var lg = kit.ew(_OP_LGAMMA, distr)
-    var lg_prior = _scalar_lgamma(kit, prior)
+    var lg_prior = _scalar_lgamma(prior)
     var lg_shift = kit.ew(OP_ADDS, lg, scalar=-lg_prior)
     var s2 = kit.total(lg_shift)
-    var lg_ps = _scalar_lgamma(kit, prior * Float64(size))
+    var lg_ps = _scalar_lgamma(prior * Float64(size))
     var rows = kit.sum(distr, False)
     var lg_rows = kit.ew(_OP_LGAMMA, rows)
     var lg_rows_shift = kit.ew(OP_ADDS, lg_rows, scalar=-lg_ps)
@@ -154,7 +155,7 @@ def _init[E: Exec, D: RDev, RES: Bool](
 def lda_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     op: Int, x: F32Ptr, n: Int, v: Int, nc: Int, fresh: Bool, a: LdaArgs, mut draw: Int, mut nbi: Int,
     flag: Bool, comps_in: F32Ptr, exp_in: F32Ptr, comps_out: F32Ptr, exp_out: F32Ptr, out_buf: F32Ptr,
-    negative_message: String,
+    negative_message: String, x_dev: Int = -1,
 ) raises -> Tuple[Int, Float64]:
     """One LatentDirichletAllocation operation on X (n x v): LDA_FIT,
     LDA_PARTIAL (`fresh`: initialize first), LDA_TRANSFORM (`flag`:
@@ -162,9 +163,14 @@ def lda_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     sub_sampling). The fitted state is comps_in / exp_in (nc x v) and is
     written to comps_out / exp_out by the fits. Returns (n_iter_, value):
     the fit's bound, the score or the perplexity."""
+    # `x_dev` (lane vdf-scope-neural3): X's resident pool id (a fold the XDecomp member took on the device; the
+    # caller owns it, not this kit's ledger), -1: the host X. Every kit step is on the device on a GPU binding
+    # either way (RKit; a host step downloads the same words), so the route and the bits are the host-X route's.
+    if x_dev >= 0 and not RES:
+        raise Error("x_decomp: a resident X needs a GPU binding")
     var kit = RKit[E, D, RES]()
     try:
-        var m = kit.add(Int(x), -1, n, v)
+        var m = kit.add(Int(x) if x_dev < 0 else 0, x_dev, n, v)
         if _negative(kit, m):
             raise Error(negative_message)
         var components: Int

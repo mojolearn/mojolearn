@@ -1,0 +1,1101 @@
+# SPDX-License-Identifier: Apache-2.0
+"""IsolationForest as a MEMBER (core/member_abi.mojo; family 18,
+`MEMBER_FAMILY_ISOLATION_FOREST`).
+
+One entry, `isolation_forest_member_v2`, published by each svm image
+(`_mojolearn_svm` on a GPU vendor, `_mojolearn_svm_host` on the CPU column)
+beside its iforest entry. It runs the family's typed RUN, the iforest entry of
+core/iforest_entry.mojo, through the route slot it is handed: `entry` = that
+image's iforest entry (the caller's admit resolves it from the estimator's
+tier). No kernel is touched; the fit and the scores are the estimator's own
+(`fit` is one fresh forest scored on one row and kept resident under its
+token, as the estimator's door does; `fit_output` PREDICT / DECISION /
+SCORE_SAMPLES is its `fit_predict`: one fresh forest that scores X).
+
+MEMBER_OP_NEW parameters (Float64 words, 13): [0] kind (0 IsolationForest),
+[1] n_estimators, [2] max_samples mode (0 'auto', 1 an int, 2 a fraction),
+[3] max_samples int, [4] max_samples fraction, [5] max_depth (-1 None),
+[6] max_features mode (0 a fraction, 1 an int), [7] max_features int,
+[8] max_features fraction, [9] bootstrap (0 / 1), [10] random_state (None 0),
+[11] contamination 'auto' (0 / 1), [12] contamination (read when [11] is 0).
+The words are the ones the estimator's own parameter checks resolve; the
+admit runs those checks.
+
+Views: X dense host row-major float32 (fit and every query). FIT reads no y
+and no sample weights (the estimator takes neither): a given y or weights
+view is refused. PREDICT writes host int32 labels (1 inlier, -1 outlier);
+DECISION and SCORE_SAMPLES write host float32, or float64 where the image
+writes the float64 scores itself (IF_CAP_SCORES_F64 on the resident route).
+Row and column indexes and device-home views are refused.
+
+THE TRAINING VIEW IS BORROWED, NOT COPIED (ADDED 18:35Z): the forest is keyed
+on the training matrix's address and a resident forest the store evicted (or
+an image without the resident route, which refits per call) refits from it,
+so the caller keeps X alive until FREE, exactly as the estimator keeps the
+caller's float32 X as `_x`. FREE drops the resident forest (IF_OP_RELEASE).
+
+DEVICE PLAN (item 28): the family's admit reads the public thread's plan
+once (`device_plan_current("MOJOLEARN_IFOREST_DEVICE_COUNT")`) into
+`plan.devices`; FIT copies `call.devices` (device ids, rank order) into the
+slot, and every run of that state (the fit, a refit after eviction, the
+export) hands them to the image (IF_P_DEVICES / IF_P_DEVICE_COUNT): more
+than one id runs the estimator's whole-tree shards over exactly those
+devices; none or one is `single` (IF_P_SINGLE), the route's device. The
+member asks no thread plan and no environment variable, so a caller's worker
+thread runs on the plan the public thread had.
+
+FITTED-STATE BLOCKS (EXPORT / IMPORT, index order):
+  0 MEMBER_BLOCK_SCALARS float64 1 x 3: offset_, max_samples_, n_features_in_;
+  1 MEMBER_BLOCK_FAMILY + 0 int32 1 x (trees + 1): offsets (tree t's first node);
+  2 MEMBER_BLOCK_FAMILY + 1 int32 1 x nodes: feature (< 0 marks a leaf);
+  3 MEMBER_BLOCK_FAMILY + 2 float32 1 x nodes: threshold (a leaf's path length);
+  4 MEMBER_BLOCK_FAMILY + 3 int32 1 x nodes: left (tree-local node ids);
+  5 MEMBER_BLOCK_FAMILY + 4 int32 1 x nodes: right.
+The compact saved form of isolation_forest/forest_io.mojo (`save()`'s
+`_if_forest`). EXPORT of a fitted state reads it out of the image once
+(IF_OP_EXPORT, the resident forest the scores use) into lists the slot
+owns; the views stay valid until the state's next fit, import or free.
+IMPORT copies the five arrays in (or, under IF_FLAG_BORROW, records their
+addresses: THE BORROWED FOREST); an imported state scores through
+IF_OP_FOREST_RUN (uploaded once, then resident under its own token): the
+same kernels as a fitted one, so the same bits.
+BY NAME ONLY (never in the index walk, never imported): `MEMBER_BLOCK_FAMILY
++ 5` float64 1 x 5, the FIT WORDS: offset_, max_samples_, n_features_in_ and
+the last fit's two loop words (`fit_loop_`: iterations and nanoseconds the
+image wrote through IF_A_LOOP; -1 -1 when it wrote none, and after an
+import). Read from the slot: NO read-out of the forest (the public fit's
+PACK, which writes `offset_` and `max_samples_` and keeps the forest on the
+device).
+
+The member state lives in a process-wide store of fixed chunks: a slot never
+moves once minted, so a call runs on its slot without the store's lock; the
+lock covers mint, free and the handle lookup. Members are independent; the
+image entry is thread-safe (its resident store holds its own lock), so a
+caller runs one handle per worker. Serial by nature here: the store's
+bookkeeping.
+"""
+from std.memory import unsafe_memcpy
+from std.sys.info import size_of
+from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_vendor
+from core.device_work_lock import DeviceWorkHold, device_work_at
+from core.fit_loop_clock import FitLoop
+from isolation_forest.iforest_entry import (
+    IFForestRunRequest, IFForestSpans, IFRunRequest, IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, IF_EXPORT_INFO,
+    if_entry_caps, if_entry_export, if_entry_forest_run, if_entry_release, if_entry_run,
+)
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_DECISION, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE_SAMPLES,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    member_publish, member_call_from_spans, member_unsupported,
+)
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_fold_x import (
+    MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
+    member_fold_store_ready,
+)
+from core.arena_cache_run import arena_cache_free
+from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
+from std.atomic import Atomic, Ordering
+
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
+comptime _NAME = "IsolationForest"
+comptime _WANT_SCORE_SAMPLES = 0
+comptime _WANT_DECISION = 1
+comptime _WANT_PREDICT = 2
+comptime _WANT_WIDE_BASE = 3
+# No MEMBER_CAN_TEST_ROWS: only images with IF_CAP_DEVICE_SCAN test the
+# training X, and the host image's queries are not scanned; the caller's
+# admission scans. No sample weight, no y (the estimator takes neither).
+# MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-trees2b): on a route
+# whose image scores a fold slot query (IF_CAP_SLOT_X; `_fold_caps`), the fold
+# route `_fold_op`.
+comptime _CAPS = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE_SAMPLES
+                  | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT)
+comptime _BLOCKS = 6
+comptime _B_OFFSETS = MEMBER_BLOCK_FAMILY
+comptime _B_FEATURE = MEMBER_BLOCK_FAMILY + 1
+comptime _B_THRESHOLD = MEMBER_BLOCK_FAMILY + 2
+comptime _B_LEFT = MEMBER_BLOCK_FAMILY + 3
+comptime _B_RIGHT = MEMBER_BLOCK_FAMILY + 4
+comptime _B_FIT_WORDS = MEMBER_BLOCK_FAMILY + 5
+#: `fit_loop_` (lane M-TREES, pass 3), float64 1 x 2 [iterations, milliseconds], by name only (`_export`)
+comptime _B_FIT_LOOP_MS = MEMBER_BLOCK_FAMILY + 6
+comptime IF_FLAG_BORROW = 140737488355328   # 2^47
+"""THE BORROWED FOREST (family-local call.flags bit of MEMBER_OP_IMPORT; lane R2-TREE, wave 7, SAVE finding F2):
+each of the five forest blocks is recorded by address and count after the same dense-row check a copy makes,
+not copied; the caller's owner pins the arrays for the state's life (a loaded or unpickled estimator's saved
+`_if_forest` tuple, which the old door read by address on every score). The first forest block decides the
+import's form; a mixed import is refused. The scalars block is always copied (three words)."""
+
+
+struct IsolationForestMemberForest(Copyable, Defaultable, Movable):
+    """The compact forest a state exported or imported (the slot owns it), or, for an import under
+    IF_FLAG_BORROW, the five saved arrays BORROWED by address (THE BORROWED FOREST, below)."""
+
+    var scalars: List[Float64]
+    var offsets: List[Int32]
+    var feature: List[Int32]
+    var threshold: List[Float32]
+    var left: List[Int32]
+    var right: List[Int32]
+    var lent: List[Int]
+    """THE BORROWED FOREST: empty (the lists above hold the forest), or the five addresses (offsets, feature,
+    threshold, left, right) of arrays the caller's owner pins for the state's whole life; then the four node
+    lists and offsets stay empty and `lent_counts` holds the five element counts."""
+    var lent_counts: List[Int]
+
+    def __init__(out self):
+        self.scalars = List[Float64]()
+        self.offsets = List[Int32]()
+        self.feature = List[Int32]()
+        self.threshold = List[Float32]()
+        self.left = List[Int32]()
+        self.right = List[Int32]()
+        self.lent = List[Int]()
+        self.lent_counts = List[Int]()
+
+    def count(self, index: Int) -> Int:
+        """The element count of forest array `index` (0 offsets .. 4 right), owned or borrowed."""
+        if len(self.lent) == 5:
+            return self.lent_counts[index]
+        if index == 0:
+            return len(self.offsets)
+        if index == 1:
+            return len(self.feature)
+        if index == 2:
+            return len(self.threshold)
+        if index == 3:
+            return len(self.left)
+        return len(self.right)
+
+    def address(self, index: Int) -> Int:
+        """The address of forest array `index` (0 offsets .. 4 right), owned or borrowed."""
+        if len(self.lent) == 5:
+            return self.lent[index]
+        if index == 0:
+            return Int(self.offsets.unsafe_ptr())
+        if index == 1:
+            return Int(self.feature.unsafe_ptr())
+        if index == 2:
+            return Int(self.threshold.unsafe_ptr())
+        if index == 3:
+            return Int(self.left.unsafe_ptr())
+        return Int(self.right.unsafe_ptr())
+
+    def spans(self) -> IFForestSpans:
+        return IFForestSpans(self.address(0), self.address(1), self.address(2), self.address(3),
+                             self.address(4), self.count(0) - 1, self.count(1))
+
+
+struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
+    var generation: Int
+    var live: Bool
+    var words: IFRunRequest
+    """The knobs from NEW; addresses, shapes and the resident form per call."""
+    var entry: EntryRef
+    """The iforest entry the fit ran through (FREE releases through it)."""
+    var fitted: Bool
+    var resident: Bool
+    var wide: Bool
+    var token: Int
+    var train: Int
+    var n_train: Int
+    var n_features: Int
+    var offset: Float64
+    var max_samples: Int
+    var info: List[Float64]
+    var scratch: List[Float32]
+    var imported: Bool
+    """True: the state holds a saved forest (IMPORT), no training view."""
+    var forest: IsolationForestMemberForest
+    """The compact forest (IMPORT's copy, or EXPORT's read-out; empty until then)."""
+    var devices: List[Int]
+    """The device ids of the last FIT's `call.devices` (rank order; empty or
+    one id: the route's one device)."""
+    var fold_train: List[Float32]
+    """The fold's training rows of a FIT over a row index (`_fold_op`): the
+    state's training view then (the forest is keyed on it and refits from
+    it), owned here because the caller's view is the whole X."""
+    var loop: List[Int]
+    """The last fresh run's two loop words (IF_A_LOOP: iterations,
+    nanoseconds; -1 until the image writes them)."""
+    var fit_words: List[Float64]
+    """The FIT WORDS block's storage (`_B_FIT_WORDS`), written at its EXPORT."""
+    var token_ready: Int64
+    """1 once an IMPORTED state's first resident score has uploaded its forest and kept the token (read with
+    acquire); `run_lock` the slot's own lock word for that one first run (wave 5 audit A3b: concurrent first
+    scores, the GIL released, each uploaded the forest under a new token and one token was never released;
+    the door's side record released a replaced token). Reset wherever the token is reset. `run_lock` also
+    serializes `_token_adopt` (wave 5 lane L3c): a resident run of a fitted or imported state that came back
+    under a new token installs it, or releases its duplicate, under this lock word."""
+    var run_lock: Int64
+    var readout_ready: Int64
+    """THE READ-OUT ONCE (w7 round 3 R3-TREE): 1 once a FITTED state's compact forest (`_read_out`, EXPORT) is
+    installed in `forest` (acquire / release); the read-out runs with the GIL released (the door's pickle / save
+    export), so two exports of one state at once each build their own forest on their own frame and the first
+    to take `run_lock` installs it (the other's is dropped): `forest` is written once and never replaced under a
+    reader. Reset wherever `forest` is reset (NEW, FIT, IMPORT, FREE)."""
+    var fold_store: EntryRef
+    var fold_slot: Int
+    """The fold slot of a device FIT over a row index (lane vdf-scope-trees4;
+    -1: none): the fold's training rows taken ON THE DEVICE into the x_prep
+    store `fold_store`, the state's training word (`train` =
+    `fold_x_word(fold_slot)`) for the state's life, so a refit after an
+    eviction and the export's refit read it there. Freed at the state's next
+    fit, import or FREE."""
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.words = IFRunRequest()
+        self.entry = entry_ref_unresolved()
+        self.fitted = False
+        self.resident = False
+        self.wide = False
+        self.token = 0
+        self.train = 0
+        self.n_train = 0
+        self.n_features = 0
+        self.offset = -0.5
+        self.max_samples = 0
+        self.info = List[Float64](length=IF_EXPORT_INFO, fill=0.0)
+        self.scratch = List[Float32](length=1, fill=0.0)
+        self.imported = False
+        self.forest = IsolationForestMemberForest()
+        self.devices = List[Int]()
+        self.fold_train = List[Float32]()
+        self.loop = List[Int](length=2, fill=-1)
+        self.fit_words = List[Float64]()
+        self.token_ready = 0
+        self.run_lock = 0
+        self.readout_ready = 0
+        self.fold_store = entry_ref_unresolved()
+        self.fold_slot = -1
+
+
+struct IsolationForestMemberStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[IsolationForestMemberSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        # Side-effect-free even when the process slot's initializers race.
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[IsolationForestMemberSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+# V4 (wave 5 audit A3b): the slot gained `token_ready` / `run_lock` (core/shared_slot.mojo THE RULE).
+# V5 (lane R2-TREE, wave 7): the slot's forest gained `lent` / `lent_counts` (THE BORROWED FOREST).
+# V6 (lane R3-TREE, wave 7 round 3): the slot gained `readout_ready` (THE READ-OUT ONCE).
+comptime _STORE = SharedSlot[IsolationForestMemberStore, "MojolearnIsolationForestMemberStoreV6", 6]
+
+
+def _slot_address(index: Int) raises -> Int:
+    # Under the store's lock. A chunk's buffer is allocated once and never
+    # grows, so the address stays valid after the lock is released.
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[IsolationForestMemberSlot]()
+
+
+def _mint(words: IFRunRequest) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live IsolationForest member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[IsolationForestMemberSlot](length=_CHUNK, fill=IsolationForestMemberSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin](unsafe_from_address=_slot_address(index))
+        slot[].generation += 1
+        slot[].live = True
+        slot[].words = words.copy()
+        slot[].entry = entry_ref_unresolved()
+        slot[].fitted = False
+        slot[].imported = False
+        slot[].token = 0
+        slot[].token_ready = 0
+        slot[].readout_ready = 0
+        slot[].train = 0
+        slot[].fold_train = List[Float32]()  # a previous state's fold rows
+        slot[].fold_slot = -1  # FREE handed a previous state's fold slot back
+        return slot[].generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int, release: Bool, mut token: Int, mut entry: EntryRef,
+            mut dropped: IsolationForestMemberForest, mut fold_store: EntryRef, mut fold_slot: Int) raises -> Int:
+    """The slot address of a live handle. A released handle, a handle of
+    another store or a made-up integer is refused: never a stale read. On
+    release, `token` / `entry` receive the resident forest to drop and
+    `dropped` the slot's compact forest, `fold_store` / `fold_slot` its fold
+    slot (-1: none; all freed after the lock)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("NotFittedError: this member state was released or never created")
+        var address = _slot_address(index)
+        var slot = MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin](unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("NotFittedError: this member state was released or never created")
+        if release:
+            token = slot[].token if slot[].resident else 0
+            entry = slot[].entry
+            slot[].live = False
+            slot[].fitted = False
+            slot[].token = 0
+            slot[].token_ready = 0
+            slot[].readout_ready = 0
+            slot[].train = 0
+            slot[].imported = False
+            swap(slot[].forest, dropped)
+            fold_store = slot[].fold_store
+            fold_slot = slot[].fold_slot
+            slot[].fold_slot = -1
+            store[].free.append(index)
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _whole(call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: an " + _NAME + " member reads whole host views (no row or column index)")
+
+
+# ---- THE FOLD ROUTE (lane vdf-scope-trees2b, 2026-11-24): MEMBER_CAN_ROW_INDEX
+# and MEMBER_CAN_SCOPE (core/member_fold_x.mojo, the pattern of
+# glm/linear_member.mojo `_fold_op`). The caller hands the WHOLE host X, the
+# fold's row numbers and, inside a `resident()` scope, the scope and X's pin.
+# PREDICT / DECISION / SCORE_SAMPLES of a fitted (not imported) one-device
+# state: X kept resident in the scope's x_prep cache (or a slot this call
+# owns), the fold's rows taken ON THE DEVICE and copied by the scoring's query
+# upload into its own buffer (isolation_forest/impl/isolation_forest.mojo
+# `_upload_rowmajor_query_device`, IF_CAP_SLOT_X): the rows never visit the
+# host. FIT: the forest is keyed on, and refits after an eviction from, its
+# training view, which the state must therefore own. Lane vdf-scope-trees4: on
+# an image with IF_CAP_FIT_SLOT_X (any device plan: lane vdf2-tail2, each
+# tree owner fills its copy from the slot on its own device) the fold's rows are
+# taken ON THE DEVICE into a fold slot the STATE keeps (`fold_slot`, freed at
+# its next fit, import or FREE), and the fit, a refit after an eviction and the
+# export's refit read that slot as their training word (one device-to-device
+# copy into the fit's upload). Otherwise (an image without the bit) the fold's rows are taken on the host (`member_fold_take_f32`, row
+# chunks across the host's cores, as the caller's gather did) into
+# `fold_train`, uploaded by the fit as before.
+# An imported state scores through IF_OP_FOREST_RUN (host rows, taken
+# likewise). Same bytes either way (a byte copy of the same rows in the same
+# order: no bit moves).
+
+
+def _route_slot_x(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
+    """Whether the route's image scores a fold slot query and ships the
+    x_prep family store (asked with the capabilities, once per member class
+    at the caller's UNPACK)."""
+    try:
+        if (if_entry_caps(call[].route.entry) & IF_CAP_SLOT_X) == 0:
+            return False
+    except:
+        return False
+    return member_fold_store_ready(call)
+
+
+def _fold_caps(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Int:
+    if _route_slot_x(call):
+        return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+    return 0
+
+
+def _fold_op(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
+             call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int) raises:
+    """FIT / PREDICT / DECISION / SCORE_SAMPLES over the rows `call.row_index`
+    of the WHOLE host X (the fold route above). The call's views are
+    restored before this returns or raises."""
+    if call[].column_index.rows > 0:
+        raise Error("TypeError: an " + _NAME + " member reads no column index")
+    var x = call[].x
+    var index = call[].row_index
+    var fold = MemberFoldX()
+    var device: Bool
+    if operation == MEMBER_OP_FIT:
+        # lane vdf-scope-trees4: the fit's training rows stay on the device
+        # (IF_CAP_FIT_SLOT_X); on a multi-device plan too (lane vdf2-tail2:
+        # every tree owner fills its copy from the slot with `fold_x_fill`)
+        var caps = 0
+        try:
+            caps = if_entry_caps(call[].route.entry)
+        except:
+            caps = 0
+        device = ((caps & IF_CAP_FIT_SLOT_X) != 0 and (caps & IF_CAP_RESIDENT) != 0
+                  and member_fold_store_ready(call))
+    else:
+        device = (slot[].fitted and not slot[].imported and _route_slot_x(call))
+    var host_x = List[Float32]()
+    var failure = String("")
+    try:
+        _x(x, "X")
+        if device:
+            member_fold_x_open(call, fold, _NAME)
+            call[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
+        else:
+            member_fold_index(call, fold, _NAME)
+            host_x = List[Float32](unsafe_uninit_length=max(fold.rows * fold.cols, 1))
+            member_fold_take_f32(x.data, fold.index, fold.rows, fold.cols, Int(host_x.unsafe_ptr()))
+            call[].x = MemberMatrix(Int(host_x.unsafe_ptr()), fold.rows, fold.cols)
+        call[].row_index = MemberMatrix()
+        if operation == MEMBER_OP_FIT:
+            _fit(slot, call)
+            if device:
+                # the state's training word from now on (lane
+                # vdf-scope-trees4): the fold slot is the state's, freed at
+                # its next fit, import or FREE, not at the close below
+                slot[].fold_store = fold.store
+                slot[].fold_slot = fold.slot
+                fold.slot = -1
+            else:
+                # the state's training view from now on (a swap moves the
+                # buffer, its address unchanged)
+                swap(slot[].fold_train, host_x)
+        else:
+            _query(slot, call, operation)
+    except error:
+        failure = String(error)
+    call[].x = x
+    call[].row_index = index
+    try:
+        member_fold_x_close(fold)
+    except close_error:
+        if failure.byte_length() == 0:
+            failure = "RuntimeError: an " + _NAME + " member's fold slot was not freed: " + String(close_error)
+    _ = host_x^
+    if failure.byte_length() > 0:
+        raise Error(failure)
+
+
+def _x(view: MemberMatrix, what: String) raises:
+    if not view.dense_host(MEMBER_F32):
+        raise Error("TypeError: an " + _NAME + " member reads " + what + " as a dense host float32 view")
+    if view.rows <= 0 or view.cols <= 0:
+        raise Error("ValueError: an " + _NAME + " member needs at least one row and one feature in " + what)
+
+
+def _want(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], operation: Int, dst: MemberMatrix,
+          rows: Int) raises -> Int:
+    """The run's `want` for `operation` into `dst` (one value per row)."""
+    if dst.rows != rows or dst.cols != 1:
+        raise Error("ValueError: the output buffer holds one value per row of X")
+    if operation == MEMBER_OP_PREDICT:
+        if not dst.dense_host(MEMBER_I32):
+            raise Error("TypeError: an " + _NAME + " member writes predict as host int32 labels")
+        return _WANT_PREDICT
+    var want = _WANT_DECISION if operation == MEMBER_OP_DECISION else _WANT_SCORE_SAMPLES
+    if dst.dense_host(MEMBER_F32):
+        return want
+    if dst.dense_host(MEMBER_F64):
+        # parity-main G13: origin/main's public scores are float64 on every route
+        # (bindings/trees_public_iforest_door.mojo:327-339: the image writes them, or the public door widened
+        # its float32 scores). A wide image writes them; any other image's float32 scores are widened by the
+        # caller of `_want` (`_scores_widen`), the old door's one cast pass.
+        return want + _WANT_WIDE_BASE if slot[].wide else want
+    raise Error("TypeError: an " + _NAME + " member writes scores as host float32 or float64")
+
+
+def _host_widen(want: Int, dst: MemberMatrix) -> Bool:
+    """True when `want` is a float32 score run whose caller asked for float64 (an image without
+    IF_CAP_SCORES_F64): the run writes a float32 buffer that `_scores_widen` casts into dst."""
+    return want != _WANT_PREDICT and want < _WANT_WIDE_BASE and dst.dense_host(MEMBER_F64)
+
+
+def _scores_widen(held: List[Float32], dst: Int, rows: Int):
+    """The float32 scores widened exactly into the caller's float64 dst: origin/main's public cast pass, once per
+    score call (a host buffer the run wrote; a wide image writes float64 itself and never comes here)."""
+    var d = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
+    var s = held.unsafe_ptr()
+    for i in range(rows):  # small-loop(the old door's one cast pass over the host scores, memory bound)
+        d[i] = Float64(s[i])
+
+
+def _plan_words(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], mut r: IFRunRequest):
+    """The slot's device plan into a run's words: several ids run over those
+    devices; none or one is the route's one device (`single`)."""
+    r.single = True
+    var count = len(slot[].devices)
+    r.devices = Int(slot[].devices.unsafe_ptr()) if count > 1 else 0
+    r.device_count = count if count > 1 else 0
+
+
+# THE TOKEN OF A RESIDENT STATE UNDER CONCURRENT SCORES (wave 5 lane L3c; open since before lane 3, A3b's open
+# doubt). Scores run with the GIL released, several on one state at once. The image decides INSIDE the run whether
+# the forest the slot's token names is still there (isolation_forest/estimator.mojo `if_resident_take`, called by
+# the entry's run): when it was evicted (IF_RESIDENT_CAP) or another score of this state has it taken out, the run
+# refits (a fitted state, from its training view) or re-uploads (an imported one) and answers under a NEW token.
+# Until now every score wrote the slot's `info` words and its token with no synchronization, so concurrent
+# rebuilders overwrote each other's token (one forest kept in the image's store under a token nobody names: the
+# door's side record released a replaced token) and could read each other's info words. Now a score reads the
+# token with ONE acquire load and writes its info words on its own frame; a run that comes back under the token it
+# passed (the forest was there) writes nothing more. A run that comes back under another token is the rebuild path:
+# `_token_adopt` takes the slot's own lock word (`run_lock`) and installs that token only if the slot still holds
+# the one the run passed, else releases its duplicate. NOT prevented (it would need the forest's presence known
+# before the run, i.e. a lock or an image probe on every score): concurrent scores that each find the forest gone
+# each rebuild it once, as before.
+def _token_word(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
+    """The slot's token word (an Int, 64 bits) for its acquire loads and release stores; the plain writes elsewhere
+    happen while the state's owner calls nothing else on it (fit, import, own, free)."""
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].token)))
+
+
+def _token_adopt(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], passed: Int, made: Int,
+                 offset: Float64, max_samples: Int, scalars: Bool):
+    """The rebuild path of a resident score (above): the run passed `passed` and the image answered under `made`.
+    Under the slot's `run_lock`: the slot still holds `passed`, so `made` (and, with `scalars`, the refit's
+    `offset_` / `max_samples_`, as `_run` always kept them) becomes the state's; or another run already installed
+    its own, so `made` is a second copy nobody will name and is released. Non-raising: the score itself succeeded."""
+    var word = _token_word(slot)
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].run_lock)))
+    var duplicate = 0
+    shared_slot_lock(lock)
+    if Int(Atomic.load[ordering=Ordering.ACQUIRE](word)) == passed:
+        if scalars:
+            slot[].offset = offset
+            slot[].max_samples = max_samples
+        Atomic.store[ordering=Ordering.RELEASE](word, Int64(made))
+    else:
+        duplicate = made
+    shared_slot_unlock(lock)
+    if duplicate != 0:
+        try:
+            if_entry_release(slot[].entry, duplicate)
+        except:
+            pass
+
+
+def _run(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], entry: EntryRef, query: Int,
+         n_query: Int, want: Int, out_f32: Int, out_i32: Int, fresh: Bool) raises:
+    var r = slot[].words.copy()
+    r.train = slot[].train
+    r.n_train = slot[].n_train
+    r.n_features = slot[].n_features
+    r.query = query
+    r.n_query = n_query
+    r.want = want
+    r.out_f32 = out_f32
+    r.out_i32 = out_i32
+    r.resident = slot[].resident
+    if fresh:
+        # A fit (`_fit`, the state's owner alone on it): the slot's info words and token, as before.
+        r.info = Int(slot[].info.unsafe_ptr())
+        r.token = 0
+        # `fit_loop_` (as the estimator's fit door asks it): a fresh run is a
+        # fit; the image writes its tree loop's two words here (IF_A_LOOP).
+        slot[].loop[0] = -1
+        slot[].loop[1] = -1
+        r.loop = Int(slot[].loop.unsafe_ptr())
+        _plan_words(slot, r)  # the admit's plan (call.devices at FIT); no thread plan, no environment
+        _ = if_entry_run(entry, r)
+        slot[].offset = slot[].info[0]
+        slot[].max_samples = Int(slot[].info[1])
+        if slot[].resident:
+            slot[].token = Int(slot[].info[3])
+        return
+    # A score (`_query`; concurrent scores of one state run at once: THE TOKEN ... above). The info words on this
+    # frame; the token by one acquire load (0 on a refit-per-call image, as before).
+    var info: Array[Float64, IF_EXPORT_INFO] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    var word = _token_word(slot)
+    var token = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    r.info = Int(info.unsafe_ptr())
+    r.token = token
+    _plan_words(slot, r)  # the admit's plan (call.devices at FIT); no thread plan, no environment
+    _ = if_entry_run(entry, r)
+    if not slot[].resident:
+        # A refit-per-call image: the run's own fit words, kept as before (no token).
+        slot[].offset = info[0]
+        slot[].max_samples = Int(info[1])
+    elif Int(info[3]) != token:
+        _token_adopt(slot, token, Int(info[3]), info[0], Int(info[1]), True)
+    _ = info
+
+
+def _forest_run(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], query: Int, n_query: Int,
+                want: Int, out_f32: Int, out_i32: Int) raises:
+    """One score of an IMPORTED state (IF_OP_FOREST_RUN): the forest the
+    slot owns, uploaded on the first call and resident under its token.
+    On a resident image the first score runs under the slot's own lock word
+    (`token_ready` / `run_lock`), so concurrent first scores upload once;
+    after it, one acquire load per score (the flag), plus the token's acquire
+    load; a later run that comes back under a new token (the forest evicted
+    or taken by a concurrent score) installs it through `_token_adopt`
+    (THE TOKEN ... above `_run`)."""
+    if slot[].resident:
+        var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].token_ready)))
+        if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
+            var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].run_lock)))
+            var ran = False
+            # LOCK ORDER (lane concurrency): the device-work lock BEFORE `run_lock`, as the C path holds them
+            # (member_call takes the device lock, then this branch `run_lock`); a door caller (work address 0) used
+            # to take `run_lock` first and the device lock inside the image entry: the reverse order, a deadlock
+            # against a C-path first score. Re-entrant, so the C path pays one nested level; first score only.
+            var hold = DeviceWorkHold(device_work_at(entry_ref_vendor(slot[].entry)))
+            # held across the upload and the run: a second first score yields while it waits
+            shared_slot_wait_lock(lock)
+            try:
+                if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
+                    _forest_run_once(slot, query, n_query, want, out_f32, out_i32, True)
+                    Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
+                    ran = True
+            finally:
+                shared_slot_unlock(lock)
+            hold.give()
+            if ran:
+                return
+    _forest_run_once(slot, query, n_query, want, out_f32, out_i32, False)
+
+
+def _forest_run_once(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], query: Int, n_query: Int,
+                     want: Int, out_f32: Int, out_i32: Int, first: Bool) raises:
+    """`_forest_run`'s one IF_OP_FOREST_RUN (the request and the run unchanged). The info words on this frame;
+    `first`: the run under `run_lock` that mints the state's first token (stored directly: the lock is held);
+    else a run that comes back under another token than it passed goes through `_token_adopt` (no scalars: this
+    path never kept the run's `offset_` / `max_samples_`)."""
+    var info: Array[Float64, IF_EXPORT_INFO] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    var word = _token_word(slot)
+    var token = 0
+    if slot[].resident:
+        token = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    var r = IFForestRunRequest(slot[].forest.spans(), query, out_f32, out_i32, Int(info.unsafe_ptr()),
+                               slot[].n_features, n_query, slot[].max_samples, slot[].offset, want, token)
+    _ = if_entry_forest_run(slot[].entry, r)
+    if slot[].resident:
+        var made = Int(info[3])
+        if first:
+            Atomic.store[ordering=Ordering.RELEASE](word, Int64(made))
+        elif made != token:
+            _token_adopt(slot, token, made, 0.0, 0, False)
+    _ = info
+
+
+def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
+         call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    _whole(call)
+    _x(call[].x, "X")
+    if call[].y.rows > 0:
+        raise Error("TypeError: an " + _NAME + " member fits no y (an unsupervised estimator)")
+    if call[].weights.rows > 0:
+        raise Error("TypeError: an " + _NAME + " member takes no sample_weight")
+    var entry = call[].route.entry
+    var caps = if_entry_caps(entry)
+    # A refit of this state drops the forest the previous fit kept.
+    if slot[].fitted and slot[].resident and slot[].token != 0:
+        if_entry_release(slot[].entry, slot[].token)
+    # ... and the training rows it kept (lane vdf-scope-trees4); a fold FIT
+    # installs its own after this returns (`_fold_op`)
+    _drop_fold(slot)
+    slot[].fitted = False
+    slot[].imported = False
+    slot[].forest = IsolationForestMemberForest()  # a previous EXPORT's read-out or IMPORT's forest
+    slot[].readout_ready = 0
+    slot[].entry = entry
+    slot[].resident = (caps & IF_CAP_RESIDENT) != 0
+    slot[].wide = slot[].resident and (caps & IF_CAP_SCORES_F64) != 0
+    slot[].token = 0
+    slot[].token_ready = 0
+    slot[].train = call[].x.data
+    slot[].n_train = call[].x.rows
+    slot[].n_features = call[].x.cols
+    # The plan the admit read on the public thread (item 28), kept for this
+    # state's refits and export; the slot's list keeps its capacity.
+    slot[].devices.clear()
+    if call[].device_count > 1 and call[].devices != 0:
+        var ids = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].devices)
+        for k in range(call[].device_count):  # driver-loop: over the plan's ranks (at most 64)
+            slot[].devices.append(ids[k])
+    var output = call[].fit_output
+    if output == 0:
+        # The estimator's `fit`: one fresh forest scored on one row, kept.
+        _run(slot, entry, call[].x.data, 1, _WANT_SCORE_SAMPLES, Int(slot[].scratch.unsafe_ptr()), 0, True)
+    elif output == MEMBER_OP_PREDICT or output == MEMBER_OP_DECISION or output == MEMBER_OP_SCORE_SAMPLES:
+        # Its `fit_predict`: one fresh forest that scores X.
+        var want = _want(slot, output, call[].dst, call[].x.rows)
+        var widen = _host_widen(want, call[].dst)
+        var held = List[Float32](length=call[].x.rows if widen else 0, fill=Float32(0))
+        var out_f32 = Int(held.unsafe_ptr()) if widen else (call[].dst.data if want != _WANT_PREDICT else 0)
+        _run(slot, entry, call[].x.data, call[].x.rows, want,
+             out_f32, call[].dst.data if want == _WANT_PREDICT else 0, True)
+        if widen:
+            _scores_widen(held, call[].dst.data, call[].x.rows)
+        _ = held^
+    else:
+        member_unsupported(_NAME, output)
+    slot[].fitted = True
+
+
+def _drop_fold(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) raises:
+    """Free the state's fold slot and fold rows (a new fit or import
+    replaces the training view)."""
+    slot[].fold_train = List[Float32]()
+    if slot[].fold_slot >= 0:
+        var held = slot[].fold_slot
+        slot[].fold_slot = -1
+        arena_cache_free(slot[].fold_store, held)
+
+
+def _query(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
+           call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int) raises:
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + _NAME + " member is not fitted yet")
+    _whole(call)
+    _x(call[].x, "X")
+    if call[].x.cols != slot[].n_features:
+        raise Error("ValueError: X has " + String(call[].x.cols) + " features, but this " + _NAME
+                    + " member was fitted with " + String(slot[].n_features))
+    var want = _want(slot, operation, call[].dst, call[].x.rows)
+    var widen = _host_widen(want, call[].dst)
+    var held = List[Float32](length=call[].x.rows if widen else 0, fill=Float32(0))
+    var out_f32 = Int(held.unsafe_ptr()) if widen else (call[].dst.data if want != _WANT_PREDICT else 0)
+    var out_i32 = call[].dst.data if want == _WANT_PREDICT else 0
+    if slot[].imported:
+        _forest_run(slot, call[].x.data, call[].x.rows, want, out_f32, out_i32)
+    else:
+        _run(slot, slot[].entry, call[].x.data, call[].x.rows, want, out_f32, out_i32, False)
+    if widen:
+        _scores_widen(held, call[].dst.data, call[].x.rows)
+    _ = held^
+
+
+def _read_out(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) raises:
+    """A FITTED state's compact forest into the slot's lists, once
+    (IF_OP_EXPORT: the sizes, then the copy into lists of exactly that size;
+    the resident forest the scores use, refit from the borrowed training
+    view only if the store evicted it). THE READ-OUT ONCE (`readout_ready`): the info words and the forest are
+    this call's own (its frame) until the install under `run_lock`; a concurrent export that installed first
+    wins and this call's copy is dropped (the door's export, pickle / save, runs with the GIL released: two of
+    them on one state used to write the slot's `info` words and replace `forest` while the other copied out of
+    it). After the install: one acquire load."""
+    var ready = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].readout_ready)))
+    if Atomic.load[ordering=Ordering.ACQUIRE](ready) != 0:
+        return
+    var info: Array[Float64, IF_EXPORT_INFO] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    var r = slot[].words.copy()
+    r.train = slot[].train
+    r.n_train = slot[].n_train
+    r.n_features = slot[].n_features
+    r.info = Int(info.unsafe_ptr())
+    # The token by one acquire load: scores of this state may run beside an export (THE TOKEN ... above `_run`).
+    var word = _token_word(slot)
+    var passed = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    r.token = passed
+    _plan_words(slot, r)
+    _ = if_entry_export(slot[].entry, r, IFForestSpans(0, 0, 0, 0, 0, 0, 0))
+    var trees = Int(info[4])
+    var total = Int(info[5])
+    r.token = Int(info[3])
+    var forest = IsolationForestMemberForest()
+    forest.offsets = List[Int32](length=trees + 1, fill=Int32(0))
+    forest.feature = List[Int32](length=total, fill=Int32(0))
+    forest.threshold = List[Float32](length=total, fill=Float32(0))
+    forest.left = List[Int32](length=total, fill=Int32(0))
+    forest.right = List[Int32](length=total, fill=Int32(0))
+    _ = if_entry_export(slot[].entry, r, forest.spans())
+    if slot[].resident and Int(info[3]) != passed:
+        # The export refit (the forest evicted or taken by a score): installed only if no score replaced it.
+        _token_adopt(slot, passed, Int(info[3]), 0.0, 0, False)
+    var offset = info[0]
+    var max_samples = Int(info[1])
+    forest.scalars = [offset, Float64(max_samples), Float64(slot[].n_features)]
+    _ = info
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].run_lock)))
+    shared_slot_lock(lock)
+    if Atomic.load[ordering=Ordering.ACQUIRE](ready) == 0:
+        slot[].offset = offset
+        slot[].max_samples = max_samples
+        swap(slot[].forest, forest)
+        Atomic.store[ordering=Ordering.RELEASE](ready, Int64(1))
+    shared_slot_unlock(lock)
+
+
+def _view(forest: IsolationForestMemberForest, block: Int) raises -> MemberMatrix:
+    if block == MEMBER_BLOCK_SCALARS:
+        return MemberMatrix(Int(forest.scalars.unsafe_ptr()), 1, len(forest.scalars), MEMBER_F64)
+    if block >= _B_OFFSETS and block <= _B_RIGHT:
+        var index = block - _B_OFFSETS
+        return MemberMatrix(forest.address(index), 1, forest.count(index),
+                            MEMBER_F32 if block == _B_THRESHOLD else MEMBER_I32)
+    raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(block))
+
+
+def _own(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) raises:
+    """THE LIFETIME RULE (MEMBER_EXPORT_OWN): the state stops reading its
+    training view WITHOUT copying X. The compact forest is read out into
+    the slot once (the read-out an export makes anyway, while the training
+    view is still valid), the forest keyed on the training view's address
+    is released, and the state becomes what an IMPORT of its own blocks
+    makes: scored through IF_OP_FOREST_RUN from the forest it owns (one
+    upload at its first score). SERIAL BY NATURE: one read-out of one forest."""
+    if slot[].imported:
+        return
+    _read_out(slot)
+    if slot[].resident and slot[].token != 0:
+        if_entry_release(slot[].entry, slot[].token)
+    slot[].token = 0
+    slot[].token_ready = 0
+    slot[].imported = True
+    slot[].train = 0
+    slot[].n_train = 0
+
+
+def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
+            call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """A view of one fitted block; the slot owns the words until its next
+    fit, import or free."""
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + _NAME + " member is not fitted yet")
+    if (call[].flags & MEMBER_EXPORT_OWN) != 0:
+        _own(slot)
+        return
+    if (call[].block == _B_FIT_WORDS or call[].block == _B_FIT_LOOP_MS) and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # THE FIT WORDS, by name: the slot's scalars, no forest read-out. Words 5 and 6 (lane M-TREES, pass 3) are
+        # `fit_loop_` as the Python door's tuple, (iterations, milliseconds) (bindings/forest_fit_loop_pack.mojo, the
+        # same `FitLoop.milliseconds`), the `_B_FIT_LOOP_MS` view; the FIT WORDS view is the first five, as before.
+        var milliseconds = FitLoop(slot[].loop[0], slot[].loop[1], True).milliseconds()
+        slot[].fit_words = [slot[].offset, Float64(slot[].max_samples), Float64(slot[].n_features),
+                            Float64(slot[].loop[0]), Float64(slot[].loop[1]), Float64(slot[].loop[0]), milliseconds]
+        if call[].block == _B_FIT_LOOP_MS:
+            if slot[].loop[0] < 0:
+                # the Python door removes `fit_loop_` when the fit recorded no loop (an imported state has none)
+                raise Error("AttributeError: 'IsolationForest' object has no attribute 'fit_loop_'")
+            call[].dst = MemberMatrix(Int(slot[].fit_words.unsafe_ptr()) + 5 * 8, 1, 2, MEMBER_F64)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].fit_words.unsafe_ptr()), 1, 5, MEMBER_F64)
+        call[].out_cols = _BLOCKS
+        return
+    if not slot[].imported:
+        _read_out(slot)
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= _BLOCKS:
+            raise Error("member ABI: an " + _NAME + " member has " + String(_BLOCKS) + " fitted blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
+    call[].dst = _view(slot[].forest, block)
+    call[].block = block
+    call[].out_cols = _BLOCKS
+
+
+def _words_in(view: MemberMatrix, dtype: Int, what: String) raises -> Int:
+    """The element count of a dense host block of `dtype`."""
+    if not view.dense_host(dtype) or view.rows != 1 or view.cols < 1:
+        raise Error("member ABI: the " + _NAME + " " + what + " block is one dense host row")
+    return view.cols
+
+
+def _copy_i32(view: MemberMatrix, what: String) raises -> List[Int32]:
+    var count = _words_in(view, MEMBER_I32, what)
+    var words = List[Int32](length=count, fill=Int32(0))
+    unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=view.data),
+                  count=count)
+    return words^
+
+
+def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
+            call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """Copy one fitted block in; MEMBER_IMPORT_DONE checks the forest is
+    whole and marks the state fitted (an imported state: no training view)."""
+    var block = call[].block
+    if slot[].fitted or not slot[].imported:
+        # The first block of an import into a fitted (or imported) state:
+        # drop what it left resident, so a new forest whose lists reuse the
+        # old addresses can never match the old resident key.
+        if slot[].fitted and slot[].resident and slot[].token != 0:
+            if_entry_release(slot[].entry, slot[].token)
+        _drop_fold(slot)  # an imported state has no training view (lane vdf-scope-trees4)
+        slot[].fitted = False
+        slot[].imported = True
+        slot[].token = 0
+        slot[].token_ready = 0
+        slot[].readout_ready = 0
+        slot[].train = 0
+        slot[].n_train = 0
+        slot[].forest = IsolationForestMemberForest()
+        slot[].loop[0] = -1  # an imported state reports no fit loop
+        slot[].loop[1] = -1
+    if block == MEMBER_BLOCK_SCALARS:
+        var count = _words_in(call[].x, MEMBER_F64, "scalars")
+        if count != 3:
+            raise Error("member ABI: the " + _NAME + " scalars block is three float64 words")
+        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
+        slot[].forest.scalars = [w[0], w[1], w[2]]
+    elif block >= _B_OFFSETS and block <= _B_RIGHT and (
+            (call[].flags & IF_FLAG_BORROW) != 0 or len(slot[].forest.lent) > 0):
+        # THE BORROWED FOREST: the same dense-row check as the copy below, then the address and the count.
+        if (call[].flags & IF_FLAG_BORROW) == 0 or (block != _B_OFFSETS and len(slot[].forest.lent) == 0):
+            raise Error("member ABI: an " + _NAME + " import borrows all five forest blocks or none")
+        var index = block - _B_OFFSETS
+        var what: List[String] = ["offsets", "feature", "threshold", "left", "right"]
+        var count = _words_in(call[].x, MEMBER_F32 if block == _B_THRESHOLD else MEMBER_I32, what[index])
+        if len(slot[].forest.lent) == 0:
+            if (len(slot[].forest.offsets) > 0 or len(slot[].forest.feature) > 0 or len(slot[].forest.threshold) > 0
+                    or len(slot[].forest.left) > 0 or len(slot[].forest.right) > 0):
+                raise Error("member ABI: an " + _NAME + " import borrows all five forest blocks or none")
+            slot[].forest.lent = List[Int](length=5, fill=0)
+            slot[].forest.lent_counts = List[Int](length=5, fill=0)
+        slot[].forest.lent[index] = call[].x.data
+        slot[].forest.lent_counts[index] = count
+    elif block == _B_OFFSETS:
+        slot[].forest.offsets = _copy_i32(call[].x, "offsets")
+    elif block == _B_FEATURE:
+        slot[].forest.feature = _copy_i32(call[].x, "feature")
+    elif block == _B_THRESHOLD:
+        var count = _words_in(call[].x, MEMBER_F32, "threshold")
+        var words = List[Float32](length=count, fill=Float32(0))
+        unsafe_memcpy(dest=words.unsafe_ptr(),
+                      src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=count)
+        slot[].forest.threshold = words^
+    elif block == _B_LEFT:
+        slot[].forest.left = _copy_i32(call[].x, "left")
+    elif block == _B_RIGHT:
+        slot[].forest.right = _copy_i32(call[].x, "right")
+    elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if len(slot[].forest.lent) == 5:
+        for i in range(5):  # small-loop(the five forest arrays): every one borrowed
+            if slot[].forest.lent[i] == 0:
+                raise Error("member ABI: an " + _NAME + " import borrows all five forest blocks or none")
+    var total = slot[].forest.count(1)
+    if (len(slot[].forest.scalars) != 3 or slot[].forest.count(0) < 2 or total < 1
+            or slot[].forest.count(2) != total or slot[].forest.count(3) != total
+            or slot[].forest.count(4) != total):
+        raise Error("member ABI: a fitted " + _NAME + " state needs its scalars and five forest blocks of matching lengths")
+    var n_features = Int(slot[].forest.scalars[2])
+    if n_features < 1:
+        raise Error("member ABI: the " + _NAME + " scalars block names no features")
+    var entry = call[].route.entry
+    var caps = if_entry_caps(entry)
+    slot[].entry = entry
+    slot[].resident = (caps & IF_CAP_RESIDENT) != 0
+    slot[].wide = slot[].resident and (caps & IF_CAP_SCORES_F64) != 0
+    slot[].offset = slot[].forest.scalars[0]
+    slot[].max_samples = Int(slot[].forest.scalars[1])
+    slot[].n_features = n_features
+    slot[].fitted = True
+
+
+def _new(call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    if call[].param_count != 13 or not call[].params:
+        raise Error("member ABI: an IsolationForest member takes thirteen parameters")
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    if w[0] != 0.0:
+        raise Error("member ABI: unknown IsolationForest member kind")
+    var r = IFRunRequest()
+    r.n_estimators = Int(w[1])
+    r.max_samples_mode = Int(w[2])
+    r.max_samples_int = Int(w[3])
+    r.max_samples_frac = w[4]
+    r.max_depth = Int(w[5])
+    r.max_features_mode = Int(w[6])
+    r.max_features_int = Int(w[7])
+    r.max_features_frac = w[8]
+    r.bootstrap = w[9] != 0.0
+    r.random_state = Int(w[10])
+    r.contamination_auto = w[11] != 0.0
+    r.contamination = w[12]
+    if r.n_estimators < 1:
+        raise Error("mojolearn IsolationForest: n_estimators must be at least 1, got " + String(r.n_estimators))
+    call[].state = _mint(r)
+
+
+def _isolation_forest_member(operation: Int, address: Int) raises -> Int:
+    var call = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        # MEMBER_BORROWS_FIT: a fitted (not imported) state refits from the
+        # caller's training view after an eviction, or per call on an image
+        # without the resident route, until MEMBER_EXPORT_OWN (`_own`).
+        return _CAPS | MEMBER_BORROWS_FIT | _fold_caps(call)
+    if operation == MEMBER_OP_NEW:
+        _new(call)
+        return 0
+    if operation == MEMBER_OP_OUTPUTS:
+        # One value per row on every published operation, with or without
+        # a state (item 10): no width is chosen by the fit.
+        call[].out_cols = 1
+        call[].classes = 0
+        # predict: int32 labels (1 / -1); decision and score_samples: float64, origin/main's public
+        # dtype (parity-main G13; a float32 dst is still served: the image's own words).
+        if call[].flags == MEMBER_OP_PREDICT:
+            call[].out_dtype = MEMBER_I32
+        elif call[].flags == MEMBER_OP_DECISION or call[].flags == MEMBER_OP_SCORE_SAMPLES:
+            call[].out_dtype = MEMBER_F64
+        return 0
+    if operation == MEMBER_OP_FREE:
+        var token = 0
+        var entry = entry_ref_unresolved()
+        var dropped = IsolationForestMemberForest()
+        var fold_store = entry_ref_unresolved()
+        var fold_slot = -1
+        _ = _lookup(call[].state, True, token, entry, dropped, fold_store, fold_slot)
+        call[].state = 0
+        if token != 0:
+            if_entry_release(entry, token)
+        if fold_slot >= 0:
+            arena_cache_free(fold_store, fold_slot)  # the state's fold rows (lane vdf-scope-trees4)
+        _ = dropped^  # the slot's compact forest, freed after the lock
+        return 0
+    var token = 0
+    var entry = entry_ref_unresolved()
+    var unused = IsolationForestMemberForest()
+    var unused_store = entry_ref_unresolved()
+    var unused_slot = -1
+    var slot = MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin](
+        unsafe_from_address=_lookup(call[].state, False, token, entry, unused, unused_store, unused_slot))
+    if call[].row_index.rows > 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
+            or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE_SAMPLES):
+        _fold_op(slot, call, operation)
+    elif operation == MEMBER_OP_FIT:
+        _fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE_SAMPLES:
+        _query(slot, call, operation)
+    elif operation == MEMBER_OP_EXPORT:
+        _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT:
+        _import(slot, call)
+    else:
+        member_unsupported(_NAME, operation)
+    return 0
+
+
+def isolation_forest_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of IsolationForest (schema `MEMBER_ABI`)."""
+    try:
+        var word = _isolation_forest_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
+
+
+def isolation_forest_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
+    """Publish this image's IsolationForest member entry. One line in each
+    svm image's module initialization, after its iforest entry."""
+    member_publish[MEMBER_FAMILY_ISOLATION_FOREST](mode, vendor, publisher, isolation_forest_member_v2)

@@ -1,0 +1,14 @@
+diff --git a/autograd/import_lower.mojo b/autograd/import_lower.mojo
+index 53232fd2c8..028306dc7a 100644
+--- a/autograd/import_lower.mojo
++++ b/autograd/import_lower.mojo
+@@ -2761,7 +2761,8 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
+         var hb = self.x(n, 0)
+         var hsc = self.x(n, 1)
+         var hs: List[Int] = [hb, hsc]
+-        var ints: List[Int] = [per, p.center, 1 if p.has_score else 0]
++        # SABOTAGE (coverage-autograd-import_nms_threshold): the imported score_threshold dropped, both columns
++        var ints: List[Int] = [per, p.center, 0]
+         var fs: List[Float32] = [Float32(p.iou), Float32(p.score)]
+         var o = n.outputs[0]
+         if o not in self.a.pad.float_nms:

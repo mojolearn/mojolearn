@@ -1,0 +1,12 @@
+diff --git a/metrics/impl/classification.mojo b/metrics/impl/classification.mojo
+--- a/metrics/impl/classification.mojo
++++ b/metrics/impl/classification.mojo
+@@ -55,7 +55,7 @@
+     var k = Int(k_in)
+     comptime if dtype == DType.int64:
+         if i < k*k:
+-            result.unsafe_store(i, Scalar[dtype](Int64(counts.unsafe_load(i))))
++            result.unsafe_store(i, Scalar[dtype](Int64(counts.unsafe_load(i)) + 1))  # SABOTAGE faults-metrics-confusion-device-count (lane faults, 2026-12-06): every raw device confusion cell one too many, GPU column only
+     else:
+         if normalization == 3:
+             if i < k*k:

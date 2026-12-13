@@ -1,0 +1,12 @@
+diff --git a/covariance/units.mojo b/covariance/units.mojo
+--- a/covariance/units.mojo
++++ b/covariance/units.mojo
+@@ -171,7 +171,7 @@ def cov_loglik_unit(t: Int, f: FP, q: IP):
+         logdet = _neg_inf()
+     var ll = _neg_inf()
+     if not singular and (negatives % 2) == 0:
+-        ll = mul(Float32(0.5), sub(sub(logdet, term), mul(Float32(d), COV_LOG_2PI)))
++        ll = mul(Float32(0.5), sub(add(logdet, term), mul(Float32(d), COV_LOG_2PI)))  # SABOTAGE faults-covariance-loglik-term (lane faults, 2026-12-06): sum(emp_cov * precision) added, not subtracted: log_likelihood and every estimator's score move, both columns (shared unit)
+     st(f, p(q, 6), ll)
+     st(f, p(q, 6) + 1, logdet)
+

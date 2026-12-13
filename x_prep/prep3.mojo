@@ -18,10 +18,13 @@ host binding and the other vendors compile main's code unchanged.
                 three fresh allocations and frees per fit. Storage only: the
                 same kernels, the same words.
 """
+from core.classical_fast_nvamd import CF_PREP3_FAST_APPLE
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 
-comptime PREP3_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_PREP3_FAST_APPLE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime PREP3_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_PREP3_FAST_APPLE
 #: lane/idn-gates (2026-10-04): PREP3_MAXABS is also the IDENTICAL default on
 #: every vendor's GPU binding (a maximum has one answer in any order: the
 #: program route's max_abs_ and scale_ words).

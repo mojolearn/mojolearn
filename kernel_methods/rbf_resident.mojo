@@ -29,6 +29,7 @@ infinity in X raises main's transform message after that wait (the outputs
 are then never handed out).
 """
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.classical_fast_nvamd import CF_RBF_RESIDENT
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.device_pool import pool_give, pool_take
@@ -67,7 +68,10 @@ from core.shared_slot import SharedSlot
 # Restore: git apply experiments/removed/MOJOLEARN_KM_FAST_RBF_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_FAMILY_CTX_PER_CALL (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 26b4b3147a.
 # Restore: git apply experiments/removed/MOJOLEARN_FAMILY_CTX_PER_CALL.patch; record in docs/TOMBSTONES.md.
-comptime KM_FAST_RBF_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-classical (2026-12-02): `or CF_RBF_RESIDENT` opens it (and STAGED / PIPE, which follow it) on the
+# NVIDIA and AMD fast set by default (fast default by
+# reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo). The GEMM there is `_fast_vendor_gemm` (AFN_GEMM_FP32_MMA is Apple only).
+comptime KM_FAST_RBF_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_RBF_RESIDENT
 
 
 # KM_FAST_RBF_STAGED, FAST+Apple DEFAULT (wherever KM_FAST_RBF_RESIDENT is).
@@ -286,10 +290,10 @@ def rbf_sampler_fit_transform_resident(
         # SCAN_BLOCKS partials plus one slot for their device-folded minimum
         st[].part = ctx.enqueue_create_buffer[DType.int32](SCAN_BLOCKS + 1)
         st[].host = ctx.enqueue_create_host_buffer[DType.int32](1)
-    var dw = pool_take["MojolearnKmRbfResWV2"](ctx, d * q)
-    var db = pool_take["MojolearnKmRbfResBV2"](ctx, q)
-    var dx = pool_take["MojolearnKmRbfResXV2"](ctx, nx)
-    var dz = pool_take["MojolearnKmRbfResZV2"](ctx, nz)
+    var dw = pool_take["MojolearnKmRbfResWV3"](ctx, d * q)
+    var db = pool_take["MojolearnKmRbfResBV3"](ctx, q)
+    var dx = pool_take["MojolearnKmRbfResXV3"](ctx, nx)
+    var dz = pool_take["MojolearnKmRbfResZV3"](ctx, nz)
     km_random_weights(ctx, dw, seed, d, q, sigma, KM_RF_TPB, KMSAB_NONE)
     km_random_offsets(ctx, db, seed, q, KM_RF_TPB)
     var blocks = _scan_blocks(nx)
@@ -335,10 +339,10 @@ def rbf_sampler_fit_transform_resident(
     var is_nan = False
     if bad >= 0:
         is_nan = device_classify_nonfinite(ctx, dx, bad)
-    pool_give["MojolearnKmRbfResWV2"](dw^)
-    pool_give["MojolearnKmRbfResBV2"](db^)
-    pool_give["MojolearnKmRbfResXV2"](dx^)
-    pool_give["MojolearnKmRbfResZV2"](dz^)
+    pool_give["MojolearnKmRbfResWV3"](dw^)
+    pool_give["MojolearnKmRbfResBV3"](db^)
+    pool_give["MojolearnKmRbfResXV3"](dx^)
+    pool_give["MojolearnKmRbfResZV3"](dz^)
     if bad >= 0:
         if is_nan:
             raise Error("rbf_sampler transform X: NaN at flat index " + String(bad) + "; refused by name (DEVIATION 1686)")

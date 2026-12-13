@@ -5,17 +5,15 @@ native public DART fit, bindings/trees_public_boost_door.mojo `_dart_thr`
 (6ea508cd2: one native call per public method); fbf0f483f1 moved `_dart_thr` to
 xtrees/trees_boost_run.mojo, which the door imports. This test reads that Mojo
 function's body, restates it statement by statement as Python, and checks it
-against the exact counter comparison."""
-import ast
+against the exact counter comparison. The old package's door and DART module are not
+checked (AGENTS.md "The old Python-only code is not used", 2026-12-08)."""
 from fractions import Fraction
 import math
 from pathlib import Path
 import re
 
 ROOT = Path(__file__).parents[1]
-DOOR = ROOT / 'bindings/trees_public_boost_door.mojo'
 MOJO = ROOT / 'xtrees/trees_boost_run.mojo'
-PY = ROOT / 'python/mojolearn/_expansion_trees.py'
 
 
 def _mojo_threshold():
@@ -44,13 +42,3 @@ def test_skip_drop_matches_exact_counter_comparison():
         assert isinstance(limit, int) and 0 <= limit <= 1 << 53
         for word in {0, (1 << 53) - 1, max(0, limit - 1), min((1 << 53) - 1, limit)}:
             assert (word < limit) == (Fraction(word, 1 << 53) < Fraction(probability))
-
-
-def test_the_native_fit_uses_it_and_python_computes_no_threshold():
-    text = DOOR.read_text()
-    assert re.search(r'^from xtrees\.trees_boost_run import \([^)]*\b_dart_thr\b', text, re.M)
-    assert 'var skip_thr = _dart_thr(Float64(py=_float(fields["skip_drop"])))' in text
-    classes = {node.name: node for node in ast.parse(PY.read_text()).body if isinstance(node, ast.ClassDef)}
-    for name in ('DARTRegressor', 'DARTClassifier'):
-        assert any(isinstance(b, ast.Name) and b.id == '_DARTBase' for b in classes[name].bases)
-    assert not any(isinstance(n, ast.FunctionDef) and n.name == '_dart_thr' for n in ast.walk(classes['_DARTBase']))

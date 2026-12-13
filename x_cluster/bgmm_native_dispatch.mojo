@@ -4,7 +4,7 @@
 ENTRY_BGMM_SCORE run exactly as `x_cluster_call` runs them."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.bgmm_native_api import (
+from x_cluster.bgmm_native_api import (
     BGMM_NATIVE_MODE, BGMM_NATIVE_FIT, BGMM_NATIVE_SCORE, BGMM_FIT_INTS, BGMM_FIT_FLOATS, BGMM_SCORE_INTS,
 )
 from x_cluster.variants_dispatch import KMeansVariantsBackend

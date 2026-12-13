@@ -1,0 +1,20 @@
+{
+  "source": "lane fast-kernels2 (2026-12-07), wired by lane wire6: fast-library-only cases (an identical library refuses each option in its old words); expectations by hand from torch's / numpy's / SciPy's formula. \"gpu_fast\": replayed by a FAST GPU library only; \"gpu_fast_cuda_hip\": a FAST NVIDIA / AMD library only (float64 on the device). Never a verify lane (fast has no identity).",
+  "cases": [
+    {"function": "cross_entropy", "column": "gpu_fast", "fixture": "torch cross_entropy(weight=[1,2,3]) over zero logits: (1 + 3) log 3 / (1 + 3) = log 3",
+     "values": [{"key": "reduction", "kind": "str", "text": "mean"}],
+     "arrays": [{"key": "logits", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]},
+                {"key": "targets", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]},
+                {"key": "weight", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}],
+     "expect": [{"name": "loss", "values": [1.0986122886681098], "tolerance": 1e-6}]},
+    {"function": "linalg.matmul", "column": "gpu_fast_cuda_hip", "fixture": "[[1,2],[3,4]] @ [[5,6],[7,8]] in float64",
+     "values": [{"key": "identical", "kind": "bool", "integer": 0}],
+     "arrays": [{"key": "a", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]},
+                {"key": "b", "dtype": "F64", "rows": 2, "cols": 2, "data": [5.0, 6.0, 7.0, 8.0]}],
+     "expect": [{"name": "product", "values": [19.0, 22.0, 43.0, 50.0], "tolerance": 0.0, "dtype": "F64"}]},
+    {"function": "resample.bootstrap", "column": "gpu_fast", "fixture": "SciPy: pearsonr over a constant column is NaN (the canonical NaN)",
+     "values": [{"key": "statistic", "kind": "str", "text": "pearson"}, {"key": "method", "kind": "str", "text": "BCa"}, {"key": "n_resamples", "kind": "int", "integer": 9}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 3, "cols": 2, "data": [1.0, 2.0, 2.0, 2.0, 3.0, 2.0]}],
+     "expect": [{"name": "point_estimate", "values": ["nan"], "tolerance": 0.0}]}
+  ]
+}

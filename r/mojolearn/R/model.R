@@ -1,0 +1,2227 @@
+# SPDX-License-Identifier: Apache-2.0
+# THE R ADAPTER'S RUNTIME (hand-written, generic; lane ADAPTER-GEN). Every estimator function and the
+# per-estimator data it reads are GENERATED from capi/mojolearn_api.json into R/estimators_generated.R
+# (python3 tools/ops/gen_adapters.py --lang r). This file names no estimator, parameter, default, choice or
+# attribute storage: the core makes each model BY NAME from named values (its defaults, checks, refusal texts and
+# stages: the R error carries the core's text), fits and calls it by operation, and reads its attributes by name,
+# through the generic glue src/mojolearn_glue.c. What stays here is R's idiom only: R values sorted into the core's
+# value kinds, data frames to matrices (the core casts R's column-major doubles and writes R's outputs: ABI 6),
+# labels handed to the core as they are (text packed once by the glue, numbers as doubles: the core encodes them and
+# keeps classes_; ABI 9 amended) and a text fit's predicted class index looked up in classes_ as an R factor, cluster
+# numbers from 1, S3 dispatch, and the external-pointer lifetime.
+# THREADS (capi/mojolearn_core.h "THREADS", ABI 10): R calls the core from its one main thread only, one call at a
+# time, so one state is never used by two threads, and the ONE PROCESS-WIDE LOCK the header asks for every kind
+# without MOJOLEARN_GIL_FREE and every function (decision (b)) is R's single thread itself; the package holds no lock
+# and starts no thread.
+
+#' Fit a model
+#'
+#' @param model an unfitted model from one of the estimator functions.
+#' @param ... the data: `X` (and `y`, `sample_weight` where the estimator takes them).
+#' @return a NEW fitted model; `model` itself is unchanged.
+fit <- function(model, ...) UseMethod("fit")
+
+#' Predict class probabilities
+predict_proba <- function(model, ...) UseMethod("predict_proba")
+
+#' Map transformed data back to the original space
+inverse_transform <- function(model, ...) UseMethod("inverse_transform")
+
+#' Fit, then predict the training rows in the same call
+fit_predict <- function(model, ...) UseMethod("fit_predict")
+
+#' Fit, then transform the training rows in the same call
+fit_transform <- function(model, ...) UseMethod("fit_transform")
+
+#' The estimator's default score on data
+score <- function(model, ...) UseMethod("score")
+
+#' One more batch of training data over the model's state (Python's partial_fit)
+partial_fit <- function(model, ...) UseMethod("partial_fit")
+
+#' Cluster centers of a fitted clustering model
+centers <- function(model, ...) UseMethod("centers")
+
+# ---- the core's ABI words (capi/mojolearn_core.h; generated into R/estimators_generated.R from the manifest) --
+
+.ml_bit <- function(mask, bit) bitwAnd(as.integer(mask), as.integer(bit)) != 0L
+
+# ---- argument checks (R types and shapes only; no value policy: the core refuses values) -----------------
+
+# X is checked for TYPE and RANK only. NA / NaN / Inf are passed through to the core unchanged (the core refuses or
+# accepts them as it does for every adapter; .ml_na_words names R's NA in its refusal); the column count is the
+# core's to compare. A data frame (a tibble and a grouped_df are data frames) is read in its column order: double,
+# integer and logical columns (TRUE 1, FALSE 0: R's own as.matrix / model.matrix reading, and the Python adapter's
+# for a boolean column); a data frame with a character or factor column is THE TABLE X (`.ml_table`, R/frames.R:
+# lane forms-c, lent to the core column by column); any other column (Date, date-time, list, bit64::integer64, a
+# matrix column) is refused naming the column. Row names, when the table has its own, stay on the matrix (or the
+# table) and so on every output (.ml_output).
+# `table`: whether the method takes a table X (lane forms-c: the generated method data's `x_table = FALSE` says it does
+# not: an admission of typed arrays, an X of a stated dtype; any other method does).
+.check_x <- function(X, arg = "X", table = TRUE) {
+  # ABI 10 (decision (g)): a sparse matrix of the Matrix package (dgCMatrix, dgRMatrix, dgTMatrix and their pattern
+  # forms) goes to the core AS IT IS, its slots read in place by the glue (src/mojolearn_glue.c `ml_sparse`: no copy);
+  # the glue names any other S4 class in its refusal, and the core refuses sparse X where the method takes none
+  if (isS4(X)) return(X)
+  # a rank-3 array (rows x steps x features: a sequence model's X) is the core's MOJOLEARN_X_STEPS form (`.ml_x3`)
+  if (is.array(X) && length(dim(X)) == 3L) return(X)
+  if (is.data.frame(X)) {
+    kinds <- vapply(X, .ml_column_kind, character(1))
+    # lane forms-c (ABI 15, THE TABLE X): a character or factor column makes the data frame a table (`.ml_table`),
+    # whose text and factor columns gradient boosting reads as categories (cat_features); any other estimator's core
+    # refuses such a column in words
+    cells <- kinds %in% .ml_table_kinds
+    bad <- nzchar(kinds) & (!cells | !table)
+    if (any(bad)) {
+      stop(sprintf(paste0("%s: every column must be numeric, logical%s; %s. Convert %s first (for example ",
+                          "as.numeric()%s)"),
+                   arg, if (table) ", character or a factor" else " (this method takes numbers)",
+                   paste(sprintf("column '%s' is %s", names(X)[bad], kinds[bad]), collapse = "; "),
+                   if (sum(bad) == 1L) "it" else "them", if (table) " or as.character()" else ""), call. = FALSE)
+    }
+    if (any(cells)) return(.ml_table(X))
+    X <- as.matrix(X)
+  }
+  if (!is.matrix(X)) {
+    if (is.numeric(X) && is.null(dim(X))) {
+      stop(sprintf("%s must be a matrix (rows = samples, columns = features), not a vector; for one feature use matrix(x, ncol = 1)", arg),
+           call. = FALSE)
+    }
+    stop(sprintf("%s must be a numeric matrix or a data frame of numeric columns; got %s",
+                 arg, paste(class(X), collapse = "/")), call. = FALSE)
+  }
+  if (inherits(X, "integer64")) {
+    stop(sprintf("%s is a bit64::integer64 matrix: convert it with as.double() first", arg), call. = FALSE)
+  }
+  if (!(is.double(X) || is.integer(X) || is.logical(X))) {
+    stop(sprintf("%s must be numeric (double, integer or logical); got storage mode '%s'%s",
+                 arg, storage.mode(X), if (is.character(X)) ": encode text as numbers first" else ""), call. = FALSE)
+  }
+  # the core takes R's column-major doubles as they are (one cast in the core, ABI 5), and an integer or logical
+  # matrix as R's own int32 (lane old-python-core r3 NA: the glue lends it with MOJOLEARN_STRIDED_INT_NA and the CORE
+  # reads TRUE / FALSE as 1 / 0 and NA as NaN; the double copy made here before is gone)
+  X
+}
+
+# X of rank 3 (rows x steps x features: R's array, column-major) and its step count (capi/mojolearn_core.h
+# MOJOLEARN_X_STEPS): the array itself, which the glue (src/mojolearn_glue.c `ml_x`) passes as one strided descriptor
+# of rank 3 for the core's one conversion (lane adapters-cost: no aperm copy). A matrix: as it is, steps 0. The
+# callers keep a rank-3 X's dimnames off the column names (they name steps, not features).
+.ml_x3 <- function(X) {
+  if (is.null(X) || isS4(X) || length(dim(X)) != 3L) return(list(X = X, steps = 0))
+  d <- dim(X)
+  if (!is.numeric(X) && !is.logical(X)) stop("X of rank 3 must be numeric", call. = FALSE)
+  # lane adapters-cost: the array AS R HOLDS IT (the glue's ml_x describes it to the core, which converts it once; the
+  # aperm copy into the X3 columns is gone). An integer or logical array goes as R's int32 too (lane old-python-core r3
+  # NA: MOJOLEARN_STRIDED_INT_NA, the core reads NA as NaN), as `.check_x` does for a matrix; no array is copied here.
+  list(X = X, steps = d[[2L]])
+}
+
+# "" for a data frame column the core can read (double, integer, logical), else what the column is, in words.
+.ml_column_kind <- function(col) {
+  if (!is.null(dim(col))) return("a matrix column")
+  if (inherits(col, "integer64")) return("bit64::integer64 (convert it with as.double())")
+  if ((is.numeric(col) || is.logical(col)) && !is.factor(col)) return("")
+  if (is.factor(col)) return("a factor")
+  if (is.character(col)) return("character")
+  if (inherits(col, "Date")) return("a Date")
+  if (inherits(col, "POSIXt")) return("a date-time")
+  if (is.list(col)) return("a list column")
+  paste0("of class ", paste(class(col), collapse = "/"))
+}
+
+# A numeric vector (or one-column matrix): type only; its length is the core's to compare with X.
+.check_vector <- function(v, arg) {
+  one_column <- is.null(dim(v)) || (length(dim(v)) == 2L && ncol(v) == 1L)
+  if (!is.numeric(v) || !one_column) {
+    stop(sprintf("%s must be a numeric vector", arg), call. = FALSE)
+  }
+  as.double(as.vector(v))
+}
+
+# ---- R values -> the core's named values ---------------------------------------------------------------------
+
+# One R value per parameter becomes (kind, number, integer, text): NULL is None, TRUE / FALSE a bool, a string a
+# str, an R integer an int, a bit64::integer64 an int carried as its exact int64 bits (`bits`), a double an int when
+# the parameter's manifest value type takes an int and the double is whole (R writes 8 for 8L) and either the type
+# takes no float or the double is above 1 in magnitude (a fraction is at most 1: `max_features = 3` is a count, as
+# before the wrappers were generated), else a float. A whole double travels EXACT to the core as an int64 (every
+# double above 2**53 is a whole number; the glue refuses one outside int64). Anything else is not one value the
+# core can take: a vector, a matrix, a list or NA (a live R object the core cannot see: refused here), except that a
+# numeric vector of other than one element is a tuple of numbers (MOJOLEARN_VALUE_NUMBERS: c(0, 1) for Python's
+# (0, 1)) when the parameter's manifest value type takes a tuple; its length and values are the core's to check.
+# ABI 9 (lane P3-W1; C_LIBRARY_PASS3_SPEC.md 3.3): A NESTED ESTIMATOR is a model of this package. Its core state is a
+# STATE HANDLE: an unfitted model's settings travel as a fresh state made from them (`.ml_nested_state`; the core
+# clones it at once, so R frees it at the next garbage collection), a fitted model's as its own state (a prefit
+# estimator). A list of models, of (name, model) pairs (list(list("a", m1), list("b", m2))) or a named list of models
+# (list(a = m1, b = m2)) is an ESTIMATOR_LIST, with "drop" / "passthrough" where the parameter takes them. A
+# param_grid / param_distributions (the parameter's reading "param_grid": a named list of candidate vectors, or a list
+# of them) is ONE TREE value (`.ml_tree`; ABI 14), checked by the core in the construction itself.
+.ml_nested_state <- function(model) {
+  if (!is.null(model$state) && isTRUE(.Call(C_ml_is_live, model$state))) model$state else .ml_state_new(model)
+}
+
+.ml_is_model <- function(v) inherits(v, "mojolearn_model")
+
+.ml_is_pair <- function(v) is.list(v) && length(v) == 2L && is.character(v[[1L]]) && length(v[[1L]]) == 1L &&
+  (.ml_is_model(v[[2L]]) || identical(v[[2L]], "drop") || identical(v[[2L]], "passthrough"))
+
+.ml_values <- function(estimator, params, types = .ml_spec(estimator)$values,
+                       readings = .ml_spec(estimator)$readings,
+                       pos_params = .ml_spec(estimator)$position_params) {
+  # POSITIONS GIVEN IN (orchestrator decision, audit-a3-r; lane wiring-core: no adapter shifts an index): a parameter
+  # whose integers are positions (the manifest's "positions": a GBDT's categorical_features column indices; a method
+  # keyword or a function value marked so, `pos_params`; a value carrying attr "ml_base1") is sent AS GIVEN, from 1,
+  # with MOJOLEARN_VALUE_BASE1 or-ed into its kind below: the core takes 1 off once (a logical mask is not positions
+  # and goes unflagged); R's NA is the core's 1-based "none", 0
+  base1 <- character(0)
+  for (key in names(params)) {
+    p <- params[[key]]
+    if ((key %in% pos_params || isTRUE(attr(p, "ml_base1"))) && !is.logical(p) &&
+        (is.numeric(p) || inherits(p, "integer64"))) {
+      if (is.numeric(p) && anyNA(p)) p[is.na(p)] <- 0L
+      attr(p, "ml_base1") <- NULL
+      params[[key]] <- p
+      base1 <- c(base1, key)
+    }
+  }
+  n <- length(params)
+  # names() of an empty list is NULL; the glue takes a character vector for every n, zero included
+  keys <- if (n == 0L) character(0) else names(params)
+  kinds <- integer(n)
+  numbers <- double(n)
+  integers <- double(n)
+  bits <- logical(n)
+  texts <- rep(NA_character_, n)
+  tuples <- vector("list", n)
+  handles <- vector("list", n)
+  for (i in seq_len(n)) {
+    key <- keys[[i]]
+    v <- params[[i]]
+    if (is.null(v)) {
+      kinds[i] <- .ml_value_kinds[["None"]]
+      next
+    }
+    reading <- if (is.null(readings) || is.na(readings[key])) "" else readings[[key]]
+    # lane wire-gen (ABI 13, C52): a session tensor (a mojolearn_tensor, or its id) is an INT; a list of them (the
+    # param's "list") a TENSORS value, its ids in `handles` (the glue's ml_handles_of)
+    if (reading %in% c("tensor", "tensor_list") || inherits(v, "mojolearn_tensor")) {
+      ids <- .ml_tensor_ids(v)
+      if (identical(reading, "tensor_list") && (is.list(v) || length(ids) != 1L) && !inherits(v, "mojolearn_tensor")) {
+        kinds[i] <- .ml_kind("tensors", 10L)
+        handles[[i]] <- as.double(ids)
+      } else {
+        kinds[i] <- .ml_value_kinds[["int"]]
+        numbers[i] <- as.double(ids[[1L]])
+        integers[i] <- as.double(ids[[1L]])
+      }
+      next
+    }
+    # (ABI 13, A3.3: a list of byte strings that may hold NUL: an R list of raw vectors, a BYTES value)
+    if (is.list(v) && length(v) > 0L && all(vapply(v, is.raw, logical(1)))) {
+      kinds[i] <- .ml_kind("bytes", 15L)
+      handles[[i]] <- v
+      next
+    }
+    if (.ml_is_fold_pairs(v)) {
+      # ABI 15 (lane wiring-core, as Python's `_fold_pairs_value`): EXPLICIT FOLDS, a list of (train, test) row
+      # positions per fold, laid out as THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS); the core makes its `_IterableCV`
+      # splitter of them (freed with what keeps it)
+      kinds[i] <- bitwOr(as.integer(.ml_kind("fold_pairs", 17L)), 512L)  # MOJOLEARN_VALUE_BASE1: R's rows from 1
+      tuples[[i]] <- .ml_fold_words(key, v)
+      integers[i] <- length(tuples[[i]])
+      next
+    }
+    if (identical(reading, "param_grid")) {
+      # ABI 14 (core-params row 22; lane adapters2): a param_grid is ONE TREE value (`.ml_tree`): the core checks every
+      # candidate against the nested estimator's parameter in its words (no entry-by-entry grid calls)
+      nested <- Filter(.ml_is_model, params)
+      t <- .ml_tree(key, v, if (length(nested) > 0L) .ml_estimators[[nested[[1L]]$estimator]]$values else NULL)
+      kinds[i] <- .ml_kind("tree", 16L)
+      tuples[[i]] <- list(t$words, t$numbers, t$texts)
+      integers[i] <- length(t$numbers)
+      if (length(t$states) > 0L) handles[[i]] <- t$states
+      next
+    }
+    if (.ml_is_model(v)) {
+      kinds[i] <- .ml_value_kinds[["estimator"]]
+      handles[[i]] <- .ml_nested_state(v)
+      next
+    }
+    # (a list counts as estimators only when at least one element IS a model: a plain list of the words "drop" /
+    # "passthrough" stays the list value it was before ABI 9; audit P3-W1-AUDIT)
+    if (is.list(v) && length(v) > 0L && !is.null(names(v)) && all(names(v) != "") &&
+        any(vapply(v, .ml_is_model, logical(1))) &&
+        all(vapply(v, function(e) .ml_is_model(e) || identical(e, "drop") || identical(e, "passthrough"), logical(1)))) {
+      # a named list of models: (name, model) pairs
+      kinds[i] <- .ml_value_kinds[["estimator_list"]]
+      handles[[i]] <- lapply(v, function(e) if (.ml_is_model(e)) .ml_nested_state(e) else e)
+      texts[i] <- paste(names(v), collapse = "\x1f")
+      next
+    }
+    if (is.list(v) && length(v) > 0L && all(vapply(v, .ml_is_pair, logical(1))) &&
+        any(vapply(v, function(p) .ml_is_model(p[[2L]]), logical(1)))) {
+      kinds[i] <- .ml_value_kinds[["estimator_list"]]
+      handles[[i]] <- lapply(v, function(p) if (.ml_is_model(p[[2L]])) .ml_nested_state(p[[2L]]) else p[[2L]])
+      texts[i] <- paste(vapply(v, function(p) p[[1L]], character(1)), collapse = "\x1f")
+      next
+    }
+    if (is.list(v) && length(v) > 0L && any(vapply(v, .ml_is_model, logical(1))) &&
+        all(vapply(v, function(e) .ml_is_model(e) || identical(e, "drop") || identical(e, "passthrough"), logical(1)))) {
+      kinds[i] <- .ml_value_kinds[["estimator_list"]]
+      handles[[i]] <- lapply(v, function(e) if (.ml_is_model(e)) .ml_nested_state(e) else e)
+      next
+    }
+    parts <- if (is.null(types) || is.na(types[key])) character(0) else strsplit(types[[key]], "|", fixed = TRUE)[[1L]]
+    if (inherits(v, "integer64")) {
+      # bit64's int64: the double vector holds the int64's bits (its NA is refused by the glue). One element: an int;
+      # several (or a matrix): ABI 10's INTEGERS, the exact int64 elements as they are (row-major for a matrix)
+      if (length(v) != 1L || !is.null(dim(v))) {
+        if (!is.null(dim(v)) && length(dim(v)) != 2L) {
+          stop(sprintf("%s: an integer64 parameter is a vector or a matrix", key), call. = FALSE)
+        }
+        kinds[i] <- .ml_value_kinds[["integers"]]
+        words <- unclass(v)
+        tuples[[i]] <- if (is.null(dim(v))) as.vector(words) else as.vector(t(words))
+        numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
+        bits[i] <- TRUE
+        next
+      }
+      kinds[i] <- .ml_value_kinds[["int"]]
+      integers[i] <- unclass(v)
+      bits[i] <- TRUE
+      next
+    }
+    if (is.logical(v) && is.null(dim(v)) && "bools_mask" %in% parts) {
+      # lane wiring-rows (plan "bools_mask": TotalCountNormalizer's columns): a logical vector is a boolean mask, its
+      # 0 / 1 as INTEGERS marked MOJOLEARN_VALUE_BOOLS (128); never positions (no BASE1); R's NA refused by the glue
+      kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["integers"]]), 128L)
+      tuples[[i]] <- as.integer(v)
+      numbers[i] <- 0
+      next
+    }
+    if (is.numeric(v) && !is.integer(v) && is.null(dim(v)) && "bools_mask" %in% parts &&
+        all(is.finite(v) & v == round(v))) {
+      # (lane wiring-rows) R's whole doubles c(1, 3) are column positions: INTEGERS, as an integer vector
+      kinds[i] <- .ml_value_kinds[["integers"]]
+      tuples[[i]] <- as.integer(v)
+      numbers[i] <- 0
+      next
+    }
+    if (is.integer(v) && !is.factor(v) && (length(v) != 1L || !is.null(dim(v))) &&
+        any(c("array", "list", "tuple", "integers") %in% parts)) {
+      # ABI 10 (decision (c)): INTEGERS STAY INTEGERS: an R integer vector (or matrix) of other than one element is the
+      # exact int64 list the core keeps beside its float64 view (a GBDT's index list, naive Bayes classes); row-major
+      if (!is.null(dim(v)) && length(dim(v)) != 2L) {
+        stop(sprintf("%s: an integer parameter is a vector or a matrix", key), call. = FALSE)
+      }
+      kinds[i] <- .ml_value_kinds[["integers"]]
+      tuples[[i]] <- if (is.null(dim(v))) as.vector(v) else as.vector(t(v))
+      numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
+      next
+    }
+    if (is.character(v) && is.null(dim(v)) && (length(v) != 1L || "texts" %in% parts)) {
+      # (lane W2-GEN: one text where the value takes texts, get_feature_names_out's input_features, is a list of one)
+      # ABI 10 (decision (c)): a LIST OF TEXTS (Harmony's reference values, a categories list, a partial_fit's text
+      # classes): the values as they are (the glue packs them once; R's NA refused there); the core checks the kind
+      kinds[i] <- .ml_value_kinds[["texts"]]
+      tuples[[i]] <- as.vector(v)
+      next
+    }
+    if ("array" %in% parts && is.numeric(v) && (!is.null(dim(v)) || length(v) != 1L)) {
+      # ABI 8: an ARRAY (a matrix: its elements row-major and its column count; a vector: columns 0)
+      if (!is.null(dim(v)) && length(dim(v)) != 2L) {
+        stop(sprintf("%s: an array parameter is a matrix or a vector, not of %d dimensions", key, length(dim(v))),
+             call. = FALSE)
+      }
+      kinds[i] <- .ml_value_kinds[["array"]]
+      tuples[[i]] <- if (is.null(dim(v))) as.double(v) else as.double(t(v))
+      numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
+      integers[i] <- length(v)
+      next
+    }
+    if ("dict" %in% parts && (is.list(v) || (is.numeric(v) && !is.null(names(v))))) {
+      # ABI 8: a DICT from a named list or a named numeric vector: its keys joined by the unit separator, its values
+      nm <- names(v)
+      vals <- unlist(v, use.names = FALSE)
+      if (length(v) > 0L && (is.null(nm) || any(nm == "") || !is.numeric(vals) || length(vals) != length(v))) {
+        stop(sprintf("%s: a dict parameter is a named list (or named vector) of single numbers", key), call. = FALSE)
+      }
+      kinds[i] <- .ml_value_kinds[["dict"]]
+      texts[i] <- paste(nm, collapse = "\x1f")
+      tuples[[i]] <- as.double(vals)
+      integers[i] <- length(vals)
+      next
+    }
+    if (("tuple" %in% parts || "list" %in% parts) && is.numeric(v) && is.null(dim(v)) && length(v) != 1L) {
+      kinds[i] <- .ml_value_kinds[["tuple"]]
+      tuples[[i]] <- as.double(v)
+      integers[i] <- length(v)
+      next
+    }
+    if (!is.atomic(v) || length(v) != 1L || !is.null(dim(v)) || !(is.logical(v) || is.numeric(v) || is.character(v))) {
+      stop(sprintf("%s: %s of length %d is not one parameter value (a number, a string, TRUE / FALSE or NULL)",
+                   key, paste(class(v), collapse = "/"), length(v)), call. = FALSE)
+    }
+    if (is.na(v)) {
+      stop(sprintf("%s is NA: give a value (NULL for None)", key), call. = FALSE)
+    }
+    if (is.logical(v)) {
+      kinds[i] <- .ml_value_kinds[["bool"]]
+      numbers[i] <- if (v) 1 else 0
+      integers[i] <- numbers[i]
+    } else if (is.character(v)) {
+      kinds[i] <- .ml_value_kinds[["str"]]
+      texts[i] <- v
+    } else if (is.integer(v)) {
+      kinds[i] <- .ml_value_kinds[["int"]]
+      numbers[i] <- as.double(v)
+      integers[i] <- as.double(v)
+    } else {
+      whole <- is.finite(v) && v == round(v)
+      if ("int" %in% parts && whole && (!("float" %in% parts) || abs(v) > 1)) {
+        kinds[i] <- .ml_value_kinds[["int"]]
+        integers[i] <- v
+      } else {
+        kinds[i] <- .ml_value_kinds[["float"]]
+      }
+      numbers[i] <- v
+    }
+  }
+  # (lane wiring-core: the 1-based positions marked once, MOJOLEARN_VALUE_BASE1; the core shifts them)
+  if (length(base1) > 0L) {
+    at <- keys %in% base1
+    kinds[at] <- bitwOr(as.integer(kinds[at]), 512L)
+  }
+  list(keys = keys, kinds = kinds, numbers = numbers, integers = integers, bits = bits, texts = texts, tuples = tuples,
+       handles = handles)
+}
+
+# EXPLICIT FOLDS (ABI 15; capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS; lane wiring-core): a non-empty unnamed
+# list of folds, each a list of two whole-number vectors (train, test), as scikit-learn's cv given as index pairs.
+.ml_is_side <- function(s) (is.integer(s) || (is.double(s) && all(is.finite(s) & s == round(s)))) &&
+  !is.factor(s) && is.null(dim(s))
+.ml_is_fold_pairs <- function(v) is.list(v) && length(v) > 0L && is.null(names(v)) &&
+  all(vapply(v, function(p) is.list(p) && length(p) == 2L && .ml_is_side(p[[1L]]) && .ml_is_side(p[[2L]]),
+             logical(1)))
+
+# THE FOLDS WORDS (layout only): P, the train counts, the test counts, every fold's train rows, every fold's test rows.
+# Rows are R's 1-based positions AS GIVEN; the kind carries MOJOLEARN_VALUE_BASE1 and the core takes 1 off each once (no
+# adapter shifts an index). Whole doubles; the glue makes them int64 once.
+.ml_fold_words <- function(key, v) {
+  trains <- lapply(v, function(p) as.double(p[[1L]]))
+  tests <- lapply(v, function(p) as.double(p[[2L]]))
+  rows <- c(unlist(trains, use.names = FALSE), unlist(tests, use.names = FALSE))
+  if (anyNA(rows)) stop(sprintf("%s holds NA: give whole row numbers", key), call. = FALSE)
+  c(length(v), vapply(trains, length, numeric(1)), vapply(tests, length, numeric(1)), rows)
+}
+
+# A NESTED VALUE as ONE TREE (ABI 14, capi/mojolearn_core.h MOJOLEARN_VALUE_TREE; lane adapters2): its nodes in
+# pre-order, each two structure words (kind | count << 8, and the exact int or the position of a nested model in
+# `states`), a number and a text: NULL None, TRUE / FALSE a bool, a string a str, a whole number an int where the
+# value type of the dict key above it takes one (`types`: the nested estimator's; as `.ml_values` sorts one value), any
+# other number a float, a named list a dict (each key node then its value node), an unnamed list or a vector of other
+# than one element a list, a model a nested estimator (its state in `states`; the glue lays its handle in). Structure
+# only, never data: the walk is over the value's nodes.
+.ml_tree <- function(key, x, types = NULL) {
+  words <- double(0)
+  numbers <- double(0)
+  texts <- character(0)
+  states <- list()
+  vk <- .ml_value_kinds
+  node <- function(x, under = NULL) {  # driver-loop: over the value's nodes (its structure)
+    j <- length(numbers) + 1L
+    numbers[j] <<- 0
+    texts[j] <<- ""
+    kind <- 0
+    count <- 0
+    exact <- 0
+    if (is.null(x)) {
+      kind <- vk[["None"]]
+    } else if (.ml_is_model(x)) {
+      states[[length(states) + 1L]] <<- .ml_nested_state(x)
+      kind <- vk[["estimator"]]
+      exact <- length(states) - 1L
+    } else if (is.list(x) && !is.null(names(x)) && all(names(x) != "")) {
+      kind <- 22  # MOJOLEARN_TREE_DICT
+      count <- length(x)
+    } else if (is.list(x) || (is.atomic(x) && length(x) != 1L)) {
+      kind <- 20  # MOJOLEARN_TREE_LIST
+      count <- length(x)
+    } else if (is.na(x)) {
+      stop(sprintf("%s holds NA: give a value (NULL for None)", key), call. = FALSE)
+    } else if (is.logical(x)) {
+      kind <- vk[["bool"]]
+      numbers[j] <<- if (x) 1 else 0
+    } else if (is.character(x)) {
+      kind <- vk[["str"]]
+      texts[j] <<- x
+    } else if (is.numeric(x)) {
+      parts <- if (is.null(under) || is.null(types) || is.na(types[under])) character(0) else
+        strsplit(types[[under]], "|", fixed = TRUE)[[1L]]
+      whole <- is.finite(x) && x == round(x) && abs(x) < 2^53
+      if (is.integer(x) || (whole && (length(parts) == 0L || "int" %in% parts) && (!("float" %in% parts) || abs(x) > 1))) {
+        kind <- vk[["int"]]
+        exact <- x
+      } else {
+        kind <- vk[["float"]]
+      }
+      numbers[j] <<- as.double(x)
+    } else {
+      stop(sprintf("%s: %s is not a value the core takes inside a nested value", key, paste(class(x), collapse = "/")),
+           call. = FALSE)
+    }
+    words[2L * j - 1L] <<- kind + count * 256
+    words[2L * j] <<- exact
+    if (kind == 22) {
+      for (k in names(x)) {
+        node(k)
+        node(x[[k]], k)
+      }
+    } else if (kind == 20) {
+      for (e in if (is.list(x)) x else as.list(x)) node(e, under)
+    }
+  }
+  node(x)
+  list(words = words, numbers = numbers, texts = texts, states = states)
+}
+
+# The `...` of a generated constructor (its keyword-only parameters come after it): a NAMED extra is passed on, so
+# the core refuses an unknown name in Python's words ("got an unexpected keyword argument"); an unnamed one is a
+# positional value beyond Python's positional parameters, refused here, never moved onto a keyword-only one.
+.ml_extra <- function(fn, n_positional, ...) {
+  extra <- list(...)
+  if (length(extra) > 0L) {
+    nm <- names(extra)
+    if (is.null(nm) || any(nm == "")) {
+      stop(sprintf("%s() takes %d positional argument%s; give the others by name", fn, n_positional,
+                   if (n_positional == 1L) "" else "s"), call. = FALSE)
+    }
+  }
+  extra
+}
+
+# LENT VALUES (ABI 11, decision (q); capi/mojolearn_core.h MOJOLEARN_VALUE_LENT): an ARRAY or INTEGERS value given to a
+# construction, set_params or restore is LENT for the state's life: its kind carries the flag and the core may keep the
+# pointer instead of a copy. The R vectors in `v$tuples` are what the core points into (an R double / integer vector as
+# it is, or the one row-major copy `.ml_values` made of a matrix): the glue keeps that list in the external pointer's
+# protected slot until the state is freed or the value replaced (src/mojolearn_glue.c, W2-CAPI's), and R's
+# copy-on-modify keeps it unmodified (the list holds a reference, so a caller's change copies). One bitwOr over the
+# kinds per construction; 0 (a manifest without the flag) changes nothing.
+# Only a value whose R vector IS the elements the core reads is lent (audit-w2-gen): an ARRAY's R double vector. An
+# INTEGERS value of R integers is widened by the glue into memory that lives for the .Call only (src/mojolearn_glue.c
+# `ml_named_of`), and the core copies any INTEGERS value anyway, so INTEGERS travel unflagged.
+.ml_lend <- function(v, always = character(0)) {
+  flag <- .ml_value_flags[["lent"]]
+  if (identical(flag, 0L) || length(v$kinds) == 0L) return(v)
+  # lane LENT's rule (wiring-contracts.md "## LENT"): the core makes a view only of an ARRAY of at least 64 float64
+  # elements, contiguous row-major; `.ml_values` hands exactly that (a vector as.double, a matrix as.double(t(v)): the
+  # row-major copy the glue then keeps in the pointer's protected slot). INTEGERS (flag = a copy) and small arrays
+  # travel unflagged. (lane adapt2, wire-gen2 A10.4: a param in `always`, the manifest's "lent", at ANY size)
+  lend <- v$kinds == .ml_value_kinds[["array"]] & (v$integers >= 64 | (v$keys %in% always & v$integers > 0))
+  if (any(lend)) v$kinds[lend] <- bitwOr(as.integer(v$kinds[lend]), flag)
+  v
+}
+
+# A new native state of the model's estimator from its named values (the core's NEW by name).
+.ml_state_new <- function(model) {
+  v <- .ml_lend(.ml_values(model$estimator, model$params), .ml_spec(model$estimator)$lent)
+  # ABI 9: `v$handles` holds the nested models' states (kept alive by `v` until the call returns: the core clones
+  # them); a search's grid is one TREE value among them (ABI 14)
+  .ml_classed(.Call(C_ml_new_named, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts,
+                    v$tuples, v$handles))
+}
+
+# ABI 9: the warnings the core kept for a fit (UMAP's n_neighbors truncation, a forest's ignored max_samples, ...),
+# raised as R warnings with the Python warning's words, in Python's order (mojolearn_estimator_notice).
+.ml_warn_notices <- function(state) {
+  notes <- .Call(C_ml_notices, state)
+  # (each with its Python warning class: `.ml_warn`, R/frames.R)
+  for (i in seq_along(notes$text)) .ml_warn(notes$text[[i]], notes$category[[i]])
+  invisible(NULL)
+}
+
+# adapters3 (wire6 W6-2, the per-call notice channel): a method call's answer the glue marked "ml_noticed" (the call
+# made with MOJOLEARN_CALL_NOTICES answered MOJOLEARN_NOTICED: success, warnings left on the state) has its warnings
+# raised here with their Python classes; the mark is dropped. An unmarked answer is returned as it is (an attribute
+# read, no C call).
+.ml_noticed <- function(out, state) {
+  if (is.null(attr(out, "ml_noticed", exact = TRUE))) return(out)
+  attr(out, "ml_noticed") <- NULL
+  .ml_warn_notices(state)
+  out
+}
+
+# The unfitted model of a generated estimator function. The constructor's checks (the schema's construct stage)
+# run NOW, as the Python constructor's: the core makes a state from the named values and it is freed at once (one
+# NEW and one FREE per R construction; no data is read). Every other check runs at fit, as in Python.
+.ml_model <- function(estimator, params) {
+  model <- structure(list(estimator = estimator, params = params, state = NULL,
+                          n_features_in = NA_integer_, n_samples_fit = NA_integer_),
+                     class = c(.ml_spec(estimator)$r_class, "mojolearn_model"))
+  if (isTRUE(.ml_spec(estimator)$persistent)) {
+    # lane wire-gen (ABI 13): an object whose state IS the object (an ops Session, a block, a tokenizer, a class with
+    # no fit made from a saved model's fields: the manifest's admit / predict_only / named-constructor families):
+    # the state made now is kept for the object's life (freed by its finalizer), never remade per call
+    model$state <- .ml_state_new(model)
+    return(model)
+  }
+  .Call(C_ml_free, .ml_state_new(model))
+  model
+}
+
+# ---- lane wire-gen (ABI 13; docs/plans/WIRE_WAVE1_CONTRACT.md G2): tensors, named constructors, the rich call ------
+
+# The value kind `name` of the manifest's words, or its number in the header when the manifest has none yet.
+.ml_kind <- function(name, number) {
+  k <- .ml_value_kinds[name]
+  if (is.null(k) || is.na(k)) number else unname(k)
+}
+
+# A session tensor: the session (the ops Session model whose state holds it) and its id (C52). Every operation of the
+# session takes and returns these; the id is the core's, the R object only carries it.
+.ml_tensor <- function(session, id) structure(list(session = session, id = id), class = "mojolearn_tensor")
+
+print.mojolearn_tensor <- function(x, ...) {
+  cat(sprintf("<mojolearn tensor %s of a %s>\n", format(x$id), x$session$estimator))
+  invisible(x)
+}
+
+# The ids of a tensor, of a list of tensors, or of ids given as numbers (one conversion, no arithmetic).
+.ml_tensor_ids <- function(v) {
+  if (inherits(v, "mojolearn_tensor")) return(v$id)
+  if (is.list(v)) return(vapply(v, function(t) as.double(.ml_tensor_ids(t))[[1L]], double(1)))
+  as.double(v)
+}
+
+# A byte value the core answers as a text (the manifest's "text"): "utf8" the R string, "json" the parsed value when
+# jsonlite is installed (else the JSON text itself), "bool" logical, "uint8" integers; any other form as it came.
+.ml_text_value <- function(x, form) {
+  if (is.null(x) || is.null(form)) return(x)
+  if (is.character(x)) x <- if (length(x) == 1L) x else paste(x, collapse = "")
+  if (form %in% c("utf8", "json")) {
+    text <- if (is.raw(x)) { s <- rawToChar(x[x != as.raw(0L) | seq_along(x) < length(x)]); Encoding(s) <- "UTF-8"; s }
+            else x
+    if (form == "json" && requireNamespace("jsonlite", quietly = TRUE)) {
+      return(jsonlite::fromJSON(text, simplifyVector = FALSE))
+    }
+    return(text)
+  }
+  if (form == "bool") return(if (is.raw(x)) as.logical(as.integer(x)) else as.logical(x))
+  if (form == "uint8") return(if (is.raw(x)) as.integer(x) else as.integer(x))
+  x
+}
+
+# The model of a NEW state the core made for an output (a "state" output's handle, adopted by the glue), of class
+# `name`, its values not read back (a session's program, a decode session: their constructor values are the core's).
+.ml_new_state_model <- function(state, name) {
+  # (lane adapt2, lm3c (2): a state the manifest names no one class of (a block of one of several kinds, another
+  # family's): the class the core answers for it)
+  if (is.null(name) || !nzchar(name)) name <- .ml_state_class(state)
+  .Call(C_ml_name_state, state, name)
+  structure(list(estimator = name, params = list(), state = state, n_features_in = NA_integer_,
+                 n_samples_fit = NA_integer_),
+            class = c(.ml_spec(name)$r_class, "mojolearn_model"))
+}
+
+# A NAMED CONSTRUCTOR (C56: the manifest's "constructs" / "constructor": BpeTokenizer.from_ranks_file): the state made by
+# the ENTRY's name from its values (the core makes a state of `cls`), kept as a `cls` model.
+.ml_construct_named <- function(entry, cls, params) {
+  v <- .ml_lend(.ml_values(entry, params))
+  state <- .ml_classed(.Call(C_ml_new_named, entry, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
+                             v$handles))
+  model <- .ml_new_state_model(state, cls)
+  model$params <- params
+  model
+}
+
+# THE ONE-CALL CONSTRUCTION (ABI 14 mojolearn_estimator_new_with_block, the glue's ml_new_block; lane adapters2): the
+# state made from the named values AND the construction's array block in ONE core call; the core hands the block to every
+# method the schema delivers it to (a block's weights, an optimizer's params) and, for a class that fits on its data,
+# fits it (on `x`, or on the block's arrays); it frees the state on any refusal. The block: `arrays` (a named list: the
+# manifest's "construct_with" weights), `input` under `input_name` (a construct_input's data: each item of a list under
+# that one name), `held` under `held_name` (HELD ARRAYS, offer.held_arrays: R has no float32 vector and no in-place
+# update of a caller's vector, so the model keeps its OWN double copies in an environment, `model$held$params`, passed as
+# every "held" array of a later call in the form "f32io" and written back by the glue; `held_params(model)` reads
+# them). `x`: the constructor's data (construct_input "data": a vector is one signal, one row).
+.ml_construct <- function(estimator, params, arrays = NULL, input = NULL, input_name = NULL, held = NULL,
+                          held_name = NULL, x = NULL) {
+  model <- structure(list(estimator = estimator, params = params, state = NULL, n_features_in = NA_integer_,
+                          n_samples_fit = NA_integer_),
+                     class = c(.ml_spec(estimator)$r_class, "mojolearn_model"))
+  block <- if (is.null(arrays)) list() else arrays
+  if (!is.null(input)) {
+    items <- if (is.list(input) && !is.data.frame(input)) unname(input) else list(input)
+    block <- c(block, stats::setNames(items, rep(input_name, length(items))))
+  }
+  keys <- names(block)
+  forms <- lapply(block, .ml_function_array)
+  if (!is.null(held)) {
+    items <- if (is.list(held) && !is.data.frame(held)) held else list(held)
+    env <- new.env(parent = emptyenv())
+    env$params <- lapply(items, function(p) p * 1)   # (the model's own vectors, never the caller's: written in place)
+    model$held <- env
+    keys <- c(keys, rep(held_name, length(items)))
+    forms <- c(forms, lapply(env$params, .ml_held_array))
+  }
+  if (!is.null(x)) {
+    if (is.null(dim(x)) && is.numeric(x)) x <- matrix(as.double(x), nrow = 1L)
+    x <- .check_x(x)
+  }
+  v <- .ml_lend(.ml_values(estimator, params), .ml_spec(estimator)$lent)
+  model$state <- .ml_classed(.Call(C_ml_new_block, estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts,
+                                   v$tuples, v$handles, as.character(if (is.null(keys)) character(0) else keys),
+                                   unname(forms), x))
+  if (!is.null(x) || !is.null(input)) {
+    # a class that fits on its data is fitted by the construction
+    model$n_samples_fit <- if (is.null(x)) NA_integer_ else nrow(x)
+    model$n_features_in <- tryCatch(.Call(C_ml_shape, model$state)[[1L]], error = function(e) NA_integer_)
+  }
+  model
+}
+
+# ---- lane adapt2 (2026-12-07): the second wave's forms (tools/ops/adapter_templates/offer.py names each) -------------
+
+#' The arrays a model keeps (an optimizer's params), as its steps left them
+#'
+#' @param model a model made with held arrays (SGD, Adam, ...).
+#' @return a list of numeric vectors (or matrices), one per array given at construction.
+held_params <- function(model) if (is.null(model$held)) NULL else model$held$params
+
+# One held array of a call: the model's own double vector itself (never a copy: the glue writes it back), row-major
+# extents (a matrix's dims reversed: R holds it column by column).
+.ml_held_array <- function(v) {
+  d <- dim(v)
+  list(v, as.integer(if (is.null(d)) length(v) else rev(d)), FALSE, "f32io")
+}
+
+# A construction value whose DICT form (a named list of arrays) goes to the delivering method's named array block
+# (lm2b GEN 3, offer.dict_delivered). adapters3 (wire6 W6-4): in the ONE construction call: the value sent is the DICT
+# naming each array's element count (leftovers3 W-LO13, `.ml_named_counts`), the arrays the construction's named block
+# (`.ml_named_arrays`), which mojolearn_estimator_new_with_block delivers to the method itself; any other value is sent
+# as it is with no block. (Deleted: .ml_deliver_named, the second delivering call.) Layout only: names and sizes.
+.ml_is_named_arrays <- function(value) is.list(value) && !is.data.frame(value) && !is.null(names(value))
+.ml_named_counts <- function(value) {
+  if (!.ml_is_named_arrays(value)) return(value)
+  vapply(value, function(a) as.double(length(a)), numeric(1))
+}
+.ml_named_arrays <- function(value) if (.ml_is_named_arrays(value)) value else NULL
+
+#' A list of tuples as one text each (a keyword whose Python value is a list of tuples)
+#'
+#' @param tuples a list of vectors (or lists), each one tuple's fields.
+#' @return a character vector: each tuple's fields joined by the unit separator "\\x1f".
+tuple_texts <- function(tuples) {
+  vapply(tuples, function(t) paste(vapply(t, function(f) if (is.numeric(f) && f == round(f)) format(f, scientific = FALSE)
+                                                         else as.character(f), character(1)), collapse = "\x1f"),
+         character(1))
+}
+
+# digest(value)'s ONE ENCODER (offer.DIGEST_STRUCTURE, core/runtime_digest_value.mojo): a numeric vector / matrix /
+# array of doubles or integers is the value itself (whole); any other value its structure text and the arrays inside it
+# (a list(whole, structure, items)). R's NULL is None, a length-one logical / integer / double / character a scalar, a
+# raw vector bytes, an unnamed list a list, a named list a dict, a numeric vector of several values an array.
+.ml_digest_parts <- function(value) {
+  if ((is.double(value) || is.integer(value)) && (length(value) != 1L || !is.null(dim(value)))) {
+    return(list(whole = value, structure = NULL, items = list()))
+  }
+  items <- list()
+  out <- character(0)
+  hexs <- function(raw) paste0(paste(format(as.hexmode(as.integer(raw)), width = 2), collapse = ""), ";")
+  node <- function(v) {
+    if (is.null(v)) {
+      out <<- c(out, "N")
+    } else if (is.logical(v) && length(v) == 1L && is.null(dim(v))) {
+      out <<- c(out, if (isTRUE(v)) "T" else "F")
+    } else if (is.integer(v) && length(v) == 1L && is.null(dim(v))) {
+      out <<- c(out, sprintf("i%d;", v))
+    } else if (is.double(v) && length(v) == 1L && is.null(dim(v))) {
+      out <<- c(out, paste0("f", paste(rev(as.character(writeBin(v, raw(), size = 8, endian = "little"))),
+                                       collapse = "")))
+    } else if (is.character(v) && length(v) == 1L) {
+      out <<- c(out, paste0("s", hexs(charToRaw(enc2utf8(v)))))
+    } else if (is.raw(v)) {
+      out <<- c(out, paste0("b", hexs(v)))
+    } else if (is.numeric(v) || is.logical(v)) {
+      # (ABI 14 row 11: a logical array is an array leaf too, described as MOJOLEARN_DTYPE_BOOL by `.ml_function_array`;
+      # no `B<k>;`)
+      out <<- c(out, sprintf("a%d;", length(items)))
+      items[[length(items) + 1L]] <<- v
+    } else if (inherits(v, "mojolearn_result")) {
+      # (ABI 14 row 11: a result object is the record node `r<hex class>;<n>;` and its n (field name, value) pairs,
+      # the class Python's: its python_class attribute where the method names one, else its R class)
+      cls <- attr(v, "python_class")
+      if (is.null(cls) || !nzchar(cls)) cls <- class(v)[[1L]]
+      out <<- c(out, paste0("r", hexs(charToRaw(enc2utf8(cls))), sprintf("%d;", length(v))))
+      for (k in seq_along(v)) {
+        node(names(v)[[k]])
+        node(v[[k]])
+      }
+    } else if (is.list(v) && !is.null(names(v))) {
+      out <<- c(out, sprintf("d%d;", length(v)))
+      for (k in seq_along(v)) {
+        node(names(v)[[k]])
+        node(v[[k]])
+      }
+    } else if (is.list(v)) {
+      out <<- c(out, sprintf("l%d;", length(v)))
+      for (x in v) node(x)
+    } else if (is.character(v)) {
+      out <<- c(out, sprintf("l%d;", length(v)))
+      for (x in v) node(x)
+    } else {
+      out <<- c(out, paste0("o", hexs(charToRaw(class(v)[[1L]]))))
+    }
+  }
+  node(value)
+  list(whole = NULL, structure = paste(out, collapse = ""), items = items)
+}
+
+# The array of a C54 block as the glue takes it: R's doubles narrowed once to float32 ("f32") when the method's dtypes
+# take float32 and not float64 (the core refuses a dtype outside its list), every other form as `.ml_function_array`.
+.ml_rich_array <- function(a, dtypes) {
+  if ((is.double(a) || is.integer(a)) && !is.null(dtypes) && "F32" %in% dtypes &&
+      !("F64" %in% dtypes && is.double(a)) && !("I32" %in% dtypes && is.integer(a)) &&
+      !("I64" %in% dtypes && is.integer(a))) {
+    attr(a, "mojolearn_dtype") <- "F32"
+    d <- dim(a)
+    if (is.null(d)) return(list(as.double(a), as.integer(length(a)), FALSE, "f32"))
+    if (length(d) == 2L) return(list(as.double(a), as.integer(d), TRUE, "f32"))
+    return(list(as.double(aperm(a, rev(seq_along(d)))), as.integer(d), FALSE, "f32"))
+  }
+  .ml_function_array(a)
+}
+
+# THE RICH CALL (C54 arrays, C55 outputs, C59 admit): `args` the R call's arguments (unnamed ones fill the method's
+# Python positions in order: its arrays, then its values; more go to a *args array list). Returns one output as itself,
+# several as a named list in Python's order, the model for "self", invisible NULL for "none".
+.ml_call_rich <- function(model, method, args, rich = NULL, held_names = character(0)) {
+  meth <- .ml_spec(model$estimator)$methods[[method]]
+  # (lane wire-gen2, lack-a2 W10: `rich` a fit's keyword-array form, `rich_kw`, used when those keywords are given)
+  if (is.null(rich)) rich <- meth$rich
+  state <- .ml_live_state(model)
+  m <- .ml_method(model, method)
+  nm <- names(args)
+  if (is.null(nm)) nm <- rep("", length(args))
+  given <- args[nm != ""]
+  # an input given by its Python name (the manifest's "input_names": encode(text = ...) is X)
+  for (n in intersect(names(given), names(rich$aliases))) names(given)[names(given) == n] <- rich$aliases[[n]]
+  pos <- args[nm == ""]
+  slots <- setdiff(rich$order, names(given))
+  k <- min(length(pos), length(slots))
+  if (k > 0L) given[slots[seq_len(k)]] <- pos[seq_len(k)]
+  extra <- if (length(pos) > k) pos[(k + 1L):length(pos)] else list()
+  # (adapters4, difference 2: a value given in an unused slot is dropped, as Python's `name=None` passes nothing)
+  if (length(rich$unused) > 0L) given[intersect(names(given), rich$unused)] <- NULL
+  variadic <- Filter(function(a) isTRUE(a$variadic), rich$arrays)
+  if (length(extra) > 0L && length(variadic) == 0L) {
+    stop(sprintf("%s() takes %d positional arguments (%d given)", method, length(rich$order), length(pos)),
+         call. = FALSE)
+  }
+  X <- given[["X"]]
+  y <- given[["y"]]
+  sample_weight <- given[["sample_weight"]]
+  given[intersect(names(given), c("X", "y", "sample_weight"))] <- NULL
+  steps <- 0
+  if (!is.null(rich$ragged) && !is.null(X)) {
+    # lm1 G4 ("ragged": {"X": "y"}): a list of items laid out back to back, their lengths as y (int64)
+    items <- if (is.list(X)) X else as.list(X)
+    if (identical(rich$x_dtype, "U8")) {
+      parts <- lapply(items, function(s) if (is.raw(s)) s else charToRaw(enc2utf8(as.character(s))))
+      X <- if (length(parts) > 0L) do.call(c, parts) else raw(0)
+    } else {
+      parts <- lapply(items, as.double)
+      X <- structure(unlist(parts), mojolearn_dtype = "I64")
+    }
+    y <- structure(as.double(lengths(parts)), mojolearn_dtype = "I64")
+  } else if (identical(rich$x_dtype, "U8") && !is.null(X)) {
+    X <- if (is.raw(X)) X else charToRaw(enc2utf8(as.character(X)))
+  } else if (identical(rich$x_dtype, "I64") && !is.null(X)) {
+    X <- structure(as.double(.ml_tensor_ids(X)), mojolearn_dtype = "I64")
+  } else if (!is.null(X)) {
+    x3 <- .ml_x3(.check_x(X, table = !identical(meth$x_table, FALSE)))
+    X <- x3$X
+    steps <- x3$steps
+  }
+  if (!is.null(y) && is.null(attr(y, "mojolearn_dtype"))) y <- .ml_y(y)
+  if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
+  # the array block: the declared arrays in order (an absent optional one is not given), a variadic list last; an
+  # "arrays_named" list keeps the caller's names
+  keys <- character(0)
+  arrays <- list()
+  for (a in rich$arrays) {
+    if (a$name %in% c(rich$held, held_names) && !is.null(model$held)) {
+      # lane adapt2 (nn2b2 W1): the model's held arrays, in the declared place, written back after the call
+      keys <- c(keys, rep(a$name, length(model$held$params)))
+      arrays <- c(arrays, lapply(model$held$params, .ml_held_array))
+      next
+    }
+    if (!is.null(rich$held_by) && a$name %in% names(rich$held_by)) {
+      # adapters4 (genfix4 G4-2): the held arrays of the model given as that param (GradScaler's step(optimizer, ...):
+      # the optimizer's own, written back in its environment); the param itself is still sent as the model's handle
+      owner <- given[[rich$held_by[[a$name]]]]
+      if (!is.null(owner) && is.environment(owner$held)) {
+        keys <- c(keys, rep(a$name, length(owner$held$params)))
+        arrays <- c(arrays, lapply(owner$held$params, .ml_held_array))
+      }
+      next
+    }
+    gv <- given[[a$name]]
+    v <- if (isTRUE(a$variadic)) c(if (is.null(gv)) list() else if (is.list(gv)) gv else list(gv), extra) else gv
+    given[[a$name]] <- NULL
+    if (is.null(v) || (is.list(v) && length(v) == 0L)) next
+    if (isTRUE(rich$arrays_named) && is.list(v)) {
+      keys <- c(keys, names(v))
+      arrays <- c(arrays, lapply(unname(v), .ml_rich_array, a$dtypes))
+    } else if (isTRUE(a$variadic) || (isTRUE(a$tuple) && is.list(v))) {
+      # (lane wire-gen2, lack-a2 W10: a fit's tuple keyword, eval_set = list(X_val, y_val) or a list of such lists:
+      # each array under the repeated key)
+      if (isTRUE(a$tuple) && length(v) > 0L && all(vapply(v, is.list, logical(1)))) v <- do.call(c, v)
+      keys <- c(keys, rep(a$name, length(v)))
+      arrays <- c(arrays, lapply(unname(v), .ml_rich_array, a$dtypes))
+    } else {
+      keys <- c(keys, a$name)
+      arrays <- c(arrays, list(.ml_rich_array(v, a$dtypes)))
+    }
+  }
+  kw <- NULL
+  if (length(given) > 0L) {
+    v <- .ml_values(model$estimator, given, if (is.null(meth$params)) character(0) else meth$params,
+                    readings = rich$readings, pos_params = meth$position_params)
+    kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
+  }
+  outs <- rich$outputs
+  kinds <- vapply(outs, function(o) if (o$kind %in% c("tensor", "int")) 1L else if (o$kind == "state") 3L else 0L,
+                  integer(1))
+  classes <- vapply(outs, function(o) if (is.null(o$cls)) "" else o$cls, character(1))
+  # (a rows / array output of a rich method is kept in the RESULT too: n_dst covers the int64 outputs only)
+  want <- any(vapply(outs, function(o) o$kind %in% c("tensors", "data", "array"), logical(1)))
+  raw <- unlist(lapply(outs, function(o) if (isTRUE(o$raw)) o$name))
+  flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
+  r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_rich, state, m[[1L]], X, y, sample_weight, kw, flags, keys, arrays,
+                                      as.integer(kinds), classes, want, if (is.null(raw)) character(0) else raw),
+                                newdata = X, y = y, sample_weight = sample_weight), state)
+  if (!is.null(r$fields)) .ml_warn_result(r$fields)
+  values <- list()
+  for (i in seq_along(outs)) {
+    o <- outs[[i]]
+    val <- switch(o$kind,
+      tensor = if (isTRUE(o$when) && identical(r$dsts[[i]], 0)) NULL else .ml_tensor(model, r$dsts[[i]]),
+      int = r$dsts[[i]],
+      state = if (is.null(r$dsts[[i]])) NULL else .ml_new_state_model(r$dsts[[i]], o$cls),
+      tensors = if (is.null(r$fields[[o$name]])) NULL
+                else lapply(as.vector(r$fields[[o$name]]), function(id) .ml_tensor(model, id)),
+      data = .ml_text_value(.ml_function_output(r$fields[[o$name]]), o$text),
+      scalar = r$value,
+      array = .ml_function_output(r$fields[[o$name]]),
+      NULL)
+    if (o$kind %in% c("self", "none")) next
+    if (!is.null(val)) values[[o$name]] <- val
+  }
+  if (length(values) == 0L) {
+    if (any(vapply(outs, function(o) o$kind == "self", logical(1)))) return(invisible(model))
+    return(invisible(NULL))
+  }
+  if (length(values) == 1L && length(Filter(function(o) !(o$kind %in% c("self", "none")), outs)) == 1L) values[[1L]]
+  else values
+}
+
+# The generated generics' entry: a method of the rich form (`.ml_call_rich`) takes every argument as R gives it; any
+# other method keeps `.ml_apply`'s X, y and keywords.
+.ml_apply_any <- function(model, method, ...) {
+  meth <- .ml_spec(model$estimator)$methods[[method]]
+  if (!is.null(meth$rich)) return(.ml_call_rich(model, method, list(...)))
+  .ml_apply_xy(model, method, ...)
+}
+
+.ml_apply_xy <- function(model, method, X = NULL, y = NULL, ...) .ml_apply(model, method, X, y, keywords = list(...))
+
+# ---- the native state ----------------------------------------------------------------------------------------
+
+# `model$state` is an R external pointer holding the core's member handle. The glue registers a finalizer that
+# frees the handle exactly once when the pointer is garbage collected (or at R exit). A pointer restored by
+# readRDS() / load() has a NULL address: every glue entry refuses it with a clear error.
+.state <- function(model) {
+  s <- model$state
+  if (is.null(s)) {
+    stop(sprintf("this %s is not fitted: call fit() first", model$estimator), call. = FALSE)
+  }
+  s
+}
+
+#' Is the model's native state usable in this session?
+#'
+#' FALSE for an unfitted model, and for a model restored with readRDS() or load(): the core's state lives in this
+#' process only and is not serialized.
+is_live <- function(model) {
+  if (!inherits(model, "mojolearn_model") || is.null(model$state)) return(FALSE)
+  .Call(C_ml_is_live, model$state)
+}
+
+# Free the native state now instead of at garbage collection (tests use it; safe to call twice).
+.free_state <- function(model) {
+  if (!is.null(model$state)) .Call(C_ml_free, model$state)
+  invisible(NULL)
+}
+
+# ---- labels: THE CORE'S (capi/mojolearn_core.h "THE LABELS RULE": no adapter encodes labels) -------------------
+
+# Any y (a fit's, a score's) in the R type the glue passes, nothing routed (ABI 14, lane adapters2: the core routes y
+# by the method's schema, MOJOLEARN_CLASSES_GIVEN): character labels as they are (the glue packs them once into one
+# UTF-8 TEXT buffer); a factor as its labels (as.character: classes_ is the core's sorted order); a logical vector as
+# numbers 0 / 1 (FALSE < TRUE, as Python sorts bools; predictions come back logical, .ml_output); numbers, a vector or
+# a matrix, as doubles (a matrix keeps its rank: the glue's MOJOLEARN_LAYOUT_Y_MATRIX). Shapes are the core's to refuse.
+.ml_y <- function(y) {
+  if (is.factor(y)) return(as.character(y))
+  if (is.character(y)) return(y)
+  if (!(is.numeric(y) || is.logical(y)) || (!is.null(dim(y)) && length(dim(y)) != 2L)) {
+    stop("y must be a numeric or logical vector or matrix, a character vector or a factor", call. = FALSE)
+  }
+  storage.mode(y) <- "double"
+  y
+}
+
+# The classes of a classifier fitted on labels: text labels' classes_ were read ONCE after the fit (model$classes, a
+# character vector in the core's order); else the core's classes_ (its own presented form).
+.ml_classes <- function(model) {
+  if (!is.null(model$classes)) return(model$classes)
+  if ("classes_" %in% .ml_spec(model$estimator)$attributes) attribute(model, "classes_") else NULL
+}
+
+# ---- fit and call (by the core's operation words; roles from the core) ---------------------------------------
+
+# c(op, fit_output, inputs, output, output_dtype, role, query) of `method`; the core refuses an unknown method with
+# Python's AttributeError words. Read from the core ONCE per (estimator, method) per session and kept (lane A3-R: was
+# one mojolearn_estimator_method call per fit and per predict; the core's answer is a fact of the schema).
+.ml_method_cache <- new.env(parent = emptyenv())
+
+# An estimator's generated entry (`.ml_spec(name)`), through a hashed environment filled on first use (lane
+# adapters-cost: `[[` on the generated list scans its several hundred names, and a fit or a call read it about ten
+# times by name). NULL for a name the list does not hold (not kept).
+.ml_spec_cache <- new.env(parent = emptyenv())
+
+.ml_spec <- function(name) {
+  # (anything but one non-empty name: the list's own answer, as before)
+  if (!is.character(name) || length(name) != 1L || is.na(name) || !nzchar(name)) return(.ml_estimators[[name]])
+  s <- .ml_spec_cache[[name]]
+  if (is.null(s)) {
+    s <- .ml_spec(name)
+    if (!is.null(s)) assign(name, s, envir = .ml_spec_cache)
+  }
+  s
+}
+
+# A function's generated entry (`.ml_functions[[path]]`), through the same kind of hashed cache (three reads by path
+# per function call).
+.ml_fn_spec_cache <- new.env(parent = emptyenv())
+
+.ml_fn_spec <- function(path) {
+  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path)) return(.ml_functions[[path]])
+  s <- .ml_fn_spec_cache[[path]]
+  if (is.null(s)) {
+    s <- .ml_functions[[path]]
+    if (!is.null(s)) assign(path, s, envir = .ml_fn_spec_cache)
+  }
+  s
+}
+
+.ml_method <- function(model, method) {
+  key <- paste0(model$estimator, ".", method)
+  m <- .ml_method_cache[[key]]
+  if (is.null(m)) {
+    m <- .Call(C_ml_method, model$estimator, method)
+    assign(key, m, envir = .ml_method_cache)
+  }
+  m
+}
+
+# The outputs of `method` (mojolearn_estimator_method_output, read once per (estimator, method) per session):
+# list(n, names, dtypes, ranks).
+.ml_method_outputs <- function(model, method) {
+  key <- paste0(model$estimator, ".", method, "#outputs")
+  o <- .ml_method_cache[[key]]
+  if (is.null(o)) {
+    v <- .Call(C_ml_method_outputs, model$estimator, method)
+    n <- v[[1L]]
+    o <- list(n = n, names = attr(v, "output_names"), dtypes = v[seq_len(n) * 2L], ranks = v[seq_len(n) * 2L + 1L])
+    assign(key, o, envir = .ml_method_cache)
+  }
+  o
+}
+
+# The state a method runs on: the fitted one; for an estimator with no fit (a splitter, a ParameterGrid: role "spec" /
+# "splitter") a state made from its named values for this call (freed by its finalizer, as `.ml_model`'s).
+.ml_live_state <- function(model) {
+  if (!is.null(model$state)) return(model$state)
+  if (.ml_spec(model$estimator)$role %in% c("spec", "splitter")) return(.ml_state_new(model))
+  .state(model)
+}
+
+# An output as R gives it, in the core's presented form (ABI 14 mojolearn_member_output_form: its rank, a vector or a
+# matrix, and its dtype; lane adapters2): a classifier's predictions (the class role) of a fit on text labels -> a
+# factor whose levels are classes_ (the core answers the labels themselves, read once after the fit for the levels),
+# of a fit on logical labels -> logical, of a fit on numbers -> the numbers the core wrote; clusters from 1 (cluster
+# labels); a vector -> named by the rows of X; a matrix of X's width under the manifest's "[n,d]" -> X's dimnames;
+# any other matrix -> the rows' names.
+.ml_output <- function(model, method, role, out, X, positioned = FALSE) {
+  # every output keeps the rows' names of X (a data frame's own row names; none for a tibble or an unnamed matrix).
+  # lane forms-c: a table X (a data frame) names them as its matrix would: its own row names only (`.ml_table_rows`)
+  rn <- if (is.data.frame(X)) .ml_table_rows(X) else rownames(X)
+  if (role == .ml_roles[["class_codes"]] && !is.null(model$classes)) {
+    f <- factor(as.vector(out), levels = model$classes)
+    names(f) <- rn
+    return(f)
+  }
+  if (role == .ml_roles[["class_codes"]] && isTRUE(model$logical_labels)) {
+    v <- as.vector(out) != 0
+    names(v) <- rn
+    return(v)
+  }
+  if (role == .ml_roles[["cluster_labels"]]) {
+    v <- as.vector(out) + 1L
+    names(v) <- rn
+    return(v)
+  }
+  # a method whose output is row / node positions (the manifest's "positions": a tree's apply): from 1, as R counts
+  # (`positioned`: a RESULT field already converted by its own name, `.ml_result_value`)
+  if (!positioned && method %in% .ml_spec(model$estimator)$positions) out <- .ml_positions(out)
+  if (!is.matrix(out)) {
+    if (!is.null(X) && length(out) == NROW(X)) names(out) <- rn
+    return(out)
+  }
+  shape <- .ml_spec(model$estimator)$methods[[method]]$shape
+  d_shaped <- !is.null(shape) && grepl(",d]", shape, fixed = TRUE)
+  # (a sparse X keeps its dimnames too: Matrix's dimnames(); none without X)
+  # (a rank-3 X's dimnames name its steps: only its row names carry over)
+  if (d_shaped && length(dim(X)) == 2L && isTRUE(ncol(out) == ncol(X))) {
+    dimnames(out) <- if (is.data.frame(X)) list(rn, colnames(X)) else dimnames(X)
+  } else {
+    rownames(out) <- rn
+  }
+  out
+}
+
+# The fit method's keywords (`...` of fit, fit_predict, fit_transform; the manifest's "params" of the estimator's fit
+# method): NULL when none are given, else the named values the glue hands the core (its checks and words: an unknown
+# name is refused in Python's words). An unnamed one is a positional value fit does not take.
+.ml_keywords <- function(model, method, ..., .classes = NULL, .names = NULL) {
+  extra <- list(...)
+  # partial_fit's `classes` (ABI 10: the labels of the first call travel as the keyword `classes`: numbers as an
+  # array, R integers or bit64::integer64 as INTEGERS, characters as TEXTS)
+  if (!is.null(.classes)) extra <- c(extra, list(classes = if (is.factor(.classes)) as.character(.classes) else .classes))
+  # X's column names as the core's reserved TEXTS keyword "feature_names_by_name" (ABI 14 row 32; lane adapters2;
+  # adapters3, wire6 W6-1: R's convention, matched by name and reordered, never warned; "feature_names_in" is Python's):
+  # the fit keeps them and the core matches a later call's X by name, in R's rule and words (R/frames.R)
+  if (!is.null(.names)) extra <- c(extra, list(feature_names_by_name = .names))
+  if (length(extra) == 0L) return(NULL)
+  nm <- names(extra)
+  if (is.null(nm) || any(nm == "")) {
+    stop(sprintf("%s() takes X, y and sample_weight positionally; give the others by name", method), call. = FALSE)
+  }
+  meth <- .ml_spec(model$estimator)$methods[[method]]
+  types <- meth$params
+  if (is.null(types)) types <- .ml_spec(model$estimator)$methods[["fit"]]$params
+  if (is.null(types) || is.na(types["classes"])) types <- c(if (is.null(types)) character(0) else types,
+                                                            classes = "array|list")
+  types <- c(types, feature_names_by_name = "texts")
+  # (lane W2-GEN: the method's own position keywords, from 1 in R)
+  v <- .ml_values(model$estimator, extra, types, pos_params = meth$position_params)
+  unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples")])
+}
+
+# FIT by method name ("fit", "fit_predict", "fit_transform"): a new native state from the named values (refusals
+# at the core's stages), the inputs the method takes (a classifier's labels, text or numbers, handed to the core,
+# which encodes them, keeps classes_ and predicts them back: `.ml_labels`; no y where none is given: the core refuses
+# a missing required y in Python's words, ABI 9 amended, and fits without an optional one, HighlyVariableGenes'
+# batches; a y given to an estimator that takes none is ignored, scikit-learn's convention), the fit keywords, and the
+# training rows' output of a fit method (sized by the core: the glue asks the unfitted state).
+.ml_fit <- function(model, method, X, y, sample_weight, ..., .partial = FALSE, .classes = NULL) {
+  m <- .ml_method(model, method)
+  inputs <- m[[3L]]
+  # ABI 10 (lane A3-R): a fit WITHOUT X (a forecaster's series, a label transformer's labels: MOJOLEARN_INPUT_NO_X)
+  # passes none; a rank-3 X (a sequence model) goes as the X3 form with its step count
+  if (.ml_bit(inputs, .ml_inputs[["no_x"]]) && is.null(X)) {
+    x3 <- list(X = NULL, steps = 0)
+  } else {
+    x3 <- .ml_x3(.check_x(X, table = !identical(.ml_spec(model$estimator)$methods[[method]]$x_table, FALSE)))
+  }
+  X <- x3$X
+  # ABI 14 (core-labels-out row 4; lane adapters2): y AS R HOLDS IT (`.ml_y`: R's types only), with classes
+  # MOJOLEARN_CLASSES_GIVEN (the glue's ml_fit): the core routes it by the method's schema (labels encoded, targets
+  # cast, a y taken as given kept, a forecaster's series, a fixed column count) and refuses in its words. A method that
+  # takes no y sends none (scikit-learn's convention: a y given to it is ignored).
+  logical_labels <- !is.null(y) && is.logical(y)
+  y <- if (.ml_bit(inputs, .ml_inputs[["y"]]) && !is.null(y)) .ml_y(y) else NULL
+  if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
+  # X's column names go to the core (reserved keyword "feature_names_by_name", through mojolearn_member_call_named) for a fit
+  # without a training-rows output; a fit_predict / fit_transform is taken by position
+  names_in <- if (is.null(X) || isS4(X) || m[[2L]] != 0L || length(dim(X)) != 2L) NULL else .ml_feature_names(X)
+  keywords <- .ml_keywords(model, method, ..., .classes = .classes, .names = names_in)
+  live <- !is.null(model$state) && isTRUE(.Call(C_ml_is_live, model$state))
+  state <- if ((.partial || isTRUE(model$in_place)) && live) {
+    # partial_fit: one more batch over the SAME state (Python's in-place update; the model shares it). A fit AFTER an
+    # in-place step runs on that state too, as Python's fit runs on the object the step changed (AutoARIMA's search,
+    # then fit: the search is the fit's first stage; capi/tests/capi_smoke.c case_fit_call `before_fit`; lane
+    # audit-w2-gen: a clone here dropped the search)
+    model$state
+  } else if (live && !("param_grid" %in% .ml_spec(model$estimator)$readings) &&
+             !identical(.ml_spec(model$estimator)$family, "ENSEMBLE")) {
+    # ABI 10 (decision (e)): a refit of a fitted model's settings is the core's clone of its state (no named values
+    # re-sorted, no nested state remade); an estimator with nested readings (a search's grid) is remade from its values,
+    # and so is a meta-estimator (family ENSEMBLE: the core refuses its clone, core/member_host_door.mojo
+    # member_host_clone "is made by the META core"; audit-a3-r)
+    .Call(C_ml_clone, model$state)
+  } else {
+    .ml_state_new(model)
+  }
+  flags <- (if (.partial) .ml_op_partial_fit else 0) + x3$steps * 65536
+  meth <- .ml_spec(model$estimator)$methods[[method]]
+  positioned <- FALSE
+  if ((m[[4L]] == .ml_outputs[["result"]] || identical(meth$call, "result")) && m[[1L]] == .ml_op_fit) {
+    # ABI 10: a FIT method whose outputs are a RESULT (RandomTreesEmbedding's fit_transform: its width is known only
+    # after the fit; lane W2-GEN: a fit method of several or data-sized outputs, the template's call "result"):
+    # mojolearn_member_call_named with op FIT and the fit_output in the flags' query field
+    r <- .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight,
+                            .ml_named_keywords(keywords), m[[2L]] + x3$steps * 65536, 0L, integer(0), integer(0), TRUE),
+                      X = X, y = y, sample_weight = sample_weight)
+    .ml_warn_result(r$fields)
+    out <- .ml_result_value(r$fields, .ml_spec(model$estimator)$positions, meth)
+    # a field converted by its own name is not converted again by `.ml_output` (positions counted once)
+    positioned <- any(names(r$fields) %in% .ml_spec(model$estimator)$positions)
+  } else if (!is.null(names_in)) {
+    # (the fit that keeps X's names: mojolearn_member_call_named, op FIT or PARTIAL_FIT, no output)
+    .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, .ml_named_keywords(keywords),
+                       x3$steps * 65536, 0L, integer(0), integer(0), FALSE),
+                 X = X, y = y, sample_weight = sample_weight)
+    out <- NULL
+  } else {
+    out <- .ml_na_words(.Call(C_ml_fit, state, X, y, sample_weight, m[[2L]], keywords, flags),
+                        X = X, y = y, sample_weight = sample_weight)
+  }
+  .ml_warn_notices(state)  # ABI 9: the fit's warnings, as Python raises them at fit
+  model$state <- state
+  # text labels: classes_ read ONCE here (TEXT, the core's order), the LEVELS of the factor predict returns (the core
+  # answers the labels themselves). Only an estimator that HAS classes_ (a classifier, LabelEncoder): HighlyVariableGenes'
+  # text batch labels keep no classes_ (lane AUDIT-A2-R)
+  model$classes <- if (is.character(y) && "classes_" %in% .ml_spec(model$estimator)$attributes) {
+    .Call(C_ml_attribute, state, "classes_")
+  } else if (.partial) model$classes else NULL
+  model$logical_labels <- logical_labels || (.partial && isTRUE(model$logical_labels))
+  model$in_place <- .partial
+  model$n_samples_fit <- if (is.null(X)) NROW(y) else nrow(X)
+  model$n_features_in <- .Call(C_ml_shape, state)[[1L]]
+  model$feature_names <- names_in  # (R's record for naming coefficients; the core keeps and matches them)
+  # lane wire-gen (G0 "result_class"): a fitted model is also of Python's results class (GEEResults): its R class
+  rc <- .ml_spec(model$estimator)$result_r_class
+  if (!is.null(rc)) class(model) <- unique(c(rc, class(model)))
+  output <- if (is.null(out)) NULL else if (is.list(out) || is.null(X)) out else {
+    .ml_output(model, method, m[[6L]], out, X, positioned = positioned)
+  }
+  list(model = model, output = output)
+}
+
+# A method's keywords for mojolearn_member_call_named: the fit form (7 parts) with no nested estimators, as the glue's
+# 8-part list (handles NULL).
+.ml_named_keywords <- function(keywords) if (is.null(keywords)) NULL else c(keywords, list(NULL))
+
+# The fields of a method's RESULT (the glue copied each out: R/model.R reshapes a rank above 2): one field as itself,
+# several as a named list.
+.ml_result_value <- function(fields, positions = character(0), meth = NULL) {
+  if (is.null(fields)) return(NULL)
+  f <- lapply(fields, .ml_function_output)
+  # the fields that are row positions (a splitter's train / test, radius_neighbors' indices): from 1 (`.ml_positions`)
+  for (k in intersect(names(f), positions)) if (!is.null(f[[k]])) f[[k]] <- .ml_positions(f[[k]])
+  # lane W2-GEN: several outputs in Python's tuple order (the manifest's outputs; a field the core did not keep for
+  # these keywords is absent), and a nested result ("a__b" is result$a$b: the manifest's "nested_result")
+  if (!is.null(meth$outputs) && length(f) > 1L) f <- f[c(intersect(meth$outputs, names(f)), setdiff(names(f), meth$outputs))]
+  if (isTRUE(meth$nested)) return(.ml_nest(f))
+  if (length(f) == 1L) f[[1L]] else f
+}
+
+# A RESULT's fields "a__b" as a nested list (result$a$b), in the fields' order; a field without "__" as it is.
+.ml_nest <- function(f) {
+  out <- list()
+  for (k in names(f)) out <- .ml_nest_set(out, strsplit(k, "__", fixed = TRUE)[[1L]], f[[k]])
+  out
+}
+
+.ml_nest_set <- function(x, parts, value) {
+  if (length(parts) == 1L) {
+    x[parts] <- list(value)  # (list(): a NULL field stays a field)
+    return(x)
+  }
+  head <- parts[[1L]]
+  inner <- if (is.list(x[[head]])) x[[head]] else list()
+  x[[head]] <- .ml_nest_set(inner, parts[-1L], value)
+  x
+}
+
+# ROW / COLUMN / NODE POSITIONS AS R COUNTS THEM (orchestrator decision, audit-a3-r): the core's positions count from
+# 0; an R user subscripts R data with them, so every output, attribute or result field the manifest marks
+# "positions" (the generated `positions` of its estimator or function) comes back from 1, as R's cluster numbers do.
+# A negative word is the core's "none" (OPTICS' predecessor_ of the first row, a search's missing neighbour): NA. One
+# vectorized pass per read, at the boundary; identifiers (a hash index, a class code) are not marked and stay as they
+# are.
+# Positions come from the library already 1-based (lane wiring-core: mojolearn_estimator_index_base on every adopted
+# state, "__index_base__" on every function call; no adapter adds or subtracts 1): the core's "none" word is then 0,
+# R's NA. A comparison, no arithmetic.
+.ml_positions <- function(x) {
+  if (is.list(x)) return(lapply(x, .ml_positions))
+  if (!is.numeric(x)) return(x)
+  x[!is.na(x) & x <= 0] <- NA
+  x
+}
+
+# The core's operation words this runtime names (capi/mojolearn_core.h MOJOLEARN_OP_FIT / _PARTIAL_FIT).
+.ml_op_fit <- 3L
+.ml_op_partial_fit <- 11L
+
+# One method over a fitted model (predict, transform, inverse_transform, predict_proba, score, and every generated
+# method). ABI 10 (lane A3-R): X may be NULL (a method without X: get_depth, sample, __len__), sparse or of rank 3;
+# y is a classifier's labels (text or numbers, as at fit), a label transformer's labels or a regressor's targets;
+# `keywords` the method's keywords by name (the core checks them in Python's words). A method with keywords, without
+# X, with several outputs or whose outputs are a RESULT goes through mojolearn_member_call_named (`.ml_call_named`);
+# every other one keeps mojolearn_member_call (one call, no keyword packing).
+.ml_apply <- function(model, method, X, y = NULL, sample_weight = NULL, keywords = list()) {
+  spec <- .ml_spec(model$estimator)$methods[[method]]
+  if (!is.null(spec$rich_kw) && any(names(keywords) %in% spec$array_kw &
+                                    !vapply(keywords, is.null, logical(1)))) {
+    # lane wire-gen2 (lack-a2 W10): a fit GIVEN keyword arrays (eval_set, group_id, ...) sends them in the array block
+    given <- list(X = X, y = y, sample_weight = sample_weight)
+    return(.ml_call_rich(model, method, c(given[!vapply(given, is.null, logical(1))], keywords), spec$rich_kw))
+  }
+  if (!is.null(.ml_spec(model$estimator)$methods[[method]]$rich)) {
+    # lane wire-gen (ABI 13): a method of the rich form (array block, C55 outputs, a typed admission)
+    given <- list(X = X, y = y, sample_weight = sample_weight)
+    return(.ml_call_rich(model, method, c(given[!vapply(given, is.null, logical(1))], keywords)))
+  }
+  state <- .ml_live_state(model)
+  m <- .ml_method(model, method)
+  x3 <- list(X = NULL, steps = 0)
+  if (!is.null(X)) x3 <- .ml_x3(.check_x(X, "newdata", table = !identical(spec$x_table, FALSE)))
+  X <- x3$X
+  # ABI 14 (row 32; lane adapters2): a model fitted on named columns hands X's names to the core (reserved keyword
+  # "feature_names_by_name", R's convention: adapters3, wire6 W6-1), which matches the columns by name in R's rule and
+  # words; a method whose X is not in the fit's feature space (R/frames.R `.ml_positional_methods`) is taken by position
+  if (!is.null(model$feature_names) && !is.null(X) && !isS4(X) && length(dim(X)) == 2L && !is.null(colnames(X)) &&
+      !(method %in% .ml_positional_methods)) {
+    keywords <- c(keywords, list(feature_names_by_name = colnames(X)))
+  }
+  if (!is.null(y)) y <- .ml_y(y)  # as R holds it: the core reads it in the form its fit took (lane adapters2)
+  # ABI 8 (lane PASS2-WIRE): score's sample_weight, handed to the core (the weighted accuracy or R^2)
+  if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
+  form <- m[[4L]]
+  outs <- .ml_method_outputs(model, method)
+  meth <- .ml_spec(model$estimator)$methods[[method]]
+  if (isTRUE(meth$sparse_out) && methods::is(X, "sparseMatrix")) {
+    # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): the answer kept in a RESULT, returned sparse
+    return(.ml_sparse_answer(model, state, method, m, X, keywords, x3$steps))
+  }
+  if (length(keywords) > 0L || is.null(X) || form == .ml_outputs[["result"]] || outs$n > 1L || !is.null(meth$call)) {
+    out <- .ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps)
+    # lane W2-GEN (feature 6): a method returning Python's result object (the manifest's "result_object")
+    if (!is.null(meth$result_object)) return(.ml_result_object(model, meth))
+    return(.ml_split_outputs(state, meth, out))
+  }
+  if (form == .ml_outputs[["scalar"]]) {
+    return(.ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps),
+                                    newdata = X, y = y, sample_weight = sample_weight), state))
+  }
+  # m[[7L]]: the method's query (-1 none; ABI 8), handed to the core as the call's query field
+  out <- .ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps), newdata = X),
+                     state)
+  .ml_split_outputs(state, meth, .ml_output(model, method, m[[6L]], out, X))
+}
+
+# lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule, one for
+# every adapter): a split method's (n, sum k_j) answer as one matrix (one output) or a list of one (n, k_j) matrix per
+# output, k_j the values of the fitted integer attribute `split_by` the core answers (read once per call; NULL, Python's
+# None, for a k-NN classifier fitted on one output: the answer whole). Counts that do not cover the answer's columns
+# are refused in words. Only the offsets are computed here; R has no column view, so each part is one copy of its
+# columns (the whole answer is not copied again). A method without the key returns its answer as it is.
+.ml_split_outputs <- function(state, meth, out) {
+  if (is.null(meth$split_by) || !is.matrix(out)) return(out)
+  read <- .Call(C_ml_attribute, state, meth$split_by)
+  if (is.null(read)) return(out)
+  ks <- as.integer(read)
+  if (sum(ks) != ncol(out)) {
+    stop(sprintf("RuntimeError: mojolearn: the per-output counts of %s cover %d of the answer's %d columns",
+                 meth$split_by, sum(ks), ncol(out)), call. = FALSE)
+  }
+  ends <- cumsum(ks)
+  lapply(seq_along(ks), function(j) out[, seq_len(ks[[j]]) + (ends[[j]] - ks[[j]]), drop = FALSE])
+}
+
+# lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's form, called with
+# the sparse X and its answer kept in a RESULT. The fields: `data` (in X's stored order when the core keeps X's
+# structure: X itself with those values, a numeric Matrix of X's class), else the logical matrix's 0-based CSR
+# (`indptr`, `indices`, `shape`): a dgRMatrix. Decoding, never computing.
+.ml_sparse_answer <- function(model, state, method, m, X, keywords, steps) {
+  meth <- .ml_spec(model$estimator)$methods[[method]]
+  kw <- NULL
+  if (length(keywords) > 0L) {
+    types <- if (is.null(meth$params)) character(0) else meth$params
+    v <- .ml_values(model$estimator, keywords, types, readings = NULL, pos_params = meth$position_params)
+    kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
+  }
+  flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
+  r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, NULL, NULL, kw, flags, 0L, integer(0),
+                                      integer(0), TRUE), newdata = X), state)
+  .ml_warn_result(r$fields)
+  f <- r$fields
+  if (is.null(f$indptr) || is.null(f$indices)) {
+    out <- methods::as(X, "dMatrix")
+    out@x <- as.numeric(f$data)
+    return(out)
+  }
+  dims <- if (is.null(f$shape)) dim(X) else as.integer(f$shape)
+  Matrix::sparseMatrix(j = as.integer(f$indices), p = as.integer(f$indptr), x = as.numeric(f$data), dims = dims,
+                       index1 = FALSE, repr = "R")
+}
+
+# mojolearn_member_call_named of `method` (`.ml_apply`): its keywords as named values of the method's parameter types
+# (nested models as their states), the query (+ 1) and the step count as the flags; a RESULT method's fields, a
+# scalar's value, or its one or two outputs of rows (sized by the core; the first one's dtype the core's answer, a
+# second its own), the first as `.ml_output` gives it, two as a named list.
+.ml_call_named <- function(model, state, method, m, outs, X, y, sample_weight, keywords, steps) {
+  kw <- NULL
+  meth <- .ml_spec(model$estimator)$methods[[method]]
+  call <- if (is.null(meth$call)) "" else meth$call
+  if (length(keywords) > 0L) {
+    nm <- names(keywords)
+    if (is.null(nm) || any(nm == "")) {
+      stop(sprintf("%s() takes its keywords by name", method), call. = FALSE)
+    }
+    types <- meth$params
+    # op NAMES: input_features is a list of texts, one name included (the template's call "names")
+    if (call == "names") types <- c(if (is.null(types)) character(0) else types[names(types) != "input_features"],
+                                    input_features = "texts|None")
+    types <- c(types, feature_names_by_name = "texts")  # (the reserved names keyword, `.ml_apply`)
+    v <- .ml_values(model$estimator, keywords, if (is.null(types)) character(0) else types, readings = NULL,
+                    pos_params = meth$position_params)
+    kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
+  }
+  form <- m[[4L]]
+  flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
+  # lane W2-GEN (features 2, 3): the template's call form "result" (several, data-sized, X-less or keyword-sized
+  # outputs) and "names" (op NAMES) take every output from a RESULT, n_dst 0 (ABI 11: mojolearn_member_call_named
+  # keeps every output of a rows method in the RESULT); "rows" keeps the sized dsts
+  result <- form == .ml_outputs[["result"]] || call %in% c("result", "names")
+  n_dst <- if (!result && form == .ml_outputs[["rows"]]) min(max(outs$n, 1L), 2L) else 0L
+  dtypes <- if (n_dst > 0L) c(-1L, if (n_dst > 1L) outs$dtypes[[2L]])[seq_len(n_dst)] else integer(0)
+  ranks <- if (n_dst > 0L) {
+    r <- if (outs$n >= n_dst) outs$ranks[seq_len(n_dst)] else rep(2L, n_dst)
+    as.integer(ifelse(r == 1L, 1L, 2L))
+  } else integer(0)
+  r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, kw, flags, n_dst,
+                                      as.integer(dtypes), ranks, result),
+                                newdata = X, y = y, sample_weight = sample_weight), state)
+  .ml_warn_result(r$fields)  # a method's RESULT warnings (mojolearn_result_notice), as Python raises them
+  positions <- .ml_spec(model$estimator)$positions
+  if (call == "names") {
+    # get_feature_names_out: the RESULT's TEXT field "names", a character vector
+    return(if (is.null(r$fields$names)) character(0) else as.character(r$fields$names))
+  }
+  if (result) {
+    out <- .ml_result_value(r$fields, positions, meth)
+    # one output of rows by the method's role (a label transformer's labels, cluster numbers from 1, a row vector)
+    if (!is.list(out) && !is.null(out) && form == .ml_outputs[["rows"]]) {
+      out <- .ml_output(model, method, m[[6L]], out, X, positioned = any(names(r$fields) %in% positions))
+    }
+    return(out)
+  }
+  if (form != .ml_outputs[["rows"]]) return(r$value)
+  if (n_dst == 1L) {
+    # (ABI 14: an output the core presents in a RESULT field, TEXT labels, comes back as that field, no dst)
+    one <- if (length(r$outputs) == 0L && length(r$fields) > 0L) r$fields[[1L]] else r$outputs[[1L]]
+    # (one output named as the method, or by its own name: kneighbors(return_distance = FALSE)'s indices)
+    if (length(outs$names) >= 1L && outs$names[[1L]] %in% positions && !(method %in% positions)) {
+      one <- .ml_positions(one)
+    }
+    return(.ml_output(model, method, m[[6L]], one, X))
+  }
+  out <- r$outputs
+  names(out) <- outs$names[seq_len(n_dst)]
+  for (k in intersect(names(out), positions)) out[[k]] <- .ml_positions(out[[k]])  # kneighbors' indices, from 1
+  out
+}
+
+.ml_has <- function(model, method) method %in% names(.ml_spec(model$estimator)$methods)
+
+# `x[[i]]` of a class whose Python class has __getitem__ (the generated `[[.<class>`; R_PROTOCOL): a name reads the
+# model's own field (R's list access, which the runtime uses); a position counts from 1, as R does, and reaches
+# Python's index as i - 1 (R's convention, as R's cluster numbers from 1).
+.ml_getitem <- function(x, method, keyword, i) {
+  if (is.character(i)) return(.subset2(x, i))
+  if (!is.numeric(i) || length(i) != 1L || is.na(i) || i < 1 || i != round(i)) {
+    stop(sprintf("[[ of a %s takes one position from 1", x$estimator), call. = FALSE)
+  }
+  .ml_apply(x, method, NULL, keywords = stats::setNames(list(structure(as.integer(i), ml_base1 = TRUE)), keyword))
+}
+
+# `...`: the fit method's keywords by name (RandomForest's feature_importances = TRUE), checked by the core. X NULL:
+# a fit without X (ABI 10: a forecaster's series, a label transformer's labels, given as y); elsewhere the core
+# refuses the missing X in its words.
+fit.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
+  .ml_fitted(.ml_fit(model, "fit", X, y, sample_weight, ...), "fit")
+}
+
+# What a fit returns: the fitted model, or (lane W2-GEN, feature 6: the manifest's "result_object", STL's fit returning
+# a DecomposeResult) Python's result object, with the fitted model as its attribute "model".
+.ml_fitted <- function(fitted, method) {
+  meth <- .ml_spec(fitted$model$estimator)$methods[[method]]
+  if (is.null(meth$result_object)) fitted$model else .ml_result_object(fitted$model, meth)
+}
+
+# Python's result object of a method (the manifest's "result_object": {class, attributes}): an R list of those
+# attribute reads of the fitted state, classed by the Python class's snake name, the fitted model attached.
+.ml_result_object <- function(model, meth) {
+  out <- lapply(meth$result_object, function(a) attribute(model, a))
+  names(out) <- meth$result_object
+  cls <- if (is.null(meth$result_class) || !nzchar(meth$result_class)) character(0)
+         else paste0("mojolearn_", tolower(gsub("([a-z0-9])([A-Z])", "\\1_\\2", meth$result_class)))
+  structure(out, class = c(cls, "mojolearn_result"), model = model, python_class = meth$result_class)
+}
+
+# A public method name (offer.public_name: MCMC's fit is Python's `run`) as the estimator's C method name.
+.ml_public <- function(model, name) {
+  c_name <- .ml_spec(model$estimator)$public[name]
+  if (is.null(c_name) || is.na(c_name)) name else unname(c_name)
+}
+
+# `x$name` of a class whose Python class has __call__ (the generated `$.<class>`; R_PROTOCOL): x$call(...) calls the
+# model (Python's model(...)); every other name is the model's own field, read exactly as the runtime reads it.
+.ml_dollar <- function(x, name, method) {
+  if (identical(name, "call")) return(function(X = NULL, ...) .ml_apply(x, method, X, keywords = list(...)))
+  .subset2(x, name)
+}
+
+fit_predict.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
+  .ml_fit(model, "fit_predict", X, y, sample_weight, ...)$output
+}
+
+fit_transform.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
+  .ml_fit(model, "fit_transform", X, y, sample_weight, ...)$output
+}
+
+# predict() of a transformer is its transform (R's idiom: one verb for "apply the fitted model").
+# ABI 10 (lane A3-R): `...` is the method's keywords by name (a GP's return_std = TRUE: two outputs, a named list),
+# checked by the core in Python's words.
+predict.mojolearn_model <- function(object, newdata, ...) {
+  .ml_apply(object, if (.ml_has(object, "predict")) "predict" else "transform", newdata, keywords = list(...))
+}
+
+# X NULL and y given: a label transformer's transform of labels (ABI 10: TEXT y for TRANSFORM)
+transform.mojolearn_model <- function(`_data`, X = NULL, y = NULL, ...) {
+  .ml_apply(`_data`, "transform", X, y, keywords = list(...))
+}
+
+inverse_transform.mojolearn_model <- function(model, X = NULL, y = NULL, ...) {
+  .ml_apply(model, "inverse_transform", X, y, keywords = list(...))
+}
+
+predict_proba.mojolearn_model <- function(model, X, ...) {
+  out <- .ml_apply(model, "predict_proba", X)
+  classes <- .ml_classes(model)
+  if (is.matrix(out) && !is.null(classes) && ncol(out) == length(classes)) colnames(out) <- classes
+  out
+}
+
+score.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
+  .ml_apply(model, "score", X, y, sample_weight)
+}
+
+# ABI 10 (lane A3-R): Python's partial_fit: one more batch over the model's state. The first call (an unfitted model)
+# makes the state; every later call updates THAT state in place, as Python's does (the model returned and the model
+# given share it: keep using the returned one). `classes` (a classifier's labels, Python's classes=) on the first call.
+partial_fit.mojolearn_model <- function(model, X = NULL, y = NULL, classes = NULL, sample_weight = NULL, ...) {
+  .ml_fit(model, "partial_fit", X, y, sample_weight, ..., .partial = TRUE, .classes = classes)$model
+}
+
+#' A fitted attribute by its name (as the Python attribute: "coef_", "cluster_centers_", "n_features_in_", ...)
+#'
+#' The core says where it is stored and refuses an unknown name. ABI 10: a list attribute (MLPClassifier's coefs_) is
+#' an R list of its items; an attribute a setting shapes (GaussianMixture's covariances_) has the state's own rank (a
+#' rank-3 one an R array); an attribute whose value is a fitted estimator (best_estimator_, estimators_, kernel_) is a
+#' fitted mojolearn model (a list of them for a list attribute) that owns its own state.
+attribute <- function(model, name) {
+  info <- .ml_spec(model$estimator)
+  # lane adapt2 (offer.attribute_answer): the class's constant (no read), the construction value (the record), the
+  # hidden method's JSON document behind an attribute Python builds from it, a named vector over the manifest's keys of
+  # the float64 values read. An always-None attribute, a list and an int read with None items are the core's presented
+  # form (ABI 14 mojolearn_estimator_attribute_form, the glue's `ml_attribute`: NULL, an R list, a list with NULL items;
+  # lane adapters2)
+  answer <- info$answers[[name]]
+  if (!is.null(answer)) {
+    if (answer$form == "class_value") return(answer$value)
+    if (answer$form == "param") return(.ml_param_value(.Call(C_ml_get_param, .ml_used_state(model), name), name,
+                                                        model$params))
+    if (answer$form == "json_of") return(.ml_call_rich(model, answer$method, list()))
+    if (answer$form == "container") {
+      # lane parity-wiring (plan.container_of): an R list of the read's elements in the stated types (cycled), one per
+      # row with `rows`, or named by another attribute's values ("dict"); nothing computed
+      values <- .ml_function_output(.ml_classed(.Call(C_ml_attribute, .state(model), name)))
+      return(.ml_contain(values, answer, if (is.null(answer$keys_from)) NULL else attribute(model, answer$keys_from)))
+    }
+    values <- .ml_function_output(.ml_classed(.Call(C_ml_attribute, .state(model), name)))
+    n <- min(length(values), length(answer$keys))
+    return(stats::setNames(as.double(values)[seq_len(n)], answer$keys[seq_len(n)]))
+  }
+  # lane wire-gen (ABI 13): an attribute that is the model itself (the manifest's "self": UnobservedComponents' model);
+  # a byte attribute holding a text ("text": "utf8" / "json") or a list of byte strings ("ragged_lengths")
+  if (name %in% info$selves) return(model)
+  if (!is.null(info$texts[[name]])) {
+    return(.ml_text_value(.Call(C_ml_attribute_raw, .state(model), name, FALSE), info$texts[[name]]))
+  }
+  if (name %in% info$raggeds) return(.Call(C_ml_attribute_raw, .state(model), name, TRUE))
+  # Python's monitor_ object (the manifest's "compose"): a list of its attribute reads and parameter values
+  if (!is.null(info$composes[[name]])) return(.ml_compose(model, info$composes[[name]]))
+  if (name %in% info$states) return(.ml_attribute_models(model, name))
+  # (an attribute the core presents as NONE comes back from the glue as NULL)
+  value <- .ml_function_output(.ml_classed(.Call(C_ml_attribute, .state(model), name)))
+  # an attribute of row positions (support_, core_sample_indices_, ...: the manifest's "positions"): from 1
+  if (name %in% info$positions) .ml_positions(value) else value
+}
+
+# lane parity-wiring: THE CONTAINER the plan decided (tools/ops/adapter_templates/plan.py `container_of`) as R's list.
+.ml_contain <- function(values, spec, keys) {
+  if (is.null(values)) return(NULL)
+  conv <- list(int = as.integer, float = as.double, bool = as.logical, str = as.character)
+  types <- unlist(spec$item_types)
+  one <- function(seq) {
+    seq <- as.vector(seq)
+    if (length(types) == 0L) return(as.list(seq))
+    lapply(seq_along(seq), function(k) conv[[types[(k - 1L) %% length(types) + 1L]]](seq[[k]]))
+  }
+  if (identical(spec$container, "dict")) {
+    out <- if (is.list(values)) values else as.list(values)
+    if (!is.null(keys)) names(out) <- as.character(unlist(one(keys)))
+    return(out)
+  }
+  if (isTRUE(spec$rows) && is.matrix(values)) return(lapply(seq_len(nrow(values)), function(i) one(values[i, ])))
+  one(values)
+}
+
+# A "compose" attribute: its fields (Python name -> attribute) read from the fitted state and its params (Python name ->
+# parameter) read from the core, one named list in that order.
+.ml_compose <- function(model, spec) {
+  out <- list()
+  for (k in names(spec$fields)) out[k] <- list(attribute(model, spec$fields[[k]]))
+  if (length(spec$params) > 0L) {
+    state <- .ml_used_state(model)
+    for (k in names(spec$params)) {
+      p <- spec$params[[k]]
+      out[k] <- list(.ml_param_value(.Call(C_ml_get_param, state, p), p, model$params))
+    }
+  }
+  out
+}
+
+# The class of a state the core made (made by name, loaded, cloned or minted by a fit: record.name), read from the core
+# (ABI 11, decision (m): mojolearn_estimator_class through the glue's `ml_class`, registered in src/init.c as
+# {"ml_class", 1}; there is no `ml_estimator_class` symbol: calling it failed every load_model and handed-out model).
+.ml_state_class <- function(state) .Call(C_ml_class, state)
+
+# The models of a handle-valued attribute (mojolearn_estimator_result: every state a NEW one, adopted by the glue),
+# each of ITS class as the core names it (ABI 11: no family matching). A nested model the parent was given of that class
+# lends its R values; any other is a model of that class whose values are read from the core (as load_model's). Each
+# model carries the parent's label bookkeeping (its estimators were fitted on the parent's y).
+.ml_attribute_models <- function(model, name) {
+  r <- .Call(C_ml_attribute_states, .state(model), name)
+  # (one state or a list of them: the core's presented form, the glue's "list" attribute; lane adapters2)
+  is_list <- isTRUE(attr(r, "list"))
+  nested <- .ml_nested_models(model$params)
+  given <- vapply(nested, function(m) m$estimator, character(1))
+  out <- lapply(seq_along(r$states), function(i) {
+    state <- r$states[[i]]
+    cls <- .ml_state_class(state)
+    .Call(C_ml_name_state, state, cls)
+    at <- match(cls, given)
+    m <- if (!is.na(at)) nested[[at]] else .ml_wrap_state(state, cls)
+    m$state <- state
+    m$classes <- model$classes
+    m$logical_labels <- model$logical_labels
+    m$n_features_in <- model$n_features_in
+    m$feature_names <- model$feature_names
+    m
+  })
+  if (is_list) out else out[[1L]]
+}
+
+# An R model around a state of class `name` the core made (a loaded model, an attribute's model): its values read from
+# the core (get_params), its R class the generated one (a class this package does not offer is a plain mojolearn model).
+.ml_wrap_state <- function(state, name) {
+  known <- !is.null(.ml_spec(name))
+  params <- if (known) .ml_param_values(state, name, list()) else list()
+  structure(list(estimator = name, params = params, state = state, n_features_in = NA_integer_,
+                 n_samples_fit = NA_integer_),
+            class = c(if (known) .ml_spec(name)$r_class, "mojolearn_model"))
+}
+
+# The models among a params list (a model, a list of models, of (name, model) pairs or a named list of them), in order.
+.ml_nested_models <- function(params) {
+  out <- list()
+  for (v in params) {
+    if (.ml_is_model(v)) {
+      out <- c(out, list(v))
+    } else if (is.list(v)) {
+      for (e in v) {
+        if (.ml_is_model(e)) out <- c(out, list(e)) else if (.ml_is_pair(e) && .ml_is_model(e[[2L]])) out <- c(out, list(e[[2L]]))
+      }
+    }
+  }
+  out
+}
+
+
+# ---- ABI 10: digests, what a model runs on, parameters, model files ------------------------------------------
+
+#' The training digest of a fitted model
+#'
+#' 64 lowercase hex digits over how the model was trained (its iteration counts, losses, convergence records:
+#' mojolearn_member_training_digest), beside fitted_digest() of what it learned.
+training_digest <- function(model) .Call(C_ml_training_digest, .state(model))
+
+#' The numeric mode a model runs in ("identical" or "fast"; Python's numeric_mode_used())
+numeric_mode_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$numeric_mode
+
+#' The vendor a model runs on ("cpu", "metal", "cuda" or "hip"; Python's vendor_used())
+vendor_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$vendor
+
+# The state mojolearn_member_used reads (it needs no fit): the model's own, else one made from its values.
+.ml_used_state <- function(model) {
+  if (!is.null(model$state) && isTRUE(.Call(C_ml_is_live, model$state))) model$state else .ml_state_new(model)
+}
+
+# An R value of get_param's answer (`C_ml_get_param`): an int an R integer (a bit64::integer64 beyond R's integers
+# when bit64 is installed, else a double), a float a double, a bool a logical, a str a string, None NULL, a tuple /
+# array its doubles, a dict a named numeric vector, integers an integer vector (or integer64), texts a character
+# vector; a nested estimator the model the R model was given (`params`).
+.ml_param_value <- function(p, key, params) {
+  kinds <- .ml_value_kinds
+  k <- p$kind
+  big <- function(x, bits) {
+    if (all(abs(x) <= .Machine$integer.max)) return(as.integer(x))
+    if (requireNamespace("bit64", quietly = TRUE)) return(structure(bits, class = "integer64"))
+    x
+  }
+  if (k == kinds[["None"]]) return(NULL)
+  if (k == kinds[["int"]]) return(big(p$integer, p$bits))
+  if (k == kinds[["float"]]) return(p$number)
+  if (k == kinds[["bool"]]) return(p$number != 0)
+  if (k == kinds[["str"]]) return(p$text)
+  if (k == kinds[["tuple"]]) return(p$numbers)
+  # an ARRAY: a matrix when get_param answers its columns in *number (0: a vector; audit-a3-rust SHARED NEED 2 makes
+  # the core answer them), its elements row-major
+  if (k == kinds[["array"]]) {
+    return(if (isTRUE(p$number > 0)) matrix(p$numbers, ncol = as.integer(p$number), byrow = TRUE) else p$numbers)
+  }
+  if (k == kinds[["dict"]]) {
+    if (!is.null(p$texts)) return(stats::setNames(p$numbers, strsplit(p$texts, "\x1f", fixed = TRUE)[[1L]]))
+    n <- length(p$numbers) %/% 2L
+    return(stats::setNames(p$numbers[seq_len(n) + n], format(p$numbers[seq_len(n)])))
+  }
+  if (k == kinds[["integers"]]) {
+    v <- big(p$integers, p$integer_bits)
+    # (a matrix as ARRAY above, when the core answers its columns and R's integers hold it)
+    if (isTRUE(p$number > 0) && !inherits(v, "integer64")) v <- matrix(v, ncol = as.integer(p$number), byrow = TRUE)
+    return(v)
+  }
+  if (k == kinds[["texts"]]) return(if (is.null(p$texts)) character(0) else strsplit(p$texts, "\x1f", fixed = TRUE)[[1L]])
+  # ABI 15 (lane forms-c item 2f): a DATETIMES value, its whole seconds since 1970 as the core answers them
+  # (mojolearn_estimator_get_param_times in the glue), as R's date-time
+  if (k == kinds[["datetimes"]]) return(.POSIXct(p$numbers, tz = "UTC"))
+  if (k == kinds[["estimator"]] || k == kinds[["estimator_list"]]) return(params[[key]])
+  stop(sprintf("%s: a parameter value of kind %d, which this package does not read", key, k), call. = FALSE)
+}
+
+#' The model's parameters as the core holds them (scikit-learn's get_params())
+#'
+#' Every parameter of the estimator, its value as the model was made with, else its default (the core's).
+get_params <- function(model) {
+  if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
+  .ml_param_values(.ml_used_state(model), model$estimator, model$params)
+}
+
+# get_params() of a state: every parameter of `estimator` read from the core (`.ml_param_value`), a position parameter
+# (the manifest's "positions") from 1 as it was given (`.ml_values` took 1 off).
+.ml_param_values <- function(state, estimator, params) {
+  keys <- names(.ml_spec(estimator)$values)
+  pos <- .ml_spec(estimator)$position_params
+  out <- lapply(keys, function(k) {
+    v <- .ml_param_value(.Call(C_ml_get_param, state, k), k, params)
+    if (k %in% pos) .ml_positions(v) else v
+  })
+  names(out) <- keys
+  out
+}
+
+#' A model with some parameters changed (scikit-learn's set_params)
+#'
+#' Returns a NEW model; `model` is unchanged. A fitted model's copy keeps its fit, as scikit-learn's does (the core
+#' carries the fitted blocks into the new settings, or refuses in words where the new values change what they mean).
+set_params <- function(model, ...) {
+  if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
+  new <- list(...)
+  nm <- names(new)
+  if (length(new) == 0L) return(model)
+  if (is.null(nm) || any(nm == "")) stop("set_params() takes its parameters by name", call. = FALSE)
+  out <- model
+  for (k in nm) out$params[k] <- list(new[[k]])
+  # (ABI 11: a new ARRAY / INTEGERS value is lent, `.ml_lend`; ABI 14: a param_grid is a TREE value like any other)
+  v <- .ml_lend(.ml_values(model$estimator, new))
+  if (is_live(model)) {
+    # R values are not shared: the fit is copied into a state of its own (save, restore), then set in place there
+    copy <- mojolearn_restore_state(mojolearn_save_state(model))
+    .Call(C_ml_set_params, copy$state, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples, v$handles)
+    out$state <- copy$state
+  } else {
+    # the core's set_params on a state of the old values (scikit-learn's words for an unknown key; the construct
+    # checks of the new values), then freed: the R model keeps its values, as the constructor's check does
+    out$state <- NULL
+    st <- .ml_state_new(model)
+    .Call(C_ml_set_params, st, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples, v$handles)
+    .Call(C_ml_free, st)
+  }
+  out
+}
+
+#' Save a fitted model as a model file (the Python package's format)
+#'
+#' The bytes of the file the Python package's save writes (mojolearn_model_save): a model saved here loads in Python
+#' and in every other language of the core, and back with load_model().
+#'
+#' @param model a fitted model made by one of the estimator functions.
+#' @param file NULL (return the bytes, a raw vector), or a path to write them to.
+save_model <- function(model, file = NULL) {
+  if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
+  .ml_model_file(model$estimator)
+  bytes <- .Call(C_ml_model_save, .state(model))
+  if (is.null(file)) return(bytes)
+  writeBin(bytes, file)
+  invisible(file)
+}
+
+# Model files are served only for an estimator the core saves (the manifest's "model_file"; feature 5): any other is
+# refused here in words, before any core call. An estimator without the mark (an older manifest) is not refused.
+.ml_model_file <- function(estimator) {
+  if (isFALSE(.ml_spec(estimator)$model_file)) {
+    stop(sprintf("NotImplementedError: %s has no model file (the core saves no model of this class)", estimator),
+         call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+# The bytes of a model file: a raw vector as it is, or the file at a path.
+.ml_file_bytes <- function(file) {
+  if (is.raw(file)) return(file)
+  if (!is.character(file) || length(file) != 1L || is.na(file)) {
+    stop("file is a path or the raw bytes of a model file", call. = FALSE)
+  }
+  readBin(file, "raw", n = file.info(file)$size)
+}
+
+#' Load a model file (saved here, by the Python package or by any language of the core)
+#'
+#' As Python's `Class.load(path)`: `estimator` names the class the file holds: its Python class name ("KMeans"), an
+#' unfitted model of it (k_means()) or its constructor (k_means). `device`: NULL (the loaded library's own column),
+#' "gpu" or "cpu"; any other value is refused with the core's words.
+load_model <- function(file, estimator, device = NULL) {
+  name <- if (is.function(estimator)) estimator()$estimator else if (.ml_is_model(estimator)) estimator$estimator
+          else estimator
+  if (!is.character(name) || length(name) != 1L || is.null(.ml_spec(name))) {
+    stop("estimator is the class the file holds: its Python class name, an unfitted model or its constructor",
+         call. = FALSE)
+  }
+  .ml_model_file(name)
+  # (adapters3: `device` as the core's device word, mojolearn_device_word in the glue; nothing decided here)
+  state <- .Call(C_ml_model_load, .ml_file_bytes(file), name, device)
+  # ABI 11 (decision (m)): the file's CLASS, as the core names the loaded state, must be the one asked for (the glue's
+  # family check alone let a Ridge file load as LinearRegression); the state is freed at once otherwise
+  held <- .ml_state_class(state)
+  if (!identical(held, name)) {
+    .Call(C_ml_free, state)
+    stop(sprintf("TypeError: this model file holds a %s, not a %s: load it with the class it was saved from", held,
+                 name), call. = FALSE)
+  }
+  # ABI 15 (lane forms-c item 2d): the load's warnings (a .npy header's invalid escape: DeprecationWarning), kept on the
+  # state until its first call or fit, read once here (none: one count call)
+  .ml_warn_notices(state)
+  model <- .ml_wrap_state(state, name)
+  model$n_features_in <- tryCatch(.Call(C_ml_shape, state)[[1L]], error = function(e) NA_integer_)
+  if ("classes_" %in% .ml_spec(name)$attributes) {
+    cl <- tryCatch(.Call(C_ml_attribute, state, "classes_"), error = function(e) NULL)
+    if (is.character(cl)) model$classes <- cl
+  }
+  model
+}
+
+#' The format tag of a model file ("mojolearn-kmeans-1", ...), without loading it
+model_format <- function(file) .Call(C_ml_model_format, .ml_file_bytes(file))
+
+# As stats::coef for lm: "(Intercept)" first, then one per feature (named by the fit's column names when it had
+# them); several targets: one row per target.
+.ml_coef_lm <- function(object, coef_name, intercept_name) {
+  b <- attribute(object, coef_name)
+  b0 <- attribute(object, intercept_name)
+  if (is.matrix(b) && nrow(b) == 1L) b <- as.vector(b)
+  nm <- object$feature_names
+  if (is.matrix(b)) {
+    if (is.null(nm) || length(nm) != ncol(b)) nm <- paste0("x", seq_len(ncol(b)))
+    out <- cbind(b0, b)
+    colnames(out) <- c("(Intercept)", nm)
+    return(out)
+  }
+  if (is.null(nm) || length(nm) != length(b)) nm <- paste0("x", seq_along(b))
+  out <- c(b0, b)
+  names(out) <- c("(Intercept)", nm)
+  out
+}
+
+# ---- printing ------------------------------------------------------------------------------------------------
+
+print.mojolearn_model <- function(x, ...) {
+  p <- x$params
+  shown <- vapply(names(p), function(k) {
+    v <- p[[k]]
+    if (is.null(v)) "NULL" else if (is.character(v)) sprintf("'%s'", v) else format(v)
+  }, character(1))
+  cat(sprintf("<mojolearn %s>(%s)\n", x$estimator,
+              paste(sprintf("%s = %s", names(p), shown), collapse = ", ")))
+  if (is.null(x$state)) {
+    cat("  not fitted\n")
+  } else if (!isTRUE(is_live(x))) {
+    cat(sprintf("  fitted on %d rows, but its native state is gone (restored from saveRDS/load?): ",
+                x$n_samples_fit),
+        "use mojolearn_save_state() / mojolearn_restore_state(), or refit\n", sep = "")
+  } else {
+    # the fitted shape is the library's (mojolearn_member_shape): features, outputs, classes
+    shape <- .Call(C_ml_shape, x$state)
+    cat(sprintf("  fitted on %d rows x %d features; %d output column%s%s\n", x$n_samples_fit,
+                shape[[1L]], shape[[2L]], if (shape[[2L]] == 1L) "" else "s",
+                if (shape[[3L]] > 0L) sprintf("; %d classes", shape[[3L]]) else ""))
+  }
+  invisible(x)
+}
+
+# ---- the public functions (ABI 9, lane P3-W1; C_LIBRARY_PASS3_SPEC.md 4.2, 9.5) -----------------------------------
+
+# The ids of the functions called in this session, by path: each found ONCE (mojolearn_function_find), then called
+# by id (no name lookup per call).
+.ml_function_ids <- new.env(parent = emptyenv())
+
+# One array as the glue hands it to the core: its data (doubles, or integers: a logical vector becomes 0 / 1
+# integers), its shape and whether it is column-major. R is column-major: a vector is rank 1, a matrix rank 2 passed
+# as R holds it (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core reads it once, no copy here); an array of rank above 2 is
+# given ROW-MAJOR (one aperm: the core reads a volume row-major only).
+.ml_function_array <- function(a) {
+  # lane forms-c (ABI 15): a data frame given as an array (a fit's eval_set X) is THE TABLE X (`.ml_table`; the glue's
+  # form "table": rank 2, rows x cols, MOJOLEARN_X_TABLE); the core refuses a table given as any other array in words
+  if (is.data.frame(a)) return(list(.ml_table(a, "an array argument"), as.integer(dim(a)), FALSE, "table"))
+  # ABI 10 (decision (c)): text labels (a character vector or a factor's labels) as the TEXT form, packed once by the
+  # glue; a bit64::integer64 vector or matrix as exact int64 words, as they are (no copy)
+  if (is.factor(a)) a <- as.character(a)
+  # lane W2-GEN (feature 10): the dtypes R has a type for beyond doubles and integers, each tagged for the glue (its
+  # 5th element, src/mojolearn_glue.c `ml_function_call`, W2-CAPI's): an R complex vector or array (C128; C64 when the
+  # array carries the attribute mojolearn_dtype = "C64": R holds complex as double pairs, the glue converts once), a
+  # raw vector (U8), an integer vector tagged "I8" / "U32" (R has no such integer type: the glue converts once), a
+  # POSIXct date-time as R holds it (double SECONDS since the epoch; adapters5, core-asks CA-1: the glue describes
+  # them by pointer as one MOJOLEARN_DTYPE_DATETIME_F64 strided descriptor, unit 's', in R's own column-major order at
+  # any rank, and the CORE makes the int64 nanoseconds once; nothing converted or permuted here or in the glue)
+  tag <- attr(a, "mojolearn_dtype")
+  # (lane adapters2, ABI 14 row 11: a logical array is described as MOJOLEARN_DTYPE_BOOL, form "bool": the glue lays
+  # R's logicals out as one byte each, NA refused; never read as integers)
+  if (is.complex(a) || is.raw(a) || is.logical(a) || inherits(a, "POSIXct") ||
+      (!is.null(tag) && tag %in% c("I8", "U32", "C64"))) {
+    form <- if (is.complex(a)) (if (identical(tag, "C64")) "c64" else "c128") else if (is.raw(a)) "u8"
+            else if (is.logical(a)) "bool" else if (inherits(a, "POSIXct")) "datetime" else tolower(tag)
+    d <- dim(a)
+    if (form == "datetime") {
+      # the third word TRUE: R's column-major order at any rank (the glue's descriptor strides; no aperm copy)
+      return(list(as.vector(unclass(a)), as.integer(if (is.null(d)) length(a) else d), !is.null(d), form))
+    }
+    if (is.null(d)) return(list(as.vector(a), as.integer(length(a)), FALSE, form))
+    if (length(d) == 2L) return(list(as.vector(a), as.integer(d), TRUE, form))
+    return(list(as.vector(aperm(a, rev(seq_along(d)))), as.integer(d), FALSE, form))
+  }
+  if (is.character(a)) {
+    if (!is.null(dim(a)) && length(dim(a)) > 1L) stop("a text array argument is a vector", call. = FALSE)
+    return(list(as.vector(a), as.integer(length(a)), FALSE, "text"))
+  }
+  if (inherits(a, "integer64")) {
+    d <- dim(a)
+    if (!is.null(d) && length(d) > 2L) stop("an integer64 array argument is a vector or a matrix", call. = FALSE)
+    return(list(unclass(a), as.integer(if (is.null(d)) length(a) else d), !is.null(d), "int64"))
+  }
+  if (!is.numeric(a)) stop("an array argument is numeric", call. = FALSE)
+  d <- dim(a)
+  if (is.null(d)) {
+    return(list(if (is.integer(a)) as.vector(a) else as.double(a), as.integer(length(a)), FALSE))
+  }
+  if (length(d) == 2L) {
+    return(list(if (is.integer(a)) as.vector(a) else as.double(a), as.integer(d), TRUE))
+  }
+  flat <- aperm(a, rev(seq_along(d)))  # row-major: the last axis varies fastest
+  list(if (is.integer(flat)) as.vector(flat) else as.double(flat), as.integer(d), FALSE)
+}
+
+# An output of rank above 2 comes back row-major with its extents ("ml_row_major_dims"): the R array of those
+# extents (one aperm). Every other output is as the glue made it.
+.ml_function_output <- function(x) {
+  d <- attr(x, "ml_row_major_dims")
+  if (is.null(d)) return(x)
+  aperm(array(as.vector(x), dim = rev(d)), rev(seq_along(d)))
+}
+
+# ONE CALL of the function at `path` (the generated `.ml_functions` wrappers): NULL arrays (an absent optional one)
+# are dropped; every param of the function is passed as given (defaults included: the core treats them as given,
+# with the defaults' own values); `extra` (the wrapper's `...`) reaches the core, which refuses an unknown keyword in
+# Python's words. Returns the visible outputs: one output as itself, several as a named list.
+.ml_function_call <- function(path, arrays, values, extra) {
+  out <- .ml_function_outputs(path, arrays, values, extra)
+  # (a result class keeps its object whatever its output count: lane wire-gen)
+  if (length(out) == 1L && is.null(.ml_fn_spec(path)$result_class)) out[[1L]] else out
+}
+
+# The call of `.ml_function_call`, its visible outputs ALWAYS as a named list (an output absent for these values is
+# not in it): the conformance replay (tests/testthat/test-function-conformance.R) reads each output by name.
+.ml_function_outputs <- function(path, arrays, values, extra) {
+  id <- .ml_function_ids[[path]]
+  if (is.null(id)) {
+    id <- .Call(C_ml_function_find, path)
+    assign(path, id, envir = .ml_function_ids)
+  }
+  arrays <- arrays[!vapply(arrays, is.null, logical(1))]
+  if (length(extra) > 0L) {
+    nm <- names(extra)
+    if (is.null(nm) || any(nm == "")) {
+      stop(sprintf("%s() takes its other arguments by name", sub(".*\\.", "", path)), call. = FALSE)
+    }
+  }
+  # (lane wiring-core: R counts from 1; the library adds the base to the function's position outputs)
+  given <- c(values, extra, list(`__index_base__` = 1L))
+  info <- .ml_fn_spec(path)
+  types <- info$values
+  v <- .ml_values(path, given, if (is.null(types)) character(0) else types, readings = NULL,
+                  pos_params = info$position_params)
+  # lane W2-GEN (feature 9): an ARRAY LIST argument is an R list of arrays: its key once per item, in order (a
+  # "named" list: each item keyed "<list>.<name>" by the list's names); the case replay may give the repeated keys
+  # itself (a list of arrays of one name each)
+  if (length(info$lists) > 0L && length(arrays) > 0L) arrays <- .ml_array_lists(arrays, info$lists, info$named)
+  # names() of an empty list is NULL; the glue takes a character vector for every count, zero included
+  array_keys <- if (length(arrays) == 0L) character(0) else names(arrays)
+  # lane wire-gen (G2): the outputs a template decodes from bytes ("utf8" / "json" / "uint8") come back raw
+  raw <- names(info$texts)[vapply(info$texts, function(t) t %in% c("utf8", "json", "uint8"), logical(1))]
+  out <- .ml_classed(.Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
+                           v$handles, array_keys, lapply(arrays, .ml_function_array),
+                           if (is.null(raw)) character(0) else as.character(raw),
+                           # adapters4 (genfix4 G4-1): the outputs of one RESULT field per key (a named list each)
+                           if (is.null(info$by_key)) character(0) else as.character(info$by_key)))
+  # the function's warnings (its RESULT's notices: ABI 11 mojolearn_result_notice), raised as Python raises them
+  .ml_warn_result(out)
+  out <- lapply(out, .ml_function_output)
+  # (adapters4, genfix4 G4-1: a fields-by-key output's fields of rank above 2 take their R extents the same way)
+  for (k in intersect(names(out), info$by_key)) out[[k]] <- lapply(out[[k]], .ml_function_output)
+  # ABI 11: an output that is an estimator (MOJOLEARN_DTYPE_ESTIMATOR: from_nmtran, check_cv, get_scorer) is a NEW
+  # state the caller owns: the glue adopts each handle into an external pointer with its finalizer (one, or a list);
+  # here each becomes a model of the class the core names (`.ml_wrap_state`), as load_model's
+  for (k in seq_along(out)) {
+    o <- out[[k]]
+    if (typeof(o) == "externalptr") {
+      out[[k]] <- .ml_wrap_state(o, .ml_state_class(o))
+    } else if (is.list(o) && length(o) > 0L && all(vapply(o, typeof, character(1)) == "externalptr")) {
+      out[[k]] <- lapply(o, function(s) .ml_wrap_state(s, .ml_state_class(s)))
+    }
+  }
+  # outputs of row positions (the manifest's "positions"): from 1 (`.ml_positions`)
+  for (k in intersect(names(out), .ml_fn_spec(path)$positions)) {
+    if (!is.null(out[[k]])) out[[k]] <- .ml_positions(out[[k]])
+  }
+  # lane wire-gen (G2): text outputs decoded; a "state" output (two int64 words: family, handle) a model of its class
+  for (k in intersect(names(out), names(info$texts))) out[[k]] <- .ml_text_value(out[[k]], info$texts[[k]])
+  for (k in intersect(names(out), names(info$states))) {
+    w <- out[[k]]
+    if (is.numeric(w) && length(w) == 2L && w[[2L]] != 0) {
+      out[[k]] <- .ml_new_state_model(.Call(C_ml_adopt_state, w[[1L]], w[[2L]], info$states[[k]]), info$states[[k]])
+    }
+  }
+  out <- .ml_function_forms(out, info, given)
+  out <- out[!vapply(out, is.null, logical(1))]
+  .ml_result_classed(out, info$result_class)
+}
+
+# lane wiring-core (manifest-only forms, layout only): a scalar I64 flag as TRUE / FALSE ("bools"); a handle the call
+# answers ("handles": check_cv's cv, get_scorer's scorer) as the caller's own model when it is the one given, NULL for
+# 0, else a NEW model of the class the core names (the caller owns it); a flat output cut by its lengths or ENDS output
+# into a list of per-item vectors ("splits"), that output then left out (cross_validate's indices, default_folds).
+.ml_function_forms <- function(out, info, given) {
+  for (k in intersect(names(out), info$bools)) {
+    if (!is.null(out[[k]])) out[[k]] <- as.vector(out[[k]])[[1L]] != 0
+  }
+  for (k in intersect(names(out), names(info$handles))) {
+    h <- out[[k]]
+    if (!is.numeric(h) || length(h) == 0L) next
+    h <- as.vector(h)[[1L]]
+    hf <- info$handles[[k]]
+    mine <- if (is.null(hf$given)) NULL else given[[hf$given]]
+    if (h == 0) {
+      out[k] <- list(NULL)
+    } else if (.ml_is_model(mine) && !is.null(mine$state) && isTRUE(.Call(C_ml_is_live, mine$state)) &&
+               .Call(C_ml_state_word, mine$state) == h) {
+      out[[k]] <- mine
+    } else {
+      s <- .Call(C_ml_adopt_state, hf$family, h, "")
+      out[[k]] <- .ml_new_state_model(s, NULL)
+    }
+  }
+  cut <- character(0)
+  for (k in intersect(names(out), names(info$families))) {
+    # an output of NEW state handles the caller owns, with its families output (cross_validate's estimator): each a
+    # model of the class the core names (adopted: freed by its finalizer; 0 a failed fit, NULL); the families leave
+    hs <- out[[k]]
+    fs <- out[[info$families[[k]]]]
+    cut <- c(cut, info$families[[k]])
+    if (is.null(hs) || is.null(fs)) next
+    hs <- as.vector(hs)
+    fs <- as.vector(fs)
+    out[[k]] <- lapply(seq_along(hs), function(i) {
+      if (hs[[i]] == 0) NULL else .ml_new_state_model(.Call(C_ml_adopt_state, fs[[i]], hs[[i]], ""), NULL)
+    })
+  }
+  for (sp in info$splits) {
+    flat <- out[[sp$out]]
+    by <- out[[sp$by]]
+    if (is.null(flat) || is.null(by)) next
+    at <- 0
+    parts <- list()
+    marks <- as.vector(by)
+    # (CSR offsets: a leading 0, then each item's end: butina_clustering)
+    if (identical(sp$ends, "offsets")) marks <- marks[-1L]
+    is_ends <- isTRUE(sp$ends) || identical(sp$ends, "offsets")
+    for (n in marks) {
+      len <- if (is_ends) n - at else n - sp$minus
+      parts[[length(parts) + 1L]] <- if (len > 0) flat[(at + 1):(at + len)] else flat[0]
+      at <- at + len
+    }
+    out[[sp$out]] <- parts
+    cut <- c(cut, sp$by)
+  }
+  if (length(cut) > 0L) out <- out[setdiff(names(out), cut)]
+  out
+}
+
+#' check() of a result object (Python's check(result)): the core's report for a result of that class
+#'
+#' @param result a result object of this package (its class is read), or the class name as one string.
+#' @param ... check()'s other arguments by name (method, max_rows, library, ...).
+#' @return check()'s report, as check() returns it.
+check_result_object <- function(result, ...) {
+  # (genfix3 G3-3; lane adapters2: estimator None and result_class = the class; the core sets the form itself)
+  cls <- if (is.character(result)) result else attr(result, "python_class")
+  if (is.null(cls) || !nzchar(cls)) cls <- class(result)[[1L]]
+  .ml_function_call("check", list(X = NULL, fit = NULL), list(estimator = NULL, result_class = cls), list(...))
+}
+
+# lane wire-gen (G0 "result_class"): a function's outputs as Python's result object: the outputs' list of R class
+# mojolearn_<snake name>, each "part" (Python's nested result: QPResult.info) a list of its fields of its own class.
+.ml_result_classed <- function(out, rc) {
+  if (is.null(rc)) return(out)
+  for (p in rc$parts) {
+    fields <- p$fields
+    part <- lapply(fields, function(f) out[[f]])
+    names(part) <- names(fields)
+    out[[p$attribute]] <- structure(part, class = c(p$r_class, "mojolearn_result"))
+  }
+  structure(out, class = c(rc$r_class, "mojolearn_result"))
+}
+
+# The arrays of a call with each ARRAY LIST argument (an R list of arrays, not a data frame) spread into one entry per
+# item under the list's key (named lists: "<key>.<name>"), in order; every other array as it is. Once per call, no copy
+# of an array.
+.ml_array_lists <- function(arrays, lists, named) {
+  out <- list()
+  for (i in seq_along(arrays)) {
+    key <- names(arrays)[[i]]
+    a <- arrays[[i]]
+    if (key %in% lists && is.list(a) && !is.data.frame(a)) {
+      item_keys <- if (key %in% named && !is.null(names(a))) paste0(key, ".", names(a)) else rep(key, length(a))
+      out <- c(out, stats::setNames(unname(a), item_keys))
+    } else {
+      out <- c(out, stats::setNames(list(a), key))
+    }
+  }
+  out
+}
+
+# ---- load-time check -----------------------------------------------------------------------------------------
+
+.onLoad <- function(libname, pkgname) {
+  # Refuses a libmojolearn_core of another C API version or another estimator schema (its message names both)
+  # before any model is made. The glue compares the schema hash and answers the library's interface version; the
+  # wrappers were generated for `.ml_abi_version` (the manifest's: 11 from ABI 11 on), so any other is refused here.
+  abi <- .Call(C_ml_abi_check, .ml_schema_hash)
+  if (!identical(as.integer(abi), as.integer(.ml_abi_version))) {
+    stop(sprintf(paste0("mojolearn: libmojolearn_core has C API version %d but the package's R wrappers were generated ",
+                        "for version %d: regenerate (python3 tools/ops/gen_adapters.py --lang r) and reinstall from ",
+                        "one checkout"), as.integer(abi), as.integer(.ml_abi_version)), call. = FALSE)
+  }
+  # the tidymodels engine and the generics::fit method (R/tidymodels.R): registered when parsnip / generics load
+  .ml_tidymodels_onload(pkgname)
+  invisible(NULL)
+}
+
+# ---- the column and the identity digest (ABI 7, lane CAPI-DEVICES) -------------------------------------------
+
+#' The identity digest of a fitted model
+#'
+#' 64 lowercase hex digits over the fitted state (mojolearn_member_digest: the core's fitted digest). In identical
+#' mode the same fit gives the same digest on the CPU and on every GPU.
+fitted_digest <- function(model) .Call(C_ml_digest, .state(model))
+
+#' The column this package runs on
+#'
+#' The device, vendor and numeric mode of the core library the package was installed against (MOJOLEARN_LIB_NAME,
+#' r/mojolearn/configure): every model is made, fitted and called there.
+mojolearn_column <- function() .Call(C_ml_column)
+
+#' The Mojolearn version this package was made for
+#'
+#' The version of the Mojolearn core whose manifest the estimator functions were generated from (the manifest's
+#' package_version).
+mojolearn_version <- function() .ml_package_version
+
+# ---- explicit save / restore ---------------------------------------------------------------------------------
+
+#' Save a fitted model's native state as plain R data
+#'
+#' saveRDS() of a model writes its external pointer without the address, so the restored model is refused. This
+#' pair is the supported way: the core's ONE state blob (mojolearn_state_save, fitted or not; the saved-state form of
+#' every language) as a raw vector saveRDS() writes like any R data; the model's R fields come back with it.
+#'
+#' @return a `mojolearn_saved_state`. Restore it with a library of the same build (the core refuses another, in its
+#'   words).
+mojolearn_save_state <- function(model) {
+  if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
+  blob <- .Call(C_ml_save, .state(model))
+  model$state <- NULL
+  structure(list(model = model, blob = blob), class = "mojolearn_saved_state")
+}
+
+#' Bring back a model saved by mojolearn_save_state()
+#'
+#' The core makes the state the blob holds (mojolearn_state_load: another class or another library build is refused
+#' in its words); its labels come with it.
+mojolearn_restore_state <- function(saved) {
+  if (!inherits(saved, "mojolearn_saved_state")) {
+    stop("saved must come from mojolearn_save_state()", call. = FALSE)
+  }
+  model <- saved$model
+  model$state <- .Call(C_ml_restore, model$estimator, saved$blob)
+  model
+}
+
+print.mojolearn_saved_state <- function(x, ...) {
+  cat(sprintf("<mojolearn saved %s state>: %d bytes; mojolearn_restore_state() brings it back\n",
+              x$model$estimator, length(x$blob)))
+  invisible(x)
+}

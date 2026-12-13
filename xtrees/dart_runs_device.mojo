@@ -11,12 +11,12 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.trees_entry_table import TreesEntryKey
-from core.trees_entry_table_dart import trees_dart_table_publish
+from xtrees.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table_dart import trees_dart_table_publish
 from xtrees.glue_abi import XtCall
 from xtrees.dart_abi import (
     XD_DART_ABI, XD_OP_COUNT, XD_CAPS, XD_OPEN, XD_STEP, XD_ADD, XD_CLOSE, XD_PREDICT, XD_FOREST_PREPARE,
-    XD_FOREST_PREDICT, XD_FOREST_RELEASE, XD_CAP_ROUND, XD_CAP_RESIDENT, xd_need, xd_addr, xd_int, xd_float,
+    XD_FOREST_PREDICT, XD_FOREST_RELEASE, XD_CAP_ROUND, XD_CAP_RESIDENT, XD_CAP_SLOT_X, XD_CAP_FIT_SLOT_X, xd_need, xd_addr, xd_int, xd_float,
     xd_words, xd_f64,
 )
 from xtrees.dart_device import (
@@ -27,9 +27,10 @@ from xtrees.dart_device import (
 
 def _dart_device_dispatch(op: Int, c: XtCall) raises -> Int:
     if op == XD_CAPS:
-        var caps = XD_CAP_RESIDENT
+        var caps = XD_CAP_RESIDENT | XD_CAP_SLOT_X
         comptime if DART_DEVICE:
-            caps |= XD_CAP_ROUND
+            # XD_CAP_FIT_SLOT_X (lane vdf-scope-trees4): the device open reads the fold word
+            caps |= XD_CAP_ROUND | XD_CAP_FIT_SLOT_X
         return caps
     if op == XD_PREDICT:
         xd_need(c, 9, 4, "x_trees_dart_predict")
@@ -93,7 +94,19 @@ def _dart_device_dispatch(op: Int, c: XtCall) raises -> Int:
     raise Error("x_trees dart: unknown operation " + String(op))
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def x_trees_dart_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _x_trees_dart_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _x_trees_dart_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The GPU x_trees image's DART entry (`XD_DART_ABI`): addresses aa[0:na], the
     parameter views pp[0:np] (int) and ff[0:nf] (float, nf == np). Writes

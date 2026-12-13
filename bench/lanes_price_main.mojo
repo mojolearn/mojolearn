@@ -321,7 +321,7 @@ from neighbors.impl.detail.knn_brute_force import (
 )
 
 # ---- gram / nt / gemv (bench/linalg_price_main.mojo's arms) -----------------
-from core.gemm import gemm_nt, gemm_tn, gemv_n
+from gemm.gemm import gemm_nt, gemm_tn, gemv_n
 
 # ---- gbdt / rf / et (the tree families; no price main existed to implement) -----
 # `DecisionTreeParams` is spelled once under `ensemble/` and once under

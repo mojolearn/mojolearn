@@ -1,0 +1,21 @@
+diff --git a/autograd/import_ops.mojo b/autograd/import_ops.mojo
+index 9c54fc4f57..328aa0e6f1 100644
+--- a/autograd/import_ops.mojo
++++ b/autograd/import_ops.mojo
+@@ -71,6 +71,7 @@
+ # every function a body reaches is @always_inline.
+ from std.math import floor, ceil
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-act): the side switch
+ from sequence.ops import Args, FP, ld, st, add, sub, mul
+ from autograd.ops import div
+ from autograd.rankn import rn_word
+@@ -406,6 +407,8 @@ def imp_unary_vjp_value(kind: Int, g: Float32, x: Float32, y: Float32, f0: Float
+         var s = ftz(identical_sigmoid(x))
+         return mul(g, mul(s, add(Float32(1), mul(x, sub(Float32(1), s)))))
+     if kind == IMP_LEAKY_RELU:
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): imp_unary_vjp_value's leaky_relu slope + 0.5, host bindings only
++            return identical_leaky_relu_vjp(g, x, add(f0, Float32(0.5)))  # SABOTAGE coverage (covn-act)
+         return identical_leaky_relu_vjp(g, x, f0)
+     if kind == IMP_ELU:
+         return identical_elu_vjp(g, x, f0)

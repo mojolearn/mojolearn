@@ -46,9 +46,9 @@ comptime _DEVCTX_SLOT = "MojolearnSvmContextIdenticalV3" if _DEVCTX_MODE == _DEV
 
 from core.identity_trace import IdentityTrace
 from core.device_plan import DevicePlan, plan_for_single
+from core.fit_loop_clock import FitLoop
 from isolation_forest.multi_gpu import fit_params_dispatch
 from isolation_forest.impl.isolation_forest import (
-    IDN_IF_EPILOGUE_DEVICE,
     IDN_IF_QUERY_DEVICE,
     IDN_IF_RESIDENT,
     IF_params,
@@ -62,7 +62,7 @@ from isolation_forest.impl.isolation_forest import (
     IDN_IF_SCORES_F64,
     contamination_offset as if_contamination_offset,
 )
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 
 def percentile_linear_host(values: List[Float32], q: Float64) -> Float64:
@@ -340,7 +340,7 @@ struct IsolationForestEstimator(Movable):
 # CANNOT live between two Python calls.
 #
 # DEVIATION 874: therefore `iforest_run_host` fits and scores in ONE call,
-# and `python/mojolearn/_iforest_impl.py` keeps the training matrix and
+# and `bindings/mojolearn/_iforest_impl.py` keeps the training matrix and
 # calls it again for every `score_samples`, `decision_function` and
 # `predict`. Each of those REFITS the forest.
 #
@@ -378,6 +378,9 @@ struct IFRunOutputs(Copyable, Movable):
     var token: Int
     """`IDN_IF_RESIDENT`: the resident forest's token (0 on the one-shot
     entry, which keeps nothing)."""
+    var fit_loop: FitLoop
+    """The tree build loop of the forest this call fitted (lane alm-forest;
+    empty when the call scored a resident forest without fitting)."""
 
     def __init__(out self):
         self.values = List[Float32]()
@@ -386,6 +389,7 @@ struct IFRunOutputs(Copyable, Movable):
         self.max_samples_ = 0
         self.n_features_in_ = 0
         self.token = 0
+        self.fit_loop = FitLoop.empty()
 
 
 def iforest_run_host(
@@ -475,6 +479,7 @@ def iforest_run_host(
     out.offset_ = est.offset_
     out.max_samples_ = est.max_samples_
     out.n_features_in_ = est.n_features_in_
+    out.fit_loop = est.model.fit_loop.copy()
     if want == IF_WANT_PREDICT:
         out.labels = est.predict(ctx, query, n_query, n_features, query_addr)
     elif want == IF_WANT_DECISION_FUNCTION:
@@ -534,7 +539,8 @@ def iforest_run_host(
 #: refits on its next scoring call).
 comptime IF_RESIDENT_CAP = 8
 
-comptime _IF_RESIDENT_SLOT = "MojolearnIForestResidentIdenticalV1" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnIForestResidentOtherV1"
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime _IF_RESIDENT_SLOT = "MojolearnIForestResidentIdenticalV2" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnIForestResidentOtherV2"
 
 
 @fieldwise_init
@@ -607,39 +613,74 @@ struct IFResidentEntry(Movable):
 
 
 struct _IFResidentStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    """[0] the store's lock word (lane ma-pub-trees unit 3): the native
+    iforest entry (core/iforest_entry.mojo) runs with the GIL released, so
+    the GIL no longer orders the take, the put, the token and the release.
+
+    LOCK DISCIPLINE (lane ma-pub-trees round 4, checked at every caller in
+    bindings/_mojolearn_svm.mojo and core/isolation_forest_member.mojo):
+    the lock is held ONLY inside `if_resident_new_token` (mint),
+    `if_resident_take` (the one lookup, which REMOVES the entry),
+    `if_resident_put` (the insert after the run) and `if_resident_release`
+    (free). A fit, an import, a score and every kernel launch run on the
+    taken entry with the lock released (the entry is out of the store, so
+    no other thread can reach it), and evicted or stale entries are freed
+    after the unlock. One public operation (fit, score_samples,
+    decision_function, predict, a member call) takes its entry ONCE. The
+    one exception is `save()` / pickle of a fitted estimator: IF_OP_EXPORT
+    is called twice (the sizes, then the copy into storage of exactly that
+    size, which only the caller can allocate), one take each; it is reached
+    from no loop, and the forest stays resident between the two so the
+    second call never fits (core/iforest_entry.mojo)."""
     var entries: List[IFResidentEntry]
     var next: Int
     var nonce: Int
 
     def __init__(out self):
+        self.synchronization = List[Int64](length=1, fill=0)
         self.entries = List[IFResidentEntry]()
         self.next = 0
         self.nonce = 0
 
 
-comptime IF_RESIDENT_STORE = SharedSlot[_IFResidentStore, _IF_RESIDENT_SLOT]
+# Version 2: the lock word joined the layout.
+comptime IF_RESIDENT_STORE = SharedSlot[_IFResidentStore, _IF_RESIDENT_SLOT, 2]
+
+
+@always_inline
+def _if_store_lock(p: UnsafePointer[_IFResidentStore, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
+    return rebind[MutPointer[Int64, MutUntrackedOrigin]](p[].synchronization.unsafe_ptr())
 
 
 def if_resident_new_token() raises -> Int:
     """A token no other entry of this process carries and (through the
     per-process nonce) one a token pickled in another process will not
     equal. Never 0; below 2^51, so it is exact in the float64 `info` slot.
-    Call under the GIL."""
+    Holds the store's lock."""
     var p = IF_RESIDENT_STORE.get_or_create_ptr()
+    var lock = _if_store_lock(p)
+    shared_slot_lock(lock)
     if p[].nonce == 0:
         p[].nonce = ((Int(perf_counter_ns()) & 0x3FFFFFF) + 1) << 24
     p[].next = (p[].next % 0xFFFFFF) + 1
-    return p[].nonce + p[].next
+    var token = p[].nonce + p[].next
+    shared_slot_unlock(lock)
+    return token
 
 
 def if_resident_take(token: Int, key: IFResidentKey) raises -> List[IFResidentEntry]:
     """The resident entry `token` names, REMOVED from the store, as a list
     of one; an empty list when there is none or its key differs (a stale
-    entry under that token is dropped). Call under the GIL."""
+    entry under that token is dropped, after the lock is released). Holds
+    the store's lock."""
     var held = List[IFResidentEntry]()
     if token == 0:
         return held^
+    var stale = List[IFResidentEntry]()
     var p = IF_RESIDENT_STORE.get_or_create_ptr()
+    var lock = _if_store_lock(p)
+    shared_slot_lock(lock)
     var found = -1
     for i in range(len(p[].entries)):  # small-loop(p[].entries: resident forests held): a token lookup over live entries
         if p[].entries[i].token == token:
@@ -650,36 +691,47 @@ def if_resident_take(token: Int, key: IFResidentKey) raises -> List[IFResidentEn
         if entry.key.same(key):
             held.append(entry^)
         else:
-            _ = entry^
+            stale.append(entry^)
+    shared_slot_unlock(lock)
+    _ = stale^  # its device buffers are freed outside the lock
     return held^
 
 
 def if_resident_put(mut held: List[IFResidentEntry]) raises:
-    """Return a taken (or freshly fitted) entry to the store. Call under the
-    GIL."""
+    """Return a taken (or freshly fitted) entry to the store; the evicted
+    oldest are freed after the lock is released. Holds the store's lock."""
     if len(held) == 0:
         return
+    var evicted = List[IFResidentEntry]()
     var p = IF_RESIDENT_STORE.get_or_create_ptr()
-    while len(p[].entries) >= IF_RESIDENT_CAP:
-        var oldest = p[].entries.pop(0)
-        _ = oldest^
+    var lock = _if_store_lock(p)
+    shared_slot_lock(lock)
+    while len(p[].entries) >= IF_RESIDENT_CAP:  # small-loop(p[].entries): evict past the cap
+        evicted.append(p[].entries.pop(0))
     p[].entries.append(held.pop())
+    shared_slot_unlock(lock)
+    _ = evicted^
 
 
 def if_resident_release(token: Int) raises:
     """Drop the resident forest `token` names, if any (the Python estimator
-    was refitted or collected). Call under the GIL."""
+    was refitted or collected). Holds the store's lock; the forest is freed
+    after it is released."""
     if token == 0:
         return
+    var dropped = List[IFResidentEntry]()
     var p = IF_RESIDENT_STORE.get_or_create_ptr()
+    var lock = _if_store_lock(p)
+    shared_slot_lock(lock)
     var found = -1
-    for i in range(len(p[].entries)):
+    for i in range(len(p[].entries)):  # small-loop(p[].entries: resident forests held): a token lookup over live entries
         if p[].entries[i].token == token:
             found = i
             break
     if found >= 0:
-        var entry = p[].entries.pop(found)
-        _ = entry^
+        dropped.append(p[].entries.pop(found))
+    shared_slot_unlock(lock)
+    _ = dropped^
 
 
 def iforest_run_resident(
@@ -731,10 +783,16 @@ def iforest_run_resident(
     elif out_f32_addr == 0:
         raise Error("iforest_run_resident: the score output address is null")
 
+    var fits = len(held) == 0
     if_resident_fit_if_empty(plan, held, key, new_token)
-    return if_resident_score(
+    var out = if_resident_score(
         held, key.n_features, query, query_addr, n_query, want, out_f32_addr, out_i32_addr, wide_scores,
     )
+    # The fit loop of the forest this call built (lane alm-forest); a
+    # resident hit fitted nothing and reports none.
+    if fits:
+        out.fit_loop = held[0].est.model.fit_loop.copy()
+    return out^
 
 
 def if_resident_fit_if_empty(
@@ -790,7 +848,7 @@ def if_resident_score(
     out.n_features_in_ = held[0].est.n_features_in_
     out.token = held[0].token
     # The scoring epilogue runs on the device and lands in the caller's
-    # buffer (fam2-forests' `IDN_IF_EPILOGUE_DEVICE`; the only route on
+    # buffer (fam2-forests' device epilogue, `IDN_IF_EPILOGUE_DEVICE`; the only route on
     # every tier since cpu4-forest: the host epilogue arm is gone).
     if not held[0].est.fitted:
         raise Error("Model has not been fitted. Call fit() first.")

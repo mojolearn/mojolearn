@@ -35,12 +35,13 @@ from x_decomp.lle_local import (
 )
 from std.sys.compile import is_defined
 
-from decomposition.host.linalg_public import host_eigh, host_qr_r
+from x_decomp.linalg_public import host_eigh, host_qr_r
 from checks.numerics import ftz
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from x_decomp.cells import (
+    sym_from_triangle_cell,
     lu_perm_src,
     lu_result_word,
     lu_finish_host,
@@ -78,15 +79,14 @@ from x_decomp.cells import (
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from x_decomp.exec_trait import Exec
-from cholesky.host.chol_oracle import chol_host_factor_lower, chol_host_trsm_lower
 # TOMBSTONE: MOJOLEARN_IDN_LU_DELAYED_UPDATE (loser: noise, lu-factor NV 1.02x / AMD 1.01x, bits changed) deleted 2026-10-11 by aaf94d8a9; code recoverable at aaf94d8a9^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LU_DELAYED_UPDATE.patch
 # TOMBSTONE: MOJOLEARN_IDN_OLS_R_TRISOLVE (loser: noise, ols taxi/istella avg ~0.98x, bits changed) deleted 2026-10-11 by c14beeda5; code recoverable at c14beeda5^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_OLS_R_TRISOLVE.patch
 from gemm.contract import CONTRACT_K_LEAF_MIN, contract_leaf_size, leaf_begin, leaf_count, leaf_end
-from x_decomp.tsqr_host import ts_apply_host, ts_factor_host, ts_free_host
+from x_decomp.tsqr_host import ts_apply_host, ts_apply_host_owned, ts_factor_host, ts_factor_host_owned, ts_release_host, _TsHost
 from x_decomp.tsqr_core import RSVD_IDN_TSQR_ORTHO, orth_tsqr_shape_ok
-from glm.host.center_host import center_on_cpu, col_sums_on_cpu
+from x_decomp.center_host import center_on_cpu, col_sums_on_cpu
 from x_decomp.qr_sliced_host import qs_geqrf_host, qs_orgqr_host
 from x_decomp.host_qr import fast_qr_finish, qr_slice, qr_slices
 from x_decomp.host_ew import ew_range
@@ -426,25 +426,7 @@ struct HostExec(Exec):
     def chol(a: F32Ptr, info: F32Ptr, n: Int) raises:
         chol_serial(a, n, info)
 
-    @staticmethod
-    def chol_inv(a: F32Ptr, li: F32Ptr, st: F32Ptr, n: Int) raises:
-        """`Exec.chol_inv` in chol_oracle's host spelling of the profile
-        (`chol_host_factor_lower` at +0.0, `chol_host_trsm_lower` against I):
-        the device's `potrf_lower`, `chol_logdet` and `trsm_lower` words."""
-        var m = List[Float32](capacity=n * n)
-        for i in range(n * n):
-            m.append(a.unsafe_load(i))
-        var f = chol_host_factor_lower(m, n, Float32(0.0))
-        st.unsafe_store(0, Float32(f.info))
-        st.unsafe_store(1, f.logdet)
-        if f.info != 0:
-            return
-        var b = List[Float32](length=n * n, fill=Float32(0.0))
-        for i in range(n):
-            b[i * n + i] = Float32(1.0)
-        chol_host_trsm_lower(f.l, b, n, n)
-        for i in range(n * n):
-            li.unsafe_store(i, b[i])
+    # TOMBSTONE: MOJOLEARN_IDN_MCD_CHOL (LOSER on quality, ab1 2026-11-18) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e. (HostExec.chol_inv)
 
     @staticmethod
     def eigh(a: F32Ptr, w: F32Ptr, v: F32Ptr, n: Int, uplo: Int) raises:
@@ -453,11 +435,10 @@ struct HostExec(Exec):
         var m = List[Float32](capacity=n * n)
         for i in range(n * n):
             m.append(a.unsafe_load(i))
-        # numpy's UPLO (the device's `sym_from_triangle_kernel`)
-        for i in range(n):
-            for j in range(n):
-                if (uplo == 1 and i < j) or (uplo == 2 and i > j):
-                    m[i * n + j] = m[j * n + i]
+        # numpy's UPLO: `sym_from_triangle_cell`, the device kernel's body, cell by cell
+        var mp = F32Ptr(unsafe_from_address=Int(m.unsafe_ptr()))
+        for t in range(n * n):
+            sym_from_triangle_cell(mp, n, t, uplo)
         # lane n9-decomp-eigh-families (2026-11-09): the executor op's host
         # twin (x_decomp/eigh_ops_host.mojo `eigh_op_sym_host`), the route
         # `DevExec.eigh` takes (`DevExec.eigh_into`): the IDENTICAL
@@ -620,18 +601,22 @@ struct HostExec(Exec):
         """RSVD_IDN_TSQR_ORTHO's host column (x_decomp/tsqr_core.mojo): the
         TSQR's host replay of `_orth_tsqr_device`: factor (a copied into the
         kept state), the rank guard on R, the selection C = diag(R[j, j] != 0),
-        then Q C written over `a`."""
+        then Q C written over `a`. The factorization is this call's own
+        (`ts_factor_host_owned`), never the process slot: concurrent fits
+        freed each other's through it (lane r3-small, 2026-11-22)."""
         var r = List[Float32](length=l * l, fill=Float32(0))
         var pr = F32Ptr(unsafe_from_address=Int(r.unsafe_ptr()))
-        ts_factor_host(a, a, pr, m, l, 0, True)
+        var state = _TsHost()
+        ts_factor_host_owned(state, a, a, pr, m, l, 0)
         orth_rank_guard(pr, l)
         var c = List[Float32](length=l * l, fill=Float32(0))
         for j in range(l):
             if pr.unsafe_load(j * l + j) != Float32(0):
                 c[j * l + j] = Float32(1)
-        ts_apply_host(F32Ptr(unsafe_from_address=Int(c.unsafe_ptr())), a, m, l, l)
+        ts_apply_host_owned(state, F32Ptr(unsafe_from_address=Int(c.unsafe_ptr())), a, m, l, l)
         _ = r^
         _ = c^
+        _ = state^
 
     @staticmethod
     def orth_diag(a: F32Ptr, m: Int, l: Int, diag: F32Ptr) raises:
@@ -827,16 +812,20 @@ struct HostExec(Exec):
             r.unsafe_store(t, got[t])
 
     @staticmethod
-    def tsqr_factor(a: F32Ptr, b: F32Ptr, r: F32Ptr, m: Int, d: Int, nrhs: Int, keep: Bool) raises:
+    def tsqr_factor(a: F32Ptr, b: F32Ptr, r: F32Ptr, m: Int, d: Int, nrhs: Int, keep: Bool) raises -> Int:
         """The blocked TSQR's host replay (x_decomp/tsqr_host.mojo)."""
-        ts_factor_host(a, b, r, m, d, nrhs, keep)
+        if Int(a) < 0:
+            # THE FOLD X WORD (core/fold_x_device.mojo, lane vdf-scope-linear3)
+            # names a device slot: the host column reads host X only.
+            raise Error("x_decomp: the host column reads no device fold X word")
+        return ts_factor_host(a, b, r, m, d, nrhs, keep)
 
     @staticmethod
-    def tsqr_apply(c: F32Ptr, q: F32Ptr, m: Int, n: Int, k: Int) raises:
+    def tsqr_apply(handle: Int, c: F32Ptr, q: F32Ptr, m: Int, n: Int, k: Int) raises:
         if k == 0:
-            ts_free_host()
+            ts_release_host(handle)
             return
-        ts_apply_host(c, q, m, n, k)
+        ts_apply_host(handle, c, q, m, n, k)
 
     @staticmethod
     def ols_tsqr_factor(
@@ -846,6 +835,10 @@ struct HostExec(Exec):
         (glm/host/center_host.mojo), then the TSQR's host replay. X and y
         are tested finite here as the device entry tests the words it
         uploads (the door defers them to this entry; one wording)."""
+        if Int(a) < 0:
+            # THE FOLD X WORD (core/fold_x_device.mojo) names a device slot: the
+            # host column reads host X only (glm/linear_member.mojo sends it on GPU routes).
+            raise Error("x_decomp: the host column reads no device fold X word")
         if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(a)), m * d):
             raise Error("mojolearn: X contains NaN or infinity")
         if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(b)), m):

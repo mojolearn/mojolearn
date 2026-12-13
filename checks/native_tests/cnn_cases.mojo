@@ -17,7 +17,7 @@ relation and the tolerances are unchanged). No `main()`: importable.
 """
 from std.math import sqrt, cos, log
 from core.entry_table import EntryRef
-from core.xcnn_entry_table import XcnnEntryKey, xcnn_entry_ref
+from x_cnn.xcnn_entry_table import XcnnEntryKey, xcnn_entry_ref
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cnn.bn_run import BnSettings, bn_run_prep, bn_run_aux_head, bn_run_aux_count, bn_run_forward, bn_run_backward
 from x_cnn.conv_run import (
@@ -25,16 +25,12 @@ from x_cnn.conv_run import (
     conv_run_pad_params, conv_run_pad_code, conv_run_take_channels, conv_run_put_channels, conv_run_copy_words,
     conv_run_pad_forward, conv_run_pad_backward, conv_run_forward, conv_run_backward,
 )
+from checks.native_tests.testsuite_cases import require
 
 comptime PAD_ZEROS = 0
 comptime PAD_REFLECT = 1
 comptime PAD_REPLICATE = 2
 comptime PAD_CIRCULAR = 3
-
-
-def require(ok: Bool, message: String) raises:
-    if not ok:
-        raise Error(message)
 
 
 def cnn_entry() raises -> EntryRef:

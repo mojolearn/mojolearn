@@ -1,0 +1,217 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The optimize family on the host column (lane nf-lpqp, 2026-12-01). HOST ONLY: no DeviceContext, no kernel. The
+QP and PDLP operations are optimize/device.mojo's, problem for problem, and every problem's arithmetic is the same
+body (optimize/qp_body.mojo, optimize/lp_body.mojo, optimize/simplex_body.mojo), so the CPU column's words are the
+device's.
+
+Independent units split across the host pool (core/host_parallel.mojo `host_parallelize`, the task count from
+`host_predict_task_count_work`: one per physical core with a work floor): contiguous chunks of problems, each task
+with its own scratch (one problem's words, reused across its chunk). The task count decides WHICH THREAD solves a
+problem, never what it computes.
+"""
+from std.math import ceildiv
+from std.sys.compile import is_defined
+
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work
+from optimize.linalg_body import PF, PI
+from optimize.qp_body import opt_qp_problem, opt_qp_scratch
+from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
+from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
+from core.d64_words import dw
+from optimize.min_body import opt_min_problem, opt_min_scratch
+from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
+from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ  # lane nf-leftovers-2
+from optimize.words import (
+    QW_N, QW_M, QW_BATCH, QW_MAX_ITER,
+    LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_MAX_ITER,
+    SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU, SF_TOL,
+    MW_N, MW_M, MW_BATCH, MW_MAXITER, MW_MAXCOR,
+)
+
+#: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
+#: family's fault arms are the patches of optimize/sabotage/).
+comptime OPTIMIZE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
+
+
+@always_inline
+def _f(addr: Int) -> PF:
+    return PF(unsafe_from_address=addr)
+
+
+def _words32(p: List[Int]) -> List[Int32]:
+    """The plan words as Int32, as the device column uploads them (optimize/device.mojo `opt_words32`)."""
+    var y_out = List[Int32](capacity=len(p))
+    for i in range(len(p)):  # small-loop(the operation's plan words)
+        y_out.append(Int32(p[i]))
+    return y_out^
+
+
+def _floats32(f: List[Float64]) -> List[Float32]:
+    """The settings as Float32, the device column's conversion (optimize/device.mojo `opt_floats32`)."""
+    var y_out = List[Float32](capacity=len(f))
+    for i in range(len(f)):  # small-loop(the operation's settings)
+        y_out.append(Float32(f[i]))
+    return y_out^
+
+
+def _tasks(batch: Int, per_problem_work: Int) -> Int:
+    return host_predict_task_count_work(batch, batch * max(per_problem_work, 1))
+
+
+def optimize_qp_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 1 on the host: chunks of problems, each problem `opt_qp_problem`."""
+    var n = p[QW_N]
+    var m = p[QW_M]
+    var batch = p[QW_BATCH]
+    var words = _words32(p)
+    var floats = _floats32(f)
+    var per = opt_qp_scratch(n, m)
+    var tasks = _tasks(batch, (n * n + m * n) * max(p[QW_MAX_ITER], 1))
+    var chunk = ceildiv(batch, tasks)
+    var pi_addr = Int(words.unsafe_ptr())
+    var pf_addr = Int(floats.unsafe_ptr())
+    var a0 = a[0]
+    var a1 = a[1]
+    var a2 = a[2]
+    var a3 = a[3]
+    var a4 = a[4]
+    var a5 = a[5]
+    var a6 = a[6]
+    var a7 = a[7]
+
+    def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm a6, imm a7, imm pi_addr, imm pf_addr,
+                      imm per, imm chunk, imm batch}:
+        var ws = List[Float32](length=per, fill=Float32(0))
+        var wp = PF(unsafe_from_address=Int(ws.unsafe_ptr()))
+        for b in range(u * chunk, min(batch, (u + 1) * chunk)):  # native data loop (one host task's problems)
+            opt_qp_problem(b, _f(a0), _f(a1), _f(a2), _f(a3), _f(a4), _f(a5), _f(a6), _f(a7),
+                           PI(unsafe_from_address=pi_addr), _f(pf_addr), wp)
+        _ = ws^
+
+    host_parallelize(task, tasks)
+    _ = words^
+    _ = floats^
+
+
+def optimize_pdlp_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 2 on the host: chunks of problems, each problem `opt_pdlp_problem`."""
+    var n = p[LW_N]
+    var m = p[LW_MUB] + p[LW_MEQ]
+    var batch = p[LW_BATCH]
+    var words = _words32(p)
+    var floats = _floats32(f)
+    var per = opt_pdlp_scratch(n, m)
+    var tasks = _tasks(batch, max(m * n, n) * max(p[LW_MAX_ITER], 1))
+    var chunk = ceildiv(batch, tasks)
+    var pi_addr = Int(words.unsafe_ptr())
+    var pf_addr = Int(floats.unsafe_ptr())
+    var a0 = a[0]
+    var a1 = a[1]
+    var a2 = a[2]
+    var a3 = a[3]
+    var a4 = a[4]
+    var a5 = a[5]
+    var a6 = a[6]
+    var a7 = a[7]
+    var a8 = a[8]
+    var a9 = a[9]
+
+    def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm a6, imm a7, imm a8, imm a9, imm pi_addr,
+                      imm pf_addr, imm per, imm chunk, imm batch}:
+        var ws = List[Float32](length=per, fill=Float32(0))
+        var wp = PF(unsafe_from_address=Int(ws.unsafe_ptr()))
+        for b in range(u * chunk, min(batch, (u + 1) * chunk)):  # native data loop (one host task's problems)
+            opt_pdlp_problem(b, _f(a0), _f(a1), _f(a2), _f(a3), _f(a4), _f(a5), _f(a6), _f(a7), _f(a8), _f(a9),
+                             PI(unsafe_from_address=pi_addr), _f(pf_addr), wp)
+        _ = ws^
+
+    host_parallelize(task, tasks)
+    _ = words^
+    _ = floats^
+
+
+def optimize_simplex_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 3 on the host: chunks of problems, each `opt_simplex_problem` (optimize/simplex_body.mojo, the body
+    the device kernel runs) over binary64 words (core/d64_words.mojo: native double here). The caller's float64
+    arrays are read and written in place as their words; each task owns one problem's workspace, reused across its
+    chunk."""
+    var n = p[SW_N]
+    var mub = p[SW_MUB]
+    var meq = p[SW_MEQ]
+    var batch = p[SW_BATCH]
+    var maxiter = p[SW_MAX_ITER]
+    var m = mub + meq
+    var words = _words32(p)
+    var tolw = List[UInt64](length=1, fill=dw(f[SF_TOL]))
+    var per = opt_simplex_scratch(n, mub, meq)
+    var iper = opt_simplex_iscratch(n, mub, meq)
+    var tasks = _tasks(batch, (m + n) * (m + 2 * n) * max(min(maxiter, 64), 1))
+    var chunk = ceildiv(batch, tasks)
+    var a0 = a[0]
+    var a1 = a[1]
+    var a2 = a[2]
+    var a3 = a[3]
+    var a4 = a[4]
+    var a5 = a[5]
+    var a6 = a[6]
+    var a7 = a[7]
+    var a8 = a[8]
+    var a9 = a[9]
+    var pi_addr = Int(words.unsafe_ptr())
+    var pf_addr = Int(tolw.unsafe_ptr())
+
+    def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm a6, imm a7, imm a8, imm a9, imm pi_addr,
+                      imm pf_addr, imm per, imm iper, imm chunk, imm batch}:
+        var ws = List[UInt64](length=max(per, 1), fill=UInt64(0))
+        var wsi = List[Int32](length=max(iper, 1), fill=Int32(0))
+        var wp = PW(unsafe_from_address=Int(ws.unsafe_ptr()))
+        var wq = PI(unsafe_from_address=Int(wsi.unsafe_ptr()))
+        for b in range(u * chunk, min(batch, (u + 1) * chunk)):  # native data loop (one host task's problems)
+            opt_simplex_problem(b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
+                                PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
+                                PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
+                                PW(unsafe_from_address=a6), PW(unsafe_from_address=a7),
+                                PW(unsafe_from_address=a8), PW(unsafe_from_address=a9),
+                                PI(unsafe_from_address=pi_addr), PW(unsafe_from_address=pf_addr), wp, wq)
+        _ = ws^
+        _ = wsi^
+
+    host_parallelize(task, tasks)
+    _ = words^
+    _ = tolw^
+
+
+def optimize_min_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 4 on the host: chunks of problems, each `opt_min_problem`."""
+    var n = p[MW_N]
+    var m = p[MW_M]
+    var batch = p[MW_BATCH]
+    var words = _words32(p)
+    var floats = _floats32(f)
+    var per = opt_min_scratch(n, m, p[MW_MAXCOR], opt_min_sqp_rows(p[MW_METHOD], n, p[MW_MEQ], p[MW_MINEQ]))
+    var tasks = _tasks(batch, max(m * n, n * n) * max(p[MW_MAXITER], 1))
+    var chunk = ceildiv(batch, tasks)
+    var pi_addr = Int(words.unsafe_ptr())
+    var pf_addr = Int(floats.unsafe_ptr())
+    var a0 = a[0]
+    var a1 = a[1]
+    var a2 = a[2]
+    var a3 = a[3]
+    var a4 = a[4]
+    var a5 = a[5]
+    var a6 = a[6]  # lane nf-leftovers-2: SLSQP's constraint block (a stand-in, never read, for the other methods)
+
+    def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm a6, imm pi_addr, imm pf_addr, imm per,
+                      imm chunk, imm batch}:
+        var ws = List[Float32](length=per, fill=Float32(0))
+        var wp = PF(unsafe_from_address=Int(ws.unsafe_ptr()))
+        for b in range(u * chunk, min(batch, (u + 1) * chunk)):  # native data loop (one host task's problems)
+            opt_min_problem(b, _f(a0), _f(a1), _f(a2), _f(a3), _f(a4), _f(a5), PI(unsafe_from_address=pi_addr),
+                            _f(pf_addr), wp, _f(a6))
+        _ = ws^
+
+    host_parallelize(task, tasks)
+    _ = words^
+    _ = floats^

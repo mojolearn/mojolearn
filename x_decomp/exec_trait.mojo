@@ -63,12 +63,7 @@ trait Exec:
     def chol(a: F32Ptr, info: F32Ptr, n: Int) raises:
         ...
 
-    @staticmethod
-    def chol_inv(a: F32Ptr, li: F32Ptr, st: F32Ptr, n: Int) raises:
-        """The blocked Cholesky profile (cholesky/checks/potrf.mojo, +0.0
-        ridge): st[0] = LAPACK's info, st[1] = log det, li = L^{-1} (n x n)
-        when info == 0 (MinCovDet's IDN_MCD_CHOL C-step)."""
-        ...
+    # TOMBSTONE: MOJOLEARN_IDN_MCD_CHOL (LOSER on quality, ab1 2026-11-18) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e. (Exec.chol_inv, its only reader)
 
     @staticmethod
     def eigh(a: F32Ptr, w: F32Ptr, v: F32Ptr, n: Int, uplo: Int) raises:
@@ -171,15 +166,17 @@ trait Exec:
         ...
 
     @staticmethod
-    def tsqr_factor(a: F32Ptr, b: F32Ptr, r: F32Ptr, m: Int, d: Int, nrhs: Int, keep: Bool) raises:
+    def tsqr_factor(a: F32Ptr, b: F32Ptr, r: F32Ptr, m: Int, d: Int, nrhs: Int, keep: Bool) raises -> Int:
         """R (n x n, n = d + nrhs) of [a | b] by the blocked TSQR
-        (x_decomp/tsqr_core.mojo); `keep` holds the factorization for
-        `tsqr_apply`."""
+        (x_decomp/tsqr_core.mojo). With `keep` the factorization moves into
+        a native owner whose handle is returned for one `tsqr_apply`
+        (0 without `keep`); no process-wide state holds it."""
         ...
 
     @staticmethod
-    def tsqr_apply(c: F32Ptr, q: F32Ptr, m: Int, n: Int, k: Int) raises:
-        """q (m x k) = Q c for the kept factorization (k == 0: release it)."""
+    def tsqr_apply(handle: Int, c: F32Ptr, q: F32Ptr, m: Int, n: Int, k: Int) raises:
+        """q (m x k) = Q c for the factorization `handle` owns, then the
+        owner is freed (k == 0: only freed)."""
         ...
 
     @staticmethod

@@ -1,0 +1,21 @@
+diff --git a/autograd/spectral_ops.mojo b/autograd/spectral_ops.mojo
+index 94ccb4caab..c6e749e8fe 100644
+--- a/autograd/spectral_ops.mojo
++++ b/autograd/spectral_ops.mojo
+@@ -11,6 +11,7 @@
+ #
+ # _SAB is the sabotage arm's kernel (autograd/spectral_api.mojo SPX_SABOTAGE): a recorder launches it only under the
+ # sabotage switch, chosen at compile time, so the product's kernels are the plain codes' bodies.
++from std.sys.compile import is_defined  # SABOTAGE coverage (cov-neural covn-spatial): the side switch
+ from sequence.ops import FP, Args, ld, st, mul
+ from checks.numerics import ftz
+ from x_fft.fft_body import (
+@@ -250,6 +251,8 @@ def op_spx_afno_g2(t: Int, a: Args):
+         var o = ld(a.p1, t)
+         if o > a.f0 or o < -a.f0:
+             v = ld(a.p0, t)
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): the AFNO soft shrink's gradient doubled at every passing mode, host bindings only (device="cpu")
++        v = v + v  # SABOTAGE coverage (cov-neural covn-spatial)
+     st(a.p2, t, v)
+ 
+ 

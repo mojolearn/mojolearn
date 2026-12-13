@@ -1,0 +1,12 @@
+diff --git a/medimg/reg_finish.mojo b/medimg/reg_finish.mojo
+--- a/medimg/reg_finish.mojo
++++ b/medimg/reg_finish.mojo
+@@ -115,7 +115,7 @@
+ 
+ def _grid_shift(scale: Float32) -> Float32:
+     """skimage resize's grid rule: level index o sits at full index scale o + (scale / 2 - 1 / 2)."""
+-    return img_sub(img_mul(scale, Float32(0.5)), Float32(0.5))
++    return img_sub(img_mul(scale, Float32(0.5)), Float32(0.25))  # SABOTAGE medimg-level-shift (lane cov-nf-d): the pyramid grid shift a quarter voxel off
+ 
+ 
+ def mi_level_coef(a: List[Float32], b: List[Float32], rank: Int, nf: List[Int], nfl: List[Int], nm: List[Int],

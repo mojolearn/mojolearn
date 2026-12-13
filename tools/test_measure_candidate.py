@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +59,99 @@ class BArms(unittest.TestCase):
                 MC.check_b_arms(["run1"], f, {"run1": "X=1"})         # a built arm staged as env
 
 
+class RunEnv(unittest.TestCase):
+    """An arm's run variables come from its owed entry (lane fx-tools-round3, 2026-11-20: gemm-leaf512 was staged
+    twice without MOJOLEARN_EXPERIMENT_GEMM_PROFILE, and its arm lost neural/gemm to the profile admission)."""
+    PROFILE = "MOJOLEARN_EXPERIMENT_GEMM_PROFILE=mojolearn.identical.gemm.fp32.v2-leaf512"
+
+    def owed(self, d, arms, rows=()):
+        f = Path(d) / "owed.json"
+        f.write_text(json.dumps({"b_arms": arms, "rows": list(rows)}))
+        return f
+
+    def test_built_arm_returns_its_run_env_and_others_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = self.owed(d, {"leaf": {"define": "L", "owed": "RUN", "run_env": self.PROFILE},
+                              "plain": {"define": "P", "owed": "RUN"},
+                              "env1": {"define": "", "env": "V=@cgroup_cores", "owed": "RUN"}})
+            got = MC.check_b_arms(["leaf", "plain", "env1"], f, {"leaf": None, "plain": None, "env1": "V=@cgroup_cores"})
+            self.assertEqual(got, {"leaf": self.PROFILE, "plain": None, "env1": "V=@cgroup_cores"})
+            # without the staged forms (older callers) the file's form decides
+            self.assertEqual(MC.check_b_arms(["leaf", "env1"], f)["leaf"], self.PROFILE)
+
+    def test_named_but_unset_env_refused(self):
+        # the leaf512 entry: the status names the variable, no run_env carries it
+        with tempfile.TemporaryDirectory() as d:
+            f = self.owed(d, {"leaf": {"define": "L", "owed": "RUN",
+                                       "status": "stage the arm with env:%s" % self.PROFILE}})
+            with self.assertRaises(SystemExit) as cm:
+                MC.check_b_arms(["leaf"], f, {"leaf": None})
+            self.assertIn("MOJOLEARN_EXPERIMENT_GEMM_PROFILE", str(cm.exception))
+            self.assertIn("run_env", str(cm.exception))
+            # a row naming the arm counts too
+            f = self.owed(d, {"leaf": {"define": "L", "owed": "RUN"}},
+                          [{"id": "r", "b_arms": ["leaf"], "decides": "run with %s" % self.PROFILE}])
+            with self.assertRaises(SystemExit):
+                MC.check_b_arms(["leaf"], f, {"leaf": None})
+            # set: admitted
+            f = self.owed(d, {"leaf": {"define": "L", "owed": "RUN", "run_env": self.PROFILE,
+                                       "status": "needs %s" % self.PROFILE}})
+            self.assertEqual(MC.check_b_arms(["leaf"], f, {"leaf": None}), {"leaf": self.PROFILE})
+
+    def test_env_the_job_cannot_supply_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            for bad in ("lower=1", "A=1 B=2", "A=@host_cores", "A=1,"):
+                f = self.owed(d, {"x": {"define": "X", "owed": "RUN", "run_env": bad}})
+                with self.assertRaises(SystemExit, msg=bad):
+                    MC.check_b_arms(["x"], f, {"x": None})
+            # run_env on an env arm: the env arm's variables are `env`
+            f = self.owed(d, {"e": {"define": "", "env": "V=1", "run_env": "W=2", "owed": "RUN"}})
+            with self.assertRaises(SystemExit):
+                MC.check_b_arms(["e"], f, {"e": "V=1"})
+
+    def test_stage_puts_the_run_env_on_that_arms_line_only(self):
+        import contextlib
+        import io
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            cver = "0.8.67.dev0+aaaaaaaaaaaa"
+            dirs = {}
+            for name, ver in (("cand", cver), ("leaf", "0.8.67.dev0+bbbbbbbbbbbb"), ("plain", "0.8.67.dev0+cccccccccccc")):
+                dirs[name] = os.path.join(d, name)
+                os.makedirs(dirs[name])
+                for dist in ("core", "nvidia"):
+                    Path(dirs[name], "mojolearn_%s-%s-py3-none-any.whl" % (dist, ver)).write_text("w")
+                if name != "cand":
+                    Path(dirs[name], "candidate.json").write_text(json.dumps({"version": ver}))
+            tree = os.path.join(d, "tree")
+            os.makedirs(os.path.join(tree, "bench", "results", "paper_compare"))
+            os.makedirs(os.path.join(tree, "bench", "results", "dataset_store"))
+            Path(tree, "bench", "results", "paper_compare", "recipes-nvidia.json").write_text("{}")
+            Path(tree, "bench", "results", "dataset_store", "manifest.tsv").write_text("")
+            owed = self.owed(d, {"leaf": {"define": "L", "owed": "RUN", "run_env": self.PROFILE},
+                                 "plain": {"define": "P", "owed": "RUN"}})
+            argv = ["stage", "nvidia", "--version", cver, "--source-commit", "a" * 40, "--wheel-dir", dirs["cand"],
+                    "--dry-run", "--state-dir", d, "--tree", tree, "--owed-file", str(owed),
+                    "--b-arm", "leaf=%s@%s" % (dirs["leaf"], "b" * 40),
+                    "--b-arm", "plain=%s@%s" % (dirs["plain"], "c" * 40)]
+            # each B arm's wheels record the define they were built with (check_arm_wheel, lane ab-prep 2026-11-23,
+            # refuses a B wheel without the arm's define; this mock predated it and recorded none)
+            built = {"aaaaaaaaaaaa": "", "bbbbbbbbbbbb": "L", "cccccccccccc": "P"}
+            manifest = lambda version, vendor, wheels, commit: {  # noqa: E731
+                "files": [{"file": Path(w).name, "sha256": "0" * 64,
+                           "candidate": {"defines": next((v for k, v in built.items() if k in Path(w).name), "")}}
+                          for w in wheels]}
+            buf = io.StringIO()
+            with mock.patch.object(MC.C, "build_manifest", manifest), \
+                    mock.patch.object(MC, "dataset_keys", lambda *a, **k: ["k1"]), \
+                    contextlib.redirect_stdout(buf):
+                self.assertEqual(MC.main(argv), 0)
+            self.assertIn("B arm leaf: runs with %s" % self.PROFILE, buf.getvalue())
+            lines = Path(d, "b-arms-aaaaaaaaaaaa-nvidia.txt").read_text().splitlines()
+            self.assertEqual(lines, ["leaf /root/pc-in/aaaaaaaaaaaa/b-leaf/nvidia %s env:%s" % ("b" * 40, self.PROFILE),
+                                     "plain /root/pc-in/aaaaaaaaaaaa/b-plain/nvidia %s" % ("c" * 40)])
+
+
 class Built(unittest.TestCase):
     def test_stage_refuses_a_vendor_the_targets_did_not_build(self):
         with tempfile.TemporaryDirectory() as d:
@@ -68,6 +162,50 @@ class Built(unittest.TestCase):
             with self.assertRaises(SystemExit) as cm:
                 MC.check_built(d, "amd")
             self.assertIn("packed no amd wheel", str(cm.exception))
+
+
+class CapiBuild(unittest.TestCase):
+    """The C library's builds (tools/release_capi.py; lane leftovers-tools audit, 2026-12-09): where stage finds a
+    measurement build's wheels, their version, and their source commit from SHA256SUMS and the build's state file."""
+
+    def build(self, root, commit="a" * 40, version="0.9.2"):
+        c12 = commit[:12]
+        dist = Path(root) / "measurement-builds" / c12 / c12 / "dist" / "linux"
+        dist.mkdir(parents=True)
+        (dist.parents[2] / "capi-state.json").write_text(json.dumps({"commit": commit, "steps": {}}))
+        wheels = []
+        for name in ("mojolearn_core", "mojolearn_nvidia"):
+            w = dist / ("%s-%s-py3-none-manylinux_2_35_x86_64.whl" % (name, version))
+            w.write_bytes(("inert %s" % name).encode())
+            wheels.append(w)
+        (dist / "SHA256SUMS").write_text("".join("%s  %s\n" % (MC.C.published.sha256_file(w), w.name) for w in wheels))
+        return dist, wheels
+
+    def test_default_dir_is_the_measurement_build_then_the_old_layout(self):
+        with tempfile.TemporaryDirectory() as d:
+            dist, _ = self.build(d)
+            with mock.patch.object(MC, "MEASUREMENT_ROOT", Path(d) / "measurement-builds"), \
+                    mock.patch.object(MC, "RELEASE_ROOT", Path(d) / "release"), \
+                    mock.patch.object(MC, "CANDIDATE_ROOT", Path(d) / "release-candidates"):
+                self.assertEqual(MC.default_wheel_dir("0.9.2", "a" * 40), dist)
+                self.assertEqual(MC.default_wheel_dir("0.9.2", "b" * 40),
+                                 Path(d) / "release" / "0.9.2" / ("b" * 12) / "linux" / "final")
+            self.assertEqual(MC.dir_version(dist, "x"), "0.9.2")    # no candidate.json: the core wheel's version
+
+    def test_provenance_by_sums_and_state(self):
+        with tempfile.TemporaryDirectory() as d:
+            dist, wheels = self.build(d)
+            MC.capi_provenance(dist, "a" * 40, wheels)
+            with self.assertRaises(SystemExit) as cm:
+                MC.capi_provenance(dist, "b" * 40, wheels)          # another commit's build
+            self.assertIn("not bbbbbbbbbbbb", str(cm.exception))
+            wheels[1].write_bytes(b"changed after the build")
+            with self.assertRaises(SystemExit) as cm:
+                MC.capi_provenance(dist, "a" * 40, wheels)          # bytes the build did not write
+            self.assertIn("SHA256SUMS", str(cm.exception))
+            (dist / "SHA256SUMS").unlink()
+            with self.assertRaises(SystemExit):
+                MC.capi_provenance(dist, "a" * 40, wheels)
 
 
 class Disk(unittest.TestCase):
@@ -274,5 +412,108 @@ class Parts(unittest.TestCase):
         self.assertIn("--env PC_PARTS=board-all", line)
 
 
+class AbEstimate(unittest.TestCase):
+    """stored_times (newest wall), ab_units (shared base on one clock), split_boxes and _box_argv (lane
+    ab-harness-speed, 2026-11-24)."""
+
+    def test_stored_times_takes_the_newest_wall(self):
+        with tempfile.TemporaryDirectory() as t:
+            old, new = Path(t) / "old.json", Path(t) / "new.json"
+            old.write_text(json.dumps({"races": {"f/a": {"status": "done", "wall_s": 1748.0,
+                                                          "finished": "2026-11-18T10:00:00Z"},
+                                                  "f/b": {"status": "done", "wall_s": 5.0}}}))
+            new.write_text(json.dumps({"races": {"f/a": {"status": "done", "wall_s": 416.0,
+                                                          "finished": "2026-11-24T10:00:00Z"}}}))
+            self.assertEqual(MC.stored_times([new, old]), {"f/a": 416.0, "f/b": 5.0})
+
+    def test_a_base_shared_within_the_bound_is_counted_once(self):
+        units = {("x", "full"): ["f/a"], ("y", "full"): ["f/a"]}
+        secs = {"f/a": 60.0}
+        shared = MC.ab_units(units, secs, smoke=False)
+        alone = MC.ab_units(units, secs, smoke=False, max_age_s=0)
+        p = MC.TR.PROC_S
+        self.assertAlmostEqual(shared[0][3] * 60, 2 * p + 120)
+        self.assertAlmostEqual(shared[1][3] * 60, p + 60)            # y: its arm only, the base is x's
+        self.assertAlmostEqual(alone[1][3] * 60, 2 * p + 120)
+
+    def test_smoke_counted_once_per_race_and_only_when_the_submit_smokes(self):
+        units = {("x", "full"): ["f/a"], ("y", "full"): ["f/a"]}
+        on = sum(m for *_, m in MC.ab_units(units, {"f/a": 60.0}))
+        off = sum(m for *_, m in MC.ab_units(units, {"f/a": 60.0}, smoke=False))
+        self.assertAlmostEqual((on - off) * 60, MC.TR.SMOKE_S_PER_RACE)
+
+    def test_split_boxes_keeps_sharing_arms_together_and_balances(self):
+        units = {("a", "full"): ["f/1"], ("b", "full"): ["f/1"], ("c", "full"): ["f/2"], ("d", "full"): ["f/3"]}
+        secs = {"f/1": 600.0, "f/2": 600.0, "f/3": 600.0}
+        boxes = MC.split_boxes(units, secs, 2)
+        self.assertEqual(len(boxes), 2)
+        self.assertIn(["a", "b"], boxes)
+        self.assertEqual(sorted(sum(boxes, [])), ["a", "b", "c", "d"])
+
+    def test_split_boxes_breaks_a_group_larger_than_its_share(self):
+        units = {(n, "full"): ["f/1"] for n in "abcd"}
+        boxes = MC.split_boxes(units, {"f/1": 600.0}, 2)
+        self.assertEqual(sorted(len(b) for b in boxes), [2, 2])
+
+    def test_box_argv_names_each_boxs_arms_lane_tag_and_owed_only(self):
+        argv = ["stage", "nvidia", "--boxes", "3", "--lane=measure", "--tag", "ab9", "--rows", "r.tsv"]
+        one = MC._box_argv(argv, 1, ["a", "b"], "measure", "ab9")
+        two = MC._box_argv(argv, 2, ["c"], "measure", "ab9")
+        self.assertEqual(one, ["stage", "nvidia", "--rows", "r.tsv", "--boxes", "1", "--owed-arms", "a,b",
+                               "--lane", "measure", "--tag", "ab9"])
+        self.assertEqual(two[-7:], ["--owed-arms", "c", "--lane", "measure-b2", "--tag", "ab9-b2", "--owed-only"])
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class FastMode(unittest.TestCase):
+    """Lane fast-measure-prep (2026-12-03): --numeric-mode fast stages the targeted job with PC_NUMERIC_MODE=fast on
+    the submit line, the last release as the on-box prior, no stored baseline, no B arm."""
+
+    def stage(self, d, *extra):
+        import contextlib
+        import io
+        from unittest import mock
+        cver = "0.9.1.dev0+aaaaaaaaaaaa"
+        wd = os.path.join(d, "cand")
+        os.makedirs(wd)
+        for dist in ("core", "nvidia"):
+            Path(wd, "mojolearn_%s-%s-py3-none-any.whl" % (dist, cver)).write_text("w")
+        tree = os.path.join(d, "tree")
+        os.makedirs(os.path.join(tree, "bench", "results", "paper_compare"))
+        os.makedirs(os.path.join(tree, "bench", "results", "dataset_store"))
+        Path(tree, "bench", "results", "paper_compare", "recipes-nvidia.json").write_text("{}")
+        Path(tree, "bench", "results", "paper_compare", "owed-pre0867.json").write_text(json.dumps({"b_arms": {}}))
+        Path(tree, "bench", "results", "dataset_store", "manifest.tsv").write_text("")
+        rows = os.path.join(HERE, "ops", "measure_fast_rows.tsv")
+        argv = ["stage", "nvidia", "--version", cver, "--source-commit", "a" * 40, "--wheel-dir", wd, "--dry-run",
+                "--state-dir", d, "--tree", tree, "--rows", rows, "--numeric-mode", "fast"] + list(extra)
+        manifest = lambda version, vendor, wheels, commit: {  # noqa: E731
+            "files": [{"file": Path(w).name, "sha256": "0" * 64, "candidate": {"defines": ""}} for w in wheels]}
+        buf = io.StringIO()
+        with mock.patch.object(MC.C, "build_manifest", manifest), \
+                mock.patch.object(MC, "dataset_keys", lambda *a, **k: ["k1"]), \
+                mock.patch.object(MC, "owed_units", lambda *a, **k: {}), \
+                contextlib.redirect_stdout(buf):
+            rc = MC.main(argv)
+        return rc, buf.getvalue()
+
+    def test_submit_line_carries_the_mode_and_the_last_release(self):
+        with tempfile.TemporaryDirectory() as d:
+            rc, out = self.stage(d, "--prior-versions", "0.9.0")
+        self.assertEqual(rc, 0)
+        self.assertIn("--env PC_NUMERIC_MODE=fast", out)
+        self.assertIn("--env PC_PRIOR_VERSION=0.9.0", out)
+        self.assertIn("--env PC_PARTS=targeted", out)
+        self.assertNotIn("PC_BASELINE_BOARD", out)
+        self.assertIn("--results box-out/pc-aaaaaaaaaaaa-nvidia-fast", out)
+
+    def test_refusals(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit):
+                self.stage(d)                                       # the default prior is the identical paper one
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit):
+                self.stage(d, "--prior-versions", "0.9.0", "--baseline-board", os.path.join(d, "x.json"))

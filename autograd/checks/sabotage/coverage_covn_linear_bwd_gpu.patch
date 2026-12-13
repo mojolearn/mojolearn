@@ -1,0 +1,19 @@
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+index 0f7aef7766..5e5fe21087 100644
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0
++from std.sys.compile import is_defined  # SABOTAGE coverage (cov-neural covn-spatial): the side switch
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP, Args, dummy_ptr, OP_COPY, OP_FILL, OP_GEMM
+ from sequence.ops import OP_ACT, OP_ACT_BWD, OP_COLSUM, OP_COLSUM_DIV, OP_GEMM_EPI, OP_SOFTMAX
+@@ -2422,6 +2423,8 @@ struct Tape(Movable):
+         elif edge == 2:
+             if fuse_db:
+                 return  # written by edge 1's launch
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): the linear bias gradient sums one row fewer (the batch's last row dropped), GPU bindings only (device="gpu")
++                rows -= 1  # SABOTAGE coverage (cov-neural covn-spatial)
+             # db = column sum of dz over the rows (/ divisor)
+             # More rows than one fold block: the blocked fold (chains of
+             # ag_fold_block(rows), parallel over blocks x columns), not

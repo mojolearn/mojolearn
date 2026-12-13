@@ -64,7 +64,7 @@ not carry a second independently maintained set of define lists.
   native probes, import bindings or run device smoke checks. Existing builders'
   static artifact checks remain part of their supported build recipe.
 - Stage each arm's complete runtime dylib closure with the existing
-  `packaging/macos/stage_dylibs.py`, so a copied package can be used by the later
+  `bindings/macos/stage_dylibs.py`, so a copied package can be used by the later
   Apple timing worker. This is ordinary package relocation/signing, not a new
   compiler mode. Record raw compiler hashes and final staged hashes separately.
 

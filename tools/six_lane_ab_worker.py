@@ -158,7 +158,7 @@ def run(args):
     if work.get('shape','full')!='full' or work['inference'] not in ('separate','included_in_operation','not_applicable'):raise ValueError('Full workload and inference boundary required')
     if not work['intrinsic_cap_audit']['reviewed'] or work['intrinsic_cap_audit'].get('unresolved'):raise ValueError('Intrinsic workload caps remain unresolved')
     package=Path(recipe['packages'][args.arm]).resolve()
-    if package==ROOT/'python' or not (package/'mojolearn').is_dir():raise ValueError('Expected isolated frozen package')
+    if package==ROOT/'bindings' or not (package/'mojolearn').is_dir():raise ValueError('Expected isolated frozen package')
     sys.path.insert(0,str(package));os.environ['PYTHONPATH']=str(package)
     for name in list(os.environ):
         if name.startswith('MOJOLEARN_'):os.environ.pop(name)

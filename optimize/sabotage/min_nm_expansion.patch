@@ -1,0 +1,13 @@
+diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
+index 0fab977fe5..7b0a010270 100644
+--- a/optimize/min_body.mojo
++++ b/optimize/min_body.mojo
+@@ -233,7 +233,7 @@ def _opt_nelder_mead(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Floa
+         nfev += 1
+         var shrink = False
+         if fxr < fsim[0]:
+-            _nm_point(xe, xbar, last, Float32(3), Float32(2), n)  # expansion: (1 + rho chi) xbar - rho chi x_last
++            _nm_point(xe, xbar, last, Float32(2.5), Float32(1.5), n)  # SABOTAGE (coverage-optimize-min-nm-expansion): chi 1.5 for 2
+             var fxe = _nm_eval(kind, xe, n, A, b, m, alpha, tmp)
+             nfev += 1
+             if fxe < fxr:

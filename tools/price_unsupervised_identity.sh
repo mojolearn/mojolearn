@@ -27,10 +27,10 @@ OUT="${MOJOLEARN_PRICE_OUT:-/tmp/mojolearn_identity_price.txt}"
 i=1
 while [ "$i" -le "$ROUNDS" ]; do
     echo "== round $i/$ROUNDS: FAST =="
-    pixi run mojo run -I . bench/identity_price_main.mojo \
+    pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . bench/identity_price_main.mojo \
         | grep '^PRICE' | tee -a "$OUT"
     echo "== round $i/$ROUNDS: IDENTICAL =="
-    tools/with_identical_mode.sh pixi run mojo run -I . \
+    tools/with_identical_mode.sh pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . \
         bench/identity_price_main.mojo | grep '^PRICE' | tee -a "$OUT"
     i=$((i + 1))
 done

@@ -1,0 +1,10 @@
+dequantize_int15.oracle
+dequantize_int8.oracle
+from_bf16.oracle
+matmul.oracle
+matmul_bf16.oracle
+matmul_int15.oracle
+matmul_int8.oracle
+quantize_int15.oracle
+quantize_int8.oracle
+to_bf16.oracle

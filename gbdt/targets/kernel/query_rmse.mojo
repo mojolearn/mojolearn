@@ -62,8 +62,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import ftz
-from std.math import fma
-from gbdt.apple_fast_tree_experiments import AFT_N12
+from gbdt.targets.query_bodies import query_mean_step, query_rmse_der, query_rmse_score
 from gbdt.data.group_layout import device_group_layout
 from gbdt.gpu_data.kernel.query_helper import (
     launch_compute_group_ids,
@@ -234,8 +233,8 @@ def query_rmse_kernel[estimation: Bool](
         query_mean = query_means.unsafe_load(Int(qids.unsafe_load(i)))
         if has_weights != Int32(0):
             weight = weights.unsafe_load(i)
-    var direction = val - query_mean
-    var der = ftz(weight * direction)
+    # the bodies the host column calls (gbdt/targets/query_bodies.mojo)
+    var der = query_rmse_der(val, query_mean, weight)
 
     if in_range:
         comptime if estimation:
@@ -252,7 +251,7 @@ def query_rmse_kernel[estimation: Bool](
     if compute_fv != Int32(0):
         var score = Float32(0.0)
         if in_range:
-            score = -weight * (val - query_mean) * (val - query_mean)
+            score = query_rmse_score(val, query_mean, weight)
         var total = pinned_block_sum[block_size=MSE_BLOCK_SIZE](score)
         if thread_idx.x == 0:
             function_value.unsafe_store(Int(block_idx.x), total)
@@ -360,44 +359,6 @@ def launch_approximate_query_rmse[estimation: Bool](
 
 # TOMBSTONE: MOJOLEARN_AFT_N12 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 385e4adfcd.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_N12.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-# N12: one four-simdgroup block per complete query exposes four times the
-# independent row loads of the existing 32-lane query reducer. There is no
-# query-size threshold and no truncated group. Weighted terms are unchanged;
-# the reduction order changes, so FAST quality requires later qualification.
-# Default OFF; no performance/quality evidence, uncompiled/unverified/unmeasured.
-comptime AFT_QUERY_MEAN_THREADS = 128
-
-
-def aft_query_mean_kernel(
-    target: MutPointer[Float32, MutAnyOrigin],
-    weights: MutPointer[Float32, MutAnyOrigin],
-    has_weights: Int32,
-    q_offsets: MutPointer[UInt32, MutAnyOrigin],
-    offsets_bias: UInt32,
-    q_sizes: MutPointer[UInt32, MutAnyOrigin],
-    query_means: MutPointer[Float32, MutAnyOrigin],
-):
-    var qid = Int(block_idx.x)
-    var begin = Int(q_offsets.unsafe_load(qid) - offsets_bias)
-    var size = Int(q_sizes.unsafe_load(qid))
-    var sum_target = Float32(0.0)
-    var sum_weight = Float32(0.0)
-    var row = Int(thread_idx.x)
-    while row < size:
-        var w = Float32(1.0)
-        if has_weights != Int32(0):
-            w = weights.unsafe_load(begin + row)
-        sum_target = fma(target.unsafe_load(begin + row), w, sum_target)
-        sum_weight += w
-        row += AFT_QUERY_MEAN_THREADS
-    var total = pinned_block_sum[block_size=AFT_QUERY_MEAN_THREADS](sum_target)
-    var weight = pinned_block_sum[block_size=AFT_QUERY_MEAN_THREADS](sum_weight)
-    if thread_idx.x == 0:
-        var mean = Float32(0.0)
-        if weight != Float32(0.0):
-            mean = total / weight
-        query_means.unsafe_store(qid, ftz(mean))
 
 
 def launch_aft_group_means(
@@ -411,17 +372,7 @@ def launch_aft_group_means(
     q_count: Int,
     mut query_means: DeviceBuffer[DType.float32],
 ) raises:
-    comptime if AFT_N12:
-        if q_count > 0:
-            ctx.enqueue_function[aft_query_mean_kernel](
-                target.unsafe_ptr(), weights.unsafe_ptr(),
-                Int32(1) if has_weights else Int32(0),
-                q_offsets.unsafe_ptr(), offsets_bias, q_sizes.unsafe_ptr(),
-                query_means.unsafe_ptr(), grid_dim=(q_count, 1, 1),
-                block_dim=(AFT_QUERY_MEAN_THREADS, 1, 1),
-            )
-    else:
-        launch_compute_group_means(
-            ctx, target, weights, has_weights, q_offsets, offsets_bias,
-            q_sizes, q_count, query_means,
-        )
+    launch_compute_group_means(
+        ctx, target, weights, has_weights, q_offsets, offsets_bias,
+        q_sizes, q_count, query_means,
+    )

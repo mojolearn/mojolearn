@@ -1,0 +1,12 @@
+diff --git a/pde/host/pde_host.mojo b/pde/host/pde_host.mojo
+index 6098b85bb7..d1e2e9e58f 100644
+--- a/pde/host/pde_host.mojo
++++ b/pde/host/pde_host.mojo
+@@ -581,6 +581,6 @@ def pde_run_host(r: PdeRequest) raises:
+         _host_burgers(r)
+     else:
+         raise Error("RuntimeError: pde: unknown operation " + String(r.op))
+-    comptime if PDE_HOST_SABOTAGE:
++    comptime if True:  # SABOTAGE pde-cpu (lane nf-pde): the first output word negated on the host column
+         var o = _ptr(r.out0)
+         o[0] = -o[0]

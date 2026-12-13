@@ -3,7 +3,7 @@
 RNN, LSTM, GRU, MLP, LayerNorm, the mixture-of-experts block; the optimizers
 (RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam and the LR schedulers);
 AutoARIMA, STL, VAR, Theta, Croston, damped ETS, GARCH and the Prophet-style
-forecaster (`python/mojolearn/_x_sequence_*.py`).
+forecaster (`bindings/mojolearn/_x_sequence_*.py`).
 
 ## How it is built
 
@@ -26,9 +26,7 @@ A third (2026-09-28): Apple's Metal compiler silently drops a WHOLE kernel
 (no store lands) when a float compare-and-select takes a value computed from
 a reduction loop (`x if x > c else c` after a sum of squares and a sqrt).
 Adafactor's alpha, its update denominator, row mean and update clamp are
-spelled `max(x, c)` (exact; a NaN still gives c): after alpha alone the
-lane still DISAGREEd on m4-a and m3ultra-b (steward 1790564279351); with all
-four, Metal == CPU on both (speed probes 1790565936440, 1790565937835). New
+spelled `max(x, c)` (exact; a NaN still gives c). New
 kernels spell every such clamp `max` / `min`.
 
 ## Seams (IDENTITY_PATHS.md rows 150-159 and 240; 5517-5518 in row 159, 5536-5540 in row 154, 5541-5543 in row 240, 5544 (host GEMM) in row 150, 5545 (MLP device epoch order) in row 155)
@@ -64,7 +62,7 @@ oracle and host == oracle bit for bit. One sabotage arm per seam,
 | 5537 | Adagrad accumulator (`op_opt` OPT_ADAGRAD) | `fma(g, g, sum)` | `sum + g*g` (product rounded) |
 | 5538 | Lion momentum (`op_opt` OPT_LION) | `fma(b2, m, (1 - b2) g)` | `b2 m + (1 - b2) g` (both products rounded) |
 | 5539 | LAMB trust ratio (`adafactor.mojo::op_lamb_ratio`) | `sqrt(sum p^2) / sqrt(sum u^2)` (timm's two norms) | `sqrt(sum p^2 / sum u^2)` |
-| 5540 | LR schedulers (`python/mojolearn/_x_sequence_sched.py`; driver `checks/sched_check.py`) | exact rational, ONE rounding to float32 | the float64 closed form, then rounded (double rounding at a float32 midpoint) |
+| 5540 | LR schedulers (`training/schedule_member.mojo` over `sequence/lr_table.mojo`, through the C library; driver `checks/sched_check.py`) | exact rational, ONE rounding to float32 | the float64 closed form, then rounded (double rounding at a float32 midpoint) |
 | 5541 | Theta level (`theta.mojo::theta_run`) | `alpha y + (1 - alpha) level`, one fma | `level + alpha (y - level)` |
 | 5542 | GARCH variance recursion (`garch.mojo::garch_sigma2`) | omega, alpha, gamma, beta terms in order, each one fma | the ARCH term's product rounded, then the add |
 | 5543 | Prophet Fourier argument (`prophet.mojo::op_prophet_features`) | `(2 pi i) frac` | `2 pi (i frac)` |

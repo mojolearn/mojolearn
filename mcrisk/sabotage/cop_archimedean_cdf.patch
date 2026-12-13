@@ -1,0 +1,12 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -293,7 +293,7 @@
+             var s = Float32(0)
+             for j in range(d):  # ascending
+                 s = mc_a(s, mc_s(mc_pow(data[at + j], -theta), Float32(1)))
+-            y_out = mc_pow(mc_a(Float32(1), s), -mc_q(Float32(1), theta))
++            y_out = mc_pow(mc_a(Float32(1), s), -mc_q(Float32(2), theta))  # SABOTAGE (coverage-mcrisk-cop-archimedean-cdf)
+         else:
+             var lead = Float32(0)
+             var logs = Float32(0)

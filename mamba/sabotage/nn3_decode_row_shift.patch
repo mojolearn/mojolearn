@@ -1,0 +1,18 @@
+diff --git a/mamba/nn_block_member.mojo b/mamba/nn_block_member.mojo
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -2130,12 +2130,12 @@
+                 _session_step_once(s, x.data + t * d * 4, y + t * d * 4)
+                 continue
+             for r in range(x.b):  # small-loop(the batch rows of one token)
+-                unsafe_memcpy(dest=xs + r * d, src=source + (r * x.l + t) * d, count=d)
++                unsafe_memcpy(dest=xs + r * d, src=source + (r * x.l + (t + 1) % x.l) * d, count=d)  # SABOTAGE faults-nn3-decode-row-shift (lane nn3, 2026-12-07): a session's decode reads the next token's rows (CPU column)
+             _session_step_once(s, Int(xs), Int(ys))
+             for r in range(x.b):  # small-loop(the batch rows of one token)
+                 unsafe_memcpy(dest=target + (r * x.l + t) * d, src=ys + r * d, count=d)
+     else:
+-        _resident_run(s, x.data, y, x.l, NNB_S_DECODE)
++        _resident_run(s, x.data, y, x.l - 1 if x.l > 1 else 1, NNB_S_DECODE)  # SABOTAGE faults-nn3-decode-row-shift (lane nn3b): the resident decode runs one token short (GPU column)
+ 
+ 
+ def _session_forward(s: _SlotPtr, call: _CallPtr) raises:

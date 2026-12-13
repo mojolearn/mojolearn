@@ -10,10 +10,14 @@ Pattern as dist_check.mojo."""
 from core.identity_trace import IdentityTrace
 from x_neighbors.checks.oracles import o_pcs, o_achi2, o_skew_weights, o_skew_transform
 from x_neighbors.checks.seam_util import seam_fixture, positive_fixture, fa, ia, zf, zi, count_diff_f32, require_separates, same
-from x_neighbors.device_ops import op_pcs, op_achi2, op_skew_weights, op_skew_transform
+from x_neighbors.device_ops import op_achi2, op_skew_weights, op_skew_transform
 from x_neighbors.host_ops import (
-    op_pcs as h_pcs, op_achi2 as h_achi2, op_skew_weights as h_skew_weights, op_skew_transform as h_skew_transform,
+    op_achi2 as h_achi2, op_skew_weights as h_skew_weights, op_skew_transform as h_skew_transform,
 )
+# The product's PolynomialCountSketch route (lane dead-ops, 2026-12-02): the one-thread-per-row `pcs` op had no
+# product caller and was removed; the check follows the product's resident drivers (the host column runs `pcs_item`).
+from x_neighbors.iter_device import op_pcs_resident
+from x_neighbors.iter_host import op_pcs_resident as h_pcs_resident
 
 
 def run_checks() raises:
@@ -34,10 +38,10 @@ def run_checks() raises:
     var w = o_pcs(x, hidx, hbit, n, d, nf, nc, deg, g, c0)
     require_separates("5203 convolution shift order", count_diff_f32(w, o_pcs(x, hidx, hbit, n, d, nf, nc, deg, g, c0, 1)))
     var dv = zf(n * nc)
-    op_pcs(fa(x), ia(hidx), ia(hbit), fa(dv), n, d, nf, nc, deg, g, c0)
+    op_pcs_resident(fa(x), ia(hidx), ia(hbit), fa(dv), n, d, nf, nc, deg, g, c0)
     same("5203 pcs device", count_diff_f32(dv, w))
     var hv = zf(n * nc)
-    h_pcs(fa(x), ia(hidx), ia(hbit), fa(hv), n, d, nf, nc, deg, g, c0)
+    h_pcs_resident(fa(x), ia(hidx), ia(hbit), fa(hv), n, d, nf, nc, deg, g, c0)
     same("5203 pcs host", count_diff_f32(hv, w))
     tr.record_list_f32("x_neighbors.pcs", dv)
 

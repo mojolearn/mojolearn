@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """The existing host linear fit kernels behind native primitive requests."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.estimators_host_impl import _positive, ridge_fit_host_run, ols_fit_host_run
+from glm.estimators_host_positive import _positive  # lane binding-split-2: the leaf it moved to
+from glm.estimators_host_impl import ridge_fit_host_run, ols_fit_host_run
 from core.hostptr import f32_ptr, f64_ptr
-from core.linear_fit_types import (
+from glm.linear_fit_types import (
     LINEAR_FIT_ABI, LF_FLAGS, LF_MODE, LF_VENDOR, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP,
     LF_RIDGE, LF_OLS, LF_OLS_RESIDENT, LF_HAS_GRAM, LF_PAIRED_MEANS, linear_fit_check_spans,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from experiments.classical_identical_ideas.linear_controls import LINEAR_GRAM_SOLVE
+from core.classical_identical_controls.linear_controls import LINEAR_GRAM_SOLVE
 from glm.host.gram_solve_host import host_linear_gram_fit
 from glm.host.ols_prep_host import ols_prep_host
 
@@ -32,6 +33,10 @@ def linear_fit_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
             var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
             var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
+            if Int(a[0]) < 0:
+                # THE FOLD X WORD (core/fold_x_device.mojo) names a device slot; the
+                # host column never advertises LF_HAS_SLOT_X (lane vdf-scope-linear4).
+                raise Error("RuntimeError: the host linear fit column reads no device fold X")
             if operation == LF_PREP:
                 ols_prep_host(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8],
                     p[0], p[1], p[2] != 0, p[3])

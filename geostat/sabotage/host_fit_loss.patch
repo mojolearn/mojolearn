@@ -1,0 +1,12 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -833,7 +833,7 @@
+ 
+ def fit_host(q: FitRequest) raises:
+     var ws = List[Float32](length=fit_words(max(q.nl, 1)), fill=Float32(0.0))
+-    fit_item(q.kind, q.nu, q.nl, fp(q.lags), fp(q.sv), fp(q.w), q.wmode, q.loss, fp(Int(ws.unsafe_ptr())), fp(q.theta),
++    fit_item(q.kind, q.nu, q.nl, fp(q.lags), fp(q.sv), fp(q.w), q.wmode, 1 - q.loss, fp(Int(ws.unsafe_ptr())), fp(q.theta),
+              lp(q.stat))
+     _ = len(ws)
+ 

@@ -320,16 +320,6 @@ def int15_apple_tuned_variant_name(variant: Int) -> String:
     return String("unknown")
 
 
-def int15_apple_tuned_chunk_steps(variant: Int) -> Int:
-    """The steps of `k` in one chunk of the variant's form: the steps the
-    float accumulators run before they are carried."""
-    if variant == TUNED_F2_T32_KB16 or variant == TUNED_F2_T32_KB32 or variant == TUNED_F2D_T32_KB16 or variant == TUNED_F2D_T32_KB32 or variant == TUNED_F2_W64_KB16 or variant == TUNED_F2D_T16_KB32 or variant == TUNED_F2D_T32X16_KB32 or variant == TUNED_F2D_T32_KB32_B128 or variant == TUNED_F2D_W64_KB16_B128 or variant == TUNED_F2D_ROW64_KB16 or variant == TUNED_F2_T32_KB8 or variant == TUNED_F2_T32X64_KB16 or variant == TUNED_F2_T64X32_KB16 or variant == TUNED_F2_SG8_KB16 or variant == TUNED_F2_T16_KB16 or variant == TUNED_F2_T32_KB16_B128 or variant == TUNED_F2_ROW64_KB16 or variant == TUNED_F2_T32_KB16_PF or variant == TUNED_F2_T32_KB32_PF:
-        return INT15_TUNED2_CHUNK_STEPS
-    if variant == TUNED_F3_T32_KB16 or variant == TUNED_F3R_T32_KB16 or variant == TUNED_F3R_T32_KB32 or variant == TUNED_F3R_T16_KB32 or variant == TUNED_F3_ROW64_KB16:
-        return INT15_TUNED3_CHUNK_STEPS
-    return INT15_TUNED4_CHUNK_STEPS
-
-
 @always_inline
 def _stage_planes[
     ROWS: Int, KB: Int, NT: Int, PMAJOR: Bool, ST: Int, MODE: Int, SCALAR: Bool
@@ -831,24 +821,6 @@ def int15_apple_refuse_block(threads: Int, admits: Int, who: String) raises:
             + " threads, the pipeline's limit could not be read and the bound is "
             + String(INT15_APPLE_SAFE_THREADS)
         )
-
-
-def int15_apple_tuned_pipeline_admits[
-    SGM: Int, SGN: Int, FM: Int, FN: Int, KB: Int, FORM: Int, SCALAR: Bool, REGSUM: Bool, DEFER: Bool, BOUND: Bool, PF: Bool = False
-](ctx: DeviceContext) -> Int:
-    """What the pipeline of one schedule admits, -1 when it cannot be read
-    (for the probe)."""
-    try:
-        comptime if BOUND:
-            return Int(ctx.compile_function[
-                identical_gemm_int15_apple_tuned_kernel_b128[SGM, SGN, FM, FN, KB, FORM, SCALAR, REGSUM, DEFER, PF]
-            ]().get_attribute(Attribute.MAX_THREADS_PER_BLOCK))
-        else:
-            return Int(ctx.compile_function[
-                identical_gemm_int15_apple_tuned_kernel[SGM, SGN, FM, FN, KB, FORM, SCALAR, REGSUM, DEFER, PF]
-            ]().get_attribute(Attribute.MAX_THREADS_PER_BLOCK))
-    except:
-        return -1
 
 
 def _launch_tuned[

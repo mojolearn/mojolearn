@@ -1,0 +1,12 @@
+diff --git a/portfolio/device.mojo b/portfolio/device.mojo
+--- a/portfolio/device.mojo
++++ b/portfolio/device.mojo
+@@ -216,7 +216,7 @@ def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+     var words = pf_words32(p)
+     var floats = pf_floats32(f)
+     var lwords = pf_words32(pf_cvar_plan(n, T, k, has_t, p[CW_MAX_ITER]))
+-    var lfloats = pf_floats32(pf_cvar_settings(f[CF_EPS_ABS], f[CF_EPS_REL]))
++    var lfloats = pf_floats32(pf_cvar_settings(f[CF_EPS_ABS] * 10.0, f[CF_EPS_REL]))  # SABOTAGE faults-portfolio-cvar-eps-gpu (lane faults, 2026-12-06): PDLP's absolute tolerance ten times looser on the device only, every CVaR portfolio's words move on a GPU column, the host is untouched
+     var pib = _up_i32(ctx, words)
+     var pfb = _up_f32(ctx, floats)
+     var lpib = _up_i32(ctx, lwords)

@@ -1,0 +1,13 @@
+diff --git a/astro/host/host.mojo b/astro/host/host.mojo
+index 034d954a7d..9e0e723007 100644
+--- a/astro/host/host.mojo
++++ b/astro/host/host.mojo
+@@ -53,6 +53,8 @@ def _run_host[WHICH: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
+     var fwords = List[Float32](length=F_LEN, fill=Float32(0))
+     for k in range(F_LEN):  # small-loop(F_LEN words of the call)
+         fwords[k] = Float32(f[k])
++    comptime if WHICH == 21:  # SABOTAGE (coverage-astro-orbits-rk45-rtol-cpu): RK45 at twice the relative tolerance
++        fwords[10] = fwords[10] * Float32(2.0)
+     # the scratch slot (a propagation's solver states), this call's own; unused slots point at one dummy word
+     var scratch = List[Float32](length=max(n * p[W_NSCR], 1), fill=Float32(0))
+     var dummy = List[Float32](length=1, fill=Float32(0))

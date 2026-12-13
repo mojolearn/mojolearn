@@ -14,7 +14,7 @@ does not enable the other Apple FAST switches and remains default OFF
 NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
 
 What each flag changes, against the read-profile in
-`docs/apple-fast/notes/sym-ctr.md`:
+`docs/apple-fast/notes/sym-ctr.md@d1c4050591`:
 
 * `CTR_PREP_SHARED` -- ONE `CtrPrepFast` per fit: the binarized target
   uploaded once, each permutation's CTR estimation order uploaded once, the
@@ -56,7 +56,6 @@ quality remain unverified.
 from std.atomic import Atomic, Ordering
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import unsafe_memcpy
-from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
@@ -138,10 +137,7 @@ comptime SYM_CTR_ALL = True
 # Restore: git apply experiments/removed/MOJOLEARN_CTR_PREP_SHARED.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_TREES_T28_PREFIX (DELETE-ARM, opt-in, no A/B recorded, rule a; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 865bea9957.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T28_PREFIX.expdel2-41-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime CTR_PREP_SHARED = _SYM_CTR_FAST_APPLE and (
-    is_defined["MOJOLEARN_CTR_PREP_SHARED"]() or SYM_CTR_ALL
-)
+comptime CTR_PREP_SHARED = _SYM_CTR_FAST_APPLE
 #: recovery 2026-10-04 (lane/apple-fast-rec-sym): source
 #: lane/apple-fast-sym-ctr@39c3c9daf; SYM_CTR_ALL rc=1 at 13547eaf1 (two
 #: fast_prep read_column errors, fixed at 4e08a1922), no passing build yet,
@@ -150,10 +146,7 @@ comptime CTR_PREP_SHARED = _SYM_CTR_FAST_APPLE and (
 # Restore: git apply experiments/removed/MOJOLEARN_CTR_SORT_ONCE.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_TREES_T28_SORT (DELETE-ARM, opt-in, no A/B recorded, rule a; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 6293628f02.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T28_SORT.expdel2-41-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime CTR_SORT_ONCE = _SYM_CTR_FAST_APPLE and (
-    is_defined["MOJOLEARN_CTR_SORT_ONCE"]() or SYM_CTR_ALL
-)
+comptime CTR_SORT_ONCE = _SYM_CTR_FAST_APPLE
 #: recovery 2026-10-04 (lane/apple-fast-rec-sym): source
 #: lane/apple-fast-sym-ctr@39c3c9daf; SYM_CTR_ALL rc=1 at 13547eaf1 (two
 #: fast_prep read_column errors, fixed at 4e08a1922), no passing build yet,
@@ -164,20 +157,14 @@ comptime CTR_SORT_ONCE = _SYM_CTR_FAST_APPLE and (
 #: HOLD (old base). Owed: current-main A/B.
 # TOMBSTONE: MOJOLEARN_CTR_INDEX_FUSED (DELETE-ARM, EXP:1274 force knob under the SYM_CTR_ALL default, rule e) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at f2886a9013.
 # Restore: git apply experiments/removed/MOJOLEARN_CTR_INDEX_FUSED.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime CTR_INDEX_FUSED = _SYM_CTR_FAST_APPLE and (
-    is_defined["MOJOLEARN_CTR_INDEX_FUSED"]() or SYM_CTR_ALL
-)
+comptime CTR_INDEX_FUSED = _SYM_CTR_FAST_APPLE
 #: recovery 2026-10-04 (lane/apple-fast-rec-sym): source
 #: lane/apple-fast-sym-ctr@39c3c9daf; SYM_CTR_ALL rc=1 at 13547eaf1 (two
 #: fast_prep read_column errors, fixed at 4e08a1922), no passing build yet,
 #: never timed.
 # TOMBSTONE: MOJOLEARN_CTR_ONEHOT_DEVICE (DELETE-EXPERIMENT, EXP:1303 NEUTRAL force knob, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 3fb3500522.
 # Restore: git apply experiments/removed/MOJOLEARN_CTR_ONEHOT_DEVICE.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime CTR_ONEHOT_DEVICE = _SYM_CTR_FAST_APPLE and (
-    is_defined["MOJOLEARN_CTR_ONEHOT_DEVICE"]() or SYM_CTR_ALL
-)
+comptime CTR_ONEHOT_DEVICE = _SYM_CTR_FAST_APPLE
 
 #: the permutation-DEPENDENT half runs through `CtrPrepFast` under any of
 #: these three; `CTR_PREP_SHARED` alone decides whether the context lives
@@ -390,18 +377,27 @@ def device_dense_codes(
     src: MutPointer[Float32, MutUntrackedOrigin],
     n: Int,
     feature: Int,
+    src_on_device: Bool = False,
 ) raises -> DeviceCodes:
     """The `cat_features` walk's host loops for one column, on the device:
     `dense_category_code` per row, the cardinality (`maxc + 1`), the
     `CB_ENSURE(uniqueValues > 1)`, the denseness check and the apply
     table's `counts`. Two launches, two small readbacks, one upload of the
-    raw column."""
+    raw column. `src_on_device` (lane vdf2-gbdtcat): `src` is a device
+    column (the trainer's copy of a fold slot), read in place, no upload."""
     if n <= 0:
         raise Error("device_dense_codes: empty column")
-    var h = ctx.enqueue_create_host_buffer[DType.float32](n)
-    unsafe_memcpy(dest=h.unsafe_ptr(), src=src, count=n)
-    var x = ctx.enqueue_create_buffer[DType.float32](n)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=h.unsafe_ptr())
+    var h = ctx.enqueue_create_host_buffer[DType.float32](1 if src_on_device else n)
+    var x: DeviceBuffer[DType.float32]
+    if src_on_device:
+        x = DeviceBuffer[DType.float32](
+            ctx, rebind[UnsafePointer[Float32, MutAnyOrigin]](src), n,
+            owning=False,
+        )
+    else:
+        unsafe_memcpy(dest=h.unsafe_ptr(), src=src, count=n)
+        x = ctx.enqueue_create_buffer[DType.float32](n)
+        ctx.enqueue_copy(dst_buf=x, src_ptr=h.unsafe_ptr())
     var codes = ctx.enqueue_create_buffer[DType.uint32](n)
     var d_max = ctx.enqueue_create_buffer[DType.uint32](STRIPE_SLOTS)
     var d_flags = ctx.enqueue_create_buffer[DType.uint32](STRIPE_SLOTS)

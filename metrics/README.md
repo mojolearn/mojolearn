@@ -16,8 +16,6 @@ floating-point reductions must use a specified schedule when identity is promise
 
 ```bash
 pixi run check-metrics-labels
-pixi run check-regression-errors  # native + rebuilt public errors, all three modes
-pixi run check-classification-metrics  # native + rebuilt public classification, all modes
 pixi run check-metrics-regression
 pixi run check-metrics-silhouette
 pixi run check-metrics-trust

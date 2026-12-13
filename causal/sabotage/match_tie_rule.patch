@@ -1,0 +1,13 @@
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+index 270f466bdc..31d5ca8899 100644
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -356,7 +356,7 @@ def auc_score(area: D64, perfect_area: D64, px: D64, py: D64) -> D64:
+ @always_inline
+ def tie_better(da: D64, ra: Int, db: D64, rb: Int) -> Bool:
+     """THE TIE RULE: (distance, row) ascending."""
+-    return dlt(da, db) or (deq(da, db) and ra < rb)
++    return dlt(da, db) or (deq(da, db) and ra > rb)  # SABOTAGE causal-match (cov-nf-c-gpu-causal): equal distances to the larger row, both columns
+ 
+ 
+ @always_inline

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -31,6 +30,7 @@ _TOOLS = str(Path(__file__).resolve().parent)
 if _TOOLS not in sys.path:
     sys.path.insert(0, _TOOLS)
 from apple_fast_tree_integration import TREE_IDS, manifests as tree_manifests, manifest_path as tree_manifest_path
+import apple_fast_cards
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -52,25 +52,26 @@ class ExperimentError(ValueError):
     """An invalid recipe or evidence prerequisite."""
 
 
-def apple_neural_catalog():
-    # not tested: source-only AFN26 cards have a separate namespace/schema.
-    # Load metadata glue only; no compiler, binding, or numerical driver.
-    path = Path(__file__).with_name("apple_fast_neural_ideas.py")
-    spec = importlib.util.spec_from_file_location("performance_afn26_catalog", path)
-    if spec is None or spec.loader is None:
-        raise ExperimentError("Apple FAST neural catalog adapter is unavailable")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def mode_for(idea: str) -> str:
     if idea not in ALL_EXPECTED:
         raise ExperimentError(f"Unknown idea: {idea}")
     return "fast" if idea.startswith(("F", "AFCL-", "AFT_")) else "identical"
 
 
-def digest(path: Path) -> str:
+def card_path(path: Path, root: Path = ROOT) -> str | None:
+    """The former card file path a table now holds (tools/apple_fast_cards.py), else None."""
+    try:
+        relative = str(Path(path).resolve().relative_to(Path(root).resolve()))
+    except ValueError:
+        return None
+    return relative if apple_fast_cards.is_card_path(relative, root) else None
+
+
+def digest(path: Path, root: Path = ROOT) -> str:
+    # A card's digest is its rebuilt document's canonical JSON; any other file hashes its bytes.
+    relative = card_path(path, root)
+    if relative is not None:
+        return apple_fast_cards.digest(relative, root)
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
@@ -102,7 +103,8 @@ def afcl_configuration(record: dict[str, Any], root: Path) -> dict[str, Any]:
     if record.get("id") not in AFCL_EXPECTED or not isinstance(registration, str):
         raise ExperimentError("Invalid Apple FAST classical registration")
     try:
-        lane = json.loads(inside(root, registration).read_text())
+        inside(root, registration)
+        lane = apple_fast_cards.read_json(registration, root)
         matches = [entry for entry in lane["entries"] if entry["id"] == record["id"]]
         if len(matches) != 1:
             raise ExperimentError(f"{record['id']}: expected one authoritative lane entry")
@@ -127,6 +129,8 @@ def afcl_configuration(record: dict[str, Any], root: Path) -> dict[str, Any]:
 
 
 def read_manifest(path: Path, root: Path = ROOT, *, document: dict | None = None) -> dict[str, Any]:
+    if document is None and card_path(path, root) is not None:
+        document = apple_fast_cards.document(card_path(path, root), root)
     try:
         record = json.loads(path.read_text()) if document is None else document
     except (OSError, json.JSONDecodeError) as exc:
@@ -188,7 +192,8 @@ def read_manifest(path: Path, root: Path = ROOT, *, document: dict | None = None
             raise ExperimentError(f"{idea}: {key} must be boolean")
     if record.get("afcl_registration"):
         for name in require_string_list(record.get("recipe_sources"), f"{idea}.recipe_sources", allow_empty=False):
-            if not inside(root, name).is_file():
+            inside(root, name)
+            if not apple_fast_cards.exists(name, root):
                 raise ExperimentError(f"{idea}: missing linked recipe source: {name}")
     if record.get("output_kind", "file") not in {"file", "directory"}:
         raise ExperimentError(f"{idea}: invalid output_kind")
@@ -200,9 +205,9 @@ def read_manifest(path: Path, root: Path = ROOT, *, document: dict | None = None
 def recipe_digest(path: Path, record: dict[str, Any], root: Path = ROOT) -> str:
     """Bind quality to resolved AFCL recipes, not just their registration stub."""
     if not record.get("afcl_registration"):
-        return digest(path)
-    linked = {name: digest(inside(root, name)) for name in record.get("recipe_sources", [])}
-    payload = {"registration_sha256": digest(path), "record": record, "recipe_sources": linked}
+        return digest(path, root)
+    linked = {name: digest(inside(root, name), root) for name in record.get("recipe_sources", [])}
+    payload = {"registration_sha256": digest(path, root), "record": record, "recipe_sources": linked}
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -211,6 +216,11 @@ def catalog(root: Path = ROOT) -> tuple[dict[str, dict[str, Any]], list[str]]:
     problems: list[str] = []
     paths = list((root / "experiments/performance_ideas").glob("*/manifest.json"))
     paths += list((root / "experiments/classical_identical_ideas").glob("*/manifest.json"))
+    # The Apple fast F01-F20 and AFCL manifests live in their family tables; their former
+    # paths stay their addresses.
+    for family in ("perf", "classical"):
+        if apple_fast_cards.table_path(family, root).is_file():
+            paths += [root / name for name in apple_fast_cards.legacy_paths(family, root) if name.endswith("/manifest.json")]
     for path in sorted(paths):
         try:
             record = read_manifest(path, root)
@@ -497,7 +507,7 @@ def execute(record: dict[str, Any], path: Path, stage: str, vendor: str, output:
 def parser() -> argparse.ArgumentParser:
     argument = argparse.ArgumentParser(
         description=__doc__,
-        epilog="Neural source ideas: performance_ideas.py neural list|show|plan|build-plan|queue-template ...",
+        epilog="Neural source ideas: performance_ideas.py neural list|show|plan ...",
     )
     argument.add_argument("--root", type=Path, default=ROOT)
     commands = argument.add_subparsers(dest="command", required=True)
@@ -541,25 +551,11 @@ def main(argv: list[str] | None = None) -> int:
     root = args.root.resolve()
     # not tested: new ideas/combinations are discoverable and plannable here,
     # without claiming executable full-workload or quality recipes.
+    # The AFN26 card catalog (tools/apple_fast_neural_ideas.py) drove the old Python package and was deleted in lane
+    # old-python-tools (2026-12-08); its cards are refused here instead of loaded.
     if args.command in {"plan", "execute"} and args.id.startswith("AFN26-"):
-        if args.vendor != "apple":
-            raise ExperimentError("AFN26 experiments apply only to Apple GPU FAST")
-        if args.command == "execute":
-            raise ExperimentError(
-                "AFN26 is source-only and not tested: execution is disabled; "
-                "resolve frozen builds, full-workload coverage and quality recipes first"
-            )
-        try:
-            proposal = apple_neural_catalog().plan(args.id, args.variant, root)
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise ExperimentError(str(exc)) from exc
-        proposal.update(
-            source_sha=git(root, "rev-parse", "HEAD"),
-            requested_stage=args.stage, requested_arm=args.arm,
-            requested_output=str(args.output.resolve()),
-        )
-        print(json.dumps(proposal, indent=2))
-        return 0
+        raise ExperimentError("AFN26 cards: their catalog tools/apple_fast_neural_ideas.py was deleted "
+                              "(lane old-python-tools, 2026-12-08); recover it from git history to read them")
     if args.command in {"plan", "execute"} and args.variant is not None:
         raise ExperimentError("--variant selects AFN26 cards; legacy manifest recipes retain their own variant controls")
     records, errors = catalog(root)
@@ -581,11 +577,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "list":
         rows = [{"id": idea, "mode": mode_for(idea), **records.get(idea, {"status": "missing"})}
                 for idea in ALL_EXPECTED if (idea in EXPECTED or idea in records) and (args.mode is None or mode_for(idea) == args.mode)]
-        if args.mode in (None, "fast"):
-            try:
-                rows.extend(apple_neural_catalog().cards(root))
-            except (OSError, ValueError, KeyError, TypeError) as exc:
-                raise ExperimentError(str(exc)) from exc
         if args.json:
             print(json.dumps(rows, indent=2))
         else:

@@ -113,7 +113,7 @@ def test_a_broken_rank_record_names_the_binding_in_the_fail_reason():
 def test_the_gram_lane_is_a_route_that_reaches_the_gram_plan():
     rows = {r[0]: r for r in LS.LANES}
     name, family, recipe, _fixture, n_rows, features, _seed = rows["tsvd-gram"]
-    assert family == "core/gram_multi_gpu.mojo" and recipe == "tsvd" and LS.RECIPES[recipe] is LS._tsvd
+    assert family == "gemm/gram_multi_gpu.mojo" and recipe == "tsvd" and LS.RECIPES[recipe] is LS._tsvd
     # the split-K arm needs features <= 128; three live row chunks need rows >= 3 * 128
     assert features <= 128 and n_rows >= 3 * 128
 
@@ -126,7 +126,7 @@ def test_the_linear_lanes_reach_their_plans():
     assert family == "glm/impl/qn/multi_gpu.mojo" and LS.RECIPES[recipe] is LS._logistic
     assert fixture == "blobs" and features >= max(LS.COUNTS)  # active = min(count, features); 4 blob labels
     _n, family, recipe, _f, n_rows, features, _s = rows["ridge-gram"]
-    assert family == "core/blocked_moments_multi_gpu.mojo" and LS.RECIPES[recipe] is LS._ridge
+    assert family == "glm/blocked_moments_multi_gpu.mojo" and LS.RECIPES[recipe] is LS._ridge
     assert n_rows >= max(LS.COUNTS) * 128 + 1 and features >= 2  # three leaves of 128 rows; Ridge at d = 1 refuses
     _n, family, recipe, _f, n_rows, _features, _s = rows["ols-tsqr"]
     assert family == "x_decomp/tsqr_multi_gpu.mojo" and LS.RECIPES[recipe] is LS._ols
@@ -197,43 +197,8 @@ def test_the_release_summary_requires_every_lane_on_the_list_to_match():
     assert LS.summary_errors(json.loads(json.dumps(dict(good, counts=[1, 2]))))
 
 
-def test_the_box_job_runs_it_unconditionally_and_it_decides_the_verdict():
-    job = (ROOT / "tools" / "ops" / "release_gate_job.sh").read_text()
-    lines = job.splitlines()
-    at = lines.index("PHASE=shardcheck")
-    # top level: not inside the identity phase's `if [ -n "${GATE_IDENTITY_COLUMNS:-}" ]` block (or any other)
-    depth = 0
-    for line in lines[:at]:
-        stripped = line.strip()
-        if stripped.startswith("if ") and stripped.endswith("then"):
-            depth += 1
-        elif stripped == "fi":
-            depth -= 1
-    assert depth == 0
-    assert "tools/logical_shard_identity.py" in job and '[ "$grc" != 0 ] || grc=$src' in job
-    # its record comes home with the job's reports
-    assert '"shardcheck",' in (ROOT / "tools" / "ops" / "release_gate.py").read_text()
-
-
-def test_the_box_runs_the_macs_copy_of_the_tool_right_after_the_overlay():
-    job = (ROOT / "tools" / "ops" / "release_gate_job.sh").read_text()
-    lines = job.splitlines()
-    overlay, shard, gate = (lines.index("PHASE=" + p) for p in ("overlay", "shardcheck", "gate"))
-    assert overlay < shard < gate
-    # the tool is a gate runner overlay file: the box runs the same LANES the Mac judges with
-    import ast
-    tree = ast.parse((ROOT / "tools" / "ops" / "release_gate.py").read_text())
-    overlay = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
-                   and any(getattr(t, "id", None) == "GATE_OVERLAY" for t in node.targets))
-    assert "tools/logical_shard_identity.py" in overlay
-
-
-def test_the_shard_venv_always_gets_numpy():
-    job = (ROOT / "tools" / "ops" / "release_gate_job.sh").read_text()
-    block = job[job.index("\nPHASE=shardcheck"):job.index("\nPHASE=gate")]
-    install = block.index("-m pip install -q --no-cache-dir 'numpy>=1.26.4'")
-    # after the venv is chosen (identity venv or the fallback venv), before the tool runs
-    assert block.index('shpy="$GATE_WORK/shard-venv/bin/python"') < install < block.index("logical_shard_identity.py --python")
+# (the three tests of the old release gate job's shardcheck phase, its overlay and its shard venv went with that job:
+# lane verify-in-core round 3, sub-lane T3, 2026-12-08)
 
 
 def test_the_worker_runs_the_shipped_defaults(monkeypatch):

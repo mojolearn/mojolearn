@@ -1,0 +1,273 @@
+// SPDX-License-Identifier: Apache-2.0
+
+// THE TABLE X (hand-written, generic; lane forms-c, 2026-12-08; capi/mojolearn_core.h "A TABLE X", plan.py
+// TABLE_FORM). An X whose columns are not all numbers (text with missing values, categoricals) is ONE borrowed
+// mojolearn_table passed where x goes, with MOJOLEARN_X_TABLE in x_dtype. Go's natural table is a *Table of typed
+// columns:
+//   - NumbersColumn(data): any slice of a Number element type, LENT BY POINTER as a rank-1 mojolearn_strided (no copy; the
+//     core converts once);
+//   - TextsColumn(values, missing): Go strings (missing[r] true: the missing category, Python's None), laid out ONCE as one
+//     CELLS piece: a uint8 tag per row (MOJOLEARN_CELL_TEXT / _NONE), an int64 word per row (0 for a text), the bytes of
+//     the texts back to back and rows + 1 int64 offsets. Strings go as they are (no UTF-8 check: Go strings are bytes);
+//   - Categorical(codes, categories): integer codes counting from 0 (a negative code is missing, pandas' form) by
+//     pointer as a CODES piece, the categories one TextsColumn or NumbersColumn (their rows are the categories in code
+//     order); CategoricalOneBased for codes that count from 1 (0 or below missing): MOJOLEARN_COLUMN_ONE_BASED, the
+//     core reads them so.
+// A *Table is an Array: every method whose X is a matrix of rows takes it (the generated methods' x Array), and a fit's
+// eval_set X (KeywordArrays("eval_set", ...)) too. The core admits it once; only GradientBoosting reads text and
+// categorical columns (its cat_features); any other estimator refuses a column that is not numbers in words.
+//
+// LIFETIME (TABLE_FORM's rule): every piece is lent for the one call. The descriptors, the laid-out cells and the
+// caller's slices are Go memory, PINNED for the call (runtime.Pinner: the descriptors hold Go pointers) and unpinned
+// after it; the core copies what a fitted model keeps (the category map). The caller may change or drop the table
+// once the call has returned.
+//
+// Cost (Care): a table is built per call that is given one: one descriptor per column, and for a TextsColumn one pass
+// over its strings (the CELLS layout, the one copy). A numeric X (a *Matrix) never reaches this file: it keeps its path
+// (an interface call, as before). Nothing here encodes, sorts, hashes, parses or shifts a value or a code.
+
+package mojolearn
+
+/*
+#include <stdlib.h>
+#include "mojolearn_core.h"
+*/
+import "C"
+
+import (
+	"fmt"
+	"unsafe"
+)
+
+// TableX is the dtype word of a *Table (MOJOLEARN_X_TABLE): its DType.
+const TableX DType = C.MOJOLEARN_X_TABLE
+
+// Table is THE TABLE X: Rows samples, one TableColumn per feature (NumbersColumn, TextsColumn, Categorical), in X's column order.
+type Table struct {
+	Rows    int
+	Columns []TableColumn
+}
+
+// TableColumn is one column of a Table: made by NumbersColumn, TextsColumn, Categorical or CategoricalOneBased.
+type TableColumn interface {
+	// piece is the column's piece for feature `feature`, its descriptor buffers appended to pins (b.pins)
+	piece(feature int, b *tableBuild) (C.mojolearn_column, int, error)
+}
+
+// tableBuild collects the Go buffers a table's descriptors point at: pinned for the call (arrayView.pins).
+type tableBuild struct {
+	pins []unsafe.Pointer
+}
+
+func (b *tableBuild) pin(p unsafe.Pointer) unsafe.Pointer {
+	if p != nil {
+		b.pins = append(b.pins, p)
+	}
+	return p
+}
+
+// emptyCell is the non-NULL address of a 0-row piece's buffers (never read: a 0-row piece has no element).
+var emptyCell [8]byte
+
+// ---- numbers ------------------------------------------------------------------------------------------------------
+
+type numbersColumn struct {
+	data  unsafe.Pointer
+	rows  int
+	dtype int64
+	size  int64
+}
+
+// NumbersColumn is a column of numbers, lent by pointer (a rank-1 mojolearn_strided over data: no copy).
+func NumbersColumn[T Number](data []T) TableColumn {
+	var zero T
+	c := numbersColumn{rows: len(data), dtype: int64(dtypeOf[T]()), size: int64(unsafe.Sizeof(zero))}
+	if len(data) > 0 {
+		c.data = unsafe.Pointer(unsafe.SliceData(data))
+	}
+	return c
+}
+
+// strided is one rank-1 descriptor over rows elements of dtype at data (element size `size` bytes).
+func strided(b *tableBuild, data unsafe.Pointer, rows int, dtype, size int64) *C.mojolearn_strided {
+	d := &C.mojolearn_strided{dtype: C.int64_t(dtype), rank: 1, extent0: C.int64_t(rows), stride0: C.int64_t(size)}
+	if data == nil {
+		data = unsafe.Pointer(&emptyCell[0])
+	}
+	d.data = b.pin(data)
+	b.pin(unsafe.Pointer(d))
+	return d
+}
+
+func (c numbersColumn) piece(feature int, b *tableBuild) (C.mojolearn_column, int, error) {
+	d := strided(b, c.data, c.rows, c.dtype, c.size)
+	return C.mojolearn_column{kind: C.MOJOLEARN_COLUMN_NUMBERS, feature: C.int64_t(feature), rows: C.int64_t(c.rows),
+		data: unsafe.Pointer(d)}, c.rows, nil
+}
+
+// ---- texts --------------------------------------------------------------------------------------------------------
+
+type textsColumn struct {
+	values  []string
+	missing []bool
+}
+
+// TextsColumn is a column of texts; missing (nil: none) marks the rows whose value is missing (the missing category, as
+// Python's None). It is laid out once per call as one CELLS piece.
+func TextsColumn(values []string, missing []bool) TableColumn {
+	return textsColumn{values: values, missing: missing}
+}
+
+func (c textsColumn) piece(feature int, b *tableBuild) (C.mojolearn_column, int, error) {
+	n := len(c.values)
+	if c.missing != nil && len(c.missing) != n {
+		return C.mojolearn_column{}, 0, newError("ValueError", fmt.Sprintf("mojolearn: table column %d holds %d "+
+			"texts and %d missing marks", feature, n, len(c.missing)))
+	}
+	size := 0
+	for _, s := range c.values {
+		size += len(s)
+	}
+	// THE CELLS LAYOUT (the one copy): a tag and a word per row, the texts' bytes back to back, rows + 1 offsets
+	tags := make([]uint8, max(n, 1))
+	words := make([]int64, max(n, 1))
+	text := make([]byte, 0, max(size, 1))
+	offsets := make([]int64, n+1)
+	for r, s := range c.values {
+		if c.missing != nil && c.missing[r] {
+			tags[r] = C.MOJOLEARN_CELL_NONE
+		} else {
+			tags[r] = C.MOJOLEARN_CELL_TEXT
+			text = append(text, s...)
+		}
+		offsets[r+1] = int64(len(text))
+	}
+	if len(text) == 0 {
+		text = append(text, 0)
+	}
+	return C.mojolearn_column{kind: C.MOJOLEARN_COLUMN_CELLS, feature: C.int64_t(feature), rows: C.int64_t(n),
+		data: b.pin(unsafe.Pointer(&tags[0])), aux: b.pin(unsafe.Pointer(&words[0])),
+		text: b.pin(unsafe.Pointer(&text[0])), offsets: (*C.int64_t)(b.pin(unsafe.Pointer(&offsets[0])))}, n, nil
+}
+
+// ---- categoricals -------------------------------------------------------------------------------------------------
+
+// CodeInt is the element type of a Categorical's codes.
+type CodeInt interface {
+	int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64
+}
+
+func codeDType[T CodeInt]() int64 {
+	var zero T
+	switch any(zero).(type) {
+	case int8:
+		return C.MOJOLEARN_DTYPE_I8
+	case int16:
+		return C.MOJOLEARN_DTYPE_I16
+	case int32:
+		return C.MOJOLEARN_DTYPE_I32
+	case uint8:
+		return C.MOJOLEARN_DTYPE_U8
+	case uint16:
+		return C.MOJOLEARN_DTYPE_U16
+	case uint32:
+		return C.MOJOLEARN_DTYPE_U32
+	case uint64:
+		return C.MOJOLEARN_DTYPE_U64
+	}
+	return C.MOJOLEARN_DTYPE_I64
+}
+
+type codesColumn struct {
+	codes      unsafe.Pointer
+	rows       int
+	dtype      int64
+	size       int64
+	flags      int64
+	categories TableColumn
+}
+
+func codesOf[T CodeInt](codes []T, categories TableColumn, flags int64) TableColumn {
+	var zero T
+	c := codesColumn{rows: len(codes), dtype: codeDType[T](), size: int64(unsafe.Sizeof(zero)), flags: flags,
+		categories: categories}
+	if len(codes) > 0 {
+		c.codes = unsafe.Pointer(unsafe.SliceData(codes))
+	}
+	return c
+}
+
+// Categorical is a categorical column: codes counting from 0 (a negative code is missing) into categories (a
+// TextsColumn or NumbersColumn: the categories in code order), the codes lent by pointer (a CODES piece; no code is shifted).
+func Categorical[T CodeInt](codes []T, categories TableColumn) TableColumn {
+	return codesOf(codes, categories, 0)
+}
+
+// CategoricalOneBased is a categorical column whose codes count from 1 (code c is category c - 1; 0 or below is
+// missing): MOJOLEARN_COLUMN_ONE_BASED, read so by the core.
+func CategoricalOneBased[T CodeInt](codes []T, categories TableColumn) TableColumn {
+	return codesOf(codes, categories, C.MOJOLEARN_COLUMN_ONE_BASED)
+}
+
+func (c codesColumn) piece(feature int, b *tableBuild) (C.mojolearn_column, int, error) {
+	if c.categories == nil {
+		return C.mojolearn_column{}, 0, newError("ValueError", fmt.Sprintf("mojolearn: table column %d is a "+
+			"Categorical without categories", feature))
+	}
+	if _, nested := c.categories.(codesColumn); nested {
+		return C.mojolearn_column{}, 0, newError("ValueError", fmt.Sprintf("mojolearn: table column %d's "+
+			"categories are a Categorical (give a TextsColumn or a NumbersColumn)", feature))
+	}
+	// the categories' one piece, in a block of its own (aux: count pieces)
+	block := make([]C.mojolearn_column, 1)
+	cat, _, err := c.categories.piece(feature, b)
+	if err != nil {
+		return C.mojolearn_column{}, 0, err
+	}
+	block[0] = cat
+	d := strided(b, c.codes, c.rows, c.dtype, c.size)
+	return C.mojolearn_column{kind: C.MOJOLEARN_COLUMN_CODES, feature: C.int64_t(feature), rows: C.int64_t(c.rows),
+		flags: C.int64_t(c.flags), data: unsafe.Pointer(d), aux: b.pin(unsafe.Pointer(&block[0])), count: 1}, c.rows, nil
+}
+
+// ---- the table ----------------------------------------------------------------------------------------------------
+
+// DType returns TableX.
+func (t *Table) DType() DType { return TableX }
+
+// Shape returns {Rows, len(Columns)}.
+func (t *Table) Shape() []int { return []int{t.Rows, len(t.Columns)} }
+
+// view lays the table out as the header's descriptors: one mojolearn_table over one piece per column, every buffer
+// they point at listed in the view's pins (pinned by the caller for the call: pinViews).
+func (t *Table) view() (arrayView, error) {
+	if t == nil {
+		return arrayView{absent: true}, nil
+	}
+	if t.Rows < 0 || len(t.Columns) == 0 {
+		return arrayView{}, newError("ValueError", fmt.Sprintf("mojolearn: a table of %d rows and %d columns",
+			t.Rows, len(t.Columns)))
+	}
+	b := &tableBuild{}
+	pieces := make([]C.mojolearn_column, len(t.Columns))
+	// driver-loop: over the table's columns (one descriptor each)
+	for j, col := range t.Columns {
+		if col == nil {
+			return arrayView{}, newError("ValueError", fmt.Sprintf("mojolearn: table column %d is nil", j))
+		}
+		p, rows, err := col.piece(j, b)
+		if err != nil {
+			return arrayView{}, err
+		}
+		if rows != t.Rows {
+			return arrayView{}, newError("ValueError", fmt.Sprintf("mojolearn: table column %d holds %d rows; the "+
+				"table has %d", j, rows, t.Rows))
+		}
+		pieces[j] = p
+	}
+	d := &C.mojolearn_table{rows: C.int64_t(t.Rows), cols: C.int64_t(len(t.Columns)),
+		n_pieces: C.int64_t(len(pieces)), pieces: (*C.mojolearn_column)(b.pin(unsafe.Pointer(&pieces[0])))}
+	v := arrayView{rows: int64(t.Rows), cols: int64(len(t.Columns)), dtype: C.MOJOLEARN_X_TABLE, pins: b.pins}
+	v.ptr = unsafe.Pointer(d)
+	return v, nil
+}

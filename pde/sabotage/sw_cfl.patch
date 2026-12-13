@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..3c6e985531 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -538,7 +538,7 @@ def pde_sw_step_scalars(s: PdePtr, adaptive: Bool, cfl: Float32, dmin: Float32,
+     if adaptive:
+         var smax = s[0]
+         if smax > Float32(0):
+-            dt = identical_div(ftz(identical_mul(cfl, dmin)), smax)
++            dt = identical_div(ftz(identical_mul(cfl, ftz(dmin + dmin))), smax)  # SABOTAGE pde (lane cov-nf-d): twice the CFL step
+         else:
+             dt = Float32(0)
+         s[1] = dt

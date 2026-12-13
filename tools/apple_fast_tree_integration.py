@@ -1,9 +1,21 @@
 #!/usr/bin/env python3
-"""Source metadata bridge: tree ideas -> public bindings -> shared A/B runner.
+"""Source metadata bridge: Apple FAST tree ideas -> core library arms -> shared A/B runner.
 
 No product imports, compiler invocation or device work occurs in this module.
 The original lane JSON remains the single source of idea/switch definitions.
 Uncompiled, unverified, unmeasured: these are source-level route descriptions.
+
+Rewritten 2026-12-08 (lane old-python-tools round 2, G5): the old text (`git show
+78147d0095:tools/apple_fast_tree_integration.py`) named one old Python binding per tree family
+(`bindings/build_<family>.sh` -> `_mojolearn_<family>.so`) and an identical-mode `_mojolearn.so` as input
+transport. That package is not used (AGENTS.md "The old Python-only code is not used"). Every family is now
+in ONE core C library per column and mode, so an arm is ONE library: the Metal column in the fast mode,
+`libmojolearn_core_metal_fast`, compiled by `tools/ops/capi_build.sh --target metal --mode fast` with the
+arm's `-D` defines, and loaded by the shipped adapter (`mojolearn_capi`) through MOJOLEARN_LIB_DIR (the
+arm's directory) and MOJOLEARN_LIB_NAME. The adapter owns input transport, so there are no support
+libraries and no identical-mode transport artifact (both removed: the decision they made is gone).
+The tree families an idea touches are kept as metadata (`core_families`); they are source closure, not
+build artifacts.
 """
 from __future__ import annotations
 
@@ -23,19 +35,37 @@ RF_EXPANDED = (
     "adaboost-clf", "adaboost-reg", "dart", "dart-reg",
 )
 
+# The one core library an Apple FAST tree arm is: column metal, mode fast (capi_build.sh names it
+# libmojolearn_core_<target>_<mode>; the adapter takes the name without the lib prefix and suffix).
+LIBRARY_TARGET = "metal"
+LIBRARY_MODE = "fast"
+LIBRARY_NAME = f"mojolearn_core_{LIBRARY_TARGET}_{LIBRARY_MODE}"
+LIBRARY_BUILDER = "tools/ops/capi_build.sh"
+LIBRARY_BUILD_ARGV = ("bash", LIBRARY_BUILDER, "--target", LIBRARY_TARGET, "--mode", LIBRARY_MODE)
+LIBRARY_OUTPUT = f"build/capi/lib{LIBRARY_NAME}.dylib"
+# An arm adds its defines and its own output directory to that argv (capi_build.sh `--define NAME[=VALUE]`,
+# repeatable, and `--out-dir DIR`), so arms A and B never overwrite each other; LIBRARY_OUTPUT is the default
+# path without --out-dir. experiments/apple_fast_trees/pipeline.py builds each arm this way.
+LIBRARY_DEFINES_GAP = None
+
+
+def library_environment(arm_dir: str = "{arm_dir}") -> dict[str, str]:
+    """How a worker loads an arm's library through the shipped adapter (`import mojolearn_capi`)."""
+    return {"MOJOLEARN_LIB_DIR": arm_dir, "MOJOLEARN_LIB_NAME": LIBRARY_NAME}
+
 
 def route(ident: str) -> dict:
-    """Binding closure and source recipes, never proof of candidate dispatch."""
+    """Core families and source recipes, never proof of candidate dispatch."""
     lane, number = ident[0], int(ident[1:])
-    bindings, support, forest, expanded, gaps = [], ["core"], [], [], []
+    families, forest, expanded, gaps = [], [], [], []
     if lane == "F":
         if number <= 5:
-            bindings, support, forest, expanded = ["rf"], ["core", "x_trees"], ["rf"], list(RF_EXPANDED)
+            families, forest, expanded = ["rf"], ["rf"], list(RF_EXPANDED)
         elif number <= 9:
-            bindings, support, forest, expanded = ["trees"], ["core", "rf", "x_trees"], ["et"], ["random-trees-embedding"]
+            families, forest, expanded = ["trees"], ["et"], ["random-trees-embedding"]
             gaps.append("DecisionTree splitter=random needs its own full recipe; saved decision-tree rows use best")
         else:
-            bindings, forest = ["svm"], ["iforest"]
+            families, forest = ["svm"], ["iforest"]
             gaps.append("Declare resident IsolationForest fit, score_samples and decision_function boundaries separately")
         if number == 3:
             gaps.append("Must reach the device-loop small-node histogram route")
@@ -44,7 +74,7 @@ def route(ident: str) -> dict:
         if number == 9:
             gaps.append("Existing tiled range admission must be reached")
     elif lane == "G":
-        bindings = ["gbdt"]
+        families = ["gbdt"]
         if number <= 4:
             forest = ["gbdt-symmetric", "gbdt-symmetric-1000", "gbdt-ordered"]
             gaps.append("Categorical SymmetricTree needs a separate recipe; gbdt-categorical selects Lossguide")
@@ -63,7 +93,7 @@ def route(ident: str) -> dict:
             forest = ["gbdt-ordered"]
             gaps.append("Single-iteration ordered batch route only; multi-iteration fallback needs separate quality coverage")
     elif lane == "N":
-        bindings = ["gbdt"]
+        families = ["gbdt"]
         if number == 1:
             forest = ["gbdt-lossguide", "gbdt-categorical"]
         elif number in (2, 4):
@@ -84,29 +114,32 @@ def route(ident: str) -> dict:
                 gaps.append("QueryRMSE recipe: tools/speed_gbdt_rank.py --library ours --loss QueryRMSE; audit its full-data boundary")
     elif lane == "P":
         if number <= 4:
-            bindings, support, forest = ["rf", "trees"], ["core", "x_trees"], ["rf", "et"]
+            families, forest = ["rf", "trees"], ["rf", "et"]
             expanded = list(RF_EXPANDED)
             engine = "default ordered resident" if number in (2, 4) else "lane groves via the equal ORDERED_RESIDENT_OFF prerequisite"
             gaps.append(f"Inference recipe must reach {engine}; fitting alone cannot exercise P{number:02d}")
             if number == 4:
                 gaps.append("Classifier label prediction must reach resident first-max argmax")
         elif number in (5, 6):
-            bindings, forest = ["gbdt"], list(GBDT_LANES)
+            families, forest = ["gbdt"], list(GBDT_LANES)
             gaps.append("Resident public prediction must be consumed; raw/probability/class requests need distinct coverage")
             if number == 5:
                 forest = [x for x in forest if x not in ("gbdt-depthwise", "gbdt-lossguide", "gbdt-categorical")]
                 gaps.append("Oblivious packed prediction only; same packed prerequisite in A and B")
         elif number <= 10:
-            bindings, support, expanded = ["x_trees"], ["core", "rf", "trees"], ["tree-shap"]
+            families, expanded = ["x_trees"], ["tree-shap"]
             gaps.append("Saved TreeSHAP has intrinsic X/Xq subsets and excludes model preparation; provide uncapped full-data preparation/use recipe")
         else:
-            bindings, support, expanded = ["x_trees"], ["core", "rf"], ["dart", "dart-reg"]
+            families, expanded = ["x_trees"], ["dart", "dart-reg"]
     else:
         raise ValueError(f"Unknown tree lane: {ident}")
     return {
-        "candidate_bindings": bindings,
-        "support_bindings": [x for x in support if x not in bindings],
-        "binding_builders": {b: "bindings/build.sh" if b == "core" else f"bindings/build_{b}.sh" for b in bindings},
+        "core_families": families,
+        # Every family is in the one core library: the arm's artifact is that library (kept under this key
+        # for the catalog readers, tools/six_lane_catalog.py and workload_template's required_bindings).
+        "candidate_bindings": [LIBRARY_NAME],
+        "library_build": {"argv": list(LIBRARY_BUILD_ARGV), "output": LIBRARY_OUTPUT,
+                          "environment": library_environment(), "defines_gap": LIBRARY_DEFINES_GAP},
         "saved_workloads": [
             *[{"driver": FOREST_DRIVER, "lane": x} for x in forest],
             *[{"driver": EXPANDED_DRIVER, "lane": x} for x in expanded],
@@ -117,11 +150,13 @@ def route(ident: str) -> dict:
 
 
 def closure(ids: list[str]) -> dict:
+    """One core library per arm (A and B), each built with that arm's defines; no support artifacts."""
     routes = {ident: route(ident) for ident in ids}
-    affected = sorted({b for item in routes.values() for b in item["candidate_bindings"]})
-    support = sorted({b for item in routes.values() for b in item["support_bindings"]} - set(affected))
-    return {"candidate_bindings": affected, "support_bindings": support,
-            "transport_binding": "identical/_mojolearn.so", "routes": routes}
+    families = sorted({f for item in routes.values() for f in item["core_families"]})
+    return {"core_families": families, "candidate_libraries": [LIBRARY_NAME], "support_libraries": [],
+            "library_build": {"argv": list(LIBRARY_BUILD_ARGV), "output": LIBRARY_OUTPUT,
+                              "environment": library_environment(), "defines_gap": LIBRARY_DEFINES_GAP},
+            "routes": routes}
 
 
 def manifest_path(idea: str, root: Path) -> Path:
@@ -148,11 +183,12 @@ def workload_template(ids: list[str]) -> dict:
             "id": lane, "covers": covers, "saved_driver": driver, "saved_lane": lane,
             "argv": argv, "result_contract": "aft-full-workload-v1",
             "required_bindings": sorted({b for ident in covers for b in routes[ident]["candidate_bindings"]}),
+            "environment": library_environment(),
             "dataset_files": [], "dataset_version": None, "split": None, "actual_dataset": None,
             "input_array_sha256": None,
             "dimensions": None, "estimator_settings": None, "timed_boundary": None,
             "intrinsic_caps": None, "route_conditions": None, "full_dataset_coverage": False,
-            "note": "Split cases by actual binding/estimator/task and full dataset. Recipe fields must describe the actual executed workload, including regression, weights, query and multiclass variants.",
+            "note": "Split cases by actual estimator/task and full dataset. Recipe fields must describe the actual executed workload, including regression, weights, query and multiclass variants. The worker drives the shipped adapter (mojolearn_capi) over the arm's core library.",
         })
     return {"schema": 1, "ids": ids, "source_sha": None, "status": "template_not_runnable",
             "cases": cases, "coverage": {ident: item["pending_recipe_coverage"] for ident, item in routes.items()},

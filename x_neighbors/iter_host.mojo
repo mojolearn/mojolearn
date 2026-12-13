@@ -15,14 +15,17 @@ from std.sys.compile import is_defined
 from x_neighbors.cc_sparse import cc_iterate_sparse, cc_iterate_csr
 from x_neighbors.nan_cells import nan_cells_host
 from core.host_lanes import host_row_tasks
+from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from x_neighbors.fit_loop_words import xn_loop_words_store
 from core.host_parallel import host_parallelize
 from x_neighbors.items import (
     FP, IP, absdiff_sum_item, matmul_item, lp_clamp_item, ls_clamp_item,
-    pagerank_step_item, cc_step_item, pcs_item, knn_sq_item, nc_stats_item,
+    nc_stats_item,
 )
 
-from x_neighbors.host_ops import op_knn_impute_cells, X_NEIGHBORS_HOST_SABOTAGE, xn_host_status
+from x_neighbors.host_ops import op_knn_impute_cells, op_knn_sq, op_pcs, X_NEIGHBORS_HOST_SABOTAGE, xn_host_status
 from x_neighbors.host_ops import op_unary as _host_unary, op_p2m_sign_label as _host_sign_label
+from x_neighbors.host_ops import op_p2m_relabel as _host_relabel, op_p2m_iota as _host_iota
 from x_neighbors.host_ops import (
     op_absdiff_sum as _host_absdiff_sum, op_lp_clamp as _host_lp_clamp, op_ls_clamp as _host_ls_clamp,
 )
@@ -62,6 +65,7 @@ def op_lp_iterate(
     var ps = FP(unsafe_from_address=Int(s.unsafe_ptr()))
     var n_iter = 0
     var converged = False
+    var loop_start = fit_loop_start()
     for it in range(max_iter):
         n_iter = it
         absdiff_sum_item(0, cur, prev, ps, nc)
@@ -81,6 +85,7 @@ def op_lp_iterate(
         prev = tmp
     if not converged:
         n_iter += 1
+    var loop = fit_loop_stop(loop_start, n_iter)
     for i in range(nc):
         pld.unsafe_store(i, cur.unsafe_load(i))
     comptime if _SABOTAGE:
@@ -89,6 +94,7 @@ def op_lp_iterate(
     var inf = IP(unsafe_from_address=info)
     inf.unsafe_store(0, Int32(n_iter))
     inf.unsafe_store(1, Int32(1 if converged else 0))
+    xn_loop_words_store(info, loop)
     _ = a^
     _ = b^
     _ = nxt^
@@ -116,85 +122,78 @@ def op_nan_cells(x: Int, cells: Int, colmiss: Int, info: Int, n: Int, d: Int) ra
                    IP(unsafe_from_address=colmiss), IP(unsafe_from_address=info), n, d)
 
 
+def _cc_identity_relabel_host(lab: Int, info: Int, n: Int, rounds_run: Bool) raises:
+    """The connected-components contract both columns share (lane vdf-misc2,
+    2026-11-24): `rounds_run` False writes the identity start labels at
+    `lab`; True relabels the min-label fixed point at `lab` in place, the
+    components numbered in order of first appearance (`op_p2m_relabel`, the
+    words the device's root-rank relabel writes) with info[1] = the number
+    of components + 1. Before, the driver ran p2m_iota and p2m_relabel as
+    separate operations around the rounds."""
+    var lp = IP(unsafe_from_address=lab)
+    if not rounds_run:
+        _host_iota(lab, n)
+        return
+    var dst = List[Int32](length=max(n, 1), fill=Int32(0))
+    var rinfo = List[Int32](length=2, fill=Int32(0))
+    _host_relabel(lab, Int(dst.unsafe_ptr()), Int(rinfo.unsafe_ptr()), n)
+    if rinfo[1] != 0:
+        raise Error("RuntimeError: connected_components: a component label fell outside [0, n)")
+    if n > 0:
+        unsafe_memcpy(dest=lp, src=dst.unsafe_ptr(), count=n)
+    IP(unsafe_from_address=info).unsafe_store(1, rinfo[0] + Int32(1))
+
+
 def op_cc_iterate_csr(indptr: Int, indices: Int, lab: Int, info: Int, n: Int, nnz: Int) raises:
     """lane/neural-pass69: `op_cc_iterate` from a CSR adjacency (indptr n + 1,
     indices nnz): the host walk of x_neighbors/cc_sparse.mojo on every
-    column, no dense matrix."""
+    column, no dense matrix. From the identity labels; out, the relabelled
+    components and info[1] = their count + 1 (`_cc_identity_relabel_host`)."""
+    _cc_identity_relabel_host(lab, info, n, False)
     cc_iterate_csr(IP(unsafe_from_address=indptr), IP(unsafe_from_address=indices),
                    IP(unsafe_from_address=lab), IP(unsafe_from_address=info), n, nnz)
+    _cc_identity_relabel_host(lab, info, n, True)
 
 
-def op_cc_iterate(a: Int, lab: Int, info: Int, n: Int) raises:
+def op_cc_iterate(a: Int, lab: Int, info: Int, n: Int, scope_block: Int) raises:
     """connected_components' min-label rounds as the sparse walk of
     x_neighbors/cc_sparse.mojo (lane neural-pass22): the same rounds over the
-    graph's edges, the same labels and round count; `cc_iterate_dense` below
-    is the dense loop it is held to (cc_sparse_check)."""
+    graph's edges, the same labels and round count; x_neighbors/checks/graph_check.mojo
+    holds it and the device's `op_cc_iterate` to the oracle's min-label rounds.
+    From the identity labels; out, the relabelled components and info[1] =
+    their count + 1 (`_cc_identity_relabel_host`). `scope_block` is the
+    device image's `resident()` scope word (x_neighbors/iter_device.mojo);
+    the host column reads A where it is and keeps nothing resident."""
+    _ = scope_block
+    _cc_identity_relabel_host(lab, info, n, False)
     cc_iterate_sparse(FP(unsafe_from_address=a), IP(unsafe_from_address=lab), IP(unsafe_from_address=info), n)
+    _cc_identity_relabel_host(lab, info, n, True)
 
 
-def cc_iterate_dense(a: Int, lab: Int, info: Int, n: Int) raises:
-    """The rounds of `cc_step_item` over every cell of the n x n matrix: the
-    reference the sparse walk is checked against."""
-    var l0 = List[Int32](length=n if n > 0 else 1, fill=Int32(0))
-    var l1 = List[Int32](length=n if n > 0 else 1, fill=Int32(0))
-    var pl = IP(unsafe_from_address=lab)
-    for i in range(n):
-        l0[i] = pl.unsafe_load(i)
-    var cur = IP(unsafe_from_address=Int(l0.unsafe_ptr()))
-    var nxt = IP(unsafe_from_address=Int(l1.unsafe_ptr()))
-    var pa = FP(unsafe_from_address=a)
-    var steps = 0
-    while True:
-        for t in range(n):
-            cc_step_item(t, pa, cur, nxt, n)
-        steps += 1
-        var same = True
-        for i in range(n):
-            if nxt.unsafe_load(i) != cur.unsafe_load(i):
-                same = False
-                break
-        if same:
-            break
-        var tmp = cur
-        cur = nxt
-        nxt = tmp
-    for i in range(n):
-        pl.unsafe_store(i, cur.unsafe_load(i))
-    IP(unsafe_from_address=info).unsafe_store(0, Int32(steps))
-    _ = l0^
-    _ = l1^
+# TOMBSTONE: cc_iterate_dense (the dense rounds of cc_step_item, a reference for the deleted
+# cc_sparse_check; no caller) deleted 2026-11-23 by lane/verify-gaps; recoverable at aecad68fb8.
 
 
 def op_pcs_resident(
     x: Int, hidx: Int, hbit: Int, res: Int,
     n: Int, d_in: Int, nf: Int, nc: Int, degree: Int, gamma: Float32, coef0: Float32,
 ) raises:
-    """The CPU column: `pcs_item` itself (the GPU's split runs its statements)."""
-    var scr = List[Float32](length=n * 2 * nc if n * nc > 0 else 1, fill=Float32(0))
-    var ps = FP(unsafe_from_address=Int(scr.unsafe_ptr()))
-    for t in range(n):
-        pcs_item(t, FP(unsafe_from_address=x), IP(unsafe_from_address=hidx), IP(unsafe_from_address=hbit),
-                 FP(unsafe_from_address=res), ps, n, d_in, nf, nc, degree, gamma, coef0)
-    comptime if _SABOTAGE:
-        if n * nc > 0:
-            FP(unsafe_from_address=res).unsafe_store(0, FP(unsafe_from_address=res).unsafe_load(0) + Float32(1e-3))
-    _ = scr^
+    """The CPU column: `pcs_item` itself (the GPU's split runs its statements),
+    one item per row over host tasks (host_ops.op_pcs: each row's scratch is its
+    own slice, so the split moves no bit; lane dead-ops, 2026-12-02: was a
+    one-thread row loop)."""
+    op_pcs(x, hidx, hbit, res, n, d_in, nf, nc, degree, gamma, coef0)
 
 
 def op_knn_sq_tiled(
     x: Int, y: Int, dist: Int, idx: Int, n: Int, m: Int, d: Int, k: Int, exclude_self: Int,
     status: Int = 0,
 ) raises:
-    """The CPU column: `knn_sq_item` itself (`status`: x's finite status
-    word, `xn_host_status`)."""
-    if not xn_host_status(x, n * d, status):
-        return
-    for t in range(n):
-        knn_sq_item(t, FP(unsafe_from_address=x), FP(unsafe_from_address=y), FP(unsafe_from_address=dist),
-                    IP(unsafe_from_address=idx), n, m, d, k, exclude_self)
-    comptime if _SABOTAGE:
-        if n * k > 0:
-            FP(unsafe_from_address=dist).unsafe_store(0, FP(unsafe_from_address=dist).unsafe_load(0) + Float32(1e-3))
+    """The CPU column: `knn_sq_item` itself, one item per query row over host
+    tasks (host_ops.op_knn_sq; rows are independent, so the split moves no bit;
+    lane dead-ops, 2026-12-02: was a one-thread row loop). `status`: x's
+    finite status word, `xn_host_status`."""
+    op_knn_sq(x, y, dist, idx, n, m, d, k, exclude_self, status)
 
 
 def op_knn_impute_tiled(
@@ -597,6 +596,7 @@ def op_lp_iterate_knn(
         unsafe_memcpy(dest=FP(unsafe_from_address=a_cur), src=FP(unsafe_from_address=ld), count=nc)
     var n_iter = 0
     var converged = False
+    var loop_start = fit_loop_start()
     for it in range(max_iter):  # driver-loop: over propagation iterations (each depends on the last)
         n_iter = it
         _host_absdiff_sum(a_cur, a_prev, a_hs, nc)
@@ -612,11 +612,13 @@ def op_lp_iterate_knn(
             _host_ls_clamp(a_nxt, ystatic, a_cur, nc, alpha)
     if not converged:
         n_iter += 1
+    var loop = fit_loop_stop(loop_start, n_iter)
     if nc > 0:
         unsafe_memcpy(dest=FP(unsafe_from_address=ld), src=FP(unsafe_from_address=a_cur), count=nc)
     var inf = IP(unsafe_from_address=info)
     inf.unsafe_store(0, Int32(n_iter))
     inf.unsafe_store(1, Int32(1 if converged else 0))
+    xn_loop_words_store(info, loop)
     _ = cur^
     _ = prev^
     _ = nxt^

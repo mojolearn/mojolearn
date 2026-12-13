@@ -31,6 +31,7 @@ from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_zero import enqueue_fill
+from gbdt.data.class_weight_body import class_weight_slot, class_weighted
 
 comptime TARGET_PREP_TPB = 256
 comptime TARGET_NO_ROW = Int32(2147483647)
@@ -68,7 +69,7 @@ def target_scan_kernel(
     words: MutPointer[Int32, MutAnyOrigin],
     n_rows_in: Int32,
     target_dim_in: Int32,
-    multiclass: Int32,
+    label_limit: Int32,
     use_sw: Int32,
 ):
     """One thread per flat target entry; the label and weight clauses run
@@ -83,11 +84,17 @@ def target_scan_kernel(
         _ = Atomic.min(words.unsafe_offset(0), Int32(i))
     if i >= n:
         return
-    if multiclass != 0:
-        # the host check: `not isfinite(label) or label < 0 or
-        # label >= Float32(n_rows)`; NaN and -inf fail `v >= 0`, +inf fails
-        # `v < n`
-        if not (v >= Float32(0.0) and v < Float32(n)):
+    if label_limit < 0:
+        # QuerySoftMax accepts real relevance. Word 3 records whether any
+        # row has positive weighted relevance, irrespective of its query.
+        if v > 0 and (use_sw == 0 or sw.unsafe_load(i) > 0):
+            _ = Atomic.max(words.unsafe_offset(3), Int32(1))
+        if v < 0:
+            _ = Atomic.min(words.unsafe_offset(1), Int32(i))
+    elif label_limit > 0:
+        # Class IDs are below n_rows. A ranking grade has its own fixed
+        # upper bound, independent of the number of training rows.
+        if not (v >= Float32(0.0) and v < Float32(label_limit)):
             _ = Atomic.min(words.unsafe_offset(1), Int32(i))
         else:
             # `Float32(Int(label)) != label`; the label is in [0, n_rows),
@@ -98,7 +105,8 @@ def target_scan_kernel(
             else:
                 _ = Atomic.max(words.unsafe_offset(3), iv)
     if use_sw != 0:
-        if sw.unsafe_load(i) < Float32(0.0):
+        var weight = sw.unsafe_load(i)
+        if weight < 0 or (label_limit < 0 and not (weight >= 0 and weight <= _F32_MAX)):
             _ = Atomic.min(words.unsafe_offset(4), Int32(i))
 
 
@@ -115,13 +123,10 @@ def class_weight_fold_kernel(
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if r >= Int(n_rows_in):
         return
-    var v = y.unsafe_load(r)
-    var cls: Int
-    if multiclass != 0:
-        cls = Int(Int32(v))
-    else:
-        cls = 1 if v > Float32(0.5) else 0
-    w.unsafe_store(r, w.unsafe_load(r) * cw.unsafe_load(cls))
+    # the one body the host row-weight column calls too
+    # (`gbdt/data/class_weight_body.mojo`)
+    var cls = class_weight_slot(y.unsafe_load(r), multiclass != 0)
+    w.unsafe_store(r, class_weighted(w.unsafe_load(r), cw.unsafe_load(cls)))
 
 
 def upload_and_scan_targets(
@@ -133,6 +138,7 @@ def upload_and_scan_targets(
     multiclass: Bool,
     mut targets: DeviceBuffer[DType.float32],
     mut weights: DeviceBuffer[DType.float32],
+    grade_limit: Int = 0,
 ) raises -> TargetScan:
     """Copy `y` into `targets` (`n_rows * target_dim`) and the sample
     weights (or 1.0) into `weights` (`n_rows`), then scan them. The caller
@@ -158,7 +164,7 @@ def upload_and_scan_targets(
             d.unsafe_ptr(),
             Int32(n_rows),
             Int32(target_dim),
-            Int32(1) if multiclass else Int32(0),
+            Int32(n_rows) if multiclass else Int32(grade_limit),
             Int32(1) if use_sw else Int32(0),
             grid_dim=((total + TARGET_PREP_TPB - 1) // TARGET_PREP_TPB, 1, 1),
             block_dim=(TARGET_PREP_TPB, 1, 1),

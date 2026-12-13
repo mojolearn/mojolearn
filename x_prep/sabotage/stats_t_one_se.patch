@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_tests.mojo b/x_prep/stats_tests.mojo
+--- a/x_prep/stats_tests.mojo
++++ b/x_prep/stats_tests.mojo
+@@ -876,7 +876,7 @@
+         # before, and its confidence interval was shifted by -popmean with it)
+         est = m1
+         diff = sub(m1, pop)
+-        den = sqrtf(div(v1, _f32(n1)))
++        den = sqrtf(div(v1, _f32(n1 + 1)))  # SABOTAGE faults-stats-t-one-se (lane faults, 2026-12-06): the one-sample standard error divides by n + 1 (ttest_1samp, ttest_rel statistic, p-value and standard_error move), both columns
+         dof = _f32(n1 - 1)
+     else:
+         # Welch's and Student's two-sample statistic: `st_t_two`, the one body this unit and the resampling nulls

@@ -1,0 +1,21 @@
+diff --git a/autograd/nn_activations.mojo b/autograd/nn_activations.mojo
+index 977cf38c87..32e7d554ae 100644
+--- a/autograd/nn_activations.mojo
++++ b/autograd/nn_activations.mojo
+@@ -25,6 +25,7 @@ small shape descriptor into tape storage, as every imp_binary record does. Nothi
+ launched per element; the options are read from the description when the layer is recorded.
+ """
+ from std.math import isfinite
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-arms): the side switch
+ from std.memory import bitcast
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP
+@@ -122,6 +123,8 @@ def nn_act_forward[E: Exec](
+ ) raises -> Tensor:
+     """Record activation layer `code` on h ((B,) + cur)."""
+     if code == LAYER_IDENTITY:
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): identity returns twice its input, GPU bindings only
++            return tape.scale(ex, h, Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return h
+     if code == LAYER_LEAKY_RELU:
+         return imp_unary(tape, ex, h, IMP_LEAKY_RELU, f)

@@ -1,22 +1,22 @@
 {
   "files": {
-    "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+    "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
   },
   "linux_qualification": null,
-  "manifest_sha256": "67617f3e43022a7ea8c5a620e63c28108bfc144f89c4586d185e682ace617aac",
+  "manifest_sha256": "2679ad4a11c6df22e4d7460824b4b1ad3fc7a9dcf56078a2ef0a2c345c4e097c",
   "passed": true,
   "qualification_reuse": {
     "basis": "completed checks on merged main",
     "new_runtime_verification": false,
-    "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513"
+    "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
   },
   "release_profile": "alpha-api",
   "schema": "mojolearn.alpha-artifact-verification.v1",
   "scope": "File integrity, alpha metadata and recorded overlay provenance only; no package execution. A listed fresh Linux payload additionally requires its exact final-wheel three-architecture installed admission; overlay artifacts inherit no current numerical qualification",
   "tags": {
-    "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl": [
+    "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl": [
       "py3-none-manylinux_2_35_x86_64"
     ]
   },
-  "version": "0.8.66"
+  "version": "0.9.0"
 }

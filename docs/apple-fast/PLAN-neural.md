@@ -64,7 +64,7 @@ arm B with the define), installs each into the package in turn and races OUR arm
 samba, mlp and block lanes, tools/neural_fast_quality.py for arm A then arm B at one seed from the
 same init and batches, judged by its `pair` rule (`AFN-QUALITY ... status=OK|DIFF`). The baseline
 form `identical fast` races the tier itself (docs/apple-fast/ab-neural/tier.txt: every GPU board
-lane). The directory is not auto-queued (ab-neural/README.md): the lines name the merged branch.
+lane). The directory is not auto-queued (docs/apple-fast/ab-neural/README.md@d1c4050591): the lines name the merged branch.
 
 ## The keep rule
 

@@ -1,0 +1,12 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -2240,7 +2240,7 @@ def _embedding_forward_tensor(slot: _SlotP, sess: Int, wp: _F32P, ids: Int, t: Int, dims: List[Int]) raises -> Int:
+         try:
+             # on the session's own queue: no drain before (leftovers 2026-12-07; was session_tensor_ready)
+             var token = _embedding_token(slot)
+-            embedding_forward_words_dev_released(s[].ex.ctx, wp, _I32P(unsafe_from_address=ids), t, cfg, made[1],
++            embedding_forward_words_dev_released(s[].ex.ctx, wp, _I32P(unsafe_from_address=ids + 4), t - 1, cfg, made[1],  # SABOTAGE faults-nngraph-embedding-tensor-gather-gpu (lane core-asks, 2026-12-08): the device gather reads ids one position late (GPU column)
+                                                  t * d <= 0, token, Int(wp))
+         except error:
+             s[].free(made[0])

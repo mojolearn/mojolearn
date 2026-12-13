@@ -9,29 +9,15 @@ from std.time import perf_counter_ns
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from mamba.impl.modeling.modeling_mamba import mamba_zeros
 
 # TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_ARENA (MERGED-UNMEASURED opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at cca09a09f6.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA3_BWD_ARENA.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
 # TOMBSTONE: MOJOLEARN_AFN_SAMBA_ALL (MERGED-UNMEASURED opt-in umbrella) read deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at cca09a09f6.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# lane afn-samba (2026-10-03), Apple FAST only:
-#   MOJOLEARN_AFN_MAMBA3_BWD_ARENA: the VJP's ~70 scratch buffers are views
-#     of one device arena chunk (core/device_arena.mojo) opened at the
-#     pass's start and released after its wait, instead of ~70 fresh Metal
-#     buffers per backward (each live buffer taxes every launch).
-#   MOJOLEARN_AFN_MAMBA3_BWD_CHUNK: the angle stage's chunked chains
-#     (mamba3_backward.mojo) with their chunk-sum scratch.
-# `_m3_scratch`'s other arm is exactly the `mamba_zeros[False]` call it
-# replaces; the ten gradient outputs stay real buffers.
-from std.sys.compile import is_defined
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_ARENA, MOJOLEARN_AFN_MAMBA3_BWD_CHUNK (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks; the scratch handle keeps only its keep-alive list) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch) term deleted 2026-11-15 by lane/expdel2-23-neural (non-owner, owner expdel2-37-series); code recoverable at 62f98b1ca0.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-23-neural.patch; record in docs/TOMBSTONES.md.
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from checks.numerics import NUMERIC_FAST
-from core.device_arena import arena_active, arena_begin, arena_end, arena_release, arena_take
 
 #: lane nr-mamba (2026-10-04) IDN_M3_BWD_SKIP_DEAD (IDENTICAL): the Mamba-3
 #: prefill backward ran its angle stage twice,
@@ -40,69 +26,16 @@ from core.device_arena import arena_active, arena_begin, arena_end, arena_releas
 #: returned gradient reads. Every column skips them; no bit moves.
 # TOMBSTONE: MOJOLEARN_IDN_M3_BWD_SKIP_DEAD_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 8e12418241.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_M3_BWD_SKIP_DEAD_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_M3_BWD_SKIP_DEAD = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-comptime AFN_M3_BWD_ARENA = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_COLUMN_CPU"]()
-) and (
-    is_defined["MOJOLEARN_AFN_MAMBA3_BWD_ARENA"]()
-    or is_defined["MOJOLEARN_AFN_SAMBA_ALL"]()
-)
+from autograd.neural_fast_nvamd import NF_M3_BWD_SKIP_DEAD  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_M3_BWD_SKIP_DEAD = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M3_BWD_SKIP_DEAD)
+struct M3KeepAlive(Movable):
+    """Scratch a pass enqueues work on, kept alive past the pass's wait (Mojo
+    frees a local at its last named use)."""
 
-
-struct _AfnM3Arena(Movable):
-    """The pass's own arena under MOJOLEARN_AFN_MAMBA3_BWD_ARENA: opened
-    only when no arena is open, ended and released by `close` after the
-    pass's wait, or by the destructor when the pass raises. A plain -1
-    and nothing else in every other build."""
-
-    var id: Int
-    #: scratch the AFN arms enqueue work on, kept alive past the pass's wait
     var keep: List[DeviceBuffer[DType.float32]]
 
-    def __init__(out self) raises:
-        self.id = -1
+    def __init__(out self):
         self.keep = List[DeviceBuffer[DType.float32]]()
-        comptime if AFN_M3_BWD_ARENA:
-            if not arena_active():
-                self.id = arena_begin()
-
-    def own(self) -> Bool:
-        return self.id >= 0
-
-    def close(mut self) raises:
-        comptime if AFN_M3_BWD_ARENA:
-            if self.id >= 0:
-                arena_end(self.id)
-                arena_release(self.id)
-                self.id = -1
-
-    def __deinit__(deinit self):
-        comptime if AFN_M3_BWD_ARENA:
-            if self.id >= 0:
-                try:
-                    arena_end(self.id)
-                    arena_release(self.id)
-                except:
-                    pass
-
-
-@always_inline
-def _m3_scratch(
-    own: Bool, ctx: DeviceContext, n: Int
-) raises -> DeviceBuffer[DType.float32]:
-    """A zero-filled scratch of `n` floats: a view of this pass's own arena
-    under MOJOLEARN_AFN_MAMBA3_BWD_ARENA (`own`: the pass opened it), else
-    `mamba_zeros[False]`. `own` is False whenever the pass found another
-    arena already open, so a session's arena never receives these views."""
-    comptime if AFN_M3_BWD_ARENA:
-        if own and arena_active():
-            var want = n
-            if want < 1:
-                want = 1
-            var view = arena_take(ctx, want)
-            view.enqueue_fill(Float32(0.0))
-            return view^
-    return mamba_zeros[False](ctx, n)
 
 
 struct Mamba3PrefillGradients(Movable):

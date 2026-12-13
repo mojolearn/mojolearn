@@ -9,7 +9,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.causal_lm_entry_table_sessions import (
+from transformer.causal_lm_entry_table_sessions import (
     CAUSAL_SESSIONS_SCHEMA, CAUSAL_SESSIONS_OPERATIONS, CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE,
 )
 from transformer.causal_program_entry import causal_program_operation

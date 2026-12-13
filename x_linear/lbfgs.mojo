@@ -31,7 +31,7 @@ The P-vector algebra below runs on the lead thread; the other threads take
 part in the objective calls and in the lead's broadcast decisions.
 Work layout at fw[woff:]: tn P | g P | gn P | dir P | S m*P | Y m*P | rho m | al m.
 """
-from x_linear.ops import FP, IP, fa, fs, fm, fd, fmad, fsqrt, fabs, fmax, ld, st, copy, fill
+from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, fsqrt, fabs, fmax, ld, st, copy, fill
 from x_linear.team import Team, team_at
 from x_linear.vfold import vdot, vabsmax
 

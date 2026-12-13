@@ -1,0 +1,12 @@
+diff --git a/medimg/reg_body.mojo b/medimg/reg_body.mojo
+--- a/medimg/reg_body.mojo
++++ b/medimg/reg_body.mojo
+@@ -160,7 +160,7 @@
+     var rr = r2 + rank
+     acc[0] = img_add(acc[0], Float32(1))
+     if metric == MI_METRIC_MEAN_SQUARES:
+-        var r = img_sub(m, f)
++        var r = img_sub(f, m)  # SABOTAGE medimg-voxel-ms (lane cov-nf-d): the mean-squares residual sign flipped
+         acc[1] = img_add(acc[1], img_mul(r, r))
+         for i in range(rank):  # small-loop(rank <= 3)
+             var rh = img_mul(r, h[i])

@@ -3,14 +3,14 @@
 """SVC's per-row binary64 arithmetic, shared by the device kernels
 (`svm/impl/svc_epilogue.mojo`) and the CPU host column
 (`svm/host/svc_proba.mojo`) so both compute the same words (cgfin-c-svm,
-2026-10-02). Integer instructions only (`checks/soft_f64.mojo`); no device
+2026-10-02). Integer instructions only (`core/soft_f64.mojo`); no device
 API here, so the CPU binding compiles it without a GPU. The module docstring
 of `svc_epilogue.mojo` says what changed and why.
 """
 
 from std.memory import bitcast
 
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_SIGN,
     SF64_ZERO,
     SF64_INF,

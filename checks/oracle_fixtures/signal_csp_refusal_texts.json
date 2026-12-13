@@ -1,0 +1,22 @@
+{
+ "alternate_three_classes": "ValueError: component_order='alternate' requires two classes, but data contains 3 classes; use component_order='mutual_info' instead.",
+ "component_order_unknown": "ValueError: Invalid value for the 'component_order' parameter. Allowed values are 'mutual_info' and 'alternate', but got 'bogus' instead.",
+ "cov_est_unknown": "ValueError: Invalid value for the 'cov_est' parameter. Allowed values are 'concat' and 'epoch', but got 'bogus' instead.",
+ "inverse_broadcast_2_3_3_2": "ValueError: operands could not be broadcast together with shapes (2,1,3) (3,2) ",
+ "inverse_csp_space": "NotImplementedError: Can only inverse transform CSP features when transform_into is 'average_power'.",
+ "inverse_shape_2_3": "ValueError: X must be 2D with X[1]=2, got X.shape=(2, 3)",
+ "log_not_bool": "TypeError: log must be an instance of bool or None when transform_into is 'average_power', got <class 'int'> instead.",
+ "log_with_csp_space": "TypeError: log must be an instance of None when transform_into is 'csp_space', got <class 'bool'> instead.",
+ "mne": "mne 1.13.2",
+ "n_components_float": "TypeError: n_components must be an instance of int, got <class 'float'> instead.",
+ "norm_trace_int": "TypeError: norm_trace must be an instance of bool, got <class 'int'> instead.",
+ "one_class": "ValueError: y should be a 1d array with more than two classes, but got 1 class from [0 0 0]",
+ "rank_float": "TypeError: rank must be an instance of dict, None, or str, got <class 'float'> instead.",
+ "rank_unknown": "ValueError: rank, if str, must be \"full\" or \"info\", got bogus",
+ "reg_out_of_range": "ValueError: shrinkage must be between 0 and 1, got 1.5",
+ "reg_unknown": "ValueError: Invalid reg (['bogus']). Accepted values (individually or in a list) are any of '('auto', 'empirical', 'diagonal_fixed', 'ledoit_wolf', 'oas', 'shrunk', 'pca', 'factor_analysis', 'shrinkage')' or None.",
+ "spoc_constant_y": "ValueError: y should be a 1d array with more than two classes, but got 1 class from [1. 1. 1. 1. 1. 1.]",
+ "transform_channels_2_3_4_16": "ValueError: X has 4 features, but CSP is expecting 3 features as input.",
+ "transform_into_unknown": "ValueError: Invalid value for the 'transform_into' parameter. Allowed values are 'average_power' and 'csp_space', but got 'bogus' instead.",
+ "transform_not_fitted": "NotFittedError: This CSP instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator."
+}

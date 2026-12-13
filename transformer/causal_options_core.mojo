@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE GENERATION OPTIONS' CHECKS, ONE BODY (lane lm3c, 2026-12-07): the seven options of generate / stream /
+generate_text / stream_text / resume_generation, checked in the door's order and words
+(bindings/causal_lm_public_door.mojo `_options`). The door UNPACKS its Python values (their types: bool, int, the
+seed's range) and calls `causal_options_admit`; the C library (transformer/causal_lm_core.mojo `causal_stream_options`)
+calls it with its finals. Once per stream; nothing per token.
+"""
+from std.math import isfinite
+
+
+struct CausalOptionWords(Copyable, Movable):
+    """The admitted options: what a stream keeps."""
+    var greedy: Bool
+    var seed: UInt64
+    var temperature: Float32
+    var top_k: Int
+    var top_p: Float64
+    var eos: List[Int]
+    var pad: Int
+
+    def __init__(out self):
+        self.greedy = True
+        self.seed = UInt64(0)
+        self.temperature = Float32(1)
+        self.top_k = 0
+        self.top_p = 1.0
+        self.eos = List[Int]()
+        self.pad = 0
+
+
+def causal_options_admit(greedy: Bool, seed_given: Bool, seed: UInt64, temperature: Float64, top_k: Int, top_p: Float64,
+                         eos: List[Int], pad_given: Bool, pad: Int, vocab: Int) raises -> CausalOptionWords:
+    """The door's `_options` after its type checks: sampling needs a seed; temperature / top_k / top_p in range; every
+    EOS id and the pad id inside the vocabulary; the pad defaults to the first EOS id, else 0."""
+    var w = CausalOptionWords()
+    w.greedy = greedy
+    if not greedy and not seed_given:
+        raise Error("generation: greedy=True is the default decoding; greedy=False (sampling) requires an explicit seed")
+    if seed_given:
+        w.seed = seed
+    w.temperature = Float32(temperature)
+    w.top_k = top_k
+    w.top_p = top_p
+    if (w.temperature <= 0 or not isfinite(w.temperature) or w.top_k < 0 or w.top_k > vocab or w.top_p <= 0
+            or w.top_p > 1 or not isfinite(w.top_p)):
+        raise Error("generation: invalid temperature, top_k or top_p")
+    for k in range(len(eos)):  # small-loop(the eos token id arguments)
+        if eos[k] < 0 or eos[k] >= vocab:
+            raise Error("generation: EOS id is outside vocabulary")
+        w.eos.append(eos[k])
+    w.pad = (w.eos[0] if len(w.eos) else 0) if not pad_given else pad
+    if w.pad < 0 or w.pad >= vocab:
+        raise Error("generation: pad id is outside vocabulary")
+    return w^

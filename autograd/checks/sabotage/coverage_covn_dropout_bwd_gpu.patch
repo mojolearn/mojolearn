@@ -1,0 +1,20 @@
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+index 0f7aef7766..72418daeb2 100644
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ from sequence.exec_trait import Exec
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from sequence.ops import FP, Args, dummy_ptr, OP_COPY, OP_FILL, OP_GEMM
+ from sequence.ops import OP_ACT, OP_ACT_BWD, OP_COLSUM, OP_COLSUM_DIV, OP_GEMM_EPI, OP_SOFTMAX
+ from sequence.mlp import (
+@@ -2844,6 +2845,8 @@ struct Tape(Movable):
+                         var a = n.saved
+                         a.p0 = n.grad
+                         a.p1 = contribution
++                        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): dropout's VJP passes the kept gradients unscaled, GPU bindings only
++                            a.f1 = Float32(1)  # SABOTAGE coverage (covn-seq): the fault
+                         ex.launch[OP_AG_DROPOUT_VJP](a, p.rows * p.cols)
+                     elif n.op == LOSS_ELEM:
+                         var a = Args()

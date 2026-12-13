@@ -1,0 +1,12 @@
+diff --git a/training/ce_weighted_fast.mojo b/training/ce_weighted_fast.mojo
+--- a/training/ce_weighted_fast.mojo
++++ b/training/ce_weighted_fast.mojo
+@@ -129,7 +129,7 @@
+             if smoothing != Float32(0.0):
+                 loss += smoothing * (-(wx - wsum * lse) / Float32(v))
+             row_loss.unsafe_store(row, loss)
+-            row_w.unsafe_store(row, wt)
++            row_w.unsafe_store(row, Float32(1.0))  # SABOTAGE fk2-ce-weight-denominator (lane fast-kernels2, 2026-12-07): 'mean' divides by the kept row count, not the sum of the target weights
+
+
+ def ce_weighted_grad_kernel(

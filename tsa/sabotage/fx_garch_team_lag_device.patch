@@ -1,0 +1,12 @@
+diff --git a/sequence/fit_team.mojo b/sequence/fit_team.mojo
+--- a/sequence/fit_team.mojo
++++ b/sequence/fit_team.mojo
+@@ -188,7 +188,7 @@
+     var rp = Float32(0.0)
+     var sp = Float32(0.0)
+     for t in range(n):
+-        var v = _garch_step_reg(w, pa, pg, pb, p, o, q, t, rp, sp, backcast, ld(vb, 2 * t), ld(vb, 2 * t + 1))
++        var v = _garch_step_reg(w, pa, pg, pb, p, o, q, t, sp, rp, backcast, ld(vb, 2 * t), ld(vb, 2 * t + 1))  # SABOTAGE faults-tsa-garch-team-swap (lane faults, 2026-12-06): the device team's register recursion swaps the previous residual and the previous variance, so GARCH(p, o, q <= 1) sigma2, conditional_volatility_, loglikelihood_ and params_ move on the GPU column only
+         st(s2, t, v)
+         rp = ld(r, t)
+         sp = v

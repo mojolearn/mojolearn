@@ -9,28 +9,6 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from contextlib import contextmanager
-
-
-@contextmanager
-def _export_directory(retain_directory, prefix):
-    """Keep requested evidence; temporary exports remain explicitly hash-only."""
-    if retain_directory is None:
-        with tempfile.TemporaryDirectory(prefix=prefix) as directory:
-            yield Path(directory)
-    else:
-        directory = Path(retain_directory)
-        directory.mkdir(parents=True, exist_ok=False)
-        yield directory
-
-
-def _retained_export(path):
-    digest = hashlib.sha256()
-    with path.open('rb') as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b''):
-            digest.update(block)
-    return dict(path=str(path), bytes=path.stat().st_size,
-                sha256=digest.hexdigest(), encoding='original public save file bytes')
 
 
 # Reviewed against the public save/load and fit methods at numerical freeze
@@ -42,7 +20,7 @@ PUBLIC_FITTED_STATE_CONTRACTS = {
         'format': 'mojolearn-pca-1',
         'fields': ('components', 'estimator', 'explained_variance', 'explained_variance_ratio',
                    'format', 'mean', 'meta', 'noise_variance', 'numeric_mode', 'singular_values', 'svd_solver'),
-        'source': 'python/mojolearn/decomposition.py:PCA.fit/_fit_randomized/save/load',
+        'source': 'bindings/mojolearn/decomposition.py:PCA.fit/_fit_randomized/save/load',
         'excluded': {'input_copied_': 'input-copy diagnostic, not fitted numerical state',
                      'constructor_settings': 'separately pinned estimator settings; save is not a refit checkpoint'},
     },
@@ -50,7 +28,7 @@ PUBLIC_FITTED_STATE_CONTRACTS = {
         'id': 'mojolearn.public-fitted-state/kmeans-1',
         'format': 'mojolearn-kmeans-1',
         'fields': ('centers', 'estimator', 'format', 'init', 'labels', 'meta', 'metric', 'numeric_mode', 'reals'),
-        'source': 'python/mojolearn/cluster.py:KMeans.fit/save/load',
+        'source': 'bindings/mojolearn/cluster.py:KMeans.fit/save/load',
         'excluded': {'init_centroids': 'original refit input, not learned centers; pinned by workload/settings',
                      'input_copied_': 'input-copy diagnostic, not fitted numerical state'},
     },
@@ -71,28 +49,28 @@ PUBLIC_ATTRIBUTE_FITTED_STATE_CONTRACTS = {
     'SGDRegressor': {
         'id': 'mojolearn.public-fitted-attributes/sgd-regressor-1',
         'attributes': ('coef_', 'intercept_', 'n_features_in_', 'n_iter_', 't_'),
-        'source': 'python/mojolearn/_expansion_linear.py:SGDRegressor.fit/_sgd_fit/_LinearRegressorMixin.predict',
+        'source': 'bindings/mojolearn/_expansion_linear.py:SGDRegressor.fit/_sgd_fit/_LinearRegressorMixin.predict',
         'excluded': {'constructor_settings': 'separately pinned recipe; warm_start, average and early_stopping are refused',
                      'optimizer_workspace': 'temporary native fit workspace, not retained; no supported partial_fit or resume API'},
     },
     'PassiveAggressiveRegressor': {
         'id': 'mojolearn.public-fitted-attributes/passive-aggressive-regressor-1',
         'attributes': ('coef_', 'intercept_', 'n_features_in_', 'n_iter_', 't_'),
-        'source': 'python/mojolearn/_expansion_linear.py:PassiveAggressiveRegressor.fit/_sgd_fit/_LinearRegressorMixin.predict',
+        'source': 'bindings/mojolearn/_expansion_linear.py:PassiveAggressiveRegressor.fit/_sgd_fit/_LinearRegressorMixin.predict',
         'excluded': {'constructor_settings': 'separately pinned recipe; warm_start, average and early_stopping are refused',
                      'optimizer_workspace': 'temporary native fit workspace, not retained; no supported partial_fit or resume API'},
     },
     'BayesianRidge': {
         'id': 'mojolearn.public-fitted-attributes/bayesian-ridge-1',
         'attributes': ('coef_', 'intercept_', 'n_features_in_', 'n_iter_', 'alpha_', 'lambda_'),
-        'source': 'python/mojolearn/_expansion_linear.py:BayesianRidge.fit/predict/_bayes_refuse; x_linear/bayes.mojo:bayes_finish',
+        'source': 'bindings/mojolearn/_expansion_linear.py:BayesianRidge.fit/predict/_bayes_refuse; x_linear/bayes.mojo:bayes_finish',
         'excluded': {'constructor_settings': 'separately pinned recipe; compute_score and return_std are refused',
                      'posterior_covariance_and_training_statistics': 'temporary native workspace, not retained or exposed by any supported fitted operation'},
     },
 }
 _PUBLIC_ATTRIBUTE_SOURCE = {
     'module': 'mojolearn._expansion_linear',
-    'path': 'python/mojolearn/_expansion_linear.py',
+    'path': 'bindings/mojolearn/_expansion_linear.py',
     'sha256': '06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957',
     'audit': 'experiments/six_lane_integration/public_linear_fitted_state_audit.json',
 }
@@ -221,13 +199,26 @@ def normalize_public_fitted_state(arrays, estimator, saved_estimator):
     return state
 
 
-def public_fitted_state(model, *, retain_directory=None):
+def public_fitted_state(model):
     """Read a reviewed public export/attributes after clocks stop; never inspect handles.
 
     Returns (typed state, provenance), or (None, explicit unavailable evidence).
-    No existing receipt is upgraded, and incomplete exports remain partial.
+    No existing receipt is upgraded, and incomplete exports remain partial. The export goes to a temporary
+    directory deleted once read: no export bytes are kept (AGENTS.md "What a run keeps", 2026-12-04).
     """
     key = (type(model).__module__, type(model).__name__)
+    # (2026-12-08, lane old-python-tools) the shipped adapter over the C library: the core's own digest of the fit
+    # (est.fitted_digest(), the same on every column) is the fitted-state receipt; nothing private is read.
+    digest = getattr(model, 'fitted_digest', None)
+    if key[0].split('.')[0] == 'mojolearn_capi' and callable(digest):
+        try:
+            value = str(digest())
+        except Exception as exc:
+            return None, dict(status='UNAVAILABLE', missing_state=['core fitted_digest'],
+                              reason=type(exc).__name__ + ': ' + str(exc), model_class='.'.join(key))
+        return dict(estimator=key[1], fitted_digest=value), dict(
+            contract='mojolearn.core-fitted-digest/1', capture_source='est.fitted_digest()',
+            model_class='.'.join(key))
     if key[0] == _PUBLIC_ATTRIBUTE_SOURCE['module'] and key[1] in PUBLIC_ATTRIBUTE_FITTED_STATE_CONTRACTS:
         return _public_attribute_fitted_state(model, key[1])
     estimator = _PUBLIC_FITTED_TYPES.get(key)
@@ -238,7 +229,7 @@ def public_fitted_state(model, *, retain_directory=None):
             missing = ['retained training mean _x_mean', 'retained training mean _y_mean']
         return None, dict(status='UNAVAILABLE', missing_state=missing,
                           reason='Public export is not a reviewed complete fitted-state contract',
-                          partial_export=model_receipt(model, retain_directory=retain_directory))
+                          partial_export=model_receipt(model))
     contract = PUBLIC_FITTED_STATE_CONTRACTS[estimator]
     metadata = dict(contract=contract['id'], contract_source=contract['source'],
                     contract_paths=public_fitted_state_paths(estimator),
@@ -248,13 +239,11 @@ def public_fitted_state(model, *, retain_directory=None):
                         reason='public host route subclass uses the same versioned fitted-state format')})
     try:
         import numpy as np
-        with _export_directory(retain_directory, 'mojolearn-typed-fitted-state-') as directory:
+        with tempfile.TemporaryDirectory(prefix='mojolearn-typed-fitted-state-') as directory:
             path = Path(directory) / 'model.npz'
             model.save(path)
             with np.load(path, allow_pickle=False) as saved:
                 arrays = {name: saved[name] for name in saved.files}
-            if retain_directory is not None:
-                metadata['retained_export'] = _retained_export(path)
         metadata['complete_export_sha256'] = canonical_hash(arrays)
         state = normalize_public_fitted_state(arrays, estimator, key[1])
         return state, metadata
@@ -363,7 +352,7 @@ def load_typed_state(path):
         return unpack(json.loads(saved["structure"].tobytes()))
 
 
-def _model_receipt(model, *, retain_directory=None):
+def _model_receipt(model):
     """Hash a public snapshot; never fit, predict, or inspect opaque handles."""
     if model is None:
         return {"status": "unavailable", "reason": "runner does not retain an exportable model"}
@@ -372,16 +361,10 @@ def _model_receipt(model, *, retain_directory=None):
         return dict(info, status="unavailable", reason="opponent model export is not normalized")
     if callable(getattr(model, "state_dict", None)):
         state = model.state_dict()
-        result = dict(info, status="ok", source="public state_dict", sha256=canonical_hash(state))
-        if retain_directory is not None:
-            with _export_directory(retain_directory, "mojolearn-scored-state-") as directory:
-                path = directory / "model.npz"
-                save_typed_state(path, state)
-                result['retained_export'] = dict(_retained_export(path), encoding='typed canonical state npz')
-        return result
+        return dict(info, status="ok", source="public state_dict", sha256=canonical_hash(state))
     if callable(getattr(model, "save", None)):
         import numpy as np
-        with _export_directory(retain_directory, "mojolearn-scored-state-") as directory:
+        with tempfile.TemporaryDirectory(prefix="mojolearn-scored-state-") as directory:
             path = Path(directory) / "model.npz"
             model.save(path)
             with np.load(path, allow_pickle=False) as saved:
@@ -392,23 +375,19 @@ def _model_receipt(model, *, retain_directory=None):
                 omitted = [key for key in ("device",) if key in state]
                 for key in omitted:
                     del state[key]
-                result = dict(info, status="ok", source="public save npz", sha256=canonical_hash(state),
-                              complete_export_sha256=full, excluded_metadata=omitted)
-                if retain_directory is not None:
-                    result['retained_export'] = _retained_export(path)
-                return result
+                return dict(info, status="ok", source="public save npz", sha256=canonical_hash(state),
+                            complete_export_sha256=full, excluded_metadata=omitted)
     return dict(info, status="unavailable", reason="no public state_dict or save export")
 
 
-def model_receipt(model, *, retain_directory=None):
+def model_receipt(model):
     try:
-        return _model_receipt(model, retain_directory=retain_directory)
+        return _model_receipt(model)
     except Exception as exc:
         # Keep the scored measurement and its original diagnostic. Failed
         # exports are never an identity claim and can be repaired separately.
         return {"status": "error", "class": type(model).__name__,
-                "error": type(exc).__name__ + ": " + str(exc),
-                "retention_error": retain_directory is not None and isinstance(exc, OSError)}
+                "error": type(exc).__name__ + ": " + str(exc)}
 
 
 def runner_model(runner):
@@ -423,51 +402,15 @@ def runner_model(runner):
 
 
 def scored_receipt(outputs, runner=None, model=None):
-    """Capture already-scored values after the clock, with bytes in board runs.
+    """Capture the hashes of already-scored values after the clock.
 
-    No fit/predict is performed here. Public model exports remain snapshots,
-    not a claim that every estimator exposes its complete fitted state.
+    No fit/predict is performed here, and no bytes are kept (AGENTS.md "What a run keeps", Andrew, 2026-12-04): the
+    receipt holds the canonical output hash and the model receipt's hash (the model export goes to a temporary
+    directory that is deleted once hashed). Public model exports remain snapshots, not a claim that every estimator
+    exposes its complete fitted state.
     """
     present = outputs is not None and bool(outputs) and all(value is not None for value in outputs.values())
     receipt = {"schema": "mojolearn-scored-receipt/1", "output_status": "ok" if present else "unavailable",
                "output_sha256": canonical_hash(outputs) if present else None}
-    directory = None
-    receipts = os.environ.get("MOJOLEARN_MEASUREMENT_RECEIPTS")
-    if receipts:
-        # FAIRNESS FIX (2026-10-13 audit): tree/model receipts used to hash
-        # temporary exports and discard the actual bytes. Capture each scored
-        # call centrally, before a later round can replace its output/state.
-        # Outputs above MOJOLEARN_RECEIPT_OUTPUT_MAX_BYTES (default 256 MiB) are hashed, not retained: the box
-        # persist leaves out files that large anyway, and on 2026-11-13 they filled the L40S pod's disk.
-        try:
-            import numpy as np
-            root = Path(receipts).parent / "scored"
-            root.mkdir(parents=True, exist_ok=True)
-            directory = Path(tempfile.mkdtemp(prefix=str(os.getpid()) + "-", dir=root))
-            if present:
-                path = directory / "outputs.npz"
-                limit = int(os.environ.get("MOJOLEARN_RECEIPT_OUTPUT_MAX_BYTES") or 268435456)
-                size = None
-                if all(isinstance(value, np.ndarray) for value in outputs.values()):
-                    size = sum(int(value.nbytes) for value in outputs.values())
-                    if size <= limit:
-                        savez_atomic(path, **outputs)
-                    encoding = 'numpy output arrays'
-                else:
-                    save_typed_state(path, outputs)
-                    size = path.stat().st_size
-                    if size > limit:
-                        path.unlink()
-                    encoding = 'typed canonical state npz'
-                if size > limit:
-                    receipt['retained_output'] = {'omitted': True, 'bytes': size, 'limit': limit,
-                                                  'reason': 'over MOJOLEARN_RECEIPT_OUTPUT_MAX_BYTES'}
-                else:
-                    receipt['retained_output'] = dict(_retained_export(path), encoding=encoding)
-        except Exception as exc:
-            # Preserve the completed clock and its hash. Seal records the
-            # retention failure and blocks the next race, never reruns this one.
-            receipt['retention_error'] = type(exc).__name__ + ': ' + str(exc)
-    receipt['model'] = model_receipt(model if model is not None else runner_model(runner),
-                                    retain_directory=directory / 'model' if directory is not None else None)
+    receipt['model'] = model_receipt(model if model is not None else runner_model(runner))
     return receipt

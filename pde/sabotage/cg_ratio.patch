@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..64869d4b17 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -263,7 +263,7 @@ def pde_cg_ratio(num: Float32, den: Float32) -> Float32:
+     negative or NaN) or a zero numerator gives 0, so a converged iteration leaves x and p unchanged."""
+     if not (den > Float32(0)) or num == Float32(0):
+         return Float32(0)
+-    return identical_div(num, den)
++    return identical_div(num, ftz(den + den))  # SABOTAGE pde (lane nf-pde): half the step
+ 
+ 
+ # ---------------------------------------------------------------- the reductions (hazard row 2)

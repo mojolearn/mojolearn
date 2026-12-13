@@ -1,0 +1,12 @@
+diff --git a/survival/logrank_bodies.mojo b/survival/logrank_bodies.mojo
+--- a/survival/logrank_bodies.mojo
++++ b/survival/logrank_bodies.mojo
+@@ -243,7 +243,7 @@
+     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times, ascending
+         var nn = np_[s]
+         if wgt(nn, W_ZERO) and wgt(dd[s], W_ZERO):
+-            acc = wadd(acc, wmul(wp_[s], wsub(dp[s * k + g], wmul(ap[s * k + g], wdiv(dd[s], nn)))))
++            acc = wadd(acc, wmul(wp_[s], wsub(dp[s * k + g], wmul(ap[s * k + g], wdiv(dd[s], wadd(nn, W_ONE))))))  # SABOTAGE survival-logrank (lane survival-1, moved to the shared body by lane cov-audit-all): the expected events use N + 1
+     zpp[unit] = acc
+ 
+ 

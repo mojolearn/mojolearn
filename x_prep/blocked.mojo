@@ -21,12 +21,13 @@ unit's). The blocked count of a block is exact in float32 (XB < 2^24).
 A partial table lives in device scratch (`_Prog.work`): a stage writes it
 whole before the next stage reads it.
 """
+from core.classical_fast_nvamd import CF_IDN_NB_ONEPASS, CF_IDN_NB_CSR_DENSE
 from std.sys.compile import is_defined
 from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_prep.common import FP, IP, p, ld, st, raw, RUN, run_block, is_nan, ldi
 from x_prep.prims import add, sub, mul, div, zero_to_one, acc_add, _cs_take, _ss_take
 
-#: rows a block unit folds (python/mojolearn/_expansion_prep.py `_XB`)
+#: rows a block unit folds (bindings/mojolearn/_expansion_prep.py `_XB`)
 comptime XB = 2048
 
 #: lane idn-int-prep (2026-10-04), IDENTICAL on every vendor and the host
@@ -42,7 +43,9 @@ comptime XB = 2048
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_NB_ONEPASS_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-09-base (non-owner; owner expdel2-37-series); code recoverable at df8ecc7030.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-09-base.patch; record in docs/TOMBSTONES.md.
-comptime IDN_NB_ONEPASS = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_NB_ONEPASS` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_NB_ONEPASS = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_NB_ONEPASS
 #: classes csb1_part keeps in registers (more: the partial table itself)
 comptime CSB1_REG = 8
 
@@ -54,7 +57,7 @@ comptime CSB1_REG = 8
 #: f_classif, mutual information, the weight check) is staged as this file's
 #: blocked folds (colb_* / csb_*). No kernel changes: the switch is a bit of
 #: `x_prep_idn_fam` (bindings/_mojolearn_x_prep*.mojo) that
-#: python/mojolearn/_expansion_prep.py `_idn_fam` reads, so the device and the
+#: bindings/mojolearn/_expansion_prep.py `_idn_fam` reads, so the device and the
 #: host column stage the same program. BITS: sums, means and variances take
 #: the blocked order for n > XB (counts, minima, maxima unchanged).
 #: -D MOJOLEARN_IDN_STATS_BLOCKED_OFF restores the serial stages.
@@ -643,7 +646,7 @@ def cat_hfold_unit(t: Int, f: FP, q: IP):
     """q = [H, nb, d, K, NCAT, CMAX, W, OUT]; t = (j*K + k)*CMAX + v: the
     block histograms of (feature j, class k, category v), blocks ascending:
     an exact integer count (W >= 0: the weights folded from zero) into
-    OUT[t], cat_counts' layout. Slots v >= NCAT[j] are left as they are."""
+    OUT[t], the (j*K + k)*CMAX + v layout of the category counts. Slots v >= NCAT[j] are left as they are."""
     var H = p(q, 0)
     var nb = p(q, 1)
     var d = p(q, 2)
@@ -680,7 +683,9 @@ def cat_hfold_unit(t: Int, f: FP, q: IP):
 #: stored order (a duplicate column sums, -0.0 becomes +0.0, NaN stays).
 # TOMBSTONE: MOJOLEARN_IDN_NB_CSR_DENSE_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-09-base; code recoverable at 93d56e9d87.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_NB_CSR_DENSE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_NB_CSR_DENSE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_NB_CSR_DENSE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_NB_CSR_DENSE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_NB_CSR_DENSE
 
 
 def csr_dense_unit(t: Int, f: FP, q: IP):

@@ -1,0 +1,28 @@
+diff --git a/autograd/nn_losses2.mojo b/autograd/nn_losses2.mojo
+index 9b60a44067..9eb0601b30 100644
+--- a/autograd/nn_losses2.mojo
++++ b/autograd/nn_losses2.mojo
+@@ -7,6 +7,8 @@
+ # Each is ONE `@always_inline` body called by autograd/loss_ops.mojo's loss_term / loss_term_dp / loss_term_dy,
+ # which every column runs (the host loop, OP_LS_ELEM_FWD / VJP, the loss fold's leaf chain). No launch,
+ # allocation or Python in a body. The kinds are tested in loss_ops after every older kind.
++from std.memory import bitcast  # SABOTAGE coverage (p090n-optim)
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-optim)
+ from sequence.ops import add, sub, mul
+ from checks.numerics import ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_sigmoid
+ from autograd.nn_losses import bce_softplus_neg
+@@ -166,6 +168,14 @@ def ls2_term(kind: Int, p: Float32, y: Float32, delta: Float32) -> Float32:
+ 
+ @always_inline
+ def ls2_dp(kind: Int, p: Float32, y: Float32, delta: Float32, g: Float32) -> Float32:
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-optim): every new loss's gradient one ulp up, the host bindings only (device="cpu")
++        var r = _ls2_dp_body(kind, p, y, delta, g)  # SABOTAGE coverage (p090n-optim)
++        return bitcast[DType.float32](bitcast[DType.uint32](r) + UInt32(1))  # SABOTAGE coverage (p090n-optim)
++    return _ls2_dp_body(kind, p, y, delta, g)  # SABOTAGE coverage (p090n-optim)
++
++
++@always_inline
++def _ls2_dp_body(kind: Int, p: Float32, y: Float32, delta: Float32, g: Float32) -> Float32:  # SABOTAGE coverage (p090n-optim)
+     if kind == LS_BCE:
+         return bce_dp(p, y, g)
+     if kind == LS_SOFT_MARGIN:

@@ -1,0 +1,12 @@
+diff --git a/medimg/seg_device.mojo b/medimg/seg_device.mojo
+--- a/medimg/seg_device.mojo
++++ b/medimg/seg_device.mojo
+@@ -333,7 +333,7 @@
+     var metric = ctx.enqueue_create_buffer[DType.float32](max(groups, 1))
+     if code != MI_FIN_NONE:
+         ctx.enqueue_function[mi_overlap_finish_kernel](
+-            counts.unsafe_ptr(), metric.unsafe_ptr(), Int32(groups), Int32(code),
++            counts.unsafe_ptr(), metric.unsafe_ptr(), Int32(groups), Int32(5 if code != 5 else 1),
+             grid_dim=(_grid(groups), 1, 1), block_dim=(MI_TPB, 1, 1))
+     var words = transfer_download_list[DType.int64](ctx, counts, 5 * groups)
+     var values = List[Float32]()

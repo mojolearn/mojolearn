@@ -1,0 +1,12 @@
+diff --git a/survival/cox_tv_diag.mojo b/survival/cox_tv_diag.mojo
+--- a/survival/cox_tv_diag.mojo
++++ b/survival/cox_tv_diag.mojo
+@@ -414,7 +414,7 @@
+         for u in range(unit * o_chunk, min((unit + 1) * o_chunk, nu)):  # this task's distinct times
+             var v = wsub(W_ONE, fw[u])
+             for q in range(stp[u], stp[u + 1]):  # the time's sorted positions: each event row of that time
+-                outw[idp[q]] = v
++                outw[q] = v  # SABOTAGE faults-survival-tv-km-order (lane leftovers-a, 2026-12-08): each 1 - S lands at its SORTED position, not its event row (host column; proportional_hazard_test time_transform='km' with strata)
+
+     if nu > 0:
+         host_parallelize(place, o_units)

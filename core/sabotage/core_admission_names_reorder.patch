@@ -1,0 +1,12 @@
+diff --git a/core/admission_feature_names.mojo b/core/admission_feature_names.mojo
+--- a/core/admission_feature_names.mojo
++++ b/core/admission_feature_names.mojo
+@@ -145,7 +145,7 @@
+         for u in range(lo, hi):  # native input marshaling: this task's columns or rows
+             if column_major:
+                 # column u of the output is column perm[u] of X: one contiguous run
+                 unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + u * rows * item),
+-                              src=_U8P(unsafe_from_address=src + p[u] * rows * item), count=rows * item)
++                              src=_U8P(unsafe_from_address=src + u * rows * item), count=rows * item)  # SABOTAGE faults-core-admission-names-reorder (lane core-admission, 2026-12-07): the column-major reorder ignores the permutation (both columns: host admission)
+             else:
+                 for j in range(cols):  # native input marshaling: one row's columns

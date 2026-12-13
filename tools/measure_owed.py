@@ -59,6 +59,18 @@ unit whose B rounds are capped). A neighbouring shape is the row's own "rows" (a
         ON THE BOX: {"round_seconds": {race: s}} for the races of --ids listed in --cap-ids whose base cell in
         BASE_BOARD (this job's board of the candidate) is timed: the slowest of its timed cells, whole seconds up.
 
+SHARED BASE (lane ab-harness-speed, 2026-11-24). nvc-ab-20261124T070727Z-69dac2 and ...T095727Z-92fd9f timed the
+candidate base once PER ARM: 165 base races for 109 distinct ones (122 within each job), 852 s of repeated base wall and a base board process
+per unit. plan now orders the B units so arms on the same races run next to each other (overlap_order), and before
+each base chunk the job runs
+  base-share --target BASE_DIR --ids CHUNK --source DIR... [--max-age-s S] --out TODO
+        ON THE BOX: every race of CHUNK some base board of this job (another unit's base of the same rows; for full
+        rows also the listed rows' candidate board) holds as done, finished at most S seconds ago (BASE_MAX_AGE_S,
+        PC_AB_BASE_MAX_AGE_S), is copied into BASE_DIR's board with a "shared_base" record (board, finished, age); the
+        rest go to TODO and are timed now, so a base older than the bound is timed again (the drift guard). The A/B
+        summary (tools/ops/targeted_rows.py) prints for every pair the base it used and the gap from that base's end
+        to the arm's start.
+
 Our arms only, GPU only, one warm-up and one timed run per arm (the board's --rounds 1). Tests:
 tools/test_measure_owed.py.
 """
@@ -67,6 +79,7 @@ import importlib.util
 import json
 import os
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -138,11 +151,22 @@ def race_planner(planner, vendor):
     return fam, planned
 
 
-def row_races(row, fam, planned):
-    """(lanes the board still has, lanes it lost, rows (None = full), the races) of one board / ab row."""
+def host_lanes(planner):
+    """The board lanes whose ours arm is our CPU host binding (bench_board_neural.DEVICE_OF "cpu": the *-infer rows
+    and lm-host-train-step). The board plans no race for them (bench_board.py plan_races: "ours would run on the CPU:
+    never raced"), because our CPU is never timed (AGENTS.md part 3). Lane mlp-infer-cell, 2026-11-24: jobs nvc1-0004
+    and nvc1-0007 (L40S) put mlp-infer and mamba2-infer in the board's --lanes, planned nothing for them and reported
+    no cell and no reason; such a lane is now named in not-planned.json and left out of the board arguments."""
+    device_of = getattr(getattr(planner, "NEURAL", None), "DEVICE_OF", None) or {}
+    return frozenset(l for l, d in device_of.items() if d == "cpu")
+
+
+def row_races(row, fam, planned, host=frozenset()):
+    """(lanes the board times, lanes it lost or never times, rows (None = full), the races) of one board / ab row.
+    A lost lane is one the board no longer has; a HOST lane (host_lanes) is one it never races."""
     want_lanes = as_list(row["lane"])
-    gone = [l for l in want_lanes if l not in fam]
-    lane_list = [l for l in want_lanes if l in fam]
+    gone = [l for l in want_lanes if l not in fam or l in host]
+    lane_list = [l for l in want_lanes if l in fam and l not in host]
     rows = None if row.get("rows") in (None, "full") else int(row["rows"])
     ds = row.get("dataset") or "*"
     races = [r for r in planned(lane_list, rows) if ds == "*" or r["dataset"] == ds] if lane_list else []
@@ -156,10 +180,11 @@ def data_keys(doc, paper, planner, vendor, data_root, b_present=(), prior_presen
     (tools/ops/measure_candidate.py) stages these before a submit and the job checks them after its plan (2026-11-12:
     a hand-written list left out higgs and half the smoke shards refused)."""
     fam, planned = race_planner(planner, vendor)
+    host = host_lanes(planner)
     races = [r for r in (paper.get("recipes") or []) if r.get("family") and r.get("lane") and r.get("dataset")]
     for row in doc.get("rows") or []:
         if row.get("kind") in ("board", "ab") and row_arms(row, b_present, prior_present)[0]:
-            races += row_races(row, fam, planned)[3]
+            races += row_races(row, fam, planned, host)[3]
     needed, _ = planner.data_needs(races)
     out = [(planner.R2_KEYS[n], os.path.join(data_root, planner.DATA_FILES[n])) for n in needed if n in planner.R2_KEYS]
     corpus = sorted({k for r in races if r["family"] == "algos"
@@ -173,6 +198,7 @@ def plan(doc, paper, planner, vendor, b_present, prior_present=False):
     if doc.get("schema") != SCHEMA:
         raise SystemExit("measure_owed: not a %s document" % SCHEMA)
     fam, planned = race_planner(planner, vendor)
+    host = host_lanes(planner)
     paper_ids = set(paper.get("race_ids") or [])
     pb = paper.get("bench_board_args") or {}
     families, lanes, datasets = list(pb.get("families") or []), list(pb.get("lanes") or []), list(pb.get("datasets") or [])
@@ -200,9 +226,11 @@ def plan(doc, paper, planner, vendor, b_present, prior_present=False):
                 "(PC_PRIOR_VERSION is the paper baseline)")
         if not arms:
             continue
-        lane_list, gone, rows, races = row_races(row, fam, planned)
+        lane_list, gone, rows, races = row_races(row, fam, planned, host)
         for l in gone:
-            missing["%s %s" % (rid, l)] = "lane %s is no longer a board lane" % l
+            missing["%s %s" % (rid, l)] = (
+                "lane %s runs our CPU host binding: the board never races it (our CPU is never timed)" % l
+                if l in host else "lane %s is no longer a board lane" % l)
         if not lane_list:
             continue
         ds = row.get("dataset") or "*"
@@ -275,6 +303,142 @@ def base_caps(board, ids, cap_ids):
     return out
 
 
+#: SHARED BASE (lane ab-harness-speed, 2026-11-24): the default drift bound, seconds from the shared base race's end to
+#: the start of the chunk that takes it. Today's back-to-back unit puts a base race and its arm race up to two chunks
+#: apart (the base chunk's later races, then the arm chunk's earlier ones: PC_TG_CHUNK_S 600 s of base time each), so
+#: 1200 s keeps every arm no further from its base than a back-to-back unit already allowed. paper_compare_job.sh
+#: passes PC_AB_BASE_MAX_AGE_S.
+BASE_MAX_AGE_S = 1200
+
+
+def _iso_s(text):
+    """Epoch seconds of a board's ISO UTC stamp ('2026-11-24T11:27:02Z'), or None."""
+    import datetime
+    try:
+        return datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=datetime.timezone.utc).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def loop_key(rec, loop_cap=None):
+    """(A/B LOOP MODE, tools/ab_loop.py) the loop mode a board race ran in, as compared for sharing: the race's own
+    `loop_mode` record ({mode, k, param}); None for a race timed with loop mode off (the whole operation)."""
+    lm = (rec or {}).get("loop_mode")
+    return None if not lm else (lm.get("mode"), lm.get("k"), lm.get("param"))
+
+
+def planned_loop_key(rid, loop_cap):
+    """The loop_key a race of id RID ('family/lane/dataset/...') gets when timed with --loop-cap LOOP_CAP."""
+    if loop_cap in (None, "", "off"):
+        return None
+    import ab_loop as AL
+    family, lane = rid.split("/")[:2]
+    p = AL.race_plan(family, lane, None if loop_cap == "table" else int(loop_cap))
+    return (p["mode"], p.get("k"), p.get("param"))
+
+
+def share_base(target, ids, sources, now_s, max_age_s=BASE_MAX_AGE_S, loop_cap=None):
+    """(board, shared {race: provenance}, todo [race]) for one base chunk of an owed A/B unit.
+
+    TARGET is the unit's base board (a document or None), SOURCES [(board dir, board document)] the base boards this
+    job already wrote on this box (the other units' bases of the same rows, and the listed rows' candidate board for
+    full rows: the same candidate venv and board arguments). A race of IDS the target already holds as done is left
+    alone; a race some source holds as done, finished at most MAX_AGE_S before NOW_S, is copied into the target with a
+    "shared_base" record (its board, finish time and age), the freshest when several hold it; every other race is in
+    TODO, to be timed now. The target board is created from the freshest source's document when it does not exist
+    (same box, same candidate bytes: bench_board resumes it). A/B LOOP MODE: a source race is shared only when it ran
+    in the loop mode LOOP_CAP gives that race (a capped base is never compared with a whole-operation arm, nor the
+    other way round); the listed rows' candidate board (loop mode off) therefore never feeds a capped unit."""
+    races = dict(((target or {}).get("races") or {}))
+    shared, todo = {}, []
+    for rid in ids:
+        if (races.get(rid) or {}).get("status") == "done":
+            continue
+        best = None
+        for bdir, doc in sources:
+            rec = ((doc or {}).get("races") or {}).get(rid)
+            if not rec or rec.get("status") != "done" or rec.get("shared_base"):
+                continue      # a shared copy is never shared again: the timed original is the source
+            if loop_key(rec) != planned_loop_key(rid, loop_cap):
+                continue      # another loop mode or cap (A/B LOOP MODE)
+            fin = _iso_s(rec.get("finished"))
+            if fin is None or now_s - fin > max_age_s or now_s < fin:
+                continue
+            if best is None or fin > best[0]:
+                best = (fin, bdir, doc, rec)
+        if best is None:
+            todo.append(rid)
+            continue
+        fin, bdir, doc, rec = best
+        prov = {"board": bdir, "finished": rec.get("finished"), "age_s": int(now_s - fin), "max_age_s": max_age_s}
+        races[rid] = dict(json.loads(json.dumps(rec)), shared_base=prov)
+        shared[rid] = prov
+    if not shared:
+        return target, shared, todo
+    if target is None:
+        # the board document (box, config, boot ids) of the source of the freshest shared race; its own run lists
+        # (plan, preflight, selections) stay with it
+        fresh = max(shared.values(), key=lambda p: _iso_s(p["finished"]) or 0)["board"]
+        src = next(doc for d, doc in sources if d == fresh)
+        target = {k: v for k, v in src.items() if k not in ("races", "plan", "preflight", "superseded",
+                                                             "measurement_selection", "skipped_recipes",
+                                                             "failed_preflight_recipes")}
+        target["created"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now_s))
+    target = dict(target, races=races)
+    return target, shared, todo
+
+
+def cmd_base_share(a):
+    read = lambda p: [x.strip() for x in open(p) if x.strip()] if p and os.path.isfile(p) else []  # noqa: E731
+    ids = read(a.ids)
+    tpath = os.path.join(a.target, "board.json")
+    target = load_board(tpath)
+    if target is not None and "placeholder" in target:
+        target = None
+    sources = []
+    for d in a.source:
+        d = d.rstrip("/")
+        if os.path.abspath(d) == os.path.abspath(a.target):
+            continue
+        doc = load_board(os.path.join(d, "board.json"))
+        if doc is not None and "placeholder" not in doc:
+            sources.append((d, doc))
+    now_s = time.time() if a.now is None else a.now
+    board, shared, todo = share_base(target, ids, sources, now_s, a.max_age_s, a.loop_cap)
+    if shared:
+        os.makedirs(a.target, exist_ok=True)
+        PC.write_atomic(tpath, PC.json_text(board))
+    PC.write_atomic(a.out, "".join(i + "\n" for i in todo))
+    srcs = sorted({os.path.basename(p["board"]) for p in shared.values()})
+    print("OWED-BASE-SHARE races=%d shared=%d to_time=%d max_age_s=%d%s" % (
+        len(ids), len(shared), len(todo), a.max_age_s, (" from " + ",".join(srcs)) if srcs else ""))
+    return 0
+
+
+def overlap_order(units):
+    """The B units of UNITS ({(arm, rows): [ids]}) in run order: candidate and prior units first (unit_order), then
+    each next B unit the one sharing the most races with the unit just placed (same rows), ties by unit_order, so
+    arms timed on the same races run next to each other and share one base (SHARED BASE)."""
+    keys = sorted(units, key=unit_order)
+    head = [k for k in keys if k[0] in ARMS_FIXED]
+    rest = [k for k in keys if k[0] not in ARMS_FIXED]
+    out = list(head)
+    while rest:
+        nxt = rest[0]
+        if out and out[-1][0] not in ARMS_FIXED:
+            last = out[-1]
+            prev = set(units[last])
+            best = 0
+            for k in rest:      # the first unit (unit_order) with the largest overlap; none: the next in unit_order
+                n = len(prev & set(units[k])) if k[1] == last[1] else 0
+                if n > best:
+                    best, nxt = n, k
+        out.append(nxt)
+        rest.remove(nxt)
+    return out
+
+
 def cmd_base_caps(a):
     read = lambda p: [x.strip() for x in open(p) if x.strip()] if p and os.path.isfile(p) else []  # noqa: E731
     caps = base_caps(load_board(a.board), read(a.ids), read(a.cap_ids))
@@ -300,7 +464,7 @@ def cmd_plan(a):
     units, smoke, drivers, missing, rowmap, bargs = plan(doc, paper, planner, a.vendor, b_present, a.prior)
     os.makedirs(a.out_dir, exist_ok=True)
     lines = []
-    for key in sorted(units, key=unit_order):
+    for key in overlap_order(units):     # arms on the same races next to each other: they share one base
         arm, rows = key
         f = os.path.join(a.out_dir, "ids-%s-%s.txt" % (arm, rows))
         PC.write_atomic(f, "".join(i + "\n" for i in units[key]))
@@ -606,6 +770,17 @@ def build_parser():
     bc.add_argument("--ids", required=True, help="the races of the chunk about to run")
     bc.add_argument("--cap-ids", required=True, help="the unit's ids-<arm>-<rows>.cap.txt")
     bc.add_argument("--out", required=True)
+    bs = sub.add_parser("base-share", help="(box) copy this job's fresh base races into a unit's base board "
+                        "(SHARED BASE); write the races still to time")
+    bs.add_argument("--target", required=True, help="the unit's base board dir (board-tg-ab-<arm>-base-<rows>)")
+    bs.add_argument("--ids", required=True, help="the base chunk about to run")
+    bs.add_argument("--source", action="append", default=[], help="a base board dir of this job (repeat it)")
+    bs.add_argument("--max-age-s", type=int, default=BASE_MAX_AGE_S,
+                    help="share a base race finished at most this many seconds ago (default %(default)s)")
+    bs.add_argument("--loop-cap", default=None, metavar="off|table|K",
+                    help="the --loop-cap the unit's boards run with (A/B LOOP MODE): only races of that mode are shared")
+    bs.add_argument("--now", type=float, default=None, help=argparse.SUPPRESS)
+    bs.add_argument("--out", required=True, help="the races still to time (the chunk's .base file)")
     r = sub.add_parser("report", help="the owed rows' numbers from the job's boards and drivers")
     r.add_argument("--owed", required=True)
     r.add_argument("--plan-dir", required=True)
@@ -623,7 +798,7 @@ def build_parser():
 def main(argv=None):
     a = build_parser().parse_args(argv)
     return {"plan": cmd_plan, "plan-check": cmd_plan_check, "data-keys": cmd_data_keys,
-            "base-caps": cmd_base_caps, "report": cmd_report}[a.cmd](a)
+            "base-caps": cmd_base_caps, "base-share": cmd_base_share, "report": cmd_report}[a.cmd](a)
 
 
 if __name__ == "__main__":

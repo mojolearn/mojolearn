@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # HIGHER-ORDER GRADIENTS: THE NEW NODE KINDS AND ELEMENT BODIES (lane
-# ag-ho-core, docs/plans/AUTOGRAD_HIGHER_ORDER.md sections 1.2-1.3).
+# ag-ho-core, plan AUTOGRAD_HIGHER_ORDER (git history) sections 1.2-1.3).
 #
 # backward_recorded (autograd/higher.mojo) writes every VJP as recorded tape
 # operations. Two of those operations are new node kinds whose own VJPs
@@ -146,6 +146,64 @@ def higher_family(op: Int) -> String:
         return "attention_step"
     if tag == 120 or tag == 121:
         return "small_mlp"
+    # nn-blocks-scatter begin
+    if tag == 198:
+        return "scatter_add"
+    if tag >= 199 and tag <= 201:
+        return "segment_sum / segment_mean / segment_max"
+    # nn-blocks-scatter end
+    # nn-blocks-qkv begin
+    if tag == 202 or tag == 203:
+        return "attention"
+    # nn-blocks-qkv end
+    # session-ops-resize begin: the Sequential layer tags Session.pad(mode=) and Session.interpolate record
+    # (autograd/nn_conv.mojo NNC_TAG_PAD, NNC_TAG_UPSAMPLE)
+    if tag == 561:
+        return "pad (reflect / replicate)"
+    if tag == 564:
+        return "interpolate"
+    # session-ops-resize end
+    # session-ops-conv begin: Session.conv_transpose1d / 2d record the transposed convolution's tag
+    # (autograd/nn_conv.mojo NNC_TAG_CONV_TRANSPOSE)
+    if tag == 560:
+        return "conv_transpose1d / conv_transpose2d"
+    # session-ops-conv end
+    # session-ops-pool begin: the adaptive pools' nodes (autograd/nn_conv.mojo NNC_TAG_ADAPT_AVG / _MAX)
+    if tag == 562:
+        return "adaptive_avg_pool"
+    if tag == 563:
+        return "adaptive_max_pool"
+    # session-ops-pool end
+    # session-ops-extra begin
+    if tag == 6990:
+        return "gather (or topk's values)"
+    if tag == 6991:
+        return "logsumexp"
+    # session-ops-extra end
+    # session-ops-rest begin: the Session forms of Sequential's layers (autograd/session_ops_rest.mojo)
+    if tag == 6710 or tag == 6711 or tag == 174:
+        return "multi_head_attention / positional_encoding"
+    if tag == 3420:
+        return "ctc_loss"
+    if tag >= 240 and tag <= 247:
+        return "selective_scan / ssd_scan / trapezoid_scan"
+    # session-ops-rest end
+    # scvi-1 begin: autograd/special_api.mojo SPF_TAG_UNARY, SPF_TAG_COUNT
+    if tag == 204:
+        return "lgamma / digamma"
+    if tag == 205:
+        return "nb_log_prob / zinb_log_prob / poisson_log_prob"
+    # scvi-1 end
+    # gnn-edge-1 begin: autograd/gnn_rules.mojo GNN_TAG_GATHER, GNN_TAG_SEGMENT
+    if tag == 300 or tag == 301:
+        return "nn_conv / dmpnn / mesh_block (edge gather and aggregation)"
+    # gnn-edge-1 end
+    # fft-2: autograd/spectral_api.mojo SPX_TAG (the tape transforms and AFNO2D's spectral MLP)
+    if tag == 206:
+        return "fft / ifft / rfft / irfft / afno2d"
+    # lane onnx-ops-5: autograd/nn_scatter.mojo NN_SCATTER_ND_TAG
+    if tag == 207:
+        return "scatter_nd"
     return "custom"
 
 

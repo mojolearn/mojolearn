@@ -1,15 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Original Spectral numerical graphs over the typed production providers.
 
 Expected relations are the original tests' independent column/diagonal and
 partition oracles. No eigenvector sign or repeated-eigenvalue basis is invented.
 Original inputs are saved test data, never fitted outputs or release hashes.
 """
+from std.sys.compile import is_defined
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from std.math import isfinite
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.dense_coo import nonzero_f32_count, nonzero_f32_fill, F32P, I32P
-from core.spectral_native_api import (
+from spectral.dense_coo import nonzero_f32_count, nonzero_f32_fill, F32P, I32P
+from spectral.spectral_native_api import (
     SpectralDriver,
     SpectralInput,
     SpectralStateView,
@@ -20,13 +24,15 @@ from core.spectral_native_api import (
 )
 from checks.native_tests.spectral_dense import clear, read_words, floats, unchanged
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.spectral_native_host import SpectralHostKernels
-from core.spectral_native_provider import spectral_native_v1
-from core.spectral_native_device import SpectralDeviceKernels
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+from spectral.spectral_native_host import SpectralHostKernels
+from spectral.spectral_native_provider import spectral_native_v1
+from spectral.spectral_native_device import SpectralDeviceKernels
 
 
-comptime SPECTRAL_NATIVE_COMMON_FIXTURES = 7
+# The column this binary was built for (`-D MOJOLEARN_COLUMN_CPU=1` builds the host column).
+
+
+comptime SPECTRAL_NATIVE_COMMON_FIXTURES = 8
 comptime SPECTRAL_NATIVE_DENSE_FIXTURES = 2
 comptime SPECTRAL_NATIVE_GUARD = Float32(12521.25)
 
@@ -261,6 +267,27 @@ def separated_partition(driver: SpectralDriver) raises:
         _ = embedding^
 
 
+def four_cycle_embedding(driver: SpectralDriver) raises:
+    # An unnormalized four-cycle has eigenvalues 0, 2, 2, 4. Asking for two
+    # nontrivial components must return two independent vectors for 2.
+    var graph: List[Float32] = [0,1,0,1, 1,0,1,0, 0,1,0,1, 1,0,1,0]
+    var result = guarded(8)
+    embed(driver, graph, 4, 4, 1, 2, 2, False, True, 7, 1e-5, result)
+    var cross = Float64(0)
+    for col in range(2):
+        var norm = Float64(0)
+        for row in range(4):
+            var value = Float64(result[1 + row * 2 + col])
+            norm += value * value
+            var neighbors = Float64(result[1 + ((row + 1) % 4) * 2 + col]) + Float64(result[1 + ((row + 3) % 4) * 2 + col])
+            require(abs(neighbors) < 1e-5, "Four-cycle Laplacian residual for eigenvalue 2")
+            if col == 0:
+                cross += value * Float64(result[2 + row * 2])
+        require(abs(norm - 1) < 1e-5, "Four-cycle eigenvector must have unit norm")
+    require(abs(cross) < 1e-5, "The repeated eigenvalue needs two orthogonal vectors")
+    guards(result)
+
+
 def fixture(driver: SpectralDriver, unit: Int) raises:
     if unit < 3:
         simple_embedding(driver, unit, False)
@@ -273,23 +300,11 @@ def fixture(driver: SpectralDriver, unit: Int) raises:
     elif unit == 6:
         separated_partition(driver)
     elif unit == 7:
+        four_cycle_embedding(driver)
+    elif unit == 8:
         simple_embedding(driver, 2, True)
     else:
         diagonal_relation(driver, True)
-
-
-# ---- The host column (was spectral_native_cpu_suite.mojo) ----
-# Original independent Spectral numerical graphs run across host cores.
-def _run_cpu(mut report: Report) raises:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    var cases = report.cases(SPECTRAL_NATIVE_COMMON_FIXTURES)
-    def task(unit: Int) {imm cases}:
-        try:
-            var driver = SpectralDriver(spectral_native_v1[SpectralHostKernels])
-            fixture(driver, unit)
-        except error:
-            cases.fail(unit, error)
-    report.parallel(task, SPECTRAL_NATIVE_COMMON_FIXTURES)
 
 
 # ---- The device column (was spectral_native_gpu_suite.mojo) ----
@@ -301,26 +316,25 @@ def _run_cpu(mut report: Report) raises:
 comptime SPECTRAL_NATIVE_GPU_FIXTURES = SPECTRAL_NATIVE_COMMON_FIXTURES + SPECTRAL_NATIVE_DENSE_FIXTURES
 
 
-def _run_gpu(mut report: Report) raises:
+def _host_fixture(unit: Int) raises:
+    var driver = SpectralDriver(spectral_native_v1[SpectralHostKernels])
+    fixture(driver, unit)
+
+
+def test_graphs() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    var driver = SpectralDriver(spectral_native_v1[SpectralDeviceKernels])
-    var cases = report.cases(SPECTRAL_NATIVE_GPU_FIXTURES)
-    for unit in range(SPECTRAL_NATIVE_GPU_FIXTURES):
-        try:
-            fixture(driver, unit)
-        except error:
-            cases.fail(unit, error)
+    comptime if CPU_COLUMN_BUILD:
+        check_cases("graph", SPECTRAL_NATIVE_COMMON_FIXTURES, _host_fixture)
+    else:
+        # One graph at a time on the physical GPU (the common graphs, then the dense provider routes); existing
+        # kernels remain parallel. The shared-DeviceContext concurrent-submission failure stays separate.
+        var driver = SpectralDriver(spectral_native_v1[SpectralDeviceKernels])
+        for unit in range(SPECTRAL_NATIVE_GPU_FIXTURES):  # driver-loop: one graph at a time on the one device
+            try:
+                fixture(driver, unit)
+            except problem:
+                raise Error("graph row " + String(unit) + ": " + String(problem))
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if CPU_COLUMN_BUILD:
-            _run_cpu(report)
-        else:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("spectral_native", cpu=True, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

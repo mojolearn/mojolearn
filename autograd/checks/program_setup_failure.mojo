@@ -67,6 +67,12 @@ struct FaultExec(Exec, Movable):
     def sync(mut self) raises:
         self.host.sync()
 
+    def kept_find(mut self, key: Int) -> Int:
+        return self.host.kept_find(key)
+
+    def kept_add(mut self, key: Int, p: FP, n: Int) raises:
+        self.host.kept_add(key, p, n)
+
     def execution_profile_begin(mut self) raises:
         self.host.execution_profile_begin()
 

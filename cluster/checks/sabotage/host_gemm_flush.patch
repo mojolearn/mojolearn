@@ -1,7 +1,7 @@
-diff --git a/cluster/host/host_gemm_cells.mojo b/cluster/host/host_gemm_cells.mojo
+diff --git a/x_decomp/host_gemm_cells.mojo b/x_decomp/host_gemm_cells.mojo
 index 735007f88..d60fe415e 100644
---- a/cluster/host/host_gemm_cells.mojo
-+++ b/cluster/host/host_gemm_cells.mojo
+--- a/x_decomp/host_gemm_cells.mojo
++++ b/x_decomp/host_gemm_cells.mojo
 @@ -90,7 +90,7 @@ def host_gemm_oracle(
              for p in range(p0, p1):
                  var av = ap.unsafe_load(p * m + i) if tn else ap.unsafe_load(i * k + p)

@@ -7,6 +7,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 
 from gemm.contract import contract_leaf_size, leaf_count, leaf_begin, leaf_end
 from checks.numerics import ftz, identical_cos, identical_mul, identical_mul_add
+from kernel_methods.epilogue_cells import rbf_proj_chain, rbf_feature_cell
 
 comptime RBF_FUSED_MAX_D = 64
 comptime RBF_FUSED_TPB = 256
@@ -33,11 +34,7 @@ def rbf_fused_transform_kernel(
         return
     var i = t // dd
     var j = t - i * dd
-    var acc = Float32(0.0)
-    for f in range(d):
-        acc = ftz(identical_mul_add(ftz(x.unsafe_load(i * d + f)), ftz(w.unsafe_load(f * dd + j)), acc))
-    var shifted = ftz(acc + ftz(b_in.unsafe_load(j)))
-    dst.unsafe_store(t, ftz(identical_mul(identical_cos(shifted), scale)))
+    dst.unsafe_store(t, rbf_feature_cell(rbf_proj_chain(x, i * d, w, j, dd, d), b_in.unsafe_load(j), scale))
 
 
 def rbf_fused_project_kernel(
@@ -62,10 +59,7 @@ def rbf_fused_project_kernel(
         return
     var i = t // dd
     var j = t - i * dd
-    var acc = Float32(0.0)
-    for f in range(d):
-        acc = ftz(identical_mul_add(ftz(x.unsafe_load(i * d + f)), ftz(w.unsafe_load(f * dd + j)), acc))
-    dst.unsafe_store(t, acc)
+    dst.unsafe_store(t, rbf_proj_chain(x, i * d, w, j, dd, d))
 
 
 # grid pass 2 (run ge123e6f9r2, NVIDIA) with pass 1 (ge123e6f9, AMD + NVIDIA), vendor-averaged scored ms on/off:

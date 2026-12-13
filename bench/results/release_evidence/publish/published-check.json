@@ -1,0 +1,218 @@
+{
+  "schema": "mojolearn.release-published-check.v3",
+  "tool": "tools/release_published_install.py",
+  "version": "0.9.0",
+  "index_url": "https://pypi.org/simple",
+  "runner": "https://github.com/mojolearn/mojolearn/actions/runs/46983403724",
+  "published": {
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl": "61346eeed1f1a907893d32805d3afae811bfd63ff2a049b92ce22d38e0a1b4fe",
+    "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a",
+    "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e",
+    "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl": "cfae737e74515c95d79d106dad3970a0389809dcba48ae207735ae0499abd486",
+    "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
+  },
+  "mismatch": [],
+  "coverage": [
+    {
+      "id": "index-resolution",
+      "status": "passed",
+      "exit_code": 0,
+      "expected": 12,
+      "completed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "published-artifact-hashes",
+      "status": "passed",
+      "exit_code": 0,
+      "expected": 5,
+      "completed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "pypi-install",
+      "status": "passed",
+      "exit_code": 0,
+      "expected": 2,
+      "completed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "import",
+      "status": "passed",
+      "exit_code": 0,
+      "expected": 1,
+      "completed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "verify-quick",
+      "status": "failed",
+      "exit_code": 1,
+      "expected": 1,
+      "completed": 0,
+      "failed": 1,
+      "skipped": 0
+    }
+  ],
+  "checks": {
+    "index-resolution": [
+      {
+        "name": "index",
+        "passed": true,
+        "index": "https://pypi.org/simple"
+      },
+      {
+        "name": "index-listing",
+        "passed": true,
+        "waited_s": 0.5,
+        "polls": 1,
+        "missing": []
+      },
+      {
+        "name": "resolved:mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
+        "passed": true,
+        "files": [
+          "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl"
+        ],
+        "pip_exit": 0
+      },
+      {
+        "name": "index-digest:mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
+        "passed": true,
+        "index_sha256": "61346eeed1f1a907893d32805d3afae811bfd63ff2a049b92ce22d38e0a1b4fe",
+        "sha256": "61346eeed1f1a907893d32805d3afae811bfd63ff2a049b92ce22d38e0a1b4fe"
+      },
+      {
+        "name": "resolved:mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+        "passed": true,
+        "files": [
+          "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl"
+        ],
+        "pip_exit": 0
+      },
+      {
+        "name": "index-digest:mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+        "passed": true,
+        "index_sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a",
+        "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
+      },
+      {
+        "name": "resolved:mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+        "passed": true,
+        "files": [
+          "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl"
+        ],
+        "pip_exit": 0
+      },
+      {
+        "name": "index-digest:mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+        "passed": true,
+        "index_sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e",
+        "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
+      },
+      {
+        "name": "resolved:mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+        "passed": true,
+        "files": [
+          "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl"
+        ],
+        "pip_exit": 0
+      },
+      {
+        "name": "index-digest:mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+        "passed": true,
+        "index_sha256": "cfae737e74515c95d79d106dad3970a0389809dcba48ae207735ae0499abd486",
+        "sha256": "cfae737e74515c95d79d106dad3970a0389809dcba48ae207735ae0499abd486"
+      },
+      {
+        "name": "resolved:mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+        "passed": true,
+        "files": [
+          "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl"
+        ],
+        "pip_exit": 0
+      },
+      {
+        "name": "index-digest:mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+        "passed": true,
+        "index_sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b",
+        "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
+      }
+    ],
+    "published-artifact-hashes": [
+      {
+        "name": "candidate:mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
+        "passed": true,
+        "published_sha256": "61346eeed1f1a907893d32805d3afae811bfd63ff2a049b92ce22d38e0a1b4fe",
+        "candidate_sha256": "61346eeed1f1a907893d32805d3afae811bfd63ff2a049b92ce22d38e0a1b4fe"
+      },
+      {
+        "name": "candidate:mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+        "passed": true,
+        "published_sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a",
+        "candidate_sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
+      },
+      {
+        "name": "candidate:mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+        "passed": true,
+        "published_sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e",
+        "candidate_sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
+      },
+      {
+        "name": "candidate:mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+        "passed": true,
+        "published_sha256": "cfae737e74515c95d79d106dad3970a0389809dcba48ae207735ae0499abd486",
+        "candidate_sha256": "cfae737e74515c95d79d106dad3970a0389809dcba48ae207735ae0499abd486"
+      },
+      {
+        "name": "candidate:mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+        "passed": true,
+        "published_sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b",
+        "candidate_sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
+      }
+    ],
+    "pypi-install": [
+      {
+        "name": "pip-install",
+        "passed": true,
+        "requested": "mojolearn==0.9.0",
+        "exit": 0
+      },
+      {
+        "name": "installed-versions",
+        "passed": true,
+        "installed": {
+          "mojolearn": "0.9.0",
+          "mojolearn-amd": "0.9.0",
+          "mojolearn-core": "0.9.0",
+          "mojolearn-nvidia": "0.9.0"
+        }
+      }
+    ],
+    "import": [
+      {
+        "name": "import-mojolearn",
+        "passed": true,
+        "exit": 0,
+        "version": "0.9.0"
+      }
+    ],
+    "verify-quick": [
+      {
+        "name": "verify-quick",
+        "passed": false,
+        "exit": 1
+      }
+    ]
+  },
+  "status": "failed",
+  "exit_code": 1,
+  "failure": "failed",
+  "failure_why": "verify-quick",
+  "error": null
+}

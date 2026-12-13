@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: gpu
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Gate for `gbdt/methods/pointwise_kernels.mojo`, the POINTWISE host layer.
 
@@ -171,6 +172,9 @@ RUN IT
     pixi run mojo run -I . checks/pointwise_dispatch_check.mojo
 """
 
+from std.testing import TestSuite
+from checks.native_tests.kit import download_buffer_into, download_host_into, upload_whole_into
+
 from max.gpu.host import DeviceContext
 
 from checks.kernel_matrix import (
@@ -195,7 +199,6 @@ from gbdt.methods.pointwise_kernels import (
     compute_hist2,
     compute_hist2_non_binary,
     folds_histogram_from_folds,
-    pw_int_slots_on,
 )
 
 # 24,000 rows is not decoration. `EstimateBlockPerFeatureMultiplier` refuses
@@ -493,7 +496,7 @@ def compare(
     return bad
 
 
-def run_checks() raises:
+def test_pointwise_dispatch() raises:
     var ctx = DeviceContext()
     var failures = 0
     var fx = Fixture()
@@ -798,7 +801,8 @@ def run_checks() raises:
         var est = m_2c
         if est > PW_MAX_MULTIPLIER:
             est = PW_MAX_MULTIPLIER
-        int_slot_store = pw_int_slots_on() and est > 1 and (est & (est - 1)) == 0
+        # MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF deleted 2026-11-24 (lane ab-outcome-2): the split is always offered
+        int_slot_store = est > 1 and (est & (est - 1)) == 0
     var want2c = zeros(line2)
     for k in range(line2):
         if int_slot_store:
@@ -1209,20 +1213,5 @@ def run_checks() raises:
     print("pointwise dispatch: F1-F7 pass")
 
 
-# Registered by lane checks-toplevel (2026-11-16): a standalone main() under
-# checks/ that no CI job ran. One process per check name in CI keeps any
-# fresh-process precondition. Device column only: the suite needs a GPU, so the CPU build never instantiates it.
-from checks.native_tests.runner import Check, Column, Report, CPU_COLUMN_BUILD
-from checks.native_tests.kit import download_buffer_into, download_host_into, upload_whole_into
-
-
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if not CPU_COLUMN_BUILD:
-            run_checks()
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("pointwise_dispatch_check", cpu=False, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

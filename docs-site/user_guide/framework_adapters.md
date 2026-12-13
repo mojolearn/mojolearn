@@ -1,15 +1,15 @@
 # PyTorch and MAX
 
-mojolearn runs a whole PyTorch model as one mojolearn program, and trains mojolearn models from PyTorch
-and MAX. The framework holds the tensors and moves them; every operation on the data is mojolearn's. mojolearn
-runs whole models only: there is no entry point for running single mojolearn operations inside a
+Mojolearn runs a whole PyTorch model as one Mojolearn program and trains Mojolearn models on PyTorch
+and MAX data. The framework holds the tensors and moves them; every operation on the data is Mojolearn's.
+Mojolearn runs whole models only: there is no entry point for running Mojolearn operations inside a
 PyTorch or MAX graph.
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 ## Run an exported PyTorch model
 
-Export the model once, then import its graph and weights into mojolearn:
+Export the model once, then import its graph and weights into Mojolearn:
 
 ```python
 import torch
@@ -34,7 +34,7 @@ first input's device; an `argmax` output uses `int32`.
   retain their original weights.
 - Unsupported graph operations produce an `UnsupportedModel` error naming the
   unsupported nodes.
-- `numeric_mode="fast"` is Apple only. The default is `identical`.
+- Imported models default to `identical`. See [Numeric modes](numeric_modes.md).
 
 CUDA and ROCm tensors on GPU zero use device buffers. Other tensors, including
 Apple MPS tensors, use host staging and return outputs to the input's device.
@@ -53,89 +53,76 @@ program.save("model.mlprog")
 For an artifact with an open input dimension, supply its fixed shape at import:
 `mojolearn.import_model("model.onnx", shapes={"input": (8, 3)})`.
 
-## Train from PyTorch
+## Train on PyTorch data
 
-`torch.ops.mojolearn.train(inputs, model, options, scalars)` fits a whole mojolearn `Sequential` model
-in one call: the forward pass, backward pass, optimizer, batches and epochs all run in mojolearn. It
-returns the fitted parameters, both optimizer moments, the training state and the loss curve as new
-tensors.
+Train a Mojolearn `Sequential` model on PyTorch tensors with the ordinary API: the forward pass, backward
+pass, optimizer, batches and epochs all run in Mojolearn. Pass the data as arrays and read the fitted
+state back as arrays:
 
 ```python
+import numpy as np
 import torch
-import mojolearn.adapters.torch
+import mojolearn
 
 x = torch.randn(8, 1, device="cuda")
 y = 2 * x + 1
-parameters = torch.zeros(2, device="cuda")  # one Linear(1, 1) with bias
 
-model = [1, 1, 1, 1, 1, 1, 0]                   # one input, one Linear(1, 1) with bias
-options = [0, 0, 0, 0, 0, 1, 2, 1, 0, 1, 0, 0, 0]  # MSE, dense target, SGD, batch 2, 1 epoch
-scalars = [0.125, 0, 0, 1e-8, 0, 0, 0, 1, 1, 0]    # learning rate 0.125
-fitted, moment1, moment2, state, curve = torch.ops.mojolearn.train([x, y, parameters], model, options,
-                                                                   scalars)
+model = mojolearn.Sequential(numeric_mode="identical").linear(1)
+model.compile(loss="mse", optimizer="sgd", lr=0.125)
+model.fit(x.cpu().numpy(), y.cpu().numpy(), epochs=1, batch_size=2)
+
+parameters = torch.from_numpy(np.asarray(model.params_)).to("cuda")
+curve = torch.from_numpy(np.asarray(model.loss_curve_))
 ```
 
-Inputs are contiguous `float32` tensors (`int32` for class codes) on the CPU or GPU 0, and must not
-require gradients. `options` holds 13 integers: loss (0 MSE, 1 cross entropy, 2 BCE with logits,
-3 Huber), target (0 dense `float32`, 1 `int32` class codes, 2 `int32` numeric codes), optimizer (0 SGD,
-1 Adam, 2 AdamW), flags (bit 0: Nesterov for SGD), schedule (0 constant, 1 step, 2 exponential),
-schedule step, batch size, epochs, shuffle, the low and high 32 bits of the seed, patience, and
-initialize. `scalars` holds the learning rate, momentum or beta1, beta2, epsilon, weight decay,
-dampening, tolerance, schedule gamma and Huber delta, then one value per layer (the dropout rate or
-layer-normalization epsilon, else 0). The returned parameters use the `Sequential` parameter layout.
+To continue a fit, call `fit` again with `resume=True`; it keeps the parameters, both optimizer moments
+and the training state. Across processes, save the model and load it back before resuming.
 
-## Train from MAX
+## Train on MAX data
 
-`mojolearn.adapters.max` gives a MAX graph two custom operations that call the same trainer:
-`mojolearn_train` takes `[x, y, parameters]`, and `mojolearn_train_resume` takes
-`[x, y, parameters, moment1, moment2, state, previous_curve]` to continue a fit from its saved state.
-Both return `[parameters, moment1, moment2, state, curve]`. Their `model`, `options` and `scalars`
-parameters are the lists above written as comma-separated strings:
+`mojolearn.adapters.max` converts MAX buffers to the arrays Mojolearn takes and hands results back as
+MAX buffers:
 
 ```python
-from max.driver import Accelerator
-from max.dtype import DType
-from max.engine import InferenceSession
-from max.graph import DeviceRef, Graph, TensorType, ops
-from mojolearn.adapters import max as mojolearn_max
+import mojolearn
+from mojolearn.adapters import max as ml_max
 
-gpu = DeviceRef.GPU(0)
-x_t = TensorType(DType.float32, [8, 1], device=gpu)
-p_t = TensorType(DType.float32, [2], device=gpu)
-outs = [p_t, p_t, p_t, TensorType(DType.int32, [24], device=gpu), TensorType(DType.float32, [1], device=gpu)]
-params = mojolearn_max.parameters(model="1,1,1,1,1,1,0", options="0,0,0,0,0,1,2,1,0,1,0,0,0",
-                                  scalars="0.125,0,0,1e-8,0,0,0,1,1,0")
+x = ml_max.to_array(x_buffer)       # a max.driver.Buffer or a MAX Tensor
+y = ml_max.to_array(y_buffer)
 
-with Graph("fit", input_types=[x_t, x_t, p_t], custom_extensions=mojolearn_max.custom_extensions()) as g:
-    fitted = ops.custom("mojolearn_train", gpu, [v.tensor for v in g.inputs], out_types=outs,
-                        parameters=params)
-    g.output(*[t.tensor for t in fitted])
+model = mojolearn.LinearRegression().fit(x, y)
 
-trainer = InferenceSession(devices=[Accelerator(0)]).load(g)
+predictions = ml_max.to_buffer(model.predict(x))   # a max.driver.Buffer in host memory
 ```
 
-The state is 24 `int32` words; keep its bytes with the parameters and moments to resume a fit. The
-curve holds one loss per epoch.
+`to_array` does not copy a buffer in host memory; a buffer on a GPU is first copied to host memory by
+MAX (`Buffer.to(CPU())`). `to_buffer` returns a host buffer over the result's memory, without a copy;
+move it to a GPU with `Buffer.to(device)`. Both take contiguous float32, float64, float16, int8, int32,
+int64, uint8, uint16 and uint32 data and refuse other element types and strided layouts instead of
+converting them; `to_buffer` also refuses a read-only array, which MAX would copy. A read-only
+view from `to_array` is accepted by Mojolearn's calls, which only read their inputs. The module needs MAX:
+
+```sh
+pip install max
+```
 
 ## Install
 
-The adapters ship in the mojolearn GPU wheels. Each needs its framework, at the release the adapter is
-built for; the `torch` and `max` extras install it:
+`run_torch` needs PyTorch; the `torch` extra installs it:
 
 ```sh
 pip install "mojolearn[torch]"
-pip install "mojolearn[max]"
 ```
 
-On AMD GPUs, install PyTorch's ROCm build before mojolearn:
+On AMD GPUs, install PyTorch's ROCm build before Mojolearn:
 
 ```sh
 pip install torch --index-url https://download.pytorch.org/whl/rocm7.2
 pip install mojolearn-amd
 ```
 
-On AMD, PyTorch and mojolearn share one ROCm runtime in a process. Import mojolearn before PyTorch, and
-PyTorch uses the runtime mojolearn loaded:
+On AMD, PyTorch and Mojolearn share one ROCm runtime in a process. Import Mojolearn before PyTorch, and
+PyTorch uses the runtime Mojolearn loaded:
 
 ```python
 import mojolearn
@@ -143,7 +130,7 @@ import torch
 ```
 
 To import PyTorch first, start Python with PyTorch's bundled ROCm libraries first on the library path,
-so mojolearn uses the runtime PyTorch loaded:
+so Mojolearn uses the runtime PyTorch loaded:
 
 ```sh
 export LD_LIBRARY_PATH="$(python -c 'import os, torch; print(os.path.join(os.path.dirname(torch.__file__), "lib"))'):$LD_LIBRARY_PATH"
@@ -152,6 +139,4 @@ export LD_LIBRARY_PATH="$(python -c 'import os, torch; print(os.path.join(os.pat
 In the other order without that setting, `import mojolearn` raises an `ImportError` that names both
 setups.
 
-If the installed PyTorch or MAX is not the release the adapter was built for, importing the adapter
-raises an `ImportError` that names the release to install. `import mojolearn` never imports PyTorch or
-MAX; an adapter loads only when you import it.
+`import mojolearn` never imports PyTorch or MAX.

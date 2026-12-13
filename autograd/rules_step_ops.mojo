@@ -36,6 +36,7 @@ from autograd.block_step_ops import (
     BlockStepScratch, ATTN_STEP_TAG, attn_step_backward, step_tag_code, mamba_step_backward,
 )
 from autograd.lm_head_v2_op import LM_HEAD_V2_TAG, lm_head_v2_backward_device
+from autograd.lm_head_ignore import lm_head_ignore_factor_device, lm_head_ignore_factor_host
 from autograd.small_mlp_op import SMALL_MLP_TAG, small_mlp_backward_device
 from autograd.cnn_block_op import (
     CNN_CONV_BLOCK_TAG, CNN_LINEAR_TAG, CNN_HOST_BLOCK_BACKWARD, CNN_HOST_LINEAR_BACKWARD, cnn_block_words,
@@ -140,13 +141,22 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
             # denominators; i0 rows, i1 vocab, i2 width (OpsSession._lm_head_v2)
             if len(gradients) != 2 or len(inputs) != 2:
                 raise Error("ops: lm_head_v2 backward takes [hidden, weight]")
+            # lane p090n-bytelm2: the masked form (saved i3 = 1, p3 its scratch: [kept, factor, ...];
+            # autograd/lm_head_ignore.mojo) scales by upstream * rows / kept instead of the upstream: one Int test
+            var up = upstream
+            if saved.i3 == 1:
+                up = saved.p3 + 1
+                comptime if E.IS_DEVICE:
+                    lm_head_ignore_factor_device(rebind[DeviceExec](ex), up, saved.p3, upstream, saved.i0)
+                else:
+                    lm_head_ignore_factor_host(up, saved.p3, upstream, saved.i0)
             comptime if E.IS_DEVICE:
                 lm_head_v2_backward_device(rebind[DeviceExec](ex), gradients[0], gradients[1], inputs[0], inputs[1],
-                                           saved.p0, saved.p1, saved.p2, upstream, saved.i0, saved.i1, saved.i2)
+                                           saved.p0, saved.p1, saved.p2, up, saved.i0, saved.i1, saved.i2)
             else:
                 # the host arm (autograd/lm_head_v2_host.mojo) through the executor
                 var hb: List[FP] = [gradients[0], gradients[1], inputs[0], inputs[1], saved.p0, saved.p1, saved.p2,
-                                    upstream]
+                                    up]
                 ex.lm_head_v2_host(True, hb, saved.i0, saved.i1, saved.i2)
             return
         if tag == SMALL_MLP_TAG:
@@ -179,13 +189,17 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
             var cprm = wd[0].copy()
             var pprm = wd[1].copy()
             comptime if E.IS_DEVICE:
+                var other = False
                 if self.scratch != 0:
                     var csc = _ScratchRef(unsafe_from_address=self.scratch)
-                    if csc[].cnn_other_queue:
-                        ex.sync()  # a public session: finish the upstream gradient before the x_cnn entry
+                    other = csc[].cnn_other_queue
+                if other:
+                    ex.sync()  # a public session: finish the upstream gradient before the x_cnn entry
+                # ... and the entry waits for its gradients (no may_defer): the session reads them on its own queue
                 cnn_block_backward_device(inputs[0], inputs[1], inputs[2], upstream, saved.p0, cprm, pprm, pool, need_dx,
                                           gradients[0], gradients[1], gradients[2],
-                                          Int(saved.p1) if saved.i10 != 0 else 0, Int(saved.p2) if saved.i10 != 0 else 0)
+                                          Int(saved.p1) if saved.i10 != 0 else 0, Int(saved.p2) if saved.i10 != 0 else 0,
+                                          not other)
             else:
                 var kept = saved.i10 != 0
                 var hb: List[FP] = [inputs[0], inputs[1], inputs[2], upstream, saved.p0, gradients[0], gradients[1],
@@ -199,12 +213,15 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
             if len(gradients) != 3 or len(inputs) != 3:
                 raise Error("ops: cnn_linear backward takes [h, w, b]")
             comptime if E.IS_DEVICE:
+                var other = False
                 if self.scratch != 0:
                     var lsc = _ScratchRef(unsafe_from_address=self.scratch)
-                    if lsc[].cnn_other_queue:
-                        ex.sync()  # a public session: finish the upstream gradient before the x_cnn entry
+                    other = lsc[].cnn_other_queue
+                if other:
+                    ex.sync()  # a public session: finish the upstream gradient before the x_cnn entry
+                # ... and the entry waits for its gradients (no may_defer): the session reads them on its own queue
                 cnn_linear_backward_device(inputs[0], inputs[1], upstream, saved.i0, saved.i1, saved.i2,
-                                           gradients[0], gradients[1], gradients[2])
+                                           gradients[0], gradients[1], gradients[2], not other)
             else:
                 var hb: List[FP] = [inputs[0], inputs[1], upstream, gradients[0], gradients[1], gradients[2]]
                 var hw: List[Int] = [saved.i0, saved.i1, saved.i2]

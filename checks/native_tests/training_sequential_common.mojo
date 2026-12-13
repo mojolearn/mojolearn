@@ -72,10 +72,15 @@ struct SeqModel(Movable):
     var huber_delta: Float64
     var tol: Float64
     var patience: Int
+    # lane nn-optim: f7 (rmsprop's momentum, lamb's max_grad_norm) and the schedule's argument words
+    # (autograd/nn_optim.mojo; empty: none sent, the fit reads zeros)
+    var f7: Float64
+    var sched_args: List[Float64]
     # fitted state (the door's params_, optimizer_m_, optimizer_v_, _fit_state, _curve)
     var params: List[Float32]
     var m: List[Float32]
     var v: List[Float32]
+    var w: List[Float32]      # lane stream-fits: the third optimizer state buffer (optimizer_w_; centered RMSprop)
     var state: List[Int64]
     var curve: List[Float32]
     var n_iter: Int
@@ -87,6 +92,10 @@ struct SeqModel(Movable):
     # the last validated fit's validation curve and (executed, retained) epochs
     var validation_curve: List[Float32]
     var validation_info: List[Int64]
+    # sequence lengths of the recurrent layers (lane seq-blocks-3): the fit's rows' and the next predict's rows';
+    # empty: none
+    var lengths: List[Float32]
+    var predict_lengths: List[Float32]
 
     def __init__(out self):
         self.codes = List[Int]()
@@ -107,9 +116,12 @@ struct SeqModel(Movable):
         self.huber_delta = 1.0
         self.tol = 1e-4
         self.patience = 0
+        self.f7 = 0.0
+        self.sched_args = List[Float64]()
         self.params = List[Float32]()
         self.m = List[Float32]()
         self.v = List[Float32]()
+        self.w = List[Float32]()
         self.state = List[Int64]()
         self.curve = List[Float32]()
         self.n_iter = 0
@@ -120,6 +132,8 @@ struct SeqModel(Movable):
         self.y_1d = 1
         self.validation_curve = List[Float32]()
         self.validation_info = List[Int64]()
+        self.lengths = List[Float32]()
+        self.predict_lengths = List[Float32]()
 
     # ---------------------------------------------------------------- building
     def layer(mut self, code: Int, a0: Int = 0, a1: Int = 0, a2: Int = 0, a3: Int = 0, a4: Int = 0, a5: Int = 0,
@@ -244,6 +258,7 @@ struct SeqModel(Movable):
             self.params = List[Float32](length=n_params, fill=Float32(0))
             self.m = List[Float32](length=n_params, fill=Float32(0))
             self.v = List[Float32](length=n_params, fill=Float32(0))
+            self.w = List[Float32](length=n_params, fill=Float32(0))
             self.state = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
             self.curve = List[Float32](length=epochs, fill=Float32(0))
         var ip: List[Int] = [
@@ -252,10 +267,12 @@ struct SeqModel(Movable):
             1 if resume else 0,
         ]
         var fp: List[Float64] = [
-            self.lr, self.f1, self.f2, self.eps, self.weight_decay, 0.0, self.tol, self.gamma, self.huber_delta,
+            self.lr, self.f1, self.f2, self.eps, self.weight_decay, self.f7, self.tol, self.gamma, self.huber_delta,
         ]
         for i in range(len(table)):  # driver-loop: over layers
             fp.append(table[i])
+        for i in range(len(self.sched_args)):  # small-loop(the schedule's argument words)
+            fp.append(self.sched_args[i])
         var addrs: List[Int] = [
             0, 0, Int(self.params.unsafe_ptr()), Int(self.curve.unsafe_ptr()), Int(self.m.unsafe_ptr()),
             Int(self.v.unsafe_ptr()), Int(self.state.unsafe_ptr()),
@@ -280,7 +297,9 @@ struct SeqModel(Movable):
             sources.append(CastIn.f32_c(Int(vx.unsafe_ptr()), v_rows, features))
             sources.append(CastIn.f32_c(Int(vy.unsafe_ptr()), v_rows, y_cols))
             sources.append(CastIn.f32_c(0, 1, 1))
-        self.n_iter = model_fit_native(ex, addrs, sources, prog, ip, fp)
+        elif len(self.lengths) > 0:
+            addrs.append(Int(self.lengths.unsafe_ptr()))
+        self.n_iter = model_fit_native(ex, addrs, sources, prog, ip, fp, state3=Int(self.w.unsafe_ptr()))
         ex.sync()
         self.batch = batch_size
         self.shuffle = shuffled
@@ -297,10 +316,12 @@ struct SeqModel(Movable):
 
     def _fit_floats(self) -> List[Float64]:
         var fp: List[Float64] = [
-            self.lr, self.f1, self.f2, self.eps, self.weight_decay, 0.0, self.tol, self.gamma, self.huber_delta,
+            self.lr, self.f1, self.f2, self.eps, self.weight_decay, self.f7, self.tol, self.gamma, self.huber_delta,
         ]
         for i in range(len(self.floats)):  # driver-loop: over layers
             fp.append(self.floats[i])
+        for i in range(len(self.sched_args)):  # small-loop(the schedule's argument words)
+            fp.append(self.sched_args[i])
         return fp^
 
     # ---------------------------------------------------------------- checkpoints
@@ -316,7 +337,7 @@ struct SeqModel(Movable):
         ]
         var addrs: List[Int] = [
             Int(self.params.unsafe_ptr()), Int(self.m.unsafe_ptr()), Int(self.v.unsafe_ptr()),
-            Int(self.state.unsafe_ptr()), Int(self.curve.unsafe_ptr()),
+            Int(self.state.unsafe_ptr()), Int(self.curve.unsafe_ptr()), Int(self.w.unsafe_ptr()),
         ]
         return model_save_checkpoint(file, self.program(features), addrs, ip, self._fit_floats(), List[Int]())
 
@@ -336,14 +357,30 @@ struct SeqModel(Movable):
         self.params = List[Float32](length=n_params, fill=Float32(0))
         self.m = List[Float32](length=n_params, fill=Float32(0))
         self.v = List[Float32](length=n_params, fill=Float32(0))
+        self.w = List[Float32](length=n_params, fill=Float32(0))
         self.state = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
         self.curve = List[Float32](length=max(n_run, 1), fill=Float32(0))
         var addrs: List[Int] = [
             Int(self.params.unsafe_ptr()), Int(self.m.unsafe_ptr()), Int(self.v.unsafe_ptr()),
-            Int(self.state.unsafe_ptr()), Int(self.curve.unsafe_ptr()), 0,
+            Int(self.state.unsafe_ptr()), Int(self.curve.unsafe_ptr()), 0, Int(self.w.unsafe_ptr()),
         ]
         _ = model_load_checkpoint(file, addrs)
         self.n_iter = n_run
+        self.opt = info.ints[2]
+        self.flags = info.ints[3]
+        self.sched = info.ints[4]
+        self.step_size = info.ints[5]
+        self.lr = info.floats[0]
+        self.f1 = info.floats[1]
+        self.f2 = info.floats[2]
+        self.eps = info.floats[3]
+        self.weight_decay = info.floats[4]
+        self.f7 = info.floats[5]
+        self.gamma = info.floats[7]
+        if self.sched >= 3:
+            self.sched_args = List[Float64]()
+            for k in range(9, len(info.floats)):  # small-loop(8: the schedule's argument words)
+                self.sched_args.append(info.floats[k])
         self.batch = info.ints[7]
         self.shuffle = info.ints[8] != 0
         self.target = info.ints[1]
@@ -373,9 +410,12 @@ struct SeqModel(Movable):
         elif transform == OUT_ARGMAX or transform == OUT_THRESHOLD:
             width = 1
         var out = List[Float32](length=rows * width, fill=Float32(-7.0))
-        model_predict(ex, spec, CastIn.f32_c(Int(x.unsafe_ptr()), rows, features), rows,
-                      FP(unsafe_from_address=Int(self.params.unsafe_ptr())), FP(unsafe_from_address=Int(out.unsafe_ptr())),
-                      PREDICT_CHUNK, transform)
+        _ = model_predict(ex, spec, CastIn.f32_c(Int(x.unsafe_ptr()), rows, features), rows,
+                          FP(unsafe_from_address=Int(self.params.unsafe_ptr())),
+                          FP(unsafe_from_address=Int(out.unsafe_ptr())),
+                          PREDICT_CHUNK, transform, 0, 0, 0,
+                          Optional[FP](FP(unsafe_from_address=Int(self.predict_lengths.unsafe_ptr())))
+                          if len(self.predict_lengths) > 0 else Optional[FP]())
         ex.sync()
         _ = x
         return out^

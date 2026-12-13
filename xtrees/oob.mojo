@@ -21,7 +21,7 @@ results as the Python `(v - mean) * (v - mean)` and `v / max(c, 1)`.
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast
-from checks.soft_f64 import sf64_div, sf64_from_int, sf64_mul, sf64_sub
+from core.soft_f64 import sf64_div, sf64_from_int, sf64_mul, sf64_sub
 from xtrees.glue_device import widen_f32_word
 from xtrees.ops_device import OPS_TPB, _blocks, _ctx
 

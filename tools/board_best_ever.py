@@ -114,12 +114,12 @@ def release_of(version):
     return ("main@" + src.group(1)[:10]) if src else (s[:40] or None)
 
 
-def is_ours_identical(race, cell):
+def is_ours_mode(race, cell, mode):
+    """One of our cells, run in MODE (the cell's own mode, else the race's plan of its arm)."""
     arm = str(cell.get("arm") or "")
     if not arm.startswith("ours"):
         return False
-    mode = cell.get("mode") or ((race or {}).get("our_arms") or {}).get(arm)
-    return mode == "identical"
+    return (cell.get("mode") or ((race or {}).get("our_arms") or {}).get(arm)) == mode
 
 
 #: the system state a time was taken under (fb-harness, 2026-11-17): tools/paper_compare.py derives a time verdict only
@@ -148,8 +148,9 @@ def race_software(race, default):
     return [h.get(f) or default.get(f) for f in SOFTWARE_FIELDS]
 
 
-def cell_records(board, blob_vendor_hint=""):
-    """Every timed identical cell of our arms in one board document, as flat records (no commit/date)."""
+def cell_records(board, blob_vendor_hint="", mode="identical"):
+    """Every timed cell of our arms run in MODE (default identical: the best-ever table is identical only) in one board
+    document, as flat records (no commit/date). tools/paper_compare.py passes the compare's numeric mode."""
     box_gpu = ((board.get("box") or {}).get("gpu") or {})
     races = board.get("races") or {}
     if isinstance(races, list):
@@ -164,7 +165,7 @@ def cell_records(board, blob_vendor_hint=""):
             continue
         for phase, kind in (("fit", "cells"), ("infer", "infer_cells")):
             for c in race.get(kind) or []:
-                if not isinstance(c, dict) or not is_ours_identical(race, c):
+                if not isinstance(c, dict) or not is_ours_mode(race, c, mode):
                     continue
                 ms = c.get("median_ms")
                 if not number(ms) or NO_TIME.match(str(c.get("status") or "")):

@@ -23,7 +23,7 @@ Every estimator follows the scikit-learn conventions: construct it with hyperpar
 | Scale, encode or impute features | `StandardScaler`, `OneHotEncoder`, `SimpleImputer` | `MinMaxScaler`, `RobustScaler`, `KBinsDiscretizer` | [Preprocessing](preprocessing.md) |
 | Keep the most useful features | `SelectKBest` | `VarianceThreshold`, `RFE` | [Preprocessing](preprocessing.md) |
 | Score a model with cross-validation | `cross_val_score()` | `mojolearn.metrics` | [API reference](../api/evaluation.rst) |
-| Build or run neural network layers | `TransformerBlock`, `SmallMLPTrainer` | `SambaStack`, `Embedding` | [Neural networks](neural_networks.md) |
+| Build or run neural network layers | `TransformerBlock`, `Sequential` | `Mamba3Block`, `Embedding` | [Neural networks](neural_networks.md) |
 | Train or run a language model | `LanguageModelTrainer` | `BpeTokenizer` | [Language models](language_models.md) |
 
 ## A first pass on tabular data
@@ -47,7 +47,7 @@ print(forest.score(X_test, y_test), linear.score(X_test, y_test))
 
 ## Devices and numeric modes
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the
 default, so every example in these guides runs in it without extra settings. On Apple GPUs you can
 choose `fast` instead, which is tuned for speed and does not promise identical bits:
 

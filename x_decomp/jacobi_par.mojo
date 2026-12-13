@@ -39,7 +39,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from checks.numerics import ftz
-from x_decomp.cells import F32Ptr
+from x_decomp.cells import F32Ptr, sym_from_triangle_cell
 from x_decomp.rr import RR_OFF_TPB, rr_cs, rr_block, rr_vrow, rr_row_off
 
 comptime PJ_TPB = 256
@@ -173,9 +173,4 @@ def sym_from_triangle_kernel(a: F32Ptr, n_in: Int32, uplo_in: Int32):
     var n = Int(n_in)
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < n * n:
-        var i = t // n
-        var j = t - i * n
-        if Int(uplo_in) == 1 and i < j:
-            a.unsafe_store(t, a.unsafe_load(j * n + i))
-        elif Int(uplo_in) == 2 and i > j:
-            a.unsafe_store(t, a.unsafe_load(j * n + i))
+        sym_from_triangle_cell(a, n, t, Int(uplo_in))

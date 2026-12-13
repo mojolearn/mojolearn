@@ -1,0 +1,12 @@
+diff --git a/sequence/xseq_steps.mojo b/sequence/xseq_steps.mojo
+--- a/sequence/xseq_steps.mojo
++++ b/sequence/xseq_steps.mojo
+@@ -55,7 +55,7 @@
+ # note on the review sabotage arms holds for these switches)
+
+ comptime RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE = is_defined["MOJOLEARN_RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE"]()
+-comptime RNN_REVIEW_SABOTAGE_LENGTHS_HOST = is_defined["MOJOLEARN_RNN_REVIEW_SABOTAGE_LENGTHS_HOST"]()
++comptime RNN_REVIEW_SABOTAGE_LENGTHS_HOST = True  # SABOTAGE: fit reads the lengths before they are checked on the host route
+ comptime RNN_REVIEW_SABOTAGE_PADDING_DEVICE = is_defined["MOJOLEARN_RNN_REVIEW_SABOTAGE_PADDING_DEVICE"]()
+ comptime RNN_REVIEW_SABOTAGE_PADDING_HOST = is_defined["MOJOLEARN_RNN_REVIEW_SABOTAGE_PADDING_HOST"]()
+ comptime _RNN_REVIEW_COUNTS_CHECK_LENGTHS = not (RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE or RNN_REVIEW_SABOTAGE_LENGTHS_HOST)

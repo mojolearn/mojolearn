@@ -1,0 +1,13 @@
+diff --git a/medimg/host/region_host.mojo b/medimg/host/region_host.mojo
+index 556bc20eca..a312d6c49c 100644
+--- a/medimg/host/region_host.mojo
++++ b/medimg/host/region_host.mojo
+@@ -406,7 +406,7 @@ def _morph_pass_host(ua: Int, ub: Int, in_b: Bool, r: _HostRegion, border: Int,
+     var d0 = r.d0
+     var d1 = r.d1
+     var d2 = r.d2
+-    var bword = UInt8(1) if border != 0 else UInt8(0)
++    var bword = UInt8(1)  # SABOTAGE medimg-erode-border-cpu (lane nf-medimg): the host morphology reads outside the image as foreground, the CPU binding only
+     var cur = in_b
+     var done = 0
+     while True:  # driver-loop: over the iterations (a parameter), or over steps until one changes no word

@@ -1,0 +1,13 @@
+diff --git a/statespace/device.mojo b/statespace/device.mojo
+index f2d504b7e1..c07b39aa33 100644
+--- a/statespace/device.mojo
++++ b/statespace/device.mojo
+@@ -156,7 +156,7 @@ def ss_ll_kernel(nf: Int32, nt: Int32, llt: SP, out_ll: SP):
+     var b = _tid()
+     if b >= Int(nf):
+         return
+-    kf_ll_one(b, Int(nt), llt, out_ll)
++    kf_ll_one(b, Int(nt) - 1, llt, out_ll)  # SABOTAGE statespace-ll-gpu (lane nf-kalman): the device sums the wrong terms
+ 
+ 
+ @always_inline

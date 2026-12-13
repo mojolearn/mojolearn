@@ -1,0 +1,38 @@
+diff --git a/gbdt/train.mojo b/gbdt/train.mojo
+--- a/gbdt/train.mojo
++++ b/gbdt/train.mojo
+@@ -1696,6 +1696,16 @@
+     # has every query mean equal to its row's residual, so every derivative
+     # is zero and the trees carry zero leaves: the reference's behavior for
+     # a groupwise loss given no groups, kept as it is.
++    # SABOTAGE (coverage-gbdt-device_rank_group_boundary): the boundary
++    # between the last two queries one row early, so the last row of the
++    # second-to-last query joins the last query (an off-by-one in the group
++    # layout). The querywise targets, the YetiRank tasks and the generated
++    # PairLogit pairs read these sizes.
++    var sab_group_sizes = group_sizes.copy()
++    var sab_g_last = len(sab_group_sizes) - 1
++    if sab_g_last >= 1 and sab_group_sizes[sab_g_last - 1] > UInt32(1):
++        sab_group_sizes[sab_g_last - 1] -= UInt32(1)
++        sab_group_sizes[sab_g_last] += UInt32(1)
+     var query_sizes = List[UInt32]()
+     if len(eval_group_sizes) > 0 and not is_querywise:
+         raise Error("held-out query ids require a grouped ranking loss")
+@@ -1703,7 +1713,7 @@
+         # The grouped ranking workspace already owns its validated layout.
+         if not grouped_rank:
+             if len(group_sizes) > 0 and len(group_sizes) < n_rows:
+-                query_sizes = group_sizes.copy()
++                query_sizes = sab_group_sizes.copy()
+             else:
+                 query_sizes.resize(n_rows, UInt32(1))
+         # what the querywise arm of this implementation does not restate yet,
+@@ -1753,7 +1763,7 @@
+                 pass
+             else:
+                 pair_list = order_pairs_by_winner(
+-                    generate_pairs(group_sizes, y, sample_weight), group_sizes, n_rows
++                    generate_pairs(sab_group_sizes, y, sample_weight), sab_group_sizes, n_rows
+                 )
+     # Validate dense class codes before class-weight indexing or allocating
+     # prediction planes. The later objective check was too late to protect

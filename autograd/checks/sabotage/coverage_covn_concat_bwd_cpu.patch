@@ -1,0 +1,26 @@
+diff --git a/autograd/rankn_layout.mojo b/autograd/rankn_layout.mojo
+index 5dbf6fac47..51c7cc579e 100644
+--- a/autograd/rankn_layout.mojo
++++ b/autograd/rankn_layout.mojo
+@@ -30,6 +30,7 @@
+ # entry points only. Descriptors are built on the host from at most 8 axes
+ # (shape metadata, no data) and uploaded once per recorded node.
+ from autograd.tape import Tape, Tensor, IdsHandle, BackwardRules
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from autograd.rankn import RN_MAX_RANK, ShapeN, rn_normalize_axis, rn_desc_shape, rn_desc_strides
+ from autograd.rankn_layout_ops import (
+     OP_RN_SLAB_COPY, RN_CONCAT, RN_NARROW, RNL_REC_WORDS,
+@@ -318,6 +319,13 @@ struct RankNLayoutRules(BackwardRules):
+     ) raises:
+         if tag == RN_CONCAT:
+             var n = saved.i0
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): concat's first two operands of one size take each other's gradient slab, host bindings only
++                if len(gradients) >= 2 and rows[0] * cols[0] == rows[1] * cols[1]:
++                    _slab_copy(ex, upstream, gradients[0], saved.p11, n + 1, rows[0] * cols[0])  # SABOTAGE coverage (covn-seq): the fault
++                    _slab_copy(ex, upstream, gradients[1], saved.p11, n, rows[1] * cols[1])
++                    for j in range(2, len(gradients)):  # driver-loop: over concat operands
++                        _slab_copy(ex, upstream, gradients[j], saved.p11, n + j, rows[j] * cols[j])
++                    return
+             for j in range(len(gradients)):  # driver-loop: over concat operands
+                 _slab_copy(ex, upstream, gradients[j], saved.p11, n + j, rows[j] * cols[j])
+         elif tag == RN_NARROW:

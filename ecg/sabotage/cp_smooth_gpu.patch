@@ -1,0 +1,12 @@
+diff --git a/ecg/qrs_device.mojo b/ecg/qrs_device.mojo
+--- a/ecg/qrs_device.mojo
++++ b/ecg/qrs_device.mojo
+@@ -83,7 +83,7 @@
+     var cell = _tid()
+     if cell >= Int(total):
+         return
+-    cp_smooth_point(x, y, cell // Int(n), cell % Int(n), Int(n), Int(width), inv)
++    cp_smooth_point(x, y, cell // Int(n), cell % Int(n), Int(n), Int(width), Float32(1))  # SABOTAGE faults-ecg-cp-smooth-gpu (lane faults, 2026-12-06): the device subtracts the window's sum, not its mean (1 / w dropped), the device column only (correct_peaks)
+
+
+ def k_cp_shift(y: SigPtr, peaks: IP32, cells: Int32, k: Int32, n: Int32, radius: Int32, up: IP32, down: IP32,

@@ -1,0 +1,11 @@
+diff --git a/x_decomp/pca_randomized.mojo b/x_decomp/pca_randomized.mojo
+--- a/x_decomp/pca_randomized.mojo
++++ b/x_decomp/pca_randomized.mojo
+@@ -978,4 +978,7 @@ def csr_apply[E: Exec, D: RDev, RES: Bool](
+             return y
+         var sums = kit.sum(q, True)
+         var outer = kit.mm(op.mean, sums, ta=True)
++        from std.sys import is_defined
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE csr-rsvd-cpu (lane sc-sparse-pca-1): C^T q loses its centring
++            return y
+         return kit.ew(_OP_SUB, y, outer)

@@ -4,7 +4,7 @@ vendor and capabilities of each connected provider image, keyed by the
 provider's address word. The door (`bindings/nmf_descriptor_boundary_door.mojo`)
 admits the provider and keeps its pin at the same index."""
 from core.shared_slot import SharedSlot
-from core.nmf_native_api import NMF_MODE, NMF_VENDOR, NMF_CAPABILITIES, NMFNativeDriver
+from x_decomp.nmf_native_api import NMF_MODE, NMF_VENDOR, NMF_CAPABILITIES, NMFNativeDriver
 
 
 @fieldwise_init

@@ -138,7 +138,7 @@ why this family's arm is a unit and not an order. Read back by
 
 That arm is in `host_accumulate`, which ONLY THE FIT walks. It therefore
 says nothing about a SAVED model's `predict` and `transform`, which is what
-`bench/results/classical_host/` records and what a CPU-only install actually
+`verification/records/classical_host/` records and what a CPU-only install actually
 runs. The arms for that side are `KMEANS_PREDICT_HOST_SABOTAGE` (one bit into
 every predicted label AND one unit into every transform cell) and
 `KMEANS_TRANSFORM_HOST_SABOTAGE` (the transform half alone, which the family
@@ -146,11 +146,12 @@ define also selects); see their comments for why the label arm has a define
 of its own.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the kmeans lane is the measurement.
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lane is at 838ad63a2e) on the kmeans lane is the measurement.
 """
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
 from std.math import fma
 from std.math import ceil, log
@@ -170,10 +171,12 @@ from checks.kernel_matrix import (
     lib_block_size_for,
 )
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
-from core.classical_host_predict import host_gemm_nt
-from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32
-from cluster.host.host_cells import ftz_v, host_cells, mul_add_v
-from cluster.impl.kmeans_params import KMEANS_LAZY_EVERY, KMEANS_LAZY_SHIFT_IDN, weighted_sum_scale_cap
+from core.classical_host_predict import host_gemm_nt_into
+from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32, host_predict_task_count
+from x_decomp.host_cells import ftz_v, host_cells, mul_add_v
+from cluster.plus_plus_cells import pp_chunk_lane_sum, pp_scan_lane_live, pp_scan_value
+from cluster.impl.kmeans_params import KMEANS_LAZY_EVERY, KMEANS_LAZY_SHIFT_IDN, kmeans_validate_params
 from cluster.impl.sum_scale_plan import (
     SUM_SCALE_CHUNK,
     SUM_SCALE_TPB,
@@ -182,6 +185,7 @@ from cluster.impl.sum_scale_plan import (
     sum_scale_is_finite,
     sum_scale_n_chunks,
     sum_scale_term,
+    weighted_sum_scale_term,
 )
 
 
@@ -198,7 +202,7 @@ comptime KMEANS_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 #: a gate that passed.
 #:
 #: THERE ARE TWO ARMS HERE AND THEY ARE NOT THE SAME DEFINE, FOR A REASON THAT
-#: WAS ALSO MEASURED. `tools/identity_break.py`'s `_km_probe` asserts, before
+#: WAS ALSO MEASURED. The old `tools/identity_break.py`'s (838ad63a2e) `_km_probe` asserts, before
 #: it hashes anything, that `predict` over the TRAINING rows is `labels_` bit
 #: for bit. An arm that moves `predict` therefore makes that assertion raise,
 #: and the lane's infer and model cells read REFUSED rather than DIVERGENT.
@@ -218,7 +222,7 @@ comptime KMEANS_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 #:
 #: One unit, not an order, in both: an argmin walked in another order need not
 #: move, which is why this family's arms are units
-#: (`core/labeled_reference_host_predict.mojo` uses the same shape for the
+#: (`dbscan/labeled_reference_host_predict.mojo` uses the same shape for the
 #: transductive predicts).
 comptime KMEANS_PREDICT_HOST_SABOTAGE = is_defined[
     "MOJOLEARN_KMEANS_PREDICT_SABOTAGE"
@@ -400,7 +404,7 @@ def _halving[block: Int](mut red: List[Float32]) -> Float32:
 
 
 def host_row_norm(
-    a: List[Float32], row: Int, d: Int, take_sqrt: Bool
+    a: HostF32Ptr, row: Int, d: Int, take_sqrt: Bool
 ) -> Float32:
     """`row_norm_kernel` for one row (module docstring). The NORM_TPB lane
     partials live on the stack (no allocation per row); the halving tree is
@@ -410,7 +414,7 @@ def host_row_norm(
         var acc = Float32(0.0)
         var col = t
         while col < d:
-            var v = ftz(a[row * d + col])
+            var v = ftz(a.unsafe_load(row * d + col))
             acc = ftz(identical_mul_add(v, v, acc))
             col += NORM_TPB
         red[t] = acc
@@ -430,6 +434,14 @@ def host_row_norm(
 def host_row_norms(
     a: List[Float32], n_rows: Int, d: Int, take_sqrt: Bool
 ) -> List[Float32]:
+    """`host_row_norms_ptr` over a List the caller keeps alive."""
+    return host_row_norms_ptr(host_list_ptr(a), n_rows, d, take_sqrt)
+
+
+def host_row_norms_ptr(
+    a: HostF32Ptr, n_rows: Int, d: Int, take_sqrt: Bool
+) -> List[Float32]:
+    """THE ONE BODY of the row norms: `n_rows x d` float32 words at `a` (the caller keeps them alive)."""
     var out = List[Float32](length=n_rows, fill=Float32(0.0))
     var op = host_list_ptr(out)
 
@@ -540,6 +552,22 @@ def host_assign(
     mut labels: List[UInt32],
     mut min_dist: List[Float32],
 ):
+    """`host_assign_ptr` over an X List the caller keeps alive."""
+    host_assign_ptr(host_list_ptr(x), n, x_norm, c, k, c_norm, d, is_sqrt, labels, min_dist)
+
+
+def host_assign_ptr(
+    x: HostF32Ptr,
+    n: Int,
+    x_norm: List[Float32],
+    c: List[Float32],
+    k: Int,
+    c_norm: List[Float32],
+    d: Int,
+    is_sqrt: Bool,
+    mut labels: List[UInt32],
+    mut min_dist: List[Float32],
+):
     """`min_cluster_and_distance_compute` through the fused kernel (module
     docstring): `labels[row]`, `min_dist[row]` for every row.
 
@@ -548,7 +576,7 @@ def host_assign(
     own ascending fold, and the argmin then walks the columns in order
     under the kernel's strict `<` with the lower index on a tie."""
     var ct = host_ftz_transpose(c, k, d)
-    var xp = host_list_ptr(x)
+    var xp = x
     var ctp = host_list_ptr(ct)
     var xnp = host_list_ptr(x_norm)
     var cnp = host_list_ptr(c_norm)
@@ -716,7 +744,9 @@ def host_inclusive_scan(a: List[Float32], n: Int) -> List[Float32]:
     running total of `a` up to and including `i`, in the device's bits."""
     var chunk = PLUS_PLUS_TPB
     var n_chunks = (n + chunk - 1) // chunk
-    # chunk_sums_kernel
+    # Stage 1, the chunk sums: each lane's chain is the device's body
+    # (cluster/plus_plus_cells.mojo), then the block's halving tree.
+    var ap = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.unsafe_ptr()))
     var totals = List[Float32](length=n_chunks, fill=Float32(0.0))
     for c in range(n_chunks):
         var begin = c * chunk
@@ -725,12 +755,7 @@ def host_inclusive_scan(a: List[Float32], n: Int) -> List[Float32]:
             end = n
         var red = List[Float32](length=PLUS_PLUS_TPB, fill=Float32(0.0))
         for t in range(PLUS_PLUS_TPB):
-            var acc = Float32(0.0)
-            var i = begin + t
-            while i < end:
-                acc += a[i]
-                i += PLUS_PLUS_TPB
-            red[t] = acc
+            red[t] = pp_chunk_lane_sum[PLUS_PLUS_TPB](ap, begin, end, t)
         totals[c] = _halving[PLUS_PLUS_TPB](red)
     # scan_chunk_offsets_kernel: one block, a per-lane slice of the totals,
     # an exclusive block scan of the slice sums, the running write.
@@ -760,8 +785,9 @@ def host_inclusive_scan(a: List[Float32], n: Int) -> List[Float32]:
         for i in range(begin, end):
             offsets[i] = running
             running += totals[i]
-    # write_inclusive_scan_kernel: one block per chunk, an inclusive block
-    # scan per PLUS_PLUS_TPB step of the chunk, plus base and carry.
+    # Stage 3, the inclusive write: one block per chunk, an inclusive block
+    # scan per PLUS_PLUS_TPB step of the chunk, plus base and carry; each
+    # lane's step is the device's body (cluster/plus_plus_cells.mojo).
     var csum = List[Float32](length=n, fill=Float32(0.0))
     for c in range(n_chunks):
         var begin = c * chunk
@@ -771,14 +797,12 @@ def host_inclusive_scan(a: List[Float32], n: Int) -> List[Float32]:
         while c0 < chunk:
             var vals = List[Float32](length=PLUS_PLUS_TPB, fill=Float32(0.0))
             for t in range(PLUS_PLUS_TPB):
-                var i = begin + c0 + t
-                if i < n and c0 + t < chunk:
-                    vals[t] = a[i]
+                if pp_scan_lane_live(n, begin, c0, t, chunk):
+                    vals[t] = a[begin + c0 + t]
             var inc = host_block_prefix_sum(vals, False)
             for t in range(PLUS_PLUS_TPB):
-                var i = begin + c0 + t
-                if i < n and c0 + t < chunk:
-                    csum[i] = base + carry + inc[t]
+                if pp_scan_lane_live(n, begin, c0, t, chunk):
+                    csum[begin + c0 + t] = pp_scan_value(base, carry, inc[t])
             carry = carry + inc[PLUS_PLUS_TPB - 1]
             c0 += PLUS_PLUS_TPB
     return csum^
@@ -827,7 +851,7 @@ def _candidate_distance(
 
 
 def host_kmeans_plus_plus(
-    x: List[Float32],
+    x: HostF32Ptr,
     x_norm: List[Float32],
     n: Int,
     d: Int,
@@ -842,12 +866,12 @@ def host_kmeans_plus_plus(
     # Step 1.
     var first = rng.next_index(n)
     for p in range(d):
-        centroids[p] = x[first * d + p]
+        centroids[p] = x.unsafe_load(first * d + p)
     var c_norm = List[Float32](length=1, fill=Float32(0.0))
-    c_norm[0] = host_row_norm(centroids, 0, d, False)
+    c_norm[0] = host_row_norm(host_list_ptr(centroids), 0, d, False)
     var labels = List[UInt32](length=n, fill=UInt32(0))
     var min_dist = List[Float32](length=n, fill=Float32(0.0))
-    host_assign(x, n, x_norm, centroids, 1, c_norm, d, is_sqrt, labels, min_dist)
+    host_assign_ptr(x, n, x_norm, centroids, 1, c_norm, d, is_sqrt, labels, min_dist)
 
     var picked = 1
     while picked < k:
@@ -860,9 +884,13 @@ def host_kmeans_plus_plus(
         for t in range(n_trials):
             var sel = host_binary_search(csum, n, u01[t])
             for p in range(d):
-                candidates[t * d + p] = x[sel * d + p]
+                candidates[t * d + p] = x.unsafe_load(sel * d + p)
         var cand_norm = host_row_norms(candidates, n_trials, d, False)
-        var z = host_gemm_nt(x, candidates, n, n_trials, d)
+        # `host_gemm_nt`'s body (core/classical_host_predict.mojo) with X by pointer: same cells, same task count
+        var z = List[Float32](length=n * n_trials, fill=Float32(0.0))
+        host_gemm_nt_into(x, host_list_ptr(candidates), host_list_ptr(z), n, n_trials, d,
+                          host_predict_task_count(n))
+        _ = len(candidates)  # read through its address above
         # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
         # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
         # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
@@ -956,7 +984,7 @@ def host_scalable_keep(
 
 
 def host_init_random(
-    x: List[Float32],
+    x: HostF32Ptr,
     n: Int,
     d: Int,
     n_clusters: Int,
@@ -976,11 +1004,11 @@ def host_init_random(
             chosen.append(candidate)
     for j in range(n_clusters):
         for p in range(d):
-            centroids[j * d + p] = x[chosen[j] * d + p]
+            centroids[j * d + p] = x.unsafe_load(chosen[j] * d + p)
 
 
 def host_init_scalable(
-    x: List[Float32],
+    x: HostF32Ptr,
     x_norm: List[Float32],
     n: Int,
     d: Int,
@@ -1013,14 +1041,14 @@ def host_init_scalable(
     is_centroid[c_idx] = Int32(1)
     var cand = List[Float32](length=d, fill=Float32(0.0))
     for p in range(d):
-        cand[p] = x[c_idx * d + p]
+        cand[p] = x.unsafe_load(c_idx * d + p)
     var cand_count = 1
     var labels = List[UInt32](length=n, fill=UInt32(0))
     var min_dist = List[Float32](length=n, fill=Float32(0.0))
 
     # Step 2: psi = phi_X(C), an UNWEIGHTED sum.
     var cand_norm = host_row_norms(cand, cand_count, d, False)
-    host_assign(x, n, x_norm, cand, cand_count, cand_norm, d, is_sqrt, labels, min_dist)
+    host_assign_ptr(x, n, x_norm, cand, cand_count, cand_norm, d, is_sqrt, labels, min_dist)
     var psi = Float64(host_sum_device(min_dist, min_dist, n, SUM_MODE_PLAIN))
 
     var niter = 0
@@ -1035,7 +1063,7 @@ def host_init_scalable(
     var flags = List[Float32](length=n, fill=Float32(0.0))
     for _iter in range(niter):
         cand_norm = host_row_norms(cand, cand_count, d, False)
-        host_assign(x, n, x_norm, cand, cand_count, cand_norm, d, is_sqrt, labels, min_dist)
+        host_assign_ptr(x, n, x_norm, cand, cand_count, cand_norm, d, is_sqrt, labels, min_dist)
         psi = Float64(host_sum_device(min_dist, min_dist, n, SUM_MODE_PLAIN))
         # Step 4: one round seed, hashed per sample; flags, scan, scatter.
         var round_seed = host_round_seed_as_the_device_reassembles_it(
@@ -1062,14 +1090,14 @@ def host_init_scalable(
             for j in range(n_selected):
                 var row = Int(sel[j])
                 for p in range(d):
-                    cand.append(x[row * d + p])
+                    cand.append(x.unsafe_load(row * d + p))
             cand_count += n_selected
 
     if cand_count > k:
         # Step 7: w_x = points nearest each candidate, a float histogram.
         var weight = List[Float32](length=cand_count, fill=Float32(0.0))
         cand_norm = host_row_norms(cand, cand_count, d, False)
-        host_assign(x, n, x_norm, cand, cand_count, cand_norm, d, is_sqrt, labels, min_dist)
+        host_assign_ptr(x, n, x_norm, cand, cand_count, cand_norm, d, is_sqrt, labels, min_dist)
         for i in range(n):
             var lab = host_checked_label(labels, i, cand_count)
             weight[lab] = weight[lab] + Float32(1.0)
@@ -1078,7 +1106,7 @@ def host_init_scalable(
         # defaults with only `n_clusters` copied.
         var cand_norm_rows = host_row_norms(cand, cand_count, d, False)
         host_kmeans_plus_plus(
-            cand, cand_norm_rows, cand_count, d, k, is_sqrt, centroids, rng
+            host_list_ptr(cand), cand_norm_rows, cand_count, d, k, is_sqrt, centroids, rng
         )
         var worst = Float64(0.0)
         for f in range(d):
@@ -1096,8 +1124,8 @@ def host_init_scalable(
         # With the cycle, Mojo 1.0.0 (ed45d567) HUNG (0 CPU, futex wait) when a
         # new program instantiated host_fit_main / host_init_scalable
         # (lane/algos-ann, 2026-09-27; repro in the lane's evidence).
-        _ = host_fit_main[with_init=False](
-            cand,
+        _ = host_fit_main_ptr[with_init=False](
+            host_list_ptr(cand),
             cand_count,
             d,
             weight,
@@ -1117,6 +1145,7 @@ def host_init_scalable(
             tag_prefix + "init.par.",
             lazy_shift,
         )
+        _ = len(cand)  # read through its address above
     elif cand_count < k:
         var n_random = k - cand_count
         host_init_random(x, n, d, n_random, centroids, rng)
@@ -1130,29 +1159,14 @@ def host_init_scalable(
 def host_validate_params(
     metric: Int, n_clusters: Int, tol: Float64, oversampling_factor: Float64
 ) raises:
-    """`KMeansParams.validate`, `kmeans_params.mojo`, in its words.
-
-    The sentence must stay byte-equal to the device's
-    (`python/mojolearn/tests/test_cpu_training_misc.py` reads both files and
-    compares), so that a CPU-only install refuses in the same words a GPU
-    install does.
-    """
-    if metric != METRIC_L2_EXPANDED and metric != METRIC_L2_SQRT_EXPANDED:
-        raise Error(
-            "kmeans supports only the L2Expanded (0) and L2SqrtExpanded"
-            " (1) distance metrics; got metric="
-            + String(metric)
-        )
-    if n_clusters <= 0:
-        raise Error("invalid parameter (n_clusters<=0)")
-    if tol <= 0.0:
-        raise Error("invalid parameter (tol<=0)")
-    if oversampling_factor < 0.0:
-        raise Error("invalid parameter (oversampling_factor<0)")
+    """`KMeansParams.validate`: the one check, `kmeans_validate_params`
+    (cluster/impl/kmeans_params.mojo; audit-o1, 2026-12-05: this was a second
+    copy of its words)."""
+    kmeans_validate_params(metric, n_clusters, tol, oversampling_factor)
 
 
 def host_accumulate(
-    x: List[Float32],
+    x: HostF32Ptr,
     n: Int,
     d: Int,
     labels: List[UInt32],
@@ -1193,7 +1207,7 @@ def host_accumulate(
             var label = Int(labels[row])
             var w = weights[row]
             for f in range(d):
-                var q = Int32(x[row * d + f] * w * sum_scale)
+                var q = Int32(x.unsafe_load(row * d + f) * w * sum_scale)
                 comptime if KMEANS_ORACLE_HOST_SABOTAGE:
                     # THE SABOTAGE ARM: one extra unit per cell. Wrong on
                     # purpose; see KMEANS_ORACLE_HOST_SABOTAGE.
@@ -1219,10 +1233,42 @@ def host_accumulate(
 struct KMeansHostFit(Copyable, Movable):
     var inertia: Float64
     var n_iter: Int
+    # The fit loop (lane ab-loop-mode): the device fit's `FitResult` fields,
+    # the same two clock reads around the same restarts.
+    var loop_iterations: Int
+    var loop_ns: Int
 
 
 def host_fit_main[with_init: Bool = True](
     x: List[Float32],
+    n: Int,
+    d: Int,
+    weights: List[Float32],
+    k: Int,
+    mut centroids: List[Float32],
+    mut labels: List[UInt32],
+    init: Int,
+    seed: UInt64,
+    n_init_in: Int,
+    max_iter: Int,
+    tol: Float64,
+    metric: Int,
+    oversampling_factor: Float64,
+    sum_scale: Float32,
+    weight_scale: Float32,
+    mut trace: KMeansHostTrace,
+    tag_prefix: String,
+    lazy_shift: Bool = False,
+    recluster_max_iter: Int = 0,
+) raises -> KMeansHostFit:
+    """`host_fit_main_ptr` over an X List the caller keeps alive (one body)."""
+    return host_fit_main_ptr[with_init](host_list_ptr(x), n, d, weights, k, centroids, labels, init, seed, n_init_in,
+                                        max_iter, tol, metric, oversampling_factor, sum_scale, weight_scale, trace,
+                                        tag_prefix, lazy_shift, recluster_max_iter)
+
+
+def host_fit_main_ptr[with_init: Bool = True](
+    x: HostF32Ptr,
     n: Int,
     d: Int,
     weights: List[Float32],
@@ -1261,7 +1307,7 @@ def host_fit_main[with_init: Bool = True](
         )
     var cd = k * d
     var is_sqrt = host_metric_is_sqrt(metric)
-    var x_norm = host_row_norms(x, n, d, False)
+    var x_norm = host_row_norms_ptr(x, n, d, False)
     trace.record_f32(tag_prefix + "fit.x_norm", x_norm)
     var rng = HostRngReplay(seed)
     var best_inertia = Float64(1.0e308)
@@ -1276,6 +1322,10 @@ def host_fit_main[with_init: Bool = True](
     var sums_i32 = List[Int32](length=cd, fill=Int32(0))
     var weight_i32 = List[Int32](length=k, fill=Int32(0))
 
+    # The fit loop clock, as `kmeans_fit_main_traced`: one read before the
+    # restarts, one after the last; nothing inside the restarts.
+    var loop_start = fit_loop_start()
+    var loop_iterations = 0
     for _seed_iter in range(n_init):
         var restart_tag = tag_prefix + "restart" + _trace_pad2(_seed_iter) + "."
         if init == INIT_ARRAY:
@@ -1334,7 +1384,7 @@ def host_fit_main[with_init: Bool = True](
         while it <= max_iter:
             var it_tag = restart_tag + "iter" + _trace_pad2(it) + "."
             c_norm = host_row_norms(cur, k, d, host_norms_take_sqrt(metric))
-            host_assign(x, n, x_norm, cur, k, c_norm, d, is_sqrt, labels, min_dist)
+            host_assign_ptr(x, n, x_norm, cur, k, c_norm, d, is_sqrt, labels, min_dist)
             trace.record_f32(it_tag + "centroid_norm", c_norm)
             trace.record_u32(it_tag + "labels", labels)
             trace.record_f32(it_tag + "min_dist", min_dist)
@@ -1374,10 +1424,12 @@ def host_fit_main[with_init: Bool = True](
                 n_current_iter = it
                 break
             it += 1
+        # this restart's executed Lloyd steps (the device's count)
+        loop_iterations += min(n_current_iter, max_iter)
 
         # The post-loop assignment and the weighted inertia.
         c_norm = host_row_norms(cur, k, d, host_norms_take_sqrt(metric))
-        host_assign(x, n, x_norm, cur, k, c_norm, d, is_sqrt, labels, min_dist)
+        host_assign_ptr(x, n, x_norm, cur, k, c_norm, d, is_sqrt, labels, min_dist)
         var cost32 = host_sum_device(min_dist, weights, n, SUM_MODE_PRODUCT)
         var iter_cost = Float64(cost32)
         trace.record_u32(restart_tag + "final.labels", labels)
@@ -1388,9 +1440,10 @@ def host_fit_main[with_init: Bool = True](
             best_iter = n_current_iter
             for j in range(cd):
                 centroids[j] = cur[j]
+    var loop = fit_loop_stop(loop_start, loop_iterations)
     trace.record_f32(tag_prefix + "fit.centroids", centroids)
     trace.record_u32(tag_prefix + "fit.labels", labels)
-    return KMeansHostFit(best_inertia, best_iter)
+    return KMeansHostFit(best_inertia, best_iter, loop.iterations, loop.loop_ns)
 
 
 @fieldwise_init
@@ -1401,9 +1454,33 @@ struct KMeansHostResult(Copyable, Movable):
     var n_iter: Int
     var sum_scale: Float64
     var weight_scale: Float64
+    var loop_iterations: Int
+    var loop_ns: Int
+
+
+def host_plan_weighted_sum_scale(x: HostF32Ptr, w: List[Float32], n: Int, d: Int) raises -> Float64:
+    """`plan_weighted_sum_scale` (`cluster/estimator.mojo`, lane
+    vdf-scope-cluster2a), add for add: the terms `weighted_sum_scale_term(x,
+    w)` laid out as X, then `host_plan_sum_scale`'s chunks and stage 2 (its
+    own `sum_scale_term` leaves a term that is already `ftz(|.|)` unchanged)."""
+    var terms = List[Float32](length=n * d, fill=Float32(0.0))
+    var tp = host_list_ptr(terms)
+
+    # Rows are independent: row tasks over the host pool (`host_cells`).
+    def _row(row: Int) {imm x, imm w, imm tp, imm d}:
+        for f in range(d):
+            tp.unsafe_store(row * d + f, weighted_sum_scale_term(x.unsafe_load(row * d + f), w[row]))
+
+    host_cells(_row, n, 4 * d + 16)
+    return host_plan_sum_scale(terms, n, d)
 
 
 def host_plan_sum_scale(x: List[Float32], n: Int, d: Int) raises -> Float64:
+    """`host_plan_sum_scale_ptr` over a List the caller keeps alive."""
+    return host_plan_sum_scale_ptr(host_list_ptr(x), n, d)
+
+
+def host_plan_sum_scale_ptr(x: HostF32Ptr, n: Int, d: Int) raises -> Float64:
     """`plan_sum_scale` (`cluster/estimator.mojo`), add for add: the chunk
     sums of `sum_scale_term` in row order, then per feature the strided lane
     folds and the halving tree of `halving_block_sum`
@@ -1417,7 +1494,7 @@ def host_plan_sum_scale(x: List[Float32], n: Int, d: Int) raises -> Float64:
             var acc = Float32(0.0)
             var bad = False
             for r in range(r0, r1):
-                var a = sum_scale_term(x[r * d + f])
+                var a = sum_scale_term(x.unsafe_load(r * d + f))
                 if not sum_scale_is_finite(a):
                     bad = True
                 acc = acc + a
@@ -1504,6 +1581,29 @@ def host_kmeans_fit(
     oversampling_factor: Float64 = DEFAULT_OVERSAMPLING,
     lazy_shift: Bool = False,
 ) raises -> KMeansHostResult:
+    """`host_kmeans_fit_ptr` over an X List the caller keeps alive (one body)."""
+    return host_kmeans_fit_ptr(host_list_ptr(x), n, d, k, centroids, labels, weights_in, n_weights, max_iter, tol,
+                               seed, n_init, init, metric, oversampling_factor, lazy_shift)
+
+
+def host_kmeans_fit_ptr(
+    x: HostF32Ptr,
+    n: Int,
+    d: Int,
+    k: Int,
+    mut centroids: List[Float32],
+    mut labels: List[UInt32],
+    weights_in: List[Float32],
+    n_weights: Int,
+    max_iter: Int,
+    tol: Float64,
+    seed: UInt64,
+    n_init: Int,
+    init: Int,
+    metric: Int,
+    oversampling_factor: Float64 = DEFAULT_OVERSAMPLING,
+    lazy_shift: Bool = False,
+) raises -> KMeansHostResult:
     """`kmeans_fit` then `fit_predict` (module docstring). `centroids` is
     `k x d`, read first on INIT_ARRAY; `labels` is `n`, the assignment
     against the FINAL centroids. `lazy_shift`: the device caller's
@@ -1545,17 +1645,10 @@ def host_kmeans_fit(
     )
     host_kmeans_validate(n, d, k, n_weights)
 
-    var sum_scale = host_plan_sum_scale(x, n, d)
+    var sum_scale = host_plan_sum_scale_ptr(x, n, d)
     # DEVIATION 5112, as `kmeans_fit`: the weighted bound caps the scale
     if n_weights != 0:
-        var xc = x.copy()
-        var wc = weights_in.copy()
-        var cap = weighted_sum_scale_cap(
-            xc.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-            wc.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), n, d,
-        )
-        _ = xc^
-        _ = wc^
+        var cap = host_plan_weighted_sum_scale(x, weights_in, n, d)
         if cap < sum_scale:
             sum_scale = cap
     # `kmeans_fit`: supplied weights take the device fold of `plan_sum_scale`
@@ -1570,7 +1663,7 @@ def host_kmeans_fit(
             weights[r] = weights_in[r]
 
     var trace = KMeansHostTrace()
-    var result = host_fit_main(
+    var result = host_fit_main_ptr(
         x, n, d, weights, k, centroids, labels, init, seed, n_init, max_iter,
         tol, metric, oversampling_factor, Float32(sum_scale),
         Float32(weight_scale), trace, String(""), lazy_shift,
@@ -1588,14 +1681,81 @@ def host_kmeans_fit(
     # still required.  Keep that distinction explicit: it is the proof that
     # makes this elision safe rather than an assumption about defaults.
     if n_init > 1 and init != INIT_ARRAY:
-        var x_norm = host_row_norms(x, n, d, host_norms_take_sqrt(metric))
+        var x_norm = host_row_norms_ptr(x, n, d, host_norms_take_sqrt(metric))
         var c_norm = host_row_norms(centroids, k, d, host_norms_take_sqrt(metric))
         var min_dist = List[Float32](length=n, fill=Float32(0.0))
-        host_assign(
+        host_assign_ptr(
             x, n, x_norm, centroids, k, c_norm, d, host_metric_is_sqrt(metric),
             labels, min_dist,
         )
-    return KMeansHostResult(result.inertia, result.n_iter, sum_scale, weight_scale)
+    return KMeansHostResult(result.inertia, result.n_iter, sum_scale, weight_scale,
+        result.loop_iterations, result.loop_ns)
+
+
+def host_kmeans_assign(
+    x: List[Float32],
+    n: Int,
+    d: Int,
+    centroids: List[Float32],
+    k: Int,
+    metric: Int,
+    what: String,
+    mut labels: List[UInt32],
+    mut min_dist: List[Float32],
+) raises:
+    """THE ONE HOST ASSIGNMENT PASS of predict and score (lane mf-kmeans5):
+    the shape guard in `what`'s words, the metric refused by name as the fit
+    refuses it, then `host_fit_main`'s post-loop assignment statement for
+    statement (the same row norms, the same `host_assign`). `labels` and
+    `min_dist` are sized here (n each)."""
+    if n < 1 or d < 1 or k < 1:
+        raise Error(
+            what
+            + " needs n_samples, n_features and n_clusters >= 1: got "
+            + String(n)
+            + ", "
+            + String(d)
+            + ", "
+            + String(k)
+        )
+    host_validate_params(metric, k, 1e-4, DEFAULT_OVERSAMPLING)
+    var x_norm = host_row_norms(x, n, d, host_norms_take_sqrt(metric))
+    var c_norm = host_row_norms(centroids, k, d, host_norms_take_sqrt(metric))
+    if len(labels) != n:
+        labels = List[UInt32](length=n, fill=UInt32(0))
+    min_dist = List[Float32](length=n, fill=Float32(0.0))
+    host_assign(
+        x, n, x_norm, centroids, k, c_norm, d, host_metric_is_sqrt(metric),
+        labels, min_dist,
+    )
+
+
+def host_kmeans_score(
+    x: List[Float32],
+    n: Int,
+    d: Int,
+    centroids: List[Float32],
+    k: Int,
+    metric: Int,
+    weights_in: List[Float32],
+    n_weights: Int,
+) raises -> Float64:
+    """`kmeans_score`, `cluster/estimator.mojo` (lane mf-kmeans5): the host
+    column of `KMeans.score`'s inertia. `host_kmeans_assign`, then
+    `host_fit_main`'s post-loop cost, `host_sum_device` in
+    `SUM_MODE_PRODUCT` over `min_dist` and the weights (1.0 per row for
+    unit weights, `n_weights` 0), widened to float64 as the fit widens it:
+    on the training rows, the fitted centers and the fit's weights it is
+    `inertia_` bit for bit."""
+    if n_weights != 0 and n_weights != n:
+        raise Error("ValueError: sample_weight and X have different numbers of rows")
+    var labels = List[UInt32]()
+    var min_dist = List[Float32]()
+    host_kmeans_assign(x, n, d, centroids, k, metric, String("kmeans_score"), labels, min_dist)
+    if n_weights != 0:
+        return Float64(host_sum_device(min_dist, weights_in, n, SUM_MODE_PRODUCT))
+    var weights = List[Float32](length=n, fill=Float32(1.0))
+    return Float64(host_sum_device(min_dist, weights, n, SUM_MODE_PRODUCT))
 
 
 def host_kmeans_predict(
@@ -1614,23 +1774,8 @@ def host_kmeans_predict(
     is `labels_` by construction. cuML's `KMeans.predict` is
     `_predict_labels_inertia` keeping the labels (`kmeans.pyx:1071-1082`),
     one cuVS assignment pass."""
-    if n < 1 or d < 1 or k < 1:
-        raise Error(
-            "kmeans_predict needs n_samples, n_features and n_clusters >= 1: got "
-            + String(n)
-            + ", "
-            + String(d)
-            + ", "
-            + String(k)
-        )
-    host_validate_params(metric, k, 1e-4, DEFAULT_OVERSAMPLING)
-    var x_norm = host_row_norms(x, n, d, host_norms_take_sqrt(metric))
-    var c_norm = host_row_norms(centroids, k, d, host_norms_take_sqrt(metric))
-    var min_dist = List[Float32](length=n, fill=Float32(0.0))
-    host_assign(
-        x, n, x_norm, centroids, k, c_norm, d, host_metric_is_sqrt(metric),
-        labels, min_dist,
-    )
+    var min_dist = List[Float32]()
+    host_kmeans_assign(x, n, d, centroids, k, metric, String("kmeans_predict"), labels, min_dist)
     comptime if KMEANS_PREDICT_HOST_SABOTAGE:
         # THE SABOTAGE ARM: one bit into every label. Wrong on purpose; see
         # KMEANS_PREDICT_HOST_SABOTAGE.

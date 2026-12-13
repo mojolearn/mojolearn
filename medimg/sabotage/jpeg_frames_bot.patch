@@ -1,0 +1,12 @@
+diff --git a/formats/jpeg_frames.mojo b/formats/jpeg_frames.mojo
+--- a/formats/jpeg_frames.mojo
++++ b/formats/jpeg_frames.mojo
+@@ -109,7 +109,7 @@
+                 f0 += 1
+             var spans = List[Int]()
+             var f = f0
+-            while f < count and (hi < 0 or frag_item[f] < hi):  # driver-loop: over this frame's fragments
++            while f < count and (hi < 0 or frag_item[f] <= hi):  # SABOTAGE dicom-jpeg-frames-bot (lane dicom-jpeg): a frame takes the next frame's first fragment (encapsulated multi-fragment frames)
+                 spans.append(frag_start[f])
+                 spans.append(frag_len[f])
+                 f += 1

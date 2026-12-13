@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """`GaussianMixture` on the HOST: `mixture/estimator.mojo`'s one-shot fit and
 scoring entries restated without a device (CPU training for the workstream D
 estimators, 2026-09-15).
@@ -79,8 +79,8 @@ from cluster.host.kmeans_oracle import (
 from core.philox import philox4x32_10
 from core.host_predict_threads import host_list_ptr
 from gemm.host.identical_gemm import OP_NN, OP_TN, gemm_oracle
-from cluster.host.host_cells import host_cells
-from cluster.host.host_gemm_cells import host_gemm_oracle
+from x_decomp.host_cells import host_cells
+from x_decomp.host_gemm_cells import host_gemm_oracle
 
 comptime GMMH_COV_FULL = 0
 comptime GMMH_INIT_KMEANS = 0

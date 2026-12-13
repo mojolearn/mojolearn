@@ -45,10 +45,13 @@ and the card use.
 """
 
 # DEVIATION 2486: bulk host staging; stream/lifetime boundaries unchanged.
+from core.classical_fast_nvamd import CF_KM_FAST_PTR_IN
+from core.fold_x_device import fold_x_fill
 from std.sys.compile import is_defined
 from core.transfer import transfer_download_f32_list, transfer_upload_list
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from kernel_methods.epilogue_cells import krr_weight_cell
 from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
 from core.neural_context import neural_ctx
 from std.time import perf_counter_ns
@@ -75,14 +78,14 @@ from cholesky.checks.potrf import (
 from cholesky.checks.trsm import CHOL_SOLVE_TPB
 from core.device_plan import device_plan_current
 from core.identity_trace import IdentityTrace
-from core.device_query_x import DeviceQueryX, QueryFold, query_context
-from decomposition.checks.jacobi_eigh_device import (
+from model_selection.device_query_x import DeviceQueryX, QueryFold, query_context
+from x_decomp.jacobi_eigh_device import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
     JACOBI_ROT_TPB,
     jacobi_eigh_kernel,
 )
-from decomposition.impl.linalg.detail.pca import (
+from x_decomp.pca import (
     SIGNFLIP_TPB,
     sign_flip_kernel,
 )
@@ -103,6 +106,8 @@ from kernel_methods.checks.km_sabotage import (
 from kernel_methods.checks.kernel_matrix import (
     KM_KERNEL_LINEAR,
     KM_KERNEL_PRECOMPUTED,
+    KM_KERNEL_CHI2,
+    KM_KERNEL_ADDITIVE_CHI2,
     KM_TPB,
     km_kernel_matrix,
     km_kernel_name,
@@ -129,16 +134,18 @@ from kernel_methods.impl.kernel_ridge.kernel_ridge import (
     kernel_ridge_workspace_floats,
 )
 from checks.numerics import ftz, identical_div, identical_sqrt
-from checks.soft_f64 import sf64_sqrt, sf64_to_f32
+from core.soft_f64 import sf64_sqrt, sf64_to_f32
 from checks.numerics import NUMERIC_FAST as _NUMERIC_FAST
 from core.device_scan import device_classify_nonfinite, device_first_nonfinite
+from core.input_device import device_buffer_any_negative
+from kernel_methods.km_chi2_refusal import km_chi2_refuse
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from svm.impl.svm_parameter import KernelParams
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_scale import enqueue_es_scale, enqueue_es_unscale, enqueue_es_unscale_diag
 from x_decomp.rr import RR_EIGH_SWEEPS, RR_OFF_TPB, rr_converged, rr_fro_kept
 from x_decomp.rr import rr_block, rr_cs, rr_vrow
-from experiments.classical_identical_ideas.linear_controls import C25_PROJECTION_REUSE
+from core.classical_identical_controls.linear_controls import C25_PROJECTION_REUSE
 from kernel_methods.rbf_fused import (
     classical_projection_kernel,
     RBF_FUSED_MAX_D,
@@ -158,27 +165,15 @@ from x_decomp.jacobi_par import (
 
 #: Stage timers: `-D MOJOLEARN_STAGE_TIMES` builds print stage walls; default
 #: builds compile them out. Before (lane envgate-classical-deviceplan,
-#: docs/plans/ENV_GATES_2026-11-15.md): a getenv per fit / call.
+#: plan ENV_GATES_2026-11-15 (git history)): a getenv per fit / call.
 comptime STAGE_TIMES_ON = is_defined["MOJOLEARN_STAGE_TIMES"]()
 
 #: The opt-in host Jacobi for Nystroem's eigenproblem (`-D MOJOLEARN_NYS_HOST_EIGH`)
 #: was removed (hr-optin-flags): the eigendecomposition runs on the device.
 
-#: lane neighbors-apple3 (2026-09-28), FAST on Apple, OPT-IN until its A/B
-#: and quality check pass (`-D MOJOLEARN_RBF_FUSED`): RBFSampler.transform
-#: as ONE kernel per cell, the projection (features ascending), the offset,
-#: the cosine and the scale, when X has at most RBF_FUSED_MAX_D features.
-#: The projection is 8 products a cell at the board's shape; forming it as
-#: a matrix product first writes and reads the n x n_components matrix once
-#: more (gemm 93 ms + epilogue 92 ms of the transform at 1M x 500, M4 Pro).
-comptime RBF_FUSED = (
-    _CTX_MODE == _NUMERIC_FAST
-    and TARGET_HAS_APPLE_GPU
-    and is_defined["MOJOLEARN_RBF_FUSED"]()
-)
 # TOMBSTONE: MOJOLEARN_RBF_FUSED (unmeasured Apple FAST opt-in arm) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at eb41bfa927.
 # Restore: git apply experiments/removed/MOJOLEARN_RBF_FUSED.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_RBF_FUSED: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 #: fam-kernel-gp (2026-10-04), IDENTICAL, ON by default (FAST keeps the GEMM;
@@ -287,7 +282,9 @@ def _upload(
 comptime KM_IDN_PTR_IN = _CTX_MODE == _CTX_IDENTICAL
 # TOMBSTONE: MOJOLEARN_KM_FAST_PTR_IN_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-06-base-cluster-kernel; code recoverable at 484c3ee4ab.
 # Restore: git apply experiments/removed/MOJOLEARN_KM_FAST_PTR_IN_OFF.patch; record in docs/TOMBSTONES.md.
-comptime KM_FAST_PTR_IN = KM_IDN_PTR_IN or (_CTX_MODE == _NUMERIC_FAST and TARGET_HAS_APPLE_GPU)
+# lane fast-2-classical (2026-12-02): `or CF_KM_FAST_PTR_IN` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime KM_FAST_PTR_IN = (KM_IDN_PTR_IN or (_CTX_MODE == _NUMERIC_FAST and TARGET_HAS_APPLE_GPU)) or CF_KM_FAST_PTR_IN
 
 #: fam-kernel-gp (2026-10-04), IDENTICAL, ON by default
 #: (FAST keeps the appends): `_download` fills a list of the final length 8 floats a step instead of n
@@ -297,6 +294,31 @@ comptime KM_FAST_PTR_IN = KM_IDN_PTR_IN or (_CTX_MODE == _NUMERIC_FAST and TARGE
 comptime KM_IDN_BULK_DOWNLOAD = _CTX_MODE == _CTX_IDENTICAL
 #: The pinned download stages of this module and tier (core/transfer.mojo).
 comptime _KM_XFER_POOL = "MojolearnKernelMethodsTransferStagesIdenticalV1" if _CTX_MODE == _CTX_IDENTICAL else "MojolearnKernelMethodsTransferStagesOtherV1"
+
+
+def krr_chi2_fold_check(ctx: DeviceContext, x: DeviceBuffer[DType.float32], xaddr: Int, n: Int,
+                        kp: KernelParams) raises:
+    """THE FOLD X WORD (core/fold_x_device.mojo, lane vdf-scope-linear3): the
+    KernelRidge member tests x >= 0 for the chi2 kernels on host words
+    (core/kernel_ridge_member.mojo `_tested`); a fold slot (`xaddr < 0`) is
+    tested here, on the device copy X already has, after its finite words,
+    in the member's wording. Host words: nothing (the member tested them)."""
+    if xaddr >= 0 or not (kp.kernel == KM_KERNEL_CHI2 or kp.kernel == KM_KERNEL_ADDITIVE_CHI2):
+        return
+    if device_buffer_any_negative(ctx, x, n):
+        km_chi2_refuse("KernelRidge")
+
+
+def nys_chi2_fold_check(ctx: DeviceContext, x: DeviceBuffer[DType.float32], xaddr: Int, n: Int,
+                        kernel: Int) raises:
+    """`krr_chi2_fold_check` for Nystroem (lane vdf-scope-linear3): a fold
+    slot's x >= 0 test of the chi2 kernels on the device copy `_upload_checked`
+    made (finite already), in the member's wording (core/kernel_approx_member.mojo
+    `_x` tests host words)."""
+    if xaddr >= 0 or not (kernel == KM_KERNEL_CHI2 or kernel == KM_KERNEL_ADDITIVE_CHI2):
+        return
+    if device_buffer_any_negative(ctx, x, n):
+        km_chi2_refuse("Nystroem")
 
 
 def _upload_checked(ctx: DeviceContext, xaddr: Int, n_rows: Int, n_cols: Int, what: String) raises -> DeviceBuffer[
@@ -309,7 +331,9 @@ def _upload_checked(ctx: DeviceContext, xaddr: Int, n_rows: Int, n_cols: Int, wh
         raise Error(what + ": need positive dimensions, got " + String(n_rows) + " x " + String(n_cols))
     var n = n_rows * n_cols
     var buf = ctx.enqueue_create_buffer[DType.float32](n)
-    ctx.enqueue_copy(dst_buf=buf, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=xaddr))
+    # THE FOLD X WORD (core/fold_x_device.mojo, lane vdf-scope-linear2): a
+    # negative address names a member fold's rows in a device store slot.
+    fold_x_fill(ctx, buf, xaddr, n)
     var bad = device_first_nonfinite(ctx, buf, n)
     if bad >= 0:
         if device_classify_nonfinite(ctx, buf, bad):
@@ -418,15 +442,14 @@ def krr_weight_kernel(
     ftz(ftz(s_i) * ftz(s_j)))`, the pair product rounded first. DEVIATION
     1688: theirs forms the outer product and the scaled cell in float64 and
     rounds once; this rounds twice, on every vendor the same way
-    (`kmh_weight_kernel` restates it on the host)."""
+    (`krr_weight_cell`, the one body the host column calls)."""
     var n = Int(n_in)
     var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if idx >= n * n:
         return
     var i = idx // n
     var j = idx - i * n
-    var w = ftz(ftz(s.unsafe_load(i)) * ftz(s.unsafe_load(j)))
-    k_io.unsafe_store(idx, ftz(ftz(k_io.unsafe_load(idx)) * w))
+    k_io.unsafe_store(idx, krr_weight_cell(k_io.unsafe_load(idx), s.unsafe_load(i), s.unsafe_load(j)))
 
 
 #: fam2-kernel-gp (2026-10-04), IDENTICAL, ON by default
@@ -491,7 +514,7 @@ def krr_sqrt_weights_kernel(
 ):
     """cpu2-l6-bindings: the per-row factor `sqrt(sample_weight)`, the
     binary64 square root of each weight rounded once to float32, on the
-    device (`checks/soft_f64.mojo`: `sf64_sqrt` is correctly rounded and
+    device (`core/soft_f64.mojo`: `sf64_sqrt` is correctly rounded and
     `sf64_to_f32` is round-to-nearest-even, the host loop's
     `Float32(sqrt(w))` word for word; the Apple GPU has no float64). A
     negative weight gives NaN and the caller's device scan refuses it."""
@@ -961,6 +984,7 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
         # DEVIATION 1946: the context dies LAST, after every value built on it.
         _ = ctx^
         return (0, finite_word, range_word)
+    krr_chi2_fold_check(ctx, qx.x, xaddr, n_samples * n_features, kp)
 
     if precomputed:
         ctx.enqueue_copy(dst_buf=dk, src_buf=qx.x)
@@ -1054,6 +1078,8 @@ def kernel_ridge_predict_ptr_into[out_origin: MutOrigin, //](
     # words copied after the query are valid below.
     kernel_ridge_predict_dev(ctx, qx.x, dfit, ddual, n, d, t, kp, n_query, output, trace)
     var words = (qx.finite_word(), qx.range_word())
+    if words[0] == 0 and words[1] == 0:
+        krr_chi2_fold_check(ctx, qx.x, xnew_addr, n_query * d, kp)  # a fold slot's x >= 0 (lane vdf-scope-linear3)
     _ = qx^
     _ = dfit^
     _ = ddual^
@@ -1817,6 +1843,7 @@ def nystroem_fit_ptr(
         raise Error("nystroem_fit: null X address")
     var ctx = _family_ctx()
     var dx = _upload_checked(ctx, xaddr, n_samples, n_features, "nystroem X")
+    nys_chi2_fold_check(ctx, dx, xaddr, n_samples * n_features, kp.kernel)  # lane vdf-scope-linear3
     var model = _nystroem_fit_dev(ctx, dx, n_samples, n_features, kp, n_components, seed, trace)
     _ = dx^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
@@ -1844,6 +1871,7 @@ def nystroem_fit_transform_ptr[out_origin: MutOrigin, //](
         raise Error("nystroem_fit: null X address")
     var ctx = _family_ctx()
     var dx = _upload_checked(ctx, xaddr, n_samples, n_features, "nystroem X")
+    nys_chi2_fold_check(ctx, dx, xaddr, n_samples * n_features, kp.kernel)  # lane vdf-scope-linear3
     var model = _nystroem_fit_dev(ctx, dx, n_samples, n_features, kp, n_components, seed, trace)
     var t0 = Int(perf_counter_ns())
     _nystroem_transform_dev(ctx, dx, model, n_samples, output, trace, KM_EPILOGUE_TPB, KMSAB_NONE, t0)
@@ -2305,6 +2333,7 @@ def nystroem_transform_ptr_into[out_origin: MutOrigin, //](
     var t0 = Int(perf_counter_ns())
     var ctx = _family_ctx()
     var dx = _upload_checked(ctx, xaddr, n_rows, model.n_features, "nystroem transform X")
+    nys_chi2_fold_check(ctx, dx, xaddr, n_rows * model.n_features, model.kernel)  # lane vdf-scope-linear3
     _nystroem_transform_dev(ctx, dx, model, n_rows, output, trace, KM_EPILOGUE_TPB, KMSAB_NONE, t0)
     _ = dx^
     _ = ctx^
@@ -2614,15 +2643,6 @@ def _rbf_transform_dev[out_origin: MutOrigin, //](
     ctx.synchronize()
     var t1 = Int(perf_counter_ns())
     var fused = False
-    comptime if RBF_FUSED:
-        fused = d <= RBF_FUSED_MAX_D and sabotage == KMSAB_NONE and n_rows * dd > 0
-        if fused:
-            ctx.enqueue_function[rbf_fused_transform_kernel](
-                dp.unsafe_ptr(), dx.unsafe_ptr(), dw.unsafe_ptr(), db.unsafe_ptr(),
-                Int32(n_rows), Int32(d), Int32(dd), model.scale,
-                grid_dim=((n_rows * dd + RBF_FUSED_TPB - 1) // RBF_FUSED_TPB, 1, 1),
-                block_dim=(RBF_FUSED_TPB, 1, 1),
-            )
     # RBF_IDN_FUSED: the projection as the per-cell chain (and the whole
     # transform in that launch when no stage needs the projection alone)
     var chain = False

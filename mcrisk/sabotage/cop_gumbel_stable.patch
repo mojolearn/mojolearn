@@ -1,0 +1,12 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -199,7 +199,7 @@
+     var su = ftz(identical_sin(u))
+     var a1 = mc_q(ftz(identical_sin(mc_m(alpha, u))), mc_pow(su, theta))
+     var oma = mc_s(Float32(1), alpha)
+-    var a2 = mc_pow(mc_q(ftz(identical_sin(mc_m(oma, u))), e), mc_q(oma, alpha))
++    var a2 = mc_pow(mc_q(ftz(identical_sin(mc_m(oma, u))), e), mc_q(alpha, oma))  # SABOTAGE (coverage-mcrisk-cop-gumbel-stable)
+     return mc_m(a1, a2)
+ 
+ 

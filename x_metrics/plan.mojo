@@ -25,16 +25,9 @@ from x_metrics.contingency import (
     OP_MI_CELL, OP_EMI_CELL, CT_CH, CT_IREC, FF_REC, FF_ENT, FF_MI, FF_SUM,
 )
 
-from std.sys.compile import is_defined
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
-
-# AFCL-P09: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
-# The planner and its emitted chunk parameters use the same selected width.
-comptime AFCL_P09 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P09"]()
 # TOMBSTONE: MOJOLEARN_AFCL_P09 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-09-base; code recoverable at 74cbc6951a.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P09.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P09: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 comptime OP_GROUP_SORT = 0
 comptime OP_GROUP_SUM = 1
@@ -42,7 +35,7 @@ comptime OP_COL_SORT = 4
 comptime OP_WPERCENTILE = 5
 comptime OP_BIN_CURVE = 7
 comptime OP_PERMUTE = 10
-#: ops a caller may name (python/mojolearn/_expansion_metrics.py `_OPS`)
+#: ops a caller may name (bindings/mojolearn/_expansion_metrics.py `_OPS`)
 comptime N_USER_OPS = 11
 comptime OP_CS_HIST = 11
 comptime OP_CS_SCAN_ROWS = 12
@@ -109,10 +102,7 @@ comptime CF_CHUNK = 1024
 #: rows per chunk of the K-fold row partition
 comptime FR_CHUNK = 1024
 #: rows per chunk of the unweighted curve counts
-# AFCL-P09: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
-# Halving the prefix chunk doubles independent chunks while retaining every
-# score threshold and tie group. Weighted scans change association, not rows.
-comptime CURVE_CHUNK = 512 if AFCL_P09 else 1024
+comptime CURVE_CHUNK = 1024
 #: the unweighted CDF is Float32(i + 1) only while it stays exact
 comptime IOTA_EXACT = 1 << 24
 #: ops 55 (cls_epi) .. 62 (cl_epi): the metric tails and scans (x_metrics/cls_epi.mojo,
@@ -128,6 +118,9 @@ comptime OP_TAKE_ROWS64 = 86
 #: strat_take_unit; lane ne2-b-search-workers)
 comptime OP_PERMUTE_DRAWN = 87
 comptime OP_STRAT_TAKE = 88
+#: StratifiedKFold's first-seen codes inside the fold program (x_metrics/split.mojo
+#: gather_i32_unit; lane vdf-scope-split)
+comptime OP_GATHER_I32 = 89
 
 
 @always_inline
@@ -137,7 +130,8 @@ def is_user_op(op: Int) -> Bool:
     return ((op >= 0 and op < N_USER_OPS) or op == OP_FOLD_ROWS or op == OP_ROWS64 or op == OP_STRAT_CODES
             or op == OP_CURVE_FOLD or op == OP_ONEHOT or op == OP_REP_ROWS or op == OP_PAIR_COLS
             or (op >= OP_CLS_EPI and op <= OP_LAST_TAIL) or op == OP_CURVE_OUT or op == OP_AUC_XY or op == OP_CONT_STATS or op == OP_APPROX_MODE
-            or op == OP_GROUP_TAKE or op == OP_TAKE_ROWS64 or op == OP_PERMUTE_DRAWN or op == OP_STRAT_TAKE)
+            or op == OP_GROUP_TAKE or op == OP_TAKE_ROWS64 or op == OP_PERMUTE_DRAWN or op == OP_STRAT_TAKE
+            or op == OP_GATHER_I32)
 #: the chunk length the counting sort aims for, and the bound on its
 #: (groups x chunks) count table
 comptime CS_CHUNK = 256

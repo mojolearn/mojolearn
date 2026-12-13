@@ -1,0 +1,15 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+index b79b929653..f18b847d95 100644
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -963,8 +963,8 @@ def prep_host(q: PrepRequest) raises:
+             _ = len(lo)
+             _ = len(hi)
+         var cs = prep_angle(q.angle)
+-        var ca = cs[0]
+-        var sa = cs[1]
++        var ca = cs[1]  # SABOTAGE geostat-prep-aniso-cpu (lane verify-new-api): cos and sin swapped, host column only
++        var sa = cs[0]
+         var scaling = q.scaling
+ 
+         def _rot(i: Int) {imm p_pos, imm p_cxy, imm ca, imm sa, imm scaling}:

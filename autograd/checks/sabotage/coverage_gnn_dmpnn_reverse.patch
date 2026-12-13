@@ -1,0 +1,16 @@
+diff --git a/autograd/gnn_edge.mojo b/autograd/gnn_edge.mojo
+index 23071dc5e5..4ef0f403ae 100644
+--- a/autograd/gnn_edge.mojo
++++ b/autograd/gnn_edge.mojo
+@@ -448,8 +448,9 @@ def gnn_dmpnn[E: Exec](
+         if atom_messages:
+             M = gnn_gather(tape, ex, gnn_segment(tape, ex, _gnn_cat2(tape, ex, H, x[1]), dst, GNN_AGG_SUM), src)
+         else:
+-            M = tape.subtract(ex, gnn_gather(tape, ex, gnn_segment(tape, ex, H, dst, GNN_AGG_SUM), src),
+-                              gnn_gather(tape, ex, H, rev))
++            # SABOTAGE (coverage-autograd-gnn_dmpnn_reverse): the bond message keeps its reverse bond's own state
++            # (the D-MPNN's subtraction of H[rev] dropped), on every executor
++            M = gnn_gather(tape, ex, gnn_segment(tape, ex, H, dst, GNN_AGG_SUM), src)
+         H = _gnn_act(tape, ex, tape.add(ex, H0, tape.linear(ex, M, W_h, b_h, 0)), act)
+         H = _gnn_dropout(tape, ex, H, p, training, seed, site, counter)
+         site += 1

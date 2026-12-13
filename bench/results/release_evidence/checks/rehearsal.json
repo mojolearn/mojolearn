@@ -13,16 +13,16 @@
    "verdict": "PASS"
   },
   "platform-math": {
-   "seconds": 3,
+   "seconds": 115,
    "verdict": "PASS"
   },
   "wheel-audit-tests": {
-   "seconds": 6,
+   "seconds": 22,
    "verdict": "PASS"
   }
  },
  "schema": "mojolearn.release-rehearsal-checks.v1",
- "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
+ "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
  "verdict": "REHEARSAL PASSED",
- "version": "0.8.66"
+ "version": "0.9.0"
 }

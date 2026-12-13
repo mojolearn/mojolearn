@@ -1,0 +1,373 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Sobol and Halton sequences with pinned scrambling (lane nf-randstreams, 2026-12-01; contract:
+randstreams/INTERFACE.md).
+
+INTEGER POINTS. A point is integer words until its last step: Sobol xors 32-bit direction words, Halton forms the
+integer radical inverse `N` over `b^K` and divides once, exactly, in 64-bit integers. The float32 value is a 24-bit
+integer times 2^-24 (exact). So no rounding happens anywhere and every column returns the same words; nothing here
+needs a pinned float operation.
+
+POINT i IS A PURE FUNCTION OF i: Sobol in Gray-code order (`g = i ^ (i >> 1)`, the order of Joe and Kuo's
+reference code and of scipy), Halton digit by digit. A fill of any slice equals those elements of the whole
+sequence; `fast_forward` is an offset.
+
+THE TABLE (`QmcTable`) is built once per sequence object, on the host: the Sobol direction words (scrambled once by
+the linear matrix scramble) and shifts, or the Halton bases, digit counts and digit-scramble pairs. The device fill
+uploads it once per call; every point reads it.
+
+SCRAMBLING, pinned (the family's hazard rows: none of it is a floating decision):
+  * Sobol: Matousek's linear matrix scramble (a random lower unit-triangular 32 x 32 bit matrix per dimension,
+    applied to the direction words) plus a random digital shift per dimension: scipy's `scramble=True` method.
+    Row b of dimension j's matrix is u32 draw `j * 33 + b` of stream `rs_stream(seed, RS_TAG_SOBOL)` masked to the
+    bits above the diagonal, the shift is draw `j * 33 + 32`.
+  * Halton: a random linear digit scramble `digit' = (a * digit + c) mod b` per (dimension j, digit position k),
+    `a` in [1, b - 1] = integer draw `2 (j * 40 + k)`, `c` in [0, b - 1] = integer draw `2 (j * 40 + k) + 1` of
+    stream `rs_stream(seed, RS_TAG_HALTON)` (Lemire's integers, randstreams/stream.mojo). scipy scrambles with
+    random digit permutations: the distribution of the scrambled set is comparable, the words are not.
+
+THE SOBOL TABLE: dimension 1 is van der Corput (every m = 1); dimensions 2..37 are every primitive polynomial up to
+degree 7 with Joe and Kuo's `new-joe-kuo-6.21201` initial numbers m_1..m_s (S. Joe and F. Y. Kuo, "Constructing
+Sobol sequences with better two-dimensional projections", SIAM J. Sci. Comput. 30, 2008), transcribed below. Every
+m_k is odd and below 2^k (checked by `sobol_table`), so the sequence is a Sobol sequence whatever the transcription.
+No module state.
+"""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceContext
+from std.memory import bitcast
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from randstreams.stream import RandStream, rs_stream, rs_u32_at, rs_unit, rs_integer_at
+
+comptime RS_TAG_SOBOL: UInt64 = 0x50B0100000000001
+comptime RS_TAG_HALTON: UInt64 = 0x4A17000000000001
+comptime SOBOL_MAX_DIM = 37
+comptime SOBOL_BITS = 32
+comptime HALTON_MAX_DIM = 10000
+comptime HALTON_MAX_DIGITS = 40
+comptime HALTON_STRIDE = 2 + 2 * HALTON_MAX_DIGITS
+#: Halton's integer inverse stays below 2^40 so that N * 2^24 fits in 64 bits
+comptime HALTON_SPAN: UInt64 = UInt64(1) << 40
+
+comptime QMC_SOBOL = 1
+comptime QMC_HALTON = 2
+
+comptime QmcWP = MutPointer[UInt32, MutAnyOrigin]
+comptime QmcF32P = MutPointer[Float32, MutAnyOrigin]
+
+comptime QMC_TPB = 256
+comptime QMC_TWO_POW_M24_BITS: UInt32 = 0x33800000
+
+
+struct QmcTable(Movable):
+    """One sequence's table (module note)."""
+    var kind: Int
+    var d: Int
+    var words: List[UInt32]
+    var limit: UInt64
+
+    def __init__(out self, kind: Int, d: Int, var words: List[UInt32], limit: UInt64):
+        self.kind = kind
+        self.d = d
+        self.words = words^
+        self.limit = limit
+
+
+# ---------------------------------------------------------------- the Sobol initial numbers
+
+
+def _sobol_rows() -> List[Int]:
+    """Dimensions 2..37 as (s, a, m_1 .. m_s), flat (Joe-Kuo new-joe-kuo-6.21201)."""
+    var r: List[Int] = [
+        1, 0, 1,
+        2, 1, 1, 3,
+        3, 1, 1, 3, 1,
+        3, 2, 1, 1, 1,
+        4, 1, 1, 1, 3, 3,
+        4, 4, 1, 3, 5, 13,
+        5, 2, 1, 1, 5, 5, 17,
+        5, 4, 1, 1, 5, 5, 5,
+        5, 7, 1, 1, 7, 11, 19,
+        5, 11, 1, 1, 5, 1, 1,
+        5, 13, 1, 1, 1, 3, 11,
+        5, 14, 1, 3, 5, 5, 31,
+        6, 1, 1, 3, 3, 9, 7, 49,
+        6, 13, 1, 1, 1, 15, 21, 21,
+        6, 16, 1, 3, 1, 13, 27, 49,
+        6, 19, 1, 1, 1, 15, 7, 5,
+        6, 22, 1, 3, 1, 15, 13, 25,
+        6, 25, 1, 1, 5, 5, 19, 61,
+        7, 1, 1, 3, 7, 11, 23, 15, 103,
+        7, 4, 1, 3, 7, 13, 13, 15, 69,
+        7, 7, 1, 1, 3, 13, 7, 35, 63,
+        7, 8, 1, 3, 5, 9, 1, 25, 53,
+        7, 14, 1, 3, 1, 13, 9, 35, 107,
+        7, 19, 1, 3, 1, 5, 27, 61, 31,
+        7, 21, 1, 1, 5, 11, 19, 41, 61,
+        7, 28, 1, 3, 5, 3, 3, 13, 69,
+        7, 31, 1, 1, 7, 13, 1, 19, 1,
+        7, 32, 1, 3, 7, 5, 13, 19, 59,
+        7, 37, 1, 1, 3, 9, 25, 29, 41,
+        7, 41, 1, 3, 5, 13, 23, 1, 55,
+        7, 42, 1, 3, 7, 3, 13, 59, 17,
+        7, 50, 1, 3, 1, 3, 5, 53, 69,
+        7, 55, 1, 1, 5, 5, 23, 33, 13,
+        7, 56, 1, 1, 7, 7, 1, 61, 123,
+        7, 59, 1, 1, 7, 9, 13, 61, 49,
+        7, 62, 1, 3, 3, 5, 3, 55, 33,
+    ]
+    return r^
+
+
+@always_inline
+def _parity32(x: UInt32) -> UInt32:
+    var y = x ^ (x >> 16)
+    y = y ^ (y >> 8)
+    y = y ^ (y >> 4)
+    y = y ^ (y >> 2)
+    y = y ^ (y >> 1)
+    return y & 1
+
+
+def _sobol_directions(d: Int) raises -> List[UInt32]:
+    """The unscrambled direction words V_1..V_32 of dimensions 1..d (Joe-Kuo's recurrence:
+    V_k = V_{k-s} ^ (V_{k-s} >> s) ^ xor_{t=1}^{s-1} a_t V_{k-t}, a_t = bit (s - 1 - t) of a)."""
+    var v = List[UInt32](length=d * SOBOL_BITS, fill=UInt32(0))
+    for k in range(SOBOL_BITS):  # dimension 1: van der Corput
+        v[k] = UInt32(1) << UInt32(SOBOL_BITS - 1 - k)
+    var rows = _sobol_rows()
+    var at = 0
+    for j in range(1, d):  # driver-loop: over dimensions (table build, once per sequence object)
+        var s = rows[at]
+        var a = rows[at + 1]
+        var base = j * SOBOL_BITS
+        for k in range(s):
+            var m = rows[at + 2 + k]
+            if m % 2 != 1 or m >= (1 << (k + 1)):
+                raise Error("RuntimeError: randstreams: Sobol table row " + String(j + 1) + " is not valid")
+            v[base + k] = UInt32(m) << UInt32(SOBOL_BITS - 1 - k)
+        for k in range(s, SOBOL_BITS):
+            var x = v[base + k - s] ^ (v[base + k - s] >> UInt32(s))
+            for t in range(1, s):
+                if ((a >> (s - 1 - t)) & 1) == 1:
+                    x = x ^ v[base + k - t]
+            v[base + k] = x
+        at += 2 + s
+    return v^
+
+
+def sobol_table(d: Int, scramble: Bool, seed: UInt64) raises -> QmcTable:
+    """The Sobol table of `d` dimensions: d * 32 direction words, then d shifts."""
+    if d < 1 or d > SOBOL_MAX_DIM:
+        raise Error("ValueError: randstreams: Sobol needs 1 <= d <= " + String(SOBOL_MAX_DIM) + ", got " + String(d))
+    var v = _sobol_directions(d)
+    var words = List[UInt32](length=d * SOBOL_BITS + d, fill=UInt32(0))
+    if not scramble:
+        for e in range(d * SOBOL_BITS):
+            words[e] = v[e]
+        return QmcTable(QMC_SOBOL, d, words^, UInt64(1) << 32)
+    var s = rs_stream(seed, RS_TAG_SOBOL)
+    for j in range(d):  # driver-loop: over dimensions (table build, once per sequence object)
+        var rows = List[UInt32](length=SOBOL_BITS, fill=UInt32(0))
+        for b in range(SOBOL_BITS):
+            # row b (output digit b, bit 31 - b): the diagonal bit and random bits above it
+            var above = UInt64(0xFFFFFFFF) ^ ((UInt64(1) << UInt64(SOBOL_BITS - b)) - 1)
+            var draw = rs_u32_at(s, UInt64(j * 33 + b)).cast[DType.uint64]()
+            rows[b] = UInt32(((draw & above) | (UInt64(1) << UInt64(SOBOL_BITS - 1 - b))) & 0xFFFFFFFF)
+        for k in range(SOBOL_BITS):
+            var x = v[j * SOBOL_BITS + k]
+            var y = UInt32(0)
+            for b in range(SOBOL_BITS):
+                y = y | (_parity32(rows[b] & x) << UInt32(SOBOL_BITS - 1 - b))
+            words[j * SOBOL_BITS + k] = y
+        words[d * SOBOL_BITS + j] = rs_u32_at(s, UInt64(j * 33 + 32))
+    return QmcTable(QMC_SOBOL, d, words^, UInt64(1) << 32)
+
+
+@always_inline
+def sobol_word_at(words: QmcWP, d: Int, j: Int, i: UInt64) -> UInt32:
+    """The 32-bit word of dimension j of point i (i < 2^32): the shift xor the directions of the set bits of the
+    Gray code of i."""
+    var g = i ^ (i >> 1)
+    var x = words.unsafe_load(d * SOBOL_BITS + j)
+    for k in range(SOBOL_BITS):
+        if ((g >> UInt64(k)) & 1) == 1:
+            x = x ^ words.unsafe_load(j * SOBOL_BITS + k)
+    return x
+
+
+@always_inline
+def sobol_at(words: QmcWP, d: Int, j: Int, i: UInt64) -> Float32:
+    return rs_unit(sobol_word_at(words, d, j, i))
+
+
+# ---------------------------------------------------------------- Halton
+
+
+def _first_primes(d: Int) -> List[Int]:
+    """The first d primes, by trial division over the primes found (table build only)."""
+    var p = List[Int]()
+    var c = 2
+    while len(p) < d:  # driver-loop: over candidates (table build)
+        var prime = True
+        for at in range(len(p)):
+            var q = p[at]
+            if q * q > c:
+                break
+            if c % q == 0:
+                prime = False
+                break
+        if prime:
+            p.append(c)
+        c += 1
+    return p^
+
+
+def halton_table(d: Int, scramble: Bool, seed: UInt64) raises -> QmcTable:
+    """The Halton table: per dimension HALTON_STRIDE words: base, K, then K (a, c) pairs (unused pairs 1, 0)."""
+    if d < 1 or d > HALTON_MAX_DIM:
+        raise Error("ValueError: randstreams: Halton needs 1 <= d <= " + String(HALTON_MAX_DIM) + ", got "
+                    + String(d))
+    var primes = _first_primes(d)
+    var words = List[UInt32](length=d * HALTON_STRIDE, fill=UInt32(0))
+    var s = rs_stream(seed, RS_TAG_HALTON)
+    var limit = UInt64(1) << 40
+    for j in range(d):  # driver-loop: over dimensions (table build, once per sequence object)
+        var b = primes[j]
+        var k = 0
+        var bk = UInt64(1)
+        while bk * UInt64(b) <= HALTON_SPAN:
+            bk = bk * UInt64(b)
+            k += 1
+        if bk < limit:
+            limit = bk
+        var at = j * HALTON_STRIDE
+        words[at] = UInt32(b)
+        words[at + 1] = UInt32(k)
+        for t in range(HALTON_MAX_DIGITS):
+            var a = UInt32(1)
+            var c = UInt32(0)
+            if scramble and t < k:
+                var e = UInt64(2 * (j * HALTON_MAX_DIGITS + t))
+                a = UInt32(Int(rs_integer_at(s, e, Int64(1), UInt64(b - 1)))) if b > 2 else UInt32(1)
+                c = UInt32(Int(rs_integer_at(s, e + 1, Int64(0), UInt64(b))))
+            words[at + 2 + 2 * t] = a
+            words[at + 3 + 2 * t] = c
+    return QmcTable(QMC_HALTON, d, words^, limit)
+
+
+@always_inline
+def halton_at(words: QmcWP, j: Int, i: UInt64) -> Float32:
+    """Dimension j of point i: the scrambled radical inverse of the K low base-b digits of i, as the integer N over
+    b^K, then floor(N * 2^24 / b^K) * 2^-24 (exact)."""
+    var at = j * HALTON_STRIDE
+    var b = words.unsafe_load(at).cast[DType.uint64]()
+    var k = Int(words.unsafe_load(at + 1))
+    var x = i
+    var num = UInt64(0)
+    var bk = UInt64(1)
+    for t in range(k):
+        var digit = x % b
+        x = x // b
+        var a = words.unsafe_load(at + 2 + 2 * t).cast[DType.uint64]()
+        var c = words.unsafe_load(at + 3 + 2 * t).cast[DType.uint64]()
+        num = num * b + (a * digit + c) % b
+        bk = bk * b
+    var q = (num << 24) // bk
+    var scale = bitcast[DType.float32](QMC_TWO_POW_M24_BITS)
+    return Float32(Int(q)) * scale
+
+
+# ---------------------------------------------------------------- fills
+
+
+@always_inline
+def qmc_element(kind: Int, words: QmcWP, d: Int, first: UInt64, e: Int) -> Float32:
+    """THE ONE BODY of a fill: element e of the row-major (n, d) slice starting at point `first`."""
+    var r = e // d
+    var j = e - r * d
+    var i = first + UInt64(r)
+    if kind == QMC_SOBOL:
+        return sobol_at(words, d, j, i)
+    return halton_at(words, j, i)
+
+
+def qmc_admit(limit: UInt64, first: UInt64, n: Int) raises:
+    if n < 0:
+        raise Error("ValueError: randstreams: the point count must be >= 0, got " + String(n))
+    if first + UInt64(n) > limit:
+        raise Error("ValueError: randstreams: the sequence has " + String(limit) + " points; asked for points up to "
+                    + String(first + UInt64(n)))
+
+
+def qmc_table_check(kind: Int, d: Int, table_words: Int) raises:
+    """The table's length for its kind and dimension (a request reads it by address)."""
+    if kind != QMC_SOBOL and kind != QMC_HALTON:
+        raise Error("RuntimeError: randstreams: unknown sequence kind " + String(kind))
+    var want = d * (SOBOL_BITS + 1) if kind == QMC_SOBOL else d * HALTON_STRIDE
+    if d < 1 or table_words != want:
+        raise Error("RuntimeError: randstreams: a sequence table of " + String(table_words) + " words for d = "
+                    + String(d))
+
+
+def qmc_fill_words_host(kind: Int, d: Int, table: Int, table_words: Int, limit: UInt64, first: UInt64, n: Int,
+                        dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
+    """Points `first .. first + n - 1` into dst (row-major, n x d) on the host cores, from the table words at
+    address `table`."""
+    qmc_table_check(kind, d, table_words)
+    qmc_admit(limit, first, n)
+    var count = n * d
+    if count == 0:
+        return
+    var tasks = host_predict_task_count_work(count, count * 8)
+    if tasks < 1:
+        tasks = 1
+    var chunk = host_predict_chunk(count, tasks)
+    var p = QmcF32P(unsafe_from_address=Int(dst))
+    var w = QmcWP(unsafe_from_address=table)
+
+    def task(u: Int) {imm p, imm w, imm kind, imm d, imm first, imm count, imm chunk}:
+        for e in range(u * chunk, min((u + 1) * chunk, count)):  # this task's elements
+            p.unsafe_store(e, qmc_element(kind, w, d, first, e))
+
+    host_parallelize(task, tasks)
+
+
+def qmc_kernel(dst: QmcF32P, words: QmcWP, kind: Int32, d: Int32, first: Int64, count: Int64):
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(count):
+        return
+    dst.unsafe_store(e, qmc_element(Int(kind), words, Int(d), first.cast[DType.uint64](), e))
+
+
+def qmc_fill_words_device(ctx: DeviceContext, kind: Int, d: Int, table: Int, table_words: Int, limit: UInt64,
+                          first: UInt64, n: Int, dst: QmcF32P) raises:
+    """The same points into the device words at dst: uploads the table, enqueues, synchronizes (the table buffer
+    is the call's own)."""
+    qmc_table_check(kind, d, table_words)
+    qmc_admit(limit, first, n)
+    var count = n * d
+    if count == 0:
+        return
+    var dev_table = ctx.enqueue_create_buffer[DType.uint32](table_words)
+    var src = QmcWP(unsafe_from_address=table)
+    ctx.enqueue_copy(dst_buf=dev_table, src_ptr=src)
+    var tp = QmcWP(unsafe_from_address=Int(dev_table.unsafe_ptr()))
+    ctx.enqueue_function[qmc_kernel](
+        dst, tp, Int32(kind), Int32(d), first.cast[DType.int64](), Int64(count),
+        grid_dim=((count + QMC_TPB - 1) // QMC_TPB, 1, 1), block_dim=(QMC_TPB, 1, 1),
+    )
+    ctx.synchronize()
+    _ = dev_table^
+
+
+def qmc_fill_host(t: QmcTable, first: UInt64, n: Int, dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
+    """Points `first .. first + n - 1` of the table's sequence into dst (row-major, n x d), host cores."""
+    qmc_fill_words_host(t.kind, t.d, Int(t.words.unsafe_ptr()), len(t.words), t.limit, first, n, dst)
+    _ = len(t.words)
+
+
+def qmc_fill_device(ctx: DeviceContext, t: QmcTable, first: UInt64, n: Int, dst: QmcF32P) raises:
+    """The same on the device (uploads the table, enqueues, synchronizes)."""
+    qmc_fill_words_device(ctx, t.kind, t.d, Int(t.words.unsafe_ptr()), len(t.words), t.limit, first, n, dst)
+    _ = len(t.words)

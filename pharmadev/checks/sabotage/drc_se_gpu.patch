@@ -1,0 +1,12 @@
+diff --git a/pharmadev/drc_bodies.mojo b/pharmadev/drc_bodies.mojo
+index 56c6044..1439d76 100644
+--- a/pharmadev/drc_bodies.mojo
++++ b/pharmadev/drc_bodies.mojo
+@@ -464,4 +464,7 @@ def pd_drc_curve(model: Int, p: Int, dose: FPtr, resp: FPtr, wts: FPtr, has_w: B
+         for k in range(p):
+             acc = pk_fma(ws[rinv + j + k * p], ws[rinv + j + k * p], acc)
+         var s = pk_sqrt(pk_m(sigma2, acc))
++        from std.sys import is_defined
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE pharmadev-drc-se-gpu (lane nf-pharmadev): every standard error 0.1 % high
++            s = pk_m(s, Float32(1.001))
+         se[cv * p + j] = pk_m(params[cv * p + j], s) if pd_drc_is_log(model, j) else s

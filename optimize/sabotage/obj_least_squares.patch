@@ -1,0 +1,13 @@
+diff --git a/optimize/objective_body.mojo b/optimize/objective_body.mojo
+index 243c6afa6b..721bb824a2 100644
+--- a/optimize/objective_body.mojo
++++ b/optimize/objective_body.mojo
+@@ -51,7 +51,7 @@ def opt_objective(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32
+     if kind == OBJ_LEAST_SQUARES:
+         var f = Float32(0)
+         for i in range(m):  # small-loop(over the rows)
+-            var r = _nd_sub(opt_dot(A + i * n, x, n), b[i])
++            var r = _nd_sub(opt_dot(A + i * n, x, n), _nd_mul(Float32(0.999), b[i]))  # SABOTAGE (coverage-optimize-obj-least-squares): the residual reads 0.999 b
+             tmp[i] = r
+             f = _nd_add(f, _nd_mul(r, r))
+         if want_grad:

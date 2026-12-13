@@ -1,0 +1,13 @@
+diff --git a/causal/folds.mojo b/causal/folds.mojo
+index 7614ae0fe8..89cc3534ec 100644
+--- a/causal/folds.mojo
++++ b/causal/folds.mojo
+@@ -70,7 +70,7 @@ def crossfit_folds(t: F64P, n: Int, k: Int, seed: UInt64) -> List[Int]:
+         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+             var seen1 = Int(bp[r])
+             var j = seen1 - 1 if tp[r] == 1.0 else (r + 1 - seen1) - 1
+-            fp[op[r]] = j % k
++            fp[op[r]] = (j + 1) % k  # SABOTAGE causal-folds (lane cov-nf-c): every row one fold on
+ 
+     host_parallelize(assign, units)
+     _ = len(order)

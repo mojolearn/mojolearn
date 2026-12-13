@@ -1,0 +1,12 @@
+diff --git a/x_cnn/nn_cnn_layer_member.mojo b/x_cnn/nn_cnn_layer_member.mojo
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -1507,7 +1507,7 @@
+             slot[].scalars = [top, left]  # (top, left): the old door's tuple
+             return MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
+         slot[].scalars = _scalars(slot)
+-        var at = 2 if which == 0 else (4 if which == 1 else 10)  # kh kw | sh sw | dh dw (module note)
++        var at = 2 if which == 0 else (2 if which == 1 else 10)  # SABOTAGE coverage-c-config-stride-slot (lane coverage, 2026-12-08): Conv stride read from kernel_size's words (every column)
+         return MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + at * 8, 1, 2, MEMBER_F64)
+     if kind >= NN_CNN_MAXPOOL2D and kind <= NN_CNN_AVGPOOL1D:
+         slot[].scalars = _scalars(slot)

@@ -1,0 +1,294 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Self-tests of the Rust template's ABI 11 forms (lane W2-GEN, template sub-lane T-CR): a tiny manifest with the new
+keys, rendered through the template's own functions (never `render`, which reads the C header), the generated text
+checked for the form. No build, no core.
+
+    python3 -m pytest -q tools/tests/test_gen_template_rust.py
+
+Independent cases: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+from adapter_templates import rust_template as rs  # noqa: E402
+
+
+def method(name, op="PREDICT", form="rows", inputs=None, outputs=None, **kw):
+    m = {"name": name, "op": op, "inputs": inputs if inputs is not None else [{"name": "X", "shape": "[n,d]"}],
+         "output": {"form": form, "role": "values", "dtype": "F32", "shape": "[n,k]"}, "outputs": outputs or [],
+         "params": [], "fit_output": None, "query": None}
+    m["positional"] = [i["name"] for i in m["inputs"]]
+    m.update(kw)
+    return m
+
+
+def fit(**kw):
+    return method("fit", op="FIT", form="self", **kw)
+
+
+def estimator(methods, attributes=None, **kw):
+    e = {"name": "Toy", "doc": "A toy.", "role": "transformer", "params": [], "methods": methods,
+         "attributes": attributes or [], "devices": ["cpu"], "modes": ["identical"]}
+    e.update(kw)
+    return e
+
+
+def manifest(estimators, **kw):
+    m = {"schema_hash": 7, "abi_version": 11, "package_version": "0.9.2", "estimators": estimators, "functions": [],
+         "constants": []}
+    m.update(kw)
+    return m
+
+
+def text_of(e):
+    return rs.estimators_text(manifest([e]))
+
+
+def test_result_form_for_several_and_x_less_outputs():
+    sample = method("sample", inputs=[], outputs=[{"name": "X", "kind": "array", "dtype": "F64", "shape": "[n,d]"},
+                                                  {"name": "y", "kind": "array", "dtype": "I64", "shape": "[n]"}])
+    assert rs.method_kind(sample)[:2] == ("result", None)
+    text = text_of(estimator([fit(), sample]))
+    assert "pub fn sample(&self) -> Result<Outputs> {" in text and "self.inner.call_result(" in text
+
+
+def test_names_method_needs_no_cell():
+    names = method("get_feature_names_out", op="NAMES", inputs=[], form="result")
+    text = text_of(estimator([fit(), names]))
+    assert "pub fn get_feature_names_out(&self, input_features: Option<&[&str]>) -> Result<Vec<String>> {" in text
+    assert "M_TOY__GET_FEATURE_NAMES_OUT" not in text
+
+
+def test_keyword_inputs_by_name_and_public_name():
+    m = method("fit", op="FIT", form="self", inputs=[{"name": "X", "shape": "[n,d]"}, {"name": "lengths", "shape": "[m]"}],
+               python_name="run", python_positional=["n_iter"])
+    text = text_of(estimator([m]))
+    assert "pub fn run<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {" in text
+    assert "pub fn run_with<'a>(" in text and "`lengths`, `n_iter` by name in [`Options`]" in text
+
+
+def test_result_object_struct():
+    m = fit(result_object={"class": "DecomposeResult", "attributes": ["observed", "trend"]})
+    text = text_of(estimator([m]))
+    assert "pub struct ToyDecomposeResult {" in text and "pub observed: Option<FunctionOutput>," in text
+    assert 'Ok(ToyDecomposeResult { observed: self.inner.attr_stored(c"observed")?, ' \
+           'trend: self.inner.attr_stored(c"trend")? })' in text
+
+
+def test_attributes_none_compose_stored():
+    attrs = [{"name": "nothing_", "none": True, "doc": "N."},
+             {"name": "monitor_", "doc": "M.", "compose": {"class": "Monitor", "fields": {"history": "history_"},
+                                                          "params": {"tol": "tol"}}},
+             {"name": "block_", "dtype_from_block": True, "doc": "B."}]
+    text = text_of(estimator([fit()], attrs))
+    assert "pub fn nothing_(&self) -> Value {" in text
+    assert "pub struct ToyMonitor {" in text and "pub tol: ParamValue," in text
+    assert 'Ok(ToyMonitor { history: self.inner.attr_stored(c"history_")?, tol: self.inner.get_param("tol")? })' in text
+    assert "pub fn block_(&self) -> Result<Option<FunctionOutput>> {" in text
+
+
+def test_model_file_gates_save_and_load():
+    text = text_of(estimator([fit()], model_file=False, model_format=None))
+    assert "pub const HAS_MODEL_FILE: bool = false;" in text and "pub const MODEL_FORMAT: Option<&'static str> = None;" in text
+    assert "pub fn save(&self)" not in text and "pub fn load(bytes" not in text
+    text = text_of(estimator([fit()], model_file=True, model_format="mojolearn-toy-1"))
+    assert 'Some("mojolearn-toy-1")' in text and "pub fn save(&self)" in text
+    assert 'pub const PACKAGE_VERSION: &str = "0.9.2";' in text
+
+
+def test_construct_input_data_builds_and_fits():
+    text = text_of(estimator([fit()], construct_input="data"))
+    assert "pub fn build<'a>(self, data: impl Into<View<'a>>) -> Result<Toy> {" in text
+    # ABI 14 (core-state row 28): the state and its fit on the data in ONE construction call
+    assert 'let inner = Estimator::make_block_static(c"Toy", self.params, &[], Some(data.into()))?;' in text
+    assert "    pub fn fit<'a>(" not in text
+
+
+def test_call_protocol():
+    text = text_of(estimator([fit(), method("__call__", protocol="call")]))
+    assert "pub fn call<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {" in text
+
+
+def test_function_out_and_lists():
+    f = {"path": "dsp.stack", "name": "stack", "module": "dsp", "doc": "Stacks.",
+         "params": [{"name": "out", "value": "array", "default": None, "doc": "O.", "dst_of": "y"}],
+         "arrays": [{"name": "xs", "list": True, "dtypes": ["F64"], "optional": False},
+                    {"name": "named", "named": True, "dtypes": ["F64"], "optional": True}],
+         "signature": [{"name": "xs", "array": True}, {"name": "named", "array": True}, {"name": "out", "array": False}],
+         "outputs": [{"name": "y", "kind": "array", "dtype": "F64", "shape": "[n]"}]}
+    text = rs.functions_text(manifest([], functions=[f]))
+    assert "pub fn stack<'a>(xs: impl IntoIterator<Item = ArrayRef<'a>>) -> Stack<'a> {" in text
+    assert 'for array in xs { call.array(c"xs", array); }' in text
+    assert 'for (item, array) in named { call.array_named("named", item, array); }' in text
+    assert "pub fn out<T: ArrayElement>(mut self, dst: &'a mut [T]) -> Self {" in text
+    assert 'self.call.out(c"y", dst);' in text
+
+
+def test_containers_are_rusts_vecs_tuples_pairs_and_csr():
+    # lane forms-a (plan.container_of): the same plan entry Python / Julia / R render
+    attrs = [{"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "dtype": "F64", "rank": 1,
+              "shape": "[2]", "doc": "Loop."},
+             {"name": "loss_curve_", "container": "list", "item_types": ["float"], "dtype": "F32", "rank": 1,
+              "shape": "[i]", "doc": "Losses."},
+             {"name": "runs_", "container": "tuple", "container_rows": True, "item_types": ["int", "int", "float"],
+              "dtype": "F64", "rank": 2, "shape": "[r,3]", "doc": "Runs."},
+             {"name": "fitters_", "container": "dict", "keys_from": "causes_", "item_types": ["int"], "state": True,
+              "dtype": "I64", "shape": "scalar", "doc": "Fitters."},
+             {"name": "graph_", "container": "csr", "csr_shape": ["n_", "n_"], "list": True, "dtype": "F32",
+              "rank": 1, "shape": "[k]", "doc": "Graph."}]
+    text = text_of(estimator([fit()], attrs))
+    assert "pub fn fit_loop_(&self) -> Result<(i64, f64)> {" in text
+    assert 'let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;' in text
+    assert "Ok((t[0] as i64, t[1]))" in text
+    assert "pub fn loss_curve_(&self) -> Result<Vec<f64>> {" in text
+    assert "pub fn runs_(&self) -> Result<Vec<(i64, i64, f64)>> {" in text and "tuple_rows::<3>(" in text
+    assert "pub fn fitters_(&self) -> Result<Vec<(i64, Estimator)>> {" in text
+    assert 'let keys = self.inner.attribute_matrix::<i64>(c"causes_")?.into_vec();' in text
+    assert 'let values = self.inner.attr_estimators(c"fitters_")?;' in text and "dict_of(keys, values)" in text
+    assert 'self.inner.attribute_csr(c"graph_", [c"n_", c"n_"])' in text
+
+
+def test_function_forms_and_the_record_sent_as_its_parts():
+    f = {"path": "chem.fp", "name": "fp", "module": "chem", "doc": "Fingerprints.", "params": [],
+         "arrays": [{"name": "molecules", "dtypes": ["text"], "optional": True, "rank": 2},
+                    {"name": "atom_ptr", "dtypes": ["I32"], "optional": True, "rank": 1, "part_of": "molecules"}],
+         "signature": [{"name": "molecules", "array": True}, {"name": "atom_ptr", "array": True}],
+         "outputs": [{"name": "edges", "kind": "data", "dtype": "F32", "split_by": "n_bins", "split_minus": 1},
+                     {"name": "n_bins", "kind": "data", "dtype": "I64"},
+                     {"name": "band", "kind": "array", "dtype": "F64", "container": "tuple", "item_types": ["float"]}]}
+    text = rs.functions_text(manifest([], functions=[f]))
+    assert "pub fn molecules_record(mut self, molecules_record: &'a Outputs) -> Self {" in text
+    assert 'if let Some(a) = record_part(molecules_record, "atom_ptr") { call.array(c"atom_ptr", a); }' in text
+    assert ('FunctionCell::formed(c"chem.fp", &[], &[], &[OutputForm { name: "edges", items: &[], rows: false, '
+            'width: 0, by: "n_bins", minus: 1, ends: 0, ..OutputForm::BASE }, OutputForm { name: "band", '
+            'items: &["float"], rows: false, width: 0, by: "", minus: 0, ends: 0, ..OutputForm::BASE }]);') in text
+
+
+def _fn(outputs):
+    return {"path": "m.f", "name": "f", "module": "m", "doc": "F.", "params": [],
+            "arrays": [{"name": "a", "dtypes": ["F64"], "optional": False, "rank": 1}],
+            "signature": [{"name": "a", "array": True}], "outputs": outputs}
+
+
+def test_round2_bool_outputs():
+    text = rs.functions_text(manifest([], functions=[_fn([{"name": "ok", "kind": "scalar", "dtype": "I64",
+                                                          "text": "bool"}])]))
+    assert 'OutputForm { name: "ok", boolean: true, ..OutputForm::BASE }' in text
+
+
+def test_round2_state_family_and_handle_family():
+    text = rs.functions_text(manifest([], functions=[_fn([
+        {"name": "estimator", "kind": "data", "dtype": "I64", "state_family": "fam"},
+        {"name": "fam", "kind": "data", "dtype": "I64"},
+        {"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7, "given_param": "cv"}])]))
+    assert 'OutputForm { name: "estimator", family: "fam", ..OutputForm::BASE }' in text
+    assert 'OutputForm { name: "cv", handle: true, handle_family: 7, given: "cv", ..OutputForm::BASE }' in text
+
+
+def test_round2_split_ends():
+    text = rs.functions_text(manifest([], functions=[_fn([
+        {"name": "members", "kind": "data", "dtype": "I64", "split_by": "offsets", "split_ends": "offsets"},
+        {"name": "offsets", "kind": "data", "dtype": "I64"}])]))
+    assert 'by: "offsets", minus: 0, ends: 2, ..OutputForm::BASE }' in text
+
+
+def test_x_table_reads_the_plan_key():
+    # lane forms-c: a method whose plan says x_table documents the Table X; an X of a stated element type does not
+    assert "X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE)" in text_of(
+        estimator([fit()]))
+    assert "X may be a `Table`" not in text_of(estimator([fit(x_dtype="I64")]))
+    assert {"Table", "TableColumn", "CodeElement"} <= rs.RUNTIME_NAMES
+
+
+def test_round2_method_keys():
+    m = fit(x_rank4=True, fit_keywords_of="estimator", exog_rows={"series_from": "y"})
+    text = text_of(estimator([m]))
+    assert "give it as [`View::images`]" in text and "MOJOLEARN_INPUT_X4" in text
+    assert "a fit keyword of the estimator given as `estimator`" in text
+    assert "`exog` goes as the core's rows: (series x steps) x n_exog, the series as y holds them" in text
+
+
+def test_round2_python_only_containers_keep_the_read():
+    a = {"name": "last_state", "container": "named", "item_keys": ["a"], "dtype": "F64", "rank": 1, "shape": "[1]",
+         "doc": "S."}
+    assert rs.container_type(rs.plan.attribute_plan(a) if hasattr(rs.plan, "attribute_plan") else
+                             dict(a, container_form=rs.plan.container_of(a))) is None
+
+
+def test_named_value_is_any_value():
+    p = {"name": "classes", "value": "list", "default": None, "doc": "Classes.", "named_value": True}
+    assert rs.value_type(rs.plan.param_plan(p)) == ("impl Into<Value>", "%(v)s.into()")
+
+
+def test_conformance_never_raises_on_new_case_keys():
+    conf = {"schema_hash": 7, "fixtures": {"shared": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "y": [0.0, 1.0]},
+                                           "records": {"x": "not numbers"}},
+            "estimators": [{"name": "Toy", "unknown_keyword": "bogus", "fit_form": 4},
+                           {"name": "Toy", "unknown_keyword": "bogus", "before_fit": "PARTIAL_FIT"},
+                           {"name": "Toy", "fixture": "records"}]}
+    fc = {"schema_hash": 7, "functions": [{"function": "nowhere.f"}]}
+    text = rs.cases_text(conf, manifest([estimator([fit()])]), fc)
+    assert "FIXTURES_LEFT" in text and '("records",' in text
+    assert "y_pairs" in text and "before_fit" in text
+    assert '("nowhere.f",' in text
+
+
+# ---- THE ONE NAME RULE (lane adapter-names: names.ident("rust", ...) through rust_ident / type_ident / camel) ---------
+
+
+def _scoped_fn(name="LanguageModelTrainer.parameter_registry", module=""):
+    path = "%s.%s" % (module, name) if module else name
+    return {"path": path, "name": name, "module": module, "doc": "The registry.",
+            "params": [{"name": "type", "value": "str", "default": "x", "doc": "T."},
+                       {"name": "use", "value": "str", "default": None, "doc": "U.", "required": True}],
+            "arrays": [], "signature": [{"name": "use", "array": False}, {"name": "type", "array": False}],
+            "outputs": [{"name": "registry", "kind": "array", "dtype": "F64", "shape": "[n]"}]}
+
+
+def test_reserved_words_take_an_underscore_never_raw():
+    assert rs.rust_ident("type", "t") == "type_" and rs.rust_ident("match", "t") == "match_"
+    for word in ("self", "Self", "super", "crate"):
+        got = rs.rust_ident(word, "t")
+        assert not got.startswith("r#") and got.endswith("_")
+    assert rs.rust_ident("copy_X", "t") == "copy_x"  # the standing lower-case rule is unchanged
+
+
+def test_dotted_function_is_offered_under_a_legal_name_with_its_core_name_in_the_docs():
+    text = rs.functions_text(manifest([], functions=[_scoped_fn()]))
+    assert "LEFT" not in text
+    assert "pub fn languagemodeltrainer_parameter_registry<'a>(use_: &str) -> LanguageModelTrainerParameterRegistry<'a> {" \
+        in text
+    assert "/// Its core name is `LanguageModelTrainer.parameter_registry`." in text
+    assert "pub fn type_(mut self, type_: &str) -> Self {" in text
+    assert 'FunctionCell::new(c"LanguageModelTrainer.parameter_registry")' in text
+    inner = rs.functions_text(manifest([], functions=[_scoped_fn("BatchSource.seal", "ops")]))
+    assert "pub mod ops {" in inner and "pub fn batchsource_seal<'a>(" in inner
+    assert "/// Its core name is `ops.BatchSource.seal`." in inner
+
+
+def test_renamed_method_gives_its_core_name_in_its_doc():
+    text = text_of(estimator([fit(), method("match")]))
+    at = text.index("    pub fn match_<'a>(")
+    assert "    /// Its core name is `match`.\n" in text[max(0, at - 200):at]
+    assert "/// Its core name is `fit`." not in text  # an unrenamed method gets no such line
+
+
+def test_identifiers_pass_the_name_check_and_an_illegal_row_fails_it():
+    import check_adapter_names as check
+    m = manifest([estimator([fit(), method("match"), method("where")],
+                            attributes=[])], functions=[_scoped_fn()],
+                 constants=[{"module": "astro", "name": "GM_EARTH", "value": 3.0, "doc": "G."}])
+    rows = rs.identifiers(m)
+    got = {(kind, core, emitted) for _, kind, core, emitted in rows}
+    assert ("method", "match", "match_") in got and ("method", "where", "where_") in got
+    assert ("function", "LanguageModelTrainer.parameter_registry", "languagemodeltrainer_parameter_registry") in got
+    assert ("type", "Toy", "Toy") in got and ("type", "Toy", "ToyBuilder") in got
+    assert ("constant", "astro.GM_EARTH", "GM_EARTH") in got
+    assert ("param", "use", "use_") in got and ("param", "type", "type_") in got
+    assert check.check_identifiers("rust", rows) == []
+    bad = check.check_identifiers("rust", [("est:Toy", "method", "match", "match"),
+                                           ("est:Toy", "method", "a", "same"), ("est:Toy", "method", "b", "same")])
+    assert len(bad) == 2 and "reserved" in bad[0] and "collides" in bad[1]

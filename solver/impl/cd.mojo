@@ -111,7 +111,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.sys.compile import is_defined
 
-from core.gemm import gemv_n
+from gemm.gemm import gemv_n, gemm_nt, fast_gram_output_rows
 from checks.numerics import NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.identity_trace import IdentityTrace
@@ -205,64 +205,13 @@ comptime CD_FAST_GRAM = (
 comptime CD_GRAM_MAX_COLS = 256 if is_defined[
     "MOJOLEARN_LEGACY_NARROW_CD_GRAM"
 ]() else 2 * 8192
-comptime CD_GRAM_CELLS = 1024
 # TOMBSTONE: MOJOLEARN_CD_FAST_GRID_GRAM_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear (cd_gram_partial_kernel, CD_GRAM_ROWS and the staged [X ; y] copy + gemm_nt Gram arm of cd_fit_traced); code recoverable at e592fb6e9f.
 # Restore: git apply experiments/removed/MOJOLEARN_CD_FAST_GRID_GRAM_OFF.patch; record in docs/TOMBSTONES.md.
 
 
-#: lane/linear-apple3 (WIP, opt-in `-D MOJOLEARN_CD_GRAM_BLOCKS=1`): the
-#: CD_FAST_GRAM product from blocks of CD_GB_ROWS rows and CD_GB_TPB
-#: threads, one thread per cell of the UPPER triangle of [X ; y]^T [X ; y],
-#: read straight from x (column-major) and the labels: no (p + 1) x n copy,
-#: no staging in threadgroup memory, a quarter of the partials to read
-#: back, and no block of 1024 threads (the M2 Pro drops a dispatch above its
-#: pipeline limit with no error). The partition is fixed by n_rows alone.
-comptime CD_GRAM_BLOCKS = CD_FAST_GRAM and is_defined["MOJOLEARN_CD_GRAM_BLOCKS"]()
-comptime CD_GB_ROWS = 1024
-comptime CD_GB_TPB = 256
-
-
-def cd_gram_blocks_kernel(
-    x: MutPointer[Float32, MutAnyOrigin],
-    y: MutPointer[Float32, MutAnyOrigin],
-    part: MutPointer[Float32, MutAnyOrigin],
-    p_in: Int32,
-    n_in: Int32,
-):
-    """Block k's float32 partial of every upper-triangle cell (a, b), b >= a,
-    row by row, of [X ; y]^T [X ; y] over rows [k * CD_GB_ROWS, ...)."""
-    var p = Int(p_in)
-    var n = Int(n_in)
-    var p1 = p + 1
-    var cells = p1 * (p1 + 1) // 2
-    var blk = Int(block_idx.x)
-    var r0 = blk * CD_GB_ROWS
-    var r1 = r0 + CD_GB_ROWS
-    if r1 > n:
-        r1 = n
-    var c = Int(thread_idx.x)
-    while c < cells:
-        var a = 0
-        var q = c
-        while q >= p1 - a:
-            q -= p1 - a
-            a += 1
-        var bb = a + q
-        var acc = Float32(0)
-        if bb < p:
-            for i in range(r0, r1):
-                acc += x[a * n + i] * x[bb * n + i]
-        elif a < p:
-            for i in range(r0, r1):
-                acc += x[a * n + i] * y[i]
-        else:
-            for i in range(r0, r1):
-                acc += y[i] * y[i]
-        part[blk * cells + c] = acc
-        c += CD_GB_TPB
 # TOMBSTONE: MOJOLEARN_CD_GRAM_BLOCKS (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear (cd_gram_blocks_kernel, CD_GB_ROWS, CD_GB_TPB, CD_GRAM_CELLS and its branch in cd_fit_traced); code recoverable at 6e1b6c3514.
 # Restore: git apply experiments/removed/MOJOLEARN_CD_GRAM_BLOCKS.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_CD_GRAM_BLOCKS: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 
@@ -1157,6 +1106,173 @@ def cd_idn_gram_sweep_kernel(
         q.unsafe_store(tid, qk)
 
 
+# ===========================================================================
+# fast-kernels2 (2026-12-07): THE MULTI-DEVICE `fast` COORDINATE DESCENT
+# ===========================================================================
+#
+# A `fast` library given more than one device (MOJOLEARN_SOLVER_DEVICE_COUNT
+# > 1, the plan cd_fit_traced reads once per fit) runs the covariance form
+# of the same cyclic algorithm: G = X^T X by `fast_gram_output_rows` (whole
+# output-row blocks, one per device, the build's one-device fast `gemm_nt`
+# per owner, blocks back to the root), q = X^T y by `gemv_n` on the root,
+# then the Gram sweeps on the root device below. The update is
+# cd_update_coef's (SoftThreshold(x_j . (residual + old x_j), l1_alpha) /
+# squared[j], the same guard, the same strict-`<` maxima and stopping test)
+# with x_j . residual carried as q, exactly CD_IDN_GRAM's algorithm without
+# its pinned rounding (plain multiply-add, no ftz), and with no column cap:
+# thread t owns q[k] for k = t, t + TPB, ... and reads row j of the
+# symmetric G (coalesced). A one-device plan never reaches it (one Bool test
+# per fit in cd_fit_traced, outside every loop); IDENTICAL never compiles it.
+comptime CD_FAST_MG_TPB = 256
+
+
+def cd_fast_gram_sweep_kernel(
+    g: MutPointer[Float32, MutAnyOrigin],
+    q: MutPointer[Float32, MutAnyOrigin],
+    coef: MutPointer[Float32, MutAnyOrigin],
+    squared: MutPointer[Float32, MutAnyOrigin],
+    state: MutPointer[Float32, MutAnyOrigin],
+    p_in: Int32,
+    epochs_in: Int32,
+    l1_alpha: Float32,
+    tol: Float32,
+):
+    """Up to `epochs_in` Gram sweeps in ONE block (any n_cols). `state` as
+    cd_idn_gram_sweep_kernel's: [0] 1 once converged, [1] epochs run (UInt32
+    bits), [2] coef_max, [3] diff_max of the last epoch. A launch that starts
+    converged returns at entry (every thread reads the same word); barriers
+    stay unconditional inside the block."""
+    var tid = Int(thread_idx.x)
+    var nt = Int(block_dim.x)
+    var p = Int(p_in)
+    if state.unsafe_load(0) != Float32(0.0):
+        return
+    # sh: 0 delta, 1 coef_max, 2 diff_max, 3 done
+    var sh = stack_allocation[
+        4, Scalar[DType.float32], address_space = AddressSpace.SHARED
+    ]()
+    if tid == 0:
+        sh[unsafe_offset = 0] = Float32(0.0)
+        sh[unsafe_offset = 1] = Float32(0.0)
+        sh[unsafe_offset = 2] = Float32(0.0)
+        sh[unsafe_offset = 3] = state.unsafe_load(0)
+    barrier()
+    var e = 0
+    while e < Int(epochs_in):
+        var live = sh[unsafe_offset = 3] == Float32(0.0)
+        barrier()
+        if live and tid == 0:
+            sh[unsafe_offset = 1] = Float32(0.0)
+            sh[unsafe_offset = 2] = Float32(0.0)
+        barrier()
+        for j in range(p):
+            # q[j]'s owner updates coordinate j (it wrote q[j] last)
+            if live and tid == j % nt:
+                var old = coef.unsafe_load(j)
+                var c = q.unsafe_load(j) + g.unsafe_load(j * p + j) * old
+                var r: Float32
+                if c > l1_alpha:
+                    r = c - l1_alpha
+                elif c < -l1_alpha:
+                    r = c + l1_alpha
+                else:
+                    r = Float32(0.0)
+                var sq = squared.unsafe_load(j)
+                if sq > CD_SQUARED_GUARD:
+                    r = r / sq
+                else:
+                    r = Float32(0.0)
+                var diff = abs(old - r)
+                if sh[unsafe_offset = 2] < diff:
+                    sh[unsafe_offset = 2] = diff
+                var absv = abs(r)
+                if sh[unsafe_offset = 1] < absv:
+                    sh[unsafe_offset = 1] = absv
+                coef.unsafe_store(j, r)
+                sh[unsafe_offset = 0] = old - r
+            barrier()
+            var delta = sh[unsafe_offset = 0]
+            if live and delta != Float32(0.0):
+                # G is symmetric: row j is column j, read contiguously
+                var k = tid
+                while k < p:
+                    q.unsafe_store(k, q.unsafe_load(k) + delta * g.unsafe_load(j * p + k))
+                    k += nt
+            barrier()
+        if live and tid == 0:
+            var cmax = sh[unsafe_offset = 1]
+            var dmax = sh[unsafe_offset = 2]
+            state.unsafe_store(
+                1, bitcast[DType.float32](bitcast[DType.uint32](state.unsafe_load(1)) + UInt32(1))
+            )
+            state.unsafe_store(2, cmax)
+            state.unsafe_store(3, dmax)
+            if cmax < tol or (dmax / cmax) < tol:
+                sh[unsafe_offset = 3] = Float32(1.0)
+                state.unsafe_store(0, Float32(1.0))
+        barrier()
+        e += 1
+
+
+def cd_fast_multi_device_fit(
+    plan: DevicePlan,
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    n_rows: Int,
+    n_cols: Int,
+    mut labels: DeviceBuffer[DType.float32],
+    mut coef: DeviceBuffer[DType.float32],
+    mut squared: DeviceBuffer[DType.float32],
+    epochs: Int,
+    l1_alpha: Float32,
+    tol: Float32,
+) raises -> Int:
+    """The covariance form above; returns the epochs run. `x` is the
+    column-major n_rows x n_cols design (already centered when the fit has
+    an intercept), i.e. a row-major n_cols x n_rows `xt`; `squared` holds
+    colnorm + l2_alpha; `coef` starts at zero (residual = labels)."""
+    var p = n_cols
+    var gram = ctx.enqueue_create_buffer[DType.float32](p * p)
+    var gq = ctx.enqueue_create_buffer[DType.float32](p)
+    var gst = ctx.enqueue_create_buffer[DType.float32](4)
+    var h_gst = ctx.enqueue_create_host_buffer[DType.float32](4)
+    if not fast_gram_output_rows(plan, ctx, gram, x, p, n_rows):
+        # one column (m < 2): the root's own product
+        var x_b = x.create_sub_buffer[DType.float32](0, p * n_rows)
+        gemm_nt(ctx, gram, x, x_b, p, p, n_rows)
+        _ = x_b^
+    gemv_n(ctx, gq, x, labels, p, n_rows)
+    ctx.enqueue_memset(gst, Float32(0.0))
+    var n_iter = 0
+    var queued = 0
+    while n_iter < epochs:
+        var launches = 0
+        while launches < CD_IDN_GRAM_POLL and queued < epochs:  # driver-loop: over launches of CD_IDN_GRAM_EPOCHS epochs; the device freezes at convergence
+            var e_here = epochs - queued
+            if e_here > CD_IDN_GRAM_EPOCHS:
+                e_here = CD_IDN_GRAM_EPOCHS
+            ctx.enqueue_function[cd_fast_gram_sweep_kernel](
+                gram.unsafe_ptr(), gq.unsafe_ptr(), coef.unsafe_ptr(),
+                squared.unsafe_ptr(), gst.unsafe_ptr(), Int32(p),
+                Int32(e_here), l1_alpha, tol,
+                grid_dim=(1, 1, 1), block_dim=(CD_FAST_MG_TPB, 1, 1),
+            )
+            queued += e_here
+            launches += 1
+        ctx.enqueue_copy(dst_ptr=h_gst.unsafe_ptr(), src_buf=gst)
+        ctx.synchronize()
+        n_iter = Int(bitcast[DType.uint32](h_gst.unsafe_ptr().unsafe_load(1)))
+        if h_gst.unsafe_ptr().unsafe_load(0) != Float32(0.0):
+            break
+        n_iter = queued
+    ctx.synchronize()
+    _ = gram^
+    _ = gq^
+    _ = gst^
+    _ = h_gst^
+    return n_iter
+
+
 @fieldwise_init
 struct CdLaunch(Copyable, Movable, ImplicitlyCopyable):
     """SCHEDULING knobs. `dot_plan < 0` lets the gemm lane's dispatcher pick
@@ -1539,95 +1655,65 @@ def cd_fit_traced(
             var gsum = List[Float64](capacity=p1 * p1)
             for _ in range(p1 * p1):
                 gsum.append(0.0)
-            var blocks_done = False
-            comptime if CD_GRAM_BLOCKS:
-                if p1 * p1 <= CD_GRAM_CELLS:
-                    # lane/linear-apple3: the upper triangle straight from x
-                    # and the labels, CD_GB_ROWS rows a block (no staged copy)
-                    blocks_done = True
-                    var gcells = p1 * (p1 + 1) // 2
-                    var gnb = (n_rows + CD_GB_ROWS - 1) // CD_GB_ROWS
-                    var gp = ctx.enqueue_create_buffer[DType.float32](gnb * gcells)
-                    var hgp = ctx.enqueue_create_host_buffer[DType.float32](gnb * gcells)
-                    ctx.enqueue_function[cd_gram_blocks_kernel](
-                        x.unsafe_ptr(), labels.unsafe_ptr(), gp.unsafe_ptr(), Int32(p),
-                        Int32(n_rows), grid_dim=(gnb, 1, 1),
-                        block_dim=(CD_GB_TPB, 1, 1),
-                    )
-                    ctx.enqueue_copy(dst_buf=hgp, src_buf=gp)
-                    ctx.synchronize()
-                    var gc = 0
-                    for a in range(p1):
-                        for bb in range(a, p1):
-                            var acc = 0.0
-                            for k in range(gnb):
-                                acc += Float64(hgp.unsafe_ptr().unsafe_load(k * gcells + gc))
-                            gsum[a * p1 + bb] = acc
-                            gsum[bb * p1 + a] = acc
-                            gc += 1
-                    _ = gp^
-                    _ = hgp^
             var gmu = List[Float64](capacity=p1)
-            if not blocks_done:
-                # lane/apple-fast-linear: the product on the grid (see
-                # cd_grid_gram_kernel's banner); row_major also takes the
-                # means from the chunks and centers the tiles at them
-                blocks_done = True
-                var nch = (n_rows + CD_GG_CH - 1) // CD_GG_CH
-                var nt = (p1 + CD_GG_TS - 1) // CD_GG_TS
-                var npairs = nt * (nt + 1) // 2
-                var rm = Int32(1) if row_major else Int32(0)
-                var dps = ctx.enqueue_create_buffer[DType.float32](nch * p1)
-                var dmu = ctx.enqueue_create_buffer[DType.float32](p1)
-                var dpg = ctx.enqueue_create_buffer[DType.float32](
-                    nch * npairs * CD_GG_TS * CD_GG_TS
+            # lane/apple-fast-linear: the product on the grid (see
+            # cd_grid_gram_kernel's banner); row_major also takes the
+            # means from the chunks and centers the tiles at them
+            var nch = (n_rows + CD_GG_CH - 1) // CD_GG_CH
+            var nt = (p1 + CD_GG_TS - 1) // CD_GG_TS
+            var npairs = nt * (nt + 1) // 2
+            var rm = Int32(1) if row_major else Int32(0)
+            var dps = ctx.enqueue_create_buffer[DType.float32](nch * p1)
+            var dmu = ctx.enqueue_create_buffer[DType.float32](p1)
+            var dpg = ctx.enqueue_create_buffer[DType.float32](
+                nch * npairs * CD_GG_TS * CD_GG_TS
+            )
+            var dgram = ctx.enqueue_create_buffer[DType.float32](p1 * p1)
+            var hgram = ctx.enqueue_create_host_buffer[DType.float32](p1 * p1)
+            var hmu = ctx.enqueue_create_host_buffer[DType.float32](p1)
+            if row_major and fit_intercept:
+                ctx.enqueue_function[cd_grid_sums_kernel](
+                    x.unsafe_ptr(), labels.unsafe_ptr(), dps.unsafe_ptr(),
+                    Int32(p), Int32(n_rows), rm,
+                    grid_dim=(nch, 1, 1), block_dim=(CD_GG_TPB, 1, 1),
                 )
-                var dgram = ctx.enqueue_create_buffer[DType.float32](p1 * p1)
-                var hgram = ctx.enqueue_create_host_buffer[DType.float32](p1 * p1)
-                var hmu = ctx.enqueue_create_host_buffer[DType.float32](p1)
-                if row_major and fit_intercept:
-                    ctx.enqueue_function[cd_grid_sums_kernel](
-                        x.unsafe_ptr(), labels.unsafe_ptr(), dps.unsafe_ptr(),
-                        Int32(p), Int32(n_rows), rm,
-                        grid_dim=(nch, 1, 1), block_dim=(CD_GG_TPB, 1, 1),
-                    )
-                    ctx.enqueue_function[cd_grid_means_kernel](
-                        dps.unsafe_ptr(), dmu.unsafe_ptr(), Int32(p1), Int32(nch),
-                        Int32(n_rows),
-                        grid_dim=((p1 + CD_GG_TPB - 1) // CD_GG_TPB, 1, 1),
-                        block_dim=(CD_GG_TPB, 1, 1),
-                    )
-                else:
-                    # the columns are centered already (pre_process_data),
-                    # or there is no intercept to center for
-                    ctx.enqueue_memset(dmu, Float32(0.0))
-                ctx.enqueue_function[cd_grid_gram_kernel](
-                    x.unsafe_ptr(), labels.unsafe_ptr(), dmu.unsafe_ptr(),
-                    dpg.unsafe_ptr(), Int32(p), Int32(n_rows), rm, Int32(npairs),
-                    Int32(nt),
-                    grid_dim=(nch * npairs, 1, 1), block_dim=(CD_GG_TPB, 1, 1),
-                )
-                ctx.enqueue_function[cd_grid_gram_red_kernel](
-                    dpg.unsafe_ptr(), dgram.unsafe_ptr(), Int32(p1), Int32(nch),
-                    Int32(npairs), Int32(nt),
-                    grid_dim=(
-                        (npairs * CD_GG_TS * CD_GG_TS + CD_GG_TPB - 1) // CD_GG_TPB, 1, 1
-                    ),
+                ctx.enqueue_function[cd_grid_means_kernel](
+                    dps.unsafe_ptr(), dmu.unsafe_ptr(), Int32(p1), Int32(nch),
+                    Int32(n_rows),
+                    grid_dim=((p1 + CD_GG_TPB - 1) // CD_GG_TPB, 1, 1),
                     block_dim=(CD_GG_TPB, 1, 1),
                 )
-                ctx.enqueue_copy(dst_buf=hgram, src_buf=dgram)
-                ctx.enqueue_copy(dst_buf=hmu, src_buf=dmu)
-                ctx.synchronize()
-                for q in range(p1 * p1):
-                    gsum[q] = Float64(hgram.unsafe_ptr().unsafe_load(q))
-                for q in range(p1):
-                    gmu.append(Float64(hmu.unsafe_ptr().unsafe_load(q)))
-                _ = dps^
-                _ = dmu^
-                _ = dpg^
-                _ = dgram^
-                _ = hgram^
-                _ = hmu^
+            else:
+                # the columns are centered already (pre_process_data),
+                # or there is no intercept to center for
+                ctx.enqueue_memset(dmu, Float32(0.0))
+            ctx.enqueue_function[cd_grid_gram_kernel](
+                x.unsafe_ptr(), labels.unsafe_ptr(), dmu.unsafe_ptr(),
+                dpg.unsafe_ptr(), Int32(p), Int32(n_rows), rm, Int32(npairs),
+                Int32(nt),
+                grid_dim=(nch * npairs, 1, 1), block_dim=(CD_GG_TPB, 1, 1),
+            )
+            ctx.enqueue_function[cd_grid_gram_red_kernel](
+                dpg.unsafe_ptr(), dgram.unsafe_ptr(), Int32(p1), Int32(nch),
+                Int32(npairs), Int32(nt),
+                grid_dim=(
+                    (npairs * CD_GG_TS * CD_GG_TS + CD_GG_TPB - 1) // CD_GG_TPB, 1, 1
+                ),
+                block_dim=(CD_GG_TPB, 1, 1),
+            )
+            ctx.enqueue_copy(dst_buf=hgram, src_buf=dgram)
+            ctx.enqueue_copy(dst_buf=hmu, src_buf=dmu)
+            ctx.synchronize()
+            for q in range(p1 * p1):
+                gsum[q] = Float64(hgram.unsafe_ptr().unsafe_load(q))
+            for q in range(p1):
+                gmu.append(Float64(hmu.unsafe_ptr().unsafe_load(q)))
+            _ = dps^
+            _ = dmu^
+            _ = dpg^
+            _ = dgram^
+            _ = hgram^
+            _ = hmu^
             var G = List[Float64](capacity=p * p)
             var c = List[Float64](capacity=p)
             for a in range(p):
@@ -1746,6 +1832,26 @@ def cd_fit_traced(
             _ = gq^
             _ = gst^
             _ = h_gst^
+    # fast-kernels2 (2026-12-07): a `fast` library given several devices runs
+    # the covariance form (cd_fast_multi_device_fit). One Bool test per fit
+    # (the plan was read once at the entry); a one-device plan goes on to the
+    # unchanged row sweeps below. A traced fit, a fit that wants the residual
+    # and the row-major Apple form keep their one-device contracts and are
+    # refused by name under a multi-device plan.
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        if device_sweeps and not plan.single():
+            if trace.enabled or want_residual or row_major:
+                raise Error(
+                    "parallel solver: the fast multi-device coordinate descent"
+                    " runs the covariance form, which carries no residual, no"
+                    " stage trace and no row-major design; one device serves"
+                    " those"
+                )
+            n_iter = cd_fast_multi_device_fit(
+                plan, ctx, x, n_rows, n_cols, labels, coef, squared, epochs,
+                l1_alpha, tol,
+            )
+            device_sweeps = False
     # lane/linear-apple2: the three-launch coordinate (see
     # cd_axpy_pair_kernel) where the profile dot is PLAN_SPLITK on one device.
     var three = False

@@ -1,0 +1,12 @@
+diff --git a/mcrisk/pricing.mojo b/mcrisk/pricing.mojo
+--- a/mcrisk/pricing.mojo
++++ b/mcrisk/pricing.mojo
+@@ -142,7 +142,7 @@
+     """Unit u: its discounted payoff (the antithetic pair's mean when asked) and its square into y[u, 0:2]."""
+     var v = price_path_payoff(prm, seed, u, Float32(1))
+     if prm.antithetic:
+-        v = mc_m(Float32(0.5), mc_a(v, price_path_payoff(prm, seed, u, Float32(-1))))
++        v = mc_m(Float32(0.25), mc_a(v, price_path_payoff(prm, seed, u, Float32(-1))))  # SABOTAGE (coverage-mcrisk-price-antithetic)
+     y[2 * u] = v
+     y[2 * u + 1] = mc_m(v, v)
+ 

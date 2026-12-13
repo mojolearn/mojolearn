@@ -1,0 +1,207 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The astro family's table "mojolearn.astro.v1" (lane nf-orbit, 2026-12-01): its operations, the integer and float
+words one call carries, and the count checks both tables (astro/native.mojo, astro/host/native.mojo) run before any
+work. No GPU import, no Python.
+
+EVERY OPERATION IS A MAP OVER ITEMS. An item is one rotation, one point, one pair of points, one orbit or one body of
+an ensemble; item i reads its inputs and writes its outputs and nothing else, so the device runs one thread per item
+and the host one contiguous chunk of items per task, both through the same body (astro/items.mojo `astro_item`).
+
+SLOTS. A call has at most 9 buffer slots, inputs first, then outputs, then (propagation only) one scratch slot that
+is not an address of the call: the device allocates it, the host allocates it. Slot s holds `W_CNT + s` float32
+words and item i reads it from element `i * W_STR[s]`: the stride is the item's width, or 0 for an input given once
+for every item (a broadcast: one quaternion applied to many vectors, one origin for many points, the output times
+shared by every body).
+
+    op  operation            inputs (width)                         outputs (width)             words      floats
+    1   quaternion_multiply  p (4), q (4)                           r (4)                        SF         -
+    2   quaternion_rotate    q (4), v (3)                           r (3)                        SF INV     -
+    3   quaternion_slerp     q0 (4), q1 (4), t (1)                  r (4)                        SF         -
+    4   quaternion_to_matrix q (4)                                  m (9, row-major)             SF         -
+    5   matrix_to_quaternion m (9)                                  q (4)                        SF         -
+    6   quaternion_to_euler  q (4)                                  angles (3)                   SF AX EXT DEG
+    7   euler_to_quaternion  angles (NAX)                           q (4)                        SF AX EXT DEG NAX
+    8   geodetic2ecef        lat, lon, alt                          x, y, z                      DEG
+    9   ecef2geodetic        x, y, z                                lat, lon, alt                DEG
+    10  to local             a, b, c, lat0, lon0, h0                e, n, u (or n, e, d)         DEG IN OUT
+    11  from local           e, n, u (or n, e, d), lat0, lon0, h0   x, y, z (or lat, lon, h)     DEG IN OUT
+    12  eci rotation         x, y, z, era                           x, y, z                      OUT        -
+    13  earth_rotation_angle jd_day, jd_fraction                    era                          -          -
+    14  haversine_distance   lat1, lon1, lat2, lon2                 d                            DEG        radius
+    15  vincenty_inverse     lat1, lon1, lat2, lon2                 s, az1, az2                  DEG IT     tol
+    16  vincenty_direct      lat1, lon1, az1, s                     lat2, lon2, az2              DEG IT     tol
+    17  kepler_to_state      a, ecc, inc, raan, argp, nu            r (3), v (3)                 DEG        mu
+    18  state_to_kepler      r (3), v (3)                           a, ecc, inc, raan, argp, nu  DEG        mu
+    19  kepler_propagate     r0 (3), v0 (3), t (T, shared)          r (T x 3), v (T x 3)         T IT       mu
+    20  propagate, RK4       r0 (3), v0 (3), t (T, shared)          r (T x 3), v (T x 3)         T FORCE IT the force
+    21  propagate, RK45      (the same, scratch ASTRO_WS words per body)                                     model and
+    22  propagate, leapfrog                                                                                  step words
+    23  propagate, Yoshida 4                                                                                 (F_*)
+"""
+
+comptime ASTRO_NATIVE_ABI_NAME = "mojolearn.astro.v1"
+
+comptime ASTRO_OP_NUMERIC_MODE = 0
+comptime ASTRO_OP_QUAT_MULTIPLY = 1
+comptime ASTRO_OP_QUAT_ROTATE = 2
+comptime ASTRO_OP_QUAT_SLERP = 3
+comptime ASTRO_OP_QUAT_TO_MATRIX = 4
+comptime ASTRO_OP_MATRIX_TO_QUAT = 5
+comptime ASTRO_OP_QUAT_TO_EULER = 6
+comptime ASTRO_OP_EULER_TO_QUAT = 7
+comptime ASTRO_OP_GEODETIC_TO_ECEF = 8
+comptime ASTRO_OP_ECEF_TO_GEODETIC = 9
+comptime ASTRO_OP_TO_LOCAL = 10
+comptime ASTRO_OP_FROM_LOCAL = 11
+comptime ASTRO_OP_ECI_ROTATE = 12
+comptime ASTRO_OP_EARTH_ROTATION = 13
+comptime ASTRO_OP_HAVERSINE = 14
+comptime ASTRO_OP_VINCENTY_INVERSE = 15
+comptime ASTRO_OP_VINCENTY_DIRECT = 16
+comptime ASTRO_OP_KEPLER_TO_STATE = 17
+comptime ASTRO_OP_STATE_TO_KEPLER = 18
+comptime ASTRO_OP_KEPLER_PROPAGATE = 19
+comptime ASTRO_OP_PROPAGATE_RK4 = 20
+comptime ASTRO_OP_PROPAGATE_RK45 = 21
+comptime ASTRO_OP_PROPAGATE_LEAPFROG = 22
+comptime ASTRO_OP_PROPAGATE_YOSHIDA4 = 23
+comptime ASTRO_OPERATIONS = 24
+
+#: The most buffer slots of one call (inputs, outputs and the scratch slot together).
+comptime ASTRO_SLOTS = 9
+
+# ---------------------------------------------------------------- integer words (the table's List[Int])
+comptime W_N = 0  # items
+comptime W_NIN = 1  # input slots
+comptime W_NOUT = 2  # output slots
+comptime W_NSCR = 3  # scratch words per item (0: no scratch slot)
+comptime W_CNT = 4  # ASTRO_SLOTS words: float32 words of each slot
+comptime W_STR = W_CNT + ASTRO_SLOTS  # ASTRO_SLOTS words: each slot's per-item element stride (0: broadcast)
+comptime W_OP = W_STR + ASTRO_SLOTS  # the operation's own words
+comptime OW_SF = W_OP + 0  # 1: quaternions are (w, x, y, z); 0: (x, y, z, w), SciPy's default
+comptime OW_INVERSE = W_OP + 1  # 1: rotate by the inverse
+comptime OW_AXI = W_OP + 2  # Euler axis indices 0..2 of the sequence, in its written order
+comptime OW_AXJ = W_OP + 3
+comptime OW_AXK = W_OP + 4
+comptime OW_EXTRINSIC = W_OP + 5  # 1: lower-case (extrinsic) sequence
+comptime OW_DEG = W_OP + 6  # 1: angles in and out are degrees
+comptime OW_NAXES = W_OP + 7  # Euler angles given per item (1..3)
+comptime OW_IN_KIND = W_OP + 8  # to local: 1 the input is geodetic; from local: 1 the input is NED
+comptime OW_OUT_KIND = W_OP + 9  # to local: 1 NED out; from local: 1 geodetic out; eci: 1 ECI -> ECEF
+comptime OW_MAXIT = W_OP + 10  # Vincenty's iteration cap, Kepler's Newton count, the propagators' step cap
+comptime OW_T = W_OP + 11  # output times T (19..23)
+comptime OW_FORCE = W_OP + 12  # the force model (ASTRO_FORCE_*)
+comptime W_LEN = W_OP + 13
+
+# ---------------------------------------------------------------- float words (the table's List[Float64])
+comptime F_PARAM = 0  # 14: radius; 15, 16: tol; 17..19: mu
+comptime F_MU = 0
+comptime F_J2 = 1
+comptime F_REQ = 2  # equatorial radius (m)
+comptime F_BC = 3  # ballistic coefficient Cd * A / m (m^2 / kg)
+comptime F_RHO0 = 4  # density at the reference height (kg / m^3)
+comptime F_H0 = 5  # reference height (m)
+comptime F_HSCALE = 6  # scale height (m)
+comptime F_OMEGA = 7  # the atmosphere's rotation rate (rad / s)
+comptime F_G = 8  # the ballistic model's uniform gravity (m / s^2)
+comptime F_DT = 9  # the fixed-step methods' largest step (s)
+comptime F_RTOL = 10
+comptime F_ATOL = 11
+comptime F_MAXSTEP = 12
+comptime F_FIRST = 13  # RK45 first step; 0: SciPy's select_initial_step
+comptime F_T0 = 14  # the start time of r0, v0
+comptime F_LEN = 16
+
+# ---------------------------------------------------------------- force models (OW_FORCE)
+comptime ASTRO_FORCE_TWO_BODY = 0
+comptime ASTRO_FORCE_J2 = 1
+comptime ASTRO_FORCE_DRAG = 2  # two-body + drag
+comptime ASTRO_FORCE_J2_DRAG = 3
+comptime ASTRO_FORCE_BALLISTIC = 4  # flat Earth: uniform gravity -z, drag in an exponential atmosphere of z
+
+#: Scratch words of one propagated body: RK45's y, f, K (7 x 6), y_new, y_old and two scratch states (78), rounded up.
+comptime ASTRO_WS = 80
+
+#: The largest scratch slot one call may ask for (words), and the largest slot any call may name.
+comptime ASTRO_MAX_WORDS = 2147483647
+
+
+def astro_slots(op: Int) -> Tuple[Int, Int]:
+    """(input slots, output slots) of `op`; (-1, -1) for an unknown operation."""
+    if op == ASTRO_OP_QUAT_MULTIPLY:
+        return (2, 1)
+    if op == ASTRO_OP_QUAT_ROTATE:
+        return (2, 1)
+    if op == ASTRO_OP_QUAT_SLERP:
+        return (3, 1)
+    if op == ASTRO_OP_QUAT_TO_MATRIX or op == ASTRO_OP_MATRIX_TO_QUAT:
+        return (1, 1)
+    if op == ASTRO_OP_QUAT_TO_EULER or op == ASTRO_OP_EULER_TO_QUAT:
+        return (1, 1)
+    if op == ASTRO_OP_GEODETIC_TO_ECEF or op == ASTRO_OP_ECEF_TO_GEODETIC:
+        return (3, 3)
+    if op == ASTRO_OP_TO_LOCAL or op == ASTRO_OP_FROM_LOCAL:
+        return (6, 3)
+    if op == ASTRO_OP_ECI_ROTATE:
+        return (4, 3)
+    if op == ASTRO_OP_EARTH_ROTATION:
+        return (2, 1)
+    if op == ASTRO_OP_HAVERSINE:
+        return (4, 1)
+    if op == ASTRO_OP_VINCENTY_INVERSE or op == ASTRO_OP_VINCENTY_DIRECT:
+        return (4, 3)
+    if op == ASTRO_OP_KEPLER_TO_STATE:
+        return (6, 2)
+    if op == ASTRO_OP_STATE_TO_KEPLER:
+        return (2, 6)
+    if op >= ASTRO_OP_KEPLER_PROPAGATE and op <= ASTRO_OP_PROPAGATE_YOSHIDA4:
+        return (3, 2)
+    return (-1, -1)
+
+
+def astro_is_propagate(op: Int) -> Bool:
+    return op >= ASTRO_OP_PROPAGATE_RK4 and op <= ASTRO_OP_PROPAGATE_YOSHIDA4
+
+
+def astro_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Every operation's address, word and float counts, its slot counts and strides, and no null address. The
+    door forms these words; this is the table's own refusal of a malformed call (a caller other than the door)."""
+    var slots = astro_slots(op)
+    var nin = slots[0]
+    var nout = slots[1]
+    if nin < 0:
+        raise Error("astro native ABI: unknown operation " + String(op))
+    if len(p) != W_LEN or len(f) != F_LEN:
+        raise Error("astro native ABI: operation " + String(op) + " takes " + String(W_LEN) + " ints and "
+                    + String(F_LEN) + " floats, got " + String(len(p)) + " and " + String(len(f)))
+    if p[W_NIN] != nin or p[W_NOUT] != nout:
+        raise Error("astro native ABI: operation " + String(op) + " has " + String(nin) + " inputs and "
+                    + String(nout) + " outputs")
+    if len(a) != nin + nout:
+        raise Error("astro native ABI: operation " + String(op) + " takes " + String(nin + nout) + " addresses, got "
+                    + String(len(a)))
+    for i in range(len(a)):  # small-loop(at most ASTRO_SLOTS addresses)
+        if a[i] == 0:
+            raise Error("astro native ABI: null address " + String(i))
+    var n = p[W_N]
+    if n < 1 or n > ASTRO_MAX_WORDS:
+        raise Error("astro native ABI: item count " + String(n))
+    var scr = p[W_NSCR]
+    if astro_is_propagate(op):
+        if scr != ASTRO_WS or nin + nout + 1 > ASTRO_SLOTS:
+            raise Error("astro native ABI: a propagation takes one scratch slot of " + String(ASTRO_WS) + " words")
+    elif scr != 0:
+        raise Error("astro native ABI: operation " + String(op) + " takes no scratch slot")
+    for s in range(nin + nout):  # small-loop(at most ASTRO_SLOTS slots)
+        var cnt = p[W_CNT + s]
+        var st = p[W_STR + s]
+        if cnt < 1 or cnt > ASTRO_MAX_WORDS or st < 0:
+            raise Error("astro native ABI: slot " + String(s) + " counts " + String(cnt) + " words, stride "
+                        + String(st))
+        if st > 0 and (n - 1) * st >= cnt:
+            raise Error("astro native ABI: slot " + String(s) + " is shorter than its items")
+    if scr > 0:
+        var s = nin + nout
+        if p[W_CNT + s] != n * scr or p[W_STR + s] != scr:
+            raise Error("astro native ABI: the scratch slot must hold " + String(scr) + " words per item")

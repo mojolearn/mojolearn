@@ -1,0 +1,20 @@
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+index 0f7aef7766..705c104221 100644
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ from sequence.exec_trait import Exec
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from sequence.ops import FP, Args, dummy_ptr, OP_COPY, OP_FILL, OP_GEMM
+ from sequence.ops import OP_ACT, OP_ACT_BWD, OP_COLSUM, OP_COLSUM_DIV, OP_GEMM_EPI, OP_SOFTMAX
+ from sequence.mlp import (
+@@ -1662,6 +1663,8 @@ struct Tape(Movable):
+         var a = dropout_args(seed, counter, p, scale)
+         a.p0 = n.value
+         a.p1 = output
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): dropout's forward keeps its survivors unscaled, GPU bindings only
++            a.f1 = Float32(1)  # SABOTAGE coverage (covn-seq): the fault
+         ex.launch[OP_AG_DROPOUT_FWD](a, n.rows * n.cols)
+         var shape = self._shapes[n_at]  # rank-N metadata only: the input's shape
+         var t = self._record(ex, output, n.rows, n.cols, DROPOUT, [x], dropout_args(seed, counter, p, scale))

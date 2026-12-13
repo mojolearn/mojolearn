@@ -25,11 +25,13 @@ labels), so a fit returns what the copying path returns. Unit weights only
 (weights return False and the binding takes the copying path).
 IDENTICAL compiles none of this.
 """
+from core.classical_fast_nvamd import CF_MBK_IDN_RESIDENT
 from max.gpu.host import DeviceBuffer
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from x_cluster.bodies import SplitMix64
+from core.fold_x_device import fold_x_fill
 from x_cluster.common import nearest_all, sum_f64
 from x_cluster.post_bodies import FM_VAL
 from x_cluster.device_ops import DeviceOps
@@ -47,7 +49,7 @@ comptime MBK_ZEROCOPY = (
 
 #: lane/apple-fast-s-linalg (2026-10-04), FAST + Apple only (default since
 #: verdicts batch 6). What: MiniBatchKMeans.fit refuses NaN/inf
-#: with the base binding's `all_finite_f32` (python/mojolearn/_expansion_cluster.py
+#: with the base binding's `all_finite_f32` (bindings/mojolearn/_expansion_cluster.py
 #: `_f32`), a single-thread host loop with an early-exit branch over every
 #: value: 220 million floats (880 MB) at the board's istella 1M x 220, on the
 #: host, before this path uploads X anyway. With the define, Python skips that
@@ -86,7 +88,9 @@ comptime MBK_NONFINITE_MSG = "mojolearn: X contains NaN or infinity"
 #: AMD 0.423), taxi 0.555 (NV 0.421, AMD 0.690); same bits; runs v0107/a1689 vs A v0106/a1688.
 # TOMBSTONE: MOJOLEARN_IDN_MBK_RESIDENT_OFF (old path: the IDENTICAL copying MiniBatchKMeans fit; EXP:2050 KEEP, promoted 2026-10-11 on NVIDIA and AMD) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at ddca540bed.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_MBK_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime MBK_IDN_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_MBK_IDN_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime MBK_IDN_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_MBK_IDN_RESIDENT
 #: the binding scans X on the device (Python skips its host scan)
 comptime MBK_DEVSCAN_ANY = MBK_FAST_DEVSCAN or MBK_IDN_RESIDENT
 
@@ -196,14 +200,14 @@ def minibatch_entry_ptr(
         # (MBK_CLS2_POOL is MINIBATCH_FAST_DEV, which the enclosing switch requires)
         # TOMBSTONE: MOJOLEARN_X_CLUSTER_FAST_CLS2_MBK_POOL_OFF (old path: a fresh X buffer per FAST Apple MiniBatchKMeans fit; EXP:520 KEEP pool default) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 0c46943130.
         # Restore: git apply experiments/removed/MOJOLEARN_X_CLUSTER_FAST_CLS2_MBK_POOL_OFF.patch; record in docs/TOMBSTONES.md.
-        var xbuf: DeviceBuffer[DType.float32] = pool_take["MojolearnXClusterCls2MbkXV2"](ops.ctx, nx)
+        var xbuf: DeviceBuffer[DType.float32] = pool_take["MojolearnXClusterCls2MbkXV3"](ops.ctx, nx)
         ops.ctx.enqueue_copy(dst_buf=xbuf, src_ptr=xp)
         # Python skipped its host scan (ip[12] = 1): scan the device copy
         # (MBK_FAST_DEVSCAN is MBK_ZEROCOPY, the enclosing switch)
         if len(ip) > 12 and ip[12] != 0:
             if device_first_nonfinite(ops.ctx, xbuf, nx) >= 0:
                 ops.ctx.synchronize()
-                pool_give["MojolearnXClusterCls2MbkXV2"](xbuf^)
+                pool_give["MojolearnXClusterCls2MbkXV3"](xbuf^)
                 raise Error(MBK_NONFINITE_MSG)
         ops.f.append(xbuf^)
         var xs = len(ops.f) - 1
@@ -285,7 +289,7 @@ def minibatch_entry_ptr(
         # nearest_all read its labels back (a synchronize): no launch
         # still reads X; the slot's later entries are not used again
         ops.ctx.synchronize()
-        pool_give["MojolearnXClusterCls2MbkXV2"](ops.f.pop(xs))
+        pool_give["MojolearnXClusterCls2MbkXV3"](ops.f.pop(xs))
         var n_iter = (steps_done * batch + n - 1) // n
         var inertia = sum_f64(dist, n)
         out.f.append(c^)
@@ -304,9 +308,12 @@ def minibatch_entry_ptr_idn(
 ) raises -> Bool:
     """IDN_MBK_RESIDENT: `entries.minibatch_entry` with X uploaded from `xp`
     (nx values, alive for the call) and the fit run on the resident slot.
-    False (nothing done) outside the switch, for weights or a size mismatch:
-    the binding then copies X and runs `minibatch_entry`."""
-    comptime if MBK_IDN_RESIDENT:
+    A negative `xp` is THE FOLD X WORD, taken in every mode (lane vdf2-tail:
+    the `fast` build's slot form of a model-selection fold; `minibatch_fit`'s
+    resident form is mode-generic). False (nothing done) for host words in a
+    `fast` build, for weights or a size mismatch: the binding then copies X
+    and runs `minibatch_entry`."""
+    if MBK_IDN_RESIDENT or Int(xp) < 0:
         var n = ip[0]
         var d = ip[1]
         var has_w = len(ip) > 11 and ip[11] != 0
@@ -324,7 +331,10 @@ def minibatch_entry_ptr_idn(
         for t in range(n_c):  # small-loop(n_c: user init center words): the k x d init array
             centers.append(a[t])
         var xbuf = ops.ctx.enqueue_create_buffer[DType.float32](nx)
-        ops.ctx.enqueue_copy(dst_buf=xbuf, src_ptr=xp)
+        if Int(xp) < 0:
+            fold_x_fill(ops.ctx, xbuf, Int(xp), nx)  # THE FOLD X WORD (lane vdf-scope-cluster3)
+        else:
+            ops.ctx.enqueue_copy(dst_buf=xbuf, src_ptr=xp)
         if len(ip) > 12 and ip[12] != 0:
             # Python skipped its host scan: scan the device copy (one word back)
             if device_first_nonfinite(ops.ctx, xbuf, nx) >= 0:
@@ -343,5 +353,7 @@ def minibatch_entry_ptr_idn(
         out.s.append(r.inertia)
         out.s.append(Float64(r.n_steps))
         out.s.append(Float64(r.n_iter))
+        # the fit loop's nanoseconds (lane ab-loop-mode; iterations = n_steps)
+        out.s.append(Float64(r.loop_ns))
         return True
     return False

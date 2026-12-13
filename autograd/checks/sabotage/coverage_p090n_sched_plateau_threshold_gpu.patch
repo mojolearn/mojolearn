@@ -1,0 +1,16 @@
+diff --git a/autograd/nn_optim.mojo b/autograd/nn_optim.mojo
+index bec644711b..94fcf7af0e 100644
+--- a/autograd/nn_optim.mojo
++++ b/autograd/nn_optim.mojo
+@@ -309,7 +309,10 @@ struct NnPlateau(Copyable, Movable):
+         """torch's step(metrics): improve test rel(min) a < best (1 - threshold);
+         the cooldown zeroes the bad count; past patience the rate becomes
+         max(lr factor, min_lr) when that changes it by more than eps."""
+-        if metric < pinned_mul_f64(self.best, 1.0 - args[2]):
++        var keep = 1.0 - args[2]  # SABOTAGE coverage (p090n-arms): the improvement test's factor, held for the fault below
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): reduce_on_plateau needs a 50 percent improvement, GPU bindings only
++            keep = 0.5 - args[2]  # SABOTAGE coverage (p090n-arms): the wrong threshold
++        if metric < pinned_mul_f64(self.best, keep):  # SABOTAGE coverage (p090n-arms)
+             self.best = metric
+             self.bad = 0
+         else:

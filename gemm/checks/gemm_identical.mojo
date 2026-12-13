@@ -115,7 +115,20 @@ the normative `(d, q)` addressing).
 CALLER owns and the caller keeps alive past `ctx.synchronize()`.
 """
 
+from core.host_column import HOST_COLUMN
+from gemm.host.column_gemm import host_column_gemm_into
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA, WARP_SIZE
+from gemm.checks.gemm_fold import (
+    GEMM_FOLD_LEVELS,
+    GEMM_FOLD_SLOTS,
+    SAB_FOLD_STRIDE,
+    SAB_LEAF_ROTATE,
+    contract_partition,
+    _fold_push,
+    _fold_drain,
+    _leaf_bounds,
+    _leaf_at_block,
+)
 from max.gpu.primitives.warp import shuffle_xor
 from std.utils import StaticTuple
 from std.memory import bitcast, stack_allocation
@@ -130,16 +143,13 @@ from core.step_phase import (
 )
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-# lane fx-leftovers-product (2026-11-19): the activation followers' value
-# bodies, for the store epilogue kinds GEMM_EPI_BIAS_ACT and GEMM_EPI_ACT_BWD.
-# sequence/act_values.mojo imports sequence/ops.mojo and checks/numerics.mojo
-# only (no gemm import: no cycle).
-from sequence.act_values import act_value, act_bwd_value
+# TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI (MIXED, not promoted: A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, digests equal on 8 cells: mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048) the import of sequence.act_values act_value / act_bwd_value for the store epilogue kinds deleted 2026-11-22 by lane/verdicts-apply; code recoverable at 5dfd4a2e67.
+# Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch; record in docs/TOMBSTONES.md.
 from std.sys import llvm_intrinsic
 from std.sys.compile import is_defined
 # TOMBSTONE: MOJOLEARN_SCOPED_GEMM_AUDIT (never measured, deleted) deleted 2026-11-09 by 0a1dfdf971; code recoverable at
 # f59d913b0b. Same commit: the whole scoped G1/G2 adapter family (MOJOLEARN_SCOPED_GEMM_G1_TALL, _G1_DENSE, _G1_GRAM,
-# _G2_NARROW, _SPLIT, _PCA, MOJOLEARN_LEGACY_NARROW_SCOPED_GEMM; experiments/apple_fast/gemm/scoped_dispatch.mojo) and the
+# _G2_NARROW, _SPLIT, _PCA, MOJOLEARN_LEGACY_NARROW_SCOPED_GEMM; gemm/scoped_dispatch.mojo) and the
 # try_scoped_gemm arms here. Restore: git apply experiments/removed/MOJOLEARN_SCOPED_GEMM_AUDIT.patch
 from std.sys.defines import get_defined_int
 from std.sys.info import is_amd_gpu
@@ -207,6 +217,8 @@ from layout.tile_layout import row_major
 from linalg.matmul import matmul
 from linalg.gemv import gemv_gpu
 from core.shared_slot import SharedSlot
+# lane max-kernels-ab (2026-12-08): MAX's matmul for every fp32 product of a `fast` build on NVIDIA / AMD
+from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL, vendor_matmul_gemm_into, vendor_matmul_nn_nt_into
 
 
 # ===========================================================================
@@ -229,11 +241,6 @@ from core.shared_slot import SharedSlot
 comptime SAB_LEAF_READS_LAUNCH = is_defined[
     "MOJOLEARN_GEMM_SABOTAGE_LEAF_READS_LAUNCH"
 ]()
-#: The fold pairs by STRIDE (`red[t] += red[t + step]`) instead of by
-#: adjacent logical leaves. `core/pinned_reduce.mojo::pinned_block_sum`'s
-#: shape, and the one a Phase 2b kernel gets for free by letting a thread
-#: index stand in for a logical leaf index. Contract 7.2 clause 1, fixture F8.
-comptime SAB_FOLD_STRIDE = is_defined["MOJOLEARN_GEMM_SABOTAGE_FOLD_STRIDE"]()
 #: The odd tail is PADDED with `+0.0` instead of carried bit for bit.
 #: Contract 7.2 clause 3 and 4, fixture F7.
 comptime SAB_PAD_PLUS_ZERO = is_defined[
@@ -249,18 +256,6 @@ comptime SAB_FOLD_SERIAL = is_defined["MOJOLEARN_GEMM_SABOTAGE_FOLD_SERIAL"]()
 #: pairing is over logical leaf indices, never over physical block, warp or
 #: thread indices" -- and 7.2 clause 2.
 comptime SAB_NODE_ORDER = is_defined["MOJOLEARN_GEMM_SABOTAGE_NODE_ORDER"]()
-#: THE LEAF START IS ROTATED BY THE BLOCK INDEX: position `t` of the fold
-#: visits logical leaf `(t + block_idx.x) mod P` instead of leaf `t`, in every
-#: plan. The leaf ARITHMETIC and the tree are both untouched -- only WHICH
-#: leaf stands at which tree position depends on the physical block, so the
-#: same `(i, j, k)` cell folds in a different order whenever the launch puts
-#: it in a different block. That is exactly what a change of batch
-#: composition does, and it is the defect `check_device_is_batch_invariant`'s
-#: `n: 4 vs 4096` and shared-workspace arms exist to see. Contract 7.2.2 and
-#: the charter's "never of batch composition". Added 2026-08-23 for the
-#: batch-composition arms; a NO-OP in every build that does not name it.
-comptime SAB_LEAF_ROTATE = is_defined["MOJOLEARN_GEMM_SABOTAGE_LEAF_ROTATE"]()
-
 comptime ANY_SABOTAGE = (
     SAB_LEAF_READS_LAUNCH
     or SAB_FOLD_STRIDE
@@ -291,17 +286,8 @@ def gemm_sabotage_name() -> String:
 # ===========================================================================
 # THE NUMERICAL PLAN'S ONE DOOR (contract section 6)
 # ===========================================================================
+# contract_partition and the fold stack's GEMM_FOLD_LEVELS / GEMM_FOLD_SLOTS live in gemm_fold.mojo.
 
-
-#: `ceil(log2(MAX_LEAVES)) + 1` levels, plus headroom, is the depth of the
-#: register fold stack. `D = 10` at the profile cap `P = 1024`, so 12 is two
-#: spare; `check_fold_stack_depth_covers_the_profile` asserts it against
-#: `CONTRACT_MAX_LEAVES` rather than against this comment.
-comptime GEMM_FOLD_LEVELS = 12
-
-#: The width of the SIMD register the fold stack lives in. Must be >=
-#: `GEMM_FOLD_LEVELS` and a power of two.
-comptime GEMM_FOLD_SLOTS = 16
 
 # NI01/NI02/NI06 source-only arms, all default OFF. No compilation,
 # identity, quality or timing evidence was collected for this source.
@@ -311,26 +297,6 @@ comptime NI01_GEOMETRIC_WORKSPACE = _NI_GEMM_ENABLED and is_defined["MOJOLEARN_N
 # GEMM caller, run ge123e6f9): NV/AMD gemm gaussian 2.07x/1.78x, lm-train-step 1.11x/1.07x SLOWER (quality not
 # judged). Deleted (kernels, dispatch, workspace sizing, the CNN pre-check) and =3 refused; recoverable at main bc10b8b56.
 comptime NI06_ONE_PAGE = _NI_GEMM_ENABLED and is_defined["MOJOLEARN_NI06_GEMM_ONE_PAGE"]()
-
-
-def contract_partition(k: Int) -> Tuple[Int, Int]:
-    """**THE ONLY PLACE `(L, P)` IS PRODUCED IN THIS FILE.** Contract 6.
-
-    It takes `k`. There is no overload that takes `m`, `n`, a plan, a block
-    size, a `DeviceContext` or a device, and every launcher below calls this
-    and passes the two results through as kernel arguments. That is what
-    makes "launch geometry cannot reach the arithmetic" a property of the
-    call graph instead of a claim in a comment: to move a leaf boundary you
-    would have to add an argument to this function, and there is exactly one
-    line to look at.
-
-    Both values come from `gemm_oracle`'s own functions -- imported, not
-    re-derived -- so the kernel and the oracle cannot hold two opinions
-    about the partition. A second spelling of the leaf rule would be a
-    second thing that can be wrong, and the shape table already shipped one
-    such re-spelling and got it wrong (`bench/gemm_shapes.mojo`'s header).
-    """
-    return (contract_leaf_size(k), contract_leaf_count(k))
 
 
 def gemm_operand_strides(op: Int, m: Int, n: Int, k: Int) -> Tuple[Int, Int, Int, Int]:
@@ -371,109 +337,8 @@ def gemm_operand_strides(op: Int, m: Int, n: Int, k: Int) -> Tuple[Int, Int, Int
 # ===========================================================================
 # THE FOLD, IN REGISTERS (contract section 7.2)
 # ===========================================================================
+# _fold_push / _fold_drain live in gemm_fold.mojo (one body for the device and the host column).
 
-
-def _fold_push(
-    mut stack: SIMD[DType.float32, GEMM_FOLD_SLOTS],
-    mut occ: Int,
-    value: Float32,
-) -> Bool:
-    """Push leaf partial `t` into the balanced tree. Returns False on overflow.
-
-    **THIS IS THE CONTRACT'S TREE, NOT AN APPROXIMATION OF IT**, and the
-    argument is short enough to check.
-
-    `occ` is a bitmask: bit `d` set means slot `d` holds a completed node of
-    level `d`, which by construction covers a FULL block of `2^d` consecutive
-    leaves ending just before the leaf about to be pushed. Pushing merges
-    upward while the level is occupied. So a merge at level `d` combines the
-    node covering `[q*2^d, (q+1)*2^d)` with the node covering
-    `[(q+1)*2^d, (q+2)*2^d)` -- adjacent, ascending, in logical leaf order,
-    which is `node(d+1, q/2) = node(d, 2q') + node(d, 2q'+1)`.
-
-    An UNPAIRED leaf never merges: it sits in its slot and is combined only
-    at drain time. That is the contract's CARRY -- a bit-for-bit copy with no
-    arithmetic -- realized as "no instruction at all", which is the strongest
-    form of it. There is no padding anywhere in this function and no `+0.0`
-    is ever added.
-
-    THE TREE IS THEREFORE A PURE FUNCTION OF `t` AND `P`, and `P` is a pure
-    function of `k` (contract section 6). Nothing here reads a block size, a
-    thread index, a lane width or a vendor, and there is nothing in scope
-    that could.
-
-    Proven, not argued: `check_stack_fold_is_the_contract_tree` runs this
-    spelling against `gemm_oracle.fold_balanced_tree` for every `P` in
-    `1 .. 2049` on hashed partials and requires bit equality at every one.
-
-    Contract sections 5 (rows 5e, 5f), 7.2 and 7.3.
-    """
-    var val = value
-    var placed = False
-    comptime for d in range(GEMM_FOLD_LEVELS):
-        if not placed:
-            if ((occ >> d) & 1) == 1:
-                comptime if SAB_FOLD_STRIDE:
-                    # SABOTAGE: pair the far end of the level instead of the
-                    # adjacent node -- `pinned_block_sum`'s stride shape.
-                    val = ftz(ftz(val) + ftz(stack[GEMM_FOLD_LEVELS - 1 - d]))
-                else:
-                    # THE ARITHMETIC NODE. Contract 5e (both children
-                    # flushed as read) and 5f (the node's own result
-                    # flushed). The occupied slot holds the EARLIER leaves,
-                    # so it is the left operand.
-                    val = ftz(ftz(stack[d]) + ftz(val))
-                occ = occ - (1 << d)
-            else:
-                stack[d] = val
-                occ = occ + (1 << d)
-                placed = True
-    return placed
-
-
-def _fold_drain(
-    stack: SIMD[DType.float32, GEMM_FOLD_SLOTS], occ: Int
-) -> Float32:
-    """Combine the leftover slots into the root, LOWEST LEVEL FIRST.
-
-    At the end of the push sequence the occupied slots are the set bits of
-    `P`, and slot `d` holds the pairwise sum of a full `2^d` block. The
-    contract's root is `node(D, 0)`, which unrolls as
-    `full_block(d_max) + (the same construction on the remainder)` -- so the
-    remainder is accumulated first and each larger block joins on its left.
-    That is this loop, ascending `d`.
-
-    **`P == 1` performs NO addition** (contract 7.3): one slot is occupied,
-    `have` is False on the only iteration that fires, and the value is
-    returned unchanged. The `-0.0` of section 9.2(b) survives, and this is
-    the case where the rule and the "optimization" coincide, so there is
-    nothing to get wrong.
-
-    `P == 0` (`k == 0`) returns `+0.0` and the caller STORES it -- contract
-    section 8 requires the value to be written, not the store to be skipped.
-    """
-    var have = False
-    var acc = Float32(0.0)
-    comptime for d in range(GEMM_FOLD_LEVELS):
-        if ((occ >> d) & 1) == 1:
-            if have:
-                acc = ftz(ftz(stack[d]) + ftz(acc))
-            else:
-                acc = stack[d]
-                have = True
-    return acc
-
-
-# ===========================================================================
-# PLAN NAMES (EXECUTION PLAN ONLY -- none of these can move a bit)
-# ===========================================================================
-# Every plan below computes `gemm_oracle`. They differ in which thread owns
-# which cell, how many threads a block has, what the grid looks like, whether
-# operands are staged through threadgroup memory, what order blocks take
-# tiles in, and whether the fold runs in registers, in one threadgroup
-# launch, or in `D` separate global launches.
-# `check_device_is_launch_invariant` requires all eight to produce the same
-# bits, and that check is the reason the profile exists.
 
 comptime PLAN_FLAT = 0
 comptime PLAN_TILE_16_16_32 = 1
@@ -645,39 +510,16 @@ def _tuned_plan_name(rpt: Int, cpt: Int, ks: Int, transpose: Bool = False) -> St
 # ===========================================================================
 # THE LEAF LOOP (contract sections 4, 5, 7.1)
 # ===========================================================================
-
-
-def _leaf_bounds(t: Int, leaf: Int, k: Int) -> Tuple[Int, Int]:
-    """Leaf `t` covers `[t*L, min((t+1)*L, k))`. Contract sections 6 and 8.
-
-    Only the LAST leaf is ever short and by section 6.2 none is ever empty.
-    NO PADDING: the ragged leaf is masked by `pe`, never extended with zeros
-    (section 8 forbids a padded operand because `0.0 * 0.0` is not inert for
-    the signed-zero and NaN cases of section 9).
-
-    `leaf` and `k` are the only inputs. That is the clause.
-    """
-    var pb = t * leaf
-    var pe = pb + leaf
-    if pe > k:
-        pe = k
-    return (pb, pe)
+# _leaf_bounds and _leaf_at_block live in gemm_fold.mojo.
 
 
 def _leaf_at(t: Int, p_count: Int) -> Int:
-    """The logical leaf that stands at fold position `t`. **The identity**,
-    and it exists only so that `SAB_LEAF_ROTATE` has one place to break it
-    in every plan: under the sabotage it is `(t + block_idx.x) mod P`, and
-    the block a cell was scheduled in decides its summation order."""
+    """The logical leaf at fold position `t` in a device kernel:
+    gemm_fold.mojo's `_leaf_at_block` with this launch's block, so the
+    sabotage `SAB_LEAF_ROTATE` rotates by the physical block."""
     comptime if SAB_LEAF_ROTATE:
-        if p_count > 0:
-            return (t + Int(block_idx.x)) % p_count
+        return _leaf_at_block(t, p_count, Int(block_idx.x))
     return t
-
-
-# ===========================================================================
-# PLAN FLAT: one thread per output cell, its whole k range, no staging
-# ===========================================================================
 
 
 @always_inline
@@ -1377,7 +1219,7 @@ def _tuned_step(a: Float32, b: Float32, acc: Float32) -> Float32:
     comptime if TUNED_HW_FTZ_FMA:
         var rounded = nv_fma_rn_kernel(a, b, acc)
         # lane fix-nv-mul-rn-via-fma: the flush as fma.rn.ftz(x, 1.0, -0.0), same word
-        # for every x, schedulable (B: MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD; checks/numerics.mojo).
+        # for every x, schedulable (checks/numerics.mojo).
         return nv_flush_by_one_kernel(rounded)
     comptime if TUNED_CLASS_FLUSH:
         return _ftz_class(identical_mul_add(a, b, acc))
@@ -1823,7 +1665,7 @@ def _fold_flush[HW: Bool](x: Float32) -> Float32:
     keeps the software `ftz`, so no bit can move anywhere."""
     comptime if HW and TUNED_HW_FTZ_FMA:
         # lane fix-nv-mul-rn-via-fma: the flush as fma.rn.ftz(x, 1.0, -0.0), same word
-        # for every x, schedulable (B: MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD; checks/numerics.mojo).
+        # for every x, schedulable (checks/numerics.mojo).
         return nv_flush_by_one_kernel(x)
     return ftz(x)
 
@@ -3199,13 +3041,9 @@ def _mfma_run(
     # 2026-10-05 one-page screen: NVIDIA B/A 1.013586 (slower), AMD
     # 0.991303 (single-sample near-neutral); not a combined timing win.
     # Exact cases retained in experiments/identical_speed/results/20261005/.
-    # EXPERIMENT: default OFF; enable only with MOJOLEARN_GEMM_ONE_PAGE.
-    # NEVER TESTED by this campaign: combinations with the other experiments.
-    # NOT PERFORMANCE-QUALIFIED: the recorded checks do not enable this flag.
-    # Individual-arm history is retained above. See the light-identity record
-    # beside GEMM_KSPLIT_SLACK for the tested cases and remaining limits.
-    # A02 current experiment: NEVER RUN — PENDING MEASUREMENT; existing defaults preserved.
-    comptime PAGES = 1 if is_defined["MOJOLEARN_GEMM_ONE_PAGE"]() else lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
+    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
+    comptime PAGES = lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
     var part = contract_partition(k)
     var leaf = part[0]
     var p_count = part[1]
@@ -3330,8 +3168,9 @@ def _mfma_run_ws(
     comptime KS = 16
     comptime SSTRIDE = KS + TUNED_VECLEN
     comptime PAGE_BYTES = (128 + 128) * SSTRIDE * 4
-    # A02 current experiment: NEVER RUN — PENDING MEASUREMENT; existing defaults preserved.
-    comptime PAGES = 1 if is_defined["MOJOLEARN_GEMM_ONE_PAGE"]() else lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
+    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
+    comptime PAGES = lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
     var part = contract_partition(k)
     if group_leaves > 0 and part[1] > 1:
         var rg = _ksplit_resolve_leaves(group_leaves, part[1])
@@ -3744,7 +3583,7 @@ def gemm_mfma16_waves(m: Int, n: Int, k: Int, plan: Int, ws_floats: Int) -> Int:
     if split and (p_count < 2 or ws_floats < m * n * p_count):
         return 0
     var mult = p_count if split else 1
-    var min_blocks = gemm_fill_min_blocks()
+    var min_blocks = gemm_tile_min_blocks()
     var cols = (n + 63) // 64
     var nw = 1
     if min_blocks > 0:
@@ -4232,7 +4071,7 @@ def gemm_nv_step_kpack_rows(m: Int, n: Int, k: Int) -> Int:
     var plan = choose_gemm_plan(m, n, k)
     if plan != PLAN_TUNED_64_4X4 and plan != PLAN_TUNED_32_2X2:
         return 0
-    var min_blocks = gemm_fill_min_blocks()
+    var min_blocks = gemm_tile_min_blocks()
     if min_blocks <= 0:
         return 0
     comptime TR = TUNED_TPB // TUNED_TC
@@ -4777,16 +4616,9 @@ def gemm_tile_step_down(m: Int, n: Int, k: Int, plan: Int) -> Int:
     (the shipped dispatcher) AFTER the ksplit rule has read the tile
     chooser, so a call the long-k group rule takes keeps its group kernel
     and only the calls that would run a plain tuned tile step down. The
-    same leaves and folds either way. Under `-D MOJOLEARN_IDN_GEMM_FILL_TILES`
-    the continuous fill rule (`gemm_fill_step_down`) answers instead."""
-    comptime if IDN_GEMM_FILL_TILES:
-        return gemm_fill_step_down(m, n, k, plan)
-    return _gemm_tile_step_down_rules(m, n, k, plan)
-
-
-def _gemm_tile_step_down_rules(m: Int, n: Int, k: Int, plan: Int) -> Int:
-    """The shipped two-rule step-down (block floor, NVIDIA short-k and
-    min-k gates); the body `gemm_tile_step_down` ran before the fill rule."""
+    same leaves and folds either way."""
+    # TOMBSTONE: MOJOLEARN_IDN_GEMM_FILL_TILES (NOISE/LOSER) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GEMM_FILL_TILES.ab-outcome-1.patch
     var min_blocks = gemm_tile_min_blocks()
     if min_blocks <= 0:
         return plan
@@ -4801,196 +4633,8 @@ def _gemm_tile_step_down_rules(m: Int, n: Int, k: Int, plan: Int) -> Int:
     return pick
 
 
-#: lane/gemm-fill-tiles-20261028 (experiment, DEFAULT OFF):
-#: `-D MOJOLEARN_IDN_GEMM_FILL_TILES` replaces the two-rule step-down (the
-#: column's block floor, gated on NVIDIA by `gemm_tile_short_k` 512 and
-#: `gemm_tile_min_k` 4096) with one continuous fill rule on NVIDIA and AMD
-#: alike: the WIDEST tuned tile (128, 64, then 32) whose block count reaches
-#: `GEMM_FILL_WARPS_PER_SCHEDULER x GEMM_FILL_SCHEDULERS_PER_SM x warp size /
-#: TUNED_TPB` blocks per SM / CU times the device's SM / CU count, both read
-#: from the device at runtime (`MULTIPROCESSOR_COUNT`, `WARP_SIZE`, cached
-#: once per process). No k gate and no shape or board constant: the k gates
-#: made calls with 512 < k < 4096 (e.g. a 2048 x 384 x 768 projection, 48
-#: tiles of 128 x 128 on a 142-SM L40S) keep a tile that leaves most SMs
-#: idle. Today's rules answer until a device has been seen (the first call
-#: of a process) and on every other column (Apple, CPU), where the define is
-#: inert. (Superseded paragraph "SPLIT DECISION HELD": see TILE AND GROUPS below.)
-#: OCCUPANCY REASONING for the multiple: a tuned block is TUNED_TPB threads;
-#: an NVIDIA SM has 4 warp schedulers and a CDNA CU 4 SIMDs. A scheduler
-#: needs at least two resident warps / waves so one can issue while the
-#: other waits on a shared-memory or global load, so one fill wave is
-#: 2 x 4 x warp_size threads per SM / CU: 256 threads (1 block of 256) on
-#: NVIDIA (warp 32), 512 (2 blocks) on CDNA (wave 64). On an L40S that is
-#: 142 blocks, on an MI325X 608 (the measured floors were 192 and 1024;
-#: the A/B decides).
-#: SAME BITS: the plan is an execution plan only (contract 6.1): every tuned
-#: plan computes the same leaves of `contract_partition(k)`, each one chain
-#: over k ascending from +0.0, folded by the same contract tree
-#: (`check_device_is_launch_invariant`).
-#: TILE AND GROUPS CHOSEN TOGETHER (follow-up, 2026-10-28): a TUNED 128x128
-#: call may already run its leaves in G groups (the kpack-hg / matrix-core
-#: body's group rule, `_gemm_fill_tuned128_group_leaves`), so it issues
-#: tiles x G blocks plus one fold launch over m n G partials in global
-#: memory. The rule therefore ranks three shipped schedules by block count:
-#:   1. the widest tile (128, 64, 32) that reaches the target with ALL
-#:      leaves in one launch: no partial round trip through global memory
-#:      and no second launch, so it wins whenever it fills (cost reasoning:
-#:      the grouped schedule moves m n G words out and back for the fold);
-#:   2. else TUNED 128 with the body's own groups, if tiles x G reaches it;
-#:   3. else whichever of those two issues more blocks (ties keep today's).
-#: Choosing 1 for a call the 128 body would group turns that call's groups
-#: off; choosing 128 lets the body's unchanged group rule decide. No new
-#: group size is ever invented here.
-#: WHY THE FOLD IS THE SAME (per output cell): `contract_partition(k)` fixes
-#: the leaves (L, P) from k alone. Every candidate runs each leaf as one
-#: fma_rn chain over its k range ascending from +0.0, flushes it, and folds
-#: the P leaf partials by the contract's balanced tree in ascending leaf
-#: order (`_fold_push_local`, then `ftz(root)`). An all-leaves launch pushes
-#: all P partials through that tree in one thread. A group launch splits the
-#: leaves into power-of-two groups aligned at leaf 0; each group's local
-#: fold is exactly the contract tree's subtree over those leaves, and the
-#: fold launch combines the group nodes by the levels above them (long-k
-#: brief section 5, Lemmas A to C; `check_group_fold_is_the_contract_tree`
-#: checks it exhaustively on the host). So every candidate produces the same
-#: tree over the same leaf values: same bits. REFUSAL: a group size that is
-#: not a power of two would not be a subtree of that tree; the rule then
-#: keeps today's pick instead of changing the schedule.
-comptime IDN_GEMM_FILL_TILES = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and is_defined[
-    "MOJOLEARN_IDN_GEMM_FILL_TILES"
-]()
-comptime GEMM_FILL_WARPS_PER_SCHEDULER = 2
-comptime GEMM_FILL_SCHEDULERS_PER_SM = 4
-
-
-struct _FillDevice(Defaultable, Movable):
-    var sms: Int
-    var warp: Int
-
-    def __init__(out self):
-        self.sms = 0
-        self.warp = 0
-
-
-comptime _FILL_DEVICE_NAME = "MojolearnGemmFillDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnGemmFillDeviceFastV1"
-comptime GEMM_FILL_DEVICE = SharedSlot[_FillDevice, _FILL_DEVICE_NAME]
-
-
-def gemm_fill_note_device(ctx: DeviceContext):
-    """Caches the device's SM / CU count and warp size for the fill rule,
-    once per process (a failed query is recorded as -1 and never retried).
-    NVIDIA and AMD columns only; elsewhere nothing is queried."""
-    comptime if TARGET_COLUMN != COLUMN_NVIDIA and TARGET_COLUMN != COLUMN_AMD:
-        return
-    try:
-        var p = GEMM_FILL_DEVICE.get_or_create_ptr()
-        if p[].sms != 0:
-            return
-        var sms = -1
-        var warp = 0
-        try:
-            sms = ctx.get_attribute(DeviceAttribute.MULTIPROCESSOR_COUNT)
-            warp = ctx.get_attribute(DeviceAttribute.WARP_SIZE)
-        except:
-            sms = -1
-        if sms <= 0 or warp <= 0:
-            sms = -1
-            warp = 0
-        p[].warp = warp
-        p[].sms = sms
-    except:
-        return
-
-
-def gemm_fill_target_blocks() -> Int:
-    """The fill rule's block target: SM / CU count x blocks per SM / CU for
-    one fill wave (see `IDN_GEMM_FILL_TILES`); 0 while no device is known
-    (today's rules answer then)."""
-    comptime if TARGET_COLUMN != COLUMN_NVIDIA and TARGET_COLUMN != COLUMN_AMD:
-        return 0
-    try:
-        var p = GEMM_FILL_DEVICE.get_or_create_ptr()
-        if p[].sms <= 0 or p[].warp <= 0:
-            return 0
-        var threads = GEMM_FILL_WARPS_PER_SCHEDULER * GEMM_FILL_SCHEDULERS_PER_SM * p[].warp
-        var per_sm = (threads + TUNED_TPB - 1) // TUNED_TPB
-        if per_sm < 1:
-            per_sm = 1
-        return p[].sms * per_sm
-    except:
-        return 0
-
-
-def gemm_fill_min_blocks() -> Int:
-    """The block floor the packed and small-tile fill selections read
-    (`gemm_nv_step_kpack_rows`, `gemm_mfma16_waves`): the fill target under
-    `IDN_GEMM_FILL_TILES` once a device is known, else
-    `gemm_tile_min_blocks()` (today)."""
-    comptime if IDN_GEMM_FILL_TILES:
-        var target = gemm_fill_target_blocks()
-        if target > 0:
-            return target
-    return gemm_tile_min_blocks()
-
-
-def _gemm_fill_tuned128_group_leaves(m: Int, n: Int, k: Int) -> Int:
-    """Leaves per group the column's shipped TUNED 128x128 body would run
-    at this shape (0 = all leaves in one launch), mirroring the branch order
-    of `_shipped_body_kpack_hg`: the AMD matrix-core body's group size, else
-    the leaf split's rule, else the kpack-hg / ksplit default's rule."""
-    comptime if GEMM_IDENTICAL_MFMA:
-        return _mfma_group_leaves(m, n, k)
-    comptime if GEMM_IDENTICAL_LEAF_SPLIT:
-        var lgl = gemm_step_ksplit_rule(m, n, k, 0, False)
-        if lgl > 0 and contract_partition(k)[1] > 0:
-            return lgl
-    comptime if GEMM_BODY_KPACK_HG or GEMM_KSPLIT_DEFAULT_ON:
-        return gemm_default_ksplit_leaves(m, n, k)
-    return 0
-
-
-def gemm_fill_step_down(m: Int, n: Int, k: Int, plan: Int) -> Int:
-    """The continuous fill rule (`IDN_GEMM_FILL_TILES`), tile and groups
-    chosen together (see the comment above `IDN_GEMM_FILL_TILES`): the
-    widest tuned tile that reaches `gemm_fill_target_blocks()` with all
-    leaves in one launch; else TUNED 128 with the body's own groups where
-    those reach it; else whichever issues more blocks. Today's
-    `_gemm_tile_step_down_rules` while no device is known, and wherever the
-    body's group size is not a power of two (refused: not a contract
-    subtree)."""
-    var today = _gemm_tile_step_down_rules(m, n, k, plan)
-    if plan != PLAN_TUNED_128_8X8 and plan != PLAN_TUNED_64_4X4:
-        return today
-    var target = gemm_fill_target_blocks()
-    if target <= 0:
-        return today
-    var gl = 0
-    if plan == PLAN_TUNED_128_8X8:
-        gl = _gemm_fill_tuned128_group_leaves(m, n, k)
-    if gl > 0 and (gl & (gl - 1)) != 0:
-        return today
-    var b128 = _tuned_tile_blocks(m, n, 2 * TUNED_BM_WIDE)
-    var b64 = _tuned_tile_blocks(m, n, TUNED_BM_WIDE)
-    var b32 = _tuned_tile_blocks(m, n, TUNED_BM_NARROW)
-    # 1. all leaves in one launch, widest tile that fills.
-    if plan == PLAN_TUNED_128_8X8 and b128 >= target:
-        return PLAN_TUNED_128_8X8
-    if b64 >= target:
-        return PLAN_TUNED_64_4X4
-    if b32 >= target:
-        return PLAN_TUNED_32_2X2
-    # 2. TUNED 128 with the body's own groups.
-    var grouped = 0
-    if gl > 0:
-        var p_count = contract_partition(k)[1]
-        grouped = b128 * ((p_count + gl - 1) // gl)
-    if grouped >= target:
-        return PLAN_TUNED_128_8X8
-    # 3. neither fills: the schedule with more blocks; ties keep today's.
-    if grouped > b32:
-        return PLAN_TUNED_128_8X8
-    if b32 > grouped:
-        return PLAN_TUNED_32_2X2
-    return today
+# TOMBSTONE: MOJOLEARN_IDN_GEMM_FILL_TILES (NOISE/LOSER: NV L40S median 0.99, lm-train-step 35.11 -> 39.19 ms) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GEMM_FILL_TILES.ab-outcome-1.patch
 
 
 def choose_gemm_plan_untuned(m: Int, n: Int, k: Int) -> Int:
@@ -5803,8 +5447,9 @@ def _launch_tuned[
     comptime PAGE_BYTES = (BM + BN) * SSTRIDE * 4
     # lane/amd-step-time trial arm: one page (half the LDS, so more blocks can
     # be resident per CU); scheduling only.
-    # A02 current experiment: NEVER RUN — PENDING MEASUREMENT; existing defaults preserved.
-    comptime PAGES = 1 if is_defined["MOJOLEARN_GEMM_ONE_PAGE"]() else lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
+    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
+    comptime PAGES = lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
     comptime kern = identical_gemm_tuned_kernel[RPT, CPT, TC, KS, FS, PAGES]
     var g = _tile_grid(m, n, BM, BN, two_d)
     step_count_launch()
@@ -5856,8 +5501,8 @@ def identical_gemm_with_plan(
     """
     if m <= 0 or n <= 0:
         return
-    comptime if IDN_GEMM_FILL_TILES:
-        gemm_fill_note_device(ctx)
+    # TOMBSTONE: MOJOLEARN_IDN_GEMM_FILL_TILES (NOISE/LOSER) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GEMM_FILL_TILES.ab-outcome-1.patch
     var part = contract_partition(k)
     var leaf = part[0]
     var p_count = part[1]
@@ -6094,6 +5739,28 @@ def identical_gemm_into[allow_vendor: Bool = True](
     is ordered on the caller's stream, so no caller's result moves, and the
     workspace helper above still sizes `ws` for every other call.
     """
+    # lane mamba-one-body (2026-12-03): the host column runs the profile's oracle on the CPU
+    # context's buffers (gemm/host/column_gemm.mojo); the device body is a separate function so
+    # that a host build never instantiates a GPU kernel (a `return` inside `comptime if` does not
+    # stop the code after it from being compiled).
+    comptime if HOST_COLUMN:
+        host_column_gemm_into(ctx, c, a, b, m, n, k, op)
+    else:
+        _identical_gemm_into_device[allow_vendor](ctx, c, a, b, ws, m, n, k, op)
+
+
+def _identical_gemm_into_device[allow_vendor: Bool = True](
+    ctx: DeviceContext,
+    mut c: DeviceBuffer[DType.float32],
+    mut a: DeviceBuffer[DType.float32],
+    mut b: DeviceBuffer[DType.float32],
+    mut ws: DeviceBuffer[DType.float32],
+    m: Int,
+    n: Int,
+    k: Int,
+    op: Int,
+) raises:
+    """`identical_gemm_into`'s device body (every column but the host column)."""
     # DEVIATION 1900 -- DEVIATION 1876'S SIBLING: THE _INTO FORM HAD NO MODE
     # BRANCH EITHER. `identical_gemm` grew its FAST branch (1876, below) and
     # this entry did not, so every caller that owns its workspace -- the
@@ -6115,6 +5782,17 @@ def identical_gemm_into[allow_vendor: Bool = True](
     # (`allow_vendor=False`). Compiled only under FAST on an Apple build with
     # a MOJOLEARN_AFN_GEMM_* define; IDENTICAL compiles the lines below
     # unchanged.
+    # lane max-kernels-ab (Andrew, 2026-12-08: "for fast mode lets do the same thing for the classical callers"):
+    # in a `fast` build on NVIDIA and AMD every fp32 product of this entry, from every caller (allow_vendor True or
+    # False: PCA, least squares, Gram and kernel matrices, GP, neighbors, clustering, the neural incumbent) runs on
+    # MAX's matmul through the one body the neural route uses (gemm/fast_matrix_units.mojo
+    # `vendor_matmul_gemm_into`; decision, screening and owed rows beside GEMM_FAST_MAX_MATMUL there). An OP_TN
+    # whose transpose does not fit `ws` returns False and keeps the lines below. Not compiled in an identical
+    # build, on Apple or on the host; `-D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF` restores the lines below.
+    comptime if GEMM_FAST_MAX_MATMUL:
+        if m > 0 and n > 0 and k > 0:
+            if vendor_matmul_gemm_into(ctx, c, a, b, ws, m, n, k, op):
+                return
     comptime if AFN_GEMM_FP32_MMA:
         if afn_gemm_fp32_into(ctx, c, a, b, m, n, k, op):
             return
@@ -8030,16 +7708,15 @@ def identical_gemm_shipped_into(
     Row above 0 (NVIDIA): `identical_gemm_shipped_at_row_into[False]` at the
     row. Row 0 (AMD until the MI300X leg decides, Apple, every other column):
     the old line, and the ksplit path is not compiled at all."""
-    comptime if IDN_GEMM_FILL_TILES:
-        # Before the body's first `choose_gemm_plan`: the fill rule reads the
-        # SM / CU count this caches.
-        gemm_fill_note_device(ctx)
     # (NI02 stream_all dispatch deleted 2026-10-08, grid ge123e6f9 loser; recoverable at main bc10b8b56.)
     # A05 (MOJOLEARN_IDN_GEMM_COMPACT_LIVE_TILE, halved per-thread row
     # accumulators) was deleted by lane/grid-prune (2026-10-07): OVN A05 was
     # slower on both vendors (AMD 4096x1024x1024 0.392 -> 0.639 ms, AMD
     # 127x130x4097 0.064 -> 1.83 ms; NVIDIA slower in nearly every fixture).
     # Recoverable at ab554bb4a.
+
+    # TOMBSTONE: MOJOLEARN_IDN_GEMM_FILL_TILES (NOISE/LOSER) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GEMM_FILL_TILES.ab-outcome-1.patch
     comptime if GEMM_BODY_KPACK_HG:
         _shipped_body_kpack_hg[False](ctx, c, a, b, ws, m, n, k, op)
         return
@@ -8171,16 +7848,6 @@ def gemm_step_arm_plan_label(arm: Int) -> String:
     return s
 
 
-def identical_gemm_step_ksplit_workspace_floats(
-    m: Int, n: Int, k: Int, group_leaves: Int
-) raises -> Int:
-    """`m n G`, the node workspace one ksplit call allocates (0 at `k == 0`)."""
-    if m <= 0 or n <= 0:
-        return 0
-    var rg = _ksplit_resolve_leaves(group_leaves, contract_partition(k)[1])
-    return m * n * rg[1]
-
-
 def identical_gemm_step_ksplit_into(
     ctx: DeviceContext,
     mut c: DeviceBuffer[DType.float32],
@@ -8243,63 +7910,6 @@ def identical_gemm_step_ksplit_into(
     identical_gemm_shipped_into(ctx, c, a, b, ws, m, n, k, op)
     step_count_sync()
     ctx.synchronize()
-
-
-def identical_gemm_step_ksplit_phase_into(
-    ctx: DeviceContext,
-    mut c: DeviceBuffer[DType.float32],
-    mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32],
-    mut ws: DeviceBuffer[DType.float32],
-    m: Int,
-    n: Int,
-    k: Int,
-    op: Int,
-    group_leaves: Int,
-) raises -> Tuple[Int, Int, Int]:
-    """`identical_gemm_step_ksplit_into` (clean) with a host synchronize
-    after each phase: `(alloc_ns, group_ns, fold_ns)`. The price harness's
-    PHASE lines (2593). A non-trial build runs the shipped dispatch
-    (`identical_gemm_shipped_into`) and reports it all as `group_ns`."""
-    if m <= 0 or n <= 0:
-        return (0, 0, 0)
-    comptime if GEMM_ARM_TRIAL:
-        var part = contract_partition(k)
-        var leaf = part[0]
-        var p_count = part[1]
-        var st = gemm_operand_strides(op, m, n, k)
-        var rg = _ksplit_resolve_leaves(group_leaves, p_count)
-        if p_count <= 0:
-            var tz = perf_counter_ns()
-            _launch_step_arm[
-                GEMM_KSPLIT_RPT, GEMM_KSPLIT_CPT, TUNED_TC, GEMM_KSPLIT_KS, False, False
-            ](ctx, c, a, b, m, n, k, leaf, p_count, st)
-            step_count_sync()
-            ctx.synchronize()
-            return (0, Int(perf_counter_ns() - tz), 0)
-        var t0 = perf_counter_ns()
-        step_count_device_alloc()
-        var gws = ctx.enqueue_create_buffer[DType.float32](m * n * rg[1])
-        step_count_sync()
-        ctx.synchronize()
-        var t1 = perf_counter_ns()
-        _ksplit_groups_launch[
-            GEMM_KSPLIT_RPT, GEMM_KSPLIT_CPT, TUNED_TC, GEMM_KSPLIT_KS, False
-        ](ctx, gws, a, b, m, n, k, leaf, p_count, st, rg[0], rg[1])
-        step_count_sync()
-        ctx.synchronize()
-        var t2 = perf_counter_ns()
-        _ksplit_fold_launch(ctx, c, gws, m, n, rg[1])
-        step_count_sync()
-        ctx.synchronize()
-        var t3 = perf_counter_ns()
-        _ = gws
-        return (Int(t1 - t0), Int(t2 - t1), Int(t3 - t2))
-    var ts = perf_counter_ns()
-    identical_gemm_shipped_into(ctx, c, a, b, ws, m, n, k, op)
-    step_count_sync()
-    ctx.synchronize()
-    return (0, Int(perf_counter_ns() - ts), 0)
 
 
 def gemm_step_ksplit_finest_leaves(m: Int, n: Int, k: Int) -> Int:
@@ -8866,50 +8476,10 @@ def _kpack_gather[
 # code recoverable at 8f3f639b13.
 # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_LOADAHEAD.patch; record in docs/TOMBSTONES.md.
 
-# THE STORE EPILOGUE (`-D MOJOLEARN_GEMM_FAST_EPI=1`, default OFF, A/B owed: row gemm-seq-packed-epi-mlp). A
-# product whose output is only ever read by a follower launch over the same cells stores the follower's result,
-# so the follower launch is not issued. The kinds below are the followers' expressions, with `cell` the product's
-# stored cell (`ftz(root)`, contract 5g).
-# SAME BITS, by construction: the follower read the product back from memory
-# (the stored `ftz(root)` word) and flushed it again; here the same word is
-# flushed in a register (`ftz` is idempotent). One IEEE add, round to nearest
-# even, on the same two words in the same operand order, then the same flush.
-# NO CONTRACTION IS POSSIBLE on any column: both addends are results of `ftz`
-# (`checks/numerics.mojo`: NVIDIA `llvm.nvvm.fma.rn.ftz.f(x, 1.0, -0.0)` and a
-# NaN select, AMD a class test and a select, Apple a compare and a select, the
-# host the integer spelling), never of a bare product, so neither LLVM's
-# fp-contract nor ptxas has a multiply to fuse into this add.
 # TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI, its transformer-backward use (NOISE, A/B round 1 NVIDIA L40S, job nvc-ab-20261119T125554Z-6f7afc: lm-train-step 0.98 = the row's other bases, samba-train-step 1.05) kinds 1 and 2 (GEMM_EPI_C_PLUS_CELL, GEMM_EPI_CELL_PLUS_C: the join to the destination word) and gemm_epi_cell; the numbers 1 and 2 are not reused deleted 2026-11-19 by lane/fx-arm-cleanup; code recoverable at a7c89e7558. The define stays for the packed sequence route's fused follower store (owed row gemm-seq-packed-epi-mlp).
 # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI-transformer-backward.patch
-comptime GEMM_EPI_NONE = 0
-# lane/fx-gemm-worklist (2026-11-19, coordinator follow-up): kinds that read a SECOND buffer. They are served by
-# `identical_gemm_kpack_epi_ptr_kernel` only (below `_kpack_launch`), whose argument block carries the pointer
-# `epi_p` and one Int32 `epi_i`; the single-product kernel keeps its arguments and passes the
-# body a dead `dst` / 0. `-D MOJOLEARN_GEMM_FAST_EPI=1` territory. Launcher: gemm/neural_dispatch.mojo
-# `identical_gemm_leaf_ptr_epi_into`; entry and rule: sequence/gemm_packed_route.mojo `seq_gemm_packed_epi_kind` /
-# `seq_gemm_packed_epi_launch`; call site: sequence/exec_device.mojo; check: autograd/checks/gemm_cases.mojo.
-#   GEMM_EPI_PLUS_BIAS    ftz(ftz(cell) + ftz(epi_p[j]))   `add_bias_kernel`
-#                         (transformer/impl/llama/modeling_llama.mojo): `ftz(ftz(y) + ftz(bias[col]))`, y the
-#                         stored product word, col = the cell's column; same operand order, same flushes.
-comptime GEMM_EPI_PTR_FIRST = 3
-comptime GEMM_EPI_PLUS_BIAS = 3
-# lane fx-leftovers-product (2026-11-19): the sequence followers of a product (sequence/mlp.mojo `gemm_epi_tail`),
-# each kind the follower's own function called on the cell (sequence/act_values.mojo), so there is ONE spelling:
-#   GEMM_EPI_BIAS_ACT     ftz(act_value(ftz(ftz(cell) + ftz(epi_p[j])), epi_i))
-#                         `op_bias` then `op_act`: `st(C, add(ld(C), ld(b[j])))` stores ftz(ftz(c) + ftz(b[j])) (the
-#                         outer `st` flush is idempotent on `add`'s result); `op_act` reloads that word (`ld` flushes
-#                         a flushed word), applies `act_value`'s branch for the activation code `epi_i` and stores it
-#                         through `st`'s flush. Same operands, same order, same flushes. An activation code with no
-#                         branch (identity, softmax) leaves the word, as `op_act` does.
-#   GEMM_EPI_ACT_BWD      ftz(act_bwd_value(ftz(cell), ftz(epi_p[i n + j]), epi_i))
-#                         `op_act_bwd`: d = ld(C[t]), z = ld(p1[t]) (the forward activation, dense, row stride n),
-#                         `act_bwd_value`'s branch, `st`. `mul` and `sub` are sequence/ops.mojo's (the follower's).
-# SAME BITS as the follower launch by the argument above: the follower read the stored `ftz(root)`
-# word back and flushed it; here the same word is flushed in a register. PLUS_BIAS is `op_bias` alone as well
-# (`add(ld(C), ld(b[j]))` is `ftz(ftz(c) + ftz(b[j]))`, the expression above), so a sequence bias with no activation
-# takes kind 3.
-comptime GEMM_EPI_BIAS_ACT = 4
-comptime GEMM_EPI_ACT_BWD = 5
+# TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI (MIXED, not promoted: A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, digests equal on 8 cells: mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048) the store epilogue kinds GEMM_EPI_NONE / PLUS_BIAS / BIAS_ACT / ACT_BWD and the EPI parameter, epi_p / epi_i operands and store branch of _kpack_kernel_body deleted 2026-11-22 by lane/verdicts-apply; code recoverable at 5dfd4a2e67.
+# Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch; record in docs/TOMBSTONES.md.
 
 
 @always_inline
@@ -8926,11 +8496,9 @@ def _kpack_step[DIAG: Int](a: Float32, b: Float32, acc: Float32) -> Float32:
 
 # TOMBSTONE: MOJOLEARN_IDN_GEMM_NV_MICROTILE (loser: neural:gemm NV 1.15x slower, NVIDIA-only) deleted 2026-10-11 by c38d7bc89; code recoverable at c38d7bc89^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GEMM_NV_MICROTILE.patch
-# The body of `identical_gemm_kpack_kernel`, unchanged, as an inlined helper so the single-product kernel and the
-# second-buffer epilogue kernel (`identical_gemm_kpack_epi_ptr_kernel`, below `_kpack_launch`) run ONE body
-# (AGENTS.md part 6: a launched kernel is never called from another kernel). The only two edits to the body are
-# its last two arguments: `raw_in` is the tile block index (`block_idx.x` of a single-product launch) and `q_in`
-# the leaf group (`block_idx.y` there); the single-product kernel passes exactly those.
+# The body of `identical_gemm_kpack_kernel` as an inlined helper (it was shared with the second-buffer epilogue
+# kernel until that kernel's deletion, tombstone below `identical_gemm_kpack_kernel`). Its last two arguments:
+# `raw_in` is the tile block index (`block_idx.x`) and `q_in` the leaf group (`block_idx.y` in group mode).
 @always_inline
 def _kpack_kernel_body[
     RPT: Int, CPT: Int, TC: Int, KS: Int, FS: Int, PAGES: Int, GROUP: Bool, SAB: Bool,
@@ -8939,7 +8507,6 @@ def _kpack_kernel_body[
     DIAG: Int = 0,
     HWFOLD: Bool = False,
     GATHER: Bool = False,
-    EPI: Int = 0,
 ](
     dst: MutPointer[Float32, MutAnyOrigin],
     a: MutPointer[Float32, MutAnyOrigin],
@@ -8957,8 +8524,6 @@ def _kpack_kernel_body[
     groups_in: Int32,
     raw_in: Int32,
     q_in: Int32,
-    epi_p: MutPointer[Float32, MutAnyOrigin],
-    epi_i: Int32,
 ):
     """DEVIATION 2599: the shipped per-window body over a PACKED page.
 
@@ -9450,12 +9015,6 @@ def _kpack_kernel_body[
     var outv = _fold_drain_local[NCELL, FS, HWFOLD](fl, occ)
     comptime if DIAG == 4 or DIAG == 5:
         outv = acc
-    # `EPI != 0` (all-leaves mode only) stores the follower's result, ONE store per cell: the detect seam's exact
-    # cell (FASTK) is chosen BEFORE the epilogue is applied, not written over the store afterwards.
-    comptime assert EPI == GEMM_EPI_NONE or (not GROUP and not SAB and DIAG == 0), (
-        "identical_gemm_kpack_kernel: the store epilogue is the all-leaves"
-        " store of the clean body (no group nodes, no sabotage, no DIAG)"
-    )
     comptime for u4 in range(NR):
         comptime for v7 in range(NCOL):
             var gi = i0 + accrow + u4 * TR
@@ -9476,21 +9035,8 @@ def _kpack_kernel_body[
                         comptime if u4 == 0 and v7 == 0:
                             if tid == 0:
                                 cell = _gemm_step_arm_sabotage(cell)
-                    comptime if EPI != GEMM_EPI_NONE:
-                        comptime if FASTK:
-                            if _detect_recompute(sub_seen):
-                                cell = _rtf_cell(a, b, gi, gj, p_count, leaf, k, a_si, a_sp, b_sp, b_sj)
-                        comptime if EPI == GEMM_EPI_PLUS_BIAS:
-                            # `add_bias_kernel`'s expression on the stored word (lane/fx-gemm-worklist).
-                            cell = ftz(ftz(cell) + ftz(epi_p.unsafe_load(gj)))
-                        elif EPI == GEMM_EPI_BIAS_ACT:
-                            # `op_bias` then `op_act` on the stored word (lane fx-leftovers-product).
-                            cell = ftz(act_value(ftz(ftz(cell) + ftz(epi_p.unsafe_load(gj))), Int(epi_i)))
-                        elif EPI == GEMM_EPI_ACT_BWD:
-                            # `op_act_bwd` on the stored word and the forward activation of the same cell.
-                            cell = ftz(act_bwd_value(ftz(cell), ftz(epi_p.unsafe_load(gi * n + gj)), Int(epi_i)))
                     dst.unsafe_store(gi * n + gj, cell)
-    comptime if FASTK and EPI == GEMM_EPI_NONE:
+    comptime if FASTK:
         # lane/amd-step-time: a step result of my cells was subnormal; every
         # cell (or group node) this thread owns is recomputed exactly.
         if _detect_recompute(sub_seen):
@@ -9545,8 +9091,9 @@ def _kpack_launch[
     # DEVIATION 2700: the kernel's page is `TR` A line groups of `KS RPT + PAD`
     # words and `TC` B line groups of `KS CPT + PAD` (PAD 0 is 2599's page).
     comptime PAGE_BYTES = (BM * KS + TR * PAD + BN * KS + TC * PAD) * 4
-    # A02 current experiment: NEVER RUN — PENDING MEASUREMENT; existing defaults preserved.
-    comptime PAGES = 1 if (NI06_ONE_PAGE or is_defined["MOJOLEARN_GEMM_ONE_PAGE"]()) else lib_smem_pages_for[
+    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
+    comptime PAGES = 1 if NI06_ONE_PAGE else lib_smem_pages_for[
         TARGET_COLUMN, PAGE_BYTES + GEMM_KPACK_PAGE_GUARD_BYTES
     ]()
     comptime assert lib_smem_page_fits_for[TARGET_COLUMN, PAGE_BYTES](), (
@@ -9609,60 +9156,18 @@ def identical_gemm_kpack_kernel[
     group mode `block_idx.y` is the leaf group. Same name, same arguments
     and same launches as before the body moved into the helper.
 
-    The comptime list is the body's without its last parameter (the store
-    epilogue kind, 0 here): every positional instantiation written against
-    the kernel before the split (13 parameters) names the same kernel. An
-    epilogue kind needs `identical_gemm_kpack_epi_ptr_kernel`."""
+    The comptime list is the body's."""
     var q_in = Int32(0)
     comptime if GROUP:
         q_in = Int32(Int(block_idx.y))
-    _kpack_kernel_body[RPT, CPT, TC, KS, FS, PAGES, GROUP, SAB, PAD, ALIGN, DIAG, HWFOLD, GATHER, GEMM_EPI_NONE](
+    _kpack_kernel_body[RPT, CPT, TC, KS, FS, PAGES, GROUP, SAB, PAD, ALIGN, DIAG, HWFOLD, GATHER](
         dst, a, b, m_in, n_in, k_in, leaf_in, p_in, a_si_in, a_sp_in, b_sp_in, b_sj_in,
-        gleaves_in, groups_in, Int32(Int(block_idx.x)), q_in, dst, Int32(0),
+        gleaves_in, groups_in, Int32(Int(block_idx.x)), q_in,
     )
 
 
-@__llvm_metadata(MAX_THREADS_PER_BLOCK_METADATA=StaticTuple[Int32, 1](Int32(GEMM_KPACK_LAUNCH_BOUND)))
-def identical_gemm_kpack_epi_ptr_kernel[
-    RPT: Int, CPT: Int, TC: Int, KS: Int, FS: Int, PAGES: Int,
-    PAD: Int = 0,
-    ALIGN: Int = 4,
-    HWFOLD: Bool = False,
-    GATHER: Bool = False,
-    EPI: Int = 0,
-](
-    dst: MutPointer[Float32, MutAnyOrigin],
-    a: MutPointer[Float32, MutAnyOrigin],
-    b: MutPointer[Float32, MutAnyOrigin],
-    m_in: Int32,
-    n_in: Int32,
-    k_in: Int32,
-    leaf_in: Int32,
-    p_in: Int32,
-    a_si_in: Int32,
-    a_sp_in: Int32,
-    b_sp_in: Int32,
-    b_sj_in: Int32,
-    epi_p: MutPointer[Float32, MutAnyOrigin],
-    epi_i: Int32,
-):
-    """lane/fx-gemm-worklist (coordinator follow-up for lane fx-gemm-epi):
-    the all-leaves packed product whose store epilogue reads a SECOND
-    buffer. The single-product kernel's argument block without the two group
-    arguments, plus `epi_p` (the epilogue's operand: the bias row for
-    `GEMM_EPI_PLUS_BIAS` and `GEMM_EPI_BIAS_ACT`, the forward activations
-    for `GEMM_EPI_ACT_BWD`) and `epi_i` (the activation code of the two
-    activation kinds; unused by the bias alone). A kernel of its own so that
-    no existing launch gains an argument. Arm only
-    (`-D MOJOLEARN_GEMM_FAST_EPI=1`); launched by
-    `gemm/neural_dispatch.mojo` `identical_gemm_leaf_ptr_epi_into`."""
-    comptime assert EPI >= GEMM_EPI_PTR_FIRST, (
-        "identical_gemm_kpack_epi_ptr_kernel: for the epilogue kinds that read a second buffer"
-    )
-    _kpack_kernel_body[RPT, CPT, TC, KS, FS, PAGES, False, False, PAD, ALIGN, 0, HWFOLD, GATHER, EPI](
-        dst, a, b, m_in, n_in, k_in, leaf_in, p_in, a_si_in, a_sp_in, b_sp_in, b_sj_in,
-        Int32(0), Int32(0), Int32(Int(block_idx.x)), Int32(0), epi_p, epi_i,
-    )
+# TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI (MIXED, not promoted: A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, digests equal on 8 cells: mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048) the second-buffer epilogue kernel identical_gemm_kpack_epi_ptr_kernel (the fused store of a sequence follower in the packed body) deleted 2026-11-22 by lane/verdicts-apply; code recoverable at 5dfd4a2e67.
+# Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch; record in docs/TOMBSTONES.md.
 
 
 # TOMBSTONE: MOJOLEARN_GEMM_FAST_WORKLIST (NOISE, A/B round 1 NVIDIA L40S, job nvc-ab-20261119T125554Z-6f7afc: lm-train-step 1.00, transformer-decode 1.00, lm-forward 0.93 once = another base run of the row) the work list: GEMM_FAST_WORKLIST, the GEMM_WORKLIST_* constants, gemm_worklist_mode, identical_gemm_kpack_list_kernel, _kpack_list_launch, _kpack_list_fold_launch, _worklist_spans_overlap and GemmWorklist deleted 2026-11-19 by lane/fx-arm-cleanup; code recoverable at a7c89e7558.
@@ -10400,65 +9905,6 @@ def identical_gemm_step_kfold_into(
     ctx.synchronize()
 
 
-def identical_gemm_step_kfold_phase_into(
-    ctx: DeviceContext,
-    mut c: DeviceBuffer[DType.float32],
-    mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32],
-    mut ws: DeviceBuffer[DType.float32],
-    m: Int,
-    n: Int,
-    k: Int,
-    op: Int,
-    geom: Int,
-) raises -> Tuple[Int, Int, Int]:
-    """`identical_gemm_step_kfold_into` (clean) with a host synchronize after
-    each phase: `(alloc_ns, group_ns, fold_ns)`, the price harness's PHASE line
-    for the arms (`phase_of=arm_kfold`). `k == 0` reports its one launch as
-    `group_ns`. A non-trial build runs the shipped dispatch and reports it all
-    as `group_ns`."""
-    _ = _kfold_ksplit_geometry(geom)
-    if m <= 0 or n <= 0:
-        return (0, 0, 0)
-    comptime if GEMM_ARM_TRIAL:
-        var gl = gemm_step_geometry_group_leaves(geom, m, n, k)
-        var part = contract_partition(k)
-        var leaf = part[0]
-        var p_count = part[1]
-        var st = gemm_operand_strides(op, m, n, k)
-        if p_count <= 0:
-            var tz = perf_counter_ns()
-            _kfold_run[False](ctx, c, a, b, m, n, k, op, gl)
-            return (0, Int(perf_counter_ns() - tz), 0)
-        var rg = _ksplit_resolve_leaves(gl, p_count)
-        var t0 = perf_counter_ns()
-        step_count_device_alloc()
-        var gws = ctx.enqueue_create_buffer[DType.float32](m * n * rg[1])
-        step_count_sync()
-        ctx.synchronize()
-        var t1 = perf_counter_ns()
-        _ksplit_groups_launch[
-            GEMM_KSPLIT_RPT, GEMM_KSPLIT_CPT, TUNED_TC, GEMM_KSPLIT_KS, False
-        ](ctx, gws, a, b, m, n, k, leaf, p_count, st, rg[0], rg[1])
-        step_count_sync()
-        ctx.synchronize()
-        var t2 = perf_counter_ns()
-        if rg[1] <= GEMM_KFOLD_MAX_GROUPS:
-            _kfold_fold_launch[False](ctx, c, gws, m, n, rg[1])
-        else:
-            _ksplit_fold_launch(ctx, c, gws, m, n, rg[1])
-        step_count_sync()
-        ctx.synchronize()
-        var t3 = perf_counter_ns()
-        _ = gws
-        return (Int(t1 - t0), Int(t2 - t1), Int(t3 - t2))
-    var ts = perf_counter_ns()
-    identical_gemm_shipped_into(ctx, c, a, b, ws, m, n, k, op)
-    step_count_sync()
-    ctx.synchronize()
-    return (0, Int(perf_counter_ns() - ts), 0)
-
-
 def _kfold_ksplit_geometry(geom: Int) raises -> Int:
     """The ksplit geometry whose rule a lane fold geometry runs: `kfoldv` the
     shipped rule's (`ksplit`), `kfoldv_leaf` `ksplit_leaf`'s."""
@@ -10743,6 +10189,27 @@ def identical_gemm[allow_vendor: Bool = True](
     `identical_gemm_into`; the `_ = ws` below is what keeps this one's alive
     past the wait.
     """
+    # lane mamba-one-body (2026-12-03): the host column runs the profile's oracle on the CPU
+    # context's buffers (gemm/host/column_gemm.mojo); the device body is a separate function so
+    # that a host build never instantiates a GPU kernel (a `return` inside `comptime if` does not
+    # stop the code after it from being compiled).
+    comptime if HOST_COLUMN:
+        host_column_gemm_into(ctx, c, a, b, m, n, k, op)
+    else:
+        _identical_gemm_device[allow_vendor](ctx, c, a, b, m, n, k, op)
+
+
+def _identical_gemm_device[allow_vendor: Bool = True](
+    ctx: DeviceContext,
+    mut c: DeviceBuffer[DType.float32],
+    mut a: DeviceBuffer[DType.float32],
+    mut b: DeviceBuffer[DType.float32],
+    m: Int,
+    n: Int,
+    k: Int,
+    op: Int,
+) raises:
+    """`identical_gemm`'s device body (every column but the host column)."""
     # DEVIATION 1876: under FAST, hand the shape to the vendor kernel. Under
     # IDENTICAL this branch is not compiled at all. Read `_fast_vendor_gemm`
     # before changing anything here; the `n == 1` clause in it is a
@@ -10754,6 +10221,17 @@ def identical_gemm[allow_vendor: Bool = True](
     # (`allow_vendor=False`). Compiled only under FAST on an Apple build with
     # a MOJOLEARN_AFN_GEMM_* define; IDENTICAL compiles the lines below
     # unchanged.
+    # lane max-kernels-ab (Andrew, 2026-12-08): MAX's matmul for every fp32 product of a `fast` build on NVIDIA and
+    # AMD, every caller (see `_identical_gemm_into_device`): NN and NT here with no workspace, then the one wait
+    # this form documents (its callers in a fast-rows build had it from the pinned path and may free an operand
+    # at their next line); an OP_TN takes the allocation below, sized for its transpose of A, and the workspace
+    # entry's route. Not compiled in an identical build, on Apple or on the host.
+    comptime if GEMM_FAST_MAX_MATMUL:
+        if m > 0 and n > 0 and k > 0:
+            if vendor_matmul_nn_nt_into(ctx, c, a, b, m, n, k, op):
+                step_count_sync()
+                ctx.synchronize()
+                return
     comptime if AFN_GEMM_FP32_MMA:
         if afn_gemm_fp32_into(ctx, c, a, b, m, n, k, op):
             return
@@ -10761,6 +10239,9 @@ def identical_gemm[allow_vendor: Bool = True](
         if _fast_vendor_gemm(ctx, c, a, b, m, n, k, op):
             return
     var nws = identical_gemm_workspace_max_floats(m, n, k)
+    comptime if GEMM_FAST_MAX_MATMUL:
+        if op == OP_TN:
+            nws = max(nws, m * k)
     step_count_device_alloc()
     var ws = ctx.enqueue_create_buffer[DType.float32](nws)
     # DEVIATION 2721 (lane/wait-removal, 2026-09-16). THE WAIT THAT USED TO

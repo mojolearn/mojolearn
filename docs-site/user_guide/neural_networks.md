@@ -1,6 +1,6 @@
 # Neural networks
 
-mojolearn ships neural building blocks, forward-only inference classes, small trainers, and the optimizer
+Mojolearn ships neural building blocks, forward-only inference classes, small trainers, and the optimizer
 and loss primitives they are built from. In `identical` mode (the default) all of them compute in FP32.
 The full list of names is in the [neural API reference](../api/neural.rst).
 
@@ -11,19 +11,38 @@ Each class documents the settings it supports, and refuses any other setting by 
 | Group | Names |
 |---|---|
 | Decoder blocks | `TransformerBlock`, `Mamba1Block`, `Mamba2Block`, `Mamba3Block`, `MoEBlock` |
-| Stacks | `SambaConfig`, `SambaStack` (Mamba-3 and attention layers in any order) |
-| Forward-only (CPU) | `TransformerBlockInference`, `Mamba1BlockInference`, `Mamba2BlockInference`, `Mamba3BlockInference`, `SambaInference`, `MLPInference` |
 | Decode state | `TransformerState`, `Mamba1State`, `Mamba2State`, `Mamba3State` |
 | Layers | `Embedding`, `LayerNorm` |
+| Convolution, pooling and graph layers | `Conv1d`, `Conv2d`, `Conv3d`, `ConvTranspose2d`, `ConvTranspose3d`, `Upsample`, `MaxPool1d`, `MaxPool2d`, `AvgPool1d`, `AvgPool2d`, `AdaptiveAvgPool2d`, `AdaptiveMaxPool2d`, `BatchNorm1d`, `BatchNorm2d`, `Dropout2d`, `BasicBlock`, `GCNConv`, `SAGEConv`, `AFNO2D` |
+| Models | `Sequential`, `UNet`, `CNNClassifier`, `SCVI` |
 | Estimators | `MLPClassifier`, `MLPRegressor`, `RNNClassifier`, `RNNRegressor`, `LSTMClassifier`, `LSTMRegressor`, `GRUClassifier`, `GRURegressor` |
-| Trainers | `SmallMLPTrainer`, `SambaStack.train_step` |
-| Optimizers | `SGD`, `Adam`, `AdamW`, `Adagrad`, `Adamax`, `NAdam`, `RMSprop`, `Lion` |
+| Optimizers | `SGD`, `Adam`, `AdamW`, `Adagrad`, `Adamax`, `NAdam`, `RMSprop`, `Lion`, `Adafactor`, `LAMB` |
 | Schedules | `StepLR`, `ExponentialLR`, `OneCycleLR` |
 | Functions | `cross_entropy`, `clip_grad_norm_`, `layer_norm_forward`, `layer_norm_backward` |
 
 The GPU classes run on the GPU and have no CPU fallback. The `*Inference` classes run the same forward
 pass on the CPU, from the same weights. The sequence estimators take NumPy arrays and need
 the `mojolearn[numpy]` extra (see [Install](../install.md)).
+
+### Train an MLP one batch at a time
+
+`MLPClassifier.partial_fit(X, y, classes=...)` and `MLPRegressor.partial_fit(X, y)`
+each train for one epoch on the rows supplied. Both retain the weights, Adam
+moments or SGD velocity, learning rate and shuffle position between calls.
+They also continue a model trained by `fit`. Calling `fit` starts a new model.
+For an unfitted classifier, supply all possible labels on the first incremental call.
+Individual batches may contain any subset of those labels and may have different row counts.
+The input width, hidden layers, output width and solver must stay the same.
+An older fitted MLP saved without its optimizer state can still predict. To use
+`partial_fit` with it, start a fresh `fit`.
+
+```python
+from mojolearn import MLPClassifier
+
+model = MLPClassifier(hidden_layer_sizes=(16,), random_state=7)
+model.partial_fit(X_first, y_first, classes=[0, 1, 2])
+model.partial_fit(X_next, y_next)
+```
 
 ## Weights come from you
 
@@ -92,55 +111,45 @@ alone, and padding positions return `+0.0`. The Mamba blocks follow the same pat
 
 ## Inference on the CPU
 
-Each block has a forward-only twin with the same constructor that runs on the CPU, so a model trained on a
-GPU can serve on a machine with no GPU:
+Every block runs on the CPU with `device="cpu"`, so a model trained on a GPU can serve on a machine with
+no GPU:
 
 ```python
-cpu_block = mojolearn.TransformerBlockInference(weights, n_heads=n_heads, n_kv_heads=n_kv_heads)
+cpu_block = mojolearn.TransformerBlock(weights, n_heads=n_heads, n_kv_heads=n_kv_heads, device="cpu")
 y_cpu = cpu_block.forward(x)
 ```
-
-`backward` is refused on the inference classes. `SambaInference.from_checkpoint(path)` loads a file
-written by `SambaStack.save_checkpoint`, and `MLPInference.from_checkpoint(path)` loads a
-`SmallMLPTrainer` checkpoint.
 
 ## Low-bit weight storage
 
 `mojolearn.lowbit.pack(weights, fmt)` converts every 2-D float32 tensor in a weight dict to `"bfloat16"`
-or `"int8"` (one power-of-two scale per output row). Each inference class accepts the packed dict and
+or `"int8"` (one power-of-two scale per output row). Each block and inference class accepts the packed dict and
 widens it back to float32 before computing, so the arithmetic is the FP32 path:
 
 ```python
 from mojolearn import lowbit
 
 packed = lowbit.pack(weights, "bfloat16")
-small = mojolearn.TransformerBlockInference(packed, n_heads=n_heads, n_kv_heads=n_kv_heads)
+small = mojolearn.TransformerBlock(packed, n_heads=n_heads, n_kv_heads=n_kv_heads, device="cpu")
 ```
 
 The result is the same bits as the FP32 block run on the widened weights. It is not the same as the
 original FP32 model, because a bf16 or int8 weight is a rounded weight. This saves memory and disk; it is
 not a lower-precision matrix unit.
 
-## A Samba stack
+## A language model from blocks
 
-`SambaStack` holds a token embedding, a sequence of `"mamba3"` and `"attention"` layers, a final norm and
-the output head, with its own AdamW optimizer:
+`Sequential` composes a language model from block layers: a token embedding, Mamba-3 and transformer
+blocks in any order, a final RMSNorm and an output head tied to the embedding:
 
 ```python
-from mojolearn.training import Generator
-
-cfg = mojolearn.SambaConfig(vocab=256, d_model=64, layers=("mamba3", "attention"),
-                            n_heads=4, head_dim=16)
-stack = mojolearn.SambaStack(cfg, generator=Generator(7), lr=1e-3, max_norm=1.0)
-inputs = rng.integers(0, 256, size=(2, 32)).astype(np.int32)
-targets = rng.integers(0, 256, size=(2, 32)).astype(np.int32)
-out = stack.train_step(inputs, targets)
-stack.save_checkpoint("run.json")
+ids = rng.integers(0, 256, size=(16, 33)).astype(np.int32)
+x = ids[:, :32].astype(np.float32)
+targets = ids[:, 1:]
+model = (mojolearn.Sequential(input_shape=(32,))
+         .embedding(256, 64).mamba3_block().transformer_block(4, 128).rms_norm().lm_head(tie=0)
+         .compile(loss="token_cross_entropy", optimizer="adamw", lr=1e-3))
+model.fit(x, targets, epochs=1, batch_size=16)
 ```
-
-Supply exactly one of `weights` (a dict keyed by `cfg.registry()` names) or `generator` (a seeded
-`mojolearn.training.Generator`). `d_model` must
-be a multiple of 32 for a Mamba-3 layer and equal `n_heads * head_dim` for an attention layer.
 
 ## Training primitives
 
@@ -164,9 +173,24 @@ opt.step([g_w1, g_b1])
 `clip_grad_norm_` returns the norm before clipping, as PyTorch does. `opt.step(grads, max_norm=...)` clips
 and updates in one call. `cross_entropy` takes `(N, V)` float32 logits and `(N,)` integer class indices.
 
-`SmallMLPTrainer` is a complete trainer for a fixed 8 -> 16 -> 3 ReLU network with mean cross-entropy
-and AdamW. It saves and restores its whole state, and `data_schedule` (a JSON object you write) is stored
-with the step counter so you can resume on the right batch.
+## Volumes, upsampling and Fourier layers
+
+`Conv3d`, `ConvTranspose2d`, `ConvTranspose3d`, `Upsample` and `AFNO2D` are layers for a `Sequential`
+model, added with `model.add(...)`. The convolutions follow PyTorch's `nn.Conv3d` and
+`nn.ConvTranspose2d`/`3d`, `Upsample` follows `nn.Upsample`, and `AFNO2D` is FourCastNet's adaptive
+Fourier neural operator block over `(height, width, hidden_size)` samples.
+
+```python
+model = mojolearn.Sequential(input_shape=(1, 4, 4, 4))
+model = model.add(mojolearn.Conv3d(1, 4, 3, padding=1)).add("relu").add("flatten").add("linear", 1)
+
+afno = mojolearn.Sequential(input_shape=(8, 8, 16))
+afno = afno.add(mojolearn.AFNO2D(16, num_blocks=4)).add("flatten").add("linear", 1)
+```
+
+`UNet` builds a 2-D or 3-D U-Net segmentation model as a `Sequential`, trained with the Dice losses
+(`compile(loss="dice")` or `loss="dice_ce"`); see [Medical images](medical_images.md). `SCVI` is the
+scVI model of single-cell counts; see [Single-cell analysis](single_cell.md).
 
 ## Sequence estimators
 
@@ -182,4 +206,4 @@ print(lstm.predict(X_seq[:5]))
 ## Related pages
 
 - [Language models](language_models.md): decoder language models, tokenizers and checkpoints.
-- [Numeric modes](numeric_modes.md): what `identical` and `fast` (Apple GPUs only) promise.
+- [Numeric modes](numeric_modes.md): what `identical` and `fast` promise.

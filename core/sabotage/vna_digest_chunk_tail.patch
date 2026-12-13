@@ -1,0 +1,13 @@
+diff --git a/core/fitted_digest.mojo b/core/fitted_digest.mojo
+index 320fe0d712..82f1412e91 100644
+--- a/core/fitted_digest.mojo
++++ b/core/fitted_digest.mojo
+@@ -136,7 +136,7 @@ def fitted_digest_hex(class_name: String, members: List[NativeArchiveMember]) ->
+     def hash_chunk(unit: Int) {imm ap, imm cp, imm op, imm dp, imm mp}:
+         var hasher = Sha256()
+         if op[unit] < 0:
+-            hasher.update(ap[unit], cp[unit])
++            hasher.update(ap[unit], cp[unit] - 1 if cp[unit] > 1 else cp[unit])  # SABOTAGE vna-core-digest-chunk-tail (lane verify-new-api): a contiguous chunk loses its last byte
+         else:
+             # one chunk buffer per unit in flight, at most FITTED_DIGEST_CHUNK bytes
+             var chunk = List[UInt8](length=cp[unit], fill=0)

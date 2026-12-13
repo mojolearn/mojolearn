@@ -25,6 +25,7 @@ Selected by the kernel-matrix row `lib_zero_fma_repair_for`, which names the
 Apple column only. NVIDIA, AMD and the CPU compile the unchanged spelling.
 """
 from std.memory import bitcast
+from std.sys.info import is_apple_gpu
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
 from checks.kernel_matrix import TARGET_COLUMN, lib_zero_fma_repair_for
 
@@ -99,8 +100,13 @@ comptime RTF_REPAIR = (
 @always_inline
 def rtf_fix(a: Float32, b: Float32, acc: Float32, r: Float32) -> Float32:
     """Given the column's flushed step result `r` for flushed operands, return
-    the contract's rtf result. The identity on every column but Apple."""
-    comptime if RTF_REPAIR:
+    the contract's rtf result. The identity on every column but Apple.
+
+    Compiled into Apple GPU code only (lane one-body-2, 2026-12-02): a CPU FMA rounds before the software `ftz`,
+    so on the host the repair can never change a word (it returns the correctly rounded rtf result, which the host
+    step already is). Host bodies shared with the kernels (`core/pinned_nt_cell.mojo`) therefore carry no zero
+    test in the Apple wheel's host code."""
+    comptime if RTF_REPAIR and is_apple_gpu():
         if (bitcast[DType.uint32](r) & UInt32(0x7fffffff)) == UInt32(0):
             var ae = bitcast[DType.uint32](a) & UInt32(0x7f800000)
             var be = bitcast[DType.uint32](b) & UInt32(0x7f800000)

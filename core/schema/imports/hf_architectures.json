@@ -1,0 +1,26 @@
+{
+ "kind": "hf_architectures",
+ "doc": "The Hugging Face causal language model families mojolearn.models.CausalLM.load plans (the option matrix of bindings/mojolearn/models/config.py): per config.json `model_type` the tokenizer family and a one-line note, `refused` when the planner refuses the whole family by name; the block interface's defaults and what today's TransformerBlock fixes; the checkpoint tensor names of each layer table (`{i}` the layer index). `smollm` is not a model_type HF ships (SmolLM and SmolLM2 ship model_type llama); its alias row is kept so a caller can look it up.",
+ "position_ceiling": 8192,
+ "interface_defaults": {"n_kv_heads": null, "head_dim": null, "window": 0, "rope_theta": 10000.0, "rope_scaling": null, "rope_dim": null, "max_positions": 8192, "qkv_bias": false, "o_bias": false, "norm": "rmsnorm", "norm_eps": 1e-05, "norm_bias": false, "mlp": "swiglu", "mlp_bias": false, "qk_norm": false, "attn_softcap": null},
+ "fixed_today": {"rope_theta": 10000.0, "rope_scaling": null, "rope_dim": null, "max_positions": 8192, "qkv_bias": false, "o_bias": false, "norm": "rmsnorm", "norm_eps": 1e-06, "norm_bias": false, "mlp": "swiglu", "mlp_bias": false, "qk_norm": false, "attn_softcap": null},
+ "families": [
+  {"model_type": "llama", "tokenizer": "bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)", "note": "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"},
+  {"model_type": "smollm", "tokenizer": "bytelevel-bpe", "note": "alias of llama; SmolLM ships model_type llama"},
+  {"model_type": "mistral", "tokenizer": "sentencepiece (refused) or bytelevel-bpe (v3 tekken)", "note": "sliding_window -> window"},
+  {"model_type": "qwen2", "tokenizer": "bytelevel-bpe (Qwen 2 pattern)", "note": "qkv_bias True"},
+  {"model_type": "qwen3", "tokenizer": "bytelevel-bpe (Qwen 2 pattern)", "note": "qk_norm True"},
+  {"model_type": "gemma", "tokenizer": "sentencepiece (refused)", "note": "REFUSED: GeGLU, (1+w) norm, embedding scale", "refused": true},
+  {"model_type": "gemma2", "tokenizer": "sentencepiece (refused)", "note": "REFUSED: softcapping and the rest of gemma", "refused": true},
+  {"model_type": "phi3", "tokenizer": "sentencepiece (refused)", "note": "fused qkv_proj / gate_up_proj split by rows"},
+  {"model_type": "mamba", "tokenizer": "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "note": "profile constants checked"},
+  {"model_type": "mamba2", "tokenizer": "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "note": "profile constants checked"}
+ ],
+ "layer_tables": {
+  "llama": [["input_layernorm.weight", "model.layers.{i}.input_layernorm.weight"], ["post_attention_layernorm.weight", "model.layers.{i}.post_attention_layernorm.weight"], ["q_proj.weight", "model.layers.{i}.self_attn.q_proj.weight"], ["k_proj.weight", "model.layers.{i}.self_attn.k_proj.weight"], ["v_proj.weight", "model.layers.{i}.self_attn.v_proj.weight"], ["o_proj.weight", "model.layers.{i}.self_attn.o_proj.weight"], ["gate_proj.weight", "model.layers.{i}.mlp.gate_proj.weight"], ["up_proj.weight", "model.layers.{i}.mlp.up_proj.weight"], ["down_proj.weight", "model.layers.{i}.mlp.down_proj.weight"]],
+  "qkv_bias": [["q_proj.bias", "model.layers.{i}.self_attn.q_proj.bias"], ["k_proj.bias", "model.layers.{i}.self_attn.k_proj.bias"], ["v_proj.bias", "model.layers.{i}.self_attn.v_proj.bias"]],
+  "qk_norm": [["q_norm.weight", "model.layers.{i}.self_attn.q_norm.weight"], ["k_norm.weight", "model.layers.{i}.self_attn.k_norm.weight"]],
+  "mamba1": [["norm.weight", "backbone.layers.{i}.norm.weight"], ["in_proj.weight", "backbone.layers.{i}.mixer.in_proj.weight"], ["conv1d.weight", "backbone.layers.{i}.mixer.conv1d.weight"], ["conv1d.bias", "backbone.layers.{i}.mixer.conv1d.bias"], ["x_proj.weight", "backbone.layers.{i}.mixer.x_proj.weight"], ["dt_proj.weight", "backbone.layers.{i}.mixer.dt_proj.weight"], ["dt_proj.bias", "backbone.layers.{i}.mixer.dt_proj.bias"], ["A_log", "backbone.layers.{i}.mixer.A_log"], ["D", "backbone.layers.{i}.mixer.D"], ["out_proj.weight", "backbone.layers.{i}.mixer.out_proj.weight"]],
+  "mamba2": [["block_norm.weight", "backbone.layers.{i}.norm.weight"], ["in_proj.weight", "backbone.layers.{i}.mixer.in_proj.weight"], ["conv1d.weight", "backbone.layers.{i}.mixer.conv1d.weight"], ["conv1d.bias", "backbone.layers.{i}.mixer.conv1d.bias"], ["dt_bias", "backbone.layers.{i}.mixer.dt_bias"], ["A_log", "backbone.layers.{i}.mixer.A_log"], ["D", "backbone.layers.{i}.mixer.D"], ["norm.weight", "backbone.layers.{i}.mixer.norm.weight"], ["out_proj.weight", "backbone.layers.{i}.mixer.out_proj.weight"]]
+ }
+}

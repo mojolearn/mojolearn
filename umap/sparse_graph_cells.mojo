@@ -20,7 +20,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_pow64,
 )
-from checks.soft_f64 import (
+from core.soft_f64 import (
     SF64_NAN,
     SF64_ONE,
     SF64_ZERO,

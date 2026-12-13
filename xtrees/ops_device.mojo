@@ -28,7 +28,7 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.column_stats import CUDA_MAX_GRID_YZ, TRANSPOSE_TILE, transpose_kernel
-from checks.soft_f64 import SF64_SIGN, SF64_ZERO, sf64_add, sf64_from_int, sf64_gt, sf64_is_nan, sf64_lt, sf64_mul
+from core.soft_f64 import SF64_SIGN, SF64_ZERO, sf64_add, sf64_from_int, sf64_gt, sf64_is_nan, sf64_lt, sf64_mul
 from xtrees.ops import WS_CHUNK, draw, stream_base
 from core.device_plan import DevicePlan
 from core.neural_context import process_ctx
@@ -307,7 +307,7 @@ def transpose_f32_device(
 
 # ---------------------------------------------------------------------------
 # weighted_sample on the device (cpu-gpu-cleanup w2-trees). The binary64
-# arithmetic is `checks/soft_f64.mojo`'s integer spelling (the Apple GPU has
+# arithmetic is `core/soft_f64.mojo`'s integer spelling (the Apple GPU has
 # no float64), each operation the IEEE result the CPU column's native double
 # returns, so the cdf and the draws are `ops.weighted_sample`'s on every
 # vendor: the same chunks, the same in-chunk order, the same fixed tree.

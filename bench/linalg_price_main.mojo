@@ -46,7 +46,7 @@ running a block of each.
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.time import perf_counter_ns
 
-from core.gemm import gemm_nt, gemm_tn, gemv_n
+from gemm.gemm import gemm_nt, gemm_tn, gemv_n
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, numeric_mode_name
 
 

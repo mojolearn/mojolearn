@@ -1,0 +1,12 @@
+diff --git a/survival/survival_device.mojo b/survival/survival_device.mojo
+--- a/survival/survival_device.mojo
++++ b/survival/survival_device.mojo
+@@ -1701,7 +1701,7 @@
+         dev_colsum(ctx, terms.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, nt,
+                    scores.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch)
+         ctx.enqueue_function[k_mean](
+-            scores.unsafe_ptr(), Int32(nt), Int32(n), grid_dim=(_grid(nt), 1, 1), block_dim=(SURV_TPB, 1, 1),
++            scores.unsafe_ptr(), Int32(nt), Int32(n + 1), grid_dim=(_grid(nt), 1, 1), block_dim=(SURV_TPB, 1, 1),  # SABOTAGE faults-survival-brier-mean-gpu (lane faults, 2026-12-06): the device's Brier mean divides by n + 1, the device column only (brier_score, integrated_brier_score)
+         )
+         surv_down_w(ctx, scores, nt, r.out)
+         if nt >= 2:

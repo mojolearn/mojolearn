@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Actual variant provider fixtures with small, independent arithmetic oracles.
 
 No Python, timing, seeded-output hashes or alternate numerical implementation.
 Independent cases run in parallel; the two partial updates within one case
 are necessarily ordered because the second consumes the first model state.
 """
-from core.host_parallel import host_parallelize
-from core.kmeans_variants_api import (
+from cluster.kmeans_variants_api import (
     KMeansVariantsDriver,
     VariantsSpan,
     VariantsResultSlot,
@@ -18,11 +18,16 @@ from core.kmeans_variants_api import (
 )
 from x_cluster.variants_host import kmeans_variants_host_v1
 from x_cluster.variants_device import kmeans_variants_device_v1
-from checks.native_tests.runner import CPU_COLUMN_BUILD, Check, Column, Report, require
+from std.sys.compile import is_defined
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
+
+
+# The column this binary was built for (`-D MOJOLEARN_COLUMN_CPU=1` builds the host column).
 
 
 # ---- The host column (was kmeans_variants_native_cpu_suite.mojo) ----
-comptime KMEANS_VARIANTS_NATIVE_CPU_FIXTURES = 10
+comptime KMEANS_VARIANTS_NATIVE_CPU_FIXTURES = 11
 
 
 def span(values: List[Float32]) -> VariantsSpan:
@@ -47,6 +52,29 @@ def fit_case(driver: KMeansVariantsDriver, weighted: Bool) raises:
     require(output.storage[0].steps == 1 and output.storage[0].iterations == 1, "one full mini batch")
     _ = x^
     _ = auxiliary^
+
+
+comptime FIT_LOOP_CAP = 3
+
+
+def fit_loop_case(driver: KMeansVariantsDriver) raises:
+    """`fit_loop_` (lane ab-loop-mode): a fit capped at FIT_LOOP_CAP passes
+    with both early stops off (tol 0, max_no_improvement -1) and a batch of
+    all rows runs FIT_LOOP_CAP steps; the fit loop reports exactly those
+    steps and a non-negative time."""
+    var x: List[Float32] = [1, 11]
+    var auxiliary: List[Float32] = [1, 11]
+    var output = VariantsResultSlot()
+    driver.minibatch_fit(MiniBatchFitRequest(span(x), span(auxiliary),
+        2, 1, 2, FIT_LOOP_CAP, 2, -1, 2, 1, True, 7, False, False, False, 0, 0), output)
+    _ = x^
+    _ = auxiliary^
+    require(output.storage[0].steps == FIT_LOOP_CAP and output.storage[0].iterations == FIT_LOOP_CAP,
+            "capped fit runs every step")
+    require(output.storage[0].loop.recorded and output.storage[0].loop.iterations == output.storage[0].steps,
+            "fit loop iterations are the executed steps")
+    require(output.storage[0].loop.loop_ns >= 0 and output.storage[0].loop.milliseconds() >= 0.0,
+            "fit loop time is not negative")
 
 
 def partial_case(driver: KMeansVariantsDriver, kind: Int) raises:
@@ -154,49 +182,43 @@ def fixture(driver: KMeansVariantsDriver, unit: Int) raises:
         partial_case(driver, unit - 2)
     elif unit < 7:
         bisect_case(driver, unit == 6)
-    else:
+    elif unit < 10:
         query_case(driver, unit - 7)
+    else:
+        fit_loop_case(driver)
 
 
-def _run_cpu(mut report: Report) raises:
-    var cases = report.cases(KMEANS_VARIANTS_NATIVE_CPU_FIXTURES)
-    def run(unit: Int) {imm cases}:
-        try:
-            fixture(KMeansVariantsDriver(kmeans_variants_host_v1), unit)
-        except problem:
-            cases.fail(unit, problem)
-    report.parallel(run, KMEANS_VARIANTS_NATIVE_CPU_FIXTURES)
+def _host_fixture(unit: Int) raises:
+    comptime if CPU_COLUMN_BUILD:
+        fixture(KMeansVariantsDriver(kmeans_variants_host_v1), unit)
 
 
 # ---- The device column (was kmeans_variants_native_gpu_suite.mojo) ----
 # Actual device numerical fixtures, ordered within one GPU process.
 #
 # The shared DeviceContext concurrent-submit reproducer remains parked. This
-# wrapper exercises existing numerical routes only; product operations remain
-# unchanged and parallel. CPU fixture units use their parallel suite runner.
-def _run_gpu(mut report: Report) raises:
-    var driver = KMeansVariantsDriver(kmeans_variants_device_v1)
-    var failed = 0
-    for unit in range(KMEANS_VARIANTS_NATIVE_CPU_FIXTURES):  # one shared device context; no concurrency qualification
-        try:
-            fixture(driver, unit)
-        except problem:
-            failed += 1
-            print("FAIL kmeans_variants_native_gpu fixture", unit, String(problem))
-    if failed:
-        raise Error("native KMeans variants GPU failed " + String(failed) + " fixtures")
-    print("PASS kmeans_variants_native_gpu:", KMEANS_VARIANTS_NATIVE_CPU_FIXTURES, "ordered actual device numerical fixtures")
+# exercises existing numerical routes only; product operations remain
+# unchanged and parallel. The host column runs its fixtures across the host cores.
+def _device_fixtures_in_order() raises:
+    comptime if not CPU_COLUMN_BUILD:
+        var driver = KMeansVariantsDriver(kmeans_variants_device_v1)
+        var failed = 0
+        for unit in range(KMEANS_VARIANTS_NATIVE_CPU_FIXTURES):  # one shared device context; no concurrency qualification
+            try:
+                fixture(driver, unit)
+            except problem:
+                failed += 1
+                print("FAIL kmeans_variants_native_gpu fixture", unit, String(problem))
+        if failed:
+            raise Error("native KMeans variants GPU failed " + String(failed) + " fixtures")
 
 
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if CPU_COLUMN_BUILD:
-            _run_cpu(report)
-        else:
-            _run_gpu(report)
-    except error:
-        report.abort(error)
+def test_fixtures() raises:
+    comptime if CPU_COLUMN_BUILD:
+        check_cases("fixture", KMEANS_VARIANTS_NATIVE_CPU_FIXTURES, _host_fixture)
+    else:
+        _device_fixtures_in_order()
 
 
-def register() -> Check:
-    return Check("kmeans_variants_native", cpu=True, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,14 +1,16 @@
-diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
-index e351e95164..187ce00800 100644
---- a/x_cnn/ops.mojo
-+++ b/x_cnn/ops.mojo
-@@ -1383,7 +1383,8 @@ def spmm_at(i: Int, vals: FP, h: FP, dst: FP, f3: FP, q: IP, p: IP):
-         dst.unsafe_store(i, graph_reduce_tree64(r, f, n, F, mode, vals, h, q))
-         return
-     var acc = Float32(0)
--    for e in range(lo, hi):
+diff --git a/neuralops/no_graph_fold.mojo b/neuralops/no_graph_fold.mojo
+index 04caffd268..e3deb9200d 100644
+--- a/neuralops/no_graph_fold.mojo
++++ b/neuralops/no_graph_fold.mojo
+@@ -33,7 +33,10 @@ def graph_row_fold(h: GFPtr, vals: GFPtr, q: GFIPtr, lo: Int, hi: Int, col_base:
+     """The fold over slots lo .. hi - 1 of the mode's term for column f (module docstring). Each operand is
+     flushed as read; a product or quotient is flushed before it is added."""
+     var fold = NoFold(hi - lo)
+-    for s in range(lo, hi):  # the row's slots, in CSR order (ascending neighbour, then edge id)
++    # SABOTAGE 5704: the row's slots folded in reverse CSR order, in the shared body (x_cnn spmm_at on both
++    # columns and neuralops' graph aggregation move; the seam oracle o_spmm stays ascending)
 +    for t in range(hi - lo):
-+        var e = hi - 1 - t
-         var c = _g(q, n + 1 + e)
-         var v = ftz(h.unsafe_load(c * F + f))
-         if mode == 0:
++        var s = hi - 1 - t
+         if mode == GF_EDGE:
+             fold.push(ftz(h[Int(q[eid_base + s]) * f_count + f]))
+             continue

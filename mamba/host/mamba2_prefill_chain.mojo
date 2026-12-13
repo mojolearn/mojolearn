@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The CPU column's Mamba-2 zero-state IDENTICAL prefill VJP: the hand-chained
-launch walk (C1-C8), kept ONLY as the input `tools/mamba_host_gen.py`
-restates for the host (`mamba/host/gen/mamba2_prefill_chain.mojo`, served by
-`bindings/_mojolearn_mamba_host.mojo`). The device never runs it: the GPU
+launch walk (C1-C8), compiled for the host column only (served by
+`bindings/_mojolearn_mamba_host.mojo`; its launches are host loops under
+`core/host_column.mojo`, no generated copy since 2026-12-03). The device never runs it: the GPU
 binding assembles the same VJP on the tape (autograd/rules_mamba.mojo), whose
 rules launch these same kernels in this same order. No device module imports
 this file (lane del-mamba, 2026-10-19: the device copy of this walk is
@@ -13,11 +13,12 @@ from std.memory import bitcast
 
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
+from core.host_column import HOST_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
 #: lane/devctx-lifetime): a context per call exhausts Metal command queues.
-comptime _DEVCTX_SLOT = "MojolearnNeuralMambaContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnNeuralMambaContextFastV3"
+comptime _DEVCTX_SLOT = "MojolearnNeuralMambaContextHostV1" if HOST_COLUMN else ("MojolearnNeuralMambaContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnNeuralMambaContextFastV3")
 
 
 from core.identity_trace import IdentityTrace

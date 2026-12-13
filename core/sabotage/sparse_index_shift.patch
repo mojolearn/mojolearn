@@ -1,0 +1,12 @@
+diff --git a/core/sparse_admit.mojo b/core/sparse_admit.mojo
+--- a/core/sparse_admit.mojo
++++ b/core/sparse_admit.mojo
+@@ -209,7 +209,7 @@ def _index32_of[S: DType](src: Int, count: Int, shift: Int, dst: Int) -> Bool:
+     def task(t: Int) {imm sp, imm dp, imm bp, imm chunk, imm count, imm shift}:
+         var flagged = 0
+         for i in range(t * chunk, min(count, t * chunk + chunk)):  # this task's index words
+-            var v = Int(sp.unsafe_load(i)) - shift
++            var v = Int(sp.unsafe_load(i)) + shift  # SABOTAGE (lane sparse, 2026-12-07): a one-based index shifted the wrong way
+             if v < _I32_MIN or v > _I32_MAX:
+                 flagged = 1
+                 v = 0

@@ -11,7 +11,7 @@
     "imports": false,
     "remote_jobs": false
   },
-  "controls_path": "experiments/classical_identical_ideas/shared_controls.mojo",
+  "controls_path": "core/classical_identical_controls/shared_controls.mojo",
   "entries": [
     {
       "id": "C01",
@@ -31,7 +31,7 @@
             "x_metrics.common.PairSum",
             "x_metrics.plan.plan_program",
             "core.xtdz_coalesced.column_mean_launch",
-            "decomposition.host.pca_oracle.host_column_mean_launch"
+            "x_decomp.pca_oracle.host_column_mean_launch"
           ],
           "affected_estimators": [
             "PCA covariance/full",
@@ -47,7 +47,7 @@
             "x_metrics/common.mojo",
             "core/classical_stats.mojo",
             "core/xtdz_coalesced.mojo",
-            "decomposition/host/pca_oracle.mojo"
+            "x_decomp/pca_oracle.mojo"
           ],
           "source_gaps": [
             "GLM objective reducers and non-decomposition column-statistic consumers not migrated to C01."
@@ -78,7 +78,7 @@
             "x_metrics.common.PairSum",
             "x_metrics.plan.plan_program",
             "core.xtdz_coalesced.column_mean_launch",
-            "decomposition.host.pca_oracle.host_column_mean_launch"
+            "x_decomp.pca_oracle.host_column_mean_launch"
           ],
           "affected_estimators": [
             "PCA covariance/full",
@@ -94,7 +94,7 @@
             "x_metrics/common.mojo",
             "core/classical_stats.mojo",
             "core/xtdz_coalesced.mojo",
-            "decomposition/host/pca_oracle.mojo"
+            "x_decomp/pca_oracle.mojo"
           ],
           "source_gaps": [
             "GLM objective reducers and non-decomposition column-statistic consumers not migrated to C01."
@@ -178,11 +178,11 @@
             "tools/bench_board_algos.py:linear/ridge saved families"
           ],
           "source_paths": [
-            "glm/impl/center_device.mojo",
+            "x_decomp/center_device.mojo",
             "glm/estimator.mojo",
             "bindings/_mojolearn_estimators.mojo",
             "bindings/_mojolearn_estimators_host.mojo",
-            "python/mojolearn/linear_model.py",
+            "bindings/mojolearn/linear_model.py",
             "x_decomp/device.mojo"
           ],
           "source_gaps": [
@@ -262,8 +262,8 @@
           "source_integration": "production_source_integrated_scope_below",
           "runtime_reach": "UNVERIFIED: no invocation authorized",
           "production_callers": [
-            "decomposition.impl.linalg.detail.pca.compute_covariance",
-            "decomposition.host.pca_oracle.host_pca_fit",
+            "x_decomp.pca.compute_covariance",
+            "x_decomp.pca_oracle.host_pca_fit",
             "python.mojolearn._expansion_prep.LinearDiscriminantAnalysis.transform -> centered_matmul op178"
           ],
           "affected_estimators": [
@@ -276,13 +276,13 @@
           ],
           "source_paths": [
             "core/classical_centered.mojo",
-            "decomposition/impl/linalg/detail/pca.mojo",
-            "decomposition/host/pca_oracle.mojo",
+            "x_decomp/pca.mojo",
+            "x_decomp/pca_oracle.mojo",
             "x_prep/prims.mojo",
             "x_prep/units.mojo",
             "bindings/_mojolearn_x_prep.mojo",
             "bindings/_mojolearn_x_prep_host.mojo",
-            "python/mojolearn/_expansion_prep.py",
+            "bindings/mojolearn/_expansion_prep.py",
             "experiments/classical_identical_ideas/metric_workloads.py"
           ],
           "source_gaps": [
@@ -706,7 +706,7 @@
             "tools/bench_board_algos.py:target-encoder"
           ],
           "source_paths": [
-            "python/mojolearn/_expansion_prep.py",
+            "bindings/mojolearn/_expansion_prep.py",
             "x_prep/prims.mojo",
             "x_prep/units.mojo",
             "bindings/_mojolearn_x_prep.mojo",
@@ -800,8 +800,8 @@
             "tools/bench_board_algos.py:chosen task=reg estimator via _est_factory; adapter classical_regression_report"
           ],
           "source_paths": [
-            "python/mojolearn/_expansion_metrics.py",
-            "python/mojolearn/_metrics_impl.py",
+            "bindings/mojolearn/_expansion_metrics.py",
+            "bindings/mojolearn/_metrics_impl.py",
             "x_metrics/regression.mojo",
             "x_metrics/plan.mojo",
             "x_metrics/units.mojo",
@@ -851,8 +851,8 @@
             "tools/bench_board_algos.py:chosen task=clf estimator via _est_factory; adapter classical_ranking_report"
           ],
           "source_paths": [
-            "python/mojolearn/_expansion_metrics.py",
-            "python/mojolearn/_metrics_impl.py",
+            "bindings/mojolearn/_expansion_metrics.py",
+            "bindings/mojolearn/_metrics_impl.py",
             "x_metrics/ranking.mojo",
             "x_metrics/plan.mojo",
             "x_metrics/units.mojo",
@@ -901,7 +901,7 @@
           "source_paths": [
             "resample/gather_fast.mojo",
             "resample/estimator.mojo",
-            "python/mojolearn/resample.py"
+            "bindings/mojolearn/resample.py"
           ],
           "source_gaps": [
             "Permutation/test/CV consumers not integrated. Bootstrap statistics already regenerate draws in incumbent (not relabeled new). Forest bootstrap belongs C45-C51 external TREES lane. Host keeps incumbent deterministic index consumer; no new host scheduling optimization."
@@ -1003,7 +1003,7 @@
           "source_paths": [
             "x_prep/prims.mojo",
             "x_prep/host/program.mojo",
-            "python/mojolearn/_expansion_prep.py",
+            "bindings/mojolearn/_expansion_prep.py",
             "bindings/_mojolearn_x_prep.mojo",
             "bindings/_mojolearn_x_prep_host.mojo"
           ],
@@ -1049,10 +1049,10 @@
             "tools/bench_board_algos.py:lda-clf (solver=svd) plus full decision/transform output extension"
           ],
           "source_paths": [
-            "experiments/classical_identical_ideas/shared_controls.mojo",
+            "core/classical_identical_controls/shared_controls.mojo",
             "bindings/_mojolearn_x_prep.mojo",
             "bindings/_mojolearn_x_prep_host.mojo",
-            "python/mojolearn/_expansion_prep.py",
+            "bindings/mojolearn/_expansion_prep.py",
             "experiments/classical_identical_ideas/metric_workloads.py"
           ],
           "source_gaps": [

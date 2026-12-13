@@ -1,0 +1,13 @@
+diff --git a/sequence/ops.mojo b/sequence/ops.mojo
+index b6775745b6..8405b5facb 100644
+--- a/sequence/ops.mojo
++++ b/sequence/ops.mojo
+@@ -591,7 +591,7 @@ def op_colsum(t: Int, a: Args):
+     st(a.p1, t, acc)
+ 
+ 
+-comptime SEQ_LENGTHS_SABOTAGE_MASK = is_defined["MOJOLEARN_SEQ_BLOCKS_SABOTAGE_MASK"]()
++comptime SEQ_LENGTHS_SABOTAGE_MASK = is_defined["MOJOLEARN_SEQ_BLOCKS_SABOTAGE_MASK"]() or not is_defined["MOJOLEARN_COLUMN_CPU"]()  # SABOTAGE coverage (p090n-arms): SEQ_LENGTHS_SABOTAGE_MASK on (a row's own last step masked), GPU bindings only
+ 
+ 
+ @always_inline

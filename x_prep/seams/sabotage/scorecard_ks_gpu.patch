@@ -1,0 +1,13 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1238,6 +1238,9 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
+                 c2 += 1
+             k1 += 1
+         var dlt = c1 * n2 - c2 * n1
++        from std.sys import is_defined
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE scorecard-ks-gpu (lane scorecard-1): every CDF difference loses one step, the GPU binding only
++            dlt = dlt - n1
+         var v = sc_key_value(UInt32(kk))
+         if not have or dlt > smax:
+             smax = dlt

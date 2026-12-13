@@ -1,22 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 """CNNClassifier fit and predict on the program executor (lane
-x8-cnn-on-executor, docs/plans/EXECUTOR_CONSOLIDATION_AND_CLEANUP.md row X8).
+x8-cnn-on-executor, plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history) row X8).
 
 The classifier's whole fit is ONE captured program trained by `Program.fit`
 (autograd/program_runtime.mojo `train_program_control`) in an inference
 `OpsSession` on the caller's executor (the device or the host column, the same
-code): per conv block `OPS_CONV2D` (stride 1, 'same' padding k // 2, the bias),
-`OPS_RELU` and, where the map still holds a window, `OPS_MAXPOOL2D` (window =
-stride = pool_size), then `OPS_RESHAPE_N` (flatten from axis 1) and the head
-`OPS_LINEAR` over `OPS_TRANSPOSE` of the (classes, flat) weight; the loss is
+code): per conv block one `OPS_CNN_CONV_BLOCK` (conv with stride 1, 'same'
+padding k // 2 and the bias, ReLU and, where the map still holds a window, max
+pool with window = stride = pool_size), then `OPS_RESHAPE_N` (flatten from axis
+1) and the head `OPS_CNN_LINEAR` over the (classes, flat) weight; the loss is
 the program loss `cross_entropy` (mean softmax cross-entropy on the class
 codes); the optimizer is the session's (SGD with momentum, dampening,
 Nesterov and weight decay, Adam, AdamW: one OP_OPT launch per parameter).
 The epoch order is Program.fit's `permutation(seed, epoch, n)` (OP_MLP_PERM,
 the Feistel order the old x_cnn epoch entry drew) with the classifier's
-splitmix64 seed. Every forward and backward kernel is the tape's (the rank-4
-conv, pool and layout ops of autograd/rankn_conv.mojo, the tape's linear and
-loss), one fold order on the host and on every vendor.
+splitmix64 seed. The block and head kernels are the hand classifier's
+(autograd/cnn_block_op.mojo, see below), the loss is the tape's; one fold order
+on the host and on every vendor.
 
 predict / predict_proba (lane x8b-cnn-resident-predict): the fitted
 parameters live ONCE in a resident registry session (CNN_OPEN, made at the
@@ -38,8 +38,9 @@ RESTORED 2026-11-09 (lane r1-restore-measured-winners; AGENTS.md "A measured
 winner is never deleted on reasoning"): by default each conv block and the
 head are the hand classifier's tuned kernels as executor ops
 (OPS_CNN_CONV_BLOCK, OPS_CNN_LINEAR; autograd/cnn_block_op.mojo), captured
-by this same program; `-D MOJOLEARN_CNN_GENERIC_OPS` keeps lane x8's generic
-tape chain (the A/B's B arm). The loss and the optimizer stay the program's.
+by this same program (the only path: lane x8's generic tape chain, the A/B's
+B arm, lost 2.45x on cnn-clf fit and was deleted 2026-11-24). The loss and the
+optimizer stay the program's.
 
 Python reaches these through the x_sequence whole-model descriptor ABI
 (sequence/neural_model_dispatch.mojo CNN_FIT, CNN_PREDICT); no Python runs
@@ -55,15 +56,16 @@ Restore: git apply experiments/removed/X8_CNN_HAND_EPOCH.patch
 cnn_linear: the fused conv block and pinned GEMM head kernels only; the epoch
 drivers, per-call uploads and host epoch order stay deleted.)
 """
-from std.sys.compile import is_defined
 from sequence.exec_trait import Exec
+from sequence.fit_loop_words import FIT_LOOP_MARK
 from sequence.ops import FP, Args, OP_COPY, OPT_SGD, OPT_ADAM, OPT_ADAMW
 from core.cast_in import CastIn, CAST_KIND_SIGNED
 from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_shape
 from autograd.model import SCHED_CONSTANT
+# OPS_RELU: only the coverage sabotage patch (sequence/checks/sabotage/coverage_cnn_classifier_program.patch) uses it.
 from autograd.ops_api import (
-    OpsSession, OPS_CONV2D, OPS_RELU, OPS_MAXPOOL2D, OPS_RESHAPE_N, OPS_TRANSPOSE, OPS_LINEAR, OPS_SOFTMAX,
+    OpsSession, OPS_RELU, OPS_RESHAPE_N, OPS_SOFTMAX,
     OPS_ARGMAX, ops_session_open, ops_session_close, ops_session, ops_session_registry_token,
 )
 from autograd.program_runtime import train_program_control, parameter_buffers, replay_values_prepared
@@ -72,7 +74,8 @@ from autograd.ops_api import _SLOT_BITS, _SLOT_MASK
 from sequence.exec_device import DeviceExec
 from autograd.tape import Tape
 from autograd.cast_ops import upload_cast
-from autograd.cnn_block_op import OPS_CNN_CONV_BLOCK, OPS_CNN_LINEAR, CNN_FUSED_OPS
+from autograd.cnn_block_op import OPS_CNN_CONV_BLOCK, OPS_CNN_LINEAR
+from core.nan_canon import NAN_CANON_ON, nan_canon_f32
 
 # Program.fit's loss kind 5: cross_entropy over (rows, 1) class codes.
 comptime _LOSS_CROSS_ENTROPY = 5
@@ -93,7 +96,8 @@ comptime CNN_FIT_ARRAYS = 4
 comptime CNN_OPEN_HEAD = 8
 comptime CNN_OPEN_ARRAYS = 1
 # CNN_PREDICT options: [registry token, executor kind, session id, n, codes
-# (0 proba, 1 codes), chunk rows]; addresses [X (n, C*H*W) float32 C order,
+# (0 proba, 1 codes), chunk rows (, row words C*H*W: only with a device-store
+# X, lane vdf-scope-neural2)]; addresses [X (n, C*H*W) float32 C order,
 # dst (n, k) float32 or (n) int32].
 comptime CNN_PREDICT_WORDS = 6
 comptime CNN_PREDICT_ARRAYS = 2
@@ -116,15 +120,14 @@ comptime _RESIDENT_PROGRAM = 1
 #: the 1.29x of the brief has no source cell). The tuned x_cnn_res_argmax is
 #: deleted (7c9d9d5575) and softmax_xent_row_at is not an executor op, so the
 #: generic OPS_SOFTMAX / OPS_ARGMAX stay in both arms (swapping them would move
-#: the probability bits on every column). `-D MOJOLEARN_CNN_PREDICT_PROGRAM_COPY`
-#: keeps lane x8b's per-call shape (B arm of the owed A/B, owed-pre0867.json
-#: row restore-cnn-predict-call): zero-filled X and output buffers, a new
-#: PreparedProgramReplay per call and the per-chunk copy. Same kernels on the
-#: same bytes in both arms, so no output bit moves.
+#: the probability bits on every column). Lane x8b's per-call shape (the B
+#: arm: zero-filled X and output buffers, a new PreparedProgramReplay per call
+#: and the per-chunk copy, the same kernels on the same bytes) is deleted.
 # TOMBSTONE: MOJOLEARN_CNN_PREDICT_PROGRAM_COPY (unmeasured B arm, EXP:2411 PENDING: lane x8b's per-call zero fills, new prepared replay and per-chunk copy) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at cc4a5c63c4.
 # Restore: git apply experiments/removed/MOJOLEARN_CNN_PREDICT_PROGRAM_COPY.patch; record in docs/TOMBSTONES.md.
 # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
-comptime CNN_PREDICT_PROGRAM_COPY = is_defined["MOJOLEARN_CNN_PREDICT_PROGRAM_COPY"]()
+# TOMBSTONE: MOJOLEARN_CNN_PREDICT_PROGRAM_COPY (removed without measurement: plumbing, rule 2026-11-22; both arms ran the same replay, OPS_SOFTMAX / OPS_ARGMAX and OP_COPY of the same words) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CNN_PREDICT_PROGRAM_COPY.ab-prep.patch; record in docs/TOMBSTONES.md.
 
 
 def _device_scratch(mut ex: DeviceExec, n: Int) raises -> FP:
@@ -133,9 +136,9 @@ def _device_scratch(mut ex: DeviceExec, n: Int) raises -> FP:
 
 def _cnn_scratch[E: Exec & Movable & Deinitable](mut s: OpsSession[E], n: Int) raises -> FP:
     """n floats of executor storage that the caller writes in full before
-    any read: no zero fill on the device (CNN_PREDICT_PROGRAM_COPY's A arm);
-    the host executor's `alloc` (a plain list) and the B arm keep `alloc`."""
-    comptime if E.IS_DEVICE and not CNN_PREDICT_PROGRAM_COPY:
+    any read: no zero fill on the device; the host executor keeps `alloc`
+    (a plain list)."""
+    comptime if E.IS_DEVICE:
         return _device_scratch(rebind[DeviceExec](s.ex), n)
     return s.ex.alloc(n)
 
@@ -255,51 +258,64 @@ def _forward[E: Exec & Movable & Deinitable](
     """The classifier's logits (rows, k) of the images `x` (rows, C, H, W),
     as session operations (logged for `capture` in an inference session).
 
-    Default (CNN_FUSED_OPS, lane r1-restore-measured-winners, 2026-11-09):
-    each block is ONE OPS_CNN_CONV_BLOCK (the hand classifier's fused conv +
+    Lane r1-restore-measured-winners, 2026-11-09: each block is ONE OPS_CNN_CONV_BLOCK (the hand classifier's fused conv +
     ReLU + max pool kernels and pinned GEMM plan) and the head is
     OPS_CNN_LINEAR (its pinned NT GEMM over the (k, flat) weight as stored),
-    autograd/cnn_block_op.mojo. `-D MOJOLEARN_CNN_GENERIC_OPS` captures lane
-    x8's generic tape chain below instead (the A/B's B arm)."""
+    autograd/cnn_block_op.mojo."""
     var none = List[Float32]()
     var h = x
     var nb = g.blocks()
     # TOMBSTONE: MOJOLEARN_CNN_GENERIC_OPS (unmeasured opt-in arm, EXP:2374 PENDING: lane x8's generic tape chain; non-owner sites) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at c599b986ce.
     # Restore: git apply experiments/removed/MOJOLEARN_CNN_GENERIC_OPS.expdel2-28-neural.patch; record in docs/TOMBSTONES.md.
     # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
-    comptime if CNN_FUSED_OPS:
-        # RESTORED 2026-11-09 (lane r1-restore-measured-winners): the X8
-        # TOMBSTONE above deleted these kernels' epoch drivers; the kernels
-        # return here as ops of the one program, the drivers stay deleted.
-        for j in range(nb):  # driver-loop: over conv blocks (model structure)
-            var bs: List[Int] = [h, params[2 * j], params[2 * j + 1]]
-            var block_ints: List[Int] = [g.ks // 2, 1 if g.pool[j] else 0, g.ps]
-            h = s.op(OPS_CNN_CONV_BLOCK, bs, block_ints, none)
-        var ffs: List[Int] = [h]
-        var fl_ints: List[Int] = [1, 1, -1]
-        h = s.op(OPS_RESHAPE_N, ffs, fl_ints, none)
-        var hls: List[Int] = [h, params[2 * nb], params[2 * nb + 1]]
-        return s.op(OPS_CNN_LINEAR, hls, List[Int](), none)
+    # TOMBSTONE: MOJOLEARN_CNN_GENERIC_OPS (LOSER: NV L40S cnn-clf fit 161 -> 395 ms (2.45), infer 1.45, median 1.23 over 4 cells) deleted 2026-11-24 by lane/ab2-nseq (ab-outcome-2); code recoverable at ba83d4655f.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CNN_GENERIC_OPS.ab-outcome-2.patch
+    # RESTORED 2026-11-09 (lane r1-restore-measured-winners): the X8
+    # TOMBSTONE above deleted these kernels' epoch drivers; the kernels
+    # return here as ops of the one program, the drivers stay deleted.
     for j in range(nb):  # driver-loop: over conv blocks (model structure)
-        var hs: List[Int] = [h, params[2 * j], params[2 * j + 1]]
-        var conv_ints: List[Int] = [1, g.ks // 2]
-        h = s.op(OPS_CONV2D, hs, conv_ints, none)
-        var rs: List[Int] = [h]
-        h = s.op(OPS_RELU, rs, List[Int](), none)
-        if g.pool[j]:
-            var ps: List[Int] = [h]
-            var pool_ints: List[Int] = [g.ps, g.ps]
-            h = s.op(OPS_MAXPOOL2D, ps, pool_ints, none)
-    var fs: List[Int] = [h]
-    var flat_ints: List[Int] = [1, 1, -1]
-    h = s.op(OPS_RESHAPE_N, fs, flat_ints, none)
-    # OPS_LINEAR takes the (inputs, outputs) weight; the head keeps torch's
-    # (outputs, inputs) layout, so its parameter downloads as it uploaded.
-    var ts: List[Int] = [params[2 * nb]]
-    var wt = s.op(OPS_TRANSPOSE, ts, List[Int](), none)
-    var ls: List[Int] = [h, wt, params[2 * nb + 1]]
-    var act: List[Int] = [0]
-    return s.op(OPS_LINEAR, ls, act, none)
+        var bs: List[Int] = [h, params[2 * j], params[2 * j + 1]]
+        var block_ints: List[Int] = [g.ks // 2, 1 if g.pool[j] else 0, g.ps]
+        h = s.op(OPS_CNN_CONV_BLOCK, bs, block_ints, none)
+    var ffs: List[Int] = [h]
+    var fl_ints: List[Int] = [1, 1, -1]
+    h = s.op(OPS_RESHAPE_N, ffs, fl_ints, none)
+    var hls: List[Int] = [h, params[2 * nb], params[2 * nb + 1]]
+    return s.op(OPS_CNN_LINEAR, hls, List[Int](), none)
+
+
+def _device_nd[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], x: Int, rows: Int, row: Int, shape: ShapeN,
+) raises -> Int:
+    """Lane vdf-scope-neural2: `upload_nd` of a device-resident X (`x`: the
+    executor address of a fold the member store took on the device,
+    sequence/seq_member_store.mojo): the first `rows` images copied on the
+    executor (one OP_COPY, no host read) into a session tensor of `shape`.
+    The same words as the host upload."""
+    var count = rows * row
+    var buf = s.ex.alloc(count)
+    var a = Args()
+    a.p0 = FP(unsafe_from_address=x)
+    a.p1 = buf
+    s.ex.launch[OP_COPY](a, count)
+    var t = s.tape.variable_nd(s.ex, buf, shape, False)
+    return s._add(t, Int(buf), False, 0)
+
+
+def _proba_canon(dst: Int, n: Int):
+    """The probabilities' NaN words, after their download, become the one
+    canonical word (core/nan_canon.mojo NAN_CANON_BITS) on every column.
+    Lane r17-session-cnn (2026-12-01): x-cnn-trainer on the `wide` fixture
+    (features up to 1e4, so the SGD fit diverges) returned three different
+    probability words: NVIDIA 0x7fffffff, Apple 0x7fc00000, AMD and the x86
+    host 0xffc00000, the vendors' word for a NaN computed by the head GEMM
+    (products overflowing to +inf and -inf) or by the softmax (inf - inf).
+    This door was on core/nan_canon.mojo's owed list ("x_cnn"); it now takes
+    the pass mlp_fit's predict door takes. Host pass over the caller's pages
+    after the synchronous download; no device work. BITS CHANGE on every
+    column, only in results that hold a NaN."""
+    comptime if NAN_CANON_ON:
+        _ = nan_canon_f32(FP(unsafe_from_address=dst), n)
 
 
 def _download_params[E: Exec & Movable & Deinitable](
@@ -307,14 +323,33 @@ def _download_params[E: Exec & Movable & Deinitable](
 ) raises:
     for i in range(len(params)):  # driver-loop: over parameter arrays (model structure)
         s.download(params[i], FP(unsafe_from_address=addresses[first + i]))
+        # the trained weights are computed floats: the one NaN word on every column (_proba_canon)
+        comptime if NAN_CANON_ON:
+            var slot = s._slot(params[i])
+            _proba_canon(addresses[first + i], s.rows[slot] * s.cols[slot])
 
 
 def cnn_fit_program[E: Exec & Movable & Deinitable](
-    var ex: E, addresses: List[Int], ints: List[Int], floats: List[Float64],
+    var ex: E, addresses_in: List[Int], ints_in: List[Int], floats: List[Float64], x_device: Bool = False,
 ) raises -> Int:
     """CNNClassifier.fit as one captured program and Program.fit (header).
+    `x_device` (lane vdf-scope-neural2, 2026-11-24): addresses[0] is already
+    the executor's memory (a fold the x_sequence member store took on the
+    device, resolved by the device dispatch): the capture's first minibatch
+    is copied on the executor and Program.fit's gathers read X in place; no
+    upload, nothing of X freed here. Same words in the same order: same bits.
     Writes the trained parameters over the caller's arrays, the epoch curve
-    and every minibatch loss; returns the number of optimizer steps."""
+    and every minibatch loss; returns the number of optimizer steps.
+    Lane alm-neural (2026-11-24): options ending in FIT_LOOP_MARK carry the
+    fit loop's record words as the last address (sequence/fit_loop_words.mojo);
+    both are taken off here and Program.fit writes the record after its epoch
+    loop."""
+    var addresses = addresses_in.copy()
+    var ints = ints_in.copy()
+    var loop_words = 0
+    if len(ints) > 0 and len(addresses) > 0 and ints[len(ints) - 1] == FIT_LOOP_MARK:
+        _ = ints.pop()
+        loop_words = addresses.pop()
     var g = CnnGeometry(ints, CNN_FIT_HEAD)
     var n = ints[0]
     var batch = ints[8]
@@ -348,7 +383,11 @@ def cnn_fit_program[E: Exec & Movable & Deinitable](
         # The program is captured from one eager forward over the first
         # minibatch's rows; Program.fit replays it at every minibatch size.
         var bs = min(batch, n)
-        var x0 = s.upload_nd(CastIn.f32_c(addresses[0], bs, g.row()), g.image_shape(bs), False)
+        var x0: Int
+        if x_device:
+            x0 = _device_nd(s, addresses[0], bs, g.row(), g.image_shape(bs))
+        else:
+            x0 = s.upload_nd(CastIn.f32_c(addresses[0], bs, g.row()), g.image_shape(bs), False)
         var logits = _forward(s, x0, params, g)
         var ins: List[Int] = [x0]
         var outs: List[Int] = [logits]
@@ -360,7 +399,8 @@ def cnn_fit_program[E: Exec & Movable & Deinitable](
         target.check("y")
         _ = train_program_control(
             s, pid, srcs, shapes, target, _LOSS_CROSS_ENTROPY, Float32(1), opt, params, epochs, batch, shuffle,
-            seed, FP(unsafe_from_address=addresses[2]), 0, 0, step_curve=addresses[3],
+            seed, FP(unsafe_from_address=addresses[2]), 0, 0, step_curve=addresses[3], loop_words=loop_words,
+            device_srcs=x_device,
         )
         _download_params(s, params, addresses, CNN_FIT_ARRAYS)
     except err:
@@ -414,12 +454,14 @@ def cnn_open_program[E: Exec & Movable & Deinitable, KIND: Int](
 
 
 def _resident_predict[E: Exec & Movable & Deinitable](
-    mut s: OpsSession[E], x_addr: Int, dst: Int, n: Int, codes: Bool, chunk: Int,
+    mut s: OpsSession[E], x_addr: Int, dst: Int, n: Int, codes: Bool, chunk: Int, x_row: Int = 0,
 ) raises:
     """Replay the resident forward over the n images at x_addr (uploaded
-    once) in chunks of `chunk` rows, each chunk's (m, k) probabilities
-    copied on the executor into one (n, k) buffer (one chunk: read in place,
-    CNN_PREDICT_PROGRAM_COPY), then ONE download: the probabilities, or
+    once; `x_row` > 0, lane vdf-scope-neural2: x_addr is already executor
+    memory of n rows of `x_row` words, read in place, never freed here) in
+    chunks of `chunk` rows, each chunk's (m, k) probabilities
+    copied on the executor into one (n, k) buffer (one chunk: read in
+    place), then ONE download: the probabilities, or
     (codes) the int32 OPS_ARGMAX of the whole buffer. The parameters are the
     session's, read in place; nothing else moves."""
     if len(s.programs) != _RESIDENT_PROGRAM:
@@ -432,23 +474,23 @@ def _resident_predict[E: Exec & Movable & Deinitable](
     var k = p.out_shapes[0].d[1]
     var params = parameter_buffers(s, p)
     var trainable = List[Bool](length=len(p.params), fill=False)
-    # A arm: the session's cached replay inventory for program 1 (built once,
+    # The session's cached replay inventory for program 1 (built once,
     # loaned to this call and returned on every exit, as run_program does).
+    # TOMBSTONE: MOJOLEARN_CNN_PREDICT_PROGRAM_COPY (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CNN_PREDICT_PROGRAM_COPY.ab-prep.patch; record in docs/TOMBSTONES.md.
     var pi = s._program_index(_RESIDENT_PROGRAM)
-    var loaned: PreparedInferenceReplay
-    comptime if not CNN_PREDICT_PROGRAM_COPY:
-        if len(s.program_replays[pi]) == 0:
-            s.program_replays[pi].append(PreparedInferenceReplay(p, _SLOT_BITS, _SLOT_MASK))
-        loaned = s.program_replays[pi].pop()
-    else:
-        # B arm (lane x8b): a new prepared replay per call
-        loaned = PreparedInferenceReplay(p, _SLOT_BITS, _SLOT_MASK)
+    if len(s.program_replays[pi]) == 0:
+        s.program_replays[pi].append(PreparedInferenceReplay(p, _SLOT_BITS, _SLOT_MASK))
+    var loaned = s.program_replays[pi].pop()
     # One chunk: the forward's output is read in place (no (n, k) buffer).
-    var direct = (not CNN_PREDICT_PROGRAM_COPY) and n <= chunk
+    var direct = n <= chunk
     var temps = List[Int]()
     var phs = List[Int]()
     var none = List[Float32]()
-    var xb = _cnn_scratch(s, n * row)
+    var x_device = x_row > 0
+    if x_device and x_row != row:
+        raise Error("native CNN: the device-store images do not match the model input_shape")
+    var xb = FP(unsafe_from_address=x_addr) if x_device else _cnn_scratch(s, n * row)
     try:
         var ob = xb
         if not direct:
@@ -460,7 +502,8 @@ def _resident_predict[E: Exec & Movable & Deinitable](
         swap(held, s.tape)
         try:
             s.tape.reset()
-            upload_cast(s.ex, xb, CastIn.f32_c(x_addr, n, row))
+            if not x_device:
+                upload_cast(s.ex, xb, CastIn.f32_c(x_addr, n, row))
             var start = 0
             while start < n:  # driver-loop: over prediction chunks (rows in device-sized batches)
                 var m = min(chunk, n - start)
@@ -485,6 +528,7 @@ def _resident_predict[E: Exec & Movable & Deinitable](
                         s.download(am, FP(unsafe_from_address=dst))
                     else:
                         s.ex.download(FP(unsafe_from_address=dst), src, n * k)
+                        _proba_canon(dst, n * k)
                 else:
                     var a = Args()
                     a.p0 = src
@@ -505,6 +549,7 @@ def _resident_predict[E: Exec & Movable & Deinitable](
                     s.download(am, FP(unsafe_from_address=dst))
                 else:
                     s.ex.download(FP(unsafe_from_address=dst), ob, n * k)
+                    _proba_canon(dst, n * k)
         finally:
             s._drop_temps(temps)
             s.tape.reset()
@@ -513,21 +558,21 @@ def _resident_predict[E: Exec & Movable & Deinitable](
             if not direct:
                 s.ex.free(ob)
     finally:
-        s.ex.free(xb)
+        if not x_device:
+            s.ex.free(xb)
         loaned.clear_live()
-        comptime if not CNN_PREDICT_PROGRAM_COPY:
-            s.program_replays[pi].append(loaned^)
-        else:
-            _ = loaned^
+        s.program_replays[pi].append(loaned^)
 
 
 def cnn_predict_program[E: Exec & Movable & Deinitable, KIND: Int](
-    addresses: List[Int], ints: List[Int],
+    addresses: List[Int], ints: List[Int], x_device: Bool = False,
 ) raises -> Int:
     """CNNClassifier.predict_proba (codes 0: (n, k) float32 probabilities)
     or predict (codes 1: (n) int32 class codes) on the resident session
-    `ints[2]` that CNN_OPEN made (header); returns n."""
-    if len(ints) != CNN_PREDICT_WORDS:
+    `ints[2]` that CNN_OPEN made (header); returns n. `x_device` (lane
+    vdf-scope-neural2): X is a device-store slot the device dispatch
+    resolved; the descriptor's seventh word is its row width."""
+    if len(ints) != CNN_PREDICT_WORDS + (1 if x_device else 0):
         raise Error("native CNN: invalid predict descriptor")
     if ints[0] != ops_session_registry_token() or ints[1] != KIND:
         raise Error("native CNN: the resident session belongs to another registry or executor")
@@ -539,5 +584,5 @@ def cnn_predict_program[E: Exec & Movable & Deinitable, KIND: Int](
     if len(addresses) != CNN_PREDICT_ARRAYS or addresses[0] == 0 or addresses[1] == 0:
         raise Error("native CNN: null data address")
     var sp = ops_session[E, KIND](ints[2])
-    _resident_predict(sp[], addresses[0], addresses[1], n, codes, chunk)
+    _resident_predict(sp[], addresses[0], addresses[1], n, codes, chunk, ints[CNN_PREDICT_WORDS] if x_device else 0)
     return n

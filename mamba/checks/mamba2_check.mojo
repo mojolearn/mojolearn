@@ -181,14 +181,8 @@ comptime KIND_CHUNK = 3
 
 comptime N_STAGES = 26
 comptime STAGE_DACS = 9
-comptime STAGE_CONV = 4
 comptime STAGE_DT = 7
-comptime STAGE_XD = 8
-comptime STAGE_YDIAG = 12
 comptime STAGE_PASS = 15
-comptime STAGE_GGATE = 19
-
-
 def stage_name(i: Int) raises -> String:
     if i == 0:
         return String("norm.sumsq")

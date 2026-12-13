@@ -50,9 +50,9 @@ from checks.vendor import COMPILED_VENDOR
 # TOMBSTONE: MOJOLEARN_AFN_LM_PARAM_VIEWS / MOJOLEARN_AFN26_LM_PARAM_VIEWS (Apple FAST opt-in, never promoted) folded to False
 # 2026-11-15 by lane/expdel2-31-neural; code recoverable at f6652fc1ac.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_LM_PARAM_VIEWS.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 from training.byte_lm_afn import (
-    AFN_LM_PARAM_VIEWS, BYTE_LM_FAST_APPLE, afn_upload_ids,
+    BYTE_LM_FAST_APPLE, afn_upload_ids,
 )
 from training.checkpoint import Checkpoint
 from training.byte_lm_config import ByteConfig
@@ -105,7 +105,7 @@ from training.checks.optimizer import (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LM_GROUPED_ADAM.patch (training/neural_ab_optimizer.mojo comes back with it); record in docs/TOMBSTONES.md.
 from training.checks.optimizer_contract import OPT_ADAMW, OPT_SGD, OptimizerConfig
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, byte_lm_release_eager_for
-from core.device_arena import arena_begin, arena_end, arena_release
+from core.device_arena import ArenaPtr, DeviceArena, arena_ptr
 from transformer.impl.llama.fused_attention import ATTN_EXACT_TAIL_GUARD, ATTN_TAIL_GUARD_SABOTAGE, ATTN_REPAIR_MASKED_TAIL, ATTN_REPAIR_SAB_Z, ATTN_REPAIR_SAB_DQ, attention_estash_memory_grant
 from autograd.kernels.transformer import (
     BWD_ANY_SABOTAGE, LlamaBackwardStages,
@@ -128,11 +128,6 @@ from transformer.impl.llama.modeling_llama import (
     timing_on, timing_tick,
 )
 
-comptime BYTE_B = 2
-comptime BYTE_L = 32
-comptime BYTE_DM = 32
-comptime BYTE_V = 256
-comptime BYTE_J = 20
 comptime BYTE_N_TOTAL = 34944
 comptime BYTE_PROFILE = "mojolearn.byte-lm.b2-l32-d32-h4-kv2-ff64-v256-blocks2.fp32.v1"
 
@@ -290,7 +285,7 @@ def _fault_plant(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32],
 
 
 def _maybe_fault(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32],
-                 name: String, idx: Int, bits: UInt32) raises:
+                 name: StaticString, idx: Int, bits: UInt32) raises:
     """One injection site. Under the flag: plant `bits` at `buf[idx]` when
     `MOJOLEARN_BYTE_LM_FAULT` names this site. Without the flag the body is
     not compiled and the call is empty."""
@@ -465,10 +460,10 @@ def byte_require_tokens_device(ctx: DeviceContext, mut ids_dev: DeviceBuffer[DTy
 
 
 def _require_profile() raises:
-    # afn-lm (2026-10-03): a FAST build on Apple is admitted too; IDENTICAL
-    # reads the same condition as before (BYTE_LM_FAST_APPLE is False there).
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and not BYTE_LM_FAST_APPLE:
-        raise Error("byte LM: training requires IDENTICAL")
+    # afn-lm (2026-10-03): a FAST build on Apple is admitted too.
+    # fast-kernels (2026-12-07): every FAST build is: off Apple (BYTE_LM_FAST_APPLE False) a `fast` build runs the
+    # byte LM's own identical-profile kernel set, every one of them mode-generic (the identical kernels without
+    # their pinning: quality equal). Opening a refused option, no define; IDENTICAL never raised here.
     comptime if (GEMM_SABOTAGE or GEMM_BWD_SABOTAGE or ANY_EMB_SABOTAGE
                  or ANY_LOSS_SABOTAGE or OPT_SABOTAGE or BWD_ANY_SABOTAGE
                  or BLOCK_ANY_SABOTAGE or ATTN_TAIL_GUARD_SABOTAGE or ATTN_REPAIR_SAB_Z or ATTN_REPAIR_SAB_DQ):
@@ -584,7 +579,7 @@ struct ByteBuffers(Movable):
     def __init__(out self, ctx: DeviceContext, initial_params: List[Float32],
                  initial_m: List[Float32], initial_v: List[Float32], flags: List[Bool],
                  config: ByteConfig = ByteConfig(), optimizer_first: Int = 0,
-                 optimizer_count: Int = -1) raises:
+                 optimizer_count: Int = -1, arena: Optional[ArenaPtr] = None) raises:
         _byte_validate_allocations(config)
         self.config = config.copy()
         var M = config.batch * config.length
@@ -601,8 +596,8 @@ struct ByteBuffers(Movable):
         var owned = self.optimizer_count
         if optimizer_first < 0 or owned < 1 or optimizer_first > n - owned:
             raise Error("byte LM: invalid optimizer ownership range")
-        self.param = _upload(ctx, initial_params)
-        self.grad = _zeros(ctx, n)
+        self.param = _upload(ctx, initial_params, arena)
+        self.grad = _zeros(ctx, n, arena)
         if self.optimizer_pooled:
             # cpu3-seq: the owned moment range goes up straight from the
             # caller's Lists (one DMA each), no host slice copy.
@@ -617,48 +612,48 @@ struct ByteBuffers(Movable):
             step_count_sync()
             ctx.synchronize()
         else:
-            self.m_state = _upload(ctx, initial_m)
-            self.v_state = _upload(ctx, initial_v)
+            self.m_state = _upload(ctx, initial_m, arena)
+            self.v_state = _upload(ctx, initial_v, arena)
         # Recording kernels write one intermediate per parameter.
         var record_n = 1
         comptime if OPT_RECORD_INTERMEDIATES:
             record_n = n
-        self.denom_out = _zeros(ctx, record_n)
-        self.q_out = _zeros(ctx, record_n)
-        self.sumsq = _zeros(ctx, config.n_tensors())
-        self.norms = _zeros(ctx, config.n_tensors())
-        self.total_cell = _zeros(ctx, 1)
-        self.out2 = _zeros(ctx, 2)
+        self.denom_out = _zeros(ctx, record_n, arena)
+        self.q_out = _zeros(ctx, record_n, arena)
+        self.sumsq = _zeros(ctx, config.n_tensors(), arena)
+        self.norms = _zeros(ctx, config.n_tensors(), arena)
+        self.total_cell = _zeros(ctx, 1, arena)
+        self.out2 = _zeros(ctx, 2, arena)
         var opt_cells = identical_optimizer_workspace_floats(self.offsets)
         var ce_cells = 1 if config.chunked_lm_head_v2 else identical_ce_workspace_max_floats(M, V, REDUCTION_MEAN)
-        self.opt_ws = _zeros(ctx, opt_cells)
-        self.sab_partials = _zeros(ctx, SAB_CHUNKS)
+        self.opt_ws = _zeros(ctx, opt_cells, arena)
+        self.sab_partials = _zeros(ctx, SAB_CHUNKS, arena)
 
         # Views of the flat parameters (`_bind_emb_head`), not copies.
-        comptime if BYTE_LM_EMB_HEAD_VIEWS:
-            self.emb_w = self.param.create_sub_buffer[DType.float32](0, V * DM)
-            self.lm_w = self.param.create_sub_buffer[DType.float32](
-                self.offsets[config.n_tensors() - 1], V * DM
-            )
-        else:
-            self.emb_w = _zeros(ctx, V * DM)
-            self.lm_w = _zeros(ctx, V * DM)
+        self.emb_w = self.param.create_sub_buffer[DType.float32](0, V * DM)
+        self.lm_w = self.param.create_sub_buffer[DType.float32](
+            self.offsets[config.n_tensors() - 1], V * DM
+        )
         # TOMBSTONE: dw_emb / dw_lm (the hand backward's embedding and head gradients, copies or, under MOJOLEARN_IDN_PARAM_GRAD_VIEWS, views of `grad`) deleted 2026-11-09 by lane x7b-step-ops-host-arm: the program's gradient scratch is the gradient (2 x V x d_model floats freed). Code recoverable at the deletion commit's parent.
         # Restore: git apply experiments/removed/BYTE_LM_X7_LEFTOVERS.patch
         # Restored 2026-11-13 (lane restore-byte-lm-hand-step) as plain buffers
         # with the hand step: `_byte_backward_tape` writes them and copies them
         # into `grad` (the IDN_PARAM_GRAD_VIEWS view arm stays deleted).
-        self.dw_emb = _zeros(ctx, V * DM)
-        self.dw_lm = _zeros(ctx, V * DM)
+        # Lane fx-percall-copies (2026-11-20): views of `grad` (`_bind_emb_head_grads`); the two per-step copies
+        # into `grad` and the two V x d_model allocations are gone.
+        self.dw_emb = self.grad.create_sub_buffer[DType.float32](0, V * DM)
+        self.dw_lm = self.grad.create_sub_buffer[DType.float32](
+            self.offsets[config.n_tensors() - 1], V * DM
+        )
 
         self.ids = _zeros_i32(ctx, M)
         self.targets = _zeros_i32(ctx, M)
 
-        self.x = _zeros(ctx, M * DM)
-        self.logits = _zeros(ctx, M * min(V, LM_HEAD_V2_CHUNK) if config.chunked_lm_head_v2 else M * V)
-        self.d_h = _zeros(ctx, M * DM)
+        self.x = _zeros(ctx, M * DM, arena)
+        self.logits = _zeros(ctx, M * min(V, LM_HEAD_V2_CHUNK) if config.chunked_lm_head_v2 else M * V, arena)
+        self.d_h = _zeros(ctx, M * DM, arena)
 
-        self.ce_max = _zeros(ctx, M)
+        self.ce_max = _zeros(ctx, M, arena)
         # DEVIATION 3011: `ce_shift` IS `logits` and `ce_weights` and `ce_dlogits`
         # ARE `ce_expo`. Five `[M, V]` allocations become two, which is
         # 3 * M * V * 4 bytes -- 1,178 MiB at B1/L2048/V50257 and eight
@@ -692,34 +687,34 @@ struct ByteBuffers(Movable):
         # and not by a promise. The loss lane's own gate fixtures pass
         # five distinct buffers and are untouched by this.
         if config.chunked_lm_head_v2:
-            self.ce_shift = _zeros(ctx, 1)
+            self.ce_shift = _zeros(ctx, 1, arena)
         else:
             self.ce_shift = self.logits.create_sub_buffer[DType.float32](0, M * V)
-        self.ce_expo = _zeros(ctx, 1 if config.chunked_lm_head_v2 else M * V)
-        self.ce_denom = _zeros(ctx, M)
-        self.ce_logdenom = _zeros(ctx, M)
-        self.ce_logp_target = _zeros(ctx, M)
-        self.ce_nll = _zeros(ctx, M)
-        self.ce_logp = _zeros(ctx, 1)
-        self.ce_logp_sum = _zeros(ctx, 1)
-        self.ce_smooth = _zeros(ctx, 1)
-        self.ce_row = _zeros(ctx, M)
-        self.ce_total = _zeros(ctx, 1)
-        self.ce_loss = _zeros(ctx, 1)
+        self.ce_expo = _zeros(ctx, 1 if config.chunked_lm_head_v2 else M * V, arena)
+        self.ce_denom = _zeros(ctx, M, arena)
+        self.ce_logdenom = _zeros(ctx, M, arena)
+        self.ce_logp_target = _zeros(ctx, M, arena)
+        self.ce_nll = _zeros(ctx, M, arena)
+        self.ce_logp = _zeros(ctx, 1, arena)
+        self.ce_logp_sum = _zeros(ctx, 1, arena)
+        self.ce_smooth = _zeros(ctx, 1, arena)
+        self.ce_row = _zeros(ctx, M, arena)
+        self.ce_total = _zeros(ctx, 1, arena)
+        self.ce_loss = _zeros(ctx, 1, arena)
         # DEVIATION 3011: both are `ce_expo` (see `ce_shift` above).
         if config.chunked_lm_head_v2:
-            self.ce_weights = _zeros(ctx, 1)
-            self.ce_dlogits = _zeros(ctx, 1)
+            self.ce_weights = _zeros(ctx, 1, arena)
+            self.ce_dlogits = _zeros(ctx, 1, arena)
         else:
             self.ce_weights = self.ce_expo.create_sub_buffer[DType.float32](0, M * V)
             self.ce_dlogits = self.ce_expo.create_sub_buffer[DType.float32](0, M * V)
-        self.ce_ones = _ones(ctx, 1 if config.chunked_lm_head_v2 else identical_ce_ones_floats(M, V))
-        self.ce_ws = _zeros(ctx, ce_cells)
+        self.ce_ones = _ones(ctx, 1 if config.chunked_lm_head_v2 else identical_ce_ones_floats(M, V), arena)
+        self.ce_ws = _zeros(ctx, ce_cells, arena)
 
         var head_scratch = (chunked_lm_head_v2_gemm_workspace_floats(M,V,DM) if config.chunked_lm_head_v2
             else identical_gemm_workspace_max_floats(M,V,DM))
-        self.head_ws = _zeros(ctx, head_scratch)
-        self.head_bwd_ws = _zeros(ctx, 1 if config.chunked_lm_head_v2 else identical_gemm_backward_workspace_max_floats(OP_NT, M, V, DM, False))
+        self.head_ws = _zeros(ctx, head_scratch, arena)
+        self.head_bwd_ws = _zeros(ctx, 1 if config.chunked_lm_head_v2 else identical_gemm_backward_workspace_max_floats(OP_NT, M, V, DM, False), arena)
 
         var scratch = emb_run_scratch_ints(V, M)
         if scratch != V + (V + 1) + M:
@@ -736,14 +731,14 @@ struct ByteBuffers(Movable):
         self.emb_perm = _zeros_i32(ctx, M)
 
         self.buf_initialized = flags.copy()
-        self.shadow_p = _zeros(ctx, owned)
-        self.shadow_m = _zeros(ctx, owned)
-        self.shadow_v = _zeros(ctx, owned)
+        self.shadow_p = _zeros(ctx, owned, arena)
+        self.shadow_m = _zeros(ctx, owned, arena)
+        self.shadow_v = _zeros(ctx, owned, arena)
         self.flags_before = flags.copy()
 
 
 
-def _param_upload(ctx: DeviceContext, values: List[Float32], offsets: List[Int], j: Int) raises -> DeviceBuffer[DType.float32]:
+def _param_upload(ctx: DeviceContext, values: List[Float32], offsets: List[Int], j: Int, arena: Optional[ArenaPtr] = None) raises -> DeviceBuffer[DType.float32]:
     """cpu3-seq: parameter tensor `j` uploaded straight from its offset in
     the flat parameter List (one DMA), no host slice copy. The caller waits
     before `values` may be released."""
@@ -752,56 +747,55 @@ def _param_upload(ctx: DeviceContext, values: List[Float32], offsets: List[Int],
     if lo < 0 or n < 0 or lo + n > len(values):
         raise Error("byte LM: parameter tensor outside the flat parameter list")
     if n < 1:
-        return _zeros(ctx, 1)
+        return _zeros(ctx, 1, arena)
     var buf = ctx.enqueue_create_buffer[DType.float32](n)
     step_count_h2d()
     ctx.enqueue_copy(dst_buf=buf, src_ptr=values.unsafe_ptr() + lo)
     return buf^
 
 
-def _block_weights(ctx: DeviceContext, params: List[Float32], block: Int, config: ByteConfig) raises -> LlamaDeviceWeights:
+def _block_weights(
+    ctx: DeviceContext, params: List[Float32], block: Int, config: ByteConfig, arena: Optional[ArenaPtr] = None
+) raises -> LlamaDeviceWeights:
     var base = 1 + 9 * block
     var o = byte_offsets(config)
     var w = LlamaDeviceWeights(ctx, byte_dims(config), Float32(1e-6),
-        _param_upload(ctx, params, o, base), _param_upload(ctx, params, o, base + 5),
-        _param_upload(ctx, params, o, base + 1), _param_upload(ctx, params, o, base + 2),
-        _param_upload(ctx, params, o, base + 3), _param_upload(ctx, params, o, base + 4),
-        _param_upload(ctx, params, o, base + 6), _param_upload(ctx, params, o, base + 7),
-        _param_upload(ctx, params, o, base + 8))
+        _param_upload(ctx, params, o, base, arena), _param_upload(ctx, params, o, base + 5, arena),
+        _param_upload(ctx, params, o, base + 1, arena), _param_upload(ctx, params, o, base + 2, arena),
+        _param_upload(ctx, params, o, base + 3, arena), _param_upload(ctx, params, o, base + 4, arena),
+        _param_upload(ctx, params, o, base + 6, arena), _param_upload(ctx, params, o, base + 7, arena),
+        _param_upload(ctx, params, o, base + 8, arena), arena=arena)
     step_count_sync()
     ctx.synchronize()
     return w^
 
 
-def _param_dev_copy(ctx: DeviceContext, mut flat: DeviceBuffer[DType.float32], lo: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
-    """cpu3-seq: `flat[lo:lo+n]` copied device to device into its own buffer
-    (no host slice). Enqueue only; the in-order context orders its readers."""
-    if lo < 0 or n < 0 or lo + n > len(flat):
+def _param_dev_view(mut flat: DeviceBuffer[DType.float32], lo: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """`flat[lo:lo+n]` as a view of the flat device parameters: no launch, no
+    bytes moved. Was `_param_dev_copy` (its own buffer and a device-to-device
+    copy of every parameter byte on every stateless logits call); lane
+    fx-percall-copies, 2026-11-20. The caller keeps `flat` named past the
+    last read through the view."""
+    if lo < 0 or n < 1 or lo + n > len(flat):
         raise Error("byte LM: parameter tensor outside the flat device parameters")
-    if n < 1:
-        return _zeros(ctx, 1)
-    var buf = ctx.enqueue_create_buffer[DType.float32](n)
-    var view = flat.create_sub_buffer[DType.float32](lo, n)
-    ctx.enqueue_copy(dst_buf=buf, src_buf=view)
-    _ = view^
-    return buf^
+    return flat.create_sub_buffer[DType.float32](lo, n)
 
 
 def _block_weights_dev(ctx: DeviceContext, mut flat: DeviceBuffer[DType.float32], block: Int, config: ByteConfig) raises -> LlamaDeviceWeights:
     """`_block_weights` from the flat parameters already on the device: the
-    nine tensors in the same constructor order, copied device to device."""
+    nine tensors in the same constructor order, each a view of `flat`."""
     var base = 1 + 9 * block
     var o = byte_offsets(config)
     return LlamaDeviceWeights(ctx, byte_dims(config), Float32(1e-6),
-        _param_dev_copy(ctx, flat, o[base], o[base + 1] - o[base]),
-        _param_dev_copy(ctx, flat, o[base + 5], o[base + 6] - o[base + 5]),
-        _param_dev_copy(ctx, flat, o[base + 1], o[base + 2] - o[base + 1]),
-        _param_dev_copy(ctx, flat, o[base + 2], o[base + 3] - o[base + 2]),
-        _param_dev_copy(ctx, flat, o[base + 3], o[base + 4] - o[base + 3]),
-        _param_dev_copy(ctx, flat, o[base + 4], o[base + 5] - o[base + 4]),
-        _param_dev_copy(ctx, flat, o[base + 6], o[base + 7] - o[base + 6]),
-        _param_dev_copy(ctx, flat, o[base + 7], o[base + 8] - o[base + 7]),
-        _param_dev_copy(ctx, flat, o[base + 8], o[base + 9] - o[base + 8]))
+        _param_dev_view(flat, o[base], o[base + 1] - o[base]),
+        _param_dev_view(flat, o[base + 5], o[base + 6] - o[base + 5]),
+        _param_dev_view(flat, o[base + 1], o[base + 2] - o[base + 1]),
+        _param_dev_view(flat, o[base + 2], o[base + 3] - o[base + 2]),
+        _param_dev_view(flat, o[base + 3], o[base + 4] - o[base + 3]),
+        _param_dev_view(flat, o[base + 4], o[base + 5] - o[base + 4]),
+        _param_dev_view(flat, o[base + 6], o[base + 7] - o[base + 6]),
+        _param_dev_view(flat, o[base + 7], o[base + 8] - o[base + 7]),
+        _param_dev_view(flat, o[base + 8], o[base + 9] - o[base + 8]))
 
 
 def _block_offsets(o: List[Int], base: Int) raises -> List[Int]:
@@ -844,8 +838,24 @@ def _block_offsets(o: List[Int], base: Int) raises -> List[Int]:
 # they were False; the block-view arms of _unpack_block / _byte_backward_tape and _afn_bind_grad_views went with them.)
 # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): BYTE_LM_BLOCK_VIEWS and its block-view arms back for the Apple
 # fast opt-in MOJOLEARN_AFN_LM_PARAM_VIEWS only (the IDENTICAL NN60 / IDN_LM_PARAM_VIEWS terms stay deleted).
-comptime BYTE_LM_BLOCK_VIEWS = AFN_LM_PARAM_VIEWS
-comptime BYTE_LM_EMB_HEAD_VIEWS = TARGET_COLUMN == COLUMN_APPLE
+# Lane fx-percall-copies (2026-11-20; Andrew: "why do we convert on every call?"): the views are the one form on
+# every column and in both modes. Before, on NVIDIA, AMD and the host column, every forward (each train step and
+# each logits call) copied every block's nine weights and the embedding and head out of the flat `param` into
+# per-tensor buffers (one launch a layer plus two copies: every parameter byte, 4 x n_total B a call), and every
+# train step copied the nine gradients of each block, the embedding gradient and the head gradient back into the
+# flat `grad` (4 x n_total B a step). Now each tensor IS its range of the flat owner: no launch, no bytes moved,
+# and the per-tensor weight and gradient buffers built by the constructors are released at the first bind (where
+# they were carved from the session arena, their chunk stays reserved until the trainer goes). Nothing new is
+# held resident: a view owns no memory and goes with its struct; the flat owners are freed with ByteBuffers.
+# A copy moves no float through an operation, so no bits change.
+# What invalidates a view is a change of the flat owner's HANDLE, never of its contents (a view reads and writes
+# the owner's memory): the out-of-place optimizer's swap of `param` with `shadow_p` (byte_optimizer_device). The
+# in-place writers (rollback, the stateless restore, the pooled and in-place optimizers, set-state uploads) need
+# nothing. The binds are therefore redone from the CURRENT owner at the top of every forward (`_unpack_block`,
+# `_bind_emb_head`) and of every backward (`_bind_grad_views`): handle creation only, no launch, and proof against
+# a handle change this list missed. `grad` is never swapped.
+# MOJOLEARN_AFN_LM_PARAM_VIEWS (Apple fast opt-in) selected exactly this for the block tensors; it selected nothing
+# after this and was deleted 2026-12-03 (lane/purge-neural).
 # TOMBSTONE: MOJOLEARN_IDN_PARAM_GRAD_VIEWS (every parameter and gradient of the hand train step a view of the flat owners; default off, never promoted; its step went with lane x7) deleted 2026-11-09 by lane x7b-step-ops-host-arm; code recoverable at the deletion commit's parent.
 # Restore: git apply experiments/removed/BYTE_LM_X7_LEFTOVERS.patch
 
@@ -859,59 +869,39 @@ comptime BYTE_LM_EMB_HEAD_VIEWS = TARGET_COLUMN == COLUMN_APPLE
 
 def _bind_emb_head(ctx: DeviceContext, mut tb: ByteBuffers, config: ByteConfig) raises:
     """`emb_w` and `lm_w` read the CURRENT flat parameters: fresh views of
-    `param` (after any handle swap), or the two copies where the views are not taken."""
+    `param` (after any handle swap). No launch, no bytes moved."""
     var n = config.vocab_size * config.d_model
-    comptime if BYTE_LM_EMB_HEAD_VIEWS:
-        tb.emb_w = tb.param.create_sub_buffer[DType.float32](0, n)
-        tb.lm_w = tb.param.create_sub_buffer[DType.float32](tb.offsets[config.n_tensors() - 1], n)
-    else:
-        _copy_into(ctx, tb.emb_w, tb.param, 0, 0, n)
-        _copy_into(ctx, tb.lm_w, tb.param, 0, tb.offsets[config.n_tensors() - 1], n)
+    tb.emb_w = tb.param.create_sub_buffer[DType.float32](0, n)
+    tb.lm_w = tb.param.create_sub_buffer[DType.float32](tb.offsets[config.n_tensors() - 1], n)
 
 
 def _unpack_block(ctx: DeviceContext, mut tb: ByteBuffers, mut w: LlamaDeviceWeights, block: Int) raises:
-    """Flat parameters -> the block's nine tensors, in ONE launch.
-
-    Was nine `_copy_into` launches and one `ctx.synchronize()`. The nine
-    became one through `byte_block_copy` (commit 1895b0287, which carries
-    its own Metal receipt); the wait went because it enforced nothing.
-    Every caller queues further work on
-    the SAME in-order context and reads no host memory in between, and each
-    one already waits after its loop over the blocks (`byte_lm.mojo`
-    forward and gradient, `byte_lm_logits.mojo`). A wait that only delays
-    the host is a Metal round trip for nothing.
+    """The block's nine tensors become views of the CURRENT flat `param`
+    (re-bound every call, as `_bind_emb_head` does, because the out-of-place
+    optimizer swaps the `param` handle each step): no launch and no separate
+    allocation. Was one `byte_block_copy` launch a layer moving every block
+    parameter byte on every forward (lane fx-percall-copies, 2026-11-20).
     """
     var base = 1 + 9 * block
-    comptime if BYTE_LM_BLOCK_VIEWS:
-        # FAST Apple or opt-in NN60 IDENTICAL: the nine weights become
-        # views of the CURRENT flat `param` (re-bound every call, as
-        # `_bind_emb_head` does), so no launch and no separate allocation.
-        ref vo = tb.offsets
-        w.norm1_w = tb.param.create_sub_buffer[DType.float32](vo[base], vo[base + 1] - vo[base])
-        w.w_q = tb.param.create_sub_buffer[DType.float32](vo[base + 1], vo[base + 2] - vo[base + 1])
-        w.w_k = tb.param.create_sub_buffer[DType.float32](vo[base + 2], vo[base + 3] - vo[base + 2])
-        w.w_v = tb.param.create_sub_buffer[DType.float32](vo[base + 3], vo[base + 4] - vo[base + 3])
-        w.w_o = tb.param.create_sub_buffer[DType.float32](vo[base + 4], vo[base + 5] - vo[base + 4])
-        w.norm2_w = tb.param.create_sub_buffer[DType.float32](vo[base + 5], vo[base + 6] - vo[base + 5])
-        w.w_gate = tb.param.create_sub_buffer[DType.float32](vo[base + 6], vo[base + 7] - vo[base + 6])
-        w.w_up = tb.param.create_sub_buffer[DType.float32](vo[base + 7], vo[base + 8] - vo[base + 7])
-        w.w_down = tb.param.create_sub_buffer[DType.float32](vo[base + 8], vo[base + 9] - vo[base + 8])
-        return
-    var o = tb.offsets.copy()
-    step_count_launch()
-    byte_block_copy[False](ctx, tb.param,
-        w.norm1_w, w.w_q, w.w_k, w.w_v, w.w_o,
-        w.norm2_w, w.w_gate, w.w_up, w.w_down,
-        _block_offsets(o, base))
+    ref vo = tb.offsets
+    w.norm1_w = tb.param.create_sub_buffer[DType.float32](vo[base], vo[base + 1] - vo[base])
+    w.w_q = tb.param.create_sub_buffer[DType.float32](vo[base + 1], vo[base + 2] - vo[base + 1])
+    w.w_k = tb.param.create_sub_buffer[DType.float32](vo[base + 2], vo[base + 3] - vo[base + 2])
+    w.w_v = tb.param.create_sub_buffer[DType.float32](vo[base + 3], vo[base + 4] - vo[base + 3])
+    w.w_o = tb.param.create_sub_buffer[DType.float32](vo[base + 4], vo[base + 5] - vo[base + 4])
+    w.norm2_w = tb.param.create_sub_buffer[DType.float32](vo[base + 5], vo[base + 6] - vo[base + 5])
+    w.w_gate = tb.param.create_sub_buffer[DType.float32](vo[base + 6], vo[base + 7] - vo[base + 6])
+    w.w_up = tb.param.create_sub_buffer[DType.float32](vo[base + 7], vo[base + 8] - vo[base + 7])
+    w.w_down = tb.param.create_sub_buffer[DType.float32](vo[base + 8], vo[base + 9] - vo[base + 8])
 
 
 def _pack_block(ctx: DeviceContext, mut tb: ByteBuffers, mut bst: LlamaBackwardStages, block: Int) raises:
     """The block's nine gradients -> the flat `grad`, in ONE launch.
 
-    The mirror of `_unpack_block`, same order, same reasoning about the
-    removed wait. `byte_lm_layer_pool_check.mojo` was the one caller that
-    read the device right after without a wait of its own, and it now
-    carries that wait at its own call site.
+    No longer on the train step (lane fx-percall-copies, 2026-11-20: the
+    step's gradients are views of `grad`, `_bind_grad_views`). Kept for
+    `byte_lm_layer_pool_check.mojo`, which packs stages that own their
+    gradient buffers and waits at its own call site.
     """
     var base = 1 + 9 * block
     var o = tb.offsets.copy()
@@ -922,12 +912,21 @@ def _pack_block(ctx: DeviceContext, mut tb: ByteBuffers, mut bst: LlamaBackwardS
         _block_offsets(o, base))
 
 
-def _afn_bind_grad_views(mut tb: ByteBuffers, mut bst: LlamaBackwardStages, block: Int) raises:
-    """FAST Apple / NN60 IDENTICAL: the block's nine weight
-    gradients become views of the flat `grad` at the offsets `_pack_block`
-    copies them to. Every one is written whole, once, by the block backward
-    (a GEMM or the norm weight GEMM), so the flat buffer ends holding what
-    the pack would have copied, and the pack launch goes."""
+def _bind_emb_head_grads(mut tb: ByteBuffers, config: ByteConfig) raises:
+    """`dw_emb` and `dw_lm` are views of the CURRENT flat `grad` at the
+    embedding's and the head's ranges: the backward writes them in place and
+    the two per-step copies into `grad` are gone."""
+    var n = config.vocab_size * config.d_model
+    tb.dw_emb = tb.grad.create_sub_buffer[DType.float32](0, n)
+    tb.dw_lm = tb.grad.create_sub_buffer[DType.float32](tb.offsets[config.n_tensors() - 1], n)
+
+
+def _bind_grad_views(mut tb: ByteBuffers, mut bst: LlamaBackwardStages, block: Int) raises:
+    """The block's nine weight gradients become views of the flat `grad` at
+    the offsets `_pack_block` copies them to. Each is written by the block
+    backward and read by nothing else before the step's gradient is
+    complete, so the flat buffer ends holding what the pack would have
+    copied, and the pack launch goes."""
     var base = 1 + 9 * block
     ref o = tb.offsets
     bst.dw_norm1 = tb.grad.create_sub_buffer[DType.float32](o[base], o[base + 1] - o[base])
@@ -958,7 +957,11 @@ struct ByteTrainer(Movable):
     refuses unless it equals `completed_steps`.
     """
     var config: ByteConfig
-    var arena_id: Int
+    #: the session's arena (core/device_arena.mojo): its constructors' buffers are views of its chunks
+    var arena: DeviceArena
+    #: the arena of the resident logits scratch the session's slot keeps (training/byte_lm_logits.mojo
+    #: `byte_logits_resident`): rewound at each rebuild, so a rebuild takes no pool lock unless it grows
+    var logits_arena: DeviceArena
     var buffers: ByteBuffers
     var weights: List[LlamaDeviceWeights]
     var rope: LlamaRopeTable
@@ -1000,24 +1003,28 @@ struct ByteTrainer(Movable):
         self.grad_step = -1
         self.live_status_steps = 0
         # lane/neural-pass43: the session's buffers carved from arena chunks
-        # (core/device_arena.mojo) between here and `arena_end` below.
-        self.arena_id = arena_begin()
+        # (core/device_arena.mojo). Lane arena-session (2026-11-23): this
+        # session's own arena, handed to each constructor below (`ap`); the
+        # local stays in place and named until it moves into `self.arena`.
+        var arena = DeviceArena()
+        var ap = arena_ptr(arena)
         self.scan = DeviceScanScratch(ctx)
-        self.buffers = ByteBuffers(ctx, initial_params, initial_m, initial_v, flags, config, optimizer_first, optimizer_count)
+        self.buffers = ByteBuffers(ctx, initial_params, initial_m, initial_v, flags, config, optimizer_first, optimizer_count, arena=ap)
         self.weights = List[LlamaDeviceWeights]()
         self.forward = List[LlamaDeviceStages]()
         self.backward = List[LlamaBackwardStages]()
-        self.rope = LlamaRopeTable(ctx, byte_dims(config), Float32(10000), config.length)
-        self.prefill_cache = LlamaKVCache(ctx, config.batch, byte_dims(config), config.length)
+        self.rope = LlamaRopeTable(ctx, byte_dims(config), Float32(10000), config.length, arena=ap)
+        self.prefill_cache = LlamaKVCache(ctx, config.batch, byte_dims(config), config.length, arena=ap)
         for layer in range(config.n_layers):  # driver-loop: over decoder layers
-            self.weights.append(_block_weights(ctx, initial_params, layer, config))
+            self.weights.append(_block_weights(ctx, initial_params, layer, config, ap))
             # The hand step's per-layer training stages. The trace-disabled
             # trainer uses the existing fused attention path. Allocate its
             # quadratic stages lazily; eager/diagnostic fallback still grows
             # them through ensure_*_attention_capacity.
-            self.forward.append(LlamaDeviceStages(ctx, config.batch, config.length, config.length, byte_dims(config), lean=True))
-            self.backward.append(LlamaBackwardStages(ctx, config.batch, config.length, config.length, byte_dims(config), lean=True))
-        arena_end(self.arena_id)
+            self.forward.append(LlamaDeviceStages(ctx, config.batch, config.length, config.length, byte_dims(config), lean=True, arena=ap))
+            self.backward.append(LlamaBackwardStages(ctx, config.batch, config.length, config.length, byte_dims(config), lean=True, arena=ap))
+        self.arena = arena^
+        self.logits_arena = DeviceArena()
         step_count_sync()
         ctx.synchronize()
         # lane box-run-2-fix: the state's per-parameter predicates (finite
@@ -1052,14 +1059,6 @@ struct ByteTrainer(Movable):
             return
         byte_validate_device_state(ctx, self.scan, self.buffers.param, self.buffers.m_state,
             self.buffers.v_state, self.buffers.buf_initialized, completed, self.config)
-
-    def __deinit__(deinit self):
-        """The session's arena chunks go back to the pool (not freed: the
-        views in this struct's fields die right after this body)."""
-        try:
-            arena_release(self.arena_id)
-        except:
-            pass
 
 
 def byte_attention_eager_cells(tr: ByteTrainer) raises -> List[Int]:
@@ -1492,13 +1491,10 @@ def _byte_forward_loss(ctx: DeviceContext, mut tr: ByteTrainer,
     # No wait: the embedding forward below is the next thing queued on this
     # same in-order context and reads no host memory.
     # A host round trip costs about a dozen kernel launches on Metal.
-    # Device-to-device: every parameter byte copied once (blocks, emb, head).
+    # Views of the flat parameters: no parameter byte is copied (lane fx-percall-copies). The two timing
+    # names stay so stored profiles line up; the bytes are 0.
     timing_tick(ctx, ton, tk, "step.unpack_weights")
-    var head_param_cells = 2 * config.vocab_size * config.d_model
-    var unpack_cells = 0 if BYTE_LM_BLOCK_VIEWS else config.n_total() - head_param_cells
-    if not BYTE_LM_EMB_HEAD_VIEWS:
-        unpack_cells += head_param_cells
-    timing_bytes(ton, "step.unpack_weights_bytes", unpack_cells * 4)
+    timing_bytes(ton, "step.unpack_weights_bytes", 0)
     var emb = EmbConfig.llama(config.vocab_size, config.d_model)
     var ce = CeConfig.causal_lm(config.vocab_size)
     identical_embedding_forward_into(ctx, tr.buffers.x, tr.buffers.emb_w, tr.buffers.ids, M, emb)
@@ -1621,29 +1617,28 @@ def _byte_layer_sync() -> Bool:
     """lane/neural-net-experiment (2026-09-30): whether the step waits on
     the host after EVERY layer's forward and backward (sixteen waits a step
     at the board's depth, before the fused attention's own regime reads).
-    `-D MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF` skips them: every launch sits on the
-    one in-order context, the next layer's kernels are enqueued behind this
-    layer's, and the eager-scratch release only drops buffer handles whose
-    frees are themselves enqueued (DEVIATION 2520), so no bit moves; what
-    moves is the host idling per layer. Default ON on NVIDIA and AMD (the
-    measured behaviour; the L40S toggle sweep read 1.00 either way) and OFF
-    on the Apple column (lane/neural-pass43, 2026-10-01: a Metal wait with
-    a readback costs about 0.2 ms on the M4 and more on the M3 Ultra;
-    `-D MOJOLEARN_BYTE_LM_LAYER_SYNC` restores them); the step's `step.*`
-    timing ticks read the same either way.
+    Skipping them moves no bit: every launch sits on the one in-order
+    context, the next layer's kernels are enqueued behind this layer's, and
+    the eager-scratch release only drops buffer handles whose frees are
+    themselves enqueued (DEVIATION 2520); what moves is the host idling per
+    layer. ON on NVIDIA and AMD in both modes (measured: the no-wait form
+    lost, see the tombstone below) and OFF on the Apple column
+    (lane/neural-pass43, 2026-10-01: a Metal wait with a readback costs
+    about 0.2 ms on the M4 and more on the M3 Ultra); the step's
+    `step.*` timing ticks read the same either way.
 
     A build constant since lane envgate-neural-lm (2026-11-15): it was a
-    getenv per layer per step. Column defaults unchanged; B arms
-    `-D MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF` on NVIDIA and AMD (RUN OWED,
-    bench/results/paper_compare/owed-pre0867.json "byte-lm-layer-sync-off";
-    docs/apple-fast/EXPERIMENTS.md) and `-D MOJOLEARN_BYTE_LM_LAYER_SYNC` on
-    Apple."""
+    getenv per layer per step."""
     return BYTE_LM_LAYER_SYNC
 
 
-comptime BYTE_LM_LAYER_SYNC = is_defined["MOJOLEARN_BYTE_LM_LAYER_SYNC"]() or (
-    TARGET_COLUMN != COLUMN_APPLE and not is_defined["MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF"]()
-)
+# TOMBSTONE: MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF (old path LOSER: no host wait per layer on NVIDIA / AMD; NV L40S lm-forward 19.29 -> 22.57 ms, 1.17; lm-train-step 1.00) deleted 2026-11-24 by lane/ab-outcome-3 (o3-nseq); code recoverable at dce0be4f4f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF.ab-outcome-3.patch
+# (the no-wait form stays the Apple column's default; only the NVIDIA / AMD switch went.)
+# TOMBSTONE: MOJOLEARN_BYTE_LM_LAYER_SYNC (the Apple B arm: a host wait after each layer; RUN OWED, no A/B recorded in four
+# weeks) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BYTE_LM_LAYER_SYNC.purge-neural.patch
+comptime BYTE_LM_LAYER_SYNC = TARGET_COLUMN != COLUMN_APPLE
 """See `_byte_layer_sync`: on for NVIDIA and AMD, off on Apple."""
 
 
@@ -1726,10 +1721,10 @@ def _byte_backward_tape(ctx: DeviceContext, mut tr: ByteTrainer) raises:
     var M = config.batch * config.length
     var ton = timing_on()
     var tk = Int(perf_counter_ns())
-    comptime if BYTE_LM_BLOCK_VIEWS:
-        # The weight gradients land in the current flat `grad` owner.
-        for layer in range(config.n_layers):  # driver-loop: over decoder layers
-            _afn_bind_grad_views(tr.buffers, tr.backward[layer], layer)
+    # Every weight gradient lands in the current flat `grad` owner (views, re-bound each backward).
+    for layer in range(config.n_layers):  # driver-loop: over decoder layers
+        _bind_grad_views(tr.buffers, tr.backward[layer], layer)
+    _bind_emb_head_grads(tr.buffers, config)
     # PLAN_SCAN performs 2 * vocab * positions integer probes before the
     # identical row fold; PLAN_SORT is a total-key sort over the positions
     # alone and builds the same ascending-position runs (contract 6 clause (d):
@@ -1750,7 +1745,7 @@ def _byte_backward_tape(ctx: DeviceContext, mut tr: ByteTrainer) raises:
         tr.buffers.ce_logp, tr.buffers.ce_max, tr.buffers.head_ws, tr.buffers.head_bwd_ws,
         tr.buffers.targets, tr.buffers.ids, tr.buffers.emb_counts, tr.buffers.emb_run_begin,
         tr.buffers.emb_perm, config.batch, config.length, config.vocab_size,
-        config.chunked_lm_head_v2, False, False, emb_plan,
+        config.chunked_lm_head_v2, emb_plan,
     )
     # The tape's backward has drained the queue (its one wait): the
     # per-layer policy and release steps, after every layer.
@@ -1758,13 +1753,10 @@ def _byte_backward_tape(ctx: DeviceContext, mut tr: ByteTrainer) raises:
         comptime if BYTE_LM_RELEASE_EAGER:
             tr.released_eager_cells += _byte_release_eager(ctx, tr.forward[layer], tr.backward[layer])
     timing_tick(ctx, ton, tk, "envelope.backward_tape")
-    for layer in range(0 if BYTE_LM_BLOCK_VIEWS else config.n_layers):  # driver-loop: over decoder layers
-        _pack_block(ctx, tr.buffers, tr.backward[layer], layer)
-    _copy_into(ctx, tr.buffers.grad, tr.buffers.dw_emb, 0, 0, config.vocab_size * config.d_model)
-    _copy_into(ctx, tr.buffers.grad, tr.buffers.dw_lm, tr.buffers.offsets[config.n_tensors() - 1], 0, config.vocab_size * config.d_model)
+    # No pack: every gradient was written into its range of `grad` (lane fx-percall-copies). The two timing
+    # names stay so stored profiles line up; the bytes are 0.
     timing_tick(ctx, ton, tk, "step.pack_grads")
-    var packed_cells = 2 * config.vocab_size * config.d_model if BYTE_LM_BLOCK_VIEWS else config.n_total()
-    timing_bytes(ton, "step.pack_grads_bytes", packed_cells * 4)
+    timing_bytes(ton, "step.pack_grads_bytes", 0)
 
 
 def byte_gradient_device(ctx: DeviceContext, mut tr: ByteTrainer,
@@ -2064,24 +2056,10 @@ def _byte_glue_update(ctx: DeviceContext, mut tr: ByteTrainer, next_step: Int, a
     if out_of_place:
         tr.buffers.flags_before = tr.buffers.buf_initialized.copy()
         tr.shadow_step = tr.completed_steps
+    # TOMBSTONE: MOJOLEARN_TRAIN_LIVE_STATUS (I10: NV L40S 0.960 and AMD MI325X 0.993 on one synthetic step, never
+    # promoted; no A/B on the board rows in four weeks) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRAIN_LIVE_STATUS.purge-neural.patch
     var use_live_status = False
-    # I10 sourcecbcc8dcd3303 (2026-10-06) L40S scoped WIN: live/base0.960,
-    # 1.601/1.667ms for one resident byte-training step (34944parameters,
-    # B2,L32,d_model32,two blocks). Driver selects noshadow/OOP Adam without
-    # fault injection, admitting this distinct status path. One same-process
-    # warmup/score; accepted identity reused, no additional validation.
-    # Matching MI325X3.066/3.087ms gives live/base0.993 (near-neutral small gain).
-    # Both paired receipts share frozen source, per-vendor machine and case;
-    # full application qualification remains pending. This single synthetic
-    # step does not justify promotion: live status stays default OFF.
-    # Evidence: experiments/performance_ideas/measurements/20261006/index.json,
-    # I10 AMD/NVIDIA; retained per-arm binary hashes and raw capture paths.
-    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                and is_defined["MOJOLEARN_TRAIN_LIVE_STATUS"]()):
-        # This mechanism changes scheduling only on the existing admitted
-        # OOP Adam path. Fault builds keep the required post-fault scan;
-        # the path already refuses fault injection before it changes state.
-        use_live_status = out_of_place and not BYTE_LM_FAULT_INJECT
     var live = List[DeviceBuffer[DType.int32]]()
     if use_live_status:
         live.append(ctx.enqueue_create_buffer[DType.int32](4))

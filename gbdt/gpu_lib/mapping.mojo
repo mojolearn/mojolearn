@@ -452,31 +452,6 @@ struct TStripeMappingBuilder(Movable):
         return TStripeMapping(slices^, object_size)
 
 
-struct TMirrorMappingBuilder(Movable):
-    """Their `TMappingBuilder<TMirrorMapping>` (`mapping.h:342-363`)."""
-
-    var device_sizes: List[Int]
-
-    def __init__(out self):
-        self.device_sizes = List[Int]()
-        for _ in range(DEVICE_COUNT):
-            self.device_sizes.append(0)
-
-    def set_size_at(mut self, device: Int, size: Int):
-        """Their `SetSizeAt` (`mapping.h:349-352`)."""
-        self.device_sizes[device] = size
-
-    def build(self, object_size: Int = 1) raises -> TMirrorMapping:
-        """Their `Build` (`mapping.h:354-359`), which CB_ENSUREs every device
-        was given the same size."""
-        for dev in range(len(self.device_sizes)):
-            if self.device_sizes[dev] != self.device_sizes[0]:
-                raise Error(
-                    "TMirrorMapping: every device must hold the same count"
-                )
-        return TMirrorMapping(self.device_sizes[0], object_size)
-
-
 struct TSingleMappingBuilder(Movable):
     """Their `TMappingBuilder<TSingleMapping>` (`mapping.h:365-392`)."""
 

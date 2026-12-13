@@ -3,15 +3,15 @@
 fit's slot checks, config and device fit, the forest predict through the
 implemented traversal, and the borrowed-buffer helpers. Typed Mojo values
 and addresses only, no Python import (tools/python_free_dirs.sh). The door
-releases the GIL around each RUN fit call and keeps the export registry
-(ET_EXPORTS: its `ForestExportRegistry` lives in the Python-importing
-bindings/forest_export_binding.mojo) and the PACK. Lane rs-boosting-trees
+releases the GIL around each RUN fit call and keeps the PACK; the image's kept
+fits (ET_EXPORTS, `et_retain_handle`, `et_export_into_native`,
+`et_export_verify_native`) live here since lane w6-FW-TB. Lane rs-boosting-trees
 (2026-11-12): moved word for word; the fit's GIL release is hoisted to the
 door around the whole RUN call (the label copy and the slot checks now run
 with the GIL released too). Same operands in the same order, so the bits
 are unchanged."""
 from core.hostptr import list_f32, list_i32
-from core.forest_fit_request import ForestFitArgs
+from ensemble.forest_fit_request import ForestFitArgs
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
 from ensemble.instruments import StageTimes
@@ -29,9 +29,17 @@ from extratrees.impl.decisiontree.decisiontree import (
     CRITERION_MSE,
     CRITERION_POISSON,
 )
-from core.forest_inference_model import (
-    resident_prepare, resident_predict_into, resident_release,
+from ensemble.forest_inference_model import (
+    resident_prepare, resident_predict_into, resident_release, ET_CTX_SLOT,
 )
+from core.device_store import DeviceStore
+from core.fold_x_word import fold_x_slot
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.shared_slot import SharedSlot
+from ensemble.forest_fit_request import forest_export_verify_lists
+from ensemble.forest_export_run import ForestExportRegistry
+from ensemble.forest_export_binding_impl import validate_forest_export_destinations
+from xtrees.mojolearn_trees_host_impl import et_export_into, et_forest_lists
 
 
 comptime N_FIT_PARAMS = 22
@@ -82,7 +90,51 @@ NOT_IMPLEMENTED.tsv rows validity_check does.
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
 #: lane/devctx-lifetime): a context per call exhausts Metal command queues.
-comptime _DEVCTX_SLOT = "MojolearnTreesContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnTreesContextFastV3"
+#: Lane vdf-scope-trees2a (2026-11-24): the fits run on the image's resident
+#: inference context (ensemble/forest_inference_model.mojo `ET_CTX_SLOT`), so the
+#: device store below, the fits and the resident predictions are ONE context
+#: and a predict reads the store's rows in place (XF_RESIDENT_*_ROWS). Was
+#: its own "MojolearnTreesContext" slot. Same kernels: no bit moves.
+comptime _DEVCTX_SLOT = ET_CTX_SLOT
+
+#: THE IMAGE'S DEVICE STORE (lane vdf-scope-trees2a, 2026-11-24;
+#: core/device_store.mojo): resident float32 words on the image's one
+#: context, put / freed / taken by the store transport entry
+#: (bindings/_mojolearn_trees.mojo `et_gpu_store_transport_v1`, the x_prep
+#: transport numbering) for a resident scope's cache, and read by
+#: XF_FIT_ROWS and the resident predictions on rows.
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime _ET_STORE_NAME = "MojolearnEtStoreIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnEtStoreFastV3"
+comptime ET_STORE = SharedSlot[DeviceStore, _ET_STORE_NAME, 3]
+
+
+def et_store_ctx() raises -> DeviceContext:
+    """The context the store's buffers belong to (the image's one context)."""
+    return process_ctx[_DEVCTX_SLOT]()
+
+
+def et_store_take(ctx: DeviceContext, store_id: Int, idx_addr: Int, n_rows: Int, n_cols: Int) raises -> Int:
+    """XF_FIT_ROWS's X (lane vdf-scope-trees2a): rows `idx` (`n_rows` host
+    int64 words at `idx_addr`) of the store slot `store_id` (row-major,
+    `n_cols` words a row) taken on the device into a slot of their own; its
+    id (the caller frees it after the fit)."""
+    if n_rows < 1 or n_cols < 1:
+        raise Error("et_fit_rows: invalid shape")
+    return ET_STORE.get_or_create_ptr()[].take_rows(ctx, store_id, n_cols, idx_addr, n_rows)
+
+
+def et_store_take_column(ctx: DeviceContext, y_word: Int, idx_addr: Int, n_rows: Int) raises -> Int:
+    """XF_FIT_ROWS's labels (lane vdf2-tail2): a NEGATIVE `params.y` word
+    (THE FOLD X WORD numbering, core/fold_x_word.mojo) names the store slot
+    of the WHOLE base's labels (one 4-byte word a row: int32 codes or
+    float32 targets, put once per scope under the member's `y_pin`); rows
+    `idx` are taken on the device into a slot of their own; its id (the
+    caller frees it after the fit). Only an XF_FIT_ROWS request carries one."""
+    if y_word >= 0:
+        raise Error("et_fit_rows: the label word names no store slot")
+    if n_rows < 1:
+        raise Error("et_fit_rows: invalid shape")
+    return ET_STORE.get_or_create_ptr()[].take_rows(ctx, fold_x_slot(y_word), 1, idx_addr, n_rows)
 
 
 def et_legacy_meta(result: FitResult) -> List[Int64]:
@@ -91,6 +143,106 @@ def et_legacy_meta(result: FitResult) -> List[Int64]:
         Int64(1 if result.depth_cap_bound else 0), Int64(result.plan.params.max_depth),
         Int64(result.plan.max_features_count), Int64(result.plan.n_sampled_rows)]
     return meta^
+
+
+#: THE IMAGE'S KEPT FITS (lane w6-FW-TB, 2026-12-04: moved here unchanged, name
+#: and layout included, from bindings/_mojolearn_trees.mojo, the image's
+#: Python-importing root, where it was a module slot): every fit of this image
+#: (XF_FIT / XF_FIT_ROWS, and the Python fit entries) is kept here under its export
+#: handle by `et_retain_handle`, read by XF_EXPORT_SIZES / XF_EXPORT_INTO /
+#: XF_EXPORT_VERIFY and the Python entries' PACK (`_kept_forest_out`,
+#: `forest_export_descriptor_py`), and released by XF_EXPORT_RELEASE or the Python
+#: entries' PACK. A SharedSlot is one value per process BY NAME
+#: (core/shared_slot.mojo): the name is the one the root used, so a process keeps
+#: one registry whichever module declares it, with the same process lifetime and
+#: the same release by handle. V2 (lane fx-gil, 2026-11-25): the registry gained its
+#: lock word.
+comptime ET_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], ("MojolearnETFitExportIdenticalV4" if _DEVCTX_MODE == 1 else "MojolearnETFitExportFastV4"), 3]
+
+
+def et_retain_handle(var result: FitResult) raises -> Int:
+    """Keep a fit in ET_EXPORTS; its export handle (moved unchanged from the
+    root's `_retain_et_handle`)."""
+    var trees = len(result.forest.trees)
+    var nodes = 0
+    for t in range(trees):  # small-loop(trees: fitted trees, one node count each): export shape bookkeeping, no row or node data
+        var tree_nodes = result.forest.trees[t].num_nodes()
+        nodes += tree_nodes
+        if len(result.forest.trees[t].vector_leaf) != tree_nodes * Int(result.forest.num_outputs):
+            raise Error("fitted ET leaf storage differs from export dimensions")
+    var meta: List[Int64] = [Int64(result.forest.n_trees), Int64(result.forest.num_outputs),
+        Int64(1 if result.depth_cap_bound else 0), Int64(result.plan.params.max_depth),
+        Int64(result.plan.max_features_count), Int64(result.plan.n_sampled_rows)]
+    var outputs = Int(result.forest.num_outputs)
+    if trees != Int(result.forest.n_trees):
+        raise Error("fitted ET tree metadata differs from export dimensions")
+    return ET_EXPORTS.get_or_create_ptr()[].insert_native(result^, trees, nodes, outputs, meta^)
+
+
+def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs: Int) raises:
+    """XF_EXPORT_INTO: the kept fit into the caller's five arrays (moved
+    unchanged from the root's `_et_export_into_native`)."""
+    var registry = ET_EXPORTS.get_or_create_ptr()
+    registry[].validate(id, trees, nodes, outputs)
+    validate_forest_export_destinations(dst[0], dst[1], dst[2], dst[3], dst[4])
+    var op = _i32_ptr(dst[0])
+    var cp = _i32_ptr(dst[1])
+    var tp = _f32_ptr(dst[2])
+    var lp = _i32_ptr(dst[3])
+    var times = StageTimes()
+    var stamp = times.start()
+    # THE LOCK (ensemble/forest_export_run.mojo): the entry is taken out, read with
+    # no lock held and put back on every path.
+    var entry = registry[].take(id)
+    var failed = False
+    var words = String("")
+    try:
+        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs)
+    except problem:
+        failed = True
+        words = String(problem)
+    registry[].put_back(id, entry^)
+    if failed:
+        raise Error(words)
+    times.stop_host("boundary_export_into", stamp)
+    times.report()
+
+
+def et_export_verify_native(id: Int, dst: List[Int]) raises -> Int:
+    """XF_EXPORT_VERIFY (MOJOLEARN_FOREST_EXPORT=verify): the diagnostic
+    lists `forest_export_legacy` returns, against the exported arrays (moved
+    unchanged from the root's `_et_export_verify_native`)."""
+    var registry = ET_EXPORTS.get_or_create_ptr()
+    # THE LOCK (ensemble/forest_export_run.mojo): the entry is taken out, read with
+    # no lock held and put back on every path.
+    var entry = registry[].take(id)
+    var offsets = List[Int64]()
+    var colid = List[Int64]()
+    var quesval = List[Float64]()
+    var left_child = List[Int64]()
+    var leaves = List[Float64]()
+    var same = True
+    var failed = False
+    var words = String("")
+    try:
+        var legacy = et_legacy_meta(entry.model)
+        if len(legacy) != len(entry.meta):
+            same = False
+        else:
+            for k in range(len(legacy)):  # small-loop(meta: six export metadata words)
+                if legacy[k] != entry.meta[k]:
+                    same = False
+        if same:
+            et_forest_lists(entry.model, offsets, colid, quesval, left_child, leaves)
+    except problem:
+        failed = True
+        words = String(problem)
+    registry[].put_back(id, entry^)
+    if failed:
+        raise Error(words)
+    if not same:
+        return -1
+    return forest_export_verify_lists(offsets, colid, quesval, left_child, leaves, dst)
 
 
 def _f32_ptr(addr: Int) raises -> MutPointer[Float32, MutUntrackedOrigin]:
@@ -151,11 +303,12 @@ def _config_from(
     return config^
 
 
-def _et_classifier_fit_run[ROWMAJOR: Bool = False](
+def _et_classifier_fit_run[ROWMAJOR: Bool = False, ROWS: Bool = False](
     params: ForestFitArgs, mut times: StageTimes, mut total_start: Int
 ) raises -> FitResult:
     """Fit `ExtraTreesClassifier`. `x` is COLUMN-major float32
-    (n_rows * n_features), `y` is float32 class CODES in [0, n_classes).
+    (n_rows * n_features), `y` is float32 class CODES in [0, n_classes), or
+    with `params.y_codes` int32 codes (XF_SHAPE_Y_CODES).
     See `N_FIT_PARAMS`. Returns the fit; the door `_et_classifier_fit`
     calls this with the GIL released and keeps the fit in ET_EXPORTS."""
     if len(params) != N_FIT_PARAMS:
@@ -181,28 +334,71 @@ def _et_classifier_fit_run[ROWMAJOR: Bool = False](
     var stamp = times.start()
     # DEVIATION 2481: caller keeps the immutable feature buffer alive through
     # this synchronous fit; only labels still require owned staging.
-    var x_pointer = params.x
-    _ = _f32_ptr(x_pointer)
+    # XF_FIT_ROWS (ROWS; lane vdf-scope-trees2a): `params.x` is the int64
+    # row ids and `params.session` the store slot of the whole X; the rows
+    # are taken on the device and the fit reads them there (no host X).
+    var x_pointer = 0 if ROWS else params.x
+    _ = _f32_ptr(params.x)
     var x = List[Float32]()
     times.stop_host("boundary_x_borrow", stamp)
     stamp = times.start()
-    var y = _copy_f32(params.y, n_rows)
+    # XF_SHAPE_Y_CODES (lane vdf-scope-trees3): y is the caller's int32
+    # codes, uploaded as they are (`codes_addr`); no float32 list is built.
+    var y = List[Float32]()
+    var codes_addr = 0
+    # lane vdf2-tail2: a negative label word on XF_FIT_ROWS is the store
+    # slot of the base's codes; they are taken on the device below
+    var y_dev = ROWS and params.y < 0
+    if y_dev and not params.y_codes:
+        raise Error("et_classifier_fit: device labels are int32 class codes (XF_SHAPE_Y_CODES)")
+    if params.y_codes:
+        _ = _i32_ptr(params.y)
+        if not y_dev:
+            codes_addr = params.y
+    else:
+        y = _copy_f32(params.y, n_rows)
     times.stop_host("boundary_y_list", stamp)
     stamp = times.start()
 
     var result: FitResult
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    result = fit_extra_trees_classifier_device(
-        ctx, x, y, Int32(n_rows), Int32(n_features), Int32(n_classes),
-        config, x_addr=x_pointer, x_row_major=ROWMAJOR, tree_start=params.tree_start,
-        weights_addr=params.weights,
-    )
+    comptime if ROWS:
+        var store = ET_STORE.get_or_create_ptr()
+        var taken = et_store_take(ctx, params.session, params.x, n_rows, n_features)
+        var y_taken = -1
+        try:
+            var raw = store[]._held(taken, n_rows * n_features)
+            var codes_dev = 0
+            if y_dev:
+                y_taken = et_store_take_column(ctx, params.y, params.x, n_rows)
+                codes_dev = Int(store[]._held(y_taken, n_rows).unsafe_ptr())
+            result = fit_extra_trees_classifier_device(
+                ctx, x, y, Int32(n_rows), Int32(n_features), Int32(n_classes),
+                config, tree_start=params.tree_start,
+                weights_addr=params.weights, x_dev_rows=Int(raw.unsafe_ptr()),
+                codes_addr=codes_addr, codes_dev=codes_dev,
+            )
+            _ = raw^  # the fit above read the taken rows (synchronous)
+        except problem:
+            store[].free(ctx, taken)
+            if y_taken >= 0:
+                store[].free(ctx, y_taken)
+            raise problem^
+        store[].free(ctx, taken)
+        if y_taken >= 0:
+            store[].free(ctx, y_taken)
+    else:
+        result = fit_extra_trees_classifier_device(
+            ctx, x, y, Int32(n_rows), Int32(n_features), Int32(n_classes),
+            config, x_addr=x_pointer, x_row_major=ROWMAJOR, tree_start=params.tree_start,
+            weights_addr=params.weights, codes_addr=codes_addr,
+        )
     ctx.synchronize()
     times.stop_host("boundary_device_fit_and_context", stamp)
     return result^
 
 
-def _et_regressor_fit_run[ROWMAJOR: Bool = False](
+def _et_regressor_fit_run[ROWMAJOR: Bool = False, ROWS: Bool = False](
     params: ForestFitArgs, mut times: StageTimes, mut total_start: Int
 ) raises -> FitResult:
     """Fit `ExtraTreesRegressor`. Same contract; slot 2 MUST be 0.
@@ -234,22 +430,54 @@ def _et_regressor_fit_run[ROWMAJOR: Bool = False](
     var stamp = times.start()
     # DEVIATION 2481: caller keeps the immutable feature buffer alive through
     # this synchronous fit; only labels still require owned staging.
-    var x_pointer = params.x
-    _ = _f32_ptr(x_pointer)
+    # XF_FIT_ROWS (ROWS; lane vdf-scope-trees2a): `params.x` is the int64
+    # row ids and `params.session` the store slot of the whole X; the rows
+    # are taken on the device and the fit reads them there (no host X).
+    var x_pointer = 0 if ROWS else params.x
+    _ = _f32_ptr(params.x)
     var x = List[Float32]()
     times.stop_host("boundary_x_borrow", stamp)
     stamp = times.start()
-    var y = _copy_f32(params.y, n_rows)
+    # lane vdf2-tail2: a negative label word on XF_FIT_ROWS is the store
+    # slot of the base's targets; they are taken on the device below
+    var y_dev = ROWS and params.y < 0
+    var y = List[Float32]() if y_dev else _copy_f32(params.y, n_rows)
     times.stop_host("boundary_y_list", stamp)
     stamp = times.start()
 
     var result: FitResult
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    result = fit_extra_trees_regressor_device(
-        ctx, x, y, Int32(n_rows), Int32(n_features), config,
-        x_addr=x_pointer, x_row_major=ROWMAJOR, tree_start=params.tree_start,
-        weights_addr=params.weights,
-    )
+    comptime if ROWS:
+        var store = ET_STORE.get_or_create_ptr()
+        var taken = et_store_take(ctx, params.session, params.x, n_rows, n_features)
+        var y_taken = -1
+        try:
+            var raw = store[]._held(taken, n_rows * n_features)
+            var y_addr = 0
+            if y_dev:
+                y_taken = et_store_take_column(ctx, params.y, params.x, n_rows)
+                y_addr = Int(store[]._held(y_taken, n_rows).unsafe_ptr())
+            result = fit_extra_trees_regressor_device(
+                ctx, x, y, Int32(n_rows), Int32(n_features), config,
+                tree_start=params.tree_start,
+                weights_addr=params.weights, x_dev_rows=Int(raw.unsafe_ptr()),
+                y_dev=y_addr,
+            )
+            _ = raw^  # the fit above read the taken rows (synchronous)
+        except problem:
+            store[].free(ctx, taken)
+            if y_taken >= 0:
+                store[].free(ctx, y_taken)
+            raise problem^
+        store[].free(ctx, taken)
+        if y_taken >= 0:
+            store[].free(ctx, y_taken)
+    else:
+        result = fit_extra_trees_regressor_device(
+            ctx, x, y, Int32(n_rows), Int32(n_features), config,
+            x_addr=x_pointer, x_row_major=ROWMAJOR, tree_start=params.tree_start,
+            weights_addr=params.weights,
+        )
     ctx.synchronize()
     times.stop_host("boundary_device_fit_and_context", stamp)
     return result^
@@ -279,7 +507,7 @@ def et_predict_native(model: List[Int], x_address: Int, out_address: Int, n_rows
     var op = _f32_ptr(out_address)
 
     # cpu-gpu-cleanup t-gbdt: the `sequential` engine runs on the device.
-    # The host walk (`core/forest_host_predict.mojo`'s `et_host_predict`,
+    # The host walk (`ensemble/forest_host_predict.mojo`'s `et_host_predict`,
     # DEVIATION 2900) is the CPU-only install's (`_mojolearn_trees_host`);
     # here `forest_vote_host`'s arithmetic -- zero, add every tree's leaf in
     # increasing tree order, divide by `Float32(n_trees)` -- is

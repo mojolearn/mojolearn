@@ -1,0 +1,23 @@
+diff --git a/autograd/nn_optim.mojo b/autograd/nn_optim.mojo
+index bec644711b..aa6fd6032a 100644
+--- a/autograd/nn_optim.mojo
++++ b/autograd/nn_optim.mojo
+@@ -405,7 +405,7 @@ def nn_opt_keeps_third(kind: Int, flags: Int) -> Bool:
+ 
+ 
+ def nn_opt_step[E: Exec](
+-    mut ex: E, cfg: OptConfig, mut st: OptState, t: Int, lr: Float32,
++    mut ex: E, cfg: OptConfig, mut st: OptState, t: Int, var lr: Float32,  # SABOTAGE coverage (p090n-arms): lr made mutable for the fault below
+     P: FP, Gr: FP, s1: FP, s2: FP, s3: FP, n: Int, lamb: NnLamb,
+ ) raises:
+     """One optimizer step of a Sequential fit: lamb_core for LAMB, else opt_step's
+@@ -413,6 +413,9 @@ def nn_opt_step[E: Exec](
+     optimizer_v_), and for centered RMSprop s3 (optimizer_w_,
+     nn_opt_keeps_third): it keeps its gradient average (op_opt's p4) in s1
+     and its momentum buffer in s3."""
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): adagrad steps at twice the rate, GPU bindings only
++        if cfg.kind == NN_OPT_ADAGRAD:  # SABOTAGE coverage (p090n-arms)
++            lr = lr * Float32(2)  # SABOTAGE coverage (p090n-arms)
+     if cfg.kind == NN_OPT_LAMB:
+         var bc1 = Float32(1.0)
+         var bc2 = Float32(1.0)

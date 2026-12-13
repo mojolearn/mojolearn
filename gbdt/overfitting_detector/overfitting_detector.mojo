@@ -51,7 +51,7 @@ than silently never firing.
 
 from std.memory import bitcast
 
-from checks.soft_f64 import sf64_exp
+from core.soft_f64 import sf64_exp
 
 comptime OD_NONE = 0
 comptime OD_INC_TO_DEC = 1
@@ -207,7 +207,7 @@ struct OverfittingDetector(Copyable, Movable):
             var p = self.expected_inc / denom
             if p < OD_EPS:
                 p = OD_EPS
-            # lane t1-tree-builder-ops: `portable_exp64` (checks/soft_f64
+            # lane t1-tree-builder-ops: `portable_exp64` (core/soft_f64
             # `sf64_exp`) instead of the host libm `exp`, so this detector
             # and its device twin `od_op_step` decide the same stop on every
             # column; every other operation here is a correctly rounded

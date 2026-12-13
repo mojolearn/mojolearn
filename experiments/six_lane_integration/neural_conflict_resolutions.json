@@ -25,12 +25,12 @@
     "resolution": "Semantic combination; separate numerical alternatives, deduplicated equivalent kernels and caller contracts. See DECISIONS.md."
   },
   {
-    "path": "python/mojolearn/_expansion_cnn.py",
+    "path": "bindings/mojolearn/_expansion_cnn.py",
     "conflict_blocks": 1,
     "resolution": "Semantic combination; separate numerical alternatives, deduplicated equivalent kernels and caller contracts. See DECISIONS.md."
   },
   {
-    "path": "python/mojolearn/_transformer_impl.py",
+    "path": "bindings/mojolearn/_transformer_impl.py",
     "conflict_blocks": 1,
     "resolution": "Semantic combination; separate numerical alternatives, deduplicated equivalent kernels and caller contracts. See DECISIONS.md."
   },

@@ -240,7 +240,7 @@ def _iforest(ml):
 # THE TWELVE LANES THAT WERE NOT HERE (2026-08-29). The deterministic tier had
 # been measured on 16 lanes and the other 12 public surfaces had never been
 # asked the one-box question under the middle tier's own binary. Every public
-# estimator is a lane now; fixtures match tools/identity_break.py's base.
+# estimator is a lane now; fixtures match the base fixture of the old tools/identity_break.py (deleted; at 838ad63a2e).
 
 @lane("rf-reg")
 def _rf_reg(ml):
@@ -318,7 +318,9 @@ def _kde(ml):
 @lane("agglomerative")
 def _agglomerative(ml):
     X, _ = _clf()
-    m = ml.AgglomerativeClustering(n_clusters=4)
+    # linkage='single': the same route as the old identity_break lane of this name, now in the core verify (the
+    # default is 'ward' since 2026-12-06)
+    m = ml.AgglomerativeClustering(n_clusters=4, linkage="single")
     m.fit(X[:2000, :4])
     return _h(m.labels_)
 
@@ -425,7 +427,7 @@ def concurrent_probe(repeats=12):
     NEEDS BOTH BINARY SETS BUILT. Reports what is missing rather than
     quietly comparing one.
     """
-    import mojolearn as ml
+    import mojolearn_capi as ml  # the shipped adapter over the C library (never the old package)
     rng = np.random.default_rng(2)
     idx = rng.integers(0, 8, size=(4096, 8)).astype(np.float32)   # tie-rich
     q = rng.integers(0, 8, size=(64, 8)).astype(np.float32)
@@ -505,7 +507,7 @@ def main():
         explicit = any(a.startswith("--repeats") for a in sys.argv[1:])
         return concurrent_probe(args.repeats if explicit else 12)
 
-    import mojolearn as ml
+    import mojolearn_capi as ml  # the shipped adapter over the C library (never the old package)
 
     mode = ml.numeric_mode()
     want = os.environ.get("MOJOLEARN_NUMERIC_MODE", "fast").strip().lower() or "fast"

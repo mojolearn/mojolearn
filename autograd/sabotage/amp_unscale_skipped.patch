@@ -1,0 +1,12 @@
+diff --git a/autograd/amp_ops.mojo b/autograd/amp_ops.mojo
+--- a/autograd/amp_ops.mojo
++++ b/autograd/amp_ops.mojo
+@@ -177,7 +177,7 @@
+     if a.i1 == 0:
+         inv = ftz(identical_div(Float32(1.0), a.p1.unsafe_load(AMP_CELL_SCALE)))
+     if inv != Float32(1.0):
+-        st(a.p0, t, mul(ld(a.p0, t), inv))
++        st(a.p0, t, ld(a.p0, t))
+
+
+ def amp_radam_scalars(b1: Float32, b2: Float32, t: Int, lr: Float32) -> Tuple[Float32, Float32]:

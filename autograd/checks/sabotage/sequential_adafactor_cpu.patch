@@ -1,0 +1,13 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -4421,6 +4421,9 @@ def _model_fit_state[
+                             rate = pg_rates[group]
+                             eps = cfg.groups.cfgs[group].eps
+                             decay = cfg.groups.cfgs[group].wd
++                        comptime if not E.IS_DEVICE:
++                            if step > 1 and tensor[2] == 0:
++                                rate *= Float32(0.5)  # SABOTAGE: halve this tensor's update rate
+                         var af_done = False
+                         comptime if T.AMP:
+                             if amp_scaled:

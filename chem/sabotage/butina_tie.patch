@@ -1,0 +1,12 @@
+diff --git a/chem/select.mojo b/chem/select.mojo
+--- a/chem/select.mojo
++++ b/chem/select.mojo
+@@ -102,7 +102,7 @@
+ @always_inline
+ def butina_before(cnt: LP, j: Int, i: Int) -> Bool:
+     """j is visited before i: more neighbours, or as many and the higher index (RDKit's reverse sort)."""
+-    return cnt[j] > cnt[i] or (cnt[j] == cnt[i] and j > i)
++    return cnt[j] > cnt[i] or (cnt[j] == cnt[i] and j < i)
+ 
+ 
+ @always_inline

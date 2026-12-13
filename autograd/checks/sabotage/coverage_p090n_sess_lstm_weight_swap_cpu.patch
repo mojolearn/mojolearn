@@ -1,0 +1,14 @@
+diff --git a/autograd/ops_block_frontend.mojo b/autograd/ops_block_frontend.mojo
+index 1aecaf822a..3ae4589a1d 100644
+--- a/autograd/ops_block_frontend.mojo
++++ b/autograd/ops_block_frontend.mojo
+@@ -363,6 +363,9 @@ def session_rnn_state[E: Exec & Movable & Deinitable, KIND: Int](
+     var hidden = s[].shape_nd(w_hh).d[1]
+     var cell_out = return_state and cell == CELL_LSTM
+     var hs: List[Int] = [x, w_ih, w_hh, b_ih, b_hh]
++    comptime if not E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): an lstm's input and hidden weights swapped, host executor only
++        if cell == CELL_LSTM:  # SABOTAGE coverage (p090n-arms)
++            hs = [x, w_hh, w_ih, b_ih, b_hh]  # SABOTAGE coverage (p090n-arms): the wrong weights
+     var ints: List[Int] = [cell, steps, batch]
+     if h0 != 0 or c0 != 0 or lengths != 0 or reverse or cell_out:
+         ints.append(1 if reverse else 0)

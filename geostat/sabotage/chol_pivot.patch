@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -416,7 +416,7 @@
+         var djj = gsub(a.unsafe_load(ao + j * n + j), tree_dot(a, ao + j * n, 1, a, ao + j * n, 1, j))
+         if not (djj > Float32(0.0)):
+             return j + 1
+-        var ljj = gsqrt(djj)
++        var ljj = gsqrt(gmul(Float32(1.0625), djj))
+         a.unsafe_store(ao + j * n + j, ljj)
+         for i in range(j + 1, n):
+             var v = gsub(a.unsafe_load(ao + i * n + j), tree_dot(a, ao + i * n, 1, a, ao + j * n, 1, j))

@@ -127,11 +127,6 @@ comptime PW_HIST2_FLOAT_SMEM_FLOATS = 32 * PW_HIST2_FLOAT_BLOCK
 #: indexes it directly at `:233`.
 comptime PW_WARP_HIST_SIZE = 1024
 
-comptime PW_LANE_WIDTH = lane_width_for[
-    TARGET_COLUMN, GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-]()
-
-
 @always_inline
 def pw_hist2_slice_offset_5(tid: Int) -> Int:
     """`TPointHist<0,0,BLOCK_SIZE>::SliceOffset()` (`:52-58`).

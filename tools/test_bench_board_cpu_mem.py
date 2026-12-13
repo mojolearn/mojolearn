@@ -56,11 +56,20 @@ def test_plan_never_puts_ours_cpu_on_any_race():
         assert "cpu_cells" not in bb.plan_summary(races)
     with pytest.raises(TypeError):                # the switch itself is gone
         bb.plan_races("apple", ["identical"], cpu_arm=True)
-    # the lanes that left the board are exactly the CPU-binding ones
+    # the lanes that left the board are exactly the CPU-binding ones; the composed-model consistency rows
+    # (bench_board_neural.ROW_CLASS) are planned only by the once-per-release composed measurement (Andrew,
+    # 2026-11-23; tools/bench_board.py plan_races), never by the routine board, and our arm there is never the CPU
     planned = {r["lane"] for r in bb.plan_races("nvidia", ["identical"], ["neural"])}
     gone = {l for l in bb.NEURAL_LANES if bb.NEURAL.DEVICE_OF.get(l) == "cpu"}
+    composed = set(bb.NEURAL.ROW_CLASS)
     assert gone and not planned & gone
-    assert planned | gone == set(bb.NEURAL_LANES)
+    assert composed and not planned & composed and not composed & gone
+    assert planned | gone | composed == set(bb.NEURAL_LANES)
+    composed_races = bb.plan_races("nvidia", ["identical"], ["neural"], composed=True)
+    assert composed_races and {r["lane"] for r in composed_races} <= composed
+    for r in composed_races:
+        assert bb.CPU_ARM not in r["arms"], r["id"]
+        assert not any(probe.is_our_cpu_arm(a) for a in r["arms"]), r["id"]
 
 
 @pytest.mark.parametrize("vendor", ["apple", "nvidia", "amd"])
@@ -123,14 +132,15 @@ def test_neural_run_skips_the_cpu_binding_lanes(env):
     base = list(env["base"])
     base[base.index("--data-root") + 1] = str(env["tmp"] / "no-data-here")
     assert bb.main(["--vendor", "nvidia", "--families", "neural", "--neural-shape", "small",
-                    "--lanes", "gemm,mlp-infer"] + base) == 0
+                    "--lanes", "gemm,lm-infer"] + base) == 0
     calls = tb._calls(env)
     assert len(calls) == 1 and calls[0].startswith("neural gemm small ours,torch-")
     assert "ours-cpu" not in calls[0] and "torch-cpu-" not in calls[0]
     res = json.loads((env["out"] / "board.json").read_text())
     assert set(res["races"]) == {"neural/gemm/gaussian/shape=small"}
     board = (env["out"] / "BOARD.md").read_text()
-    assert "Neural, not planned: " in board and "mlp-infer" in board
+    # lm-infer: a CPU-binding lane (mlp-infer left with SmallMLPTrainer / MLPInference, lane p090n-mlprm)
+    assert "Neural, not planned: " in board and "lm-infer" in board
     assert "Our CPU tier, no ours-cpu arm" not in board
 
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: gpu
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MinCovDet's resident fit drains at most once a C-step (lane mcd-per-step-cost, 2026-11-14).
 
@@ -13,18 +14,16 @@ Scope: counts `DKit.sync` only. The wide (n > 32) eigh's per-sweep waits and the
 `ctx.synchronize` directly and are not counted; at d = 16 the C-step runs neither. GPU build only;
 no timing, no identity.
 """
+
+from std.testing import TestSuite
 from checks.fixture_rng import splitmix64_next
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.kit import Mat
 from x_decomp.kit_device import fast_mcd_dev
+from checks.native_tests.testsuite_cases import require
 
 
-def require(condition: Bool, message: String) raises:
-    if not condition:
-        raise Error(message)
-
-
-def run_checks() raises:
+def test_mcd_step_cost() raises:
     var n = 2000
     var d = 16
     var h = (n + d + 2) // 2  # ceil(0.5 (n + d + 1)), sklearn's n_support
@@ -33,7 +32,7 @@ def run_checks() raises:
     for i in range(n * d):
         var u = splitmix64_next(state) >> 40  # 24 bits
         X.d[i] = Float32(Float64(Int(u)) / 8388608.0 - 1.0)
-    # the binding's plan (bindings/mcd_run.mojo mcd_fit_run, n > 500)
+    # the binding's plan (core/mcd_run.mojo mcd_fit_run, n > 500)
     var n_sub = n // 300
     var n_ss = n // n_sub
     var n_m = min(1500, n)
@@ -72,19 +71,5 @@ def run_checks() raises:
     print("MCD_STEP_COST drains_per_cstep=pass")
 
 
-# Registered by lane checks-toplevel (2026-11-16): a standalone main() under
-# checks/ that no CI job ran. One process per check name in CI keeps any
-# fresh-process precondition. Device column only: the suite needs a GPU, so the CPU build never instantiates it.
-from checks.native_tests.runner import Check, Column, Report, CPU_COLUMN_BUILD
-
-
-def run_cases(column: Column, mut report: Report):
-    try:
-        comptime if not CPU_COLUMN_BUILD:
-            run_checks()
-    except error:
-        report.abort(error)
-
-
-def register() -> Check:
-    return Check("mcd_step_cost_check", cpu=False, gpu=True, serial="", run=run_cases)
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

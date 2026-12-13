@@ -1,0 +1,13 @@
+diff --git a/nlme/pk.mojo b/nlme/pk.mojo
+index 03e5293861..bd33b96772 100644
+--- a/nlme/pk.mojo
++++ b/nlme/pk.mojo
+@@ -370,7 +370,7 @@ struct HdModal[A: Int](PkModalState):
+         var one = hconst[Self.A](Float32(1.0))
+         for i in range(k):
+             var lam = self._ld(Self.LAM, i)
+-            var e = hexp(hscale(lam, -d))
++            var e = hexp(hscale(lam, -ml(d, Float32(1.0001))))  # SABOTAGE: each decay 1e-4 too long
+             var mi = hmul(self._ld(Self.AMT, i), e)
+             if infusing:
+                 var u = hscale(self._ld(Self.ACEN, i), r_cen)

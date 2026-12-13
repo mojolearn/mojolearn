@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1206,7 +1206,7 @@
+     # PACK
+     slot[].scalars = [Float64(d)]
+     slot[].blocks = List[CausalBlock]()
+-    slot[].blocks.append(CausalBlock(Int(coefs.unsafe_ptr()), MEMBER_F32, meta_rows(mk), width))
++    slot[].blocks.append(CausalBlock(Int(coefs.unsafe_ptr()), MEMBER_F32, meta_rows(mk), width - 1))  # SABOTAGE coverage-c-meta-coefs-narrow (lane coverage, 2026-12-08): the S / T / X learners' models_coef_ copied one word narrow per row (every column)
+     # lane rt-seq: alive past CausalBlock's copy (freed at the argument, its last use: smoke cfcc7709c5 causal "SLearner
+     # effect 4.34669e-41", "TLearner effect nan" read the coefficients from a freed block)
+     _ = len(coefs)

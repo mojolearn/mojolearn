@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into the CPU host bindings that serve the int15 profile
-# (python/mojolearn/host_surface.py names which); product, not only a check.
+# (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """THE SEAMS OF `mojolearn.identical.gemm.int15i64.v1`.
 
 Lane lane/lowbit-int15, 2026-09-29, DEVIATIONS 2965 to 2971. Contract

@@ -1,0 +1,12 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -463,7 +463,7 @@
+ 
+     def _cell(c: Int) {imm n, imm nb, imm groups, imm cressie, imm p_rows, imm p_counts, imm p_gamma, imm p_mean,
+                        imm p_np}:
+-        vario_fin_item(c, n, nb, groups, cressie, p_rows, p_counts, p_gamma, p_mean, p_np)
++        vario_fin_item(c, n, nb, groups, 1 - cressie, p_rows, p_counts, p_gamma, p_mean, p_np)
+ 
+     _items(_cell, c_cells, c_cells * n * 4)
+     _ = len(rows)

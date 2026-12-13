@@ -1,0 +1,12 @@
+diff --git a/medimg/reg_finish.mojo b/medimg/reg_finish.mojo
+--- a/medimg/reg_finish.mojo
++++ b/medimg/reg_finish.mojo
+@@ -90,7 +90,7 @@
+         var c = portable_cosf(params[0])
+         var s = portable_sinf(params[0])
+         a[0] = c
+-        a[1] = -s
++        a[1] = s  # SABOTAGE medimg-rot2 (lane cov-nf-d): the 2-D rotation matrix is not orthogonal
+         a[3] = s
+         a[4] = c
+         var d = List[Float32](length=9, fill=Float32(0))
