@@ -6,13 +6,14 @@ board: replace each race's `ours` IDENTICAL cell, recompute ratios, re-render.
 
     python3 tools/af_board_ident_update.py BOARD_DIR SWEEP_GLOB HEAD [--dry-run]
 
-Box (M3). Keeps BOARD_DIR/board.before-ident-<date>.json. Opponent and FAST
+Box (M3). Overwrites BOARD_DIR/board.json in place; the board before the sweep is in git history (no dated
+copy beside it: Andrew, 2026-12-13, only the latest evidence in the repository). Opponent and FAST
 cells are untouched. A failed sweep retains its old measurement as history, but is not shown as current.
 Includes extra_races and never replaces a newer or already imported sweep.
 Then re-renders BOARD.md, BOARD_M3_FAST.md and BOARD_M3_IDENTICAL.md (tools/af_board_render.py)
 and runs the render check.
 """
-import copy, glob, json, os, shutil, sys, time
+import copy, glob, json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bench_board as bb
 
@@ -72,8 +73,6 @@ print("updated=%d failed_stale=%d unmatched=%d skipped_current_or_newer=%d" % (l
 for k in kept: print("FAILED_STALE", k)
 for m in missing: print("UNMATCHED", m)
 if not dry:
-    backup = os.path.join(bdir, "board.before-ident-%s.json" % time.strftime("%Y%m%d-%H%M%S"))
-    shutil.copy2(path, backup)
     board["updated"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     board.setdefault("box_history", []).append({"ident_sweep": pat, "head": head, "updated_cells": len(done)})
     with open(path, "w") as fh:
