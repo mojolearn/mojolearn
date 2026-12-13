@@ -174,6 +174,12 @@ from core.member_state_table import (
     MemberStatePtr, member_state_find, member_state_mint, member_state_release, MEMBER_STATE_LIBRARY,
 )
 from core.member_state_table import member_state_find_held  # lane w50-core: `meta_fitted_meta_clone`'s grid_from
+# lane w60a-live-state: the nested states a load keeps for a meta-estimator that renews its search (`_construct`)
+from core.member_state_table import member_state_mark_owned, member_state_keep, member_state_orphaned
+from core.member_host_params import member_host_caller_handles
+from core.meta_words import (
+    meta_rfe_renews, meta_carrier_renews, meta_iterimp_renews, meta_search_renews, meta_admit_search_serves,
+)
 from core.seam_meta import (
     seam_meta_admit_release, seam_meta_state_view, seam_meta_state_nested_plan, seam_meta_state_nested_words,
 )
@@ -630,18 +636,10 @@ def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaVa
         var bytes = meta_archive_save(src, made.record, src_state)
         var loaded = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
         _ = len(bytes)  # read in place by the load: alive past it
-        var kept = MemberSchemaRecord()
-        swap(kept, loaded.record)
-        try:
-            handle = member_state_mint(loaded.plan.copy(), loaded.state, kept^)
-        except error:
-            var lost = MemberCall(loaded.plan.route, loaded.state)
-            try:
-                _ = member_call(loaded.plan.member, MEMBER_OP_FREE, lost)
-            except:
-                pass  # best effort: the first refusal is raised
-            seam_meta_admit_release(loaded.plan)
-            raise error^
+        # lane w60a-live-state: the one mint of a loaded state (`_mint_kept`: its refusal frees the loaded member state
+        # and plan store entry, as the inline form did, and the nested states the load kept for it; on success it holds
+        # them: a fitted copy of a meta-estimator that renews its search keeps that search)
+        handle = _mint_kept(loaded^)
     except error:
         var free = MemberCall(made.plan.route, made.state)
         try:
@@ -1750,13 +1748,7 @@ def _load_held(mut r: _Reader, depth: Int) raises -> Int:
     var made = _construct(s)
     if fitted:
         _load_fit(r, made, depth + 1)
-    var record = MemberSchemaRecord()
-    swap(record, made.record)
-    try:
-        return member_state_mint(made.plan.copy(), made.state, record^)
-    except error:
-        _free_made(made)
-        raise error^
+    return _mint_kept(made^)  # lane w60a-live-state: the nested states a load kept held by the minted state
 
 
 struct _Settings(Movable):
@@ -1952,13 +1944,7 @@ def _own_blob_state(address: Int, length: Int) raises -> Int:
     """A state blob of THIS library made back into a minted C state (`meta_state_load`, then the mint); its handle.
     Once per such nested estimator."""
     var made = meta_state_load(address, length, ARCHIVE_DEVICE_DEFAULT, String(""), COLUMN_FORWARD_ABI_VERSION)
-    var record = MemberSchemaRecord()
-    swap(record, made.record)
-    try:
-        return member_state_mint(made.plan.copy(), made.state, record^)
-    except error:
-        _free_made(made)
-        raise error^
+    return _mint_kept(made^)  # lane w60a-live-state: the nested states a load kept held by the minted state
 
 
 def meta_foreign_named(library: Int, record: MemberSchemaRecord) raises -> Int:
@@ -2081,19 +2067,20 @@ def _load_template(mut r: _Reader, depth: Int, fitted_ok: Bool) raises -> Int:
         _free_handles(s.children)
         raise Error("ValueError: mojolearn: the model bytes are malformed: a nested estimator's settings carry a fit")
     var made = _construct(s)
-    var record = MemberSchemaRecord()
-    swap(record, made.record)
-    try:
-        return member_state_mint(made.plan.copy(), made.state, record^)
-    except error:
-        _free_made(made)
-        raise error^
+    return _mint_kept(made^)  # lane w60a-live-state: the nested states a load kept held by the minted state
 
 
 def _construct(mut s: _Settings) raises -> MemberNamed:
     """THE construction by name every C state takes (`member_host_named_state`; a specification value's fit-stage
     checks as the C library keeps them), the grid and folds put back into the record; the nested estimators' states
-    are freed on every path (the parent holds clones)."""
+    are freed on every path (the parent holds clones), except, on success, those of a meta-estimator that admits its
+    nested search again at each fit (`meta_renews_callers`, lane w60a-live-state): its fit reads that search's STATE,
+    as the construction's hold keeps the caller's (core/member_state_ops.mojo `member_state_hold_callers`), so each
+    nested state its record names is kept and marked owned (`member_state_mark_owned`), and the state's mint holds it
+    (`meta_children_adopt`: freed with the state, one owner) or a refusal frees it with the made state (`_free_made`).
+    Was: freed here, so a loaded fitted IterativeImputer / RFE / carrier over a search (and the clone or fitted copy
+    of one, made through this load) refused its next fit "the search given to this ... was freed". CARE: one plan
+    compare for every other state; a scan of a few handles for these, once per load."""
     var made = _named_or_free(s)
     try:
         if made.plan.family != MEMBER_FAMILY_ENSEMBLE:
@@ -2102,7 +2089,21 @@ def _construct(mut s: _Settings) raises -> MemberNamed:
         _free_handles(s.children)
         _free_made(made)
         raise error^
-    _free_handles(s.children)
+    if meta_renews_callers(made.plan, made.record):
+        var named = member_host_caller_handles(made.record)
+        var gone = List[Int]()
+        for k in range(len(s.children)):  # small-loop(the nested estimators of one value list)
+            var kept = False
+            for j in range(len(named)):  # small-loop(the handles the record names: one to three)
+                if named[j] == s.children[k]:
+                    kept = True
+            if kept:
+                member_state_mark_owned(s.children[k])
+            else:
+                gone.append(s.children[k])
+        _free_handles(gone)
+    else:
+        _free_handles(s.children)
     s.children = List[Int]()
     swap(made.record.grid_dicts, s.grid_dicts)
     swap(made.record.grid_keys, s.grid_keys)
@@ -2157,13 +2158,81 @@ def _free_handles(handles: List[Int]):
 
 
 def _free_made(made: MemberNamed):
-    """Free a state made but not minted (its META plan store entry with it). Never raises."""
+    """Free a state made but not minted (its META plan store entry with it). Never raises. Lane w60a-live-state: with
+    the nested states `_construct` kept for it (`meta_children_orphaned`; nothing for any other state)."""
     var call = MemberCall(made.plan.route, made.state)
     try:
         _ = member_call(made.plan.member, MEMBER_OP_FREE, call)
     except:
         pass
     seam_meta_admit_release(made.plan)
+    _free_handles(meta_children_orphaned(made.record))
+
+
+def meta_renews_callers(plan: MemberPlan, record: MemberSchemaRecord) -> Bool:
+    """Whether the ENSEMBLE state on `plan` admits its nested search again from that search's own STATE at its fits,
+    so it HOLDS the nested states its record names: an RFE, a carrier or an IterativeImputer over a search
+    (core/meta_words.mojo `meta_rfe_renews`, `meta_carrier_renews`, `meta_iterimp_renews`), or a search over a search
+    base. ONE body (lane w60a-live-state: was core/member_state_ops.mojo `_renews_callers`, which now calls it): the
+    construction's hold (`member_state_hold_callers`), the clone (`_clone_of`) and the load (`_construct`) ask it. A few
+    compares and one schema read; once per construction, set_params, clone or load."""
+    var renews = meta_rfe_renews(plan) or meta_carrier_renews(plan) or meta_iterimp_renews(plan)
+    if meta_search_renews(plan) and len(record.nested_index) == 1:
+        var base = record.nested_index[0]
+        try:
+            if base >= 0:
+                renews = renews or meta_admit_search_serves(schema_estimator_ref(base)[])
+        except:
+            pass
+    return renews
+
+
+def meta_children_orphaned(record: MemberSchemaRecord) -> List[Int]:
+    """The nested states `record`'s values name that a load kept for it and no state holds yet (`_construct`;
+    core/member_state_table.mojo `member_state_orphaned`), in order (lane w60a-live-state). Empty at once for a state
+    that kept no construction copies (every state but a meta-estimator: one length compare); a meta-estimator pays one
+    locked read per nested handle. Once per mint or refused construction. Never raises."""
+    var out = List[Int]()
+    if len(record.nested_index) == 0:
+        return out^
+    var named = member_host_caller_handles(record)
+    for k in range(len(named)):  # small-loop(the handles the record names: one to three)
+        if member_state_orphaned(named[k]):
+            out.append(named[k])
+    return out^
+
+
+def _mint_kept(var made: MemberNamed) raises -> Int:
+    """The one mint of a state this file made (a held state, a nested template, a nested state blob): its handle; the
+    nested states `_construct` kept for it (`meta_children_orphaned`, read before its record moves into the table)
+    held by it (`meta_children_adopt`), or freed with it on the table's refusal (full). Lane w60a-live-state: the three
+    sites' body, which freed the made state only. Once per such state; one length compare for any state that is not a
+    meta-estimator."""
+    var children = meta_children_orphaned(made.record)
+    var record = MemberSchemaRecord()
+    swap(record, made.record)
+    var handle = 0
+    try:
+        handle = member_state_mint(made.plan.copy(), made.state, record^)
+    except error:
+        _free_made(made)
+        _free_handles(children)
+        raise error^
+    meta_children_adopt(handle, children)
+    return handle
+
+
+def meta_children_adopt(handle: Int, children: List[Int]):
+    """The minted state `handle` HOLDS the nested states its load kept for it (`meta_children_orphaned`, read before
+    the mint): each gains it as its holder (core/member_state_table.mojo `member_state_keep`), so the state's release
+    frees it (it is marked owned: one owner). One that cannot be held (the state is gone) is freed now. Lane
+    w60a-live-state; nothing for an empty list. Never raises."""
+    for k in range(len(children)):  # small-loop(the nested states one load kept: one to three)
+        try:
+            member_state_keep(handle, children[k])
+        except:
+            var one: List[Int] = [children[k]]
+            _free_handles(one)
 
 
 def _read_labels(mut r: _Reader, est: String, mut objects: Bool) raises -> MemberLabels:
