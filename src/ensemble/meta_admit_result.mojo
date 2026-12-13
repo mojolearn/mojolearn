@@ -182,6 +182,12 @@ def meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue],
             made.record.keep_labels(labels[0].copy())
         if len(labels) > 0 and labels[0].dtype == MEMBER_LABELS_TEXT:
             made.record.y_dtype = y_dtype  # (lane w15-audit item 2: the TEXT labels' form, one word)
+        # lane w62-compose-names: the copy HOLDS the fit (meta_fitted_copy imported it), so its record says so, as
+        # `meta_fitted_meta_clone` (core/member_meta_archive.mojo) and the state-attribute read
+        # (core/member_host_door.mojo) mark theirs. It was left False, and every record-checked read of the copy
+        # (get_feature_names_out of a Pipeline / FeatureUnion / ColumnTransformer entry, core/member_names.mojo and
+        # core/member_names_rules.mojo) raised NotFittedError on a fitted member. One Bool store per handle read
+        made.record.fitted = True
         var kept = MemberSchemaRecord()
         swap(kept, made.record)
         handle = member_state_mint(made.plan.copy(), made.state, kept^)
