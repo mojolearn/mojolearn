@@ -714,7 +714,7 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
     # place: lane afam2-a), so word 3 is never 0 < cv < 2 or above the rows here; the Python public door passes
     # word 3 > 0 only on its k-fold rule. (The range check lane fam2-a added here is removed: the schema owns it.)
     if not direct:
-        spec = msel_spec_copy(Int(-p[3]))
+        spec = _spec_of(p[3], call)
         folds = spec.k
         int_cv = spec.int_cv
     if int_cv and has_sw == 0 and folds >= 2 and n // folds >= 2:
@@ -1030,8 +1030,22 @@ def _given_at(call: _CallP) -> Int:
     return 0
 
 
-def _cv_sides(word: Float64, n: Int, codes: Int, classes: Int, targets: Int, given: Int, given_dtype: Int,
-              mut spec: MselSplitSpec) raises -> MselSides:
+@always_inline
+def _spec_of(word: Float64, call: _CallP) raises -> MselSplitSpec:
+    """The splitter spec of cv word `word` (minus its store handle), with THIS member's base helper table as its
+    `rows_helpers` when the route carries one (`route.fourth`, the table the given-splits paths use). w49-native (job
+    0104 parity_a members rows 6, 7: "native entry table: entry is unavailable: not resolved for this owner"): no
+    product code ever set `rows_helpers` (only the mf_* checks, whose hand plans carry no fourth entry), so a CV leaf
+    whose cv is a splitter spec (a nested RidgeCV / LassoCV / ElasticNetCV / LogisticRegressionCV with listed folds,
+    core/meta_admit.mojo `meta_nested_cv`) called through the unresolved default. Once per fit."""
+    var spec = msel_spec_copy(Int(-word))
+    if call[].route.has_fourth:
+        spec.rows_helpers = call[].route.fourth
+    return spec^
+
+
+def _cv_sides(call: _CallP, word: Float64, n: Int, codes: Int, classes: Int, targets: Int, given: Int,
+              given_dtype: Int, mut spec: MselSplitSpec) raises -> MselSides:
     """THE SPLITTER CV of an x_linear CV member (lane mf-split5): its spec
     (word: minus its handle) and the splits of this fit's rows, by the
     splitter door's plans (`msel_spec_sides`; `codes`: the classifier's int32
@@ -1040,7 +1054,7 @@ def _cv_sides(word: Float64, n: Int, codes: Int, classes: Int, targets: Int, giv
     `msel_spec_sides_targets`, lane mf-del5; `given`: THE GIVEN y, lane
     mf-tail5, 0: none). No split: the door's
     `_xl_cv_splits` words."""
-    spec = msel_spec_copy(Int(-word))
+    spec = _spec_of(word, call)
     var sides: MselSides
     if codes == 0:
         sides = msel_spec_sides_targets(spec, n, targets, given, given_dtype, MselGroupCodes())
@@ -1154,7 +1168,7 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
             raise Error("mojolearn: cv produced no (train, test) split")
         _cv_fold_words_at(call[].route.fourth, given_rows, n, estimator, Int(ids.unsafe_ptr()), roles)
     elif p[6] < 0.0:
-        var sides = _cv_sides(p[6], n, 0, 0, call[].y.data, _given_at(call), call[].y_given.dtype, spec)
+        var sides = _cv_sides(call, p[6], n, 0, 0, call[].y.data, _given_at(call), call[].y_given.dtype, spec)
         folds = sides.splits()
         _cv_fold_words(spec, sides, n, estimator, Int(ids.unsafe_ptr()), roles)
     else:
@@ -1994,7 +2008,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
             raise Error("mojolearn: cv produced no (train, test) split")
         _cv_fold_words_at(call[].route.fourth, given_rows, n, estimator, Int(ids.unsafe_ptr()), roles)
     elif explicit:
-        var sides = _cv_sides(p[4], n, call[].y.data, k, 0, 0, 0, spec)
+        var sides = _cv_sides(call, p[4], n, call[].y.data, k, 0, 0, 0, spec)
         folds = sides.splits()
         _cv_fold_words(spec, sides, n, estimator, Int(ids.unsafe_ptr()), roles)
         for w in range(len(sides.least)):  # small-loop(one notice per splitter warning: StratifiedKFold's)
