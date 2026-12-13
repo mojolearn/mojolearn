@@ -276,6 +276,37 @@ def test_an_update_records_only_the_rows_really_run_and_keeps_every_other(tmp_pa
     assert not (table / "logs/verify/cpu.cpuchk-new.log").exists() and (table / "logs/verify/cpu.cpuchk-n2.log").is_file()
 
 
+def test_a_passed_run_of_fewer_cases_with_its_own_file_unchanged_is_a_failure(tmp_path):
+    """lane w46-plan, CASE COUNTS: the table's copy of a result carries the check file's sha256; a later pass that
+    really ran fewer cases (tests run less skipped) with that file unchanged is failed and the stored result stays the
+    reference; a red run between keeps it too; once the check's own file changes, the new count is taken."""
+    repo = tmp_path / "repo"
+    _tree(repo)
+    table = tmp_path / "table"
+    keys = {("native", "ta"): "K1"}
+
+    def run(tag, cases, skipped=0, rc=0):
+        d = tmp_path / tag
+        (d / "native/results").mkdir(parents=True)
+        (d / "native/results/ta.txt").write_text(f"check: ta\nrc: {rc}\nseconds: 3\ncases: {cases}\nfailed_cases: 0\n"
+                                                 f"skipped: {skipped}\n--- first error ---\n")
+        VT.update(table, keys, d, SHA, tag, "none", repo)
+        return VT.read_table(table)[1][("native", "ta")]
+    assert run("r1", 10)["verdict"] == "passed"
+    assert VT.own_sha((table / "logs/native/ta.txt").read_text()) == VT.bincache_sha(repo / "src/checks/native_tests/ta.mojo")
+    row = run("r2", 10, skipped=3)
+    assert row["verdict"] == "failed" and row["detail"].startswith("CASES DROPPED: ran 7 cases, 10 at")
+    assert ncr.parse_result(table / "logs/native/ta.txt")["skipped"] == 0          # the reference is kept
+    assert run("r3", 4, rc=1)["verdict"] == "failed"
+    assert ncr.parse_result(table / "logs/native/ta.txt")["cases"] == 10           # a red run does not reset it
+    assert run("r4", 9)["verdict"] == "failed"
+    assert run("r5", 10)["verdict"] == "passed"
+    (repo / "src/checks/native_tests/ta.mojo").write_text(HEAD + "from core.a import a\n# one case removed\n")
+    row = run("r6", 8)
+    assert row["verdict"] == "passed" and "its own file changed" in row["detail"]
+    assert run("r7", 8)["verdict"] == "passed"
+
+
 def test_last_names_the_sha_each_check_not_run_last_really_ran_at(tmp_path, capsys):
     table = _table(tmp_path)
     (tmp_path / "names.txt").write_text("ta\nzz\n")
