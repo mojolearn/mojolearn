@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The survx family's native checks (lane nf-survx, 2026-12-01) against closed forms and invariants derived here.
-A suite module: `run_checks()` runs every check; the standalone `main()` is survx/checks/run_survx_checks.mojo (a
+A suite module: `run_checks()` runs every check; its one entry is checks/native_tests/survx_check.mojo (a
 module with `main()` cannot be imported as a package: AGENTS.md part 6).
 
 AALEN-JOHANSEN, durations [1, 2, 3, 4], codes [1, 2, 1, 0], unit weights: the table times 0, 1, 2, 3, 4 with at risk

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The random survival forest's native checks (lane nf-portfolio-rsf, 2026-12-01). `run_checks()` runs them all; the
-standalone wrapper is survx/checks/run_rsf_checks.mojo (a module with `main()` cannot be imported, AGENTS.md part 6).
+one entry is checks/native_tests/survx_rsf_check.mojo (cpu gpu; a module with `main()` cannot be imported, AGENTS.md part 6).
 The forest fit needs the host builder's log-rank branch (survx/registration/rf_oracle_logrank.patch) on the CPU build.
 
 CLOSED FORMS (worked in each check's comment; no external oracle):

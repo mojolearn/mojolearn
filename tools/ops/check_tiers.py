@@ -272,9 +272,11 @@ def undiscovered(repo: Path) -> list[str]:
     `<repository-relative path> (<why>)`. Two kinds, both in no plan and no evidence row, run by nothing and named by
     nothing until now:
     - MARKED, NOT DISCOVERED: a .mojo file under CHECK_ROOTS carrying `# native-check:` (native_checks_report.
-      _SUITE_MARK, its head) outside native_checks_report.TESTSUITE_DIRS (each read flat). Found: src/causal/checks/
-      causal_device_check_main.mojo, src/ensemble/checks/quantiles_fast_check.mojo, src/survx/checks/
-      run_survx_checks.mojo.
+      _SUITE_MARK, its head) outside native_checks_report.TESTSUITE_DIRS (each read flat). Found 2026-12-13 and
+      cleared 2026-12-12 (w47-orphans, w48-finish): causal_device_check_main moved into native_tests; the family
+      quantiles_fast_check keeps its body as run_checks() with no marker (its entry is native_tests/
+      quantiles_fast_check); run_survx_checks and run_rsf_checks deleted (native_tests/survx_check and
+      survx_rsf_check run the same suites).
     - DISCOVERED, NOT MARKED: a file of TESTSUITE_DIRS with `def main(` and a `def test_*` function but no marker, that
       no other Mojo file imports (not a helper) and FAULT_ROWS does not name as a driver. Found (the orchestrator named
       the first, 2026-12-13): src/checks/native_tests/meta_cross_check.mojo, meta_rest_check, mf_door7_serving_search,

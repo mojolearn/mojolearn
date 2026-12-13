@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# native-check: gpu
 """`compute_quantiles_fast` (the `fast` build's fused route) against `compute_quantiles` on the same device.
 
-    tools/with_build_lock.sh pixi run mojo run -I . ensemble/checks/quantiles_fast_check.mojo
+A suite module: `run_checks()` runs every case; its one TestSuite entry (and its `# native-check: gpu` registration) is
+checks/native_tests/quantiles_fast_check.mojo, which the device column's plan runs.
 
 Runs in either build (lane fast-4-trees, 2026-12-03); the routes differ only where the bin index or identical's subnormal
 flush would, and these shapes and data reach neither. Shapes are chosen so the old Float64 bin index equals the
