@@ -1229,7 +1229,7 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
         if (entry[].library == MEMBER_STATE_LIBRARY and entry[].record.named()
                 and (want < 0 or entry[].record.index == want)):
             live = Int(entry)
-        elif (entry[].library != MEMBER_STATE_LIBRARY and column_forward_owned(entry[].library)
+        elif (entry[].live and entry[].library != MEMBER_STATE_LIBRARY and column_forward_owned(entry[].library)
                 and entry[].record.named() and (want < 0 or entry[].record.index == want)):
             other = True
             other_library = entry[].library
