@@ -1252,6 +1252,17 @@ def _bad_matrix(name: String, data: Int, rows: Int, cols: Int) -> String:
     return String("")
 
 
+def _x_checked_cols(cols: Int, x_dtype: Int) -> Int:
+    """The width `_bad_matrix` checks X at (lane w52-core, wave51-cross A1; R test-standard_scaler.R:48, job 0105): a
+    rank-1 STRIDED X comes with cols = MOJOLEARN_FEATURES_VECTOR (R's glue, r/mojolearn/src/mojolearn_glue.c, sends a
+    vector as one rank-1 descriptor); the call reads the descriptor's own shape (`_x_cols`, `_strided_in`), so the
+    argument check takes it as rows x 0 and the method's vector rule (core/admission_array.mojo `admission_x_ranks`)
+    answers in its words, never "x: negative shape (3, -1)". Any other -1 stays refused. Two compares per call."""
+    if cols == _CAPI_FEATURES_VECTOR and x_dtype >= 0 and (x_dtype & ADMIT_LAYOUT_STRIDED) != 0:
+        return 0
+    return cols
+
+
 # ---- info
 
 
@@ -1729,7 +1740,7 @@ def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_
     if classes < 0 and classes != MEMBER_CLASSES_LABELS and classes != MEMBER_CLASSES_GIVEN:
         return _arguments("mojolearn_member_fit: classes is a class count, 0, MOJOLEARN_CLASSES_LABELS or "
             + "MOJOLEARN_CLASSES_GIVEN, got " + String(classes))
-    var bad = _bad_matrix("x", x, rows, cols)
+    var bad = _bad_matrix("x", x, rows, _x_checked_cols(cols, x_dtype))
     if bad.byte_length() == 0:
         bad = _bad_matrix("y", y, y_rows, y_cols)
     if bad.byte_length() == 0:
@@ -2628,7 +2639,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     if n_dst > 0 and (dsts == 0 or dst_ranks == 0 or dst_dtypes == 0):
         return _arguments("mojolearn_member_call_named: dsts, dst_ranks and dst_dtypes must hold n_dst = "
             + String(n_dst) + " outputs")
-    var bad = _bad_matrix("x", x, rows, cols)
+    var bad = _bad_matrix("x", x, rows, _x_checked_cols(cols, x_dtype))
     if bad.byte_length() == 0:
         bad = _bad_matrix("y", y, y_rows, y_cols)
     if bad.byte_length() == 0:

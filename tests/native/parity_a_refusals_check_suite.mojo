@@ -30,6 +30,10 @@ core's. Old tests: archive/python-tests-disaster-20261209 python_capi/tests/test
        n_samples_seen_ ([5, 6]) and its transform bits after save / load
     10 test_rfe_gbdt_fit_params `test_no_round_needs_no_importances`: RFE(GaussianNB, n_features_to_select=2) on two
        columns fits with no importances (no round runs) and predicts as GaussianNB fitted directly
+    11 lane w52-core (wave51-cross A1; R test-standard_scaler.R:48, job 0105): StandardScaler fit given a RANK-1 strided
+       X of 3 values with cols = MOJOLEARN_FEATURES_VECTOR (-1), R's form of a vector, through
+       mojolearn_member_call_named, is refused in the admission's 1-D words (core/admission_array.mojo
+       `admission_rank_text`), not the call's argument check "x: negative shape (3, -1)"
 """
 from std.collections import Optional
 from std.math import nan, inf
@@ -44,8 +48,9 @@ from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import StandardScaler, SimpleImputer, CalibratedClassifierCV, GaussianNB
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import MEMBER_F64, MEMBER_F32, MEMBER_OP_PREDICT, MEMBER_CLASSES_GIVEN, SCHEMA_VALUE_CALLABLE
+from mojo_api.capi_extern import ADMIT_STRIDED_WORDS, MEMBER_LAYOUT_STRIDED
 
-comptime PARITY_REFUSALS_CASES = 11
+comptime PARITY_REFUSALS_CASES = 12
 
 
 def _kriging_values() -> Tuple[List[String], List[SchemaValue]]:
@@ -306,6 +311,29 @@ def _rfe_no_round() raises:
     _ = nb.handle
 
 
+def _scaler_vector_x() raises:
+    # a rank-1 descriptor (capi/mojolearn_core.h mojolearn_strided: word 0 the data, 1 the dtype, 2 the rank, 6 the
+    # extent, 14 the stride in bytes), as R's glue lays out c(1, 2, 3); cols -1 is MOJOLEARN_FEATURES_VECTOR
+    var values: List[Float64] = [1.0, 2.0, 3.0]
+    var desc = List[Int64](length=ADMIT_STRIDED_WORDS, fill=0)
+    desc[0] = Int64(Int(values.unsafe_ptr()))
+    desc[1] = Int64(MEMBER_F64)
+    desc[2] = 1
+    desc[6] = 3
+    desc[14] = 8
+    var problem = String("")
+    try:
+        var s = Member(String("StandardScaler"), List[String](), List[SchemaValue]())
+        s.fit(MemberMatrix(Int(desc.unsafe_ptr()), 3, -1, MEMBER_F64 | MEMBER_LAYOUT_STRIDED), MemberMatrix(),
+              MemberMatrix(), 0)
+    except error:
+        problem = String(error)
+    _ = len(desc)  # (read through the descriptor during the fit: AGENTS.md part 6)
+    _ = len(values)
+    expect_words(problem, "Expected a 2D array for X, got a 1D array instead",
+                 "StandardScaler.fit with a rank-1 strided X (cols MOJOLEARN_FEATURES_VECTOR)")
+
+
 def refusals_case(unit: Int) raises:
     if unit == 0:
         _kriging()
@@ -327,8 +355,10 @@ def refusals_case(unit: Int) raises:
         _fit_vs_partial()
     elif unit == 9:
         _scaler_save_load()
-    else:
+    elif unit == 10:
         _rfe_no_round()
+    else:
+        _scaler_vector_x()
 
 
 def run_checks() raises:
