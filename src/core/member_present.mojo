@@ -49,7 +49,7 @@ from core.member_schema_run import (
     schema_sentinel_count,
 )
 from core.member_schema_run import schema_attribute_item  # lane r8-core: a multi-output classes_ as one RESULT
-from core.result_store import ResultArray, ResultNesting  # lane r8-core (`member_present_label_list`)
+from core.result_array import ResultArray, ResultNesting  # lane r8-core (`member_present_label_list`)
 from std.memory import unsafe_memcpy  # lane r8-core
 from core.member_abi import MEMBER_BOOL, MEMBER_BOOL32, member_dtype_bytes  # audit r8-core: classes_ in y's dtype
 from core.member_convert import member_convert  # audit r8-core (a leaf: member_abi and the host pool only)
