@@ -822,7 +822,7 @@ def test_a_front_program_that_opens_the_units_runs_from_its_run_directory(tmp_pa
     subprocess.run(["bash", "-c", body + "\nunit_ready group trees; unit_ready group shared"], check=True, env=env,
                    cwd=ROOT)
     assert (tmp_path / "ready-lib").read_text() == "c1 c2 \n" and (tmp_path / "ready").read_text() == "c3 \n"
-    run = bindir / "tsu/trees"
+    run = bindir / "tsu/group_trees"   # named as its program (a check named `trees` would get tsu/single_trees)
     assert (run / "libmojolearn_core.so").read_bytes() == b"\x7fELF program"
     assert os.stat(run / "libmojolearn_core.so").st_ino == os.stat(bindir / "tsg/group_trees").st_ino  # a hard link
     units = json.loads((ROOT / "tools/ops/capi_units.json").read_text())["units"]
@@ -830,8 +830,17 @@ def test_a_front_program_that_opens_the_units_runs_from_its_run_directory(tmp_pa
         link = run / f"libmojolearn_unit_{u['unit']}.so"
         assert link.is_symlink() and Path(os.readlink(link)) == lib.resolve() / link.name
     wrapper = (bindir / "ts/c2").read_text()
-    assert "MOJOLEARN_TS_FILE=c2" in wrapper and "tsu/trees/libmojolearn_core.so" in wrapper
-    assert "tsg/group_shared" in (bindir / "ts/c3").read_text() and not (bindir / "tsu/shared").exists()
+    assert "MOJOLEARN_TS_FILE=c2" in wrapper and "tsu/group_trees/libmojolearn_core.so" in wrapper
+    assert "tsg/group_shared" in (bindir / "ts/c3").read_text() and not (bindir / "tsu/group_shared").exists()
+    # audit w46-build: a member of a failed group compiled alone (`single c1`, no `units c1` line) still runs from a
+    # run directory; a check of a group that opens no unit does not
+    (bindir / "tsg/single_c1").write_bytes(b"\x7fELF alone")
+    subprocess.run(["bash", "-c", body + "\nunit_ready single c1"], check=True, env=env, cwd=ROOT, capture_output=True)
+    assert (bindir / "tsu/single_c1/libmojolearn_core.so").read_bytes() == b"\x7fELF alone"
+    assert "tsu/single_c1/libmojolearn_core.so" in (bindir / "ts/c1").read_text()
+    out = subprocess.run(["bash", "-c", body + "\nunit_loads c3 && echo LOADS-c3; unit_loads c1 && echo LOADS-c1; true"],
+                         check=True, env=env, capture_output=True, text=True).stdout
+    assert "LOADS-c1" in out and "LOADS-c3" not in out
     # the runner resolves the wrapper to that program for its RPATH check (the same file)
     text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
     assert "grep -oE 'ts[gu]/[A-Za-z0-9_./-]*'" in text

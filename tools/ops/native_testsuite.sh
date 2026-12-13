@@ -274,7 +274,7 @@ split_linked() {
 # plan_front). `build` stages the check tree ($bindir/tsstage: src/'s Mojo files with the split library's stage written
 # over them) and every core check compiles against it (-I $TS_TREE): its own imports and the front's resolver and seams,
 # never every family; a program that reaches the split runtime (plan `units <id>`) runs from its run directory
-# ($TS_BIN/tsu/<id>/: the program under the column's front library name beside links to the built units), so the other
+# ($TS_BIN/tsu/<program>/: the program under the column's front library name beside links to the built units), so the other
 # families run in the unit libraries the library build compiled. NC_TS_FORM=core keeps the whole-core form (every
 # program against src/), until the front form is measured on a box.
 
@@ -282,9 +282,14 @@ split_linked() {
 unit_form() {
     if [ -n "${TS_TREE:-}" ] && ! grep -qx "form $1 core" "$TS_GEN/plan.txt"; then echo front; else echo core; fi
 }
-# unit_loads <id>: its program opens the built unit libraries at run time (plan `units <id>`)
+# unit_loads <id>: its program opens the built unit libraries at run time (plan `units <id>`), or <id> is a member of
+# a group program that does (audit w46-build: a member of a group that failed to compile is compiled alone as `single
+# <member>`, which has no `units` line of its own; run outside a run directory, core/split_unit.mojo `_split_locate`
+# refused its file name and the check read red. A run directory serves any program, so the group's word is enough)
 unit_loads() {
-    [ -n "${TS_TREE:-}" ] && grep -qx "units $1" "$TS_GEN/plan.txt"
+    [ -n "${TS_TREE:-}" ] || return 1
+    awk -v i="$1" '$1 == "units" {u[$2] = 1} $1 == "group" {for (k = 3; k <= NF; k++) if ($k == i) g[$2] = 1}
+        END {if (i in u) exit 0; for (x in g) if (x in u) exit 0; exit 1}' "$TS_GEN/plan.txt"
 }
 # front_lib <column>: TS_LIB_DIR and TS_LIB_FRONT, the built library a front program's run directory links (link_env's
 # library: the linked checks' own) and the front's file name there (core/split_unit.mojo names the units from it)
@@ -317,10 +322,12 @@ unit_ready() {
     exe=tsg/group_$id
     if unit_loads "$id"; then
         [ "$kind" = group ] || exe=tsg/single_$id
-        $TS_PY tools/ops/check_overlay.py rundir --program "$TS_BIN/$exe" --dir "$TS_BIN/tsu/$id" \
+        # one run directory per program, named as its program in tsg/ (group_<k> or single_<name>: a group id and a
+        # check name may be the same word, and the two programs must never share one front link)
+        $TS_PY tools/ops/check_overlay.py rundir --program "$TS_BIN/$exe" --dir "$TS_BIN/tsu/${exe#tsg/}" \
             --lib-dir "$TS_LIB_DIR" --front "$TS_LIB_FRONT" > /dev/null \
             || { echo "testsuite: the run directory of $kind $id could not be made (tools/ops/check_overlay.py rundir)"; return 1; }
-        exe=tsu/$id/$TS_LIB_FRONT
+        exe=tsu/${exe#tsg/}/$TS_LIB_FRONT
         ready=${TS_READY_LIB:-}
     fi
     if [ "$kind" = group ]; then
