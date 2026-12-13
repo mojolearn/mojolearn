@@ -128,6 +128,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_cache import schema_find_cached  # lane core-owed-f: a nested dict's option word
 from core.member_schema_types import SCHEMA_PACK_FIT_OPTION  # lane core-owed-f
 from core.member_state_entry import MemberStatePtr, member_state_find, MEMBER_STATE_LIBRARY
+from core.member_state_table import member_state_find_held  # lane w60-live-state: a held nested state admitted again
 from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
 from ensemble.ensemble_member import meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release
@@ -226,7 +227,15 @@ def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0, search_ok: Boo
     (`meta_carrier_renew`). The clone's `source` is `handle`."""
     if handle == 0:
         raise Error("ValueError: mojolearn core C API: a nested estimator handle is 0 (pass None as NONE)")
-    var nested = meta_nested_of_state(member_state_find(handle), served_fit_words, handle, search_ok, carrier_ok)
+    # lane w60-live-state (box job cpc1-0003, iterimp_meta_check row 7: set_params of a fitted
+    # IterativeImputer(GridSearchCV(...)) refused "state <the search> is not a live member state"): a state whose C
+    # caller freed it while another state HOLDS it (free-pending: an IterativeImputer, RFE or carrier holds the search
+    # it renews per fit, core/member_state_ops.mojo `member_state_hold_callers`) is still whole, and the holder's own
+    # remake by set_params (core/member_host_params.mojo `_set_plain`, from its record's values) admits it again, as
+    # the renew itself reads it (`member_state_find_held`). A freed handle no state holds is refused as before. A live
+    # handle pays nothing more (the held lookup runs only after the live one refused); once per nested estimator per
+    # construction
+    var nested = meta_nested_of_state(member_state_find_held(handle), served_fit_words, handle, search_ok, carrier_ok)
     nested.source = handle  # lane w22-meta: a nested search is admitted again from this state at the carrier's fit
     return nested^
 
