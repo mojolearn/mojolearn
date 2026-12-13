@@ -1635,7 +1635,7 @@ DECODER_NAMES = {"VerifyLane": "_lane", "VerifyCall": "_call", "VerifyMake": "_m
                  "VerifyRef": "verify_ref_decode"}
 #: THE VALUE FORMS (core/verify_decode.mojo VERIFY_VALUE_*: the same numbers)
 VALUE_FORMS = {"int": 0, "float": 1, "bool": 2, "text": 3, "none": 4, "numbers": 5, "array": 6, "integers": 7,
-               "texts": 8, "dict": 9, "tree": 10, "bytes": 11, "zeros": 12, "zero_array": 13, "text_raw": 14}
+               "texts": 8, "dict": 9, "tree": 10, "bytes": 11, "zeros": 12, "zero_array": 13}
 #: the functions that build a SchemaValue in a lane's statements (`construct_value`, `function_value`)
 VALUE_BUILDERS = ("_integers_value", "_texts_value", "_dict_value", "_tree_value", "schema_bytes_value_hex")
 #: the functions whose one argument is the list they return (`_helper_lines`, the old tables' own)
@@ -1696,10 +1696,6 @@ class LanePacking:
             return form("bool") + pr.cell_flag(flag), ("bool", flag)
         if head == "SCHEMA_VALUE_TEXT" and len(args) == 3 and args[1] == "0.0":
             text = ex.text(args[2])
-            if self.ps.has_control(text):
-                # a control character (the joined TEXTS form's unit separator): no string literal writes it, so the
-                # text travels as its UTF-8 bytes (core/verify_decode.mojo VERIFY_VALUE_TEXT_RAW)
-                return form("text_raw") + pr.cell_bytes(text.encode("utf-8")), ("text", text)
             return form("text") + pool.text(text), ("text", text)
         if head == "SCHEMA_VALUE_NONE" and len(args) == 3 and args[1] == "0.0" and args[2] == empty:
             return form("none"), ("none",)
@@ -1821,8 +1817,7 @@ class LanePacking:
             packed = self.ps.packed_groups(lanes, lambda lane, pool: [self.row(lane, pool)],
                                            lambda lane: "lane %s (the %s table)" % (lane["name"], table))
         except self.pr.PackedError as problem:
-            # (a lane too large for two literals: shrink its fixture, AGENTS.md "Verification has light fixtures"; a
-            # control character: only a TEXT value may hold one, `value`)
+            # (a lane too large for two literals: shrink its fixture, AGENTS.md "Verification has light fixtures")
             raise TableError(str(problem))
         groups = [(pool_text, [rows[0] for rows in held]) for pool_text, held in packed]
         for pool_text, group_rows in groups:
@@ -1868,8 +1863,6 @@ class LanePacking:
             return ("zeros", r.next_int())
         if name == "zero_array":
             return ("zero_array", r.next_int())
-        if name == "text_raw":
-            return ("text", r.next_bytes().decode("utf-8"))
         raise self.pr.PackedError("a packed lane holds a value of no form")
 
     @staticmethod

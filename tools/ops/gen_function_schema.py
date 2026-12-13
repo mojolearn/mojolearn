@@ -2893,8 +2893,8 @@ class FunctionPacking:
         of the request seen through the float64 words; a NaN's payload travels whole, which no float literal holds)."""
         if len(args) != 3:
             raise self.pr.PackedError("_float_word takes the record, the field and the int64 word")
-        number = struct.unpack("<d", struct.pack("<q", int(args[2])))[0]
-        packer.add_special(args[0], args[1], self.pr.cell_float(number))
+        word = struct.unpack("<Q", struct.pack("<q", int(args[2])))[0]  # the int64's bits as the float64's
+        packer.add_special(args[0], args[1], self.pr.cell_float_bits(word))
 
     @staticmethod
     def _float_word_statement(line):

@@ -108,14 +108,9 @@ def shown(value):
     raise PackedError("%r is not a scalar of a statement" % (value,))
 
 
-def has_control(text):
-    """Whether `text` holds a character no string literal of a packed row writes (packed_rows.mojo_literal)."""
-    return any((ord(ch) < 32 and ch not in "\n\t\r") or ord(ch) == 127 for ch in text)
-
-
 def literal_size(text):
-    """The characters of `text` as one Mojo string literal (packed_rows.mojo_literal: five escapes, two quotes)."""
-    return len(text) + sum(text.count(ch) for ch in '\\"\n\t\r') + 2
+    """The characters of `text` as one Mojo string literal (packed_rows.mojo_literal's own writing of it)."""
+    return len(packed_rows.mojo_literal(text, limit=1 << 62))
 
 
 def packed_groups(entries, pack, label):
@@ -127,9 +122,8 @@ def packed_groups(entries, pack, label):
     label(entry)                           the entry's name for a refusal
 
     An entry that does not fit the group so far starts the next one (`Pool.rollback`); an entry that fits no empty
-    group is refused, as is one whose rows or pooled texts hold a control character (no packed text cell writes one).
-    At least one group, possibly with no entry. Serial by nature: a group's pool is one stream every entry of the
-    group appends to."""
+    group is refused. At least one group, possibly with no entry. Serial by nature: a group's pool is one stream
+    every entry of the group appends to."""
     groups = []
     pool, held, pool_chars = packed_rows.Pool(), [], 2
     limit = packed_rows.LITERAL_LIMIT
@@ -141,9 +135,6 @@ def packed_groups(entries, pack, label):
             except PackedError as problem:
                 raise PackedError("%s: %s" % (label(entry), problem)) from None
             added = pool.parts[before:]
-            if any(has_control(text) for text in rows) or any(has_control(text) for text in added):
-                raise PackedError("%s: a key, a name or a text field of it holds a control character, which no packed "
-                                  "text cell writes" % label(entry))
             grown = pool_chars + sum(literal_size(text) - 2 for text in added)
             if all(literal_size(row) <= limit for row in rows) and grown <= limit:
                 pool_chars = grown

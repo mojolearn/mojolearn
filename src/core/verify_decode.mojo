@@ -42,7 +42,6 @@ comptime VERIFY_VALUE_TREE = 10        # _tree_value(exact, numbers, texts)
 comptime VERIFY_VALUE_BYTES = 11       # schema_bytes_value_hex(items)
 comptime VERIFY_VALUE_ZEROS = 12       # SchemaValue(List[Float64](length=n, fill=0.0))
 comptime VERIFY_VALUE_ZERO_ARRAY = 13  # SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](length=n, fill=0.0), 0, ...)
-comptime VERIFY_VALUE_TEXT_RAW = 14    # the TEXT form of a text holding a control character (its UTF-8 as bytes)
 
 
 def _exact(mut r: PackedReader) raises -> List[Int64]:
@@ -150,13 +149,6 @@ def verify_value_decode(mut r: PackedReader, owner: String) raises -> SchemaValu
         return SchemaValue(_zeros(r))
     if form == VERIFY_VALUE_ZERO_ARRAY:
         return SchemaValue(SCHEMA_VALUE_ARRAY, _zeros(r), 0, List[String]())
-    if form == VERIFY_VALUE_TEXT_RAW:
-        var raw = r.next_bytes()
-        if len(raw) == 0:
-            return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
-        var text = String(StringSlice(unsafe_from_utf8=Span(raw)))
-        _ = len(raw)  # the bytes outlive the copy into `text`
-        return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text^)
     raise Error("RuntimeError: " + _WORDS + "a packed lane holds a value of form " + String(form)
         + " (the table is of another generator: run python3 tools/ops/gen_verify_table.py and rebuild)")
 
