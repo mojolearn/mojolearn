@@ -30,6 +30,7 @@
    "autograd/seam_nnrt_source.mojo": "capi/split/front/autograd/seam_nnrt_source.mojo",
    "training/seam_byte_schedule.mojo": "capi/split/front/training/seam_byte_schedule.mojo",
    "training/seam_byte_lm_state.mojo": "capi/split/front/training/seam_byte_lm_state.mojo",
+   "training/seam_byte_host.mojo": "capi/split/front/training/seam_byte_host.mojo",
    "sequence/seam_nn_sequential.mojo": "capi/split/front/sequence/seam_nn_sequential.mojo",
    "core/seam_archive.mojo": "capi/split/front/core/seam_archive.mojo",
    "core/seam_admit.mojo": "capi/split/front/core/seam_admit.mojo",

@@ -152,7 +152,12 @@ from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.sha256_file import sha256_file
 from x_decomp.linalg_host_impl import from_bf16_host_run, dequantize_int8_host_run
 from training.byte_lm_config import ByteConfig
-from training.byte_lm_host_dispatch import byte_host_operation
+# lane w57-trainer (2026-12-13): the host byte-LM operations through their entry, asked ONCE per inference state and
+# kept (training/seam_byte_host.mojo: the direct name in the single library, the neural stack unit's in a split build;
+# was `byte_host_operation` of training/byte_lm_host_dispatch.mojo, which made this module's unit compile the host
+# byte LM the stack unit already compiles)
+from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
+from training.seam_byte_host import byte_host_lists_entry
 from training.byte_lm_glue_abi import (
     BG_ATTENTION_ARM, BG_MEMORY_PROFILE, BG_STEP_GLUE_ARM, BG_VENDOR, byte_lm_glue_read_text, byte_lm_glue_read_int,
 )
@@ -393,6 +398,10 @@ struct LmInferenceCell(Movable):
     # tensors given (0 float32, 1 bfloat16, 2 int8: `weight_format`'s codes; the packed forms expanded exactly)
     var awaiting: Bool
     var weight_format: Int
+    # lane w57-trainer: the host byte-LM operations' entry (training/byte_lm_host_dispatch.mojo `byte_host_lists_v1`),
+    # resolved ONCE when the state is made (`_inference_state`, CPU column) and called by every inference method;
+    # unresolved on a GPU column, where no inference state is made
+    var host: EntryRef
 
     def __init__(out self, var shape: ByteShape, var parameters: List[Float32], threaded: Int, threads: Int,
                  var profile: String):
@@ -408,6 +417,7 @@ struct LmInferenceCell(Movable):
         self.next = List[Int32]()
         self.awaiting = False
         self.weight_format = 0
+        self.host = entry_ref_unresolved()
 
 
 struct LmConfigCell(Movable):
@@ -448,7 +458,11 @@ def byte_lm_trainer_state(var cell: LmTrainerCell) -> Int:
     return _cell_new(LM_KIND_TRAINER, Int(owner))
 
 
-def _inference_state(var cell: LmInferenceCell) -> Int:
+def _inference_state(var cell: LmInferenceCell) raises -> Int:
+    comptime if _CPU_COLUMN:
+        # lane w57-trainer: the one place an inference state is made resolves its host entry, once (a refusal here
+        # leaves nothing behind: the cell is still this frame's value)
+        cell.host = EntryRef(byte_host_lists_entry(), 0)
     var owner = alloc[LmInferenceCell](1)
     owner.unsafe_write(cell^)
     return _cell_new(LM_KIND_INFERENCE, Int(owner))
@@ -710,6 +724,22 @@ def _host_profile(shape: ByteShape) raises -> String:
     var cfg = ByteConfig(shape.d[0], shape.d[1], shape.d[2], shape.d[3], shape.d[4], shape.d[5], shape.d[6],
                          shape.d[7], shape.d[8], shape.chunked)
     return cfg.profile()
+
+
+@always_inline
+def _host_operation(entry: EntryRef, op: Int, addresses: List[Int], words: List[Int]) raises -> Int:
+    """One host byte-LM inference operation (0 logits, 1 next bytes, 2 loss) through the entry the inference state
+    resolved at its construction (lane w57-trainer; training/byte_lm_host_dispatch.mojo `byte_host_lists_v1`): the
+    entry reads the call's two request lists in place, by their addresses in a two-word span on this frame, so nothing
+    is copied and no list is built for the call. Was `byte_host_operation(op, addresses, words, List[Float64]())`
+    called directly: one indirect call more per public inference call, the same refusal words (the entry reports the
+    callee's text and it is raised here unchanged)."""
+    var lists: Array[Int, 2] = [Int(UnsafePointer(to=addresses)), Int(UnsafePointer(to=words))]
+    var result = entry_ref_call(entry, op, Int(lists.unsafe_ptr()), 2, 0, 0, 0, 0)
+    _ = lists
+    _ = len(addresses)
+    _ = len(words)
+    return result
 
 
 def _new_config(call: _CallPtr) raises -> Int:
@@ -1767,7 +1797,7 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
     var result = 0.0
     comptime if _CPU_COLUMN:
         if is_loss:
-            var bits = byte_host_operation(2, addresses, words, List[Float64]())
+            var bits = _host_operation(c[].host, 2, addresses, words)
             if query == LM_Q_INF_LOSS:
                 result = Float64(bitcast[DType.float32](UInt32(bits)))
             else:
@@ -1776,7 +1806,7 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         if query == LM_Q_INF_NEXT_BYTES and not ragged and threaded == 1:
             c[].next.resize(batch, Int32(0))
             addresses.append(Int(c[].next.unsafe_ptr()))
-            var written = byte_host_operation(1, addresses, words, List[Float64]())
+            var written = _host_operation(c[].host, 1, addresses, words)
             if written != batch:
                 raise Error("RuntimeError: byte LM host wrote an unexpected number of next bytes")
             var base = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
@@ -1797,7 +1827,7 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
             c[].logits.resize(expected, Float32(0))
             target = Int(c[].logits.unsafe_ptr())
         addresses.append(target)
-        var written = byte_host_operation(0, addresses, words, List[Float64]())
+        var written = _host_operation(c[].host, 0, addresses, words)
         if written != expected:
             raise Error("RuntimeError: byte LM host wrote an unexpected number of logits")
         if query == LM_Q_INF_NEXT_BYTES:

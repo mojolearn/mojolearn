@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Host ByteLM uses the same native descriptor transport and ownership interface
 # as GPU models. This table owns four existing model operations and profile readback.
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
 from training.byte_lm_config import ByteConfig, byte_lm_arithmetic_suffix
 from training.byte_lm_host_execution import byte_host_logits_native, byte_host_next_native, byte_host_loss_native, byte_host_train_native
 
@@ -47,6 +49,31 @@ def byte_host_operation(op: Int, addresses: List[Int], words: List[Int], scalars
     if op == 1:
         return byte_host_next_native(addresses, dims, cfg, thread_count)
     raise Error("byte LM host: unknown native operation")
+
+
+def byte_host_lists_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """`byte_host_operation` behind one thin C entry, over THE CALLER'S OWN REQUEST LISTS (lane w57-trainer,
+    2026-12-13): the address span holds two words, the address of the caller's `List[Int]` of buffer addresses and
+    the address of its `List[Int]` of the fifteen configuration words, both borrowed for the call. Nothing is copied
+    and no list is built here (an empty scalars list holds no storage): the entry adds one indirect call to the direct
+    call the LmByte member (training/byte_lm_member.mojo LanguageModelInference) made before, and nothing else. The
+    inference operations (0 logits, 1 next bytes, 2 loss, 4 profile), which take no optimizer scalar; operation 3
+    (a train step) is refused by `byte_host_operation`'s own scalar count check. The entry is asked ONCE per inference
+    state (training/seam_byte_host.mojo) and kept; in a split build it is the neural stack unit's, which already
+    compiles the host byte LM for its trainer and session tables, so the lmbyte unit compiles none of it."""
+    try:
+        if result == 0 or na != 2 or aa == 0:
+            raise Error("byte LM host: the lists entry takes its two request lists and a result word")
+        var spans = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+        var addresses = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=spans[0])
+        var words = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=spans[1])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = byte_host_operation(
+            op, addresses[], words[], List[Float64]())
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
 
 
 # (lane lock-fix2, 2026-12-10) ByteHostNativeTable / BYTE_HOST_NATIVE_TABLE (a process slot with no accessor in src or
