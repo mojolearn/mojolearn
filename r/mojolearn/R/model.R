@@ -1483,6 +1483,14 @@ is_live <- function(model) {
     # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): the answer kept in a RESULT, returned sparse
     return(.ml_sparse_answer(model, state, method, m, X, keywords, x3$steps))
   }
+  if (form == .ml_outputs[["self"]]) {
+    # lane w54-r (r_template.py r_method_reason: an in-place method answering the model, Sequential's linear / relu /
+    # ...): the call changes `state`, and the model returned holds it (a model with no state yet gets the one made for
+    # this call, `.state`), R's `m <- linear(m, units = 4L)`. One call, as before for every other method
+    .ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps)
+    model$state <- state
+    return(invisible(model))
+  }
   if (length(keywords) > 0L || is.null(X) || form == .ml_outputs[["result"]] || outs$n > 1L || !is.null(meth$call)) {
     # (lane adopt-r-matlab, core-forms B2: a method returning Python's result object, the manifest's "result_object",
     # is a FIT, answered by the core in its RESULT through `.ml_fit` / `.ml_fitted`; the schema states it for no other

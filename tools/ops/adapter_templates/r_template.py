@@ -637,7 +637,7 @@ def r_method_reason(m):
     rule: a method's keywords, several outputs and RESULT outputs (mojolearn_member_call_named: R/model.R
     `.ml_call_named`), methods without X, a rank-3 X (MOJOLEARN_X_STEPS), sparse X, partial_fit (its classes as the
     keyword). What stays out: a c_pending method (the C path's words), an input R has no form for (exog, lengths, a
-    scalar), an in-place call other than partial_fit (no R verb returns the model from it), and outputs of rows the
+    scalar), and outputs of rows the
     core cannot size (mojolearn_member_outputs sizes a method's FIRST output from X's rows: none without X; a second
     output only when the manifest gives it the first's shape)."""
     m = _method_of(m)
@@ -672,9 +672,12 @@ def r_method_reason(m):
         return "takes X of shape %s: the R runtime passes a vector, a matrix or a rank-3 array" % x["shape"]
     form = m["output_form"]
     if form == "self":
-        if m["op"] in ("FIT", "PARTIAL_FIT"):
-            return None
-        return "an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)"
+        # lane w54-r (run ea51e7676f, 19 member cases SKIPPED "Sequential.linear: R offers no function of that name"):
+        # an in-place call answering the model is R's `m <- linear(m, units = 4L)`: R/model.R `.ml_apply` runs it on the
+        # model's state (made from its values when it holds none) and returns the model holding that state, as a rich
+        # method's "self" output and partial_fit already do. Was: "an in-place call returning the model: R has no verb
+        # for it", so Sequential's layer methods (linear, relu, ...) and every other in-place method were not offered
+        return None
     if form in ("result", "scalar") or r_call(m) is not None:
         # lane W2-GEN: several, data-sized, X-less and keyword-sized outputs come back in a RESULT (n_dst 0), op NAMES
         # as its "names" field
