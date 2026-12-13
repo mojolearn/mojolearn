@@ -13,8 +13,13 @@
 #                                  "Keep caches"): apt (CMake and g++ for c/cpp, R and testthat, Octave) in one call, then
 #                                  Go, Rust, Julia and Lean side by side (independent downloads). One install at a time on
 #                                  the box ($TC/.install.lock: two jobs' apt-get calls would fight over apt's lock).
-#                                  Linux only (the box, a GitHub runner); exit status 0 always: an adapter whose toolchain
-#                                  did not install reports it in its own row.
+#                                  Exit status 0 always: an adapter whose toolchain did not install reports it in its
+#                                  own row. Go and Julia are downloaded for THIS machine's system and CPU (2026-12-13:
+#                                  the URLs were fixed to linux x86_64, so on the macOS laptop the Linux binaries were
+#                                  unpacked into $TC, could not run, and stood first on PATH in front of the system Go
+#                                  and Julia: neither adapter ran locally). The same pinned versions everywhere. Where
+#                                  apt-get does not exist (macOS) the system packages are not installed: a missing
+#                                  one is named and its adapter reports it. flock is used where it exists.
 #   env AT_TOOLCHAINS (default /root/.cache/mojolearn-toolchains), AT_GO_VERSION (1.23.4), AT_JULIA_VERSION (1.11.2),
 #       AT_RUST_VERSION (1.83.0: rust/Cargo.toml rust-version is 1.77, the floor; this is the version tested)
 at_toolchains_env() {
@@ -28,23 +33,42 @@ at_toolchains_env() {
     export PATH="$TC/go-$GO_VERSION/bin:$CARGO_HOME/bin:$ELAN_HOME/bin:$TC/julia-$JULIA_VERSION/bin:$PATH"
 }
 
+# at_platform: sets AT_GO_PLAT (go.dev's <system>-<cpu>) and AT_JULIA_PATH / AT_JULIA_PLAT (julialang.org's directory
+# and file suffix) for the machine it runs on; empty when the machine is not one of the four below.
+at_platform() {
+    AT_GO_PLAT="" AT_JULIA_PATH="" AT_JULIA_PLAT=""
+    case "$(uname -s)-$(uname -m)" in
+        Linux-x86_64)                AT_GO_PLAT=linux-amd64;  AT_JULIA_PATH=linux/x64;     AT_JULIA_PLAT=linux-x86_64 ;;
+        Linux-aarch64 | Linux-arm64) AT_GO_PLAT=linux-arm64;  AT_JULIA_PATH=linux/aarch64; AT_JULIA_PLAT=linux-aarch64 ;;
+        Darwin-arm64)                AT_GO_PLAT=darwin-arm64; AT_JULIA_PATH=mac/aarch64;   AT_JULIA_PLAT=macaarch64 ;;
+        Darwin-x86_64)               AT_GO_PLAT=darwin-amd64; AT_JULIA_PATH=mac/x64;       AT_JULIA_PLAT=mac64 ;;
+    esac
+}
+
 at_toolchains_install() {
     local adapters=",$1," log=$2 pkgs=() tc_pids=() p f sudo=""
     at_wanted() { case "$adapters" in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
     mkdir -p "$TC"
-    exec 5>> "$TC/.install.lock"; flock 5
+    at_platform
+    exec 5>> "$TC/.install.lock"
+    command -v flock > /dev/null && flock 5
     { at_wanted cpp || at_wanted c; } && { command -v cmake > /dev/null || pkgs+=(cmake); command -v g++ > /dev/null || pkgs+=(g++); }
     at_wanted r && { command -v Rscript > /dev/null || pkgs+=(r-base r-base-dev); Rscript -e 'quit(status = !requireNamespace("testthat", quietly = TRUE))' > /dev/null 2>&1 || pkgs+=(r-cran-testthat); }
     at_wanted matlab && { command -v octave > /dev/null && command -v mkoctfile > /dev/null || pkgs+=(octave liboctave-dev); }
     [ "$(id -u)" = 0 ] || sudo="sudo"   # the box runs as root; a GitHub runner has passwordless sudo
-    if [ "${#pkgs[@]}" -gt 0 ]; then
+    if [ "${#pkgs[@]}" -gt 0 ] && ! command -v apt-get > /dev/null; then
+        echo "[toolchains] no apt-get on this machine; not installed: ${pkgs[*]} (those adapters will report it)"
+    elif [ "${#pkgs[@]}" -gt 0 ]; then
         echo "[toolchains] apt: ${pkgs[*]}"
         { $sudo env DEBIAN_FRONTEND=noninteractive apt-get update -qq \
             && $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${pkgs[@]}"; } >> "$log" 2>&1 \
             || echo "[toolchains] apt-get install ${pkgs[*]} failed ($log): those adapters will report it"
     fi
-    if at_wanted go && ! "$TC/go-$GO_VERSION/bin/go" version > /dev/null 2>&1; then
-        ( curl -fsSL "https://go.dev/dl/go$GO_VERSION.linux-amd64.tar.gz" -o "$TC/go-$GO_VERSION.tgz" \
+    if [ -z "$AT_GO_PLAT" ]; then
+        echo "[toolchains] no Go or Julia download for $(uname -s) $(uname -m): the ones on PATH are used"
+    fi
+    if at_wanted go && [ -n "$AT_GO_PLAT" ] && ! "$TC/go-$GO_VERSION/bin/go" version > /dev/null 2>&1; then
+        ( curl -fsSL "https://go.dev/dl/go$GO_VERSION.$AT_GO_PLAT.tar.gz" -o "$TC/go-$GO_VERSION.tgz" \
             && rm -rf "$TC/go-$GO_VERSION" "$TC/go-$GO_VERSION.x" && mkdir -p "$TC/go-$GO_VERSION.x" \
             && tar -C "$TC/go-$GO_VERSION.x" -xzf "$TC/go-$GO_VERSION.tgz" && mv "$TC/go-$GO_VERSION.x/go" "$TC/go-$GO_VERSION" \
             && rm -rf "$TC/go-$GO_VERSION.x" "$TC/go-$GO_VERSION.tgz" ) >> "$log.go" 2>&1 & tc_pids+=($!)
@@ -55,8 +79,8 @@ at_toolchains_install() {
               || curl -fsSL https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none; } \
           && "$CARGO_HOME/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal -c clippy ) >> "$log.rust" 2>&1 & tc_pids+=($!)
     fi
-    if at_wanted julia && ! "$TC/julia-$JULIA_VERSION/bin/julia" --version > /dev/null 2>&1; then
-        ( curl -fsSL "https://julialang-s3.julialang.org/bin/linux/x64/${JULIA_VERSION%.*}/julia-$JULIA_VERSION-linux-x86_64.tar.gz" \
+    if at_wanted julia && [ -n "$AT_JULIA_PLAT" ] && ! "$TC/julia-$JULIA_VERSION/bin/julia" --version > /dev/null 2>&1; then
+        ( curl -fsSL "https://julialang-s3.julialang.org/bin/$AT_JULIA_PATH/${JULIA_VERSION%.*}/julia-$JULIA_VERSION-$AT_JULIA_PLAT.tar.gz" \
             -o "$TC/julia-$JULIA_VERSION.tgz" && rm -rf "$TC/julia-$JULIA_VERSION" && mkdir -p "$TC/julia-$JULIA_VERSION" \
             && tar -C "$TC/julia-$JULIA_VERSION" --strip-components=1 -xzf "$TC/julia-$JULIA_VERSION.tgz" \
             && rm -f "$TC/julia-$JULIA_VERSION.tgz" ) >> "$log.julia" 2>&1 & tc_pids+=($!)
@@ -67,6 +91,7 @@ at_toolchains_install() {
     fi
     for p in ${tc_pids[@]+"${tc_pids[@]}"}; do wait "$p"; done
     for f in "$log".*; do [ -f "$f" ] && { echo "== $f"; cat "$f"; } >> "$log" && rm -f "$f"; done
-    flock -u 5; exec 5>&-
+    command -v flock > /dev/null && flock -u 5
+    exec 5>&-
     return 0
 }

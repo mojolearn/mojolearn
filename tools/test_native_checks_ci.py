@@ -1107,6 +1107,10 @@ def test_the_adapters_toolchains_are_one_copy_and_the_forms_tier_has_the_pinned_
     lib = (ROOT / "tools/ops/adapter_toolchains.sh").read_text()
     assert 'export RUSTUP_TOOLCHAIN="$RUST_VERSION"' in lib and "RUST_VERSION=${AT_RUST_VERSION:-1.83.0}" in lib
     assert 'flock 5' in lib   # one install at a time on the box (apt's lock)
+    # 2026-12-13: Go and Julia come for the machine's own system and CPU (the Linux x86_64 downloads stood first on
+    # PATH on the macOS laptop and could not run), at the same pinned versions
+    assert "go$GO_VERSION.$AT_GO_PLAT.tar.gz" in lib and "julia-$JULIA_VERSION-$AT_JULIA_PLAT.tar.gz" in lib
+    assert "linux-amd64.tar.gz" not in lib and "Darwin-arm64)" in lib and "Linux-x86_64)" in lib
     for rel in ("tools/ops/adapter_tests_job.sh", "tools/ops/adapter_forms.sh"):
         text = (ROOT / rel).read_text()
         assert "adapter_toolchains.sh" in text and "at_toolchains_env" in text, rel
