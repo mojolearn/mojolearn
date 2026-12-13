@@ -468,13 +468,25 @@ build)
     # built here (NC_LINK_BUILD_LIB=1) and the caller does not build it before the runs (NC_TS_LIB_LATER=1: the CPU box
     # job's lib-cpu / libcore-cpu units), every program is whole-core as before (audit w46-build: the device column's
     # job without NC_LINK_BUILD_LIB ran these checks whole-core before the unit front, and would have run none)
+    # ONE FORM PER JOB (lane w48-finish, wave46-cross item 1): a caller that keys verdicts (tools/ops/cpu_box_checks_job.sh,
+    # before `verdict_table.py keys`) decides the form and exports NC_TS_FORM; the build uses that form and never a
+    # different one (the keys read NC_TS_FORM: a fallback here recorded front-form keys for a whole-core run). An exported
+    # front form with no library there or coming is refused, rc 2, never silently changed. Only a caller that exported
+    # no form (the device column's job, a laptop run) gets the fallback, and it is exported so compile_unit, the program
+    # cache keys and `one` all read the same form.
     TS_TREE=""
     front_lib "$column"
     form=${NC_TS_FORM:-front}
     if [ "$form" != core ] && [ -z "$LNK_LIB" ] && [ "${NC_LINK_BUILD_LIB:-0}" != 1 ] && [ "${NC_TS_LIB_LATER:-0}" != 1 ]; then
+        if [ -n "${NC_TS_FORM:-}" ]; then
+            echo "testsuite: REFUSED: the caller decided the form NC_TS_FORM=$NC_TS_FORM, but there is no lib$LNK_NAME in $LNK_DIR and none is built for this run (NC_LINK_BUILD_LIB=1, NC_TS_LIB_LATER=1): the keys were computed for that form, so no program is built in another"
+            exit 2
+        fi
         echo "testsuite: no lib$LNK_NAME in $LNK_DIR and none is built for this run (NC_LINK_BUILD_LIB=1, NC_TS_LIB_LATER=1): every program whole-core (NC_TS_FORM=core)"
         form=core
     fi
+    export NC_TS_FORM=$form
+    echo "testsuite: form $form ($([ "$form" = core ] && echo 'every family compiled into each program' || echo "the unit front, beside lib$LNK_NAME in $LNK_DIR"))"
     if [ "$form" != core ]; then
         TS_TREE="$bindir/tsstage"
         $PY tools/ops/check_overlay.py stage --dest "$TS_TREE" > "$out/logs/testsuite-stage-$column.log" 2>&1 \
@@ -483,7 +495,11 @@ build)
     export TS_TREE
     $PY tools/ops/native_testsuite_groups.py plan --column "$column" --list "$list" --gen "$gen" \
         --costs "$TS_COSTS" --cores "$cores" ${TS_TREE:+--tree "$TS_TREE" --lib-peaks "${NC_TS_LIB_PEAKS:-$TS_LIB_DIR/peaks.tsv}"} \
-        > "$out/logs/testsuite-plan-$column.txt" || { echo "testsuite: group plan failed"; exit 2; }
+        > "$out/logs/testsuite-plan-$column.txt" 2> "$out/logs/testsuite-plan-$column.err" \
+        || { echo "testsuite: group plan failed (logs/testsuite-plan-$column.err):"
+             tail -n 20 "$out/logs/testsuite-plan-$column.err" | sed 's/^/testsuite: group plan failed: /'; exit 2; }
+    # the planner's notes on stderr stay in the build log (a refusal names the dropped, doubled or invented checks: native_testsuite_groups.finish_plan)
+    [ ! -s "$out/logs/testsuite-plan-$column.err" ] || tail -n 20 "$out/logs/testsuite-plan-$column.err" | sed 's/^/testsuite plan: /'
     ng=$(grep -c '^group ' "$gen/plan.txt"); ns=$(grep -c '^single ' "$gen/plan.txt")
     echo "testsuite: building $n selected files on the $column column as $ng group programs (by product unit, each under $(grep -m 1 -o 'TARGET_SECONDS = [0-9]*' tools/ops/native_testsuite_groups.py | grep -o '[0-9]*$') s estimated, selected checks only) and $ns single files, up to $jobs compiles at once ($cores cores), each admitted by its measured peak"
     # the memory plan (native_testsuite_groups.py MEMORY-BOUND CHECKS): the checks whose peak is above the memory per core

@@ -943,6 +943,44 @@ def test_the_unit_front_runs_whole_core_when_no_library_comes(tmp_path):
     assert "NC_TS_LIB_LATER=" in job[job.index("        build-cpu)"):job.index("        link-cpu)")]
 
 
+def _build_form_block() -> str:
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    start = text.index('    TS_TREE=""\n    front_lib "$column"')
+    end = text.index("\n", text.index('    echo "testsuite: form $form', start)) + 1
+    return text[start:end]
+
+
+def test_the_build_never_takes_another_form_than_the_job_exported():
+    # lane w48-finish (wave46-cross item 1): the keys and the build read one NC_TS_FORM. With none exported, no library
+    # and none coming, the build falls back to whole-core AND exports it; an exported form is used as is, and an exported
+    # front form with no library there or coming is refused (rc 2), never changed under the keys
+    block = _build_form_block()
+
+    def run(env_lines: str):
+        script = ("set -u\nfront_lib() { :; }\nLNK_LIB=''; LNK_NAME=mojolearn_core; LNK_DIR=/nowhere; column=cpu\n"
+                  + env_lines + "\nf() {\n" + block + '    echo "FORM=$NC_TS_FORM"\n}\nf\n')
+        return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+
+    res = run("unset NC_TS_FORM NC_LINK_BUILD_LIB NC_TS_LIB_LATER")
+    assert res.returncode == 0 and "FORM=core" in res.stdout and "every program whole-core" in res.stdout
+    res = run("export NC_TS_FORM=front; unset NC_LINK_BUILD_LIB NC_TS_LIB_LATER")
+    assert res.returncode == 2 and "REFUSED" in res.stdout and "FORM=" not in res.stdout
+    res = run("export NC_TS_FORM=front NC_TS_LIB_LATER=1")
+    assert res.returncode == 0 and "FORM=front" in res.stdout and "testsuite: form front" in res.stdout
+    res = run("export NC_TS_FORM=core; unset NC_TS_LIB_LATER")
+    assert res.returncode == 0 and "FORM=core" in res.stdout and "REFUSED" not in res.stdout
+
+
+def test_the_box_job_decides_the_form_before_the_keys_and_the_plan_failure_shows_its_names():
+    job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
+    decided = job.index("export NC_TS_FORM=${NC_TS_FORM:-front}")
+    assert decided < job.index("python3 tools/ops/verdict_table.py keys") < job.index("        build-cpu)")
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    build = text[text.index("\nbuild)"):text.index("\nlink)")]
+    assert '2> "$out/logs/testsuite-plan-$column.err"' in build
+    assert "sed 's/^/testsuite: group plan failed: /'" in build
+
+
 def test_the_box_job_deals_built_checks_on_the_cores_the_compiles_leave(tmp_path):
     body = _shell_functions("tools/ops/cpu_box_checks_job.sh", "lib_ready", "deal_slices", "active_slices",
                             "sched_on_tick")

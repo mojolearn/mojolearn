@@ -254,6 +254,16 @@ case "$SUITE" in native) DO_NATIVE=1 ;; tools) DO_TOOLS=1 ;; all) DO_NATIVE=1; D
 # release; every verify unit for main and release) and runs only those whose key is stale or missing in the box's
 # table; a carried native check's stored result is written, marked reused. The plan is printed before any unit starts.
 RUN_FILE=""
+# THE FORM OF THE CHECK PROGRAMS, DECIDED ONCE HERE (lane w48-finish, wave46-cross item 1): the verdict keys
+# (`verdict_table.py keys` -> native_testsuite_cache.check_fields) and the build (native_testsuite.sh build) both read
+# NC_TS_FORM, so it is decided before the keys and exported to both. This job always has the column's library for the
+# front programs when it builds any: a tier queues lib-cpu with every build (THE TIERS' LIBRARY below), the suite tier
+# links the library there or builds it first (libcore-cpu), and the build is told so (NC_TS_LIB_LATER). So the form is
+# the front unless the operator exported NC_TS_FORM=core; native_testsuite.sh build refuses (rc 2) rather than build
+# another form than this one, and when the library build fails the front checks end NOT RUN (lib_ready), never re-keyed.
+export NC_TS_FORM=${NC_TS_FORM:-front}
+case "$NC_TS_FORM" in front|core) ;; *) say "NC_TS_FORM=$NC_TS_FORM is neither front nor core"; exit 2 ;; esac
+say "check programs: form $NC_TS_FORM (decided once, before the evidence keys; the build uses the same)"
 TABLE=$TIERS/table; EV=$RES/verdict-table; PLAN_UNITS=""
 [ ! -f "$RES/plan/planned.txt" ] || cp "$RES/plan/planned.txt" "$RES/plan/run.txt"
 if [ "$TIER" != suite ]; then
