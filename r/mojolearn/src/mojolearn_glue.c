@@ -1022,19 +1022,24 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
              * VECTOR (no dim) is described too, rank 1 (R/model.R's bools_mask positions, R's doubles as they are) */
             /* lane w51-adapters: a 1-d array (R/model.R: `array(x, 1)`, a value of one element) is a vector too */
             int vector = Rf_isNull(dim) || (TYPEOF(dim) == INTSXP && XLENGTH(dim) == 1);
-            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP && TYPEOF(tv) != LGLSXP) ||
-                (!vector && (TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2))) {
-                Rf_error("mojolearn: %s: a described value is a double, integer or logical vector or matrix",
-                         out->keys[i]);
+            /* lane w54-r (run ea51e7676f, BatchFeed batches int32[steps, shards, batch, length + 1]: "batches: a
+             * numeric parameter is a vector or a matrix, not of 4 dimensions"): an R ARRAY of rank 3 .. 8 is described
+             * too, one column-major descriptor of its rank (as ml_x describes an array X); the core takes the rank the
+             * parameter's type takes and refuses any other in its words. Was: rank 1 or 2 only, R/model.R refusing more */
+            int rank = vector ? 1 : (TYPEOF(dim) == INTSXP ? (int)XLENGTH(dim) : 0);
+            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP && TYPEOF(tv) != LGLSXP) || rank < 1 || rank > 8) {
+                Rf_error("mojolearn: %s: a described value is a double, integer or logical vector, matrix or array of "
+                         "rank 8 or less", out->keys[i]);
             }
             int ints = TYPEOF(tv) == INTSXP, bools = TYPEOF(tv) == LGLSXP;
-            int64_t ext[2] = {vector ? (int64_t)XLENGTH(tv) : INTEGER(dim)[0], vector ? 1 : INTEGER(dim)[1]};
+            int64_t ext[8] = {vector ? (int64_t)XLENGTH(tv) : INTEGER(dim)[0], 1, 1, 1, 1, 1, 1, 1};
+            for (int a = 1; a < rank; a++) ext[a] = INTEGER(dim)[a];  /* driver-loop: over the value's axes (<= 8) */
             mojolearn_strided *d = ml_strided(ints ? (const void *)INTEGER(tv)
                                                    : bools ? (const void *)LOGICAL(tv) : (const void *)REAL(tv),
                                               ints ? MOJOLEARN_DTYPE_I32
                                                    : bools ? MOJOLEARN_DTYPE_BOOL32
                                                    : (LOGICAL(bits)[i] == TRUE ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_F64),
-                                              ints ? MOJOLEARN_STRIDED_INT_NA : 0, vector ? 1 : 2, ext,
+                                              ints ? MOJOLEARN_STRIDED_INT_NA : 0, rank, ext,
                                               (ints || bools) ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
             out->tuples[i] = (const double *)(const void *)d;
             out->integers[i] = (int64_t)XLENGTH(tv);
