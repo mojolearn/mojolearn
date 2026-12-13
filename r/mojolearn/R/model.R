@@ -948,7 +948,12 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
 
 # The generated generics' entry: a method of the rich form (`.ml_call_rich`) takes every argument as R gives it; any
 # other method keeps `.ml_apply`'s X, y and keywords.
-.ml_apply_any <- function(model, method, ...) {
+# lane w54-r (run ea51e7676f, ParallelQueries.query(method = "kneighbors"): "'ParallelQueries' object has no attribute
+# 'kneighbors'"): the method's name is the formal `.method`, never a name a caller's keyword can take: a keyword
+# `method` in `...` matched the formal `method` by name, so the call went to the method the keyword named and the
+# generated "query" fell into `...`. Same for `.ml_apply_xy`
+.ml_apply_any <- function(model, .method, ...) {
+  method <- .method
   spec <- .ml_spec(model$estimator)
   pub <- spec$public
   if (!is.null(pub) && ...length() > 0L) {
@@ -972,7 +977,7 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
   .ml_apply_xy(model, method, ...)
 }
 
-.ml_apply_xy <- function(model, method, X = NULL, y = NULL, ...) .ml_apply(model, method, X, y, keywords = list(...))
+.ml_apply_xy <- function(model, .method, X = NULL, y = NULL, ...) .ml_apply(model, .method, X, y, keywords = list(...))
 
 # ---- the native state ----------------------------------------------------------------------------------------
 
@@ -1159,7 +1164,8 @@ is_live <- function(model) {
 # The fit method's keywords (`...` of fit, fit_predict, fit_transform; the manifest's "params" of the estimator's fit
 # method): NULL when none are given, else the named values the glue hands the core (its checks and words: an unknown
 # name is refused in Python's words). An unnamed one is a positional value fit does not take.
-.ml_keywords <- function(model, method, ..., .classes = NULL, .names = NULL) {
+.ml_keywords <- function(model, .method, ..., .classes = NULL, .names = NULL) {
+  method <- .method  # (lane w54-r: a keyword `method` in `...` never matches the method's name, `.ml_fit`'s rule)
   extra <- list(...)
   # partial_fit's `classes` (ABI 10: the labels of the first call travel as the keyword `classes`: numbers as an
   # array, R integers or bit64::integer64 as INTEGERS, characters as TEXTS)
@@ -1192,7 +1198,10 @@ is_live <- function(model) {
 # a missing required y in Python's words, ABI 9 amended, and fits without an optional one, HighlyVariableGenes'
 # batches; a y given to an estimator that takes none is ignored, scikit-learn's convention), the fit keywords, and the
 # training rows' output of a fit method (sized by the core: the glue asks the unfitted state).
-.ml_fit <- function(model, method, X, y, sample_weight, ..., .partial = FALSE, .classes = NULL) {
+# (lane w54-r: the method's name is the formal `.method`, which no fit keyword can match: a keyword `method` (a
+# statsmodels-style fit's) in `...` was matched to it, as at `.ml_apply_any`)
+.ml_fit <- function(model, .method, X, y, sample_weight, ..., .partial = FALSE, .classes = NULL) {
+  method <- .method
   m <- .ml_method(model, method)
   inputs <- m[[3L]]
   # ABI 10 (lane A3-R): a fit WITHOUT X (a forecaster's series, a label transformer's labels: MOJOLEARN_INPUT_NO_X)
