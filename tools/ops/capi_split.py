@@ -136,6 +136,27 @@ def rows_tables(rel):
     return [t.strip() for t in found.group(1).split(",") if t.strip()] if found else []
 
 
+FRONT_FORMS = "capi/split/front"
+
+
+def unlisted_split_forms(m, src):
+    """A split form on disk that the map never stages (lane w55-layers, 2026-12-13): every file under
+    capi/split/front/ is written to replace its single form in a split build, and `stage` copies only the forms
+    front.overlay names. A form with no row is silently not used: every image then compiles the single form (for a
+    table's rows, every unit's rows). One problem per such form, naming the row to add."""
+    listed = set(m["front"]["overlay"].values())
+    front = Path(src) / FRONT_FORMS
+    out = []
+    if front.is_dir():
+        for path in sorted(front.rglob("*.mojo")):
+            rel = path.relative_to(src).as_posix()
+            if rel not in listed:
+                out.append('split form %s is on disk and has no overlay row: it is never staged over its single form; '
+                           'add "%s": "%s" to front.overlay of tools/ops/capi_units.json'
+                           % (rel, rel[len(FRONT_FORMS) + 1:], rel))
+    return out
+
+
 def check(m):
     """Every problem of the map, in words (empty: the map holds)."""
     problems = []
@@ -151,6 +172,7 @@ def check(m):
     for target, source in m["front"]["overlay"].items():
         if not (SRC / target).is_file() or not (SRC / source).is_file():
             problems.append("overlay %s <- %s: a file is missing" % (target, source))
+    problems += unlisted_split_forms(m, SRC)
     # member rows: the resolver's rows files, each in exactly one unit
     member_rows = sorted({dotted_file(d) for d in MEMBER_ROWS_IMPORT.findall((SRC / RESOLVER).read_text())})
     held = {}

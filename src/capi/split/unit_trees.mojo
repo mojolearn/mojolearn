@@ -14,6 +14,10 @@ from core.split_unit import (
     split_unit_fail, split_with_kind, split_library_refusal, split_table_at, split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_TREES
+# wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
+# (core/member_schema_rows_trees.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
+from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
+from core.member_schema_rows_trees import schema_rows_trees
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_trees import verify_trees_answer
 from xtrees.archive_unit_trees import archive_unit_trees_answer
@@ -104,6 +108,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
                 split_put_result(result, split_code_of(rsf_device_native_v1))
             else:
                 split_put_result(result, split_code_of(survx_rsf_release_v1))
+        return
+    if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
+        schema_rows_put(schema_rows_trees(split_int(pp, np, 1)), aa, na)
         return
     raise split_not_here("trees", "seam " + String(seam))
 

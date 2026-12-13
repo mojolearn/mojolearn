@@ -13,6 +13,15 @@ from core.split_unit import (
     split_unit_fail, split_table_at, split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_DECOMPOSITION
+# wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
+# (core/member_schema_rows_decomposition.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
+from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
+from core.member_schema_rows_decomposition import schema_rows_decomposition
+# lane w55-layers: this unit's schema hooks (tools/ops/capi_units.json hook_modules: x_decomp.decomposition_schema,
+# x_decomp.xdecomp_schema, umap.manifold_schema), which the front and every other unit compiled directly;
+# core/split_hooks_decomposition.mojo is generated into the split stage
+from core.split_unit import SEAM_SCHEMA_HOOK
+from core.split_hooks_decomposition import split_hooks_answer
 from core.split_unit_fn import split_put_function_route
 from decomposition.member_route_rows_fam2e import (
     fam2e_route_serves, fam2e_route_refusal, fam2e_route_kind, fam2e_route_needs_kind, fam2e_route_words,
@@ -43,6 +52,12 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if pca_ops_unit_answer(seam, pp, np, result):
         return
     if archive_unit_decomposition_answer(seam, aa, na, pp, np):
+        return
+    if seam == SEAM_SCHEMA_HOOK:  # once per hooked param of a construction (PCA, the XDecomp and manifold classes)
+        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_decomposition.mojo)
+        return
+    if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
+        schema_rows_put(schema_rows_decomposition(split_int(pp, np, 1)), aa, na)
         return
     raise split_not_here("decomposition", "seam " + String(seam))
 

@@ -21,6 +21,10 @@ from core.split_unit import (
     split_unit_fail,
 )
 from core.split_unit_names import SPLIT_UNIT_STATS
+# wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
+# (core/member_schema_rows_stats.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
+from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
+from core.member_schema_rows_stats import schema_rows_stats
 from core.split_unit_fn import split_put_function_route
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
 from core.split_hooks_stats import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
@@ -126,6 +130,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     if state_ops_nlme_answer(seam, aa, na, pp, np):
         return
     if pkpd_seam_answer(seam, aa, na, pp, np):  # lane untangle2-map: pkpd/seam_pkpd.mojo (501), once per function plan
+        return
+    if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
+        schema_rows_put(schema_rows_stats(split_int(pp, np, 1)), aa, na)
         return
     raise Error("RuntimeError: mojolearn core: the stats unit has no seam " + String(seam))
 

@@ -198,6 +198,22 @@ def test_the_family_routing_and_the_table_routing_are_two_modules(monkeypatch):
                                                   for g in cs.STAGE_GENERATED)
 
 
+def test_a_split_form_on_disk_without_an_overlay_row_is_a_problem(tmp_path):
+    # lane w55-layers: a form nobody listed is never staged, and the split build compiles the single form silently
+    for rel in ("capi/split/front/core/seam_a.mojo", "capi/split/front/fam/seam_b.mojo", "core/seam_a.mojo"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text("")
+    m = {"front": {"overlay": {"core/seam_a.mojo": "capi/split/front/core/seam_a.mojo"}}}
+    assert cs.unlisted_split_forms(m, tmp_path) == [
+        'split form capi/split/front/fam/seam_b.mojo is on disk and has no overlay row: it is never staged over its '
+        'single form; add "fam/seam_b.mojo": "capi/split/front/fam/seam_b.mojo" to front.overlay of '
+        'tools/ops/capi_units.json']
+    m["front"]["overlay"]["fam/seam_b.mojo"] = "capi/split/front/fam/seam_b.mojo"
+    assert cs.unlisted_split_forms(m, tmp_path) == []
+    # the repository's own map lists every form it has
+    assert cs.unlisted_split_forms(cs.load_map(), cs.SRC) == []
+
+
 def test_the_front_hook_form_does_not_import_the_routing_map():
     # lane w55-layers: the generated dispatch imported SPLIT_UNIT_COUNT from the map and never used it
     hooks = ("from x.hooks import x_hook\n\n\n"

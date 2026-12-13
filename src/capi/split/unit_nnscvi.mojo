@@ -15,6 +15,10 @@ from core.split_unit import (
     split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_NNSCVI
+# wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
+# (core/member_schema_rows_nnscvi.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
+from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
+from core.member_schema_rows_nnscvi import schema_rows_nnscvi
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_nnscvi import verify_nnscvi_answer
 from core.split_unit import SEAM_SCHEMA_HOOK
@@ -42,6 +46,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         MutPointer[ArchiveLoad, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = scvi_archive_load(
             split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
     else:
+        if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
+            schema_rows_put(schema_rows_nnscvi(split_int(pp, np, 1)), aa, na)
+            return
         raise split_not_here("nnscvi", "seam " + String(seam))
 
 

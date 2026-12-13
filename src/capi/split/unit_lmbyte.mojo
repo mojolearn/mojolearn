@@ -13,6 +13,10 @@ from core.split_unit import (
     split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_LMBYTE
+# wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
+# (core/member_schema_rows_lmbyte.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
+from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
+from core.member_schema_rows_lmbyte import schema_rows_lmbyte
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_lmbyte import verify_lmbyte_answer
 from core.split_unit_fn import split_put_function_route
@@ -43,6 +47,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         byte_lm_config_finish(split_int(pp, np, 1), words[])
     else:
+        if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
+            schema_rows_put(schema_rows_lmbyte(split_int(pp, np, 1)), aa, na)
+            return
         raise split_not_here("lmbyte", "seam " + String(seam))
 
 

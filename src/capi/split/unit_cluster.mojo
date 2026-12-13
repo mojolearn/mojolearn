@@ -11,6 +11,10 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_CLUSTER
+# wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
+# (core/member_schema_rows_cluster.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
+from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
+from core.member_schema_rows_cluster import schema_rows_cluster
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from cluster.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
@@ -146,6 +150,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
                     split_int(pp, np, 3), split_int(pp, np, 4), seed_at[],
                 )
             return
+    if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
+        schema_rows_put(schema_rows_cluster(split_int(pp, np, 1)), aa, na)
+        return
     raise split_not_here("cluster", "seam " + String(seam))
 
 
