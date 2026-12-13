@@ -69,7 +69,7 @@ struct _Section(Movable):
         self.views = List[Int64](length=max(SCHEMA_ESTIMATOR_COUNT, 1), fill=Int64(0))
         self.names = List[String](capacity=SCHEMA_ESTIMATOR_COUNT)
         for i in range(SCHEMA_ESTIMATOR_COUNT):  # driver-loop: over the table's names, once per binary
-            self.names.append(schema_name_at(i))  # twelve digits of the index's directory and one String each
+            self.names.append(schema_name_at(i))  # nine digits of the index's directory and one String each
 
 
 struct SchemaEstimatorCache(Defaultable, Movable):
