@@ -260,7 +260,7 @@ def _fit_loops() raises:
     mb.fit(x, 12, 2)
     var b = mb.fit_loop_()
     require(b[0] >= 1 and b[1] == b[1], "MiniBatchKMeans fit_loop_ is not (n_iter >= 1, finite inertia)")
-    var bag = BaggingClassifier(4, random_state=0)
+    var bag = BaggingClassifier(n_estimators=4, random_state=0)  # the first positional is `estimator` (scikit-learn's)
     bag.fit(x, codes, 12, 2, 2)
     require(bag.fit_loop_()[0] == 4, "BaggingClassifier(trees) fit_loop_[0] is not n_estimators")
     var lr = plain(String("LogisticRegression"))
@@ -278,7 +278,7 @@ def _fit_loops() raises:
     var rounds = ada.fit_loop_()[0]
     var members = meta_count(ada.member, String("estimators_"))
     require(rounds >= members and rounds <= members + 1, "AdaBoost fit_loop_ rounds are outside [len, len + 1]")
-    var unfitted = BaggingClassifier(4)
+    var unfitted = BaggingClassifier(n_estimators=4)
     var problem = String("")
     try:
         _ = unfitted.fit_loop_()
