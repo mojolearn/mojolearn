@@ -171,6 +171,41 @@ def test_a_library_whose_unit_keys_are_not_this_checkouts_is_refused(tmp_path, m
                                "--cache", str(cache), "--keys", str(keys)]) == 0
 
 
+def test_the_kept_verdict_is_per_library_directory_and_per_checkout(tmp_path, monkeypatch):
+    # lane w50-tools: the cache named only the records' base names, size and mtime: a second directory with equal
+    # records, or new sources with the same library, got the first answer
+    import json
+    import os
+    now = {"front": "k0", "trees": "k1"}
+    front = "libmojolearn_core.so"
+    good, stale = tmp_path / "good", tmp_path / "stale"
+    for d, units in ((good, now), (stale, dict(now, trees="k9"))):  # equal sizes
+        d.mkdir()
+        (d / "build-keys.json").write_text(json.dumps({"target": "host", "mode": "identical", "units": units}))
+    os.utime(stale / "build-keys.json", ns=(os.stat(good / "build-keys.json").st_mtime_ns,) * 2)
+    assert (good / "build-keys.json").stat().st_size == (stale / "build-keys.json").stat().st_size
+    keys = tmp_path / "unit-keys.json"
+    keys.write_text(json.dumps(now))
+    cache = tmp_path / "bin/.libkeys.json"
+    assert check_overlay.library_keys_verdict(good, front, "host", "identical", cache, str(keys)) == ""
+    assert "trees" in check_overlay.library_keys_verdict(stale, front, "host", "identical", cache, str(keys))
+    # other sources (another keys file): asked again, not the kept answer
+    keys.write_text(json.dumps(dict(now, trees="new")))
+    assert "trees" in check_overlay.library_keys_verdict(good, front, "host", "identical", cache, str(keys))
+
+
+def test_a_linked_check_is_key_checked_against_the_library_it_loads():
+    # lane w50-tools (w48-finish doubt 2): a linked check loads the job's library at run time; a stale one is NOT RUN
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    run = text[text.index("\nrun)"):]
+    linked = run[run.index("A LINKED CHECK"):run.index("timeout -k 30")]
+    assert 'testsuite-linked-$column.txt' in linked and "check_overlay.py libkeys" in linked
+    assert '--front "${LNK_LIB##*/}"' in linked and "NOT RUN" in linked
+    one = text[text.index("\none)"):text.index("\nrun)")]
+    linked_one = one[one.index("is_linked"):one.index("THE UNIT FRONT FOR CHECKS")]
+    assert linked_one.index("check_overlay.py libkeys") < linked_one.index('pixi run "$work/$name"')
+
+
 def test_the_run_leaves_a_front_program_not_run_when_its_units_are_not_this_checkouts():
     text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
     run = text[text.index("\nrun)"):]

@@ -615,6 +615,12 @@ one)
             if ! link_compile "$src" "$work/$name" "$work/build-$name.log"; then
                 echo "$name: compile failed ($work/build-$name.log)"; grep -m 5 -A 6 'error' "$work/build-$name.log"; worst=1; continue
             fi
+            # the library it loads must be this checkout's (`run`: A LINKED CHECK)
+            if ! why=$($PY tools/ops/check_overlay.py libkeys --lib-dir "$LNK_DIR" --front "${LNK_LIB##*/}" \
+                    --target "$(lib_target "$column")" --mode identical --cache "$wabs/.libkeys.json" 2>&1); then
+                echo "$name: NOT RUN: the library in $LNK_DIR is not this checkout's: ${why:-the key check failed}"
+                worst=2; continue
+            fi
             LD_LIBRARY_PATH="$LNK_DIR:$LNK_RT${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" pixi run "$work/$name" || worst=1
             continue
         fi
@@ -720,6 +726,20 @@ run)
                 echo "$name: NOT RUN: it opens the built unit libraries and those in $LNK_DIR are not this checkout's: ${why:-the key check failed}" > "$log"
                 echo "$name not run (the built units in $LNK_DIR do not match this checkout's unit keys)"
                 exit 0
+            fi ;;
+        *)
+            # A LINKED CHECK (lane w50-tools, w48-finish doubt 2): it loads lib$LNK_NAME from $LNK_DIR at run time
+            # (LD_LIBRARY_PATH above), so a stale library there would give it a verdict on units this checkout does not
+            # hold. The same key check as a front program's (the build's list of linked checks names it); a library
+            # with no key record or other keys leaves it NOT RUN with the reason, never a verdict.
+            if [ -n "$LNK_LIB" ] && grep -q "^$name " "$out/logs/testsuite-linked-$column.txt" 2> /dev/null; then
+                if ! why=$($PY tools/ops/check_overlay.py libkeys --lib-dir "$LNK_DIR" --front "${LNK_LIB##*/}" \
+                        --target "$(lib_target "$column")" --mode identical --cache "$(dirname "$bin")/../.libkeys.json" \
+                        ${NC_TS_UNIT_KEYS:+--keys "$NC_TS_UNIT_KEYS"} 2>&1); then
+                    echo "$name: NOT RUN: it links lib$LNK_NAME and the library in $LNK_DIR is not this checkout's: ${why:-the key check failed}" > "$log"
+                    echo "$name not run (the library in $LNK_DIR does not match this checkout's unit keys)"
+                    exit 0
+                fi
             fi ;;
     esac
     if command -v readelf > /dev/null 2>&1; then

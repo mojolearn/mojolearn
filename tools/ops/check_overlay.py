@@ -222,12 +222,26 @@ def library_keys_verdict(lib_dir, front_name: str, target: str, mode: str, cache
     verdict keys used ({unit: key}, tools/ops/verdict_table.py keys --unit-keys-out; host identical only)."""
     import fcntl
     import json
+    import hashlib
+    import subprocess
     stem = front_name.split(".")[0]
-    sig = []
+    # lane w50-tools: the answer also depends on WHICH library and WHICH checkout it was asked for. The signature named
+    # only the records' base names, size and mtime, so one cache answered for another directory holding records of
+    # equal size and time, and a bin directory kept across a re-sync (the same job tag at a new sha) carried the old
+    # checkout's "" to new sources. Now: the directory, the target and mode, and this checkout's identity (the keys
+    # file's bytes when given; else HEAD and the digest of `git status --porcelain`, two git calls per check)
+    sig = [str(Path(lib_dir).resolve()), stem, target, mode]
     for pattern in LIB_KEY_RECORDS:
         p = Path(lib_dir) / pattern.format(stem=stem)
         st = p.stat() if p.is_file() else None
         sig.append(f"{p.name}:{st.st_size}:{st.st_mtime_ns}" if st else f"{p.name}:-")
+    if keys_file and (target, mode) == ("host", "identical") and Path(keys_file).is_file():
+        sig.append("keys:" + hashlib.sha256(Path(keys_file).read_bytes()).hexdigest())
+    else:
+        head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True).stdout
+        dirty = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "--untracked-files=no"],
+                               capture_output=True, text=True).stdout
+        sig.append(f"checkout:{head.strip()}:{hashlib.sha256(dirty.encode()).hexdigest()}")
     sig = " ".join(sig)
     cache = Path(cache)
     cache.parent.mkdir(parents=True, exist_ok=True)
