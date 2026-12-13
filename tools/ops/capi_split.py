@@ -36,7 +36,8 @@ tools/ops/capi_units.json. The single-unit build (tools/ops/capi_build.sh withou
 STAGING. The closure of the C root and of every unit's rows is staged from the checkout exactly as capi_build.sh
 stages the single library (packaging/native/stage.py `sources`: no adapter, no Python), then the split files are
 added: core/split_unit.mojo, the unit roots (capi/split/unit_<unit>.mojo), the front overlay (capi/split/front/...)
-OVER the originals it names, and core/split_unit_map.mojo GENERATED from the map (never committed). Every root of
+OVER the originals it names, and core/split_unit_names.mojo, core/split_unit_map_families.mojo and
+core/split_unit_map_tables.mojo GENERATED from the map (never committed; `STAGE_GENERATED`). Every root of
 the build reads the same staged tree, so a unit's closure goes through the front's resolver (which imports no rows)
 and never pulls another unit's rows.
 
@@ -96,7 +97,6 @@ FUNCTION_ROWS = "core/function_route_rows.mojo"
 FAMILIES = "core/member_families.mojo"
 HEADER = "capi/mojolearn_core.h"
 SPLIT_RUNTIME = "core/split_unit.mojo"
-SPLIT_MAP = "core/split_unit_map.mojo"
 SPLIT_UNIT_SLOTS = 32  # core/split_unit.mojo SPLIT_UNIT_SLOTS
 NAME_RE = re.compile(r"^[a-z]+$")  # core/split_unit.mojo `_split_locate`: a unit name has no '_'
 # the rows files live in their family directories (lane split-coremove, 2026-12-08); verify_commands stays in core/
@@ -226,20 +226,19 @@ def _unit_name_fn(m):
     return out
 
 
-#: THE UNIT NAMES WITHOUT THE ROUTING (lane w53-core-reach, 2026-12-13): core/split_unit_map.mojo holds every unit's
-#: families and tables, and core/split_unit.mojo (which every unit imports) and the unit roots and verify tables import
-#: it, so moving one table or family between units (an edit of tools/ops/capi_units.json) changed a file in all 26
-#: units' closures and re-keyed all of them. core/split_unit_names.mojo is the part they need (the count, the indexes,
-#: the names), whose bytes move only when a unit is added, removed or renamed. Generated beside the map (the map keeps
-#: its whole text, byte for byte); the imports that use it are wave53-core-causes.md's source change.
+#: THE UNIT NAMES WITHOUT THE ROUTING (lane w53-core-reach, 2026-12-13): one generated module, core/split_unit_map.mojo,
+#: held every unit's families and tables, and core/split_unit.mojo (which every unit imports), the unit roots and the
+#: verify tables imported it, so moving one table or family between units (an edit of tools/ops/capi_units.json)
+#: changed a file in all 26 units' closures and re-keyed all of them. core/split_unit_names.mojo is the part they need
+#: (the count, the indexes, the names), whose bytes move only when a unit is added, removed or renamed.
 SPLIT_NAMES = "core/split_unit_names.mojo"
 
 
 def gen_names(m):
     """core/split_unit_names.mojo (SPLIT_NAMES): the unit count, indexes and names only."""
-    return "\n".join(_GEN_HEAD + ['"""The split C library\'s unit names and indexes, without the routing of '
-                                  'core/split_unit_map.mojo."""', ""] + _unit_index_lines(m) + ["", ""]
-                     + _unit_name_fn(m)) + "\n"
+    return "\n".join(_GEN_HEAD + ['"""The split C library\'s unit names and indexes, without the routing '
+                                  '(core/split_unit_map_families.mojo, core/split_unit_map_tables.mojo)."""', ""]
+                     + _unit_index_lines(m) + ["", ""] + _unit_name_fn(m)) + "\n"
 
 
 #: THE ROUTING IN TWO MODULES (lane w55-layers, 2026-12-13): which unit serves a FAMILY (and the kind and route-word
@@ -315,22 +314,14 @@ def gen_tables(m):
                      + _table_fn(m)) + "\n"
 
 
-def gen_map(m):
-    """core/split_unit_map.mojo: the names, the family routing and the table routing in one module (the text of before
-    the three modules above; assembled from the same generators).
-    OWED DELETION (lane w55-layers, 2026-12-13; wave55-cross.md): its one importer left is the generated split form of
-    core/verify_lanes.mojo (tools/ops/gen_verify_table.py, lane w55-fn-verify-tables' file), which needs only the
-    SPLIT_UNIT_<U> indexes. When that line imports core.split_unit_names, delete this function, SPLIT_MAP, its write
-    in `stage`, its `generated=` entry and its registrations (tools/generated_sources.py BUILD_WRITTEN,
-    tools/mojo_name_lint.py GENERATED_PREFIXES keeps the prefix for the two modules above)."""
-    words, _routed = routed_families()
-    out = _GEN_HEAD + ['"""The split C library\'s unit map (core/split_unit.mojo)."""', ""] + _unit_index_lines(m)
-    out.append("comptime SPLIT_ROUTED_FAMILIES = %s" % json.dumps(words))
-    out.append("comptime SPLIT_ROUTED_TABLES = %s" % json.dumps(", ".join(_routed_tables(m))))
-    out += ["", ""] + _unit_name_fn(m)
-    out += ["", ""] + _family_fns(m)
-    out += ["", ""] + _table_fn(m)
-    return "\n".join(out) + "\n"
+#: REMOVED (lane w55-layers, 2026-12-13): `gen_map` and core/split_unit_map.mojo, the three modules above in one. Its
+#: last importer was the generated split form of core/verify_lanes.mojo, which tools/ops/gen_verify_table.py now points
+#: at core.split_unit_names (lane w55-fn-verify-tables, wave55-cross.md A1). A staged file that still imports it (a
+#: verify_lanes form generated before that change) is refused by `stage` in words, before any compile: the staging walk
+#: no longer takes core.split_unit_map as a module the build writes (`STAGE_GENERATED`), so it is an unresolved import.
+STAGE_GENERATED = (SPLIT_NAMES[:-5].replace("/", "."), SPLIT_FAMILIES[:-5].replace("/", "."),
+                   SPLIT_TABLES[:-5].replace("/", "."), "core.split_hooks_")
+REMOVED_MAP = "core.split_unit_map"
 
 
 HOOKS = "core/member_schema_hooks.mojo"  # generated by tools/ops/gen_member_schema.py (`hooks_text`)
@@ -402,8 +393,8 @@ def stage(m, dest):
         entries += u["member_rows"] + u["function_rows"]
     entries += m["front"].get("function_rows", [])
     # round 3 (sub-lane split-stack-prep W0b): what the unit roots and the overlays' split forms import, staged too
-    # (a stack unit's imports need not be reached by any rows file); the generated modules (core/split_unit_map,
-    # core/split_hooks_*) are written below, so only the files that exist in the checkout are entries
+    # (a stack unit's imports need not be reached by any rows file); the generated modules (STAGE_GENERATED) are
+    # written below, so only the files that exist in the checkout are entries
     split_sources = [u["root"] for u in m["units"]] + list(m["front"]["overlay"].values())
     for rel in split_sources:
         path = SRC / rel
@@ -413,12 +404,17 @@ def stage(m, dest):
             candidate = dotted_file(dotted)
             if (SRC / candidate).is_file() and candidate not in entries:
                 entries.append(candidate)
-    # the unit roots' imports reach core/split_unit.mojo, which imports the generated map (2026-12-09: the first
+    # the unit roots' imports reach core/split_unit.mojo, which imports the generated names (2026-12-09: the first
     # split build after round 3 stopped here, "unresolved import in core/split_unit.mojo: core.split_unit_map")
-    paths = native_stage.sources(SRC, entries, adapter_tops=set(native_stage.ADAPTER_TOPS) - {"capi"},
-                                 # (SPLIT_MAP's dotted name is a prefix of SPLIT_FAMILIES' and SPLIT_TABLES')
-                                 generated=(SPLIT_MAP[:-5].replace("/", "."), SPLIT_NAMES[:-5].replace("/", "."),
-                                            "core.split_hooks_"), also=(REPO,))
+    try:
+        paths = native_stage.sources(SRC, entries, adapter_tops=set(native_stage.ADAPTER_TOPS) - {"capi"},
+                                     generated=STAGE_GENERATED, also=(REPO,))
+    except ValueError as problem:
+        if re.search(r"unresolved import in \S+: %s$" % re.escape(REMOVED_MAP), str(problem)):
+            raise ValueError("%s (core/split_unit_map.mojo was removed: import core.split_unit_names for a unit index, "
+                             "core.split_unit_map_families or core.split_unit_map_tables for the routing; a generated "
+                             "verify_lanes form is rewritten by python3 tools/ops/gen_verify_table.py)" % problem)
+        raise
     for p in paths:
         rel = native_stage.rel_of(p, (SRC, REPO))
         (dest / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -427,7 +423,6 @@ def stage(m, dest):
         shutil.copy2(SRC / source, dest / target)
     (dest / SPLIT_RUNTIME).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(SRC / SPLIT_RUNTIME, dest / SPLIT_RUNTIME)
-    (dest / SPLIT_MAP).write_text(gen_map(m))
     (dest / SPLIT_NAMES).write_text(gen_names(m))
     (dest / SPLIT_FAMILIES).write_text(gen_families(m))
     (dest / SPLIT_TABLES).write_text(gen_tables(m))

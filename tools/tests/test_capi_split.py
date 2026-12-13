@@ -193,10 +193,9 @@ def test_the_family_routing_and_the_table_routing_are_two_modules(monkeypatch):
     family_moved = {"front": m["front"], "units": [dict(m["units"][0], families=[3, 4]),
                                                    dict(m["units"][1], families=[], words_families=[])]}
     assert cs.gen_tables(family_moved) == table_text and cs.gen_families(family_moved) != families
-    # the one-module map is the same functions, assembled from the same generators
-    whole = cs.gen_map(m)
-    for part in ("\n".join(cs._family_fns(m)), "\n".join(cs._table_fn(m)), "\n".join(cs._unit_name_fn(m))):
-        assert part in whole
+    # the one-module map is gone: the staging walk no longer takes it as a module the build writes
+    assert not hasattr(cs, "gen_map") and not any(cs.REMOVED_MAP == g or cs.REMOVED_MAP.startswith(g)
+                                                  for g in cs.STAGE_GENERATED)
 
 
 def test_the_front_hook_form_does_not_import_the_routing_map():
