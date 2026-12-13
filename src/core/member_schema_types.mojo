@@ -1060,17 +1060,24 @@ comptime SCHEMA_PARAM_SLOT = "{@P}"
 comptime SCHEMA_OWNER_SLOT = "{@E}"
 
 
-@always_inline
-def _schema_kind_text(mut p: SchemaParam, owner: String, k: Int, text: StaticString):
-    """Kind text `k` of `p` from its pool entry ("": none, the list keeps its "")."""
-    # (audit schema-compact: the tests run on a String, the form with precedent in the tree, member_host_surface.mojo
-    # `"..." in text`; `in` / `byte_length` on a StaticString had none. The String is the one the old line made.)
-    var s = String(text)
+def schema_kind_text_fill(mut p: SchemaParam, owner: String, k: Int, var s: String):
+    """Kind text `k` of `p` (0 .. SCHEMA_VALUE_KINDS - 1: the caller's loop) from its pool entry `s` ("": none, the
+    list keeps its ""), the slots filled. THE ONE BODY of the fill: the packed tables' decoder
+    (core/member_schema_decode.mojo, lane w55-schema-tables: a pool entry read from a packed row) and
+    `schema_kind_texts` below (a pool entry that is a string constant) both call it."""
     if s.byte_length() == 0:
         return
     if SCHEMA_PARAM_SLOT in s or SCHEMA_OWNER_SLOT in s:
         s = s.replace(SCHEMA_OWNER_SLOT, owner).replace(SCHEMA_PARAM_SLOT, p.name)
     p.kind_texts[k] = s^
+
+
+@always_inline
+def _schema_kind_text(mut p: SchemaParam, owner: String, k: Int, text: StaticString):
+    """Kind text `k` of `p` from its pool entry ("": none, the list keeps its "")."""
+    # (audit schema-compact: the tests run on a String, the form with precedent in the tree, member_host_surface.mojo
+    # `"..." in text`; `in` / `byte_length` on a StaticString had none. The String is the one the old line made.)
+    schema_kind_text_fill(p, owner, k, String(text))
 
 
 @no_inline

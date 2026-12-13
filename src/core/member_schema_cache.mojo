@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE SCHEMA ESTIMATORS, BUILT ONCE PER BINARY (lane LOOP-SPINE, 2026-12-06).
 
-WHY. `schema_estimator(index)` (core/member_schema_table.mojo, generated) BUILDS the estimator every time it is
-called: an if-chain to the index, then every parameter, method, attribute and refusal text appended into a new
-`SchemaEstimator` (hundreds of `String` and `List` builds for a large estimator). Since the C library (lanes CAPI,
+WHY. Building an estimator from the table is hundreds of `String` and `List` builds for a large one: every parameter,
+method, attribute and refusal text appended into a new `SchemaEstimator` (until lane w55-schema-tables, 2026-12-13,
+by a generated builder function, `schema_estimator(index)`; since then by core/member_schema_decode.mojo reading the
+estimator's PACKED ROW, core/member_schema_rows.mojo: the same structure, the same once). Since the C library (lanes CAPI,
 CAPI-STATE, R1 READER-3) that build ran on the per-call path of a state: once per C attribute read (twice in the
 two-call sizing protocol), per fit AND per partial_fit step (`_fit_steps`), per nested estimator per fit stage of a
 META (`_nested_stage`), per call given keywords, per get_param / set_params, per sizing question of a RESULT method;
@@ -37,7 +38,13 @@ from std.atomic import Atomic, Ordering
 from std.memory import alloc
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.member_schema_types import SchemaEstimator
-from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name
+# lane w55-schema-tables (2026-12-13): the table is packed data (core/member_schema_rows*.mojo). A build is two
+# steps: the ROW (`schema_packed_row`: four words; in a split library one ask of the unit that owns the estimator's
+# family, core/member_schema_seam.mojo) and its DECODING (`schema_decode_estimator`), still once per estimator per
+# binary, here. The index gives the count, the names and the families (no hash in this module's closure).
+from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_name_at, schema_family_at
+from core.member_schema_rows import schema_packed_row
+from core.member_schema_decode import schema_decode_estimator
 
 #: Sections: binaries of one process that read the schema (each Python wheel unit that reads it is one).
 comptime _SECTIONS = 1024
@@ -62,7 +69,7 @@ struct _Section(Movable):
         self.views = List[Int64](length=max(SCHEMA_ESTIMATOR_COUNT, 1), fill=Int64(0))
         self.names = List[String](capacity=SCHEMA_ESTIMATOR_COUNT)
         for i in range(SCHEMA_ESTIMATOR_COUNT):  # driver-loop: over the table's names, once per binary
-            self.names.append(schema_estimator_name(i))
+            self.names.append(schema_name_at(i))  # nine digits of the index's directory and one String each
 
 
 struct SchemaEstimatorCache(Defaultable, Movable):
@@ -138,24 +145,28 @@ def _section() raises -> _SectionPtr:
 
 def schema_estimator_ref(index: Int) raises -> SchemaEstimatorPtr:
     """Estimator `index` of the schema table, built at its first use in this binary and kept for the process (module
-    note): the generated `schema_estimator(index)` without the build on every use. Read it in place
+    note): its packed row decoded once, never on a later use. Read it in place
     (`ref e = schema_estimator_ref(i)[]`); it is never written after its publication. An index outside the table is
     refused in the table's own words."""
     if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:
-        _ = schema_estimator(index)  # raises the table's refusal
-        raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")
+        raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")  # the table's words
     var section = _section()
     var word = rebind[_WordPtr](section[].estimators.unsafe_ptr()) + index
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if address != 0:
         return SchemaEstimatorPtr(unsafe_from_address=address)
+    # FIRST USE in this binary. The row is asked for BEFORE the lock (lane w55-schema-tables): in a split library the
+    # ask may open the owning unit (a dlopen and its HELLO under core/split_unit.mojo's own lock, milliseconds), and
+    # this lock is a spin lock every other first use waits on. Two threads at one first use both ask (four words
+    # each); one decodes, under the lock, as the builder ran under it before.
+    var text = schema_packed_row(index, schema_family_at(index))
     var cache = _CACHE.get_or_create_ptr()
     var lock = rebind[_WordPtr](cache[].lock.unsafe_ptr())
     shared_slot_lock(lock)
     try:
         address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
         if address == 0:
-            var built = schema_estimator(index)
+            var built = schema_decode_estimator(text)
             var kept = alloc[SchemaEstimator](1)
             kept.unsafe_write(built^)
             address = Int(kept)
