@@ -70,8 +70,9 @@ comptime _BYTE_LM_FORMAT = "mojolearn.small-byte-lm-json-checkpoint.v1"
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import (
-    archive_members_of, archive_saved_text, archive_zip_bytes, archive_load_state, ArchiveLoad,
+    archive_members_of, archive_saved_text, archive_zip_bytes, ArchiveLoad,
 )
+from core.archive_load_state import archive_load_state  # the one load tail (lane w55-layers: its own module)
 # lane split-seams-b: the families' file bodies (the old `_save_members` / `_load_of` branches, moved unchanged to
 # core/archive_unit_<unit>.mojo) are asked through core/seam_archive.mojo: direct inlined calls in the single library,
 # the owning unit's entry in a split build (the front compiles no family's reader or writer)

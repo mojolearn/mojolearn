@@ -31,11 +31,12 @@ from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_HOST_FOREST_NEW
 from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_I32
 from core.archive_member_common import (
-    ArchiveLoad, ArchiveBlock, archive_block_f64, archive_block_f32, archive_load_state, archive_value_text,
+    ArchiveLoad, ArchiveBlock, archive_block_f64, archive_block_f32, archive_value_text,
     archive_value_int, archive_value_float, archive_value_none, archive_members_of, archive_saved_text,
     archive_c_refusal, archive_block_of, ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT,
     archive_load_class_codes,
 )
+from core.archive_load_state import archive_load_state  # the one load tail (lane w55-layers: its own module)
 from xtrees.archive_member_trees import archive_load_forest
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
