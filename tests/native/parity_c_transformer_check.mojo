@@ -15,7 +15,7 @@ allocate_state / decode_session make (core/member_state_ops.mojo `member_state_o
   check_surface_refusals     float64 X named; a 2-D X; another d_model; a multi-token step; step without a state; a
                              float64 weight named; a transposed k_proj named; a missing weight; n_heads 3; a state of
                              another batch size; a step past capacity; max_tokens past the 8192 ceiling; a NaN in X
-                             named hidden_states; a NaN weight named
+                             named hidden_states; a NaN weight named (load, then the forward refuses it)
   check_state_and_session    forward with a state then token steps == the whole forward and the stateless forward;
                              cached_tokens after each call; keys() / values() shapes; a decode session's forward +
                              steps == the block's forward (also under the options record), its steps each equal to a
@@ -194,9 +194,24 @@ def check_surface_refusals() raises:
     three.put_text("numeric_mode", "identical")
     refused_with(_tb_refusal(three, _tb_weights(True, False, False, False, False, False)), "n_heads",
                  "n_heads 3 on d_model 32")
+    # The old test (test_transformer_hd128 at 216b2387dc: `block.set_params(weights=bad); block.forward(x)` inside one
+    # try) takes the refusal from either step, and the product refuses a non-finite weight where the column binds it:
+    # the CPU column at every forward (transformer_host_binding_impl `_host_weights_from` -> `refuse_bad_weights`),
+    # a GPU column when the attention entry builds its LlamaDeviceWeights (`_validate_finite`) at the first forward.
+    # load_state_dict copies the weights unjudged on both columns (mamba/nn_block_member.mojo `_load_from`), as the
+    # old door did (bindings/causal_lm_construct_door.mojo `_model_block` at 216b2387dc). So: load, then forward once.
     var nw = _tb_weights(True, False, False, False, False, False)
     nw.slots[_Q][5] = Float32(nan[DType.float64]())
-    refused_with(_tb_refusal(_tb_kw(), nw), "NaN in q_proj.weight", "a NaN in q_proj.weight")
+    var hn = 0
+    var said_nw = _tb_build(_tb_kw(), nw, hn)
+    if hn != 0:
+        try:
+            _ = _forward(hn, _x(1, 2, 6), 1, 2, Kw())
+        except error:
+            said_nw = String(error)
+        finally:
+            pb_free(hn)
+    refused_with(said_nw, "NaN in q_proj.weight", "a NaN in q_proj.weight")
 
 
 def check_state_and_session() raises:
