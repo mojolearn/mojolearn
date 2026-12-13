@@ -6,7 +6,6 @@ for a reason. `bench/results/` holds boards and measurements only.
 | What | Where | Who reads or writes it |
 |---|---|---|
 | What `python -m mojolearn verify` ships | `bindings/mojolearn/verify_reference/` (unchanged) | the wheel packers copy it; verify opens it from the installed package |
-| The recorded identity columns (the verify table's inputs, `INDEX.tsv` beside them) | `verification/records/identity/` | read: `_verify_reference.repository_record_paths` (`verify --all --emit-reference`, maintainer path), `tools/identity_columns.py`, `verify_surface_index.py`, `part_set_census.py`, the release identity tools; written: `tools/admit_identity_columns.sh`, `tools/retain_run_summary.py`, `tools/gap_column_leg.sh`; the wheel packers copy `host_surface.TRAINING_GPU_COLUMNS` and `GBDT_CTR_MODELS_DIR` from here |
 | Recorded classical host columns and saved models | `verification/records/classical_host/` | `tools/classical_host_gate.py` (`host_surface.CLASSICAL_GPU_COLUMNS`), `cpu-identity-gate.yml`, `test_host_surface.py`; two files are rows of `verification/records/CELLS_INDEX.tsv` |
 | Recorded forest / GBDT host fixtures | `verification/records/forest_host/` | `tools/forest_host_gate.py`, `forest-host-gate.yml`, `cpu-identity-gate.yml` (`host_surface.FOREST_RECORDED_ROOT`) |
 | Column-shaped records outside the identity columns (CELLS_INDEX rows and their run directories) | `verification/records/cells/{verification_faults,small_training,verify_external}/` | `tools/verify_surface_index.py`, `tools/part_set_census.py` (through `verification/records/CELLS_INDEX.tsv`), `test_verify_small.py` |
@@ -20,6 +19,17 @@ Rules: a record is never edited or moved by hand except with `git mv` of a whole
 in one commit; the indexes move with their data and `python3 tools/record_index.py check` stays `listed_ok`, 0
 unlisted. A new `*.log` is not added here (`.gitignore`, `tools/hooks/check_tree_additions.sh`); a tracked log moved
 in with its record stays.
+
+## Only the latest evidence is in the tree (Andrew, 2026-12-13)
+
+"I want the latest evidence and only the latest evidence in mojolearn." Dated or historical records that nothing
+reads were removed from the tree on 2026-12-13 (lane w61-evidence-latest). Their bytes are in git history at
+a5e8f19730 (`git show a5e8f19730:<path>`), in R2 and in `~/mojolearn-evidence/`:
+
+- `verification/records/identity/` (1,241 files, the September to November identity columns and `INDEX.tsv`): its
+  readers and writers (the old `_verify_reference`, `identity_columns.py`, `verify_surface_index.py`,
+  `part_set_census.py`, `admit_identity_columns.sh`, the wheel packers' `host_surface`) were deleted with the old
+  package; the core verify reads its references from `src/core/verify_references/`.
 
 ## Where it was (records and older docs cite the old paths)
 

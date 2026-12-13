@@ -294,7 +294,8 @@ Read when present: `lm.numeric_mode`, `lm.weight_format`, `lm.device`,
 not timed: its per-step contract is not fixed and the decode time is what a
 user's `generate` costs. The CPU column loads the package from a copy that
 carries no GPU set with `MOJOLEARN_HOST_DIR` naming the host bindings
-(the recipe of `verification/records/identity/2026-09-17_lowbit-m4/`), and
+(the recipe of the identity record `2026-09-17_lowbit-m4/`, in git history at
+a5e8f19730 under `verification/records/identity/`), and
 passes `device="cpu"`.
 
 ## What this record is not
