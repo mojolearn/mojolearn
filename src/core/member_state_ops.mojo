@@ -76,6 +76,9 @@ from core.seam_meta_state import seam_parallel_member_attach, seam_par_twin_rele
 from core.seam_meta_state import seam_meta_iterimp_publish  # lane w42-compile-fix: THE PER-STEP RENEW's entry
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
+# lane w49-compile-fix: the late-bound walk entry (core/meta_fitted_copy.mojo module note), published at the mint
+from core.member_meta_archive import meta_holds_states
+from core.meta_fitted_copy import META_WALK_COPY_LATE_KEY, meta_walk_copy_v1
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 # lane split-build round 2: SCVI's bodies through core/seam_neural.mojo (inlined direct calls in the single library;
 # through the neural unit in a split build)
@@ -125,10 +128,16 @@ from core.fit_refusal_words import fit_refusal_family, fit_refusal_reworded  # l
 
 def member_state_mint_made(var made: MemberNamed) raises -> Int:
     """A state the core made into the state table: its handle. The table's refusal (full) frees the member state (and
-    a META's plan store entry) first. Once per state (was capi/mojolearn_core_capi.mojo `_mint`)."""
+    a META's plan store entry) first. Once per state (was capi/mojolearn_core_capi.mojo `_mint`).
+    A composite's mint publishes the walk's late-bound entry (core/meta_fitted_copy.mojo)."""
     var record = MemberSchemaRecord()
     swap(record, made.record)
     try:
+        # lane w49-compile-fix (applied by w49-native, wave49-core-causes.md entry 1): a state that owns or names nested
+        # states publishes the walk's late-bound entry first (a member body copies such a state through it:
+        # core/meta_fitted_copy.mojo `meta_fitted_copy_late`); three compares and one len for any other mint
+        if meta_holds_states(made.plan.family) or len(record.nested_index) > 0:
+            member_late_publish(META_WALK_COPY_LATE_KEY, meta_walk_copy_v1)
         return member_state_mint(made.plan.copy(), made.state, record^)
     except error:
         var free = MemberCall(made.plan.route, made.state)

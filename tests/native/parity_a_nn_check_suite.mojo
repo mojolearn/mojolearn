@@ -97,7 +97,11 @@ def _lookup() raises:
         require(grad[k * 6] == Float64(count), "gradient row " + String(k) + " is not the count of its id")
     var back = Embedding.load(e.save())
     require(same_f32(back.weight(), e.weight()), "load changed the weight bytes")
-    require(back.padding_idx() == e.padding_idx(), "load changed padding_idx")
+    # w49-native (job 0104 nn row 1: "attribute padding_idx is not one int64"): this layer is made with no padding row,
+    # so padding_idx is None (no bytes) and the typed int getter refuses it; None is compared as stored, both sides
+    var pad = e.member.attribute(String("padding_idx"))
+    require(len(pad) == 0, "an Embedding made with no padding row answers padding_idx " + String(len(pad)) + " bytes")
+    require(same_bytes(back.member.attribute(String("padding_idx")), pad), "load changed padding_idx")
     require(same_f64(_forward_rows(back, ids), y), "a loaded Embedding forwards other rows")
 
 

@@ -123,7 +123,7 @@ def member_partial_classes_refused(given: List[SchemaValue], est: String) raises
 
 
 def _given_view(value: SchemaValue, y_dtype: Int, est: String, mut ints: List[Int64], mut text: List[UInt8],
-                empty_text: String) raises -> MemberMatrix:
+                empty_text: String, makes_table: Bool = True) raises -> MemberMatrix:
     """The `classes` value as a label vector the encoder reads (module note): an INTEGERS value's exact int64
     elements (`value.exact`, decision (c)); an ARRAY / NUMBERS value's float64 elements (as int64 when y is integral
     and every element is a whole number within 2**53: `ints`); or a TEXT value's "\\x1f"-joined values repacked
@@ -143,6 +143,14 @@ def _given_view(value: SchemaValue, y_dtype: Int, est: String, mut ints: List[In
         if integral:
             for i in range(n):  # small-loop(the given classes, once per call that gives them)
                 var v = value.numbers[i]
+                if not makes_table and v - v == 0.0 and (v >= _TWO_53 or v <= -_TWO_53):
+                    # w49-native (job 0104 parity_a tail4 row 17): a LATER call's classes only compared with the
+                    # fitted ones (`_same`: Python's list ==, exact between int and float, `_int_float_equal`), never
+                    # made the table, so nothing is rounded into a class: kept as float64 and compared, refused in the
+                    # doors' "must match" words when they differ (was this magnitude refusal, which only the FIRST
+                    # call's table needs)
+                    integral = False
+                    continue
                 if v - v == 0.0 and (v >= _TWO_53 or v <= -_TWO_53):
                     # AUDIT M-NB (2026-12-06): an integer y's class of magnitude 2**53 or more has no exact float64
                     # form (2**53 + 1 arrives as 2**53): it was kept as a float64 class and every int64 label was
@@ -178,12 +186,13 @@ def _given_view(value: SchemaValue, y_dtype: Int, est: String, mut ints: List[In
         + "NUMBERS value (numeric labels), a TEXT value (text labels joined by the unit separator \\x1f) or NONE")
 
 
-def _given_table(value: SchemaValue, y_dtype: Int, est: String, empty_text: String) raises -> MemberLabels:
+def _given_table(value: SchemaValue, y_dtype: Int, est: String, empty_text: String,
+                 makes_table: Bool) raises -> MemberLabels:
     """The encoder's classes of the `classes` value (`_given_view`, then the one encoder). Once per call that gives
     a classes value the record does not already hold."""
     var ints = List[Int64]()
     var text = List[UInt8]()
-    var view = _given_view(value, y_dtype, est, ints, text, empty_text)
+    var view = _given_view(value, y_dtype, est, ints, text, empty_text, makes_table)
     var scratch = List[Int32]()
     var encoded = member_labels_encode(view, est, scratch)
     _ = len(ints)  # read through `view` by the encoder above
@@ -493,7 +502,7 @@ def member_partial_classes_codes(known: List[MemberLabels], given: List[SchemaVa
         pass  # the record's classes repeated as they are (AUDIT M-NB): nothing encoded, sorted or allocated
     elif has:
         var encoded = _given_table(given[0], y.dtype & _LAYOUT_MASK, est,
-                                   "ValueError: mojolearn: " + est + ".partial_fit: classes holds no label")
+                                   "ValueError: mojolearn: " + est + ".partial_fit: classes holds no label", first)
         if not first:
             if not _same(encoded, known[0]):
                 raise Error("mojolearn: `classes=" + _list_str(encoded) + "` is not the same as on last call to "
@@ -568,7 +577,7 @@ def member_partial_labels(known: List[MemberLabels], takes_classes: Bool, given:
         if first and not has:
             raise Error("ValueError: classes must be provided on the first " + est + ".partial_fit call")
         if has and not (not first and _given_is(given[0], known[0])):
-            var fresh = _given_table(given[0], y.dtype & _LAYOUT_MASK, est, "ValueError: y is empty")
+            var fresh = _given_table(given[0], y.dtype & _LAYOUT_MASK, est, "ValueError: y is empty", first)
             if not first:
                 if not _same(fresh, known[0]):
                     raise Error("ValueError: classes must match the first partial_fit call")

@@ -183,6 +183,7 @@ from core.member_families import (
     MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_XDECOMP,
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_MLP, member_family_name,
+    MEMBER_FAMILY_GP,  # w49-native: a fingerprint fit's width in bits is the GP's only
 )
 # lane untangle-front (2026-12-09): the door's four family calls (the outlier label, TargetEncoder's splits and cv
 # capture, Sequential.layers) through core/seam_door_family.mojo: inlined direct calls in the single library, the
@@ -264,7 +265,7 @@ from core.device_route import DEVICE_INSTALL
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr
 from core.member_schema_text import schema_repr_text
 from core.member_route_resolve import member_route, member_route_words
-from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
+from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
 # lane split-seams-a: through core/seam_sequence.mojo (inlined direct calls; the nnmodels unit in a split build)
 from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_state_dict
@@ -2118,11 +2119,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         var features = call.x.cols if call.x.cols > 0 else 0
         if call.x.steps > 0 and features % call.x.steps == 0:
             features = features // call.x.steps
-        if (mask & MEMBER_X_FP_WORDS) != 0:
+        if (mask & MEMBER_X_FP_WORDS) != 0 and plan.family == MEMBER_FAMILY_GP:
             # w31-pa (box run 0098, parity_a tail4 row 25: a GPR(TanimotoKernel) on (32, 8) packed uint8 rows answered
-            # n_features_in_ 8): a fingerprint state reads UNSIGNED words as packed bits, one feature per bit (the GP,
-            # SVM and k-NN fingerprint members' one rule, gaussian_process/gp_member.mojo `_fp_words_in`), so the
-            # fitted width is the bit count; signed words and bools are one feature a column. One compare otherwise
+            # n_features_in_ 8): a GP Tanimoto state reads UNSIGNED words as packed bits, one feature per bit
+            # (gaussian_process/gp_member.mojo `_fp_words_in`), so its fitted width is the bit count; signed words and
+            # bools are one feature a column. w49-native (wave49-core-causes entry 4, job 0104 every adapter):
+            # SVC(kernel='tanimoto') and the k-NN fingerprint metrics keep the PACKED width (n_features_in_ = bytes per
+            # row, as their refusal counts them). Two compares otherwise
             var word = call.x.dtype & 255
             var item = 1 if word == MEMBER_U8 else (2 if word == MEMBER_U16 else (4 if word == MEMBER_U32 else (
                 8 if word == MEMBER_U64 else 0)))
@@ -3821,8 +3824,11 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     elif call.y.rows != rows:
         if envelope:
             raise Error("y and X have different numbers of rows")  # the EllipticEnvelope door's words (:101)
+        # w49-native (job 0104 parity_a members row 21): scikit-learn's words, then the old package's score words
+        # (216b2387dc bindings/classical_labels_door.mojo:1767 "y_true and y_pred lengths differ", which its forest,
+        # logistic, linear and GP scores raised): both texts callers match on, in one refusal
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
-            + String(call.y.rows) + "]")
+            + String(call.y.rows) + "] (y_true and y_pred lengths differ)")
     var weights = 0
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x
@@ -3871,12 +3877,29 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             var y_codes = y.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
             # lane core-labels-out (NOT_IN_CORE row 4): int64 codes are narrowed here once (python_capi `_score_y` copied
             # them to int32 itself: EllipticEnvelope's +-1)
-            if (y_codes != MEMBER_I32 and y_codes != MEMBER_I64) or y.cols != 1:
+            var floats = y_codes == MEMBER_F32 or y_codes == MEMBER_F64
+            if (y_codes != MEMBER_I32 and y_codes != MEMBER_I64 and not floats) or y.cols != 1:
                 raise Error("TypeError: mojolearn core: " + est + ".score takes y as int32 class codes (one column) "
                     + "or, for a fit on numeric labels, the labels")
             codes = List[Int32](unsafe_uninit_length=rows * per)
-            member_convert(y.data + y.offset * y.stride * member_dtype_bytes(y_codes), y_codes, y.stride,
-                           Int(codes.unsafe_ptr()), MEMBER_I32, rows * per, 1, False)
+            if floats:
+                # w49-native (job 0104 parity_a search row 5): a float y of whole labels (EllipticEnvelope's +-1.0, as
+                # scikit-learn's accuracy_score takes them) was refused. Read as float64 once (`member_convert`), each
+                # value whole and int32 or refused in words (a fraction is a continuous target, never truncated
+                # into a hit); one compare for an integer y
+                var wide = List[Float64](unsafe_uninit_length=rows * per)
+                member_convert(y.data + y.offset * y.stride * member_dtype_bytes(y_codes), y_codes, y.stride,
+                               Int(wide.unsafe_ptr()), MEMBER_F64, rows * per, 1, False)
+                for i in range(rows * per):  # small-loop(the score's y labels, as member_convert's own copy)
+                    var v = wide[i]
+                    if not (v >= -2147483648.0 and v <= 2147483647.0) or v != Float64(Int64(v)):  # NaN fails the range
+                        raise Error("ValueError: mojolearn core: " + est + ".score: y holds " + String(v)
+                            + ", which is no class label (classification metrics take whole labels, not a continuous "
+                            + "target)")
+                    codes[i] = Int32(Int64(v))
+            else:
+                member_convert(y.data + y.offset * y.stride * member_dtype_bytes(y_codes), y_codes, y.stride,
+                               Int(codes.unsafe_ptr()), MEMBER_I32, rows * per, 1, False)
         var predicted = List[Int32](unsafe_uninit_length=rows * per)
         # n x T codes for a per-step classifier (lane mlpseq; the member's `_predict_options_body`), n x 1 otherwise
         predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, per, MEMBER_I32)
@@ -4531,6 +4554,15 @@ def member_host_new_admitted(index: Int, keys: List[String], values: List[Schema
     the plan store entry (`meta_admit_release`) when this raises."""
     ref e = schema_estimator_ref(index)[]  # read in place (lane LOOP-SPINE)
     var packed = schema_words_staged_on(e, keys, values)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        # w49-native (job 0104 parity_a device row 2): a META's admission routes with the default device
+        # (ensemble/meta_admit.mojo `meta_admit_plan`), so its own device word was never asked of this column and
+        # GridSearchCV(device='gpu') was made on the CPU column. The words every other construction gets from
+        # `member_route` (DEVICE_GPU_ABSENT_TEXT); the GPU column keeps serving device='cpu' (the search's host folds,
+        # model_selection/meta_admit_search.mojo). One compare, once per META construction; the caller releases the plan
+        var refusal = member_route_device_refusal(packed.device)
+        if refusal.byte_length() > 0:
+            raise Error(refusal^)
     var words = plan.params.copy()  # the six admitted words: what NEW reads (never the schema's packed words)
     return _new_made(index, e, keys, values, plan^, words^, packed)
 

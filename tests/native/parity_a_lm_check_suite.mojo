@@ -588,6 +588,11 @@ def _registry() raises:
     var names = reg.texts(String("names"))
     var offsets = reg.ints(String("offsets"))
     var sizes = reg.ints(String("sizes"))
+    # w49-native (job 0104 row 11): each named tensor in its registry shape (flat words `shapes`, each tensor's end in
+    # `shape_ends`), as the old door required (bindings/sequential_language_model_unpack.mojo `_lm_same_shape`, 60ae762384):
+    # the check passed every tensor flat ([size]) and the core refused "parameters[embed] has the wrong shape"
+    var flat_shapes = reg.ints(String("shapes"))
+    var shape_ends = reg.ints(String("shape_ends"))
     var pieces = List[List[Float32]]()
     for i in range(len(names)):  # small-loop(registry tensors)
         var piece = List[Float32](capacity=sizes[i])
@@ -597,7 +602,10 @@ def _registry() raises:
     var by_name = _lm(_no_k(), _no_v())
     var args = List[NdArg]()
     for i in range(len(names)):  # small-loop(registry tensors)
-        args.append(NdArg(Int(pieces[i].unsafe_ptr()), [sizes[i]], MEMBER_F32))
+        var dims = List[Int]()
+        for s in range(shape_ends[i - 1] if i > 0 else 0, shape_ends[i]):  # small-loop(one tensor's shape words)
+            dims.append(flat_shapes[s])
+        args.append(NdArg(Int(pieces[i].unsafe_ptr()), dims^, MEMBER_F32))
     var words = List[Int64]()
     _ = admit_named(by_name, MEMBER_OP_TRANSFORM, 125, _no_k(), _no_v(), args, names, List[Bool](), words)
     _ = len(pieces)
