@@ -240,15 +240,26 @@ def _step[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int, mut sr
     return curve[0]
 
 
-def _load_refused[E: Exec & Movable & Deinitable, KIND: Int](
-    sid: Int, file: String, expect: ProgramTrainingSource, needle: String,
-) raises -> Bool:
-    """Is a load of `file` with the source words `expect` refused with a message holding `needle`?"""
+def _load_said[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, file: String, expect: ProgramTrainingSource,
+) raises -> String:
+    """The refusal of a load of `file` with the source words `expect` ("accepted" when it loaded)."""
     try:
         _ = program_training_load[E, KIND](sid, file, expect)
     except error:
-        return needle in String(error)
-    return False
+        return String(error)
+    return String("accepted")
+
+
+def _load_refused[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, file: String, expect: ProgramTrainingSource, needle: String, what: String,
+) raises -> Bool:
+    """Is a load of `file` with the source words `expect` refused with a message holding `needle`? A wrong answer fails
+    the unit naming `what` and the words the load gave (w51-native, job 0105 row 1: the failure named no cause)."""
+    var said = _load_said[E, KIND](sid, file, expect)
+    if needle not in said:
+        _fail(what + " (the load said: " + said + ")")
+    return True
 
 
 def run_resume_unit[E: Exec & Movable & Deinitable, KIND: Int](root: String, var first: E, var second: E) raises:
@@ -341,25 +352,26 @@ def run_resume_unit[E: Exec & Movable & Deinitable, KIND: Int](root: String, var
         wrong.fingerprint = 1
         var before = ops_session[E, KIND](fresh)
         var opts_before = len(before[].opts)
-        var refused = _load_refused[E, KIND](fresh, previous, wrong, "not the data the checkpoint was saved with")
+        var refused = _load_refused[E, KIND](fresh, previous, wrong, "not the data the checkpoint was saved with",
+                                             "a load for another source's fingerprint must be refused by name")
         # same-shaped replacement data (the sealed twin): refused by name
         var replaced = saved.copy()
         replaced.fingerprint = twin_fingerprint
-        if not _load_refused[E, KIND](fresh, previous, replaced, "not the data the checkpoint was saved with"):
-            _fail("a resume on same-shaped replacement data must be refused by name")
+        _ = _load_refused[E, KIND](fresh, previous, replaced, "not the data the checkpoint was saved with",
+                                   "a resume on same-shaped replacement data must be refused by name")
         # a changed field mapping: other input fields, then another target
         var remapped = saved.copy()
         remapped.inputs = [BS_FIELD_STEPS, BS_FIELD_MASK]
-        if not _load_refused[E, KIND](fresh, previous, remapped, "are not the fields the checkpoint was trained on"):
-            _fail("a resume with other input fields must be refused by name")
+        _ = _load_refused[E, KIND](fresh, previous, remapped, "are not the fields the checkpoint was trained on",
+                                   "a resume with other input fields must be refused by name")
         var retargeted = saved.copy()
         retargeted.target = BS_FIELD_TARGETS
-        if not _load_refused[E, KIND](fresh, previous, retargeted, "is not the checkpoint's"):
-            _fail("a resume with another target field must be refused by name")
+        _ = _load_refused[E, KIND](fresh, previous, retargeted, "is not the checkpoint's",
+                                   "a resume with another target field must be refused by name")
         var replanned = saved.copy()
         replanned.seed = 6
-        if not _load_refused[E, KIND](fresh, previous, replanned, "so its batches would differ"):
-            _fail("a resume with another seed must be refused by name")
+        _ = _load_refused[E, KIND](fresh, previous, replanned, "so its batches would differ",
+                                   "a resume with another seed must be refused by name")
         if (not refused or len(before[].opts) != opts_before or len(before[].opt_states) != 0
                 or len(before[].pg_tables) != 0):
             _fail("a load refused for the wrong source must leave the session unchanged")
