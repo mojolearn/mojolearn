@@ -107,6 +107,23 @@ def test_a_family_file_selects_the_checks_importing_it_and_the_c_runner_only(tmp
     assert adapters == ["c"]  # a core change is replayed once, through the C runner
 
 
+def test_a_library_change_selects_every_check_that_runs_in_the_built_units(tmp_path):
+    # lane w46-plan (THE UNIT FRONT FOR CHECKS): tb reaches a module the split stage replaces with the front's form
+    # (here core/only_b.mojo), so it runs part of its answer in the built units and its verdict holds the library key; a
+    # change to the front's forms (in no check's own closure) moves that key, so the affected tier selects tb (and the
+    # linked tl), never ta
+    root = _tree(tmp_path / "r")
+    (root / "tools/ops").mkdir(parents=True, exist_ok=True)
+    (root / "tools/ops/capi_units.json").write_text(json.dumps(
+        {"front": {"overlay": {"core/only_b.mojo": "capi/split/front/core/only_b.mojo"}}, "units": []}))
+    (root / "src/capi/split/front/core").mkdir(parents=True)
+    (root / "src/capi/split/front/core/only_b.mojo").write_text("def b() -> Int:\n    return 30\n")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "front")
+    native, _, _ = _select(root, tmp_path, {"src/capi/split/front/core/only_b.mojo": "def b() -> Int:\n    return 31\n"})
+    assert native == ["tb", "tl"]
+
+
 def test_a_shared_core_file_selects_every_check_that_imports_it(tmp_path):
     root = _tree(tmp_path / "r")
     native, adapters, _ = _select(root, tmp_path, {"src/core/shared.mojo": "def shared() -> Int:\n    return 10\n"})

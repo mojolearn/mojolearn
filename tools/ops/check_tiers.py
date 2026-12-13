@@ -215,6 +215,12 @@ def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -
     mojo = [p for p in changed if p.endswith(".mojo")]
     data_changed = [p for p in changed if not p.endswith(".mojo") and _under(p, [r + "/" for r in ntc.DATA_ROOTS])]
     index = ntc.DataIndex(repo, data_changed) if data_changed else None
+    # THE UNIT FRONT FOR CHECKS (lane w46-plan): a core check reaching a module through which its program asks the built
+    # units (native_testsuite_cache.overlay_targets: the front overlay, the schema hooks, the split runtime) holds the
+    # library key in its verdict, so a library change (a unit's source, the front's forms under src/capi/split/, the
+    # build steps: none of them in its own closure) moves its key; it is selected as a linked check is, or the affected
+    # tier would skip a check whose answer the change reaches
+    front = {(repo / "src" / t).resolve() for t in ntc.overlay_targets(repo)} if lib else set()
     why: dict[str, str] = {}
     named_data: set[str] = set()
     for n in names:
@@ -234,6 +240,8 @@ def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -
                 continue
         if lib and ntc.is_linked(paths[n]):
             why[n] = f"a linked check, and the library changed ({lib[0]})"
+        elif lib and closure & front:
+            why[n] = f"it runs part of its answer in the built units, and the library changed ({lib[0]})"
     stray = [p for p in data_changed if p not in named_data and p.startswith(("src/checks/", "tests/native/"))]
     if stray:
         for n in names:
