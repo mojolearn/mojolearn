@@ -232,32 +232,34 @@ def _case_decision() raises -> Bool:
     return ok
 
 
+def _one_case(c: Int, failed_at: Int) raises:  # (never raises: every outcome is the case's verdict; a file-scope
+    # ThreadBody: checks/native_tests/testsuite_base.mojo; `failed_at` is the verdict list's address)
+    var verdict = UInt8(0)
+    try:
+        var ok = False
+        if c == 0:
+            ok = _case_regressor_every_row()
+        elif c == 1:
+            ok = _case_classifier_votes()
+        elif c == 2:
+            ok = _case_bootstrap_samples()
+        elif c == 5:
+            ok = _case_decision()
+        else:
+            ok = _case_batched_samples(c == 3)
+        if not ok:
+            verdict = UInt8(1)
+    except:
+        verdict = UInt8(2)
+    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
+
+
 def test_general_bagging() raises:
     comptime cases = 6
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
-    def one_case(c: Int) raises {imm failed_at}:  # (never raises: every outcome is the case's verdict)
-        var verdict = UInt8(0)
-        try:
-            var ok = False
-            if c == 0:
-                ok = _case_regressor_every_row()
-            elif c == 1:
-                ok = _case_classifier_votes()
-            elif c == 2:
-                ok = _case_bootstrap_samples()
-            elif c == 5:
-                ok = _case_decision()
-            else:
-                ok = _case_batched_samples(c == 3)
-            if not ok:
-                verdict = UInt8(1)
-        except:
-            verdict = UInt8(2)
-        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
-
-    check_cases_threads("general bagging cases", cases, one_case)
+    check_cases_threads("general bagging cases", cases, _one_case, failed_at)
     require(failed[0] == UInt8(0), "BaggingRegressor(LinearRegression) predicts the plane and keeps every row (verdict "
             + String(Int(failed[0])) + ")")
     require(failed[1] == UInt8(0), "BaggingClassifier(RidgeClassifier) votes one-hot on separated groups (verdict "

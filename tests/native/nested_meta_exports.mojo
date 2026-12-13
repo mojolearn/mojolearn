@@ -131,22 +131,24 @@ def _case_initial_imputer() raises -> Bool:
     return ok
 
 
+def _one_case(c: Int, failed_at: Int) raises:  # (never raises: every outcome is the case's verdict; a file-scope
+    # ThreadBody: checks/native_tests/testsuite_base.mojo; `failed_at` is the verdict list's address)
+    var verdict = UInt8(0)
+    try:
+        var ok = _case_nested_meta() if c == 0 else _case_initial_imputer()
+        if not ok:
+            verdict = UInt8(1)
+    except:
+        verdict = UInt8(2)
+    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
+
+
 def test_exports_outlive_their_meta() raises:
     comptime cases = 2
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
-    def one_case(c: Int) raises {imm failed_at}:  # (never raises: every outcome is the case's verdict)
-        var verdict = UInt8(0)
-        try:
-            var ok = _case_nested_meta() if c == 0 else _case_initial_imputer()
-            if not ok:
-                verdict = UInt8(1)
-        except:
-            verdict = UInt8(2)
-        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
-
-    check_cases_threads("nested exports", cases, one_case)
+    check_cases_threads("nested exports", cases, _one_case, failed_at)
     require(failed[0] == UInt8(0), "a fitted nested META export outlives its meta-estimator (verdict "
             + String(Int(failed[0])) + ")")
     require(failed[1] == UInt8(0), "initial_imputer_ outlives its IterativeImputer (verdict " + String(Int(failed[1]))

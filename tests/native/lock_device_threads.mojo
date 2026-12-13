@@ -292,6 +292,21 @@ def _gil_free(base: LockDeviceCase) raises -> Bool:
     return (Int(mask[0]) & CAPI_GIL_FREE) != 0
 
 
+def _thread_unit(unit: Int, context: Int) raises:
+    """One unit of the thread case, a file-scope `ThreadBody` (checks/native_tests/testsuite_base.mojo: a thread's
+    entry cannot be generic over a closure type). `context`: the address of three words, the references' list, the
+    case and the differing-unit counter."""
+    var words = UnsafePointer[Int, MutAnyOrigin](unsafe_from_address=context)
+    var refs = words[unsafe_offset=0]
+    var case_at = words[unsafe_offset=1]
+    var bad_at = words[unsafe_offset=2]
+    var mine = _run_once(UnsafePointer[ExplicitCase, MutAnyOrigin](unsafe_from_address=case_at)[], unit % 2)
+    ref want = UnsafePointer[List[_Answer], MutAnyOrigin](unsafe_from_address=refs)[][unit % 2]
+    if not lock_same_words(mine.words, want.words) or not _same_bytes(mine.blob, want.blob):
+        _ = Atomic[Int64].fetch_add(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at), Int64(1))
+        raise Error("unit " + String(unit) + " (seed " + String(unit % 2) + ") differs from the single-thread run")
+
+
 def lock_device_explicit_case(scenario: ExplicitCase) raises:
     """The family thread case (module note) over the case's own inputs: 8 units on two seeds at once, each equal to its
     seed's single-thread reference, words and blob; the kind carries MOJOLEARN_GIL_FREE."""
@@ -316,14 +331,14 @@ def lock_device_explicit_case(scenario: ExplicitCase) raises:
     var bad = List[Int64](length=1, fill=Int64(0))
     var bad_at = Int(bad.unsafe_ptr())
 
-    def body(unit: Int) raises {imm refs, imm case_at, imm bad_at}:
-        var mine = _run_once(UnsafePointer[ExplicitCase, MutAnyOrigin](unsafe_from_address=case_at)[], unit % 2)
-        ref want = UnsafePointer[List[_Answer], MutAnyOrigin](unsafe_from_address=refs)[][unit % 2]
-        if not lock_same_words(mine.words, want.words) or not _same_bytes(mine.blob, want.blob):
-            _ = Atomic[Int64].fetch_add(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at), Int64(1))
-            raise Error("unit " + String(unit) + " (seed " + String(unit % 2) + ") differs from the single-thread run")
-
-    check_cases_threads(base.name + " threads", _UNITS, body)
+    # the thread body's three words (refs, the case, the differing-unit counter), read by `_thread_unit` through
+    # their address until check_cases_threads returns
+    var words = List[Int](length=3, fill=0)
+    words[0] = refs
+    words[1] = case_at
+    words[2] = bad_at
+    check_cases_threads(base.name + " threads", _UNITS, _thread_unit, Int(words.unsafe_ptr()))
+    _ = len(words)
     require(Atomic.load[ordering=Ordering.ACQUIRE](MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at)) == 0,
             base.name + ": a concurrent unit differed")
     _ = len(reference)

@@ -162,8 +162,13 @@ def save_case(unit: Int) raises:
     _ = back.handle
 
 
+def _save_case_unit(unit: Int, context: Int) raises:
+    """`save_case` as a `ThreadBody` (checks/native_tests/testsuite_base.mojo); no context."""
+    save_case(unit)
+
+
 def test_iterimp_save_round_trips() raises:
-    check_cases_threads("iterimp_save", 4, save_case)
+    check_cases_threads("iterimp_save", 4, _save_case_unit)
 
 
 def main() raises:

@@ -109,22 +109,24 @@ def _case_stratified_refused() raises -> Bool:
     return words.find("Supported target types are: ('binary', 'multiclass'). Got 'multiclass-multioutput' instead.") >= 0
 
 
+def _one_case(c: Int, failed_at: Int) raises:  # (never raises: every outcome is the case's verdict; a file-scope
+    # ThreadBody: checks/native_tests/testsuite_base.mojo; `failed_at` is the verdict list's address)
+    var verdict = UInt8(0)
+    try:
+        var ok = _case_predicts_both_outputs() if c == 0 else _case_stratified_refused()
+        if not ok:
+            verdict = UInt8(1)
+    except:
+        verdict = UInt8(2)
+    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
+
+
 def test_multi_output_search() raises:
     comptime cases = 2
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
-    def one_case(c: Int) raises {imm failed_at}:  # (never raises: every outcome is the case's verdict)
-        var verdict = UInt8(0)
-        try:
-            var ok = _case_predicts_both_outputs() if c == 0 else _case_stratified_refused()
-            if not ok:
-                verdict = UInt8(1)
-        except:
-            verdict = UInt8(2)
-        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
-
-    check_cases_threads("multi-output search cases", cases, one_case)
+    check_cases_threads("multi-output search cases", cases, _one_case, failed_at)
     require(failed[0] == UInt8(0), "a search over KNeighborsClassifier fits a two-column y and predicts both columns "
             + "(verdict " + String(Int(failed[0])) + ")")
     require(failed[1] == UInt8(0), "a StratifiedKFold search over a two-column y refuses in scikit-learn's words "

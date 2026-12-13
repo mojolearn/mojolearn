@@ -9,7 +9,7 @@ here, and testsuite_cases.mojo calls these bodies (no second copy):
 - `require(ok, message)`: raise `message` when `ok` is false.
 - `check_cases_serial(label, n, body)`: a case table in order on the calling thread; every failing row named in the one
   raised error (`raise_failures`, which testsuite_cases.mojo's parallel tables use too).
-- `check_cases_threads(label, n, body)`: the n cases at once, each on its own pthread, for a linked check whose units
+- `check_cases_threads(label, n, body, context)` (body: a file-scope `ThreadBody`): the n cases at once, each on its own pthread, for a linked check whose units
   each call the library from their own thread.
 - `FIXTURE_ROOT`, `fixture_path(family, name)`, `read_fixture_bytes(path)`: the stored fixtures' directory and bytes.
 - `fixture_values[dt](path, count)`: a stored little-endian vector of `count` elements of `dt` (negative: the file's
@@ -67,42 +67,52 @@ def check_cases_serial[F: def(Int) raises -> None](label: String, n: Int, ref bo
 
 
 comptime _ThreadMain = def(Int) thin abi("C") -> Int
+#: A `check_cases_threads` body: a FILE-SCOPE function of (unit, context), never a closure. Box job cpc1-0003
+#: (2026-12-13, the first compile of the pthread form): the thread's entry was generic over the body's closure type,
+#: and Mojo 1.2 types every function that is generic over a closure type `capturing`, which does not convert to a
+#: thin C entry ("cannot implicitly convert 'def _threads_unit(arg: Int) capturing abi("C") thin -> Int' ..."; 21
+#: checks did not compile). A thin function has one type, so the entry is not generic; what a closure captured is
+#: passed as `context` (one word: a value, or the address of the caller's words, alive until the call returns).
+comptime ThreadBody = def(Int, Int) thin raises -> None
 #: a `check_cases_threads` unit's thread stack (lane w52-core): 8 MiB, the Linux main-thread default, on every target
 comptime _THREAD_STACK_BYTES = 8 * 1024 * 1024
 
 
 struct _ThreadsJob(Movable):
-    """One unit of `check_cases_threads`: its index, the body's address and the two result lists' element addresses."""
+    """One unit of `check_cases_threads`: its index, the body's address (a `ThreadBody` value's), the body's context
+    word and the two result lists' element addresses."""
 
     var unit: Int
     var body_at: Int
+    var context: Int
     var failed_at: Int
     var messages_at: Int
 
-    def __init__(out self, unit: Int, body_at: Int, failed_at: Int, messages_at: Int):
+    def __init__(out self, unit: Int, body_at: Int, context: Int, failed_at: Int, messages_at: Int):
         self.unit = unit
         self.body_at = body_at
+        self.context = context
         self.failed_at = failed_at
         self.messages_at = messages_at
 
 
-def _threads_unit[F: def(Int) raises -> None](arg: Int) abi("C") -> Int:
+def _threads_unit(arg: Int) abi("C") -> Int:
     """A unit's own pthread (`check_cases_threads`): runs the body on its unit and records a failure's words."""
     var job = UnsafePointer[_ThreadsJob, MutAnyOrigin](unsafe_from_address=arg)
-    var body = UnsafePointer[F, MutAnyOrigin](unsafe_from_address=job[].body_at)
+    var body = UnsafePointer[ThreadBody, MutAnyOrigin](unsafe_from_address=job[].body_at)[]
     var fp = UnsafePointer[Int, MutAnyOrigin](unsafe_from_address=job[].failed_at)
     var mp = UnsafePointer[String, MutAnyOrigin](unsafe_from_address=job[].messages_at)
     var unit = job[].unit
     try:
-        body[](unit)
+        body(unit, job[].context)
     except problem:
         mp[unsafe_offset=unit] = String(problem)
         fp.unsafe_store(unit, 1)
     return 0
 
 
-def check_cases_threads[F: def(Int) raises -> None](label: String, n: Int, ref body: F) raises:
-    """Run `body(0) ... body(n - 1)` at once, each on its OWN pthread, for a LINKED check (lane w40-heavy-import): the
+def check_cases_threads(label: String, n: Int, body: ThreadBody, context: Int = 0) raises:
+    """Run `body(0, context) ... body(n - 1, context)` at once, each on its OWN pthread, for a LINKED check (lane w40-heavy-import): the
     thread cases of tests/native/lock_device_threads.mojo and the linked search and meta checks, whose units each own
     their states and call the library's C entries from their own thread (capi/mojolearn_core.h THREADS), as a Rust,
     Go or Julia caller's threads do (checks/native_tests/lock_foreign_threads_check.mojo). testsuite_cases.mojo
@@ -120,13 +130,14 @@ def check_cases_threads[F: def(Int) raises -> None](label: String, n: Int, ref b
     var failed = List[Int](length=n, fill=0)
     var messages = List[String](length=n, fill=String(""))
     if n > 0:
-        var body_at = Int(UnsafePointer(to=body))
+        var held: ThreadBody = body
+        var body_at = Int(UnsafePointer(to=held))
         var jobs = List[_ThreadsJob](capacity=n)
         for u in range(n):  # driver-loop: the units' jobs, made before any thread starts (the list never moves after)
-            jobs.append(_ThreadsJob(u, body_at, Int(failed.unsafe_ptr()), Int(messages.unsafe_ptr())))
+            jobs.append(_ThreadsJob(u, body_at, context, Int(failed.unsafe_ptr()), Int(messages.unsafe_ptr())))
         var tids = List[Int64](length=n, fill=Int64(0))
         var started = List[Bool](length=n, fill=False)
-        var start: _ThreadMain = _threads_unit[F]
+        var start: _ThreadMain = _threads_unit
         var code = UnsafePointer(to=start).bitcast[Int]()[]
         _ = start
         # lane w52-core audit: each unit's thread gets an explicit stack (_THREAD_STACK_BYTES), as core/verify_run.mojo's
@@ -156,6 +167,7 @@ def check_cases_threads[F: def(Int) raises -> None](label: String, n: Int, ref b
                 _ = external_call["pthread_join", c_int](Int(tids[u]), 0)
         _ = len(jobs)  # read by the threads through their addresses until the joins (AGENTS.md part 6)
         _ = len(tids)
+        _ = held  # the body's word is read by the threads through `body_at` until the joins
     _ = len(failed)  # (written through the jobs' addresses by the threads until the join: AGENTS.md part 6)
     _ = len(messages)
     raise_failures(label, n, failed, messages, List[String]())
