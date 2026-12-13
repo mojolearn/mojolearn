@@ -20,7 +20,7 @@ LINES). No state (a plan holds the row it returns).
 Lane untangle2-meta (2026-12-09, OWED O6 of untangle-series-stats): the causal table's row moved unchanged to
 causal/function_rows_f6c.mojo (the stats unit's rows); this file routes the conformal and resample tables (the meta
 unit's). The table above keeps the causal line for the record."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from conformal.fn_entry import conformal_fn_entry_v1, CONF_FN_ABI, CONF_FN_OPERATION_COUNT

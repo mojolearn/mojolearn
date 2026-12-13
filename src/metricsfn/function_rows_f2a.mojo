@@ -8,7 +8,7 @@ operations entry, which the row names by address (slot 6), as the Python door re
 (`x_prep_scorecard_native_key`: x_prep/host/scorecard_host.mojo on the CPU column, x_prep/scorecard_device.mojo on a
 GPU column). The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route`
 (~/mojolearn-evidence/briefs-20261206/p3-f2a-RESULT.md WIRING LINES). No state (a plan holds the row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from x_prep.stats_entry import (

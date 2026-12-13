@@ -63,7 +63,11 @@ TABLES (sub-lane split-verify, 2026-12-08: the verify untangled by unit of the s
                                  an estimator lane's family, the coverage listing (no lane, no fixture, no family)
   core/verify_table_<unit>.mojo  ONE TABLE PER UNIT of tools/ops/capi_units.json that holds families or function
                                  tables: the lanes of that unit's families and entry tables (a lane no unit names goes
-                                 to FALLBACK_UNIT), without references, and `verify_<unit>_answer`
+                                 to FALLBACK_UNIT), without references, and `verify_<unit>_answer`. PACKED (lane
+                                 w55-fn-verify-tables, 2026-12-13): one packed row a lane (tools/ops/packed_rows.py)
+                                 made of the lane's statements (`lane_lines`: no longer compiled), not statements
+  core/verify_lane_decode.mojo   the ONE decoder of a lane's row (front only), generated from the same record layout
+                                 as the rows (core/verify_types.mojo through packed_rows.Layout)
   core/verify_fixtures.mojo      the conformance fixtures (read by core/verify_run.mojo in the unit)
   core/verify_coverage.tsv       lane verify-cover2: per estimator and function, the lanes that execute it and their
                                  arms (read by tools/ops/check_verify_coverage.py; data, not compiled)
@@ -189,6 +193,25 @@ class TableError(Exception):
     pass
 
 
+def _tool(name):
+    """A tool module of this directory, loaded once by path (as `member_schema`)."""
+    found = sys.modules.get(name)
+    if found is not None:
+        return found
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parent / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def packed_tools():
+    """(tools/ops/packed_rows.py, tools/ops/packed_statements.py): the shared packing pair's writer (lane
+    w55-schema-tables) and the feeder of this generator's statements into its statement packer."""
+    statements = _tool("packed_statements")
+    return statements.packed_rows, statements
+
+
 # ---- Mojo literals
 
 
@@ -234,8 +257,9 @@ def mojo_f32_literal(x):
 # ---- estimator lanes
 
 
-# ---- lane verify-compact (2026-12-10): THE PAIR FORM. A named value is ONE line, a call of a pair helper (defined once
-# in core/verify_types.mojo, imported by each table's `PAIR_HELPER_IMPORT` line) that appends the key to the owner's key list and the value to its value list, in that
+# ---- lane verify-compact (2026-12-10): THE PAIR FORM. A named value is ONE line, a call of a pair helper (a word of
+# the STATEMENT FORM only since lane w55-fn-verify-tables, 2026-12-13: the tables are packed rows, a helper call is
+# packed as the two appends it stands for, `LanePacking._helpers`) that appends the key to the owner's key list and the value to its value list, in that
 # order, exactly as the two `.append(` lines it replaces did: `_ki` an INT from its integer, `_kf` a FLOAT from its
 # float64, `_kb` a BOOL, `_kt` a TEXT from its String, `_kn` a NONE, `_kv` any other SchemaValue expression, and `_kc`
 # a key with an Int word (ref_keys / ref_calls, fill_keys / fill_values, saved_keys / saved_makes). Every key and text
@@ -1553,7 +1577,23 @@ def verify_function_lanes(conformance, manifest, references):
 # ---- the table
 
 
+def lane_statements(lane):
+    """A lane's statements after its constructor line, in order: the ones `lane_lines` writes between the constructor
+    and the return, and the ones the packed row holds (`LanePacking.row`)."""
+    out = []
+    if lane["kind"] == 0:
+        if lane["before_fit"]:
+            out.append("    lane.before_fit = True")
+    if lane.get("cpu_column"):
+        # audit verify-cover2: it runs a class served on the CPU only (core VerifyLane.cpu_column; `coverage_lanes`)
+        out.append("    lane.cpu_column = True")
+    return out + lane["lines"]
+
+
 def lane_lines(k, lane):
+    """A lane as the Mojo statements that build it: THE STATEMENT FORM. Lane w55-fn-verify-tables (2026-12-13): no
+    table compiles these any more (a unit's table is packed rows: `LanePacking`); they remain the form the lane
+    writers produce, the coverage reads (`lane_arms`) and the tool tests check, and what the packed row is made of."""
     # lane verify-compact: an estimator lane's fixture and fit form are the constructor's last two arguments
     # (core/verify_types.mojo VerifyLane's six-argument overload) instead of two lines; a function lane keeps the four
     out = ["def _lane_%d() raises -> VerifyLane:" % k,
@@ -1561,15 +1601,344 @@ def lane_lines(k, lane):
                mojo_string(lane["name"]), "VERIFY_KIND_FUNCTION" if lane["kind"] else "VERIFY_KIND_ESTIMATOR",
                mojo_string(lane["expected"]), "True" if lane["gpu_only"] else "False",
                ", %d, %d" % (lane["fixture"], lane["fit_form"]) if lane["kind"] == 0 else "")]
-    if lane["kind"] == 0:
-        if lane["before_fit"]:
-            out.append("    lane.before_fit = True")
-    if lane.get("cpu_column"):
-        # audit verify-cover2: it runs a class served on the CPU only (core VerifyLane.cpu_column; `coverage_lanes`)
-        out.append("    lane.cpu_column = True")
-    out += lane["lines"]
+    out += lane_statements(lane)
     out += ["    return lane^", "", ""]
     return out
+
+
+# ---- THE PACKED TABLES (lane w55-fn-verify-tables, 2026-12-13)
+#
+# A unit's table was CODE: one `_lane_<k>` function of statements a lane (`lane_lines`), about 52,000 lines in 21
+# tables, each compiled into its unit. It is DATA now: one packed row a lane (tools/ops/packed_rows.py, the shared
+# packing pair of lane w55-schema-tables: cells, a pool per group of rows, the statement packer and the layout whose
+# decoder it writes) beside the group's pool, and ONE decoder, core/verify_lane_decode.mojo, GENERATED here from the
+# same layout as the rows (`Layout.decoder_lines` over core/verify_types.mojo: a field's number is its position in its
+# struct, so the rows and the decoder cannot drift, and a row of another layout is refused by its stamp). The decoder is
+# compiled into the front only, where every lane runs; a unit compiles its constants and one answer function.
+#
+# A lane's row is made of the SAME statements `lane_lines` writes (`lane_statements`), fed to the statement packer by
+# tools/ops/packed_statements.py (which turns this generator's wider statement form into the packer's). Three records
+# are packed and read by hand, form for form (the layout's CUSTOM structs; their readers are core/verify_decode.mojo):
+# a VALUE (`LanePacking.value`), an ARRAY (`.array`) and a REFERENCE to earlier makes (`.ref`).
+
+VERIFY_TYPES = SRC / "core" / "verify_types.mojo"
+LANE_DECODER = SRC / "core" / "verify_lane_decode.mojo"
+#: the packed records and their constructors' arguments (s text, i int, b flag): core/verify_types.mojo's
+LANE_CTORS = {"VerifyLane": "sisbii", "VerifyCall": "s", "VerifyMake": "s", "VerifyGrid": "is"}
+LANE_CUSTOM = ("SchemaValue", "VerifyArray", "VerifyRef")
+#: VerifyLane.fit_weights is a List[Float32], which the layout's scalar types do not hold: one special op an element
+LANE_SPECIALS = {"VerifyLane": ["@fit_weight"]}
+LANE_SPECIAL_LINES = {("VerifyLane", "@fit_weight"): ["v.fit_weights.append(Float32(r.next_float()))"]}
+#: the decoder functions: the generated ones of the packed records, the hand-written ones of the custom records
+DECODER_NAMES = {"VerifyLane": "_lane", "VerifyCall": "_call", "VerifyMake": "_make", "VerifyGrid": "_grid",
+                 "SchemaValue": "verify_value_decode", "VerifyArray": "verify_array_decode",
+                 "VerifyRef": "verify_ref_decode"}
+#: THE VALUE FORMS (core/verify_decode.mojo VERIFY_VALUE_*: the same numbers)
+VALUE_FORMS = {"int": 0, "float": 1, "bool": 2, "text": 3, "none": 4, "numbers": 5, "array": 6, "integers": 7,
+               "texts": 8, "dict": 9, "tree": 10, "bytes": 11, "zeros": 12, "zero_array": 13}
+#: the functions that build a SchemaValue in a lane's statements (`construct_value`, `function_value`)
+VALUE_BUILDERS = ("_integers_value", "_texts_value", "_dict_value", "_tree_value", "schema_bytes_value_hex")
+#: the functions whose one argument is the list they return (`_helper_lines`, the old tables' own)
+LIST_HELPERS = ("_f64", "_i64", "_ints", "_shape", "_texts")
+#: an array's bytes are written in parts of at most this many bytes (65,536 hex digits a part): one string constant
+#: of the tree holds at most packed_rows.LITERAL_LIMIT characters, and the largest lane array is 98,363 bytes
+BYTES_PART = 32768
+#: a bytes cell of at most this many characters is written in its row; a longer one goes to the group's pool (shared
+#: by every lane of the group that holds the same bytes: the fixtures' columns) while the pool has room
+BYTES_INLINE = 24
+POOL_HEADROOM = 20000
+HEX_ARGUMENT = re.compile(r'verify_hex_bytes\(String\("([0-9a-f]*)"\)\)')
+
+
+class LanePacking:
+    """The verify lanes' packed form: the layout (core/verify_types.mojo's records), its stamp, the row of a lane
+    and the decoder module. One per generator run."""
+
+    def __init__(self):
+        self.pr, self.ps = packed_tools()
+        self.layout = self.pr.Layout(self.pr.parse_structs(VERIFY_TYPES.read_text()), LANE_CTORS, custom=LANE_CUSTOM,
+                                     specials=LANE_SPECIALS)
+        self.stamp = self.layout.stamp()
+        self.ex = self.ps.Expressions(lists=LIST_HELPERS)
+        self.pool_room = self.pr.LITERAL_LIMIT - POOL_HEADROOM
+        customs = {"SchemaValue": ("SchemaValue", None), "VerifyArray": ("VerifyArray", None),
+                   "VerifyRef": ("VerifyRef", None)}
+        customs.update({name: ("SchemaValue", name) for name in VALUE_BUILDERS})
+        self.customs = customs
+
+    # ---- the custom records (core/verify_decode.mojo reads each, cell for cell)
+
+    def value(self, packer, args):
+        """A SchemaValue of a lane's statements as (cells, what the tool tests see): `SchemaValue(...)` in the forms
+        `PAIR_VALUES` / `construct_value` / `function_value` write, a builder's call given as `SchemaValue(<builder>,
+        its arguments)` (tools/ops/packed_statements.py `Statements`)."""
+        pr, ex, pool = self.pr, self.ex, packer.pool
+
+        def form(name):
+            return pr.cell_int(VALUE_FORMS[name])
+
+        head = args[0].strip() if args else ""
+        empty = 'String("")'
+        if len(args) == 1:
+            items = ex.value(head)
+            if isinstance(items, self.ps.Zeros):
+                return form("zeros") + pr.cell_int(items.count), ("zeros", items.count)
+            numbers = ex.numbers(head)
+            return form("numbers") + pr.cells_floats(numbers), ("numbers", numbers)
+        if head == "SCHEMA_VALUE_INT" and len(args) == 4 and args[1] == "0.0" and args[3] == empty:
+            n = ex.integer(args[2])
+            return form("int") + pr.cell_int(n), ("int", n)
+        if head == "SCHEMA_VALUE_FLOAT" and len(args) == 3 and args[2] == empty:
+            x = ex.number(args[1])
+            return form("float") + pr.cell_float(x), ("float", x)
+        if head == "SCHEMA_VALUE_BOOL" and len(args) == 3 and args[1] in ("1.0", "0.0") and args[2] == empty:
+            flag = args[1] == "1.0"
+            return form("bool") + pr.cell_flag(flag), ("bool", flag)
+        if head == "SCHEMA_VALUE_TEXT" and len(args) == 3 and args[1] == "0.0":
+            text = ex.text(args[2])
+            return form("text") + pool.text(text), ("text", text)
+        if head == "SCHEMA_VALUE_NONE" and len(args) == 3 and args[1] == "0.0" and args[2] == empty:
+            return form("none"), ("none",)
+        if head == "SCHEMA_VALUE_ARRAY" and len(args) == 4 and args[3] == "List[String]()":
+            cols = ex.integer(args[2])
+            items = ex.value(args[1])
+            if isinstance(items, self.ps.Zeros) and cols == 0:
+                return form("zero_array") + pr.cell_int(items.count), ("zero_array", items.count)
+            numbers = ex.numbers(args[1])
+            return form("array") + pr.cells_floats(numbers) + pr.cell_int(cols), ("array", numbers, cols)
+        if head == "_integers_value" and len(args) == 2:
+            exact = ex.integers(args[1])
+            return form("integers") + pr.cells_ints(exact), ("integers", exact)
+        if head == "_texts_value" and len(args) == 2:
+            items = ex.texts(args[1])
+            return form("texts") + pr.cells_texts(items, pool), ("texts", items)
+        if head == "_dict_value" and len(args) == 4:
+            keys, numbers, texts = ex.texts(args[1]), ex.numbers(args[2]), ex.texts(args[3])
+            return (form("dict") + pr.cells_texts(keys, pool) + pr.cells_floats(numbers)
+                    + pr.cells_texts(texts, pool)), ("dict", keys, numbers, texts)
+        if head == "_tree_value" and len(args) == 4:
+            exact, numbers, texts = ex.integers(args[1]), ex.numbers(args[2]), ex.texts(args[3])
+            return (form("tree") + pr.cells_ints(exact) + pr.cells_floats(numbers)
+                    + pr.cells_texts(texts, pool)), ("tree", exact, numbers, texts)
+        if head == "schema_bytes_value_hex" and len(args) == 2:
+            items = ex.texts(args[1])
+            return form("bytes") + pr.cells_texts(items, pool), ("bytes", items)
+        raise self.pr.PackedError("a SchemaValue of no packed form: SchemaValue(%s)" % ", ".join(args)[:160])
+
+    def bytes_parts(self, pool, raw):
+        """An array's bytes as cells: the count of its parts, then per part a flag and the bytes cell (0, in the
+        row) or its pool reference (1)."""
+        pr = self.pr
+        parts = [raw[k:k + BYTES_PART] for k in range(0, len(raw), BYTES_PART)] or [b""]
+        out = [pr.cell_int(len(parts))]
+        for part in parts:
+            cell = pr.cell_bytes(part)
+            if len(cell) > BYTES_INLINE and (cell in pool.offsets or pool.size + len(cell) <= self.pool_room):
+                out.append(pr.cell_flag(True) + pool.ref(cell))
+            else:
+                out.append(pr.cell_flag(False) + cell)
+        return "".join(out)
+
+    def array(self, packer, args):
+        """`VerifyArray(String(key), dtype, shape, verify_hex_bytes(String(hex)))` (`array_line`) as cells."""
+        pr, ex, pool = self.pr, self.ex, packer.pool
+        hexed = HEX_ARGUMENT.fullmatch(args[3].strip()) if len(args) == 4 else None
+        if hexed is None:
+            raise pr.PackedError("a VerifyArray of no packed form: VerifyArray(%s)" % ", ".join(args)[:160])
+        key, dtype, shape = ex.text(args[0]), ex.integer(args[1]), ex.integers(args[2])
+        raw = bytes.fromhex(hexed.group(1))
+        return (pool.text(key) + pr.cell_int(dtype) + pr.cells_ints(shape) + self.bytes_parts(pool, raw),
+                ("array", key, dtype, shape, raw))
+
+    def ref(self, packer, args):
+        """`VerifyRef(String(param), True | False, makes, names)` (`ref_lines`, `ref_to_lines`) as cells."""
+        pr, ex, pool = self.pr, self.ex, packer.pool
+        if len(args) != 4:
+            raise pr.PackedError("a VerifyRef of no packed form: VerifyRef(%s)" % ", ".join(args)[:160])
+        param, is_list, makes, names = ex.text(args[0]), ex.flag(args[1]), ex.integers(args[2]), ex.texts(args[3])
+        return (pool.text(param) + pr.cell_flag(is_list) + pr.cells_ints(makes) + pr.cells_texts(names, pool),
+                ("ref", param, is_list, makes, names))
+
+    def _fit_weight(self, packer, args):
+        """One element of VerifyLane.fit_weights (`LANE_SPECIALS`): `_fit_weight(lane, <float>)`."""
+        packer.add_special(args[0], "@fit_weight", self.pr.cell_float(float(args[1])))
+
+    def _no_named_text(self, name):
+        raise self.pr.PackedError("a lane's statements name no text constant (%s)" % name)
+
+    @staticmethod
+    def _helpers():
+        """The pair helpers of a lane's statements as the two appends each stands for (`pair_line`,
+        `word_pair_line`; core/verify_types.mojo's `_kv` .. `_kc` say the same)."""
+        def pair(letter):
+            def expand(args):
+                if len(args) != (3 if letter == "n" else 4):
+                    raise TableError("pair helper _k%s takes %d arguments: %r" % (letter, 3 if letter == "n" else 4,
+                                                                                    args[:3]))
+                return ["%s.append(%s)" % (args[0], args[2]),
+                        "%s.append(%s)" % (args[1], value_expr(letter, "" if letter == "n" else args[3]))]
+            return expand
+
+        def words(args):
+            if len(args) != 4:
+                raise TableError("pair helper _kc takes 4 arguments: %r" % (args[:3],))
+            return ["%s.append(%s)" % (args[0], args[2]), "%s.append(%s)" % (args[1], args[3])]
+
+        out = {"_k" + letter: pair(letter) for letter in "vifbtn"}
+        out["_kc"] = words
+        return out
+
+    # ---- a lane
+
+    def row(self, lane, pool):
+        """Lane `lane`'s packed row in the group whose pool is `pool`: the layout's stamp, then the lane's record
+        (its constructor's six words: the reference is the front's, so "" here; then its statements' ops)."""
+        pr, ps = self.pr, self.ps
+        packer = pr.StatementPacker(self.layout, {}, self._no_named_text, pool,
+                                    custom={"SchemaValue": self.value, "VerifyArray": self.array,
+                                            "VerifyRef": self.ref},
+                                    calls={"_fit_weight": self._fit_weight})
+        feeder = ps.Statements(packer, self.ex, records=("VerifyCall", "VerifyMake", "VerifyGrid"),
+                               customs=self.customs, helpers=self._helpers(),
+                               list_calls={"fit_weights": "_fit_weight"})
+        packer.feed("var lane = VerifyLane(%s, %d, %s, %s, %d, %d)" % (
+            ps.shown_text(lane["name"]), 1 if lane["kind"] else 0, ps.shown_text(""),
+            "True" if lane["gpu_only"] else "False", lane["fixture"] if lane["kind"] == 0 else 0,
+            lane["fit_form"] if lane["kind"] == 0 else 0))
+        for line in lane_statements(lane):
+            feeder.feed(line)
+        return pr.cell_int(self.stamp) + packer.record("lane")
+
+    def groups(self, lanes, table):
+        """[(pool text, [row text])] of a table's lanes in order: the lanes packed into GROUPS, each with its own pool,
+        so that every row and every pool is one string literal within packed_rows.LITERAL_LIMIT (a lane that does not
+        fit the group so far starts the next one; a lane that fits no empty group is refused). At least one group."""
+        try:
+            packed = self.ps.packed_groups(lanes, lambda lane, pool: [self.row(lane, pool)],
+                                           lambda lane: "lane %s (the %s table)" % (lane["name"], table))
+        except self.pr.PackedError as problem:
+            # (a lane too large for two literals: shrink its fixture, AGENTS.md "Verification has light fixtures")
+            raise TableError(str(problem))
+        groups = [(pool_text, [rows[0] for rows in held]) for pool_text, held in packed]
+        for pool_text, group_rows in groups:
+            for row in group_rows:
+                self.unpacked(row, pool_text)  # every row reads back to its end, by the reader's mirror
+        return groups
+
+    # ---- the Python mirror of core/verify_decode.mojo (the generator's own read-back, and the tool tests')
+
+    def _read_value(self, r):
+        names = {number: name for name, number in VALUE_FORMS.items()}
+        name = names.get(r.next_int())
+        if name == "int":
+            return ("int", r.next_int())
+        if name == "float":
+            return ("float", r.next_float())
+        if name == "bool":
+            return ("bool", r.next_flag())
+        if name == "text":
+            return ("text", r.next_text())
+        if name == "none":
+            return ("none",)
+        if name == "numbers":
+            return ("numbers", r.next_floats())
+        if name == "array":
+            numbers = r.next_floats()
+            return ("array", numbers, r.next_int())
+        if name == "integers":
+            return ("integers", r.next_ints())
+        if name == "texts":
+            return ("texts", r.next_texts())
+        if name == "dict":
+            keys = r.next_texts()
+            numbers = r.next_floats()
+            return ("dict", keys, numbers, r.next_texts())
+        if name == "tree":
+            exact = r.next_ints()
+            numbers = r.next_floats()
+            return ("tree", exact, numbers, r.next_texts())
+        if name == "bytes":
+            return ("bytes", r.next_texts())
+        if name == "zeros":
+            return ("zeros", r.next_int())
+        if name == "zero_array":
+            return ("zero_array", r.next_int())
+        raise self.pr.PackedError("a packed lane holds a value of no form")
+
+    @staticmethod
+    def _read_array(r):
+        key = r.next_text()
+        dtype = r.next_int()
+        shape = r.next_ints()
+        raw = b""
+        for _part in range(r.next_int()):
+            raw += r.next_pooled().next_bytes() if r.next_flag() else r.next_bytes()
+        return ("array", key, dtype, shape, raw)
+
+    @staticmethod
+    def _read_ref(r):
+        param = r.next_text()
+        is_list = r.next_flag()
+        makes = r.next_ints()
+        return ("ref", param, is_list, makes, r.next_texts())
+
+    def unpacked(self, row, pool_text):
+        """The record tree of a packed row (packed_rows.Layout.unpack: (struct, constructor values, [(field, value)]),
+        the custom records as `value` / `array` / `ref` show them), read with the Python mirror of the Mojo reader;
+        refused when the stamp is another layout's or cells are left after the lane's end mark."""
+        pr = self.pr
+        r = pr.Reader(row, pool_text)
+        if r.next_int() != self.stamp:
+            raise TableError("a packed lane row does not start with the layout's stamp %d" % self.stamp)
+        tree = self.layout.unpack(r, "VerifyLane",
+                                  custom_readers={"SchemaValue": self._read_value, "VerifyArray": self._read_array,
+                                                  "VerifyRef": self._read_ref},
+                                  special_readers={("VerifyLane", "@fit_weight"): lambda reader: reader.next_float()})
+        if r.at != len(r.data):
+            raise TableError("a packed lane row holds %d bytes after its end mark" % (len(r.data) - r.at))
+        return tree
+
+    # ---- the decoder module
+
+    def decoder_text(self):
+        """core/verify_lane_decode.mojo: the decoder of this layout (packed_rows.Layout.decoder_lines) and
+        `verify_lane_decode`, which checks a row's stamp and reads its lane."""
+        out = [
+            "# SPDX-License-Identifier: Apache-2.0",
+            "# GENERATED by tools/ops/gen_verify_table.py from core/verify_types.mojo (the records' fields, in their",
+            "# declaration order) through tools/ops/packed_rows.py `Layout`; do not edit (rerun the generator).",
+            '"""THE CORE VERIFY\'S LANE DECODER (lane w55-fn-verify-tables, 2026-12-13): a lane\'s PACKED ROW (a unit\'s',
+            "core/verify_table_<unit>.mojo, core/packed_rows.mojo's cells) read into the `VerifyLane` the run reads, field",
+            "for field what the table's generated statements built before. A record is its constructor's cells, then",
+            "(field number, value) pairs to its end mark; a field's number is its position among its struct's packed",
+            "fields in core/verify_types.mojo, so a new field there changes this file and every row together (the stamp",
+            "below is the layout's hash: a row of another layout is refused in words, never misread). The values, arrays",
+            "and references of a lane are read by hand (core/verify_decode.mojo).",
+            "",
+            "Compiled into the front only (core/core_verify.mojo `_built`), where every lane runs. Once per lane per",
+            "verify run; nothing here is on a product call path. Serial by nature: one row is one stream. No state.",
+            '"""',
+            "from core.packed_rows import PackedReader, PackedText",
+            "from core.verify_types import VerifyLane, VerifyCall, VerifyMake, VerifyGrid",
+            "from core.verify_decode import verify_value_decode, verify_array_decode, verify_ref_decode",
+            "",
+            "#: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every lane's row",
+            "comptime VERIFY_LANE_LAYOUT = %d" % self.stamp]
+        out += self.layout.decoder_lines(lambda name: DECODER_NAMES[name], LANE_SPECIAL_LINES)
+        out += [
+            "", "",
+            "def verify_lane_decode(row: PackedText) raises -> VerifyLane:",
+            '    """The lane of one packed row, built fresh (its own lists), without a reference (the front\'s index holds',
+            '    them: core/core_verify.mojo sets `expected`). Once per lane per verify run."""',
+            "    var r = PackedReader(row)",
+            "    var stamp = r.next_int()",
+            "    if stamp != VERIFY_LANE_LAYOUT:",
+            '        raise Error("RuntimeError: mojolearn core verify: a lane\'s packed row is of layout " + String(stamp)',
+            '            + " and this library\'s decoder of layout " + String(VERIFY_LANE_LAYOUT)',
+            '            + " (a unit built from other sources: run python3 tools/ops/gen_verify_table.py and rebuild)")',
+            '    return _lane(r, String(""))',
+            ""]
+        return "\n".join(out) + "\n"
 
 
 def fixture_lines(conformance, fixture_codes):
@@ -1889,8 +2258,11 @@ def table_text(conformance, function_conformance, manifest, references):
     files[TABLE] = index_text(conformance, lanes, est, rows, units, cover)
     files[COVERAGE_TSV] = coverage_tsv_text(rows, cover, lanes)
     files[FIXTURES_TABLE] = fixtures_text(conformance, fixture_codes)
+    # lane w55-fn-verify-tables: the unit tables are packed rows, read by the one generated decoder
+    packing = LanePacking()
     for t, u in enumerate(units):
-        files[SRC / (UNIT_TABLE % u)] = unit_table_text(u, [l for l in lanes if l["table"] == t])
+        files[SRC / (UNIT_TABLE % u)] = unit_table_text(u, [l for l in lanes if l["table"] == t], packing)
+    files[LANE_DECODER] = packing.decoder_text()
     files[LANES_SINGLE] = lanes_single_text(units)
     files[LANES_SPLIT] = lanes_split_text(units)
     return files, lanes, rows, units
@@ -2052,65 +2424,11 @@ def index_text(conformance, lanes, est, rows, units, cover):
     return "\n".join(out) + "\n"
 
 
-def _helper_lines():
-    """The small value builders a table's lanes call (`_f64`, `_shape`, ...): private to each table module."""
-    return [
-           "def _f64(values: List[Float64]) -> List[Float64]:",
-           "    return values.copy()", "", "",
-           "def _i64(values: List[Int64]) -> List[Int64]:",
-           "    return values.copy()", "", "",
-           "def _ints(values: List[Int]) -> List[Int]:",
-           "    return values.copy()", "", "",
-           "def _shape(values: List[Int64]) -> List[Int64]:",
-           "    return values.copy()", "", "",
-           "def _texts(values: List[String]) -> List[String]:",
-           "    return values.copy()", "", "",
-           "def _bits64(word: UInt64) -> Float64:",
-           '    """A float64 from its IEEE word (a non-finite value of a case)."""',
-           "    return bitcast[DType.float64](word)", "", "",
-           "def _integers_value(values: List[Int64]) -> SchemaValue:",
-           '    """An INTEGERS value as the C library decodes MOJOLEARN_VALUE_INTEGERS (a vector: float64 views, `exact`)."""',
-           "    var views = List[Float64](capacity=len(values))",
-           "    for k in range(len(values)):  # small-loop(the elements of one case value)",
-           "        views.append(Float64(values[k]))",
-           "    var whole = SchemaValue(views^)",
-           "    whole.exact = values.copy()",
-           "    return whole^", "", "",
-           "def _texts_value(values: List[String]) -> SchemaValue:",
-           '    """A TEXTS value as the C library decodes MOJOLEARN_VALUE_TEXTS (kind TEXT, joined by \\\\x1f, `texts`)."""',
-           '    var joined = String("")',
-           "    for k in range(len(values)):  # small-loop(the items of one case value)",
-           "        if k > 0:",
-           "            joined += chr(31)",
-           "        joined += values[k]",
-           "    var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)",
-           "    listed.texts = values.copy()",
-           "    return listed^", "", "",
-           # genfix (round 3): a DICT case value with text keys, numbers and per-key texts (from_config's cfg)
-           "def _dict_value(keys: List[String], numbers: List[Float64], texts: List[String]) -> SchemaValue:",
-           '    """A DICT value of text keys: `keys`, their numbers (NaN for a None or a text) and their texts ("" for a',
-           '    number), as the C library decodes MOJOLEARN_VALUE_DICT with text values (ABI 13)."""',
-           "    var d = SchemaValue(SCHEMA_VALUE_DICT, numbers.copy(), 0, keys.copy())",
-           "    d.texts = texts.copy()",
-           "    return d^", "", "",
-           # lane trees-multi2: a TREE case value (a list of dicts: a multi-output tree classifier's class_weight)
-           "def _tree_value(exact: List[Int64], numbers: List[Float64], texts: List[String]) -> SchemaValue:",
-           '    """A TREE value as the C library decodes MOJOLEARN_VALUE_TREE (core/member_param_tree.mojo): its n nodes',
-           '    pre-order, `exact` 2n words (kind | children << 8, then an INT\'s value), `numbers` and `texts` n each."""',
-           "    var t = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(\"\"))",
-           "    t.kind = 16",
-           "    t.exact = exact.copy()",
-           "    t.numbers = numbers.copy()",
-           "    t.texts = texts.copy()",
-           "    t.integer = Int64(len(numbers))",
-           "    t.number = Float64(len(numbers))",
-           "    return t^", "", ""]
-
-
-#: lane verify-compact (2026-12-10): THE PAIR HELPERS (`pair_line`, `word_pair_line`) are defined ONCE, in
-#: core/verify_types.mojo (audit verify-compact: the lane first emitted their 40 lines into each of the 19 unit tables;
-#: a table with few lanes then grew). Each table imports them by this one line of its preamble.
-PAIR_HELPER_IMPORT = "from core.verify_types import _kv, _ki, _kf, _kb, _kt, _kn, _kc"
+# (lane w55-fn-verify-tables, 2026-12-13: `_helper_lines`, the value builders each table carried (`_f64`, `_shape`,
+# `_integers_value`, `_texts_value`, `_dict_value`, `_tree_value` ...), and PAIR_HELPER_IMPORT, the tables' import of
+# core/verify_types.mojo's pair helpers, are deleted with the statement tables: the builders are
+# core/verify_decode.mojo's, once; the list helpers and the pair helpers are words of the statement form only
+# (`LIST_HELPERS`, `LanePacking._helpers`).)
 
 
 #: lane trees-multi2: the TREE node kinds of core/member_param_tree.mojo a "tree" case value uses
@@ -2167,60 +2485,98 @@ def fixtures_text(conformance, fixture_codes):
     return "\n".join(out) + "\n"
 
 
-def unit_table_text(unit, lanes):
-    """core/verify_table_<unit>.mojo: the lanes of one unit, numbered 0 .. n - 1 in the order of the whole table, and
-    the unit's answer to the front's ask (core/split_verify.mojo THE REQUEST). A lane's reference is the front's (its
-    index): the table writes none, so recording references never rebuilds a unit."""
+#: the class names and function paths a table's lanes name, as tools/ops/capi_split.py reads them from the table's text
+#: (its TABLE_NAME_RE: a unit's verify key takes the closure of every unit a lane reaches)
+REACH_NAME_RE = re.compile(r'String\("([A-Za-z_][A-Za-z0-9_.]*)"\)')
+REACH_WIDTH = 116
+
+
+def reach_lines(names):
+    """THE REACH LINES of a packed table: comment lines holding `String("<name>")` for every name its lanes' statements
+    held as such a literal. tools/ops/capi_split.py `_reached_units` (the verify reuse key) reads a table's TEXT for
+    those literals to find the units its lanes reach; the statements are no longer in the table (they are packed
+    rows), so the same literals are written here, and that reader finds the same names with no change. A name too
+    many only widens a key (an extra unit reached: an extra rerun, never a stale verdict)."""
+    out = ["#: REACH LINES (read by tools/ops/capi_split.py TABLE_NAME_RE; tools/ops/gen_verify_table.py `reach_lines`):",
+           "#: the names this table's lanes hold as String literals in their statement form."]
+    line = "# reach:"
+    for name in names:
+        word = ' String("%s")' % name
+        if len(line) + len(word) > REACH_WIDTH and line != "# reach:":
+            out.append(line)
+            line = "# reach:"
+        line += word
+    if line != "# reach:":
+        out.append(line)
+    return out
+
+
+def packed_table_lines(function, groups, word, what, count_name):
+    """The Mojo lines of a table's packed groups ([(pool text, [row text])]): each group's pool and its rows as string
+    constants (`_P<g>`, `_R<k>`), the dispatch functions (LANES_PER_BLOCK rows a function, as the statement tables
+    were split) and `<function>(at)`, which answers row `at`'s PackedText or refuses a number outside the table."""
+    pr = packed_tools()[0]
+    out = []
+    group_of = []
+    for g, (pool_text, rows) in enumerate(groups):
+        out.append("comptime _P%d: StaticString = %s" % (g, pr.mojo_literal(pool_text)))
+        for row in rows:
+            out.append("comptime _R%d: StaticString = %s" % (len(group_of), pr.mojo_literal(row)))
+            group_of.append(g)
+    count = len(group_of)
+    blocks = [list(range(b, min(b + LANES_PER_BLOCK, count))) for b in range(0, count, LANES_PER_BLOCK)]
+    for b, block in enumerate(blocks):
+        out += ["", "", "def _rows_%d(at: Int) raises -> PackedText:" % b]
+        for k in block:
+            out += ["    if at == %d:" % k, "        return packed_text(_R%d, _P%d)" % (k, group_of[k])]
+        out.append("    raise verify_no_row(%s, %s, at, %s)" % (mojo_string(word), mojo_string(what), count_name))
+    out += ["", "", "def %s(at: Int) raises -> PackedText:" % function,
+            '    """Row `at` of this table: the addresses and byte counts of its row and of its group\'s pool (four words;',
+            '    nothing is decoded or allocated here)."""']
+    for b in range(len(blocks)):
+        out += ["    if at >= 0 and at < %d:" % min((b + 1) * LANES_PER_BLOCK, count), "        return _rows_%d(at)" % b]
+    out.append("    raise verify_no_row(%s, %s, at, %s)" % (mojo_string(word), mojo_string(what), count_name))
+    return out
+
+
+def unit_table_text(unit, lanes, packing):
+    """core/verify_table_<unit>.mojo: the lanes of one unit as PACKED ROWS, numbered 0 .. n - 1 in the order of the
+    whole table, and the unit's answer to the front's ask (core/verify_ask.mojo THE REQUEST). A lane's reference is
+    the front's (its index): the table writes none, so recording references never rebuilds a unit."""
     word = unit_word(unit)
+    reach = sorted({name for k, lane in enumerate(lanes)
+                    for name in REACH_NAME_RE.findall("\n".join(lane_lines(k, dict(lane, expected=""))))})
+    groups = packing.groups(lanes, word)
     out = GENERATED_HEAD + [
-        '"""THE CORE VERIFY\'S LANES OF THE `%s` UNIT (sub-lane split-verify): the lanes of the unit\'s families and' % word,
-        "function tables (tools/ops/capi_units.json), their inputs, and `verify_%s_answer`, which the unit's root calls for" % word,
-        "SPLIT_OP_VERIFY and the single library's core/verify_lanes.mojo calls directly. Built lanes carry no reference (the",
-        "front's index holds them). Pure functions and constants: no state (a second binary compiling this file in holds",
-        "none).",
+        '"""THE CORE VERIFY\'S LANES OF THE `%s` UNIT (sub-lane split-verify), PACKED (lane w55-fn-verify-tables,' % word,
+        "2026-12-13): the lanes of the unit's families and function tables (tools/ops/capi_units.json), each ONE packed row",
+        "(core/packed_rows.mojo; tools/ops/gen_verify_table.py `LanePacking`) beside its group's pool, and",
+        "`verify_%s_answer`, which the unit's root calls for SPLIT_OP_VERIFY and the single library's" % word,
+        "core/verify_lanes.mojo calls directly: it answers the asked row's four words (core/verify_ask.mojo). The front",
+        "decodes the row (core/verify_lane_decode.mojo) and runs the lane. Rows carry no reference (the front's index holds",
+        "them). Constants and one answer: no state (a second binary compiling this file in holds none).",
         '"""',
-        "from std.memory import bitcast",
-        "from core.member_schema_types import (",
-        "    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,",
-        "    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,",
-        ")",
-        "from core.verify_types import (",
-        "    VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,",
-        "    VerifyRef, VerifyMake, VerifyGrid, VerifyCall,",
-        ")",
-        PAIR_HELPER_IMPORT,
-        "# lane integ2 (lm1b W-V1): a BYTES value from its hex texts",
-        "from core.schema_bytes_value import schema_bytes_value_hex",
-        "from core.split_verify import verify_ask_at",
-        "from core.split_verify import verify_serve, verify_serve_refused",
+        "from core.packed_rows import PackedText, packed_text",
+        "from core.verify_ask import verify_ask_at, verify_put_packed, verify_no_row, verify_no_ask, VERIFY_ASK_LANE"]
+    out += [""] + reach_lines(reach) + [
         "",
         "#: the lanes of this table (the front's index numbers them 0 .. count - 1 here)",
         "comptime VERIFY_%s_LANE_COUNT = %d" % (word.upper(), len(lanes)),
-        "", ""] + _helper_lines()
-    for k, lane in enumerate(lanes):
-        out += lane_lines(k, dict(lane, expected=""))
-    blocks = [list(range(b, min(b + LANES_PER_BLOCK, len(lanes)))) for b in range(0, len(lanes), LANES_PER_BLOCK)]
-    for b, block in enumerate(blocks):
-        out.append("def _lanes_%d(at: Int) raises -> VerifyLane:" % b)
-        for k in block:
-            out += ["    if at == %d:" % k, "        return _lane_%d()" % k]
-        out += ['    raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the %s table")' % word,
-                "", ""]
-    out += ["def verify_%s_lane(at: Int) raises -> VerifyLane:" % word,
-            '    """Lane `at` of this table with its inputs (its reference is the front\'s), built fresh (its own lists)."""']
-    for b in range(len(blocks)):
-        out += ["    if at >= 0 and at < %d:" % min((b + 1) * LANES_PER_BLOCK, len(lanes)), "        return _lanes_%d(at)" % b]
-    out += ['    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the %d lanes of the %s '
-            'table")' % (len(lanes), word), "", "",
+        "#: the rows' layout (core/verify_lane_decode.mojo VERIFY_LANE_LAYOUT: first in every row)",
+        "comptime VERIFY_%s_LANE_LAYOUT = %d" % (word.upper(), packing.stamp)]
+    out += packed_table_lines("verify_%s_row" % word, groups, word, "lane", "VERIFY_%s_LANE_COUNT" % word.upper())
+    out += ["", "",
             "def verify_%s_answer(aa: Int, na: Int) raises:" % word,
-            '    """SPLIT_OP_VERIFY in this unit, and the single library\'s direct call (core/split_verify.mojo THE REQUEST):',
-            "    lane `at` of this table built (the front runs it: core/split_verify.mojo `verify_serve`); a lane it cannot build",
-            '    is answered by `verify_serve_refused`. Once per lane per verify run."""',
-            "    var at = verify_ask_at(aa, na)[].at",
-            "    try:",
-            "        verify_serve(verify_%s_lane(at), aa, na)" % word,
-            "    except error:",
-            "        verify_serve_refused(error, aa, na)",
+            '    """SPLIT_OP_VERIFY in this unit, and the single library\'s direct call (core/verify_ask.mojo THE REQUEST):',
+            "    the packed row asked for, into the request's PackedText; a row this table does not hold and an ask it does",
+            '    not answer are refused to the front in words. Once per ask."""',
+            "    var ask = verify_ask_at(aa, na)",
+            "    var op = ask[].op",
+            "    var at = ask[].at",
+            "    if op == VERIFY_ASK_LANE:",
+            "        verify_put_packed(aa, na, verify_%s_row(at))" % word,
+            "    else:",
+            "        raise verify_no_ask(%s, op)" % mojo_string(word),
             ""]
     return "\n".join(out) + "\n"
 
@@ -2260,7 +2616,9 @@ def lanes_split_text(units):
         '"""',
         "from core.entry_table import entry_ref_call",
         "from core.split_unit import split_unit_entry, SPLIT_OP_VERIFY",
-        "from core.split_unit_map import ("]
+        # wave55-cross (lane w55-layers, f0be8941be): the unit indexes are core/split_unit_names.mojo's (a table or
+        # family moving between units no longer changes a module this form imports); was core.split_unit_map
+        "from core.split_unit_names import ("]
     out += ["    SPLIT_UNIT_%s," % u.upper() for u in units]
     out += [")", "", "",
             "def _unit_of(table: Int) raises -> Int:",
@@ -2530,6 +2888,13 @@ def main():
             ref_files = {p: t for p, t in ref_files.items() if p in keep}
     except TableError as e:
         print("gen_verify_table: %s" % e)
+        return 1
+    except Exception as e:
+        # a value or a statement the packed form does not hold (tools/ops/packed_rows.py PackedError, loaded by path:
+        # named here by its class name), reported as this generator's refusal; anything else is a defect, raised
+        if type(e).__name__ != "PackedError":
+            raise
+        print("gen_verify_table: the packed tables: %s" % e)
         return 1
     est = sum(1 for l in lanes if l["kind"] == 0)
     owed = sum(1 for l in lanes if not l["expected"])

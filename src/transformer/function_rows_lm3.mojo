@@ -9,7 +9,7 @@ hf.v1 host entry (transformer/hf_models_fn_entry.mojo) on the CPU column, its de
 (autograd/hf_catalog_verify.mojo) is one function on both columns (its import and replay run in an inference
 session of the library's own column). No companion entry. The wiring lane adds the two dispatch lines to
 core/function_route.mojo `_rows_route` (RESULT "WIRING"). No state (a plan holds the row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from transformer.hf_models_fn_entry import HF_MODELS_ABI, HF_MODELS_OPERATION_COUNT, hf_models_host_v1

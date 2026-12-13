@@ -7,7 +7,7 @@ column's range switches in its flags word (int 4), as core/function_route.mojo `
 metrics tables (the same words the Python door packs on that column: bits unchanged). The wiring lane adds the two
 dispatch lines to core/function_route.mojo `_rows_route` (p3-f1-RESULT.md WIRING LINES). No state (a plan holds the
 row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from metrics.metrics_fn_entry import metrics_fn_entry_v1, METRICS_FN_ABI, METRICS_FN_OPERATION_COUNT

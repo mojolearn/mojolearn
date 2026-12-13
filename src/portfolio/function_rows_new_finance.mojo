@@ -15,7 +15,7 @@ functions min_cvar, cvar_efficient_return, cvar_efficient_risk and cvar_efficien
 targets in one call; audit-new-finance) (core/schema/functions/portfolio_cvar.json): its
 entry expands the bounds and runs operation 3 of the portfolio family's table on its column, named at compile time
 (`portfolio_cvar_fn_v1[DEVICE]`), so it has no companion either."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from covariance.fn_entry import covariance_fn_v1

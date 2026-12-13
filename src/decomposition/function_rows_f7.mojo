@@ -17,7 +17,7 @@ function entries of the graph, ANN and manifold functions.
 
 The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route` (p3-f7-RESULT.md WIRING LINES).
 No state (a plan holds the row it returns). Once per function per process (at its plan)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from x_neighbors.graph_fn_entry import (

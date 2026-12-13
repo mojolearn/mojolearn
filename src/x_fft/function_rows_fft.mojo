@@ -9,7 +9,7 @@ holds the FFT code serves its table (untangle-classical-AUDIT F, O5):
                                         on a GPU column: the entries the Python door's `x_fft_run_elsewhere` reaches)
 
 No state (a plan holds the row it returns); once per function per process, at its plan."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from x_fft.fn_entry import fft_fn_entry_v1, FFT_FN_ABI, FFT_FN_OPERATION_COUNT

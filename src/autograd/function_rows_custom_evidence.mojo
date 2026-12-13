@@ -10,7 +10,7 @@
 The wiring lane adds the dispatch lines to core/function_route.mojo `_rows_route` (WIRING of
 ~/mojolearn-evidence/briefs-20261207/custom-evidence-RESULT.md). No state; once per function per process, at its
 plan."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 # the table's words from the leaf, its entry (a saved program run once: the autograd runtime's) through the nn stack's

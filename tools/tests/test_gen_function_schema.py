@@ -317,21 +317,66 @@ def test_table_emission(repo):
                  "    o2.dim0 = 0", "    lay.devices = 3", "    return lay^"):
         assert want in layout, want
     assert "    a1.dim0 = 0" in layout and "    lay.result_object = True" not in layout
+    # lane w55-fn-verify-tables (2026-12-13): the table is PACKED; fn.mojo_text is its INDEX (count, hash, indexes,
+    # the paths' text and directory, the readers that decode a function's rows), no statement and no text constant
     text = fn.mojo_text(gen, [f], ABI, 7)
     for want in ("comptime FUNCTION_SCHEMA_COUNT = 1", "comptime FUNCTION_SCHEMA_HASH = 7",
-                 "comptime FUNCTION_INDEX_METRICS_BETA = 0", 'return String("metrics.beta")',
+                 "comptime FUNCTION_INDEX_METRICS_BETA = 0", 'comptime _PATHS: StaticString = "metrics.beta"',
+                 'comptime _PATH_PLACES: StaticString = "000000012"',
+                 "def function_schema_path(index: Int) -> String:", "def function_schema_find(name: String) -> Int:",
                  "def function_schema_params(index: Int) raises -> SchemaEstimator:",
+                 "    return schema_decode_estimator(function_schema_row(index, True))",
                  "def function_schema_layout(index: Int) raises -> FunctionLayout:",
-                 # the HEAD's import block (lane RECONCILE: the lane's assertion named a one-line form the HEAD never
-                 # wrote: "from core.function_call import (" opens a block)
-                 "from core.function_call import (\n    FunctionLayout, FunctionArraySpec, FunctionOutputSpec, "
-                 "FunctionTextSpec,"):
+                 "    return function_layout_decode(function_schema_row(index, False))",
+                 # the reach line tools/ops/capi_split.py FUNCTION_LAYOUT_RE reads (path -> route table)
+                 '# FunctionLayout(String("beta"), String("metrics.beta"), String("mojolearn.xfam.v1")'):
         assert want in text, want
-    # lane schema-compact (mojo_text uses the real gen.Texts): the table's texts are its own pool, no named constant,
-    # its kind texts one row call per param, the slots filled from the FUNCTION's name ("beta"), never FN_<path>
-    assert "SCHEMA_TEXT_" not in text and "comptime _T0: StaticString = " in text
-    assert "schema_kind_texts," in text and "    schema_kind_texts(p0, e.name, " in text
-    assert "FN_METRICS_BETA" not in "".join(x for x in text.split("\n") if x.startswith("comptime _T"))
+    assert "SCHEMA_TEXT_" not in text and "comptime _T0" not in text and "def _params_0" not in text
+    # THE ROWS: the same statements, packed (the real gen.Texts pool resolved to the texts), read back by the Python
+    # mirror of the Mojo reader: the layout row gives the constructor's words and every statement's field in order,
+    # the params row the estimator schema's own record (tools/ops/gen_member_schema.py `unpack_estimator`)
+    pool_texts = gen.Texts("_T")
+    bodies = (fn.params_lines(gen, 0, f, pool_texts), fn.layout_lines(gen, 0, f, ABI, pool_texts))
+    pool_texts.prove()
+    named = gen.text_resolver(pool_texts)
+    packing = fn.FunctionPacking(gen)
+    pool = packing.pr.Pool()
+    params_row = packing.params_row(bodies[0], named, pool)
+    layout_row = packing.layout_row(bodies[1], named, pool)
+    struct_name, head, ops = packing.unpacked_layout(layout_row, pool.packed())
+    assert struct_name == "FunctionLayout" and head == ["beta", "metrics.beta", "mojolearn.xfam.v1", 1, 0, 4, 3, 1]
+    assert [value for key, value in ops if key == "dims"][0] == "n" and ("devices", 3) in ops
+    arrays = [value for key, value in ops if key == "arrays"]
+    assert arrays[0][0] == "FunctionArraySpec" and arrays[0][1] == ["y_true", 2 | 64, 1, 1, 0]
+    assert ("dim0", 0) in arrays[0][2] and ("dtype_slot", 2) in arrays[0][2]
+    assert arrays[1][1] == ["y_pred", 1, 0, 12, 1]  # FUNCTION_DTYPE_F32, FUNCTION_RANK_1_OR_2: core's own values
+    outputs = [value for key, value in ops if key == "outputs"]
+    assert [o[1][0] for o in outputs] == ["score", "curve", "per_row"] and ("from_result", True) in outputs[2][2]
+    assert ("bound_dim", 0) in outputs[1][2] and ("count_output", -1) in outputs[1][2]
+    stamp, estimator = gen.unpack_estimator(packing.schema_layout, params_row, pool.packed())
+    assert stamp == packing.schema_stamp and estimator[0] == "SchemaEstimator" and estimator[1][0] == "beta"
+    assert ("fixed_index", 3) in estimator[2] and ("fixed_value", 0.5) in estimator[2]
+    assert [value[1][0] for key, value in estimator[2] if key == "params"]  # its params, each a SchemaParam record
+    # a function whose entry table no unit's rows file routes is the front's; the single form and the split form name
+    # every owner; the decoder is the layout's own
+    owners = fn.function_owners(gen, [f], units=[])
+    assert owners == [(fn.FRONT_OWNER, [0])]
+    single = fn.rows_single_text(gen, packing.pr, owners, 1)
+    assert 'comptime _OWNERS: StaticString = "0"' in single and "function_schema_rows_front(index, params)" in single
+    split = fn.rows_split_text(gen, packing.pr, owners, 1)
+    assert "SEAM_FUNCTION_SCHEMA_ROWS" in split and "def function_schema_row(index: Int, params: Bool)" in split
+    groups = packing.ps.packed_groups([0], lambda i, group_pool: [packing.params_row(bodies[0], named, group_pool),
+                                                                 packing.layout_row(bodies[1], named, group_pool)],
+                                      lambda i: "metrics.beta")
+    rows = fn.rows_text(packing.pr, fn.FRONT_OWNER, groups, [f], [0])
+    for want in ("comptime _P0: StaticString = ", "comptime _E0: StaticString = ", "comptime _L0: StaticString = ",
+                 "def function_schema_rows_front(index: Int, params: Bool) raises -> PackedText:",
+                 "            return packed_text(_E0, _P0)", "        return packed_text(_L0, _P0)"):
+        assert want in rows, want
+    decoder = packing.decoder_text()
+    assert "comptime FUNCTION_LAYOUT_STAMP = %d" % packing.stamp in decoder
+    assert "def function_layout_decode(row: PackedText) raises -> FunctionLayout:" in decoder
+    assert "def _array_spec(mut r: PackedReader, owner: String) raises -> FunctionArraySpec:" in decoder
     header = fn.c_text(gen, [f], 7)
     assert '#define MOJOLEARN_FN_METRICS_BETA "metrics.beta"' in header and " *   output curve " in header
 
@@ -709,8 +754,10 @@ def test_w2_entry_result_and_any_rank(repo):
     m = fn.manifest_function(gen, f)
     assert m["entry_result"] is True and m["arrays"][0]["rank"] == "any"
     assert m["outputs"][0]["rank"] == "any" and m["outputs"][1]["list"] is True
-    imports = fn.function_imports([f])
-    assert "FUNCTION_DTYPE_C64" in imports and "FUNCTION_RANK_ANY" in imports and "FUNCTION_DTYPE_U8" in imports
+    # (lane w55-fn-verify-tables: the packed table names no word; the words a layout's statements hold are valued from
+    # core/function_call.mojo when packed, and one it does not declare is refused there)
+    words = fn.FunctionPacking(gen).names
+    assert words["FUNCTION_DTYPE_C64"] == 2048 and words["FUNCTION_RANK_ANY"] == 13 and words["FUNCTION_DTYPE_U8"] == 16
     # extents_pack takes eight ints: 1 .. 8 is past yfam's 8 ints
     bad = entry_fn(arrays=[dict(entry_fn()["arrays"][0], extents_pack={"int": 1})])
     assert any("goes to int word 8; the request has 8" in x for x in checked(bad)[1])
@@ -853,7 +900,7 @@ def test_caps2_core_datetime_and_text_items_of_an_array_list(repo):
     f["arrays"] = [dict(f["arrays"][0], dtypes=["F64", "I64", "DATETIME_NS", "text"], shape="[n,...]")]
     ok, found = checked(f)
     assert ok and found == [], found
-    assert "FUNCTION_DTYPE_DATETIME_NS" in fn.function_imports([f])
+    assert fn.FunctionPacking(gen).names["FUNCTION_DTYPE_DATETIME_NS"] == 262144
     assert fn.array_mask(["DATETIME_NS", "text"]) == "FUNCTION_DTYPE_DATETIME_NS | FUNCTION_DTYPE_TEXT"
     bad = good()
     bad["arrays"] = [dict(bad["arrays"][0], dtypes=["text"], shape="[n,...]"), bad["arrays"][1]]

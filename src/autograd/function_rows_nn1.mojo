@@ -6,7 +6,7 @@
 library's column (HostExec on the CPU library, DeviceExec on a GPU one: `comptime if` inside the entry); the seal is
 host file work. Each row is the same entry word on every column. The wiring lane adds the two dispatch lines to
 core/function_route.mojo `_rows_route` (nn1-RESULT.md WIRING). No state (a plan holds the row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 # the tables' words from the leaf, the entries through the nn stack's seam (sub-lane split-stack-nn: once per

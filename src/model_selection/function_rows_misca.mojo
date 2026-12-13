@@ -6,7 +6,7 @@ cross_val_score, cross_validate, cross_val_predict, validation_curve, learning_c
 entry each for both columns: the host entry loads on the CPU (the host model's own device), the cv entry runs the
 search kind on the estimator's own route, so neither row names a companion or an OR word. The wiring lane adds the
 import and the two dispatch lines to core/function_route.mojo `_rows_route` (misc-a-RESULT.md WIRING). No state."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.host_fn_entry import host_fn_entry_v1, HOST_FN_ABI, HOST_FN_OPERATION_COUNT

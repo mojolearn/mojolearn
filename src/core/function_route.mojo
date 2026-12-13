@@ -26,7 +26,7 @@ core/member_route_resolve.mojo), the companion entries the request names by addr
 function lane writes the rows of its own tables in ITS OWN FILE, core/function_rows_<lane>.mojo, in this form:
 
     # core/function_rows_<lane>.mojo
-    from core.function_call import FunctionRoute
+    from core.function_route_type import FunctionRoute
     from core.entry_table import EntryRef, entry_ref_word, entry_ref_gil_free
     from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
     #: the tables this file routes, for the refusal's words (one line)
@@ -73,8 +73,9 @@ from core.member_schema import schema_words_staged_on
 from core.member_schema import SchemaAt, SchemaGiven  # lane r8-cpp-rust: the sizing's refusal path checks
 from core.member_schema_types import SchemaValue
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.function_route_type import FunctionRoute
 from core.function_call import (
-    FunctionPlan, FunctionLayout, FunctionRoute, FunctionView, function_plan_make, function_call_body,
+    FunctionPlan, FunctionLayout, FunctionView, function_plan_make, function_call_body,
     function_admit_keys, function_absent_views, function_bind_dims, function_dims_from_params, function_output_active,
     function_output_extent, FUNCTION_OUTPUT_DATA, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX,
     # the second batch's sizing (W2-CORE's names: audit-p3-f6b SN-SIZE `function_size_call`, audit-p3-f6a N1
@@ -100,9 +101,12 @@ from core.member_abi import MEMBER_I32
 from core.member_labels import MEMBER_LABELS_TEXT  # audit fix-round2: TEXT labels given as a value, sized as TEXT
 from core.member_abi import MEMBER_BOOL  # lane thin6-core (item 1)
 from core.member_schema_types import SCHEMA_VALUE_TEXT
-# THE GENERATED TABLE (tools/ops/gen_function_schema.py; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.5)
+# THE GENERATED TABLE (tools/ops/gen_function_schema.py; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.5). Lane
+# w55-fn-verify-tables (2026-12-13): the INDEX of a packed table held per library unit; `function_schema_params` and
+# `function_schema_layout` decode a function's packed rows, once per function per process per library (`_plan_build`,
+# where the statement table's builders ran before); `function_schema_find` is the name search in one pass
 from core.function_schema_table import (
-    FUNCTION_SCHEMA_COUNT, function_schema_path, function_schema_params, function_schema_layout,
+    FUNCTION_SCHEMA_COUNT, function_schema_path, function_schema_find, function_schema_params, function_schema_layout,
 )
 # THE ROWS' DISPATCH (lane split-build, 2026-12-08: moved unchanged to core/function_route_rows.mojo, the one module of
 # this route that imports the rows files and their entries; a split build stages the front's form over it)
@@ -183,10 +187,12 @@ def function_name(id: Int) raises -> String:
 
 def function_find(name: String) raises -> Int:
     """The id of the function whose public path is `name` ("metrics.r2_score"; a top-level function its bare
-    name). A scan of the table's names: ONCE PER NAME (the caller keeps the id; no call looks a name up)."""
-    for i in range(FUNCTION_SCHEMA_COUNT):  # small-loop(the table's functions, once per name a caller resolves)
-        if function_schema_path(i) == name:
-            return i
+    name). A scan of the table's names: ONCE PER NAME (the caller keeps the id; no call looks a name up). Lane
+    w55-fn-verify-tables: one pass over the index's paths, a path compared only when its length is the name's
+    (core/function_schema_table.mojo `function_schema_find`; was one String built and compared per function)."""
+    var found = function_schema_find(name)
+    if found >= 0:
+        return found
     raise Error("ValueError: mojolearn core: no function named '" + name + "' (mojolearn_function_name lists "
         + String(FUNCTION_SCHEMA_COUNT) + ")")
 

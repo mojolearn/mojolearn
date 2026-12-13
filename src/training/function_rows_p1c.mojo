@@ -6,7 +6,7 @@ column and mode: the entry chooses the column's fold body itself (`comptime if M
 has no companion (the form of core/function_rows_p3gbdt.mojo). The wiring lane adds the two dispatch lines to
 core/function_route.mojo `_rows_route` (WIRING of ~/mojolearn-evidence/briefs-20261207/p1c-RESULT.md). No state (a
 plan holds the row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from training.cross_vendor_fn_entry import cross_vendor_fn_entry_v1, CV_FN_ABI, CV_FN_OPERATION_COUNT

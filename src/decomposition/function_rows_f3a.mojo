@@ -18,7 +18,7 @@ The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_r
 LINES). No state: a plan holds the row it returns (once per function per process). The device-work lock is the
 generic call's (`FunctionPlan.work`, from this row's vendor word); the companion device entries that take it again
 take it as a nested level (core/device_work_lock.mojo: re-entrant)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from gemm.linalg_fn_entry import (

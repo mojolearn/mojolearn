@@ -14,7 +14,7 @@ columns each (host code: the drivers' sequence around the members' own routes):
 The GPU-only estimator drivers (their schema's "devices": ["gpu"]) are refused on the CPU column by the column rule
 before any row is asked; the resample table's three functions are served on both columns (lane core-owed-c). The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route` (WIRING of
 ~/mojolearn-evidence/briefs-20261207/p1a-RESULT.md). No state (a plan holds the row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from parallel.parallel_classical_fn_entry import (

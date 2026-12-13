@@ -6,7 +6,7 @@ the column's split route itself (lane E0's core/member_route_rows_meta.mojo `met
 model-selection helper table and the x_metrics program runner this library compiles, the entries the Python door's
 `msel_split_route` resolves on that column), so the row names no companion and no OR word. The wiring lane adds the
 two dispatch lines to core/function_route.mojo `_rows_route` (p3-f8-RESULT.md WIRING LINES). No state."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from model_selection.msel_fn_entry import msel_fn_entry_v1, MSEL_FN_ABI, MSEL_FN_OPERATION_COUNT
