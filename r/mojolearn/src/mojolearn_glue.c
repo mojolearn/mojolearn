@@ -734,8 +734,8 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
         *dtype = MOJOLEARN_DTYPE_TEXT;
         return ml_text(y, "y", n);
     }
-    if (TYPEOF(y) != REALSXP && TYPEOF(y) != LGLSXP) {
-        Rf_error("mojolearn: y must be a double or logical vector or matrix (R/model.R converts it)");
+    if (TYPEOF(y) != REALSXP && TYPEOF(y) != LGLSXP && TYPEOF(y) != INTSXP) {
+        Rf_error("mojolearn: y must be a double, integer or logical vector or matrix (R/model.R converts it)");
     }
     SEXP dim = Rf_getAttrib(y, R_DimSymbol);
     if (TYPEOF(dim) == INTSXP && XLENGTH(dim) == 2) {
@@ -752,6 +752,20 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
             return (const void *)&ml_no_labels;
         }
         return (const void *)LOGICAL(y);
+    }
+    if (TYPEOF(y) == INTSXP) {
+        /* lane w54-r (run ea51e7676f, 54 member cases "a MultinomialNB member reads y as one host int32 or int64
+         * column of class codes"): R's integer AS R HOLDS IT, its int32 storage by pointer (no copy), as Python and
+         * Julia send an integer y: class codes given with a class count reach the member as int32, labels keep their
+         * integer type (classes_ answers integers, refusals print 5 and not 5.0), targets are cast once by the core.
+         * Was: R/model.R `.ml_y` copied it to doubles, which a class-code member refuses. An integer y holding NA goes
+         * as doubles (`.ml_y`), so the core refuses its NaN in its words; INT_MIN never reaches here as a label */
+        *dtype = ML_R_INTEGERS;
+        if (*n == 0) {
+            static const int ml_no_codes = 0;
+            return (const void *)&ml_no_codes;
+        }
+        return (const void *)INTEGER(y);
     }
     *dtype = ML_R_MATRIX; /* a vector's layout is the same either way */
     /* A GIVEN EMPTY y (numeric(0): Python's y=[]) is passed as a non-NULL pointer with 0 rows, so the core can tell it

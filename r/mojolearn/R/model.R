@@ -1007,7 +1007,7 @@ is_live <- function(model) {
 # Any y (a fit's, a score's) in the R type the glue passes, nothing routed (ABI 14, lane adapters2: the core routes y
 # by the method's schema, MOJOLEARN_CLASSES_GIVEN): character labels as they are (the glue packs them once into one
 # UTF-8 TEXT buffer); a factor as its labels (as.character: classes_ is the core's sorted order); a logical vector as
-# R holds it (BOOL32: classes_ and predictions come back logical); numbers, a vector or a matrix, as doubles (a matrix keeps its rank: the glue's MOJOLEARN_LAYOUT_Y_MATRIX). Shapes are the core's to refuse.
+# R holds it (BOOL32: classes_ and predictions come back logical); integers as R holds them (int32); other numbers, a vector or a matrix, as doubles (a matrix keeps its rank: the glue's MOJOLEARN_LAYOUT_Y_MATRIX). Shapes are the core's to refuse.
 .ml_y <- function(y) {
   if (is.factor(y)) return(as.character(y))
   if (is.character(y)) return(y)
@@ -1024,6 +1024,12 @@ is_live <- function(model) {
   # cast to 0 / 1 by the core, an NA is refused in the core's words. (Was: a double copy, and the logical answer mapped
   # back here, `logical_labels`.)
   if (is.logical(y)) return(y)
+  # lane w54-r (run ea51e7676f: 54 member cases refused "a MultinomialNB member reads y as one host int32 or int64
+  # column of class codes", and the MLP / NB refusals printed the label 5 as 5.0): an integer y goes as R holds it,
+  # int32 by pointer (the glue's ml_y, no copy), as Python and Julia send an integer y; the core encodes or casts it.
+  # One with an NA goes as doubles, so the core refuses the NaN in its words (int32 has no NA word). Was: every
+  # integer y copied to doubles here
+  if (is.integer(y) && !anyNA(y)) return(y)
   storage.mode(y) <- "double"
   y
 }
