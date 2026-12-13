@@ -157,6 +157,17 @@ def test_seam_digests_hash_only_the_code_both_sides_reach(tmp_path, monkeypatch)
     assert cs.seam_digests(tmp_path, [("trees", "unit.mojo")], 4) == {}
 
 
+def test_the_unit_names_module_holds_the_indexes_and_names_and_no_routing():
+    # audit w53-core-reach: the part of the unit map every unit needs, whose bytes a table moved between units leaves
+    m = {"units": [{"unit": "alpha", "families": [3], "function_rows": []},
+                   {"unit": "beta", "families": [4], "function_rows": []}]}
+    text = cs.gen_names(m)
+    assert "comptime SPLIT_UNIT_COUNT = 2\ncomptime SPLIT_UNIT_ALPHA = 0\ncomptime SPLIT_UNIT_BETA = 1\n" in text
+    assert 'if unit == 1:\n        return "beta"' in text and "split_unit_of_family" not in text
+    moved = {"units": [dict(m["units"][0], families=[3, 4]), dict(m["units"][1], families=[])]}
+    assert cs.gen_names(moved) == text
+
+
 def test_the_closure_reads_function_scope_imports_and_package_initializers(tmp_path):
     # audit w53-core-reach: the walk of the verify key and the seams read imports at the start of a line only and no
     # package initializer; the compiler (and `stage`) reads both

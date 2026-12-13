@@ -76,7 +76,7 @@ IMPORT_ROOTS = ("src/", "tests/")
 SCOPE = ("src/", "tests/native/")
 #: modules a build writes into its stage, never committed: core.split_unit_map and core.split_hooks_* by the split build
 #: (tools/ops/capi_split.py `stage`, its `generated=` argument), the rest by the single build (check_single_closure.py)
-GENERATED_PREFIXES = ("core.split_unit_map", "core.split_hooks_") + tuple(BUILD_GENERATED)
+GENERATED_PREFIXES = ("core.split_unit_map", "core.split_unit_names", "core.split_hooks_") + tuple(BUILD_GENERATED)
 #: a module whose first component is one of these is the toolchain's: any name (std., max., and the unprefixed
 #: toolchain packages bincache.EXTERNAL_TOP lists: gpu, memory, layout, ...)
 EXTERNAL_ROOTS = frozenset(EXTERNAL_TOP) | {"std", "max"}
