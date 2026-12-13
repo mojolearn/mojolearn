@@ -380,7 +380,9 @@ from core.member_state_table import member_state_find
 # lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY (MetaPlanSlot `library` / `foreign`)
 from core.member_state_table import MEMBER_STATE_LIBRARY
 from core.column_forward import column_forward_clone, column_forward_free
-from core.meta_fitted_copy import meta_fitted_copy
+# lane w49-compile-fix: the copy a member body calls (a state that owns states through the late-bound walk entry; the
+# direct walk here put `ensemble_member_v2`'s own address inside its instantiation: core/meta_fitted_copy.mojo note)
+from core.meta_fitted_copy import meta_fitted_copy_late
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST
 #: lane fault-arms (2026-12-09): the PREDICT query of BaggingClassifier / BaggingRegressor.set_estimators (schema
 #: python_property_setter "estimators_"; core/member_host_door.mojo `member_host_admit_call` hands it under
@@ -9277,7 +9279,7 @@ def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
     """BaggingClassifier / BaggingRegressor `estimators_ = value` (lane fault-arms, 2026-12-09; the old package's
     setter, bindings/mojolearn/_trees_bagging.py:59 at e8b04101e1^, `_OP.trees_bagging_members_set`): `value` is a
     list of fitted estimator handles, one per member; each one's fitted state is copied (core/meta_fitted_copy.mojo
-    `meta_fitted_copy`, the walk estimators_' read clones with) into a NEW state of that member's plan, and only when
+    `meta_fitted_copy_late`: the walk estimators_' read clones with, reached by the late-bound slot) into a NEW state of that member's plan, and only when
     every copy succeeded the old member states are freed and replaced, so a refusal leaves the bag as it was. The
     given handles stay the caller's (read, never kept). The members' draws (rows, features, held classes) are kept: a
     member replaced is read on its drawn features, as scikit-learn reads `estimators_features_` beside
@@ -9319,7 +9321,7 @@ def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
             var given = member_state_find(Int(v.handles[u]))
             var made = member_new(slot[].plans[u])
             fresh.append(made.state)
-            meta_fitted_copy(given[].plan, given[].state, slot[].plans[u], made.state)
+            meta_fitted_copy_late(given[].plan, given[].state, slot[].plans[u], made.state)
     except error:
         for u in range(len(fresh)):  # driver-loop: over the copies made so far (each freed)
             var free = MemberCall(slot[].plans[u].route, fresh[u])
