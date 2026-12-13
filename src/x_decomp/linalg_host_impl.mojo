@@ -19,15 +19,16 @@ from x_decomp.linalg_public import (
     host_svdvals,
 )
 from gemm.host.gemm_lowbit_oracle import (
-    Int8Rows,
-    dequantize_rows_int8,
     gemm_bf16_both_oracle,
     gemm_bf16_oracle,
     gemm_int8_oracle,
     narrow_bf16,
     quantize_rows_int8,
-    widen_bf16,
 )
+# lane w58-finish (2026-12-13): the two low-bit unpacks moved word for word to the leaf x_decomp/lowbit_host_run.mojo
+# (a module that only unpacks packed weights imports the leaf and compiles none of the entries below); imported back,
+# so every importer of this module finds `dequantize_int8_host_run` and `from_bf16_host_run` where it did
+from x_decomp.lowbit_host_run import dequantize_int8_host_run, from_bf16_host_run
 from gemm.f16_widen import f16_bits_to_f32
 from gemm.host.gemm_int15_oracle import (
     Int15Rows,
@@ -96,30 +97,12 @@ def quantize_int8_host_run(qp: MutPointer[Int8, MutUntrackedOrigin], ep: MutPoin
     return rows * cols
 
 
-def dequantize_int8_host_run(yp: MutPointer[Float32, MutUntrackedOrigin], q_address: Int, e_address: Int, rows: Int, cols: Int) raises -> Int:
-    """The GIL-free body of `dequantize_int8_binding` (moved word for word)."""
-    var q = read_i8(q_address, rows * cols)
-    var e = read_i32(e_address, rows)
-    var y = dequantize_rows_int8(Int8Rows(q^, e^, rows, cols))
-    for i in range(rows * cols):
-        yp[i] = y[i]
-    return rows * cols
-
-
 def to_bf16_host_run(dp: MutPointer[UInt16, MutUntrackedOrigin], src_address: Int, count: Int) raises:
     """The GIL-free body of `to_bf16_binding` (moved word for word)."""
     var x = read_f32(src_address, count)
     var bits = narrow_bf16(x)
     for i in range(count):
         dp[i] = bits[i]
-
-
-def from_bf16_host_run(dp: MutPointer[Float32, MutUntrackedOrigin], src_address: Int, count: Int) raises:
-    """The GIL-free body of `from_bf16_binding` (moved word for word)."""
-    var bits = read_u16(src_address, count)
-    var x = widen_bf16(bits)
-    for i in range(count):
-        dp[i] = x[i]
 
 
 def from_f16_host_run(dp: MutPointer[Float32, MutUntrackedOrigin], src_address: Int, count: Int) raises:

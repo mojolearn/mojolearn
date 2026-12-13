@@ -150,7 +150,9 @@ from std.ffi import c_int, external_call
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.sha256_file import sha256_file
-from x_decomp.linalg_host_impl import from_bf16_host_run, dequantize_int8_host_run
+# lane w58-finish (2026-12-13): the leaf of the two unpacks (was x_decomp/linalg_host_impl.mojo, which made this module's
+# unit compile the Cholesky, QR, SVD, GEMM and int15 host entries for two functions; the same functions, direct calls)
+from x_decomp.lowbit_host_run import from_bf16_host_run, dequantize_int8_host_run
 from training.byte_lm_config import ByteConfig
 from training.byte_lm_host_dispatch import byte_host_operation
 from training.byte_lm_glue_abi import (
