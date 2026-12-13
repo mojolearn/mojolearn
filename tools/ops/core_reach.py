@@ -392,11 +392,15 @@ def verify_key_inputs(m, tree: Path, roots: list[tuple[str, str]], closure_of: d
 
 # ---------------------------------------------------------------- 4. the check programs and verdicts
 
+_SRC_R, _REPO_R = SRC.resolve(), REPO.resolve()
+
+
 def _norm_checkout(path: Path) -> str:
-    p = Path(path).resolve()
-    if p.is_relative_to(SRC.resolve()):
-        return p.relative_to(SRC.resolve()).as_posix()
-    return "@repo/" + p.relative_to(REPO.resolve()).as_posix() if p.is_relative_to(REPO.resolve()) else str(p)
+    """A checkout file by its import-root name (src-relative), any other repository file as @repo/<path>."""
+    p = Path(path)
+    if p.is_relative_to(_SRC_R):
+        return p.relative_to(_SRC_R).as_posix()
+    return "@repo/" + p.relative_to(_REPO_R).as_posix() if p.is_relative_to(_REPO_R) else str(p)
 
 
 def check_rows(m, workers: int, unit_files: dict[str, set[str]], verify_union: set[str], work: Path):
@@ -416,8 +420,8 @@ def check_rows(m, workers: int, unit_files: dict[str, set[str]], verify_union: s
         return {norm(p): tuple(sorted({norm(d) for d in deps} - {norm(p)}))
                 for p, (deps, _miss) in src.graph.nodes.items()}
 
-    def norm_tree(p: Path) -> str:
-        p = Path(p).resolve()
+    def norm_tree(p: Path) -> str:   # the graph's paths are resolved, as the tree (under the resolved work directory)
+        p = Path(p)
         return p.relative_to(ctree).as_posix() if p.is_relative_to(ctree) else _norm_checkout(p)
     co_adj, ft_adj = adj_of(co, _norm_checkout), adj_of(ft, norm_tree)
     co_closure = dict(pool_map(_closure_only, [(n, _norm_checkout(paths[n])) for n in names], co_adj, {}, workers))
@@ -430,8 +434,12 @@ def check_rows(m, workers: int, unit_files: dict[str, set[str]], verify_union: s
         prog, verd = set(ft_closure[n]), set(co_closure[n])
         linked = ntc.is_linked(paths[n])
         lib = "library" if linked else ("units" if verd & targets else "-")
+        # now: the checkout closure, and every verify key's walk through the library key; after this lane's key fixes
+        # (native_testsuite_cache.check_fields with a check tree, verdict_table.units_build_key / library_build_key): a
+        # unit-front check its check-tree closure and every unit's closure, a linked check its closure and every
+        # library's, a plain check its closure as before
         now_moves = verd | (verify_union if lib != "-" else set())
-        fixed_moves = prog | (front_and_units if lib == "library" else all_units if lib == "units" else set())
+        fixed_moves = (prog | all_units if lib == "units" else verd | front_and_units if lib == "library" else verd)
         rows.append({"check": n, "path": str(paths[n].relative_to(REPO)), "holds": lib,
                      "program_files": len(prog), "program_core": sum(f.startswith(CORE) for f in prog),
                      "verdict_files": len(verd), "verdict_core": sum(f.startswith(CORE) for f in verd),
