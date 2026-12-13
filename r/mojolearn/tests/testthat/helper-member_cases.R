@@ -648,6 +648,17 @@ mc_get_param <- function(on, key) {
                      if (is.null(p$text) || is.na(p$text)) "" else p$text))
 }
 
+# the formals of a generated constructor with no default that carry the construction's array block (R/model.R
+# `.ml_construct`'s arrays, input or x; the generator's rich_constructor / constructor), read from its body
+mc_block_formals <- function(ctor) {
+  f <- formals(ctor)
+  bare <- names(f)[vapply(f, function(v) is.symbol(v) && !nzchar(as.character(v)), logical(1))]
+  text <- paste(deparse(body(ctor)), collapse = " ")
+  bare[vapply(bare, function(p) p != "..." &&
+                grepl(sprintf("\\b(arrays|input|x) = (\\.ml_named_arrays\\()?%s\\b", p), text, perl = TRUE),
+              logical(1))]
+}
+
 # [mc_make] a model of `cls` by its constructor function; construct values as the E records' (positions from 1).
 # Version 2 `ctor`: a named constructor ("SCVI.load") by the entry's name (the glue's new_named, as
 # `.ml_construct_named`), its class the core's answer. Version 2 `framework`: the glue's new_framework (parsnip's model
@@ -677,7 +688,15 @@ mc_make <- function(c, cls, construct, framework = NULL) {
   if (is.null(fn)) mc_skip(sprintf("estimator %s is not offered in R (no constructor function)", cls))
   spec <- mojolearn:::.ml_spec(cls)
   params <- mc_construct(c, construct, spec$position_params)
-  model <- do.call(get(fn, envir = asNamespace("mojolearn")), params)
+  ctor <- get(fn, envir = asNamespace("mojolearn"))
+  # lane w51-adapters (job 0105: "Mamba1Block refused: argument "weights" is missing, with no default", BatchFeed's
+  # batches, WaveletPacket's data): the C's make by name sends no array block, the arrays come by a later call
+  # (load_state_dict, fit). R's constructor takes that block as a formal with no default (the construction's arrays,
+  # its input or its data: `.ml_construct(..., arrays = / input = / x = <formal>)`); one the case does not give is
+  # NULL, an empty block, as the Python runner's make gives None (test_conformance.py `make`). A VALUE formal the case
+  # does not give is never filled (it would be sent as None)
+  for (p in mc_block_formals(ctor)) if (!(p %in% names(params))) params[p] <- list(NULL)
+  model <- do.call(ctor, params)
   # lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): the state is of the class
   # the core answers, always (a named constructor's state is the class it constructs: LanguageModel(config) is a
   # Sequential, whose methods a later call names); the case's name when the core names none.
