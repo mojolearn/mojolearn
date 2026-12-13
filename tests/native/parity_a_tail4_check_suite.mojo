@@ -101,7 +101,7 @@ from checks.native_tests.testsuite_base import check_cases_serial, require, fixt
 from native.parity_a_public import (
     has, expect_words, expect_none, one_key, one_value, made, plain, fit_y, fit_refused, predict64, pseudo, same_f32,
     same_f64, same_bytes, call, call_refusal, line_x, line_y, NdArg, nd_f32, nd_i64, nd_absent, admit_simple, fields_bytes,
-    same_byte_lists, field_shape, shape_is, ints2, ints3, ints4, kv_add, linked_cpu,
+    same_byte_lists, field_shape, shape_is, ints2, ints3, ints4, kv_add, linked_cpu, head_f32,
 )
 from native.parity_a_files import (
     tag_file, saved_members, saved_index, saved_bytes, i32_words, i64_payload_of_i32, codec_self_check,
@@ -1231,7 +1231,9 @@ def _gp_packed() raises:
           MemberMatrix(), MEMBER_CLASSES_GIVEN)
     require(b.attribute_int(String("n_features_in_")) == 64, "a packed fit does not count 64 bits")
     require(same_f32(b.attribute_f32(String("X_train_")), x), "X_train_ of a packed fit is not the 0/1 rows")
-    var want = predict64(a, x, 5, 64)
+    # w49-native (job 0104 tail4 row 25: "X holds 2048 values; shape (5, 64) needs 320"): the first five 0/1 rows,
+    # as the packed query below reads the first five packed rows (f32_matrix views exactly rows x cols values)
+    var want = predict64(a, head_f32(x, 5 * 64), 5, 64)
     var got = _gp_predict(b, MemberMatrix(Int(packed.unsafe_ptr()), 5, 8, MEMBER_U8), 5)
     for i in range(5):  # small-loop(query rows)
         require(Float64(got[i]) == want[i], "packed rows predict other bits than their 0/1 rows at row " + String(i))
