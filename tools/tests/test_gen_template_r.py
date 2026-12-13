@@ -327,3 +327,17 @@ def test_label_sets_are_one_positional_list_of_block_entries_y():
     assert data.startswith('list(order = c("y"), ')
     assert ('arrays = list(list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, '
             'variadic = TRUE))') in data
+
+
+def test_inout_arrays_not_held_are_named_for_the_f32io_copy():
+    # lane w56-r (test-second-wave.R:28, SGD step "grads is written in place, so it must be float32 in C order"): the
+    # rich data names an array the core writes in place that is not held (`inout`: R/model.R `.ml_call_rich` sends it
+    # in the glue's "f32io" form on the call's own copy); a held one stays under `held` only
+    st = method("step", (), op="PREDICT", form="result",
+                arrays=[{"name": "params", "dtypes": ["F32"], "variadic": True, "held": True, "role": "inout"},
+                        {"name": "grads", "dtypes": ["F32", "F64"], "variadic": True, "role": "inout"}])
+    mp = r_template.plan.method_plan(st)
+    data = r_template.rich_data(mp)
+    assert 'held = c("params")' in data
+    assert 'inout = c("grads")' in data
+    assert 'inout = c("params"' not in data

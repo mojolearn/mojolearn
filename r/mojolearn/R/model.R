@@ -1850,7 +1850,9 @@ fit_transform.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weig
 # predict() of a transformer is its transform (R's idiom: one verb for "apply the fitted model").
 # ABI 10 (lane A3-R): `...` is the method's keywords by name (a GP's return_std = TRUE: two outputs, a named list),
 # checked by the core in Python's words.
-predict.mojolearn_model <- function(object, newdata, ...) {
+# (lane w56-r, run 2: Sequential.predict(X = ...) "argument "newdata" is missing, with no default": the data is also
+# taken by its Python name X, as every other method of the package takes it; `newdata` stays R's name)
+predict.mojolearn_model <- function(object, newdata = X, ..., X = NULL) {
   .ml_apply(object, if (.ml_has(object, "predict")) "predict" else "transform", newdata, keywords = list(...))
 }
 

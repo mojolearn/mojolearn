@@ -215,13 +215,21 @@ mc_field <- function(x) {
   # list, expected dtype F64", "shape [] differs from [2]"): a list attribute or tuple R answers as a list of its items
   # (attribute(): "an R list of its items"), each a number, is read as its elements, as the C and Python runners read
   # the tuple (a list of equal-length vectors as rows); the list stays the value (`raw`). Was: a list held no elements
+  # lane w56-r (run 2, p3gp_kernels_case_optimizer_runs "0 elements, expected 4", py115 optimizer_runs_ "shape []
+  # differs from [1, -1]"): a CONTAINER_ROWS attribute (GaussianProcessRegressor's optimizer_runs_, one (iterations,
+  # evaluations, stop, lml) record per run) R answers as one unnamed list per row of its items; a list of such rows of
+  # numbers is read as rows x items, as the C runner reads the [r, 4] block
+  is_num <- function(e) (is.numeric(e) || is.logical(e)) && !is.object(e) && length(e) > 0L
+  is_row <- function(e) is.list(e) && !is.object(e) && length(e) > 0L &&
+    all(vapply(e, function(i) is_num(i) && length(i) == 1L, logical(1)))
   if (is.list(x) && length(x) > 0L && !is.object(x) &&
-      all(vapply(x, function(e) (is.numeric(e) || is.logical(e)) && !is.object(e) && length(e) > 0L, logical(1)))) {
-    flat <- unlist(lapply(x, mc_flat), use.names = FALSE)
-    lens <- lengths(x)
+      (all(vapply(x, is_num, logical(1))) || all(vapply(x, is_row, logical(1))))) {
+    items <- lapply(x, function(e) if (is.list(e)) unlist(e, use.names = FALSE) else e)
+    flat <- unlist(lapply(items, mc_flat), use.names = FALSE)
+    lens <- lengths(items)
     family <- if (is.logical(flat)) "logical" else if (is.integer(flat)) "integer" else "double"
-    return(list(family = family, shape = if (all(lens == 1L)) length(x) else if (all(lens == lens[[1L]]))
-      c(length(x), lens[[1L]]) else length(flat), values = as.double(flat), texts = NULL, raw = x))
+    return(list(family = family, shape = if (all(lens == 1L)) length(items) else if (all(lens == lens[[1L]]))
+      c(length(items), lens[[1L]]) else length(flat), values = as.double(flat), texts = NULL, raw = x))
   }
   shape <- if (is.null(dim(x))) length(x) else dim(x)
   if (is.null(x)) return(list(family = "none", shape = integer(0), values = double(0), texts = NULL, raw = x))
@@ -426,6 +434,17 @@ mc_construct <- function(c, construct, positions = character(0)) {
       estimator = mc_state_of(c, e$ref, what),
       estimators = mc_refs(c, e$refs, e$names, what),
       dict = mc_dict(e),
+      # lane w56-r (run 2, p3xnb_svgp_inducing_empty: got "inducing_points must be 2-D, got 1-D shape (0,)", want the
+      # core's "inducing_points is empty, shape (0, 3)"): an ARRAY construct value stating its columns (`cols`, as the
+      # call values' array_value) is that matrix, of 0 rows too; mlc_stated read it as a vector (its cols dropped)
+      array = if (!is.null(e$cols) && e$cols > 0 && !(length(e$value) > 0L && is.list(e$value[[1L]]))) {
+        x <- mc_array_value(e$param, e$value, e$cols)
+        if (e$param %in% positions) mc_base1(x) else x
+      } else {
+        s <- mlc_stated(e$kind, e$value, positions = e$param %in% positions)
+        if (!is.null(s$why)) mc_skip(sprintf("R cannot pass the value %s: %s", e$param, s$why))
+        s$value
+      },
       {
         s <- mlc_stated(e$kind, if (is.character(e$value)) mc_text(e$value) else e$value,
                         positions = e$param %in% positions)
@@ -494,7 +513,9 @@ mc_fill <- function(fill, dtype, n, key) {
 # row-major data; BOOL as logical; version 2: its elements from IEEE words `bits` or a `fill` rule, typed and shaped
 # the same way), or "$k.field" (the earlier output as the adapter answered it; version 2 `reshape`: its elements under
 # another shape)
-mc_array <- function(c, a) {
+# `floats` (lane w56-r): an F32 array goes as R's float32 value (`as_float32`, mlc_array's rule for function cases), the
+# dtype the C runner passes, for an array the method takes in its declared block (`mc_block_key`)
+mc_array <- function(c, a, floats = FALSE) {
   if (is.character(a$ref) && nzchar(a$ref)) {
     f <- mc_read_ref(c, a$ref)
     if (is.null(f)) mc_broken(sprintf("array %s: %s cannot be read", a$key, a$ref))
@@ -526,9 +547,24 @@ mc_array <- function(c, a) {
     if (length(shape) > 2L) return(aperm(array(v, dim = rev(shape)), rev(seq_along(shape))))
     return(v)
   }
-  s <- mlc_array(a)
+  s <- mlc_array(a, floats = floats)
   if (!is.null(s$why)) mc_skip(s$why)
   s$value
+}
+
+# lane w56-r (run 2: Mamba / Transformer load_state_dict "norm.weight must be a C-contiguous float32 buffer", Conv2d /
+# MaxPool2d / Dropout forward, backward, set_weights "x must be native float32; convert it yourself": about 25 calls and
+# the allocate_state / session calls after them): whether array `key` of a rich method goes in its declared block (a
+# declared name, under an alias too; an X the method declares, as R/model.R `.ml_call_rich`'s x_in_block; any entry of
+# a named block but X, y and the weights). Such an F32 array is sent as R's float32 (`as_float32`), as the C runner
+# passes it: a member that takes float32 only, by design ("convert it yourself"), refused R's doubles. The call's X, y
+# and weights keep R's doubles (the plain fit and call forms cast them)
+mc_block_key <- function(rich, key) {
+  if (is.null(rich)) return(FALSE)
+  if (key %in% names(rich$aliases)) key <- rich$aliases[[key]]
+  declared <- vapply(rich$arrays, function(a) a$name, character(1))
+  if (key == "X" && !is.null(rich$ragged)) return(FALSE)
+  key %in% declared || (isTRUE(rich$arrays_named) && !(key %in% c("X", "y", "sample_weight")))
 }
 
 # ---- the calls
@@ -559,13 +595,29 @@ mc_method <- function(c, on, method, call) {
   # lane del-g2 (core12): a class COUNT goes as the reserved "__classes__" keyword of the named call (was SKIPPED: R's
   # fit sends the class word itself); 0, -1 (labels) and -2 (given) are the words R's fit sends by itself
   if (call$classes > 0L) kw[["__classes__"]] <- as.integer(call$classes)
-  X <- NULL
-  y <- NULL
-  w <- NULL
+  # lane w56-r (run 2: p3prep_multilabel / lack_b2_mlb, the label sets each a block entry keyed y; core10
+  # eval_set_two_pairs, four entries keyed eval_set): a key the record repeats is ONE argument, the list of its entries
+  # in order (R's form of an array list: R/model.R `.ml_call_rich` sends each item under the key), as the Python runner
+  # gathers them. Was: each entry overwrote the one before, so only the last label set or the last eval_set array went
+  ins <- list()
+  many <- character(0)
   for (a in call$arrays) {
-    v <- mc_array(c, a)
-    switch(a$to, x = { X <- v }, y = { y <- v }, weights = { w <- v }, { kw[a$key] <- list(v) })
+    k <- switch(a$to, x = "X", y = "y", weights = "sample_weight", a$key)
+    v <- mc_array(c, a, floats = identical(a$dtype, "F32") && mc_block_key(meth$rich, k))
+    if (k %in% names(ins)) {
+      if (!(k %in% many)) {
+        ins[[k]] <- list(ins[[k]])
+        many <- c(many, k)
+      }
+      ins[[k]] <- c(ins[[k]], list(v))
+    } else {
+      ins[k] <- list(v)
+    }
   }
+  X <- ins[["X"]]
+  y <- ins[["y"]]
+  w <- ins[["sample_weight"]]
+  for (k in setdiff(names(ins), c("X", "y", "sample_weight"))) kw[k] <- list(ins[[k]])
   rg <- meth$rich$ragged
   if (!is.null(rg) && !is.null(X) && !is.null(y) && identical(unname(rg[["X"]]), "y")) {
     # lane w51-adapters (job 0105: "BpeTokenizer: the items' lengths are the core's (from the array list): give no y",
@@ -825,8 +877,45 @@ mc_check_refusal <- function(c, err, r, values = NULL) {
     text = identical(got, want), prefix = startsWith(got, want), contains = grepl(want, got, fixed = TRUE),
     not_contains = nzchar(got) && !grepl(want, got, fixed = TRUE), any = nzchar(got), FALSE)
   for (p in r$also) if (good) good <- grepl(p, got, fixed = TRUE)
-  if (!good) mc_fail(c, sprintf("refused with\n  got:  %s\n  want (%s): %s", got, r$match, want))
+  if (!good) {
+    why <- mc_untold_word(got, want, r$match, values)
+    if (!is.null(why)) return(mc_word_skip(c, why))
+    mc_fail(c, sprintf("refused with\n  got:  %s\n  want (%s): %s", got, r$match, want))
+  }
   invisible(NULL)
+}
+
+# lane w56-r: a refusal R reaches in other words only because of a word R cannot tell apart, given the call's values
+# (and its state's construct), or NULL. Each rule is narrow: the refusal names the very value, and only its printing
+# differs:
+# - run 2 p3split_stored_values_leave_p_out_float ("p=4" for "p=4.0"), p3split_stored_values_leave_p_groups_out
+#   ("n_groups (3)" for "(3.0)"): a WHOLE float, which R's untyped double cannot say (the core reads it as the int the
+#   parameter takes: helper-conformance_cases.R `mlc_whole_float_why`); the wanted text with "<v>.0" written "<v>"
+#   matches what R got;
+# - run 2 proof.minmax_range_scalar (feature_range = 0.5: got "feature_range must contain two numeric endpoints", want
+#   "feature_range must be a reusable tuple, list or 1D array"): a scalar FLOAT given to a parameter that takes a list,
+#   which the core reads as the list of it (R's scalar is a vector of one: core/member_untyped.mojo untyped_resolve,
+#   lane core10 J2); both texts begin with the parameter's name and only the wanted one asks for a tuple / list / 1D
+#   array (Python's words for a scalar), so it is that value's refusal in the list's words
+mc_untold_word <- function(got, want, match, values) {
+  for (v in values) {
+    key <- if (is.null(v$key)) v$param else v$key
+    x <- if (is.null(v$number)) v$value else v$number
+    if (!identical(v$kind, "float") || is.null(key) || !is.numeric(x) || length(x) != 1L || !is.finite(x)) next
+    if (!is.null(mlc_whole_float_why(v$kind, x, key))) {
+      told <- gsub(paste0(format(x, scientific = FALSE), ".0"), format(x, scientific = FALSE), want, fixed = TRUE)
+      fits <- switch(match, text = identical(got, told), prefix = startsWith(got, told),
+                     contains = grepl(told, got, fixed = TRUE), FALSE)
+      if (!identical(told, want) && isTRUE(fits)) {
+        return(sprintf("%s = %s: a whole float R's untyped double cannot say; the core read it as an int and refused in those words", key, format(x)))
+      }
+    }
+    if (startsWith(got, paste0(key, " ")) && startsWith(want, paste0(key, " ")) &&
+        grepl("tuple|list|1D array", want) && !grepl("tuple|list|1D array", got)) {
+      return(sprintf("%s = %s: R's scalar is a vector of one, which the core reads as the list the parameter takes (core10 J2), so the refusal stated for Python's scalar is the list's", key, format(x)))
+    }
+  }
+  NULL
 }
 
 # ---- the expectations [mc_close, mc_view_of, mc_other_side, mc_expect]

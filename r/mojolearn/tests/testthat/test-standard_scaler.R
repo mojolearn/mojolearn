@@ -50,8 +50,11 @@ test_that("argument checks speak plainly", {
   # argument check instead ("x: negative shape (3, -1)"): wave51-cross.md A1, the core's, fixed by lane w52-core. The
   # words are the core's admission's (core/admission_array.mojo `admission_rank_text`), not scikit-learn's own text)
   expect_error(fit(standard_scaler(), c(1, 2, 3)), "Expected a 2D array for X, got a 1D array instead", fixed = TRUE)
-  # a text column is refused naming it (lane R-FRAMES: the words now also say how to encode it)
-  expect_error(fit(standard_scaler(), data.frame(a = 1:3, b = letters[1:3])), "column 'b' is character", fixed = TRUE)
+  # a text column is refused naming it. (Lane w56-r, run 2 test-standard_scaler.R:54 ERROR: since lane forms-c a data
+  # frame with a text column is THE TABLE X, which the core refuses for an estimator that takes numbers, naming the
+  # column by its position, in its words; R's own "column 'b' is character" check is gone from `.check_x`)
+  expect_error(fit(standard_scaler(), data.frame(a = 1:3, b = letters[1:3])),
+               "X column 1 holds text, Python cells or categories", fixed = TRUE)
   expect_error(transform(standard_scaler(), smoke_scaler_x()), "not fitted")
 })
 

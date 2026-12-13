@@ -567,6 +567,12 @@ def rich_data(m):
     if held:
         # lane adapt2 (nn2b2 W1): the model's held arrays (R/model.R `.ml_call_rich`), no argument of the caller's
         parts.append("held = c(%s)" % ", ".join(json.dumps(n) for n in held))
+    # lane w56-r (run 2, test-second-wave.R:28 SGD step "grads is written in place, so it must be float32 in C order"):
+    # the arrays the core writes in place that are not the model's held ones (step's grads): R/model.R `.ml_call_rich`
+    # sends each as a held array goes, the glue's "f32io" form, on the call's own copy (the caller's vector unwritten)
+    inout = [a["name"] for a in m["arrays"] if a.get("role") == "inout" and a["name"] not in set(held or ())]
+    if inout:
+        parts.append("inout = c(%s)" % ", ".join(json.dumps(n) for n in inout))
     if m["held_by"]:
         # adapters4 (genfix4 G4-2, plan "held_by"): array = the param whose model's held arrays it is (R/model.R
         # `.ml_call_rich`), no argument of the caller's
