@@ -822,7 +822,11 @@ def generic_text(name, m, mapped=False, r=None):
     resolves the operation, its query word and its output; R/model.R `.ml_apply`). `mapped`: some estimator's method
     of this public name has another C name, read through `.ml_public` (one lookup per call, only for such names). A fit
     under another public name (MCMC's run) fits, as fit() does."""
-    target = ".ml_public(model, %s)" % json.dumps(name) if mapped else json.dumps(m["name"])
+    # lane w54-r (run ea51e7676f, p3nbr_radius_neighbors_graph: "no applicable method for 'radius_neighbors_graph'
+    # applied to an object of class "character""): the model is the formal `.model`, which no keyword matches: R matches
+    # a named argument to a formal before `...` by its PREFIX, so scikit-learn's `mode = "distance"` of
+    # kneighbors_graph / radius_neighbors_graph took the formal `model` and the model went into `...`. Was `model`
+    target = ".ml_public(.model, %s)" % json.dumps(name) if mapped else json.dumps(m["name"])
     # one formal list for every estimator's method of this name: X NULL for a method without X (get_depth, sample),
     # y where the core's method takes it, the method's keywords by name in `...` (lane A3-R: kneighbors' n_neighbors,
     # get_feature_names_out's input_features, a splitter's groups), checked by the core in Python's words. Python's
@@ -837,19 +841,19 @@ def generic_text(name, m, mapped=False, r=None):
     if r_fit_like(m):
         partial = ", .partial = TRUE" if m["op"] == "PARTIAL_FIT" else ""
         if r_fit_returns_model(m):
-            body = ("{\n  method <- %s\n  .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...%s), method)\n}"
+            body = ("{\n  method <- %s\n  .ml_fitted(.ml_fit(.model, method, X, y, sample_weight, ...%s), method)\n}"
                     % (target, partial))
         else:
-            body = "{\n  .ml_fit(model, %s, X, y, sample_weight, ...%s)$output\n}" % (target, partial)
+            body = "{\n  .ml_fit(.model, %s, X, y, sample_weight, ...%s)$output\n}" % (target, partial)
         return ["#' %s: fit a model (the Python method `%s`)%s" % (r, name, note),
-                "%s <- function(model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
-                "%s.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) %s" % (r, body),
+                "%s <- function(.model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
+                "%s.mojolearn_model <- function(.model, X = NULL, y = NULL, sample_weight = NULL, ...) %s" % (r, body),
                 ""]
     # lane wire-gen (ABI 13): every argument reaches R/model.R `.ml_apply_any`, which gives a rich method (a typed
     # admission, an array block, C55 outputs: `is_rich`) its Python positions and every other one X, y and keywords
     return ["#' %s of a model (the Python method `%s`)%s" % (r, name, note),
-            "%s <- function(model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
-            "%s.mojolearn_model <- function(model, ...) .ml_apply_any(model, %s, ...)" % (r, target), ""]
+            "%s <- function(.model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
+            "%s.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, %s, ...)" % (r, target), ""]
 
 
 def r_fit_like(m):
