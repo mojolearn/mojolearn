@@ -470,7 +470,8 @@ run_unit() {
                  NC_LINK_JOBS="$LIBCORE_LINK_JOBS" NC_LINK_BUILD_LIB=1 bash "$STEPS" link) ;;
         shard-*)
             cmd=(env TASKS="$(cat "$RES/plan/$name.tasks")" NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER"
-                 IN_TIMEOUT="${NC_TIMEOUT:-900}" MOJOLEARN_LIB_DIR="$LINK_LIB_DIR" bash "$STEPS" shard) ;;
+                 IN_TIMEOUT="${NC_TIMEOUT:-900}" MOJOLEARN_LIB_DIR="$LINK_LIB_DIR"
+                 NC_TS_UNIT_KEYS="$([ -s "$EV/unit-keys.json" ] && echo "$EV/unit-keys.json")" bash "$STEPS" shard) ;;
         tools)
             # the whole history (tests read git history) and the test env; then the ref's own
             # tools/run_tool_tests.sh with one worker per core

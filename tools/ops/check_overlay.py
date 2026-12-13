@@ -169,6 +169,84 @@ def run_dir(program, directory, lib_dir, front_name: str, units: list[str]) -> P
     return target
 
 
+#: THE LIBRARY'S KEY RECORDS (lane w48-finish, w46-build doubt 1): what a built library directory says it was built from.
+#: build-keys.json: tools/ops/check_tiers.py lib (the tiers' store, copied into the job's tree; {target, mode, units:
+#: {unit: key}}, written only after a whole successful build). <front stem>.unit-keys.json: tools/ops/capi_build.sh
+#: write_unit_keys (a whole build, its own flags: an experiment arm built with --define records keys of those flags;
+#: {target, mode, units: {unit: {key, ...}}}).
+LIB_KEY_RECORDS = ("build-keys.json", "{stem}.unit-keys.json")
+
+
+def recorded_unit_keys(lib_dir, front_name: str, target: str, mode: str) -> tuple[dict[str, str] | None, str]:
+    """({unit: key} the library in `lib_dir` records for `target`/`mode`, the record's name), (None, "") when it records
+    none for them."""
+    import json
+    stem = front_name.split(".")[0]
+    for pattern in LIB_KEY_RECORDS:
+        path = Path(lib_dir) / pattern.format(stem=stem)
+        try:
+            doc = json.loads(path.read_text()) if path.is_file() else None
+        except ValueError:
+            doc = None
+        if not isinstance(doc, dict) or (doc.get("target"), doc.get("mode")) != (target, mode):
+            continue
+        units = doc.get("units") or {}
+        return {u: (v.get("key") if isinstance(v, dict) else v) for u, v in units.items()}, path.name
+    return None, ""
+
+
+def library_keys_problem(lib_dir, front_name: str, target: str, mode: str, expected: dict[str, str] | None = None) -> str:
+    """'' when the units in `lib_dir` were built from this checkout's unit keys (`expected`, else capi_split.verify_keys:
+    the closures, the flags, the toolchain); else why not, in words for the check's log. A library with no record, of
+    another target or mode, or with any unit's key moved (a stale directory; an experiment arm built with --define) is
+    refused: a check run against it would record a verdict under this checkout's library key that the units do not
+    hold."""
+    recorded, source = recorded_unit_keys(lib_dir, front_name, target, mode)
+    if recorded is None:
+        return (f"no unit keys recorded for {target} {mode} beside {front_name} in {lib_dir} (build-keys.json or "
+                f"{front_name.split('.')[0]}.unit-keys.json): its units cannot be shown to be this checkout's")
+    if expected is None:
+        expected = {u: v["key"] for u, v in capi_split.verify_keys(capi_split.load_map(), target, mode).items()}
+    moved = sorted(u for u in expected if recorded.get(u) != expected[u])
+    if moved:
+        return (f"the units in {lib_dir} were built from other sources or flags ({source}): {len(moved)} of "
+                f"{len(expected)} unit keys differ from this checkout's: {', '.join(moved[:8])}"
+                + (" ..." if len(moved) > 8 else ""))
+    return ""
+
+
+def library_keys_verdict(lib_dir, front_name: str, target: str, mode: str, cache, keys_file: str = "") -> str:
+    """library_keys_problem once per library state: the answer is kept in `cache` against the records' size and mtime
+    (a rebuilt library rewrites its record), under a lock, so the checks of one job that run side by side compute the
+    unit keys once (an import walk of every unit, seconds) and never once per check. KEYS_FILE: the unit keys the job's
+    verdict keys used ({unit: key}, tools/ops/verdict_table.py keys --unit-keys-out; host identical only)."""
+    import fcntl
+    import json
+    stem = front_name.split(".")[0]
+    sig = []
+    for pattern in LIB_KEY_RECORDS:
+        p = Path(lib_dir) / pattern.format(stem=stem)
+        st = p.stat() if p.is_file() else None
+        sig.append(f"{p.name}:{st.st_size}:{st.st_mtime_ns}" if st else f"{p.name}:-")
+    sig = " ".join(sig)
+    cache = Path(cache)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    with open(f"{cache}.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            kept = json.loads(cache.read_text()) if cache.is_file() else {}
+        except ValueError:
+            kept = {}
+        if kept.get("sig") == sig:
+            return kept["problem"]
+        expected = None
+        if keys_file and (target, mode) == ("host", "identical") and Path(keys_file).is_file():
+            expected = json.loads(Path(keys_file).read_text())
+        problem = library_keys_problem(lib_dir, front_name, target, mode, expected)
+        cache.write_text(json.dumps({"sig": sig, "problem": problem}))
+        return problem
+
+
 _PATCHED = re.compile(r"^\+\+\+ b/(\S+)", re.M)
 
 
@@ -208,7 +286,21 @@ def main(argv=None) -> int:
     h = sub.add_parser("holders")
     h.add_argument("--tree", required=True)
     h.add_argument("--files", required=True, help="comma list of src-relative files")
+    k = sub.add_parser("libkeys", help="exit 0 when the library's recorded unit keys are this checkout's, 3 (the "
+                                       "reason printed) when not (library_keys_verdict)")
+    k.add_argument("--lib-dir", required=True)
+    k.add_argument("--front", required=True, help="the column's front library file name, e.g. libmojolearn_core.so")
+    k.add_argument("--target", required=True, help="the library's target (native_testsuite.sh lib_target)")
+    k.add_argument("--mode", default="identical")
+    k.add_argument("--cache", required=True, help="the job's answer file (one per bin directory)")
+    k.add_argument("--keys", default="", help="the unit keys the job's verdict keys used (verdict_table.py keys)")
     a = ap.parse_args(argv)
+    if a.cmd == "libkeys":
+        problem = library_keys_verdict(a.lib_dir, a.front, a.target, a.mode, a.cache, a.keys)
+        if problem:
+            print(problem)
+            return 3
+        return 0
     if a.cmd == "stage":
         print(f"check_overlay: the check tree in {stage_tree(a.dest)}")
         return 0

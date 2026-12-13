@@ -133,3 +133,50 @@ def test_the_library_build_is_not_edited_by_the_check_tree():
     assert "capi_split.stage(" in text
     import capi_split
     assert "tools/ops/capi_split.py" in capi_split.KEY_BUILD and "tools/ops/check_overlay.py" not in capi_split.KEY_BUILD
+
+
+def test_a_library_whose_unit_keys_are_not_this_checkouts_is_refused(tmp_path, monkeypatch):
+    # lane w48-finish (w46-build doubt 1): the units a front program opens must be this checkout's. The tiers' store
+    # record (build-keys.json) and capi_build's record (<front stem>.unit-keys.json, an experiment arm's flags included)
+    # are both read; no record, another target, or a moved key is a refusal with the units named
+    import json
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    now = {"front": "k0", "trees": "k1", "linear": "k2"}
+    front = "libmojolearn_core.so"
+    assert "no unit keys recorded" in check_overlay.library_keys_problem(lib, front, "host", "identical", now)
+    (lib / "libmojolearn_core.unit-keys.json").write_text(json.dumps(
+        {"target": "host", "mode": "identical", "units": {u: {"key": k, "modules": []} for u, k in now.items()}}))
+    assert check_overlay.library_keys_problem(lib, front, "host", "identical", now) == ""
+    assert "no unit keys recorded for sm_89" in check_overlay.library_keys_problem(lib, front, "sm_89", "identical", now)
+    # the tiers' record is read first: an arm whose trees unit moved is refused by name
+    (lib / "build-keys.json").write_text(json.dumps({"target": "host", "mode": "identical",
+                                                     "units": dict(now, trees="armed")}))
+    why = check_overlay.library_keys_problem(lib, front, "host", "identical", now)
+    assert "build-keys.json" in why and "1 of 3 unit keys differ" in why and "trees" in why
+    # the verdict is computed once per library state and kept; a rewritten record is checked again
+    calls = []
+    real = check_overlay.library_keys_problem
+    monkeypatch.setattr(check_overlay, "library_keys_problem", lambda *a: calls.append(1) or real(*a))
+    keys = tmp_path / "unit-keys.json"
+    keys.write_text(json.dumps(now))
+    cache = tmp_path / "bin/.libkeys.json"
+    assert "trees" in check_overlay.library_keys_verdict(lib, front, "host", "identical", cache, str(keys))
+    assert "trees" in check_overlay.library_keys_verdict(lib, front, "host", "identical", cache, str(keys))
+    assert len(calls) == 1
+    (lib / "build-keys.json").write_text(json.dumps({"target": "host", "mode": "identical", "units": now}) + "\n")
+    assert check_overlay.library_keys_verdict(lib, front, "host", "identical", cache, str(keys)) == ""
+    assert len(calls) == 2
+    assert check_overlay.main(["libkeys", "--lib-dir", str(lib), "--front", front, "--target", "host",
+                               "--cache", str(cache), "--keys", str(keys)]) == 0
+
+
+def test_the_run_leaves_a_front_program_not_run_when_its_units_are_not_this_checkouts():
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    run = text[text.index("\nrun)"):]
+    assert run.index("check_overlay.py libkeys") < run.index("timeout -k 30")
+    assert "are not this checkout's" in run
+    one = text[text.index("\none)"):text.index("\nrun)")]
+    assert "check_overlay.py libkeys" in one
+    job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
+    assert 'NC_TS_UNIT_KEYS="$([ -s "$EV/unit-keys.json" ]' in job

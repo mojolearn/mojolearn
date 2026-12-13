@@ -647,6 +647,12 @@ one)
             front_lib "$column"
             exe=$($PY tools/ops/check_overlay.py rundir --program "$work/$name" --dir "$wabs/tsu/single_$name" \
                   --lib-dir "$TS_LIB_DIR" --front "$TS_LIB_FRONT") || { echo "$name: no run directory"; worst=2; continue; }
+            # the units must be this checkout's (`run`: THE LIBRARY'S KEYS)
+            if ! why=$($PY tools/ops/check_overlay.py libkeys --lib-dir "$TS_LIB_DIR" --front "$TS_LIB_FRONT" \
+                    --target "$(lib_target "$column")" --mode identical --cache "$wabs/tsu/.libkeys.json" 2>&1); then
+                echo "$name: NOT RUN: the built units in $TS_LIB_DIR are not this checkout's: ${why:-the key check failed}"
+                worst=2; continue
+            fi
             LD_LIBRARY_PATH="$LNK_DIR:$LNK_RT${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" pixi run "$exe" || worst=1
             continue
         fi
@@ -701,6 +707,18 @@ run)
             if [ -n "$nolib" ]; then
                 echo "$name: NOT RUN: it opens the built unit libraries and these are not built in $LNK_DIR:$nolib" > "$log"
                 echo "$name not run (the built units are missing in $LNK_DIR)"
+                exit 0
+            fi
+            # THE LIBRARY'S KEYS (lane w48-finish, w46-build doubt 1): the units must be the ones this checkout's library
+            # key names (tools/ops/check_overlay.py library_keys_verdict: the library's build-keys.json or
+            # <front>.unit-keys.json against this checkout's unit keys, NC_TS_UNIT_KEYS when the job computed them;
+            # once per library state for the whole bin directory). A stale directory or an experiment arm's build
+            # leaves the check NOT RUN with the reason, never a verdict recorded under a key its units do not hold.
+            if ! why=$($PY tools/ops/check_overlay.py libkeys --lib-dir "$LNK_DIR" --front "${prog##*/}" \
+                    --target "$(lib_target "$column")" --mode identical --cache "$(dirname "$prog")/../.libkeys.json" \
+                    ${NC_TS_UNIT_KEYS:+--keys "$NC_TS_UNIT_KEYS"} 2>&1); then
+                echo "$name: NOT RUN: it opens the built unit libraries and those in $LNK_DIR are not this checkout's: ${why:-the key check failed}" > "$log"
+                echo "$name not run (the built units in $LNK_DIR do not match this checkout's unit keys)"
                 exit 0
             fi ;;
     esac
