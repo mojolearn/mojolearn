@@ -121,8 +121,9 @@ fit_noting <- function(case, model, X, y) {
 # ABI 10: an estimator whose kernels exist on a GPU column only (the case's gpu_only: IVFIndex) on a CPU library
 on_cpu_only <- function(case) isTRUE(case$gpu_only) && identical(mojolearn_column()$device, "cpu")
 
-test_that("every estimator constructs with its defaults and refuses as the core does", {
+mlc_conf_test("every estimator constructs with its defaults and refuses as the core does", {
   for (case in conformance_cases$cases) {
+    mlc_conf_at(paste("E", case$estimator))  # (the one comparable unit, helper-conformance_cases.R)
     fx <- case_fixture(case)
     est <- case$estimator
     expect_s3_class(mojolearn:::.ml_model(est, case_params(case)), "mojolearn_model")
@@ -140,21 +141,23 @@ test_that("every estimator constructs with its defaults and refuses as the core 
   }
 })
 
-test_that("ABI 10: an estimator with GPU kernels only constructs on a CPU library and its fit is refused", {
+mlc_conf_test("ABI 10: an estimator with GPU kernels only constructs on a CPU library and its fit is refused", {
   # capi/tests/capi_smoke.c case_gpu_only_here (audit-p3-m-nbr SHARED NEED 3): the fit refused in Python's words
   cases <- Filter(on_cpu_only, conformance_cases$cases)
   if (length(cases) == 0L) skip("no gpu_only case, or this library is a GPU column")
   for (case in cases) {
+    mlc_conf_at(paste("E", case$estimator))
     d <- case_xy(case, case_fixture(case))
     expect_error(case_fit(case, mojolearn:::.ml_model(case$estimator, case_params(case)), d$X, d$y), "needs a GPU",
                  fixed = TRUE)
   }
 })
 
-test_that("ABI 10: the fit forms of the cases (y alone, label counts, rank-3 X) reach the core as their fits take them", {
+mlc_conf_test("ABI 10: the fit forms of the cases (y alone, label counts, rank-3 X) reach the core as their fits take them", {
   # the deciding replay of case_xy: every such case fits with its construct values (lane A3-R)
   seen <- 0L
   for (case in conformance_cases$cases) {
+    mlc_conf_at(paste("E", case$estimator))
     if (on_cpu_only(case)) next
     inputs <- .Call(mojolearn:::C_ml_method, case$estimator, "fit")[[3L]]
     special <- !identical(case$fit_form, "xy") || mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["x3"]]) ||
@@ -187,9 +190,10 @@ test_that("a keyword-only parameter is never filled positionally; a misspelled n
   expect_s3_class(ridge(2, fit_intercept = FALSE), "mojolearn_model")
 })
 
-test_that("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, a target axis", {
+mlc_conf_test("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, a target axis", {
   # every adapter replays these (capi/tests/conformance.cases; lane CORE-ADMIT)
   for (case in conformance_cases$cases) {
+    mlc_conf_at(paste("E", case$estimator))
     fx <- case_fixture(case)
     est <- case$estimator
     if (on_cpu_only(case)) next
@@ -256,12 +260,13 @@ test_that("KMeans accepts tol = Inf, as scikit-learn and the core do", {
   expect_s3_class(fit(k_means(n_clusters = 2L, tol = Inf, random_state = 7L), smoke_kmeans_x()), "mojolearn_model")
 })
 
-test_that("the ABI 7 cases: the library's column, device and numeric_mode by its rule, the fitted digest", {
+mlc_conf_test("the ABI 7 cases: the library's column, device and numeric_mode by its rule, the fitted digest", {
   # every adapter replays these (capi/tests/conformance.cases `column_cases`; lane CAPI-DEVICES)
   col <- mojolearn_column()
   expect_true(col$device %in% c("cpu", "gpu"))
   expect_true(col$numeric_mode %in% c("identical", "fast"))
   for (case in conformance_cases$cases) {
+    mlc_conf_at(paste("E", case$estimator))
     fx <- case_fixture(case)
     est <- case$estimator
     if (on_cpu_only(case)) next
@@ -330,8 +335,10 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
 
 # lane adapter-split-key: a fit on rows x outputs labels answers a split method (split_by_attribute) as a list of one
 # (n, k_j) matrix per output, k_j the core's counts; one output answers the whole (n, k) matrix
-test_that("a split method answers one matrix per output", {
-  for (case in conformance_cases$split_cases) {
+mlc_conf_test("a split method answers one matrix per output", {
+  for (k in seq_along(conformance_cases$split_cases)) {
+    case <- conformance_cases$split_cases[[k]]
+    mlc_conf_at(sprintf("S %d %s.%s", k, case$estimator, case$method))
     X <- matrix(case$x, nrow = case$rows, ncol = case$cols, byrow = TRUE)
     Y <- matrix(case$y, nrow = case$rows, ncol = case$outputs, byrow = TRUE)
     make <- getExportedValue("mojolearn", case$fn)

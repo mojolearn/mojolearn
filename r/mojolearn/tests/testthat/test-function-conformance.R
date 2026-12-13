@@ -116,8 +116,9 @@ fc_close <- function(got, want, tolerance) {
 
 for (fc in function_conformance$functions) local({
   fc <- fc
-  test_that(sprintf("function %s replays its conformance cases", fc$path), {
+  mlc_conf_test(sprintf("function %s replays its conformance cases", fc$path), {
     if (!is.null(fc$skip)) skip(sprintf("%s: %s", fc$path, fc$skip))
+    mlc_conf_at(paste("F", fc$path))  # (the one comparable unit, helper-conformance_cases.R)
     left <- if (is.null(fc$refusal_left)) character(0) else fc$refusal_left
     # (wave 2, as the C, Go, Rust, C++ and Lean runners' case_skip) a case of another column is not replayed (a fast
     # library's set_numeric_mode case on an identical one answered 'identical'); a column word this runner does not

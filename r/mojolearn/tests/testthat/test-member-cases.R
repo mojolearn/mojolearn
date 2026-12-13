@@ -30,6 +30,10 @@ if (!is.null(mlc_file)) {
         skip(sprintf("SKIPPED member case %s.%s: %s", c$lane, c$name, out$how))
       }
       mc_counts$replayed <- mc_counts$replayed + 1L
+      # (the one comparable unit, helper-conformance_cases.R: this case replayed, failed when it holds a failure)
+      id <- sprintf("M %s.%s", c$lane, c$name)
+      assign(id, TRUE, envir = mlc_conf$ids)
+      if (length(c$fails) > 0L) assign(id, TRUE, envir = mlc_conf$bad)
       expect(length(c$fails) == 0L, paste(c$fails, collapse = "\n"))
       # a word R cannot tell apart, the case's other checks run: the case is reported SKIPPED with the words
       if (length(c$word_skips) > 0L) skip(paste(c("SKIPPED words:", c$word_skips), collapse = "\n  "))

@@ -434,3 +434,30 @@ if (!is.null(mlc_file)) {
   conformance_cases <- mlc_build_cases(mlc_file)
   function_conformance <- mlc_build_functions(mlc_file)
 }
+
+# ---- THE ONE COMPARABLE UNIT (wave50-cross.md T1 / C2; lane w51-adapters): `CONFORMANCE replayed R failed F`, printed
+# ONCE for this R process by test-zz-conformance.R (testthat runs the files in order, that one last). R = the shared
+# cases this process replayed (an E record by its estimator, an F record by its function, an S record, an M case),
+# each counted once however many test_that blocks replay it; F = those with at least one failure. Two sets (hashed
+# environments) and the case being replayed (`mlc_conf$current`): a test made with mlc_conf_test marks the current
+# case failed on any failed expectation or error (a calling handler: testthat's own handling is unchanged).
+mlc_conf <- new.env()
+mlc_conf$ids <- new.env(hash = TRUE)
+mlc_conf$bad <- new.env(hash = TRUE)
+mlc_conf$current <- NULL
+mlc_conf_at <- function(id) {
+  mlc_conf$current <- id
+  assign(id, TRUE, envir = mlc_conf$ids)
+}
+mlc_conf_fail <- function(e) {
+  if (!is.null(mlc_conf$current)) assign(mlc_conf$current, TRUE, envir = mlc_conf$bad)
+}
+mlc_conf_test <- function(desc, code) {
+  code <- substitute(code)
+  eval(bquote(testthat::test_that(.(desc), {
+    mlc_conf$current <- NULL
+    withCallingHandlers(.(code), expectation_failure = mlc_conf_fail, expectation_error = mlc_conf_fail,
+                        error = mlc_conf_fail)
+    mlc_conf$current <- NULL
+  })), parent.frame())
+}
