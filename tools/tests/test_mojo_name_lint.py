@@ -344,6 +344,67 @@ def test_address_taken_inside_its_own_call_cycle(tmp_path):
     assert lint.check(infos) == found  # nothing else in these files is reported
 
 
+CYCLE_A = ("from fam.b import g_arg, g_kw, g_ret, g_param, g_tern, g_list\n"   # 1
+           "\n"                                                                # 2
+           "def f() raises:\n"                                                 # 3
+           "    g_arg()\n"                                                     # 4
+           "    g_kw()\n"                                                      # 5
+           "    g_ret()\n"                                                     # 6
+           "    g_param()\n"                                                   # 7
+           "    g_tern()\n"                                                    # 8
+           "    g_list()\n"                                                    # 9
+           "\n"                                                                # 10
+           "def k():\n"                                                        # 11
+           "    pass\n")                                                       # 12
+CYCLE_B = ("from fam.a import f, k\n"                                          # 1
+           "\n"                                                                # 2
+           "def g_arg() raises:\n"                                             # 3
+           "    var r = Ref(f, 0)\n"                                           # 4 the job 0104 form: EntryRef(f, 0)
+           "\n"                                                                # 5
+           "def g_kw() raises:\n"                                              # 6
+           "    member_late_publish(KEY, entry=f)\n"                           # 7 a keyword's value
+           "\n"                                                                # 8
+           "def g_ret() raises -> Call:\n"                                     # 9
+           "    return f\n"                                                    # 10
+           "\n"                                                                # 11
+           "def g_param() raises:\n"                                           # 12
+           "    var e: Call = f[Int, Pair[Int, Int]]\n"                        # 13 a parametric instantiation
+           "\n"                                                                # 14
+           "def g_tern(c: Bool) raises:\n"                                     # 15
+           "    var e: Call = k if c else f\n"                                 # 16
+           "\n"                                                                # 17
+           "def g_list() raises:\n"                                            # 18
+           "    var es = [k,\n"                                                # 19
+           "              f]\n"                                                # 20 an element on a continued line
+           "\n"                                                                # 21
+           "def h():\n"                                                        # 22
+           "    var r = Ref(k, 0)\n"                                           # 23 silent: k reaches nothing
+           "    var s = Ref(f(), 0)\n"                                         # 24 silent: a call, not a value
+           "    return k\n")                                                   # 25 silent
+
+
+def test_address_taken_as_an_argument_and_every_other_value_form(tmp_path):
+    """wave49-core-causes entry 3: a function name passed as a call argument (EntryRef(ensemble_member_v2, 0), the form
+    of every route row) is a take; so are a keyword's value, `return f`, `= f[P]`, a ternary arm and a list element."""
+    found = run(tmp_path, {"src/fam/a.mojo": CYCLE_A, "src/fam/b.mojo": CYCLE_B}, rules={"address-cycle"})
+    assert [(f[0], f[1], f[3]) for f in found] == [("fam/b.mojo", ln, "f") for ln in (4, 7, 10, 13, 16, 20)]
+    infos = [lint.parse(rel, text) for rel, text in (("src/fam/a.mojo", CYCLE_A), ("src/fam/b.mojo", CYCLE_B))]
+    messages = {f[1]: f[4] for f in lint.check(infos) if f[2] == "address-cycle"}
+    assert "f -> g_arg" in messages[4] and "f -> g_list" in messages[20]
+
+
+def test_address_cycle_has_no_search_bound(tmp_path):
+    """The old search stopped at 40 levels and passed the take; the reach is now exact at any depth."""
+    depth = 60
+    files = {"src/fam/top.mojo": "from fam.c0 import c0\n\ndef f() raises:\n    c0()\n"}
+    for i in range(depth):
+        nxt = (f"from fam.c{i + 1} import c{i + 1}\n", f"    c{i + 1}()\n") if i + 1 < depth else \
+              ("from fam.top import f\n", "    var r = Ref(f, 0)\n")
+        files[f"src/fam/c{i}.mojo"] = f"{nxt[0]}\ndef c{i}() raises:\n{nxt[1]}"
+    found = run(tmp_path, files, rules={"address-cycle"})
+    assert [(f[0], f[1], f[3]) for f in found] == [(f"fam/c{depth - 1}.mojo", 4, "f")]
+
+
 def test_allow_list_matches_reports_stale_and_malformed():
     allow, bad = lint.read_allow("# comment\n"
                                  "fam/u.mojo:unknown-name:FOO  # compiles: proved by job 0110\n"

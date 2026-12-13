@@ -32,10 +32,11 @@ RULES (each finding is `<path>:<line> <rule> <name>`; the path is import-root-re
   raises          a function without `raises` that calls, outside a `try:` suite of its own, a function of the same
                   file or an imported one (one hop) whose every top-level definition of that name is `raises`, or a
                   stdlib form that raises (RAISING_STD).
-  address-cycle   a function value taken (`var entry: NativeDescriptorCall = f`, `bitcast[...](f)`,
-                  `UnsafePointer(to=f)`) inside a function g that f reaches through the static call graph of the
-                  repository (bare calls of top-level functions, resolved per file; bounded search): the compiler
-                  refuses "a function instantiation that recursively requires itself" (job 0102, 2026-12-12).
+  address-cycle   a function value taken (`var entry: NativeDescriptorCall = f`, `= f[P]`, `return f`,
+                  `EntryRef(f, 0)` and every other whole argument or element, `bitcast[...](f)`, `UnsafePointer(to=f)`)
+                  inside a function g that f reaches through the static call graph of the repository (bare calls of
+                  top-level functions, resolved per file; exact, no search bound): the compiler refuses "a function
+                  instantiation that recursively requires itself" (job 0102, 2026-12-12; job 0104).
 
 CONSERVATIVE BY DESIGN (a gate needs zero false positives and nothing here is compiled): when a reading cannot be sure,
 it does not report. The file's bindings are collected broadly (every binding form anywhere in the file counts for the
@@ -131,12 +132,30 @@ _BINDS = (
     re.compile(r"\bdef\s*\(([^)\n]*)\)"),  # a function type's argument names
 )
 _TRY = re.compile(r"^[ \t]*try\s*:\s*$")
-_TAKE_ASSIGN = re.compile(r"^[ \t]*(?:(?:var|comptime|alias|ref)\s+)?[A-Za-z_]\w*\s*(?::[^=\n]+)?=\s*([A-Za-z_]\w*)\s*$")
-_TAKE_VALUE = (re.compile(r"(?<![\w.])bitcast\s*\[[^\]\n]*\]\s*\(\s*([A-Za-z_]\w*)\s*\)"),
-               re.compile(r"(?<![\w.])UnsafePointer\s*\(\s*to\s*=\s*([A-Za-z_]\w*)\s*\)"))
-#: the bounds of the address-cycle search (a reach deeper than this is not reported: conservative)
-CYCLE_DEPTH = 40
-CYCLE_NODES = 50000
+#: FUNCTION VALUES (address-cycle). A function's value is taken wherever its bare name is not called: the right side of
+#: an assignment (`var e: T = f`, `route.entry = f`, `= f[P, Q]` a parametric instantiation, `= f if c else g`),
+#: a `return f`, and a whole argument or element (`EntryRef(f, 0)`, `member_late_publish(KEY, f)`,
+#: `prep_entry_address(f)`, `UnsafePointer(to=f)`, `bitcast[T](f)`, `api[f]`, `[f, g]`: after `(`, `[` or `,`, a keyword's
+#: `name=` allowed, followed by `,`, `)` or `]`). Lane w50-tools (wave49-core-causes entry 3): the argument form is
+#: how every route row takes an address (295 sites) and the old reading (an assignment alone on its line, `bitcast`,
+#: `UnsafePointer(to=)`) saw none of them, so job 0104's ensemble_member_v2 cycle passed the lint.
+_FN_PARAMS = r"(?:\s*\[[^\[\]\n]*(?:\[[^\[\]\n]*\][^\[\]\n]*)*\])?"
+_FN_REF = re.compile(r"([A-Za-z_]\w*)" + _FN_PARAMS)
+_TAKE_ASSIGN = re.compile(r"^[ \t]*(?:(?:var|comptime|alias|ref)\s+)?[A-Za-z_][\w.]*\s*(?::[^=\n]+)?=(?!=)\s*(.+?)\s*$")
+_TAKE_RETURN = re.compile(r"^[ \t]*return\s+(.+?)\s*$")
+_TAKE_TERNARY = re.compile(r"(.+?)\s+if\s+.+?\s+else\s+(.+)")
+_TAKE_ARG = re.compile(r"[(\[,]\s*(?:[A-Za-z_]\w*\s*=(?!=)\s*)?([A-Za-z_]\w*)" + _FN_PARAMS + r"(?=\s*[,)\]])")
+
+
+def _value_refs(value):
+    """The bare names a right-hand value or a returned value is, alone or as either arm of `a if c else b`."""
+    m = _TAKE_TERNARY.fullmatch(value)
+    out = []
+    for part in (m.groups() if m else (value,)):
+        r = _FN_REF.fullmatch(part.strip())
+        if r:
+            out.append(r.group(1))
+    return out
 #: stdlib calls that raise, by their spelling: (pattern, label, the name a file could define for itself). The real case
 #: (2026-12-12, job cpc1-0099): String(from_utf8=) in model_selection/meta_admit_search.mojo `_label_set`, no `raises`.
 RAISING_STD = (
@@ -465,22 +484,26 @@ def parse(path, text):
         b["top_name"] = t["name"] if t["indent"] == 0 and t["kind"] == "def" else None
         if b["top_name"] is not None:
             info["graph"].setdefault(b["top_name"], set()).update(c for c in b["calls_all"] if c not in b["locals"])
-    # FUNCTION VALUES TAKEN: `[var] x[: T] = f` alone on its line, `bitcast[...](f)`, `UnsafePointer(to=f)`
+    # FUNCTION VALUES TAKEN (the forms at _TAKE_ASSIGN); a name that is a local or not a top-level def of the
+    # repository is dropped later (_targets), so a value of any other kind is never a take
+    takes = set()
+
     def take(ln, name):
         owner = def_owner[ln]
         if owner is None or header_line[ln]:
             return
         b = blocks[owner]
         if b.get("top_name") and name not in b["locals"] and name not in KEYWORDS:
-            info["takes"].append((b["top_name"], name, ln + 1))
+            takes.add((b["top_name"], name, ln + 1))
     for ln in range(n):
         if stmt[ln]:
-            m = _TAKE_ASSIGN.match(use_lines[ln])
+            m = _TAKE_ASSIGN.match(use_lines[ln]) or _TAKE_RETURN.match(use_lines[ln])
             if m:
-                take(ln, m.group(1))
-    for pat in _TAKE_VALUE:
-        for m in pat.finditer(use_code):
-            take(line_of(m.start()), m.group(1))
+                for name in _value_refs(m.group(1)):
+                    take(ln, name)
+    for m in _TAKE_ARG.finditer(use_code):
+        take(line_of(m.start(1)), m.group(1))
+    info["takes"] = sorted(takes)
 
     info["funcs"] = [{"name": b["name"], "line": b["line"] + 1, "raises": b["raises"], "top": b["indent"] == 0,
                       "kind": b["kind"], "locals": b["locals"], "calls_free": b["calls_free"]}
@@ -738,48 +761,122 @@ def check(infos, overlay=None):
 def _check_cycles(index, infos, found):
     """address-cycle: a function f whose value is taken inside a top-level function g that f reaches through at
     least one bare call (the compiler refuses the instantiation that recursively requires itself; job 0102,
-    meta_iterimp_renew_address taking meta_iterimp_renew_v1's address inside the admission's own cycle). Breadth
-    first, bounded by CYCLE_DEPTH and CYCLE_NODES."""
-    by_path = {info["path"]: info for info in infos}
+    meta_iterimp_renew_address taking meta_iterimp_renew_v1's address inside the admission's own cycle).
 
-    def neighbors(node):
-        info = by_path[node[0]]
-        for callee in sorted(info["graph"].get(node[1], ())):
-            for mi, nm in _targets(index, info, callee):
-                yield (mi["path"], nm)
-
+    EXACT, NO BOUND (lane w50-tools; the old breadth-first search per take stopped at 40 levels and 50,000 nodes and
+    passed what it cut, and the whole src/ graph is larger than that bound). The resolved call graph is built once,
+    its strongly connected components found once (iterative Tarjan), and each component carries the takers it reaches
+    as one bit per taker, OR-ed up the condensation (Tarjan numbers a component after every component it reaches), so
+    each take is one bit test; only a finding's chain is searched (breadth first, shortest)."""
+    adj = {}
+    for info in infos:
+        for name, callees in info["graph"].items():
+            out = adj.setdefault((info["path"], name), set())
+            for callee in callees:
+                out.update((mi["path"], nm) for mi, nm in _targets(index, info, callee))
+    takes = []
     for info in infos:
         for taker, name, line in info["takes"]:
             targets = _targets(index, info, name)
-            if len(targets) != 1:
-                continue
-            start, goal = (targets[0][0]["path"], targets[0][1]), (info["path"], taker)
-            parent, frontier, hit = {start: None}, [start], None  # hit: the node whose call reaches the taker
-            for _depth in range(CYCLE_DEPTH):
-                nxt = []
-                for node in frontier:
-                    for other in neighbors(node):
-                        if other == goal:
-                            hit = node
-                            break
-                        if other not in parent and len(parent) < CYCLE_NODES:
-                            parent[other] = node
-                            nxt.append(other)
-                    if hit:
-                        break
-                if hit or not nxt:
+            if len(targets) == 1:
+                start, goal = (targets[0][0]["path"], targets[0][1]), (info["path"], taker)
+                adj.setdefault(start, set())
+                adj.setdefault(goal, set())
+                takes.append((info, line, name, taker, start, goal))
+    if not takes:
+        return
+    comp, ncomp = _components(adj)
+    bit = {}
+    for t in takes:
+        bit.setdefault(t[5], len(bit))
+    own, loop, succ = [0] * ncomp, [False] * ncomp, [set() for _ in range(ncomp)]
+    for goal, b in bit.items():
+        own[comp[goal]] |= 1 << b
+    for node, outs in adj.items():
+        c = comp[node]
+        for other in outs:
+            d = comp[other]
+            if d == c:
+                loop[c] = True  # a component with an inner edge: every member reaches every member, itself too
+            else:
+                succ[c].add(d)
+    reach = [0] * ncomp
+    for c in range(ncomp):  # successors first (Tarjan's numbering)
+        r = own[c] if loop[c] else 0
+        for d in succ[c]:
+            r |= own[d] | reach[d]
+        reach[c] = r
+    for info, line, name, taker, start, goal in takes:
+        if not (reach[comp[start]] >> bit[goal]) & 1:
+            continue
+        chain = _chain(adj, start, goal)
+        found.append(_finding(info, line, "address-cycle", name,
+                              f"{name}'s address is taken in {taker}, which {name} reaches: {' -> '.join(chain)} "
+                              f"(the instantiation would require itself): publish it by key or flag instead"))
+
+
+def _components(adj):
+    """({node: component id}, count): the strongly connected components of `adj` (iterative Tarjan: no recursion
+    limit), numbered so that a component's id is above the id of every other component it reaches."""
+    index, low, comp, stack, on = {}, {}, {}, [], set()
+    count = ncomp = 0
+    for root in adj:
+        if root in index:
+            continue
+        index[root] = low[root] = count
+        count += 1
+        stack.append(root)
+        on.add(root)
+        work = [(root, iter(adj.get(root, ())))]
+        while work:
+            node, it = work[-1]
+            descended = False
+            for other in it:
+                if other not in index:
+                    index[other] = low[other] = count
+                    count += 1
+                    stack.append(other)
+                    on.add(other)
+                    work.append((other, iter(adj.get(other, ()))))
+                    descended = True
                     break
-                frontier = nxt
-            if not hit:
+                if other in on:
+                    low[node] = min(low[node], index[other])
+            if descended:
                 continue
-            chain, node = [], hit
-            while node is not None:
-                chain.append(node[1])
-                node = parent[node]
-            chain = list(reversed(chain)) + [taker]
-            found.append(_finding(info, line, "address-cycle", name,
-                                  f"{name}'s address is taken in {taker}, which {name} reaches: {' -> '.join(chain)} "
-                                  f"(the instantiation would require itself): publish it by key or flag instead"))
+            work.pop()
+            if work:
+                parent = work[-1][0]
+                low[parent] = min(low[parent], low[node])
+            if low[node] == index[node]:
+                while True:
+                    w = stack.pop()
+                    on.discard(w)
+                    comp[w] = ncomp
+                    if w == node:
+                        break
+                ncomp += 1
+    return comp, ncomp
+
+
+def _chain(adj, start, goal):
+    """The names on a shortest call path start -> ... -> goal (at least one call), breadth first."""
+    parent, frontier = {start: None}, [start]
+    while frontier:
+        nxt = []
+        for node in frontier:
+            for other in sorted(adj.get(node, ())):
+                if other == goal:
+                    chain = [goal[1]]
+                    while node is not None:
+                        chain.append(node[1])
+                        node = parent[node]
+                    return list(reversed(chain))
+                if other not in parent:
+                    parent[other] = node
+                    nxt.append(other)
+        frontier = nxt
+    return [start[1], "...", goal[1]]
 
 
 def _targets(index, info, name, hops=1):
