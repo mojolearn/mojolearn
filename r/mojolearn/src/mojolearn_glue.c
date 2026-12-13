@@ -3230,9 +3230,16 @@ static SEXP ml_raw_attribute(ml_handle *h, const char *attribute, int64_t item, 
 
 /* One attribute value (the whole attribute, item < 0, or one item of a list attribute) of `rank` (the schema's; 3: a
  * rank-3 attribute whose extents[0 .. 2] the state gave), written by the core in R's dtype and layout. */
-static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item, int64_t rank, const int64_t *extents) {
+/* `presented` is the form's dtype (mojolearn_estimator_attribute_form word 5). Lane w52-core (R test-random_forest.R:56,
+ * job 0105): classes_ of a fit on R logicals is PRESENTED as MOJOLEARN_DTYPE_BOOL32 (core/member_present.mojo, the
+ * labels' dtype) while the raw read answers the class table's stored int64 words, so the type was chosen from the stored
+ * dtype and came back 0L / 1L; it is read in the presented dtype (the core converts once), as Go's and Julia's
+ * attribute reads take the form's dtype. One compare per read. */
+static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item, int64_t rank, const int64_t *extents,
+                               int64_t presented) {
     int64_t rows = 0, cols = 0, dtype = 0;
     ML_CHECK("attribute", ml_attr_read(h, attribute, item, NULL, 0, -1, &rows, &cols, &dtype));
+    if ((presented & 255) == MOJOLEARN_DTYPE_BOOL32) dtype = MOJOLEARN_DTYPE_BOOL32;
     if (rows < 0 || cols < 0 || rows > INT_MAX || cols > INT_MAX || rows * cols > (int64_t)R_XLEN_T_MAX) {
         Rf_error("mojolearn: attribute %s is %lld x %lld", attribute, (long long)rows, (long long)cols);
     }
@@ -3496,12 +3503,13 @@ SEXP ml_attribute(SEXP state, SEXP name) {
         if (items < 0 || items > INT_MAX) Rf_error("mojolearn: attribute %s has %lld items", attribute, (long long)items);
         SEXP out = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)items));
         for (int64_t i = 0; i < items; i++) {  /* one read per item of the core's list */
-            SET_VECTOR_ELT(out, (R_xlen_t)i, ml_attribute_value(h, attribute, i, rank > 2 ? 2 : rank, extents));
+            SET_VECTOR_ELT(out, (R_xlen_t)i, ml_attribute_value(h, attribute, i, rank > 2 ? 2 : rank, extents,
+                                                                form[5]));
         }
         UNPROTECT(1);
         return out;
     }
-    return ml_attribute_value(h, attribute, -1, rank, extents);
+    return ml_attribute_value(h, attribute, -1, rank, extents, form[5]);
 }
 
 /* (Deleted, lane adopt-r-matlab (core-forms B1): ml_attribute_result, a "result" attribute's RESULT read with its own

@@ -47,8 +47,9 @@ test_that("argument checks speak plainly", {
   expect_error(fit(standard_scaler(), letters), "numeric matrix")
   # (lane w51-adapters, job 0105: R's own vector refusal is gone (thin4-g2: a vector X goes rank 1, the core refuses
   # it in its words for a method that takes none); the core's words, as Python's 1-D X. Job 0105 reached the call's
-  # argument check instead ("x: negative shape (3, -1)"): wave51-cross.md A1, the core's)
-  expect_error(fit(standard_scaler(), c(1, 2, 3)), "Expected 2D array, got 1D array instead", fixed = TRUE)
+  # argument check instead ("x: negative shape (3, -1)"): wave51-cross.md A1, the core's, fixed by lane w52-core. The
+  # words are the core's admission's (core/admission_array.mojo `admission_rank_text`), not scikit-learn's own text)
+  expect_error(fit(standard_scaler(), c(1, 2, 3)), "Expected a 2D array for X, got a 1D array instead", fixed = TRUE)
   # a text column is refused naming it (lane R-FRAMES: the words now also say how to encode it)
   expect_error(fit(standard_scaler(), data.frame(a = 1:3, b = letters[1:3])), "column 'b' is character", fixed = TRUE)
   expect_error(transform(standard_scaler(), smoke_scaler_x()), "not fitted")

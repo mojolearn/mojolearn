@@ -67,6 +67,8 @@ def check_cases_serial[F: def(Int) raises -> None](label: String, n: Int, ref bo
 
 
 comptime _ThreadMain = def(Int) thin abi("C") -> Int
+#: a `check_cases_threads` unit's thread stack (lane w52-core): 8 MiB, the Linux main-thread default, on every target
+comptime _THREAD_STACK_BYTES = 8 * 1024 * 1024
 
 
 struct _ThreadsJob(Movable):
@@ -127,14 +129,28 @@ def check_cases_threads[F: def(Int) raises -> None](label: String, n: Int, ref b
         var start: _ThreadMain = _threads_unit[F]
         var code = UnsafePointer(to=start).bitcast[Int]()[]
         _ = start
+        # lane w52-core audit: each unit's thread gets an explicit stack (_THREAD_STACK_BYTES), as core/verify_run.mojo's
+        # loopback peer does: a thread started with no attributes gets the platform default, 512 KiB for a secondary
+        # thread on macOS, and a unit fits and predicts whole estimators. The attribute object is opaque (56 bytes on
+        # Linux x86_64, 64 on Linux arm64 and macOS): 128 bytes of words hold it on every target; it is destroyed after
+        # the creates (pthread_create copies what it needs). Without it (init refused) the default attributes stand.
+        var attr = List[Int64](length=16, fill=Int64(0))
+        var attr_at = Int(attr.unsafe_ptr())
+        var attr_made = external_call["pthread_attr_init", c_int](attr_at) == 0
+        if attr_made:
+            _ = external_call["pthread_attr_setstacksize", c_int](attr_at, _THREAD_STACK_BYTES)
         for u in range(n):  # driver-loop: one pthread per unit
-            var rc = external_call["pthread_create", c_int](Int(tids.unsafe_ptr()) + u * 8, 0, code,
+            var rc = external_call["pthread_create", c_int](Int(tids.unsafe_ptr()) + u * 8,
+                                                            attr_at if attr_made else 0, code,
                                                             Int(jobs.unsafe_ptr()) + u * size_of[_ThreadsJob]())
             if rc == 0:
                 started[u] = True
             else:
                 messages[u] = String("pthread_create failed (rc ") + String(Int(rc)) + ")"
                 failed[u] = 1
+        if attr_made:
+            _ = external_call["pthread_attr_destroy", c_int](attr_at)
+        _ = len(attr)  # the attribute words are read by pthread_create
         for u in range(n):  # driver-loop: join the started threads
             if started[u]:
                 _ = external_call["pthread_join", c_int](Int(tids[u]), 0)

@@ -22,6 +22,10 @@ Every helper names its input lists again after the call that read them through a
 frees a local at its last named use). One step per call; serial by nature (a state is used from one thread).
 """
 from checks.native_tests.testsuite_cases import require
+# lane w52-core: the type-free helpers, one body for this file and the linked copy (re-exported from here)
+from checks.native_tests.parity_pure import (
+    fl, det, normals, det_x, has_words, close_to, all_close, same_values, shown, shown_texts, same_texts, Failures,
+)
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_FAMILY_QUERY,
     MEMBER_OP_FIT,
@@ -135,33 +139,6 @@ struct Kw(Copyable, Movable):
             v.nested.append(member_host_nested(entry[].plan, entry[].state, entry[].record, handles[i]))
         self.keys.append(key)
         self.values.append(v^)
-
-
-def fl(*values: Float64) -> List[Float64]:
-    """A float64 list of the given values (an expected answer written inline)."""
-    var out = List[Float64](capacity=len(values))
-    for i in range(len(values)):  # small-loop(a few literal values)
-        out.append(values[i])
-    return out^
-
-
-def det(i: Int, seed: Int) -> Float64:
-    """A fixed spread value in [-1, 1) for index `i` (a check's stand-in for a seeded normal draw: an integer hash,
-    the same on every column)."""
-    var h = (i * 7919 + seed * 104729 + 1013) % 2003
-    return Float64(h) / 1001.5 - 1.0
-
-
-def det_x(rows: Int, cols: Int, seed: Int) -> List[Float32]:
-    """A rows x cols float32 fixture of `det` values (row-major)."""
-    var x = List[Float32](capacity=rows * cols)
-    for i in range(rows * cols):  # small-loop(a check's fixture)
-        x.append(Float32(det(i, seed)))
-    return x^
-
-
-def has_words(text: String, words: String) -> Bool:
-    return text.find(words) >= 0
 
 
 def pb_new(name: String, kw: Kw) raises -> Int:
@@ -915,24 +892,6 @@ def texts_of(r: ResultArray) -> List[String]:
     return out^
 
 
-def shown_texts(values: List[String]) -> String:
-    var text = String("[")
-    for i in range(len(values)):  # small-loop(a message's few names)
-        if i > 0:
-            text += ", "
-        text += "'" + values[i] + "'"
-    return text + "]"
-
-
-def same_texts(a: List[String], b: List[String]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # small-loop(a few names)
-        if a[i] != b[i]:
-            return False
-    return True
-
-
 def pb_attr(handle: Int, name: String) raises -> List[Float64]:
     """Fitted attribute `name`, its values widened to float64 (copied as stored first)."""
     var entry = member_state_find(handle)
@@ -1101,54 +1060,5 @@ def pb_set_params_refusal(handle: Int, kw: Kw) raises -> String:
     return String("")
 
 
-def close_to(a: Float64, b: Float64, tol: Float64) -> Bool:
-    return abs(a - b) <= tol
-
-
-def all_close(got: List[Float64], want: List[Float64], tol: Float64) -> Bool:
-    if len(got) != len(want):
-        return False
-    for i in range(len(got)):  # small-loop(a check's few values)
-        if not (abs(got[i] - want[i]) <= tol):
-            return False
-    return True
-
-
-def same_values(a: List[Float64], b: List[Float64]) -> Bool:
-    """Equal element for element (the words compared through their float64 widening: exact for float32 / int32)."""
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # small-loop(a check's few values)
-        if a[i] != b[i]:
-            return False
-    return True
-
-
-def shown(values: List[Float64]) -> String:
-    var text = String("[")
-    for i in range(len(values)):  # small-loop(a message's few values)
-        if i > 0:
-            text += ", "
-        text += String(values[i])
-    return text + "]"
-
-
-struct Failures(Movable):
-    """The failures of a family's `run_checks`: each body runs; every failing one is named in the one raised error."""
-    var lines: List[String]
-    var ran: Int
-
-    def __init__(out self):
-        self.lines = List[String]()
-        self.ran = 0
-
-    def note(mut self, name: String, error: Error):
-        self.lines.append(name + ": " + String(error))
-
-    def raise_if_any(self, family: String) raises:
-        if len(self.lines) == 0:
-            return
-        var text = family + ": " + String(len(self.lines)) + " of " + String(self.ran) + " checks failed"
-        for i in range(len(self.lines)):  # small-loop(the failing checks)
-            text += "\n      " + self.lines[i]
-        raise Error(text)
+# (close_to, all_close, same_values, shown, shown_texts, same_texts, Failures, fl, det, det_x, has_words:
+# checks/native_tests/parity_pure.mojo, one body with the linked copy; imported above and re-exported from here)

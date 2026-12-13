@@ -30,6 +30,17 @@ core's. Old tests: archive/python-tests-disaster-20261209 python_capi/tests/test
        n_samples_seen_ ([5, 6]) and its transform bits after save / load
     10 test_rfe_gbdt_fit_params `test_no_round_needs_no_importances`: RFE(GaussianNB, n_features_to_select=2) on two
        columns fits with no importances (no round runs) and predicts as GaussianNB fitted directly
+    11 lane w52-core (wave51-cross A1; R test-standard_scaler.R:48, job 0105): StandardScaler fit given a RANK-1 strided
+       X of 3 values with cols = MOJOLEARN_FEATURES_VECTOR (-1), R's form of a vector, through
+       mojolearn_member_call_named, is refused in the admission's 1-D words (core/admission_array.mojo
+       `admission_rank_text`), not the call's argument check "x: negative shape (3, -1)"
+    12 lane w52-core (wave51-cross A2; R test-random_forest.R:56, job 0105): RandomForestClassifier fitted on R's 4-byte
+       logical labels (MEMBER_BOOL32: FALSE x 6, TRUE x 6) presents classes_ (mojolearn_estimator_attribute_form word 5)
+       as MEMBER_BOOL32, and the read in that dtype writes [0, 1] as int32 words (by hand: np.unique of the labels)
+    13 lane w52-core (wave51-cross A3; R test-random_forest.R:121, job 0105): a truncated FLOAT outside int64 (2.0**64)
+       is refused at fit "does not fit the member's int64 word", for a plain number param (RandomForestClassifier
+       random_state, core/member_schema.mojo `_number`) and a union's number form (NMF n_components, `_union`, which
+       packed it into the int64 word before)
 """
 from std.collections import Optional
 from std.math import nan, inf
@@ -44,8 +55,11 @@ from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import StandardScaler, SimpleImputer, CalibratedClassifierCV, GaussianNB
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import MEMBER_F64, MEMBER_F32, MEMBER_OP_PREDICT, MEMBER_CLASSES_GIVEN, SCHEMA_VALUE_CALLABLE
+from mojo_api.capi_extern import ADMIT_STRIDED_WORDS, MEMBER_LAYOUT_STRIDED, MEMBER_BOOL32
+from mojo_api.capi_extern import mojolearn_estimator_attribute_form, mojolearn_estimator_attribute
+from mojo_api.capi_pack import capi_check, c_text
 
-comptime PARITY_REFUSALS_CASES = 11
+comptime PARITY_REFUSALS_CASES = 14
 
 
 def _kriging_values() -> Tuple[List[String], List[SchemaValue]]:
@@ -306,6 +320,72 @@ def _rfe_no_round() raises:
     _ = nb.handle
 
 
+def _scaler_vector_x() raises:
+    # a rank-1 descriptor (capi/mojolearn_core.h mojolearn_strided: word 0 the data, 1 the dtype, 2 the rank, 6 the
+    # extent, 14 the stride in bytes), as R's glue lays out c(1, 2, 3); cols -1 is MOJOLEARN_FEATURES_VECTOR
+    var values: List[Float64] = [1.0, 2.0, 3.0]
+    var desc = List[Int64](length=ADMIT_STRIDED_WORDS, fill=0)
+    desc[0] = Int64(Int(values.unsafe_ptr()))
+    desc[1] = Int64(MEMBER_F64)
+    desc[2] = 1
+    desc[6] = 3
+    desc[14] = 8
+    var problem = String("")
+    try:
+        var s = Member(String("StandardScaler"), List[String](), List[SchemaValue]())
+        s.fit(MemberMatrix(Int(desc.unsafe_ptr()), 3, -1, MEMBER_F64 | MEMBER_LAYOUT_STRIDED), MemberMatrix(),
+              MemberMatrix(), 0)
+    except error:
+        problem = String(error)
+    _ = len(desc)  # (read through the descriptor during the fit: AGENTS.md part 6)
+    _ = len(values)
+    expect_words(problem, "Expected a 2D array for X, got a 1D array instead",
+                 "StandardScaler.fit with a rank-1 strided X (cols MOJOLEARN_FEATURES_VECTOR)")
+
+
+def _forest_bool32_classes() raises:
+    var y = blobs_codes()  # R's logical storage: int32 0 / 1, FALSE rows 0-5, TRUE rows 6-11
+    var keys: List[String] = ["n_estimators", "random_state"]
+    var values = List[SchemaValue]()
+    values.append(named_int(5))
+    values.append(named_int(3))
+    var rf = Member(String("RandomForestClassifier"), keys^, values^)
+    var x = blobs_x()
+    rf.fit(f32_matrix(x, 12, 2, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 1, MEMBER_BOOL32), MemberMatrix(),
+           MEMBER_CLASSES_GIVEN)
+    _ = len(x)  # (x and y read through their views during the fit: AGENTS.md part 6)
+    _ = len(y)
+    var cls = c_text("RandomForestClassifier")
+    var name = c_text("classes_")
+    var form = List[Int64](length=6, fill=0)
+    capi_check(mojolearn_estimator_attribute_form(Int(cls.unsafe_ptr()), rf.handle, Int(name.unsafe_ptr()),
+                                                  Int(form.unsafe_ptr())))
+    require(Int(form[5]) == MEMBER_BOOL32, "classes_ of a fit on BOOL32 labels is presented as dtype "
+            + String(form[5]) + ", not MEMBER_BOOL32 (22)")
+    var got = List[Int32](length=2, fill=-1)
+    var shape = List[Int64](length=3, fill=0)  # rows, cols, dtype
+    var at = Int(shape.unsafe_ptr())
+    capi_check(mojolearn_estimator_attribute(Int(cls.unsafe_ptr()), rf.handle, Int(name.unsafe_ptr()),
+                                             Int(got.unsafe_ptr()), 8, MEMBER_BOOL32, at, at + 8, at + 16))
+    require(Int(shape[0]) * Int(shape[1]) == 2 and got[0] == 0 and got[1] == 1,
+            "classes_ read as BOOL32 is not [0, 1]: " + String(got[0]) + ", " + String(got[1]))
+    _ = len(cls)
+    _ = len(name)
+    _ = len(form)
+    _ = len(shape)
+    _ = len(got)
+
+
+def _float_past_int64() raises:
+    var huge = Float64(18446744073709551616.0)  # 2.0**64: finite, outside [-2**63, 2**63)
+    var words = String("does not fit the member's int64 word")
+    var forest = Member(String("RandomForestClassifier"), one_key("random_state"), one_value(named_float(huge)))
+    expect_words(_fit_refusal(forest, blobs_x(), 12, 2, _codes_f64(blobs_codes())), words,
+                 "RandomForestClassifier(random_state=2.0**64).fit")
+    var nmf = Member(String("NMF"), one_key("n_components"), one_value(named_float(huge)))
+    expect_words(_fit_refusal(nmf, blobs_x(), 12, 2, List[Float64]()), words, "NMF(n_components=2.0**64).fit")
+
+
 def refusals_case(unit: Int) raises:
     if unit == 0:
         _kriging()
@@ -327,8 +407,14 @@ def refusals_case(unit: Int) raises:
         _fit_vs_partial()
     elif unit == 9:
         _scaler_save_load()
-    else:
+    elif unit == 10:
         _rfe_no_round()
+    elif unit == 11:
+        _scaler_vector_x()
+    elif unit == 12:
+        _forest_bool32_classes()
+    else:
+        _float_past_int64()
 
 
 def run_checks() raises:
