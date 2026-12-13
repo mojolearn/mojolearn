@@ -69,6 +69,12 @@
    "never": [
     {"module": "core/function_call.mojo", "reason": "FunctionRoute is core/function_route_type.mojo; the 3,800-line generic call and the host door it reaches are not a unit root's to compile"}
    ]},
+  {"service": "route-words",
+   "doc": "the route rows of the routed member families and the flag words they write: imported by the resolver's rows in most units",
+   "modules": ["core/member_route_rows.mojo", "core/scaler_route_words.mojo", "core/seq_route_words.mojo"],
+   "never": [
+    {"module": "core/seq_member_rows.mojo", "reason": "the scaler's route words need one flag word (core/seq_route_words.mojo), not the resident row reader, its arena cache and entry table (30 file-unit pairs in 16 units, 6,822 lines x units)"}
+   ]},
   {"service": "package-initializers",
    "doc": "a package initializer is compiled into every image that imports any module of its package: it re-exports nothing heavy",
    "modules": ["autograd/__init__.mojo"],
