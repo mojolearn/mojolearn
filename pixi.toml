@@ -1084,7 +1084,7 @@ price-unsupervised-identity = "sh tools/price_unsupervised_identity.sh"
 # task per check file, FAST; the IDENTICAL pass is the injector, exactly as
 # for every other gate here:  tools/with_identical_mode.sh pixi run check-cd
 check-cd = "mojo run -j 1 -I src -I . src/solver/checks/cd_check.mojo"
-cd-main = "mojo run -j 1 -I src -I . src/solver/cd_main.mojo"
+cd-main = "mojo run -j 1 -I src -I . src/checks/native_tests/cd_main_check.mojo"
 check-kde = "mojo run -j 1 -I src -I . src/kde/checks/kde_check.mojo"
 # THE TOKENIZER LANE, 2026-09-12. Byte-level BPE in the GPT-2 format
 # (`tokenizer/`). mojolearn ships no vocabulary (2026-09-15): the task writes
@@ -1150,8 +1150,8 @@ check-metric-identical = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src 
 check-linkage = "mojo run -j 1 -I src -I . src/hierarchy/checks/linkage_check.mojo"
 linkage-main = "mojo run -j 1 -I src -I . src/hierarchy/linkage_main.mojo"
 check-ivf = "mojo run -j 1 -I src -I . src/ivf/checks/ivf_check.mojo"
-check-cholesky = "mojo run -j 1 -I src -I . src/cholesky/checks/cholesky_check.mojo"
-check-resample = "mojo run -j 1 -I src -I . src/resample/checks/resample_check.mojo"
+check-cholesky = "mojo run -j 1 -I src -I . src/checks/native_tests/cholesky_check.mojo"
+check-resample = "mojo run -j 1 -I src -I . src/checks/native_tests/resample_check.mojo"
 check-hdbscan = "mojo run -j 1 -I src -I . src/checks/native_tests/hdbscan_gates.mojo"
 check-gaussian-process = "mojo run -j 1 -I src -I . src/gaussian_process/checks/gp_check.mojo"
 # THE EMBEDDING LANE (workstream D, 2026-09-14). `check-embedding` is the
@@ -1163,8 +1163,8 @@ check-embedding = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . sr
 check-embedding-sabotage = "bash tools/embedding_sabotage_arm.sh /tmp/mojolearn-embedding-sabotage"
 check-kernel-methods = "mojo run -j 1 -I src -I . src/kernel_methods/checks/km_check.mojo"
 check-mixture = "mojo run -j 1 -I src -I . src/checks/native_tests/mixture_gmm_check.mojo"
-check-svm = "mojo run -j 1 -I src -I . src/svm/svc_main.mojo"
-check-svm-oracle = "mojo run -j 1 -I src -I . src/svm/svc_main.mojo -- oracle"
+check-svm = "mojo run -j 1 -I src -I . src/svm/svc_cli_main.mojo"
+check-svm-oracle = "mojo run -j 1 -I src -I . src/svm/svc_cli_main.mojo -- oracle"
 # The QN softmax loss (multinomial logistic, DEVIATIONS 705-711) and the six
 # one-target QN losses (707-708, 712-713). Both gates existed since
 # 2026-08-23 with NO invoker (no task, no tools/ script, no workflow) until
@@ -1187,7 +1187,7 @@ check-mamba2-block = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I .
 check-mamba3-block = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/mamba/checks/mamba3_check.mojo"
 # lane fix-mamba3-unfilled-rest: every Mamba-3 output the doors allocate unfilled is written whole (0xFF vs zero-filled outputs, bit for bit)
 # the tape-assembled Mamba-1/2 backward (autograd/rules_mamba.mojo) against the stored Apple/NVIDIA/AMD digests (mamba/checks/mamba_tape_backward_digests.tsv) and, for Mamba-1, the host oracle word for word
-check-mamba-tape-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/mamba/checks/mamba_tape_backward_check.mojo"
+check-mamba-tape-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/checks/native_tests/mamba_tape_backward_check.mojo"
 check-moe-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/checks/native_tests/moe_backward_check.mojo"
 # host only, no GPU: the Mamba-1 host backward oracle against the device VJP (compiled for the host column, core/host_column.mojo) on the 16 corpus cases
 # (lane verify-in-core, 2026-12-08: check-mamba-poison, tools/mamba_poison_gate.sh, ran the old package and
