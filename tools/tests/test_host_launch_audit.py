@@ -382,6 +382,8 @@ def device_only() raises:
     def test_nnrt_schedule_entries_on_a_gpu_column_only_pass(self):
         # 59c578b6e8: the schedule entries under `comptime if not MEMBER_ROUTE_COLUMN_HOST`, the release seam in the
         # else of `comptime if MEMBER_ROUTE_COLUMN_HOST`; the host entry imported `as` another name stays host code
+        self.assertIn("comptime if not MEMBER_ROUTE_COLUMN_HOST:", NNRT_59C5)
+        self.assertEqual(NNRT_59C5.count("comptime if MEMBER_ROUTE_COLUMN_HOST:"), 2)
         self.assertEqual(nnrt_findings(NNRT_59C5), [])
 
     def test_named_value_counts_like_a_call(self):
