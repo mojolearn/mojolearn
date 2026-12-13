@@ -22,7 +22,7 @@ any other call (the member tests `call.result_sink` once).
 from std.memory import unsafe_memcpy
 from std.sys.info import num_physical_cores
 from core.member_abi import MEMBER_F32, MEMBER_I64
-from core.result_store import ResultArray
+from core.result_array import ResultArray
 from core.host_parallel import host_parallelize
 
 #: The fewest words a host task takes (core/sparse_admit.mojo's grain; a size rule, not a shape).

@@ -144,7 +144,7 @@ from std.time import perf_counter_ns
 from core.host_lanes import HostF32Ptr, host_block_timing_on, host_f32_uninit, host_tick
 from core.host_parallel import host_parallelize
 from core.identity_trace import IdentityTrace
-from gemm.checks.gemm_backward import (
+from gemm.checks.gemm_backward_route import (
     BWD_DC_LEFT,
     gemm_backward_a_call,
     gemm_backward_b_call,

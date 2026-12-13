@@ -44,7 +44,7 @@ from core.member_abi import MEMBER_I32  # lane capi-root2: an id list given as i
 from std.memory import unsafe_memcpy  # lane thin3-core: THE RAGGED X's join
 from core.member_lent import lent_len, lent_f64_ptr
 from core.member_present import MEMBER_Y_MATRIX  # audit runtime-decisions: a y given as columns is a matrix y
-from core.member_labels import MEMBER_CLASSES_GIVEN  # audit runtime-decisions: and routed as a whole y is
+from core.member_labels_types import MEMBER_CLASSES_GIVEN  # audit runtime-decisions: and routed as a whole y is
 from core.host_parallel import host_parallelize  # audit runtime-decisions: the columns stacked across the cores
 # lane core11 (py-thin R3): a described label set admitted by the one admission
 from core.admission_array import (

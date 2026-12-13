@@ -63,7 +63,7 @@ compare, no copy. A fit returns what it changed (`MemberFitKept`) and the owner 
 function writes another's record. Serial by nature (one state per call).
 """
 from std.memory import ArcPointer
-from core.member_labels import MemberLabels
+from core.member_labels_types import MemberLabels
 from core.member_schema_types import SchemaValue
 from core.msel_split_words import MselSplitSpec  # lane untangle-front: the spec's words moved to core/ unchanged
 

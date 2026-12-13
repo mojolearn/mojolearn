@@ -62,7 +62,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from core.member_store import MemberStore
 from core.entry_table import EntryRef
-from core.result_store import ResultArray
+from core.result_array import ResultArray
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 from core.host_bytes_equal import host_bytes_equal
 from core.hotpath_impl_rows import uniform_init_f32, normal_init_f32

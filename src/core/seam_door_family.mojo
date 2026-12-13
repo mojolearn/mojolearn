@@ -17,7 +17,7 @@ capi/split/front/core/seam_door_family.mojo over this file: the same names throu
 None of them sits in a loop over rows, elements, steps, layers or members; the words they share with the door
 (SEQUENTIAL_LAYERS_QUERY, PrepSplitsHeld) are core/seam_front_words.mojo's."""
 from core.member_abi import MemberCall, MemberPlan
-from core.member_labels import MemberLabels
+from core.member_labels_types import MemberLabels
 from core.member_schema_state import MemberSchemaRecord
 from core.result_store import ResultArray
 from core.seam_front_words import PrepSplitsHeld

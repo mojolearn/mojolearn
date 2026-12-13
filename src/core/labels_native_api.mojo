@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native label requests; v3 appends threshold without changing v1/v2 slots."""
 from std.memory import bitcast
-from core.hotpath_impl import HpStat, HP_STAT_INT, HP_STAT_FLOAT, HP_STAT_TUPLE
+from core.hotpath_stat import HpStat, HP_STAT_INT, HP_STAT_FLOAT, HP_STAT_TUPLE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed

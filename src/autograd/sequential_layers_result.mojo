@@ -33,7 +33,7 @@ from core.member_abi import (
     MemberPlan, MemberCall, member_call, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_FAMILY, MEMBER_I64, MEMBER_F64,
 )
-from core.result_store import ResultArray, ResultNesting, RESULT_DTYPE_TEXT
+from core.result_array import ResultArray, ResultNesting, RESULT_DTYPE_TEXT
 
 #: The method's query (autograd/sequential_admit.mojo SEQ_QUERY_LAYERS: SEQUENTIAL_LAYERS_QUERY, moved unchanged to
 #: core/seam_front_words.mojo by lane untangle-front, 2026-12-09, and imported back: the host door compares it before

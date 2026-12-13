@@ -263,24 +263,10 @@ comptime HP_INTEGRAL = 4
 #: lane apple-fast-py2mojo-core: Python's exact integer `sum`.
 comptime HP_ISUM = 5
 
-#: The Python type of a `reduce_stat` answer: an int, a float, or the
-#: (hi, mid, low) tuple of the exact integer sum.
-comptime HP_STAT_INT = 0
-comptime HP_STAT_FLOAT = 1
-comptime HP_STAT_TUPLE = 2
-
-
-@fieldwise_init
-struct HpStat(Copyable, Movable):
-    """A `reduce_stat` answer, typed: `kind` says which Python object the
-    shell builds (`i` for an int, `f` for a float, (`hi`, `mid`, `low`) for
-    the exact integer sum)."""
-    var kind: Int
-    var i: Int
-    var f: Float64
-    var hi: Int
-    var mid: Int
-    var low: Int
+# `HpStat`, the typed answer of `reduce_stat`, and its kind words HP_STAT_INT / HP_STAT_FLOAT / HP_STAT_TUPLE live in
+# core/hotpath_stat.mojo (moved unchanged, lane w57-decls, 2026-12-13), so a module that only names the struct in a
+# signature compiles none of the kernels here. Imported back, so an importer of this module finds them where they were.
+from core.hotpath_stat import HpStat, HP_STAT_INT, HP_STAT_FLOAT, HP_STAT_TUPLE
 
 
 def _isum[dt: DType](addr: Int, n: Int) raises -> HpStat:

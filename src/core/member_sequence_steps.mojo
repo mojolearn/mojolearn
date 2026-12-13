@@ -24,7 +24,7 @@ the sample weight. The core does the same here, on the core's own encoding (core
 Cost: each runs once per fit / score of a SEQUENCE classifier that gives lengths (or a validation target), over the
 n T labels split across the host's cores (the door's passes); nothing for any other family or call.
 """
-from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT
+from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk

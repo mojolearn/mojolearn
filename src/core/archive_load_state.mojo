@@ -28,7 +28,7 @@ from core.member_host_door import (
     member_host_nested,
 )
 from core.member_host_surface import member_host_shape_from_fit
-from core.member_labels import MEMBER_LABELS_TEXT, MemberLabels
+from core.member_labels_types import MEMBER_LABELS_TEXT, MemberLabels
 from core.member_present import MEMBER_TEXT_OBJECTS  # lane w22-core: the label form's mark (as core/member_meta_archive.mojo)
 from core.member_route_rule import member_route_mode_refusal
 from core.member_schema import schema_find
