@@ -34,6 +34,7 @@ from core.member_abi import MEMBER_OP_NEW
 from core.member_route_resolve import member_route_new_kind
 from core.member_host_door import member_host_record
 from core.member_meta_archive import meta_clone
+from core.member_meta_archive import meta_lend_grid  # lane w60-live-state: `_renewing_clone` keeps a search base's grid
 from core.member_abi import MemberMatrix  # lane thin3-core: member_state_fit_result's no-dst call
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
@@ -208,6 +209,24 @@ def member_state_publish_late(family: Int) raises:
         seam_explain_publish_late()
 
 
+def _renews_callers(entry: MemberStatePtr) -> Bool:
+    """Whether the ENSEMBLE state at `entry` admits its nested search again from that search's own state at its fits,
+    so it HOLDS its caller's estimators (`member_state_hold_callers`): an RFE, a carrier or an IterativeImputer over a
+    search (core/meta_words.mojo `meta_rfe_renews`, `meta_carrier_renews`, `meta_iterimp_renews`), or a search over a
+    search base. Moved unchanged out of `member_state_hold_callers` by lane w60-live-state, which its clone
+    (`_clone_of`) asks too. A few compares and one schema read; once per construction, set_params or clone."""
+    var renews = (meta_rfe_renews(entry[].plan) or meta_carrier_renews(entry[].plan)
+                  or meta_iterimp_renews(entry[].plan))
+    if meta_search_renews(entry[].plan) and len(entry[].record.nested_index) == 1:
+        var base = entry[].record.nested_index[0]
+        try:
+            if base >= 0:
+                renews = renews or meta_admit_search_serves(schema_estimator_ref(base)[])
+        except:
+            pass
+    return renews
+
+
 def member_state_hold_callers(entry: MemberStatePtr):
     """Lane wire6 (audit-move-a item 11; FOLLOWUPS "conformal / explainer states keep clones"): a conformal class or a
     cloning explainer HOLDS the caller's nested estimators its record names (core/member_host_params.mojo
@@ -229,15 +248,8 @@ def member_state_hold_callers(entry: MemberStatePtr):
         # the search go). Once per construction or set_params, never per fit
         # (lane w35-core: and an IterativeImputer over a search or a carrier of one, which admits it again at every
         # imputation step from the caller's state: core/meta_words.mojo `meta_iterimp_renews`)
-        var renews = (meta_rfe_renews(entry[].plan) or meta_carrier_renews(entry[].plan)
-                      or meta_iterimp_renews(entry[].plan))
-        if meta_search_renews(entry[].plan) and len(entry[].record.nested_index) == 1:
-            var base = entry[].record.nested_index[0]
-            try:
-                if base >= 0:
-                    renews = renews or meta_admit_search_serves(schema_estimator_ref(base)[])
-            except:
-                pass
+        # (lane w60-live-state: the test, `_renews_callers`, is shared with the clone of such a state, `_clone_of`)
+        var renews = _renews_callers(entry)
         # w51-native (job 0105 iterimp_meta_check units 1, 2, 4, 5, 7, 8): EVERY meta-estimator whose nested estimator
         # is itself a meta-estimator (IterativeImputer(Pipeline), IterativeImputer(GridSearchCV(LinearRegression())),
         # Pipeline(Pipeline(...))) owns copies of that nested meta-estimator's own nested estimators, as w50-core made a
@@ -346,7 +358,10 @@ def _base_copy(handle: Int) -> Int:
     conformal / explainer form constructs through `member_state_new_named`, which calls `member_state_hold_callers`
     (AGENTS.md part 6: no mutual recursion), so those four families are left as given. Never raises."""
     try:
-        var src = member_state_find(handle)
+        # lane w60-live-state: a state its C caller freed while a holder keeps it (the search an IterativeImputer
+        # renews, `_renewing_clone`) is copied too; `_meta_nested_copies` hands live handles only (the held lookup
+        # runs only after the live one refused)
+        var src = member_state_find_held(handle)
         if src[].record.pending != 0:
             src = member_state_find(src[].record.pending)
         if src[].library != MEMBER_STATE_LIBRARY or not src[].record.named():
@@ -508,10 +523,59 @@ def _clone_of(entry: MemberStatePtr, mut family: Int) raises -> Int:
         var cloned = member_state_new_named(entry[].record.index, entry[].record.keys, entry[].record.values)
         family = fam
         return cloned
+    if fam == MEMBER_FAMILY_ENSEMBLE and _renews_callers(entry):
+        return _renewing_clone(entry, family)
     var made = meta_clone(entry[].plan, entry[].record, entry[].state)
     var made_family = made.plan.family
     var handle = member_state_mint_made(made^)
     family = made_family
+    return handle
+
+
+def _renewing_clone(entry: MemberStatePtr, mut family: Int) raises -> Int:
+    """THE CLONE OF A META THAT RENEWS ITS SEARCH PER FIT (lane w60-live-state; box job cpc1-0003, iterimp_meta_check
+    row 4: the clone of IterativeImputer(GridSearchCV(...)) refused at its fit "the search given to this
+    IterativeImputer was freed"): the settings hand-over (`meta_clone`) made the nested search from its settings,
+    admitted the imputer over it and FREED it (core/member_meta_archive.mojo `_construct`: the META holds clones), but an
+    imputer, RFE or carrier over a search admits that search again from its state at every fit, so the clone's fit read
+    a freed state. Here each nested estimator the state's values name is copied (`_base_copy`: scikit-learn's clone of
+    the nested object, from its current settings; a held one too), the class made by name over the copies
+    (`member_state_new_named`: its admission, and the hold of its callers, as any construction), and each copy let go by
+    its maker (`member_state_free`: the clone holds it, so it goes with the clone; one owner). A handle that is not
+    copied (another library's, not made by name) is given as it is and held by the clone as by the original. A
+    search over a search base keeps its grid and folds (`meta_lend_grid`). Once per clone: one copy per nested
+    estimator, nothing per fit."""
+    var values = entry[].record.values.copy()
+    var copies = List[Int]()
+    for k in range(len(values)):  # small-loop(the state's named values, once per clone)
+        if values[k].kind != SCHEMA_VALUE_ESTIMATOR and values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            continue
+        for j in range(len(values[k].handles)):  # small-loop(one value's nested states: one to a few)
+            var h = Int(values[k].handles[j])
+            if h <= 0:
+                continue  # None, 'drop', 'passthrough'
+            var copy = _base_copy(h)
+            if copy == 0:
+                continue
+            copies.append(copy)
+            values[k].handles[j] = Int64(copy)
+            if j == 0:
+                values[k].integer = Int64(copy)
+            if j < len(values[k].nested):
+                values[k].nested[j] = tree_nested_of(Int64(copy))
+    var handle = 0
+    try:
+        handle = member_state_new_named(entry[].record.index, entry[].record.keys, values)
+    finally:
+        # the clone holds its copies (or refused: nothing does); their maker lets go of each either way
+        for c in range(len(copies)):  # small-loop(the copies made for this clone)
+            try:
+                member_state_free(member_state_find(copies[c])[].family, copies[c])
+            except:
+                pass
+    var made = member_state_find(handle)
+    meta_lend_grid(made[].record, entry[].record)
+    family = made[].family
     return handle
 
 
