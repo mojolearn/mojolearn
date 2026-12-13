@@ -2260,7 +2260,9 @@ def lanes_split_text(units):
         '"""',
         "from core.entry_table import entry_ref_call",
         "from core.split_unit import split_unit_entry, SPLIT_OP_VERIFY",
-        "from core.split_unit_map import ("]
+        # wave55-cross (lane w55-layers, f0be8941be): the unit indexes are core/split_unit_names.mojo's (a table or
+        # family moving between units no longer changes a module this form imports); was core.split_unit_map
+        "from core.split_unit_names import ("]
     out += ["    SPLIT_UNIT_%s," % u.upper() for u in units]
     out += [")", "", "",
             "def _unit_of(table: Int) raises -> Int:",
