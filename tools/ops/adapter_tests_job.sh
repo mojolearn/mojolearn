@@ -174,12 +174,47 @@ say "PARALLEL PLAN: ${#AS[@]} adapters at once, each its own process group; $COR
 for p in "${pids[@]}"; do wait "$p"; done
 [ -z "$SAMPLER" ] || kill "$SAMPLER" 2> /dev/null
 
+# ONE COMPARABLE UNIT FOR EVERY ADAPTER (lane w50-tools): each runner process prints, at its end, one line
+#   CONFORMANCE replayed <R> failed <F>
+# for the shared conformance cases (member, function and estimator records of the one case file) it replayed on this
+# column (a case of another column or a skipped one is not replayed) and how many of those failed (wave50-cross.md
+# names the line each runner owes). The summary sums the lines over the runner's processes (julia's shards, ctest's
+# tests, the C smoke's two programs) wherever a logger prefixes them; a runner that prints none is named as owing it.
+replay_of() {  # <log>
+    awk 'match($0, /CONFORMANCE replayed [0-9]+ failed [0-9]+/) {
+             split(substr($0, RSTART, RLENGTH), w, " "); r += w[3]; f += w[5]; n++ }
+         END { if (n) printf "replayed %d failed %d", r, f; else printf "replayed ? (no CONFORMANCE line: the runner owes it)" }' "$1" 2> /dev/null
+}
+# ... and beside it the framework's own count (its own words: tests, testsets, assertions), one line, summed over its
+# processes where it prints one per process (rust's test binaries, julia's shards, go's packages)
+framework_of() {  # <adapter> <log>
+    case "$1" in
+        python) grep -a -E '^=+ .*[0-9]+ (passed|failed)' "$2" | tail -n 1 | sed -E 's/^=+ //; s/ in [0-9.]+s.*$//; s/ =+$//' ;;
+        cpp) grep -a -o -E '[0-9]+% tests passed, [0-9]+ tests failed out of [0-9]+' "$2" | tail -n 1 ;;
+        lean) grep -a -o -E 'passed [0-9]+ failed [0-9]+' "$2" | tail -n 1 ;;
+        matlab) grep -a -o -E 'MATLAB tests: passed [0-9]+ failed [0-9]+ skipped [0-9]+' "$2" | tail -n 1 ;;
+        r) grep -a -o -E '\[ FAIL [0-9]+ \| WARN [0-9]+ \| SKIP [0-9]+ \| PASS [0-9]+ \]' "$2" | tail -n 1 ;;
+        c) grep -a -o -E '(function_smoke|capi_smoke): (replayed [0-9]+ [a-z]+ cases|member cases: [0-9]+ replayed)' "$2" | paste -sd ';' - ;;
+        mojo) grep -a -m 1 -o '[0-9][0-9]* of [0-9][0-9]* cases passed, [0-9][0-9]* failed' "$2" ;;
+        rust) awk 'match($0, /test result: [A-Za-z]+\. [0-9]+ passed; [0-9]+ failed/) {
+                       split(substr($0, RSTART, RLENGTH), w, " "); p += w[4]; f += w[6]; n++ }
+                   END { if (n) printf "cargo test: %d passed, %d failed in %d test binaries", p, f, n }' "$2" ;;
+        julia) awk 'match($0, /Some tests did not pass: [0-9]+ passed, [0-9]+ failed, [0-9]+ errored/) {
+                        split(substr($0, RSTART, RLENGTH), w, " "); p += w[6]; f += w[8]; e += w[10]; n++ }
+                    /Testing [A-Za-z.]+ tests passed/ { ok = 1 }
+                    END { if (n) printf "Pkg.test: %d failed, %d errored, %d passed in the %d red shards", f, e, p, n
+                          else if (ok) printf "Pkg.test: tests passed" }' "$2" ;;
+        go) awk '/^ok[ \t]/ { ok++ } /^FAIL[ \t]/ { bad++ } /^--- FAIL: / { t++ }
+                 END { if (ok + bad) printf "go test: %d packages ok, %d FAIL (%d top-level tests failed)", ok, bad, t }' "$2" ;;
+    esac
+}
 GREEN=0; RED=0; SKIPPED=0; LINES=()
 for a in "${AS[@]}"; do
     rc=$(cat "$RES/rc/$a" 2> /dev/null || echo none); secs=$(cat "$RES/seconds/$a" 2> /dev/null || echo ?)
-    # the Mojo smoke's count line ("<n> of <m> cases passed, <f> failed"), green or red; none: it did not link or run
-    # (a smoke that crashed, was stopped or never linked prints none: "no count line", never a count read as passed)
-    count=""; [ "$a" = mojo ] && count="; $(grep -a -m 1 -o '[0-9][0-9]* of [0-9][0-9]* cases passed, [0-9][0-9]* failed' "$RES/logs/$a.log" || echo 'no count line')"
+    # the shared unit and the framework's own count, green or red (a runner that crashed, was stopped or never linked
+    # prints none: "no CONFORMANCE line" / "no count line", never a count read as passed)
+    fw=$(framework_of "$a" "$RES/logs/$a.log")
+    count="; cases $(replay_of "$RES/logs/$a.log"); framework: ${fw:-no count line}"
     # its case scope on its line (the evidence table, tools/ops/verdict_table.py, records a pass only with `cases all`,
     # and its release gate passes an adapter only so)
     count="$count; cases $(cat "$RES/cases/$a" 2> /dev/null || echo all)"
@@ -191,9 +226,15 @@ for a in "${AS[@]}"; do
         129|1[3-5][0-9]) RED=$(( RED + 1 )); LINES+=("- $a: red: crashed (rc $rc, signal $(( rc - 128 )), ${secs}s$count; logs/$a.log)") ;;
         # the reason quoted: the mojo link build's FAILED line, else each runner's own failure line (lane w49-adapters, job
         # 0104: the first line holding error / fail quoted an Info's TypeError text for julia, a refusal the C smoke
-        # expected, R's gcc command, a passing rust test and a SKIP line, never the failure), else that first line
+        # expected, R's gcc command, a passing rust test and a SKIP line, never the failure), else that first line.
+        # Lane w50-tools, each pattern read against job 0104's ten logs: first a failing CASE, the line every runner
+        # prints naming it (cpp/lean/matlab/mojo/go "FAIL member case", the C smoke "capi_smoke: FAIL member case",
+        # julia's @error "Error: member case", rust's list "member case ... call N"); then the runner's own failure line
+        # (the C smoke's "capi_smoke: FAIL" / "function_smoke: FAIL" were not matched; R's testthat prints
+        # "── Failure (" not at the line start; "[ FAIL 0 |" is no failure; pytest's "ERROR tests/x.py")
         *) RED=$(( RED + 1 )); LINES+=("- $a: red (rc $rc, ${secs}s$count): $( { grep -m 1 -a -E '^FAILED: ' "$RES/logs/$a.log" \
-               || grep -m 1 -a -E '^(FAILED|FAIL|--- FAIL)[ :]|^(Failure|Error) \(|Some tests did not pass|^test result: FAILED|^\[ FAIL [0-9]|tests failed out of|smoke exited [1-9]|failing case' "$RES/logs/$a.log" \
+               || grep -m 1 -a -E 'FAIL member case |Error: member case |^member case [^ ]+ (call [0-9]+|\(the make\))' "$RES/logs/$a.log" \
+               || grep -m 1 -a -E '^(FAILED|FAIL|--- FAIL)[ :]|^(capi_smoke|function_smoke): FAIL|── ([0-9]+\. )?(Failure|Error) \(|^(Failure|Error) \(|^ERROR [^ :]+\.py|Some tests did not pass|^test result: FAILED|^\[ FAIL [1-9]|tests failed out of|smoke exited [1-9]|failing case' "$RES/logs/$a.log" \
                || grep -m 1 -a -i -E 'error|fail|panic' "$RES/logs/$a.log"; } | cut -c1-200)") ;;
     esac
 done

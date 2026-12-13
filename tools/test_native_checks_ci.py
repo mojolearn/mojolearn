@@ -1143,3 +1143,64 @@ def test_the_box_job_installs_the_test_environment_once_and_sets_its_cap_from_th
     assert 'echo "$need" > "$GQ_JOB_DIR/cap_min"' in code and "EVIDENCE seconds" in code
     q = (ROOT / "tools/gpu_queue_box.sh").read_text()
     assert "PLAN_MAX_CAP_MIN=$(cfg plan_max_cap 720)" in q and "export GQ_JOB_DIR=$d" in q
+
+
+# lane w50-tools: the adapter summary's reason line and counts, against lines of job 0104's real logs
+_ADAPTER_LOGS = {
+    "c": ["capi_smoke: refused as expected (an unrouted family): NotImplementedError: mojolearn core: no route",
+          "capi_smoke: FAIL member case csmoke_c.p3svm_tanimoto_case_width call 1 (attribute): its output[0] = 32, expected 4",
+          "function_smoke: replayed 1257 generated cases",
+          "CONFORMANCE replayed 1257 failed 0",
+          "capi_smoke: member cases: 38 replayed, 23 of another column skipped",
+          "CONFORMANCE replayed 38 failed 1",
+          "capi_smoke: the estimator smoke exited 1 (function_smoke exited 0)"],
+    "julia": ["┌ Info: the case's call is refused: TypeError: ARIMA.forecast() missing 1 required positional argument",
+              "┌ Error: member case conv_c.py110_nearest_neighbors_tanimoto_surface_and_jaccard_bits call 3 (attribute): x",
+              "[ Info: CONFORMANCE replayed 40 failed 1",
+              "ERROR: LoadError: Some tests did not pass: 356 passed, 1 failed, 0 errored, 1 broken.",
+              "[ Info: CONFORMANCE replayed 39 failed 0",
+              "ERROR: LoadError: Some tests did not pass: 252 passed, 1 failed, 0 errored, 1 broken."],
+    "rust": ["test runtime::forms_tests::an_adapter_error_keeps_its_class_word ... ok",
+             "test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+             "3 failing case(s):",
+             "member case conv_c.py111_radius_neighbors_tanimoto_surface call 3 (attribute): its output[0] = 3.2e2",
+             "test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.53s"],
+    "go": ["LEFT: lm_corpus.tokenizer_for: its stated refusal needs values (TypeError: missing 1 required argument)",
+           "--- FAIL: TestMemberCases (0.01s)",
+           "        member_cases_test.go:2225: FAIL member case csmoke_c.p3svm_tanimoto_case_width call 1 (attribute): x",
+           "FAIL\tgithub.com/mojolearn/mojolearn\t3.1s"],
+    "r": ["gcc -I/usr/share/R/include -DNDEBUG -fpic -O2 -Werror=format-security -c init.c -o init.o",
+          "── Failure ('test-conformance.R:269:5'): case STL ──",
+          "[ FAIL 930 | WARN 3 | SKIP 228 | PASS 13617 ]"],
+    "python": ["tests/test_conformance.py ....F.",
+               "E   AssertionError: member case conv_c.py110_nearest_neighbors_tanimoto_surface_and_jaccard_bits call 3",
+               "FAILED tests/test_conformance.py::test_member_case[conv_c.py110]",
+               "====== 2 failed, 1234 passed, 5 skipped in 300.12s (0:05:00) ======"],
+}
+_ADAPTER_WANT = {
+    "c": ("capi_smoke: FAIL member case csmoke_c", "replayed 1295 failed 1",
+          "function_smoke: replayed 1257 generated cases;capi_smoke: member cases: 38 replayed"),
+    "julia": ("Error: member case conv_c.py110", "replayed 79 failed 1",
+              "Pkg.test: 2 failed, 0 errored, 608 passed in the 2 red shards"),
+    "rust": ("member case conv_c.py111", "replayed ? (no CONFORMANCE line", "cargo test: 20 passed, 1 failed in 2 test binaries"),
+    "go": ("FAIL member case csmoke_c", "replayed ?", "go test: 0 packages ok, 1 FAIL (1 top-level tests failed)"),
+    "r": ("── Failure ('test-conformance.R:269:5')", "replayed ?", "[ FAIL 930 | WARN 3 | SKIP 228 | PASS 13617 ]"),
+    "python": ("AssertionError: member case conv_c.py110", "replayed ?", "2 failed, 1234 passed, 5 skipped"),
+}
+
+
+@pytest.mark.parametrize("adapter", sorted(_ADAPTER_LOGS))
+def test_the_adapter_summary_quotes_the_failing_case_and_counts_the_shared_unit(tmp_path, adapter):
+    text = (ROOT / "tools/ops/adapter_tests_job.sh").read_text()
+    funcs = text[text.index("replay_of() {"):text.index("\nGREEN=0;")]
+    red = text[text.index("|| grep -m 1 -a -E 'FAIL member case"):]
+    quotes = [red.split("'")[1], red.split("|| grep -m 1 -a -E '")[2].split("'")[0]]
+    log = tmp_path / f"{adapter}.log"
+    log.write_text("\n".join(_ADAPTER_LOGS[adapter]) + "\n")
+    script = (funcs + f'\nreplay_of "{log}"; echo; framework_of {adapter} "{log}"; echo\n'
+              + "".join(f"grep -m 1 -a -E '{q}' \"{log}\" ||" for q in quotes) + " echo none\n")
+    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout.splitlines()
+    quote, replay, framework = _ADAPTER_WANT[adapter]
+    assert out[0].startswith(replay), out
+    assert out[1] == framework, out
+    assert quote in out[2], out
