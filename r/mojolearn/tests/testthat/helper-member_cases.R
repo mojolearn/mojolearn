@@ -1209,7 +1209,12 @@ mc_call <- function(c, call) {
     } else if (identical(answer$kind, "answer") && op == "method") {
       v <- answer$value
       model <- if (inherits(v, "mojolearn_model")) v else attr(v, "model")
-      if (inherits(model, "mojolearn_model")) c$slots[[call$on]] <- mc_state(model, on$cls)
+      # (lane w51-adapters, job 0105 p3lm1_corpus_batches: "'TokenBatches' object has no attribute 'tokenizer'": a
+      # method answering a NEW model of another class (TokenizedCorpus.batches' TokenBatches) is an answer, never the
+      # model of `on`; was taken as `on`'s new value, so a later call on the corpus reached the batches)
+      if (inherits(model, "mojolearn_model") && identical(model$estimator, on$model$estimator)) {
+        c$slots[[call$on]] <- mc_state(model, on$cls)
+      }
     }
   }
   refusal <- mc_refusal_here(call$refusal)
