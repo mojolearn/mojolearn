@@ -1416,6 +1416,13 @@ static void block_like(glue_call *c, const char *name, int64_t n, const char *co
         int64_t e[8] = {0};
         for (int a = 0; a < rank && a < 8 && ext; ++a) e[a] = ext[a];
         glue_sb *v = &vs[i].val;
+        if (!data && word >= 0 && (word & 255) == MOJOLEARN_DTYPE_TEXT && !(word & FORM_BITS)) {
+            /* a sizing ask's TEXT array: rank 1 [values] or rank 2 [values, bytes] is the same array, as in the data
+             * path below (w120b: function_smoke.c gives a rows / cols TEXT array rank 2 [n, bytes], an adapter's
+             * labels rank 1 [n]; both are r1[n]) */
+            sb_add(v, "r1[%" PRId64 "]d%" PRId64, rank ? e[0] : 1, word);
+            continue;
+        }
         if (!data) {
             sb_add(v, "r%d[", rank);
             for (int a = 0; a < rank && a < 8; ++a) sb_add(v, a ? ",%" PRId64 : "%" PRId64, e[a]);
