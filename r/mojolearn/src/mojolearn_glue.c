@@ -1794,9 +1794,19 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
      * mojolearn_function_outputs call, the kind / dtype -1 / rank -1 / unknown-extent dst rule, and the RESULT's
      * "@present" read after the call: two C calls.) */
     int64_t *sforms = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
+    /* THE SIZING CALL'S DTYPE WORDS: the call takes no data, so a described array's MOJOLEARN_LAYOUT_STRIDED word (every
+     * array of a function call is described) would reach it with its element dtype unread (the low byte 0: float32, an
+     * R double or logical array sized as float32); it is given the descriptor's element dtype, the dense word the C
+     * program passes. One word per array (a few). */
+    int64_t *fdtypes = (int64_t *)ml_alloc(na > 0 ? na : 1, sizeof(int64_t));
+    for (int64_t i = 0; i < na; i++) {
+        fdtypes[i] = ((adtypes[i] & MOJOLEARN_LAYOUT_STRIDED) && adata[i] != NULL)
+                         ? ((const mojolearn_strided *)adata[i])->dtype : adtypes[i];
+    }
     ML_CHECK("function_call_form", mojolearn_function_call_form(id, v.n, v.keys, v.kinds, v.numbers, v.integers,
                                                                 v.texts, v.tuples, v.handles, na, akeys, aranks,
-                                                                ashapes, adtypes, sranks, sshapes, sdtypes, sforms));
+                                                                ashapes, na > 0 ? fdtypes : adtypes, sranks, sshapes,
+                                                                sdtypes, sforms));
     /* an output the core forms DST of rank 0-2 is written by the core into its R object (R's layout, converted once);
      * one R holds no array of (rank above 2, text, bytes, complex, state handles) and every other output is kept in the
      * RESULT and copied out after */
