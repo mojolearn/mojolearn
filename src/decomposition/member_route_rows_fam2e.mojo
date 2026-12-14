@@ -28,7 +28,8 @@ called once per construction by name after the schema packed the words.
                   every other kind x_decomp_host_v1 (kit kinds:       NMF nmf_native_v1[device]; every other kind
                   DK_HAS_* << 8)                                      x_decomp_device_v1 + POOL (kit kinds: + KIT_RESIDENT,
                                                                       DK_HAS_* << 8) + x_decomp_store_v1 (fifth,
-                                                                      SEQ_ROUTE_STORE; lane w76-route-sweep)
+                                                                      SEQ_ROUTE_STORE; lane w76-route-sweep; IPCA and
+                                                                      NMF too, lane w76a-route-sweep)
   MANIFOLD 33     umap_ops_host_v1; second / third x_decomp_host_v1   umap_ops_device_v1; x_decomp_device_v1
   CHOLESKY 38     no slot: NEW word [2] the linalg record             gp_native_v1[GPDeviceKernels] (its GP table)
                   (`cholesky_linalg_record`, over linalg_native_v1)
@@ -309,8 +310,10 @@ def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
     estimator's kind; the union route and its XDECOMP_ROUTE_BY_KIND bit of fam2-e are gone). The table kinds of a GPU
     column carry the member store (`fifth`, SEQ_ROUTE_STORE) of the Python MEMBER door (`_table_route_of(...,
     store=True)`, :343-362; lane w76-route-sweep), which the public door left out only because it passed no scope
-    (:346, :5047-5048). IncrementalPCA and NMF: no store, as no door gave them one (their `_rows` fold forms are
-    unwired: lane w76-route-sweep's inventory, owed).
+    (:346, :5047-5048). IncrementalPCA and NMF on a GPU column carry the same store (lane w76a-route-sweep,
+    2026-12-14): no door gave them one, but their member reads X through `_rows` and their providers take a pool id
+    (lane vdf-scope-neural4), so without it a search's folds were gathered on the host; IncrementalPCA.partial_fit
+    reads host rows (decomposition/xdecomp_member.mojo `_partial_rows`: its provider refuses a pool id).
     IncrementalPCA (`_ipca_route_of`, :4050): `entry` the image's IPCA provider (IPCAProviderAPI[HostExec, NoRDev,
     False, NoIpcaDev] / [DevExec, DevRDev, True, DevIpcaDev], bindings/_mojolearn_x_decomp_host.mojo:50,
     bindings/_mojolearn_x_decomp.mojo:94), `flags` XDECOMP_ROUTE_RESIDENT when the provider answers IPCA_CAP_RESIDENT
@@ -333,11 +336,19 @@ def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
             route.flags = 0
         else:
             route.flags = XDECOMP_ROUTE_RESIDENT
+            # THE RESIDENT ROUTE (lane w76a-route-sweep, 2026-12-14; `xdecomp_store_row`): the member's IPCA fit and
+            # queries read a fold taken on the device out of the pool (x_decomp/ipca_native_provider.mojo
+            # `_ipca_source_pool`); no door ever wired it, so a search's folds were gathered on the host
+            xdecomp_store_row(route, mode, vendor)
         return route^
     if kind == XDECOMP_KIND_NMF:
         # the linalg stack's NMF provider of this column (`seam_nmf`, once per route)
         route.entry = EntryRef(seam_nmf(), entry_ref_word(mode, vendor, NMF_NATIVE_COUNT))
         route.flags = XDECOMP_ROUTE_NMF_INVERSE
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            # THE RESIDENT ROUTE (lane w76a-route-sweep, as IncrementalPCA): NMF_FIT / NMF_INVERSE read the pool id
+            # in place (x_decomp/nmf_native_provider.mojo `_nmf_source_pool`)
+            xdecomp_store_row(route, mode, vendor)
         return route^
     route.entry = _xdecomp_table(mode, vendor)
     var flags = 0
@@ -357,10 +368,17 @@ def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
         # (core/seq_member_rows.mojo `member_rows_open`, prefix "x_decomp"); without it every fold was gathered on the
         # host by the caller. A call without a row index or scope reads X as before (the public door's plan carried
         # no store only because it never passed a scope).
-        route.fifth = EntryRef(seam_xd_store(), entry_ref_word(mode, vendor, XP_OP_COUNT))
-        route.has_fifth = True
-        route.flags |= SEQ_ROUTE_STORE
+        xdecomp_store_row(route, mode, vendor)
     return route^
+
+
+def xdecomp_store_row(mut route: DeviceRoute, mode: Int, vendor: Int) raises:
+    """THE RESIDENT ROUTE of a GPU column's XDecomp row (`xdecomp_route_row`): the x_decomp pool's scope transport
+    (`seam_xd_store`) in `fifth` with SEQ_ROUTE_STORE, the pair core/seq_member_rows.mojo `seq_rows_route` reads.
+    The caller names it in its GPU branch only. Once per route."""
+    route.fifth = EntryRef(seam_xd_store(), entry_ref_word(mode, vendor, XP_OP_COUNT))
+    route.has_fifth = True
+    route.flags |= SEQ_ROUTE_STORE
 
 
 def manifold_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:

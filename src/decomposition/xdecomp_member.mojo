@@ -260,7 +260,7 @@ from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
 from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY
 from core.host_finite_scan import host_all_finite_f32_strided
-from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
+from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count, seq_rows_host
 from x_decomp.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
 )
@@ -848,6 +848,29 @@ def _rows(call: _Call, estimator: String) raises -> SeqRows:
     return member_rows_open(call, 0, estimator, String(XDECOMP_STORE_PREFIX))
 
 
+def _partial_rows(call: _Call, estimator: String) raises -> SeqRows:
+    """IncrementalPCA.partial_fit's rows: always host words (lane w76a-route-sweep, 2026-12-14). Its provider reads
+    a host X only (x_decomp/ipca_native_provider.mojo `partial` refuses a pool id), so on the store route a scope
+    never puts X in the pool here: X as given without a row index, else the fold gathered on the host cores
+    (`seq_rows_host`), the words and order `_rows` gives and the refusals `member_rows_open` makes. Off the store
+    route, `_rows` (X as given, `_whole`'s refusals). Once per partial_fit call."""
+    if not seq_rows_route(call[].route):
+        return _rows(call, estimator)
+    if call[].column_index.rows > 0:
+        raise Error("TypeError: an " + estimator + " member reads every column of X (no column index)")
+    var index = call[].row_index
+    var held = SeqRows(seq_rows_count(call), call[].x.cols, call[].x.data, 0)
+    if index.rows == 0:
+        return held^
+    if not ((index.dtype == MEMBER_I32 or index.dtype == MEMBER_I64) and index.cols == 1
+            and index.dense_host(index.dtype)):
+        raise Error("TypeError: an " + estimator + " member reads its row index as one host int32 or int64 column")
+    held.x = -1  # not a host address yet: `seq_rows_host` gathers the fold into `held.gathered`
+    var address = seq_rows_host(call, held)
+    held.x = address
+    return held^
+
+
 def _pool_of(rows: SeqRows) -> Int:
     """The pool id `rows` reads, -1 for a host X."""
     return -(rows.x + 1) if rows.x < 0 else -1
@@ -961,7 +984,7 @@ def _partial_ipca(slot: _Slot, call: _Call) raises:
         requested = -1 if w[0] < 0.0 else Int(w[0])
         seen = Int(w[1])
         previous_state = Int(w[2])
-    var held = _rows(call, estimator)
+    var held = _partial_rows(call, estimator)
     try:
         var rows = held.n
         var cols = call[].x.cols
