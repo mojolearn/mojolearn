@@ -1,0 +1,15 @@
+check: dbscan_options
+own_sha256: efec0fcf8689125b43b0b2d53f893cd13d85566017724344351534aa76d7ba97
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_dbscan_options.mojo 
+    PASS [ 2.921 ] test_dbscan_options
+--------
+Summary [ 2.921 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

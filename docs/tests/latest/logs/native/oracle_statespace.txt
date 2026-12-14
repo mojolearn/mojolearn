@@ -1,0 +1,15 @@
+check: oracle_statespace
+own_sha256: 130a09d431dd128d0c81dad4fe11a607ad382ecb846d77dbf86c249b7e74205f
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_oracle_statespace.mojo 
+    PASS [ 4.000 ] test_statespace_oracle
+--------
+Summary [ 4.000 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

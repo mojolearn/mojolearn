@@ -1,0 +1,19 @@
+check: forest_door_values
+own_sha256: fde65581a04aef6c25b1676486bbe9aa51b55a6ae30c4b78e2104f5d7d08c51e
+rc: 0
+seconds: 1
+cases: 5
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28416
+--- first error ---
+
+Running 5 tests for bin/tsgen/ts_forest_door_values.mojo 
+    PASS [ 0.025 ] test_features_fraction
+    PASS [ 0.026 ] test_rf_request
+    PASS [ 0.011 ] test_et_request
+    PASS [ 0.011 ] test_target_check
+    PASS [ 0.004 ] test_routes
+--------
+Summary [ 0.079 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+

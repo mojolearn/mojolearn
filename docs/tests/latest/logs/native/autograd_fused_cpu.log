@@ -1,0 +1,77 @@
+PASS fused/act0_0_nobias_loss elements 54 digest 2988911614523187360
+PASS fused/act0_0_nobias_preact elements 54 digest 2988911614523187360
+PASS fused/act0_0_bias_loss elements 61 digest 14568699253412151045
+PASS fused/act0_0_bias_preact elements 61 digest 14568699253412151045
+PASS fused/act0_12_nobias_loss elements 54 digest 17164996254549223508
+PASS fused/act0_12_nobias_preact elements 54 digest 9069107658922420701
+PASS fused/act0_12_bias_loss elements 61 digest 7422164218914626302
+PASS fused/act0_12_bias_preact elements 61 digest 6358699802631650444
+PASS fused/act0_23_nobias_loss elements 54 digest 5513626959556629922
+PASS fused/act0_23_nobias_preact elements 54 digest 15018021565757628096
+PASS fused/act0_23_bias_loss elements 61 digest 8039685416663363582
+PASS fused/act0_23_bias_preact elements 61 digest 11276560141474590946
+PASS fused/act10_0_nobias_loss elements 54 digest 7153534629221252903
+PASS fused/act10_0_nobias_preact elements 54 digest 7153534629221252903
+PASS fused/act10_0_bias_loss elements 61 digest 14814707332299952728
+PASS fused/act10_0_bias_preact elements 61 digest 14814707332299952728
+PASS fused/act10_12_nobias_loss elements 54 digest 16432873748367644519
+PASS fused/act10_12_nobias_preact elements 54 digest 1004578115751073630
+PASS fused/act10_12_bias_loss elements 61 digest 6643934127801893226
+PASS fused/act10_12_bias_preact elements 61 digest 7732127721912427116
+PASS fused/act10_23_nobias_loss elements 54 digest 130829473096129748
+PASS fused/act10_23_nobias_preact elements 54 digest 2185479176472245766
+PASS fused/act10_23_bias_loss elements 61 digest 1534718542790283202
+PASS fused/act10_23_bias_preact elements 61 digest 17724669873161302182
+PASS fused/act11_0_nobias_loss elements 54 digest 2347623148484571856
+PASS fused/act11_0_nobias_preact elements 54 digest 2347623148484571856
+PASS fused/act11_0_bias_loss elements 61 digest 4097648622802280641
+PASS fused/act11_0_bias_preact elements 61 digest 4097648622802280641
+PASS fused/act11_12_nobias_loss elements 54 digest 15018560012208316929
+PASS fused/act11_12_nobias_preact elements 54 digest 13847404527299717731
+PASS fused/act11_12_bias_loss elements 61 digest 9768179452999464165
+PASS fused/act11_12_bias_preact elements 61 digest 5262135377292265357
+PASS fused/act11_23_nobias_loss elements 54 digest 16164397120120600068
+PASS fused/act11_23_nobias_preact elements 54 digest 12911333706161275939
+PASS fused/act11_23_bias_loss elements 61 digest 11157577475730326009
+PASS fused/act11_23_bias_preact elements 61 digest 10529279461286122871
+PASS fused/act12_0_nobias_loss elements 54 digest 5734528774671548565
+PASS fused/act12_0_nobias_preact elements 54 digest 5734528774671548565
+PASS fused/act12_0_bias_loss elements 61 digest 8390071429533700063
+PASS fused/act12_0_bias_preact elements 61 digest 8390071429533700063
+PASS fused/act12_12_nobias_loss elements 54 digest 3352641219913333162
+PASS fused/act12_12_nobias_preact elements 54 digest 8490260413219968843
+PASS fused/act12_12_bias_loss elements 61 digest 185947488083726059
+PASS fused/act12_12_bias_preact elements 61 digest 12953036685114176837
+PASS fused/act12_23_nobias_loss elements 54 digest 18093758587788237253
+PASS fused/act12_23_nobias_preact elements 54 digest 2860935092000222790
+PASS fused/act12_23_bias_loss elements 61 digest 16576676887629648445
+PASS fused/act12_23_bias_preact elements 61 digest 13706756882573446793
+PASS fused/shared_input elements 58 digest 1375136701876901815
+PASS fused/scaled/act0/x elements 15 digest 13638320878667484209
+PASS fused/scaled/act0/w1 elements 12 digest 9979076066510498649
+PASS fused/scaled/act0/b1 elements 4 digest 3751584680662962604
+PASS fused/scaled/act0/w2 elements 12 digest 12499936816388728044
+PASS fused/scaled/act0/b2 elements 3 digest 367642529978091585
+PASS fused/scaled/act10/x elements 15 digest 16768099010364722253
+PASS fused/scaled/act10/w1 elements 12 digest 1145413921132812982
+PASS fused/scaled/act10/b1 elements 4 digest 2598613651271749257
+PASS fused/scaled/act10/w2 elements 12 digest 10640131148489068398
+PASS fused/scaled/act10/b2 elements 3 digest 1342627087069544356
+PASS fused/scaled/act11/x elements 15 digest 10728904456661511121
+PASS fused/scaled/act11/w1 elements 12 digest 3889794966596191576
+PASS fused/scaled/act11/b1 elements 4 digest 12116722470306784574
+PASS fused/scaled/act11/w2 elements 12 digest 5020560795022865005
+PASS fused/scaled/act11/b2 elements 3 digest 6530175288889289316
+PASS fused/scaled/act12/x elements 15 digest 9159711720556103474
+PASS fused/scaled/act12/w1 elements 12 digest 8220510286476764791
+PASS fused/scaled/act12/b1 elements 4 digest 14712692220624460442
+PASS fused/scaled/act12/w2 elements 12 digest 11671715844105123221
+PASS fused/scaled/act12/b2 elements 3 digest 8635586358474922607
+PASS fused/linear_into/value elements 20 digest 10818046645160360518
+PASS fused_cases 54
+
+Running 1 tests for bin/tsgen/ts_autograd_fused_cpu.mojo 
+    PASS [ 1.857 ] test_fused_cpu
+--------
+Summary [ 1.857 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

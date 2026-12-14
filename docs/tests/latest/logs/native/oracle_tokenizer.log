@@ -1,0 +1,10 @@
+
+Running 5 tests for bin/tsgen/ts_oracle_tokenizer.mojo 
+    PASS [ 0.160 ] test_bpe_hand_vocabulary
+    PASS [ 0.330 ] test_bpe_round_trip
+    PASS [ 0.251 ] test_bpe_training_by_hand
+    PASS [ 0.399 ] test_bpe_training_order_free
+    PASS [ 0.299 ] test_bpe_save_load_equals_continue
+--------
+Summary [ 1.442 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,8 @@
+
+Running 3 tests for bin/tsgen/ts_host_iforest_run.mojo 
+    PASS [ 0.009 ] test_codes_and_routes
+    PASS [ 0.004 ] test_knobs
+    PASS [ 0.008 ] test_checks_and_reports
+--------
+Summary [ 0.023 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

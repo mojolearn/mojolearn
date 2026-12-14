@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_parity_a_svc_check.mojo 
+    PASS [ 2.700 ] test_parity_svc_log_proba_is_the_log_of_proba
+--------
+Summary [ 2.700 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

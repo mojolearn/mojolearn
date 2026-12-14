@@ -1,0 +1,22 @@
+check: logistic_contracts
+own_sha256: fc86e4757e1f2eabbfa2439f10fbd4eb88087a8a95ab9556baea4cce6f125780
+rc: 0
+seconds: 1
+cases: 8
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 8 tests for bin/tsgen/ts_logistic_contracts.mojo 
+    PASS [ 3.210 ] test_fold_pointer
+    PASS [ 1.689 ] test_valid_span
+    PASS [ 2.648 ] test_invalid_span
+    PASS [ 1.585 ] test_logistic_driver_fixture
+    PASS [ 0.752 ] test_logistic_fold_fixture
+    PASS [ 0.655 ] test_logistic_fixed_fixture
+    PASS [ 7.589 ] test_logistic_concurrent_fixture
+    PASS [ 4.212 ] test_logistic_route_fixture
+--------
+Summary [ 22.344 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+

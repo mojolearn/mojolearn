@@ -1,0 +1,20 @@
+check: archive_cholesky
+own_sha256: 7110908b7c83fef7169811b6ad8459d04b38bdc008e1f2688f797d3e6bc368de
+rc: 0
+seconds: 0
+cases: 6
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 6 tests for bin/tsgen/ts_archive_cholesky.mojo 
+    PASS [ 1.900 ] test_valid
+    PASS [ 1.580 ] test_refusal
+    PASS [ 0.870 ] test_save_check
+    PASS [ 0.069 ] test_writer
+    PASS [ 2.802 ] test_copy
+    PASS [ 1.397 ] test_large_copy_case
+--------
+Summary [ 8.620 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+

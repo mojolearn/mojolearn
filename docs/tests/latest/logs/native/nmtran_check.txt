@@ -1,0 +1,24 @@
+check: nmtran_check
+own_sha256: b407021ac21e109d2001c4af215fbed26f937fcf3ff2ce3bb604a54dfc22724e
+rc: 0
+seconds: 1
+cases: 10
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 10 tests for bin/tsgen/ts_nmtran_check.mojo 
+    PASS [ 0.379 ] test_theophylline_oral_spec
+    PASS [ 0.215 ] test_twocmt_iv_spec
+    PASS [ 0.135 ] test_iv_two_cmt_tutorial_form
+    PASS [ 0.079 ] test_one_cmt_fo_w_form
+    PASS [ 0.447 ] test_refusals_by_name
+    PASS [ 0.078 ] test_trans1_rate_constants_mapped
+    PASS [ 0.093 ] test_lag_bioavailability_and_sd_sum_mapped
+    PASS [ 0.598 ] test_bounds_and_fix_mapped
+    PASS [ 0.138 ] test_report_in_nonmem_order
+    PASS [ 0.162 ] test_report_transformed_thetas
+--------
+Summary [ 2.330 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+

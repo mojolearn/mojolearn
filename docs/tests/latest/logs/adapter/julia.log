@@ -1,0 +1,756 @@
+Precompiling project...
+  35816.5 ms  ✓ Mojolearn
+  1 dependency successfully precompiled in 36 seconds. 3 already precompiled.
+     Testing Mojolearn
+      Status `/tmp/jl_QsRz2B/Project.toml`
+  [6a1f0d2c] Mojolearn v0.9.1 `~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl`
+  [ade2ca70] Dates v1.11.0
+  [8f399da3] Libdl v1.11.0
+  [37e2e46d] LinearAlgebra v1.11.0
+  [2f01184e] SparseArrays v1.11.0
+  [8dfed614] Test v1.11.0
+      Status `/tmp/jl_QsRz2B/Manifest.toml`
+  [6a1f0d2c] Mojolearn v0.9.1 `~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl`
+  [56f22d72] Artifacts v1.11.0
+  [2a0f44e3] Base64 v1.11.0
+  [ade2ca70] Dates v1.11.0
+  [b77e0a4c] InteractiveUtils v1.11.0
+  [8f399da3] Libdl v1.11.0
+  [37e2e46d] LinearAlgebra v1.11.0
+  [56ddb016] Logging v1.11.0
+  [d6f4376e] Markdown v1.11.0
+  [de0858da] Printf v1.11.0
+  [9a3f8284] Random v1.11.0
+  [ea8e919c] SHA v0.7.0
+  [9e88b42a] Serialization v1.11.0
+  [2f01184e] SparseArrays v1.11.0
+  [8dfed614] Test v1.11.0
+  [4ec0a83e] Unicode v1.11.0
+  [e66e0078] CompilerSupportLibraries_jll v1.1.1+0
+  [4536629a] OpenBLAS_jll v0.3.27+1
+  [bea87d4a] SuiteSparse_jll v7.7.0+0
+  [8e850b90] libblastrampoline_jll v5.11.0+0
+Precompiling project for configuration --code-coverage=none --color=auto --check-bounds=yes --warn-overwrite=yes --depwarn=yes --inline=yes --startup-file=no --track-allocation=none -O0...
+  23627.6 ms  ✓ Mojolearn
+    847.2 ms  ✓ Mojolearn → MojolearnSparseArraysExt
+  2 dependencies successfully precompiled in 25 seconds. 12 already precompiled.
+     Testing Running tests...
+julia tests: 32 worker processes (cores 32 of 48 visible, free memory for 166 at 0.96 GB each, measured, /root/.cache/mojolearn-toolchains/julia-worker-peaks.txt)
+==== shard 0 of 32 (exit 0)
+[ Info: no classifier case at this schema: the text-label path is not replayed
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "manifold.spectral_embedding"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "model_selection.cross_validate"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "resample.resample_indices"
+┌ Info: function owes its first inline case
+└   entry.path = "verify_tamper_test"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+cases F 1
+cases E 444
+cases S 6
+cases V 2764
+cases X 563
+cases M 1246
+skipped 221
+member cases: 38 replayed, 1 of another column, 0 skipped
+Test Summary:             | Pass  Broken  Total   Time
+Mojolearn.jl (shard 0/32) | 1021       1   1022  59.4s
+CONFORMANCE replayed 68 failed 0
+MOJOLEARN_JL_MAXRSS 712380416
+==== shard 1 of 32 (exit 0)
+┌ Info: the case's call of this query is refused by the core: its sizing is not replayed here
+│   q = ("ARIMA", "forecast")
+└   out.text = "TypeError: ARIMA.forecast() missing 1 required positional argument: 'steps'"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "manifold.diffusion_pseudotime"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "model_selection.cross_val_predict"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "logistic_inference"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 38 replayed, 1 of another column, 0 skipped
+Test Summary:             | Pass  Total   Time
+Mojolearn.jl (shard 1/32) |  313    313  59.2s
+CONFORMANCE replayed 63 failed 0
+MOJOLEARN_JL_MAXRSS 1010561024
+==== shard 2 of 32 (exit 0)
+[ Info: no classifier case at this schema: the text-label path is not replayed
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "check"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "model_selection.validation_curve"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_hdbscan"
+┌ Info: function owes its first inline case
+└   entry.path = "verify_compare"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 38 replayed, 1 of another column, 0 skipped
+Test Summary:             | Pass  Broken  Total   Time
+Mojolearn.jl (shard 2/32) |  361       1    362  53.8s
+CONFORMANCE replayed 62 failed 0
+MOJOLEARN_JL_MAXRSS 673910784
+==== shard 3 of 32 (exit 0)
+[ Info: no classifier case at this schema: the text-label path is not replayed
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "recipe"
+┌ Warning: D^2 score is not well-defined with less than two samples.
+│   category = :UndefinedMetricWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: D^2 score is not well-defined with less than two samples.
+│   category = :UndefinedMetricWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "model_selection.learning_curve"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_cholesky"
+┌ Info: function owes its first inline case
+└   entry.path = "verify_commitment"
+member cases: 38 replayed, 1 of another column, 0 skipped
+Test Summary:             | Pass  Broken  Total   Time
+Mojolearn.jl (shard 3/32) |  366       1    367  49.6s
+CONFORMANCE replayed 62 failed 0
+MOJOLEARN_JL_MAXRSS 656498688
+==== shard 4 of 32 (exit 0)
+┌ Info: function owes its first inline case
+└   entry.path = "verify_check_model"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "model_selection.permutation_test_score"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.solve_cholesky"
+┌ Info: function owes its first inline case
+└   entry.path = "verify_challenge"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 37 replayed, 1 of another column, 1 skipped
+  SKIPPED member case conv_c.fn40_real_sht_legendre_gauss_attributes_and_calls: RealSHT.__call__: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+Test Summary:             | Pass  Broken  Total   Time
+Mojolearn.jl (shard 4/32) |  337       3    340  53.1s
+CONFORMANCE replayed 60 failed 0
+MOJOLEARN_JL_MAXRSS 667365376
+==== shard 5 of 32 (exit 0)
+┌ Info: the case's call of this query is refused by the core: its sizing is not replayed here
+│   q = ("HDBSCAN", "membership_vector")
+└   out.text = "ValueError: mojolearn membership_vector: Prediction data not yet generated. Fit with HDBSCAN(prediction_data=True); cuML refuses the same call the same way (hdbscan.pyx:1104-1108)"
+┌ Info: the case's call of this query is refused by the core: its sizing is not replayed here
+│   q = ("HDBSCAN", "all_points_membership_vectors")
+└   out.text = "ValueError: mojolearn all_points_membership_vectors: Prediction data not yet generated. Fit with HDBSCAN(prediction_data=True); cuML refuses the same call the same way (hdbscan.pyx:1104-1108)"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "linalg_fast.matmul_fused"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "cross_val_score"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_kernel_method"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: `y1`, `y2` and `labels` have only one label in common.
+│   category = :UndefinedMetricWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 38 replayed, 0 of another column, 1 skipped
+  SKIPPED member case conv_c.fn40_real_sht_equiangular_attributes_and_calls: RealSHT.__call__: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+Test Summary:             | Pass  Broken  Total   Time
+Mojolearn.jl (shard 5/32) |  357       1    358  50.7s
+CONFORMANCE replayed 63 failed 0
+MOJOLEARN_JL_MAXRSS 668815360
+==== shard 6 of 32 (exit 0)
+[ Info: no classifier case at this schema: the text-label path is not replayed
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "chem.morgan_fingerprint"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "verify_model"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.apply_kernel_method"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 38 replayed, 0 of another column, 1 skipped
+  SKIPPED member case conv_c.fn40_real_sht_lobatto_attributes_and_calls: RealSHT.__call__: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+Test Summary:             | Pass  Broken  Total   Time
+Mojolearn.jl (shard 6/32) |  253       1    254  49.3s
+CONFORMANCE replayed 63 failed 0
+MOJOLEARN_JL_MAXRSS 675999744
+==== shard 7 of 32 (exit 0)
+[ Info: no classifier case at this schema: the text-label path is not replayed
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "chem.path_fingerprint"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "adapters.h5ad.read_h5ad"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.transform_rbf_sampler"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "pharmacometrics.read_nmtran"
+┌ Info: function owes its first inline case
+└   entry.path = "verify_check_fixture"
+member cases: 38 replayed, 0 of another column, 1 skipped
+  SKIPPED member case conv_c.fn41_real_sht_refusals: RealSHT.__call__: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+Test Summary:             | Pass  Broken  Total   Time
+Mojolearn.jl (shard 7/32) |  311       2    313  54.1s
+CONFORMANCE replayed 62 failed 0
+MOJOLEARN_JL_MAXRSS 660967424
+==== shard 8 of 32 (exit 0)
+[ Info: no classifier case at this schema: the text-label path is not replayed
+[ Info: no offered query method at this schema: the query sizing path is not replayed
+┌ Warning: n_components > n_samples. This is not possible.
+│ n_components was set to n_samples, which results in inefficient evaluation of the full kernel.
+│   category = :UserWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: n_components > n_samples. This is not possible.
+│ n_components was set to n_samples, which results in inefficient evaluation of the full kernel.
+│   category = :UserWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: n_components > n_samples. This is not possible.
+│ n_components was set to n_samples, which results in inefficient evaluation of the full kernel.
+│   category = :UserWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "host_model"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "linalg_fast.to_bf16"
+┌ Info: function owes its first inline case
+└   entry.path = "parallel_classical.device_plan_log"
+┌ Info: function owes its first inline case
+└   entry.path = "adapters.single_cell.single_cell_plan"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "verify_install_reference"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 38 replayed, 0 of another column, 1 skipped
+  SKIPPED member case csmoke_b.p3nn2a_unet_size: estimator UNet is not offered in Julia (no constructor in estimators_generated.jl)
+Test Summary:             | Pass  Broken  Total   Time
+Mojolearn.jl (shard 8/32) |  345       3    348  49.8s
+CONFORMANCE replayed 61 failed 0
+MOJOLEARN_JL_MAXRSS 680681472
+==== shard 9 of 32 (exit 0)
+[ Info: no classifier case at this schema: the text-label path is not replayed
+[ Info: no offered query method at this schema: the query sizing path is not replayed
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "host_predict"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "linalg_fast.from_bf16"
+┌ Info: function owes its first inline case
+└   entry.path = "training.numeric_mode_used"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_ensemble.fit_boosting"
+┌ Info: function owes its first inline case
+└   entry.path = "numeric_profiles"
+┌ Info: function owes its first inline case
+└   entry.path = "adapters.single_cell.name_positions"
+member cases: 36 replayed, 1 of another column, 2 skipped
+  SKIPPED member case conv_c.fn44_vector_sht_refusals: RealVectorSHT.__call__: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+  SKIPPED member case csmoke_b.p3nn2a_language_model_betas: estimator LanguageModel is not offered in Julia (no constructor in estimators_generated.jl)
+Test Summary:             | Pass  Broken  Total   Time
+Mojolearn.jl (shard 9/32) |  294       5    299  48.2s
+CONFORMANCE replayed 58 failed 0
+MOJOLEARN_JL_MAXRSS 672284672
+==== shard 10 of 32 (exit 0)
+[ Info: no offered query method at this schema: the query sizing path is not replayed
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "host_predict_proba"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "linalg_fast.matmul_bf16"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "neuralops.sage_conv_backward"
+┌ Info: function owes its first inline case
+└   entry.path = "training.vendor_used"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_ensemble.fit_forest"
+┌ Info: function owes its first inline case
+└   entry.path = "adapters.single_cell.intersect_names"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "verify_generation"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 37 replayed, 1 of another column, 1 skipped
+  SKIPPED member case conv_c.fn45_vector_sht_attributes_and_defaults: RealVectorSHT.__call__: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 10/32) |  320       3    323  52.4s
+CONFORMANCE replayed 60 failed 0
+MOJOLEARN_JL_MAXRSS 683106304
+==== shard 11 of 32 (exit 0)
+┌ Info: the case's call of this query is refused by the core: its sizing is not replayed here
+│   q = ("SVC", "predict_log_proba")
+└   out.text = "AttributeError: This 'SVC' has no attribute 'predict_log_proba'"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "medimg.binary_closing"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "neuralops.gat_conv"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_ensemble.fit_isolation_forest"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "verify_causal_lm"
+┌ Warning: n_components > n_samples. This is not possible.
+│ n_components was set to n_samples, which results in inefficient evaluation of the full kernel.
+│   category = :UserWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 36 replayed, 2 of another column, 1 skipped
+  SKIPPED member case conv_c.fn683_wavelet_packet_levels_nodes_reconstruct: WaveletPacket.fit: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 11/32) |  349       1    350  51.5s
+CONFORMANCE replayed 61 failed 0
+MOJOLEARN_JL_MAXRSS 682524672
+==== shard 12 of 32 (exit 0)
+┌ Info: the case's call of this query is refused by the core: its sizing is not replayed here
+│   q = ("GARCH", "simulate")
+└   out.text = "TypeError: GARCH.simulate() missing 1 required positional argument: 'nobs'"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "medimg.register_rigid"
+┌ Info: function owes its first inline case
+└   entry.path = "metrics.ranking_report"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "neuralops.gat_conv_backward"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_ensemble.score_isolation_forest"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "signal.cheby1"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 39 replayed, 0 of another column, 0 skipped
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 12/32) |  308       1    309  53.0s
+CONFORMANCE replayed 63 failed 0
+MOJOLEARN_JL_MAXRSS 714121216
+==== shard 13 of 32 (exit 0)
+[ Info: no classifier case at this schema: the text-label path is not replayed
+[ Info: no offered query method at this schema: the query sizing path is not replayed
+┌ Info: function owes its first inline case
+└   entry.path = "LanguageModelTrainer.parameter_registry"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "medimg.register_affine"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_ensemble.fit_ordered_rmse"
+┌ Info: function owes its first inline case
+└   entry.path = "activity_begin"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "signal.cheby2"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "verify_distributed_program"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 38 replayed, 0 of another column, 1 skipped
+  SKIPPED member case conv_c.py153_language_model_refusals_without_parameters: estimator LanguageModel is not offered in Julia (no constructor in estimators_generated.jl)
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 13/32) |  327       3    330  49.9s
+CONFORMANCE replayed 61 failed 0
+MOJOLEARN_JL_MAXRSS 682672128
+==== shard 14 of 32 (exit 0)
+[ Info: no offered query method at this schema: the query sizing path is not replayed
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "medimg.demons_registration"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "neuralops.gin_conv_backward"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_ensemble.fit_feature_freq"
+┌ Info: function owes its first inline case
+└   entry.path = "activity_end"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "verify_partitioned_program"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 39 replayed, 0 of another column, 0 skipped
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 14/32) |  320       1    321  54.7s
+CONFORMANCE replayed 63 failed 0
+MOJOLEARN_JL_MAXRSS 698560512
+==== shard 15 of 32 (exit 0)
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "lm_corpus.require_vocabulary"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "mcrisk.mc_barrier"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "neuralops.mpnn"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_forecasting.predict_arima"
+┌ Info: function owes its first inline case
+└   entry.path = "check_verdict"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "conformance_export"
+member cases: 39 replayed, 0 of another column, 0 skipped
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 15/32) |  395       1    396  53.0s
+CONFORMANCE replayed 63 failed 0
+MOJOLEARN_JL_MAXRSS 695578624
+==== shard 16 of 32 (exit 0)
+┌ Info: the case's call of this query is refused by the core: its sizing is not replayed here
+│   q = ("AutoARIMA", "forecast")
+└   out.text = "TypeError: AutoARIMA.forecast() missing 1 required positional argument: 'nsteps'"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "lm_corpus.tokenizer_for"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "mcrisk.mc_american"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "neuralops.mpnn_backward"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_forecasting.forecast_arima"
+┌ Info: function owes its first inline case
+└   entry.path = "mode_policy_mask"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 38 replayed, 0 of another column, 1 skipped
+  SKIPPED member case conv_c.py213_cholesky_fit_attributes: Cholesky.profile_jitter: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 16/32) |  460       2    462  59.8s
+CONFORMANCE replayed 62 failed 0
+MOJOLEARN_JL_MAXRSS 649998336
+==== shard 17 of 32 (exit 0)
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_forecasting.predict_exponential_smoothing"
+┌ Info: function owes its first inline case
+└   entry.path = "cite"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 38 replayed, 1 of another column, 0 skipped
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 17/32) |  445       1    446  53.3s
+CONFORMANCE replayed 62 failed 0
+MOJOLEARN_JL_MAXRSS 670187520
+==== shard 18 of 32 (exit 0)
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "neuralops.spectral_conv1d_backward"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_logistic"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_forecasting.forecast_exponential_smoothing"
+┌ Info: function owes its first inline case
+└   entry.path = "resident_open"
+┌ Info: function owes its first inline case
+└   entry.path = "verify_show_paths"
+member cases: 39 replayed, 0 of another column, 0 skipped
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 18/32) |  370       2    372  52.8s
+CONFORMANCE replayed 62 failed 0
+MOJOLEARN_JL_MAXRSS 666918912
+==== shard 19 of 32 (exit 0)
+[ Info: no classifier case at this schema: the text-label path is not replayed
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "models.verify_catalog_entry"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "neuralops.spectral_conv2d"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_exponential_smoothing"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_gaussian_process.fit_gaussian_process_classifier"
+┌ Info: function owes its first inline case
+└   entry.path = "resident_close"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "signal.istft"
+member cases: 37 replayed, 2 of another column, 0 skipped
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 19/32) |  234       1    235  55.9s
+CONFORMANCE replayed 60 failed 0
+MOJOLEARN_JL_MAXRSS 645206016
+==== shard 20 of 32 (exit 0)
+┌ Info: the case's call of this query is refused by the core: its sizing is not replayed here
+│   q = ("GradientBoosting", "predict_classes")
+└   out.text = "ValueError: mojolearn: predict_classes needs a classification loss; this model was fitted with 'RMSE'."
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "mcrisk.monte_carlo_var"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "neuralops.spectral_conv2d_backward"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_gram_estimator"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_gaussian_process.predict_gaussian_process_classifier"
+┌ Info: function owes its first inline case
+└   entry.path = "resident_stats"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "signal.spectrogram"
+┌ Info: function owes its first inline case
+└   entry.path = "ttest_confidence_interval"
+member cases: 38 replayed, 0 of another column, 1 skipped
+  SKIPPED member case csmoke_c.p3prep_label_encoder: LabelEncoder.inverse_transform: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 20/32) |  282       3    285  51.8s
+CONFORMANCE replayed 60 failed 0
+MOJOLEARN_JL_MAXRSS 661553152
+==== shard 21 of 32 (exit 0)
+[ Info: no offered query method at this schema: the query sizing path is not replayed
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_arima"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_graph.fit_graph"
+┌ Info: function owes its first inline case
+└   entry.path = "array_reduce"
+member cases: 37 replayed, 1 of another column, 1 skipped
+  SKIPPED member case csmoke_a.lacka_cholesky_profile_jitter: Cholesky.profile_jitter: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 21/32) |  285       2    287  54.0s
+CONFORMANCE replayed 60 failed 0
+MOJOLEARN_JL_MAXRSS 658845696
+==== shard 22 of 32 (exit 0)
+┌ Info: no fit! of this class: its constructor takes the data (the unknown fit keyword is not replayed)
+└   est = "WaveletPacket"
+[ Info: no classifier case at this schema: the text-label path is not replayed
+[ Info: no offered query method at this schema: the query sizing path is not replayed
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "adapters.medimage.read_image"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_kmeans"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_graph.transform_umap"
+┌ Info: function owes its first inline case
+└   entry.path = "array_astype"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 37 replayed, 1 of another column, 1 skipped
+  SKIPPED member case csmoke_c.p3trees_shape_case: DecisionTreeClassifier.get_depth: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 22/32) |  259       2    261  50.4s
+CONFORMANCE replayed 60 failed 0
+MOJOLEARN_JL_MAXRSS 638205952
+==== shard 23 of 32 (exit 0)
+[ Info: no classifier case at this schema: the text-label path is not replayed
+┌ Info: the case's call of this query is refused by the core: its sizing is not replayed here
+│   q = ("OrderedRMSE", "predict_classes")
+└   out.text = "ValueError: mojolearn: predict_classes needs a classification loss; this model was fitted with 'RMSE'."
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "adapters.medimage.read_mask"
+┌ Info: function owes its first inline case
+└   entry.path = "exporters.onnx.write"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_coordinate_descent"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_model_selection.cross_val_score"
+member cases: 39 replayed, 0 of another column, 0 skipped
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 23/32) |  241       1    242  50.8s
+CONFORMANCE replayed 62 failed 0
+MOJOLEARN_JL_MAXRSS 653807616
+==== shard 24 of 32 (exit 0)
+┌ Info: the case's call of this query is refused by the core: its sizing is not replayed here
+│   q = ("ExperimentalTwoLevelFeatureFreq", "predict_classes")
+└   out.text = "ValueError: mojolearn: predict_classes needs a classification loss; this model was fitted with 'RMSE'."
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "import_model"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_svm"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_preprocessing.fit_scaler"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "mutual_info_classif"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 38 replayed, 1 of another column, 0 skipped
+Test Summary:              | Pass  Total   Time
+Mojolearn.jl (shard 24/32) |  309    309  53.4s
+CONFORMANCE replayed 62 failed 0
+MOJOLEARN_JL_MAXRSS 664920064
+==== shard 25 of 32 (exit 0)
+[ Info: no classifier case at this schema: the text-label path is not replayed
+┌ Info: the case's call of this query is refused by the core: its sizing is not replayed here
+│   q = ("DiffusionMap", "pseudotime")
+└   out.text = "TypeError: DiffusionMap.pseudotime() missing 1 required positional argument: 'root'"
+┌ Info: function owes its first inline case
+└   entry.path = "adapters.medimage.read_pairs"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "model_selection.split_descriptor"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.predict_svm"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_preprocessing.transform_scaler"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "mutual_info_regression"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 37 replayed, 1 of another column, 1 skipped
+  SKIPPED member case csmoke_a.w22_wavelet_packet_set_params_axis_needs_a_new_fit: WaveletPacket.fit: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 25/32) |  235       2    237  48.0s
+CONFORMANCE replayed 60 failed 0
+MOJOLEARN_JL_MAXRSS 646410240
+==== shard 26 of 32 (exit 0)
+[ Info: no offered query method at this schema: the query sizing path is not replayed
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "adapters.medimage.write_nifti"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "importers.onnx.read"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_gaussian_process"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 37 replayed, 2 of another column, 0 skipped
+Test Summary:              | Pass  Total   Time
+Mojolearn.jl (shard 26/32) |  405    405  51.1s
+CONFORMANCE replayed 61 failed 0
+MOJOLEARN_JL_MAXRSS 673165312
+==== shard 27 of 32 (exit 0)
+┌ Info: function owes its first inline case
+└   entry.path = "adapters.medimage.write_dicom"
+┌ Info: function owes its first inline case
+└   entry.path = "metrics.regression_report"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "model_selection.check_cv"
+┌ Info: function owes its first inline case
+└   entry.path = "ops.gradcheck"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.predict_gaussian_process"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 37 replayed, 2 of another column, 0 skipped
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 27/32) |  405       3    408  52.0s
+CONFORMANCE replayed 58 failed 0
+MOJOLEARN_JL_MAXRSS 652656640
+==== shard 28 of 32 (exit 0)
+┌ Info: function owes its first inline case
+└   entry.path = "adapters.medimage.write_mask"
+┌ Info: function owes its first inline case
+└   entry.path = "ops.BatchSource.seal"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_dbscan"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "signal.online_changepoint_detection"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 37 replayed, 2 of another column, 0 skipped
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 28/32) |  375       2    377  47.8s
+CONFORMANCE replayed 59 failed 0
+MOJOLEARN_JL_MAXRSS 661127168
+==== shard 29 of 32 (exit 0)
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.fit_gaussian_mixture"
+member cases: 36 replayed, 2 of another column, 1 skipped
+  SKIPPED member case conv_b.p3rand_copulas_refusals: GaussianCopula.cdf: Julia offers no function of that name for the model (a call by an unknown name cannot be written)
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 29/32) |  357       1    358  51.9s
+CONFORMANCE replayed 60 failed 0
+MOJOLEARN_JL_MAXRSS 647012352
+==== shard 30 of 32 (exit 0)
+┌ Info: function owes its first inline case
+└   entry.path = "cross_vendor.trainer_state_hash"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "model_selection.get_scorer"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "parallel_classical.predict_gaussian_mixture"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 37 replayed, 1 of another column, 0 skipped
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 30/32) |  465       1    466  55.9s
+CONFORMANCE replayed 60 failed 0
+MOJOLEARN_JL_MAXRSS 655183872
+==== shard 31 of 32 (exit 0)
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "lowbit.Int8Weight"
+┌ Info: function owes its first inline case
+└   entry.path = "model_selection.scorer_call"
+┌ Info: every inline case of this function is a refusal: the unknown keyword has no arrays to go with
+└   entry.path = "signal.tfr_array_multitaper"
+┌ Warning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+│   category = :DataConversionWarning
+└ @ Mojolearn ~/cpu-checks/wt/nvc-cpuchk-20261214T032139Z-821297/julia/Mojolearn.jl/src/runtime.jl:2577
+member cases: 37 replayed, 1 of another column, 0 skipped
+Test Summary:              | Pass  Broken  Total   Time
+Mojolearn.jl (shard 31/32) |  368       1    369  51.6s
+CONFORMANCE replayed 59 failed 0
+MOJOLEARN_JL_MAXRSS 645603328
+Test Summary:            | Pass  Total  Time
+Mojolearn.jl (32 shards) |   32     32  0.0s
+     Testing Mojolearn tests passed 

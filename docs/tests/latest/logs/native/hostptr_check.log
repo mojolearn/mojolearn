@@ -1,0 +1,7 @@
+PASS hostptr cells 54944 refusals 5
+
+Running 1 tests for bin/tsgen/ts_hostptr_check.mojo 
+    PASS [ 12.532 ] test_hostptr
+--------
+Summary [ 12.532 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

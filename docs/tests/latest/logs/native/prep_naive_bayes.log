@@ -1,0 +1,14 @@
+
+Running 9 tests for bin/tsgen/ts_prep_naive_bayes.mojo 
+    PASS [ 32.398 ] test_gaussian
+    PASS [ 8.886 ] test_multinomial
+    PASS [ 6.262 ] test_bernoulli
+    PASS [ 6.647 ] test_complement
+    PASS [ 7.028 ] test_sample_weight
+    PASS [ 19.256 ] test_categorical
+    PASS [ 1.156 ] test_categorical_sample_weight
+    PASS [ 8.176 ] test_nb_partial_fit
+    PASS [ 2.747 ] test_categorical_member
+--------
+Summary [ 92.560 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+

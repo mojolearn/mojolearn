@@ -1,0 +1,20 @@
+check: core9_check
+own_sha256: e4fd9d9c79b26852874d5587954b77373a52ff70254201181c62a033e0723a8c
+rc: 0
+seconds: 0
+cases: 6
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 6 tests for bin/tslink-inc/native/core9_check.mojo 
+    PASS [ 5.228 ] test_class_word_kept
+    PASS [ 0.880 ] test_default_class_added
+    PASS [ 0.324 ] test_text_labels_encode
+    PASS [ 0.022 ] test_text_label_missing_refused
+    PASS [ 0.025 ] test_text_label_mixed_refused
+    PASS [ 0.013 ] test_text_labels_no_str_refused
+--------
+Summary [ 6.495 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+

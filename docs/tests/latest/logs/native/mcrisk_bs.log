@@ -1,0 +1,8 @@
+MCRISK_BS digest 10441483107200269404
+PASS mcrisk bs_check
+
+Running 1 tests for bin/tsgen/ts_mcrisk_bs.mojo 
+    PASS [ 10.749 ] test_mcrisk_bs
+--------
+Summary [ 10.749 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

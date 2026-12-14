@@ -1,0 +1,24 @@
+check: x_neighbors_spatial_stats_check
+own_sha256: 15f30da7478560aa60b6540951c78ed31aa076b5dd27432303b229c7b8da9233
+rc: 0
+seconds: 1
+cases: 14
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31488
+--- first error ---
+    PASS [ 0.028 ] test_order_and_correction
+    PASS [ 0.114 ] test_permutations
+    PASS [ 0.017 ] test_refusals
+    PASS [ 0.082 ] test_ripley_k_corrections_hand_checked
+    PASS [ 8.834 ] test_ripley_g_and_f
+    PASS [ 0.061 ] test_nhood_enrichment
+    PASS [ 0.029 ] test_co_occurrence_hand_checked
+    PASS [ 13.763 ] test_ripley_edge_weights
+    PASS [ 9.477 ] test_ripley_grid_pairs
+    PASS [ 6.249 ] test_co_occurrence_grid
+    PASS [ 5.253 ] test_ripley_fg_grid
+    PASS [ 14.084 ] test_ripley_hull_blocks
+--------
+Summary [ 58.155 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+

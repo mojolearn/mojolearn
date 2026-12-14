@@ -1,0 +1,19 @@
+check: process_lock_check
+own_sha256: 5951aa9d4e0f81ace3790e62774e5531e7447a175d3f4bf33e8f90401c5dfe8e
+rc: 0
+seconds: 0
+cases: 5
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 5 tests for bin/tsgen/ts_process_lock_check.mojo 
+    PASS [ 0.009 ] test_scope_every_exit
+    PASS [ 4.183 ] test_threads_serialized
+    PASS [ 0.772 ] test_reentrant_levels
+    PASS [ 4.108 ] test_nothing_taken
+    PASS [ 0.287 ] test_hold_released_on_raise
+--------
+Summary [ 9.360 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: x_linear_door_run
+own_sha256: 2df3d6ee63268eaa05e2b1ac26edf6f51d13e57038408d75683f53eb1670b9b7
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_x_linear_door_run.mojo 
+    PASS [ 7.689 ] test_door_pieces
+--------
+Summary [ 7.689 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,16 @@
+check: parity_a_fsum_check
+own_sha256: 9884544889719f734657458b093731ebe7586f5681c578f2ef78f7645660b57e
+rc: 0
+seconds: 1
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_parity_a_fsum_check.mojo 
+    PASS [ 2.430 ] test_fsum_edge_cases
+    PASS [ 40.043 ] test_fsum_random_sweep
+--------
+Summary [ 42.474 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

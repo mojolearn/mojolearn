@@ -1,0 +1,15 @@
+check: w22_bagging_general
+own_sha256: 3ef8a32ea58eaa3dd81554805f3868c97f759badb6d24e18e9cccc8621e71ce7
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tslink-inc/native/w22_bagging_general.mojo 
+    PASS [ 17.978 ] test_general_bagging
+--------
+Summary [ 17.978 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

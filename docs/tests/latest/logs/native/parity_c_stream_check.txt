@@ -1,0 +1,21 @@
+check: parity_c_stream_check
+own_sha256: 10af7de74b74952a6112f71de6372d018c9d9679f5c0b3379c8e88424911864c
+rc: 0
+seconds: 1
+cases: 7
+failed_cases: 0
+skipped: 0
+maxrss_kb: 36096
+--- first error ---
+
+Running 7 tests for bin/tslink-inc/native/parity_c_stream_check.mojo 
+    PASS [ 124.262 ] test_sequential_fields
+    PASS [ 18.657 ] test_sequential_refusals
+    PASS [ 96.146 ] test_sequential_resume
+    PASS [ 34.781 ] test_sequential_validation
+    PASS [ 49.090 ] test_recurrent_fit
+    PASS [ 77.891 ] test_recurrent_weights
+    PASS [ 59.793 ] test_recurrent_validation
+--------
+Summary [ 460.622 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+

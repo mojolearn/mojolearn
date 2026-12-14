@@ -1,0 +1,15 @@
+check: nn_pgseq
+own_sha256: fc253145d39d854bc027d358c16bbcd4e81b20513302ffdc87ea57ae5898e4aa
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_nn_pgseq.mojo 
+    PASS [ 11.234 ] test_nn_pgseq
+--------
+Summary [ 11.234 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

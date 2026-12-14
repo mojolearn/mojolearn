@@ -1,0 +1,10 @@
+
+Running 5 tests for bin/tsgen/ts_x_cluster_harmony_check.mojo 
+    PASS [ 0.278 ] test_ridge_correction_by_hand
+    PASS [ 0.002 ] test_update_order_and_blocks
+    PASS [ 50.050 ] test_full_fit_invariants
+    PASS [ 21.734 ] test_lambda_estimation
+    PASS [ 19.313 ] test_reference_batch_stays
+--------
+Summary [ 91.379 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+

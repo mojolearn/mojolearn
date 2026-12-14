@@ -1,0 +1,19 @@
+check: tsa_hw_route
+own_sha256: 26646e778d200cac9276d4603df98fc4931c68c20b81062286b00765580e7e3a
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+PASS tsa ops span rules
+PASS tsa device rules
+PASS tsa route refused before publication
+PASS tsa published route words and refusals
+
+Running 1 tests for bin/tsgen/ts_tsa_hw_route.mojo 
+    PASS [ 2.706 ] test_unpublished_then_published_route
+--------
+Summary [ 2.706 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

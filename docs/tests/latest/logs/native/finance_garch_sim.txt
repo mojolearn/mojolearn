@@ -1,0 +1,18 @@
+check: finance_garch_sim
+own_sha256: 32f10695ebfe75fd4df78c4291282a1a0985b786e2e362e47bea31ba5ef5d909
+rc: 0
+seconds: 1
+cases: 4
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 4 tests for bin/tsgen/ts_finance_garch_sim.mojo 
+    PASS [ 38.962 ] test_normal_moments
+    PASS [ 111.584 ] test_student_t_moments
+    PASS [ 18.579 ] test_forecast_mode
+    PASS [ 0.062 ] test_seed
+--------
+Summary [ 169.187 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: tsvd_fit
+own_sha256: cbb7dabecb31dc820524151f8c44c52887d05ba1bf4f2d00fa65f1c93101db80
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_tsvd_fit.mojo 
+    PASS [ 3.652 ] test_tsvd_fit
+--------
+Summary [ 3.652 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

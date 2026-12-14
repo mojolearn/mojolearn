@@ -1,0 +1,15 @@
+check: ipca_native
+own_sha256: 6f9678e37016cad713068c7374ea81c5efa10ab858d29c166e497b287ae33349
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_ipca_native.mojo 
+    PASS [ 7.833 ] test_ipca_native
+--------
+Summary [ 7.833 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

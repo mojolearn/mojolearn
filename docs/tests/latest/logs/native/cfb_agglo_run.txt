@@ -1,0 +1,15 @@
+check: cfb_agglo_run
+own_sha256: 697c56b19718c0cbd39c42a742545d7570b8a1236b085a67bb95adf743a34043
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_cfb_agglo_run.mojo 
+    PASS [ 3.570 ] test_fixture
+--------
+Summary [ 3.570 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

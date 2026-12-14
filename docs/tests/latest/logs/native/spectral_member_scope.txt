@@ -1,0 +1,15 @@
+check: spectral_member_scope
+own_sha256: 26153f85cb24c4dfdeddab9dd78d347477c6da8acd8688432c50413767cf9a05
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_spectral_member_scope.mojo 
+    PASS [ 39.203 ] test_spectral_member_scope
+--------
+Summary [ 39.203 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

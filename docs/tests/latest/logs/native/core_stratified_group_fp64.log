@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_core_stratified_group_fp64.mojo 
+    PASS [ 7.478 ] test_plan
+--------
+Summary [ 7.478 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

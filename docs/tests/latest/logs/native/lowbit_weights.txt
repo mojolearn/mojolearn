@@ -1,0 +1,15 @@
+check: lowbit_weights
+own_sha256: 22677e1dfb1ba65c6c45ecb22d3762cc0dbeb728b862e74557dc55653a90b2f6
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_lowbit_weights.mojo 
+    PASS [ 1.821 ] test_host_fixtures
+--------
+Summary [ 1.821 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

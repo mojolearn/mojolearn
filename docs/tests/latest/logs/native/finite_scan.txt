@@ -1,0 +1,17 @@
+check: finite_scan
+own_sha256: c8553ea15597a41f1d32fbb050b7e9107a9866ea68e4441542ecfdc031a9c14f
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 88964
+--- first error ---
+
+Running 3 tests for bin/tsgen/ts_finite_scan.mojo 
+    PASS [ 56.632 ] test_layouts
+    PASS [ 79.158 ] test_general_layouts
+    PASS [ 14.182 ] test_predicates
+--------
+Summary [ 149.973 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

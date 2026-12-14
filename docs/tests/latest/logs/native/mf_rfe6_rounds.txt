@@ -1,0 +1,15 @@
+check: mf_rfe6_rounds
+own_sha256: 82129b120a5ccee1baa8720e6ce500324dcd97c6bc41b3019082c90c7d101030
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_mf_rfe6_rounds.mojo 
+    PASS [ 0.121 ] test_mf_rfe6_rounds
+--------
+Summary [ 0.121 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

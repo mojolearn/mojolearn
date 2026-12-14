@@ -1,0 +1,15 @@
+check: core_convert
+own_sha256: b93e6220925dd732e199dca9ff4e126f650ffed260b730e0730ecb892c990c3b
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_core_convert.mojo 
+    PASS [ 56.829 ] test_fixtures
+--------
+Summary [ 56.829 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

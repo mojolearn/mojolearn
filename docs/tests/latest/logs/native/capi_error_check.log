@@ -1,0 +1,8 @@
+
+Running 3 tests for bin/tsgen/ts_capi_error_check.mojo 
+    PASS [ 0.006 ] test_class_word_kept
+    PASS [ 0.002 ] test_default_class_added
+    PASS [ 0.002 ] test_texts_no_core_refusal_produces
+--------
+Summary [ 0.012 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: parity_a_image_check_suite
+own_sha256: 344bf88c9fe7a941b8b8e98b0c169a9af9cf2b747ee32d0594d49c4aad7a0fd1
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tslink-inc/native/parity_a_image_check_suite.mojo 
+    PASS [ 9.148 ] test_image_resample
+--------
+Summary [ 9.148 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,21 @@
+PASS permutation/n1 digest 4953163356653287321 4953163356653287321
+PASS permutation/n2 digest 11126319849012771067 11126319849012771067
+PASS permutation/n37 digest 7619666773946052137 1392992640554151465
+PASS permutation/n256 digest 11063968947144101763 16890212663669559171
+PASS permutation/n1000 digest 17418663539724488803 17393731361486901347
+PASS permutation/n4099 digest 18195315225014454913 7221546404719856257
+PASS epoch_order/no_shuffle digest 10783954826955526249
+PASS gather_rows elements 48 digest 1959107337349893571
+PASS dropout/keep_rate kept 3098 of 4096
+PASS dropout/value elements 4096 digest 99990846955595290
+PASS dropout/vjp elements 4096 digest 18003522619176633478
+PASS dropout/replay digest 99990846955595290 next 13668651262677076394
+PASS dropout/p0 digest 5879814666368435075
+PASS dropout/refusals 2
+PASS data_checks
+
+Running 1 tests for bin/tsgen/ts_autograd_data_cpu.mojo 
+    PASS [ 9.014 ] test_data_cpu
+--------
+Summary [ 9.014 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

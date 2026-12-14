@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_parity_a_gbdt_check.mojo 
+    PASS [ 4.561 ] test_gbdt_store_refusals
+--------
+Summary [ 4.561 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

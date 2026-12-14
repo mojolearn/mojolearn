@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_trees_sklearn_quality.mojo 
+    PASS [ 71.099 ] test_decision_trees
+--------
+Summary [ 71.099 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

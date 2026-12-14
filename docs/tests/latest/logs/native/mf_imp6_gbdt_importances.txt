@@ -1,0 +1,15 @@
+check: mf_imp6_gbdt_importances
+own_sha256: 8fb22309a1787e32297d3d5bedf12d578562bb49dd5bbfb1ac4728e6da9e1f70
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_mf_imp6_gbdt_importances.mojo 
+    PASS [ 23.318 ] test_mf_imp6_gbdt_importances
+--------
+Summary [ 23.318 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

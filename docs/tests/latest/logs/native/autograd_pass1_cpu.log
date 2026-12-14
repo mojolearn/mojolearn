@@ -1,0 +1,20 @@
+PASS pass1/softmax_cross_entropy_vs_rows_mean elements 16 bits equal, digest 6136466020378330744
+PASS pass1/softmax_cross_entropy_vs_dense elements 16 digest 6136466020378330744
+PASS pass1/sequential_fused_vs_composed elements 67 digest 14122068851798763795
+PASS pass1/core/x elements 12 digest 18179567612228929470
+PASS pass1/core/w elements 12 digest 3999040065507035070
+PASS pass1/core/bias elements 4 digest 6174848324179253994
+PASS pass1/core/unreached elements 4 bits equal, digest 3554543661169652019
+PASS pass1/core/reshape_operand elements 12 digest 3999040065507035070
+PASS pass1/core/accumulate/x elements 12 digest 18179567612228929470
+PASS pass1/core/accumulate/w elements 12 digest 3999040065507035070
+PASS pass1/core/accumulate/bias elements 4 digest 6174848324179253994
+PASS pass1/core/accumulate/unreached elements 4 bits equal, digest 3554543661169652019
+PASS pass1/core/accumulate/reshape_operand elements 12 digest 3999040065507035070
+PASS pass1_cases 5
+
+Running 1 tests for bin/tsgen/ts_autograd_pass1_cpu.mojo 
+    PASS [ 3.926 ] test_pass1_cpu
+--------
+Summary [ 3.926 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

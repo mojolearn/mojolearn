@@ -1,0 +1,15 @@
+check: pmx_check
+own_sha256: 28933f29712e949519854509ba96cb0a6bf93324de04d0f9a5eaeb8453cf58df
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_pmx_check.mojo 
+    PASS [ 14.325 ] test_pmx
+--------
+Summary [ 14.325 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

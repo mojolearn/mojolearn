@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_optimizer_owner.mojo 
+    PASS [ 6.190 ] test_owner
+--------
+Summary [ 6.190 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

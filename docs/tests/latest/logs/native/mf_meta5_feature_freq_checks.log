@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_mf_meta5_feature_freq_checks.mojo 
+    PASS [ 21.184 ] test_feature_freq_checks
+--------
+Summary [ 21.184 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

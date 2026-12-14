@@ -1,0 +1,15 @@
+check: oracle_signal
+own_sha256: b679a7e33458980d58ac5666fd4f90398e5a5dc810919a4d4740827d24092496
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28416
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_oracle_signal.mojo 
+    PASS [ 6.917 ] test_signal_oracle
+--------
+Summary [ 6.917 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,8 @@
+
+Running 3 tests for bin/tsgen/ts_boundary_layout.mojo 
+    PASS [ 14.365 ] test_fixtures
+    PASS [ 17.891 ] test_last_fixture
+    PASS [ 0.012 ] test_text
+--------
+Summary [ 32.269 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

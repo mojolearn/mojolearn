@@ -1,0 +1,24 @@
+check: nlme_gaps2_check
+own_sha256: 0d112913c67e04195ae2b3984c498dfeefb8ecbcf7c3b91696baddf7737d0737
+rc: 0
+seconds: 8
+cases: 14
+failed_cases: 0
+skipped: 0
+maxrss_kb: 27328
+--- first error ---
+    PASS [ 1661.240 ] test_fixed_parameters_held
+    PASS [ 2280.920 ] test_upper_bound_holds_the_estimate
+    PASS [ 0.051 ] test_bounds_refusals
+    PASS [ 0.119 ] test_rate_forms_match_the_clearance_forms
+    PASS [ 191.712 ] test_rate_form_objective_and_gradient
+    PASS [ 4.608 ] test_lag_and_bioavailability_against_the_closed_form
+    PASS [ 484.790 ] test_lag_and_bioavailability_gradients
+    PASS [ 650.429 ] test_combined1_gradients
+    PASS [ 0.018 ] test_combined1_variance
+    PASS [ 1.745 ] test_dose_parameter_refusals
+    PASS [ 0.003 ] test_too_many_structural_parameters
+    PASS [ 1601.310 ] test_shrinkage_forms
+--------
+Summary [ 6879.765 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+

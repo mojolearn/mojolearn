@@ -1,0 +1,15 @@
+check: trees_et_quality
+own_sha256: aecd9956974b8990b3930dc31f278bbd556daa96457f03c9b812ad9308315ce5
+rc: 0
+seconds: 2
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28612
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_trees_et_quality.mojo 
+    PASS [ 391.363 ] test_et_quality
+--------
+Summary [ 391.363 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

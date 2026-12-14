@@ -1,0 +1,15 @@
+check: lof_native
+own_sha256: 5345bf1cdd85051ef7c8ec033b94af57442204943df8cef0a7399fa9d918d161
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_lof_native.mojo 
+    PASS [ 24.024 ] test_lof_native
+--------
+Summary [ 24.024 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_core_state_nesting_check.mojo 
+    PASS [ 0.021 ] test_nesting_fields_list_each_path_once
+--------
+Summary [ 0.021 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

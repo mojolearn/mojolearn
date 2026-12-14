@@ -1,0 +1,15 @@
+check: vdf_meta3_fold_in_place
+own_sha256: e25ef5a67277be9396f283532f93c32d260ce5b27789170cc8cbde40f14f0f44
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28032
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_vdf_meta3_fold_in_place.mojo 
+    PASS [ 9.910 ] test_host_fixtures
+--------
+Summary [ 9.910 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

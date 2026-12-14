@@ -1,0 +1,7 @@
+PASS LOSS_FOLD 2
+
+Running 1 tests for bin/tsgen/ts_loss_fold.mojo 
+    PASS [ 8.359 ] test_loss_fold
+--------
+Summary [ 8.359 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

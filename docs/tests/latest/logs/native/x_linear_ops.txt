@@ -1,0 +1,15 @@
+check: x_linear_ops
+own_sha256: cb82ccef53f70a607c809127903574f4769e1802224644f704defe6feadbf490
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_x_linear_ops.mojo 
+    PASS [ 9.896 ] test_host_fixtures
+--------
+Summary [ 9.896 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,8 @@
+
+Running 3 tests for bin/tsgen/ts_gbdt_tree_ctr_statement.mojo 
+    PASS [ 0.029 ] test_tensor_and_candidates
+    PASS [ 9.330 ] test_groups_and_columns
+    PASS [ 1.138 ] test_median_grid
+--------
+Summary [ 10.498 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

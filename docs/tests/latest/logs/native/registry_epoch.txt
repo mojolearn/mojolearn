@@ -1,0 +1,15 @@
+check: registry_epoch
+own_sha256: fe03b424cc1c5d39d310f236a1c973fb3717b764d256205425e089f079967181
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_registry_epoch.mojo 
+    PASS [ 16.760 ] test_fixtures_in_order
+--------
+Summary [ 16.760 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

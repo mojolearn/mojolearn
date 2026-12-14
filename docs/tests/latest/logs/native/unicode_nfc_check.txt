@@ -1,0 +1,15 @@
+check: unicode_nfc_check
+own_sha256: 7d8b394102e22d9bd416d172223331ec433194faea95fefb580fd2d2b2dad568
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_unicode_nfc_check.mojo 
+    PASS [ 12.354 ] test_unicode_nfc
+--------
+Summary [ 12.354 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

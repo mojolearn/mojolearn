@@ -1,0 +1,16 @@
+check: prep_simple_imputer
+own_sha256: 79d85594dc85878b1f15f99b1f0b7948572fdc339e736e0852389da38791e35f
+rc: 0
+seconds: 1
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_prep_simple_imputer.mojo 
+    PASS [ 3.784 ] test_simple_imputer_strategies
+    PASS [ 9.741 ] test_simple_imputer_numeric_missing
+--------
+Summary [ 13.526 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

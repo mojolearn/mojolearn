@@ -1,0 +1,15 @@
+check: tsqr_host_ownership
+own_sha256: e322792fcdc6b55f095fe318d33fa04825db194b11af48e09990c8b9437eebe3
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_tsqr_host_ownership.mojo 
+    PASS [ 28.571 ] test_retained_and_temporary_owners
+--------
+Summary [ 28.571 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

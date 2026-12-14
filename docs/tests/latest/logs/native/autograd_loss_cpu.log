@@ -1,0 +1,72 @@
+PASS mse/mean/value elements 1 digest 10601347709077955615
+PASS mse/mean/prediction elements 6 digest 747656562092075546
+PASS mse/mean/target elements 6 digest 11853927851897973274
+PASS mse/mean/loss_value_into same bits as the tape
+PASS mae/mean/value elements 1 digest 6190865719718889205
+PASS mae/mean/prediction elements 6 digest 6232702403398419469
+PASS mae/mean/target elements 6 digest 17692504799369053197
+PASS mae/mean/loss_value_into same bits as the tape
+PASS huber/mean/value elements 1 digest 13921482499647160710
+PASS huber/mean/prediction elements 6 digest 6057477548318423218
+PASS huber/mean/target elements 6 digest 14345460095275268274
+PASS huber/mean/loss_value_into same bits as the tape
+PASS bce_logits/mean/value elements 1 digest 7939081511992981728
+PASS bce_logits/mean/prediction elements 6 digest 14087365789034510033
+PASS bce_logits/mean/target elements 6 digest 18017942627686851883
+PASS bce_logits/mean/loss_value_into same bits as the tape
+PASS cross_entropy/mean/value elements 1 digest 7055665510417002286
+PASS cross_entropy/mean/logits elements 12 digest 14807632765734213649
+PASS cross_entropy/mean/loss_value_into same bits as the tape
+SEEDBITS cross_entropy op_ce SAME
+PASS mse/sum/value elements 1 digest 14810359395979838269
+PASS mse/sum/prediction elements 6 digest 1009618921966358165
+PASS mse/sum/target elements 6 digest 18327154220258643605
+PASS mse/sum/loss_value_into same bits as the tape
+PASS mae/sum/value elements 1 digest 14060110935004947052
+PASS mae/sum/prediction elements 6 digest 1907527346475244075
+PASS mae/sum/target elements 6 digest 1132664260720073259
+PASS mae/sum/loss_value_into same bits as the tape
+PASS huber/sum/value elements 1 digest 249240120796915158
+PASS huber/sum/prediction elements 6 digest 3812033013689009863
+PASS huber/sum/target elements 6 digest 2683636953458329287
+PASS huber/sum/loss_value_into same bits as the tape
+PASS bce_logits/sum/value elements 1 digest 16235830042467014907
+PASS bce_logits/sum/prediction elements 6 digest 12633657260521038532
+PASS bce_logits/sum/target elements 6 digest 17068682479362469035
+PASS bce_logits/sum/loss_value_into same bits as the tape
+PASS cross_entropy/sum/value elements 1 digest 1117471487286674770
+PASS cross_entropy/sum/logits elements 12 digest 864637106335480777
+PASS cross_entropy/sum/loss_value_into same bits as the tape
+PASS wide/softmax/value elements 420 digest 11715592754322550966
+PASS wide/softmax/grad elements 420 digest 514862788517828340
+PASS wide/log_softmax/value elements 420 digest 7391538694949779710
+PASS wide/log_softmax/grad elements 420 digest 17711503368416899193
+PASS wide/cross_entropy/mean/value elements 1 digest 13248955027385307490
+PASS wide/cross_entropy/mean/logits elements 420 digest 2166096242915607561
+PASS wide/cross_entropy/sum/value elements 1 digest 17758401852078300628
+PASS wide/cross_entropy/sum/logits elements 420 digest 7185092659444867220
+PASS wide/accuracy_from_scores elements 1 digest 4953163356653287321
+PASS mse same bits as Tape.mse_loss
+SEEDBITS mse op_mse SAME
+PASS accuracy elements 1 digest 3194109393634449531
+PASS accuracy_from_scores elements 1 digest 17980892625141711242
+PASS log_loss/k3 elements 1 digest 7571229818718113779
+PASS log_loss/binary elements 1 digest 15485490322026982177
+PASS mean_squared_error elements 1 digest 4314651388056330288
+PASS root_mean_squared_error elements 1 digest 14850226777857453878
+PASS mean_absolute_error elements 1 digest 16234194158914549899
+PASS r2_score elements 1 digest 11462135571595039717
+PASS r2_score/constant_perfect elements 1 digest 14176535105233549209
+PASS r2_score/constant_miss elements 1 digest 4953163356653287321
+PASS roc_auc/ties13 elements 1 digest 6372312626164409480
+PASS roc_auc/all_tied elements 1 digest 4953163072027817881
+PASS roc_auc/generated300 elements 1 digest 10419313663422970666
+PASS roc_auc/generated5000 elements 1 digest 10100196906009151081
+PASS roc_auc/refuses_one_class
+PASS loss_checks cases=15
+
+Running 1 tests for bin/tsgen/ts_autograd_loss_cpu.mojo 
+    PASS [ 83.097 ] test_loss_cpu
+--------
+Summary [ 83.097 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

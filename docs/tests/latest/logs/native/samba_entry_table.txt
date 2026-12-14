@@ -1,0 +1,15 @@
+check: samba_entry_table
+own_sha256: 801911605559bf06ce3aed74014f92654fb5c98b9dd8de15561b266ec68bea8a
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 26928
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_samba_entry_table.mojo 
+    PASS [ 16.413 ] test_run_case
+--------
+Summary [ 16.413 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

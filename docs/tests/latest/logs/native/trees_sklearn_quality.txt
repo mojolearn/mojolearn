@@ -1,0 +1,15 @@
+check: trees_sklearn_quality
+own_sha256: a788b7dd86ba996245cf1db0defb5beeeeeab9edeace425e8048b5eb298008af
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_trees_sklearn_quality.mojo 
+    PASS [ 71.099 ] test_decision_trees
+--------
+Summary [ 71.099 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

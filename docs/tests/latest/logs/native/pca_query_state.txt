@@ -1,0 +1,15 @@
+check: pca_query_state
+own_sha256: cd0ada4eb1a037f305fb39c859968dcbdc22fc490456a8710564b32291431bb0
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31872
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_pca_query_state.mojo 
+    PASS [ 3.767 ] test_pca_query_state
+--------
+Summary [ 3.767 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

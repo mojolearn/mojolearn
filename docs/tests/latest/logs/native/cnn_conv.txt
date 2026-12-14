@@ -1,0 +1,15 @@
+check: cnn_conv
+own_sha256: 3a459c0c42a3c0041a24e16fb04c72926765a7acea16d3abd92a0f33ec449dbd
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_cnn_conv.mojo 
+    PASS [ 7.446 ] test_case
+--------
+Summary [ 7.446 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

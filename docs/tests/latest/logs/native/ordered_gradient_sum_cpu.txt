@@ -1,0 +1,15 @@
+check: ordered_gradient_sum_cpu
+own_sha256: f20cba38fb7e395d5c51c2d60a5431e150893a633c4a61462b70b5c33d8311d8
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_ordered_gradient_sum_cpu.mojo 
+    PASS [ 19.144 ] test_ordered_gradient_sum_cpu
+--------
+Summary [ 19.144 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

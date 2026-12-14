@@ -1,0 +1,20 @@
+check: column_forward_check
+own_sha256: 5a108b6e32232694dfce5031be4a94587bbfb3a643a4780f314687c89a38446f
+rc: 0
+seconds: 0
+cases: 6
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 6 tests for bin/tsgen/ts_column_forward_check.mojo 
+    PASS [ 0.002 ] test_marker_inside_text
+    PASS [ 0.005 ] test_route_device_words
+    PASS [ 0.001 ] test_owner
+    PASS [ 0.001 ] test_identical_target
+    PASS [ 0.007 ] test_named_device
+    PASS [ 0.013 ] test_entry_number_refused
+--------
+Summary [ 0.029 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+

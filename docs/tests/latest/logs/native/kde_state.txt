@@ -1,0 +1,15 @@
+check: kde_state
+own_sha256: 8577913be465f29f8be024f4f1b4e76d05e4c612b055ce428582bcf13d8bc207
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_kde_state.mojo 
+    PASS [ 18.391 ] test_fixture
+--------
+Summary [ 18.391 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

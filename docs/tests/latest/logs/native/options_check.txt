@@ -1,0 +1,24 @@
+check: options_check
+own_sha256: d04e8012cd85be4532c21183c939e0b083809be4f3a04488ea1aafbb35a876c7
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+    refused: depth=0
+  every unimplemented option refuses by name
+    refused: leaf_estimation_method=Newton on Quantile
+    refused: leaf_estimation_method=Newton on MAE
+    refused: leaf_estimation_method=Newton on LogLinQuantile
+    refused: leaf_estimation_method=Newton on MAPE
+    refused: leaf_estimation_method=Newton on Lq q=1.5
+    accepted: Newton on Lq q=2.5, Huber, RMSE; Quantile default resolves without Newton
+  Newton availability matches their Validate (DEVIATION 257)
+
+Running 1 tests for bin/tsgen/ts_options_check.mojo 
+    PASS [ 0.272 ] test_options
+--------
+Summary [ 0.272 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

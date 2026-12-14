@@ -1,0 +1,7 @@
+chem_suite PASS
+
+Running 1 tests for bin/tsgen/ts_chem_check.mojo 
+    PASS [ 0.380 ] test_chem
+--------
+Summary [ 0.380 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

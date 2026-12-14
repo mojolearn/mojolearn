@@ -1,0 +1,10 @@
+
+Running 5 tests for bin/tsgen/ts_prep_encoders.mojo 
+    PASS [ 3.679 ] test_ordinal
+    PASS [ 5.460 ] test_ordinal_missing_and_inverse
+    PASS [ 12.147 ] test_onehot
+    PASS [ 2.059 ] test_given_categories
+    PASS [ 12.575 ] test_infrequent
+--------
+Summary [ 35.922 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+

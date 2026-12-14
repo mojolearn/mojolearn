@@ -1,0 +1,15 @@
+check: medimg_seg
+own_sha256: 201a7c71519248ee766e15fd3a00793159cdd45138b4fb6654f5c9ff9a15326b
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_medimg_seg.mojo 
+    PASS [ 0.410 ] test_medimg_seg
+--------
+Summary [ 0.410 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

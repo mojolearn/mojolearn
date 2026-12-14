@@ -1,0 +1,15 @@
+check: x_linear_bayes_std
+own_sha256: 0c91838c15bbddb4a42dd599da1cf7c9eb8c8c65af05d62351c0d9bd590e7e28
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28032
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_x_linear_bayes_std.mojo 
+    PASS [ 2.974 ] test_bayes_predict_std
+--------
+Summary [ 2.974 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

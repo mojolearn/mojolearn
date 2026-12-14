@@ -1,0 +1,16 @@
+check: holtwinters_hw_predict_ptr_check
+own_sha256: ed2742691752e26bf8f27f691de3341374fd36598b787c2f5e2b5d5d69125177
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+HOLTWINTERS PACKED POINTER PREDICT PASS
+
+Running 1 tests for bin/tsgen/ts_holtwinters_hw_predict_ptr_check.mojo 
+    PASS [ 0.382 ] test_hw_predict_ptr
+--------
+Summary [ 0.382 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

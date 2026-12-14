@@ -1,0 +1,16 @@
+
+Running 11 tests for bin/tslink-inc/native/parity_b_meta_check.mojo 
+    PASS [ 35.406 ] test_recurrent_classifier_score
+    PASS [ 39.153 ] test_recurrent_regressor_score
+    PASS [ 10.691 ] test_stacking_fit_transform
+    PASS [ 18.668 ] test_stacking_n_jobs
+    PASS [ 6.511 ] test_meta_device_default
+    PASS [ 2.706 ] test_meta_device_words
+    PASS [ 2.633 ] test_meta_device_cpu
+    PASS [ 11.712 ] test_search_hands_device
+    PASS [ 41.650 ] test_iterimp_one_step
+    PASS [ 367.596 ] test_iterimp_transform_repeats
+    PASS [ 53.339 ] test_iterimp_classifier_step
+--------
+Summary [ 590.070 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: onnx_ml_roundtrip
+own_sha256: 5cf11092d95f30cd1b594ef6bc0d1173d59743d67e22a3f1289f7282926044f3
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31488
+--- first error ---
+
+Running 1 tests for bin/tslink-inc/native/onnx_ml_roundtrip.mojo 
+    PASS [ 332.550 ] test_onnx_ml_roundtrip
+--------
+Summary [ 332.550 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

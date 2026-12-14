@@ -1,0 +1,15 @@
+check: mf_iterimp7_marker
+own_sha256: 4f80e883ce41d2e530d00ab6391e7d5f34b0a5b506e06597490a1399cdada715
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_mf_iterimp7_marker.mojo 
+    PASS [ 1.055 ] test_mf_iterimp7_marker
+--------
+Summary [ 1.055 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

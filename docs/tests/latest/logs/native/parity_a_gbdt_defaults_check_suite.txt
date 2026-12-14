@@ -1,0 +1,15 @@
+check: parity_a_gbdt_defaults_check_suite
+own_sha256: 39fdacae6e8306615dc0976828e51343f1c0ad43aa054a5765de4f8c03f6df14
+rc: 0
+seconds: 2
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tslink-inc/native/parity_a_gbdt_defaults_check_suite.mojo 
+    PASS [ 1607.388 ] test_gbdt_catboost_defaults
+--------
+Summary [ 1607.388 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

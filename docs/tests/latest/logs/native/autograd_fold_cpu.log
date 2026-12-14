@@ -1,0 +1,68 @@
+FOLD geometry v2
+FOLD 512x1/all/exact/direct extent 512 outputs 1 worst_rel 0.0 digest 4953162889575593881
+FOLD 512x1/all/exact/vjp extent 512 outputs 1 worst_rel 0.0 digest 5529623627510904729
+FOLD 512x1/rows/exact/direct extent 512 outputs 1 worst_rel 0.0 digest 4953162889575593881
+FOLD 512x1/rows/exact/vjp extent 512 outputs 1 worst_rel 0.0 digest 5529623627510904729
+FOLD 512x1/cols/exact/direct extent 1 outputs 512 worst_rel 0.0 digest 9725371831262583683
+FOLD 512x1/cols/exact/vjp extent 1 outputs 512 worst_rel 0.0 digest 2476352498309208963
+FOLD 512x1/all/round/direct extent 512 outputs 1 worst_rel 1.3815081146298345e-09 digest 15063832944809963401
+FOLD 512x1/all/round/vjp extent 512 outputs 1 worst_rel 9.277953922554187e-09 digest 9449953235916250198
+FOLD 512x1/rows/round/direct extent 512 outputs 1 worst_rel 1.3815081146298345e-09 digest 15063832944809963401
+FOLD 512x1/rows/round/vjp extent 512 outputs 1 worst_rel 9.277953922554187e-09 digest 9449953235916250198
+FOLD 512x1/cols/round/direct extent 1 outputs 512 worst_rel 0.0 digest 2826231116835620603
+FOLD 512x1/cols/round/vjp extent 1 outputs 512 worst_rel 0.0 digest 15011197173487935214
+FOLD 512x256/all/exact/direct extent 131072 outputs 1 worst_rel 0.0 digest 12276016842626815897
+FOLD 512x256/all/exact/vjp extent 131072 outputs 1 worst_rel 0.0 digest 9582864271691855769
+FOLD 512x256/rows/exact/direct extent 512 outputs 256 worst_rel 0.0 digest 15343038451856052099
+FOLD 512x256/rows/exact/vjp extent 512 outputs 256 worst_rel 0.0 digest 16071111814475026307
+FOLD 512x256/cols/exact/direct extent 256 outputs 512 worst_rel 0.0 digest 9068668138878868355
+FOLD 512x256/cols/exact/vjp extent 256 outputs 512 worst_rel 0.0 digest 12999737983462153091
+FOLD 512x256/all/round/direct extent 131072 outputs 1 worst_rel 9.174902838915058e-10 digest 15867784830347297611
+FOLD 512x256/all/round/vjp extent 131072 outputs 1 worst_rel 7.507810221910876e-10 digest 2220092527084166518
+FOLD 512x256/rows/round/direct extent 512 outputs 256 worst_rel 2.6827788691625442e-08 digest 16098403807840752129
+FOLD 512x256/rows/round/vjp extent 512 outputs 256 worst_rel 4.114752370567387e-08 digest 13597647088201779847
+FOLD 512x256/cols/round/direct extent 256 outputs 512 worst_rel 4.60801106127288e-08 digest 9082818842803859697
+FOLD 512x256/cols/round/vjp extent 256 outputs 512 worst_rel 7.464780475716205e-08 digest 225661877694167739
+FOLD 4096x4096/all/exact/direct extent 16777216 outputs 1 worst_rel 0.0 digest 3841900629833839513
+FOLD 4096x4096/all/exact/vjp extent 16777216 outputs 1 worst_rel 0.0 digest 4180795567772159897
+FOLD 4096x4096/rows/exact/direct extent 4096 outputs 4096 worst_rel 0.0 digest 6905881566901945219
+FOLD 4096x4096/rows/exact/vjp extent 4096 outputs 4096 worst_rel 0.0 digest 9668982096298345347
+FOLD 4096x4096/cols/exact/direct extent 4096 outputs 4096 worst_rel 0.0 digest 18068813567614714755
+FOLD 4096x4096/cols/exact/vjp extent 4096 outputs 4096 worst_rel 0.0 digest 9979623006055859075
+FOLD 4096x4096/all/round/direct extent 16777216 outputs 1 worst_rel 6.297762892615377e-12 digest 756745947816911112
+FOLD 4096x4096/all/round/vjp extent 16777216 outputs 1 worst_rel 2.671520467308881e-11 digest 3175406540280623301
+FOLD 4096x4096/rows/round/direct extent 4096 outputs 4096 worst_rel 2.292928978207771e-08 digest 2491484155047931339
+FOLD 4096x4096/rows/round/vjp extent 4096 outputs 4096 worst_rel 2.0890363927386338e-08 digest 16106067194909043207
+FOLD 4096x4096/cols/round/direct extent 4096 outputs 4096 worst_rel 2.3669341057311256e-08 digest 13566745449296229260
+FOLD 4096x4096/cols/round/vjp extent 4096 outputs 4096 worst_rel 2.2345410624398104e-08 digest 6662451309113718871
+FOLD 1x100000/all/exact/direct extent 100000 outputs 1 worst_rel 0.0 digest 12987584598790862745
+FOLD 1x100000/all/exact/vjp extent 100000 outputs 1 worst_rel 0.0 digest 4444257087531042713
+FOLD 1x100000/rows/exact/direct extent 1 outputs 100000 worst_rel 0.0 digest 10650331844906013443
+FOLD 1x100000/rows/exact/vjp extent 1 outputs 100000 worst_rel 0.0 digest 10852889546002486019
+FOLD 1x100000/cols/exact/direct extent 100000 outputs 1 worst_rel 0.0 digest 12987584598790862745
+FOLD 1x100000/cols/exact/vjp extent 100000 outputs 1 worst_rel 0.0 digest 4444257087531042713
+FOLD 1x100000/all/round/direct extent 100000 outputs 1 worst_rel 9.308060384965735e-10 digest 17354677667575555633
+FOLD 1x100000/all/round/vjp extent 100000 outputs 1 worst_rel 3.822229692248106e-10 digest 8714526011737224010
+FOLD 1x100000/rows/round/direct extent 1 outputs 100000 worst_rel 0.0 digest 15409728781704379547
+FOLD 1x100000/rows/round/vjp extent 1 outputs 100000 worst_rel 0.0 digest 5826202723694992367
+FOLD 1x100000/cols/round/direct extent 100000 outputs 1 worst_rel 9.308060384965735e-10 digest 17354677667575555633
+FOLD 1x100000/cols/round/vjp extent 100000 outputs 1 worst_rel 3.822229692248106e-10 digest 8714526011737224010
+FOLD 100000x1/all/exact/direct extent 100000 outputs 1 worst_rel 0.0 digest 11294231152825792409
+FOLD 100000x1/all/exact/vjp extent 100000 outputs 1 worst_rel 0.0 digest 14653917446819207065
+FOLD 100000x1/rows/exact/direct extent 100000 outputs 1 worst_rel 0.0 digest 11294231152825792409
+FOLD 100000x1/rows/exact/vjp extent 100000 outputs 1 worst_rel 0.0 digest 14653917446819207065
+FOLD 100000x1/cols/exact/direct extent 1 outputs 100000 worst_rel 0.0 digest 14690551578371773187
+FOLD 100000x1/cols/exact/vjp extent 1 outputs 100000 worst_rel 0.0 digest 1830799490886882051
+FOLD 100000x1/all/round/direct extent 100000 outputs 1 worst_rel 5.380108107060802e-10 digest 3695495287845200339
+FOLD 100000x1/all/round/vjp extent 100000 outputs 1 worst_rel 1.0677151232301832e-09 digest 5679503382456156903
+FOLD 100000x1/rows/round/direct extent 100000 outputs 1 worst_rel 5.380108107060802e-10 digest 3695495287845200339
+FOLD 100000x1/rows/round/vjp extent 100000 outputs 1 worst_rel 1.0677151232301832e-09 digest 5679503382456156903
+FOLD 100000x1/cols/round/direct extent 1 outputs 100000 worst_rel 0.0 digest 17897764147312957249
+FOLD 100000x1/cols/round/vjp extent 1 outputs 100000 worst_rel 0.0 digest 8448208478413476306
+PASS fold cases 60 summary 1659107034270154872
+
+Running 1 tests for bin/tsgen/ts_autograd_fold_cpu.mojo 
+    PASS [ 6528.546 ] test_fold_cpu
+--------
+Summary [ 6528.546 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

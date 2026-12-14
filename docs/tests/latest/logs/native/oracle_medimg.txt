@@ -1,0 +1,17 @@
+check: oracle_medimg
+own_sha256: d07ae779f811983d835aa6097690c9deea3ab1502c6b71fbe9d2b713972a3f2b
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 3 tests for bin/tsgen/ts_oracle_medimg.mojo 
+    PASS [ 6.683 ] test_medimg_oracle
+    PASS [ 18.686 ] test_register_identity_invariant
+    PASS [ 1.580 ] test_demons_equal_images_invariant
+--------
+Summary [ 26.950 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

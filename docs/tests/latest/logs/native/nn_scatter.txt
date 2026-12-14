@@ -1,0 +1,24 @@
+check: nn_scatter
+own_sha256: af07b071d56ce500460cabb486cde8b012b98d0a9fb1543000fd266b5777c628
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+NN_SCATTER unit 4 seconds 5.0265e-05
+NN_SCATTER unit 5 seconds 2.6961e-05
+NN_SCATTER long digest 3733890250886865620
+NN_SCATTER unit 6 seconds 0.00030690000000000003
+NN_SCATTER segment_mean digest 1890354381670549901
+NN_SCATTER unit 1 seconds 0.000964036
+NN_SCATTER scatter_add dim 1 (2, 5, 3) digest 5939028388180650092
+NN_SCATTER unit 3 seconds 0.003688081
+PASS NN_SCATTER units 7
+
+Running 1 tests for bin/tsgen/ts_nn_scatter.mojo 
+    PASS [ 11.792 ] test_nn_scatter
+--------
+Summary [ 11.792 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

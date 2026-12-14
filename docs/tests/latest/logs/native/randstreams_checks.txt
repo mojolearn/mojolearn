@@ -1,0 +1,15 @@
+check: randstreams_checks
+own_sha256: 1264940d8c9084380fb04ec4d40563042abb315f5b0e32182292d773d0db9ac3
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_randstreams_checks.mojo 
+    PASS [ 162.354 ] test_randstreams
+--------
+Summary [ 162.354 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

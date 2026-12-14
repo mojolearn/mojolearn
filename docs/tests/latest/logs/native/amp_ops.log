@@ -1,0 +1,16 @@
+
+Running 11 tests for bin/tsgen/ts_amp_ops.mojo 
+    PASS [ 0.009 ] test_round_bf16
+    PASS [ 0.012 ] test_round_fp16
+    PASS [ 0.004 ] test_unscale
+    PASS [ 0.001 ] test_update
+    PASS [ 0.004 ] test_sgd_step_and_skip
+    PASS [ 0.004 ] test_adam_prepare
+    PASS [ 0.001 ] test_half_encodings
+    PASS [ 0.009 ] test_prepare_lamb_radam_adafactor_nadam
+    PASS [ 0.003 ] test_radam_gated
+    PASS [ 0.239 ] test_grad_scaler_protocol
+    PASS [ 0.001 ] test_groups_prepare_and_step
+--------
+Summary [ 0.289 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
+

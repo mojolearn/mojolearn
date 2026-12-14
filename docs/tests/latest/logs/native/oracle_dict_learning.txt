@@ -1,0 +1,15 @@
+check: oracle_dict_learning
+own_sha256: e16faa0d86699e1b3d696a014a638d1f4f05100e88795f253bcfb5055a045184
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_oracle_dict_learning.mojo 
+    PASS [ 5.216 ] test_dict_learning_oracle
+--------
+Summary [ 5.216 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

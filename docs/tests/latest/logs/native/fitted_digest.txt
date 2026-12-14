@@ -1,0 +1,20 @@
+check: fitted_digest
+own_sha256: fcdef7bc2790f33a7f24892ae96f6e6942bd587480effe8bbfa92422dd777182
+rc: 0
+seconds: 1
+cases: 6
+failed_cases: 0
+skipped: 0
+maxrss_kb: 33408
+--- first error ---
+
+Running 6 tests for bin/tsgen/ts_fitted_digest.mojo 
+    PASS [ 2.867 ] test_same
+    PASS [ 0.400 ] test_changes
+    PASS [ 0.037 ] test_layout
+    PASS [ 83.172 ] test_by_hand
+    PASS [ 346.184 ] test_layouts
+    PASS [ 0.919 ] test_pooled_prepare
+--------
+Summary [ 433.582 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+

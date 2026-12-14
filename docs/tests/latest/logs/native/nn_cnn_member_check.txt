@@ -1,0 +1,15 @@
+check: nn_cnn_member_check
+own_sha256: c039e4543c1322d8c45bb06d17817ae985254395ee799299d1435fbbcd9f22c4
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_nn_cnn_member_check.mojo 
+    PASS [ 5.627 ] test_nn_cnn_member
+--------
+Summary [ 5.627 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

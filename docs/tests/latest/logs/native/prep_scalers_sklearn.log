@@ -1,0 +1,9 @@
+
+Running 4 tests for bin/tsgen/ts_prep_scalers_sklearn.mojo 
+    PASS [ 8.820 ] test_robust_scaler
+    PASS [ 18.829 ] test_maxabs_scaler
+    PASS [ 4.413 ] test_normalizer
+    PASS [ 2.068 ] test_binarizer
+--------
+Summary [ 34.132 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: xcnn_graph_run
+own_sha256: f5ed85cf2e859af6d79557170e355ada3b29b246ef98c7d2d418e654fc4d7818
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_xcnn_graph_run.mojo 
+    PASS [ 17.565 ] test_case
+--------
+Summary [ 17.565 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

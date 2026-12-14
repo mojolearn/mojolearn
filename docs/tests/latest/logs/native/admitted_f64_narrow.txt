@@ -1,0 +1,15 @@
+check: admitted_f64_narrow
+own_sha256: 4b340a5824a6d5ee808a6e09aac1bc2db43fc5d04a959e012e29ad9882eee7b6
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_admitted_f64_narrow.mojo 
+    PASS [ 7.061 ] test_admitted_f64_narrow
+--------
+Summary [ 7.061 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: trees_meta_vote_sklearn
+own_sha256: 4a70b83c6607a5e68d6058fa8d7134713fec2a03085f54b3ce6627b145697cec
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_trees_meta_vote_sklearn.mojo 
+    PASS [ 350.721 ] test_voting_sklearn
+--------
+Summary [ 350.721 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

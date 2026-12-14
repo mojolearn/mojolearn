@@ -1,0 +1,24 @@
+[bits] accumulator bits by row count
+    n = 2^10  ->  b = 30
+    n = 2^16  ->  b = 30
+    n = 2^20  ->  b = 30
+    n = 2^22  ->  b = 30
+    n = 2^23  ->  b = 28
+    n = 2^24  ->  b = 27
+    n = 2^25  ->  b = 25
+    n = 2^26  ->  b = 24
+[width] worst-case comparator product against Int128
+[scale] magnitude sum 1005183.0146440024  scale 1024.0
+[control] float32 fwd/rev/tree: 586.2111 586.2113 586.20996  disagree: True
+[bound] worst-case total 647233536 against slot limit 2^30 = 1073741824
+[roundtrip] error 0.008082687520413856 within budget 4.0
+[order]  8000 comparisons agree with a float64 tally
+[float collision] of 3000 pairs the exact comparator separates, 55 collide in Float32
+fixed_point:  8280 cells
+fixed_point_check: PASS
+
+Running 1 tests for bin/tsgen/ts_extratrees_fixed_point_check.mojo 
+    PASS [ 3.582 ] test_fixed_point_check
+--------
+Summary [ 3.582 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

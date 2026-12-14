@@ -1,0 +1,15 @@
+check: rankn_views
+own_sha256: 9c09185198a68c49201ad6ce9f01ebf3fac53f8715f300107ef35bc787cd20a9
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_rankn_views.mojo 
+    PASS [ 12.911 ] test_fixture
+--------
+Summary [ 12.911 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

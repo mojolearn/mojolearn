@@ -1,0 +1,21 @@
+check: archive_writer
+own_sha256: ef873b7bbf86ace4143ca5447b26ec21c2ab6aa3dc1eb2146376f72d606babf4
+rc: 0
+seconds: 1
+cases: 7
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31488
+--- first error ---
+
+Running 7 tests for bin/tsgen/ts_archive_writer.mojo 
+    PASS [ 11.218 ] test_crc
+    PASS [ 6.951 ] test_member
+    PASS [ 9.036 ] test_owned_moves
+    PASS [ 0.023 ] test_local_lifetime
+    PASS [ 0.931 ] test_central
+    PASS [ 0.680 ] test_footer
+    PASS [ 1.895 ] test_refusals
+--------
+Summary [ 30.737 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: gpc_score
+own_sha256: 961ca708df516c5ed02ef776a2964c303ec2b57b14565d3db687846b79b19502
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31488
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_gpc_score.mojo 
+    PASS [ 7.074 ] test_gpc_score
+--------
+Summary [ 7.074 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

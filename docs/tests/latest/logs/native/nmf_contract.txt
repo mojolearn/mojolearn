@@ -1,0 +1,16 @@
+check: nmf_contract
+own_sha256: 89f186c0f9caee0c3cac45e3c32f61c9d03a6e05b0a2ec1537cabd7861e34433
+rc: 0
+seconds: 0
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31488
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_nmf_contract.mojo 
+    PASS [ 11.278 ] test_fixtures
+    PASS [ 0.007 ] test_run_decisions
+--------
+Summary [ 11.285 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

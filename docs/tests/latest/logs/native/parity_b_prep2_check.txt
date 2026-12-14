@@ -1,0 +1,24 @@
+check: parity_b_prep2_check
+own_sha256: 513ad431f3b058f9b2d23b8c2740601925883fb2ef7f0a353f66c02427debefc
+rc: 0
+seconds: 1
+cases: 14
+failed_cases: 0
+skipped: 0
+maxrss_kb: 26176
+--- first error ---
+    PASS [ 71.392 ] test_lda_refusals
+    PASS [ 0.093 ] test_multilabel_binarizer
+    PASS [ 1.335 ] test_one_hot_refusals
+    PASS [ 1.110 ] test_ordinal_refusals
+    PASS [ 4.693 ] test_target_encoder_refusals
+    PASS [ 183.194 ] test_rfe_fit_transform
+    PASS [ 28.861 ] test_nb_partial_fit_refusals
+    PASS [ 413.829 ] test_iterative_imputer_refusals
+    PASS [ 26.880 ] test_kbins_refusals
+    PASS [ 37.951 ] test_scaler_save_load
+    PASS [ 26.191 ] test_infinity_and_parameters
+    PASS [ 0.216 ] test_support_unfitted
+--------
+Summary [ 801.812 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+

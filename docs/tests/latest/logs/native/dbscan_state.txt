@@ -1,0 +1,15 @@
+check: dbscan_state
+own_sha256: d2d5a6e9907b86e09197e28c6ca55cedfa87866117db758f398fc55238286e0f
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28416
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_dbscan_state.mojo 
+    PASS [ 2.131 ] test_dbscan_state
+--------
+Summary [ 2.131 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

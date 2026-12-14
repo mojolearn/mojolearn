@@ -1,0 +1,14 @@
+CTR estimation permutation:
+  MT19937-64: 3 seeds x 20 draws, every 64-bit pattern equal to CatBoost's util/random/mersenne64.cpp
+  Uniform: 3 sizes x 24 draws, including one where the rejection branch fires on half of them
+  orders: 10 cases against CatBoost's Shuffle cell by cell, each a bijection, identity iff id 0
+  seeds: 12 ids x block sizes match their formula
+  inverse: inverse[order[i]] == i on a 313-row shuffle
+  shipped: permutation_count 4 -> ctr estimation permutation id 3
+  all five sections green
+
+Running 1 tests for bin/tsgen/ts_ctr_permutation_check.mojo 
+    PASS [ 6.110 ] test_permutation
+--------
+Summary [ 6.110 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

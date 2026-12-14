@@ -1,0 +1,15 @@
+check: xcnn_pool_run
+own_sha256: 20c506ed7bc5e5ce6256dee9a4bc0d5f48344fd7e1702318ea16cc5d2d142903
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_xcnn_pool_run.mojo 
+    PASS [ 15.511 ] test_case
+--------
+Summary [ 15.511 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

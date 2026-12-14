@@ -1,0 +1,341 @@
+PASS add_row/value elements 6 digest 5717611445040993950
+PASS add_row/x elements 6 digest 17171140001338094237
+PASS add_row/b elements 3 digest 14785745692312989455
+PASS add_column/value elements 6 digest 10871839859578592810
+PASS add_column/x elements 6 digest 17171140001338094237
+PASS add_column/b elements 2 digest 17789598150144269566
+PASS add_scalar/value elements 6 digest 14338737536313802891
+PASS add_scalar/x elements 6 digest 17171140001338094237
+PASS add_scalar/b elements 1 digest 11754269214140933151
+PASS subtract_row/value elements 6 digest 11502605703836741026
+PASS subtract_row/x elements 6 digest 17171140001338094237
+PASS subtract_row/b elements 3 digest 14608572847481941775
+PASS subtract_column/value elements 6 digest 1034119816451147134
+PASS subtract_column/x elements 6 digest 17171140001338094237
+PASS subtract_column/b elements 2 digest 17789190858395589886
+PASS subtract_scalar/value elements 6 digest 5214956492380102982
+PASS subtract_scalar/x elements 6 digest 17171140001338094237
+PASS subtract_scalar/b elements 1 digest 11754270148296320031
+PASS multiply_row/value elements 6 digest 5975373705101551964
+PASS multiply_row/x elements 6 digest 9402297507735808192
+PASS multiply_row/b elements 3 digest 12239233970127032028
+PASS multiply_column/value elements 6 digest 5565349946362430711
+PASS multiply_column/x elements 6 digest 3786534335559300040
+PASS multiply_column/b elements 2 digest 17752778522120910987
+PASS multiply_scalar/value elements 6 digest 9193216664551809424
+PASS multiply_scalar/x elements 6 digest 2301865777247459281
+PASS multiply_scalar/b elements 1 digest 1187485300880846457
+PASS divide_row/value elements 6 digest 7844086920930239494
+PASS divide_row/x elements 6 digest 15362168655411531116
+PASS divide_row/b elements 3 digest 12633798965437488266
+PASS divide_column/value elements 6 digest 14983755047041901935
+PASS divide_column/x elements 6 digest 17288741337968358533
+PASS divide_column/b elements 2 digest 6206719053758074399
+PASS divide_scalar/value elements 6 digest 5815269959168564280
+PASS divide_scalar/x elements 6 digest 14900565720426775794
+PASS divide_scalar/b elements 1 digest 6830452589898881665
+PASS relu/value elements 6 digest 5454554235845749971
+PASS relu/x elements 6 digest 2928152337367154649
+PASS sigmoid/value elements 6 digest 1952312871317837013
+PASS sigmoid/x elements 6 digest 3909964766508940500
+PASS tanh/value elements 6 digest 2866922166932637320
+PASS tanh/x elements 6 digest 1778948788924826957
+PASS exp/value elements 6 digest 17071621626945768269
+PASS exp/x elements 6 digest 4144964829938567836
+PASS log/value elements 6 digest 5792728648212969400
+PASS log/x elements 6 digest 15996121928060747922
+PASS sqrt/value elements 6 digest 8012497550770577821
+PASS sqrt/x elements 6 digest 18131785005058983428
+PASS scale/value elements 6 digest 16533689448455463312
+PASS scale/x elements 6 digest 1526189976305702865
+PASS sum_axis_-1/value elements 1 digest 12417480327328552648
+PASS sum_axis_-1/x elements 6 digest 16296603485355383339
+PASS sum_axis_0/value elements 3 digest 2748640113756726869
+PASS sum_axis_0/x elements 6 digest 15891154944872793323
+PASS sum_axis_1/value elements 2 digest 34181466430237694
+PASS sum_axis_1/x elements 6 digest 7912630113781203263
+PASS mean_axis_-1/value elements 1 digest 8757518392912723492
+PASS mean_axis_-1/x elements 6 digest 2175034468569007117
+PASS mean_axis_0/value elements 3 digest 2749167791131846229
+PASS mean_axis_0/x elements 6 digest 14473202110551147755
+PASS mean_axis_1/value elements 2 digest 15259497342194465625
+PASS mean_axis_1/x elements 6 digest 4709195085163589423
+PASS matmul/value elements 4 digest 6784169380321899034
+PASS matmul/x elements 6 digest 7232293673264907708
+PASS matmul/w elements 6 digest 9674594176431277059
+PASS transpose/value elements 6 digest 10549985153060539067
+PASS transpose/x elements 6 digest 14721573767690689381
+PASS reshape/value elements 6 digest 6910733667796348075
+PASS reshape/x elements 6 digest 17171140001338094237
+PASS shared_matmul/value elements 4 digest 15480907758361436282
+PASS shared_matmul/x elements 6 digest 2938150529835322320
+PASS softmax/value elements 6 digest 11223134404504091993
+PASS softmax/x elements 6 digest 8947209731045550630
+PASS log_softmax/value elements 6 digest 3501289302859809006
+PASS log_softmax/x elements 6 digest 1994643257680999422
+PASS mse/value elements 1 digest 12118281223059775328
+PASS mse/x elements 6 digest 5478531429029934394
+PASS mse/b elements 3 digest 17261343383965616137
+PASS cross_entropy/value elements 1 digest 14392707690384455577
+PASS cross_entropy/x elements 6 digest 3874822373885407362
+PASS cross_entropy/target elements 6 digest 6414345330367797803
+PASS layer_norm/value elements 6 digest 13170594838201453097
+PASS layer_norm/x elements 6 digest 6224749125120133496
+PASS layer_norm/w elements 3 digest 1089589972540832948
+PASS layer_norm/b elements 3 digest 14785745692312989455
+PASS composite_shared_residual/value elements 1 digest 14244104492833628003
+PASS composite_shared_residual/x elements 6 digest 11217305891919775288
+PASS composite_shared_residual/w elements 9 digest 2825330077779967157
+PASS composite_shared_residual/b elements 3 digest 2300407131329929090
+PASS finite-difference cases=35
+PASS diamond elements 2 digest 13432085285014386939
+PASS leaf_accumulation elements 2 digest 4208711657176217851
+PASS gradient_reset elements 2 digest 13432085285014386939
+PASS detach elements 2 digest 6514555582300076283
+PASS unreachable_branch elements 1 digest 4953163356653287321
+PASS missing_rule_preserves_grads elements 2 digest 13432085285014386939
+PASS lifecycle refusals=10 repeated_graphs=30
+PASS cube_third/grad/x elements 3 digest 13402886128602457067
+PASS cube_third/second/x elements 3 digest 13196268740897271905
+PASS cube_third/third/x elements 3 digest 12108020612603204225
+HIGHER_DIGEST cube_third 15567395229559344843
+PASS unary_exp/grad/x elements 6 digest 17071621626945768269
+PASS unary_exp/hvp/x elements 6 digest 3737862547415738798
+HIGHER_DIGEST unary_exp 3737862547415738798
+PASS unary_log/grad/x elements 6 digest 15791823162322449259
+PASS unary_log/hvp/x elements 6 digest 10530427010321724177
+HIGHER_DIGEST unary_log 10530427010321724177
+PASS unary_sqrt/grad/x elements 6 digest 5133986502411603417
+PASS unary_sqrt/hvp/x elements 6 digest 13681900070239181055
+HIGHER_DIGEST unary_sqrt 13681900070239181055
+PASS unary_tanh/grad/x elements 6 digest 2120535485184398026
+PASS unary_tanh/hvp/x elements 6 digest 10719221157171186960
+HIGHER_DIGEST unary_tanh 10719221157171186960
+PASS unary_sigmoid/grad/x elements 6 digest 10442523058191468134
+PASS unary_sigmoid/hvp/x elements 6 digest 16194108023151235256
+HIGHER_DIGEST unary_sigmoid 16194108023151235256
+PASS unary_relu/grad/x elements 6 digest 16062664035526515243
+PASS unary_relu/hvp/x elements 6 digest 7031251909432318507
+HIGHER_DIGEST unary_relu 7031251909432318507
+PASS unary_scale/grad/x elements 6 digest 14323667048742288563
+PASS unary_scale/hvp/x elements 6 digest 7031251909432318507
+HIGHER_DIGEST unary_scale 7031251909432318507
+PASS relu_times_x/grad/x elements 6 digest 12952840962931961043
+PASS relu_times_x/hvp/x elements 6 digest 13599153655042126724
+HIGHER_DIGEST relu_times_x 13599153655042126724
+PASS divide_joint/grad/x elements 6 digest 15791823162322449259
+PASS divide_joint/grad/y elements 6 digest 219788893912840952
+PASS divide_joint/hvp/x elements 6 digest 2242786423312101990
+PASS divide_joint/hvp/y elements 6 digest 78802266302407940
+HIGHER_DIGEST divide_joint 17670340249413753557
+PASS divide_row/grad/x elements 6 digest 9918037545816116691
+PASS divide_row/grad/y elements 3 digest 7020555965310196102
+PASS divide_row/hvp/x elements 6 digest 7580427540854584771
+PASS divide_row/hvp/y elements 3 digest 1789140395495356555
+HIGHER_DIGEST divide_row 6932612404855270731
+PASS add_row_square/grad/x elements 6 digest 11460844235354298014
+PASS add_row_square/grad/b elements 3 digest 2553837855264286096
+PASS add_row_square/hvp/x elements 6 digest 1562785514356145862
+PASS add_row_square/hvp/b elements 3 digest 3392707430267466935
+HIGHER_DIGEST add_row_square 9413619873523972544
+PASS subtract_col_square/grad/x elements 6 digest 16905981778383291774
+PASS subtract_col_square/grad/b elements 2 digest 10066795899799887377
+PASS subtract_col_square/hvp/x elements 6 digest 17995416467052709737
+PASS subtract_col_square/hvp/b elements 2 digest 3827798696848509632
+HIGHER_DIGEST subtract_col_square 14419077037386564214
+PASS multiply_col_square/grad/x elements 6 digest 8046166366064465241
+PASS multiply_col_square/grad/b elements 2 digest 3308251551914140598
+PASS multiply_col_square/hvp/x elements 6 digest 15530984550076774094
+PASS multiply_col_square/hvp/b elements 2 digest 16787515534625238283
+HIGHER_DIGEST multiply_col_square 9286432509144666878
+PASS multiply_scalar/grad/x elements 6 digest 16753103978190896307
+PASS multiply_scalar/grad/s elements 1 digest 12417480327328552648
+PASS multiply_scalar/hvp/x elements 6 digest 2522125388905590733
+PASS multiply_scalar/hvp/s elements 1 digest 9056714191348527219
+HIGHER_DIGEST multiply_scalar 8683906494209230717
+PASS matmul_square/grad/x elements 6 digest 12840401565980392387
+PASS matmul_square/grad/w elements 6 digest 18018139856258610408
+PASS matmul_square/hvp/x elements 6 digest 9064242115335142223
+PASS matmul_square/hvp/w elements 6 digest 14367447002888670139
+HIGHER_DIGEST matmul_square 9684282357650531847
+PASS shared_matmul/grad/x elements 6 digest 970400323288732211
+PASS shared_matmul/hvp/x elements 6 digest 1159654170812856161
+HIGHER_DIGEST shared_matmul 1159654170812856161
+PASS transpose_reshape/grad/x elements 6 digest 4016658270371201282
+PASS transpose_reshape/hvp/x elements 6 digest 3483207871110913782
+HIGHER_DIGEST transpose_reshape 3483207871110913782
+PASS mean_axis_all_square/grad/x elements 6 digest 11831312215766785619
+PASS mean_axis_all_square/hvp/x elements 6 digest 12790725745493817195
+HIGHER_DIGEST mean_axis_all_square 12790725745493817195
+PASS mean_axis_0_square/grad/x elements 6 digest 8035483282425287219
+PASS mean_axis_0_square/hvp/x elements 6 digest 2924077853435344737
+HIGHER_DIGEST mean_axis_0_square 2924077853435344737
+PASS mean_axis_1_square/grad/x elements 6 digest 12243984736009542309
+PASS mean_axis_1_square/hvp/x elements 6 digest 6188789210156110547
+HIGHER_DIGEST mean_axis_1_square 6188789210156110547
+PASS sum_axis_1_exp/grad/x elements 6 digest 6013523477549357510
+PASS sum_axis_1_exp/hvp/x elements 6 digest 11312634113742038191
+HIGHER_DIGEST sum_axis_1_exp 11312634113742038191
+PASS log_softmax_dot/grad/x elements 6 digest 4227379738547747388
+PASS log_softmax_dot/hvp/x elements 6 digest 11572447313472525257
+HIGHER_DIGEST log_softmax_dot 11572447313472525257
+PASS softmax_dot/grad/x elements 6 digest 17094459070436608900
+PASS softmax_dot/hvp/x elements 6 digest 9169092647756217990
+HIGHER_DIGEST softmax_dot 9169092647756217990
+PASS cross_entropy_dense/grad/x elements 6 digest 228231032045992508
+PASS cross_entropy_dense/hvp/x elements 6 digest 7615803412435964873
+HIGHER_DIGEST cross_entropy_dense 7615803412435964873
+PASS adjoint_tanh2/vjp/x elements 6 digest 1883251702361730930
+PASS adjoint_tanh2/vjp/w1 elements 6 digest 7751496044636738783
+PASS adjoint_tanh2/jvp elements 6 digest 8380301364152530826
+PASS adjoint_tanh2/identity lhs -0.9288708680435005 rhs -0.9288707547531676
+HIGHER_DIGEST adjoint_tanh2 8380301364152530826
+PASS physics_tanh/du_dx elements 4 digest 15450315795092718025
+PASS physics_tanh/d2u_dx2 elements 4 digest 4687213896211518173
+PASS physics_tanh/residual/x elements 4 digest 2070224723066410317
+PASS physics_tanh/residual/w1 elements 3 digest 9229696885842238221
+PASS physics_tanh/residual/b1 elements 3 digest 6317640948429812235
+PASS physics_tanh/residual/w2 elements 3 digest 18377875561727895084
+HIGHER_DIGEST physics_tanh 14146261152809394518
+PASS linear_none/grad/x elements 6 digest 8846280073369061933
+PASS linear_none/grad/w elements 6 digest 7790643567986562266
+PASS linear_none/grad/b elements 3 digest 15806099399097323579
+PASS linear_none/hvp/x elements 6 digest 3686325955022705032
+PASS linear_none/hvp/w elements 6 digest 11124542386477425366
+PASS linear_none/hvp/b elements 3 digest 4325827353371614999
+HIGHER_DIGEST linear_none 5153807911789355861
+PASS linear_relu/grad/x elements 6 digest 4033159227842103210
+PASS linear_relu/grad/w elements 6 digest 4818295089227576838
+PASS linear_relu/grad/b elements 3 digest 11845779404572481657
+PASS linear_relu/hvp/x elements 6 digest 17473657041075605391
+PASS linear_relu/hvp/w elements 6 digest 15476814330826887983
+PASS linear_relu/hvp/b elements 3 digest 5679402353466627730
+HIGHER_DIGEST linear_relu 13404106503060329442
+PASS linear_sigmoid/grad/x elements 6 digest 4372199132608945852
+PASS linear_sigmoid/grad/w elements 6 digest 8631712135852680715
+PASS linear_sigmoid/grad/b elements 3 digest 9651332457291726206
+PASS linear_sigmoid/hvp/x elements 6 digest 7730928948731173256
+PASS linear_sigmoid/hvp/w elements 6 digest 10639385380007076605
+PASS linear_sigmoid/hvp/b elements 3 digest 7340601561365364287
+HIGHER_DIGEST linear_sigmoid 354433906499075944
+PASS linear_tanh/grad/x elements 6 digest 7476516425447138734
+PASS linear_tanh/grad/w elements 6 digest 6014893543899976003
+PASS linear_tanh/grad/b elements 3 digest 8924895202877637613
+PASS linear_tanh/hvp/x elements 6 digest 10638762864770648802
+PASS linear_tanh/hvp/w elements 6 digest 7446023666806324931
+PASS linear_tanh/hvp/b elements 3 digest 18008695738200467267
+HIGHER_DIGEST linear_tanh 13646253551074774216
+PASS linear_softmax/grad/x elements 6 digest 13466806181968360736
+PASS linear_softmax/grad/w elements 6 digest 12120644913535280582
+PASS linear_softmax/grad/b elements 3 digest 1096726607853046945
+PASS linear_softmax/hvp/x elements 6 digest 14203311562845312433
+PASS linear_softmax/hvp/w elements 6 digest 15842771863162993880
+PASS linear_softmax/hvp/b elements 3 digest 11319031112827675913
+HIGHER_DIGEST linear_softmax 17177097488771571502
+PASS linear_tanh_nobias/grad/x elements 6 digest 2332380107823557941
+PASS linear_tanh_nobias/grad/w elements 6 digest 435654809869641336
+PASS linear_tanh_nobias/hvp/x elements 6 digest 16085520552527689058
+PASS linear_tanh_nobias/hvp/w elements 6 digest 3892750754227046192
+HIGHER_DIGEST linear_tanh_nobias 3225954439647897305
+PASS linear_relu_nobias/grad/x elements 6 digest 10209436138709263557
+PASS linear_relu_nobias/grad/w elements 6 digest 12715489645167246667
+PASS linear_relu_nobias/hvp/x elements 6 digest 18042908417340734931
+PASS linear_relu_nobias/hvp/w elements 6 digest 8630023175256266072
+HIGHER_DIGEST linear_relu_nobias 1052245612052892680
+PASS linear_tanh_div_4/grad/x elements 6 digest 7476516425447138734
+PASS linear_tanh_div_4/grad/w elements 6 digest 6658420444371276099
+PASS linear_tanh_div_4/grad/b elements 3 digest 8926356900624991213
+PASS linear_tanh_div_4/hvp/x elements 6 digest 5480293004677569625
+PASS linear_tanh_div_4/hvp/w elements 6 digest 11163662440021868399
+PASS linear_tanh_div_4/hvp/b elements 3 digest 16930539479745400099
+HIGHER_DIGEST linear_tanh_div_4 5260742453953440785
+PASS linear_tanh_l2_0p1_div_4/grad/x elements 6 digest 7476516425447138734
+PASS linear_tanh_l2_0p1_div_4/grad/w elements 6 digest 8794276918270535840
+PASS linear_tanh_l2_0p1_div_4/grad/b elements 3 digest 8926356900624991213
+PASS linear_tanh_l2_0p1_div_4/hvp/x elements 6 digest 5480293004677569625
+PASS linear_tanh_l2_0p1_div_4/hvp/w elements 6 digest 4808846460276819052
+PASS linear_tanh_l2_0p1_div_4/hvp/b elements 3 digest 16930539479745400099
+HIGHER_DIGEST linear_tanh_l2_0p1_div_4 6293080043802012168
+PASS linear_none_l2_0p1_div_4_data/grad/w elements 6 digest 17993173410810609504
+PASS linear_none_l2_0p1_div_4_data/grad/b elements 3 digest 15807560221074001979
+PASS linear_none_l2_0p1_div_4_data/hvp/w elements 6 digest 1109472405227392471
+PASS linear_none_l2_0p1_div_4_data/hvp/b elements 3 digest 2076610734906927981
+HIGHER_DIGEST linear_none_l2_0p1_div_4_data 1259719312251982465
+PASS linear_softmax_cross_entropy/grad/w elements 6 digest 9183183195861845519
+PASS linear_softmax_cross_entropy/grad/b elements 3 digest 6661191625568476161
+PASS linear_softmax_cross_entropy/hvp/w elements 6 digest 6203706638347710283
+PASS linear_softmax_cross_entropy/hvp/b elements 3 digest 16371424142083188822
+HIGHER_DIGEST linear_softmax_cross_entropy 13513518952692731614
+PASS loss_terms_mse_mean/grad/p elements 6 digest 5331483527173864047
+PASS loss_terms_mse_mean/grad/t elements 6 digest 12318427073223555695
+PASS loss_terms_mse_mean/hvp/p elements 6 digest 14116160161873450346
+PASS loss_terms_mse_mean/hvp/t elements 6 digest 15245367068979942762
+HIGHER_DIGEST loss_terms_mse_mean 7016520433817263939
+PASS loss_reduced_mse_mean/grad/p elements 6 digest 5331483527173864047
+PASS loss_reduced_mse_mean/grad/t elements 6 digest 12318427073223555695
+PASS loss_reduced_mse_mean/hvp/p elements 6 digest 14116160161873450346
+PASS loss_reduced_mse_mean/hvp/t elements 6 digest 15245367068979942762
+HIGHER_DIGEST loss_reduced_mse_mean 7016520433817263939
+PASS loss_terms_mae_mean/grad/p elements 6 digest 6690218135985406989
+PASS loss_terms_mae_mean/grad/t elements 6 digest 13677159813724324877
+PASS loss_terms_mae_mean/hvp/p elements 6 digest 7031251909432318507
+PASS loss_terms_mae_mean/hvp/t elements 6 digest 7031251909432318507
+HIGHER_DIGEST loss_terms_mae_mean 14062464269224383891
+PASS loss_reduced_mae_mean/grad/p elements 6 digest 6690218135985406989
+PASS loss_reduced_mae_mean/grad/t elements 6 digest 13677159813724324877
+PASS loss_reduced_mae_mean/hvp/p elements 6 digest 7031251909432318507
+PASS loss_reduced_mae_mean/hvp/t elements 6 digest 7031251909432318507
+HIGHER_DIGEST loss_reduced_mae_mean 14062464269224383891
+PASS loss_terms_huber_mean/grad/p elements 6 digest 7308650566277470061
+PASS loss_terms_huber_mean/grad/t elements 6 digest 4879213636828862317
+PASS loss_terms_huber_mean/hvp/p elements 6 digest 7018210497182949948
+PASS loss_terms_huber_mean/hvp/t elements 6 digest 14359497864583963196
+HIGHER_DIGEST loss_terms_huber_mean 5871613049169331131
+PASS loss_reduced_huber_mean/grad/p elements 6 digest 7308650566277470061
+PASS loss_reduced_huber_mean/grad/t elements 6 digest 4879213636828862317
+PASS loss_reduced_huber_mean/hvp/p elements 6 digest 7018210497182949948
+PASS loss_reduced_huber_mean/hvp/t elements 6 digest 14359497864583963196
+HIGHER_DIGEST loss_reduced_huber_mean 5871613049169331131
+PASS loss_terms_bce_logits_mean/grad/p elements 6 digest 4137929577668799152
+PASS loss_terms_bce_logits_mean/grad/t elements 6 digest 17479611846208181344
+PASS loss_terms_bce_logits_mean/hvp/p elements 6 digest 15410274469719178570
+PASS loss_terms_bce_logits_mean/hvp/t elements 6 digest 18117055877790372385
+HIGHER_DIGEST loss_terms_bce_logits_mean 4047009836230675628
+PASS loss_reduced_bce_logits_mean/grad/p elements 6 digest 4137929577668799152
+PASS loss_reduced_bce_logits_mean/grad/t elements 6 digest 17479611846208181344
+PASS loss_reduced_bce_logits_mean/hvp/p elements 6 digest 15410274469719178570
+PASS loss_reduced_bce_logits_mean/hvp/t elements 6 digest 18117055877790372385
+HIGHER_DIGEST loss_reduced_bce_logits_mean 4047009836230675628
+PASS loss_reduced_mse_sum/grad/p elements 6 digest 2662613259184737724
+PASS loss_reduced_mse_sum/grad/t elements 6 digest 3437476344939908540
+PASS loss_reduced_mse_sum/hvp/p elements 6 digest 16884870630190091431
+PASS loss_reduced_mse_sum/hvp/t elements 6 digest 18014079405607357607
+HIGHER_DIGEST loss_reduced_mse_sum 1412675702374361755
+PASS cross_entropy_rows_mean/grad/x elements 6 digest 11240025088312993752
+PASS cross_entropy_rows_mean/hvp/x elements 6 digest 18269489810364246431
+HIGHER_DIGEST cross_entropy_rows_mean 18269489810364246431
+PASS softmax_cross_entropy/grad/x elements 6 digest 11240025088312993752
+PASS softmax_cross_entropy/hvp/x elements 6 digest 18269489810364246431
+HIGHER_DIGEST softmax_cross_entropy 18269489810364246431
+PASS dropout_tanh_square/grad/x elements 6 digest 3522148884086426468
+PASS dropout_tanh_square/hvp/x elements 6 digest 5084775470095234915
+PASS dropout_tanh_square/mask kept 4 of 6
+HIGHER_DIGEST dropout_tanh_square 5084775470095234915
+PASS refusal custom_tag
+PASS refusal no_differentiable_ancestors
+PASS refusal grad_of_before_recorded
+PASS refusal grad_of_unreached
+PASS refusal inferred_root
+PASS refusal grad_of_after_preactivation
+PASS refusal preactivation_after_recorded
+PASS higher lifecycle repeated_graphs=30 release=1
+FIRST_ORDER_MATCH 49/50
+PASS higher refusals=7
+PASS higher-order cases=50
+
+Running 2 tests for bin/tsgen/ts_autograd_gradients.mojo 
+    PASS [ 1.137 ] test_gradients_then_lifecycle
+    PASS [ 23.425 ] test_higher
+--------
+Summary [ 24.562 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

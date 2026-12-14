@@ -1,0 +1,9 @@
+cityhash strings: 43 rows, 0 wrong city_hash_64, 0 wrong low-32 truncation
+cityhash chains: 5 rows, 0 wrong
+cityhash check OK
+
+Running 1 tests for bin/tsgen/ts_cityhash_check.mojo 
+    PASS [ 0.272 ] test_cityhash
+--------
+Summary [ 0.272 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

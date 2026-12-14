@@ -1,0 +1,18 @@
+check: lr_schedule_check
+own_sha256: c736c263c30439446f9cd16954dce189c8d88829efd0f5b220c7a9aa0cd427d3
+rc: 0
+seconds: 1
+cases: 4
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 4 tests for bin/tsgen/ts_lr_schedule_check.mojo 
+    PASS [ 206.085 ] test_numerical
+    PASS [ 7.431 ] test_boundary
+    PASS [ 0.530 ] test_literal
+    PASS [ 0.018 ] test_optimizer_rate
+--------
+Summary [ 214.065 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

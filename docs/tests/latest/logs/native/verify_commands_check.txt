@@ -1,0 +1,19 @@
+check: verify_commands_check
+own_sha256: 8cef03377615d7bb87809473071198ce784bcb7e3d0a3526ceb1bfadfdc32930
+rc: 0
+seconds: 0
+cases: 5
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 5 tests for bin/tsgen/ts_verify_commands_check.mojo 
+    PASS [ 3.058 ] test_lcg_rule
+    PASS [ 0.047 ] test_challenge_bump
+    PASS [ 8.885 ] test_commitment
+    PASS [ 0.055 ] test_oracle
+    PASS [ 0.788 ] test_show_paths_record
+--------
+Summary [ 12.835 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+

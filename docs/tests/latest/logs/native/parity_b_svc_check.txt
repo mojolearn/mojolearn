@@ -1,0 +1,24 @@
+check: parity_b_svc_check
+own_sha256: f18b6b3ae827877406b7c9514a43d799837914ea03023f26b7cb12505b82af05
+rc: 0
+seconds: 1
+cases: 12
+failed_cases: 0
+skipped: 0
+maxrss_kb: 27280
+--- first error ---
+    PASS [ 13.075 ] test_ovo_pairs
+    PASS [ 0.358 ] test_gamma_scale
+    PASS [ 12.235 ] test_layout
+    PASS [ 0.899 ] test_linear_coef_shape
+    PASS [ 18.321 ] test_labels_and_weights
+    PASS [ 30.402 ] test_repeat_and_save_load
+    PASS [ 39.815 ] test_precomputed_save_load
+    PASS [ 3.817 ] test_poly_repeat
+    PASS [ 17.037 ] test_poly_save_load
+    PASS [ 0.118 ] test_random_state_rule
+    PASS [ 42.622 ] test_probability_save_load
+    PASS [ 20.024 ] test_ovo_save_load
+--------
+Summary [ 198.728 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+

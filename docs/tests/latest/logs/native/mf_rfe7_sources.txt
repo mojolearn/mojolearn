@@ -1,0 +1,15 @@
+check: mf_rfe7_sources
+own_sha256: 837d122a651822a5b2e69c89eb60c17a63ab1b45587786dc4e6695e37054d941
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_mf_rfe7_sources.mojo 
+    PASS [ 0.308 ] test_mf_rfe7_sources
+--------
+Summary [ 0.308 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: neighbors_ann_run
+own_sha256: 7923d44d69d1e5fb75b4f807db0f90b0eb48fe3f6da02ab2465145b8d66097be
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_neighbors_ann_run.mojo 
+    PASS [ 5.057 ] test_fixtures
+--------
+Summary [ 5.057 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

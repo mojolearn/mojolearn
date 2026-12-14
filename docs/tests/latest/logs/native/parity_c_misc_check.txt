@@ -1,0 +1,17 @@
+check: parity_c_misc_check
+own_sha256: 2585c853ece15734db009616f7c0e9ec58c11de6ab0fa2faf917fa464825960a
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 3 tests for bin/tslink-inc/native/parity_c_misc_check.mojo 
+    PASS [ 31.866 ] test_tsne
+    PASS [ 3.169 ] test_bpe_refusals
+    PASS [ 2.854 ] test_layer_norm
+--------
+Summary [ 37.890 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

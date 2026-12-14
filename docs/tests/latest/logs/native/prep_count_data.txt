@@ -1,0 +1,24 @@
+check: prep_count_data
+own_sha256: f12eb5f9d63a16d02826d9c260d682820db015a072be3e596a3861bbb7de4111
+rc: 0
+seconds: 1
+cases: 12
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+    PASS [ 3.424 ] test_row_totals
+    PASS [ 14.902 ] test_rule
+    PASS [ 0.456 ] test_log1p
+    PASS [ 0.680 ] test_asinh
+    PASS [ 5.374 ] test_scale
+    PASS [ 0.463 ] test_ranks
+    PASS [ 77.025 ] test_chunked_ranks
+    PASS [ 5.819 ] test_percentiles
+    PASS [ 3.137 ] test_loess
+    PASS [ 8.682 ] test_loess_window
+    PASS [ 1.625 ] test_regress
+    PASS [ 1.666 ] test_select
+--------
+Summary [ 123.257 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+

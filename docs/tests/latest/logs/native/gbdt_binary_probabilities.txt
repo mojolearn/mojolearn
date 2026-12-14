@@ -1,0 +1,15 @@
+check: gbdt_binary_probabilities
+own_sha256: eb79b4e439baf8db868709189349274f4e4e5c973a3c336048127239cb0116bf
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 27760
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_gbdt_binary_probabilities.mojo 
+    PASS [ 16.946 ] test_binary_probabilities_and_classes
+--------
+Summary [ 16.946 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

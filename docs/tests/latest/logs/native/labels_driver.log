@@ -1,0 +1,17 @@
+
+Running 12 tests for bin/tsgen/ts_labels_driver.mojo 
+    PASS [ 10.265 ] test_encode
+    PASS [ 16.018 ] test_refusal
+    PASS [ 5.233 ] test_weights
+    PASS [ 8.912 ] test_stat
+    PASS [ 4.039 ] test_gather
+    PASS [ 0.477 ] test_argmax_f32
+    PASS [ 0.438 ] test_argmax_f64
+    PASS [ 2.988 ] test_ratio
+    PASS [ 5.862 ] test_fsum
+    PASS [ 2.184 ] test_large
+    PASS [ 2.830 ] test_wire
+    PASS [ 12.987 ] test_concurrent
+--------
+Summary [ 72.239 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+

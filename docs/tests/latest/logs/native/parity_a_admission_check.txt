@@ -1,0 +1,16 @@
+check: parity_a_admission_check
+own_sha256: d7349ac91bab104074a63cbdbe57b68eccd6a8029cb580816b82bd343a6a12c3
+rc: 0
+seconds: 0
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_parity_a_admission_check.mojo 
+    PASS [ 0.015 ] test_x_shape_status
+    PASS [ 1.789 ] test_x_shape_words
+--------
+Summary [ 1.804 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

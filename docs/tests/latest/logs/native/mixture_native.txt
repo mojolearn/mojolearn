@@ -1,0 +1,15 @@
+check: mixture_native
+own_sha256: d3addf452ff8358eac3a388af94ed9f21b8ae5f9a64328fcef82d672c3f1f083
+rc: 0
+seconds: 2
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_mixture_native.mojo 
+    PASS [ 5.925 ] test_cases
+--------
+Summary [ 5.925 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

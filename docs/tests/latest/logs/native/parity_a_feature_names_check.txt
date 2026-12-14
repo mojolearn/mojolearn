@@ -1,0 +1,15 @@
+check: parity_a_feature_names_check
+own_sha256: 30fedd16a801e3d8017d03630df834d0d57e82311b0c0ce25139359cc8073e17
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 27648
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_parity_a_feature_names_check.mojo 
+    PASS [ 13.341 ] test_feature_name_notices
+--------
+Summary [ 13.341 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

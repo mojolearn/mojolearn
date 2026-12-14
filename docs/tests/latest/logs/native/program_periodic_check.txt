@@ -1,0 +1,15 @@
+check: program_periodic_check
+own_sha256: 29b797f7d0f9b92cc4d60d791af2b344a623dd42821185c4b76f7ae2a1b55fee
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_program_periodic_check.mojo 
+    PASS [ 11.842 ] test_program_periodic
+--------
+Summary [ 11.842 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

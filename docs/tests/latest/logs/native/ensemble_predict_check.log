@@ -1,0 +1,60 @@
+fixture A (balanced depth-3, 7 nodes, num_outputs=1)
+  sabotage A SAB_LEAF_TEST (IsLeaf := left_child_id == 0) moved 10 of 10 rows (10 escaped the node array)
+  sabotage A SAB_CHILD_INDEX (right := left + 2) moved 6 of 10 rows (0 escaped the node array)
+  sabotage A SAB_COMPARE (<= becomes <) moved 5 of 10 rows (0 escaped the node array)
+  sabotage A SAB_COLUMN (always read column 0) moved 4 of 10 rows (0 escaped the node array)
+  rows landing EXACTLY on a quesval (moved by <= -> <): 5
+fixture B (single leaf, 1 node)
+  sabotage B SAB_LEAF_TEST (IsLeaf := left_child_id == 0) moved 2 of 2 rows (2 escaped the node array)
+fixture C (unbalanced, 5 nodes; node 1 leaf, node 2 split)
+  sabotage C SAB_LEAF_TEST (IsLeaf := left_child_id == 0) moved 6 of 6 rows (6 escaped the node array)
+  sabotage C SAB_CHILD_INDEX (right := left + 2) moved 1 of 6 rows (0 escaped the node array)
+  sabotage C SAB_COMPARE (<= becomes <) moved 2 of 6 rows (0 escaped the node array)
+  sabotage C SAB_COLUMN (always read column 0) moved 2 of 6 rows (0 escaped the node array)
+fixture D (2 trees, num_outputs=3, classifier vote)
+  distinct classes predicted: 3
+  tie between class 0 and class 2 resolved to class 0
+  all-negative row falls through to class 0 (NOT class 1, which has the largest value)
+regressor arm (3 trees, two shapes, mean of leaf values)
+n_streams=4 accepted; the pipelined loop honors it
+set_rf_params passes cfg_n_streams=4 through
+set_rf_params clamps n_streams to n_trees, as theirs does
+RandomForest.fit is IMPLEMENTED; behaviour is checked in forest_check, regression_check and criteria_check
+shipped defaults (randomforestclassifier.py / regressor.py)
+  clf max_features (sqrt, n_cols=16) = 0.25 ; reg max_features = 1.0
+max_features -> column count (builder.cuh:240 truncation)
+  std.math.log2 vs libm log2 over n_cols 2..4096: 4051 bit-level disagreements, first at n_cols = 3
+  portable_log2_64 vs libm log2 over n_cols 2..4096: worst 1 ulp, 0 beyond 2 ulp; exact at every power of two; truncated column count == bit_length(n) - 1 at all 4095 sizes (DEVIATION 2261)
+  sqrt/log2 column counts exact at 21 integer sizes + 7 fractional ones; max(1,..) floor holds
+score (raft 661a3b8 stats/detail/scores.cuh)
+  accuracy 0.8, MAE 0.625, MSE 1.0625, median 0.25 (even) / 1.0 (odd)
+compute_feature_importances_host (randomforest.cu:799-860)
+  per-feature importances 0.41666666 0.5833333
+  +inf arm discards the finite vector, credits feature 0
+ Decision Tree depth --> 1 and n_leaves --> 4
+Accuracy: 0.8
+MAE refused, get_tree_json refused, training params honored
+
+ARM predict_proba -- it is predict, stopped one line early
+    proba cell 0 = 0.75 want 0.75
+    proba cell 1 = 0.25 want 0.25
+    proba cell 2 = 0.0 want 0.0
+    proba cell 3 = 1.0 want 1.0
+    row 0 : argmax(proba) 0 predict 0
+    row 1 : argmax(proba) 1 predict 1
+    regressor refuses predict_proba: True
+  arm predict_proba OK: exact averaged vectors, and argmax agrees with predict on every row
+
+ARM label maps -- first appearance, not sorted order
+    [7,3,7,9,3,7] -> 0 1 0 2 1 0 
+    round trip: cells wrong 0
+    a label outside the map refused: True
+  arm label maps OK: dense indices by first appearance, and the round trip returns the originals
+
+predict_check: PASS
+
+Running 1 tests for bin/tsgen/ts_ensemble_predict_check.mojo 
+    PASS [ 0.649 ] test_predict_check
+--------
+Summary [ 0.649 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

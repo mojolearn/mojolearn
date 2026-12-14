@@ -1,0 +1,24 @@
+check: umap_supplied_graph_host_check
+own_sha256: 0fa440c51270579c2accfe352539d603f2bb86941443cd77bdeb27699c5a5b32
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 27136
+--- first error ---
+   OK   supplied.row.column_past_n
+   OK   supplied.row.negative_distance
+   OK   supplied.row.nan_distance
+   OK   supplied.row.too_few
+   OK   supplied.row.offsets
+   OK   supplied.knn.unsupervised.is_the_fit
+   OK   supplied.conn.is_the_layout
+   OK   supplied.knn.categorical.is_the_fit
+supplied_graph_check (host): ALL OK
+
+Running 1 tests for bin/tsgen/ts_umap_supplied_graph_host_check.mojo 
+    PASS [ 78.307 ] test_supplied_graph_host
+--------
+Summary [ 78.307 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_affinity_preference_plan.mojo 
+    PASS [ 1.899 ] test_affinity_preference_plan
+--------
+Summary [ 1.899 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: logistic_label_weights
+own_sha256: aab4dd9aeb05c4b2841f765effc1930ff9d547ac9d74751b8902e2312658469e
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_logistic_label_weights.mojo 
+    PASS [ 19.285 ] test_label_weights
+--------
+Summary [ 19.285 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

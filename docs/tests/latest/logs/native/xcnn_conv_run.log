@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_xcnn_conv_run.mojo 
+    PASS [ 5.110 ] test_case
+--------
+Summary [ 5.110 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,19 @@
+check: training_small_mlp
+own_sha256: f89164db0602c6bdcbb93ee4fbe7ae19dd32f66fe711eb64a4e88f6390133c26
+rc: 0
+seconds: 0
+cases: 5
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 5 tests for bin/tsstage/checks/native_tests/training_small_mlp.mojo 
+    PASS [ 0.593 ] test_adamw
+    PASS [ 0.058 ] test_loss_and_grads
+    PASS [ 0.063 ] test_sessions
+    PASS [ 0.028 ] test_parallel_gradient
+    PASS [ 0.047 ] test_parallel_apply
+--------
+Summary [ 0.792 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+

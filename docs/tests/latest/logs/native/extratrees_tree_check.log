@@ -1,0 +1,27 @@
+[separable gap] every leaf must be pure, at every seed
+    12 seeds, all leaves pure, 0 rows misclassified
+[regression step] leaves must be exactly the two constants
+    8 seeds, every row predicted exactly
+[all constant] the tree must be a single leaf
+    8 seeds, one node each
+[batch width] a scheduling parameter must not change the model
+     5 widths x 111 nodes, bit-identical
+    depth 0 -> 1 nodes, 1 leaves, depth reached 0
+    depth 1 -> 3 nodes, 2 leaves, depth reached 1
+    depth 2 -> 7 nodes, 4 leaves, depth reached 2
+    depth 4 -> 23 nodes, 12 leaves, depth reached 4
+    depth 8 -> 195 nodes, 98 leaves, depth reached 8
+[max_features] k = 1 of 8: each node draws its own column
+    depth 2 : 4 internal nodes split on 3 distinct columns
+    depth 3 : 7 internal nodes split on 5 distinct columns
+    depth 4 : 11 internal nodes split on 5 distinct columns
+    depth 5 : 22 internal nodes split on 8 distinct columns
+    max_features 0.05 of 8 cols -> 31 nodes (the floor of 1 held)
+tree:  2321 cells
+tree_check: PASS
+
+Running 1 tests for bin/tsgen/ts_extratrees_tree_check.mojo 
+    PASS [ 35.780 ] test_tree_check
+--------
+Summary [ 35.780 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

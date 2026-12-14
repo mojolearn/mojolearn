@@ -1,0 +1,15 @@
+check: qn_door_run
+own_sha256: da3470d525c69adfda34993a051ab1658d61ab7ac5cf8d5a5872e426c4d06096
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_qn_door_run.mojo 
+    PASS [ 11.733 ] test_fixtures
+--------
+Summary [ 11.733 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

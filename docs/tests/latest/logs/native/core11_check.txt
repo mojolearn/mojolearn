@@ -1,0 +1,24 @@
+check: core11_check
+own_sha256: f82a45e26cb59e4544e16376e46958dd2b4400db97c0144ff7436067bdaa36f0
+rc: 0
+seconds: 0
+cases: 10
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 10 tests for bin/tsgen/ts_core11_check.mojo 
+    PASS [ 0.001 ] test_given_x_admits_rank_1
+    PASS [ 0.013 ] test_sizing_refusal_is_the_admissions_words
+    PASS [ 0.722 ] test_block_takes_a_described_entry_by_pointer
+    PASS [ 0.207 ] test_block_converts_a_described_int16_entry
+    PASS [ 0.006 ] test_block_refuses_a_described_rank_in_its_words
+    PASS [ 0.012 ] test_label_sets_take_described_samples
+    PASS [ 0.261 ] test_array_list_none_item_refused
+    PASS [ 1.397 ] test_digest_outputs
+    PASS [ 0.011 ] test_digest_of_a_flag_field
+    PASS [ 0.197 ] test_resample_one_item_is_itself
+--------
+Summary [ 2.833 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+

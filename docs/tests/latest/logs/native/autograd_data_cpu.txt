@@ -1,0 +1,24 @@
+check: autograd_data_cpu
+own_sha256: 61afc3e662f1b9351d1db39b3d361b24c031e7549a30a7b25c2c51c03ee6b327
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+PASS epoch_order/no_shuffle digest 10783954826955526249
+PASS gather_rows elements 48 digest 1959107337349893571
+PASS dropout/keep_rate kept 3098 of 4096
+PASS dropout/value elements 4096 digest 99990846955595290
+PASS dropout/vjp elements 4096 digest 18003522619176633478
+PASS dropout/replay digest 99990846955595290 next 13668651262677076394
+PASS dropout/p0 digest 5879814666368435075
+PASS dropout/refusals 2
+PASS data_checks
+
+Running 1 tests for bin/tsgen/ts_autograd_data_cpu.mojo 
+    PASS [ 9.014 ] test_data_cpu
+--------
+Summary [ 9.014 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,21 @@
+check: x_cluster_flowsom_check
+own_sha256: 1a97425d76198183c1d3ec22f0d9798c3dd763d281ed502e46e28f431fbb85b3
+rc: 0
+seconds: 1
+cases: 7
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 7 tests for bin/tsgen/ts_x_cluster_flowsom_check.mojo 
+    PASS [ 0.250 ] test_default_radius
+    PASS [ 0.026 ] test_batch_update_by_hand
+    PASS [ 0.002 ] test_online_step_by_hand
+    PASS [ 0.009 ] test_tree_of_collinear_codes
+    PASS [ 0.044 ] test_consensus_of_two_groups
+    PASS [ 0.050 ] test_pca_grid_on_a_line
+    PASS [ 1.054 ] test_flowsom_three_blobs
+--------
+Summary [ 1.438 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+

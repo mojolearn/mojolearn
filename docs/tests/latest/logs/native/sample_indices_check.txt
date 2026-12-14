@@ -1,0 +1,24 @@
+check: sample_indices_check
+own_sha256: a59843ac6d1409246150bdff761bb439b6aaf91443b64df0e0ff473a589885e4
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+  covtype-shaped: n=464809 k=200000 -> drew 200000, distinct 200000, repeats 0, out-of-range 0
+ branch: rejection into a set
+  sparse draw: n=1000000 k=50 -> drew 50, distinct 50, repeats 0, out-of-range 0
+ branch: n == k
+  full: n=1000 k=1000 -> drew 1000, distinct 1000, repeats 0, out-of-range 0
+  S4 determinism: 200000 positions identical
+  S5 seed reach: 200000 of 200000 positions moved at a second seed
+  S6 coverage: 200000 of 200000 drawn rows are distinct
+  all gates pass
+
+Running 1 tests for bin/tsgen/ts_sample_indices_check.mojo 
+    PASS [ 76.083 ] test_sample_indices
+--------
+Summary [ 76.083 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

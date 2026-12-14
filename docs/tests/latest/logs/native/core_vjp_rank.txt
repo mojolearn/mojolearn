@@ -1,0 +1,15 @@
+check: core_vjp_rank
+own_sha256: e2f9bc897009ee6870387eedc18fb4cdd597fb862480e3a3da5c07c442f80d4d
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_core_vjp_rank.mojo 
+    PASS [ 1.012 ] test_vjp_rank
+--------
+Summary [ 1.012 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

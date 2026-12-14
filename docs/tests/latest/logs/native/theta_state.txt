@@ -1,0 +1,15 @@
+check: theta_state
+own_sha256: d46013298a11c41a6e00180eb5738a7a5271b9ffde4bd3bac6b8bef048b63b10
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_theta_state.mojo 
+    PASS [ 7.422 ] test_theta_state
+--------
+Summary [ 7.422 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

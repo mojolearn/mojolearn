@@ -1,0 +1,15 @@
+check: cnn_trainer
+own_sha256: 94d70121b4302648d43ced2d1529b8c92a05c135ee5aab18b2e4b4281a095a7d
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_cnn_trainer.mojo 
+    PASS [ 0.303 ] test_linear
+--------
+Summary [ 0.303 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

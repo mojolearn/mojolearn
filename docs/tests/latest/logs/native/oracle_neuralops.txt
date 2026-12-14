@@ -1,0 +1,15 @@
+check: oracle_neuralops
+own_sha256: cd308f5b56f16d736f96d74f5aa154efe08171807381ca835ec1ee7b25c8637f
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28416
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_oracle_neuralops.mojo 
+    PASS [ 4.444 ] test_neuralops_oracle
+--------
+Summary [ 4.444 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

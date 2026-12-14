@@ -1,0 +1,11 @@
+
+Running 6 tests for bin/tsgen/ts_idna_host_check.mojo 
+    PASS [ 0.018 ] test_ascii_hosts_are_as_given
+    PASS [ 1.873 ] test_punycode_labels
+    PASS [ 1.324 ] test_nameprep_maps
+    PASS [ 0.332 ] test_separators_and_trailing_dot
+    PASS [ 0.332 ] test_japanese_labels
+    PASS [ 1.994 ] test_refusals
+--------
+Summary [ 5.876 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+

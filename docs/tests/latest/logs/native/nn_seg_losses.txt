@@ -1,0 +1,24 @@
+check: nn_seg_losses
+own_sha256: a9772291665ccd3534d006e8cd9358934097d4fd83efd0185146cd49328f3096
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+NN_SEG c1_dice_mean loss 0.8338456 digest 10733488278714341888
+NN_SEG unit 5 seconds 9.761700000000001e-05
+NN_SEG c3_dice_sum loss 4.4177666 digest 1949685119189306772
+NN_SEG unit 3 seconds 0.000131197
+NN_SEG c3_dice_ce_sum loss 17.882216 digest 10642289205490410208
+NN_SEG unit 4 seconds 0.000155833
+NN_SEG c1_dice_ce_mean loss 1.2926692 digest 16912235409057020598
+NN_SEG unit 6 seconds 8.3946e-05
+PASS NN_SEG units 7
+
+Running 1 tests for bin/tsgen/ts_nn_seg_losses.mojo 
+    PASS [ 3.813 ] test_nn_seg_losses
+--------
+Summary [ 3.813 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

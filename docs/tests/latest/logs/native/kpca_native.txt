@@ -1,0 +1,15 @@
+check: kpca_native
+own_sha256: 3ebb3539e7086c2af8b8ee4db35bfb1469c90dd880715070bd294ed83aaa8b88
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_kpca_native.mojo 
+    PASS [ 365.620 ] test_kpca_native
+--------
+Summary [ 365.620 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

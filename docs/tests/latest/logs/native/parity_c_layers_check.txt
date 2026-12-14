@@ -1,0 +1,24 @@
+check: parity_c_layers_check
+own_sha256: c42258e02c8f3da4d9f484ff6587597264ee1260373172adf7c10e11fa1c1efb
+rc: 0
+seconds: 1
+cases: 16
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31488
+--- first error ---
+    PASS [ 2.061 ] test_extra_names_describe
+    PASS [ 2.337 ] test_extra_defaults
+    PASS [ 0.511 ] test_extra_refusals
+    PASS [ 0.259 ] test_glu_halves
+    PASS [ 7.698 ] test_extra_round_trip
+    PASS [ 0.627 ] test_conv_describe
+    PASS [ 0.214 ] test_conv_refusals_add
+    PASS [ 1.019 ] test_conv_refusals_fit
+    PASS [ 17.597 ] test_conv_round_trip
+    PASS [ 1.089 ] test_norms
+    PASS [ 3.618 ] test_log_softmax
+    PASS [ 0.746 ] test_coverage
+--------
+Summary [ 60.052 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+

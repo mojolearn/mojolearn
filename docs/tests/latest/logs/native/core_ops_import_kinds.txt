@@ -1,0 +1,15 @@
+check: core_ops_import_kinds
+own_sha256: 80c7bfebe10142a7725ca90e9bbc7565ad4ed2e1bbae7febf979c55cb74843a5
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_core_ops_import_kinds.mojo 
+    PASS [ 13.261 ] test_ops_import_kinds
+--------
+Summary [ 13.261 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,21 @@
+check: w3f3_bag_draws
+own_sha256: b468f750f4d8598f4ee24beefaec059c627e9fbaf5e0ef4a88055fbdc18025e2
+rc: 0
+seconds: 1
+cases: 7
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28416
+--- first error ---
+
+Running 7 tests for bin/tsgen/ts_w3f3_bag_draws.mojo 
+    PASS [ 0.003 ] test_counts
+    PASS [ 0.001 ] test_counts_times_class_rows
+    PASS [ 0.031 ] test_draws_skip_zero_weights
+    PASS [ 0.011 ] test_fewer_positive_than_draw
+    PASS [ 0.014 ] test_rows_count
+    PASS [ 1.749 ] test_units_equal_one_by_one
+    PASS [ 0.003 ] test_weight_refusals
+--------
+Summary [ 1.815 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+

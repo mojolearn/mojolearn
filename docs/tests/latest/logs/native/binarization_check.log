@@ -1,0 +1,13 @@
+border selection (host, as theirs is):
+    uniform 10000 values, budget 15 -> 15 borders
+      bin sizes: min 625 max 625 total 10000
+    4 distinct values, budget 32 -> 3 borders
+    constant column -> 0 borders
+    skewed column, budget 15 -> 15 borders
+  border selection behaves like GreedyLogSum
+
+Running 1 tests for bin/tsgen/ts_binarization_check.mojo 
+    PASS [ 0.953 ] test_binarization
+--------
+Summary [ 0.953 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

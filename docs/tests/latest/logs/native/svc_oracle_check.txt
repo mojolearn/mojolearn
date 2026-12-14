@@ -1,0 +1,24 @@
+check: svc_oracle_check
+own_sha256: b383669fe1268af67d22929520bf890a34627f07c86fc23e460f4abd3f329221
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+PASS svr_fold_order_collisions R6.zero [IDENTICAL]
+  R6.zero [IDENTICAL] sabotage reach: update_f blocks=3 (FOLD_ROTATE needs > 1), max nnz=605 (needs >= 2) -> FOLD_ROTATE REACHED | ws sort runs=yes -> WS_TIE REACHED | f-bit ties at iter 0: upper=48 lower=47 -> ARG_TIE_HIGH REACHED | kernel=linear -> STD_EXP INERT
+    FMAX_NOKEY / FMAX_HWMAX / FMAX_HWMAX_SWAP: PREDICTED BIT-INERT on every regression fixture. f_max feeds only `diff = f_max - f_u`, so a tie among equal values cannot move a recorded bit, and the one tie whose members differ in bits (+0.0 vs -0.0, R6) is subtracted from a non-zero f_u. The planted Z fixture is the arm that bites.
+PASS svr_sabotage_reach R6.zero [IDENTICAL]
+  R6.zero [IDENTICAL] signed zeros in SvrInit's f: +0.0 x 39, -0.0 x 13 (every -0.0 in the second half: yes); f_max over the lower set = -0.0/0x80000000 tied by 13 x +0.0 and 13 x -0.0; the selected ws0 (1024 entries) holds 13 x +0.0 and 13 x -0.0
+    REACHED: the twiddle keys and the radix sort (-0.0 -> 0x7fffffff sorts strictly before +0.0 -> 0x80000000), the f_max argmax tie (DEVIATION 635), svm.init.f and every svm.iterNNN.f hash.
+    NOT REACHED, recorded deliberately: the `diff` bits. diff = f_max - f_u and (+-0) - c is one float for every non-zero c; f_u is a zero only if every target is zero. The planted Z fixture remains the only thing that moves diff by a zero's sign.
+PASS svr_signed_zero_from_ordinary_input R6.zero [IDENTICAL]
+== svm/svc_main.mojo [IDENTICAL] 35/35 gates passed ==
+
+Running 1 tests for bin/tsgen/ts_svc_oracle_check.mojo 
+    PASS [ 164.449 ] test_svc_oracle_gates
+--------
+Summary [ 164.449 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

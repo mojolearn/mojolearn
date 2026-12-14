@@ -1,0 +1,15 @@
+check: ops_higher
+own_sha256: 54398b66a18ee7af0bc73a88d5f12a1c44d53e3bf40e3cd9ab07218d3e1cb419
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_ops_higher.mojo 
+    PASS [ 10.632 ] test_ops_higher
+--------
+Summary [ 10.632 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

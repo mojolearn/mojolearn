@@ -1,0 +1,15 @@
+check: spectral_contract
+own_sha256: eb7a2799458ddd12d83fdc7de98450a2cc284e293b11a4555e060b12ad2dc953
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 26248
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_spectral_contract.mojo 
+    PASS [ 5.140 ] test_fixtures
+--------
+Summary [ 5.140 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

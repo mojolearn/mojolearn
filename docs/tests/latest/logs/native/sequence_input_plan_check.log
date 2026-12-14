@@ -1,0 +1,8 @@
+sequence parallel output: 98307 cells, 1 resolved write tasks
+
+Running 2 tests for bin/tsgen/ts_sequence_input_plan_check.mojo 
+    PASS [ 13.961 ] test_metadata
+    PASS [ 4.973 ] test_buffers
+--------
+Summary [ 18.934 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

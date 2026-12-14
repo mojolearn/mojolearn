@@ -1,0 +1,15 @@
+check: bf16_conversion
+own_sha256: e29484eedbca6a21fd86ea3e87440633c1fe02e52d2e6e9faeaae6eff6d1feee
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_bf16_conversion.mojo 
+    PASS [ 27.668 ] test_host_units
+--------
+Summary [ 27.668 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

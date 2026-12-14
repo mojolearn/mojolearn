@@ -1,0 +1,24 @@
+check: trees_shap
+own_sha256: 41698f564180032a94f96a486b1c5f80094e1474ec8ad4173b47fabc3e4a714a
+rc: 0
+seconds: 4
+cases: 20
+failed_cases: 0
+skipped: 0
+maxrss_kb: 35920
+--- first error ---
+    PASS [ 17.011 ] test_agnostic_vote
+    PASS [ 21.946 ] test_agnostic_meta_hard_vote
+    PASS [ 20.002 ] test_agnostic_meta_bagging
+    PASS [ 20.534 ] test_agnostic_meta_stacking
+    PASS [ 13.638 ] test_agnostic_meta_ovr
+    PASS [ 15.853 ] test_agnostic_meta_calibrated
+    PASS [ 17.013 ] test_agnostic_meta_adaboost
+    PASS [ 36.954 ] test_agnostic_meta_regressor_shapes
+    PASS [ 21.997 ] test_agnostic_meta_stacking_labels
+    PASS [ 20.999 ] test_agnostic_select_member
+    PASS [ 11.999 ] test_agnostic_int_values
+    PASS [ 5.616 ] test_agnostic_label_propagation
+--------
+Summary [ 3302.336 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+

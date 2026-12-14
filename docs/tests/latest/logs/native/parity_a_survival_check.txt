@@ -1,0 +1,15 @@
+check: parity_a_survival_check
+own_sha256: 591fe56d267992f8c417cae6128b2175f68cf35fdbbf730aa8844ab7a9c1e695
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_parity_a_survival_check.mojo 
+    PASS [ 1.127 ] test_parity_survival_cox_relations
+--------
+Summary [ 1.127 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

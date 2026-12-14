@@ -1,0 +1,15 @@
+check: linalg_numpy_contract
+own_sha256: 2a1b5072e16051971906f31bd292fefc110cd54cceb697f916fc07c7a131d505
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_linalg_numpy_contract.mojo 
+    PASS [ 25.085 ] test_numpy_contract
+--------
+Summary [ 25.085 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

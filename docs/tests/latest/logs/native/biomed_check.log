@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_biomed_check.mojo 
+    PASS [ 54.438 ] test_biomed_check
+--------
+Summary [ 54.438 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: neighbors_ops
+own_sha256: 08a45aa3312568188a673697aede2b6a56fd2d7fce986232949eb3365d9e531e
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 26052
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_neighbors_ops.mojo 
+    PASS [ 1.585 ] test_table_then_cases
+--------
+Summary [ 1.585 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

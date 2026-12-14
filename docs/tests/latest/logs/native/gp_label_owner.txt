@@ -1,0 +1,16 @@
+check: gp_label_owner
+own_sha256: 601ee972336bcdd5e2fc3f54401f4e5db0f02db90e143a01874cf70eb5f8764a
+rc: 0
+seconds: 1
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 32640
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_gp_label_owner.mojo 
+    PASS [ 4.634 ] test_fixture
+    PASS [ 1.505 ] test_table_case
+--------
+Summary [ 6.140 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: oracle_biomed
+own_sha256: 879046dd3a2ca84064e06c244308f082c3ab62ec89ed1fe2e1272288fe0cc26e
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_oracle_biomed.mojo 
+    PASS [ 74.522 ] test_oracle_biomed
+--------
+Summary [ 74.522 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

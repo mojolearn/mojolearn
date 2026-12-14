@@ -1,0 +1,17 @@
+check: rank_logreg_rows_check
+own_sha256: 876911865176b40892d3d5adedd110de879d922afd177fe13f6310027fd3efe9
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 3 tests for bin/tsgen/ts_rank_logreg_rows_check.mojo 
+    PASS [ 11.357 ] test_tested_rows
+    PASS [ 0.005 ] test_csr_dense
+    PASS [ 0.003 ] test_ranked_rows
+--------
+Summary [ 11.365 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,22 @@
+
+Running 17 tests for bin/tslink-inc/native/parity_b_devices2_check.mojo 
+    PASS [ 182.131 ] test_ensemble_default_device
+    PASS [ 238.161 ] test_ensemble_cpu_device
+    PASS [ 66.713 ] test_member_follows_ensemble
+    PASS [ 111.524 ] test_gbdt_cpu_device
+    PASS [ 45.420 ] test_later_cpu_device
+    PASS [ 0.051 ] test_two_devices_same_bits
+    PASS [ 0.013 ] test_set_params_moves_fit
+    PASS [ 8.295 ] test_explainer_cpu_model
+    PASS [ 602.741 ] test_arima_cpu
+    PASS [ 1180.472 ] test_autoarima_cpu
+    PASS [ 0.051 ] test_fitted_on_other_device
+    PASS [ 1.764 ] test_hw_cpu_device
+    PASS [ 1.547 ] test_hw_default_device
+    PASS [ 0.031 ] test_hw_explicit_gpu
+    PASS [ 3.364 ] test_hw_interleave
+    PASS [ 4.097 ] test_hw_construct_again
+    PASS [ 28.917 ] test_hw_saved_model
+--------
+Summary [ 2475.299 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+

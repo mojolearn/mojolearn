@@ -1,0 +1,15 @@
+check: lof_plan_contract
+own_sha256: bfa33907516a2203293aed48e39a5a53d0463f902a565487cfab604de8555432
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 32640
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_lof_plan_contract.mojo 
+    PASS [ 10.371 ] test_fixtures
+--------
+Summary [ 10.371 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

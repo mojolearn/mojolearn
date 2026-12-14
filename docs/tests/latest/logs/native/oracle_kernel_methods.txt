@@ -1,0 +1,16 @@
+check: oracle_kernel_methods
+own_sha256: e088dbee0170b803dce1d3c64638752f1cd742a2d95ec574c10c8b5e46f945ca
+rc: 0
+seconds: 1
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_oracle_kernel_methods.mojo 
+    PASS [ 6.557 ] test_kernel_methods_oracle
+    PASS [ 73.253 ] test_rbf_sampler_invariants
+--------
+Summary [ 79.811 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

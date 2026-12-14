@@ -1,0 +1,15 @@
+check: oracle_neighbors
+own_sha256: d9807be573f175ffd23a3f3cf59f3d92f0f0c37b5891b790616e01faa57eb432
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_oracle_neighbors.mojo 
+    PASS [ 17.736 ] test_neighbors_oracle
+--------
+Summary [ 17.736 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

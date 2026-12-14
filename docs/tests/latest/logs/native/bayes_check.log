@@ -1,0 +1,10 @@
+hmc adapted: steps 0.7550238 0.74872506 0.83753646 0.75787366 0.72046727 0.65100557 0.94379175 0.8124578 inverse mass (0.86662614, 1.889037) mean acceptance 0.9699306545481086
+bayes samplers: all checks passed
+bayes diagnostics: all checks passed
+
+Running 2 tests for bin/tsgen/ts_bayes_check.mojo 
+    PASS [ 298.884 ] test_bayes_samplers
+    PASS [ 19.754 ] test_bayes_diagnostics
+--------
+Summary [ 318.638 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

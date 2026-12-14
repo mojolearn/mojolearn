@@ -1,0 +1,42 @@
+EMBTAPE plan0/pad-1/fresh/forward elements 1055 digest 7547887592596702552
+EMBTAPE plan0/pad-1/fresh/dW elements 185 digest 16996272126628917500
+EMBTAPE plan0/pad-1/carry/forward elements 1055 digest 7547887592596702552
+EMBTAPE plan0/pad-1/carry/dW elements 185 digest 15704795729787179251
+EMBTAPE plan0/pad4/fresh/forward elements 1055 digest 7547887592596702552
+EMBTAPE plan0/pad4/fresh/dW elements 185 digest 489229148932976476
+EMBTAPE plan0/pad4/carry/forward elements 1055 digest 7547887592596702552
+EMBTAPE plan0/pad4/carry/dW elements 185 digest 6104075727973086378
+EMBTAPE tied/plan0 elements 87 digest 806582802738700241
+EMBTAPE plan1/pad-1/fresh/forward elements 1055 digest 7547887592596702552
+EMBTAPE plan1/pad-1/fresh/dW elements 185 digest 16996272126628917500
+EMBTAPE plan1/pad-1/carry/forward elements 1055 digest 7547887592596702552
+EMBTAPE plan1/pad-1/carry/dW elements 185 digest 15704795729787179251
+EMBTAPE plan1/pad4/fresh/forward elements 1055 digest 7547887592596702552
+EMBTAPE plan1/pad4/fresh/dW elements 185 digest 489229148932976476
+EMBTAPE plan1/pad4/carry/forward elements 1055 digest 7547887592596702552
+EMBTAPE plan1/pad4/carry/dW elements 185 digest 6104075727973086378
+EMBTAPE tied/plan1 elements 87 digest 806582802738700241
+EMBTAPE plan2/pad-1/fresh/forward elements 1055 digest 7547887592596702552
+EMBTAPE plan2/pad-1/fresh/dW elements 185 digest 16996272126628917500
+EMBTAPE plan2/pad-1/carry/forward elements 1055 digest 7547887592596702552
+EMBTAPE plan2/pad-1/carry/dW elements 185 digest 15704795729787179251
+EMBTAPE plan2/pad4/fresh/forward elements 1055 digest 7547887592596702552
+EMBTAPE plan2/pad4/fresh/dW elements 185 digest 489229148932976476
+EMBTAPE plan2/pad4/carry/forward elements 1055 digest 7547887592596702552
+EMBTAPE plan2/pad4/carry/dW elements 185 digest 6104075727973086378
+EMBTAPE tied/plan2 elements 87 digest 806582802738700241
+EMBTAPE wide-ids/plan0/forward elements 1 digest 13037417975960849738
+EMBTAPE wide-ids/plan0/dW elements 3 digest 16151596933854450254
+EMBTAPE wide-ids/plan1/forward elements 1 digest 13037417975960849738
+EMBTAPE wide-ids/plan1/dW elements 3 digest 16151596933854450254
+EMBTAPE inference/forward elements 371 digest 3944851826720953386
+EMBTAPE refusal id -1 position 300 REFUSED
+EMBTAPE refusal id 13 position 599 REFUSED
+EMBTAPE refusal handles REFUSED
+PASS embedding tape cases 35 summary 14102791142353403509
+
+Running 1 tests for bin/tsgen/ts_autograd_embedding_cpu.mojo 
+    PASS [ 8.394 ] test_embedding_cpu
+--------
+Summary [ 8.394 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

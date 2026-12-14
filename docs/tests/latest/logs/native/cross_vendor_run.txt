@@ -1,0 +1,15 @@
+check: cross_vendor_run
+own_sha256: b30368b784188c4f2fd6f2791b376743e257a204cf4bbedbd4af274d296e97ec
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_cross_vendor_run.mojo 
+    PASS [ 5.942 ] test_state_contracts
+--------
+Summary [ 5.942 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: trees_calibrated_fit
+own_sha256: 893e9a09cf1a06cb2ce6224695d842d6273a9b2ae94b7c2856a0ec40755bd534
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_trees_calibrated_fit.mojo 
+    PASS [ 35.915 ] test_trees_calibrated_fit
+--------
+Summary [ 35.915 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

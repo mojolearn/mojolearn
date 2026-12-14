@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_vdl_gbdt_ctr_importances.mojo 
+    PASS [ 0.001 ] test_host_build
+--------
+Summary [ 0.001 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

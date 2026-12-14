@@ -1,0 +1,29 @@
+compressed index layout (host):
+  feature  folds  policy       column  shift  first_fold
+    0        1     BinaryFeatures    0      31      0
+    1        2     HalfByteFeatures    1      28      2
+    2        15     HalfByteFeatures    1      24      4
+    3        16     OneByteFeatures    2      24      19
+    4        200     OneByteFeatures    2      16      35
+    5        0     BinaryFeatures    0      0      1
+    6        1     BinaryFeatures    0      30      1
+  columns: 3  histogram cells: 235
+  layout errors: 0
+  policies, shared columns, shifts and slices all correct
+  blocks: 3 (one per policy PRESENT)
+     BinaryFeatures  features 2  total folds 2  first column 0
+     HalfByteFeatures  features 2  total folds 17  first column 1
+     OneByteFeatures  features 2  total folds 216  first column 2
+  block errors: 0
+  every policy's block carries its own contiguous fold slices
+  resolved 235 bin-features across 3 policies
+  resolution errors: 0
+  every feature boundary and policy crossing resolves correctly
+
+Running 3 tests for bin/tsgen/ts_layout_check.mojo 
+    PASS [ 0.133 ] test_layout
+    PASS [ 0.066 ] test_feature_blocks
+    PASS [ 0.024 ] test_split_resolution
+--------
+Summary [ 0.224 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

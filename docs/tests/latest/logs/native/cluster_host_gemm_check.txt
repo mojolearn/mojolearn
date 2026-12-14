@@ -1,0 +1,24 @@
+check: cluster_host_gemm_check
+own_sha256: 83fa60316bd58aabf25367dd9cf7e0b9e7139f9b40fe3b2d1fee7db40598f26b
+rc: 0
+seconds: 2
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+  NN one leaf, no tail: 12432 cells equal
+  NN ragged leaves: 840 cells equal; 785 differ from the serial chain
+  TN many leaves: 784 cells equal; 776 differ from the serial chain
+  TN capped leaf: 99 cells equal; 98 differ from the serial chain
+  TN tail only: 30 cells equal; 30 differ from the serial chain
+  NT cell path: 510 cells equal; 477 differ from the serial chain
+  NN subnormal right operand: 221 cells equal
+  NN subnormal left operand: 221 cells equal
+PASS cluster host_gemm_check
+
+Running 1 tests for bin/tsgen/ts_cluster_host_gemm_check.mojo 
+    PASS [ 996.199 ] test_host_gemm
+--------
+Summary [ 996.199 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

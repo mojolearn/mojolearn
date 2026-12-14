@@ -1,0 +1,24 @@
+check: x_prep_stats_tests_check
+own_sha256: 84cdb605bbddb4dae729fa995cb98fbade6d8b048c6f6638983090b98fd45cd5
+rc: 0
+seconds: 3
+cases: 18
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+    PASS [ 0.666 ] test_ttest_ind
+    PASS [ 0.021 ] test_ttest_one_and_paired
+    PASS [ 97.707 ] test_sample_route_known_values
+    PASS [ 0.018 ] test_student_quantile
+    PASS [ 0.038 ] test_word_bodies_match_the_host_set
+    PASS [ 941.883 ] test_multitest_stages_match_the_serial_rules
+    PASS [ 0.032 ] test_corrections
+    PASS [ 575.206 ] test_corrections_wide_equal_serial
+    PASS [ 36.547 ] test_permutation_mannwhitneyu_exact
+    PASS [ 34.824 ] test_permutation_wilcoxon_exact
+    PASS [ 38.600 ] test_permutation_ttest_exact
+    PASS [ 42.929 ] test_resampled_counts_and_seed
+--------
+Summary [ 1778.465 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
+

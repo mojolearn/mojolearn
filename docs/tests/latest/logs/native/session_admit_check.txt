@@ -1,0 +1,16 @@
+check: session_admit_check
+own_sha256: ae7aa4227f25b4fef1fdf9338469b5e075c0435c53da968203bad8cf15c8d15e
+rc: 0
+seconds: 1
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_session_admit_check.mojo 
+    PASS [ 10.322 ] test_session_admit_linear
+    PASS [ 0.026 ] test_session_admit_refusals
+--------
+Summary [ 10.348 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

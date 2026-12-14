@@ -1,0 +1,15 @@
+check: training_neural_inference
+own_sha256: a4b3b16445012d23a2ef44f7a2b2fe00b15f13eb0a1b7a3d1507375c228cc3c7
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_training_neural_inference.mojo 
+    PASS [ 6.633 ] test_neural_inference
+--------
+Summary [ 6.633 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

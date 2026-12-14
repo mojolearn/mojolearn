@@ -1,0 +1,24 @@
+check: neural_blocks
+own_sha256: 7c3178c161bb61e7793e83818e9e346821474425f927c52cfd408e28e66021f6
+rc: 0
+seconds: 7
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 1181360
+--- first error ---
+NEURAL_BLOCKS trapezoid_scan_h1 params 109 digest 5371293045682281016
+NEURAL_BLOCKS lm_head_logits params 208 digest 17656890029989354755
+PASS NEURAL_BLOCKS blocks 23
+NEURAL_BLOCKS lm_head_token_loss_0 params 44 loss 2.5452504 digest 11108790232435158226
+NEURAL_BLOCKS lm_head_token_loss_1 params 96 loss 2.425801 digest 12471558340238927144
+PASS NEURAL_BLOCKS lm_head token loss 2
+PASS NEURAL_BLOCKS embedding seeded probe 7 ids 32 outputs
+
+Running 3 tests for bin/tsgen/ts_neural_blocks.mojo 
+    PASS [ 6830.377 ] test_neural_blocks
+    PASS [ 5.240 ] test_lm_head_token_loss
+    PASS [ 0.053 ] test_embedding_seeded_probe
+--------
+Summary [ 6835.671 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

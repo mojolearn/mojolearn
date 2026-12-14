@@ -1,0 +1,1493 @@
+* installing *source* package ‘mojolearn’ ...
+** using staged installation
+mojolearn configure: header from src/capi, library libmojolearn_core from build/capi, runtime from .pixi/envs/default/lib
+** libs
+gcc -I"/usr/share/R/include" -DNDEBUG -I"src/capi"     -fpic  -g -O2 -ffile-prefix-map=/build/r-base-4A2Reg/r-base-4.1.2=. -fstack-protector-strong -Wformat -Werror=format-security -Wdate-time -D_FORTIFY_SOURCE=2 -g  -c init.c -o init.o
+gcc -I"/usr/share/R/include" -DNDEBUG -I"src/capi"     -fpic  -g -O2 -ffile-prefix-map=/build/r-base-4A2Reg/r-base-4.1.2=. -fstack-protector-strong -Wformat -Werror=format-security -Wdate-time -D_FORTIFY_SOURCE=2 -g  -c mojolearn_glue.c -o mojolearn_glue.o
+gcc -shared -L/usr/lib/R/lib -Wl,-Bsymbolic-functions -flto=auto -ffat-lto-objects -flto=auto -Wl,-z,relro -o mojolearn.so init.o mojolearn_glue.o -Lbuild/capi -Wl,--disable-new-dtags -Wl,-rpath,build/capi -Wl,-rpath,.pixi/envs/default/lib -lmojolearn_core -L/usr/lib/R/lib -lR
+installing to /root/mojolearn/box-out/nvc-cpuchk-20261214T032139Z-821297/adapters.work/rlib/00LOCK-mojolearn/00new/mojolearn/libs
+** R
+** inst
+** byte-compile and prepare package for lazy loading
+** help
+*** installing help indices
+** building package indices
+** testing if installed package can be loaded from temporary location
+** checking absolute paths in shared objects and dynamic libraries
+** testing if installed package can be loaded from final location
+** testing if installed package keeps a record of temporary installation path
+* DONE (mojolearn)
+✔ | F W S  OK | Context
+
+⠏ |         0 | abi10                                                           
+⠹ |         3 | abi10                                                           
+⠇ |         9 | abi10                                                           
+⠼ |        15 | abi10                                                           
+⠇ |        19 | abi10                                                           
+⠹ |        23 | abi10                                                           
+⠙ |        42 | abi10                                                           
+⠧ |        48 | abi10                                                           
+⠹ |        63 | abi10                                                           
+⠧ |        68 | abi10                                                           
+⠇ |        69 | abi10                                                           
+⠼ |        75 | abi10                                                           
+⠼ |        85 | abi10                                                           
+✔ |        87 | abi10 [3.0s]
+
+⠏ |         0 | conformance                                                     cases F 1
+cases E 444
+cases S 6
+cases V 2764
+cases X 563
+cases M 1246
+skipped 233
+
+⠏ |        10 | conformance                                                     
+⠦ |        17 | conformance                                                     
+⠋ |        31 | conformance                                                     
+⠋ |        41 | conformance                                                     
+⠇ |        49 | conformance                                                     
+⠹ |        63 | conformance                                                     
+⠏ |        80 | conformance                                                     
+⠼ |       115 | conformance                                                     
+⠹ |       143 | conformance                                                     
+⠇ |       149 | conformance                                                     
+⠇ |       159 | conformance                                                     
+⠋ |       181 | conformance                                                     
+⠹ |       193 | conformance                                                     
+⠦ |       207 | conformance                                                     
+⠇ |       219 | conformance                                                     
+⠋ |       231 | conformance                                                     
+⠧ |       248 | conformance                                                     
+⠹ |       263 | conformance                                                     
+⠦ |       277 | conformance                                                     
+⠦ |       287 | conformance                                                     
+⠼ |       295 | conformance                                                     
+⠹ |       303 | conformance                                                     
+⠹ |       313 | conformance                                                     
+⠦ |       327 | conformance                                                     
+⠦ |       357 | conformance                                                     
+⠋ |       381 | conformance                                                     
+⠼ |       405 | conformance                                                     
+⠼ |       415 | conformance                                                     
+⠦ |       427 | conformance                                                     
+⠇ |       449 | conformance                                                     
+⠇ |     1 458 | conformance                                                     
+⠙ |     1 461 | conformance                                                     
+⠦ |     1 476 | conformance                                                     
+⠋ |     1 490 | conformance                                                     
+⠸ |     2 502 | conformance                                                     
+⠇ |     2 507 | conformance                                                     
+⠸ |     2 512 | conformance                                                     
+⠏ |     2 518 | conformance                                                     
+⠦ |     2 525 | conformance                                                     
+⠹ |     2 531 | conformance                                                     
+⠋ |     2 539 | conformance                                                     
+⠙ |     2 540 | conformance                                                     
+⠦ |     2 545 | conformance                                                     
+⠙ |     2 550 | conformance                                                     
+⠴ |     2 554 | conformance                                                     
+⠏ |     2 558 | conformance                                                     
+⠴ |     2 564 | conformance                                                     
+⠸ |     2 572 | conformance                                                     
+⠸ |     2 582 | conformance                                                     
+⠴ |     2 584 | conformance                                                     
+⠸ |     2 592 | conformance                                                     
+⠹ |     2 601 | conformance                                                     
+⠧ |     2 606 | conformance                                                     
+⠸ |     2 622 | conformance                                                     
+⠹ |     2 631 | conformance                                                     
+⠙ |     2 640 | conformance                                                     
+⠧ |     2 646 | conformance                                                     
+⠴ |     2 654 | conformance                                                     
+⠏ |     2 658 | conformance                                                     
+⠹ |     2 661 | conformance                                                     
+⠦ |     2 665 | conformance                                                     
+⠋ |     2 669 | conformance                                                     
+⠼ |     2 673 | conformance                                                     
+⠦ |     2 675 | conformance                                                     
+⠦ |     2 685 | conformance                                                     
+⠙ |     2 700 | conformance                                                     
+⠦ |     2 705 | conformance                                                     
+⠧ |     2 706 | conformance                                                     
+⠙ |     2 710 | conformance                                                     
+⠼ |     2 713 | conformance                                                     
+⠋ |     2 719 | conformance                                                     
+⠋ |     2 729 | conformance                                                     
+⠇ |     2 737 | conformance                                                     
+⠇ |     2 757 | conformance                                                     
+⠙ |     2 770 | conformance                                                     
+⠴ |     2 784 | conformance                                                     
+⠧ |     2 796 | conformance                                                     
+⠦ |     2 805 | conformance                                                     
+⠙ |     2 810 | conformance                                                     
+⠦ |     2 815 | conformance                                                     
+⠼ |     2 823 | conformance                                                     
+⠸ |     2 842 | conformance                                                     
+⠏ |     2 848 | conformance                                                     
+⠴ |     2 864 | conformance                                                     
+⠇ |     2 877 | conformance                                                     
+⠋ |     2 889 | conformance                                                     
+⠴ |     2 894 | conformance                                                     
+⠧ |     2 906 | conformance                                                     
+⠸ |     2 922 | conformance                                                     
+⠙ |     2 930 | conformance                                                     
+⠇ |     2 937 | conformance                                                     
+⠇ |     2 947 | conformance                                                     
+⠸ |     2 952 | conformance                                                     
+⠦ |     2 965 | conformance                                                     
+⠹ |     2 981 | conformance                                                     
+⠧ |     2 986 | conformance                                                     
+⠴ |     2 994 | conformance                                                     
+⠹ |     2 1001 | conformance                                                    
+⠸ |     2 1002 | conformance                                                    
+⠋ |     2 1009 | conformance                                                    
+⠙ |     2 1010 | conformance                                                    
+⠇ |     2 1017 | conformance                                                    
+⠴ |     2 1024 | conformance                                                    
+⠹ |     2 1031 | conformance                                                    
+⠙ |     2 1040 | conformance                                                    
+⠙ |     2 1050 | conformance                                                    
+⠋ |     2 1059 | conformance                                                    
+⠧ |     2 1076 | conformance                                                    
+⠸ |     2 1082 | conformance                                                    
+⠙ |     2 1090 | conformance                                                    
+⠇ |     2 1097 | conformance                                                    
+⠦ |     2 1105 | conformance                                                    
+⠙ |     2 1120 | conformance                                                    
+⠇ |     2 1127 | conformance                                                    
+⠦ |     2 1145 | conformance                                                    
+⠹ |     2 1161 | conformance                                                    
+⠇ |     2 1177 | conformance                                                    
+⠦ |     2 1185 | conformance                                                    
+⠧ |     2 1196 | conformance                                                    
+⠼ |     2 1203 | conformance                                                    
+⠋ |     2 1219 | conformance                                                    
+⠼ |     2 1233 | conformance                                                    
+⠋ |     2 1249 | conformance                                                    
+⠴ |     2 1264 | conformance                                                    
+⠹ |     2 1271 | conformance                                                    
+⠸ |     2 1272 | conformance                                                    
+⠦ |     2 1275 | conformance                                                    
+⠋ |     2 1279 | conformance                                                    
+⠙ |     2 1280 | conformance                                                    
+⠇ |     2 1287 | conformance                                                    
+⠋ |     2 1289 | conformance                                                    
+⠧ |     2 1296 | conformance                                                    
+⠼ |     2 1303 | conformance                                                    
+⠹ |     2 1311 | conformance                                                    
+⠏ |     2 1318 | conformance                                                    
+⠦ |     2 1325 | conformance                                                    
+⠼ |     2 1333 | conformance                                                    
+⠙ |     2 1340 | conformance                                                    
+⠇ |     2 1347 | conformance                                                    
+⠧ |     2 1356 | conformance                                                    
+⠼ |     2 1373 | conformance                                                    
+⠏ |     2 1388 | conformance                                                    
+⠦ |     2 1395 | conformance                                                    
+⠹ |     2 1401 | conformance                                                    
+⠦ |     2 1405 | conformance                                                    
+⠏ |     2 1408 | conformance                                                    
+⠦ |     2 1415 | conformance                                                    
+⠼ |     2 1423 | conformance                                                    
+⠴ |     2 1434 | conformance                                                    
+⠼ |     2 1443 | conformance                                                    
+⠹ |     2 1451 | conformance                                                    
+⠋ |     2 1459 | conformance                                                    
+⠹ |     2 1461 | conformance                                                    
+⠏ |     2 1468 | conformance                                                    
+⠋ |     2 1469 | conformance                                                    
+⠧ |     2 1476 | conformance                                                    
+⠏ |     2 1478 | conformance                                                    
+⠸ |     2 1482 | conformance                                                    
+⠧ |     2 1486 | conformance                                                    
+⠙ |     2 1490 | conformance                                                    
+⠇ |     2 1497 | conformance                                                    
+⠹ |     2 1501 | conformance                                                    
+⠧ |     2 1506 | conformance                                                    
+⠼ |     2 1513 | conformance                                                    
+⠹ |     2 1521 | conformance                                                    
+⠏ |     2 1528 | conformance                                                    
+⠼ |     2 1533 | conformance                                                    
+⠏ |     2 1538 | conformance                                                    
+⠼ |     2 1543 | conformance                                                    
+⠏ |     2 1548 | conformance                                                    
+⠹ |     2 1551 | conformance                                                    
+⠧ |     2 1556 | conformance                                                    
+⠏ |     2 1558 | conformance                                                    
+⠴ |     2 1564 | conformance                                                    
+⠦ |     2 1565 | conformance                                                    
+⠧ |     2 1566 | conformance                                                    
+⠼ |     2 1573 | conformance                                                    
+⠙ |     2 1580 | conformance                                                    
+⠇ |     2 1587 | conformance                                                    
+⠦ |     2 1595 | conformance                                                    
+⠇ |     2 1607 | conformance                                                    
+⠴ |     2 1614 | conformance                                                    
+⠹ |     2 1621 | conformance                                                    
+⠙ |     2 1630 | conformance                                                    
+⠴ |     2 1644 | conformance                                                    
+⠹ |     2 1651 | conformance                                                    
+⠏ |     2 1658 | conformance                                                    
+⠦ |     2 1665 | conformance                                                    
+⠙ |     2 1670 | conformance                                                    
+⠴ |     2 1674 | conformance                                                    
+⠹ |     2 1681 | conformance                                                    
+⠸ |     2 1682 | conformance                                                    
+⠋ |     2 1689 | conformance                                                    
+⠸ |     2 1692 | conformance                                                    
+⠋ |     2 1699 | conformance                                                    
+⠼ |     2 1713 | conformance                                                    
+⠋ |     2 1719 | conformance                                                    
+⠧ |     2 1726 | conformance                                                    
+⠼ |     2 1733 | conformance                                                    
+⠙ |     2 1740 | conformance                                                    
+⠇ |     2 1747 | conformance                                                    
+⠦ |     2 1755 | conformance                                                    
+⠸ |     2 1762 | conformance                                                    
+⠏ |     2 1768 | conformance                                                    
+⠧ |     2 1786 | conformance                                                    
+⠋ |     2 1789 | conformance                                                    
+⠇ |     2 1797 | conformance                                                    
+⠙ |     2 1810 | conformance                                                    
+⠦ |     2 1825 | conformance                                                    
+⠏ |     2 1838 | conformance                                                    
+⠧ |     2 1846 | conformance                                                    
+⠴ |     2 1854 | conformance                                                    
+⠹ |     2 1861 | conformance                                                    
+⠏ |     2 1868 | conformance                                                    
+⠸ |     2 1882 | conformance                                                    
+⠹ |     2 1891 | conformance                                                    
+⠏ |     2 1898 | conformance                                                    
+⠧ |     2 1906 | conformance                                                    
+⠴ |     2 1914 | conformance                                                    
+⠹ |     2 1921 | conformance                                                    
+⠙ |     2 1930 | conformance                                                    
+⠼ |     2 1943 | conformance                                                    
+⠹ |     2 1951 | conformance                                                    
+⠹ |     2 1961 | conformance                                                    
+⠋ |     2 1969 | conformance                                                    
+⠏ |     2 1978 | conformance                                                    
+⠇ |     2 1987 | conformance                                                    
+⠋ |     2 1999 | conformance                                                    
+⠇ |     2 2007 | conformance                                                    
+⠋ |     2 2019 | conformance                                                    
+⠏ |     2 2028 | conformance                                                    
+⠴ |     2 2034 | conformance                                                    
+⠴ |     2 2044 | conformance                                                    
+⠼ |     2 2053 | conformance                                                    
+⠸ |     2 2062 | conformance                                                    
+⠋ |     2 2069 | conformance                                                    
+⠧ |     2 2076 | conformance                                                    
+⠼ |     2 2083 | conformance                                                    
+⠦ |     2 2095 | conformance                                                    
+⠧ |     2 2106 | conformance                                                    
+⠧ |     2 2116 | conformance                                                    
+⠦ |     2 2125 | conformance                                                    
+⠏ |     2 2138 | conformance                                                    
+⠴ |     2 2154 | conformance                                                    
+⠏ |     2 2168 | conformance                                                    
+⠏ |     2 2178 | conformance                                                    
+⠋ |     2 2189 | conformance                                                    
+⠴ |     2 2194 | conformance                                                    
+⠹ |     2 2201 | conformance                                                    
+⠇ |     2 2207 | conformance                                                    
+⠏ |     2 2208 | conformance                                                    
+⠋ |     2 2219 | conformance                                                    
+⠹ |     2 2231 | conformance                                                    
+⠙ |     2 2240 | conformance                                                    
+⠹ |     2 2241 | conformance                                                    
+⠏ |     2 2248 | conformance                                                    
+⠋ |     2 2249 | conformance                                                    
+⠧ |     2 2256 | conformance                                                    
+⠦ |     2 2265 | conformance                                                    
+⠸ |     2 2272 | conformance                                                    
+⠼ |     2 2273 | conformance                                                    
+⠙ |     2 2280 | conformance                                                    
+⠹ |     2 2281 | conformance                                                    
+⠏ |     2 2288 | conformance                                                    
+⠋ |     2 2289 | conformance                                                    
+⠧ |     2 2296 | conformance                                                    
+⠇ |     2 2297 | conformance                                                    
+⠴ |     2 2304 | conformance                                                    
+⠦ |     2 2305 | conformance                                                    
+⠼ |     2 2313 | conformance                                                    
+⠹ |     2 2321 | conformance                                                    
+⠏ |     2 2328 | conformance                                                    
+⠇ |     2 2337 | conformance                                                    
+⠴ |     2 2344 | conformance                                                    
+⠧ |     2 2376 | conformance                                                    
+⠇ |     2 2407 | conformance                                                    
+⠧ |     2 2436 | conformance                                                    
+⠹ |     2 2461 | conformance                                                    
+⠧ |     2 2486 | conformance                                                    
+⠋ |     2 2509 | conformance                                                    
+⠧ |     2 2536 | conformance                                                    
+⠦ |     2 2555 | conformance                                                    
+✔ |     2 2574 | conformance [82.5s]
+────────────────────────────────────────────────────────────────────────────────
+Skip (test-conformance.R:157:3): ABI 10: an estimator with GPU kernels only constructs on a CPU library and its fit is refused
+Reason: no gpu_only case, or this library is a GPU column
+
+Skip (test-conformance.R:184:1): an estimator the C path does not serve yet is refused by name at construction (spec C27, C31)
+Reason: empty test
+────────────────────────────────────────────────────────────────────────────────
+
+⠏ |         0 | folds                                                           
+✔ |         4 | folds
+
+⠏ |         0 | frames                                                          
+⠸ |        14 | frames                                                          
+⠋ |        21 | frames                                                          
+⠇ |        29 | frames                                                          
+⠧ |        38 | frames                                                          
+⠼ |        65 | frames                                                          
+✔ |        83 | frames [0.7s]
+
+⠏ |         0 | function-conformance                                            
+⠹ |        63 | function-conformance                                            
+⠋ |       141 | function-conformance                                            
+⠇ |       219 | function-conformance                                            
+⠴ |       306 | function-conformance                                            
+⠙ |       392 | function-conformance                                            
+⠼ |       485 | function-conformance                                            
+⠦ |       557 | function-conformance                                            
+⠏ |       650 | function-conformance                                            
+⠹ |       723 | function-conformance                                            
+⠏ |       820 | function-conformance                                            
+⠙ |       902 | function-conformance                                            
+⠴ |       966 | function-conformance                                            
+⠦ |       1047 | function-conformance                                           
+⠏ |       1120 | function-conformance                                           
+⠏ |       1190 | function-conformance                                           
+⠴ |     3 1273 | function-conformance                                           
+⠋ |     5 1346 | function-conformance                                           
+⠸ |     5 1419 | function-conformance                                           
+⠴ |     5 1471 | function-conformance                                           
+⠼ |     5 1490 | function-conformance                                           
+⠙ |     5 1507 | function-conformance                                           
+⠋ |     5 1526 | function-conformance                                           
+⠦ |     5 1582 | function-conformance                                           
+⠧ |     6 1642 | function-conformance                                           
+⠇ |     6 1703 | function-conformance                                           
+⠋ |     6 1785 | function-conformance                                           
+⠴ |     7 1869 | function-conformance                                           
+⠹ |     7 1956 | function-conformance                                           
+⠧ |     8 2030 | function-conformance                                           
+⠸ |     8 2066 | function-conformance                                           
+⠋ |     8 2123 | function-conformance                                           
+⠙ |     8 2204 | function-conformance                                           
+⠧ |     9 2279 | function-conformance                                           
+⠹ |     9 2364 | function-conformance                                           
+⠇ |     10 2379 | function-conformance                                          
+⠧ |     11 2447 | function-conformance                                          
+⠋ |     13 2528 | function-conformance                                          
+⠏ |     13 2597 | function-conformance                                          
+⠙ |     13 2669 | function-conformance                                          
+⠴ |     14 2732 | function-conformance                                          
+⠦ |     15 2802 | function-conformance                                          
+⠼ |     15 2850 | function-conformance                                          
+⠙ |     16 2896 | function-conformance                                          
+⠋ |     20 2951 | function-conformance                                          
+⠦ |     23 3014 | function-conformance                                          
+⠋ |     32 3079 | function-conformance                                          
+⠴ |     32 3154 | function-conformance                                          
+⠴ |     32 3214 | function-conformance                                          
+⠹ |     34 3269 | function-conformance                                          
+⠹ |     34 3299 | function-conformance                                          
+⠹ |     34 3309 | function-conformance                                          
+⠇ |     39 3380 | function-conformance                                          
+⠧ |     39 3459 | function-conformance                                          
+⠹ |     41 3542 | function-conformance                                          
+⠇ |     45 3614 | function-conformance                                          
+⠙ |     45 3687 | function-conformance                                          
+⠏ |     46 3764 | function-conformance                                          
+⠏ |   2 46 3842 | function-conformance                                          
+⠇ |   2 47 3930 | function-conformance                                          
+⠴ |   2 48 3996 | function-conformance                                          
+⠸ |   2 49 4073 | function-conformance                                          
+⠸ |   2 49 4153 | function-conformance                                          
+⠸ |   2 49 4223 | function-conformance                                          
+⠋ |   2 49 4260 | function-conformance                                          
+⠧ |   2 49 4337 | function-conformance                                          
+⠙ |   2 49 4371 | function-conformance                                          
+⠧ |   2 49 4407 | function-conformance                                          
+⠹ |   2 49 4442 | function-conformance                                          
+⠋ |   2 49 4460 | function-conformance                                          
+⠏ |   2 50 4478 | function-conformance                                          
+⠼ |   2 50 4493 | function-conformance                                          
+⠦ |   2 50 4515 | function-conformance                                          
+⠇ |   2 50 4557 | function-conformance                                          
+⠴ |   2 51 4593 | function-conformance                                          
+⠦ |   2 52 4653 | function-conformance                                          
+⠴ |   2 59 4685 | function-conformance                                          
+⠏ |   2 63 4735 | function-conformance                                          
+⠧ |   2 68 4778 | function-conformance                                          
+⠼ |   2 71 4832 | function-conformance                                          
+⠋ |   2 71 4898 | function-conformance                                          
+⠙ |   2 73 4977 | function-conformance                                          
+⠦ |   2 73 5052 | function-conformance                                          
+⠇ |   2 73 5124 | function-conformance                                          
+⠴ |   2 73 5181 | function-conformance                                          
+⠙ |   2 73 5237 | function-conformance                                          
+⠙ |   2 73 5287 | function-conformance                                          
+⠏ |   2 74 5364 | function-conformance                                          
+⠼ |   2 74 5449 | function-conformance                                          
+⠹ |   2 74 5517 | function-conformance                                          
+⠇ |   2 74 5583 | function-conformance                                          
+⠧ |   2 74 5662 | function-conformance                                          
+⠧ |   2 74 5732 | function-conformance                                          
+⠼ |   2 75 5798 | function-conformance                                          
+⠴ |   2 86 5858 | function-conformance                                          
+⠸ |   2 106 5916 | function-conformance                                         
+⠴ |   2 109 6005 | function-conformance                                         
+⠧ |   2 109 6097 | function-conformance                                         
+⠦ |   2 109 6186 | function-conformance                                         
+⠇ |   2 109 6268 | function-conformance                                         
+⠋ |   2 109 6300 | function-conformance                                         
+⠏ |   2 109 6319 | function-conformance                                         
+⠋ |   2 109 6340 | function-conformance                                         
+⠴ |   2 109 6355 | function-conformance                                         
+⠦ |   2 109 6376 | function-conformance                                         
+⠋ |   2 109 6400 | function-conformance                                         
+⠹ |   2 109 6472 | function-conformance                                         
+⠴ |   2 109 6565 | function-conformance                                         
+⠙ |   2 109 6661 | function-conformance                                         
+⠦ |   2 109 6736 | function-conformance                                         
+⠴ |   2 109 6825 | function-conformance                                         
+⠸ |   2 109 6913 | function-conformance                                         
+⠏ |   2 109 7009 | function-conformance                                         
+⠧ |   2 109 7097 | function-conformance                                         
+⠙ |   2 109 7181 | function-conformance                                         
+⠋ |   2 109 7250 | function-conformance                                         
+⠹ |   2 110 7311 | function-conformance                                         
+⠇ |   2 111 7346 | function-conformance                                         
+⠹ |   2 111 7360 | function-conformance                                         
+⠙ |   2 111 7379 | function-conformance                                         
+⠇ |   2 111 7426 | function-conformance                                         
+⠏ |   2 111 7447 | function-conformance                                         
+⠋ |   2 111 7498 | function-conformance                                         
+⠧ |   2 112 7554 | function-conformance                                         
+⠏ |   2 112 7616 | function-conformance                                         
+⠹ |   2 117 7674 | function-conformance                                         
+⠴ |   2 123 7751 | function-conformance                                         
+⠸ |   2 123 7819 | function-conformance                                         
+⠏ |   2 123 7885 | function-conformance                                         
+⠏ |   2 123 7965 | function-conformance                                         
+⠹ |   2 123 8038 | function-conformance                                         
+⠋ |   2 124 8125 | function-conformance                                         
+⠋ |   2 124 8195 | function-conformance                                         
+⠧ |   2 124 8272 | function-conformance                                         
+⠇ |   2 124 8353 | function-conformance                                         
+⠸ |   2 126 8426 | function-conformance                                         
+⠦ |   2 128 8517 | function-conformance                                         
+⠴ |   2 129 8605 | function-conformance                                         
+⠴ |   2 130 8654 | function-conformance                                         
+⠹ |   2 131 8680 | function-conformance                                         
+⠏ |   2 131 8767 | function-conformance                                         
+⠏ |   2 134 8794 | function-conformance                                         
+⠏ |   2 134 8834 | function-conformance                                         
+⠏ |   2 134 8884 | function-conformance                                         
+⠹ |   2 134 8967 | function-conformance                                         
+⠏ |   2 135 9023 | function-conformance                                         
+⠴ |   2 135 9059 | function-conformance                                         
+⠴ |   2 135 9089 | function-conformance                                         
+⠏ |   2 135 9113 | function-conformance                                         
+⠦ |   2 135 9170 | function-conformance                                         
+⠇ |   2 135 9262 | function-conformance                                         
+⠙ |   2 139 9321 | function-conformance                                         
+⠹ |   2 141 9360 | function-conformance                                         
+✔ |   2 142 9360 | function-conformance [15.9s]
+────────────────────────────────────────────────────────────────────────────────
+Skip (test-function-conformance.R:246:5): function check replays its conformance cases
+Reason: check takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function recipe replays its conformance cases
+Reason: recipe takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function verify_check_model replays its conformance cases
+Reason: verify_check_model owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function chem.morgan_fingerprint replays its conformance cases
+Reason: chem.morgan_fingerprint takes 11 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function chem.path_fingerprint replays its conformance cases
+Reason: chem.path_fingerprint takes 11 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function cross_vendor.trainer_state_hash replays its conformance cases
+Reason: cross_vendor.trainer_state_hash owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function fft.fft replays its conformance cases
+Reason: R cannot pass the array out of dtype C64: R holds no such array for the core to write in place; fft.fft (old test_refusals fft(z, n=4.0) 'integer': core/schema/functions/fft.json fft n kind_texts (float)): the core read R's untyped whole double n = 4 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-function-conformance.R:246:5): function fft.fft2 replays its conformance cases
+Reason: fft.fft2: the core read R's untyped whole double axes = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-function-conformance.R:246:5): function spatial_neighbors replays its conformance cases
+Reason: spatial_neighbors: the core read R's untyped whole double n_neighs = 6 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (the core refused the int: "ValueError: spatial_neighbors: n_neighs must be in [1, n_points - 1] = [1, 2], got 6")
+
+Skip (test-function-conformance.R:246:5): function ripley replays its conformance cases
+Reason: ripley (old test_ripley_refusals n_steps=5.0 (TypeError): core/schema/functions/graph.json ripley n_steps kind_texts (float)): the core read R's untyped whole double n_steps = 5 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-function-conformance.R:246:5): function co_occurrence replays its conformance cases
+Reason: co_occurrence: the core read R's untyped whole double n_splits = 2 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (the core refused the int: "ValueError: co_occurrence: n_splits=2 is not supported: the pairs are counted without the n x n distance matrix, so no split is needed; Squidpy's average of split scores differs from the score. Use None or 1")
+
+Skip (test-function-conformance.R:246:5): function host_predict replays its conformance cases
+Reason: host_predict takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function host_predict_proba replays its conformance cases
+Reason: host_predict_proba takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function linalg.from_bf16 replays its conformance cases
+Reason: R cannot pass the array bits of dtype BF16; linalg.from_bf16 takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function linalg.matmul_bf16 replays its conformance cases
+Reason: R cannot pass the array a of dtype BF16; linalg.matmul_bf16 takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function linalg_fast.matmul_fused replays its conformance cases
+Reason: linalg_fast.matmul_fused takes 4 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function linalg_fast.to_bf16 replays its conformance cases
+Reason: linalg_fast.to_bf16 takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function linalg_fast.from_bf16 replays its conformance cases
+Reason: R cannot pass the array bits of dtype BF16; linalg_fast.from_bf16 takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function linalg_fast.matmul_bf16 replays its conformance cases
+Reason: R cannot pass the array a of dtype BF16; linalg_fast.matmul_bf16 takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function LanguageModelTrainer.parameter_registry replays its conformance cases
+Reason: LanguageModelTrainer.parameter_registry owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function lm_corpus.require_vocabulary replays its conformance cases
+Reason: lm_corpus.require_vocabulary: its stated refusal needs values no succeeding case gives (TypeError: require_vocabulary() missing 1 required positional argument: 'model')
+
+Skip (test-function-conformance.R:246:5): function lm_corpus.tokenizer_for replays its conformance cases
+Reason: lm_corpus.tokenizer_for: its stated refusal needs values no succeeding case gives (TypeError: tokenizer_for() missing 1 required positional argument: 'model')
+
+Skip (test-function-conformance.R:246:5): function models.verify_catalog_entry replays its conformance cases
+Reason: models.verify_catalog_entry takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function lowbit.materialize replays its conformance cases
+Reason: R cannot pass the array weights.w of dtype BF16; lowbit.materialize takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function lowbit.format_of replays its conformance cases
+Reason: R cannot pass the array weights.w of dtype BF16; R cannot pass the array weights.w of dtype BF16; lowbit.format_of takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function lowbit.is_packed replays its conformance cases
+Reason: R cannot pass the array value of dtype BF16; lowbit.is_packed takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function lowbit.materialize_one replays its conformance cases
+Reason: R cannot pass the array value of dtype BF16; lowbit.materialize_one takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function lowbit.widen_bf16 replays its conformance cases
+Reason: R cannot pass the array bits of dtype BF16; lowbit.widen_bf16 takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function lowbit.BF16Weight replays its conformance cases
+Reason: R cannot pass the array bits of dtype BF16; lowbit.BF16Weight takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function lowbit.Int8Weight replays its conformance cases
+Reason: lowbit.Int8Weight takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function manifold.spectral_embedding replays its conformance cases
+Reason: manifold.spectral_embedding takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function manifold.diffusion_pseudotime replays its conformance cases
+Reason: manifold.diffusion_pseudotime: its stated refusal needs values no succeeding case gives (TypeError: diffusion_pseudotime() missing 1 required positional argument: 'diffmap')
+
+Skip (test-function-conformance.R:246:5): function mcrisk.mc_barrier replays its conformance cases
+Reason: mcrisk.mc_barrier: its stated refusal needs values no succeeding case gives (TypeError: mc_barrier() missing 7 required positional arguments: 'S', 'K', 'T', 'r', 'sigma', 'barrier', and 'barrier_type')
+
+Skip (test-function-conformance.R:246:5): function mcrisk.mc_american replays its conformance cases
+Reason: mcrisk.mc_american: its stated refusal needs values no succeeding case gives (TypeError: mc_american() missing 5 required positional arguments: 'S', 'K', 'T', 'r', and 'sigma')
+
+Skip (test-function-conformance.R:246:5): function mcrisk.monte_carlo_var replays its conformance cases
+Reason: mcrisk.monte_carlo_var takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function adapters.medimage.read_pairs replays its conformance cases
+Reason: adapters.medimage.read_pairs: its stated refusal needs values no succeeding case gives (TypeError: read_pairs() missing 2 required positional arguments: 'masks' and 'classes'); adapters.medimage.read_pairs owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function adapters.medimage.write_nifti replays its conformance cases
+Reason: adapters.medimage.write_nifti takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function adapters.medimage.write_dicom replays its conformance cases
+Reason: adapters.medimage.write_dicom takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; adapters.medimage.write_dicom owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function adapters.medimage.write_mask replays its conformance cases
+Reason: adapters.medimage.write_mask takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; adapters.medimage.write_mask owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function medimg.label replays its conformance cases
+Reason: medimg.label: the core read R's untyped whole double connectivity = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-function-conformance.R:246:5): function medimg.binary_erosion replays its conformance cases
+Reason: medimg.binary_erosion: the core read R's untyped whole double iterations = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-function-conformance.R:246:5): function medimg.binary_closing replays its conformance cases
+Reason: medimg.binary_closing takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function medimg.register_rigid replays its conformance cases
+Reason: medimg.register_rigid takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function medimg.register_affine replays its conformance cases
+Reason: medimg.register_affine takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function medimg.demons_registration replays its conformance cases
+Reason: medimg.demons_registration takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function metrics.regression_report replays its conformance cases
+Reason: metrics.regression_report takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; metrics.regression_report owes a case (no inline case in the schema)
+
+Warning (test-function-conformance.R:181:7): function metrics.d2_pinball_score replays its conformance cases
+D^2 score is not well-defined with less than two samples.
+Backtrace:
+ 1. base::withCallingHandlers(...)
+ 2. mojolearn fc_call(fc$path, case$arrays, case$values)
+      at test-function-conformance.R:181:6
+ 3. mojolearn:::.ml_function_outputs(...)
+      at test-function-conformance.R:96:2
+ 4. mojolearn:::.ml_warn_result(out)
+ 5. mojolearn:::.ml_warn_all(...)
+ 6. mojolearn:::.ml_warn(texts[[i]], if (is.null(cats)) NA_integer_ else cats[[i]])
+
+Warning (test-function-conformance.R:231:9): function metrics.d2_pinball_score replays its conformance cases
+D^2 score is not well-defined with less than two samples.
+Backtrace:
+ 1. base::withCallingHandlers(...)
+ 2. mojolearn fc_call(fc$path, case$arrays, case$values)
+      at test-function-conformance.R:231:8
+ 3. mojolearn:::.ml_function_outputs(...)
+      at test-function-conformance.R:96:2
+ 4. mojolearn:::.ml_warn_result(out)
+ 5. mojolearn:::.ml_warn_all(...)
+ 6. mojolearn:::.ml_warn(texts[[i]], if (is.null(cats)) NA_integer_ else cats[[i]])
+
+Skip (test-function-conformance.R:246:5): function metrics.roc_curve replays its conformance cases
+Reason: metrics.roc_curve: the core read R's untyped whole double pos_label = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-function-conformance.R:246:5): function metrics.ranking_report replays its conformance cases
+Reason: metrics.ranking_report takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; metrics.ranking_report owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function metrics.f1_score replays its conformance cases
+Reason: metrics.f1_score: the core read R's untyped whole double pos_label = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-function-conformance.R:246:5): function metrics.brier_score_loss replays its conformance cases
+Reason: metrics.brier_score_loss: the core read R's untyped whole double pos_label = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-function-conformance.R:246:5): function model_selection.split_descriptor replays its conformance cases
+Reason: model_selection.split_descriptor takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function model_selection.check_cv replays its conformance cases
+Reason: model_selection.check_cv takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; model_selection.check_cv (bindings/msel_split_door.mojo:1393, :1424-1425 (audit p3-f8: a float cv is not integral)): the core read R's untyped whole double cv = 5 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-function-conformance.R:246:5): function model_selection.scorer_call replays its conformance cases
+Reason: model_selection.scorer_call takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; model_selection.scorer_call owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function model_selection.cross_validate replays its conformance cases
+Reason: model_selection.cross_validate takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function model_selection.cross_val_predict replays its conformance cases
+Reason: model_selection.cross_val_predict takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function model_selection.validation_curve replays its conformance cases
+Reason: model_selection.validation_curve takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function model_selection.learning_curve replays its conformance cases
+Reason: model_selection.learning_curve takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function model_selection.permutation_test_score replays its conformance cases
+Reason: model_selection.permutation_test_score takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function cross_val_score replays its conformance cases
+Reason: cross_val_score takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function neuralops.sage_conv_backward replays its conformance cases
+Reason: neuralops.sage_conv_backward takes 5 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function neuralops.gat_conv replays its conformance cases
+Reason: neuralops.gat_conv takes 6 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function neuralops.gat_conv_backward replays its conformance cases
+Reason: neuralops.gat_conv_backward takes 6 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function neuralops.gin_conv_backward replays its conformance cases
+Reason: neuralops.gin_conv_backward takes 6 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function neuralops.mpnn replays its conformance cases
+Reason: neuralops.mpnn takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function neuralops.mpnn_backward replays its conformance cases
+Reason: neuralops.mpnn_backward takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function neuralops.spectral_conv1d_backward replays its conformance cases
+Reason: neuralops.spectral_conv1d_backward takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function neuralops.spectral_conv2d replays its conformance cases
+Reason: neuralops.spectral_conv2d takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function neuralops.spectral_conv2d_backward replays its conformance cases
+Reason: neuralops.spectral_conv2d_backward takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function exporters.onnx.write replays its conformance cases
+Reason: exporters.onnx.write: its stated refusal needs values no succeeding case gives (TypeError: write() missing 1 required positional argument: 'path'); exporters.onnx.write owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function ops.gradcheck replays its conformance cases
+Reason: ops.gradcheck takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; ops.gradcheck owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function ops.BatchSource.seal replays its conformance cases
+Reason: ops.BatchSource.seal owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function training.numeric_mode_used replays its conformance cases
+Reason: training.numeric_mode_used owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function training.vendor_used replays its conformance cases
+Reason: training.vendor_used owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function optimize.solve_qp replays its conformance cases
+Reason: optimize.solve_qp (old test_qp_setting_refusals max_iter=10.0: core/schema/functions/optimize.json solve_qp max_iter kind_texts (float)): the core read R's untyped whole double max_iter = 10 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.fit_logistic replays its conformance cases
+Reason: parallel_classical.fit_logistic takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.fit_gram_estimator replays its conformance cases
+Reason: parallel_classical.fit_gram_estimator takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.fit_arima replays its conformance cases
+Reason: parallel_classical.fit_arima takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.fit_kmeans replays its conformance cases
+Reason: parallel_classical.fit_kmeans takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.fit_coordinate_descent replays its conformance cases
+Reason: parallel_classical.fit_coordinate_descent takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.fit_svm replays its conformance cases
+Reason: parallel_classical.fit_svm takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.predict_svm replays its conformance cases
+Reason: parallel_classical.predict_svm takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.fit_gaussian_process replays its conformance cases
+Reason: parallel_classical.fit_gaussian_process takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.predict_gaussian_process replays its conformance cases
+Reason: parallel_classical.predict_gaussian_process takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.fit_dbscan replays its conformance cases
+Reason: parallel_classical.fit_dbscan takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.fit_gaussian_mixture replays its conformance cases
+Reason: parallel_classical.fit_gaussian_mixture takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.predict_gaussian_mixture replays its conformance cases
+Reason: parallel_classical.predict_gaussian_mixture takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.fit_hdbscan replays its conformance cases
+Reason: parallel_classical.fit_hdbscan takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.fit_cholesky replays its conformance cases
+Reason: parallel_classical.fit_cholesky takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.solve_cholesky replays its conformance cases
+Reason: parallel_classical.solve_cholesky takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.fit_kernel_method replays its conformance cases
+Reason: parallel_classical.fit_kernel_method takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.apply_kernel_method replays its conformance cases
+Reason: parallel_classical.apply_kernel_method takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.transform_rbf_sampler replays its conformance cases
+Reason: parallel_classical.transform_rbf_sampler takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_classical.device_plan_log replays its conformance cases
+Reason: parallel_classical.device_plan_log owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function parallel_ensemble.fit_boosting replays its conformance cases
+Reason: parallel_ensemble.fit_boosting takes 6 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_ensemble.fit_forest replays its conformance cases
+Reason: parallel_ensemble.fit_forest takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_ensemble.fit_isolation_forest replays its conformance cases
+Reason: parallel_ensemble.fit_isolation_forest takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_ensemble.score_isolation_forest replays its conformance cases
+Reason: parallel_ensemble.score_isolation_forest takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_ensemble.fit_ordered_rmse replays its conformance cases
+Reason: parallel_ensemble.fit_ordered_rmse takes 4 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_ensemble.fit_feature_freq replays its conformance cases
+Reason: parallel_ensemble.fit_feature_freq takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_forecasting.predict_arima replays its conformance cases
+Reason: parallel_forecasting.predict_arima takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_forecasting.forecast_arima replays its conformance cases
+Reason: parallel_forecasting.forecast_arima takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_forecasting.predict_exponential_smoothing replays its conformance cases
+Reason: parallel_forecasting.predict_exponential_smoothing: its stated refusal needs values no succeeding case gives (TypeError: predict_exponential_smoothing() missing 2 required positional arguments: 'start' and 'end')
+
+Skip (test-function-conformance.R:246:5): function parallel_gaussian_process.fit_gaussian_process_classifier replays its conformance cases
+Reason: parallel_gaussian_process.fit_gaussian_process_classifier takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_gaussian_process.predict_gaussian_process_classifier replays its conformance cases
+Reason: parallel_gaussian_process.predict_gaussian_process_classifier takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_graph.fit_graph replays its conformance cases
+Reason: parallel_graph.fit_graph takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_graph.transform_umap replays its conformance cases
+Reason: parallel_graph.transform_umap takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_model_selection.cross_val_score replays its conformance cases
+Reason: parallel_model_selection.cross_val_score takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_preprocessing.fit_scaler replays its conformance cases
+Reason: parallel_preprocessing.fit_scaler takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function parallel_preprocessing.transform_scaler replays its conformance cases
+Reason: parallel_preprocessing.transform_scaler takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function mutual_info_classif replays its conformance cases
+Reason: mutual_info_classif takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function mutual_info_regression replays its conformance cases
+Reason: mutual_info_regression takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function resample.resample_indices replays its conformance cases
+Reason: resample.resample_indices: the core read R's untyped whole double n = 10 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached; resample.resample_indices (bindings/linalg_ops_resample_door.mojo:147-152 rs_int (where 'resample', bindings/linalg_ops_resample_door.mojo:524)): the core read R's untyped whole double n = 10 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-function-conformance.R:246:5): function numeric_profiles replays its conformance cases
+Reason: numeric_profiles owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function activity_begin replays its conformance cases
+Reason: activity_begin owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function activity_end replays its conformance cases
+Reason: activity_end owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function check_verdict replays its conformance cases
+Reason: check_verdict takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; check_verdict owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function mode_policy_mask replays its conformance cases
+Reason: mode_policy_mask owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function cite replays its conformance cases
+Reason: cite owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function resident_open replays its conformance cases
+Reason: resident_open owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function resident_close replays its conformance cases
+Reason: resident_close owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function resident_stats replays its conformance cases
+Reason: resident_stats owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function array_reduce replays its conformance cases
+Reason: array_reduce takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; array_reduce owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function array_astype replays its conformance cases
+Reason: array_astype takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; array_astype owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function logistic_inference replays its conformance cases
+Reason: logistic_inference takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function signal.cheby1 replays its conformance cases
+Reason: signal.cheby1: its stated refusal needs values no succeeding case gives (TypeError: cheby1() missing 3 required positional arguments: 'N', 'rp', and 'Wn')
+
+Skip (test-function-conformance.R:246:5): function signal.cheby2 replays its conformance cases
+Reason: signal.cheby2: its stated refusal needs values no succeeding case gives (TypeError: cheby2() missing 2 required positional arguments: 'rs' and 'Wn')
+
+Skip (test-function-conformance.R:246:5): function signal.istft replays its conformance cases
+Reason: signal.istft takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function signal.spectrogram replays its conformance cases
+Reason: signal.spectrogram takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function signal.wavedec replays its conformance cases
+Reason: signal.wavedec: the core read R's untyped whole double level = 2 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-function-conformance.R:246:5): function signal.online_changepoint_detection replays its conformance cases
+Reason: signal.online_changepoint_detection takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function signal.tfr_array_multitaper replays its conformance cases
+Reason: signal.tfr_array_multitaper takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+
+Skip (test-function-conformance.R:246:5): function adapters.single_cell.single_cell_plan replays its conformance cases
+Reason: adapters.single_cell.single_cell_plan: its stated refusal needs values no succeeding case gives (TypeError: single_cell_plan() missing 2 required positional arguments: 'arguments' and 'contents'); adapters.single_cell.single_cell_plan owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function adapters.single_cell.name_positions replays its conformance cases
+Reason: adapters.single_cell.name_positions takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; adapters.single_cell.name_positions owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function adapters.single_cell.intersect_names replays its conformance cases
+Reason: adapters.single_cell.intersect_names takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; adapters.single_cell.intersect_names owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function ttest_confidence_interval replays its conformance cases
+Reason: ttest_confidence_interval takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; ttest_confidence_interval owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function verify_tamper_test replays its conformance cases
+Reason: verify_tamper_test owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function verify_compare replays its conformance cases
+Reason: verify_compare: its stated refusal needs values no succeeding case gives (TypeError: verify_compare() missing 1 required positional argument: 'b'); verify_compare owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function verify_commitment replays its conformance cases
+Reason: verify_commitment owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function verify_challenge replays its conformance cases
+Reason: verify_challenge: its stated refusal needs values no succeeding case gives (TypeError: verify_challenge() missing 2 required positional arguments: 'doc' and 'challenge_from_b'); verify_challenge owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function verify_check_fixture replays its conformance cases
+Reason: verify_check_fixture owes a case (no inline case in the schema)
+
+Skip (test-function-conformance.R:246:5): function verify_install_reference replays its conformance cases
+Reason: verify_install_reference: its stated refusal needs values no succeeding case gives (TypeError: verify_install_reference() missing 2 required positional arguments: 'confirmed' and 'out')
+
+Skip (test-function-conformance.R:246:5): function verify_show_paths replays its conformance cases
+Reason: verify_show_paths owes a case (no inline case in the schema)
+────────────────────────────────────────────────────────────────────────────────
+
+⠏ |         0 | kmeans                                                          
+✔ |        22 | kmeans
+
+⠏ |         0 | lifetime                                                        
+⠙ |         2 | lifetime                                                        
+⠹ |         3 | lifetime                                                        
+⠧ |         8 | lifetime                                                        
+✔ |        11 | lifetime [1.4s]
+
+⠏ |         0 | linear                                                          
+✔ |        17 | linear
+
+⠏ |         0 | member-cases                                                    
+⠙ |         2 | member-cases                                                    
+⠸ |         4 | member-cases                                                    
+⠏ |        20 | member-cases                                                    
+⠸ |        24 | member-cases                                                    
+⠧ |        48 | member-cases                                                    
+⠴ |        66 | member-cases                                                    
+⠧ |        68 | member-cases                                                    
+⠸ |        74 | member-cases                                                    
+⠴ |        76 | member-cases                                                    
+⠙ |        82 | member-cases                                                    
+⠏ |        90 | member-cases                                                    
+⠙ |        92 | member-cases                                                    
+⠸ |        94 | member-cases                                                    
+⠹ |       113 | member-cases                                                    
+⠸ |       114 | member-cases                                                    
+⠹ |       143 | member-cases                                                    
+⠧ |       158 | member-cases                                                    
+⠙ |       162 | member-cases                                                    
+⠴ |       166 | member-cases                                                    
+⠦ |     1 176 | member-cases                                                    
+⠇ |     1 198 | member-cases                                                    
+⠏ |     1 199 | member-cases                                                    
+⠸ |     1 223 | member-cases                                                    
+⠏ |     3 237 | member-cases                                                    
+⠙ |     3 239 | member-cases                                                    
+⠸ |     3 241 | member-cases                                                    
+⠴ |     4 262 | member-cases                                                    
+⠙ |     4 268 | member-cases                                                    
+⠸ |     4 270 | member-cases                                                    
+⠙ |     4 278 | member-cases                                                    
+⠸ |     4 280 | member-cases                                                    
+⠏ |     4 286 | member-cases                                                    
+⠏ |     4 296 | member-cases                                                    
+⠸ |     4 300 | member-cases                                                    
+⠴ |     4 302 | member-cases                                                    
+⠏ |     4 306 | member-cases                                                    
+⠴ |     4 322 | member-cases                                                    
+⠴ |     4 372 | member-cases                                                    
+⠏ |     4 446 | member-cases                                                    
+⠼ |     7 518 | member-cases                                                    
+⠙ |     9 593 | member-cases                                                    
+⠋ |     11 650 | member-cases                                                   
+⠸ |     11 663 | member-cases                                                   
+⠏ |     11 669 | member-cases                                                   
+⠙ |     11 681 | member-cases                                                   
+⠴ |     11 685 | member-cases                                                   
+⠹ |     13 710 | member-cases                                                   
+⠦ |     13 714 | member-cases                                                   
+⠼ |     13 732 | member-cases                                                   
+⠼ |     13 742 | member-cases                                                   
+⠏ |     14 746 | member-cases                                                   
+⠹ |     14 759 | member-cases                                                   
+⠸ |     14 770 | member-cases                                                   
+⠙ |     14 778 | member-cases                                                   
+⠧ |     14 784 | member-cases                                                   
+⠙ |     14 788 | member-cases                                                   
+⠴ |     14 792 | member-cases                                                   
+⠙ |     17 815 | member-cases                                                   
+⠧ |     17 821 | member-cases                                                   
+⠏ |     17 833 | member-cases                                                   
+⠙ |     17 845 | member-cases                                                   
+⠸ |     17 867 | member-cases                                                   
+⠸ |     17 887 | member-cases                                                   
+⠙ |     17 895 | member-cases                                                   
+⠏ |     17 913 | member-cases                                                   
+⠧ |     17 921 | member-cases                                                   
+⠧ |     17 941 | member-cases                                                   
+⠙ |     17 945 | member-cases                                                   
+⠙ |     17 985 | member-cases                                                   
+⠹ |     17 1036 | member-cases                                                  
+⠋ |     17 1074 | member-cases                                                  
+⠼ |     17 1098 | member-cases                                                  
+⠏ |     17 1113 | member-cases                                                  
+⠧ |     17 1121 | member-cases                                                  
+⠏ |     17 1133 | member-cases                                                  
+⠸ |     17 1157 | member-cases                                                  
+⠏ |     17 1183 | member-cases                                                  
+⠧ |     17 1191 | member-cases                                                  
+⠸ |     17 1227 | member-cases                                                  
+⠴ |     17 1269 | member-cases                                                  
+⠙ |     17 1295 | member-cases                                                  
+⠸ |     17 1327 | member-cases                                                  
+⠴ |     17 1339 | member-cases                                                  
+⠴ |     17 1359 | member-cases                                                  
+⠧ |     17 1371 | member-cases                                                  
+⠙ |     17 1375 | member-cases                                                  
+⠴ |     17 1379 | member-cases                                                  
+⠏ |     17 1393 | member-cases                                                  
+⠙ |     17 1395 | member-cases                                                  
+⠧ |     17 1411 | member-cases                                                  
+⠧ |     17 1441 | member-cases                                                  
+⠧ |     17 1461 | member-cases                                                  
+⠏ |     17 1473 | member-cases                                                  
+⠴ |     17 1489 | member-cases                                                  
+⠙ |     17 1505 | member-cases                                                  
+⠧ |     17 1511 | member-cases                                                  
+⠙ |     17 1545 | member-cases                                                  
+⠸ |     17 1567 | member-cases                                                  
+⠏ |     17 1573 | member-cases                                                  
+⠙ |     24 1598 | member-cases                                                  
+⠴ |     24 1612 | member-cases                                                  
+⠼ |     25 1650 | member-cases                                                  
+⠼ |     28 1667 | member-cases                                                  
+⠼ |     28 1687 | member-cases                                                  
+⠧ |     29 1729 | member-cases                                                  
+⠦ |     29 1758 | member-cases                                                  
+⠇ |     29 1760 | member-cases                                                  
+⠏ |     29 1821 | member-cases                                                  
+⠼ |     30 1865 | member-cases                                                  
+⠼ |     30 1915 | member-cases                                                  
+⠇ |     31 1968 | member-cases                                                  
+⠋ |     31 2000 | member-cases                                                  
+⠦ |     31 2056 | member-cases                                                  
+⠙ |     33 2089 | member-cases                                                  
+⠋ |     33 2118 | member-cases                                                  
+⠙ |     33 2149 | member-cases                                                  
+⠼ |     34 2181 | member-cases                                                  
+⠦ |     34 2193 | member-cases                                                  
+⠙ |     34 2238 | member-cases                                                  
+⠦ |     36 2301 | member-cases                                                  
+⠙ |     36 2326 | member-cases                                                  
+⠋ |     38 2373 | member-cases                                                  
+⠇ |     40 2399 | member-cases                                                  
+⠋ |     40 2401 | member-cases                                                  
+⠹ |     40 2403 | member-cases                                                  
+⠼ |     40 2405 | member-cases                                                  
+⠦ |     40 2407 | member-cases                                                  
+⠇ |     40 2409 | member-cases                                                  
+⠇ |     40 2439 | member-cases                                                  member cases: 1215 replayed, 26 of another column, 5 skipped; 169 dtype expectations checked by R type family
+
+✔ |     40 2462 | member-cases [21.6s]
+────────────────────────────────────────────────────────────────────────────────
+Skip (test-member-cases.R:31:9): member case conv_a.p3nb_large_classes
+Reason: SKIPPED member case conv_a.p3nb_large_classes: array y: a I64 word R's double cannot hold exactly (past 2^53)
+
+Skip (test-member-cases.R:27:9): member case conv_b.p3nn3_properties_fixed15_gpu
+Reason: member case conv_b.p3nn3_properties_fixed15_gpu: of another column (gpu)
+
+Skip (test-member-cases.R:27:9): member case conv_b.p1c2_trainer_part_gpu
+Reason: member case conv_b.p1c2_trainer_part_gpu: of another column (gpu)
+
+Skip (test-member-cases.R:31:9): member case conv_b.p3rand_copulas_refusals
+Reason: SKIPPED member case conv_b.p3rand_copulas_refusals: GaussianCopula.cdf: R offers no function of that name for the model (a call by an unknown name cannot be written)
+
+Skip (test-member-cases.R:31:9): member case conv_c.fn942_linalg_from_bf16_device_words
+Reason: SKIPPED member case conv_c.fn942_linalg_from_bf16_device_words: R cannot pass the array bits of dtype BF16
+
+Skip (test-member-cases.R:31:9): member case conv_c.fn942_linalg_matmul_bf16_device_words
+Reason: SKIPPED member case conv_c.fn942_linalg_matmul_bf16_device_words: R cannot pass the array b of dtype BF16
+
+Skip (test-member-cases.R:31:9): member case conv_c.fn942_lowbit_widen_bf16_device_words
+Reason: SKIPPED member case conv_c.fn942_lowbit_widen_bf16_device_words: R cannot pass the array bits of dtype BF16
+
+Skip (test-member-cases.R:27:9): member case conv_c.fn932_pretokenize_unknown_pattern_both_sides
+Reason: member case conv_c.fn932_pretokenize_unknown_pattern_both_sides: of another column (gpu)
+
+Skip (test-member-cases.R:27:9): member case conv_c.fn316_nca_explicit_gpu_matches_default
+Reason: member case conv_c.fn316_nca_explicit_gpu_matches_default: of another column (gpu)
+
+Skip (test-member-cases.R:27:9): member case conv_c.fn961_cross_val_score_member_with_another_device
+Reason: member case conv_c.fn961_cross_val_score_member_with_another_device: of another column (gpu)
+
+Skip (test-member-cases.R:27:9): member case conv_c.fn973_bpe_trainer_gpu_trains
+Reason: member case conv_c.fn973_bpe_trainer_gpu_trains: of another column (gpu_identical)
+
+Skip (test-member-cases.R:27:9): member case conv_c.or297_fast_column_makes_no_identity_claim
+Reason: member case conv_c.or297_fast_column_makes_no_identity_claim: of another column (fast)
+
+Skip (test-member-cases.R:41:7): member case conv_c.py46_conformal_folds_forms_and_refusals
+Reason: SKIPPED words:
+  member case conv_c.py46_conformal_folds_forms_and_refusals call 5: the core read R's untyped whole double n_samples = 3 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-member-cases.R:41:7): member case conv_c.fn306_nlme_simulate_replicates
+Reason: SKIPPED words:
+  member case conv_c.fn306_nlme_simulate_replicates call 5: the core read R's untyped whole double n_replicates = 2 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-member-cases.R:27:9): member case conv_c.fn271_scaler_with_explicit_gpu_device_sharded
+Reason: member case conv_c.fn271_scaler_with_explicit_gpu_device_sharded: of another column (gpu)
+
+Skip (test-member-cases.R:27:9): member case conv_c.fn273_apply_kernel_method_is_kernel_ridge_predict
+Reason: member case conv_c.fn273_apply_kernel_method_is_kernel_ridge_predict: of another column (gpu)
+
+Skip (test-member-cases.R:27:9): member case conv_c.fn274_fit_gram_estimator_pca_is_the_plain_fit
+Reason: member case conv_c.fn274_fit_gram_estimator_pca_is_the_plain_fit: of another column (gpu)
+
+Skip (test-member-cases.R:27:9): member case csmoke_a.mixed_precision_fast_growth
+Reason: member case csmoke_a.mixed_precision_fast_growth: of another column (fast)
+
+Skip (test-member-cases.R:27:9): member case csmoke_a.mixed_precision_fast_conformance_row
+Reason: member case csmoke_a.mixed_precision_fast_conformance_row: of another column (fast)
+
+Skip (test-member-cases.R:27:9): member case csmoke_a.mixed_precision_fast_tracker
+Reason: member case csmoke_a.mixed_precision_fast_tracker: of another column (fast)
+
+Skip (test-member-cases.R:27:9): member case csmoke_a.mixed_precision_fast_skip
+Reason: member case csmoke_a.mixed_precision_fast_skip: of another column (fast)
+
+Skip (test-member-cases.R:27:9): member case csmoke_a.mixed_precision_fast_autocast_alone
+Reason: member case csmoke_a.mixed_precision_fast_autocast_alone: of another column (fast)
+
+Skip (test-member-cases.R:27:9): member case csmoke_a.mixed_precision_fast_every_optimizer
+Reason: member case csmoke_a.mixed_precision_fast_every_optimizer: of another column (fast)
+
+Skip (test-member-cases.R:27:9): member case csmoke_a.mixed_precision_fast_scaler_refusals
+Reason: member case csmoke_a.mixed_precision_fast_scaler_refusals: of another column (fast)
+
+Skip (test-member-cases.R:41:7): member case csmoke_a.p1c_p1c_coordinator_float_workers
+Reason: SKIPPED words:
+  member case csmoke_a.p1c_p1c_coordinator_float_workers call -1: the core read R's untyped whole double workers = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-member-cases.R:27:9): member case csmoke_a.cases2_mixed_precision_float64_nadam_bf16
+Reason: member case csmoke_a.cases2_mixed_precision_float64_nadam_bf16: of another column (fast)
+
+Skip (test-member-cases.R:27:9): member case csmoke_a.cases2_mixed_precision_float64_radam_bf16
+Reason: member case csmoke_a.cases2_mixed_precision_float64_radam_bf16: of another column (fast)
+
+Skip (test-member-cases.R:27:9): member case csmoke_a.cases2_mixed_precision_float64_adafactor_bf16
+Reason: member case csmoke_a.cases2_mixed_precision_float64_adafactor_bf16: of another column (fast)
+
+Skip (test-member-cases.R:27:9): member case csmoke_b.p3digest_properties_device_gpu
+Reason: member case csmoke_b.p3digest_properties_device_gpu: of another column (gpu_identical)
+
+Skip (test-member-cases.R:41:7): member case csmoke_b.p3gbdt_audit_fold_permutation_block_float
+Reason: SKIPPED words:
+  member case csmoke_b.p3gbdt_audit_fold_permutation_block_float call -1: the core read R's untyped whole double fold_permutation_block = 2 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-member-cases.R:27:9): member case csmoke_b.p3hdb_device_gpu_column
+Reason: member case csmoke_b.p3hdb_device_gpu_column: of another column (gpu)
+
+Skip (test-member-cases.R:27:9): member case csmoke_b.p3nncnn_care_case_device_first_gpu
+Reason: member case csmoke_b.p3nncnn_care_case_device_first_gpu: of another column (gpu)
+
+Skip (test-member-cases.R:27:9): member case csmoke_b.cases2_p3digest_fast_training_digest
+Reason: member case csmoke_b.cases2_p3digest_fast_training_digest: of another column (fast)
+
+Skip (test-member-cases.R:41:7): member case csmoke_c.p3rand_audit_size_kinds
+Reason: SKIPPED words:
+  member case csmoke_c.p3rand_audit_size_kinds call 1: the core read R's untyped whole double size = 2 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-member-cases.R:41:7): member case csmoke_c.p3split_stored_values_leave_p_out_float
+Reason: SKIPPED words:
+  member case csmoke_c.p3split_stored_values_leave_p_out_float call 0: the core read R's untyped whole double p = 2 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+  member case csmoke_c.p3split_stored_values_leave_p_out_float call 2: p = 4: a whole float R's untyped double cannot say; the core read it as an int and refused in those words
+
+Skip (test-member-cases.R:41:7): member case csmoke_c.p3split_stored_values_leave_p_groups_out
+Reason: SKIPPED words:
+  member case csmoke_c.p3split_stored_values_leave_p_groups_out call 0: n_groups = 3: a whole float R's untyped double cannot say; the core read it as an int and refused in those words
+
+Skip (test-member-cases.R:27:9): member case csmoke_c.wire6_fast_kernels2_haversine
+Reason: member case csmoke_c.wire6_fast_kernels2_haversine: of another column (gpu_fast)
+
+Skip (test-member-cases.R:27:9): member case csmoke_c.wire6_fast_kernels2_minkowski_subnormal
+Reason: member case csmoke_c.wire6_fast_kernels2_minkowski_subnormal: of another column (gpu_fast_cuda_hip)
+
+Skip (test-member-cases.R:41:7): member case csmoke_c.cases2_p3split_leave_p_out_float_p
+Reason: SKIPPED words:
+  member case csmoke_c.cases2_p3split_leave_p_out_float_p call 0: the core read R's untyped whole double p = 2 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached
+
+Skip (test-member-cases.R:41:7): member case csmoke_c.cases2_p3split_leave_p_out_exact_count
+Reason: SKIPPED words:
+  member case csmoke_c.cases2_p3split_leave_p_out_exact_count call 0: bits of n_splits[0]: the int64 word 64308fe91ae4e60c is past 2^53, which R's double holds inexactly
+────────────────────────────────────────────────────────────────────────────────
+
+⠏ |         0 | min_max_scaler                                                  
+✔ |         8 | min_max_scaler
+
+⠏ |         0 | names                                                           
+✔ |         8 | names
+
+⠏ |         0 | random_forest                                                   
+⠋ |        41 | random_forest                                                   
+✔ |        44 | random_forest [0.1s]
+
+⠏ |         0 | second-wave                                                     
+✔ |         8 | second-wave
+
+⠏ |         0 | single-cell                                                     
+✔ |     1   2 | single-cell
+────────────────────────────────────────────────────────────────────────────────
+Skip (test-single-cell.R:20:3): sce_run refuses a value that is not a SingleCellExperiment, naming the conversion
+Reason: SingleCellExperiment cannot be loaded
+────────────────────────────────────────────────────────────────────────────────
+
+⠏ |         0 | sizing                                                          
+⠙ |        12 | sizing                                                          
+✔ |        16 | sizing [0.1s]
+
+⠏ |         0 | standard_scaler                                                 
+✔ |        21 | standard_scaler
+
+⠏ |         0 | tidymodels                                                      
+✔ |     15   0 | tidymodels
+────────────────────────────────────────────────────────────────────────────────
+Skip (test-tidymodels.R:10:3): the engine is listed for every model it serves
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:26:3): rand_forest classification: identical classes and probabilities to the direct fit
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:44:3): factor outcome levels round-trip exactly, in the factor's own order
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:58:3): rand_forest and decision_tree regression: identical predictions
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:72:3): linear_reg: no penalty is least squares, a penalty the elastic net
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:95:3): parsnip arguments the engine does not translate are refused in words, never dropped
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:114:3): logistic_reg: penalty is 1 / C, mixture chooses the penalty
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:130:3): nearest_neighbor: neighbors, weight_func and dist_power
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:147:3): svm_rbf, svm_poly and svm_linear: cost, kernel parameters and margin
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:176:3): mlp: hidden_units, penalty, epochs, learn_rate and activation
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:190:3): a main argument and its engine spelling together are refused
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:197:3): a formula fit encodes factor predictors as indicator columns (parsnip's traditional encoding)
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:208:3): a workflow with a recipe fits and predicts
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:221:3): fit() works whichever of mojolearn::fit and generics::fit is found first
+Reason: parsnip cannot be loaded
+
+Skip (test-tidymodels.R:234:3): random_state comes from set_engine(); a fit consumes no R random numbers
+Reason: parsnip cannot be loaded
+────────────────────────────────────────────────────────────────────────────────
+
+⠏ |         0 | zz-conformance                                                  
+CONFORMANCE replayed 2007 failed 0
+
+✔ |         1 | zz-conformance
+
+══ Results ═════════════════════════════════════════════════════════════════════
+Duration: 125.6 s
+
+── Skipped tests  ──────────────────────────────────────────────────────────────
+• activity_begin owes a case (no inline case in the schema) (1)
+• activity_end owes a case (no inline case in the schema) (1)
+• adapters.medimage.read_pairs: its stated refusal needs values no succeeding case gives (TypeError: read_pairs() missing 2 required positional arguments: 'masks' and 'classes'); adapters.medimage.read_pairs owes a case (no inline case in the schema) (1)
+• adapters.medimage.write_dicom takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; adapters.medimage.write_dicom owes a case (no inline case in the schema) (1)
+• adapters.medimage.write_mask takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; adapters.medimage.write_mask owes a case (no inline case in the schema) (1)
+• adapters.medimage.write_nifti takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• adapters.single_cell.intersect_names takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; adapters.single_cell.intersect_names owes a case (no inline case in the schema) (1)
+• adapters.single_cell.name_positions takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; adapters.single_cell.name_positions owes a case (no inline case in the schema) (1)
+• adapters.single_cell.single_cell_plan: its stated refusal needs values no succeeding case gives (TypeError: single_cell_plan() missing 2 required positional arguments: 'arguments' and 'contents'); adapters.single_cell.single_cell_plan owes a case (no inline case in the schema) (1)
+• array_astype takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; array_astype owes a case (no inline case in the schema) (1)
+• array_reduce takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; array_reduce owes a case (no inline case in the schema) (1)
+• check takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• check_verdict takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; check_verdict owes a case (no inline case in the schema) (1)
+• chem.morgan_fingerprint takes 11 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• chem.path_fingerprint takes 11 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• cite owes a case (no inline case in the schema) (1)
+• co_occurrence: the core read R's untyped whole double n_splits = 2 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (the core refused the int: "ValueError: co_occurrence: n_splits=2 is not supported: the pairs are counted without the n x n distance matrix, so no split is needed; Squidpy's average of split scores differs from the score. Use None or 1") (1)
+• cross_val_score takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• cross_vendor.trainer_state_hash owes a case (no inline case in the schema) (1)
+• empty test (1)
+• exporters.onnx.write: its stated refusal needs values no succeeding case gives (TypeError: write() missing 1 required positional argument: 'path'); exporters.onnx.write owes a case (no inline case in the schema) (1)
+• fft.fft2: the core read R's untyped whole double axes = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (1)
+• host_predict takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• host_predict_proba takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• LanguageModelTrainer.parameter_registry owes a case (no inline case in the schema) (1)
+• linalg_fast.matmul_fused takes 4 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• linalg_fast.to_bf16 takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• lm_corpus.require_vocabulary: its stated refusal needs values no succeeding case gives (TypeError: require_vocabulary() missing 1 required positional argument: 'model') (1)
+• lm_corpus.tokenizer_for: its stated refusal needs values no succeeding case gives (TypeError: tokenizer_for() missing 1 required positional argument: 'model') (1)
+• logistic_inference takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• lowbit.Int8Weight takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• manifold.diffusion_pseudotime: its stated refusal needs values no succeeding case gives (TypeError: diffusion_pseudotime() missing 1 required positional argument: 'diffmap') (1)
+• manifold.spectral_embedding takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• mcrisk.mc_american: its stated refusal needs values no succeeding case gives (TypeError: mc_american() missing 5 required positional arguments: 'S', 'K', 'T', 'r', and 'sigma') (1)
+• mcrisk.mc_barrier: its stated refusal needs values no succeeding case gives (TypeError: mc_barrier() missing 7 required positional arguments: 'S', 'K', 'T', 'r', 'sigma', 'barrier', and 'barrier_type') (1)
+• mcrisk.monte_carlo_var takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• medimg.binary_closing takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• medimg.binary_erosion: the core read R's untyped whole double iterations = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (1)
+• medimg.demons_registration takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• medimg.label: the core read R's untyped whole double connectivity = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (1)
+• medimg.register_affine takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• medimg.register_rigid takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• member case conv_b.p1c2_trainer_part_gpu: of another column (gpu) (1)
+• member case conv_b.p3nn3_properties_fixed15_gpu: of another column (gpu) (1)
+• member case conv_c.fn271_scaler_with_explicit_gpu_device_sharded: of another column (gpu) (1)
+• member case conv_c.fn273_apply_kernel_method_is_kernel_ridge_predict: of another column (gpu) (1)
+• member case conv_c.fn274_fit_gram_estimator_pca_is_the_plain_fit: of another column (gpu) (1)
+• member case conv_c.fn316_nca_explicit_gpu_matches_default: of another column (gpu) (1)
+• member case conv_c.fn932_pretokenize_unknown_pattern_both_sides: of another column (gpu) (1)
+• member case conv_c.fn961_cross_val_score_member_with_another_device: of another column (gpu) (1)
+• member case conv_c.fn973_bpe_trainer_gpu_trains: of another column (gpu_identical) (1)
+• member case conv_c.or297_fast_column_makes_no_identity_claim: of another column (fast) (1)
+• member case csmoke_a.cases2_mixed_precision_float64_adafactor_bf16: of another column (fast) (1)
+• member case csmoke_a.cases2_mixed_precision_float64_nadam_bf16: of another column (fast) (1)
+• member case csmoke_a.cases2_mixed_precision_float64_radam_bf16: of another column (fast) (1)
+• member case csmoke_a.mixed_precision_fast_autocast_alone: of another column (fast) (1)
+• member case csmoke_a.mixed_precision_fast_conformance_row: of another column (fast) (1)
+• member case csmoke_a.mixed_precision_fast_every_optimizer: of another column (fast) (1)
+• member case csmoke_a.mixed_precision_fast_growth: of another column (fast) (1)
+• member case csmoke_a.mixed_precision_fast_scaler_refusals: of another column (fast) (1)
+• member case csmoke_a.mixed_precision_fast_skip: of another column (fast) (1)
+• member case csmoke_a.mixed_precision_fast_tracker: of another column (fast) (1)
+• member case csmoke_b.cases2_p3digest_fast_training_digest: of another column (fast) (1)
+• member case csmoke_b.p3digest_properties_device_gpu: of another column (gpu_identical) (1)
+• member case csmoke_b.p3hdb_device_gpu_column: of another column (gpu) (1)
+• member case csmoke_b.p3nncnn_care_case_device_first_gpu: of another column (gpu) (1)
+• member case csmoke_c.wire6_fast_kernels2_haversine: of another column (gpu_fast) (1)
+• member case csmoke_c.wire6_fast_kernels2_minkowski_subnormal: of another column (gpu_fast_cuda_hip) (1)
+• metrics.brier_score_loss: the core read R's untyped whole double pos_label = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (1)
+• metrics.f1_score: the core read R's untyped whole double pos_label = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (1)
+• metrics.ranking_report takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; metrics.ranking_report owes a case (no inline case in the schema) (1)
+• metrics.regression_report takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; metrics.regression_report owes a case (no inline case in the schema) (1)
+• metrics.roc_curve: the core read R's untyped whole double pos_label = 1 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (1)
+• mode_policy_mask owes a case (no inline case in the schema) (1)
+• model_selection.check_cv takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; model_selection.check_cv (bindings/msel_split_door.mojo:1393, :1424-1425 (audit p3-f8: a float cv is not integral)): the core read R's untyped whole double cv = 5 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (1)
+• model_selection.cross_val_predict takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• model_selection.cross_validate takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• model_selection.learning_curve takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• model_selection.permutation_test_score takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• model_selection.scorer_call takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; model_selection.scorer_call owes a case (no inline case in the schema) (1)
+• model_selection.split_descriptor takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• model_selection.validation_curve takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• models.verify_catalog_entry takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• mutual_info_classif takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• mutual_info_regression takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• neuralops.gat_conv takes 6 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• neuralops.gat_conv_backward takes 6 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• neuralops.gin_conv_backward takes 6 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• neuralops.mpnn takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• neuralops.mpnn_backward takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• neuralops.sage_conv_backward takes 5 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• neuralops.spectral_conv1d_backward takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• neuralops.spectral_conv2d takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• neuralops.spectral_conv2d_backward takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• no gpu_only case, or this library is a GPU column (1)
+• numeric_profiles owes a case (no inline case in the schema) (1)
+• ops.BatchSource.seal owes a case (no inline case in the schema) (1)
+• ops.gradcheck takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; ops.gradcheck owes a case (no inline case in the schema) (1)
+• optimize.solve_qp (old test_qp_setting_refusals max_iter=10.0: core/schema/functions/optimize.json solve_qp max_iter kind_texts (float)): the core read R's untyped whole double max_iter = 10 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (1)
+• parallel_classical.apply_kernel_method takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.device_plan_log owes a case (no inline case in the schema) (1)
+• parallel_classical.fit_arima takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.fit_cholesky takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.fit_coordinate_descent takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.fit_dbscan takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.fit_gaussian_mixture takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.fit_gaussian_process takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.fit_gram_estimator takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.fit_hdbscan takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.fit_kernel_method takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.fit_kmeans takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.fit_logistic takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.fit_svm takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.predict_gaussian_mixture takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.predict_gaussian_process takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.predict_svm takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.solve_cholesky takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_classical.transform_rbf_sampler takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_ensemble.fit_boosting takes 6 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_ensemble.fit_feature_freq takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_ensemble.fit_forest takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_ensemble.fit_isolation_forest takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_ensemble.fit_ordered_rmse takes 4 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_ensemble.score_isolation_forest takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_forecasting.forecast_arima takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_forecasting.predict_arima takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_forecasting.predict_exponential_smoothing: its stated refusal needs values no succeeding case gives (TypeError: predict_exponential_smoothing() missing 2 required positional arguments: 'start' and 'end') (1)
+• parallel_gaussian_process.fit_gaussian_process_classifier takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_gaussian_process.predict_gaussian_process_classifier takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_graph.fit_graph takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_graph.transform_umap takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_model_selection.cross_val_score takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_preprocessing.fit_scaler takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parallel_preprocessing.transform_scaler takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• parsnip cannot be loaded (15)
+• R cannot pass the array a of dtype BF16; linalg_fast.matmul_bf16 takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• R cannot pass the array a of dtype BF16; linalg.matmul_bf16 takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• R cannot pass the array bits of dtype BF16; linalg_fast.from_bf16 takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• R cannot pass the array bits of dtype BF16; linalg.from_bf16 takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• R cannot pass the array bits of dtype BF16; lowbit.BF16Weight takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• R cannot pass the array bits of dtype BF16; lowbit.widen_bf16 takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• R cannot pass the array out of dtype C64: R holds no such array for the core to write in place; fft.fft (old test_refusals fft(z, n=4.0) 'integer': core/schema/functions/fft.json fft n kind_texts (float)): the core read R's untyped whole double n = 4 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (1)
+• R cannot pass the array value of dtype BF16; lowbit.is_packed takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• R cannot pass the array value of dtype BF16; lowbit.materialize_one takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• R cannot pass the array weights.w of dtype BF16; lowbit.materialize takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• R cannot pass the array weights.w of dtype BF16; R cannot pass the array weights.w of dtype BF16; lowbit.format_of takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• recipe takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• resample.resample_indices: the core read R's untyped whole double n = 10 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached; resample.resample_indices (bindings/linalg_ops_resample_door.mojo:147-152 rs_int (where 'resample', bindings/linalg_ops_resample_door.mojo:524)): the core read R's untyped whole double n = 10 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (1)
+• resident_close owes a case (no inline case in the schema) (1)
+• resident_open owes a case (no inline case in the schema) (1)
+• resident_stats owes a case (no inline case in the schema) (1)
+• ripley (old test_ripley_refusals n_steps=5.0 (TypeError): core/schema/functions/graph.json ripley n_steps kind_texts (float)): the core read R's untyped whole double n_steps = 5 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (1)
+• signal.cheby1: its stated refusal needs values no succeeding case gives (TypeError: cheby1() missing 3 required positional arguments: 'N', 'rp', and 'Wn') (1)
+• signal.cheby2: its stated refusal needs values no succeeding case gives (TypeError: cheby2() missing 2 required positional arguments: 'rs' and 'Wn') (1)
+• signal.istft takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• signal.online_changepoint_detection takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• signal.spectrogram takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• signal.tfr_array_multitaper takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed (1)
+• signal.wavedec: the core read R's untyped whole double level = 2 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (1)
+• SingleCellExperiment cannot be loaded (1)
+• SKIPPED member case conv_a.p3nb_large_classes: array y: a I64 word R's double cannot hold exactly (past 2^53) (1)
+• SKIPPED member case conv_b.p3rand_copulas_refusals: GaussianCopula.cdf: R offers no function of that name for the model (a call by an unknown name cannot be written) (1)
+• SKIPPED member case conv_c.fn942_linalg_from_bf16_device_words: R cannot pass the array bits of dtype BF16 (1)
+• SKIPPED member case conv_c.fn942_linalg_matmul_bf16_device_words: R cannot pass the array b of dtype BF16 (1)
+• SKIPPED member case conv_c.fn942_lowbit_widen_bf16_device_words: R cannot pass the array bits of dtype BF16 (1)
+• SKIPPED words (9)
+• spatial_neighbors: the core read R's untyped whole double n_neighs = 6 as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached (the core refused the int: "ValueError: spatial_neighbors: n_neighs must be in [1, n_points - 1] = [1, 2], got 6") (1)
+• training.numeric_mode_used owes a case (no inline case in the schema) (1)
+• training.vendor_used owes a case (no inline case in the schema) (1)
+• ttest_confidence_interval takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed; ttest_confidence_interval owes a case (no inline case in the schema) (1)
+• verify_challenge: its stated refusal needs values no succeeding case gives (TypeError: verify_challenge() missing 2 required positional arguments: 'doc' and 'challenge_from_b'); verify_challenge owes a case (no inline case in the schema) (1)
+• verify_check_fixture owes a case (no inline case in the schema) (1)
+• verify_check_model owes a case (no inline case in the schema) (1)
+• verify_commitment owes a case (no inline case in the schema) (1)
+• verify_compare: its stated refusal needs values no succeeding case gives (TypeError: verify_compare() missing 1 required positional argument: 'b'); verify_compare owes a case (no inline case in the schema) (1)
+• verify_install_reference: its stated refusal needs values no succeeding case gives (TypeError: verify_install_reference() missing 2 required positional arguments: 'confirmed' and 'out') (1)
+• verify_show_paths owes a case (no inline case in the schema) (1)
+• verify_tamper_test owes a case (no inline case in the schema) (1)
+
+[ FAIL 0 | WARN 2 | SKIP 200 | PASS 14728 ]

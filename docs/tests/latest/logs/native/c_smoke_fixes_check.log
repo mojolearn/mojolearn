@@ -1,0 +1,12 @@
+
+Running 7 tests for bin/tsgen/ts_c_smoke_fixes_check.mojo 
+    PASS [ 5.069 ] test_set_params_held_nested
+    PASS [ 0.019 ] test_sparse_dst_values_only
+    PASS [ 0.001 ] test_index_base_add_body
+    PASS [ 5.322 ] test_gp_kernel_handle
+    PASS [ 0.620 ] test_index_base_positions
+    PASS [ 0.868 ] test_causal_lm_generate_and_stream_ids
+    PASS [ 0.001 ] test_index_base_add
+--------
+Summary [ 11.900 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: w22_nested_search
+own_sha256: a490d112e22b2996c34c5c4a4d7b8392bead7f40becefc688e9aa6bd6687f24a
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31488
+--- first error ---
+
+Running 1 tests for bin/tslink-inc/native/w22_nested_search.mojo 
+    PASS [ 24.773 ] test_search_nested_in_carriers
+--------
+Summary [ 24.773 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

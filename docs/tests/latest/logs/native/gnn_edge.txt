@@ -1,0 +1,24 @@
+check: gnn_edge
+own_sha256: 85876f8e7798bd58149355fe0fdc3feccc585d8489b6af04e8b766b1092a845e
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+GNN_EDGE unit 4 seconds 0.001597686
+GNN_EDGE dropout digest 15926836962484555933
+GNN_EDGE unit 6 seconds 0.00019314
+GNN_EDGE unit 7 seconds 9.914900000000001e-05
+GNN_EDGE kept indices digest 3458937322677393334
+GNN_EDGE unit 8 seconds 0.000103986
+GNN_EDGE mesh_block digest 1310788512139560801
+GNN_EDGE unit 5 seconds 0.007645326000000001
+PASS GNN_EDGE units 9
+
+Running 1 tests for bin/tsgen/ts_gnn_edge.mojo 
+    PASS [ 10.295 ] test_gnn_edge
+--------
+Summary [ 10.295 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

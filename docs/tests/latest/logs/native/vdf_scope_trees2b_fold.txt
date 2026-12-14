@@ -1,0 +1,15 @@
+check: vdf_scope_trees2b_fold
+own_sha256: 40560986ead6cb5b66cd30c55ab4699cd1a5b9140a33d63031bc715d2c00573b
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 26868
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_vdf_scope_trees2b_fold.mojo 
+    PASS [ 0.061 ] test_host_fixtures
+--------
+Summary [ 0.061 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

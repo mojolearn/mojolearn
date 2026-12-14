@@ -1,0 +1,15 @@
+check: entry_table_contract
+own_sha256: c36d477005c86443d392a22145a50e0d3ed0dcba8645d49bc01d870dfb674d48
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_entry_table_contract.mojo 
+    PASS [ 10.959 ] test_contracts
+--------
+Summary [ 10.959 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

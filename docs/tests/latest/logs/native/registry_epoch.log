@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_registry_epoch.mojo 
+    PASS [ 16.760 ] test_fixtures_in_order
+--------
+Summary [ 16.760 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

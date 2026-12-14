@@ -1,0 +1,15 @@
+check: gpr_score
+own_sha256: 3a1933f0d005cf63afe5faa787c1a29c87ed9a48209edb117eb86a90aec57a65
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31872
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_gpr_score.mojo 
+    PASS [ 5.500 ] test_gpr_score
+--------
+Summary [ 5.500 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

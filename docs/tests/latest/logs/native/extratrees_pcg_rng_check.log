@@ -1,0 +1,11 @@
+PCG / fnv1a32 vs RAFT+cuML own arithmetic (src/extratrees/tools/rng_oracle/pcg_reference.txt):
+  RAFT 661a3b840c3300f95f053812a560c952c9d049a4
+  cuML 00094f7e4e4b5da3a968d193a4da6085fa38f11b
+  checked 2658 cells, 0 failed
+  PASS
+
+Running 1 tests for bin/tsgen/ts_extratrees_pcg_rng_check.mojo 
+    PASS [ 9.242 ] test_pcg_rng_check
+--------
+Summary [ 9.242 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

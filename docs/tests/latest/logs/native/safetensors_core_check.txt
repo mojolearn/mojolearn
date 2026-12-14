@@ -1,0 +1,15 @@
+check: safetensors_core_check
+own_sha256: f652c0fe2a82ff140f14c2ca190f4fdacda77decc6242e849798f4712e44de70
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_safetensors_core_check.mojo 
+    PASS [ 5.648 ] test_safetensors_core
+--------
+Summary [ 5.648 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: vdf2_gbdtcat_fold
+own_sha256: 396f0ad2d26ba58b8c249477422053f188f96bcfe89b7d10f26d3a800a28e297
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31872
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_vdf2_gbdtcat_fold.mojo 
+    PASS [ 0.001 ] test_host_build
+--------
+Summary [ 0.001 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,17 @@
+check: bf16_linalg
+own_sha256: 6fa261ad8fdcb72b67b26483c7017b2ca23aee95090db9a1b310f9c87745475e
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 2
+maxrss_kb: 31488
+--- first error ---
+
+Running 3 tests for bin/tsgen/ts_bf16_linalg.mojo 
+    SKIP [ 0.001 ] test_fast_cold_one_hot
+    SKIP [ 0.001 ] test_fast_products
+    PASS [ 66.705 ] test_host_fixtures
+--------
+Summary [ 66.705 ] 3 tests run: 1 passed , 0 failed , 2 skipped 
+

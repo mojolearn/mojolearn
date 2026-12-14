@@ -1,0 +1,16 @@
+check: labels_accuracy
+own_sha256: 0acad0995534e71a50480c841c36f48ebf87e5941e2159ab89e217d149c8db76
+rc: 0
+seconds: 2
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_labels_accuracy.mojo 
+    PASS [ 9.564 ] test_score
+    PASS [ 4.202 ] test_edge
+--------
+Summary [ 13.766 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

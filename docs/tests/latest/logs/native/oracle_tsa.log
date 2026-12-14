@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_oracle_tsa.mojo 
+    PASS [ 7.966 ] test_tsa_oracle
+--------
+Summary [ 7.966 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

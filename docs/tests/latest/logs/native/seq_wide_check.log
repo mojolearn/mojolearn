@@ -1,0 +1,15 @@
+
+Running 10 tests for bin/tsgen/ts_seq_wide_check.mojo 
+    PASS [ 0.420 ] test_seq_wide_next_layers_by_hand
+    PASS [ 0.030 ] test_seq_wide_gru_by_hand
+    PASS [ 0.172 ] test_seq_wide_rmsprop_huber_descends
+    PASS [ 0.065 ] test_seq_wide_conv_fit_descends
+    PASS [ 0.015 ] test_seq_wide_predict_by_hand
+    PASS [ 0.001 ] test_seq_wide_tanh64
+    PASS [ 0.070 ] test_seq_wide_fit_descends
+    PASS [ 0.031 ] test_seq_wide_embedding_grads_by_hand
+    PASS [ 0.002 ] test_seq_wide_schedules64
+    PASS [ 0.043 ] test_seq_wide_session_same_words
+--------
+Summary [ 0.853 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+

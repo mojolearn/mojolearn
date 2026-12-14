@@ -1,0 +1,17 @@
+check: logistic_model_state
+own_sha256: 8ec4dbe5a5db4fca41205331478e2fe5ddfd2c9b9887f0d6eaaf6e81e24c348b
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 3 tests for bin/tsgen/ts_logistic_model_state.mojo 
+    PASS [ 23.704 ] test_packed_fixture
+    PASS [ 0.708 ] test_refusal_fixture
+    PASS [ 1.137 ] test_metadata_fixture
+--------
+Summary [ 25.550 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

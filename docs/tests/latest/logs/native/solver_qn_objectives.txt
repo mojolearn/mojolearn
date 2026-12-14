@@ -1,0 +1,15 @@
+check: solver_qn_objectives
+own_sha256: 75daa08198fa8065d2cf8d05b78bd8f59c6585dc97989f1f4a744871797cb9d3
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_solver_qn_objectives.mojo 
+    PASS [ 54.932 ] test_cases
+--------
+Summary [ 54.932 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

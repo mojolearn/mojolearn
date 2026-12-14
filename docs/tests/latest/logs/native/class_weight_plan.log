@@ -1,0 +1,10 @@
+
+Running 5 tests for bin/tsgen/ts_class_weight_plan.mojo 
+    PASS [ 2.306 ] test_class_weight_rows
+    PASS [ 3.936 ] test_publication
+    PASS [ 1.495 ] test_refusals
+    PASS [ 0.727 ] test_scalar_contract
+    PASS [ 3.941 ] test_text_key
+--------
+Summary [ 12.408 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+

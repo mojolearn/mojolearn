@@ -1,0 +1,18 @@
+check: logistic_config
+own_sha256: b666d9c390c0017e8945656daa8c1a4ae009203354926f6a786d7e78867c2a19
+rc: 0
+seconds: 1
+cases: 4
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 4 tests for bin/tsgen/ts_logistic_config.mojo 
+    PASS [ 3.581 ] test_scalar_fixture
+    PASS [ 1.116 ] test_strength_fixture
+    PASS [ 1.673 ] test_tolerance_fixture
+    PASS [ 0.659 ] test_admission_fixture
+--------
+Summary [ 7.031 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

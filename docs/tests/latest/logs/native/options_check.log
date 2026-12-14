@@ -1,0 +1,31 @@
+options:
+  defaults pass:
+    depth 6  grow_policy SymmetricTree  l2_leaf_reg 3.0  border_count 128
+    refused: grow_policy=Lossguide max_leaves=131072
+    refused: grow_policy=Depthwise max_leaves=31
+    accepted: grow_policy Depthwise / Lossguide; Lossguide max_leaves=31; Depthwise min_data_in_leaf=20
+    accepted: leaf_estimation Newton x10, Gradient, Exact
+    accepted: leaf_estimation Simple under SymmetricTree
+    refused: leaf_estimation_method=Simple, Depthwise
+    refused: leaf_estimation_method=Simple, 3 iterations
+    refused: leaf_estimation_iterations=-5
+    accepted: random_strength=1.0 at score_function=Cosine
+    refused: random_strength=1.0 under NewtonL2
+    refused: random_strength=-1.0
+    refused: rsm=0.8
+    refused: min_data_in_leaf=20
+    refused: depth=0
+  every unimplemented option refuses by name
+    refused: leaf_estimation_method=Newton on Quantile
+    refused: leaf_estimation_method=Newton on MAE
+    refused: leaf_estimation_method=Newton on LogLinQuantile
+    refused: leaf_estimation_method=Newton on MAPE
+    refused: leaf_estimation_method=Newton on Lq q=1.5
+    accepted: Newton on Lq q=2.5, Huber, RMSE; Quantile default resolves without Newton
+  Newton availability matches their Validate (DEVIATION 257)
+
+Running 1 tests for bin/tsgen/ts_options_check.mojo 
+    PASS [ 0.272 ] test_options
+--------
+Summary [ 0.272 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_sequential_describe_check.mojo 
+    PASS [ 0.133 ] test_sequential_describe
+--------
+Summary [ 0.133 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

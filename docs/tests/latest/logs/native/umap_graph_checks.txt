@@ -1,0 +1,24 @@
+check: umap_graph_checks
+own_sha256: 3c7c8b5f0c1f0fa2b78af3f6a1b1cf58f6dc1face2e941b7ab006b97f29fd50b
+rc: 0
+seconds: 1
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+UMAP_SPARSE_BITS minimum-k2 directed 3 0
+UMAP_SPARSE_BITS minimum-k2 weights 3 0
+UMAP_SPARSE_CASE_PASS minimum-k2
+UMAP sparse graph refusals PASS: 18 cases
+UMAP_SPARSE_STORAGE 128 8 directed 896 union 1792 logical_bytes 24592 dense_graph_logical_bytes 132096
+UMAP_SPARSE_STORAGE 256 8 directed 1792 union 3584 logical_bytes 49168 dense_graph_logical_bytes 526336
+UMAP sparse graph PASS
+UMAP SELF NEIGHBORS PASS: four cases, idempotence, uncorrected refusal
+
+Running 2 tests for bin/tsgen/ts_umap_graph_checks.mojo 
+    PASS [ 134.774 ] test_sparse_graph
+    PASS [ 0.021 ] test_self_neighbors
+--------
+Summary [ 134.796 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

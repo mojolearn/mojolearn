@@ -1,0 +1,15 @@
+check: parity_a_stats2_check_suite
+own_sha256: 90cdb4acfb724fcb7f2237ef301e6424117737a11f1a0b45455385b675b71e5a
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 1 tests for bin/tslink-inc/native/parity_a_stats2_check_suite.mojo 
+    PASS [ 215.254 ] test_conformal_causal_mixed_models
+--------
+Summary [ 215.254 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

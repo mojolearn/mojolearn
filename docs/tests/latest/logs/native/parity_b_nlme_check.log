@@ -1,0 +1,26 @@
+
+Running 21 tests for bin/tslink-inc/native/parity_b_nlme_check.mojo 
+    PASS [ 264.436 ] test_fit_attributes
+    PASS [ 3123.438 ] test_covariance_forms
+    PASS [ 312.066 ] test_input_order
+    PASS [ 174.396 ] test_save_load_predicts
+    PASS [ 182.862 ] test_predict_rules
+    PASS [ 0.344 ] test_record_refusals
+    PASS [ 0.458 ] test_refusals_by_name
+    PASS [ 8.913 ] test_simulate_seed
+    PASS [ 538.267 ] test_three_compartment
+    PASS [ 793.133 ] test_combined_error_forms
+    PASS [ 0.148 ] test_gaps2_defaults
+    PASS [ 185.230 ] test_fixed_theta_counts
+    PASS [ 478.787 ] test_omega_sigma_fixed
+    PASS [ 208.900 ] test_parameterization
+    PASS [ 2.240 ] test_gaps2_refusals
+    PASS [ 188.198 ] test_focei_ignores_saem
+    PASS [ 130.328 ] test_saem_attributes
+    PASS [ 729.517 ] test_saem_one_eta
+    PASS [ 15.468 ] test_saem_refusals
+    PASS [ 0.109 ] test_saem_defaults
+    PASS [ 0.044 ] test_unknown_method
+--------
+Summary [ 7337.293 ] 21 tests run: 21 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: dbscan_native
+own_sha256: 2e8c2d13c00092d9da40ae3d8dba2d13dcc47ed426db3e4e596124aee02813b0
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_dbscan_native.mojo 
+    PASS [ 6.081 ] test_dbscan_native
+--------
+Summary [ 6.081 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

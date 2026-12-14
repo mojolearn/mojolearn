@@ -1,0 +1,18 @@
+check: device_work_lock_check
+own_sha256: 92ef79262ad59b50fb4fefe259c57eb49394596e4ae454046166d1e6b206e617
+rc: 0
+seconds: 1
+cases: 4
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28032
+--- first error ---
+
+Running 4 tests for bin/tsgen/ts_device_work_lock_check.mojo 
+    PASS [ 6.555 ] test_threads_serialized
+    PASS [ 3.258 ] test_reentrant_and_cpu
+    PASS [ 6.336 ] test_lend_to_split
+    PASS [ 0.659 ] test_rank_with_own_plan_owns_its_device
+--------
+Summary [ 16.810 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

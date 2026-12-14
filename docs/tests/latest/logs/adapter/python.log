@@ -1,0 +1,218 @@
+✨ Pixi task (test-python in test): python3 tools/run_python_tests.py
+pytest files: 30; separate module gates: 0
+parallel pass: 32 workers, --dist loadfile; serial pass: 0 file(s)
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  1%]
+........................................................................ [  2%]
+..............................ss........................s.............ss [  3%]
+ss..................ss.....ss...s.s.......s..ss.s...........s........... [  4%]
+..............sss...........ss..................ss.......s..s.s......... [  5%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+........................................................................ [  8%]
+........................................................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 12%]
+.......................................s....ssssss.ssssss....s..s...s... [ 13%]
+.ss...s................................................................. [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+......................sss.s.sssss...sss.sss..ssssss..s.ss...ss..ss.s.ss. [ 17%]
+ss..s.ssss.s.ss.....ss.ss.sssss..s.ssss..ss......ss...s.....ss.......ss. [ 18%]
+.s.ss.s............sss.....s.....ss.ss.....s.s....ss..ss......ss..ss.... [ 19%]
+.s..ss......sss....s..s..ss.....s.ssss..s...sss..s.ss....ssssss..sss.ss. [ 20%]
+..sssss...ssss..ss...s...ssss.s..sss...ssssssss..sss.s..ss...ss.ss.s..ss [ 21%]
+sss...ssssss..ss...ss..sss..ss.sss...ss...sssss..s..s.ssss..sss...sssss. [ 22%]
+.sss.ss...ssssss.ss..sss....ss.s..s.s...s............................... [ 24%]
+........................................................................ [ 25%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+........................................................................ [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 36%]
+........................................................................ [ 37%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 46%]
+.......................................................s................ [ 48%]
+........................................................................ [ 49%]
+..........................ss.s...s..s...ss..ss..s.s..................... [ 50%]
+.................................................s...................... [ 51%]
+.......................................s..............................s. [ 52%]
+...................................s............................s....... [ 53%]
+s.........s........s.ss...ss..................s....s......s.....s....... [ 54%]
+.....................................................s.................. [ 55%]
+......................s...................s.............s............... [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........sss............................................................. [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+...........ss.ss........................................................ [ 65%]
+........................................................................ [ 66%]
+........................................................................ [ 67%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+...........................................................s............ [ 70%]
+........................................................................ [ 72%]
+........................................................................ [ 73%]
+..............................s.........................s............... [ 74%]
+...............................................................s........ [ 75%]
+...................................s.ss..............................s.. [ 76%]
+..............s..................................................s...... [ 77%]
+.................s...ss............ss.............................s..... [ 78%]
+....................s......................................s.s.sssssssss [ 79%]
+s.................................................sss.........s......... [ 80%]
+..s.sss..s..........s................................................... [ 81%]
+................................................................s.s..s.. [ 82%]
+........................................................................ [ 84%]
+........................................................................ [ 85%]
+........s.......s..............................s..s..................... [ 86%]
+........ss....................................ss...................s.ss. [ 87%]
+........................................................................ [ 88%]
+.......s................................................................ [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 92%]
+...........................sssssss....................................ss [ 93%]
+s...............................s....................................... [ 94%]
+..............................................................s......... [ 96%]
+...............................................................s..s..... [ 97%]
+........................................................................ [ 98%]
+................................................ss...................... [ 99%]
+...........................................                              [100%]
+=============================== warnings summary ===============================
+tests/test_boundary_device.py:152: 32 warnings
+  python_capi/tests/test_boundary_device.py:152: DeprecationWarning: mojolearn.tokenizer.GPT2Tokenizer is renamed BpeTokenizer (it ships no GPT-2 vocabulary); the old name is a deprecated alias of the same class
+    cls = getattr(ml, name, None)
+
+../tests/proving/_proving.py:37: 32 warnings
+  tests/proving/_proving.py:37: PytestUnknownMarkWarning: Unknown pytest.mark.gpu - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    DEVICES = ["cpu", pytest.param("gpu", marks=pytest.mark.gpu)]
+
+tests/test_runtime.py::test_the_old_module_layout
+tests/test_runtime.py::test_the_old_module_layout
+  python_capi/tests/test_runtime.py:772: DeprecationWarning: mojolearn.tokenizer.GPT2Tokenizer is renamed BpeTokenizer (it ships no GPT-2 vocabulary); the old name is a deprecated alias of the same class
+    assert getattr(sub, name) is getattr(ml, name)  # every estimator is also top-level
+
+tests/test_conformance.py::test_digest_device_and_numeric_mode[Nystroem]
+  python_capi/tests/test_conformance.py:565: UserWarning: n_components > n_samples. This is not possible.
+  n_components was set to n_samples, which results in inefficient evaluation of the full kernel.
+    return model.fit(**python_inputs(m, c_args), **kw)
+
+tests/test_conformance.py::test_function_cases[metrics.d2_pinball_score]
+  python_capi/tests/test_conformance.py:951: UndefinedMetricWarning: D^2 score is not well-defined with less than two samples.
+    return fn(**kwargs)
+
+tests/test_conformance.py: 32 warnings
+  python_capi/tests/test_conformance.py:438: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+    return fn(**kwargs)
+
+tests/test_conformance.py::test_member_case[conv_c.py143_kernel_methods_refusals]
+  python_capi/tests/test_conformance.py:438: UserWarning: n_components > n_samples. This is not possible.
+  n_components was set to n_samples, which results in inefficient evaluation of the full kernel.
+    return fn(**kwargs)
+
+tests/test_conformance.py::test_member_case[core10.cohen_kappa_replace_undefined_by_text]
+  python_capi/tests/test_conformance.py:951: UndefinedMetricWarning: `y1`, `y2` and `labels` have only one label in common.
+    return fn(**kwargs)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+CONFORMANCE replayed 1966 failed 0
+============================= slowest 80 durations =============================
+7.26s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[AutoARIMA]
+5.90s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[NMF]
+4.35s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[ARIMA]
+3.05s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[PowerTransformer]
+2.55s call     tests/test_conformance.py::test_member_case[conv_b.p3select_iterimp_case]
+2.44s call     tests/test_boundary_lifetime.py::test_a_fitted_queried_model_is_collected_after_del[IterativeImputer-Ridge]
+2.30s call     tests/test_boundary_pickle_clone.py::test_set_params_after_a_query_then_fit_is_a_fresh_fit[IterativeImputer-Ridge]
+2.25s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[NonlinearMixedEffects]
+2.19s call     tests/test_conformance.py::test_labels_go_to_the_core_as_they_are[GradientBoostingClassifier]
+2.19s call     tests/test_boundary_threads_warnings.py::test_repeated_calls_give_the_first_calls_scores[_search_logistic_accuracy]
+2.00s call     tests/test_boundary_pickle_clone.py::test_set_params_of_its_own_params_then_fit_is_a_fresh_fit[IterativeImputer-Ridge]
+1.96s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[AlternatingLeastSquares]
+1.94s call     tests/test_boundary_lifetime.py::test_the_callers_arrays_may_change_after_fit[IterativeImputer-Ridge]
+1.92s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[DictionaryLearning]
+1.78s call     tests/test_boundary_pickle_clone.py::test_set_params_after_a_query_then_fit_is_a_fresh_fit[IterativeImputer-BayesianRidge]
+1.67s call     tests/test_boundary_pickle_clone.py::test_clone_is_unfitted_with_the_same_params_and_refits_the_same[IterativeImputer-Ridge]
+1.67s call     tests/test_conformance.py::test_member_case[conv_b.p3nlme_estimator]
+1.62s call     tests/test_conformance.py::test_member_case[conv_a.metasave_select_iterativeimputer_save]
+1.55s call     tests/test_boundary_pickle_clone.py::test_set_params_of_its_own_params_then_fit_is_a_fresh_fit[IterativeImputer-BayesianRidge]
+1.49s call     tests/test_conformance.py::test_member_case[conv_b.p3xdec_mincovdet_isomap_mds_pca]
+1.45s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[MDS]
+1.45s call     tests/test_conformance.py::test_member_case[conv_b.p3xdec_nmf_custom]
+1.42s call     tests/test_boundary_lifetime.py::test_the_callers_arrays_may_change_after_fit[IterativeImputer-BayesianRidge]
+1.31s call     tests/test_boundary_pickle_clone.py::test_scikit_learn_clone_and_check_is_fitted[Ridge]
+1.31s call     tests/test_conformance.py::test_labels_go_to_the_core_as_they_are[GaussianNB]
+1.29s call     tests/test_boundary_lifetime.py::test_a_fitted_queried_model_is_collected_after_del[IterativeImputer-BayesianRidge]
+1.25s call     tests/test_boundary_pickle_clone.py::test_a_pickle_of_a_pickle_answers_the_same[IterativeImputer-Ridge]
+1.23s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[MinCovDet]
+1.23s call     tests/test_boundary_pickle_clone.py::test_pickle_copy_and_deepcopy_answer_as_the_model[IterativeImputer-Ridge]
+1.23s call     tests/test_conformance.py::test_labels_go_to_the_core_as_they_are[LinearDiscriminantAnalysis]
+1.22s call     tests/test_conformance.py::test_member_case[conv_b.p3select_iterimp_member_case]
+1.19s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[GradientBoostingClassifier]
+1.18s call     tests/test_boundary_pickle_clone.py::test_set_params_after_a_query_then_fit_is_a_fresh_fit[IterativeImputer-GaussianProcessRegressor]
+1.17s call     tests/test_boundary_pickle_clone.py::test_set_params_of_its_own_params_then_fit_is_a_fresh_fit[IterativeImputer-GaussianProcessRegressor]
+1.14s call     tests/test_boundary_lifetime.py::test_the_callers_arrays_may_change_after_fit[IterativeImputer-GaussianProcessRegressor]
+1.13s call     tests/test_boundary_pickle_clone.py::test_clone_is_unfitted_with_the_same_params_and_refits_the_same[IterativeImputer-BayesianRidge]
+1.12s call     tests/test_boundary_lifetime.py::test_a_fitted_queried_model_is_collected_after_del[IterativeImputer-GaussianProcessRegressor]
+1.11s call     tests/test_conformance.py::test_labels_go_to_the_core_as_they_are[CategoricalNB]
+1.08s call     tests/test_boundary_pickle_clone.py::test_pickle_copy_and_deepcopy_answer_as_the_model[IterativeImputer-BayesianRidge]
+1.08s call     tests/test_conformance.py::test_function_cases[pharmacometrics.vpc]
+1.02s call     tests/test_boundary_threads_warnings.py::test_repeated_calls_give_the_first_calls_scores[_search_ridge_r2]
+0.98s call     tests/test_conformance.py::test_member_case[conv_b.p3nlme_fit_properties_and_refusals]
+0.98s call     tests/test_boundary_pickle_clone.py::test_pickle_copy_and_deepcopy_answer_as_the_model[IterativeImputer-LabelPropagation]
+0.97s call     tests/test_runtime.py::test_the_collector_frees
+0.93s call     tests/test_boundary_pickle_clone.py::test_a_pickled_copy_outlives_the_original[IterativeImputer-GaussianProcessRegressor]
+0.92s call     tests/test_boundary_pickle_clone.py::test_a_pickle_of_a_pickle_answers_the_same[IterativeImputer-BayesianRidge]
+0.90s call     tests/test_boundary_lifetime.py::test_answers_keep_their_bytes_after_the_model_is_dropped[IterativeImputer-Ridge]
+0.88s call     tests/test_boundary_pickle_clone.py::test_set_params_after_a_query_then_fit_is_a_fresh_fit[IterativeImputer-LabelPropagation]
+0.88s call     tests/test_conformance.py::test_labels_go_to_the_core_as_they_are[QuadraticDiscriminantAnalysis]
+0.87s call     tests/test_boundary_pickle_clone.py::test_pickle_copy_and_deepcopy_answer_as_the_model[IterativeImputer-GaussianProcessRegressor]
+0.84s call     tests/test_boundary_pickle_clone.py::test_a_pickle_of_a_pickle_answers_the_same[IsolationForest]
+0.84s call     tests/test_boundary_threads_warnings.py::test_concurrent_calls_give_one_calls_scores[_cvs_ridge_r2]
+0.83s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[GradientBoostingRegressor]
+0.83s call     tests/test_conformance.py::test_function_cases[optimize.solve_qp]
+0.81s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[GradientBoosting]
+0.80s call     tests/test_boundary_pickle_clone.py::test_set_params_of_its_own_params_then_fit_is_a_fresh_fit[IterativeImputer-LabelPropagation]
+0.80s call     tests/test_boundary_pickle_clone.py::test_clone_is_unfitted_with_the_same_params_and_refits_the_same[IterativeImputer-GaussianProcessRegressor]
+0.80s call     tests/test_conformance.py::test_labels_go_to_the_core_as_they_are[MultinomialNB]
+0.79s call     tests/test_boundary_pickle_clone.py::test_a_pickled_copy_outlives_the_original[IterativeImputer-Ridge]
+0.79s call     tests/test_runtime.py::test_sklearn_surface
+0.76s call     tests/test_boundary_pickle_clone.py::test_set_params_after_a_query_then_fit_is_a_fresh_fit[LinearDiscriminantAnalysis]
+0.75s call     tests/test_boundary_threads_warnings.py::test_repeated_calls_give_the_first_calls_scores[_cvs_linear_svc]
+0.74s call     tests/test_boundary_lifetime.py::test_a_fitted_queried_model_is_collected_after_del[LinearDiscriminantAnalysis]
+0.74s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[EllipticEnvelope]
+0.73s call     tests/test_conformance.py::test_labels_go_to_the_core_as_they_are[ComplementNB]
+0.72s call     tests/test_boundary_lifetime.py::test_the_callers_arrays_may_change_after_fit[IterativeImputer-LabelPropagation]
+0.72s call     tests/test_conformance.py::test_function_cases[rankdata]
+0.72s call     tests/test_conformance.py::test_member_case[conv_a.metasave_units_calibrated]
+0.71s call     tests/test_conformance.py::test_member_case[csmoke_a.fam2f_power]
+0.71s call     tests/test_boundary_lifetime.py::test_a_call_leaves_the_callers_inputs[IterativeImputer-Ridge]
+0.71s call     tests/test_boundary_pickle_clone.py::test_a_pickled_copy_outlives_the_original[LinearDiscriminantAnalysis]
+0.71s call     tests/test_boundary_lifetime.py::test_answers_keep_their_bytes_after_the_model_is_dropped[IterativeImputer-LabelPropagation]
+0.71s call     tests/test_boundary_lifetime.py::test_answers_keep_their_bytes_after_the_model_is_dropped[IterativeImputer-BayesianRidge]
+0.70s call     tests/test_boundary_lifetime.py::test_the_callers_arrays_may_change_after_fit[IsolationForest]
+0.70s call     tests/test_boundary_array.py::test_from_buffer_keeps_its_storage_and_a_subclass
+0.69s call     tests/test_boundary_threads_warnings.py::test_concurrent_calls_give_one_calls_scores[_cvs_linear_svc]
+0.69s call     tests/test_boundary_value_forms.py::test_iforest_numpy_scalar_parameters_fit_as_python_scalars[contamination-0.1-0.1]
+0.68s call     tests/test_conformance.py::test_digest_device_and_numeric_mode[IsolationForest]
+0.67s call     tests/test_boundary_pickle_clone.py::test_scikit_learn_clone_and_check_is_fitted[IterativeImputer-Ridge]
+0.67s call     tests/test_boundary_pickle_clone.py::test_a_pickled_copy_outlives_the_original[IterativeImputer-BayesianRidge]
+6215 passed, 385 skipped, 102 warnings in 135.44s (0:02:15)

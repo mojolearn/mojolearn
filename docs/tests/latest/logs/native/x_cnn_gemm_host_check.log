@@ -1,0 +1,8 @@
+  5719 tiny: fixture separates the flushed chain from the unflushed (675 cells)
+gemm_host_check: PASS (648 cases equal gemm_oracle bit for bit)
+
+Running 1 tests for bin/tsgen/ts_x_cnn_gemm_host_check.mojo 
+    PASS [ 2310.420 ] test_gemm_host
+--------
+Summary [ 2310.420 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

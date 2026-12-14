@@ -1,0 +1,13 @@
+
+Running 8 tests for bin/tsgen/ts_archive_repr.mojo 
+    PASS [ 10.627 ] test_empty
+    PASS [ 10.989 ] test_single
+    PASS [ 2.218 ] test_graph
+    PASS [ 0.874 ] test_file
+    PASS [ 2.926 ] test_file_cycle
+    PASS [ 5.973 ] test_failure_order
+    PASS [ 2.373 ] test_deep
+    PASS [ 3.845 ] test_invalid
+--------
+Summary [ 39.828 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+

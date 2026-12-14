@@ -1,0 +1,15 @@
+check: mf_cal7_resident_rows
+own_sha256: 216172b3dff3deb738780dbe13dd75aad3e0a838dd02c27739a39b0fab2d3f4e
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_mf_cal7_resident_rows.mojo 
+    PASS [ 10.282 ] test_mf_cal7_resident_rows
+--------
+Summary [ 10.282 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: core_import_lower
+own_sha256: cc25009344a3d00d6dbbdcdc437ccdb3eab0fb41d12ab486692881d1bddc7223
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31488
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_core_import_lower.mojo 
+    PASS [ 10.646 ] test_import_lower
+--------
+Summary [ 10.646 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

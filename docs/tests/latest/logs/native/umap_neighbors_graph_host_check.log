@@ -1,0 +1,16 @@
+   OK   neighbors_graph.line.distances_by_hand
+   OK   neighbors_graph.line.connectivities_pattern
+   OK   neighbors_graph.line.nearest_memberships_one
+   OK   neighbors_graph.line.other_weights_inside
+   OK   neighbors_graph.line.symmetric_bits
+   OK   fit_graph.unsupervised.is_the_fit_graph
+   OK   fit_graph.unsupervised.is_neighbors_graph
+   OK   fit_graph.categorical.is_the_fit_graph
+   OK   neighbors_graph.ivf.valid_rows
+neighbors_graph_check (host): ALL OK
+
+Running 1 tests for bin/tsgen/ts_umap_neighbors_graph_host_check.mojo 
+    PASS [ 115.930 ] test_neighbors_graph_host
+--------
+Summary [ 115.930 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

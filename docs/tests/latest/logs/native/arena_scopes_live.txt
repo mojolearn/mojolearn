@@ -1,0 +1,15 @@
+check: arena_scopes_live
+own_sha256: fd1812829b9798a41d231c9fef7d8d35193b7f5b7dd8b99398cf8ba605d432b3
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_arena_scopes_live.mojo 
+    PASS [ 0.043 ] test_scopes_live_count
+--------
+Summary [ 0.043 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

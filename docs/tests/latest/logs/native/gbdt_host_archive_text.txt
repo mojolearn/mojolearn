@@ -1,0 +1,15 @@
+check: gbdt_host_archive_text
+own_sha256: 33e3c785204c301ec80fb422af86405ea28779662754a6e1e400062135e7da8d
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 27004
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_gbdt_host_archive_text.mojo 
+    PASS [ 7.262 ] test_cases
+--------
+Summary [ 7.262 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: mf_lin6_cv
+own_sha256: 4a838abe5890fbc9c002b1a326636848f07973d2c7aafeae4f43e016b534d880
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 26652
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_mf_lin6_cv.mojo 
+    PASS [ 13.474 ] test_mf_lin6_cv
+--------
+Summary [ 13.474 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

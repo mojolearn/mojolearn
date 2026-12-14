@@ -1,0 +1,15 @@
+check: oracle_linalg
+own_sha256: 75b4b7d48bdc6de0199dd6fc6e2b2d1723169059ff3210751c6074be90aaf3a5
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_oracle_linalg.mojo 
+    PASS [ 36.957 ] test_linalg_oracle
+--------
+Summary [ 36.957 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

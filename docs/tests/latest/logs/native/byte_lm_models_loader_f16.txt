@@ -1,0 +1,15 @@
+check: byte_lm_models_loader_f16
+own_sha256: 4801c425d70a8d8aaa01c771cca1366dc0c0ff065f22f190224658e1f7276710
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31488
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_byte_lm_models_loader_f16.mojo 
+    PASS [ 7.943 ] test_widen_every_half
+--------
+Summary [ 7.943 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

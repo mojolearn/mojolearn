@@ -1,0 +1,23 @@
+check: x_neighbors_spatial_check
+own_sha256: 7f569c1aaacc78b85d22d631eca7c5ca06b07e3fa42c193df822478b8b7c33f0
+rc: 0
+seconds: 2
+cases: 9
+failed_cases: 0
+skipped: 0
+maxrss_kb: 27332
+--- first error ---
+
+Running 9 tests for bin/tsgen/ts_x_neighbors_spatial_check.mojo 
+    PASS [ 0.296 ] test_delaunay_hand_checked
+    PASS [ 1.046 ] test_delaunay_against_brute_force
+    PASS [ 0.091 ] test_knn_radius_and_pruning
+    PASS [ 1.874 ] test_grid_knn_against_brute_force
+    PASS [ 0.250 ] test_grid_coordinates_hand_checked
+    PASS [ 0.051 ] test_cosine_hand_checked
+    PASS [ 0.041 ] test_exact_3d_predicates
+    PASS [ 12.260 ] test_delaunay3_hand_checked
+    PASS [ 27.734 ] test_delaunay3_against_brute_force
+--------
+Summary [ 43.647 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+

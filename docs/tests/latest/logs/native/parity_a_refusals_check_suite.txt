@@ -1,0 +1,15 @@
+check: parity_a_refusals_check_suite
+own_sha256: 9ba22b35657034fff4249b5db7d20578162fa3d671f946f7acf00de408ef4d12
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tslink-inc/native/parity_a_refusals_check_suite.mojo 
+    PASS [ 112.535 ] test_single_row_refusals
+--------
+Summary [ 112.535 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

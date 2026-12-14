@@ -1,0 +1,15 @@
+check: iterimp_meta_check
+own_sha256: fcf9771baa8ba24a9c22d37e38b3e75a1dd6fdd411ba44273191112dd3c92339
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_iterimp_meta_check.mojo 
+    PASS [ 16.849 ] test_iterimp_meta
+--------
+Summary [ 16.849 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

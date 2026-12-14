@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_conformal_device_check.mojo 
+    PASS [ 8.165 ] test_conformal_device_column
+--------
+Summary [ 8.165 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

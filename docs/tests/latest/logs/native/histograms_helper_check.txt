@@ -1,0 +1,22 @@
+check: histograms_helper_check
+own_sha256: 2bf9b4e84ce1d91ad1e4e9f37e00dd7f87906baaa1f379fab1285ad583e3a991
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+  ok   F1 -- depth 0 full, depths 1-5 partial
+  ok   F2 -- a second tree's depth 0 rebuilds
+  ok   F3 -- a skipped level rebuilds, and resyncs to 2
+  ok   F4 -- a re-entry at the same depth rebuilds
+  ok   F5 -- an empty grid does not clear the flag; the next level still rebuilds
+  ok   F6 -- view 600 at bit 0 against an allocation of 38400 ; fold count scales both
+histograms helper state machine: F1-F6 pass
+
+Running 1 tests for bin/tsgen/ts_histograms_helper_check.mojo 
+    PASS [ 0.086 ] test_histograms_helper
+--------
+Summary [ 0.086 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: cnn_blocks
+own_sha256: 663531cbda64324e893f60f7036fc39d2c33c97693856ce31da85247d6500b7b
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_cnn_blocks.mojo 
+    PASS [ 6.560 ] test_case
+--------
+Summary [ 6.560 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

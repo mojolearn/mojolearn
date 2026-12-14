@@ -1,0 +1,17 @@
+check: gp_owner
+own_sha256: ce9a9738d02a03101c976558f57409f717431f9315df658ce040bba21438a962
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 3 tests for bin/tsgen/ts_gp_owner.mojo 
+    PASS [ 9.284 ] test_lease_case
+    PASS [ 4.379 ] test_scratch_case
+    PASS [ 0.887 ] test_refusal_case
+--------
+Summary [ 14.551 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

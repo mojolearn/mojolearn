@@ -1,0 +1,15 @@
+check: causal_lm_entry
+own_sha256: 655bbad56892f7b5fb843070aa17dc09eb8fd6ab6a4cedca7acad01fba0d0894
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 32640
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_causal_lm_entry.mojo 
+    PASS [ 3.894 ] test_unpublished_then_published_cases
+--------
+Summary [ 3.894 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

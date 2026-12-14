@@ -1,0 +1,64 @@
+VIEW view/matmul_tx_y 0 digest 5604043632740580169
+VIEW view/matmul_tx_y 1 digest 6732140007848167311
+VIEW view/matmul_tx_y 2 digest 10636803385228003269
+VIEW view/matmul_a_tb 0 digest 2169902105244617206
+VIEW view/matmul_a_tb 1 digest 2204294289935925671
+VIEW view/matmul_a_tb 2 digest 6069576010813953611
+VIEW view/reads refused True digest 2481654659232168891
+VIEW loss_reduced/1/5x7/mean 0 digest 1696478913095591094
+VIEW loss_reduced/1/5x7/mean 1 digest 8282826259377714476
+VIEW loss_reduced/1/5x7/mean 2 digest 15662384338744145196
+VIEW loss_reduced/1/5x7/sum 0 digest 13943856272019313389
+VIEW loss_reduced/1/5x7/sum 1 digest 11798669646859624952
+VIEW loss_reduced/1/5x7/sum 2 digest 12554301224125489656
+VIEW loss_reduced/1/70x130/mean 0 digest 1966465092914430355
+VIEW loss_reduced/1/70x130/mean 1 digest 13598995434735160135
+VIEW loss_reduced/1/70x130/mean 2 digest 14917627738378226503
+VIEW loss_reduced/1/70x130/sum 0 digest 13923867179810793249
+VIEW loss_reduced/1/70x130/sum 1 digest 9722928418068885825
+VIEW loss_reduced/1/70x130/sum 2 digest 5068734915039457601
+VIEW loss_reduced/2/5x7/mean 0 digest 9680003151423611437
+VIEW loss_reduced/2/5x7/mean 1 digest 10278139421757931404
+VIEW loss_reduced/2/5x7/mean 2 digest 10269347518476320652
+VIEW loss_reduced/2/5x7/sum 0 digest 17343129511540633420
+VIEW loss_reduced/2/5x7/sum 1 digest 7163452912399667969
+VIEW loss_reduced/2/5x7/sum 2 digest 2688434138457953025
+VIEW loss_reduced/2/70x130/mean 0 digest 9556938113412838840
+VIEW loss_reduced/2/70x130/mean 1 digest 12674748254502501203
+VIEW loss_reduced/2/70x130/mean 2 digest 9930626836576844627
+VIEW loss_reduced/2/70x130/sum 0 digest 17445486376738035883
+VIEW loss_reduced/2/70x130/sum 1 digest 1884774140361449363
+VIEW loss_reduced/2/70x130/sum 2 digest 17711551965526630291
+VIEW loss_reduced/3/5x7/mean 0 digest 1184024038275238229
+VIEW loss_reduced/3/5x7/mean 1 digest 6616926048213079764
+VIEW loss_reduced/3/5x7/mean 2 digest 6997456970215397076
+VIEW loss_reduced/3/5x7/sum 0 digest 14059509684596539635
+VIEW loss_reduced/3/5x7/sum 1 digest 13195627704126893020
+VIEW loss_reduced/3/5x7/sum 2 digest 4523551869033343964
+VIEW loss_reduced/3/70x130/mean 0 digest 1481966400752970376
+VIEW loss_reduced/3/70x130/mean 1 digest 8790637602419839452
+VIEW loss_reduced/3/70x130/mean 2 digest 80563236028355036
+VIEW loss_reduced/3/70x130/sum 0 digest 14054769485620831134
+VIEW loss_reduced/3/70x130/sum 1 digest 17911569521756440346
+VIEW loss_reduced/3/70x130/sum 2 digest 12879005171069323034
+VIEW loss_reduced/4/5x7/mean 0 digest 324312583045994776
+VIEW loss_reduced/4/5x7/mean 1 digest 12828412083829329073
+VIEW loss_reduced/4/5x7/mean 2 digest 4985028912868857993
+VIEW loss_reduced/4/5x7/sum 0 digest 8549432321690505189
+VIEW loss_reduced/4/5x7/sum 1 digest 16608253416807484615
+VIEW loss_reduced/4/5x7/sum 2 digest 12538291661994157745
+VIEW loss_reduced/4/70x130/mean 0 digest 18277623325805154867
+VIEW loss_reduced/4/70x130/mean 1 digest 16099640026673090717
+VIEW loss_reduced/4/70x130/mean 2 digest 2957226465385825362
+VIEW loss_reduced/4/70x130/sum 0 digest 7632062520466410656
+VIEW loss_reduced/4/70x130/sum 1 digest 11938489971027923940
+VIEW loss_reduced/4/70x130/sum 2 digest 1930473333902062484
+VIEW curve_word 5 x 7 digest 39761165390155438
+VIEW curve_word 70 x 130 digest 16291345476788927548
+PASS view cases 57 summary 429823989816210751
+
+Running 1 tests for bin/tsgen/ts_autograd_view_cpu.mojo 
+    PASS [ 18.730 ] test_view_cpu
+--------
+Summary [ 18.730 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

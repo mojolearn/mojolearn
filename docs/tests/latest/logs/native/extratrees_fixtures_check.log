@@ -1,0 +1,55 @@
+fixtures_check -- verifying the ExtraTrees fixture generators
+seed: 20260821  reference: sklearn 1.9.0 (77def0e)
+
+1. DETERMINISM (float BIT PATTERNS, not decimal text)
+   generators reproduced: 7  seed-sensitivity controls: 2
+
+2. SCATTER of the hashed adversarial fixture ( 4096 x 8 )
+   min distinct values in any column: 4095 of 4096
+   column pairs compared: 28  worst union/sum ratio: 0.9993896484375
+   label counts: 1394 1353 1349
+   highest agreement with any row % k, k in 2..32: 0.340576171875
+   blocked-agreement: 0.323486328125  label descents: 1370
+
+3. COLUMN SHAPES and the FEATURE_THRESHOLD straddle
+    hashed  min= -0.99724245  max= 0.99904966  spread= 1.9962921  constant= False  distinct= 1024
+    constant  min= 3.25  max= 3.25  spread= 0.0  constant= True  distinct= 1
+    near_const_below  min= 0.0  max= 9.9999994e-08  spread= 9.9999994e-08  constant= True  distinct= 2
+    near_const_equal  min= 0.0  max= 1e-07  spread= 1e-07  constant= True  distinct= 2
+    near_const_above  min= 0.0  max= 1.0000001e-07  spread= 1.0000001e-07  constant= False  distinct= 2
+    two_valued  min= -2.0  max= 5.0  spread= 7.0  constant= False  distinct= 2
+    outlier  min= 2.9819785e-07  max= 1024.0  spread= 1024.0  constant= False  distinct= 1024
+    negative  min= -8.991177  max= -5.003744  spread= 3.9874325  constant= False  distinct= 1024
+    spans_zero  min= -0.9958482  max= 0.9950954  spread= 1.9909436  constant= False  distinct= 1024
+    one_odd_row  min= 7.5  max= 11.5  spread= 4.0  constant= False  distinct= 2
+    straddle bits: below= 869711764  FT= 869711765  above= 869711766
+
+4. separable_gap -- invariance over the claimed interval
+   in-interval thresholds swept: 1001  disagreements: 0
+   outside-interval thresholds: 400  changed: 399  distinct partitions seen: 191
+   noise-feature thresholds swept: 256  best noise score: -127.11479944674966  winner score: 0.0
+
+4. regression_step -- invariance over the claimed interval
+   in-interval thresholds swept: 1001  disagreements: 0
+   outside-interval thresholds: 400  changed: 399  distinct partitions seen: 191
+   noise-feature thresholds swept: 256  best noise score: 75.06500691562933  winner score: 1664.0
+
+4. tie_pair -- invariance over the claimed interval
+   in-interval thresholds swept: 1001  disagreements: 0
+   outside-interval thresholds: 400  changed: 399  distinct partitions seen: 191
+   noise-feature thresholds swept: 256  best noise score: -125.45019920318724  winner score: 0.0
+
+5. TIE-BREAK fixture: two features that are exact copies
+   thresholds where f0 and f1 tie: 1001 of 1001  where f2 differs: 999
+
+6. ALL-CONSTANT fixture
+   columns: 4  all constant, node impure with 64 differing labels
+
+checks: 205  failures: 0
+OK
+
+Running 1 tests for bin/tsgen/ts_extratrees_fixtures_check.mojo 
+    PASS [ 139.782 ] test_fixtures_check
+--------
+Summary [ 139.782 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

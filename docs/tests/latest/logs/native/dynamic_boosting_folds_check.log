@@ -1,0 +1,19 @@
+  ok   F12 -- IntLog2 exact over [1, 1<<20] and at the four powers of two MinEstimationSize's threshold lands on
+  ok   F1 -- MinEstimationSize: the 499->500 cliff (1 -> 10), the docCount/50 taper, the 13,107,200 maxFolds edge (100 -> 51), and the arm at min_fold_size = 1
+  ok   F2 -- Plain collapses to ONE fold covering [0, n) at 9 sizes x 4 growth rates x 3 min_fold_sizes x 2 device counts, and still honours both ensures
+  ok   F3 -- 3408 fold series match the closed form / the general oracle fold for fold; deepest series 4899 folds
+  ok   F4 -- five hand-computed series match, and the 499/500 cliff moves the first estimate 2 -> 11 and the fold count 8 -> 6
+  ok   F6 -- grouped boundaries snap forward to group starts, never split a group, 4 of 6 configurations actually moved, and the size-1 prefix of the series is untouched (703 -> 705 at one boundary only)
+  ok   F7 -- devCount 1 skips the arm; 2 and 4 raise the first estimate to 32 and 64; the queryCount/2 half of the Min bites at n = 40
+  ok   F5 -- nesting, adjacency, tiling of [m0, n), strict growth and a last edge of exactly n hold on every series above
+  ok   F8 -- refuses n < 4*devCount on both sides of the device switch, refuses growth_rate <= 1.0, refuses empty and all-size-1 groupings; n = 4 is accepted
+  ok   F9 -- FoldCount = 2 * folds and FoldBits = IntLog2 over 35 configurations; the striped and packed offsets diverge in 26 of them; Plain gives 1 and 0
+  ok   F10 -- storage is 3 permutations x 6 folds plus one Estimation off the grid
+  ok   F11 -- at permutation_count = 4 the fold grid has 3 rows and structure search reaches only rows 0 and 1; row 2 has folds and cursors and is never searched. Transcribed, not corrected.
+dynamic boosting folds: F1-F12 pass -- CreateFolds, MinEstimationSize, both groupings, both device arms, both boosting types
+
+Running 1 tests for bin/tsgen/ts_dynamic_boosting_folds_check.mojo 
+    PASS [ 26.732 ] test_dynamic_boosting_folds
+--------
+Summary [ 26.732 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

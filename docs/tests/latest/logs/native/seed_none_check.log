@@ -1,0 +1,7 @@
+
+Running 2 tests for bin/tsgen/ts_seed_none_check.mojo 
+    PASS [ 0.009 ] test_unseeded_shuffled_kfold_differs
+    PASS [ 0.006 ] test_fixed_groups
+--------
+Summary [ 0.015 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

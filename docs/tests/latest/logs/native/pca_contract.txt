@@ -1,0 +1,15 @@
+check: pca_contract
+own_sha256: 3b3c9976ab0a414f8aed5ccc2f4ef44e7c59fc799fb22875035745da29f35bff
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_pca_contract.mojo 
+    PASS [ 15.546 ] test_pca_contract
+--------
+Summary [ 15.546 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

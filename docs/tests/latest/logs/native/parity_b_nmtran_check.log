@@ -1,0 +1,11 @@
+
+Running 6 tests for bin/tslink-inc/native/parity_b_nmtran_check.mojo 
+    PASS [ 7.382 ] test_from_nmtran_values
+    PASS [ 0.213 ] test_fixed_keyword_refused
+    PASS [ 1.122 ] test_read_from_a_file
+    PASS [ 0.084 ] test_lag_time_refused
+    PASS [ 525.156 ] test_same_fit_as_by_hand
+    PASS [ 0.676 ] test_to_nmtran_before_fit
+--------
+Summary [ 534.636 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+

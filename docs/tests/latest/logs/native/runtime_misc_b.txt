@@ -1,0 +1,17 @@
+check: runtime_misc_b
+own_sha256: bb6af0ab312c51f50f1c4f74bba88b94d6b5f0aae12f36c7eece9db55a1f45fe
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 3 tests for bin/tsgen/ts_runtime_misc_b.mojo 
+    PASS [ 0.993 ] test_digest_rank
+    PASS [ 0.016 ] test_set_numeric_mode
+    PASS [ 1.166 ] test_verdict_shape
+--------
+Summary [ 2.176 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

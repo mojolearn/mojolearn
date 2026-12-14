@@ -1,0 +1,18 @@
+check: lock_device_forecast_check
+own_sha256: b3aa79c2ec21d45e7496226a2185e8fd9435c25b48dc5ecd79bb7103f44ac069
+rc: 0
+seconds: 1
+cases: 4
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31872
+--- first error ---
+
+Running 4 tests for bin/tslink-inc/native/lock_device_forecast_check.mojo 
+    PASS [ 15.880 ] test_theta_threads
+    PASS [ 9.582 ] test_auto_theta_threads
+    PASS [ 32.258 ] test_ets_threads
+    PASS [ 86.086 ] test_arima_threads
+--------
+Summary [ 143.807 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

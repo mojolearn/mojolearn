@@ -1,0 +1,15 @@
+check: parallel_byte_session
+own_sha256: 04dbddf27a1d8d6102fbcf0e4017a8732d9404dc68e1771883c37f5a3d1c3947
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_parallel_byte_session.mojo 
+    PASS [ 1.572 ] test_session_contracts
+--------
+Summary [ 1.572 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

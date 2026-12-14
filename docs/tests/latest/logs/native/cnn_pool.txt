@@ -1,0 +1,15 @@
+check: cnn_pool
+own_sha256: b75e0999581c45697fbabc501118afc4b4fc15abb9421f4317bd51d7b64e7841
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31872
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_cnn_pool.mojo 
+    PASS [ 4.754 ] test_case
+--------
+Summary [ 4.754 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

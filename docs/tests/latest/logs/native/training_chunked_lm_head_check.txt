@@ -1,0 +1,16 @@
+check: training_chunked_lm_head_check
+own_sha256: 7252fbbb817a32d81ff7e5bd888eff6d7721988caf08c4ef31c1ce8baf3f8067
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+CHUNKED_LM_HEAD_V2_OK
+
+Running 1 tests for bin/tsgen/ts_training_chunked_lm_head_check.mojo 
+    PASS [ 0.760 ] test_run_checks
+--------
+Summary [ 0.760 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,20 @@
+check: portable_pow64_check
+own_sha256: 9c28668fc3a7aa2ef3cec501012b622f4f7b3fbe7d36290bfcb3ce53b4348cfe
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+pow64 declared special-policy difference x_bits= 9218868437227405313 p_bits= 0 portable_bits= 4607182418800017408 libm_bits= 9221120237041090561
+portable_pow64 samples= 262378 worst_ulp= 1037 worst_normal_relative= 1.2169443322931572e-13 failed= 0
+portable_pow64 declared special-policy/libm differences= 1
+portable_pow64 input_hash= 11634649235927139599 output_hash= 13353115118729037508
+portable_pow64 special cases and approximation admission PASS
+
+Running 1 tests for bin/tsgen/ts_portable_pow64_check.mojo 
+    PASS [ 86.300 ] test_portable_pow64
+--------
+Summary [ 86.300 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

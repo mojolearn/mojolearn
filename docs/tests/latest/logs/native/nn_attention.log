@@ -1,0 +1,21 @@
+NN_ATTENTION mha_self_bias params 410 digest 66364364389266619
+NN_ATTENTION mha_causal_nobias params 410 digest 11081469665234607896
+NN_ATTENTION mha_cross params 397 digest 10365819974782082881
+NN_ATTENTION mha_key_padding params 410 digest 565836884082748643
+NN_ATTENTION mha_dropout_train params 410 digest 15649122419935459161
+NN_ATTENTION positional_encoding params 104 digest 11048829908146501903
+NN_ATTENTION encoder_post_relu re-probe 432 grad 0.0042626304 fd h 0.010594785213470459 h/4 0.009563446044921875 right h/16 0.00426483154296875 left h/16 0.00690460205078125
+NN_ATTENTION encoder_post_relu re-probe 488 grad 0.037312906 fd h 0.032011985778808594 h/4 0.03731179237365723 right h/16 0.03732490539550781 left h/16 0.03731822967529297
+NN_ATTENTION encoder_post_relu params 722 digest 766202546896300604
+NN_ATTENTION encoder_pre_gelu params 722 digest 13957272990074172077
+NN_ATTENTION decoder_post params 1026 digest 14852277848215339205
+PASS NN_ATTENTION layers 9
+NN_ATTENTION copy host loss 1.6571403 -> 0.00040081586 held-out token accuracy 1.0
+PASS NN_ATTENTION copy
+
+Running 2 tests for bin/tsgen/ts_nn_attention.mojo 
+    PASS [ 86.922 ] test_nn_attention_layers
+    PASS [ 10758.408 ] test_nn_attention_copy
+--------
+Summary [ 10845.331 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

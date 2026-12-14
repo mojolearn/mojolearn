@@ -1,0 +1,19 @@
+
+Running 14 tests for bin/tsgen/ts_x_neighbors_spatial_stats_check.mojo 
+    PASS [ 0.152 ] test_moran_geary_hand_checked
+    PASS [ 0.004 ] test_row_normalisation
+    PASS [ 0.028 ] test_order_and_correction
+    PASS [ 0.114 ] test_permutations
+    PASS [ 0.017 ] test_refusals
+    PASS [ 0.082 ] test_ripley_k_corrections_hand_checked
+    PASS [ 8.834 ] test_ripley_g_and_f
+    PASS [ 0.061 ] test_nhood_enrichment
+    PASS [ 0.029 ] test_co_occurrence_hand_checked
+    PASS [ 13.763 ] test_ripley_edge_weights
+    PASS [ 9.477 ] test_ripley_grid_pairs
+    PASS [ 6.249 ] test_co_occurrence_grid
+    PASS [ 5.253 ] test_ripley_fg_grid
+    PASS [ 14.084 ] test_ripley_hull_blocks
+--------
+Summary [ 58.155 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+

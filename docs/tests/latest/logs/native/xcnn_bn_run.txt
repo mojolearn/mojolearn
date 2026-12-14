@@ -1,0 +1,15 @@
+check: xcnn_bn_run
+own_sha256: 58935193f2301e23a3a14d238f60fd199a5cb5d499b031f96803c69ffe509814
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_xcnn_bn_run.mojo 
+    PASS [ 10.419 ] test_case
+--------
+Summary [ 10.419 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

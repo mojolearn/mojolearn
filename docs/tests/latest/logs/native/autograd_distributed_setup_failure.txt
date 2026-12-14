@@ -1,0 +1,16 @@
+check: autograd_distributed_setup_failure
+own_sha256: 11c0bd15ad3f42d3fc9811e92d009043b570e93f07c83f264a1cd3100c8151f1
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+PASS distributed setup exception ownership 21 fault cases
+
+Running 1 tests for bin/tsgen/ts_autograd_distributed_setup_failure.mojo 
+    PASS [ 24.654 ] test_distributed_setup_failure
+--------
+Summary [ 24.654 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

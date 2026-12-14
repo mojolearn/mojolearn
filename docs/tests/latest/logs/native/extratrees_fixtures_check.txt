@@ -1,0 +1,24 @@
+check: extratrees_fixtures_check
+own_sha256: c3b39ef6c26eebfcbcf8eab59302effc2d0405b95676c1212f73119aca779068
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31872
+--- first error ---
+
+5. TIE-BREAK fixture: two features that are exact copies
+   thresholds where f0 and f1 tie: 1001 of 1001  where f2 differs: 999
+
+6. ALL-CONSTANT fixture
+   columns: 4  all constant, node impure with 64 differing labels
+
+checks: 205  failures: 0
+OK
+
+Running 1 tests for bin/tsgen/ts_extratrees_fixtures_check.mojo 
+    PASS [ 139.782 ] test_fixtures_check
+--------
+Summary [ 139.782 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,24 @@
+check: extratrees_quality_band_check
+own_sha256: 7dba4eff223c729d2f15b3ccd33353e1ad4d169fc6b5eaa4b770527302617567
+rc: 0
+seconds: 2
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+     depth  0.0  sklearn [ 0.0 , 0.0 ]    leaves  1.0  sklearn [ 1.0 , 1.0 ]
+   hashed_reg  mse  0.3779417023871853  sklearn [ 0.3661126122609123 , 0.38368537514654627 ]
+     depth  16.44  sklearn [ 16.32 , 16.74 ]    leaves  256.0
+   regression_step  mse  0.00017578119412064996  sklearn [ 1.9531250000000034e-05 , 0.001015625 ]
+     depth  13.82  sklearn [ 2.79 , 3.38 ]    leaves  128.0
+
+rows outside sklearn's band: 1 -- REPORTED, not a failure. Deviations 132 and 151 predict a loss on shaped_constant_heavy in particular.
+quality_band:  11 asserted cells
+quality_band_check: PASS
+
+Running 1 tests for bin/tsgen/ts_extratrees_quality_band_check.mojo 
+    PASS [ 1500.211 ] test_quality_band_check
+--------
+Summary [ 1500.211 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

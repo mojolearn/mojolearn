@@ -1,0 +1,16 @@
+check: chem_check
+own_sha256: 8493d67a5777b451009f30badc7100093c263f739423acb8cddfe9cd06894797
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+chem_suite PASS
+
+Running 1 tests for bin/tsgen/ts_chem_check.mojo 
+    PASS [ 0.380 ] test_chem
+--------
+Summary [ 0.380 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,16 @@
+check: byte_lm_host_column
+own_sha256: 3975e25ecc8b229f8be03e70b0f777509482299fbba5f797d5963ec95a8275f2
+rc: 0
+seconds: 1
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_byte_lm_host_column.mojo 
+    PASS [ 11.334 ] test_cases
+    PASS [ 21.388 ] test_routes
+--------
+Summary [ 32.722 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

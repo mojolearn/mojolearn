@@ -1,0 +1,15 @@
+check: cluster_kmeans_query
+own_sha256: 74ba58e520c01bb2cbf4194f90901e8e546db0ff5452fabe1480394ee25b4c9c
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28416
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_cluster_kmeans_query.mojo 
+    PASS [ 13.309 ] test_cluster_kmeans_query
+--------
+Summary [ 13.309 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

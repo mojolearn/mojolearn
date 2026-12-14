@@ -1,0 +1,15 @@
+check: svc_accuracy_native
+own_sha256: 8cfa2c5418049f2ae0785d836a4820481b8c0c46c6e88f496c339b9404484e95
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_svc_accuracy_native.mojo 
+    PASS [ 12.346 ] test_host_fixtures
+--------
+Summary [ 12.346 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

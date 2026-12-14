@@ -1,0 +1,18 @@
+check: linear_model_state
+own_sha256: b14a2903f36cd8c26e0d33cebc2f49f5adc950a740d0bfe938dacc0c8dcd4fb4
+rc: 0
+seconds: 0
+cases: 4
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 4 tests for bin/tsgen/ts_linear_model_state.mojo 
+    PASS [ 5.105 ] test_requests_float32
+    PASS [ 0.675 ] test_requests_float64
+    PASS [ 1.736 ] test_fitted
+    PASS [ 3.684 ] test_parameters
+--------
+Summary [ 11.201 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,22 @@
+check: archive_repr
+own_sha256: a448e06ecf06f7a418e13e2199a443d0ee3019c04d0d25e9a8e0454b9160cafc
+rc: 0
+seconds: 1
+cases: 8
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 8 tests for bin/tsgen/ts_archive_repr.mojo 
+    PASS [ 10.627 ] test_empty
+    PASS [ 10.989 ] test_single
+    PASS [ 2.218 ] test_graph
+    PASS [ 0.874 ] test_file
+    PASS [ 2.926 ] test_file_cycle
+    PASS [ 5.973 ] test_failure_order
+    PASS [ 2.373 ] test_deep
+    PASS [ 3.845 ] test_invalid
+--------
+Summary [ 39.828 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+

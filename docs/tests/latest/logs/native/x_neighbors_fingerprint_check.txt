@@ -1,0 +1,21 @@
+check: x_neighbors_fingerprint_check
+own_sha256: 62fad8bdb6a614780b813d6caea1b54862154f269980e77c390f61b4271490d2
+rc: 0
+seconds: 1
+cases: 7
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 7 tests for bin/tsgen/ts_x_neighbors_fingerprint_check.mojo 
+    PASS [ 0.054 ] test_tanimoto_hand_checked
+    PASS [ 191.152 ] test_tanimoto_against_bits
+    PASS [ 0.026 ] test_minmax
+    PASS [ 25.504 ] test_knn_chunks_and_self
+    PASS [ 17.564 ] test_radius
+    PASS [ 0.005 ] test_refusals
+    PASS [ 24.244 ] test_estimator_route
+--------
+Summary [ 258.551 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+

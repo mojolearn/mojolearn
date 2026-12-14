@@ -1,0 +1,15 @@
+check: xseq_score_run
+own_sha256: 38b384e893a3f4761a20f7f9a6e7e28070bdbff7c4cf91e7edcb57a0a0f4bde3
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 27648
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_xseq_score_run.mojo 
+    PASS [ 7.095 ] test_cases
+--------
+Summary [ 7.095 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

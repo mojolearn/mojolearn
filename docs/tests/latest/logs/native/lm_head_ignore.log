@@ -1,0 +1,7 @@
+PASS LM_HEAD_IGNORE 2
+
+Running 1 tests for bin/tsgen/ts_lm_head_ignore.mojo 
+    PASS [ 0.336 ] test_lm_head_ignore_columns
+--------
+Summary [ 0.336 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

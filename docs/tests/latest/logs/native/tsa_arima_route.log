@@ -1,0 +1,9 @@
+PASS arima ops span rules
+PASS arima route refused before publication
+PASS arima published route words and refusals
+
+Running 1 tests for bin/tsgen/ts_tsa_arima_route.mojo 
+    PASS [ 54.579 ] test_unpublished_then_published_route
+--------
+Summary [ 54.579 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

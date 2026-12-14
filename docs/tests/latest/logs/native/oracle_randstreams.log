@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_oracle_randstreams.mojo 
+    PASS [ 13.789 ] test_randstreams_oracle
+--------
+Summary [ 13.789 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

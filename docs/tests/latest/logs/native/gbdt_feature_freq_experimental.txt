@@ -1,0 +1,15 @@
+check: gbdt_feature_freq_experimental
+own_sha256: 08be2672ef0bbce806f91891e9e1888771f9bd4e21e78a23d132857954fee31e
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_gbdt_feature_freq_experimental.mojo 
+    PASS [ 53.074 ] test_cases
+--------
+Summary [ 53.074 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

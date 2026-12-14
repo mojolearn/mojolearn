@@ -1,0 +1,15 @@
+check: neural_fit_loop
+own_sha256: 9ac0e4301bea7f8cf59daefcf9023a7a3c8f6db33af250a82f7ff52b5a0f1ac9
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_neural_fit_loop.mojo 
+    PASS [ 15.872 ] test_neural_fit_loop
+--------
+Summary [ 15.872 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: oracle_sht
+own_sha256: 84d127ca9755c19c073ad02570f5566397f2872980cbd6878fb20cd28220004a
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_oracle_sht.mojo 
+    PASS [ 2.517 ] test_sht_oracle
+--------
+Summary [ 2.517 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

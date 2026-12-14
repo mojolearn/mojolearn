@@ -1,0 +1,22 @@
+check: signal_cross_check
+own_sha256: df4202ad4b96b97b41c9ab12fc91afe754a17883b0e6f7ec10af76997a00922a
+rc: 0
+seconds: 0
+cases: 8
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28416
+--- first error ---
+
+Running 8 tests for bin/tsgen/ts_signal_cross_check.mojo 
+    PASS [ 4.226 ] test_coherence_of_a_signal_with_itself
+    PASS [ 2.973 ] test_csd_hermitian
+    PASS [ 9.789 ] test_tfr_tone_peaks_at_its_frequency
+    PASS [ 2.166 ] test_jackknife_interval
+    PASS [ 0.022 ] test_covariances
+    PASS [ 28.251 ] test_tfr_complex_output_and_decimation
+    PASS [ 20.474 ] test_tfr_wavelet_length
+    PASS [ 15.747 ] test_csd_adaptive_nfft
+--------
+Summary [ 83.653 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+

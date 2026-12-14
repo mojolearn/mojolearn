@@ -1,0 +1,24 @@
+check: min_entropy_check
+own_sha256: 12f292f9b1d505cdf1d586392bfcb694d0b20dc431ef206c12899d035f86f8f2
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+  col 1 budget 23 : 23 borders exact
+  col 2 budget 31 : 31 borders exact
+  col 3 budget 47 : 47 borders exact
+  col 4 budget 100 : 100 borders exact
+  col 5 budget 7 : 7 borders exact
+  col 5 budget 13 : 13 borders exact
+  col 5 budget 23 : 23 borders exact
+  col 5 budget 30 : 30 borders exact
+  all 10 budgets match CatBoost exactly
+
+Running 1 tests for bin/tsgen/ts_min_entropy_check.mojo 
+    PASS [ 26.263 ] test_min_entropy
+--------
+Summary [ 26.263 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

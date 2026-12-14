@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_safetensors_core_check.mojo 
+    PASS [ 5.648 ] test_safetensors_core
+--------
+Summary [ 5.648 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

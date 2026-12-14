@@ -1,0 +1,20 @@
+check: parity_b_repeat_check
+own_sha256: 150020941b56891e5cde1c7376f9bdeba32faf8074dc227e3ba0684d5e3a1210
+rc: 0
+seconds: 3
+cases: 6
+failed_cases: 0
+skipped: 0
+maxrss_kb: 37248
+--- first error ---
+
+Running 6 tests for bin/tslink-inc/native/parity_b_repeat_check.mojo 
+    PASS [ 2634.092 ] test_prep_twice
+    PASS [ 35.793 ] test_seq_cpu_device
+    PASS [ 13.629 ] test_seq_default_device
+    PASS [ 0.930 ] test_mlp_multi_output
+    PASS [ 40.160 ] test_seq_save_and_clone
+    PASS [ 3.217 ] test_umap_target_metric
+--------
+Summary [ 2727.822 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+

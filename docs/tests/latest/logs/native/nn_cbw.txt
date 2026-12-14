@@ -1,0 +1,15 @@
+check: nn_cbw
+own_sha256: 21f86c01464b38dad673219987722cd5e2b9bae1958817ec98da3c1fedb07e1d
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_nn_cbw.mojo 
+    PASS [ 12.709 ] test_nn_cbw
+--------
+Summary [ 12.709 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

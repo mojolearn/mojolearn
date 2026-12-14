@@ -1,0 +1,15 @@
+check: neuralops_check
+own_sha256: dee08531fc888839e620aa3e8ba45b42e902f4d41be406d093b034ae75ed5701
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_neuralops_check.mojo 
+    PASS [ 2.761 ] test_neuralops
+--------
+Summary [ 2.761 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

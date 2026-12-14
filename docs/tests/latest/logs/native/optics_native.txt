@@ -1,0 +1,15 @@
+check: optics_native
+own_sha256: ac097732baa72fad6d6ae12f369fd2251fa2008212c9fa5fca2b197a6146cf26
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_optics_native.mojo 
+    PASS [ 10.498 ] test_optics_native
+--------
+Summary [ 10.498 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

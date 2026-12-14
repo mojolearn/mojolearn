@@ -1,0 +1,17 @@
+check: mcrisk_copula
+own_sha256: 2a7cbe34e8c8e2a78bd093f5593153788fbe55d3f7d309637f54c7f4f6dfd4d8
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 32256
+--- first error ---
+MCRISK_COPULA digest 2544191488926437622
+PASS mcrisk copula_check
+
+Running 1 tests for bin/tsgen/ts_mcrisk_copula.mojo 
+    PASS [ 238.872 ] test_mcrisk_copula
+--------
+Summary [ 238.872 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,11 @@
+  ok   K1 -- one-byte: shifts 24/16/8/0, mask 255
+  ok   K2 -- half-byte: shifts 28..0 step 4, mask 15
+  ok   K3 -- binary: shift 31-fid at all 32 positions, and CatBoost's nibble/bit decode agrees at every one
+  ok   K4 -- groups are contiguous: 4 one-byte, 8 half-byte, 32 binary features per column
+compressed index packing: byte-identical to what CatBoost's pointwise family decodes (K1-K4)
+
+Running 1 tests for bin/tsgen/ts_cindex_packing_check.mojo 
+    PASS [ 25.361 ] test_cindex_packing
+--------
+Summary [ 25.361 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

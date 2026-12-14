@@ -1,0 +1,15 @@
+check: kde_native
+own_sha256: 121d32e017fb8fa32995262d6fca06065329e9caea85d506fb97c39c64cb1cac
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28800
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_kde_native.mojo 
+    PASS [ 6.447 ] test_kde_native
+--------
+Summary [ 6.447 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

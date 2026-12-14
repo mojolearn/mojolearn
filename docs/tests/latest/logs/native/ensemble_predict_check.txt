@@ -1,0 +1,24 @@
+check: ensemble_predict_check
+own_sha256: 146fc3897f7f790b4e1c88d630535a9295fc5866c278d056783738bf304626f7
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+  arm predict_proba OK: exact averaged vectors, and argmax agrees with predict on every row
+
+ARM label maps -- first appearance, not sorted order
+    [7,3,7,9,3,7] -> 0 1 0 2 1 0 
+    round trip: cells wrong 0
+    a label outside the map refused: True
+  arm label maps OK: dense indices by first appearance, and the round trip returns the originals
+
+predict_check: PASS
+
+Running 1 tests for bin/tsgen/ts_ensemble_predict_check.mojo 
+    PASS [ 0.649 ] test_predict_check
+--------
+Summary [ 0.649 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

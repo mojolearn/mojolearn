@@ -1,0 +1,18 @@
+check: causal_owner
+own_sha256: 3880f7ddff875ace64c2981a093d0d4fcf0a5d2ef8da6e8e8c62dac1b67582bf
+rc: 0
+seconds: 0
+cases: 4
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+
+Running 4 tests for bin/tsgen/ts_causal_owner.mojo 
+    PASS [ 0.011 ] test_admission
+    PASS [ 0.044 ] test_state
+    PASS [ 0.001 ] test_program_route
+    PASS [ 37.078 ] test_lease
+--------
+Summary [ 37.134 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

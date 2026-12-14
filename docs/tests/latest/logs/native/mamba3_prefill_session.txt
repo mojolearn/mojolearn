@@ -1,0 +1,15 @@
+check: mamba3_prefill_session
+own_sha256: 3fa7d1bdeac244a6d6766942abe2a9923b00832d88a876c4e8cd5bf1cc31c2a8
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_mamba3_prefill_session.mojo 
+    PASS [ 0.071 ] test_prefill_session
+--------
+Summary [ 0.071 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

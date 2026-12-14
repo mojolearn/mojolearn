@@ -1,0 +1,15 @@
+check: tokenizer_pretokenize_cuts
+own_sha256: e249c80fef7bb250192a61e61f7b95e7b087377485063b239bb16a5c94988f5b
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_tokenizer_pretokenize_cuts.mojo 
+    PASS [ 5.282 ] test_tokenizer_pretokenize_cuts
+--------
+Summary [ 5.282 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

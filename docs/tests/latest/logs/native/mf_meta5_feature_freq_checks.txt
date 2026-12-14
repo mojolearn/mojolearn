@@ -1,0 +1,15 @@
+check: mf_meta5_feature_freq_checks
+own_sha256: 817044fc16294b745cef16d6bb095a6ef5f431c5aa2534b0321610441a002005
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_mf_meta5_feature_freq_checks.mojo 
+    PASS [ 21.184 ] test_feature_freq_checks
+--------
+Summary [ 21.184 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

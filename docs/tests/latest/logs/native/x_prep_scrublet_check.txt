@@ -1,0 +1,20 @@
+check: x_prep_scrublet_check
+own_sha256: 2c49ccad203304f5d467aa727aaf7da69388e9c7f89209e93ac51ee8434946b2
+rc: 0
+seconds: 1
+cases: 6
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 6 tests for bin/tsgen/ts_x_prep_scrublet_check.mojo 
+    PASS [ 0.011 ] test_draws_are_the_serial_stream
+    PASS [ 0.001 ] test_round_half_even
+    PASS [ 39.697 ] test_dense_and_csr_embeddings_agree
+    PASS [ 0.008 ] test_score_by_hand
+    PASS [ 0.010 ] test_threshold_two_modes
+    PASS [ 0.016 ] test_table_layouts
+--------
+Summary [ 39.744 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+

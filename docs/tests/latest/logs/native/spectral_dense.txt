@@ -1,0 +1,16 @@
+check: spectral_dense
+own_sha256: 3a814f0a12e148e8884cca7f782b55f5ce5bd0cc47110dcca39bfd280a033d3c
+rc: 0
+seconds: 0
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31488
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_spectral_dense.mojo 
+    PASS [ 1.325 ] test_coo
+    PASS [ 4.314 ] test_affinity
+--------
+Summary [ 5.639 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,24 @@
+check: feature_tensor_check
+own_sha256: 85a942f4e512074574dd9a3c90f45cd036319399d4b5019eda8895ba26c1797d
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 27292
+--- first error ---
+2. GetHash: 0 wrong
+2. Size/Complexity/IsSimple/IsEmpty: 0 wrong
+3. order independence: 260 rebuilds, 0 disagreed
+4. ==: 0 wrong; <: 0 wrong; IsSubset: 0 wrong; properties: 0 violations
+5. AddTensor: 52 rows, 0 wrong
+6. collisions: 800 distinct tensors, 0 hash collisions, 0 disagreements with the oracle
+7. manager predicates: 0 wrong
+8. batch builder: 7 visits at width 3 in 3 groups, plus widths 1/2/7/100; 0 wrong
+feature tensor check OK
+
+Running 1 tests for bin/tsgen/ts_feature_tensor_check.mojo 
+    PASS [ 12.899 ] test_feature_tensor
+--------
+Summary [ 12.899 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

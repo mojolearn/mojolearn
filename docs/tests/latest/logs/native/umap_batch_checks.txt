@@ -1,0 +1,24 @@
+check: umap_batch_checks
+own_sha256: 629298cf09fcb8429b8dc43ff000388c3ba6eb0697a7c407962764a7c388a34e
+rc: 0
+seconds: 77
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31872
+--- first error ---
+DIFF EPOCHS.100-vs-30.nsr5 query 1 component 1 a_bits 3228251865 a -3.6752226 b_bits 3227332038 b -3.4559188 delta 0.21930385
+DIFF EPOCHS.100-vs-30.nsr5 query 2 component 0 a_bits 3231015860 a -4.668421 b_bits 3231288382 b -4.7983694 delta -0.12994862
+DIFF EPOCHS.100-vs-30.nsr5 query 2 component 1 a_bits 1087843257 a 6.7240872 b_bits 1087844492 b 6.724676 delta 0.0005888939
+DIFF EPOCHS.100-vs-30.nsr5 query 3 component 0 a_bits 1087787902 a 6.697692 b_bits 1087822334 b 6.7141104 delta 0.016418457
+DIFF EPOCHS.100-vs-30.nsr5 query 3 component 1 a_bits 1090413420 a 7.9496365 b_bits 1090003463 b 7.7541537 delta -0.19548273
+ARM EPOCHS nsr5 100 epochs against 30, asked for by name, largest move 0.34588432
+SUMMARY nsr5 control 0.0 cliff 0.0 epochs-by-name 0.34588432
+UMAP epoch cliff measurement COMPLETE
+
+Running 2 tests for bin/tsgen/ts_umap_batch_checks.mojo 
+    PASS [ 1377.425 ] test_batch_determinism
+    PASS [ 74608.437 ] test_epoch_cliff
+--------
+Summary [ 75985.863 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: prep_polynomial
+own_sha256: 895afae74c864ef41a0cffecdd0f8ce4f5b9b0d1fe971324924f9cf3698b7ca1
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_prep_polynomial.mojo 
+    PASS [ 3.599 ] test_poly
+--------
+Summary [ 3.599 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

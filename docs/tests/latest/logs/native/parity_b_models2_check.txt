@@ -1,0 +1,24 @@
+check: parity_b_models2_check
+own_sha256: cdae87970c78d5cd7b9a53885d3c4a80db82a514bb8b72fdddb19dbed5d31e1e
+rc: 0
+seconds: 1
+cases: 16
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+    PASS [ 0.680 ] test_pca_full_wide_fast
+    PASS [ 1.875 ] test_ann_search_stable
+    PASS [ 0.211 ] test_ivf_extend_appends
+    PASS [ 0.104 ] test_ivf_extend_refused_unchanged
+    PASS [ 0.631 ] test_kernel_ridge_column_target
+    PASS [ 5.200 ] test_phenograph_graph
+    PASS [ 1.284 ] test_phenograph_labels_and_cut
+    PASS [ 3.334 ] test_phenograph_leiden_forms
+    PASS [ 0.305 ] test_phenograph_refusals
+    PASS [ 0.030 ] test_phenograph_non_finite
+    PASS [ 0.470 ] test_rp_inverse_gaussian
+    PASS [ 0.252 ] test_rp_inverse_sparse
+--------
+Summary [ 273.522 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+

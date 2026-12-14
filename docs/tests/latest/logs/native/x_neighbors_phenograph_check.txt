@@ -1,0 +1,17 @@
+check: x_neighbors_phenograph_check
+own_sha256: 39b6f94f1c6e49555786a32859527a13118c2bf9869b1de7031e7605d294b28f
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 3 tests for bin/tsgen/ts_x_neighbors_phenograph_check.mojo 
+    PASS [ 0.180 ] test_jaccard_graph_hand_checked
+    PASS [ 0.017 ] test_size_cut
+    PASS [ 0.430 ] test_fit_two_blobs
+--------
+Summary [ 0.628 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

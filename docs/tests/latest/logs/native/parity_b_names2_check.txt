@@ -1,0 +1,19 @@
+check: parity_b_names2_check
+own_sha256: 19502084c8d578b15c195558b0b581f95917bc9fa3633c9ade6b3271044f35eb
+rc: 0
+seconds: 2
+cases: 5
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28416
+--- first error ---
+
+Running 5 tests for bin/tslink-inc/native/parity_b_names2_check.mojo 
+    PASS [ 1256.522 ] test_one_name_per_output_column
+    PASS [ 21.536 ] test_one_hot_names
+    PASS [ 14.211 ] test_target_encoder_names
+    PASS [ 3.134 ] test_voting_names
+    PASS [ 0.243 ] test_trees_embedding_names
+--------
+Summary [ 1295.648 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+

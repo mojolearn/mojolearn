@@ -1,0 +1,11 @@
+
+Running 6 tests for bin/tsgen/ts_single_cell_names_check.mojo 
+    PASS [ 0.258 ] test_name_positions_names
+    PASS [ 0.009 ] test_name_positions_mask_and_every
+    PASS [ 0.006 ] test_name_positions_refused
+    PASS [ 0.001 ] test_names_keys_count
+    PASS [ 0.021 ] test_intersect_names
+    PASS [ 0.013 ] test_long_frame
+--------
+Summary [ 0.311 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+

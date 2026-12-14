@@ -1,0 +1,16 @@
+check: svr_native
+own_sha256: d70a5a2727c7568fd0fd0afde4159162a14b25e2bfe2c56776a1339ea8fb4087
+rc: 0
+seconds: 1
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_svr_native.mojo 
+    PASS [ 332.751 ] test_svr_native
+    PASS [ 0.037 ] test_svr_refit
+--------
+Summary [ 332.789 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

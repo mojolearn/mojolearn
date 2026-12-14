@@ -1,0 +1,16 @@
+check: hostptr_check
+own_sha256: 4bbf5e1272ba6ce8b2051d231cafda345de77642ad1804c55d54d3dd089d8b80
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+PASS hostptr cells 54944 refusals 5
+
+Running 1 tests for bin/tsgen/ts_hostptr_check.mojo 
+    PASS [ 12.532 ] test_hostptr
+--------
+Summary [ 12.532 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

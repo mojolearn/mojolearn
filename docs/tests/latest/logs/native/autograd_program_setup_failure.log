@@ -1,0 +1,7 @@
+PASS program setup exception ownership 32 fault cases
+
+Running 1 tests for bin/tsgen/ts_autograd_program_setup_failure.mojo 
+    PASS [ 8.437 ] test_program_setup_failure
+--------
+Summary [ 8.437 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

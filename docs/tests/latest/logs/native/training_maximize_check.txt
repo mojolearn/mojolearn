@@ -1,0 +1,23 @@
+check: training_maximize_check
+own_sha256: ee8641e5949b8f7c0506c8412274f26d8f9a2fb1428508cc09a8594ecc0ad992
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+maximize_check: fixture separates -g from 0.0 - g (param first diff at 0 )
+OK   sgd_nesterov_decay_clip0 : production flip == -g restatement, bitwise
+OK   adam_decay_clip0 : production flip == -g restatement, bitwise
+OK   adamw_clip0 : production flip == -g restatement, bitwise
+OK   sgd_nesterov_decay_clip1 : production flip == -g restatement, bitwise
+OK   adam_decay_clip1 : production flip == -g restatement, bitwise
+OK   adamw_clip1 : production flip == -g restatement, bitwise
+maximize_check: PASS
+
+Running 1 tests for bin/tsgen/ts_training_maximize_check.mojo 
+    PASS [ 0.224 ] test_run_checks
+--------
+Summary [ 0.224 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: lock_device_cholesky_check
+own_sha256: d6decf3ac221453720613e2eacb01729e7a307991c10202152c1a4e846af836e
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tslink-inc/native/lock_device_cholesky_check.mojo 
+    PASS [ 17.386 ] test_cholesky_threads
+--------
+Summary [ 17.386 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

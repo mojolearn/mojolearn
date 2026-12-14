@@ -1,0 +1,15 @@
+check: trees_multi_output_etr
+own_sha256: 1025c50e123811b2036c8051efe575f0fe56685b90fb05fae4ed29183a7e6c64
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_trees_multi_output_etr.mojo 
+    PASS [ 19.067 ] test_trees_multi_output_etr
+--------
+Summary [ 19.067 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

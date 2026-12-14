@@ -1,0 +1,15 @@
+check: tsvd_contract
+own_sha256: 7c0c6938c61ff4c0f37e354c64ce96179f4e210a73e36b79dad1946f19317575
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_tsvd_contract.mojo 
+    PASS [ 5.411 ] test_fixture
+--------
+Summary [ 5.411 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

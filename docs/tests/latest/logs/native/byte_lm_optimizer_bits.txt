@@ -1,0 +1,17 @@
+check: byte_lm_optimizer_bits
+own_sha256: 1f6eaae14e3f5ab1ef4fed083dd288d2e8c09115d89186081dad797a1740d305
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+PASS device-session optimizer admission by bits (signed zero, NaN payload, kind, nesterov)
+PASS host-session optimizer admission by bits (signed zero, length)
+
+Running 1 tests for bin/tsgen/ts_byte_lm_optimizer_bits.mojo 
+    PASS [ 0.039 ] test_optimizer_bits
+--------
+Summary [ 0.039 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

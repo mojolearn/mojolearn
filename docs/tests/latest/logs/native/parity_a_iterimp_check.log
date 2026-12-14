@@ -1,0 +1,9 @@
+
+Running 4 tests for bin/tsgen/ts_parity_a_iterimp_check.mojo 
+    PASS [ 6.681 ] test_iterimp_orders
+    PASS [ 12.732 ] test_iterimp_max_iter_zero
+    PASS [ 223.119 ] test_iterimp_skip_complete
+    PASS [ 1056.859 ] test_iterimp_missing_zero
+--------
+Summary [ 1299.393 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

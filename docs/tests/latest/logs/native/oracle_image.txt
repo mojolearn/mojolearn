@@ -1,0 +1,15 @@
+check: oracle_image
+own_sha256: 56528afb2426b5b3a0df3bc7c6c139da04096e082df69c5a7bb6f1cd2905a6c7
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_oracle_image.mojo 
+    PASS [ 14.022 ] test_image_oracle
+--------
+Summary [ 14.022 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

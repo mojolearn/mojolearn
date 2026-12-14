@@ -1,0 +1,21 @@
+flatnode: cuML SparseTreeNode / TreeMetaDataNode / predict_one
+upstream cuML 00094f7; `x <= quesval` goes LEFT
+  (decisiontree.cuh:403-404, kLE at :214-215;
+   sklearn 1.9.0 _partitioner.pyx:238 agrees)
+
+T0 leaf-only tree      cells 784  wrong 0
+T1 stump               cells 584  wrong 0  boundary rows reached 35
+T2 asymmetric depth 3  cells 642  wrong 0  boundary rows reached 36
+T3 boundary chain      cells 645  wrong 0  boundary rows reached 36
+T4 argmax ties, k=3    cells 634  wrong 0  boundary rows reached 35
+T5 stride k=4          cells 2416  wrong 0  boundary rows reached 63
+empty-tree assert      cells 1  wrong 0
+
+TOTAL cells 5706  wrong 0
+flatnode_check: OK
+
+Running 1 tests for bin/tsgen/ts_extratrees_flatnode_check.mojo 
+    PASS [ 8.246 ] test_flatnode_check
+--------
+Summary [ 8.246 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

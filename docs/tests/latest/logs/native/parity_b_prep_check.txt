@@ -1,0 +1,24 @@
+check: parity_b_prep_check
+own_sha256: 7fb779176c938018bd045da7aa62da2abf8f5a932e02c4d6096c64125700e1d6
+rc: 0
+seconds: 2
+cases: 17
+failed_cases: 0
+skipped: 0
+maxrss_kb: 33024
+--- first error ---
+    PASS [ 26.010 ] test_variance_threshold
+    PASS [ 18.856 ] test_select_k_best
+    PASS [ 4.707 ] test_spline_partition_of_unity
+    PASS [ 540.777 ] test_power_round_trip
+    PASS [ 5.660 ] test_quantile_unit_interval
+    PASS [ 8.231 ] test_kbins_uniform_ordinal
+    PASS [ 6.352 ] test_simple_imputer_mean
+    PASS [ 353.411 ] test_iterative_imputer
+    PASS [ 25.226 ] test_gaussian_nb
+    PASS [ 38.739 ] test_categorical_nb_partial
+    PASS [ 120.387 ] test_scores_are_accuracy
+    PASS [ 66.074 ] test_lda_fit_transform
+--------
+Summary [ 1237.046 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+

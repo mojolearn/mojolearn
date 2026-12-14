@@ -1,0 +1,15 @@
+check: generator_draw
+own_sha256: df57ed59b88a353f156a74ab768fd415de047c92318049a17449a3b7ccc698fb
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29184
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_generator_draw.mojo 
+    PASS [ 27.595 ] test_generator_draw
+--------
+Summary [ 27.595 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

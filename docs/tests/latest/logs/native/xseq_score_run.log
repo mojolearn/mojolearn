@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_xseq_score_run.mojo 
+    PASS [ 7.095 ] test_cases
+--------
+Summary [ 7.095 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

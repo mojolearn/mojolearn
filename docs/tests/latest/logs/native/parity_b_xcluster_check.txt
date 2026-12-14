@@ -1,0 +1,24 @@
+check: parity_b_xcluster_check
+own_sha256: 30e46b5edb197867b81b61441f0d62c37594e6ba1b69d149a1610e5fade14899
+rc: 0
+seconds: 3
+cases: 15
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+    PASS [ 0.548 ] test_som_seed
+    PASS [ 0.356 ] test_som_refusals
+    PASS [ 2.749 ] test_flowsom_planted
+    PASS [ 0.386 ] test_flowsom_options
+    PASS [ 0.334 ] test_harmony_defaults
+    PASS [ 694.845 ] test_harmony_attributes
+    PASS [ 414.042 ] test_harmony_correction
+    PASS [ 134.742 ] test_harmony_covariates
+    PASS [ 716.753 ] test_harmony_seed
+    PASS [ 0.481 ] test_harmony_refusals
+    PASS [ 0.231 ] test_harmony_input_refusals
+    PASS [ 438.134 ] test_harmony_reference
+--------
+Summary [ 2426.031 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
+

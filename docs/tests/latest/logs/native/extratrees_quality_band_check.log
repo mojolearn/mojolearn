@@ -1,0 +1,28 @@
+sklearn quality band, read from src/extratrees/tools/sklearn_reference.txt -- REPORTED, not gated, except where noted
+
+   hashed_cls  accuracy  0.31640625  sklearn [ 0.28515625 , 0.3515625 ]
+     depth  15.45  sklearn [ 15.35 , 15.82 ]    leaves  152.03  sklearn [ 152.39 , 154.68 ]
+   shaped_all  accuracy  0.47265625  sklearn [ 0.4609375 , 0.515625 ]
+     depth  15.68  sklearn [ 15.35 , 15.91 ]    leaves  185.85  sklearn [ 184.87 , 188.21 ]
+** shaped_constant_heavy  accuracy  0.48828125  sklearn [ 0.4296875 , 0.48046875 ]
+     depth  16.52  sklearn [ 15.91 , 16.53 ]    leaves  195.89  sklearn [ 194.37 , 197.07 ]
+   separable_gap  accuracy  1.0  sklearn [ 1.0 , 1.0 ]
+     depth  3.25  sklearn [ 2.83 , 4.07 ]    leaves  7.66  sklearn [ 6.15 , 9.73 ]
+   tie_pair  accuracy  1.0  sklearn [ 1.0 , 1.0 ]
+     depth  2.31  sklearn [ 1.91 , 2.58 ]    leaves  4.53  sklearn [ 3.67 , 5.27 ]
+   all_constant  accuracy  0.5  sklearn [ 0.5 , 0.5 ]
+     depth  0.0  sklearn [ 0.0 , 0.0 ]    leaves  1.0  sklearn [ 1.0 , 1.0 ]
+   hashed_reg  mse  0.3779417023871853  sklearn [ 0.3661126122609123 , 0.38368537514654627 ]
+     depth  16.44  sklearn [ 16.32 , 16.74 ]    leaves  256.0
+   regression_step  mse  0.00017578119412064996  sklearn [ 1.9531250000000034e-05 , 0.001015625 ]
+     depth  13.82  sklearn [ 2.79 , 3.38 ]    leaves  128.0
+
+rows outside sklearn's band: 1 -- REPORTED, not a failure. Deviations 132 and 151 predict a loss on shaped_constant_heavy in particular.
+quality_band:  11 asserted cells
+quality_band_check: PASS
+
+Running 1 tests for bin/tsgen/ts_extratrees_quality_band_check.mojo 
+    PASS [ 1500.211 ] test_quality_band_check
+--------
+Summary [ 1500.211 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

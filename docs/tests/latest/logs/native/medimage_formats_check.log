@@ -1,0 +1,22 @@
+
+Running 17 tests for bin/tsgen/ts_medimage_formats_check.mojo 
+    PASS [ 0.822 ] test_nifti_scaled_read
+    PASS [ 0.744 ] test_nifti_mask_write_gzip
+    PASS [ 0.003 ] test_axcodes
+    PASS [ 3.862 ] test_dicom_series_read_write
+    PASS [ 0.879 ] test_mgh_read_write
+    PASS [ 1.148 ] test_analyze_read_mat_write
+    PASS [ 0.558 ] test_parrec_read
+    PASS [ 0.690 ] test_write_scaling
+    PASS [ 4.889 ] test_dicom_rle_deflated
+    PASS [ 0.061 ] test_jpeg_baseline_and_extended
+    PASS [ 0.007 ] test_jpeg_lossless
+    PASS [ 0.023 ] test_jpeg_ls
+    PASS [ 0.005 ] test_encapsulated_frames
+    PASS [ 3.374 ] test_dicom_jpeg_series
+    PASS [ 0.001 ] test_qform_words
+    PASS [ 0.648 ] test_afni_read
+    PASS [ 0.239 ] test_cifti_gifti_refused
+--------
+Summary [ 17.962 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+

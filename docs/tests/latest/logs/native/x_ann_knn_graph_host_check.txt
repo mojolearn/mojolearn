@@ -1,0 +1,24 @@
+check: x_ann_knn_graph_host_check
+own_sha256: cd17b43d2200c18278f1e5621f59226df9f204955277ab6319893d93f26e2040
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31104
+--- first error ---
+  knn_graph.clusters.recall 1.0
+   OK   knn_graph.clusters.ivf_recall_at_least_0.8
+   OK   knn_graph.short_pool_refuses
+   OK   knn_graph.plan.small_n_exact
+   OK   knn_graph.plan.default_lists_probes
+   OK   knn_graph.plan.list_cap
+   OK   knn_graph.plan.given_kept
+   OK   knn_graph.plan.probes_over_lists_refused
+knn_graph_check (host): ALL OK
+
+Running 1 tests for bin/tsgen/ts_x_ann_knn_graph_host_check.mojo 
+    PASS [ 118.098 ] test_knn_graph_host
+--------
+Summary [ 118.098 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

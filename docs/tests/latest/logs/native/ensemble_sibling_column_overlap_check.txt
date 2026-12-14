@@ -1,0 +1,24 @@
+check: ensemble_sibling_column_overlap_check
+own_sha256: 27ae8994dfb2aa03c40d872f0c229c0b2584f23ab5b82bdbb686ad5689dbd43c
+rc: 0
+seconds: 2
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+   28           5              0.903076171875      0.180615234375      0.8928571428571429
+   28           6              1.290283203125      0.21504720052083334      1.2857142857142858
+   28           14              7.0228271484375      0.5016305106026786      7.0
+   54           7              0.9024658203125      0.12892368861607142      0.9074074074074074
+   100           10              1.0037841796875      0.10037841796875      1.0
+   784           28              0.9991455078125      0.03568376813616071      1.0
+   28           28              28.0      1.0      28.0
+
+LIVENESS: k == n == 28 row is exactly 28, the sampler is reached.
+
+Running 1 tests for bin/tsgen/ts_ensemble_sibling_column_overlap_check.mojo 
+    PASS [ 1240.047 ] test_sibling_column_overlap_check
+--------
+Summary [ 1240.047 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

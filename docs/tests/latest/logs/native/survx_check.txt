@@ -1,0 +1,15 @@
+check: survx_check
+own_sha256: 8a2d2fefac756b6e7268e81c99f41572118ada2e67e6483ab86baa6ff683c83d
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_survx_check.mojo 
+    PASS [ 0.480 ] test_survx
+--------
+Summary [ 0.480 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

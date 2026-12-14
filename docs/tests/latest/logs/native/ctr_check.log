@@ -1,0 +1,26 @@
+CTR option surface and calcers:
+  default simple_ctr configs for ONE categorical feature:
+     Borders  prior { 0.0 , 1.0 } param_id 0  binarization Uniform 15
+     Borders  prior { 0.5 , 1.0 } param_id 0  binarization Uniform 15
+     Borders  prior { 1.0 , 1.0 } param_id 0  binarization Uniform 15
+     FeatureFreq  prior { 0.0 , 1.0 } param_id 0  binarization MinEntropy 15
+  target binarization: 15 of 15 cases match CatBoost's own MinEntropy borders exactly
+  FeatureFreq: 11 cardinalities, both counter_calc_method arms, every cell equal to the planted count/(n+1)
+  Borders ordered statistic: 4 cardinalities x 3 priors, every row equal to an independent O(n^2) tally over the preceding same-category rows
+  cat-feature option refusals:
+    both shipped configurations pass
+    max_ctr_complexity=4, CatBoost's own default, passes
+    refused: max_ctr_complexity=0
+    refused: counter_calc_method=7
+    refused: target_binarization border_type=Uniform
+    refused: ctr_target_border_count=0
+    refused: simple_ctr=Counter
+    refused: simple_ctr=Buckets
+    refused: a CTR with no priors
+  all five sections green
+
+Running 1 tests for bin/tsgen/ts_ctr_check.mojo 
+    PASS [ 153.390 ] test_ctrs
+--------
+Summary [ 153.390 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

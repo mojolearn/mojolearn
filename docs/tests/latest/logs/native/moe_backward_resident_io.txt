@@ -1,0 +1,15 @@
+check: moe_backward_resident_io
+own_sha256: fecce78162513da45e938f5f519cafde5c7594eb83559351c59cd66d21b2cbbd
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_moe_backward_resident_io.mojo 
+    PASS [ 23.737 ] test_moe_backward_resident_io
+--------
+Summary [ 23.737 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

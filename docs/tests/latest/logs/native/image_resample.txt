@@ -1,0 +1,24 @@
+check: image_resample
+own_sha256: 654f7f036b516a280ab996f49aadc6a0202d98cf21f77ffd2d5e70909e570a61
+rc: 0
+seconds: 1
+cases: 16
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28416
+--- first error ---
+    PASS [ 0.448 ] test_interpolating_property
+    PASS [ 0.014 ] test_linear_ramp_zoom
+    PASS [ 1.048 ] test_unit_zoom_is_identity
+    PASS [ 0.027 ] test_skimage_constant_with_antialiasing
+    PASS [ 2.294 ] test_skimage_two_samples_to_four
+    PASS [ 0.032 ] test_pil_bilinear_and_box
+    PASS [ 0.062 ] test_area_windows
+    PASS [ 0.020 ] test_label_vote_keeps_labels
+    PASS [ 2.166 ] test_label_splines_keep_labels
+    PASS [ 0.001 ] test_label_pick_thresholds
+    PASS [ 0.008 ] test_pil_reduce_block_means
+    PASS [ 0.017 ] test_spline_filter_constant
+--------
+Summary [ 6.499 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+

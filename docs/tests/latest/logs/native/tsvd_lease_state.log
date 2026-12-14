@@ -1,0 +1,6 @@
+
+Running 1 tests for bin/tsgen/ts_tsvd_lease_state.mojo 
+    PASS [ 5.185 ] test_fixture
+--------
+Summary [ 5.185 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

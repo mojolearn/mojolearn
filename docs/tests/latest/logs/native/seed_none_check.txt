@@ -1,0 +1,16 @@
+check: seed_none_check
+own_sha256: e0baf10e0a0d41457b78244f3f0cde0ee841451d22da3d6e3c68463f2f747b2b
+rc: 0
+seconds: 0
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_seed_none_check.mojo 
+    PASS [ 0.009 ] test_unseeded_shuffled_kfold_differs
+    PASS [ 0.006 ] test_fixed_groups
+--------
+Summary [ 0.015 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

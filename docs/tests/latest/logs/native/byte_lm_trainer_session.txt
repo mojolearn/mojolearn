@@ -1,0 +1,16 @@
+check: byte_lm_trainer_session
+own_sha256: 9c1b3172667acfae3bc1a892617fd9b47c50d98eb866d7d86f69fa114290fbb6
+rc: 0
+seconds: 1
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29568
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_byte_lm_trainer_session.mojo 
+    PASS [ 59.851 ] test_routes
+    PASS [ 21.163 ] test_cases
+--------
+Summary [ 81.014 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,24 @@
+check: nlme_check
+own_sha256: d47303253de5ce35d3a4e682c958d54f2e39711cdf458f69e4365429c1dbe8e8
+rc: 0
+seconds: 15
+cases: 27
+failed_cases: 0
+skipped: 0
+maxrss_kb: 25388
+--- first error ---
+    PASS [ 123.616 ] test_laplace_closer_than_focei_to_the_exact_marginal
+    PASS [ 32.290 ] test_laplace_tends_to_focei_as_omega_vanishes
+    PASS [ 0.007 ] test_eta_hessian_rule_pivoted_lu
+    PASS [ 0.003 ] test_jacobi_eigenvalues
+    PASS [ 1630.267 ] test_covariance_forms_agree_at_a_well_specified_estimate
+    PASS [ 1590.628 ] test_laplace_recovers_known_parameters
+    PASS [ 10.906 ] test_three_compartment_values_and_gradients_against_rk4
+    PASS [ 0.189 ] test_three_compartment_hessian
+    PASS [ 1223.015 ] test_three_compartment_gradients
+    PASS [ 2147.648 ] test_three_compartment_fit_descends
+    PASS [ 0.011 ] test_three_compartment_parameter_limit_refused
+    PASS [ 0.036 ] test_engine_queue_limit_refused_at_admission
+--------
+Summary [ 13698.544 ] 27 tests run: 27 passed , 0 failed , 0 skipped 
+

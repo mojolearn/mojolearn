@@ -1,0 +1,19 @@
+check: host_logistic_run
+own_sha256: 0e0609b28f2ca79c89b96e88cb8aacc6f318c0947d04606ae9e73cf9b1a88b20
+rc: 0
+seconds: 0
+cases: 5
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29952
+--- first error ---
+
+Running 5 tests for bin/tsgen/ts_host_logistic_run.mojo 
+    PASS [ 0.003 ] test_operations_and_stages
+    PASS [ 0.007 ] test_refusals
+    PASS [ 0.001 ] test_query_plans
+    PASS [ 0.011 ] test_label_decode
+    PASS [ 0.002 ] test_method_words
+--------
+Summary [ 0.024 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+

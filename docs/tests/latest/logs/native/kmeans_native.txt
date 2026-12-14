@@ -1,0 +1,16 @@
+check: kmeans_native
+own_sha256: fc43f1eec61de1ccd5a928d0fd3eb4fae886bf8b63dab5341063c77f125fa294
+rc: 0
+seconds: 1
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30336
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_kmeans_native.mojo 
+    PASS [ 0.338 ] test_fit_loop
+    PASS [ 0.807 ] test_fixtures
+--------
+Summary [ 1.145 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

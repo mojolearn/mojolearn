@@ -1,0 +1,24 @@
+check: parity_b_single_check
+own_sha256: 38c89093f6633cad892019ea2d730554e2d18bc2e789d1ec1f432ca4cc1263a4
+rc: 0
+seconds: 2
+cases: 12
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28064
+--- first error ---
+    PASS [ 109.537 ] test_scrublet_shapes
+    PASS [ 94.852 ] test_scrublet_sim_higher
+    PASS [ 104.742 ] test_scrublet_csr_twin
+    PASS [ 163.465 ] test_scrublet_seed
+    PASS [ 136.974 ] test_scrublet_fit_predict
+    PASS [ 64.642 ] test_scrublet_gene_mask
+    PASS [ 13.212 ] test_scrublet_mask_refusals
+    PASS [ 67.992 ] test_embedding_eigen_tol
+    PASS [ 10.317 ] test_embedding_shape_repeat
+    PASS [ 0.339 ] test_embedding_refusals
+    PASS [ 49.158 ] test_predict_nearest
+    PASS [ 123.042 ] test_predict_precomputed
+--------
+Summary [ 938.278 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+
