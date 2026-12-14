@@ -553,3 +553,164 @@ test_that("the verify call and its rows", {
   expect_true(startsWith(stub_call("stub.last")$call, "verify_coverage"))
   expect_identical(as.character(cov$name), "StubEstimator")
 })
+
+# ---- THE ADAPTER'S PRESENTATION AT PREDICT AND TRANSFORM, moved from tests/testthat/test-frames.R, test-tidymodels.R and
+# test-abi10.R (the stub answers predict and transform in canned forms, 1, 2, ... of the core's shape, and records the X
+# it was sent): the columns R reorders, the names it keeps, the row names it puts on an answer, the frames it reads,
+# parsnip's translation, a sparse X by its descriptor. What the core computes there (the values, classes_, scores) is
+# verify's and the C program's.
+
+last_x <- function() record_line(stub_call("stub.last")$call, "array X")
+frame_xy <- function() data.frame(a = c(1, 2, 3, 4, 0.5, 2.5), b = c(2, 1, 5, 3, 0.25, 0.75))
+
+test_that("the same names in another order reach the core in the fitted order", {
+  df <- frame_xy()
+  m <- fit(linear_regression(), df, df$a - df$b)
+  invisible(predict(m, df))
+  want <- last_x()
+  invisible(predict(m, df[, c("b", "a")]))
+  expect_identical(last_x(), want)
+  invisible(predict(m, as.matrix(df)[, c("b", "a")]))
+  expect_identical(last_x(), want)
+})
+
+test_that("a fit without names, or a model whose names are gone, takes any table by position", {
+  df <- frame_xy()
+  m <- fit(linear_regression(), unname(as.matrix(df)), df$a)
+  expect_null(m$feature_names)
+  invisible(predict(m, df))
+  want <- last_x()
+  invisible(predict(m, data.frame(p = df$a, q = df$b)))
+  expect_identical(last_x(), want)
+  named <- fit(linear_regression(), df, df$a)
+  named$feature_names <- NULL
+  invisible(predict(named, df[, c("b", "a")]))
+  by_position <- last_x()
+  invisible(predict(named, unname(as.matrix(df[, c("b", "a")]))))
+  expect_identical(last_x(), by_position)
+})
+
+test_that("an answer carries the input's row names, and a transform the fitted column names", {
+  df <- frame_xy()
+  rownames(df) <- paste0("s", seq_len(nrow(df)))
+  m <- fit(linear_regression(), df, df$a)
+  expect_identical(names(predict(m, df)), rownames(df))
+  expect_null(names(predict(m, frame_xy())))
+  t <- data.frame(a = c(1, 2, 3, 4), b = c(2, 0, 2, 8), row.names = c("r1", "r2", "r3", "r4"))
+  s <- fit(standard_scaler(), t)
+  out <- transform(s, t[, c("b", "a")])
+  expect_true(is.matrix(out))
+  expect_identical(colnames(out), c("a", "b"))
+  expect_identical(rownames(out), c("r1", "r2", "r3", "r4"))
+  expect_identical(out, transform(s, t))
+})
+
+test_that("a one-column data frame is one feature", {
+  df <- data.frame(a = c(1, 2, 3, 4))
+  m <- fit(linear_regression(), df, 2 * df$a + 1)
+  expect_true(has(record_line(stub_call("stub.last")$call, "array X"), "shape=4x1"))
+  expect_length(predict(m, df), 4L)
+})
+
+test_that("feature names are saved and restored with the model", {
+  df <- frame_xy()
+  m <- fit(linear_regression(), df, df$a)
+  back <- mojolearn_restore_state(mojolearn_save_state(m))
+  expect_identical(back$feature_names, c("a", "b"))
+})
+
+test_that("a tibble, a grouped data frame and a data.table are read as their columns, by name", {
+  df <- frame_xy()
+  m <- fit(linear_regression(), df, df$a)
+  invisible(predict(m, df))
+  want <- last_x()
+  if (requireNamespace("tibble", quietly = TRUE)) {
+    tb <- tibble::as_tibble(df)
+    expect_identical(fit(linear_regression(), tb, df$a)$feature_names, c("a", "b"))
+    invisible(predict(m, tb[, c("b", "a")]))
+    expect_identical(last_x(), want)
+    expect_null(names(predict(m, tb)))
+    tl <- tibble::tibble(a = c(1, 2, 3), b = list(1, 2, 3))
+    expect_error(fit(standard_scaler(), tl), "column 'b' is a list column", fixed = TRUE)
+  }
+  if (requireNamespace("dplyr", quietly = TRUE)) {
+    g <- df
+    g$g <- c(1, 1, 1, 2, 2, 2)
+    expect_identical(fit(linear_regression(), dplyr::group_by(g, g), df$a)$feature_names, c("a", "b", "g"))
+  }
+  if (requireNamespace("data.table", quietly = TRUE)) {
+    dt <- data.table::as.data.table(df)
+    expect_identical(fit(linear_regression(), dt, df$a)$feature_names, c("a", "b"))
+    invisible(predict(m, data.table::setcolorder(data.table::copy(dt), c("b", "a"))))
+    expect_identical(last_x(), want)
+    expect_error(predict(m, data.table::data.table(a = 1, b = 2, z = 3)), "not seen at fit: 'z'", fixed = TRUE)
+  }
+})
+
+test_that("parsnip: the engine is registered for every model it serves, and its arguments are translated", {
+  skip_if_not_installed("parsnip")
+  for (model in c("rand_forest", "decision_tree", "linear_reg", "logistic_reg", "nearest_neighbor", "svm_rbf",
+                  "svm_poly", "svm_linear", "mlp")) {
+    expect_true("mojolearn" %in% parsnip::show_engines(model)$engine, info = model)
+  }
+  modes <- parsnip::show_engines("rand_forest")
+  expect_setequal(modes$mode[modes$engine == "mojolearn"], c("classification", "regression"))
+  expect_silent(mojolearn:::.ml_parsnip_register())
+  expect_identical(parsnip::show_engines("rand_forest"), modes)
+  expect_false("mojolearn" %in% parsnip::show_engines("boost_tree")$engine)
+  spec <- function(s, mode, ...) parsnip::set_mode(parsnip::set_engine(s, "mojolearn", ...), mode)
+  x <- mtcars[, c("wt", "hp", "disp")]
+  y <- mtcars$mpg
+  ols <- parsnip::fit_xy(spec(parsnip::linear_reg(), "regression"), x = x, y = y)
+  expect_s3_class(ols$fit, "mojolearn_linear_regression")
+  enet <- parsnip::fit_xy(spec(parsnip::linear_reg(penalty = 0.1, mixture = 0.5), "regression"), x = x, y = y)
+  expect_s3_class(enet$fit, "mojolearn_elastic_net")
+  p <- get_params(enet$fit)
+  expect_equal(as.numeric(p$alpha), 0.1)
+  expect_equal(as.numeric(p$l1_ratio), 0.5)
+  zero <- parsnip::fit_xy(spec(parsnip::linear_reg(penalty = 0, mixture = 0.3), "regression"), x = x, y = y)
+  expect_s3_class(zero$fit, "mojolearn_linear_regression")
+  expect_error(parsnip::fit_xy(spec(parsnip::linear_reg(mixture = 0.5), "regression"), x = x, y = y),
+               "linear_reg(mixture = ) with engine \"mojolearn\" needs a penalty", fixed = TRUE)
+  by_alpha <- parsnip::fit_xy(spec(parsnip::linear_reg(mixture = 0.5), "regression", alpha = 0.1), x = x, y = y)
+  expect_equal(as.numeric(get_params(by_alpha$fit)$alpha), 0.1)
+  expect_error(parsnip::fit_xy(spec(parsnip::rand_forest(trees = 10), "regression", n_estimators = 20),
+                               x = mtcars[, -1], y = mtcars$mpg),
+               "give trees or the engine argument n_estimators, not both", fixed = TRUE)
+  rf <- parsnip::fit_xy(spec(parsnip::rand_forest(trees = 7), "regression", random_state = 9), x = x, y = y)
+  expect_equal(as.numeric(get_params(rf$fit)$n_estimators), 7)
+  expect_equal(as.numeric(get_params(rf$fit)$random_state), 9)
+  expect_error(mojolearn_parsnip_fit(x, y, parsnip_model = "boost_tree", parsnip_mode = "classification"),
+               "mojolearn_parsnip_fit() serves parsnip's rand_forest", fixed = TRUE)
+  ix <- iris[, 1:4]
+  expect_error(parsnip::fit_xy(spec(parsnip::decision_tree(cost_complexity = 0.01), "classification"),
+                               x = ix, y = iris$Species), "the estimator has no cost-complexity pruning", fixed = TRUE)
+  expect_error(parsnip::fit_xy(spec(parsnip::mlp(dropout = 0.2), "classification"), x = ix, y = iris$Species),
+               "the estimator has no dropout", fixed = TRUE)
+  expect_error(parsnip::fit_xy(spec(parsnip::mlp(activation = "elu"), "classification"), x = ix, y = iris$Species),
+               "mlp(activation = ) with engine \"mojolearn\" is one of", fixed = TRUE)
+  # a formula fit encodes factor predictors as indicator columns (parsnip's traditional encoding)
+  d <- mtcars
+  d$cyl <- factor(d$cyl)
+  pf <- parsnip::fit(spec(parsnip::linear_reg(), "regression"), mpg ~ cyl + wt, data = d)
+  expect_identical(pf$fit$feature_names, colnames(model.matrix(mpg ~ cyl + wt, d)[, -1, drop = FALSE]))
+  # a fit consumes no R random numbers
+  set.seed(11)
+  before <- .Random.seed
+  invisible(fit(random_forest_regressor(n_estimators = 5L, random_state = 9), x, y))
+  expect_identical(.Random.seed, before)
+})
+
+test_that("a sparse X from the Matrix package reaches the core by its descriptor, read in place", {
+  skip_if_not_installed("Matrix")
+  g <- Matrix::sparseMatrix(i = c(1, 2, 3), j = c(2, 3, 1), x = c(0.5, 1.5, 2.5), dims = c(3, 3), repr = "R")
+  expect_s4_class(g, "dgRMatrix")
+  invisible(fit(standard_scaler(), g))
+  expect_true(has(last_x(), "layout=sparse", "format=csr", "rows=3", "cols=3", "nnz=3"), info = last_x())
+})
+
+# NAMED OMISSIONS (the core's answers the stub does not give, so not R forms cases): predictions of a classifier and
+# their factor levels (classes_), predict_proba's column names, ParameterGrid's R protocols (the core's grid items),
+# DBSCAN's row positions from 1 (an attribute), a method without X (get_depth), PLS's two outputs, get_feature_names_out,
+# partial_fit's classes, a function's TEXT labels (accuracy_score), the core's NaN refusal decorated with R's NA, logical
+# and integer-NA columns as the core reads them.
