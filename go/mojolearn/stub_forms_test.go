@@ -111,6 +111,56 @@ func TestStubFormsValuesSent(t *testing.T) {
 	mustHave(t, recordLine(t, rec, "value pair"), "sum=3")
 }
 
+// expectOwnRefusal: an *Error of KIND holding PART (moved here with the adapter's own refusals below from the deleted
+// runtime_test.go, which needed the built library).
+func expectOwnRefusal(t *testing.T, err error, kind, part string) {
+	t.Helper()
+	e, ok := err.(*Error)
+	if !ok {
+		t.Fatalf("want an *Error, got %T: %v", err, err)
+	}
+	if e.Kind != kind || !strings.Contains(e.Text, part) {
+		t.Errorf("want a %s holding %q, got Kind %q: %q", kind, part, e.Kind, e.Text)
+	}
+}
+
+// TestStubFormsTheAdaptersOwnRefusals: a closed model and a second Close, a nil model, a Matrix whose Data does not
+// match its shape and a label holding a NUL byte, each refused by the adapter in its words before (or, a closed model,
+// with the core's closed text) any call of the core's own work (moved from runtime_test.go, 2026-12-14).
+func TestStubFormsTheAdaptersOwnRefusals(t *testing.T) {
+	x := NewMatrix[float64](3, 2)
+	s, err := NewStandardScaler(StandardScalerParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Release(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if err := s.Release(); err != nil {
+		t.Fatalf("a second Close: %v", err)
+	}
+	expectOwnRefusal(t, s.Fit(x), "RuntimeError", "has been closed")
+	_, err = s.Transform(x)
+	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
+	_, err = s.Attribute("mean_")
+	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
+	var nilModel *StandardScaler
+	expectOwnRefusal(t, nilModel.Fit(x), "ValueError", "a nil model")
+	live, err := NewStandardScaler(StandardScalerParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer live.Release()
+	bad := &Matrix[float32]{Rows: 2, Cols: 2, Data: make([]float32, 3)}
+	expectOwnRefusal(t, live.Fit(bad), "ValueError", "a 2 x 2 Matrix holds 3 elements")
+	rf, err := NewRandomForestClassifier(RandomForestClassifierParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rf.Release()
+	expectOwnRefusal(t, rf.Fit(NewMatrix[float64](2, 1), Labels{"a", "b\x00c"}), "ValueError", "label 1 holds a NUL byte")
+}
+
 // stubForm is the stub's record of the last sizing call (mojolearn_function_call_form), read through stub.form.
 func stubForm(t *testing.T) string {
 	t.Helper()

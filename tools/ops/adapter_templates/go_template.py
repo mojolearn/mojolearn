@@ -2634,48 +2634,11 @@ def functions_go(plans, names):
             continue
         out += lines
         made[f["path"]] = var
-    # lane thin-g1 (Layer 3): the conformance runner (conformance_cases_test.go) reads the ONE case file and finds a
-    # case's function by its core path here (one entry per wrapper; no case data is generated)
-    out += ["// functionsByPath is every function wrapper of this file by its core path (the conformance runner finds a",
-            "// case's function by it).", "var functionsByPath = map[string]*function{"]
-    out += _gofmt_pairs([(go_str(path), var) for path, var in made.items()])
-    out += ["}", ""]
+    # (2026-12-14: `functionsByPath`, every wrapper by its core path for the conformance runner, is deleted with that
+    # runner: the Go adapter's test is its forms test over the stub library, stub_forms_typed_test.go calling the
+    # wrappers by name)
     out += verify_go(plans["verify"], names)
     return "\n".join(out).rstrip("\n") + "\n", made
-
-
-def _gofmt_pairs(pairs):
-    """The `key: value,` lines of a composite literal, one pair per line, in gofmt's columns (audit go-api: the map
-    functionsByPath was written with one blank after each key, and gofmt -l listed functions_generated.go). go/printer
-    exprList: a pair starts a new alignment section (a formfeed) unless the previous key and this one are both at most
-    40 bytes wide, or this key's width is within a factor 2.5 of the geometric mean of the keys before it IN ITS SECTION;
-    within a section the values start one blank past the widest `key:`. Lane adopt-go-cpp (the generator's known gofmt
-    failure, functions_generated.go): exprList RESETS the geometric mean at every new section ("if nbreaks > 1 { lnsum
-    = 0; count = 0 }": the formfeed's linebreak answers two breaks), then adds the key that starts it; the mean was
-    kept over every key before, so a long key after a section break was split where gofmt aligns it."""
-    sections, lnsum, count, prev = [], 0.0, 0, 0
-    for key, value in pairs:
-        size = len(key.encode("utf-8"))
-        aligned = False
-        if sections and prev > 0 and size > 0:
-            if count == 0 or (prev <= 40 and size <= 40):
-                aligned = True
-            else:
-                ratio = size / math.exp(lnsum / count)
-                aligned = not (2.5 * ratio <= 1 or 2.5 <= ratio)
-        if aligned:
-            sections[-1].append((key, value))
-        else:
-            sections.append([(key, value)])
-            lnsum, count = 0.0, 0  # (a new section: the mean starts again with this key)
-        lnsum += math.log(size)
-        count += 1
-        prev = size
-    lines = []
-    for section in sections:
-        width = max(len(key.encode("utf-8")) + 1 for key, _ in section)
-        lines += ["\t%s %s," % ((key + ":").ljust(width), value) for key, value in section]
-    return lines
 
 
 def _go_field(name):
