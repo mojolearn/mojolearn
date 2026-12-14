@@ -281,9 +281,14 @@ SEXP ml_abi_check(SEXP wrappers_hash) {
 #define ML_R_MATRIX (MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR)
 #define ML_R_INTEGERS (MOJOLEARN_DTYPE_I32 | MOJOLEARN_LAYOUT_COLUMN_MAJOR)
 
+/* lane w64-r-int-arrays (box job cpc1-0006, py110 / py111 / p3svm_tanimoto_case_width call 0/1 "fit refused: X must be
+ * a double, integer or logical matrix"): a RAW matrix (R's bytes: packed fingerprint rows, Python's uint8 X) passes
+ * here as `ml_x` already describes it (MOJOLEARN_DTYPE_U8 by pointer, lane w54-r); the vector and rank-3+ branches of
+ * `ml_x` took it, this matrix branch refused it before the core saw it. The core takes or refuses it in its words. */
 static void ml_matrix_shape(SEXP X, int64_t *rows, int64_t *cols) {
-    if (TYPEOF(X) != REALSXP && TYPEOF(X) != INTSXP && TYPEOF(X) != LGLSXP) {
-        Rf_error("X must be a double, integer or logical matrix");
+    if (TYPEOF(X) != REALSXP && TYPEOF(X) != INTSXP && TYPEOF(X) != LGLSXP && TYPEOF(X) != RAWSXP &&
+        TYPEOF(X) != CPLXSXP) {
+        Rf_error("X must be a double, integer, logical, complex or raw matrix");
     }
     SEXP dim = Rf_getAttrib(X, R_DimSymbol);
     if (TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2) Rf_error("X must be a matrix");
