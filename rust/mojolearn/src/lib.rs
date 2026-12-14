@@ -14,7 +14,7 @@ pub mod functions;
 
 pub use estimators::*;
 // ABI 12 (lane CORE-VERIFY): the core verify, generated into `functions` from the manifest's "verify" tables
-pub use functions::{verify, verify_coverage, VerifyCoverageRow, VerifyRow};
+pub use functions::{verify, verify_coverage, verify_test, VerifyCoverageRow, VerifyRow};
 pub use runtime::{
     call_function, check_result_object, column, core_version, device_word, linked_library, AdmitOutput, AdmitResult, ArrayData, ArrayElement, ArrayRef, Attribute, Column,
     // lane rust-offered: a RESULT attribute in the core's form (a value, one state, states, named states)

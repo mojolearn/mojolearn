@@ -34357,10 +34357,18 @@ pub struct VerifyRow {
 /// fixture, and the core compares its digest with the one reference recorded for the lane (the same on
 /// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in
 /// its last place first. One row per lane. Only `"matched"` is a pass: an `"owed"` lane has no
-/// recorded reference yet, so it is not verified. `test` names one lane to run (an estimator's class
-/// name or a function's path); `None` runs every lane.
-pub fn verify(tamper: bool, test: Option<&str>) -> crate::Result<Vec<VerifyRow>> {
-    let lane = match test { Some(name) => crate::runtime::verify_lane(name)?, None => VERIFY_ALL };
+/// recorded reference yet, so it is not verified. [`verify_test`] runs one lane by name.
+pub fn verify(tamper: bool) -> crate::Result<Vec<VerifyRow>> {
+    verify_rows(tamper, VERIFY_ALL)
+}
+
+/// [`verify`] of one lane: `test` names it (an estimator's class name or a function's path); an
+/// unknown name is refused in the core's words.
+pub fn verify_test(tamper: bool, test: &str) -> crate::Result<Vec<VerifyRow>> {
+    verify_rows(tamper, crate::runtime::verify_lane(test)?)
+}
+
+fn verify_rows(tamper: bool, lane: i64) -> crate::Result<Vec<VerifyRow>> {
     let columns = crate::runtime::verify_columns(false, if tamper { VERIFY_TAMPER } else { 0 }, lane, &[c"lane", c"kind", c"outcome", c"digest", c"expected", c"text"])?;
     let c0 = verify_texts(columns.first());
     let c1 = verify_ints(columns.get(1));

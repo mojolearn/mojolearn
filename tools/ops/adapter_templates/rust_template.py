@@ -2681,8 +2681,7 @@ def verify_rust(verify, top_level):
               "/// fixture, and the core compares its digest with the one reference recorded for the lane (the same on",
               "/// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in",
               "/// its last place first. One row per lane. Only `\"matched\"` is a pass: an `\"owed\"` lane has no",
-              "/// recorded reference yet, so it is not verified. `%s` names one lane to run (an estimator's class" % verify["test"],
-              "/// name or a function's path); `None` runs every lane."]),
+              "/// recorded reference yet, so it is not verified. [`verify_test`] runs one lane by name."]),
             ("verify_coverage", "VerifyCoverageRow", verify["coverage"], True,
              ["/// Which estimators and functions the verify covers: one row per estimator and function, whether it has a",
               "/// verify lane, a fixture, a digest and a recorded reference, and why it has no lane."])):
@@ -2693,17 +2692,22 @@ def verify_rust(verify, top_level):
             out += ["    /// %s" % VERIFY_FIELD_DOCS.get(name, "The `%s` column." % name),
                     "    pub %s: %s," % (rust_ident(name, "verify column"), rtype)]
         out += ["}", ""]
-        out += doc
         test = verify["test"]
-        signature = "pub fn %s(%s) -> crate::Result<Vec<%s>> {" % (
-            func, "" if coverage else "tamper: bool, %s: Option<&str>" % test, struct)
         flags = "0" if coverage else "if tamper { VERIFY_TAMPER } else { 0 }"
-        out += [signature]
         if coverage:
-            out.append("    let lane = VERIFY_ALL;")
+            out += doc
+            out += ["pub fn %s() -> crate::Result<Vec<%s>> {" % (func, struct), "    let lane = VERIFY_ALL;"]
         else:
-            out.append("    let lane = match %s { Some(name) => crate::runtime::verify_lane(name)?, None => VERIFY_ALL };"
-                       % test)
+            # `verify(tamper)` keeps its signature (no caller breaks); the optional verify test (the manifest's
+            # verify_test) is the separate entry `verify_test(tamper, test)`; both run the one body `verify_rows`
+            out += doc
+            out += ["pub fn verify(tamper: bool) -> crate::Result<Vec<%s>> {" % struct,
+                    "    verify_rows(tamper, VERIFY_ALL)", "}", "",
+                    "/// [`verify`] of one lane: `%s` names it (an estimator's class name or a function's path); an" % test,
+                    "/// unknown name is refused in the core's words.",
+                    "pub fn verify_test(tamper: bool, %s: &str) -> crate::Result<Vec<%s>> {" % (test, struct),
+                    "    verify_rows(tamper, crate::runtime::verify_lane(%s)?)" % test, "}", "",
+                    "fn verify_rows(tamper: bool, lane: i64) -> crate::Result<Vec<%s>> {" % struct]
         out += ["    let columns = crate::runtime::verify_columns(%s, %s, lane, &[%s])?;" % (
                     "true" if coverage else "false", flags, ", ".join("c%s" % rust_str(n) for n, _ in fields))]
         first = None

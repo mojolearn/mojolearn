@@ -9166,10 +9166,14 @@ mod stub_forms_handles {
         }
         // the optional verify test (the manifest's verify_test): its name to mojolearn_verify_find as given, its
         // lane to mojolearn_verify_run; an unknown name refused by the core
-        let rows = crate::functions::verify(false, Some("stub.function")).unwrap();
+        let rows = crate::functions::verify_test(false, "stub.function").unwrap();
         assert!(last_record().starts_with("verify_run lane=1 flags=0"), "{}", last_record());
         assert_eq!(rows.len(), 2);
-        assert!(crate::functions::verify(false, Some("no_such_test")).is_err());
+        assert!(crate::functions::verify_test(false, "no_such_test").is_err());
+        // the existing call form is unchanged: every lane
+        let all = crate::functions::verify(false).unwrap();
+        assert!(last_record().starts_with("verify_run lane=-1 flags=0"), "{}", last_record());
+        assert_eq!(all.len(), 2);
         assert!(last_record().starts_with("verify_find no_such_test"), "{}", last_record());
         let cov = verify_columns(true, 0, sys::MOJOLEARN_VERIFY_ALL, &[c"name", c"lane"]).unwrap();
         assert!(last_record().starts_with("verify_coverage"));
