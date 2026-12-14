@@ -192,18 +192,25 @@ box-out/
 !/bench/results/**/
 !/bench/results/bench_board/**
 !/bench/results/board_best_ever/*.json
-!/bench/results/board-archive/**
 !/bench/results/opponent-archive/**
 !/bench/results/paper_compare/*
 !/bench/results/dataset_store/manifest.tsv
 !/bench/results/dataset_store/groups/*.txt
 !/bench/results/dataset_store/repo-data/*.tsv
-!/bench/results/reference_admissions/**
 !/bench/results/release_evidence/**
 !/bench/results/ARCHIVE_INDEX.md
 !/bench/results/r2-index.tsv
-# verification/ (verification/README.md): records and reference data are tracked; a new log is not
-# (tools/hooks/check_tree_additions.sh refuses one; a record moved in with git mv keeps its tracked log)
+# verification/ holds only the latest evidence (Andrew, 2026-12-13), written in place by its tool: the READMEs, the
+# evidence tests' records/<test>/latest/ (tools/ops/evidence.py) and latest/ (tools/verification_evidence.py). No
+# dated or sha-named directory, no new log (tools/hooks/check_tree_additions.sh refuses the same paths; keep the two
+# lists together; a record moved in with git mv keeps its tracked log).
+/verification/**
+!/verification/**/
+!/verification/README.md
+!/verification/EVIDENCE.md
+!/verification/records/*/README.md
+!/verification/records/*/latest/**
+!/verification/latest/**
 /verification/**/*.log
 # handoffs live in ~/mojolearn-evidence/ (docs/handoffs/README.md says so)
 !/docs/handoffs/
@@ -222,8 +229,6 @@ box-out/
 /src/checks/native_tests/fixtures/mamba/mamba2/*/
 /src/checks/native_tests/fixtures/mamba/mamba3/*/
 /src/checks/native_tests/fixtures/**/.*.pack-sha256
-/verification/records/classical_host/*/
-/verification/records/**/.*.pack-sha256
 
 # The R package's build outputs (r/mojolearn/configure writes src/Makevars from src/Makevars.in; R CMD INSTALL
 # compiles the objects): never tracked (lane ADAPTER-GEN).

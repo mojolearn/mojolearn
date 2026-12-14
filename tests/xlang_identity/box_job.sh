@@ -13,8 +13,8 @@
 #   (AMD: tools/do_amd_steward.sh run ... with XLANG_DEVICE=gfx942)
 #
 # Then, on the Mac: fetch the results (tools/box_persist.py fetch --tag <tag>), copy each xlang/<host>-<device>/ run
-# directory beside the local ones, and `python3 tools/ops/xlang_identity.py compare <dirs...> --write
-# verification/records/cross_language_identity/<YYYY-MM-DD>_<sha10>`.
+# directory beside the local ones, and `python3 tools/ops/xlang_identity.py compare <dirs...>` (it overwrites the one
+# record, verification/records/cross_language_identity/latest; never a dated directory).
 #
 # Environment: XLANG_DEVICE (sm_80 | sm_89 | gfx942; default: read from nvidia-smi / rocminfo), XLANG_LANGS (the
 # driver's --langs; default every language; c and python are always required), XLANG_WITH_CPU (1, the default: also the

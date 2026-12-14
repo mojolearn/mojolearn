@@ -15,8 +15,10 @@ admits a comparison, or records a verify reference.
 Latest summary files replace the prior snapshot of the same stream. A snapshot
 with an unfinished state or a null exit code is not a completed pass. Historical
 snapshots already committed remain in Git history. This does not promise that
-every intermediate snapshot was committed. Existing dated summary directories
-are historical copies and are not rewritten by these hooks.
+every intermediate snapshot was committed. Only the latest evidence is kept in
+the tree (Andrew, 2026-12-13): the dated summary directories and run summaries
+that sat beside `auto/` were removed on 2026-12-13 and are in git history at
+a5e8f19730, in R2 and in `~/mojolearn-evidence/`.
 
 Verify references are not collected here. The core verify's references are recorded once per release from the CPU
 column's evidence document (`python3 tools/ops/gen_verify_table.py --record`, which

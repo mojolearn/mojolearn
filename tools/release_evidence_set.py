@@ -74,7 +74,8 @@ import release_core_columns as CC  # noqa: E402  (the columns and the ledger ove
 EVIDENCE_DIR = "bench/results/release_evidence"
 #: the dated per-release records written up to 0.8.65; removed from the tree 2026-11-06, read through git only
 LEGACY_DIR = "bench/results/release_verification"
-#: where the three that documents still point at live since 2026-11-25 (lane verify-home; verification/README.md)
+#: where the three that documents still point at lived from 2026-11-25 (lane verify-home) until 2026-12-13 (lane
+#: w61-evidence-latest removed them from the tree); read through git only, like LEGACY_DIR
 MOVED_DIR = "verification/records/release_verification"
 SCHEMA = "mojolearn.release-evidence.v2"
 #: the release tag the record step puts on the commit holding the set
@@ -639,8 +640,9 @@ def provenance_history(root, revision, limit=200):
     """[(version, source_commit)] of every release-provenance.json reachable at REVISION, read THROUGH GIT (never
     the working tree): the current set at REVISION and its earlier versions (each release overwrote it), then the
     dated records releases up to 0.8.65 committed under LEGACY_DIR (removed from the tree 2026-11-06; read from
-    the last commit that held them; the ones still in the tree are under MOVED_DIR since 2026-11-25, and the
-    move commit reads as a deletion under LEGACY_DIR, so its parent is read too)."""
+    the last commit that held them; three were under MOVED_DIR from 2026-11-25 until they too were removed from the
+    tree on 2026-12-13, lane w61-evidence-latest; each removal reads as a deletion under its directory, so the
+    deleting commit's parent is read)."""
     def git(*args):
         p = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
         return p.stdout if p.returncode == 0 else ""
@@ -663,7 +665,7 @@ def provenance_history(root, revision, limit=200):
     for commit in git("log", "--format=%H", "-n", str(limit), revision, "--", path).split():
         take(git("show", "%s:%s" % (commit, path)))
     points = [revision] + [c + "^" for c in git("log", "--diff-filter=D", "--format=%H", revision, "--",
-                                                 LEGACY_DIR + "/").split()]
+                                                 LEGACY_DIR + "/", MOVED_DIR + "/").split()]
     for at in points:
         for p in git("ls-tree", "-r", "--name-only", at, LEGACY_DIR + "/", MOVED_DIR + "/").splitlines():
             if p.endswith("/release-provenance.json"):

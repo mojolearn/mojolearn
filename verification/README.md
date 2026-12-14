@@ -5,21 +5,43 @@ for a reason. `bench/results/` holds boards and measurements only.
 
 | What | Where | Who reads or writes it |
 |---|---|---|
-| What `python -m mojolearn verify` ships | `bindings/mojolearn/verify_reference/` (unchanged) | the wheel packers copy it; verify opens it from the installed package |
-| The recorded identity columns (the verify table's inputs, `INDEX.tsv` beside them) | `verification/records/identity/` | read: `_verify_reference.repository_record_paths` (`verify --all --emit-reference`, maintainer path), `tools/identity_columns.py`, `verify_surface_index.py`, `part_set_census.py`, the release identity tools; written: `tools/admit_identity_columns.sh`, `tools/retain_run_summary.py`, `tools/gap_column_leg.sh`; the wheel packers copy `host_surface.TRAINING_GPU_COLUMNS` and `GBDT_CTR_MODELS_DIR` from here |
-| Recorded classical host columns and saved models | `verification/records/classical_host/` | `tools/classical_host_gate.py` (`host_surface.CLASSICAL_GPU_COLUMNS`), `cpu-identity-gate.yml`, `test_host_surface.py`; two files are rows of `verification/records/CELLS_INDEX.tsv` |
-| Recorded forest / GBDT host fixtures | `verification/records/forest_host/` | `tools/forest_host_gate.py`, `forest-host-gate.yml`, `cpu-identity-gate.yml` (`host_surface.FOREST_RECORDED_ROOT`) |
-| Column-shaped records outside the identity columns (CELLS_INDEX rows and their run directories) | `verification/records/cells/{verification_faults,small_training,verify_external}/` | `tools/verify_surface_index.py`, `tools/part_set_census.py` (through `verification/records/CELLS_INDEX.tsv`), `test_verify_small.py` |
-| The dated release records up to 0.8.65 that documents still cite | `verification/records/release_verification/` | `tools/release_evidence_set.py provenance_history` (MOVED_DIR; older ones through git at LEGACY_DIR) |
+| What `python -m mojolearn verify` checks against: the core verify's lane references (one JSON per family) | `src/core/verify_references/` (not under verification/; `bindings/mojolearn/verify_reference/` went with the old package) | `tools/ops/gen_verify_table.py` compiles them into the core verify's tables (`src/core/verify_table*.mojo`); every adapter's verify entry hands the request to the core verify (`src/core/core_verify.mojo`) through the C library |
 | The latest evidence of each column (cpu, nvidia, amd, apple): the `verify --all` report, the record's tables and summary, the proving and GPU smoke summaries, capped logs (`*.log.txt`) and a MANIFEST; always overwritten, git history is the history | `verification/latest/<column>/` | written only by `tools/verification_evidence.py install` (`tools/box_persist.py fetch --extract --evidence`, the release's identity-admit step); staged on the box by the record, verify, proving and GPU smoke jobs |
 | The evidence tests' records (internal, run by hand; not public verify): cross-language identity, custom models, multi-GPU composed models; the index is `verification/EVIDENCE.md` | `verification/records/{cross_language_identity,custom_models,multi_gpu_composed}/latest/` | written by `tools/ops/evidence.py run` (the three tools) and their `compare`; stamp and one-copy rule in `tools/ops/evidence_record.py` |
 | Native test fixtures | `src/checks/native_tests/fixtures/` (stays; under src/ since 2026-12-09) | the native tests beside them own them |
 | The Mamba reference cases (PyTorch references; not a training corpus) with their generator | `src/checks/native_tests/fixtures/mamba/` (Mamba-1 cases at the top, `mamba2/`, `mamba3/`, README; the generator is `tools/oracle/mamba_gen_corpus.py`) | `mamba/checks/mamba2_check.mojo` / `mamba3_check.mojo` byte gates (every case of their tables), `tools/mamba_corpus_check.py` (pixi `check-mamba*-corpus`), the installed-surface release gates, `neural_fast_quality.py`, the Mamba package tests; export-ignored (their generator is under tools/, which the archive keeps); not in a wheel |
 
 Rules: a record is never edited or moved by hand except with `git mv` of a whole group, together with every reader,
-in one commit; the indexes move with their data and `python3 tools/record_index.py check` stays `listed_ok`, 0
-unlisted. A new `*.log` is not added here (`.gitignore`, `tools/hooks/check_tree_additions.sh`); a tracked log moved
+in one commit. A new `*.log` is not added here (`.gitignore`, `tools/hooks/check_tree_additions.sh`); a tracked log moved
 in with its record stays.
+
+## Only the latest evidence is in the tree (Andrew, 2026-12-13)
+
+"I want the latest evidence and only the latest evidence in mojolearn." Dated or historical records that nothing
+reads were removed from the tree on 2026-12-13 (lane w61-evidence-latest). Their bytes are in git history at
+a5e8f19730 (`git show a5e8f19730:<path>`; the commit is on origin). `~/mojolearn-evidence/` holds no complete copy of
+these directories (checked 2026-12-13, lane w61a-evidence-audit): git history is where they are read from.
+
+- `verification/records/identity/` (1,241 files, the September to November identity columns and `INDEX.tsv`): its
+  readers and writers (the old `_verify_reference`, `identity_columns.py`, `verify_surface_index.py`,
+  `part_set_census.py`, `admit_identity_columns.sh`, the wheel packers' `host_surface`) were deleted with the old
+  package; the core verify reads its references from `src/core/verify_references/`.
+- `verification/records/cells/` (341 files: `verification_faults/2026-10-26-0860`, `small_training/2026-09-18-apple-m4`,
+  `verify_external/2026-09-14_nvidia-h100-outsider`) and `verification/records/CELLS_INDEX.tsv`: their readers
+  (`verification_matrix.py`, `verify_surface_index.py`, `part_set_census.py`, `test_verify_small.py`) no longer exist.
+- `verification/records/classical_host/` (23 packed cases, 73 MB: the September 2026 classical host columns and saved
+  models): its readers (`classical_host_gate.py`, `cpu-identity-gate.yml`, `test_host_surface.py`) no longer exist;
+  it was a pack root of `tools/fixture_packs.py` only so that its cases were unpacked, and no check opened them.
+- `verification/records/forest_host/` (9 files: three 2026-09-13 AMD forest / GBDT host fixtures): its readers
+  (`forest_host_gate.py`, `forest-host-gate.yml`, `cpu-identity-gate.yml`, `host_surface.FOREST_RECORDED_ROOT`) no
+  longer exist.
+- `verification/records/release_verification/` (75 files: `2026-09-25_pypi_0818`, `2026-10-26_pypi_0859`,
+  `2026-10-26_pypi_0860`): `tools/release_evidence_set.py provenance_history` reads them through git only (MOVED_DIR,
+  at the parent of the commit that removed them, as it already did for LEGACY_DIR); the current release evidence is
+  the one overwritten set at `bench/results/release_evidence/`.
+- `verification/training_columns/` (3 files: the old Python verify's training reference columns for amd, apple and
+  nvidia): no code, test, workflow or packaging line names the path (the `_quantize_training_columns` hits in
+  `src/gbdt/` are a function name); its reader went with the old package.
 
 ## Where it was (records and older docs cite the old paths)
 
@@ -42,10 +64,10 @@ and keeps the old spelling. Read it through this map:
 Record sidecars that cite an old path (for example the run scripts `identity_break/2026-09-15_arima-exog/cpu_cmd.sh`
 and `2026-09-15_ties-sabotage/leg_*.sh`, which name `bench/results/classical_host/...`) are the record of how that run
 was made and are not edited. So are ledgers citing them (`tools/identity_lanes/coverage_sabotage_proven.tsv` cites
-`bench/results/verification_faults/...`; no tool opens those citations) and the dated release waivers in `docs/release/`. Readers that meet an old spelling in a record map it: the admission
-READMEs under `bench/results/reference_admissions/` cite `bench/results/identity_break/retained/...`, which
-`tools/release_requirements_retained.py` and `tools/release_identity_reference.py` read at the new root, and a git
-revision older than the move is read at the old root (`LEGACY_IDENTITY_BREAK`, `identity_at_freeze.RECORD_OUTPUTS`).
+`bench/results/verification_faults/...`; no tool opens those citations) and the dated release waivers in `docs/release/`.
+(The admission records under `bench/results/reference_admissions/`, whose readers `release_requirements_retained.py`
+and `release_identity_reference.py` were deleted with the old package, were removed from the tree on 2026-12-13 with
+the identity records they cited; both are in git history at a5e8f19730.)
 The Mamba schema name `mojolearn.mamba.corpus.hash.v1`, the `MOJOLEARN_MAMBA_CORPUS_*` variables and `gen_corpus.py`'s own
 text are names, not paths, and are unchanged. Experiment records under `experiments/` (catalogs, registrations whose
 sha256 is pinned) cite `mamba/corpus/gen_corpus.py` and are not edited. Comments in Mojo and product modules that cite a record path are citations, not readers, and keep the old spelling.

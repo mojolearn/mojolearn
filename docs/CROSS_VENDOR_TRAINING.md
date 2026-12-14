@@ -88,5 +88,6 @@ schedule, pass a `LearningRateTable` with one rate per absolute training step.
 
 ## Evidence
 
-`bench/results/live_xvendor/` records live runs; `bench/results/par_lm_xvendor/`
-records the one-process columns the live runs are held to.
+The 2026-09-21 records of the live runs (`bench/results/live_xvendor/`) and of the one-process columns they are held
+to (`bench/results/par_lm_xvendor/`) are in git history at a5e8f19730 (removed from the tree 2026-12-13: only the
+latest evidence is kept in the repository).

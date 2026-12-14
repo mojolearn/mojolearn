@@ -6,7 +6,8 @@ the release gate, of the merge checks or of CI, and it changes none of them.
 
 ## What a record is
 
-A directory `<YYYY-MM-DD>_<sha10>/` (the date and the commit the runs were built from) holding:
+ONE directory, `latest/`, overwritten by every `compare` (never a dated or sha-named directory: git history, R2 and
+`~/mojolearn-evidence/` keep the earlier ones; the commit the runs were built from is in each `box.json`), holding:
 
 - `table.md` and `table.json`: one row per case and output, one column per language x device; a cell is the first 12
   hex digits of the SHA-256 of that output's bytes, and a hash that is not the row's most common one is marked
@@ -47,8 +48,9 @@ On a machine with the column's core library built (`tools/ops/capi_build.sh --ta
 
 Then, anywhere, on the run directories of any number of machines and devices:
 
-    python3 tools/ops/xlang_identity.py compare <run_dir> <run_dir_2> ... \
-        --write verification/records/cross_language_identity/<YYYY-MM-DD>_<sha10>
+    python3 tools/ops/xlang_identity.py compare <run_dir> <run_dir_2> ...
+
+(`--write` defaults to `verification/records/cross_language_identity/latest`, which it overwrites.)
 
 `compare` exits 1 when a (case, output) has more than one hash among its ok cells; when fewer than two cells produced it
 (nothing compared); when an expected cell is missing, failed or of the wrong size without a recorded skip; when a run's

@@ -2,11 +2,8 @@
 /bench/results/* export-ignore
 # verification/records (verification/README.md): the same rule as bench/results, which they came from
 /verification/records/* export-ignore
-/verification/records/identity -export-ignore
-/verification/records/release_verification -export-ignore
 /bench/results/release089 -export-ignore
 /bench/results/parallel-next -export-ignore
-/bench/results/par_lm_xvendor -export-ignore
 /src/checks/native_tests/fixtures/mamba/** export-ignore
 # (the corpus generator that line used to keep in the archive is tools/oracle/mamba_gen_corpus.py since lane
 # src-no-python, 2026-12-09; tools/ is archived whole)
