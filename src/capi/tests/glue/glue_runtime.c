@@ -655,7 +655,10 @@ static void canon_strided(glue_sb *b, const mojolearn_strided *d) {
         return;
     }
     glue_sb more = {0};
-    if (d->dtype == MOJOLEARN_DTYPE_DATETIME || d->dtype == MOJOLEARN_DTYPE_TIMEDELTA) {
+    /* (audit w120a: DATETIME_F64 is ticks of `unit` x `count` too, mojolearn_core.h; its unit was left out, so an
+     * adapter's seconds and the C runner's nanoseconds of equal bytes were one token) */
+    if (d->dtype == MOJOLEARN_DTYPE_DATETIME || d->dtype == MOJOLEARN_DTYPE_TIMEDELTA
+        || d->dtype == MOJOLEARN_DTYPE_DATETIME_F64) {
         int64_t mult = (d->flags & MOJOLEARN_STRIDED_IMAG_PLANE) ? 1 : (d->count > 1 ? d->count : 1);
         sb_add(&more, "+u%" PRId64 "x%" PRId64, d->unit, mult);
     }
