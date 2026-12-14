@@ -31,7 +31,8 @@
 #                           when it exists): its Go, Rust, Julia and Lean put on the PATH
 #
 # Exit status: 0 when no adapter is red (a skipped adapter, whose toolchain is absent, is named and is not red, except
-# under ADAPTER_FORMS_SKIP_RED=1, the box's setting: there a skip is red), 1 when one is, 2 when the stub itself did not
+# under ADAPTER_FORMS_SKIP_RED=1, the box job's setting until the forms left the rented box on 2026-12-14 (AGENTS.md
+# part 5, lane w131-tools-off-box): there a skip is red), 1 when one is, 2 when the stub itself did not
 # build.
 #       ADAPTER_FORMS_INSTALL=1  install the selected adapters' missing toolchains first (tools/ops/adapter_toolchains.sh)
 #       ADAPTER_FORMS_SKIP_RED=1 a skipped adapter is red, naming what was missing
@@ -96,9 +97,10 @@ say "stub: $STUB/libmojolearn_core.$EXT ($(grep -m 1 -o '[0-9]* header functions
 # laptop): this script set the homes but not the pinned Rust toolchain unless AT_RUST_VERSION was exported (rustup was
 # installed with no default toolchain, so cargo refused), and found Go, Julia and Lean only where the adapters job had
 # installed them before, reading "skipped" otherwise. Now: the same environment as the adapters job when the toolchain
-# directory exists; ADAPTER_FORMS_INSTALL=1 (the box job sets it) installs what the selected adapters lack first;
-# ADAPTER_FORMS_SKIP_RED=1 (the box job sets it) makes a skipped adapter RED, naming what was missing: on a box every
-# toolchain is installable, so a skip there is a defect, never a silent pass.
+# directory exists; ADAPTER_FORMS_INSTALL=1 installs what the selected adapters lack first; ADAPTER_FORMS_SKIP_RED=1
+# makes a skipped adapter RED, naming what was missing (where every toolchain is installable a skip is a defect, never a
+# silent pass). The box job set both until 2026-12-14; no box job runs this script now (the forms run on the laptop
+# before every push, AGENTS.md part 5; lane w131-tools-off-box removed the box's forms unit).
 TC=${ADAPTER_FORMS_TOOLCHAINS:-${AT_TOOLCHAINS:-/root/.cache/mojolearn-toolchains}}
 SKIP_RED=${ADAPTER_FORMS_SKIP_RED:-0}
 # shellcheck source=adapter_toolchains.sh
