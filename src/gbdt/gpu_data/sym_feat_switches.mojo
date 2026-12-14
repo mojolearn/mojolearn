@@ -54,6 +54,28 @@ from std.sys.compile import is_defined
 # docs/apple-fast/EXPERIMENTS.md row MOJOLEARN_GBDT_QUANT_DEVICE (pending).
 # Kept by lane purge-trees (2026-12-03): re-opened 2026-11-24 for its owed L40S
 # A/B, under four weeks; GBDT_INDEX_PACK_DEVICE no longer implies it (deleted).
+# MEASURED <DATE> on the NVIDIA L40S (lane w100-gbdt-ab; job
+# tools/ops/ab_gbdt_quant_device_job.sh, tag <TAG>, jobs <JOB IDS>, host <HOST ID>,
+# source <SHA>; the L40S alone decides while AGENTS.md part 8 stands, AMD not
+# measured): A = this define on, B = the staged default, timed B1, A, B2 in one
+# job (ratio A / mean(B1, B2), noise floor |B2 - B1| / mean(B1, B2)):
+#   geometric mean <GEOMEAN> over <N> cases, mean noise floor <NOISE>: <SLOWER>
+#   taxi: plain <R>, classifier <R>, resident <R>, cross_validate <R>,
+#         cross_validate in a resident scope <R>, GridSearchCV <R>
+#   taxireg: regressor <R>, regressor cross_validate <R>, OrderedRMSE <R>
+#   taxicat (cat_features): plain <R>, cross_validate <R>, resident cv <R>
+#   istella: plain <R>, cross_validate <R>
+#   non-board: covtype2 plain <R> / classifier <R> / cv <R>; synthetic
+#   2,500,000 x 20 <R> / <R>, 600,000 x 200 <R> / <R>, 1,000,000 x 48 <R> / <R>
+#   model and prediction hashes: <EQUAL ON EVERY CASE | THE CASES THAT DIFFER>
+# The loss is recorded; the default stays the staged path and this arm stays
+# opt-in: nothing on the GPU path is deleted without Andrew's word. The staged
+# default still does host work inside a GPU fit (gbdt/gbdt_member.mojo `_fold_op`
+# gathers each model-selection fold's rows on the host; `_handoff_op` reads a
+# device hand-off X back first; AGENTS.md part 2 "The GPU path"): that defect is
+# open and is Andrew's to route (a faster device fold path, or this arm made
+# faster and measured again); docs/apple-fast/EXPERIMENTS.md row
+# MOJOLEARN_GBDT_QUANT_DEVICE.
 comptime GBDT_QUANT_DEVICE = is_defined["MOJOLEARN_GBDT_QUANT_DEVICE"]()
 # TOMBSTONE: MOJOLEARN_GBDT_EVAL_SKIP_EMPTY (NEUTRAL) deleted 2026-11-15 by lane/expdel-05-trees; code recoverable at
 # 8815b00d75.
