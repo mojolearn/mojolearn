@@ -392,6 +392,17 @@ Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
     @test data isa Mojolearn._TableHold && rank == 2 && shape == Int64[3, 3] && dtype == Mojolearn._X_TABLE
 end
 
+# an array given for in-place use that is not Vector{Float32} goes as Julia holds it (a described Float64 array); the
+# core refuses it in its words. (The adapter's own refusal, "must provide writable row-major Float32 storage", is
+# deleted.) A Vector{Float32} is still lent by pointer with MOJOLEARN_ARRAY_INOUT
+@testset "an INOUT array of another dtype is handed over unchanged; the core decides" begin
+    data, rank, shape, dtype = Mojolearn._writable_array([1.0, 2.0, 3.0], "params")
+    @test rank == 1 && shape == Int64[3] && dtype == Mojolearn._LAYOUT_STRIDED
+    p = Float32[1, 2, 3]
+    data, rank, shape, dtype = Mojolearn._writable_array(p, "params")
+    @test data === p && dtype == (Mojolearn._DTYPE_F32 | Mojolearn._ARRAY_INOUT)
+end
+
 # lane forms-c item 2 (ABI 15): every notice category the header names has its Python class (1 .. 8)
 @testset "notice categories 1 .. 8 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning)" begin
     @test Mojolearn._NOTICE_CATEGORIES == (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning,
