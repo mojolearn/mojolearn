@@ -90,6 +90,7 @@ from xtrees.tree_member import tree_member_v2
 from extratrees.extra_trees_member import extra_trees_member_v2
 from extratrees.mojolearn_et_host_run import et_host_forest_entry_native
 from extratrees.mojolearn_et_gpu_run import et_gpu_forest_entry_native
+from ensemble.forest_store_publish import forest_store_publish_column
 # DARTRegressor / DARTClassifier
 from xtrees.dart_abi import XD_OP_COUNT
 from xtrees.glue_abi import XT_OP_COUNT
@@ -218,6 +219,10 @@ def fam2c_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
         else:
             route = iforest_route_row(m, v, EntryRef(iforest_host_entry_native, entry_ref_word(m, v, IF_OP_COUNT)))
     else:
+        # the GPU forest entries' store transport tables (Tree, ExtraTrees and Dart name them), before any member of
+        # this route asks for one (ensemble/forest_store_publish.mojo; lane w73-providers)
+        if family != MEMBER_FAMILY_ISOLATION_FOREST:
+            forest_store_publish_column()
         if family == MEMBER_FAMILY_TREE:
             route = tree_route_row(m, v, EntryRef(rf_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
                                    EntryRef(et_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
