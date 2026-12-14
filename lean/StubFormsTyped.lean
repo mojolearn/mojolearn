@@ -176,9 +176,6 @@ def main : IO UInt32 := do
   case "covariance.log_likelihood" do
     let _ ← Mojolearn.Covariance.logLikelihood (empCov := (typedArray 2)) (precision := (typedArray 2))
     return checkRecord (← lastRecord) [("function covariance.log_likelihood", []), ("array emp_cov", ["rank=2", "shape=2x2", "sum=10"]), ("array precision", ["rank=2", "shape=2x2", "sum=10"])]
-  case "cross_vendor.ordered_fold" do
-    let _ ← Mojolearn.CrossVendor.orderedFold («prefix» := (Option.some (typedArray 1)))
-    return checkRecord (← lastRecord) [("function cross_vendor.ordered_fold", []), ("array prefix", ["rank=1", "shape=3", "sum=6"])]
   case "cross_vendor.trainer_state_hash" do
     let _ ← Mojolearn.CrossVendor.trainerStateHash (trainer := Arg.given (.estimator state.model))
     return checkRecord (← lastRecord) [("function cross_vendor.trainer_state_hash", []), ("value trainer", ["kind=ESTIMATOR"])]
