@@ -38,6 +38,16 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MANIFEST = os.path.join(ROOT, "src", "capi", "mojolearn_api.json")
 OUT = os.path.join(ROOT, "src", "capi", "tests", "stand_in", "expected_calls.json")
+FACTS = os.path.join(ROOT, "src", "capi", "tests", "stand_in", "language_facts.json")
+
+
+def language_facts():
+    """{language: {fact: value, "reason": text}} of language_facts.json (its "doc" left out); {} without the file."""
+    if not os.path.exists(FACTS):
+        return {}
+    with open(FACTS, encoding="utf-8") as fh:
+        facts = json.load(fh)
+    return {k: v for k, v in facts.items() if k != "doc"}
 
 #: the value kinds a case sends, and the record's kind word of each
 KINDS = {"int": "INT", "float": "FLOAT", "bool": "BOOL", "str": "TEXT", "estimator": "ESTIMATOR"}
@@ -229,7 +239,10 @@ def function_case(f):
     for k, (name, form, rank) in enumerate(sent):
         data, total = sent_data(rank, k)
         case_arrays.append({"name": name, "send": form, "rank": rank, "data": data, "offset": 10 * k,
-                            "optional": bool(arrays[name].get("optional"))})
+                            "optional": bool(arrays[name].get("optional")),
+                            # an in-place output (an out= the caller may lend): a language whose stated fact is that
+                            # it lends no writable array sends none (language_facts.json, applied per language)
+                            "inplace": bool(arrays[name].get("inplace"))})
         expect.append(["array " + name, ["rank=%d" % rank, "shape=" + ("2x2" if rank == 2 else "3"),
                                          "sum=" + number(total)]])
     expect += [expect_value(n, k, v) for n, k, v, _r in values]
@@ -322,6 +335,9 @@ def build(manifest):
                      "every part",
         },
         "state_class": STATE_CLASS,
+        # the stated, reviewed facts about a language that change its expected call (language_facts.json, with their
+        # reasons), copied here so every reader takes the case and the fact from this one file
+        "language_facts": language_facts(),
         "functions": functions,
         "estimators": estimators,
         # every schema function the stand-in answers (its path, arrays and declared outputs): the typed cases' and

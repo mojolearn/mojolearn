@@ -48,13 +48,20 @@ def cases(language, offered_function=None, offered_estimator=None):
     data = _read(EXPECTED)
     rules = _read(EXCLUSIONS).get(language, {}) if os.path.exists(EXCLUSIONS) else {}
     out = {"functions": [], "estimators": []}
+    facts = (data.get("language_facts") or {}).get(language, {})
     for c in data.get("functions") or []:
+        # a language whose stated fact is that it lends no writable array (expected_calls.json "language_facts", from
+        # src/capi/tests/stand_in/language_facts.json with its reason) sends no in-place output: that array's line is
+        # not expected of it
+        dropped = {a["name"] for a in c["arrays"] if a.get("inplace") and facts.get("in_place_arrays") is False}
+        arrays = [a for a in c["arrays"] if a["name"] not in dropped]
         case = {"path": c["path"],
-                "arrays": [(a["name"], a["send"], a["rank"]) for a in c["arrays"]],
-                "offsets": {a["name"]: a["offset"] for a in c["arrays"]},
+                "arrays": [(a["name"], a["send"], a["rank"]) for a in arrays],
+                "offsets": {a["name"]: a["offset"] for a in arrays},
                 "values": [(v["name"], v["kind"], v["value"], v["required"]) for v in c["values"]],
                 "outputs": [(o["name"], o["kind"], o["dtype"], o["rank"]) for o in c["outputs"]],
-                "expect": [(h, list(p)) for h, p in c["expect"]]}
+                "expect": [(h, list(p)) for h, p in c["expect"] if h[len("array "):] not in dropped
+                           or not h.startswith("array ")]}
         if _excluded(rules, "functions", c["path"], case["values"]):
             continue
         if offered_function is not None and not offered_function(case):

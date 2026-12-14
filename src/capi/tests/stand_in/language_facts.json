@@ -1,0 +1,7 @@
+{
+  "doc": "STATED FACTS ABOUT A LANGUAGE THAT CHANGE ITS EXPECTED CALL (hand-written, reviewed; read by tools/ops/gen_expected_calls.py beside the schema, and applied to a language's cases by tools/ops/adapter_templates/forms_expect.py). Each fact names what the language does not do and why; it is never taken from an adapter template.",
+  "cpp": {
+    "in_place_arrays": false,
+    "reason": "the C++ runtime lends every array read-only (mojolearn::Input holds a const pointer; it has no writable, MOJOLEARN_ARRAY_INOUT form), so an optional in-place output (fft.fft's out=) is not taken: the C++ call gets the answer back instead and sends no such array"
+  }
+}
