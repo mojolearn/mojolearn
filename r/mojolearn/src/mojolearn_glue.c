@@ -6,7 +6,7 @@
  * SEXP conversions, the error raising, the finalizers, the protect counts); tools/ops/adapter_templates/r_glue.py
  * writes it out with what comes from capi/mojolearn_api.json: the C API version it is compiled against (checked when
  * it compiles), the core's device and mode words, and src/init.c, the registration row of every `SEXP ml_*` entry
- * below, each entry checked against the `.Call` sites of R/ and tests/testthat/ (its name and argument count). Edit
+ * below, each entry checked against the `.Call` sites of R/ and tests/ (its name and argument count). Edit
  * the .in file, never this one, then run python3 tools/ops/gen_adapters.py --lang r.
  *
  * WHAT THIS C STILL DECIDES (listed by lane w140 under "No logic is written in C"; each belongs in the core, and goes
