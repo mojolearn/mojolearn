@@ -30,7 +30,8 @@ ADMIT_LAYOUT_STRIDED or-ed into the dtype word; borrowed for the call):
                      I32, or BOOL32 for R's logical): read as NaN, converted once into the argument's float dtype
                      (`_admit_int_na`), no adapter does; where the argument reads integers (lane w64-r-int-arrays) an
                      array with no NA is taken as any int32 array (`_first_int_na`, one scan), an NA refused where
-                     only whole numbers are taken
+                     only whole numbers are taken; also I64 elements whose INT64_MIN is the missing value
+                     (bit64::integer64's NA), read the same way (was refused by R's adapter in its own words)
   word 5   count     ADMIT_DTYPE_DATETIME's unit multiplier (numpy datetime64[10s]: 10); 0 or 1 for one unit
   words 6 .. 13      the extents (rank of them; the rest 0)
   words 14 .. 21     the BYTE strides (rank of them; any sign; the rest 0)
@@ -98,6 +99,8 @@ comptime ADMIT_STRIDED_INT_NA = 4
 comptime ADMIT_STRIDED_IMAG_PLANE = 8
 #: R's NA_integer_ / NA_LOGICAL: INT32_MIN
 comptime _INT_NA = Int32(-2147483647) - Int32(1)
+#: bit64::integer64's NA: INT64_MIN (read with ADMIT_STRIDED_INT_NA on an I64 array)
+comptime _INT64_NA = Int64(-9223372036854775807) - Int64(1)
 #: days from Rata Die day 0 (0000-12-31) to 1970-01-01 (Julia's Dates.UNIXEPOCH / 86400000; date(1970,1,1).toordinal())
 comptime ADMIT_RATA_DIE_DAYS_TO_1970 = 719163
 
@@ -865,9 +868,22 @@ def _f_dense(words: _WordsP, item: Int) -> Bool:
 
 
 @always_inline
-def _na_one(src: Int, swap: Bool, to_f32: Bool, dst: Int):
+def _na_one(src: Int, swap: Bool, to_f32: Bool, dst: Int, wide: Bool):
     """One int32 element with R's NA (INT32_MIN) into a float32 or float64 element: NaN for NA, else its value
-    (exact in float64; correctly rounded once in float32, as int32 -> float64 -> float32 rounded it)."""
+    (exact in float64; correctly rounded once in float32, as int32 -> float64 -> float32 rounded it). `wide`: an int64
+    element whose INT64_MIN is NA (bit64::integer64), rounded once to the float target."""
+    if wide:
+        var w = bitcast[DType.int64](_load(src, 8, swap))
+        var is_na = w == _INT64_NA
+        if to_f32:
+            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)[] = (
+                bitcast[DType.float32](UInt32(0x7FC00000)) if is_na else w.cast[DType.float32]()
+            )
+        else:
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[] = (
+                bitcast[DType.float64](UInt64(0x7FF8000000000000)) if is_na else w.cast[DType.float64]()
+            )
+        return
     var v = bitcast[DType.int32](UInt32(_load(src, 4, swap) & UInt64(0xFFFFFFFF)))
     if to_f32:
         MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)[] = (
@@ -879,7 +895,7 @@ def _na_one(src: Int, swap: Bool, to_f32: Bool, dst: Int):
         )
 
 
-def _first_int_na(desc: Int, data: Int, rank: Int, swap: Bool, outer: Int, inner: Int) -> Int:
+def _first_int_na(desc: Int, data: Int, rank: Int, swap: Bool, outer: Int, inner: Int, wide: Bool) -> Int:
     """The C-order index of the first INT32_MIN (R's NA_integer_ / NA) of an ADMIT_STRIDED_INT_NA array, -1 when it
     holds none (lane w64-r-int-arrays). One read of each element, nothing written: row tasks over the host's cores, as
     `_admit_int_na`, each task stopping at its first NA (its slot; the lowest task with one holds the first). Once per
@@ -895,7 +911,7 @@ def _first_int_na(desc: Int, data: Int, rank: Int, swap: Bool, outer: Int, inner
     var first = List[Int](length=max(tasks, 1), fill=-1)  # one slot a task (a handful), never one an element
     var first_at = Int(first.unsafe_ptr())
 
-    def _na_scan(t: Int) {imm desc, imm data, imm rank, imm swap, imm outer, imm inner, imm s0, imm s1, imm chunk, imm first_at}:
+    def _na_scan(t: Int) {imm desc, imm data, imm rank, imm swap, imm outer, imm inner, imm s0, imm s1, imm chunk, imm first_at, imm wide}:
         var w = _WordsP(unsafe_from_address=desc)
         var slot = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=first_at + t * 8)
         for r in range(t * chunk, min((t + 1) * chunk, outer)):  # native input marshaling: this task's rows
@@ -911,7 +927,9 @@ def _first_int_na(desc: Int, data: Int, rank: Int, swap: Bool, outer: Int, inner
                         at += (rest % extent) * Int(w[14 + axis])
                         rest //= extent
                         axis -= 1
-                if bitcast[DType.int32](UInt32(_load(at, 4, swap) & UInt64(0xFFFFFFFF))) == _INT_NA:
+                var na = (bitcast[DType.int64](_load(at, 8, swap)) == _INT64_NA) if wide else (
+                    bitcast[DType.int32](UInt32(_load(at, 4, swap) & UInt64(0xFFFFFFFF))) == _INT_NA)
+                if na:
                     slot[] = r * inner + j
                     return
 
@@ -928,9 +946,10 @@ def _admit_int_na(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, acce
     integer and logical NA), converted ONCE, C order, into the argument's float dtype (float32 for a member X that is
     cast next, else float64 where taken), NA as NaN. Row tasks over the host's cores, as `_convert`. A caller without
     the flag never reaches this (one bit test per admitted array); R's adapter no longer makes a double copy first."""
-    if source != MEMBER_I32 and source != MEMBER_BOOL32:  # (lane w64-r-int-arrays: R's logical, the same storage)
-        raise Error("TypeError: " + arg + ": MOJOLEARN_STRIDED_INT_NA describes int32 elements; the array holds "
-            + admission_dtype_name(source) + " values")
+    if source != MEMBER_I32 and source != MEMBER_BOOL32 and source != MEMBER_I64:  # (R's logical: the same storage)
+        raise Error("TypeError: " + arg + ": MOJOLEARN_STRIDED_INT_NA describes int32 or int64 elements; the array "
+            + "holds " + admission_dtype_name(source) + " values")
+    var wide = source == MEMBER_I64  # (bit64::integer64: INT64_MIN is NA)
     var target = -1
     if _takes(accept, MEMBER_F32) and (final_f32 or not _takes(accept, MEMBER_F64)):
         target = MEMBER_F32
@@ -952,14 +971,14 @@ def _admit_int_na(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, acce
         var tasks = host_predict_task_count_work(outer, total * 4)
         var chunk = host_predict_chunk(outer, tasks)
 
-        def _na_rows(t: Int) {imm desc, imm data, imm rank, imm swap, imm to_f32, imm width, imm outer, imm inner, imm dst, imm s0, imm s1, imm chunk}:
+        def _na_rows(t: Int) {imm desc, imm data, imm rank, imm swap, imm to_f32, imm width, imm outer, imm inner, imm dst, imm s0, imm s1, imm chunk, imm wide}:
             var w = _WordsP(unsafe_from_address=desc)
             for r in range(t * chunk, min((t + 1) * chunk, outer)):  # native input marshaling: this task's rows
                 var base = data + r * s0
                 var row_dst = dst + r * inner * width
                 if rank <= 2:
                     for c in range(inner):  # native input marshaling: one row's elements
-                        _na_one(base + c * s1, swap, to_f32, row_dst + c * width)
+                        _na_one(base + c * s1, swap, to_f32, row_dst + c * width, wide)
                     continue
                 for j in range(inner):  # native input marshaling: one row's elements of a rank-3+ array
                     var rest = j
@@ -970,7 +989,7 @@ def _admit_int_na(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, acce
                         at += (rest % extent) * Int(w[14 + axis])
                         rest //= extent
                         axis -= 1
-                    _na_one(at, swap, to_f32, row_dst + j * width)
+                    _na_one(at, swap, to_f32, row_dst + j * width, wide)
 
         host_parallelize(_na_rows, tasks)
     return AdmittedArray(dst, outer, inner, target, rank, True)
@@ -1090,9 +1109,10 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     # would read as INT32_MIN): one conversion to the argument's float dtype, NA as NaN
     var forced_target = -1  # (audit w64a-admission: R's logical, the dtype the bool kind is converted into)
     if (Int(words[4]) & ADMIT_STRIDED_INT_NA) != 0:
-        if source != MEMBER_I32 and source != MEMBER_BOOL32:
-            raise Error("TypeError: " + arg + ": MOJOLEARN_STRIDED_INT_NA describes int32 elements (R's integer) or "
-                + "bool32 ones (R's logical); the array holds " + admission_dtype_name(source) + " values")
+        if source != MEMBER_I32 and source != MEMBER_BOOL32 and source != MEMBER_I64:
+            raise Error("TypeError: " + arg + ": MOJOLEARN_STRIDED_INT_NA describes int32 elements (R's integer), "
+                + "bool32 ones (R's logical) or int64 ones (bit64::integer64); the array holds "
+                + admission_dtype_name(source) + " values")
         # lane w64-r-int-arrays (wave54 C2; box job cpc1-0006: conv_a.p3lm2_refusals "Byte-LM ids must be a int32 array",
         # py110 / py111's jaccard fit "got an array of kind 'f'"): an argument that reads the integers THEMSELVES (not
         # the member X the door casts to float32 next: `final_f32`) gets them as any caller's int32 array when the
@@ -1120,9 +1140,9 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
             if source == MEMBER_BOOL32:
                 reads_whole = _takes(accept, MEMBER_BOOL32) or whole_target
             else:
-                reads_whole = _takes(accept, MEMBER_I32) or whole_target
+                reads_whole = _takes(accept, source) or whole_target  # (I32, or bit64's I64)
         if reads_whole:
-            var na = _first_int_na(desc, data, rank, swap, outer, inner)
+            var na = _first_int_na(desc, data, rank, swap, outer, inner, source == MEMBER_I64)
             if na >= 0:
                 if not _takes(accept, MEMBER_F32) and not _takes(accept, MEMBER_F64):
                     raise Error("ValueError: " + arg + " holds NA (a missing integer) at element " + String(na + 1)

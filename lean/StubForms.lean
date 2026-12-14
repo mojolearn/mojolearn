@@ -177,6 +177,13 @@ def main : IO UInt32 := do
   case "2 against 2.0" do
     let r ← echo #[] #[("i", .int 2), ("f", .float 2.0)]
     return has (lineOf r "value i") ["kind=INT", "integer=2"] && has (lineOf r "value f") ["kind=FLOAT", "number=2 "]
+  -- the header's one form of an integer outside int64: UNTYPED | INT with its digits, a BIGINT node inside a nested
+  -- value; the adapter wraps or refuses nothing (Int64.ofNat wrapped it in silence)
+  case "an integer outside int64 as its digits" do
+    let r ← echo #[] #[("big", Value.ofNatural 18446744073709551621),
+                       ("nested", .list #[Value.ofNatural 9223372036854775808])]
+    return has (lineOf r "value big") ["kind=INT", "flags=1024", "text=18446744073709551621"] &&
+      has (lineOf r "value nested") ["B9223372036854775808"]
   -- each value written by its bits (no arithmetic of the language decides them) and checked on its own, its line
   -- printed when it fails. The bits are made AT RUN TIME (through an IO.Ref): the second run sent a payload written as
   -- the literal `Float.ofBits 0x7FF8000000000001` as the quiet NaN 0x7ff8000000000000, while the adapter's own path
