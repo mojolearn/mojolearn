@@ -274,14 +274,25 @@ def main : IO UInt32 := do
   -- tamper flag as given and reads every row of the report and of the coverage (the stub's canned two-lane report)
   for flags in [(0 : UInt32), 1] do
     case s!"the verify call with flags {flags} and its rows" do
-      let v ← Runtime.verify 0 flags
+      let v ← Runtime.verify 0 flags (-1 : Int64)
       let rec_ := textOf (output (← stub "stub.last") "call")
       let ok := rec_.startsWith s!"verify_run lane=-1 flags={flags}"
         && Runtime.columnTexts v "lane" == #["StubEstimator", "stub.function"]
       if !ok then IO.println s!"  {rec_}"
       return ok
+  -- the optional verify test (the manifest's verify_test): its name to mojolearn_verify_find as given, its lane to
+  -- mojolearn_verify_run; an unknown name refused by the core
+  case "a named verify test" do
+    let rows ← verify (test := some "stub.function")
+    let rec_ := textOf (output (← stub "stub.last") "call")
+    let refused ← (do let _ ← verify (test := some "no_such_test"); pure false) <|> pure true
+    let rec2 := textOf (output (← stub "stub.last") "call")
+    let ok := rec_.startsWith "verify_run lane=1 flags=0" && rows.size == 2 && refused
+      && rec2.startsWith "verify_find no_such_test"
+    if !ok then IO.println s!"  {rec_} / {rec2}"
+    return ok
   case "the verify coverage and its rows" do
-    let v ← Runtime.verify 1 0
+    let v ← Runtime.verify 1 0 (-1 : Int64)
     let rec_ := textOf (output (← stub "stub.last") "call")
     return rec_.startsWith "verify_coverage" && Runtime.columnTexts v "name" == #["StubEstimator"]
   -- THE TABLE X as the C file lays it out (capi/mojolearn_core.h "A TABLE X"), read back without a core call: the

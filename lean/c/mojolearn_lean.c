@@ -127,7 +127,7 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(estimator_class) X(estimator_describe) X(estimator_notice)                                                     \
     X(state_save) X(state_load) X(model_save) X(model_load_as) X(model_format) X(function_find) X(function_describe) \
     X(function_output) X(function_array) X(function_call_form) X(function_call) X(result_get) X(result_shape)       \
-    X(result_notice) X(result_free) X(verify_run) X(verify_coverage)                                                 \
+    X(result_notice) X(result_free) X(verify_run) X(verify_coverage) X(verify_find)                                  \
     X(estimator_get_param_times) X(member_list_counts)                                                               \
     X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                               \
     X(state_class) X(estimator_closed_text) X(core_last_error_result)   \
@@ -4916,13 +4916,25 @@ LEAN_EXPORT lean_obj_res ml_lean_function_filled(uint32_t slot, b_lean_obj_arg p
     return r;
 }
 
+/* The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's words): an
+ * Int64 (boxed as IO's result). Once per verify call that names a test. */
+LEAN_EXPORT lean_obj_res ml_lean_verify_lane(b_lean_obj_arg test, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    int64_t lane = 0;
+    int64_t rc = ml_verify_find(lean_string_cstr(test), &lane);
+    if (rc != 0) return ml_io_error_text(ml_core_text("mojolearn_verify_find", rc));
+    return lean_io_result_mk_ok(lean_box_uint64((uint64_t)lane));
+}
+
 /* THE CORE VERIFY: the report (coverage 0; flags 0 or MOJOLEARN_VERIFY_FLAG_TAMPER) or the coverage listing, as the
  * RESULT's columns (Value.fields of name -> texts / an int64 NDArray); the core holds the process lock for it */
-LEAN_EXPORT lean_obj_res ml_lean_verify(uint8_t coverage, uint32_t flags, lean_obj_arg world) {
+LEAN_EXPORT lean_obj_res ml_lean_verify(uint8_t coverage, uint32_t flags, int64_t lane, lean_obj_arg world) {
     (void)world;
     ML_ENSURE();
     int64_t result = 0;
-    int64_t rc = coverage ? ml_verify_coverage(&result) : ml_verify_run(MOJOLEARN_VERIFY_ALL, (int64_t)flags, &result);
+    /* `lane`: the generated verify's (the manifest's verify_all, or what ml_lean_verify_lane answered) */
+    int64_t rc = coverage ? ml_verify_coverage(&result) : ml_verify_run(lane, (int64_t)flags, &result);
     lean_object *v = NULL;
     const char *why = NULL;
     if (rc != 0) why = ml_core_text(coverage ? "mojolearn_verify_coverage" : "mojolearn_verify_run", rc);
