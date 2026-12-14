@@ -53,10 +53,10 @@ from x_prep.prep_member_store import PREP_MEMBER_STORE, prep_slot_fit, prep_slot
 from model_selection.msel_device_x import msel_fold_store, msel_device_x_context
 from model_selection.msel_fold_transport import msel_fold_store_v1
 from x_decomp.pca_native_api import PCAFitRequest, PCAQueryRequest, PCAFoldStore
-from x_decomp.pca_native_fold import PCAFoldKernels
+from decomposition.pca_native_fold import PCAFoldKernels
 from decomposition.pca_native_device import PCADeviceKernels
 from x_decomp.tsvd_native_api import TSVDFitRequest, TSVD_GRAM, TSVD_EXPLAINED, TSVD_FOLD
-from x_decomp.tsvd_native_fold import TSVDFoldKernels
+from decomposition.tsvd_native_fold import TSVDFoldKernels
 from decomposition.tsvd_native_device import TSVDDeviceKernels
 from core.native_descriptor_call import native_descriptor_call
 from core.transport_abi import XP_DEV_TAKE_ROWS

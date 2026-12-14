@@ -1228,7 +1228,7 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
         var rows_bits = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if (
             seq_rows_route(call[].route) and call[].route.has_fourth) else 0
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
-        # (lock word), the TSVD resident fits (decomposition/tsvd_resident_state.mojo, x_decomp/tsvd_native_fold.mojo:
+        # (lock word), the TSVD resident fits (decomposition/tsvd_resident_state.mojo, decomposition/tsvd_native_fold.mojo:
         # core FittedResidentStore, lock word + leases), the x_decomp pool, stages and store words
         # (x_decomp/pool_slot.mojo, device.mojo X_DECOMP_STAGE, resident.mojo GRP_STAGE, member_store.mojo: each its
         # lock word), the kept TSQR factorization (a heap owner per call since lane linalg-owner: the round-4
