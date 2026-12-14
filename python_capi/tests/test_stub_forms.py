@@ -1520,7 +1520,7 @@ def test_named_members_of_a_list_parameter():
     inner = ml.LogisticRegression()
     v = ml.VotingClassifier(estimators=[("lr", inner)])
     got = line(last_call(), "value estimators")
-    assert "kind=ESTIMATOR_LIST" in got and ("handle=%d" % inner._handle) not in got, got
+    assert "kind=ESTIMATOR_LIST" in got and "count=1" in got, got
     assert v.get_params(deep=False)["estimators"][0][1] is inner
     assert v.set_params(**{"lr__C": 2.0}) is v
     assert last_call().startswith("set_params") and "value lr__C" in last_call()
