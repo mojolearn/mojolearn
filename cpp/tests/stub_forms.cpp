@@ -315,7 +315,8 @@ void keywords_sent() {
     CHECK(has(line(rd, "value numeric"), "map=n:1=n:0.5;n:2=n:1.5;"));
     const std::string ln = line(rd, "value numbers");
     CHECK(has(ln, "map=t:a=n:1;t:b=n:2;"));
-    CHECK(ln.find("=t:", ln.find("map=")) == std::string::npos);
+    // search past "map=" itself: its "=" before the first key's "t:" is not a text value
+    CHECK(ln.find("=t:", ln.find("map=") + 4) == std::string::npos);
 }
 
 // a fit's y [n] goes as a vector, [n, 1] as a matrix (MOJOLEARN_LAYOUT_Y_MATRIX)

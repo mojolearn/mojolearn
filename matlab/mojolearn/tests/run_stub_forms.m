@@ -263,7 +263,9 @@ rec = echo('numeric', containers.Map([1 2], {0.5, 1.5}), 'numbers', containers.M
 must(rline(rec, 'value numeric'), 'map=n:1=n:0.5;n:2=n:1.5;');
 l = rline(rec, 'value numbers');
 must(l, 'map=t:a=n:1;t:b=n:2;');
-check(isempty(strfind(l(strfind(l, 'map='):end), '=t:')), 'number values were sent as texts');
+at = strfind(l, 'map=');
+% search past 'map=' itself: its '=' before the first key's 't:' is not a text value
+check(isempty(strfind(l(at(1) + 4:end), '=t:')), 'number values were sent as texts');
 end
 
 function t_fit_y_vector_against_matrix()
