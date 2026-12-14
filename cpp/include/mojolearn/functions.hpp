@@ -13561,9 +13561,10 @@ struct VerifyRow {
 /// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in
 /// its last place first. One row per lane; `outcome` is "matched", "differs", "owed", "refused",
 /// "not_on_column" or "unstable". Only "matched" is a pass: an "owed" lane has no recorded reference yet, so
-/// it is not verified.
-inline std::vector<VerifyRow> verify(bool tamper = false) {
-    const std::vector<detail::VerifyColumn> c = detail::verify_columns(false, tamper ? 1 : 0, {"lane", "kind", "outcome", "digest", "expected", "text"});
+/// it is not verified. `test` names one lane to run (an estimator's class name or a function's path); empty
+/// runs every lane.
+inline std::vector<VerifyRow> verify(bool tamper = false, const std::string &test = std::string()) {
+    const std::vector<detail::VerifyColumn> c = detail::verify_columns(false, tamper ? 1 : 0, test.empty() ? -1 : detail::verify_lane(test), {"lane", "kind", "outcome", "digest", "expected", "text"});
     std::vector<VerifyRow> rows(c[0].texts.size());
     for (std::size_t i = 0; i < rows.size(); i++) {
         rows[i].lane = i < c[0].texts.size() ? c[0].texts[i] : std::string();
@@ -13592,7 +13593,7 @@ struct VerifyCoverageRow {
 /// Which estimators and functions the verify covers: one row per estimator and function, whether it has
 /// a verify lane, a fixture, a digest and a recorded reference, and why it has no lane.
 inline std::vector<VerifyCoverageRow> verify_coverage() {
-    const std::vector<detail::VerifyColumn> c = detail::verify_columns(true, 0, {"name", "kind", "lane", "fixture", "digest", "reference", "why", "covered", "covered_by"});
+    const std::vector<detail::VerifyColumn> c = detail::verify_columns(true, 0, -1, {"name", "kind", "lane", "fixture", "digest", "reference", "why", "covered", "covered_by"});
     std::vector<VerifyCoverageRow> rows(c[0].texts.size());
     for (std::size_t i = 0; i < rows.size(); i++) {
         rows[i].name = i < c[0].texts.size() ? c[0].texts[i] : std::string();

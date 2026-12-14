@@ -645,19 +645,29 @@ struct VerifyColumn {
     std::vector<std::int64_t> ints;
 };
 
-/// THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL, `flags`) or,
+/// The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's words).
+/// Once per verify call that names a test.
+inline std::int64_t verify_lane(const std::string &test) {
+    check_library();
+    std::int64_t lane = 0;
+    check(mojolearn_verify_find(test.c_str(), &lane), "verify_find");
+    return lane;
+}
+
+/// THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over lane `lane` with `flags` or,
 /// with `coverage`, mojolearn_verify_coverage (the core holds its process-wide lock for the whole run); the RESULT's
 /// `fields` (the manifest's names, passed by the
 /// generated mojolearn::verify) read once each by name, the RESULT freed on every path. The core compares and hashes;
 /// this reads.
-inline std::vector<VerifyColumn> verify_columns(bool coverage, std::int64_t flags,
+inline std::vector<VerifyColumn> verify_columns(bool coverage, std::int64_t flags, std::int64_t lane,
                                                 const std::vector<const char *> &fields) {
     check_library();
     std::int64_t result = 0;
     if (coverage) {
         check(mojolearn_verify_coverage(&result), "verify_coverage");
     } else {
-        check(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, flags, &result), "verify_run");
+        // `lane`: the generated verify's (the manifest's verify_all, or the lane verify_lane answered)
+        check(mojolearn_verify_run(lane, flags, &result), "verify_run");
     }
     struct Freed {
         std::int64_t handle;

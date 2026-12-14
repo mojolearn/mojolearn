@@ -2626,7 +2626,8 @@ def verify_hpp(verify, top):
               "/// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in",
               "/// its last place first. One row per lane; `outcome` is \"matched\", \"differs\", \"owed\", \"refused\",",
               "/// \"not_on_column\" or \"unstable\". Only \"matched\" is a pass: an \"owed\" lane has no recorded reference yet, so",
-              "/// it is not verified."]),
+              "/// it is not verified. `%s` names one lane to run (an estimator's class name or a function's path); empty" % verify["test"],
+              "/// runs every lane."]),
             ("verify_coverage", "VerifyCoverageRow", verify["coverage"], True,
              ["/// Which estimators and functions the verify covers: one row per estimator and function, whether it has",
               "/// a verify lane, a fixture, a digest and a recorded reference, and why it has no lane."])):
@@ -2637,10 +2638,14 @@ def verify_hpp(verify, top):
             out.append("    %s %s;" % (ctype, cpp_name(name, "verify row field")))
         out += ["};", ""]
         out += doc
-        out.append("inline std::vector<%s> %s(%s) {" % (struct, func, "" if coverage else "bool tamper = false"))
+        test = verify["test"]
+        out.append("inline std::vector<%s> %s(%s) {" % (
+            struct, func, "" if coverage else "bool tamper = false, const std::string &%s = std::string()" % test))
         flags = "0" if coverage else "tamper ? %d : 0" % verify["tamper"]
-        out.append("    const std::vector<detail::VerifyColumn> c = detail::verify_columns(%s, %s, {%s});" % (
-            "true" if coverage else "false", flags, ", ".join(json.dumps(n) for n, _ in fields)))
+        lane = "%d" % verify["all"] if coverage else "%s.empty() ? %d : detail::verify_lane(%s)" % (
+            test, verify["all"], test)
+        out.append("    const std::vector<detail::VerifyColumn> c = detail::verify_columns(%s, %s, %s, {%s});" % (
+            "true" if coverage else "false", flags, lane, ", ".join(json.dumps(n) for n, _ in fields)))
         first = "c[0].texts.size()" if fields[0][1] == "text" else "c[0].ints.size()"
         out += ["    std::vector<%s> rows(%s);" % (struct, first),
                 "    for (std::size_t i = 0; i < rows.size(); i++) {"]

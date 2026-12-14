@@ -513,13 +513,27 @@ void the_adapters_own_forms() {
 void the_verify_call_and_its_rows() {
     for (const std::int64_t flags : {std::int64_t{0}, std::int64_t{1}}) {
         const std::vector<mojolearn::detail::VerifyColumn> c = mojolearn::detail::verify_columns(
-            false, flags, {"lane", "kind", "outcome", "digest", "expected", "text"});
+            false, flags, MOJOLEARN_VERIFY_ALL, {"lane", "kind", "outcome", "digest", "expected", "text"});
         CHECK(last_call().rfind("verify_run lane=-1 flags=" + std::to_string(flags), 0) == 0);
         CHECK(c.size() == 6);
         CHECK(c.size() == 6 && c[0].texts == std::vector<std::string>({"StubEstimator", "stub.function"}));
         CHECK(c.size() == 6 && c[2].ints == std::vector<std::int64_t>({0, flags}));
     }
-    const std::vector<mojolearn::detail::VerifyColumn> cov = mojolearn::detail::verify_columns(true, 0, {"name", "lane"});
+    // the optional verify test (the manifest's verify_test): its name to mojolearn_verify_find as given, its lane to
+    // mojolearn_verify_run; an unknown name refused by the core
+    const std::int64_t lane = mojolearn::detail::verify_lane("stub.function");
+    CHECK(lane == 1 && last_call().rfind("verify_find stub.function", 0) == 0);
+    (void)mojolearn::detail::verify_columns(false, 0, lane, {"lane"});
+    CHECK(last_call().rfind("verify_run lane=1 flags=0", 0) == 0);
+    bool refused = false;
+    try {
+        (void)mojolearn::detail::verify_lane("no_such_test");
+    } catch (const mojolearn::Error &) {
+        refused = true;
+    }
+    CHECK(refused && last_call().rfind("verify_find no_such_test", 0) == 0);
+    const std::vector<mojolearn::detail::VerifyColumn> cov =
+        mojolearn::detail::verify_columns(true, 0, MOJOLEARN_VERIFY_ALL, {"name", "lane"});
     CHECK(last_call().rfind("verify_coverage", 0) == 0);
     CHECK(cov.size() == 2 && cov[0].texts == std::vector<std::string>({"StubEstimator"}) &&
           cov[1].ints == std::vector<std::int64_t>({1}));
