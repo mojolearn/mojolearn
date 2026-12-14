@@ -1374,13 +1374,8 @@ def generated_r(plans):
     out.append("")
     mapped = mapped_names(estimators)
     generics = generic_names(plans)
-    # lane fix-julia-r: {public method name: its R generic} where the generic rule renamed it (sample -> sample_model,
-    # eval -> eval_model, search -> search_index): data, read by the member-case runner to call a method by its R name
-    # (tests/testthat/helper-member_cases.R `mc_function`), never at a call of the package
-    renamed = [(name, r) for name, r in generics.items() if r != name]
-    out.append(".ml_generic_names <- %s" % ("c(%s)" % ", ".join("%s = %s" % (json.dumps(n), json.dumps(r))
-                                                                for n, r in renamed) if renamed else "character(0)"))
-    out.append("")
+    # (2026-12-14: `.ml_generic_names`, the renamed generics' table only the member-case runner
+    # tests/testthat/helper-member_cases.R read, is deleted with that runner)
     forms = fit_forms(estimators)
     for name, m in extra_methods(estimators).items():
         out += generic_text(name, m, name in mapped, generics[name], len(forms[name]) > 1)

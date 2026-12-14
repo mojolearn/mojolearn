@@ -3739,40 +3739,8 @@ SEXP ml_set_params(SEXP state, SEXP keys, SEXP kinds, SEXP numbers, SEXP integer
     return R_NilValue;
 }
 
-/* scikit-learn's get_params()[key] of the state as mojolearn_estimator_get_param answers it (the member-case runner's
- * get_param word, tests/testthat/helper-member_cases.R `mc_get_param`): list(kind, number, integer, bits, text,
- * handle): `integer` the INT's value as a double, `bits` its exact int64 words, `text` a TEXT's (the text buffer
- * protocol). One core call (two for a text longer than ML_NAME_CAP). */
-SEXP ml_get_param(SEXP state, SEXP key_) {
-    ml_handle *h = ml_live(state);
-    const char *key = ml_string(key_, "key");
-    int64_t kind = -1, integer = 0, length = 0, handle = 0;
-    double number = 0.0;
-    char *text = NULL;
-    int64_t rc = 0;
-    ML_TEXT_READ(rc, text, length, ML_NAME_CAP,
-                 mojolearn_estimator_get_param(h->state, key, &kind, &number, &integer, ML_TB, ML_TC, &length,
-                                               &handle));
-    if (rc != 0) ml_raise_core("estimator_get_param", rc);
-    static const char *names[] = {"kind", "number", "integer", "bits", "text", "handle"};
-    SEXP out = PROTECT(ml_named_list(6, names));
-    SET_VECTOR_ELT(out, 0, Rf_ScalarInteger((int)kind));
-    SET_VECTOR_ELT(out, 1, Rf_ScalarReal(number));
-    SET_VECTOR_ELT(out, 2, Rf_ScalarReal((double)integer));
-    SEXP bits = PROTECT(Rf_allocVector(REALSXP, 1));
-    memcpy(REAL(bits), &integer, sizeof integer);
-    SET_VECTOR_ELT(out, 3, bits);
-    UNPROTECT(1);
-    /* the TEXT (its *text_length bytes; 0 for every other kind: "") */
-    SET_VECTOR_ELT(out, 4, Rf_ScalarString(Rf_mkCharLenCE(text, kind == MOJOLEARN_VALUE_TEXT ? (int)length : 0, CE_UTF8)));
-    SET_VECTOR_ELT(out, 5, Rf_ScalarReal((double)handle));
-    /* (Deleted, lane adopt-r-matlab (core-forms B4): the value's elements, numbers / integers / texts, read by
-     * mojolearn_estimator_get_param_times, _get_param_tree or _get_param_sizes + _get_param_items, for R/model.R's
-     * per-key get_params decoding: get_params() reads the core's whole answer, `.ml_get_params`; the member-case
-     * runner's get_param word reads the kind, number, integer, handle and text only.) */
-    UNPROTECT(1);
-    return out;
-}
+/* (2026-12-14: ml_get_param, one get_params key as the core answers it, is deleted with its one caller, the member-case
+ * runner of the R end-to-end suite; get_params() reads the core's whole answer, `.ml_get_params`.) */
 
 /* MODEL FILES (ABI 10, lane P3-S1): the BYTES of the Python package's model file for a fitted state made by name
  * (mojolearn_model_save: the size asked, then the copy, back to back inside this one .Call: the state's one operation),
@@ -3863,8 +3831,9 @@ SEXP ml_save(SEXP state) {
 }
 
 /* lane adopt-r-matlab (core-forms R15): the class a state blob holds (mojolearn_state_class: the blob carries it; THE
- * TEXT BUFFER PROTOCOL), one string. */
-SEXP ml_state_class(SEXP blob) {
+ * TEXT BUFFER PROTOCOL), one string. ml_restore's own (2026-12-14: no .Call entry: its other caller, the R member-case
+ * runner, is deleted). */
+static SEXP ml_state_class(SEXP blob) {
     ml_check_library();
     if (TYPEOF(blob) != RAWSXP) Rf_error("mojolearn: a saved state's blob is a raw vector");
     const void *bytes = XLENGTH(blob) > 0 ? (const void *)RAW(blob) : NULL;
@@ -3894,16 +3863,7 @@ SEXP ml_restore(SEXP estimator, SEXP blob) {
     return ptr;
 }
 
-/* lane adopt-r-matlab (core-forms R13; the member-case runner's items_refuse word, a test probe as ml_text_protocol is):
- * a LIST attribute's item count asked with MOJOLEARN_ITEMS_REFUSE, so an attribute that is no list is refused in the
- * core's one text. */
-SEXP ml_attribute_items(SEXP state, SEXP name) {
-    ml_handle *h = ml_live(state);
-    int64_t items = MOJOLEARN_ITEMS_REFUSE;
-    ML_CHECK("attribute_items", mojolearn_estimator_attribute_items(h->estimator, h->state,
-                                                                    ml_string(name, "attribute"), &items));
-    return Rf_ScalarReal((double)items);
-}
+/* (2026-12-14: ml_attribute_items, the member-case runner's items_refuse probe, is deleted with that runner.) */
 
 /* ---- the column and the fitted digest (ABI 7, lane CAPI-DEVICES) ----------------------------------- */
 
