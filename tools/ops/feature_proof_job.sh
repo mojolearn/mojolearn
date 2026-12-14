@@ -22,9 +22,8 @@
 # the setup refuses a venv whose `mojolearn` is not that adapter. The old package's steps are gone with it: `load-all`
 # (mojolearn._families.load_all over the family binaries) is `load-library` (the column's one library), the
 # device-pair load smoke over the old GPU/host image pairs is gone (one library per column; device="cpu" loads the
-# CPU library beside it, which device-and-check exercises), and the old package's test_device_parameter.py is the
-# adapter's own python_capi/tests/test_conformance.py device / digest / numeric_mode rules, run against the installed
-# wheel's libraries. `verify --check` is `python -m mojolearn verify-model`, `verify --fit-both` the estimator's
+# CPU library beside it, which device-and-check exercises), and the old package's test_device_parameter.py's rules are
+# the conformance cases the C program replays. `verify --check` is `python -m mojolearn verify-model`, `verify --fit-both` the estimator's
 # check(fit_both=True).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -221,19 +220,9 @@ step load-library "$PY" -I -c "$ADAPTER
 print('LOADED', ml.column(), 'core', ml.core_version(), 'of', ml.__version__)"
 tail -n 1 "$RES/logs/load-library.log" | cut -c1-300
 
-# 0b. the adapter's `device=` / digest / numeric_mode rules for every case of the generated conformance cases
-# (python_capi/tests/test_conformance.py, the old package's test_device_parameter.py's successor), against the
-# INSTALLED wheel's libraries: the checkout's adapter tests load the libraries the wheel installed (MOJOLEARN_LIB_DIR
-# = the installed package's lib/). Runs only when the venv has pytest; nothing is installed here.
-LIBDIR=$("$PY" -I -c "import mojolearn, os; print(os.path.join(os.path.dirname(mojolearn.__file__), 'lib'))" 2>/dev/null)
-if "$PY" -I -c "import pytest" > /dev/null 2>&1 && [ -d "$LIBDIR" ]; then
-    step device-parameter-test env MOJOLEARN_LIB_DIR="$LIBDIR" MOJOLEARN_RUNTIME_LIB_DIR="$LIBDIR" \
-        "$PY" -m pytest -q -p no:cacheprovider --rootdir "$REPO/python_capi" \
-        "$REPO/python_capi/tests/test_conformance.py" -k "device"
-    tail -n 1 "$RES/logs/device-parameter-test.log" | cut -c1-300
-else
-    echo "PROOF device-parameter-test SKIPPED rc=- 0s: pytest is not importable in $VENV or no installed lib/ ($LIBDIR) (python_capi/tests/test_conformance.py not run; install nothing here, run it where the wheel tests run)"
-fi
+# (0b, device-parameter-test, went 2026-12-14 with python_capi/tests/test_conformance.py: the conformance cases'
+# device / digest / numeric_mode rules are the core's and are replayed by the C program, src/capi/tests; step 1 below
+# still drives device= and check through the installed adapter)
 
 # 1. device= and check on both devices in one process (the pilot's completion test)
 { echo "$ADAPTER"; cat <<'EOF'
