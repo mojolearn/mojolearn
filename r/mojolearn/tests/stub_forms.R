@@ -267,3 +267,267 @@ test_that("a construction with an array block and x is one call", {
   expect_error(mojolearn:::.ml_construct("KMeans", list(n_clusters = "refuse"), arrays = list(weights = w)),
                class = "ValueError")
 })
+
+# ---- THE ADAPTER'S OWN R BEHAVIOUR, moved from the hand tests over the real library (tests/testthat): what R decides
+# before or around the call (names, layouts, refusals R makes, lifetimes), checked over the stub. What the core
+# computes or decides in those files is verify's and the C program's replay of the conformance cases.
+
+forms_x <- function() matrix(c(0, 0.5, 1, 1.5, -2, 1, -1, 2, 10, 14, 10, 14), nrow = 4L)
+
+# (was tests/testthat/test-names.R) attaching the package masks no function of R's attached packages; every generic
+# taking ... has .model first, so a method keyword never takes the model formal
+test_that("no export of the package masks a function of base, stats, utils, graphics, grDevices, methods or testthat", {
+  exports <- getNamespaceExports("mojolearn")
+  masking <- character(0)
+  pkgs <- c("base", "stats", "utils", "graphics", "grDevices", "methods",
+            if (requireNamespace("testthat", quietly = TRUE)) "testthat")
+  for (pkg in pkgs) {  # driver-loop: over seven packages
+    ns <- asNamespace(pkg)
+    theirs <- if (pkg == "base") ls(ns, all.names = TRUE) else getNamespaceExports(pkg)
+    hit <- intersect(exports, theirs)
+    hit <- hit[vapply(hit, function(n) is.function(get(n, envir = ns)), logical(1))]
+    if (length(hit)) masking <- c(masking, paste0(pkg, "::", hit))
+  }
+  expect_identical(sort(masking), character(0))
+})
+
+test_that("base R's eval, names, sum, sub and local work with the package attached", {
+  expect_identical(local({ a <- 2; a + 1 }), 3)
+  expect_identical(names(list(a = 1, b = 2)), c("a", "b"))
+  expect_identical(sum(1:3), 6L)
+  expect_identical(eval(quote(1 + 1)), 2)
+  expect_identical(sub(".*\\.", "", "metrics.r2_score"), "r2_score")
+  expect_true(is.function(describe))
+  expect_identical(environmentName(environment(describe)), "testthat")
+})
+
+test_that("no method keyword can take the model formal: every generic taking ... has .model first", {
+  ns <- asNamespace("mojolearn")
+  bad <- character(0)
+  for (n in getNamespaceExports("mojolearn")) {  # driver-loop: over the package's exports
+    f <- get(n, envir = ns)
+    if (!is.function(f) || is.primitive(f) || !("..." %in% names(formals(f)))) next
+    if (!any(grepl("UseMethod", deparse(body(f)), fixed = TRUE))) next
+    m <- getS3method(n, "mojolearn_model", optional = TRUE)
+    for (g in list(f, m)) {  # driver-loop: over the generic and its method
+      if (!is.null(g) && !identical(names(formals(g))[1L], ".model")) bad <- c(bad, n)
+    }
+  }
+  expect_identical(unique(bad), character(0))
+})
+
+test_that("fit(model, X, mode = ...) hands mode to the core as the fit's keyword, never as the model", {
+  fit(standard_scaler(), forms_x(), mode = "zero")
+  l <- record_line(stub_call("stub.last")$call, "value mode")
+  expect_true(has(l, "kind=TEXT", "text=zero"), info = l)
+})
+
+# (was tests/testthat/test-folds.R) explicit folds travel as ONE TREE, R's 1-based rows as given; a cv's named row
+# vectors are rows, never a mapping. Layout only.
+test_that("a cv given as folds is packed as a TREE, unmarked", {
+  v <- mojolearn:::.ml_values("KFold", list(cv = list(list(1:3, 4:5))), readings = NULL)
+  expect_equal(v$kinds[[1L]], 16L)
+  words <- v$tuples[[1L]][[1L]]
+  expect_equal(words[c(1L, 3L, 5L, 13L)], c(20 + 256, 20 + 512, 20 + 768, 20 + 512))
+  expect_equal(words[c(8L, 10L, 12L, 16L, 18L)], c(1, 2, 3, 4, 5))
+  expect_equal(v$integers[[1L]], 9)
+})
+
+test_that("a cv's named row vectors are rows, never a mapping", {
+  mask <- c(a = TRUE, b = TRUE, c = TRUE, d = FALSE, e = FALSE)
+  named <- list(list(which(mask), which(!mask)))
+  expect_false(is.null(names(named[[1L]][[1L]])))
+  plain <- mojolearn:::.ml_values("KFold", list(cv = list(list(1:3, 4:5))), readings = NULL)
+  by_name <- mojolearn:::.ml_values("KFold", list(cv = named), readings = NULL)
+  by_reading <- mojolearn:::.ml_values("GridSearchCV", list(folds = named), readings = c(folds = "cv"))
+  expect_identical(by_name$tuples, plain$tuples)
+  expect_identical(by_reading$tuples, plain$tuples)
+  expect_equal(by_name$kinds[[1L]], 16L)
+  weights <- mojolearn:::.ml_values("RandomForestClassifier", list(class_weight = list(c("0" = 1, "1" = 5))),
+                                    readings = NULL)
+  expect_equal(weights$tuples[[1L]][[1L]][[3L]] %% 256, 22)
+})
+
+# (was tests/testthat/test-random_forest.R) a named numeric vector inside a nested value is a marked DICT node
+test_that("class_weight as a named numeric vector is the same marked dict node, alone or inside a list", {
+  t <- mojolearn:::.ml_tree("class_weight", list(c("0" = 1, "1" = 5), list("0" = 2, "1" = 3)))
+  expect_identical(t$words[c(1L, 3L, 4L, 13L, 14L)], c(20 + 2 * 256, 22 + 2 * 256, 1, 22 + 2 * 256, 1))
+  expect_identical(t$texts[c(3L, 5L)], c("0", "1"))
+})
+
+# (was tests/testthat/test-second-wave.R) a list of tuples and digest's value are ONE TREE each
+test_that("a list of tuples is ONE TREE value", {
+  v <- mojolearn:::.ml_values("KMeans", list(named = list(list("w", 1), list("b", 2))), readings = NULL)
+  expect_identical(bitwAnd(as.integer(v$kinds[[1L]]), 255L), 16L)
+})
+
+test_that("digest's value is ONE TREE with the leaf kinds; its arrays are the items list", {
+  t <- mojolearn:::.ml_digest_tree(list(NULL, TRUE, 3L, "ab", as.raw(c(0, 1)), 1, list(k = c(1, 2))))
+  kinds <- t$words[seq(1L, length(t$words), by = 2L)] %% 256
+  expect_equal(kinds, c(20, mojolearn:::.ml_value_kinds[["None"]], mojolearn:::.ml_value_kinds[["bool"]],
+                        mojolearn:::.ml_value_kinds[["int"]], mojolearn:::.ml_value_kinds[["str"]], 24,
+                        mojolearn:::.ml_value_kinds[["float"]], 22, mojolearn:::.ml_value_kinds[["str"]], 23))
+  expect_identical(t$raws[[6L]], as.raw(c(0, 1)))
+  expect_identical(t$texts[[6L]], "")
+  expect_length(t$items, 1L)
+})
+
+# (was tests/testthat/test-abi10.R) R values sort into their kinds as R holds them; a refusal's parts are the
+# condition's class, message and fields
+test_that("R values sort into the INTEGERS and TEXTS kinds, described as R holds them", {
+  v <- mojolearn:::.ml_values("KMeans", list(a = 1:3, b = c("x", "y"), c = matrix(1:4, 2L)), readings = NULL)
+  k <- unname(mojolearn:::.ml_value_kinds[c("tuple", "texts")])
+  untyped <- bitwOr(k[[1L]], 64L + 1024L)
+  expect_identical(v$kinds, c(untyped, k[[2L]], untyped))
+  expect_identical(v$tuples[[3L]], matrix(1:4, 2L))
+  expect_identical(v$numbers[[3L]], 2)
+  big <- matrix(seq_len(80) / 2, nrow = 8L)
+  w <- mojolearn:::.ml_values("KMeans", list(a = big, s = c(1.5, 2.5), b = 1:3), readings = NULL)
+  expect_identical(w$kinds, c(untyped, untyped, untyped))
+  expect_identical(w$tuples[[1L]], big)
+  skip_if_not_installed("bit64")
+  b64 <- mojolearn:::.ml_values("KMeans", list(a = bit64::as.integer64(c("9007199254740993", "1"))), readings = NULL)
+  expect_identical(b64$kinds, untyped)
+  expect_true(b64$bits[[1L]])
+})
+
+test_that("a refusal's parts are the condition: its class word, message, fields and problems", {
+  parts <- structure(list(kind = "ValueError", message = "ValueError: no reader\n  line two",
+                          text = "ValueError: no reader\n  line two\n@source: /m/a.onnx", source = "/m/a.onnx"),
+                     ml_form = c(1L, 0L))
+  f <- tryCatch(mojolearn:::.ml_raise(parts), error = function(e) e)
+  expect_identical(conditionMessage(f), "ValueError: no reader\n  line two")
+  expect_identical(f$source, "/m/a.onnx")
+  expect_s3_class(f, "ValueError")
+  expect_s3_class(f, "mojolearn_error")
+  parts <- structure(list(kind = "UnsupportedModel", message = "UnsupportedModel: 2 nodes cannot be imported:",
+                          text = "", source = "m.onnx", "problems.0.0" = "a", "problems.0.1" = "Foo",
+                          "problems.0.2" = "no lowering", "problems.1.0" = "w", "problems.1.1" = NULL,
+                          "problems.1.2" = "a dtype"),
+                     ml_form = c(1L, 1L), ml_nesting = c("problems", "problems.0", "problems.1"),
+                     ml_nesting_forms = c(1, 2, 2), ml_nesting_counts = c(2, 3, 3))
+  p <- tryCatch(mojolearn:::.ml_raise(parts), error = function(e) e)
+  expect_s3_class(p, "UnsupportedModel")
+  expect_identical(p$problems, list(list(name = "a", op = "Foo", why = "no lowering"),
+                                    list(name = "w", op = NULL, why = "a dtype")))
+  expect_identical(p$source, "m.onnx")
+})
+
+# (was tests/testthat/test-frames.R) the table X R builds, the column kinds R refuses naming them, the names a fit
+# keeps and the names R refuses at predict before any call
+test_that("a table X: every column kept as R holds it, marked for the glue", {
+  df <- data.frame(n = 1:3, flag = c(TRUE, NA, FALSE), city = c("Oslo", NA, "Kraków"),
+                   colour = factor(c("red", NA, "blue")), x = c(0.5, 1.5, 2.5), stringsAsFactors = FALSE)
+  t <- mojolearn:::.check_x(df)
+  expect_s3_class(t, "mojolearn_table")
+  expect_s3_class(t, "data.frame")
+  expect_identical(t$n, df$n)
+  expect_identical(t$flag, df$flag)
+  expect_identical(t$city, df$city)
+  expect_identical(t$colour, df$colour)
+  expect_identical(t$x, df$x)
+  expect_identical(colnames(t), names(df))
+  expect_true(is.matrix(mojolearn:::.check_x(data.frame(a = 1:2, b = c(0.5, 1)))))
+  expect_null(mojolearn:::.ml_table_rows(t))
+  named <- df
+  rownames(named) <- c("r1", "r2", "r3")
+  expect_identical(mojolearn:::.ml_table_rows(mojolearn:::.check_x(named)), c("r1", "r2", "r3"))
+  a <- mojolearn:::.ml_function_array(df)
+  expect_identical(a[[4L]], "table")
+  expect_identical(a[[2L]], c(3L, 5L))
+  expect_s3_class(a[[1L]], "mojolearn_table")
+})
+
+test_that("warning classes name every notice category of the core (1 .. 8)", {
+  expect_identical(mojolearn:::.ml_warning_classes,
+                   c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning",
+                     "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning"))
+})
+
+test_that("columns of no table kind are refused naming each one", {
+  df <- data.frame(a = c(1, 2, 3), b = c(2, 1, 5))
+  df$day <- as.Date("2026-01-01") + 0:2
+  df$when <- as.POSIXct("2026-01-01", tz = "UTC") + 0:2
+  err <- tryCatch(fit(linear_regression(), df, c(1, 2, 3)), error = conditionMessage)
+  expect_match(err, "column 'day' is a Date", fixed = TRUE)
+  expect_match(err, "column 'when' is a date-time", fixed = TRUE)
+  expect_match(err, "every column must be numeric, logical, character or a factor", fixed = TRUE)
+  skip_if_not_installed("bit64")
+  big <- data.frame(a = c(1, 2, 3))
+  big$n <- bit64::as.integer64(c(1, 2, 3))
+  expect_error(fit(standard_scaler(), big), "column 'n' is bit64::integer64 (convert it with as.double())",
+               fixed = TRUE)
+})
+
+test_that("a fit keeps a frame's column names; missing, unseen and repeated names are refused naming them", {
+  df <- data.frame(a = c(1, 2, 3, 4), b = c(2, 1, 5, 3))
+  m <- fit(linear_regression(), df, c(1, 2, 3, 4))
+  expect_identical(m$feature_names, c("a", "b"))
+  expect_null(fit(linear_regression(), unname(as.matrix(df)), c(1, 2, 3, 4))$feature_names)
+  expect_error(predict(m, data.frame(a = 1, c = 2)), "missing: 'b'; not seen at fit: 'c'", fixed = TRUE)
+  expect_error(predict(m, data.frame(a = 1, b = 2, z = 3)), "not seen at fit: 'z'", fixed = TRUE)
+  expect_error(predict(m, cbind(a = 1, a = 2, b = 3)), "names the column 'a' more than once", fixed = TRUE)
+})
+
+# (was tests/testthat/test-standard_scaler.R and test-random_forest.R) R's own argument checks
+test_that("R's own argument checks: an NA setting is refused before any call", {
+  expect_error(standard_scaler(with_mean = NA), "with_mean is NA")
+  skip_if_not_installed("bit64")
+  expect_error(random_forest("classifier", random_state = bit64::NA_integer64_), "random_state is NA", fixed = TRUE)
+})
+
+# (was tests/testthat/test-lifetime.R) states freed by their finalizers, an explicitly freed state refused, a model
+# restored by readRDS refused
+test_that("1,000 models created and dropped are freed by their finalizers", {
+  counts <- function() as.numeric(stub_call("stub.counts")$live)
+  invisible(gc())
+  before <- counts()
+  x <- forms_x()
+  for (k in seq_len(1000L)) {  # driver-loop: over the thousand models of the lifetime check
+    m <- fit(standard_scaler(), x)
+  }
+  rm(m)
+  invisible(gc())
+  invisible(gc())
+  expect_equal(counts(), before)
+  m <- fit(standard_scaler(), x)
+  expect_true(is_live(m))
+})
+
+test_that("an explicitly freed state is refused, never dereferenced; a second free is a no-op", {
+  m <- fit(standard_scaler(), forms_x())
+  mojolearn:::.free_state(m)
+  expect_false(is_live(m))
+  expect_error(transform(m, forms_x()), "has been closed", fixed = TRUE)
+  expect_silent(mojolearn:::.free_state(m))
+  invisible(gc())
+})
+
+test_that("a model restored by saveRDS/readRDS is refused with a clear error", {
+  m <- fit(standard_scaler(), forms_x())
+  f <- tempfile(fileext = ".rds")
+  saveRDS(m, f)
+  r <- readRDS(f)
+  unlink(f)
+  expect_false(is_live(r))
+  expect_error(transform(r, forms_x()), "saveRDS")
+  expect_output(print(r), "native state is gone")
+  expect_true(is_live(m))
+})
+
+# (was tests/testthat/test-single-cell.R) the Bioconductor glue's container access
+test_that("sce_run called without SingleCellExperiment says how to install it", {
+  if (exists("local_mocked_bindings", envir = asNamespace("testthat"), inherits = FALSE)) {
+    testthat::local_mocked_bindings(.sce_has = function(pkg) FALSE, .package = "mojolearn")
+  } else if (requireNamespace("SingleCellExperiment", quietly = TRUE)) {
+    skip("SingleCellExperiment is installed and this testthat (< 3.1.7) cannot mock its absence")
+  }
+  expect_error(sce_run(NULL, "pp.pca"), "BiocManager::install(\"SingleCellExperiment\")", fixed = TRUE)
+  expect_error(sce_pp$pca(NULL), "BiocManager::install(\"SingleCellExperiment\")", fixed = TRUE)
+})
+
+test_that("sce_run refuses a value that is not a SingleCellExperiment, naming the conversion", {
+  skip_if_not_installed("SingleCellExperiment")
+  se <- SummarizedExperiment::SummarizedExperiment(assays = list(counts = matrix(1, 2, 3)))
+  expect_error(sce_run(se, "pp.pca"), "as(x, \"SingleCellExperiment\")", fixed = TRUE)
+})
