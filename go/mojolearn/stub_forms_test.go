@@ -711,3 +711,34 @@ func TestStubFormsTheAdaptersOwnPacking(t *testing.T) {
 		t.Errorf("after 200 dropped models: live %d (was %d), double frees %d (was %d)", l, live, d, doubles)
 	}
 }
+
+// TestStubFormsTheVerifyCallAndItsRows: the verify entry sends every lane and the tamper flag as given and reads every
+// row of the report and of the coverage (the stub's canned two-lane report; nothing is verified).
+func TestStubFormsTheVerifyCallAndItsRows(t *testing.T) {
+	fields := []string{"lane", "kind", "outcome", "digest", "expected", "text"}
+	for _, flags := range []int64{0, 1} {
+		cols, err := verifyColumns(false, flags, fields)
+		if err != nil {
+			t.Fatalf("verify flags %d: %v", flags, err)
+		}
+		if rec := stubLast(t); !strings.HasPrefix(rec, "verify_run lane=-1 flags="+strconv.FormatInt(flags, 10)) {
+			t.Errorf("the verify call's record: %s", rec)
+		}
+		for _, name := range fields {
+			a, ok := cols[name]
+			if !ok || a == nil || len(a.Shape()) == 0 || a.Shape()[0] != 2 {
+				t.Errorf("verify column %s: %v", name, a)
+			}
+		}
+	}
+	cov, err := verifyColumns(true, 0, []string{"name", "lane"})
+	if err != nil {
+		t.Fatalf("verify coverage: %v", err)
+	}
+	if rec := stubLast(t); !strings.HasPrefix(rec, "verify_coverage") {
+		t.Errorf("the coverage call's record: %s", rec)
+	}
+	if a := cov["name"]; a == nil || len(a.Shape()) == 0 || a.Shape()[0] != 1 {
+		t.Errorf("coverage column name: %v", a)
+	}
+}
