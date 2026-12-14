@@ -36,7 +36,8 @@ CHANGED against every prior is run. THE SEVEN INVARIANTS (cicd-eval-AUDIT.md sec
      must be equal; nothing here narrows it.
   3. BYTES BOUND AT VERIFY TIME. Every file the keys name (the library, libMojolearnMath, each unit library of a split
      build) must hash to the keys' sha256 in the directory under test, else no unit of it is reused. And THE SAME
-     BYTES as the prior: a split unit's own library and the libraries of every unit its lanes reach, and
+     BYTES as the prior: a split unit's own library and the libraries of every unit its lanes reach (by a class its
+     table names, the keys' "reaches", and through a seam, tools/ops/check_tiers.py THE SEAM REACH), and
      libMojolearnMath, byte-equal to the prior's; a single library byte-equal as a whole (one compile holds every
      family, so a unit's machine code is not separable from the others': any byte moved re-runs every unit). The
      split FRONT (the hubs and the verify runner every lane passes through) is held by its key, which is in every
@@ -426,7 +427,12 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
         if (nk.get("libraries") or {}).get(f) != (pk.get("libraries") or {}).get(f):
             why.append("%s is not the prior's bytes" % f)
     if nk.get("form") == "split":
-        for u in [unit] + sorted(set(nu.get("reaches") or []) | set(pu.get("reaches") or [])):
+        # AUDIT w80a-tools (2026-12-14): and THE SEAM REACH (`seam_reach`): the units whose code the lanes run through a
+        # seam (a stack unit: linalg, nnrt, prep, nbr; a function-only unit the front calls). The keys' "reaches" are
+        # the class reach only, and a caller's library compiles the callee's split form, never its code: a stack-only
+        # edit moved neither the caller's key nor its bytes, so the caller's stale record was taken
+        seam = set((now.get("seam_reach") or {}).get(unit) or [])
+        for u in [unit] + sorted(set(nu.get("reaches") or []) | set(pu.get("reaches") or []) | seam - {unit}):
             a = ((nk.get("units") or {}).get(u) or {}).get("library_sha256")
             b = ((pk.get("units") or {}).get(u) or {}).get("library_sha256")
             if not a or a == "-" or a != b:
@@ -712,9 +718,25 @@ def store(out_dir, column, store_dir=STORE):
 
 
 # ---------------------------------------------------------------------------------------- command line
+def seam_reach(keys):
+    """{unit: the units its lanes reach through a seam} for the units of a split build's KEYS (tools/ops/check_tiers.py
+    checkout_reach over this checkout, the one function of THE SEAM REACH; the keys' class reach joins it); {} for a
+    single library (its bytes are checked whole). Read once per decision, before the units are decided."""
+    units = (keys or {}).get("units") or {}
+    if (keys or {}).get("form") != "split" or not units:
+        return {}
+    if str(ROOT / "tools" / "ops") not in sys.path:
+        sys.path.insert(0, str(ROOT / "tools" / "ops"))
+    import check_tiers
+    return check_tiers.checkout_reach({u: (row.get("reaches") or []) if isinstance(row, dict) else []
+                                       for u, row in units.items()})
+
+
 def _now(args):
     b = bind(args.lib_dir, args.name)
     b["form"] = form_line(args.lib_dir, args.name)
+    # the seam reach of the bound keys' units (`_unit_against`); unbound keys take no unit, so nothing to read
+    b["seam_reach"] = seam_reach(b["keys"]) if b["bound"] else {}
     return b
 
 

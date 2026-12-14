@@ -754,6 +754,27 @@ def library_facts(m: dict, target: str, mode: str, workers: int | None = None) -
         shutil.rmtree(tree, ignore_errors=True)
 
 
+def checkout_reach(class_reach: dict, m: dict | None = None, workers: int | None = None) -> dict[str, list[str]]:
+    """THE SEAM REACH of this checkout (unit_reach) for the units of CLASS_REACH ({unit: its class reach},
+    capi_split.verify_keys "reaches"), from one staging's closures read as library_facts reads them (no build keys
+    computed); a staging that fails reaches every unit. tools/release_changed.py takes it (audit w80a-tools)."""
+    import tempfile
+    import capi_split
+    import core_reach
+    m = m if m is not None else capi_split.load_map()
+    workers = workers or capi_split.fanout.cores_allowed()
+    closures = None
+    tree = Path(tempfile.mkdtemp(prefix="check_tiers_reach_")).resolve()
+    try:
+        roots = capi_split.stage(m, tree)
+        closures = core_reach.key_walk(tree, roots, workers)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"check_tiers: WARNING: no staged closures ({exc}): every unit reaches every unit", file=sys.stderr)
+    finally:
+        shutil.rmtree(tree, ignore_errors=True)
+    return unit_reach(m, sorted(class_reach), closures, {u: list(v or []) for u, v in class_reach.items()})
+
+
 def read_reach(path) -> dict | None:
     """The reach `verdict_table.py keys --unit-reach-out` wrote ({unit: [units]}); None when absent or unreadable."""
     try:

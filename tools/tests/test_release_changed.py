@@ -6,6 +6,7 @@ with the real `keys_document` and bound by the real `bind`, and the priors are c
 or record files. The three tests the brief names come first: one byte in one unit's code makes exactly that unit (and
 the units whose lanes reach it) CHANGED; one byte of the shared core makes every unit CHANGED; a removed recorded key
 makes its unit CHANGED. When in doubt the decider says CHANGED; these tests hold it to that."""
+import argparse
 import copy
 import gzip
 import hashlib
@@ -152,6 +153,37 @@ def test_a_removed_recorded_key_is_changed(tree, tmp_path):
     assert "recorded no key for unit a" in " ".join(plan["units"]["a"]["why"])
     (prior / "unit-keys.json").unlink()      # no recorded keys at all: nothing is taken
     assert decide(lib, [prior])["changed"] == UNITS
+
+
+def test_a_unit_reached_through_a_seam_makes_its_callers_changed(tree, tmp_path, monkeypatch):
+    """Audit w80a-tools: unit c's code calls unit a through a seam (a stack unit's role: no class of a is named by c's
+    table, and c's library compiles a's split form, never a's code). One byte of a's kernel moves a's key and bytes
+    only; c is CHANGED by THE SEAM REACH (tools/ops/check_tiers.py checkout_reach, the one function: faked here)."""
+    prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
+    tree["x/a_kernel.mojo"] += "#"
+    lib1 = build(tmp_path / "lib1", keys_of(), dict(BYTES, a=BYTES["a"] + b"!"))
+    # without the seam reach (the hole): c's key and bytes did not move, so its stale record was taken
+    assert decide(lib1, [prior])["unchanged"] == ["c"]
+    import check_tiers
+    asked = []
+
+    def reach(class_reach):
+        asked.append(class_reach)
+        return {"a": [], "b": ["a"], "c": ["a"]}
+    monkeypatch.setattr(check_tiers, "checkout_reach", reach)
+    now = R._now(argparse.Namespace(lib_dir=str(lib1), name=NAME))
+    # asked once, with the keys' class reach (b's table names a KMeans of unit a)
+    assert asked == [{"a": [], "b": ["a"], "c": []}] and now["seam_reach"]["c"] == ["a"]
+    plan = R.decide(UNITS, now, R.load_priors([prior]), lanes=LANES)
+    assert plan["changed"] == UNITS and plan["unchanged"] == []
+    assert "the library of unit a is not the prior's bytes" in plan["units"]["c"]["why"][0]
+    # the reached unit's bytes unmoved: the caller is taken (the reach adds a bytes check, nothing else)
+    lib2 = build(tmp_path / "lib2", keys_of(), dict(BYTES, a=BYTES["a"] + b"!"))
+    prior1 = recorded(tmp_path / "prior1", lib1)
+    assert R.decide(UNITS, R._now(argparse.Namespace(lib_dir=str(lib2), name=NAME)), R.load_priors([prior1]),
+                    lanes=LANES)["changed"] == []
+    # a single library is checked whole: no reach is read
+    assert R.seam_reach({"form": "single", "units": {"a": {}}}) == {} and len(asked) == 2
 
 
 # ---------------------------------------------------------------------------------------- the invariants
