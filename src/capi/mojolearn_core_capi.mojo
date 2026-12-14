@@ -288,6 +288,7 @@ from core.member_param_tree import tree_fold_words
 from core.member_param_tree import TREE_BYTES  # lane thin3-core: a BYTES leaf with its length, hexed by the core
 from core.member_param_tree import TREE_DICT  # lane core9: a DICT get_param answered as a TREE
 from core.member_param_tree import TREE_LIST, TREE_TUPLE, TREE_RECORD  # lane fix-py: container nodes (UNTYPED test)
+from core.member_param_tree import TREE_OTHER  # a value of no kind the core takes: refused outside digest's TREE
 # lane core-forms (B1 / B3 / B4): a named value and a presented attribute written as RESULT fields
 from core.answer_fields import (
     answer_value_fields, answer_attribute_fields, answer_join, answer_text, answer_texts, answer_none, answer_i64,
@@ -4987,9 +4988,12 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             for k in range(2 * t_n):  # small-loop(the node words of one caller's nested value, once per call)
                 node_words.append(w_src[k])
             var t_offset = 0
+            var other_at = -1  # the first TREE_OTHER node (a value of a type the core takes nowhere but digest)
             for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
                 node_doubles.append(d_src[k])
                 var node_kind = Int(node_words[2 * k]) & 255
+                if node_kind == TREE_OTHER and other_at < 0:
+                    other_at = k
                 # lane fix-py (round5 Python: "node 2 / 11 of the TREE carries MOJOLEARN_VALUE_UNTYPED on a kind other
                 # than FLOAT" for a param grid, folds, a state dict): a CONTAINER node's word is its kind | (its child
                 # count << 8), so a count with bit 2 set (4 .. 7, 12 .. 15, ...) has the UNTYPED bit (1024 = 4 << 8)
@@ -5029,6 +5033,25 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             tree.exact = node_words^
             tree.numbers = node_doubles^
             tree.texts = node_texts^
+            if other_at >= 0:
+                # A TREE_OTHER leaf (any value of a type the core takes nowhere, its text the type's name) is taken
+                # only by a function's "tree_structure" param (digest's value: its structure names the type); any
+                # other value holding one is refused here, once, for every adapter (the Julia and Lean adapters
+                # refused such a value themselves before this check moved to the core). One compare for a TREE
+                # without such a leaf
+                var digest_tree = False
+                if function >= 0:
+                    try:
+                        digest_tree = _function_keeps_tree(function, named[i])
+                    except error:
+                        return _Named.refused_whole(String(error))
+                if not digest_tree:
+                    var where = String(" is not a value the core takes inside a nested value")
+                    if other_at == 0:
+                        where = String(" is not a value the core takes (a number, a text, true / false, None, a list, "
+                            + "tuple or dict of such values, a numeric array, a model, or a list of models)")
+                    return _Named.refused_whole("TypeError: " + what + ": " + named[i] + ": a value of type "
+                        + tree.texts[other_at] + where)
             if untyped_here:
                 # lane core-asks (item 2 c, d): an UNTYPED TREE (a listed container, a dict, a tuple holding None) is
                 # marked and read by the parameter's stated type (core/member_untyped.mojo `_untyped_python_forms`);
