@@ -2535,6 +2535,34 @@ static SEXP ml_words_text(const int64_t *words, int64_t n) {
     return out;
 }
 
+/* THE EXACT CARRIER OF AN int64 ANSWER (Andrew, 2026-12-14: "Preserve exact integer semantics ... Never silently lose
+ * integer precision in R"), every time and whatever the values: R's doubles, with the exact words in attr "ml_int64"
+ * and their decimal texts in attr "ml_words"; R/model.R `.ml_int_answer` answers it by the schema's range of the
+ * attribute or parameter (capi/mojolearn_api.json "int32_names": an R integer, its range checked, for a name whose
+ * definition bounds it to 32 bits; else a bit64::integer64 of the words where bit64 is installed, else the decimal
+ * texts), the same type on every dataset. `rows` >= 0: a column-major rows x cols matrix. Returned unprotected. */
+static SEXP ml_int64_carrier(const int64_t *words, int64_t n, int64_t rows, int64_t cols) {
+    SEXP obj = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+    double *dst = REAL(obj);
+    for (int64_t i = 0; i < n; i++) dst[i] = (double)words[i];
+    SEXP bits = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+    if (n > 0) memcpy(REAL(bits), words, (size_t)n * sizeof(int64_t));
+    Rf_setAttrib(obj, Rf_install("ml_int64"), bits);
+    UNPROTECT(1); /* bits: held by obj */
+    SEXP texts = PROTECT(ml_words_text(words, n));
+    Rf_setAttrib(obj, Rf_install("ml_words"), texts);
+    UNPROTECT(1); /* texts: held by obj */
+    if (rows >= 0) {
+        SEXP dims = PROTECT(Rf_allocVector(INTSXP, 2));
+        INTEGER(dims)[0] = (int)rows;
+        INTEGER(dims)[1] = (int)cols;
+        Rf_setAttrib(obj, R_DimSymbol, dims);
+        UNPROTECT(1); /* dims: held by obj */
+    }
+    UNPROTECT(1);
+    return obj;
+}
+
 static SEXP ml_result_int64(int64_t result, const char *name, int64_t rank, const int64_t *shape, int64_t n,
                             const void *stored) {
     int64_t *words = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
@@ -2546,25 +2574,7 @@ static SEXP ml_result_int64(int64_t result, const char *name, int64_t rank, cons
                                           (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0), &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
     }
-    /* THE EXACT CARRIER, every time: R's doubles with the exact words in attr "ml_int64" (R/model.R `.ml_int64_value`
-     * answers a bit64::integer64 of them where bit64 is installed). (Deleted: the scan that made an R integer when
-     * every value fitted one, a presentation rule of this adapter's own.) */
-    SEXP obj = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
-    double *dst = REAL(obj);
-    for (int64_t i = 0; i < n; i++) dst[i] = (double)words[i];
-    SEXP bits = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
-    if (n > 0) memcpy(REAL(bits), words, (size_t)n * sizeof(int64_t));
-    Rf_setAttrib(obj, Rf_install("ml_int64"), bits);
-    UNPROTECT(1); /* bits: held by obj */
-    if (rank == 2) {
-        SEXP dims = PROTECT(Rf_allocVector(INTSXP, 2));
-        INTEGER(dims)[0] = (int)shape[0];
-        INTEGER(dims)[1] = (int)shape[1];
-        Rf_setAttrib(obj, R_DimSymbol, dims);
-        UNPROTECT(1); /* dims: held by obj */
-    }
-    UNPROTECT(1);
-    return obj;
+    return ml_int64_carrier(words, n, rank == 2 ? shape[0] : -1, rank == 2 ? shape[1] : -1);
 }
 
 /* `how` (ml_result_list's words): ML_LIST_INTS (a container attribute's items, thin-g2 audit; lane adopt-r-matlab: every
@@ -3345,6 +3355,19 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
     if (dtype == MOJOLEARN_DTYPE_BOOL) return ml_byte_attribute(h, attribute, item, rank, rows, cols);
     if (dtype == MOJOLEARN_DTYPE_U8) return ml_raw_attribute(h, attribute, item, rank, rows, cols);
     if (item >= 0 && rows > 1 && cols > 1) rank = 2;  /* a list item of rows x cols (an MLP layer's weights) */
+    if (dtype == MOJOLEARN_DTYPE_I64 && rank <= 2) {
+        /* AN int64 ATTRIBUTE: its exact words, read once by the core (column-major for a matrix), in the exact carrier
+         * (`ml_int64_carrier`), which R/model.R answers by the schema's range of the attribute. (Was: an R integer
+         * through the core's int32 conversion, or a double matrix that rounded past 2^53.) */
+        int64_t n = rows * cols;
+        int64_t *words = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
+        if (n > 0) {
+            ML_CHECK("attribute", ml_attr_read(h, attribute, item, words, n * 8,
+                                               MOJOLEARN_DTYPE_I64 | (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0),
+                                               &rows, &cols, &dtype));
+        }
+        return ml_int64_carrier(words, n, rank == 2 ? rows : -1, cols);
+    }
     int whole = dtype == MOJOLEARN_DTYPE_I64 || dtype == MOJOLEARN_DTYPE_I32;
     SEXP out;
     void *dst;

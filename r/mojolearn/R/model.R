@@ -1533,9 +1533,16 @@ is_live <- function(model) {
   form <- attr(fields, "ml_form")
   kind <- if (is.null(form)) 1L else form[[1L]]
   nested <- !is.null(form) && form[[2L]] != 0L
-  if (kind == 0L && !nested) return(if (length(fields) == 0L) NULL else .ml_int64_value(fields[[1L]]))
+  if (kind == 0L && !nested) {
+    return(if (length(fields) == 0L) NULL
+           else .ml_int_answer(fields[[1L]], if (is.null(names(fields))) "" else names(fields)[[1L]]))
+  }
   out <- list()
-  for (k in names(fields)) out <- .ml_place(out, .ml_segments(k), .ml_int64_value(fields[[k]]))
+  for (k in names(fields)) {
+    segments <- .ml_segments(k)
+    leaf <- if (length(segments) == 0L) "" else as.character(segments[[length(segments)]])
+    out <- .ml_place(out, segments, .ml_int_answer(fields[[k]], leaf))
+  }
   if (nested) out <- .ml_nesting(out, attr(fields, "ml_nesting"), attr(fields, "ml_nesting_forms"),
                                  attr(fields, "ml_nesting_counts"))
   if (kind == 5L) out <- .ml_csr(out)  # MOJOLEARN_RESULT_FORM_CSR
@@ -1558,16 +1565,47 @@ is_live <- function(model) {
   }, character(1), USE.NAMES = FALSE)
 }
 
-# An int64 field of an attribute's or a parameter's answer (the glue's `ml_result_int64`: R's doubles and its exact
-# words in attr "ml_int64", whatever the values: no fits-then-narrow rule): a bit64::integer64 of those words when bit64
-# is installed, else the doubles (exact below 2^53). Every other field as it is.
-.ml_int64_value <- function(x) {
+# AN INTEGER ANSWER BY ITS SCHEMA RANGE (Andrew, 2026-12-14: "Preserve exact integer semantics. Put the intended
+# attribute type and range in the schema. Avoid data-dependent public type changes where possible. Never silently lose
+# integer precision in R."). `x` an int64 field or attribute in the glue's exact carrier (`ml_int64_carrier`: R's
+# doubles, the exact words in attr "ml_int64", their decimal texts in attr "ml_words"); `name` the attribute's or the
+# parameter's name. The type is the schema's for that name, the same on every dataset:
+#   a name of `.ml_int32_names` (core/schema/int_ranges/int_ranges.json: its definition bounds it to 32 bits, a count
+#   or an iteration number) an R integer; a value outside int32, or INT_MIN (R's NA), is the core's defect and refused
+#   in words, never passed off as a number
+#   every other name (64-bit exact) a bit64::integer64 of the words where bit64 is installed, else the exact decimal
+#   texts (a character vector); never a double, which rounds past 2^53
+# Every other field as it is. (Was: the doubles when bit64 is not installed, and before that an R integer chosen when
+# every value fitted one.)
+.ml_int_answer <- function(x, name = "") {
   bits <- attr(x, "ml_int64", exact = TRUE)
-  if (is.null(bits)) return(x)
-  attr(x, "ml_int64") <- NULL
-  if (!requireNamespace("bit64", quietly = TRUE)) return(x)
-  if (!is.null(dim(x))) dim(bits) <- dim(x)
-  structure(bits, class = "integer64")
+  if (is.null(bits)) {
+    # (an int32 field read as R's integer: INT_MIN, the core's value, would read as R's NA: refused, never shown as NA)
+    if (typeof(x) == "integer" && !is.factor(x) && anyNA(x)) {
+      stop(sprintf("mojolearn core: %s holds -2147483648, which R's integer cannot hold (it is R's NA)", name),
+           call. = FALSE)
+    }
+    return(x)
+  }
+  words <- attr(x, "ml_words", exact = TRUE)
+  d <- dim(x)
+  if (length(name) == 1L && !is.na(name) && name %in% .ml_int32_names) {
+    v <- as.vector(unclass(x))
+    attributes(v) <- NULL
+    if (any(v > 2147483647 | v < -2147483647)) {
+      stop(sprintf("mojolearn core: %s holds %s, outside the 32-bit range its schema states (or R's NA)", name,
+                   words[which(v > 2147483647 | v < -2147483647)[[1L]]]), call. = FALSE)
+    }
+    out <- as.integer(v)
+    if (!is.null(d)) dim(out) <- d
+    return(out)
+  }
+  if (requireNamespace("bit64", quietly = TRUE)) {
+    if (!is.null(d)) dim(bits) <- d
+    return(structure(bits, class = "integer64"))
+  }
+  if (!is.null(d)) dim(words) <- d
+  words
 }
 
 # GIVEN HANDLES (lane adopt-r-matlab; core-forms B1 / B3 / B4 and the AUDIT ADDENDA): a MOJOLEARN_DTYPE_ESTIMATOR field
@@ -1992,7 +2030,9 @@ partial_fit.mojolearn_model <- function(.model, X = NULL, y = NULL, classes = NU
 #' The core says where it is stored and refuses an unknown name. ABI 10: a list attribute (MLPClassifier's coefs_) is
 #' an R list of its items; an attribute a setting shapes (GaussianMixture's covariances_) has the state's own rank (a
 #' rank-3 one an R array); an attribute whose value is a fitted estimator (best_estimator_, estimators_, kernel_) is a
-#' fitted mojolearn model (a list of them for a list attribute) that owns its own state.
+#' fitted mojolearn model (a list of them for a list attribute) that owns its own state. An integer attribute has one
+#' type on every dataset: a count bounded by its definition (n_features_in_, n_iter_) an R integer, any other integer
+#' its exact value, a bit64::integer64 where bit64 is installed, else its decimal text.
 attribute <- function(model, name) {
   info <- .ml_spec(model$estimator)
   answer <- info$answers[[name]]
@@ -2015,7 +2055,9 @@ attribute <- function(model, name) {
     # list of a list's items, NULL items of an optional one; a container attribute the core's nested RESULT, read by
     # the one nested reader)
     value <- .ml_classed(.Call(C_ml_attribute, .state(model), name))
-    return(if (!is.null(attr(value, "ml_form"))) .ml_result_value(value) else value)
+    if (!is.null(attr(value, "ml_form"))) return(.ml_result_value(value))
+    # (an integer attribute by its schema range, `.ml_int_answer`: the same type on every dataset; a list's items each)
+    return(if (is.list(value)) lapply(value, .ml_int_answer, name = name) else .ml_int_answer(value, name))
   }
   # lane adopt-r-matlab (core-forms B1): EVERY OTHER ANSWER IS THE CORE'S, one mojolearn_estimator_present (the glue's
   # `ml_present`): the construction's value as get_params writes it (on the state the model runs on: it needs no fit),
@@ -2171,7 +2213,8 @@ clone_model <- function(model) {
 #' The model's parameters as the core holds them (scikit-learn's get_params())
 #'
 #' Every parameter of the estimator, its value as the model was made with, else its default (the core's). An integer
-#' parameter is its exact value: a bit64::integer64 where bit64 is installed, else a double.
+#' parameter whose definition bounds it to 32 bits (a count: n_clusters, max_iter) is an R integer; any other is its
+#' exact value: a bit64::integer64 where bit64 is installed, else its decimal text.
 get_params <- function(model) {
   if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
   .ml_get_params(.ml_used_state(model), model$params)

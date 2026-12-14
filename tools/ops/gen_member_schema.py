@@ -7446,6 +7446,9 @@ def manifest_output(o):
             "dtype": o.get("dtype", {"tensor": "I64", "int": "I64", "tensors": "I64", "state": "I64",
                                      "scalar": "F64"}.get(kind)),
             "shape": o.get("shape"), "role": o.get("role", "values")}
+    if kind not in ("tensor", "tensors", "state") and int_range(o["name"], item["dtype"]):
+        # the output's intended integer range (core/schema/int_ranges/int_ranges.json; a handle is no integer value)
+        item["int_range"] = int_range(o["name"], item["dtype"])
     if o.get("positions"):
         item["positions"] = True  # decision (m): 0-based positions (R / Julia convert)
     if o.get("rank") == "call" or o.get("shape") == "member":
@@ -7735,7 +7738,37 @@ def manifest_body(estimators, functions=(), constants=()):
     out.update(manifest_verify())
     out["core_words"] = manifest_core_words()
     out["framework_adapters"] = manifest_framework_adapters()
+    out["int32_names"] = sorted(int32_names())
     return out
+
+
+#: core/schema/int_ranges/int_ranges.json: the intended range of every integer attribute, output and parameter by name
+#: (Andrew, 2026-12-14: "Put the intended attribute type and range in the schema"); not under the schema glob
+INT_RANGES_FILE = SCHEMA_DIR / "int_ranges" / "int_ranges.json"
+_INT32_NAMES = []
+
+
+def int32_names():
+    """The names whose definition bounds them to 32 bits (every other integer is 64-bit exact), read once; a malformed
+    file stops the generator."""
+    if not _INT32_NAMES:
+        doc = json.loads(INT_RANGES_FILE.read_text())
+        names = doc.get("int32")
+        if (set(doc) - {"about", "int32"} or not isinstance(names, list) or not names
+                or not all(isinstance(n, str) and n for n in names) or len(set(names)) != len(names)):
+            raise SystemExit("%s: {about, int32: [distinct names]}" % INT_RANGES_FILE)
+        _INT32_NAMES.extend(names)
+    return set(_INT32_NAMES)
+
+
+def int_range(name, dtype):
+    """An integer attribute's or output's range ("int32" / "int64") by its name, or None for another dtype. A stored
+    int32 or narrower integer is int32 by its storage."""
+    if dtype in ("I32", "I16", "I8", "U16"):
+        return "int32"
+    if dtype in ("I64", "U32", "U64"):
+        return "int32" if name in int32_names() else "int64"
+    return None
 
 
 def manifest_framework_adapters():
@@ -8073,6 +8106,10 @@ def manifest_estimators(estimators):
         for a, w in zip(e["attributes"], e["_attributes"]):
             attr = {"name": a["name"], "shape": a.get("shape", "scalar"), "rank": w[3], "dtype": a.get("dtype"),
                     "doc": a["doc"]}
+            if int_range(a["name"], a.get("dtype")):
+                # the attribute's intended integer range (core/schema/int_ranges/int_ranges.json): every adapter
+                # returns that type, the same on every dataset
+                attr["int_range"] = int_range(a["name"], a.get("dtype"))
             if a.get("param"):
                 attr["param"] = True  # lane integ2 (nn2b2 W2): the adapter answers get_params()[name]
             if "class_value" in a:

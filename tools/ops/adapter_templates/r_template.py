@@ -1362,6 +1362,10 @@ def generated_r(plans):
            "# package version.",
            ".ml_value_flags <- c(lent = %dL)" % int(words["value_lent"]),
            ".ml_package_version <- %s" % json.dumps(str(words["package_version"])), "",
+           "# The integer attributes, outputs and parameters whose definition bounds them to 32 bits (the manifest's",
+           "# \"int32_names\", core/schema/int_ranges/int_ranges.json): an R integer; every other integer answer is",
+           "# exact (a bit64::integer64, else its decimal text). R/model.R .ml_int_answer.",
+           ".ml_int32_names <- c(%s)" % ", ".join(json.dumps(n) for n in words["int32_names"]), "",
            "# Per estimator: its R class, role, each parameter's value type (R/model.R .ml_values), its methods'",
            "# output form and shape rule, its attributes.",
            ".ml_estimators <- list(",
@@ -1594,7 +1598,10 @@ RUNTIME_DOCS = [
      "classes_, ...); the core says where it is stored and refuses an unknown name. A list attribute (an MLP's "
      "coefs_) is an R list; an attribute shaped by a setting has the model's own rank (an R array for rank 3); an "
      "attribute holding fitted estimators (best_estimator_, estimators_) is a fitted model, or a list of them, each "
-     "on its own copy of the fitted state: fitting or changing it leaves the model it was read from unchanged.",
+     "on its own copy of the fitted state: fitting or changing it leaves the model it was read from unchanged. An "
+     "integer attribute has one type on every dataset: a count bounded by its definition (n_features_in_, n_iter_) "
+     "an R integer, any other integer its exact value, a bit64::integer64 where bit64 is installed, else its decimal "
+     "text.",
      [("attribute", None, "model, name")],
      [("model", "a fitted model."), ("name", "the attribute's name, one string.")],
      "a number, a vector, a matrix, an array, a list or a model."),
@@ -1626,8 +1633,8 @@ RUNTIME_DOCS = [
     ("get_params", "The model's parameters as the core holds them",
      "scikit-learn's get_params(): every parameter, as the model was made or the core's default.",
      [("get_params", None, "model")], [("model", "a model.")],
-     "a named list; an integer parameter is its exact value, a bit64::integer64 where bit64 is installed, else a "
-     "double."),
+     "a named list; an integer parameter whose definition bounds it to 32 bits (a count: n_clusters, max_iter) is an "
+     "R integer, any other its exact value, a bit64::integer64 where bit64 is installed, else its decimal text."),
     ("set_params", "A model with some parameters changed",
      "scikit-learn's set_params(): a new model; a fitted model's copy keeps its fit where the new values allow it "
      "(else the core refuses in words).",

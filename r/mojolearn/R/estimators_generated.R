@@ -731,6 +731,11 @@
 .ml_value_flags <- c(lent = 256L)
 .ml_package_version <- "0.9.1"
 
+# The integer attributes, outputs and parameters whose definition bounds them to 32 bits (the manifest's
+# "int32_names", core/schema/int_ranges/int_ranges.json): an R integer; every other integer answer is
+# exact (a bit64::integer64, else its decimal text). R/model.R .ml_int_answer.
+.ml_int32_names <- c("best_index_", "d_model", "degree", "epochs", "extra_tree_depth_", "fit_status_", "head_dim", "in_channels", "max_depth", "max_iter", "max_position_embeddings", "max_positions", "n_bins_", "n_candidates_", "n_classes", "n_classes_", "n_classes_per_output_", "n_clusters", "n_components", "n_epochs", "n_epochs_", "n_estimators", "n_features", "n_features_in", "n_features_in_", "n_groups_", "n_heads", "n_init", "n_iter_", "n_iter_no_change", "n_iterations_", "n_jobs", "n_kv_heads", "n_labels", "n_labels_", "n_layers", "n_layers_", "n_leaves_", "n_neighbors", "n_neighbors_", "n_outputs_", "n_possible_iterations_", "n_ranks", "n_remaining_candidates_", "n_required_iterations_", "n_splits", "n_splits_", "n_targets_", "n_trees", "n_vocab", "neqs", "num_classes", "num_features", "num_groups", "num_heads", "num_layers", "opset", "order", "order_", "out_channels", "top_k", "tree_depth", "verbose", "vocab_size", "world_size")
+
 # Per estimator: its R class, role, each parameter's value type (R/model.R .ml_values), its methods'
 # output form and shape rule, its attributes.
 .ml_estimators <- list(

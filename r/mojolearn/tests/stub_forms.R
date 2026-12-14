@@ -406,10 +406,16 @@ test_that("a construction with an array block and x is one call", {
                                  x = matrix(c(1, 2, 3), nrow = 1))
   expect_false(is.null(m$state))
   expect_equal(as.numeric(get_params(m)$n_clusters), 4)
-  # an int64 answer is R's exact carrier whatever its size (doubles with the exact words; bit64::integer64 where
-  # installed); never an R integer chosen because it fits (that rule of the glue's own is deleted)
+  # an integer answer has the type its schema range states, whatever its value (core/schema/int_ranges/int_ranges.json):
+  # n_clusters is 32-bit by definition, an R integer; a 64-bit one is exact (a bit64::integer64, else its decimal
+  # text), never a double; never a type chosen because the values fit
   k <- get_params(m)$n_clusters
-  expect_true(inherits(k, "integer64") || (is.double(k) && !is.integer(k)), info = class(k))
+  expect_true(is.integer(k), info = class(k))
+  x64 <- structure(c(2, 9007199254740993), ml_int64 = c(0, 0), ml_words = c("2", "9007199254740993"))
+  e <- mojolearn:::.ml_int_answer(x64, "random_state")
+  expect_true(inherits(e, "integer64") || identical(e, c("2", "9007199254740993")), info = class(e))
+  expect_error(mojolearn:::.ml_int_answer(structure(3e9, ml_int64 = 0, ml_words = "3000000000"), "n_iter_"),
+               "outside the 32-bit range")
   u <- mojolearn:::.ml_construct("KMeans", list(n_clusters = 2L), input = list(w), input_name = "")
   expect_false(is.null(u$state))
   expect_error(mojolearn:::.ml_construct("KMeans", list(n_clusters = "refuse"), arrays = list(weights = w)),

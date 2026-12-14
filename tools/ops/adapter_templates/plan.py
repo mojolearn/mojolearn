@@ -1589,6 +1589,9 @@ def build_plans(manifest, conformance=None, function_conformance=None):
             "schema_hash_or_none": manifest.get("schema_hash"),
             "abi_version": manifest.get("abi_version", 0),
             "package_version": manifest.get("package_version", ""),
+            # the names whose integers are 32-bit by definition (core/schema/int_ranges/int_ranges.json; every other
+            # integer is 64-bit exact): R's integer for those, an exact carrier for the rest
+            "int32_names": list(manifest.get("int32_names") or []),
             "inputs": manifest.get("inputs"),
             "outputs": manifest.get("outputs"),
             "roles": manifest.get("roles"),
