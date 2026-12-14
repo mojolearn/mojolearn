@@ -88,10 +88,11 @@ C entry its kind still needs: one method call's outputs or several calls (mojole
 on the lane's own arrays with a fit output, a fit's keyword array block, a make that is a call's or a function's state
 output, a make saved to a model file, a state output digested through after calls, a value with no C form.
 THE Y OF A GENERIC CASE (`_case_y`): a lane that is its conformance case's own fit (an estimator lane named by its own
-class, with no makes and no grid) hands y as the case does (capi/tests/capi_smoke.c `case_fit_of`): the class codes with their count where the
-fit's schema says codes, else the float column, and a Y_PAIRS y unmarked. `_fixture_y_codes` and the Y_PAIRS matrix mark
-stay for the lanes with their own setup (a META over a classifier, a regressor search, MultiOutput*), whose y no case
-gives. Bits change for the generic lanes where the two rules differ (module note of core/core_verify.mojo).
+class, with no makes and no grid) hands y as the case does (capi/tests/capi_smoke.c `case_fit_of`): the class codes
+with their count where the fit's schema says codes, else the float column, and a Y_PAIRS y unmarked. `_fixture_y_codes`
+and the Y_PAIRS matrix mark stay for the lanes with their own setup (a META over a classifier, a regressor search,
+MultiOutput*, the verify_lanes.json lanes), whose y no case gives. Bits change for the generic lanes where the two
+rules differ (module note of core/core_verify.mojo).
 THE POOL: a lane through the C functions whose kind is MEMBER_STATE_LOCKED runs in the serial pass (the C entries take
 its own state lock, which a pool task never takes); every other pool lane's entries take no lock (GIL_FREE kinds, no
 META construction).
