@@ -1389,7 +1389,7 @@ def _cw_stream_table(e: SchemaEstimator, readv: SchemaGiven, mut options: List[F
     unweighted AND a key names no class; extra keys are ignored when every class is weighted). A key of a dict of R's
     NAMES (SCHEMA_DICT_NAMES) names the index whose number it spells (lane w64-r-classweight, narrowed by lane
     w80-r-adapter: `_cw_key_is`'s rule for numeric classes); any other text key indexes no class. A dict none of whose
-    an index writes the empty table (k 0, every key stray), so the member refuses it in scikit-learn's words as the
+    keys reaches an index writes the empty table (k 0, every key stray), so the member refuses it in scikit-learn's words as the
     in-memory fit does (lane w80a-r: it wrote nothing, and the member's table check then said "holds -1 classes").
     Once per streamed fit; a handful of keys."""
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
