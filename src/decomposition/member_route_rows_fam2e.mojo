@@ -69,6 +69,9 @@ from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
+# the metrics store table of the UMAP member's resident scope (lane w74-tables)
+from metrics.metrics_store_ref import metrics_store_find
+from core.seam_metrics_store import seam_metrics_store_publish
 from core.native_descriptor_call import native_descriptor_call
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.seq_member_rows import SEQ_ROUTE_STORE
@@ -317,6 +320,11 @@ def manifold_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         route.entry = EntryRef(umap_ops_host_v1, entry_ref_word(mode, vendor, UMAP_OPERATION_COUNT))
     else:
+        # the metrics store table the member resolves its resident store from (metrics/metrics_store_ref.mojo
+        # `metrics_store_find`, by `entry`'s words), published before any member of this route asks: no image
+        # publishes it in the C library (core/seam_metrics_store.mojo; lane w74-tables). One table read after the first.
+        if not metrics_store_find(mode, vendor):
+            seam_metrics_store_publish()
         route.entry = EntryRef(umap_ops_device_v1, entry_ref_word(mode, vendor, UMAP_OPERATION_COUNT))
     route.second = _xdecomp_table(mode, vendor)
     route.third = _xdecomp_table(mode, vendor)

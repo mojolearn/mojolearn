@@ -95,6 +95,9 @@ from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
+# the metrics store table of the SpectralClustering member's resident scope (lane w74-tables)
+from metrics.metrics_store_ref import metrics_store_find
+from core.seam_metrics_store import seam_metrics_store_publish
 # Neighbors (11)
 from cluster.neighbors_member import neighbors_member_v2
 from neighbors.neighbors_entry_table import NB_OPERATION_COUNT
@@ -443,6 +446,11 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         route.fourth = EntryRef(nbr_xn_device_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
         route.has_fourth = True
     else:
+        # the metrics store table the member resolves its resident store from (metrics/metrics_store_ref.mojo
+        # `metrics_store_find`, by these route words), published before any member of this route asks: no image
+        # publishes it in the C library (core/seam_metrics_store.mojo; lane w74-tables). One table read after the first.
+        if not metrics_store_find(m, v):
+            seam_metrics_store_publish()
         route.entry = EntryRef(spectral_native_v1[SpectralDeviceKernels], entry_ref_word(m, v, SPECTRAL_NATIVE_COUNT))
         route.second = route.entry
         route.has_second = True
