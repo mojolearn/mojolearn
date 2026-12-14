@@ -68,6 +68,34 @@ on its thread (core/host_parallel.mojo, the nested rule); a serial lane's run pa
 THREADS (the C entries): the verify makes, fits and frees its own states and calls functions: an adapter holds its
 process-wide lock for the call, as for any call of a kind without MOJOLEARN_GIL_FREE.
 
+THROUGH THE C FUNCTIONS (lane w110-verify-c-interface, 2026-12-14; Andrew: "verify tests at the C INTERFACE, in ONE
+fit per lane"; docs/plans/VERIFY_THROUGH_THE_PUBLIC_FUNCTIONS.md). A lane hands its inputs over AS A CALLER DOES and
+calls THE EXPORTED C FUNCTIONS every adapter calls (core/verify_c.mojo: the C root publishes their addresses, so the
+core imports nothing of capi/; in a split library they are the front's entries, whose calls reach the lane's family
+through the front's resolver and seams as a caller's call does): its construction and its earlier makes through
+mojolearn_estimator_new_named / _new_with_handles (the values as named values, the makes as handles: `_made_c`), a
+search's grid through mojolearn_estimator_grid, its fixture fit and its fitted makes' fits through mojolearn_member_fit
+(`_fixture_fit_c`: X, y, weights, the y role word, X's step count, the fit keywords as named values), its fitted
+state's digest through mojolearn_member_digest and its free through mojolearn_member_free; a function lane's call
+through mojolearn_function_call (its arrays as the pointer block, a RESULT asked, freed through mojolearn_result_free;
+the digest is taken over what that call returned by the rule above: the RESULT's fields, the visible scalars, the state
+outputs' and fitted makes' member digests, never the call's "@present" form field). ONE fit per lane, as before: the
+lane's one digest proves the C layer's decoding and the core together on the column, and the one reference across the
+columns proves what a caller gets. `_core_why` is the one rule of which lanes take this path; the others keep the
+core's own steps and say why in their report row's text ("core steps, not the C functions: ..."), each reason naming the
+C entry its kind still needs: one method call's outputs or several calls (mojolearn_member_call_named), a loopback peer
+(its thread calls no C entry: core/process_lock.mojo R1), a BatchSource fit, a fill by a method call, set_params, a fit
+on the lane's own arrays with a fit output, a fit's keyword array block, a make that is a call's or a function's state
+output, a make saved to a model file, a state output digested through after calls, a value with no C form.
+THE Y OF A GENERIC CASE (`_case_y`): a lane that is its conformance case's own fit (an estimator lane with no makes and
+no grid) hands y as the case does (capi/tests/capi_smoke.c `case_fit_of`): the class codes with their count where the
+fit's schema says codes, else the float column, and a Y_PAIRS y unmarked. `_fixture_y_codes` and the Y_PAIRS matrix mark
+stay for the lanes with their own setup (a META over a classifier, a regressor search, MultiOutput*), whose y no case
+gives. Bits change for the generic lanes where the two rules differ (module note of core/core_verify.mojo).
+THE POOL: a lane through the C functions whose kind is MEMBER_STATE_LOCKED runs in the serial pass (the C entries take
+its own state lock, which a pool task never takes); every other pool lane's entries take no lock (GIL_FREE kinds, no
+META construction).
+
 Cost: nothing on any other path (no existing call reads this file). A verify run: per lane one construction, one fit
 on a few rows, one digest, one free (or one function call and one digest): the whole verify runs in seconds on a CPU.
 """

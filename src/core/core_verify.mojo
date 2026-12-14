@@ -51,6 +51,16 @@ A lane runs on THIS library's column:
              fit_corr_param, a meta-estimator's predict_proba) instead of the fitted state: the call runs as
              mojolearn_member_call_named runs a call with no output buffers and a RESULT asked
              (`member_host_call_result`), its RESULT's digest by `result_digest_hex` under "<class>.<method>"
+  THROUGH THE C FUNCTIONS (lane w110-verify-c-interface, 2026-12-14): each of the steps above is made AS A CALLER
+             MAKES IT, through the exported C function every adapter calls (mojolearn_estimator_new_named /
+             _new_with_handles, mojolearn_estimator_grid, mojolearn_member_fit, mojolearn_member_digest,
+             mojolearn_member_free, mojolearn_function_call, mojolearn_result_free; core/verify_c.mojo, whose
+             addresses the C root publishes), so a lane's digest proves the C layer's decoding and the core together;
+             the lanes whose kind still keeps the core's own steps say so, and why, in their row's text
+             (core/verify_run.mojo THROUGH THE C FUNCTIONS, `_core_why`). A generic case's lane hands y as its
+             conformance case does (`_case_y`); bits change for the generic lanes of a classifier whose fit's schema
+             y is not codes, of a non-classifier META whose fit says codes, and of the Y_PAIRS form (their references
+             read DIFFERS / OWED until the release records them)
 and its digest is compared with the lane's ONE recorded reference: in `identical` mode the same digest is expected on
 every column (CPU, Metal, sm_80, sm_89, gfx942), so a lane has one value, never one per vendor. A lane with no
 reference reports OWED, never a pass. A fast library refuses the verify whole (fast promises no identical bits).
