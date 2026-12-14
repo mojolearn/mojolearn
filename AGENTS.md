@@ -369,6 +369,29 @@ operation's math, on any column or in any kernel, is a defect.
   thing and "layer" only for an elementary one. Do not say "building blocks", "pieces", "presets" or "subparts" in
   code, docs or reports.
 
+### All testing is in verify, at the C interface (Andrew, 2026-12-14)
+
+"Move all testing into verify AND into C ... testing in verify and in C." The product is tested by what it ships:
+`verify`, entering through the library's C functions, the same ones every adapter calls.
+
+- **Verify runs at the C interface.** Each lane packages its inputs as a caller does and calls the exported C
+  functions; one fit per lane. It checks the case's expected values and refusals (correct) and the digest against
+  the lane's one reference (the same bits on every device). References and evidence are recorded from that run.
+- **Everything shipped is a verify lane:** the estimators and functions, model import, the language models, custom
+  models, multi-GPU (its lanes need two GPUs and run on one two-GPU machine per release). Separate evidence tools
+  for shipped features are folded into verify lanes and removed.
+- **The digest never hashes the device.** Nothing of the device, the vendor, the route or the binary enters a
+  digest; which device a run was on is recorded beside it. No change may make a CPU digest differ from a GPU one.
+- **The separate replay of the conformance cases through the C functions ("Mojo to C" tests) is deprecated** and is
+  removed when verify at the C interface carries its cases; nothing new is added to it.
+- **Adapters are tested by glue tests only:** for each language, that the values it passes become exactly the right
+  C calls and that what comes back converts correctly. No fits, no verify, no library. Mojo is covered twice: as an
+  adapter like the others, and by verify at the C interface, which is the Mojo core's own way out. One install
+  smoke per language at the release.
+- **Mojo test programs outside verify are being moved into verify lanes.** What cannot be seen through the public
+  functions (a counter of host crossings, a sabotage arm, an internal lifetime) stays a small internal check and is
+  listed as such. No new test is written outside verify when a verify lane can express it.
+
 ### No refactor adds cost on a hot path (Andrew, 2026-11-11)
 
 A change that removes a Python crossing, a copy, a lookup or a layer is judged on the whole path it touches, never
@@ -867,6 +890,17 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
   reference library never runs inside a test or the product.
 - Recurring Mojo bug classes are pre-build audits (`tools/prebuild_check.py --only audits`), not review notes.
 - 0.9.1 waits for this sweep: fix everything it finds before the release.
+
+### Runs: bundle first, one CPU run per bundle, GPUs at the release (Andrew, 2026-12-14)
+
+- **Bundle before any run** ("BUNDLE BUNDLE BUNDLE before running tests"). Changes are collected into one bundle (a
+  fix wave with its audits, plus any tooling ready at the same time) before anything is compiled or tested on a box.
+  Never a run per change, per lane or per fix.
+- **One CPU run per bundle, never per change.** It compiles the bundle and runs the rows whose inputs changed; rows
+  whose inputs did not change are carried (part 2, "Evidence is stored once"). It runs alone on its box.
+- **Rented GPUs only at the release:** one NVIDIA, one AMD and one Apple GPU, plus the CPU; multi-GPU on one
+  two-GPU machine. No GPU run for a bundle, a lane or a fix. The exception is a measurement Andrew asks for (an A/B).
+- **Our own tooling's tests do not run on a rented box.** They run on the laptop before every push.
 
 ### Compiles
 
