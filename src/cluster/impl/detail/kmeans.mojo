@@ -62,7 +62,7 @@ control plane becomes the cost. Copied as-is because it is theirs.
 
 from core.classical_fast_nvamd import CF_IDN_KMEANS_INIT_PSI_DEVICE
 from std.math import fma
-from std.math import ceil, log
+from std.math import ceil
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from gemm.gemm import gemm_nt
@@ -82,7 +82,7 @@ from std.time import perf_counter_ns
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu import block_dim, block_idx, thread_idx
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_mul_add
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_mul_add, identical_log64
 from cluster.checks.reduce_by_key import (
     blocked_acc_table_cells,
     launch_accumulate_centroid_sums_blocked,
@@ -497,7 +497,8 @@ def kmeans_plus_plus(
     theirs selects it: `oversampling_factor == 0` picks this one, anything
     else picks the scalable one (`detail/kmeans.cuh:910-915`).
     """
-    var n_trials = 2 + Int(ceil(log(Float64(params.n_clusters))))
+    # w95-census-c (2026-12-14): the owned binary64 log, as the host column's (cluster/host/kmeans_oracle.mojo)
+    var n_trials = 2 + Int(ceil(identical_log64(Float64(params.n_clusters))))
 
     # Step 1.
     var first = rng.next_index(n_samples)
@@ -1095,7 +1096,7 @@ def init_scalable_kmeans_plus_plus(
     # terminates.
     var niter = 0
     if psi > 0.0:
-        var lp = ceil(log(psi))
+        var lp = ceil(identical_log64(psi))  # w95-census-c: the owned log, as the host column's
         if lp >= 8.0:
             niter = 8
         elif lp > 0.0:

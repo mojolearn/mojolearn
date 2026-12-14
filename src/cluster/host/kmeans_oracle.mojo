@@ -154,7 +154,7 @@ lane is at 838ad63a2e) on the kmeans lane is the measurement.
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
 from std.math import fma
-from std.math import ceil, log
+from std.math import ceil
 from std.memory import bitcast, stack_allocation
 from std.os import getenv
 from std.sys.compile import is_defined
@@ -170,7 +170,7 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     lib_block_size_for,
 )
-from checks.numerics import ftz, identical_mul_add, identical_sqrt
+from checks.numerics import ftz, identical_mul_add, identical_sqrt, identical_log64
 from core.classical_host_predict import host_gemm_nt_into
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32, host_predict_task_count_work
@@ -862,7 +862,10 @@ def host_kmeans_plus_plus(
 ):
     """`kmeans_plus_plus`, the classic sequential variant (module
     docstring). Writes `k` rows of `centroids`."""
-    var n_trials = 2 + Int(ceil(log(Float64(k))))
+    # w95-census-c (2026-12-14): the owned binary64 log (explicit fmas), not the stdlib's, whose polynomial the
+    # default build fused on its own (census site host_kmeans_plus_plus 17/15); the device driver's the same
+    # (cluster/impl/detail/kmeans.mojo)
+    var n_trials = 2 + Int(ceil(identical_log64(Float64(k))))
     # Step 1.
     var first = rng.next_index(n)
     for p in range(d):
@@ -1056,7 +1059,7 @@ def host_init_scalable(
 
     var niter = 0
     if psi > 0.0:
-        var lp = ceil(log(psi))
+        var lp = ceil(identical_log64(psi))  # w95-census-c: the owned log (census site host_fit_main_ptr 10/8)
         if lp >= 8.0:
             niter = 8
         elif lp > 0.0:
