@@ -444,6 +444,11 @@ def test_every_r_call_of_the_checkout_matches_the_glue_on_disk():
     # called (the tests' probes count)
     glue = (ROOT / r_glue.GLUE).read_text()
     found = r_glue.entries(glue)
-    assert len(found) == 40
+    # 36 (2026-12-14, was 40): ml_get_param and ml_attribute_items went with the R adapter's replay of the conformance
+    # cases (1415e3920f; ml_state_class is ml_restore's static helper since, no entry), ml_text_protocol with its one
+    # caller (bfc610efe3); the template, the glue on disk and src/init.c changed together
+    assert len(found) == 36
+    assert not {"ml_get_param", "ml_attribute_items", "ml_state_class", "ml_text_protocol"} & {n for n, _ in found}
+    assert r_glue.entries(r_glue.TEMPLATE.read_text()) == found   # the glue's entries are the template's
     assert r_glue.call_problems(found, r_glue.r_sources(None)) == []
     assert (ROOT / r_glue.INIT).read_text() == r_glue.init_c(found)
