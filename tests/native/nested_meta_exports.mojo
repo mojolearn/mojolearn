@@ -23,14 +23,32 @@ parallel (one per task), each on its own states.
               refused in words); after the imputer is freed the export is still fitted. Fail-proof: restore the
               refusal in `_iterimp_result`.
 
+    test_fitted_copies_answer_their_shape (lane w80-shapes, 2026-12-14)
+      Each case fits one estimator by name and reads its n_features_in_ (3, the fixture's columns), then reads the same
+      attribute on three fitted copies of it: (a) GridSearchCV(<estimator>, {<one parameter>: [<one value>]}, cv=2)'s
+      best_estimator_, (b) CalibratedClassifierCV(<estimator>, cv=2)'s calibrated_classifiers_ (the two fitted bases;
+      classifiers only), (c) the model file of the fitted estimator loaded back. Every copy answers 3.
+      case 0  SVC                       (a family whose shape is its last fit's: no block reading)
+      case 1  GaussianNB                (the same kind)
+      case 2  GaussianProcessRegressor  (the same kind; a regressor: no calibrated copy)
+      case 3  RandomForestClassifier(n_estimators=2, max_depth=2, random_state=0)  (reads its shape from its blocks)
+      case 4  Pipeline([("scale", StandardScaler()), ("svc", SVC())]), grid {"svc__C": [1.0]}  (a meta-estimator: a
+              kept shape)
+      Fail-proof: drop the from-fit leaf's kept shape in ensemble/meta_admit_result.mojo `meta_fitted_clone_shaped`
+      (cases 0 to 2 refuse n_features_in_ on (a), cases 0 and 1 on (b)), or hand the search's best_estimator_ no shape
+      in model_selection/meta_admit_search.mojo `_best_estimator` (cases 0 to 2 on (a)).
+
 The fixture: the conformance X (12 rows x 3, two groups around 0 and 10; its exact zeros are the imputer's holes),
-codes y the group.
+codes y the group (a regressor's y the group as a float).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require, check_cases_threads
 from native.parity_b_common import (
     Kw, ResultArray, pb_new, pb_free, pb_fit, pb_fit_codes, pb_result, pb_attr_refusal, pb_fitted,
+    pb_new0, pb_grid, pb_attr, pb_attr_state, pb_save, pb_load,  # lane w80-shapes
 )
+from mojo_api.values import SchemaValue  # lane w80-shapes: the one-value grids
+from mojo_api.capi_extern import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 
 comptime _ROWS = 12
 comptime _COLS = 3
@@ -154,6 +172,155 @@ def test_exports_outlive_their_meta() raises:
     require(failed[1] == UInt8(0), "initial_imputer_ outlives its IterativeImputer (verdict " + String(Int(failed[1]))
             + ")")
     _ = len(failed)
+
+
+# ---------------------------------------------------------------- lane w80-shapes: the fitted copies' n_features_in_
+
+comptime _SHAPE_CASES = 5
+
+
+def _shape_label(c: Int) -> String:
+    var names: List[String] = [String("SVC"), String("GaussianNB"), String("GaussianProcessRegressor"),
+                               String("RandomForestClassifier"), String("Pipeline(StandardScaler, SVC)")]
+    return names[c]
+
+
+def _shape_made(c: Int, mut owned: List[Int]) raises -> Int:
+    """Case `c`'s estimator, unfitted, made by name; it and every state it was made from appended to `owned` (the
+    Pipeline's steps before the Pipeline, so a reverse free frees the Pipeline first)."""
+    var made = 0
+    if c == 0:
+        made = pb_new0(String("SVC"))
+    elif c == 1:
+        made = pb_new0(String("GaussianNB"))
+    elif c == 2:
+        made = pb_new0(String("GaussianProcessRegressor"))
+    elif c == 3:
+        var kw = Kw()
+        kw.put_int(String("n_estimators"), 2)
+        kw.put_int(String("max_depth"), 2)
+        kw.put_int(String("random_state"), 0)
+        made = pb_new(String("RandomForestClassifier"), kw)
+    else:
+        var scale = pb_new0(String("StandardScaler"))
+        owned.append(scale)
+        var svc = pb_new0(String("SVC"))
+        owned.append(svc)
+        var kw = Kw()
+        var names: List[String] = [String("scale"), String("svc")]
+        var handles: List[Int] = [scale, svc]
+        kw.put_estimators(String("steps"), names, handles)
+        made = pb_new(String("Pipeline"), kw)
+    owned.append(made)
+    return made
+
+
+def _shape_grid(c: Int, search: Int) raises:
+    """The case's one-candidate grid: one parameter, one value (the search refits that candidate)."""
+    var values = List[SchemaValue]()
+    if c == 3:
+        values.append(SchemaValue(SCHEMA_VALUE_INT, 2.0, Int64(2), String("")))
+        pb_grid(search, 0, String("max_depth"), values)
+        return
+    if c == 1:
+        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0e-9, String("")))
+        pb_grid(search, 0, String("var_smoothing"), values)
+        return
+    if c == 2:
+        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0e-10, String("")))
+        pb_grid(search, 0, String("alpha"), values)
+        return
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    pb_grid(search, 0, String("svc__C") if c == 4 else String("C"), values)
+
+
+def _shape_fit(handle: Int, x: List[Float32], classifier: Bool) raises:
+    if classifier:
+        var codes = List[Int32](capacity=_ROWS)
+        for r in range(_ROWS):  # small-loop(the rows' group codes)
+            codes.append(Int32(r // 6))
+        pb_fit_codes(handle, x, _ROWS, _COLS, codes, 2)
+        return
+    var y = List[Float32](capacity=_ROWS)
+    for r in range(_ROWS):  # small-loop(the rows' groups as targets)
+        y.append(Float32(r // 6))
+    pb_fit(handle, x, _ROWS, _COLS, y)
+
+
+def _features(handle: Int, what: String) raises -> Int:
+    """n_features_in_ of a fitted state (one value); a refusal raises naming `what`."""
+    var v = List[Float64]()
+    try:
+        v = pb_attr(handle, String("n_features_in_"))
+    except error:
+        raise Error(what + ": n_features_in_ refused: " + String(error))
+    if len(v) != 1:
+        raise Error(what + ": n_features_in_ holds " + String(len(v)) + " values")
+    return Int(v[0])
+
+
+def _shape_case(c: Int) raises:
+    var label = _shape_label(c)
+    var classifier = c != 2
+    var x = _x()
+    var owned = List[Int]()  # the estimators made by name (and a Pipeline's steps)
+    var made = List[Int]()  # the searches, wrappers and copies
+    try:
+        var original = _shape_made(c, owned)
+        _shape_fit(original, x, classifier)
+        var expect = _features(original, label)
+        require(expect == _COLS, label + ": n_features_in_ " + String(expect) + ", expected " + String(_COLS))
+        # (a) a search's best_estimator_
+        var base = _shape_made(c, owned)
+        var gs_kw = Kw()
+        gs_kw.put_estimator(String("estimator"), base)
+        gs_kw.put_int(String("cv"), 2)
+        var gs = pb_new(String("GridSearchCV"), gs_kw)
+        made.append(gs)
+        _shape_grid(c, gs)
+        _shape_fit(gs, x, classifier)
+        var best = pb_attr_state(gs, String("best_estimator_"), -1)
+        made.append(best)
+        var got = _features(best, label + " best_estimator_")
+        require(got == expect, label + " best_estimator_: n_features_in_ " + String(got) + ", the original's "
+                + String(expect))
+        # (b) a calibrated wrapper's fitted bases
+        if classifier:
+            var cal_base = _shape_made(c, owned)
+            var cal_kw = Kw()
+            cal_kw.put_estimator(String("estimator"), cal_base)
+            cal_kw.put_int(String("cv"), 2)
+            var cal = pb_new(String("CalibratedClassifierCV"), cal_kw)
+            made.append(cal)
+            _shape_fit(cal, x, True)
+            var pairs = _handles(pb_result(cal, String("calibrated_classifiers_")), String("calibrated_classifiers_"))
+            for p in range(len(pairs)):  # small-loop(the two folds' bases)
+                made.append(pairs[p])
+            require(len(pairs) == 2, label + ": calibrated_classifiers_ holds " + String(len(pairs)) + " bases")
+            for p in range(len(pairs)):  # small-loop(the two folds' bases)
+                got = _features(pairs[p], label + " calibrated_classifiers_[" + String(p) + "]")
+                require(got == expect, label + " calibrated_classifiers_[" + String(p) + "]: n_features_in_ "
+                        + String(got) + ", the original's " + String(expect))
+        # (c) the model file loaded back
+        var loaded = pb_load(pb_save(original))
+        made.append(loaded)
+        got = _features(loaded, label + " loaded")
+        require(got == expect, label + " loaded: n_features_in_ " + String(got) + ", the original's "
+                + String(expect))
+    finally:
+        for k in range(len(made)):  # small-loop(the case's searches, wrappers and copies, newest first)
+            pb_free(made[len(made) - 1 - k])
+        for k in range(len(owned)):  # small-loop(the case's estimators, a Pipeline before its steps)
+            pb_free(owned[len(owned) - 1 - k])
+
+
+def _shape_body(c: Int, context: Int) raises:  # (a file-scope ThreadBody: checks/native_tests/testsuite_base.mojo)
+    _ = context
+    _shape_case(c)
+
+
+def test_fitted_copies_answer_their_shape() raises:
+    check_cases_threads("fitted copies' n_features_in_", _SHAPE_CASES, _shape_body)
 
 
 def main() raises:
