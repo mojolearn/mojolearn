@@ -4,9 +4,10 @@
 \title{Verify this library's bits}
 \description{Every estimator and function lane of the core's verify runs on its small fixture, and the core compares its digest with the one reference recorded for the lane (the same on every device in identical mode).}
 \usage{
-mojolearn_verify(tamper = FALSE)
+mojolearn_verify(tamper = FALSE, test = NULL)
 }
 \arguments{
 \item{tamper}{TRUE: each lane's first input word is changed by one unit in its last place first, and every lane whose digest sees it reports "differs".}
+\item{test}{the name of one lane to run (an estimator's class name or a function's path); NULL runs every lane.}
 }
 \value{a data frame, one row per lane: lane, kind, outcome ("matched", "differs", "owed", "refused", "not_on_column" or "unstable"), digest, expected and text. Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it is not verified.}

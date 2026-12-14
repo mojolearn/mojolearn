@@ -1490,9 +1490,11 @@ def verify_docs(verify):
     return [("mojolearn_verify", "Verify this library's bits",
              "Every estimator and function lane of the core's verify runs on its small fixture, and the core compares "
              "its digest with the one reference recorded for the lane (the same on every device in identical mode).",
-             [("mojolearn_verify", None, "tamper = FALSE")],
+             [("mojolearn_verify", None, "tamper = FALSE, %s = NULL" % verify["test"])],
              [("tamper", "TRUE: each lane's first input word is changed by one unit in its last place first, and "
-                         "every lane whose digest sees it reports \"differs\".")],
+                         "every lane whose digest sees it reports \"differs\"."),
+              (verify["test"], "the name of one lane to run (an estimator's class name or a function's path); NULL "
+                               "runs every lane.")],
              "a data frame, one row per lane: lane, kind, outcome (\"matched\", \"differs\", \"owed\", \"refused\", "
              "\"not_on_column\" or \"unstable\"), digest, expected and text. Only \"matched\" is a pass: an \"owed\" lane has no "
              "recorded reference yet, so it is not verified."),
