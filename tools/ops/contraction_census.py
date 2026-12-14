@@ -814,6 +814,11 @@ def locate(dir_default: Path, dir_off: Path):
     lines = {}
     pairs = {}
     for rel in sorted(set(fd) & set(fo)):
+        # lane w102-census-rest (2026-12-14): a GPU sidecar `compare` classes FAST-only (FAST_ONLY_SIDECARS) is not
+        # located either: its inlined stdlib lines (gfx942 std/simd.mojo:3290 in MAX's gemv_split_k, census
+        # cpc1-0022) carry no repo path for FAST_ONLY to match and were printed as LINE rows.
+        if _fast_only_sidecar(rel):
+            continue
         kind = _kind(fd[rel])
         a, pa = _loc_counts(fd[rel].read_text(errors="replace"), kind)
         b, _ = _loc_counts(fo[rel].read_text(errors="replace"), kind)
