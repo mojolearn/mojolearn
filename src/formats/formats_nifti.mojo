@@ -36,7 +36,7 @@ output rows (`host_parallelize`, row-independent: no task count moves a bit). A 
 task body (chosen once per call), so the NIfTI loop carries no per-voxel or per-row test for them. State: none."""
 from std.math import isfinite
 from core.d64_words import dsqrt64
-from checks.numerics import pinned_mul_f64
+from checks.numerics import pinned_mul_f64, pinned_mul_f32
 from std.memory import bitcast
 from std.os.path import isfile
 from core.host_parallel import host_parallelize
@@ -616,8 +616,12 @@ def nifti_fill(f: NiftiFile, v: MiVolume, dst: Int):
                         _F64P(unsafe_from_address=dst)[at] = raw
                 elif narrow:
                     var x = Float32(raw)
+                    # w95a-census-cd (2026-12-14): the scl_slope products pinned (lane w95-census-d's open doubt):
+                    # with both scalings on, a loop-unswitched body is `raw * slope + inter` in one block, the
+                    # compiler's to fuse (x86-64 did not in cpc1-0018; the arm64 host column is its own build).
+                    # One instruction per voxel; this loop decodes through _raw_f64 and is not vectorized.
                     if use_slope:
-                        x = x * slope32
+                        x = pinned_mul_f32(x, slope32)
                     if use_inter:
                         x = x + inter32
                     if out_dtype == MI_OUT_F32:
@@ -627,7 +631,7 @@ def nifti_fill(f: NiftiFile, v: MiVolume, dst: Int):
                 else:
                     var y = raw
                     if use_slope:
-                        y = y * slope_w
+                        y = pinned_mul_f64(y, slope_w)
                     if use_inter:
                         y = y + inter_w
                     if out_dtype == MI_OUT_F32:

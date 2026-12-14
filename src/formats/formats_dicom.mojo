@@ -876,8 +876,11 @@ def dicom_fill(series: DicomSeries, v: MiVolume, dst: Int):
             var y = Float64(raw)
             if not identity:
                 # nibabel's _apply_scale_offset: data * scale, then + offset when it is not 0 (float64)
+                # w95a-census-cd (2026-12-14): the rescale product pinned (lane w95-census-d's open doubt): with
+                # both branches taken it is `raw * slope + inter`, the compiler's to fuse once the loop is
+                # unswitched; one instruction per voxel, the loop decodes byte words and is not vectorized
                 if slope != 1.0:
-                    y = y * slope
+                    y = pinned_mul_f64(y, slope)
                 if inter != 0.0:
                     y = y + inter
             if out_dtype == MI_OUT_F32:
