@@ -689,8 +689,18 @@ def check_changepoints() raises:
 
 def _design_run(kind: Int, var x: List[Float64], n_out: Int, ints: List[Int], floats: List[Float64]) raises -> List[
         UInt64]:
+    """`_design_run_diff`, raising on a device / host word difference."""
+    var diff = String("")
+    var y = _design_run_diff(kind, x^, n_out, ints, floats, diff)
+    require(len(diff) == 0, diff)
+    return y^
+
+
+def _design_run_diff(kind: Int, var x: List[Float64], n_out: Int, ints: List[Int], floats: List[Float64],
+                     mut diff: String) raises -> List[UInt64]:
     """One SIG_OP_DESIGN program (lane gpu-owed-2) through this binary's column; on the GPU build also through the
-    host column, words and status compared. ints: p0 .. p3, floats: w19, w20 (bits), then w21 as an Int in ints[4]."""
+    host column, status compared (raises) and words compared: `diff` receives the differing words (empty when they
+    all agree; the caller decides). ints: p0 .. p3, floats: w19, w20 (bits), then w21 as an Int in ints[4]."""
     var y = List[UInt64](length=n_out, fill=UInt64(7))
     var status = List[Int64](length=1, fill=Int64(-7))
     var words = List[Int64](length=SIG_WORDS, fill=Int64(0))
@@ -720,12 +730,21 @@ def _design_run(kind: Int, var x: List[Float64], n_out: Int, ints: List[Int], fl
         sig_run_host(sig_program_read(Int(words.unsafe_ptr()), len(words)))
         _ = words^
         require(status[0] == hs[0], "design kind " + String(kind) + ": device vs host status")
+        # every differing word with both values, so one GPU run shows which values depart (lanes w70-signal,
+        # w70a-signal: the first mismatch alone hid whether k, the zeros or only some poles differ)
+        var words_diff = String("")
+        var ndiff = 0
         for i in range(n_out):  # every output word
             if y[i] != hy[i]:
-                # both words, so the log shows which value departs (lane w70-signal)
-                raise Error("design kind " + String(kind) + " form " + String(ints[4]) + ": device vs host word "
-                            + String(i) + ": device " + hex(y[i]) + " (" + String(bitcast[DType.float64](y[i]))
-                            + ") host " + hex(hy[i]) + " (" + String(bitcast[DType.float64](hy[i])) + ")")
+                ndiff += 1
+                if ndiff <= 12:
+                    words_diff += (" | word " + String(i) + ": device " + hex(y[i]) + " ("
+                                   + String(bitcast[DType.float64](y[i])) + ") host " + hex(hy[i]) + " ("
+                                   + String(bitcast[DType.float64](hy[i])) + ")")
+        if ndiff > 0:
+            diff = ("[design kind " + String(kind) + " form " + String(ints[4]) + " analog " + String(ints[3])
+                    + ": device vs host: " + String(ndiff) + " of " + String(n_out) + " words differ" + words_diff
+                    + "] ")
     require(status[0] == 0, "design kind " + String(kind) + ": status " + String(status[0]))
     _ = len(x)
     return y^
@@ -763,9 +782,19 @@ def check_design_programs() raises:
     # the same design as zeros, poles and gain first (lane w70-signal): on the GPU build a device / host difference
     # here is in the prototype, the band transform or the bilinear step; one that appears only in the sos form below
     # is in zpk2sos (cplxreal, the pairing, the sections)
+    # and first of all the analog design (lane w70a-signal): a difference there is in the prototype (cheby1's
+    # dpow10 / dasinh / dsinh / dcosh, the angles) or the band transform (its complex square roots); one that
+    # appears only in the digital zpk below is in the prewarp (dtanpi) or the bilinear step (cw_div)
+    # All three run before any of them fails, so one GPU log carries the whole split.
+    var azpk_ints: List[Int] = [3, BT_BANDPASS, FT_CHEBY1, 1, IIR_ZPK]
+    var azpk_diff = String("")
+    _ = _design_run_diff(DS_IIR, band.copy(), iir_out_words(3, IIR_ZPK), azpk_ints, ifl, azpk_diff)
     var zpk_ints: List[Int] = [3, BT_BANDPASS, FT_CHEBY1, 0, IIR_ZPK]
-    _ = _design_run(DS_IIR, band.copy(), iir_out_words(3, IIR_ZPK), zpk_ints, ifl)
-    var gs = _design_run(DS_IIR, band.copy(), iir_out_words(3, IIR_SOS), iints, ifl)
+    var zpk_diff = String("")
+    _ = _design_run_diff(DS_IIR, band.copy(), iir_out_words(3, IIR_ZPK), zpk_ints, ifl, zpk_diff)
+    var sos_diff = String("")
+    var gs = _design_run_diff(DS_IIR, band.copy(), iir_out_words(3, IIR_SOS), iints, ifl, sos_diff)
+    require(len(azpk_diff) == 0 and len(zpk_diff) == 0 and len(sos_diff) == 0, azpk_diff + zpk_diff + sos_diff)
     require(Int(gs[1]) == nsec, "sos program sections")
     for i in range(6 * nsec):  # the sections' words
         require(gs[2 + i] == bitcast[DType.uint64](sos[i]), "sos program word " + String(i))
