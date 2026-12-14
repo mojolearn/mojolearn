@@ -62,6 +62,19 @@ and compares the digest with the reference (or, while the reference is OWED, wit
 verify that cannot see a one-ULP change of its input reports MATCHED where DIFFERS is expected
 (capi/tests/smoke_verify.h runs it).
 
+WHAT IT PROVES, AND THE C PATH (lane w101-verify-c-path, 2026-12-14). A lane runs IN THE CORE: its values are
+SchemaValues and its fixture a MemberCall built here, never decoded from C arguments, so a matching lane proves the
+core's computation on the column, not the C interface's decoding (capi/mojolearn_core_capi.mojo: `_c_named`,
+`_call_named_body`'s views, strided and dtype admission, keyword and class words, the column forward) that every
+adapter goes through. That is checked beside it by the C runner on the same column (capi/tests/smoke_verify.h THE C
+PATH): every estimator lane with a digest whose generic conformance case the runner replays is fitted again THROUGH
+the C functions and must give this run's digest, a failure in every mode (tools/ops/verdict_table.py fails the verify
+smoke on it). The fixture fit of a generic lane is the case's (`case_fit_of` / `case_fit_call`) plus two rules of
+core/verify_run.mojo the runner's replay applies too: `_fixture_y_codes` (a classifier given a generic y takes the
+class codes; a non-classifier ensemble the float y) and the Y_PAIRS y's matrix mark. Not replayed through C: the
+function lanes (capi/tests/function_smoke.c replays their cases against stated values, not against these digests) and
+the estimators' own lanes (makes, calls, nested states, own arrays: spec, nested and own_smoke cases).
+
 THE OLD VERIFY COMMANDS (lane core-verify-commands, 2026-12-07): a run of a SELECTION (`verify_outcomes_selected`,
 `verify_select`: lanes by name, by a name prefix, one per family) repeated (a lane whose later run gives another
 digest is UNSTABLE), a lane's same-run EQUALITY (VerifyLane.same_as: its digest must be the named lane's), its ORACLE

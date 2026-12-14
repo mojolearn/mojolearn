@@ -294,7 +294,8 @@ def _fixture_y_codes(entry: MemberStatePtr, inputs: Int, fx: VerifyFixture) -> B
 def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool,
                  later: Bool) raises -> Bool:
     """The lane's state fitted on its fixture as capi/tests/capi_smoke.c `case_fit_of` / `case_fit_call` fit it (the
-    same rules, in the same order). Under VERIFY_FLAG_TAMPER the first input word the fit reads is changed: True; a fit
+    same rules, in the same order), plus `_fixture_y_codes` and the Y_PAIRS y's matrix mark, which the C runner's replay
+    of the lane through the C functions applies too (capi/tests/smoke_verify.h THE C PATH: the same digest). Under VERIFY_FLAG_TAMPER the first input word the fit reads is changed: True; a fit
     that reads none answers False when the lane's call reads X (`later`: tampered there), else is refused in words."""
     if lane.source_batch > 0:
         return _fixture_fit_source(entry, lane, fx, tamper)  # lane core-asks: the fit from a BatchSource

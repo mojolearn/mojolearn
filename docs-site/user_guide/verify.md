@@ -169,7 +169,9 @@ installation can produce a record to compare with one from another machine.
 
 The verifier is also part of the core library, so every language package can check the library it loaded
 (see [Language packages](language_packages.md)). The core's verify runs its own lanes: one or more fixed fits per
-estimator family and function module, each compared with its recorded reference. The commands are functions
+estimator family and function module, each compared with its recorded reference. Those lanes are built and fitted
+inside the core library; the project's C test program fits every estimator lane that is a plain fit of its fixture
+again through the C interface every language package calls, and requires the same digest on the same device. The commands are functions
 with the same names in every package:
 
 | Function | Command-line equivalent | What it does |
