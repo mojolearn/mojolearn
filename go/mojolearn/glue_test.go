@@ -317,9 +317,12 @@ func glueDict(v glueNode) Value {
 
 // glueOf: a value of a call or a construction (kind and its stated fields; `value` a construction's); states names a
 // state made earlier in the case
-func glueOf(v glueNode, construct bool, states map[string]*Model) (Value, error) {
+func glueOf(v glueNode, construct bool, states map[string]*Model, outs map[string]Outputs) (Value, error) {
 	kind := v.get("kind").str()
 	raw := v.get("value")
+	if from := v.get("from").str(); from != "" && !construct {
+		return glueFrom(kind, from, outs)
+	}
 	switch kind {
 	case "None":
 		return None(), nil
@@ -416,20 +419,49 @@ func glueOf(v glueNode, construct bool, states map[string]*Model) (Value, error)
 		}
 		return NestedList(items...), nil
 	}
-	if v.has("from") {
-		return Value{}, glueUnsent{"a value read from an earlier output"}
-	}
 	return Value{}, glueUnsent{"a value of kind " + kind}
 }
 
-func glueOptions(values glueNode, construct bool, states map[string]*Model) ([]Option, error) {
+// glueFrom: a call's value read from an earlier output of the case (member_cases_run.h mc_values_h `from`): an int or
+// a float its first element, integers its elements as int64 (w120b: an int `from` value went as its own "integer" 0,
+// where the C runner sent the earlier output's id: the neural cases' x / weight / bias keywords). Tensor ids (kind
+// tensors, through handles) are not sent by this runner.
+func glueFrom(kind, from string, outs map[string]Outputs) (Value, error) {
+	o, ok := glueField(outs, from)
+	if !ok {
+		return Value{}, glueUnsent{"a value read from an earlier output " + from + " this runner did not keep"}
+	}
+	nums, isNum := glueNumbers(o)
+	if !isNum {
+		return Value{}, glueUnsent{"a value read from an earlier output " + from + " holding no numbers"}
+	}
+	switch kind {
+	case "int", "float":
+		if len(nums) < 1 {
+			return Value{}, glueUnsent{"a value read from an empty earlier output " + from}
+		}
+		if kind == "int" {
+			return Int(int64(nums[0])), nil
+		}
+		return Float(nums[0]), nil
+	case "integers":
+		ints := make([]int64, len(nums))
+		for k, x := range nums {
+			ints[k] = int64(x)
+		}
+		return Integers(ints...), nil
+	}
+	return Value{}, glueUnsent{"a value of kind " + kind + " read from an earlier output"}
+}
+
+func glueOptions(values glueNode, construct bool, states map[string]*Model, outs map[string]Outputs) ([]Option, error) {
 	var opts []Option
 	for _, v := range values.items {
 		key := v.get("key").str()
 		if construct {
 			key = v.get("param").str()
 		}
-		val, err := glueOf(v, construct, states)
+		val, err := glueOf(v, construct, states, outs)
 		if err != nil {
 			return nil, err
 		}
@@ -853,7 +885,7 @@ func glueFunctionCases(t *testing.T, x glueNode) {
 		if !glueServed(ic.get("column").str()) {
 			continue
 		}
-		values, err := glueOptions(ic.get("values"), false, nil)
+		values, err := glueOptions(ic.get("values"), false, nil, nil)
 		var arrays []fnArray
 		if err == nil {
 			arrays, err = glueFunctionArrays(ic.get("arrays"), nil)
@@ -885,7 +917,7 @@ func glueMemberCase(t *testing.T, mc glueNode) {
 		}
 	}()
 	if est := mc.get("estimator").str(); est != "" {
-		opts, err := glueOptions(mc.get("construct"), true, states)
+		opts, err := glueOptions(mc.get("construct"), true, states, nil)
 		if err != nil {
 			glueEnded.Add(1)
 			return
@@ -912,7 +944,7 @@ func glueMemberCase(t *testing.T, mc glueNode) {
 		if op == "make" {
 			valuesOf = c.get("construct")
 		}
-		values, verr := glueOptions(valuesOf, op == "make", states)
+		values, verr := glueOptions(valuesOf, op == "make", states, outs)
 		if verr != nil {
 			glueEnded.Add(1)
 			return
@@ -1053,7 +1085,7 @@ func glueMemberCase(t *testing.T, mc glueNode) {
 // an estimator record (E): made with its construct values, and its stated construction refusal
 func glueEstimator(t *testing.T, e glueNode) {
 	name := e.get("name").str()
-	opts, err := glueOptions(e.get("construct"), true, nil)
+	opts, err := glueOptions(e.get("construct"), true, nil, nil)
 	if err != nil {
 		glueEnded.Add(1)
 		return
@@ -1068,7 +1100,7 @@ func glueEstimator(t *testing.T, e glueNode) {
 	if r.kind != 'o' || r.get("stage").str() != "construct" {
 		return
 	}
-	bad, err := glueOptions(glueNode{kind: 'a', items: []glueNode{r}}, true, nil)
+	bad, err := glueOptions(glueNode{kind: 'a', items: []glueNode{r}}, true, nil, nil)
 	if err != nil {
 		glueEnded.Add(1)
 		return
@@ -1145,13 +1177,13 @@ func glueGoroutines(t *testing.T, es []glueNode) {
 		if len(sent) == 16 {
 			break
 		}
-		if _, err := glueOptions(e.get("construct"), true, nil); err != nil {
+		if _, err := glueOptions(e.get("construct"), true, nil, nil); err != nil {
 			continue
 		}
 		r := e.get("refusal")
 		refused := r.kind == 'o' && r.get("stage").str() == "construct"
 		if refused {
-			if _, err := glueOptions(glueNode{kind: 'a', items: []glueNode{r}}, true, nil); err != nil {
+			if _, err := glueOptions(glueNode{kind: 'a', items: []glueNode{r}}, true, nil, nil); err != nil {
 				continue
 			}
 		}
