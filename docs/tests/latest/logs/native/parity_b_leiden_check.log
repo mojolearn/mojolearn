@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tslink-inc/native/parity_b_leiden_check.mojo 
-    PASS [ 1.200 ] test_defaults
-    PASS [ 0.925 ] test_two_triangles
-    PASS [ 0.809 ] test_kl_partition_types
-    PASS [ 0.238 ] test_refusals
-    PASS [ 1.284 ] test_names_and_resolution
+    PASS [ 4.423 ] test_defaults
+    PASS [ 0.666 ] test_two_triangles
+    PASS [ 0.245 ] test_kl_partition_types
+    PASS [ 0.189 ] test_refusals
+    PASS [ 0.715 ] test_names_and_resolution
 --------
-Summary [ 4.457 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 6.240 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

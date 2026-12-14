@@ -1,7 +1,7 @@
 PASS NN_LOSSES3 8 kinds
 
 Running 1 tests for bin/tsgen/ts_nn_losses3.mojo 
-    PASS [ 2.208 ] test_nn_losses3_terms_and_gradients
+    PASS [ 4.007 ] test_nn_losses3_terms_and_gradients
 --------
-Summary [ 2.208 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.007 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

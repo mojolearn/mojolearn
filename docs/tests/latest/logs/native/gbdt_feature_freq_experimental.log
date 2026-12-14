@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_gbdt_feature_freq_experimental.mojo 
-    PASS [ 30.617 ] test_cases
+    PASS [ 23.211 ] test_cases
 --------
-Summary [ 30.617 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 23.211 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

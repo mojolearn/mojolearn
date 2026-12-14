@@ -1,16 +1,16 @@
 check: language_model_next_token
 own_sha256: b0c74769fbe819e143ec2a4259e8fd2df7321abc60071bfbd43136431a564388
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 31104
 --- first error ---
 PASS LM_NEXT_TOKEN 3
 
 Running 1 tests for bin/tsgen/ts_language_model_next_token.mojo 
-    PASS [ 3.289 ] test_next_token_columns
+    PASS [ 0.316 ] test_next_token_columns
 --------
-Summary [ 3.289 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.316 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

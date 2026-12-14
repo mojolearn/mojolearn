@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_optimizer_maximize.mojo 
-    PASS [ 1.569 ] test_maximize
+    PASS [ 1.387 ] test_maximize
 --------
-Summary [ 1.569 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.387 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

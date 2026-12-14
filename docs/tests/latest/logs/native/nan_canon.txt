@@ -5,14 +5,14 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 95156
+maxrss_kb: 111448
 --- first error ---
 NANCANON host-gemm 64x64x300 arm=on cells=4096 oracle_nan=1216 oracle_inf=1480 first_nan_word=0x7fc00000
 NANCANON host-gemm 640x512x40 arm=on cells=327680 oracle_nan=95040 oracle_inf=122723 first_nan_word=0x7fc00000
 NANCANON host-gemm 2112x2048x2 arm=on cells=4325376 oracle_nan=1257696 oracle_inf=1633770 first_nan_word=0x7fc00000
 
 Running 1 tests for bin/tsgen/ts_nan_canon.mojo 
-    PASS [ 436.366 ] test_host_fixtures
+    PASS [ 434.020 ] test_host_fixtures
 --------
-Summary [ 436.366 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 434.020 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

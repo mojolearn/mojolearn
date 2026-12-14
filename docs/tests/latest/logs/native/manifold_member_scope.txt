@@ -1,7 +1,7 @@
 check: manifold_member_scope
 own_sha256: dd6488cb3d3d0fdecde3d0d5ed631b4d82085c4a8d988349aacf3fd09e1d97f9
 rc: 0
-seconds: 1
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_manifold_member_scope.mojo 
-    PASS [ 54.408 ] test_manifold_member_scope
+    PASS [ 309.971 ] test_manifold_member_scope
 --------
-Summary [ 54.408 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 309.971 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

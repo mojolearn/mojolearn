@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_lock_foreign_threads_check.mojo 
-    PASS [ 0.031 ] test_cpu_route_work_address
-    PASS [ 67.769 ] test_measured_shape
-    PASS [ 114.279 ] test_foreign_threads
+    PASS [ 0.028 ] test_cpu_route_work_address
+    PASS [ 104.548 ] test_measured_shape
+    PASS [ 251.404 ] test_foreign_threads
 --------
-Summary [ 182.080 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 355.981 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

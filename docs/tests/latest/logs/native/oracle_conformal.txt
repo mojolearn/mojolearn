@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28032
+maxrss_kb: 29952
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_oracle_conformal.mojo 
-    PASS [ 13.279 ] test_conformal_oracle
-    PASS [ 6.482 ] test_conformal_folds_invariant
+    PASS [ 9.169 ] test_conformal_oracle
+    PASS [ 21.374 ] test_conformal_folds_invariant
 --------
-Summary [ 19.761 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 30.543 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

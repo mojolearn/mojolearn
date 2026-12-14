@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_host_entry_forest.mojo 
-    PASS [ 16.832 ] test_unpublished_then_published_operations
+    PASS [ 4.465 ] test_unpublished_then_published_operations
 --------
-Summary [ 16.832 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.465 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

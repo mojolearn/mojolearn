@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 28416
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_parity_a_lr_schedule_check.mojo 
-    PASS [ 52.119 ] test_block_matches_series_in_every_order
-    PASS [ 15.923 ] test_refusals_unchanged
+    PASS [ 41.993 ] test_block_matches_series_in_every_order
+    PASS [ 8.241 ] test_refusals_unchanged
 --------
-Summary [ 68.043 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 50.234 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

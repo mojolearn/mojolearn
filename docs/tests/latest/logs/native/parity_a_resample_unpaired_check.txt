@@ -1,15 +1,15 @@
 check: parity_a_resample_unpaired_check
 own_sha256: 95670fad281df9122c5368a2ff813a09909257699001aa402c4602b3b8a74218
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27316
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_resample_unpaired_check.mojo 
-    PASS [ 823.630 ] test_unpaired_bootstrap
+    PASS [ 408.944 ] test_unpaired_bootstrap
 --------
-Summary [ 823.630 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 408.944 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

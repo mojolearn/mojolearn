@@ -5,12 +5,12 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 27680
 --- first error ---
 UMAP non-finite parameter refusal PASS: 24 cases
 
 Running 1 tests for bin/tsgen/ts_umap_finite_params.mojo 
-    PASS [ 0.049 ] test_umap_finite_params
+    PASS [ 0.059 ] test_umap_finite_params
 --------
-Summary [ 0.049 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.059 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

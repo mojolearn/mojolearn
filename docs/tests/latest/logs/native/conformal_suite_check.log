@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_conformal_suite_check.mojo 
-    PASS [ 7.432 ] test_conformal
+    PASS [ 9.626 ] test_conformal
 --------
-Summary [ 7.432 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.626 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

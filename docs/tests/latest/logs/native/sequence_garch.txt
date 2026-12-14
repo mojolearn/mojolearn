@@ -1,16 +1,16 @@
 check: sequence_garch
 own_sha256: 223154438f1a290ce46a60ded9bf37d7d7d5fd400a8ae14e120813fb4f3ca333
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 26576
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_sequence_garch.mojo 
-    PASS [ 11.724 ] test_host_fixtures
-    PASS [ 12.040 ] test_host_arch
+    PASS [ 48.592 ] test_host_fixtures
+    PASS [ 57.694 ] test_host_arch
 --------
-Summary [ 23.764 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 106.286 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

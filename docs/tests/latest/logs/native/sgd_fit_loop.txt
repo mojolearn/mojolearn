@@ -1,15 +1,15 @@
 check: sgd_fit_loop
 own_sha256: fe1cf2b16e6a5603e1629c93ccfb3d9294a41b0241af3455f4e2a1b9f13b07e0
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31104
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sgd_fit_loop.mojo 
-    PASS [ 1.239 ] test_sgd_fit_loop_host
+    PASS [ 2.545 ] test_sgd_fit_loop_host
 --------
-Summary [ 1.239 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.545 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,20 +5,20 @@ seconds: 0
 cases: 10
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 30336
 --- first error ---
 
 Running 10 tests for bin/tsgen/ts_seq_wide_check.mojo 
-    PASS [ 0.330 ] test_seq_wide_next_layers_by_hand
-    PASS [ 0.023 ] test_seq_wide_gru_by_hand
-    PASS [ 0.118 ] test_seq_wide_rmsprop_huber_descends
-    PASS [ 0.042 ] test_seq_wide_conv_fit_descends
-    PASS [ 0.011 ] test_seq_wide_predict_by_hand
+    PASS [ 0.441 ] test_seq_wide_next_layers_by_hand
+    PASS [ 0.031 ] test_seq_wide_gru_by_hand
+    PASS [ 0.173 ] test_seq_wide_rmsprop_huber_descends
+    PASS [ 0.065 ] test_seq_wide_conv_fit_descends
+    PASS [ 0.014 ] test_seq_wide_predict_by_hand
     PASS [ 0.001 ] test_seq_wide_tanh64
-    PASS [ 0.038 ] test_seq_wide_fit_descends
-    PASS [ 0.019 ] test_seq_wide_embedding_grads_by_hand
+    PASS [ 0.041 ] test_seq_wide_fit_descends
+    PASS [ 0.023 ] test_seq_wide_embedding_grads_by_hand
     PASS [ 0.001 ] test_seq_wide_schedules64
-    PASS [ 0.029 ] test_seq_wide_session_same_words
+    PASS [ 0.032 ] test_seq_wide_session_same_words
 --------
-Summary [ 0.616 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 0.826 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

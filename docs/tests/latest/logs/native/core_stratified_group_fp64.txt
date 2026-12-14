@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 27308
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_stratified_group_fp64.mojo 
-    PASS [ 2.132 ] test_plan
+    PASS [ 11.687 ] test_plan
 --------
-Summary [ 2.132 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.687 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

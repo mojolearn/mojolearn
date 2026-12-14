@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_x_neighbors_snn_paga_check.mojo 
-    PASS [ 12.348 ] test_snn_hand_checked
-    PASS [ 15.626 ] test_snn_against_brute_force
-    PASS [ 0.055 ] test_paga_hand_checked
-    PASS [ 0.010 ] test_labels_by_size
+    PASS [ 0.160 ] test_snn_hand_checked
+    PASS [ 59.788 ] test_snn_against_brute_force
+    PASS [ 0.059 ] test_paga_hand_checked
+    PASS [ 0.009 ] test_labels_by_size
 --------
-Summary [ 28.040 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 60.018 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 26624
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_labels_accuracy.mojo 
-    PASS [ 12.661 ] test_score
-    PASS [ 3.134 ] test_edge
+    PASS [ 4.755 ] test_score
+    PASS [ 5.558 ] test_edge
 --------
-Summary [ 15.796 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 10.314 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

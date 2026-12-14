@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_manifold_member_scope.mojo 
-    PASS [ 54.408 ] test_manifold_member_scope
+    PASS [ 309.971 ] test_manifold_member_scope
 --------
-Summary [ 54.408 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 309.971 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

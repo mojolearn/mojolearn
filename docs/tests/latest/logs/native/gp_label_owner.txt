@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 32256
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_gp_label_owner.mojo 
-    PASS [ 7.350 ] test_fixture
-    PASS [ 3.415 ] test_table_case
+    PASS [ 4.307 ] test_fixture
+    PASS [ 2.834 ] test_table_case
 --------
-Summary [ 10.766 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 7.141 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

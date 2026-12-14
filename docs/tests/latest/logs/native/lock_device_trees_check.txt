@@ -1,16 +1,16 @@
 check: lock_device_trees_check
 own_sha256: 10098555c592faeb2eb4022ffb095a264a4046b47907a3676e7779122b37d697
 rc: 0
-seconds: 0
+seconds: 2
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27648
+maxrss_kb: 26176
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/lock_device_trees_check.mojo 
-    PASS [ 343.572 ] test_isolation_forest_threads
-    PASS [ 3.441 ] test_imported_tree_model_threads
+    PASS [ 897.056 ] test_isolation_forest_threads
+    PASS [ 5.400 ] test_imported_tree_model_threads
 --------
-Summary [ 347.013 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 902.457 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

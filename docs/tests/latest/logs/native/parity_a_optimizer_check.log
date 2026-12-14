@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_optimizer_check.mojo 
-    PASS [ 1.178 ] test_optimizer_settings_refused
+    PASS [ 5.080 ] test_optimizer_settings_refused
 --------
-Summary [ 1.178 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.080 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

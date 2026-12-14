@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28944
+maxrss_kb: 29184
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_parity_a_pca_check.mojo 
-    PASS [ 5.703 ] test_pca_shape_and_solver_refusals
-    PASS [ 0.303 ] test_pca_whitening_state_refusals
+    PASS [ 3.965 ] test_pca_shape_and_solver_refusals
+    PASS [ 2.911 ] test_pca_whitening_state_refusals
 --------
-Summary [ 6.006 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 6.877 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

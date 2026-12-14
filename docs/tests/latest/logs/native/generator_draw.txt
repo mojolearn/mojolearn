@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 31872
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_generator_draw.mojo 
-    PASS [ 11.822 ] test_generator_draw
+    PASS [ 11.578 ] test_generator_draw
 --------
-Summary [ 11.822 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.578 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

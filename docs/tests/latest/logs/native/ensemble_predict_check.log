@@ -54,7 +54,7 @@ ARM label maps -- first appearance, not sorted order
 predict_check: PASS
 
 Running 1 tests for bin/tsgen/ts_ensemble_predict_check.mojo 
-    PASS [ 3.287 ] test_predict_check
+    PASS [ 0.677 ] test_predict_check
 --------
-Summary [ 3.287 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.677 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

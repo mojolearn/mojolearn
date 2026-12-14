@@ -1,15 +1,15 @@
 check: rankn_math
 own_sha256: 87c64a14c6fee60665d284f4ae7d7212baf21cd8988b4c13e488ff551df94c0d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 28800
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_rankn_math.mojo 
-    PASS [ 0.401 ] test_fixture
+    PASS [ 4.976 ] test_fixture
 --------
-Summary [ 0.401 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.976 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,20 +5,20 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 31488
 --- first error ---
 NN_SCATTER segment_mean digest 1890354381670549901
-NN_SCATTER scatter_add dim 1 (2, 5, 3) digest 5939028388180650092
-NN_SCATTER unit 1 seconds 0.00045827700000000004
-NN_SCATTER unit 3 seconds 0.00037139700000000004
-NN_SCATTER segment_sum digest 6214621912365905328
-NN_SCATTER unit 0 seconds 0.000838457
+NN_SCATTER unit 0 seconds 0.00021448200000000002
+NN_SCATTER unit 1 seconds 0.000286399
+NN_SCATTER unit 5 seconds 3.1698e-05
 NN_SCATTER long digest 3733890250886865620
-NN_SCATTER unit 6 seconds 0.005046167000000001
+NN_SCATTER unit 6 seconds 0.000389134
+NN_SCATTER scatter_add dim -1 (3, 4) digest 6147382722415264576
+NN_SCATTER unit 4 seconds 0.0007946720000000001
 PASS NN_SCATTER units 7
 
 Running 1 tests for bin/tsgen/ts_nn_scatter.mojo 
-    PASS [ 7.431 ] test_nn_scatter
+    PASS [ 1.648 ] test_nn_scatter
 --------
-Summary [ 7.431 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.648 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

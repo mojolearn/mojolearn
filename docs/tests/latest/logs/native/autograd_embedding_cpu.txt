@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30336
 --- first error ---
 EMBTAPE wide-ids/plan0/forward elements 1 digest 13037417975960849738
 EMBTAPE wide-ids/plan0/dW elements 3 digest 16151596933854450254
@@ -18,7 +18,7 @@ EMBTAPE refusal handles REFUSED
 PASS embedding tape cases 35 summary 14102791142353403509
 
 Running 1 tests for bin/tsgen/ts_autograd_embedding_cpu.mojo 
-    PASS [ 10.484 ] test_embedding_cpu
+    PASS [ 1.295 ] test_embedding_cpu
 --------
-Summary [ 10.484 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.295 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

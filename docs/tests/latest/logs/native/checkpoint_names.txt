@@ -11,8 +11,8 @@ PASS CHECKPOINT_NAMES multihead_attention saved and loaded, 410 parameters
 PASS CHECKPOINT_NAMES 40-character name saved and loaded; version 1 refused
 
 Running 2 tests for bin/tsgen/ts_checkpoint_names.mojo 
-    PASS [ 1.897 ] test_checkpoint_saves_multihead_attention
-    PASS [ 1.200 ] test_checkpoint_forty_character_name
+    PASS [ 17.483 ] test_checkpoint_saves_multihead_attention
+    PASS [ 14.393 ] test_checkpoint_forty_character_name
 --------
-Summary [ 3.098 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 31.876 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

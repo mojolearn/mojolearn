@@ -1,16 +1,16 @@
 check: pca_native
 own_sha256: b8adda15fb53d0936f04363d6f62b7ff74938520ceeefc952328e04ef60bdc24
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 27780
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_pca_native.mojo 
-    PASS [ 0.933 ] test_pca_native
-    PASS [ 2.039 ] test_pca_randomized_options
+    PASS [ 28.902 ] test_pca_native
+    PASS [ 25.121 ] test_pca_randomized_options
 --------
-Summary [ 2.973 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 54.023 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

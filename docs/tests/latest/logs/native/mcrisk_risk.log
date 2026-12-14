@@ -2,7 +2,7 @@ MCRISK_RISK digest 14092130147588340331
 PASS mcrisk risk_check
 
 Running 1 tests for bin/tsgen/ts_mcrisk_risk.mojo 
-    PASS [ 463.503 ] test_mcrisk_risk
+    PASS [ 477.808 ] test_mcrisk_risk
 --------
-Summary [ 463.503 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 477.808 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

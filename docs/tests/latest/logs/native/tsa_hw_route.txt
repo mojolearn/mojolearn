@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 30720
 --- first error ---
 PASS tsa ops span rules
 PASS tsa device rules
@@ -13,7 +13,7 @@ PASS tsa route refused before publication
 PASS tsa published route words and refusals
 
 Running 1 tests for bin/tsgen/ts_tsa_hw_route.mojo 
-    PASS [ 13.160 ] test_unpublished_then_published_route
+    PASS [ 6.373 ] test_unpublished_then_published_route
 --------
-Summary [ 13.160 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.373 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

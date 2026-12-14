@@ -1,15 +1,15 @@
 check: ivf_host_brute_force
 own_sha256: a9c961f36928e3705b915bfa575f2a76ea86fc65c28f14a5fa9bca8f111eda9a
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 31104
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_ivf_host_brute_force.mojo 
-    PASS [ 25.474 ] test_ivf_host_brute_force
+    PASS [ 13.696 ] test_ivf_host_brute_force
 --------
-Summary [ 25.474 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.696 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_nn_cbw.mojo 
-    PASS [ 1.436 ] test_nn_cbw
+    PASS [ 4.870 ] test_nn_cbw
 --------
-Summary [ 1.436 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.870 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: oracle_mixedmodels
 own_sha256: 3090411f9042449d2033b1d35ffb45b18926837fac7009000f5b88017189657f
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27332
+maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_mixedmodels.mojo 
-    PASS [ 158.788 ] test_mixedmodels_oracle
+    PASS [ 81.258 ] test_mixedmodels_oracle
 --------
-Summary [ 158.788 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 81.258 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,24 +1,24 @@
 check: parity_b_prep2_check
 own_sha256: 513ad431f3b058f9b2d23b8c2740601925883fb2ef7f0a353f66c02427debefc
 rc: 0
-seconds: 1
+seconds: 2
 cases: 14
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 31488
 --- first error ---
-    PASS [ 45.487 ] test_lda_refusals
-    PASS [ 0.083 ] test_multilabel_binarizer
-    PASS [ 1.710 ] test_one_hot_refusals
-    PASS [ 1.822 ] test_ordinal_refusals
-    PASS [ 4.243 ] test_target_encoder_refusals
-    PASS [ 131.513 ] test_rfe_fit_transform
-    PASS [ 11.127 ] test_nb_partial_fit_refusals
-    PASS [ 122.649 ] test_iterative_imputer_refusals
-    PASS [ 6.348 ] test_kbins_refusals
-    PASS [ 20.027 ] test_scaler_save_load
-    PASS [ 8.036 ] test_infinity_and_parameters
-    PASS [ 0.167 ] test_support_unfitted
+    PASS [ 87.426 ] test_lda_refusals
+    PASS [ 0.102 ] test_multilabel_binarizer
+    PASS [ 1.166 ] test_one_hot_refusals
+    PASS [ 10.136 ] test_ordinal_refusals
+    PASS [ 9.765 ] test_target_encoder_refusals
+    PASS [ 179.950 ] test_rfe_fit_transform
+    PASS [ 22.596 ] test_nb_partial_fit_refusals
+    PASS [ 348.807 ] test_iterative_imputer_refusals
+    PASS [ 26.335 ] test_kbins_refusals
+    PASS [ 36.687 ] test_scaler_save_load
+    PASS [ 6.379 ] test_infinity_and_parameters
+    PASS [ 0.211 ] test_support_unfitted
 --------
-Summary [ 356.629 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 736.840 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

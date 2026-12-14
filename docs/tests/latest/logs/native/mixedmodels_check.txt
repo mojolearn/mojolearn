@@ -1,17 +1,17 @@
 check: mixedmodels_check
 own_sha256: 7a74e35cc955417615131ce98e9dfe3e4d567ba77717248c8d3205cebfce5cf4
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32256
+maxrss_kb: 29952
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_mixedmodels_check.mojo 
-    PASS [ 3.497 ] test_gee
-    PASS [ 0.110 ] test_lmm
-    PASS [ 12.829 ] test_glmm
+    PASS [ 0.394 ] test_gee
+    PASS [ 14.674 ] test_lmm
+    PASS [ 9.913 ] test_glmm
 --------
-Summary [ 16.438 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 24.983 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

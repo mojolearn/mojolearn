@@ -7,8 +7,8 @@ sub_byte_layout_gate: column cpu, hardware lanes 32, logical replica lanes 32
 sub_byte_layout_gate OK: four arms live, three sabotage arms failed as required (DEVIATION 1947)
 
 Running 2 tests for bin/tsgen/ts_hardware_matrix_check.mojo 
-    PASS [ 0.102 ] test_hardware_matrix
-    PASS [ 0.138 ] test_sub_byte_layout
+    PASS [ 13.445 ] test_hardware_matrix
+    PASS [ 0.137 ] test_sub_byte_layout
 --------
-Summary [ 0.240 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 13.583 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

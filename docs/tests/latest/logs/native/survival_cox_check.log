@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_survival_cox_check.mojo 
-    PASS [ 0.023 ] test_tails
-    PASS [ 0.233 ] test_cox_step_at_zero
-    PASS [ 0.005 ] test_cox_ties
-    PASS [ 0.481 ] test_cox_large_tie_group
-    PASS [ 0.016 ] test_pairs
+    PASS [ 0.028 ] test_tails
+    PASS [ 0.275 ] test_cox_step_at_zero
+    PASS [ 0.004 ] test_cox_ties
+    PASS [ 4.709 ] test_cox_large_tie_group
+    PASS [ 0.017 ] test_pairs
     PASS [ 0.004 ] test_censoring_estimate
 --------
-Summary [ 0.765 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 5.041 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

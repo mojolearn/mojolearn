@@ -1,7 +1,7 @@
 check: parity_a_fingerprint_check
 own_sha256: 94d6386cbbc125c7d7e707acf32d0fc8e5bd46526dc7638c5b7f940297309d03
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_fingerprint_check.mojo 
-    PASS [ 13.782 ] test_fingerprint_words
+    PASS [ 1.702 ] test_fingerprint_words
 --------
-Summary [ 13.782 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.702 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

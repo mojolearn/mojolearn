@@ -5,20 +5,20 @@ seconds: 0
 cases: 13
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 31872
 --- first error ---
-    PASS [ 4.848 ] test_chunked_deflate_shuffle
-    PASS [ 0.799 ] test_superblock2_vlen_attrs
-    PASS [ 0.395 ] test_minc2_volume
-    PASS [ 0.269 ] test_minc1_volume
-    PASS [ 0.341 ] test_h5ad_read
-    PASS [ 1.716 ] test_refusals_by_name
+    PASS [ 4.433 ] test_chunked_deflate_shuffle
+    PASS [ 0.997 ] test_superblock2_vlen_attrs
+    PASS [ 0.521 ] test_minc2_volume
+    PASS [ 0.230 ] test_minc1_volume
+    PASS [ 0.386 ] test_h5ad_read
+    PASS [ 0.710 ] test_refusals_by_name
     PASS [ 0.001 ] test_lookup3_known_answers
-    PASS [ 0.647 ] test_fixed_array_paged
-    PASS [ 1.451 ] test_dense_links
-    PASS [ 0.293 ] test_btree2_two_levels
-    PASS [ 0.601 ] test_group_btree_cycle
-    PASS [ 0.147 ] test_superblock2_checksum
+    PASS [ 0.790 ] test_fixed_array_paged
+    PASS [ 1.067 ] test_dense_links
+    PASS [ 3.968 ] test_btree2_two_levels
+    PASS [ 0.761 ] test_group_btree_cycle
+    PASS [ 0.291 ] test_superblock2_checksum
 --------
-Summary [ 12.209 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
+Summary [ 17.939 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
 

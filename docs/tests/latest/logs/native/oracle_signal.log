@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_signal.mojo 
-    PASS [ 26.218 ] test_signal_oracle
+    PASS [ 34.261 ] test_signal_oracle
 --------
-Summary [ 26.218 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 34.261 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

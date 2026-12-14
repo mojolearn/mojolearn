@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 30720
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_byte_lm_host_column.mojo 
-    PASS [ 22.714 ] test_cases
-    PASS [ 36.416 ] test_routes
+    PASS [ 21.157 ] test_cases
+    PASS [ 27.820 ] test_routes
 --------
-Summary [ 59.130 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 48.977 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

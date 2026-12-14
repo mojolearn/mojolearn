@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_trees_entry_dart.mojo 
-    PASS [ 6.862 ] test_unpublished_then_published_operations
+    PASS [ 79.050 ] test_unpublished_then_published_operations
 --------
-Summary [ 6.862 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 79.050 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

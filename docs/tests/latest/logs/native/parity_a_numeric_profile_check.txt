@@ -1,17 +1,17 @@
 check: parity_a_numeric_profile_check
 own_sha256: 0b6d9731281d3efcc99ef83f0814c093464207f98df9f9408243c86dc4532287
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 25620
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_parity_a_numeric_profile_check.mojo 
-    PASS [ 2.383 ] test_parity_numeric_profile_registry
-    PASS [ 1.171 ] test_parity_numeric_profile_models
-    PASS [ 0.342 ] test_parity_numeric_profile_process
+    PASS [ 11.552 ] test_parity_numeric_profile_registry
+    PASS [ 5.726 ] test_parity_numeric_profile_models
+    PASS [ 0.531 ] test_parity_numeric_profile_process
 --------
-Summary [ 3.897 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 17.810 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

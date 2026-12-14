@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_signal_spectral.mojo 
-    PASS [ 104.524 ] test_signal_spectral_oracle
+    PASS [ 101.824 ] test_signal_spectral_oracle
 --------
-Summary [ 104.524 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 101.824 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

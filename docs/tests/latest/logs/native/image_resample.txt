@@ -5,20 +5,20 @@ seconds: 1
 cases: 16
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29568
 --- first error ---
-    PASS [ 0.492 ] test_interpolating_property
+    PASS [ 0.442 ] test_interpolating_property
     PASS [ 0.010 ] test_linear_ramp_zoom
-    PASS [ 10.547 ] test_unit_zoom_is_identity
-    PASS [ 0.036 ] test_skimage_constant_with_antialiasing
-    PASS [ 6.177 ] test_skimage_two_samples_to_four
-    PASS [ 0.036 ] test_pil_bilinear_and_box
-    PASS [ 6.747 ] test_area_windows
-    PASS [ 0.023 ] test_label_vote_keeps_labels
-    PASS [ 2.310 ] test_label_splines_keep_labels
+    PASS [ 4.834 ] test_unit_zoom_is_identity
+    PASS [ 0.038 ] test_skimage_constant_with_antialiasing
+    PASS [ 2.288 ] test_skimage_two_samples_to_four
+    PASS [ 0.027 ] test_pil_bilinear_and_box
+    PASS [ 5.624 ] test_area_windows
+    PASS [ 0.020 ] test_label_vote_keeps_labels
+    PASS [ 2.485 ] test_label_splines_keep_labels
     PASS [ 0.001 ] test_label_pick_thresholds
-    PASS [ 0.010 ] test_pil_reduce_block_means
-    PASS [ 0.016 ] test_spline_filter_constant
+    PASS [ 0.009 ] test_pil_reduce_block_means
+    PASS [ 0.017 ] test_spline_filter_constant
 --------
-Summary [ 26.745 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+Summary [ 16.126 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
 

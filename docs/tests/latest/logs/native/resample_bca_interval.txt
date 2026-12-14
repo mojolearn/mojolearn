@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31872
+maxrss_kb: 31488
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_resample_bca_interval.mojo 
-    PASS [ 303.187 ] test_bca_interval
+    PASS [ 401.742 ] test_bca_interval
 --------
-Summary [ 303.187 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 401.742 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

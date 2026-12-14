@@ -1,11 +1,11 @@
 check: scvi_samplers
 own_sha256: fcb261a82607de76ec52368465ae5073597ac777672f19e4584c60b3c8f4430a
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26896
+maxrss_kb: 31488
 --- first error ---
 SCVI_SAMPLERS 0 13673962517172715054
 SCVI_SAMPLERS 3 4900377860070517920
@@ -17,7 +17,7 @@ SCVI_SAMPLERS 1 10489575105855639387
 PASS SCVI_SAMPLERS units 7
 
 Running 1 tests for bin/tsgen/ts_scvi_samplers.mojo 
-    PASS [ 21.122 ] test_scvi_samplers
+    PASS [ 5.915 ] test_scvi_samplers
 --------
-Summary [ 21.122 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.915 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

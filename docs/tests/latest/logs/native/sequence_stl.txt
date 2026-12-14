@@ -1,15 +1,15 @@
 check: sequence_stl
 own_sha256: 64cfba0f849191126fa6960a8aa75f18f660bd9186dff1edef4668f541a8c781
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequence_stl.mojo 
-    PASS [ 4.274 ] test_stl
+    PASS [ 15.283 ] test_stl
 --------
-Summary [ 4.274 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.283 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

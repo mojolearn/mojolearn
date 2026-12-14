@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tslink-inc/native/parity_c_training_check.mojo 
-    PASS [ 7.636 ] test_loss_fits_and_refusals
-    PASS [ 3.226 ] test_loss2
-    PASS [ 5.511 ] test_optim_defaults
-    PASS [ 1.064 ] test_optim_refusals
-    PASS [ 5.268 ] test_optim_fits
-    PASS [ 1.863 ] test_train_step
-    PASS [ 1.331 ] test_train_steps
-    PASS [ 13.787 ] test_ctc_round_trip
+    PASS [ 21.612 ] test_loss_fits_and_refusals
+    PASS [ 9.171 ] test_loss2
+    PASS [ 63.625 ] test_optim_defaults
+    PASS [ 5.868 ] test_optim_refusals
+    PASS [ 74.536 ] test_optim_fits
+    PASS [ 4.876 ] test_train_step
+    PASS [ 10.685 ] test_train_steps
+    PASS [ 46.686 ] test_ctc_round_trip
 --------
-Summary [ 39.690 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 237.062 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

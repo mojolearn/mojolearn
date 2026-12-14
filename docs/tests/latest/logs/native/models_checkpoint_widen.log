@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_models_checkpoint_widen.mojo 
-    PASS [ 25.952 ] test_widen_every_bit_pattern
+    PASS [ 6.676 ] test_widen_every_bit_pattern
 --------
-Summary [ 25.952 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.676 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

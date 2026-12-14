@@ -1,11 +1,11 @@
 check: vdf_meta5_store_reads
 own_sha256: a0a5586f59f816886043077ee58b9f6c45da5d08c568ff790b3145f409d75041
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_vdf_meta5_store_reads.mojo 

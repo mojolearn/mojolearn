@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 31488
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gp_normalization.mojo 
-    PASS [ 7.996 ] test_gp_normalization
+    PASS [ 13.658 ] test_gp_normalization
 --------
-Summary [ 7.996 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.658 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: explain_member_check
 own_sha256: 3d652fb3b14621145a815bc6e2b2346e6acd712b14ee707ef5e37a85e7dc865b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_explain_member_check.mojo 
-    PASS [ 3.606 ] test_tree_shap_values_add_up_to_the_prediction
+    PASS [ 11.050 ] test_tree_shap_values_add_up_to_the_prediction
 --------
-Summary [ 3.606 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.050 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

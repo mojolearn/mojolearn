@@ -1,15 +1,15 @@
 check: training_neural_rng_slices
 own_sha256: 87f4f7b5d83f63ad18d5f1bbafa8b5d8960974fafd8d50e664e3bc2746b59e19
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_training_neural_rng_slices.mojo 
-    PASS [ 2.889 ] test_cases
+    PASS [ 2.039 ] test_cases
 --------
-Summary [ 2.889 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.039 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

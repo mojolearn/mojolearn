@@ -1,24 +1,24 @@
 check: gbdt_shape_sweep
 own_sha256: 630c9e848daf11b2c1acd7afbf5a9a2434b8cbd6d2e29457e504fc30d5939e27
 rc: 0
-seconds: 3
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 101736
+maxrss_kb: 98656
 --- first error ---
-gbdt_shape_sweep unit 436 done
-gbdt_shape_sweep unit 448 done
-gbdt_shape_sweep unit 404 done
+gbdt_shape_sweep unit 435 done
+gbdt_shape_sweep unit 425 done
+gbdt_shape_sweep unit 446 done
+gbdt_shape_sweep unit 400 done
+gbdt_shape_sweep unit 445 done
 gbdt_shape_sweep unit 447 done
 gbdt_shape_sweep unit 437 done
-gbdt_shape_sweep unit 431 done
-gbdt_shape_sweep unit 435 done
 gbdt_shape_sweep unit 332 done
 gbdt_shape_sweep unit 333 done
 
 Running 1 tests for bin/tsgen/ts_gbdt_shape_sweep.mojo 
-    PASS [ 1192.906 ] test_cases
+    PASS [ 1364.005 ] test_cases
 --------
-Summary [ 1192.906 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1364.005 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

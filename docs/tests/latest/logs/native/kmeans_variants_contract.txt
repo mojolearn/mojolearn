@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 31488
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_kmeans_variants_contract.mojo 
-    PASS [ 17.376 ] test_fixtures
+    PASS [ 10.136 ] test_fixtures
 --------
-Summary [ 17.376 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.136 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

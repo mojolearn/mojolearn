@@ -1,18 +1,18 @@
 check: prep_scalers_sklearn
 own_sha256: 25700aab87e8742e8533ff5fd19ec45312cb6107322fa064e03a39dac367ed14
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 27788
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_prep_scalers_sklearn.mojo 
-    PASS [ 20.501 ] test_robust_scaler
-    PASS [ 13.518 ] test_maxabs_scaler
-    PASS [ 3.695 ] test_normalizer
-    PASS [ 1.160 ] test_binarizer
+    PASS [ 7.489 ] test_robust_scaler
+    PASS [ 18.829 ] test_maxabs_scaler
+    PASS [ 9.800 ] test_normalizer
+    PASS [ 1.081 ] test_binarizer
 --------
-Summary [ 38.875 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 37.201 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

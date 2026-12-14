@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_medimg_seg.mojo 
-    PASS [ 4.535 ] test_medimg_seg
+    PASS [ 0.490 ] test_medimg_seg
 --------
-Summary [ 4.535 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.490 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

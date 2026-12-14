@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_byte_lm_trainer_session.mojo 
-    PASS [ 104.196 ] test_routes
-    PASS [ 33.693 ] test_cases
+    PASS [ 33.367 ] test_routes
+    PASS [ 12.642 ] test_cases
 --------
-Summary [ 137.890 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 46.009 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

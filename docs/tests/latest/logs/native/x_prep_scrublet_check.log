@@ -2,10 +2,10 @@
 Running 6 tests for bin/tsgen/ts_x_prep_scrublet_check.mojo 
     PASS [ 0.009 ] test_draws_are_the_serial_stream
     PASS [ 0.001 ] test_round_half_even
-    PASS [ 41.828 ] test_dense_and_csr_embeddings_agree
-    PASS [ 0.009 ] test_score_by_hand
-    PASS [ 0.011 ] test_threshold_two_modes
-    PASS [ 0.017 ] test_table_layouts
+    PASS [ 81.155 ] test_dense_and_csr_embeddings_agree
+    PASS [ 0.007 ] test_score_by_hand
+    PASS [ 0.010 ] test_threshold_two_modes
+    PASS [ 0.008 ] test_table_layouts
 --------
-Summary [ 41.876 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 81.191 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

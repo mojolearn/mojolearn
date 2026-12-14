@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_kde_native.mojo 
-    PASS [ 10.533 ] test_kde_native
+    PASS [ 9.970 ] test_kde_native
 --------
-Summary [ 10.533 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.970 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

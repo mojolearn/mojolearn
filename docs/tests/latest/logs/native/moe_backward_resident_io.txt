@@ -9,7 +9,7 @@ maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_moe_backward_resident_io.mojo 
-    PASS [ 15.045 ] test_moe_backward_resident_io
+    PASS [ 12.611 ] test_moe_backward_resident_io
 --------
-Summary [ 15.045 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.611 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

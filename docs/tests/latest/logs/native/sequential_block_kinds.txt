@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequential_block_kinds.mojo 
-    PASS [ 327.542 ] test_sequential_block_kinds
+    PASS [ 641.743 ] test_sequential_block_kinds
 --------
-Summary [ 327.542 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 641.743 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

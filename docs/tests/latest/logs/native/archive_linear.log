@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_archive_linear.mojo 
-    PASS [ 1.520 ] test_plan
-    PASS [ 0.556 ] test_refusal
-    PASS [ 2.245 ] test_scalar
-    PASS [ 0.232 ] test_bytes_repr
+    PASS [ 6.910 ] test_plan
+    PASS [ 5.101 ] test_refusal
+    PASS [ 12.580 ] test_scalar
+    PASS [ 3.566 ] test_bytes_repr
 --------
-Summary [ 4.554 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 28.159 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

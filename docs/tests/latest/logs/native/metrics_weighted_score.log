@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_metrics_weighted_score.mojo 
-    PASS [ 15.632 ] test_cases
-    PASS [ 2.730 ] test_weighted_count_and_errors
+    PASS [ 3.946 ] test_cases
+    PASS [ 4.994 ] test_weighted_count_and_errors
 --------
-Summary [ 18.362 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 8.941 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

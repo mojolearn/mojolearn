@@ -1,16 +1,16 @@
 check: oracle_signal_csp
 own_sha256: 3ac4fc996cf60f703bd33e44a5b9c85acf4e2f2b37baa4da582647f4ca2c146a
 rc: 0
-seconds: 2
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33024
+maxrss_kb: 29568
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_oracle_signal_csp.mojo 
-    PASS [ 2.420 ] test_signal_csp_by_hand
-    PASS [ 397.544 ] test_signal_csp_oracle
+    PASS [ 13.929 ] test_signal_csp_by_hand
+    PASS [ 408.701 ] test_signal_csp_oracle
 --------
-Summary [ 399.965 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 422.630 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

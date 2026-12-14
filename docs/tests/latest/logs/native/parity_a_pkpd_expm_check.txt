@@ -1,15 +1,15 @@
 check: parity_a_pkpd_expm_check
 own_sha256: 62922a285535fcad9dabe7fc9804576715e14c1a29148776e3cc1f54bfd30ebe
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_pkpd_expm_check.mojo 
-    PASS [ 2.035 ] test_expm_against_float64_taylor_at_six_scales
+    PASS [ 0.790 ] test_expm_against_float64_taylor_at_six_scales
 --------
-Summary [ 2.035 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.790 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

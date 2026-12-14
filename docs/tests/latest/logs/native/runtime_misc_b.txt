@@ -5,13 +5,13 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 29568
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_runtime_misc_b.mojo 
-    PASS [ 0.071 ] test_digest_rank
-    PASS [ 0.016 ] test_set_numeric_mode
-    PASS [ 0.092 ] test_verdict_shape
+    PASS [ 0.068 ] test_digest_rank
+    PASS [ 0.018 ] test_set_numeric_mode
+    PASS [ 0.104 ] test_verdict_shape
 --------
-Summary [ 0.180 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.191 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

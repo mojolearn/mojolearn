@@ -1,7 +1,7 @@
 PASS byte LM host-only runtime config: 25 native fixtures, parallel
 
 Running 1 tests for bin/tsgen/ts_byte_lm_config_check.mojo 
-    PASS [ 9.225 ] test_byte_lm_config
+    PASS [ 1.483 ] test_byte_lm_config
 --------
-Summary [ 9.225 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.483 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

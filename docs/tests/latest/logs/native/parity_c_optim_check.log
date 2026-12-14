@@ -1,14 +1,14 @@
 
 Running 9 tests for bin/tslink-inc/native/parity_c_optim_check.mojo 
-    PASS [ 8.777 ] test_session_groups
-    PASS [ 0.864 ] test_session_optimizer
-    PASS [ 1.075 ] test_training_groups
-    PASS [ 45.264 ] test_sequential_groups
-    PASS [ 0.669 ] test_adam_sgd
-    PASS [ 0.832 ] test_clip_loss
-    PASS [ 0.416 ] test_refusals
-    PASS [ 1.575 ] test_schedules
-    PASS [ 1.716 ] test_schedule_devices
+    PASS [ 11.463 ] test_session_groups
+    PASS [ 9.807 ] test_session_optimizer
+    PASS [ 4.713 ] test_training_groups
+    PASS [ 92.076 ] test_sequential_groups
+    PASS [ 0.895 ] test_adam_sgd
+    PASS [ 0.643 ] test_clip_loss
+    PASS [ 0.448 ] test_refusals
+    PASS [ 2.317 ] test_schedules
+    PASS [ 2.105 ] test_schedule_devices
 --------
-Summary [ 61.192 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 124.472 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

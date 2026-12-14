@@ -1,15 +1,15 @@
 check: oracle_blocks
 own_sha256: 0f83c6996902558a1737d99d71060c0865e26aa642537de141d10580ccb19cc2
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_blocks.mojo 
-    PASS [ 41.172 ] test_blocks_oracle
+    PASS [ 112.808 ] test_blocks_oracle
 --------
-Summary [ 41.172 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 112.808 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

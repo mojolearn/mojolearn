@@ -1,17 +1,17 @@
 check: spectral_assignment
 own_sha256: d84a04b9e2f034afa65e6922232d0b80bbee557e5d5f12c6d944de3dfb3cc00f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 28712
 --- first error ---
 assignment method 1: fit labels 0 2 1 | column 0 block means 0.0 0.0 0.04303314896921317 | column 1 block means 0.0 0.04303314859668414 0.0 | column 2 block means 0.04303314865877231 0.0 0.0
 assignment method 0: fit labels 0 2 1 | column 0 block means 0.0 0.0 0.04303314896921317 | column 1 block means 0.0 0.04303314859668414 0.0 | column 2 block means 0.04303314865877231 0.0 0.0
 
 Running 1 tests for bin/tsgen/ts_spectral_assignment.mojo 
-    PASS [ 3.916 ] test_assignment
+    PASS [ 17.343 ] test_assignment
 --------
-Summary [ 3.916 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 17.343 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

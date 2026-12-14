@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_oracle_medimg.mojo 
-    PASS [ 15.664 ] test_medimg_oracle
-    PASS [ 96.545 ] test_register_identity_invariant
-    PASS [ 1.740 ] test_demons_equal_images_invariant
+    PASS [ 22.057 ] test_medimg_oracle
+    PASS [ 71.533 ] test_register_identity_invariant
+    PASS [ 1.630 ] test_demons_equal_images_invariant
 --------
-Summary [ 113.950 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 95.221 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

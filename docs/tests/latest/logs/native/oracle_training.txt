@@ -1,15 +1,15 @@
 check: oracle_training
 own_sha256: a6f47399416299d9ba4fee71620a63610b109301db06208ffe8b2ce1d0439506
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_training.mojo 
-    PASS [ 124.457 ] test_training_oracle
+    PASS [ 81.773 ] test_training_oracle
 --------
-Summary [ 124.457 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 81.773 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

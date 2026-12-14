@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_neuralops_check.mojo 
-    PASS [ 5.082 ] test_neuralops
+    PASS [ 21.584 ] test_neuralops
 --------
-Summary [ 5.082 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 21.584 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

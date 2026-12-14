@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_survival_check.mojo 
-    PASS [ 0.002 ] test_normal_quantile
-    PASS [ 0.309 ] test_km_estimate_and_band
+    PASS [ 0.003 ] test_normal_quantile
+    PASS [ 0.289 ] test_km_estimate_and_band
     PASS [ 0.005 ] test_km_left_truncation
-    PASS [ 13.373 ] test_logrank_two_groups
-    PASS [ 8.916 ] test_logrank_three_groups
-    PASS [ 43.826 ] test_blocked_scans_many_times
+    PASS [ 12.647 ] test_logrank_two_groups
+    PASS [ 0.180 ] test_logrank_three_groups
+    PASS [ 61.697 ] test_blocked_scans_many_times
 --------
-Summary [ 66.433 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 74.824 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

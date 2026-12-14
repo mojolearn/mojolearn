@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 30336
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_core_ne2_rounds.mojo 
-    PASS [ 39.009 ] test_fixtures
-    PASS [ 9.690 ] test_permute_order_total_order
+    PASS [ 19.232 ] test_fixtures
+    PASS [ 2.539 ] test_permute_order_total_order
 --------
-Summary [ 48.699 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 21.771 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

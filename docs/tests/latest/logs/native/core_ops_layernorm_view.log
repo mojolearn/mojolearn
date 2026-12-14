@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_core_ops_layernorm_view.mojo 
-    PASS [ 0.634 ] test_ops_layernorm_view
+    PASS [ 4.363 ] test_ops_layernorm_view
 --------
-Summary [ 0.634 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.363 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

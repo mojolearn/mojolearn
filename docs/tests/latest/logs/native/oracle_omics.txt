@@ -1,15 +1,15 @@
 check: oracle_omics
 own_sha256: b7d15f58b14b333c66185cf3c021f3bc0345a45e7838575f744f9a257c8f2588
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 31488
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_omics.mojo 
-    PASS [ 1.089 ] test_omics_oracle
+    PASS [ 3.558 ] test_omics_oracle
 --------
-Summary [ 1.089 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.558 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 check: lock_device_kernel_check
 own_sha256: ce1ead28950b5b1844b6935bf1900c7fb6049d98f7a07aaddce9b576cf3e13d2
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
@@ -9,10 +9,10 @@ maxrss_kb: 31104
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/lock_device_kernel_check.mojo 
-    PASS [ 20.791 ] test_gaussian_process_regressor_threads
-    PASS [ 4.710 ] test_kernel_ridge_threads
-    PASS [ 7.581 ] test_rbf_sampler_threads
-    PASS [ 4.012 ] test_nystroem_threads
+    PASS [ 92.905 ] test_gaussian_process_regressor_threads
+    PASS [ 11.711 ] test_kernel_ridge_threads
+    PASS [ 17.905 ] test_rbf_sampler_threads
+    PASS [ 10.241 ] test_nystroem_threads
 --------
-Summary [ 37.095 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 132.764 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

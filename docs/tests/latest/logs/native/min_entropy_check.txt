@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 29952
 --- first error ---
   col 1 budget 23 : 23 borders exact
   col 2 budget 31 : 31 borders exact
@@ -18,7 +18,7 @@ maxrss_kb: 29568
   all 10 budgets match CatBoost exactly
 
 Running 1 tests for bin/tsgen/ts_min_entropy_check.mojo 
-    PASS [ 62.766 ] test_min_entropy
+    PASS [ 34.487 ] test_min_entropy
 --------
-Summary [ 62.766 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 34.487 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: neighbors_knn_classify
 own_sha256: f9cc50cd914e3ba3205e2efd2ccd4abfbf987c14006caca5a1c09603e8152c50
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_neighbors_knn_classify.mojo 
-    PASS [ 5.160 ] test_knn_classify
+    PASS [ 4.802 ] test_knn_classify
 --------
-Summary [ 5.160 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.802 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,15 +5,15 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 26972
 --- first error ---
 pharmadev bioequivalence: all checks passed
 
 Running 4 tests for bin/tsgen/ts_pharmadev_check.mojo 
-    PASS [ 0.135 ] test_nca_and_bioequivalence
-    PASS [ 0.546 ] test_dose_response
-    PASS [ 10.216 ] test_pbpk
-    PASS [ 0.041 ] test_bioequivalence_columns
+    PASS [ 11.381 ] test_nca_and_bioequivalence
+    PASS [ 0.547 ] test_dose_response
+    PASS [ 33.407 ] test_pbpk
+    PASS [ 0.047 ] test_bioequivalence_columns
 --------
-Summary [ 10.939 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 45.385 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

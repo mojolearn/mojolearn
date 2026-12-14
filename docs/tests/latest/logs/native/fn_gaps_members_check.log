@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tslink-inc/native/fn_gaps_members_check.mojo 
-    PASS [ 9.847 ] test_sht_defaults_and_shapes
-    PASS [ 5.343 ] test_sht_refusals
-    PASS [ 0.332 ] test_pelt
-    PASS [ 0.227 ] test_wavelet_packet
+    PASS [ 46.109 ] test_sht_defaults_and_shapes
+    PASS [ 19.889 ] test_sht_refusals
+    PASS [ 0.368 ] test_pelt
+    PASS [ 0.224 ] test_wavelet_packet
 --------
-Summary [ 15.751 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 66.592 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

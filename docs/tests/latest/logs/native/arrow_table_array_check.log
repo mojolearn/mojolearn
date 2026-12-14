@@ -1,17 +1,17 @@
 
 Running 12 tests for bin/tsgen/ts_arrow_table_array_check.mojo 
-    PASS [ 0.233 ] test_one_int32_column_is_an_int64_vector
+    PASS [ 0.250 ] test_one_int32_column_is_an_int64_vector
     PASS [ 0.007 ] test_float32_and_int64_columns_promote_to_float64
-    PASS [ 0.001 ] test_two_chunks_fill_one_column_in_order_with_an_offset
+    PASS [ 0.002 ] test_two_chunks_fill_one_column_in_order_with_an_offset
     PASS [ 0.001 ] test_a_null_of_a_floating_column_is_nan
     PASS [ 0.004 ] test_a_null_of_an_integer_column_is_refused
-    PASS [ 0.001 ] test_a_dictionary_column_is_refused
+    PASS [ 0.002 ] test_a_dictionary_column_is_refused
     PASS [ 0.001 ] test_a_float32_only_reader_gets_float32
     PASS [ 0.002 ] test_a_y_reader_writes_uint8_as_int64_and_keeps_its_label_dtype
     PASS [ 0.001 ] test_a_boolean_column_is_read_from_its_bits
     PASS [ 0.001 ] test_a_weights_reader_gets_float64_from_integers
-    PASS [ 0.002 ] test_an_empty_y_table_keeps_an_address
-    PASS [ 0.008 ] test_the_sizing_word_of_a_table_y
+    PASS [ 0.001 ] test_an_empty_y_table_keeps_an_address
+    PASS [ 0.012 ] test_the_sizing_word_of_a_table_y
 --------
-Summary [ 0.267 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 0.287 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

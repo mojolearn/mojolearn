@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 31872
 --- first error ---
    GreedyLogSum : 42 of 42 cases match CatBoost by bits
    Median : 42 of 42 cases match CatBoost by bits
@@ -17,7 +17,7 @@ maxrss_kb: 29184
   all 294 cases match CatBoost exactly
 
 Running 1 tests for bin/tsgen/ts_border_types_check.mojo 
-    PASS [ 655.117 ] test_border_types
+    PASS [ 646.140 ] test_border_types
 --------
-Summary [ 655.117 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 646.140 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

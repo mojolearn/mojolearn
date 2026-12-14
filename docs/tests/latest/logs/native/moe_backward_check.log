@@ -85,7 +85,7 @@ MOE_BWD_DIGEST case5 host dx 8907184135865425515 drouter 952293366490772063 dgat
 MOE_BACKWARD_CHECK_PASS host tape == host walk word for word, float64 reference within 1e-3
 
 Running 1 tests for bin/tsgen/ts_moe_backward_check.mojo 
-    PASS [ 18.609 ] test_moe_backward
+    PASS [ 34.230 ] test_moe_backward
 --------
-Summary [ 18.609 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 34.230 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

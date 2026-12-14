@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 31104
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_logistic_label_weights.mojo 
-    PASS [ 26.239 ] test_label_weights
+    PASS [ 31.701 ] test_label_weights
 --------
-Summary [ 26.239 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 31.701 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -13,14 +13,14 @@ In file included from /usr/include/stdio.h:894,
       |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    73 |                                    __va_arg_pack ());
       |                                    ~~~~~~~~~~~~~~~~~
-✔ [53/55] Built Tests.Main (16s)
-✔ [54/55] Built Tests.Main:c.o (22s)
-✔ [55/55] Built tests:exe (487ms)
+✔ [53/55] Built Tests.Main (19s)
+✔ [54/55] Built Tests.Main:c.o (25s)
+✔ [55/55] Built tests:exe (676ms)
 mojolearn: UserWarning: n_components > n_samples. This is not possible.
 n_components was set to n_samples, which results in inefficient evaluation of the full kernel.
 mojolearn: UserWarning: n_components > n_samples. This is not possible.
 n_components was set to n_samples, which results in inefficient evaluation of the full kernel.
-verify RECORD OWED: 43 lanes of units decomposition,meta,nnsession differ from a stale reference (not a pass)
+verify RECORD OWED: 222 lanes of units cluster,decomposition,evidence,formats,kernel,linalg,linear,lmbyte,lmcausal,lmtok,meta,metricsfn,nbr,nnlayer,nnmodels,nnrt,nnscvi,nnsession,prep,prepsel,prob,recipe,series,stats,trees differ from a stale reference (not a pass)
 SKIP MCMC: nested
 SKIP MultivariateNormalModel: own_smoke
 SKIP LinearRegressionModel: own_smoke
@@ -2968,10 +2968,10 @@ function conformance: adapters.medimage.write_dicom takes 1 arrays and has no su
 function conformance: adapters.medimage.write_dicom owes a case (no inline case in the schema)
 function conformance: adapters.medimage.write_mask takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
 function conformance: adapters.medimage.write_mask owes a case (no inline case in the schema)
-function conformance: medimg.register_rigid takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
-function conformance: medimg.registemojolearn: UndefinedMetricWarning: D^2 score is not well-defined with less than two samples.
+function conformance: medimg.register_rigid tmojolearn: UndefinedMetricWarning: D^2 score is not well-defined with less than two samples.
 mojolearn: UndefinedMetricWarning: D^2 score is not well-defined with less than two samples.
-r_affine takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+akes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+function conformance: medimg.register_affine takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
 function conformance: medimg.demons_registration takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
 function conformance: metrics.regression_report takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
 function conformance: metrics.regression_report owes a case (no inline case in the schema)
@@ -3051,8 +3051,7 @@ function conformance: adapters.single_cell.single_cell_plan owes a case (no inli
 function conformance: adapters.single_cell.name_positions owes a case (no inline case in the schema)
 function conformance: adapters.single_cell.intersect_names takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
 function conformance: adapters.single_cell.intersect_names owes a case (no inline case in the schema)
-function conformance: ttest_confidence_interval takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
-function conformance: ttest_confidence_interval owes a case (no inline mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+function conformance: ttest_confidence_interval takes 3 arrays and has no succeedingmojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
 mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
 mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
 mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
@@ -3104,7 +3103,10 @@ mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array w
 mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
 mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
 mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
-case in the schema)
+mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+ case to take them from: the unknown keyword and the stated refusal are not replayed
+function conformance: ttest_confidence_interval owes a case (no inline case in the schema)
 function conformance: verify_tamper_test owes a case (no inline case in the schema)
 LEFT: verify_compare: its stated refusal needs values no succeeding case gives (TypeError: verify_compare() missing 1 required positional argument: 'b')
 function conformance: verify_compare owes a case (no inline case in the schema)
@@ -3142,7 +3144,7 @@ SKIP member case csmoke_c.wire6_fast_kernels2_minkowski_subnormal: another colum
 cases E 444
 cases S 6
 cases X 563
-cases M 1246
+cases M 1249
 skipped 2764
-CONFORMANCE replayed 2071 failed 0
-Lean tests: passed 3162 failed 0 skipped 197
+CONFORMANCE replayed 2074 failed 0
+Lean tests: passed 3165 failed 0 skipped 197

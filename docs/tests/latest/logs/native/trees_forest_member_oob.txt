@@ -1,15 +1,15 @@
 check: trees_forest_member_oob
 own_sha256: ab5497baba479c79890a5be1a386ed4f964638f01c6241576e8e98a71ede3ad6
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_trees_forest_member_oob.mojo 
-    PASS [ 11.649 ] test_forest_member_oob_matches_the_forest_fit
+    PASS [ 24.656 ] test_forest_member_oob_matches_the_forest_fit
 --------
-Summary [ 11.649 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 24.656 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

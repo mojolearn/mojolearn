@@ -1,15 +1,15 @@
 check: batch_source
 own_sha256: 073ea4229e500f747bd3742f3c4432aba8d307d89666e122736800f05148fc27
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_batch_source.mojo 
-    PASS [ 7.745 ] test_batch_source
+    PASS [ 37.233 ] test_batch_source
 --------
-Summary [ 7.745 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 37.233 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

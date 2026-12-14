@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_mixedmodels_check.mojo 
-    PASS [ 3.497 ] test_gee
-    PASS [ 0.110 ] test_lmm
-    PASS [ 12.829 ] test_glmm
+    PASS [ 0.394 ] test_gee
+    PASS [ 14.674 ] test_lmm
+    PASS [ 9.913 ] test_glmm
 --------
-Summary [ 16.438 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 24.983 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

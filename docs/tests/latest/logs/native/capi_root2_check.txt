@@ -1,19 +1,19 @@
 check: capi_root2_check
 own_sha256: 22dd80f3843cf4473dcb636751702b151c975a9e0068125fd695f2c5e0e9d95d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27744
+maxrss_kb: 29952
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_capi_root2_check.mojo 
-    PASS [ 0.708 ] test_common_block_is_the_callers_words
-    PASS [ 0.019 ] test_by_name_and_unknown_name
-    PASS [ 0.010 ] test_dtype_and_missing_refused
-    PASS [ 0.456 ] test_float32_only_weight_given_float64_is_refused_by_name
+    PASS [ 0.971 ] test_common_block_is_the_callers_words
+    PASS [ 0.016 ] test_by_name_and_unknown_name
+    PASS [ 0.008 ] test_dtype_and_missing_refused
+    PASS [ 0.470 ] test_float32_only_weight_given_float64_is_refused_by_name
     PASS [ 0.001 ] test_device_method
 --------
-Summary [ 1.194 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1.466 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

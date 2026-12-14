@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_labels_encode_columns.mojo 
-    PASS [ 11.562 ] test_encode_columns
-    PASS [ 189.225 ] test_encode_columns_split
+    PASS [ 27.845 ] test_encode_columns
+    PASS [ 339.653 ] test_encode_columns_split
 --------
-Summary [ 200.788 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 367.498 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

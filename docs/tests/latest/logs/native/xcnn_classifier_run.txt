@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xcnn_classifier_run.mojo 
-    PASS [ 4.556 ] test_case
+    PASS [ 4.504 ] test_case
 --------
-Summary [ 4.556 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.504 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

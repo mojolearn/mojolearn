@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_training_primitives.mojo 
-    PASS [ 9.163 ] test_primitives
+    PASS [ 8.324 ] test_primitives
 --------
-Summary [ 9.163 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.324 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

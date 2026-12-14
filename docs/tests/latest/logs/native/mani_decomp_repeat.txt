@@ -1,15 +1,15 @@
 check: mani_decomp_repeat
 own_sha256: 2f9dca1eb4dc1009d6266e12b942f5a5e9efad3e7c1a987596f95f4fe078c602
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mani_decomp_repeat.mojo 
-    PASS [ 866.929 ] test_cases
+    PASS [ 931.427 ] test_cases
 --------
-Summary [ 866.929 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 931.427 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

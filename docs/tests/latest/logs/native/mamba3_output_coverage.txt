@@ -1,15 +1,15 @@
 check: mamba3_output_coverage
 own_sha256: f01ceef75371fcf32eafe685cbf36f8cf01a982e1fa8ed54cffb7107a0dd1f5a
 rc: 0
-seconds: 0
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33024
+maxrss_kb: 31104
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mamba3_output_coverage.mojo 
-    PASS [ 15.899 ] test_output_coverage
+    PASS [ 185.984 ] test_output_coverage
 --------
-Summary [ 15.899 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 185.984 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

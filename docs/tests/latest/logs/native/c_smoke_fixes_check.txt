@@ -1,21 +1,22 @@
 check: c_smoke_fixes_check
-own_sha256: b194c84c7be9c0cbaf976734420e64bd07d47d2f984cfa820087d5db8dbc9a6c
+own_sha256: 82000171a47434af0ba78596d686eaf93df19b4b45100ce81388039eeea596fc
 rc: 0
-seconds: 0
-cases: 7
+seconds: 1
+cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 30720
 --- first error ---
 
-Running 7 tests for bin/tsgen/ts_c_smoke_fixes_check.mojo 
-    PASS [ 1.491 ] test_set_params_held_nested
-    PASS [ 0.010 ] test_sparse_dst_values_only
+Running 8 tests for bin/tsgen/ts_c_smoke_fixes_check.mojo 
+    PASS [ 5.857 ] test_set_params_held_nested
+    PASS [ 0.020 ] test_sparse_dst_values_only
     PASS [ 0.001 ] test_index_base_add_body
-    PASS [ 1.283 ] test_gp_kernel_handle
-    PASS [ 0.461 ] test_index_base_positions
-    PASS [ 0.427 ] test_causal_lm_generate_and_stream_ids
+    PASS [ 5.074 ] test_gp_kernel_handle
+    PASS [ 0.679 ] test_index_base_positions
+    PASS [ 0.636 ] test_causal_lm_generate_and_stream_ids
     PASS [ 0.001 ] test_index_base_add
+    PASS [ 10.313 ] test_streamed_class_weight_keys_reaching_no_class
 --------
-Summary [ 3.675 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 22.582 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

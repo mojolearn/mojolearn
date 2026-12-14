@@ -1,16 +1,16 @@
 
 Running 11 tests for bin/tsgen/ts_signal_spectral_check.mojo 
-    PASS [ 29.107 ] test_dpss
-    PASS [ 0.037 ] test_get_window_dpss
-    PASS [ 55.663 ] test_multitaper
-    PASS [ 19.303 ] test_ftest
-    PASS [ 0.061 ] test_lombscargle
+    PASS [ 28.626 ] test_dpss
+    PASS [ 0.036 ] test_get_window_dpss
+    PASS [ 32.338 ] test_multitaper
+    PASS [ 4.346 ] test_ftest
+    PASS [ 0.055 ] test_lombscargle
     PASS [ 0.005 ] test_fap
-    PASS [ 157.630 ] test_multitaper_adaptive
-    PASS [ 29.289 ] test_multitaper_complex
-    PASS [ 40.616 ] test_ftest_scale
-    PASS [ 2.756 ] test_lombscargle_weights_and_tau
-    PASS [ 0.015 ] test_fap_tails
+    PASS [ 142.783 ] test_multitaper_adaptive
+    PASS [ 28.979 ] test_multitaper_complex
+    PASS [ 35.749 ] test_ftest_scale
+    PASS [ 2.910 ] test_lombscargle_weights_and_tau
+    PASS [ 0.016 ] test_fap_tails
 --------
-Summary [ 334.489 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
+Summary [ 275.849 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
 

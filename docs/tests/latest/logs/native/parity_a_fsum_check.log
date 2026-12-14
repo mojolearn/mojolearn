@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_parity_a_fsum_check.mojo 
-    PASS [ 7.393 ] test_fsum_edge_cases
-    PASS [ 16.571 ] test_fsum_random_sweep
+    PASS [ 2.097 ] test_fsum_edge_cases
+    PASS [ 6.273 ] test_fsum_random_sweep
 --------
-Summary [ 23.965 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 8.370 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

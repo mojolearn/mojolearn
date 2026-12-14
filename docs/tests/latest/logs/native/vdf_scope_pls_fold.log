@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_vdf_scope_pls_fold.mojo 
-    PASS [ 31.836 ] test_host_fixtures
+    PASS [ 60.442 ] test_host_fixtures
     PASS [ 0.001 ] test_device_fixtures
 --------
-Summary [ 31.837 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 60.442 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

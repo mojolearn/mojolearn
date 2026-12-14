@@ -1,15 +1,15 @@
 check: neighbors_knn_run
 own_sha256: b792356d239218024d8f475f723bef8d1619bfc64cbf0ccc8a1a510d7583ef95
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_neighbors_knn_run.mojo 
-    PASS [ 16.882 ] test_fixtures
+    PASS [ 2.719 ] test_fixtures
 --------
-Summary [ 16.882 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.719 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

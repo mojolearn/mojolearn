@@ -12,7 +12,7 @@ MinEntropy borders vs CatBoost (bench/minentropy_oracle.txt):
   all 10 budgets match CatBoost exactly
 
 Running 1 tests for bin/tsgen/ts_min_entropy_check.mojo 
-    PASS [ 62.766 ] test_min_entropy
+    PASS [ 34.487 ] test_min_entropy
 --------
-Summary [ 62.766 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 34.487 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

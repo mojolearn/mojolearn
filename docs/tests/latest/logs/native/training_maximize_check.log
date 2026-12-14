@@ -8,7 +8,7 @@ OK   adamw_clip1 : production flip == -g restatement, bitwise
 maximize_check: PASS
 
 Running 1 tests for bin/tsgen/ts_training_maximize_check.mojo 
-    PASS [ 0.234 ] test_run_checks
+    PASS [ 0.233 ] test_run_checks
 --------
-Summary [ 0.234 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.233 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

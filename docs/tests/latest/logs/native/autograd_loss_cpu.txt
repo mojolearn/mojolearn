@@ -1,11 +1,11 @@
 check: autograd_loss_cpu
 own_sha256: ebf2c27cd61f19d5dd5dae54122348833fd4d949af3eeb152d93656c58bfda29
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29184
 --- first error ---
 PASS r2_score elements 1 digest 11462135571595039717
 PASS r2_score/constant_perfect elements 1 digest 14176535105233549209
@@ -18,7 +18,7 @@ PASS roc_auc/refuses_one_class
 PASS loss_checks cases=15
 
 Running 1 tests for bin/tsgen/ts_autograd_loss_cpu.mojo 
-    PASS [ 113.733 ] test_loss_cpu
+    PASS [ 132.567 ] test_loss_cpu
 --------
-Summary [ 113.733 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 132.567 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

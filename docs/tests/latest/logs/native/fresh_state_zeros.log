@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_fresh_state_zeros.mojo 
-    PASS [ 0.041 ] test_fresh_slot
-    PASS [ 0.003 ] test_reopened_slot
-    PASS [ 0.008 ] test_grown_slot
+    PASS [ 0.048 ] test_fresh_slot
+    PASS [ 0.004 ] test_reopened_slot
+    PASS [ 0.007 ] test_grown_slot
 --------
-Summary [ 0.053 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.060 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

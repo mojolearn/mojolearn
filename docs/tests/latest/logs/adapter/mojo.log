@@ -766,11 +766,11 @@ cases X 1248
 left X 66 (function cases and checks this runner cannot replay: the LEFT lines above)
 cases S 6
 cases E 282 (every case of the estimator records, this column)
-cases M 1220 (failed 0)
+cases M 1223 (failed 0)
 skipped 2952 (E: LEFT or SKIP lines above; V: a verify lane: the core verify runs them)
 failed X/S/E 0
-CONFORMANCE replayed 2756 failed 0
-mojo_api_smoke: conformance cases replayed: 2756
+CONFORMANCE replayed 2759 failed 0
+mojo_api_smoke: conformance cases replayed: 2759
 mojo_api_smoke: function_case PASS
 mojo_api_smoke: unrouted_case PASS
 mojo_api_smoke: sizing_case PASS

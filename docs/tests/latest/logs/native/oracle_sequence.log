@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_sequence.mojo 
-    PASS [ 4.895 ] test_sequence_oracle
+    PASS [ 16.394 ] test_sequence_oracle
 --------
-Summary [ 4.895 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.394 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -21,7 +21,7 @@ cases E 444
 cases S 6
 cases V 2764
 cases X 563
-cases M 1246
+cases M 1249
 skipped 242
 SKIP MCMC: nested
 SKIP MultivariateNormalModel: own_smoke
@@ -435,5 +435,5 @@ SKIP member case csmoke_b.p3nncnn_care_case_device_first_gpu: member case csmoke
 SKIP member case csmoke_b.cases2_p3digest_fast_training_digest: member case csmoke_b.cases2_p3digest_fast_training_digest: of another column (fast)
 SKIP member case csmoke_c.wire6_fast_kernels2_haversine: member case csmoke_c.wire6_fast_kernels2_haversine: of another column (gpu_fast)
 SKIP member case csmoke_c.wire6_fast_kernels2_minkowski_subnormal: member case csmoke_c.wire6_fast_kernels2_minkowski_subnormal: of another column (gpu_fast_cuda_hip)
-CONFORMANCE replayed 1984 failed 0
-MATLAB tests: passed 5089 failed 0 skipped 412
+CONFORMANCE replayed 1987 failed 0
+MATLAB tests: passed 5092 failed 0 skipped 412

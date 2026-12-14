@@ -1,12 +1,12 @@
 # Test evidence
 
-This directory shows that commit `d529dfa3e867633e0b1f49da8e15e224c78c8848` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
+This directory shows that commit `6fad60973f70ec4c7e45b1fc8aefe41a9ca592f2` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
 the exact code of that commit; the table is written only when every row passes, and it replaces this directory
 whole (older tables are not kept here).
 
 - 911 native checks, 10 language adapters replaying every conformance case, 25 verify rows (25 with a reference not yet recorded)
-- written for: the merge to main of `d529dfa3e867633e0b1f49da8e15e224c78c8848`
-- the rows were proven at 5 commits
+- written for: the merge to main of `6fad60973f70ec4c7e45b1fc8aefe41a9ca592f2`
+- the rows were proven at 4 commits
 
 ## How to read a row
 

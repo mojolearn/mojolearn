@@ -1,15 +1,15 @@
 check: parity_a_resample_check
 own_sha256: ac6ae048494d10136f7d290ea06e722b55c0f5b2f74631e128f5bd99f7875e28
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 27264
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_resample_check.mojo 
-    PASS [ 5.790 ] test_resample_host_relations
+    PASS [ 6.962 ] test_resample_host_relations
 --------
-Summary [ 5.790 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.962 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

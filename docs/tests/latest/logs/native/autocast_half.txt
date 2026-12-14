@@ -1,11 +1,11 @@
 check: autocast_half
 own_sha256: 5db126264f30ae27e1251f8ad82eac419d1b3381140290295eb854a2cf7b9da8
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 25396
 --- first error ---
 AUTOCAST_HALF table digest 5033083687355778423
 PASS AUTOCAST_HALF round op 19
@@ -14,11 +14,11 @@ AUTOCAST_HALF kept digest 17308643076781985719
 AUTOCAST_HALF kept float32 0x3dcccccd
 
 Running 5 tests for bin/tsgen/ts_autocast_half.mojo 
-    PASS [ 0.028 ] test_half_round_bits_table
-    PASS [ 0.179 ] test_round_op_columns
-    PASS [ 0.116 ] test_model_predict_half
-    PASS [ 0.017 ] test_kept_block_and_binary_probabilities
-    PASS [ 0.019 ] test_kept_float32_block_and_host_store
+    PASS [ 0.049 ] test_half_round_bits_table
+    PASS [ 0.285 ] test_round_op_columns
+    PASS [ 0.165 ] test_model_predict_half
+    PASS [ 0.025 ] test_kept_block_and_binary_probabilities
+    PASS [ 6.078 ] test_kept_float32_block_and_host_store
 --------
-Summary [ 0.361 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 6.603 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

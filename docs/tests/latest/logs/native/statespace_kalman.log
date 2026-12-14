@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_statespace_kalman.mojo 
-    PASS [ 339.315 ] test_statespace_kalman
+    PASS [ 292.251 ] test_statespace_kalman
 --------
-Summary [ 339.315 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 292.251 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

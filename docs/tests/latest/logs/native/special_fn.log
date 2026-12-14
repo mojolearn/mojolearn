@@ -6,7 +6,7 @@ SPECIAL_FN unit 3 digest 16915453666996170717
 PASS SPECIAL_FN units 5
 
 Running 1 tests for bin/tsgen/ts_special_fn.mojo 
-    PASS [ 5.660 ] test_special_fn
+    PASS [ 1.934 ] test_special_fn
 --------
-Summary [ 5.660 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.934 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

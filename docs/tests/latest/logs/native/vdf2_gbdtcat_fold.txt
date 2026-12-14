@@ -1,11 +1,11 @@
 check: vdf2_gbdtcat_fold
 own_sha256: 8f2ccc0e71a0dd4e776a99efc3db93fc10d2ec81983055da2ea3ae17012d6685
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28032
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_vdf2_gbdtcat_fold.mojo 

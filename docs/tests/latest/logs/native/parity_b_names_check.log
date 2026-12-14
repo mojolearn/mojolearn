@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tslink-inc/native/parity_b_names_check.mojo 
-    PASS [ 5.907 ] test_one_to_one_names
-    PASS [ 2.309 ] test_class_prefixed_names
-    PASS [ 0.409 ] test_polynomial_names
-    PASS [ 2.882 ] test_selected_names
-    PASS [ 0.175 ] test_spline_names
-    PASS [ 0.232 ] test_isotonic_name
-    PASS [ 0.209 ] test_imputer_drops_empty
-    PASS [ 0.173 ] test_not_fitted
+    PASS [ 1.642 ] test_one_to_one_names
+    PASS [ 3.419 ] test_class_prefixed_names
+    PASS [ 0.411 ] test_polynomial_names
+    PASS [ 14.646 ] test_selected_names
+    PASS [ 0.332 ] test_spline_names
+    PASS [ 0.234 ] test_isotonic_name
+    PASS [ 7.115 ] test_imputer_drops_empty
+    PASS [ 0.269 ] test_not_fitted
 --------
-Summary [ 12.300 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 28.071 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

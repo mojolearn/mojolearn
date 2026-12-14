@@ -62,7 +62,7 @@ FOLD 100000x1/cols/round/vjp extent 1 outputs 100000 worst_rel 0.0 digest 844820
 PASS fold cases 60 summary 1659107034270154872
 
 Running 1 tests for bin/tsgen/ts_autograd_fold_cpu.mojo 
-    PASS [ 4545.257 ] test_fold_cpu
+    PASS [ 6296.665 ] test_fold_cpu
 --------
-Summary [ 4545.257 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6296.665 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

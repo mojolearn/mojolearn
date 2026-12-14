@@ -5,20 +5,20 @@ seconds: 1
 cases: 14
 failed_cases: 0
 skipped: 0
-maxrss_kb: 25736
+maxrss_kb: 28416
 --- first error ---
-    PASS [ 1.444 ] test_fft_lengths_against_dft
-    PASS [ 12.448 ] test_roundtrip_and_ortho
-    PASS [ 13.673 ] test_real_forms
+    PASS [ 1.463 ] test_fft_lengths_against_dft
+    PASS [ 19.452 ] test_roundtrip_and_ortho
+    PASS [ 18.019 ] test_real_forms
     PASS [ 0.020 ] test_inner_axis
-    PASS [ 6.258 ] test_shift
-    PASS [ 4.843 ] test_freq
-    PASS [ 18.144 ] test_sht_grids
-    PASS [ 4.624 ] test_sht_constant_and_roundtrip
-    PASS [ 11.596 ] test_vsht_table_closed_forms
-    PASS [ 14.997 ] test_vsht_roundtrip
-    PASS [ 11.553 ] test_tables_kept
+    PASS [ 6.879 ] test_shift
+    PASS [ 3.496 ] test_freq
+    PASS [ 5.239 ] test_sht_grids
+    PASS [ 18.268 ] test_sht_constant_and_roundtrip
+    PASS [ 13.395 ] test_vsht_table_closed_forms
+    PASS [ 15.606 ] test_vsht_roundtrip
+    PASS [ 16.995 ] test_tables_kept
     PASS [ 0.001 ] test_sht_resident_table
 --------
-Summary [ 99.737 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 118.970 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

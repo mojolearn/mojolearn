@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 28416
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_optimizer_device.mojo 
-    PASS [ 13.104 ] test_storage
+    PASS [ 22.994 ] test_storage
 --------
-Summary [ 13.104 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 22.994 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

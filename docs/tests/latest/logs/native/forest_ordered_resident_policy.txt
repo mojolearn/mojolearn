@@ -1,16 +1,16 @@
 check: forest_ordered_resident_policy
 own_sha256: 336048350a3544a88e64f7a8ff643d1f8d4c5124af840bcd32204c0b7cef22bf
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 30336
 --- first error ---
 PASS forest ordered resident policy
 
 Running 1 tests for bin/tsgen/ts_forest_ordered_resident_policy.mojo 
-    PASS [ 0.046 ] test_forest_ordered_resident_policy
+    PASS [ 0.022 ] test_forest_ordered_resident_policy
 --------
-Summary [ 0.046 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.022 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

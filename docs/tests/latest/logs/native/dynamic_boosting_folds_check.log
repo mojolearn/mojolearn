@@ -13,7 +13,7 @@
 dynamic boosting folds: F1-F12 pass -- CreateFolds, MinEstimationSize, both groupings, both device arms, both boosting types
 
 Running 1 tests for bin/tsgen/ts_dynamic_boosting_folds_check.mojo 
-    PASS [ 13.558 ] test_dynamic_boosting_folds
+    PASS [ 62.497 ] test_dynamic_boosting_folds
 --------
-Summary [ 13.558 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 62.497 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

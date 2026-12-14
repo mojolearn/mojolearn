@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31104
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_kmeans_member_scope.mojo 
-    PASS [ 2.468 ] test_kmeans_member_scope
+    PASS [ 1.721 ] test_kmeans_member_scope
 --------
-Summary [ 2.468 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.721 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

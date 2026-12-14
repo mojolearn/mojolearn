@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_lowbit.mojo 
-    PASS [ 1.492 ] test_lowbit_oracle
+    PASS [ 19.146 ] test_lowbit_oracle
 --------
-Summary [ 1.492 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.146 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

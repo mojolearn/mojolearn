@@ -1,7 +1,6 @@
-w25 pipeline: NO-DOWNLOAD ASSERTION NOT ASSERTED on this build: the fits ran in built units, whose hand-off counters this program cannot read (owed: FOLLOWUPS)
 
 Running 1 tests for bin/tsgen/ts_w25_pipeline.mojo 
-    PASS [ 11.249 ] test_pipeline_cases
+    PASS [ 11.355 ] test_pipeline_cases
 --------
-Summary [ 11.249 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.355 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -6,7 +6,7 @@ STREAM_FITS records: early stop at 8 best pass 1.0
 PASS STREAM_FITS units 5
 
 Running 1 tests for bin/tsgen/ts_stream_fits.mojo 
-    PASS [ 60.832 ] test_stream_fits
+    PASS [ 445.257 ] test_stream_fits
 --------
-Summary [ 60.832 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 445.257 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

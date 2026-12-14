@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/lock_device_neighbors_check.mojo 
-    PASS [ 11.666 ] test_kneighbors_regressor_threads
+    PASS [ 28.877 ] test_kneighbors_regressor_threads
 --------
-Summary [ 11.666 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 28.877 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_trees_et_quality.mojo 
-    PASS [ 519.771 ] test_et_quality
+    PASS [ 348.356 ] test_et_quality
 --------
-Summary [ 519.771 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 348.356 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

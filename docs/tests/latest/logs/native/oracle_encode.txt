@@ -1,15 +1,15 @@
 check: oracle_encode
 own_sha256: 7eaa4493523c0e99a9713851bd15a92b4a3cf4b0d531166f6780a654f637cfea
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 31488
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_encode.mojo 
-    PASS [ 2.067 ] test_encode_oracle
+    PASS [ 18.057 ] test_encode_oracle
 --------
-Summary [ 2.067 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.057 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

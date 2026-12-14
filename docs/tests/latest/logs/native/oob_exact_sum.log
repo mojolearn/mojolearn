@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oob_exact_sum.mojo 
-    PASS [ 14.139 ] test_oob_exact_sum
+    PASS [ 3.092 ] test_oob_exact_sum
 --------
-Summary [ 14.139 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.092 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 check: prep_kbins
 own_sha256: 343ab68dad8b244512c3e8b4380f91953130620c0baa0d69cd329a77728063e8
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
@@ -9,10 +9,10 @@ maxrss_kb: 31488
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_prep_kbins.mojo 
-    PASS [ 7.096 ] test_strategies
-    PASS [ 1.707 ] test_onehot
-    PASS [ 2.021 ] test_kbins_quantile_methods
-    PASS [ 1.379 ] test_kbins_sample_weight
+    PASS [ 20.921 ] test_strategies
+    PASS [ 2.923 ] test_onehot
+    PASS [ 8.984 ] test_kbins_quantile_methods
+    PASS [ 11.225 ] test_kbins_sample_weight
 --------
-Summary [ 12.205 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 44.054 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

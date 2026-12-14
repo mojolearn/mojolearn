@@ -1,11 +1,11 @@
 check: portable_log2_64_check
 own_sha256: bc8772a2cea35a3ff9a363968401b6bfd601de4bdf76cdac23c4bbf7a2e53e73
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29952
 --- first error ---
 portable_log2_64: 2098 powers exact; boundary inputs 82
 portable_log2_64: 262144 hashed doubles; worst 1 ulp from this host's libm at x = 7.38097006515398e-26 ; 0 beyond 2 ulp; edges exact
@@ -13,7 +13,7 @@ portable_log2_64 device-independent hash: 18138053008657378164
 portable log2_64 check OK
 
 Running 1 tests for bin/tsgen/ts_portable_log2_64_check.mojo 
-    PASS [ 35.744 ] test_portable_log2_64
+    PASS [ 10.319 ] test_portable_log2_64
 --------
-Summary [ 35.744 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.319 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: cross_vendor_loopback
 own_sha256: 036f4c070b91753e9ceeb1c7b4bfb31bc2375528461d3b4c7964810812aa3472
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_cross_vendor_loopback.mojo 
-    PASS [ 3.704 ] test_loopback
+    PASS [ 21.489 ] test_loopback
 --------
-Summary [ 3.704 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 21.489 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

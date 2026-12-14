@@ -5,20 +5,20 @@ seconds: 8
 cases: 14
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31872
+maxrss_kb: 30336
 --- first error ---
-    PASS [ 1692.124 ] test_fixed_parameters_held
-    PASS [ 2679.371 ] test_upper_bound_holds_the_estimate
-    PASS [ 0.046 ] test_bounds_refusals
-    PASS [ 0.121 ] test_rate_forms_match_the_clearance_forms
-    PASS [ 192.852 ] test_rate_form_objective_and_gradient
-    PASS [ 1.978 ] test_lag_and_bioavailability_against_the_closed_form
-    PASS [ 698.435 ] test_lag_and_bioavailability_gradients
-    PASS [ 765.787 ] test_combined1_gradients
+    PASS [ 1258.090 ] test_fixed_parameters_held
+    PASS [ 2453.748 ] test_upper_bound_holds_the_estimate
+    PASS [ 0.040 ] test_bounds_refusals
+    PASS [ 0.116 ] test_rate_forms_match_the_clearance_forms
+    PASS [ 236.493 ] test_rate_form_objective_and_gradient
+    PASS [ 4.948 ] test_lag_and_bioavailability_against_the_closed_form
+    PASS [ 861.013 ] test_lag_and_bioavailability_gradients
+    PASS [ 999.007 ] test_combined1_gradients
     PASS [ 0.017 ] test_combined1_variance
-    PASS [ 1.945 ] test_dose_parameter_refusals
-    PASS [ 0.004 ] test_too_many_structural_parameters
-    PASS [ 1438.379 ] test_shrinkage_forms
+    PASS [ 11.203 ] test_dose_parameter_refusals
+    PASS [ 0.005 ] test_too_many_structural_parameters
+    PASS [ 1705.212 ] test_shrinkage_forms
 --------
-Summary [ 7471.142 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 7529.975 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

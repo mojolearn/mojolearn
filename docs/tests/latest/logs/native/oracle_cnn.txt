@@ -1,15 +1,15 @@
 check: oracle_cnn
 own_sha256: a19b4a0d4f38e2a4c210d6bc8aa72fc12d6733797f500b03c64211e4520a695d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_cnn.mojo 
-    PASS [ 6.879 ] test_cnn_oracle
+    PASS [ 41.545 ] test_cnn_oracle
 --------
-Summary [ 6.879 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 41.545 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

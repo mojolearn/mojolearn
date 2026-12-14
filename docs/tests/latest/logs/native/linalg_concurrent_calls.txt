@@ -1,16 +1,16 @@
 check: linalg_concurrent_calls
 own_sha256: 3d0d7336d06771ab87f955d807e2531b1162876288013944485165c970b9d218
 rc: 0
-seconds: 3
+seconds: 2
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 31488
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_linalg_concurrent_calls.mojo 
-    PASS [ 1356.874 ] test_qr_svd_concurrent
-    PASS [ 269.062 ] test_owners_interleaved
+    PASS [ 1297.659 ] test_qr_svd_concurrent
+    PASS [ 714.744 ] test_owners_interleaved
 --------
-Summary [ 1625.936 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 2012.404 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

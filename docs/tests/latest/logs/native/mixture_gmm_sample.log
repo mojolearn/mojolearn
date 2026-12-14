@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mixture_gmm_sample.mojo 
-    PASS [ 51.845 ] test_cases
+    PASS [ 49.497 ] test_cases
 --------
-Summary [ 51.845 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 49.497 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

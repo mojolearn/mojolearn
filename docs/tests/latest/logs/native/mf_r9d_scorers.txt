@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_r9d_scorers.mojo 
-    PASS [ 5.451 ] test_mf_r9d_scorers
+    PASS [ 1.822 ] test_mf_r9d_scorers
 --------
-Summary [ 5.451 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.822 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

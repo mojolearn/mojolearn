@@ -1,24 +1,24 @@
 check: nmtran_check
 own_sha256: b407021ac21e109d2001c4af215fbed26f937fcf3ff2ce3bb604a54dfc22724e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 10
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27396
+maxrss_kb: 30720
 --- first error ---
 
 Running 10 tests for bin/tsgen/ts_nmtran_check.mojo 
-    PASS [ 2.237 ] test_theophylline_oral_spec
-    PASS [ 0.259 ] test_twocmt_iv_spec
-    PASS [ 0.141 ] test_iv_two_cmt_tutorial_form
+    PASS [ 0.401 ] test_theophylline_oral_spec
+    PASS [ 0.214 ] test_twocmt_iv_spec
+    PASS [ 0.143 ] test_iv_two_cmt_tutorial_form
     PASS [ 0.080 ] test_one_cmt_fo_w_form
-    PASS [ 0.437 ] test_refusals_by_name
-    PASS [ 0.079 ] test_trans1_rate_constants_mapped
-    PASS [ 0.095 ] test_lag_bioavailability_and_sd_sum_mapped
-    PASS [ 0.562 ] test_bounds_and_fix_mapped
-    PASS [ 0.137 ] test_report_in_nonmem_order
-    PASS [ 2.698 ] test_report_transformed_thetas
+    PASS [ 0.450 ] test_refusals_by_name
+    PASS [ 0.082 ] test_trans1_rate_constants_mapped
+    PASS [ 0.087 ] test_lag_bioavailability_and_sd_sum_mapped
+    PASS [ 0.588 ] test_bounds_and_fix_mapped
+    PASS [ 0.139 ] test_report_in_nonmem_order
+    PASS [ 0.175 ] test_report_transformed_thetas
 --------
-Summary [ 6.730 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 2.363 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

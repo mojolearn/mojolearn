@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_astro.mojo 
-    PASS [ 28.055 ] test_astro_oracle
+    PASS [ 8.893 ] test_astro_oracle
 --------
-Summary [ 28.055 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.893 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

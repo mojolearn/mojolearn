@@ -1,18 +1,18 @@
 check: parity_b_options_check
 own_sha256: e6f33b69c400b2a6ae2d14679722a860e9a6b969e46a7ce4c03e8e76edb305e7
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31872
+maxrss_kb: 28800
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/parity_b_options_check.mojo 
-    PASS [ 10.558 ] test_scrublet_refusals
-    PASS [ 1.013 ] test_umap_options
-    PASS [ 5.064 ] test_svc_probability
-    PASS [ 17.899 ] test_mlp_shapes
+    PASS [ 22.410 ] test_scrublet_refusals
+    PASS [ 0.915 ] test_umap_options
+    PASS [ 29.957 ] test_svc_probability
+    PASS [ 73.777 ] test_mlp_shapes
 --------
-Summary [ 34.536 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 127.060 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 
