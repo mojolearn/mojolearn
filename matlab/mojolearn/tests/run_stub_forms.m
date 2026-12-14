@@ -215,9 +215,17 @@ p = m.get_params();
 check(double(p.n_clusters) == 3, 'n_clusters after the refusal');
 m.set_params('n_clusters', 5);
 check(double(m.get_params('n_clusters')) == 5, 'n_clusters');
-% an int answer is MATLAB's int64, its exact carrier, whatever its size (was a double within 2^53: a fits rule of the
-% gateway's own)
-check(isa(p.n_clusters, 'int64') && isa(m.get_params('n_clusters'), 'int64'), class(p.n_clusters));
+% an int answer has the type its schema range states, whatever its value (core/schema/int_ranges/int_ranges.json):
+% n_clusters is 32-bit by definition, an int32; any other integer the int64 the core stores (was a double within 2^53)
+check(isa(p.n_clusters, 'int32') && isa(m.get_params('n_clusters'), 'int32'), class(p.n_clusters));
+check(isa(mojolearn.Model.int_answer(int64(2)^40, 'random_state'), 'int64'), 'a 64-bit parameter stays int64');
+threw = false;
+try
+    mojolearn.Model.int_answer(int64(2)^40, 'n_iter_');
+catch
+    threw = true;
+end
+check(threw, 'a 32-bit name outside int32 is refused, never saturated');
 end
 
 function t_construction_with_a_block()
