@@ -1080,7 +1080,18 @@ func glueMemberCase(t *testing.T, mc glueNode) {
 			}
 		case "make":
 			var m *Model
-			m, err = NewModel(c.get("name").str(), values...)
+			if fw := c.get("framework"); fw.kind == 'o' {
+				// a framework make (member_cases_run.h mc_make: mojolearn_estimator_new_framework with the record's
+				// framework, model and mode; the case names no class), through NewFramework (was NewModel(""): the
+				// stand-in saw a construction of class "")
+				var e Estimator
+				e, err = NewFramework(fw.get("framework").str(), fw.get("model").str(), fw.get("mode").str(), values...)
+				if e != nil {
+					m = e.base()
+				}
+			} else {
+				m, err = NewModel(c.get("name").str(), values...)
+			}
 			if m != nil && as != "" {
 				states[as] = m
 			} else if m != nil {
