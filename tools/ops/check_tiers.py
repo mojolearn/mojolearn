@@ -116,7 +116,9 @@ ADAPTER_PATHS = {
 TEMPLATE_ADAPTER = {"python_template.py": "python", "cpp_template.py": "cpp", "go_template.py": "go",
                     "rust_template.py": "rust", "julia_template.py": "julia", "r_template.py": "r",
                     "lean_template.py": "lean", "matlab_template.py": "matlab", "mojo_template.py": "mojo",
-                    "matlab_own_names.txt": "matlab", "r_attached_names.txt": "r"}
+                    "matlab_own_names.txt": "matlab", "r_attached_names.txt": "r",
+                    # lane w140: the R C glue's generator and its fixed text
+                    "r_glue.py": "r", "r_glue.c.in": "r"}
 #: what every adapter reads or is generated from (the shared value forms, the ABI, the generator, the case format)
 ALL_ADAPTERS = ("tools/ops/gen_adapters.py", "tools/ops/adapter_templates/", "src/capi/mojolearn_api.json",
                 "src/capi/mojolearn_core.h", "src/capi/mojolearn_functions.h", "src/capi/mojolearn_estimators.h",

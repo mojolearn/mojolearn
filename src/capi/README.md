@@ -175,7 +175,7 @@ LANGUAGE ADAPTERS (C_LIBRARY_PASS3_SPEC.md 7.3; each one runtime, one template, 
 
 | language | runtime | template | runner |
 |---|---|---|---|
-| R | `r/mojolearn/R/model.R`, `r/mojolearn/src/mojolearn_glue.c` | `tools/ops/adapter_templates/r_template.py` | `r/mojolearn/tests/testthat` |
+| R | `r/mojolearn/R/model.R`, `r/mojolearn/src/mojolearn_glue.c` (generated from `tools/ops/adapter_templates/r_glue.c.in`) | `tools/ops/adapter_templates/r_template.py`, `r_glue.py` | `r/mojolearn/tests/testthat` |
 | Mojo | `mojo_api/member.mojo` | `tools/ops/adapter_templates/mojo_template.py` | `mojo_api/tests` |
 | C++ | `cpp/include/mojolearn/mojolearn.hpp` (header-only C++17, RAII) | `tools/ops/adapter_templates/cpp_template.py` | `cpp` CTest conformance |
 | Rust | `rust/mojolearn-sys`, `rust/mojolearn` (Drop frees, `Result`) | `tools/ops/adapter_templates/rust_template.py` | `cargo test` |
