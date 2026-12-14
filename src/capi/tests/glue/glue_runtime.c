@@ -353,6 +353,10 @@ typedef struct {
     int nlinks, nlink_args;
     int64_t *link_sym, *link_vals;
     int64_t link_handles[8];
+    /* stand-in: a construction made AGAIN after every twin of it was taken (the glue test's typed replay of a case the
+     * dynamic replay made already): its candidates are every symbol of the chain, taken or not, and it is bound like a
+     * twin to the one whose record holds its next call (an alias: a state of its own, its own epoch) */
+    int alias;
 } sinst;
 
 static imap g_states;      /* handle -> sinst */
@@ -2106,7 +2110,7 @@ static void twin_try(twin_search *t, int depth) {
     sinst *s = t->s[depth];
     for (int j = 0; j < s->ncands && t->tries < TWIN_TRIES; ++j) {
         int64_t sym = s->cands[j];
-        if (imap_get(&g_sym_bound, sym) != NULL) continue;
+        if (!s->alias && imap_get(&g_sym_bound, sym) != NULL) continue;
         int taken = 0;
         for (int i = 0; i < depth; ++i) taken |= t->s[i]->cands[t->at[i]] == sym;
         if (taken) continue;
@@ -2170,7 +2174,7 @@ static glue_entry *bind_twin(glue_call *c) {
     char *first_key = NULL;
     int kept = 0;
     for (int i = 0; i < s->ncands; ++i) {
-        if (imap_get(&g_sym_bound, s->cands[i]) != NULL) continue;
+        if (!s->alias && imap_get(&g_sym_bound, s->cands[i]) != NULL) continue;
         snprintf(to, sizeof to, "S%" PRId64 "@", s->cands[i]);
         char *k = replace_all(sb_cstr(&c->key), from, to);
         char *a = c->has_alt ? replace_all(sb_cstr(&c->alt), from, to) : NULL;
@@ -2809,25 +2813,31 @@ void go_new_state(glue_call *c, const char *name, int64_t *p) {
         LOCK();
         /* (a construction of unbound twin arguments: the chains of every assignment that matched, heads_add) */
         int nchains = c->nheads > 1 ? c->nheads : 1;
-        for (int h = 0; h < nchains; ++h) {
-            glue_entry *chain = c->nheads > 1 ? c->heads[h] : c->head;
-            for (glue_entry *e = chain; e != NULL && n < TWIN_HEADS; e = e->next) {
-                char *w = outs_get(e->outs, name);
-                if (w != NULL && w[0] == 'S') {
-                    int64_t sym = strtoll(w + 1, NULL, 10);
-                    int dup = 0;
-                    for (int i = 0; i < n && !dup; ++i) dup = cands[i] == sym;
-                    if (!dup && imap_get(&g_sym_bound, sym) == NULL) {
-                        from[n] = c->nheads > 1 ? h : -1;
-                        cands[n++] = sym;
+        /* pass 0: the twins not taken; pass 1 (none left: the construction made again, sinst.alias): every symbol */
+        int alias = 0;
+        for (int pass = 0; pass < 2 && n == 0; ++pass) {
+            alias = pass;
+            for (int h = 0; h < nchains; ++h) {
+                glue_entry *chain = c->nheads > 1 ? c->heads[h] : c->head;
+                for (glue_entry *e = chain; e != NULL && n < TWIN_HEADS; e = e->next) {
+                    char *w = outs_get(e->outs, name);
+                    if (w != NULL && w[0] == 'S') {
+                        int64_t sym = strtoll(w + 1, NULL, 10);
+                        int dup = 0;
+                        for (int i = 0; i < n && !dup; ++i) dup = cands[i] == sym;
+                        if (!dup && (pass == 1 || imap_get(&g_sym_bound, sym) == NULL)) {
+                            from[n] = c->nheads > 1 ? h : -1;
+                            cands[n++] = sym;
+                        }
                     }
+                    free(w);
                 }
-                free(w);
             }
         }
         sinst *s;
         if (n > 1) {
             s = sinst_new(++g_alias_next, cands[0]);
+            s->alias = alias;
             s->cands = (int64_t *)malloc(sizeof(int64_t) * (size_t)n);
             if (s->cands == NULL) abort();
             memcpy(s->cands, cands, sizeof(int64_t) * (size_t)n);
