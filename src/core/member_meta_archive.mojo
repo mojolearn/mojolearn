@@ -195,6 +195,7 @@ from core.member_host_door import member_host_clone
 from core.member_host_params import member_host_class
 # lane w64-r-setparams: a state blob's newest named values given to the loaded state (`_saved_values_apply`)
 from core.member_host_params import member_host_set_params
+from core.member_host_params import member_host_pending_drop  # audit w80a-state: `_saved_values_apply`
 from core.member_schema import _same_value
 from core.member_schema_types import SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 from core.member_schema_hash import SCHEMA_HASH  # (lane w55-schema-tables: the one-word module, not the table)
@@ -616,7 +617,8 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
     bytes) given to the loaded state: each saved value that differs from what the inner bytes gave back (the record's
     value, else the class default) is sent to the core's set_params (core/member_host_params.mojo
     `member_host_set_params`: the state made again from them, its fit carried, or, where the member refuses the carry,
-    the values WAIT for the next fit, as they did on the saved state), so get_params, the next fit and a clone read the
+    the values WAIT for the next fit, as they did on the saved state: a WAITING tail only; an OWN tail's refused carry
+    leaves the state as its inner bytes made it, audit w80a-state), so get_params, the next fit and a clone read the
     values the saved state held. `device` is never sent (the load's `device` argument decides it). A nested estimator
     value is sent only for a waiting replacement (a model file's own estimator values come back from the file; their
     handles always differ). The nested estimators' states the settings made are freed after (the remake holds clones,
@@ -678,10 +680,19 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
     # other family clones its nested estimators: freed, as before. CARE: once per load whose tail sends a value; a scan
     # of a few handles
     var before = meta_children_orphaned(made.record)
+    var pending_before = made.record.pending
     try:
         member_host_set_params(made.plan, made.state, made.record, keys, values)
     except:
         pass  # the state as its inner bytes made it
+    if not waiting and made.record.pending != pending_before:
+        # audit w80a-state (lane w80-state-tail's open doubt): an OWN tail is written only for a state whose every value
+        # lives in its fit (a set_params whose carry was refused leaves the WAITING mark instead), so a load must not
+        # leave a replacement waiting: it made the next fit start from scratch (a warm_start=True estimator lost the
+        # fit it continues) and refused partial_fit in the carry's words, which the saved state did neither. Where the
+        # member refuses the carry here, the replacement is dropped: the state stays as its inner bytes made it (the
+        # rule above for a refused set_params). One compare per load whose tail sends a value
+        member_host_pending_drop(made.record)
     var held = List[Int]()   # the handles a holding live or waiting record names
     var named = List[Int]()  # every handle the live or waiting record names
     _holder_names(made.plan, made.record, held, named)
