@@ -50,6 +50,8 @@ from capi.result_c import (
     result_c_get, result_c_shape, result_c_count, result_c_name, result_c_form, result_c_fields, result_c_read,
     result_c_notice,
 )
+# the C root's small pointer and text helpers (capi/result_c.mojo), not copies of them
+from capi.result_c import _put, _put_or_skip as _put_if, _c_text
 
 # @stand-in-generated-header-words (tools/ops/gen_stand_in.py writes the header's numbers here, as H_<NAME>)
 
@@ -396,15 +398,6 @@ def _fail(rc: Int, var text: String) -> Int:
     return rc
 
 
-def _put(address: Int, value: Int):
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[] = Int64(value)
-
-
-def _put_if(address: Int, value: Int):
-    if address != 0:
-        _put(address, value)
-
-
 def _word(address: Int, index: Int) -> Int:
     """Word `index` of the caller's int64 (or pointer) array at `address`."""
     return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[index])
@@ -438,11 +431,6 @@ def _text_of(var bytes: List[UInt8]) -> String:
     var text = String(StringSlice(unsafe_from_utf8=Span(bytes)))
     _ = len(bytes)
     return text^
-
-
-def _c_text(address: Int) -> String:
-    """The NUL-terminated UTF-8 text at `address`, copied once ("" for NULL)."""
-    return _text_of(_bytes_at(address, _c_len(address)))
 
 
 def _text_out(what: String, text: String, buf: Int, cap: Int, length: Int) -> Int:
