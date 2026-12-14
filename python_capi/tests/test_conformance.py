@@ -2825,11 +2825,35 @@ def _function_fields(path, returned, wanted=()):
         fields = _Fields(_result_object_fields(returned))
     else:
         d = by_name(path, returned, wanted)
-        if isinstance(d, dict) and len(names) != 1 and (set(d) <= set(names) or slot_of(path).star is not None):
+        if isinstance(d, dict) and slot_of(path).python_result is not None \
+                and isinstance(returned, (dict, types.SimpleNamespace)):
+            # a dict / namespace answer (cross_validate) holds keys no output names (test_<name> of several scorers)
+            # and nested places ("indices"): read as the C reads its RESULT (was the whole dict as one unnamed output,
+            # so every expectation of such a call read the dict and every `absent` failed)
+            fields = _Fields(_python_dict_fields(slot_of(path), d))
+        elif isinstance(d, dict) and len(names) != 1 and (set(d) <= set(names) or slot_of(path).star is not None):
             fields = _Fields(d)
         else:
             fields = _Fields({(names[0] if len(names) == 1 else ""): returned})
     fields.path = path
+    return fields
+
+
+def _python_dict_fields(slot, d):
+    """A dict / namespace answer (the manifest's "python_result") by the names the C reads in its RESULT: every key as
+    it is, and each output Python holds at a nested place ("python_in": cross_validate's indices["train"], one array
+    per fold) under its own name too, so "indices_train.0" reads fold 0's rows as in C. An output the call did not
+    answer is no key (`absent`)."""
+    fields = dict(d)
+    for name in slot.out_names:  # small-loop(the function's outputs)
+        place = slot.forms.get(name, {}).get("python_in")
+        if not place or name in fields:
+            continue
+        part = fields.get(place[0])
+        if isinstance(part, dict) and place[1] in part:
+            fields[name] = part[place[1]]
+        elif isinstance(part, tuple) and isinstance(place[1], int) and 0 <= place[1] < len(part):
+            fields[name] = part[place[1]]
     return fields
 
 
