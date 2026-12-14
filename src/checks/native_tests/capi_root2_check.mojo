@@ -7,6 +7,7 @@ check run ONE body), on a declared method of the schema table (CausalLM.check: o
   THE COMMON BLOCK: positional, in the declared order, no cast: the caller's own words (`through`, no list built).
   BY NAME: the declared name matched; an unknown name refused in the method's words ("got an unexpected array").
   A DTYPE the method does not take refused in words; a missing required array refused in Python's words.
+  A FLOAT32-ONLY read-only array given as float64 cast once (Mamba1Block.load_state_dict; lane w64-r-misc-core, C7).
   THE DEVICE METHOD: only the session's Program run reads a caller's device array.
 
 Cost: no fit, no device: the schema table and a few words in memory. Independent units, run by TestSuite.
@@ -19,9 +20,10 @@ from core.member_schema_run import schema_method_find
 from core.member_families import MEMBER_FAMILY_NN_SESSION, MEMBER_FAMILY_LM_CAUSAL
 from core.member_array_block import member_array_block, member_array_device_method
 
-#: capi/mojolearn_core.h MOJOLEARN_DTYPE_I64 / _F32
+#: capi/mojolearn_core.h MOJOLEARN_DTYPE_I64 / _F32 / _F64
 comptime _I64 = 3
 comptime _F32 = 0
+comptime _F64 = 1
 
 
 def _check_method() raises -> Int:
@@ -118,6 +120,47 @@ def test_dtype_and_missing_refused() raises:
     _ = len(shape)
     _ = len(none)
     _ = len(ranks)
+    _ = len(dtypes)
+
+
+def test_float32_only_array_given_float64_is_cast_once() raises:
+    """Lane w64-r-misc-core (write-up C7): every READ-ONLY array of Mamba1Block.load_state_dict is declared float32
+    only; given as float64 (R's doubles), each is cast once into the block's own float32 words (no refusal), its value
+    kept."""
+    var index = schema_find("Mamba1Block")
+    ref e = schema_estimator_ref(index)[]
+    var at = schema_method_find(e, "load_state_dict")
+    require(at >= 0, "Mamba1Block declares load_state_dict")
+    ref m = e.methods[at]
+    var n = len(m.arrays)
+    require(n > 0, "load_state_dict declares its weights")
+    var words = List[Float64](length=8 * n, fill=Float64(0.5))  # up to 2 x 2 x 2 values each
+    var extents = List[Int64](length=3 * n, fill=Int64(2))
+    var data = List[Int](capacity=n)
+    var ranks = List[Int64](capacity=n)
+    var shapes = List[Int](capacity=n)
+    var dtypes = List[Int64](capacity=n)
+    for i in range(n):  # small-loop(the block's declared weights)
+        require(m.arrays[i].f32_only() and not m.arrays[i].variadic and m.arrays[i].rank_lo <= 3,
+                "each weight is one array declared float32 only: " + m.arrays[i].name)
+        data.append(Int(words.unsafe_ptr()) + i * 8 * 8)
+        ranks.append(Int64(m.arrays[i].rank_lo))
+        shapes.append(Int(extents.unsafe_ptr()) + i * 3 * 8)
+        dtypes.append(_F64)
+    var block = member_array_block(m, e.name, n, 0, Int(data.unsafe_ptr()), Int(ranks.unsafe_ptr()),
+                                   Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), False)
+    require(not block.through and len(block.ptrs) == n and len(block.held) == n,
+            "each float64 weight is the core's float32 copy, made once")
+    for i in range(n):  # small-loop(the block's declared weights)
+        require(block.dtypes[i] == Int64(_F32), "a cast weight is float32: " + m.arrays[i].name)
+        var got = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=block.ptrs[i])
+        require(got[0] == Float32(0.5), "a cast weight keeps its value: " + m.arrays[i].name)
+    _ = len(block.held)  # (the casts read through their addresses, named after: AGENTS.md part 6)
+    _ = len(words)
+    _ = len(extents)
+    _ = len(data)
+    _ = len(ranks)
+    _ = len(shapes)
     _ = len(dtypes)
 
 
