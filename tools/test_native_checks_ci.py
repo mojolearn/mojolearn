@@ -988,6 +988,89 @@ sched_on_done build-cpu 0
     assert "not run" in out
 
 
+def _link_prepare_script(tmp_path, body: str, fail: str = "") -> str:
+    """link_prepare and its helpers with capi_build.sh stubbed: the stub records each build's target and writes its
+    front (a build of target `fail` writes its front and fails, as a split build whose unit failed would)."""
+    funcs = _shell_functions("tools/ops/native_testsuite.sh", "lib_target", "link_env", "host_lib_file", "link_build",
+                             "host_beside_why", "link_prepare")
+    lib = tmp_path / "lib"
+    lib.mkdir(exist_ok=True)
+    (tmp_path / "out/logs").mkdir(parents=True, exist_ok=True)
+    return f"""
+set -u
+export MOJOLEARN_LIB_DIR={lib} NC_LIB_TARGET=sm_89 NC_LINK_BUILD_LIB=1 TS_OUT={tmp_path}/out
+unset MOJOLEARN_LIB_NAME
+TS_TARGET=""; CALLS={tmp_path}/calls; : > "$CALLS"
+bash() {{
+    echo "$3" >> "$CALLS"
+    if [ "$3" = host ]; then : > "$MOJOLEARN_LIB_DIR/libmojolearn_core.so"
+    else : > "$MOJOLEARN_LIB_DIR/libmojolearn_core_$3_identical.so"; fi
+    [ "$3" != "{fail}" ]
+}}
+{funcs}
+{body}
+"""
+
+
+def test_a_device_column_builds_the_cpu_columns_library_beside_its_own(tmp_path):
+    # lane w73-cpu-beside (GPU job nvc1-0003: 12 checks failed "device='cpu' runs in the CPU column's library
+    # libmojolearn_core.so, which this cuda identical library loads from its own directory ... could not be loaded"):
+    # NC_LINK_BUILD_LIB=1 on a device column builds its own library, then the CPU column's, into the one directory,
+    # each only when absent, one after another; the CPU column builds only its own
+    script = _link_prepare_script(tmp_path, 'link_prepare gpu "$TS_OUT/bin" && echo OK1\n'
+                                            'link_prepare gpu "$TS_OUT/bin" && echo OK2\n')
+    res = subprocess.run(["bash", "-c", script], cwd=ROOT, capture_output=True, text=True)
+    assert "OK1" in res.stdout and "OK2" in res.stdout, res.stdout + res.stderr
+    assert (tmp_path / "calls").read_text().split() == ["sm_89", "host"]
+    assert (tmp_path / "lib/libmojolearn_core.so").is_file()
+    (tmp_path / "calls").write_text("")
+    shutil.rmtree(tmp_path / "lib")
+    script = _link_prepare_script(tmp_path, 'link_prepare cpu "$TS_OUT/bin" && echo OK\n')
+    res = subprocess.run(["bash", "-c", script], cwd=ROOT, capture_output=True, text=True)
+    assert "OK" in res.stdout and (tmp_path / "calls").read_text().split() == ["host"], res.stdout + res.stderr
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    build = text[text.index("\nlink_build() {"):text.index("\n}\n", text.index("\nlink_build() {"))]
+    # the guard computes keys in the job's own environment (GPU job nvc1-0002): no KEY_ENV variable on the build
+    assert "MOJOLEARN_COMPILE_JOBS=" not in build.replace("# NO `env MOJOLEARN_COMPILE_JOBS=1` HERE", "")
+    assert '--split --out-dir "$LNK_DIR"' in build and "link-library-$column-$target.log" in build
+
+
+def test_a_failed_cpu_library_build_is_said_once_and_leaves_no_front(tmp_path):
+    # the device library stays; the CPU front its failed build left is removed (device='cpu' then fails with the
+    # library's own words), and the build is not tried again by the next link_prepare of the same run
+    script = _link_prepare_script(tmp_path, 'link_prepare gpu "$TS_OUT/bin" && echo OK1\n'
+                                            'link_prepare gpu "$TS_OUT/bin" && echo OK2\n', fail="host")
+    res = subprocess.run(["bash", "-c", script], cwd=ROOT, capture_output=True, text=True)
+    assert "OK1" in res.stdout and "OK2" in res.stdout, res.stdout + res.stderr
+    assert (tmp_path / "calls").read_text().split() == ["sm_89", "host"]
+    assert res.stdout.count("the libmojolearn_core build failed") == 1
+    assert not (tmp_path / "lib/libmojolearn_core.so").exists()
+    assert (tmp_path / "lib/libmojolearn_core_sm_89_identical.so").is_file()
+
+
+def test_the_cpu_library_beside_a_device_library_is_key_checked(tmp_path):
+    # a stale libmojolearn_core beside the device library would answer device='cpu' from other sources: the run's
+    # linked-check guard asks check_overlay.py libkeys about it too (target host, its own answer file)
+    body = ('link_env gpu\n'
+            'pystale() { echo "stale: $*"; return 3; }\n'
+            'PY=pystale\n'
+            'host_beside_why gpu "$TS_OUT/c.json" && echo ABSENT_OK\n'
+            ': > "$MOJOLEARN_LIB_DIR/libmojolearn_core.so"\n'
+            'why=$(host_beside_why gpu "$TS_OUT/c.json") || echo "REFUSED $why"\n'
+            'link_env cpu\n'
+            'host_beside_why cpu "$TS_OUT/c.json" && echo CPU_OK\n')
+    res = subprocess.run(["bash", "-c", _link_prepare_script(tmp_path, body)], cwd=ROOT, capture_output=True, text=True)
+    assert "ABSENT_OK" in res.stdout and "CPU_OK" in res.stdout, res.stdout + res.stderr
+    refused = [line for line in res.stdout.splitlines() if line.startswith("REFUSED")]
+    assert refused and "--front libmojolearn_core.so --target host" in refused[0]
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    run = text[text.index("\nrun)"):]
+    linked = run[run.index("A LINKED CHECK"):run.index("timeout -k 30")]
+    assert linked.index('--front "${LNK_LIB##*/}"') < linked.index("host_beside_why") and ".libkeys-host.json" in linked
+    one = text[text.index("\none)"):text.index("\nrun)")]
+    assert one.index("host_beside_why") < one.index('pixi run "$work/$name"')
+
+
 def test_the_unit_front_runs_whole_core_when_no_library_comes(tmp_path):
     # audit w46-build item 6: with no built library and none to come, `build` plans every program whole-core and `one`
     # compiles the check whole-core (the old form), never skipping it; the CPU box job names the library that comes later
