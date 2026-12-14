@@ -5495,8 +5495,9 @@ def _optim_call_schedule_device(entry: MemberStatePtr, n: Int, kinds: Int, integ
     """Lane w90a-forward (parity_c_optim test_schedule_devices 991: `opt.lr_schedule = <a device='cpu' schedule>` of a
     device='gpu' optimizer on a GPU library): a call of THIS library's optimizer `entry` whose values `_c_named` REFUSED,
     or whose member door refused them (an admit method such as set_lr_schedule reads its keywords there: lane
-    w98-optim-schedule, the `_call_named_body` except) (a schedule of the other library of the process is no live estimator state of this library, so the member's own
-    rule, training/optim_member.mojo `_schedule_device_agrees`, never ran) is refused in the rule's words when one of
+    w98-optim-schedule, the `_call_named_body` except) (a schedule of the other library of the process is no live
+    estimator state of this library, so the member's own rule, training/optim_member.mojo `_schedule_device_agrees`,
+    never ran) is refused in the rule's words when one of
     its ESTIMATOR values is a schedule (MEMBER_FAMILY_NN_SCHEDULE) constructed with another explicit device than the
     optimizer's own (core/meta_nested_device.mojo `optim_schedule_device_check`); else the reader's refusal stands.
     Refusal path of an optimizer's call only: a scan of the optimizer's few named values and of the call's values."""
