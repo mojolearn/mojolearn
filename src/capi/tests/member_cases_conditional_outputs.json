@@ -190,11 +190,11 @@
    ]},
 
   {"name": "roc_curve_zero_weight_class",
-   "fixture": "metrics.roc_curve(y_true [0, 1, 0, 1], y_score [0.1, 0.4, 0.35, 0.8]): fpr, tpr and thresholds of five points; with sample_weight [0, 1, 0, 1] the negative class has zero weight, and the curve is still answered (it is never absent: x_metrics/curve_out.mojo co_emit_unit): the zero-weight rows dropped, two points behind the leading (0, 0, +inf), fpr NaN throughout, tpr 0, 0.5, 1 (the RESULT keeps the notice 'No negative samples in y_true ...')",
+   "fixture": "metrics.roc_curve(y_true [0, 1, 0, 1], y_score [0.1, 0.4, 0.35, 0.8]): drop_intermediate left True (scikit-learn's default) drops the collinear point at 0.35 (fps 0, 0, 1, 2 and tps 1, 2, 2, 2 by descending score), so four points with the leading (0, 0, +inf): fpr 0, 0, 0, 1, tpr 0, 0.5, 1, 1, thresholds +inf, 0.8, 0.4, 0.1; with sample_weight [0, 1, 0, 1] the negative class has zero weight, and the curve is still answered (it is never absent: x_metrics/curve_out.mojo co_emit_unit): the zero-weight rows dropped, two points behind the leading (0, 0, +inf), fpr NaN throughout, tpr 0, 0.5, 1 (the RESULT keeps the notice 'No negative samples in y_true ...')",
    "calls": [
     {"function": "metrics.roc_curve",
      "arrays": [{"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.4, 0.35, 0.8]}],
-     "expect": [{"of": "fpr", "finite": true}, {"of": "tpr", "finite": true}, {"of": "thresholds", "count": 5}]},
+     "expect": [{"of": "fpr", "values": [0, 0, 0, 1]}, {"of": "tpr", "values": [0, 0.5, 1, 1]}, {"of": "thresholds", "count": 4}]},
     {"function": "metrics.roc_curve",
      "arrays": [{"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.4, 0.35, 0.8]},
                 {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}],
