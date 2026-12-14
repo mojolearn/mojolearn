@@ -1423,8 +1423,10 @@ struct SchemaMethod(Copyable, Movable):
     var out_hold_params: List[String]  # the estimator params whose states it holds, joined by "," ("" none)
     # C55 "when" (contract B5 5 / 12): the METHOD KEYWORD index whose truthy final makes the output exist; -2 - index
     # when its FALSY final does (nn-scvi W7: SCVI.get_elbo's scalar under return_mean, its per-cell field otherwise:
-    # one name twice); -1 always. Only admit methods carry one; their member writes (or not) each output itself, so
-    # the core reads no word of it on a call path (the adapters read the manifest's "when")
+    # one name twice); -1 always. An admit method's member writes (or not) each output itself. An ORDINARY method's
+    # (kneighbors' and radius_neighbors' distances under return_distance) is read by the core on the call's keyword
+    # finals (core/member_schema.mojo `schema_output_active`): the output gets no buffer and no RESULT field, and the
+    # RESULT's "@present" marks it absent (core/member_host_door.mojo `member_present_mark`). Empty: every output always
     var out_when: List[Int]
     # lane nn3b W2 (lane wire-core2; GEN's `mK.out_absent_when_empty = <mask>`): bit k set: data output k is LEFT OUT
     # of the RESULT when its block is empty (rows * cols 0 or no data), as Python's state_dict omits an absent tensor
