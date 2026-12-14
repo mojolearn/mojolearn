@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Linear prediction RUN: typed Mojo values and a compiled native endpoint."""
 from core.host_parallel import host_parallelize
+from checks.numerics import identical_mul64
 from glm.linear_boundary_types import LinearPredictRequest, linear_predict_flags, LINEAR_PREDICT_TEST_X
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
@@ -47,8 +48,10 @@ def linear_r2_targets(y: Int, pred: Int, rows: Int, targets: Int) -> Float64:
         for i in range(rows):  # this target's rows, in order
             var v = Float64(yp.unsafe_load(i * targets + t))
             var e = v - Float64(pp.unsafe_load(i * targets + t))
-            ss_tot += (v - mean) * (v - mean)
-            ss_res += e * e
+            # pinned products (contraction census, lane w95-census-a: linear_r2_targets 8/0 on every library): each
+            # square rounded, then the add, on every column
+            ss_tot += identical_mul64(v - mean, v - mean)
+            ss_res += identical_mul64(e, e)
         if ss_tot == 0.0:
             at.unsafe_store(t, 1.0 if ss_res == 0.0 else 0.0)
         else:
