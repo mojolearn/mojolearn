@@ -138,7 +138,7 @@ from core.step_gate import (
 )
 from x_cluster.em_loop_chunk import em_loop_check_every
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, numeric_mode_name
-from checks.numerics import identical_div, identical_log
+from checks.numerics import identical_div, identical_log, identical_mul
 from max.gpu import block_dim, block_idx, thread_idx
 
 
@@ -879,7 +879,9 @@ def gmm_init_random_kernel(
             UInt32(0),
         )
         var draw = philox4x32_10(ctr, key)
-        var u = Float32(Int(draw[0] >> UInt32(8))) * scale
+        # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :883, fused 1/0 into `s + u`): a 24-bit integer
+        # times 2^-24 is exact, the same word fused or not; pinned so the census needs no allow entry. Bits unchanged.
+        var u = identical_mul(Float32(Int(draw[0] >> UInt32(8))), scale)
         s = ftz(s + u)
     if not (s > Float32(0.0)):
         _ = Atomic[Int32].min(bad_row, Int32(i))
