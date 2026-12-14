@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26148
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_w28_compose.mojo 
-    PASS [ 14.856 ] test_compose_cases
+    PASS [ 28.905 ] test_compose_cases
 --------
-Summary [ 14.856 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 28.905 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

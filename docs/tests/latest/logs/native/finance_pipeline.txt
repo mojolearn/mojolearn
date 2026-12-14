@@ -1,7 +1,7 @@
 check: finance_pipeline
 own_sha256: 4c6d3c40181a810d907f39f44ef8285f2debaffaeb45703c133da82f00d78f83
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_finance_pipeline.mojo 
-    PASS [ 26.638 ] test_returns_to_weights
+    PASS [ 23.970 ] test_returns_to_weights
 --------
-Summary [ 26.638 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 23.970 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

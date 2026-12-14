@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_capi_root2_check.mojo 
-    PASS [ 0.709 ] test_common_block_is_the_callers_words
-    PASS [ 0.020 ] test_by_name_and_unknown_name
-    PASS [ 0.007 ] test_dtype_and_missing_refused
-    PASS [ 0.433 ] test_float32_only_weight_given_float64_is_refused_by_name
+    PASS [ 0.663 ] test_common_block_is_the_callers_words
+    PASS [ 0.022 ] test_by_name_and_unknown_name
+    PASS [ 0.008 ] test_dtype_and_missing_refused
+    PASS [ 0.438 ] test_float32_only_weight_given_float64_is_refused_by_name
     PASS [ 0.001 ] test_device_method
 --------
-Summary [ 1.171 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1.134 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,26 +1,26 @@
-OPS_PER_STEP weighted mse per-element mean : loss and gradient vs float64
+OPS_PER_STEP weighted mse per-row sum : loss and gradient vs float64
 OPS_PER_STEP weighted mae per-element mean : loss and gradient vs float64
 OPS_PER_STEP weighted huber per-element mean : loss and gradient vs float64
-OPS_PER_STEP weighted bce_with_logits per-element mean : loss and gradient vs float64
 OPS_PER_STEP weighted cross_entropy per-element mean : loss and gradient vs float64
-OPS_PER_STEP weighted mse per-row sum : loss and gradient vs float64
+OPS_PER_STEP weighted cross_entropy per-row sum : loss and gradient vs float64
+OPS_PER_STEP refusals: weight count, loss code, reduction
+OPS_PER_STEP weighted: a zero total weight gives a loss of 0 and zero gradients
 OPS_PER_STEP weighted mae per-row sum : loss and gradient vs float64
 OPS_PER_STEP weighted huber per-row sum : loss and gradient vs float64
 OPS_PER_STEP weighted bce_with_logits per-row sum : loss and gradient vs float64
-OPS_PER_STEP weighted cross_entropy per-row sum : loss and gradient vs float64
-OPS_PER_STEP weighted: a zero total weight gives a loss of 0 and zero gradients
-OPS_PER_STEP refusals: weight count, loss code, reduction
+OPS_PER_STEP weighted mse per-element mean : loss and gradient vs float64
+OPS_PER_STEP weighted bce_with_logits per-element mean : loss and gradient vs float64
 OPS_PER_STEP lengths: padded steps zeroed, valid steps kept
 OPS_PER_STEP initial state: cell 1 forward and reverse, the first state vs float64
 OPS_PER_STEP initial state: cell 2 forward and reverse, the first state vs float64
 OPS_PER_STEP initial state: cell 0 forward and reverse, the first state vs float64
 OPS_PER_STEP streaming: cell 2 , 6 one-step calls carrying the state equal one 6-step call
-OPS_PER_STEP streaming: cell 1 , 6 one-step calls carrying the state equal one 6-step call
 OPS_PER_STEP streaming: cell 0 , 6 one-step calls carrying the state equal one 6-step call
+OPS_PER_STEP streaming: cell 1 , 6 one-step calls carrying the state equal one 6-step call
 PASS OPS_PER_STEP 19
 
 Running 1 tests for bin/tsgen/ts_ops_per_step.mojo 
-    PASS [ 388.785 ] test_ops_per_step
+    PASS [ 287.329 ] test_ops_per_step
 --------
-Summary [ 388.785 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 287.329 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

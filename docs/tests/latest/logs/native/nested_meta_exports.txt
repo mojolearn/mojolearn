@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28136
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/nested_meta_exports.mojo 
-    PASS [ 117.112 ] test_exports_outlive_their_meta
+    PASS [ 84.151 ] test_exports_outlive_their_meta
 --------
-Summary [ 117.112 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 84.151 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

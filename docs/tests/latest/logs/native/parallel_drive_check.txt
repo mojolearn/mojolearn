@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27648
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parallel_drive_check.mojo 
-    PASS [ 0.101 ] test_parallel_drive_check
+    PASS [ 0.908 ] test_parallel_drive_check
 --------
-Summary [ 0.101 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.908 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

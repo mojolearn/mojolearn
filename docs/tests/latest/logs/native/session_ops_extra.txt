@@ -1,11 +1,11 @@
 check: session_ops_extra
 own_sha256: 0574c4eda1f32abae68094cb9a926c3f27199ee2039e11f6db71222acb7e71ad
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29184
 --- first error ---
 SESSION_OPS_EXTRA unit 0 digest 17666425569970039875
 SESSION_OPS_EXTRA unit 1 digest 13466416952338852971
@@ -16,7 +16,7 @@ SESSION_OPS_EXTRA unit 5 digest 14176535105233549209
 PASS SESSION_OPS_EXTRA units 6
 
 Running 1 tests for bin/tsgen/ts_session_ops_extra.mojo 
-    PASS [ 12.887 ] test_session_ops_extra
+    PASS [ 5.386 ] test_session_ops_extra
 --------
-Summary [ 12.887 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.386 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

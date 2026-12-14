@@ -1,7 +1,7 @@
 PASS host binary ranking: AUC, tie groups, curve and signed zero
 
 Running 1 tests for bin/tsgen/ts_metrics_host_binary_ranking_check.mojo 
-    PASS [ 0.073 ] test_run_checks
+    PASS [ 0.064 ] test_run_checks
 --------
-Summary [ 0.073 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.064 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

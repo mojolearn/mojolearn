@@ -1,7 +1,7 @@
 check: nn_conv3d
 own_sha256: 5f469cab633809d2bf8519012a10913b2f2459ce0dd56ff4d5186b23b6eec527
 rc: 0
-seconds: 1
+seconds: 3
 cases: 3
 failed_cases: 0
 skipped: 0
@@ -16,9 +16,9 @@ PASS NN_CONV3D baselines 2
 PASS NN_CONV3D state_dict round trip 6 tensors 1002 parameters
 
 Running 3 tests for bin/tsgen/ts_nn_conv3d.mojo 
-    PASS [ 380.877 ] test_nn_conv3d_ops
-    PASS [ 318.335 ] test_nn_conv3d_baselines
-    PASS [ 0.082 ] test_nn_conv3d_state_dict_round_trip
+    PASS [ 1009.918 ] test_nn_conv3d_ops
+    PASS [ 1248.847 ] test_nn_conv3d_baselines
+    PASS [ 0.097 ] test_nn_conv3d_state_dict_round_trip
 --------
-Summary [ 699.295 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 2258.863 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

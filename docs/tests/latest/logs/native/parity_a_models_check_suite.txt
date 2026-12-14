@@ -1,15 +1,15 @@
 check: parity_a_models_check_suite
 own_sha256: 268810344ac4734c7967b1edadca4c2aed6c06f1390bf24f20ead20645c6a5fa
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_models_check_suite.mojo 
-    PASS [ 616.540 ] test_models_boundary
+    PASS [ 355.412 ] test_models_boundary
 --------
-Summary [ 616.540 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 355.412 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

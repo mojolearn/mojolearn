@@ -1,15 +1,15 @@
 check: sequence_croston
 own_sha256: a6e1be15143d2ff1da637d9e38e88539309c0e63c3301926251de8501fc41719
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31872
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequence_croston.mojo 
-    PASS [ 0.859 ] test_croston
+    PASS [ 6.177 ] test_croston
 --------
-Summary [ 0.859 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.177 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

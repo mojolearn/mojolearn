@@ -1,6 +1,6 @@
 
-Running 1 tests for bin/tsgen/ts_medimg_registration.mojo 
-    PASS [ 77.633 ] test_medimg_registration
+Running 1 tests for bin/tsstage/checks/native_tests/medimg_registration.mojo 
+    PASS [ 80.252 ] test_medimg_registration
 --------
-Summary [ 77.633 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 80.252 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

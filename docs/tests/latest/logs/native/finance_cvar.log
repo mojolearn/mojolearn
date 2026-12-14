@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_finance_cvar.mojo 
-    PASS [ 0.689 ] test_closed_forms
-    PASS [ 444.030 ] test_definition_oracle
-    PASS [ 1.250 ] test_frontier_batch
-    PASS [ 0.152 ] test_constraints
-    PASS [ 91.929 ] test_unreachable_target_not_solved
+    PASS [ 0.715 ] test_closed_forms
+    PASS [ 195.460 ] test_definition_oracle
+    PASS [ 6.657 ] test_frontier_batch
+    PASS [ 0.179 ] test_constraints
+    PASS [ 131.536 ] test_unreachable_target_not_solved
 --------
-Summary [ 538.052 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 334.550 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

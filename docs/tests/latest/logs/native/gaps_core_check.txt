@@ -1,19 +1,19 @@
 check: gaps_core_check
 own_sha256: f82ce107fc6262117042a70d7cca5c5f15770813fe75db45eeb7bbc6461305fe
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29568
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_gaps_core_check.mojo 
     PASS [ 0.031 ] test_refusal_field_round_trip
-    PASS [ 0.024 ] test_import_problems_refusal_carries_its_source
-    PASS [ 0.026 ] test_shared_admission_refusals_are_value_errors
-    PASS [ 0.017 ] test_gbdt_refusal_is_a_value_error
-    PASS [ 0.021 ] test_causal_lm_load_reads_the_profile_first
+    PASS [ 0.019 ] test_import_problems_refusal_carries_its_source
+    PASS [ 0.020 ] test_shared_admission_refusals_are_value_errors
+    PASS [ 0.016 ] test_gbdt_refusal_is_a_value_error
+    PASS [ 0.015 ] test_causal_lm_load_reads_the_profile_first
 --------
-Summary [ 0.121 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.104 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

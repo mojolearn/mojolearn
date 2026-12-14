@@ -1,16 +1,16 @@
 check: nn_ckpt
 own_sha256: 22f65f03f5bc8631df19e3cfe3d5a6b5913035c90a4265bc3714b028de250780
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30720
 --- first error ---
 STREAM_FITS2 ALIAS denormal seed: dL/du words differing only by a flushed denormal: 0 of 6 (leaves and parameters equal)
 
 Running 1 tests for bin/tsgen/ts_nn_ckpt.mojo 
-    PASS [ 5.218 ] test_nn_ckpt
+    PASS [ 9.825 ] test_nn_ckpt
 --------
-Summary [ 5.218 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.825 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

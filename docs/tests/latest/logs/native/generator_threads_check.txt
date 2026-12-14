@@ -5,11 +5,11 @@ seconds: 5
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 28800
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_generator_threads_check.mojo 
-    PASS [ 4126.895 ] test_twelve_outside_threads
+    PASS [ 4850.742 ] test_twelve_outside_threads
 --------
-Summary [ 4126.895 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4850.742 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 
 Running 10 tests for bin/tsgen/ts_signal_csp_check.mojo 
-    PASS [ 1.526 ] test_two_classes
-    PASS [ 3.747 ] test_sources_span
-    PASS [ 6.229 ] test_three_classes
-    PASS [ 9.288 ] test_spoc
-    PASS [ 2.021 ] test_csp_space
-    PASS [ 1.880 ] test_rank
-    PASS [ 6.031 ] test_rank64
-    PASS [ 2.236 ] test_reduced_shrinkage
-    PASS [ 7.971 ] test_reduced_lambda
-    PASS [ 0.029 ] test_xdawn
+    PASS [ 0.387 ] test_two_classes
+    PASS [ 0.692 ] test_sources_span
+    PASS [ 0.471 ] test_three_classes
+    PASS [ 1.093 ] test_spoc
+    PASS [ 0.692 ] test_csp_space
+    PASS [ 0.274 ] test_rank
+    PASS [ 0.774 ] test_rank64
+    PASS [ 2.288 ] test_reduced_shrinkage
+    PASS [ 1.772 ] test_reduced_lambda
+    PASS [ 0.023 ] test_xdawn
 --------
-Summary [ 40.963 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 8.472 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

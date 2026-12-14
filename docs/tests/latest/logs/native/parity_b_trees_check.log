@@ -1,27 +1,27 @@
 
 Running 22 tests for bin/tslink-inc/native/parity_b_trees_check.mojo 
-    PASS [ 14.430 ] test_xgboost_predict
-    PASS [ 0.138 ] test_lightgbm_multiclass
-    PASS [ 0.100 ] test_device_cpu_matches
-    PASS [ 0.109 ] test_construction_refusals
-    PASS [ 0.168 ] test_contributions
-    PASS [ 0.205 ] test_predict_refusals
-    PASS [ 0.107 ] test_feature_count
-    PASS [ 0.032 ] test_close
-    PASS [ 0.138 ] test_classes_and_names
-    PASS [ 0.769 ] test_lightgbm_linear
-    PASS [ 37.752 ] test_gbdt_symmetric
-    PASS [ 21.278 ] test_gbdt_needs_data
-    PASS [ 31.038 ] test_gbdt_depthwise
-    PASS [ 17.369 ] test_gbdt_multiclass
-    PASS [ 30.585 ] test_gbdt_adapters
-    PASS [ 51.960 ] test_gbdt_missing
-    PASS [ 11.589 ] test_gbdt_refusals_close
-    PASS [ 7.306 ] test_forest_interactions
-    PASS [ 2.618 ] test_forest_classifier_axis
-    PASS [ 2.578 ] test_forest_refusals_close
-    PASS [ 0.401 ] test_imported_background
-    PASS [ 0.179 ] test_imported_lightgbm
+    PASS [ 3.154 ] test_xgboost_predict
+    PASS [ 0.133 ] test_lightgbm_multiclass
+    PASS [ 0.109 ] test_device_cpu_matches
+    PASS [ 0.397 ] test_construction_refusals
+    PASS [ 0.192 ] test_contributions
+    PASS [ 0.231 ] test_predict_refusals
+    PASS [ 0.116 ] test_feature_count
+    PASS [ 0.035 ] test_close
+    PASS [ 0.282 ] test_classes_and_names
+    PASS [ 0.874 ] test_lightgbm_linear
+    PASS [ 18.976 ] test_gbdt_symmetric
+    PASS [ 20.904 ] test_gbdt_needs_data
+    PASS [ 14.137 ] test_gbdt_depthwise
+    PASS [ 6.940 ] test_gbdt_multiclass
+    PASS [ 18.629 ] test_gbdt_adapters
+    PASS [ 29.365 ] test_gbdt_missing
+    PASS [ 8.382 ] test_gbdt_refusals_close
+    PASS [ 5.670 ] test_forest_interactions
+    PASS [ 2.076 ] test_forest_classifier_axis
+    PASS [ 4.673 ] test_forest_refusals_close
+    PASS [ 0.382 ] test_imported_background
+    PASS [ 0.167 ] test_imported_lightgbm
 --------
-Summary [ 230.859 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
+Summary [ 135.834 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
 

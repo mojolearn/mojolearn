@@ -5,20 +5,20 @@ seconds: 0
 cases: 15
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29568
 --- first error ---
-    PASS [ 1.092 ] test_windows
-    PASS [ 0.045 ] test_firwin
-    PASS [ 0.176 ] test_butter
-    PASS [ 0.030 ] test_cheby
-    PASS [ 5.792 ] test_lfilter
-    PASS [ 0.112 ] test_filtfilt
-    PASS [ 1.133 ] test_upfirdn
-    PASS [ 0.069 ] test_resample_poly_dc
-    PASS [ 0.256 ] test_welch
-    PASS [ 0.491 ] test_stft_istft
-    PASS [ 6.236 ] test_wavelets
-    PASS [ 2.487 ] test_changepoints
+    PASS [ 0.846 ] test_windows
+    PASS [ 0.031 ] test_firwin
+    PASS [ 0.118 ] test_butter
+    PASS [ 0.016 ] test_cheby
+    PASS [ 0.440 ] test_lfilter
+    PASS [ 0.125 ] test_filtfilt
+    PASS [ 0.053 ] test_upfirdn
+    PASS [ 0.039 ] test_resample_poly_dc
+    PASS [ 0.157 ] test_welch
+    PASS [ 0.272 ] test_stft_istft
+    PASS [ 3.537 ] test_wavelets
+    PASS [ 0.100 ] test_changepoints
 --------
-Summary [ 19.226 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
+Summary [ 6.594 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
 

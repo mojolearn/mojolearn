@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_packed_rows_check.mojo 
-    PASS [ 0.011 ] test_cells_are_taken_in_order
-    PASS [ 0.016 ] test_malformed_rows_are_refused
-    PASS [ 0.013 ] test_a_row_of_another_decoder_is_refused
-    PASS [ 23.540 ] test_every_estimator_decodes_from_its_row
-    PASS [ 0.035 ] test_one_estimator_in_depth
+    PASS [ 0.009 ] test_cells_are_taken_in_order
+    PASS [ 0.014 ] test_malformed_rows_are_refused
+    PASS [ 0.012 ] test_a_row_of_another_decoder_is_refused
+    PASS [ 27.426 ] test_every_estimator_decodes_from_its_row
+    PASS [ 0.038 ] test_one_estimator_in_depth
 --------
-Summary [ 23.616 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 27.502 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

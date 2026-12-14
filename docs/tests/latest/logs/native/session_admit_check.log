@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_session_admit_check.mojo 
-    PASS [ 10.322 ] test_session_admit_linear
-    PASS [ 0.026 ] test_session_admit_refusals
+    PASS [ 0.434 ] test_session_admit_linear
+    PASS [ 0.023 ] test_session_admit_refusals
 --------
-Summary [ 10.348 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.458 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

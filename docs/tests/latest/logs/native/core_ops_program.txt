@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_ops_program.mojo 
-    PASS [ 2.291 ] test_ops_program
+    PASS [ 3.882 ] test_ops_program
 --------
-Summary [ 2.291 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.882 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

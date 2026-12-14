@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_training_autograd_usability.mojo 
-    PASS [ 9.490 ] test_sequential_usability
-    PASS [ 0.722 ] test_program_usability
+    PASS [ 8.065 ] test_sequential_usability
+    PASS [ 0.649 ] test_program_usability
 --------
-Summary [ 10.213 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 8.715 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

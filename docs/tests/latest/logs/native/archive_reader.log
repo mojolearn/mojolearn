@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_archive_reader.mojo 
-    PASS [ 3.071 ] test_fixture
-    PASS [ 0.395 ] test_warning_before_failure
+    PASS [ 4.422 ] test_fixture
+    PASS [ 0.613 ] test_warning_before_failure
 --------
-Summary [ 3.467 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 5.035 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

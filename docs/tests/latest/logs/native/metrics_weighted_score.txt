@@ -1,16 +1,16 @@
 check: metrics_weighted_score
 own_sha256: dd58e89f8c66127261022ad0515c8d09ffe63307b55cdc5317ce1fd8b61af30c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 30336
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_metrics_weighted_score.mojo 
-    PASS [ 3.788 ] test_cases
-    PASS [ 22.457 ] test_weighted_count_and_errors
+    PASS [ 3.303 ] test_cases
+    PASS [ 2.534 ] test_weighted_count_and_errors
 --------
-Summary [ 26.245 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 5.837 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

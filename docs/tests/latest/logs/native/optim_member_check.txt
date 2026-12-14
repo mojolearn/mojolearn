@@ -1,19 +1,19 @@
 check: optim_member_check
 own_sha256: 8b3fbc3e1b361e4bdff97f66e3e2fd3494f0c3dd22c634df5d812ccfe8f99c48
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 30720
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_optim_member_check.mojo 
-    PASS [ 0.225 ] test_sgd_step_in_place
-    PASS [ 9.352 ] test_lion_step_in_place
-    PASS [ 0.006 ] test_import_shapes
-    PASS [ 0.016 ] test_from_config_words
-    PASS [ 0.002 ] test_compile_groups_decode
+    PASS [ 0.233 ] test_sgd_step_in_place
+    PASS [ 0.281 ] test_lion_step_in_place
+    PASS [ 0.007 ] test_import_shapes
+    PASS [ 0.011 ] test_from_config_words
+    PASS [ 0.004 ] test_compile_groups_decode
 --------
-Summary [ 9.603 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.538 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

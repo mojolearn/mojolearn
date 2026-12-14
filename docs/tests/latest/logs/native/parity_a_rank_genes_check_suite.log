@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_rank_genes_check_suite.mojo 
-    PASS [ 1398.174 ] test_rank_genes_groups
+    PASS [ 1073.642 ] test_rank_genes_groups
 --------
-Summary [ 1398.174 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1073.642 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

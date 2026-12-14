@@ -1,15 +1,15 @@
 check: csr_pca_check
 own_sha256: 857dec381f572747421503ee976732223e0fe522fcc3a12698c3604a69c90749
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28128
+maxrss_kb: 28032
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_csr_pca_check.mojo 
-    PASS [ 44.738 ] test_csr_pca_check
+    PASS [ 42.174 ] test_csr_pca_check
 --------
-Summary [ 44.738 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 42.174 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

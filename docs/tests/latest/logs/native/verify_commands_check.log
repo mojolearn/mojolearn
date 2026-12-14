@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_verify_commands_check.mojo 
-    PASS [ 3.058 ] test_lcg_rule
-    PASS [ 0.047 ] test_challenge_bump
-    PASS [ 8.885 ] test_commitment
-    PASS [ 0.055 ] test_oracle
-    PASS [ 0.788 ] test_show_paths_record
+    PASS [ 0.043 ] test_lcg_rule
+    PASS [ 0.048 ] test_challenge_bump
+    PASS [ 7.399 ] test_commitment
+    PASS [ 0.031 ] test_oracle
+    PASS [ 1.516 ] test_show_paths_record
 --------
-Summary [ 12.835 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 9.038 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28144
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_nn_cnn_member_check.mojo 
-    PASS [ 5.627 ] test_nn_cnn_member
+    PASS [ 21.034 ] test_nn_cnn_member
 --------
-Summary [ 5.627 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 21.034 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

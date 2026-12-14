@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_tsa_sequence_ets.mojo 
-    PASS [ 21.967 ] test_against_statsforecast
-    PASS [ 4.680 ] test_fits_then_forecasts
+    PASS [ 24.420 ] test_against_statsforecast
+    PASS [ 7.069 ] test_fits_then_forecasts
 --------
-Summary [ 26.648 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 31.489 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

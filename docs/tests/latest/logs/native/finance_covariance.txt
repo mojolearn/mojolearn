@@ -1,20 +1,20 @@
 check: finance_covariance
 own_sha256: aaa8436519dda536e8db0e46102f46eae25b2f7d829d4910952f06c56b72f178
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 29952
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_finance_covariance.mojo 
-    PASS [ 0.025 ] test_bodies
-    PASS [ 16.490 ] test_ledoit_wolf
-    PASS [ 6.297 ] test_oas
-    PASS [ 9.856 ] test_shrunk_and_empirical
-    PASS [ 12.790 ] test_queries
-    PASS [ 1.351 ] test_functions
+    PASS [ 0.027 ] test_bodies
+    PASS [ 21.927 ] test_ledoit_wolf
+    PASS [ 7.933 ] test_oas
+    PASS [ 13.149 ] test_shrunk_and_empirical
+    PASS [ 21.901 ] test_queries
+    PASS [ 1.741 ] test_functions
 --------
-Summary [ 46.811 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 66.680 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

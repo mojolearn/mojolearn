@@ -1,20 +1,20 @@
 check: parity_c_nnblock_check
 own_sha256: 2fb5d0ab515c94a4fd081f8129b58a84afcc015d0e3f515d16b0a59e234a8b29
 rc: 0
-seconds: 0
+seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29952
 --- first error ---
 
 Running 6 tests for bin/tslink-inc/native/parity_c_nnblock_check.mojo 
-    PASS [ 8.396 ] test_transformer_options
-    PASS [ 7.332 ] test_transformer_backward
-    PASS [ 8.000 ] test_transformer_cpu
-    PASS [ 24.032 ] test_mamba1
-    PASS [ 0.752 ] test_dtypes_and_repeats
-    PASS [ 20.242 ] test_sequential_device
+    PASS [ 6.292 ] test_transformer_options
+    PASS [ 0.086 ] test_transformer_backward
+    PASS [ 10.053 ] test_transformer_cpu
+    PASS [ 15.356 ] test_mamba1
+    PASS [ 5.303 ] test_dtypes_and_repeats
+    PASS [ 18.973 ] test_sequential_device
 --------
-Summary [ 68.757 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 56.065 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

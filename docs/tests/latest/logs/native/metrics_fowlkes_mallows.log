@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_metrics_fowlkes_mallows.mojo 
-    PASS [ 19.617 ] test_fowlkes_mallows
+    PASS [ 7.424 ] test_fowlkes_mallows
 --------
-Summary [ 19.617 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.424 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

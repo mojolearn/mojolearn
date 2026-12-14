@@ -5,9 +5,9 @@ seconds: 5
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 370004
+maxrss_kb: 425088
 --- first error ---
-NN_RECURRENT layer gru reverse / final: forward vs float64, every gradient vs central differences; digest 3108320167402405474
+NN_RECURRENT layer lstm lengths reverse / final: forward vs float64, every gradient vs central differences; digest 5337865808305877124
 NN_RECURRENT layer rnn lengths reverse / final: forward vs float64, every gradient vs central differences; digest 14306986049143316240
 NN_RECURRENT layer lstm reverse / final: forward vs float64, every gradient vs central differences; digest 13478880864642842582
 NN_RECURRENT layer gru lengths reverse / final: forward vs float64, every gradient vs central differences; digest 1969699226985441637
@@ -18,7 +18,7 @@ NN_RECURRENT baseline digest 14787608941171805635
 PASS NN_RECURRENT 11
 
 Running 1 tests for bin/tsgen/ts_nn_recurrent.mojo 
-    PASS [ 4101.278 ] test_nn_recurrent
+    PASS [ 3980.877 ] test_nn_recurrent
 --------
-Summary [ 4101.278 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3980.877 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

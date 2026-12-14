@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_svc_probability.mojo 
-    PASS [ 6.908 ] test_host_fixtures
+    PASS [ 4.701 ] test_host_fixtures
 --------
-Summary [ 6.908 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.701 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

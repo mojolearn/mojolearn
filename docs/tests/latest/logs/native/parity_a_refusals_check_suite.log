@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_refusals_check_suite.mojo 
-    PASS [ 112.535 ] test_single_row_refusals
+    PASS [ 162.277 ] test_single_row_refusals
 --------
-Summary [ 112.535 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 162.277 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

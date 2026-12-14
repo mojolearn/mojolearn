@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_training_autograd_model.mojo 
-    PASS [ 221.812 ] test_autograd_model
+    PASS [ 162.812 ] test_autograd_model
 --------
-Summary [ 221.812 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 162.812 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

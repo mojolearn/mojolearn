@@ -9,7 +9,7 @@ maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_pca_whitening.mojo 
-    PASS [ 3.566 ] test_pca_whitening
+    PASS [ 0.707 ] test_pca_whitening
 --------
-Summary [ 3.566 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.707 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

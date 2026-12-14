@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_mf_meta5_rfe_kind.mojo 
-    PASS [ 586.634 ] test_rfe_kind_equals_run
-    PASS [ 694.504 ] test_rfe_kind_over_meta_base
+    PASS [ 592.284 ] test_rfe_kind_equals_run
+    PASS [ 600.001 ] test_rfe_kind_over_meta_base
 --------
-Summary [ 1281.138 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1192.285 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

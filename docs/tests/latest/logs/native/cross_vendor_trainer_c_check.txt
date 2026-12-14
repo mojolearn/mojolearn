@@ -1,15 +1,15 @@
 check: cross_vendor_trainer_c_check
 own_sha256: b9be96824ca502335bbfdced88108b5e93710882fedf701c05a1807ee61b9eb1
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_cross_vendor_trainer_c_check.mojo 
-    PASS [ 1.236 ] test_cross_vendor_trainer_c
+    PASS [ 2.493 ] test_cross_vendor_trainer_c
 --------
-Summary [ 1.236 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.493 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

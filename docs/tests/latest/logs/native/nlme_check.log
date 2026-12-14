@@ -2,32 +2,32 @@ Laplace 28.689224963542074 grid Laplace 28.681811490373907 FOCEI 28.392429356928
 
 Running 27 tests for bin/tsgen/ts_nlme_check.mojo 
     PASS [ 0.001 ] test_engine_workspace_words
-    PASS [ 0.056 ] test_one_compartment_bolus_jet
+    PASS [ 0.053 ] test_one_compartment_bolus_jet
     PASS [ 0.036 ] test_steady_state_is_the_sum_of_past_doses
-    PASS [ 0.014 ] test_unit_responses_at_time_zero
-    PASS [ 6.143 ] test_records_sorted_grouped_reset
-    PASS [ 111.495 ] test_gradients_fo_additive
-    PASS [ 276.352 ] test_gradients_foce_combined
-    PASS [ 177.126 ] test_gradients_focei_proportional
-    PASS [ 193.225 ] test_gradients_focei_full_omega
-    PASS [ 47.505 ] test_foce_equals_focei_under_additive_error
-    PASS [ 48.729 ] test_fo_tends_to_foce_as_omega_vanishes
-    PASS [ 5356.098 ] test_focei_recovers_known_parameters
-    PASS [ 232.906 ] test_gradients_laplace_proportional
-    PASS [ 303.207 ] test_gradients_laplace_combined_full_omega
-    PASS [ 187.023 ] test_gradients_laplace_additive
-    PASS [ 123.616 ] test_laplace_closer_than_focei_to_the_exact_marginal
-    PASS [ 32.290 ] test_laplace_tends_to_focei_as_omega_vanishes
-    PASS [ 0.007 ] test_eta_hessian_rule_pivoted_lu
+    PASS [ 0.013 ] test_unit_responses_at_time_zero
+    PASS [ 0.569 ] test_records_sorted_grouped_reset
+    PASS [ 68.338 ] test_gradients_fo_additive
+    PASS [ 67.184 ] test_gradients_foce_combined
+    PASS [ 49.337 ] test_gradients_focei_proportional
+    PASS [ 73.315 ] test_gradients_focei_full_omega
+    PASS [ 17.624 ] test_foce_equals_focei_under_additive_error
+    PASS [ 18.127 ] test_fo_tends_to_foce_as_omega_vanishes
+    PASS [ 4162.281 ] test_focei_recovers_known_parameters
+    PASS [ 217.500 ] test_gradients_laplace_proportional
+    PASS [ 363.710 ] test_gradients_laplace_combined_full_omega
+    PASS [ 188.822 ] test_gradients_laplace_additive
+    PASS [ 90.468 ] test_laplace_closer_than_focei_to_the_exact_marginal
+    PASS [ 64.467 ] test_laplace_tends_to_focei_as_omega_vanishes
+    PASS [ 0.006 ] test_eta_hessian_rule_pivoted_lu
     PASS [ 0.003 ] test_jacobi_eigenvalues
-    PASS [ 1630.267 ] test_covariance_forms_agree_at_a_well_specified_estimate
-    PASS [ 1590.628 ] test_laplace_recovers_known_parameters
-    PASS [ 10.906 ] test_three_compartment_values_and_gradients_against_rk4
-    PASS [ 0.189 ] test_three_compartment_hessian
-    PASS [ 1223.015 ] test_three_compartment_gradients
-    PASS [ 2147.648 ] test_three_compartment_fit_descends
+    PASS [ 1706.276 ] test_covariance_forms_agree_at_a_well_specified_estimate
+    PASS [ 1330.850 ] test_laplace_recovers_known_parameters
+    PASS [ 20.735 ] test_three_compartment_values_and_gradients_against_rk4
+    PASS [ 0.236 ] test_three_compartment_hessian
+    PASS [ 1286.414 ] test_three_compartment_gradients
+    PASS [ 1511.016 ] test_three_compartment_fit_descends
     PASS [ 0.011 ] test_three_compartment_parameter_limit_refused
-    PASS [ 0.036 ] test_engine_queue_limit_refused_at_admission
+    PASS [ 0.030 ] test_engine_queue_limit_refused_at_admission
 --------
-Summary [ 13698.544 ] 27 tests run: 27 passed , 0 failed , 0 skipped 
+Summary [ 11237.434 ] 27 tests run: 27 passed , 0 failed , 0 skipped 
 

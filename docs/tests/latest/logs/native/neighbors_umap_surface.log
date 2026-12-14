@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_neighbors_umap_surface.mojo 
-    PASS [ 72.809 ] test_fixtures
+    PASS [ 75.908 ] test_fixtures
 --------
-Summary [ 72.809 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 75.908 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

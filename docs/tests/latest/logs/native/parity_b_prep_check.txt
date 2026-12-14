@@ -5,20 +5,20 @@ seconds: 2
 cases: 17
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33024
+maxrss_kb: 31872
 --- first error ---
-    PASS [ 26.010 ] test_variance_threshold
-    PASS [ 18.856 ] test_select_k_best
-    PASS [ 4.707 ] test_spline_partition_of_unity
-    PASS [ 540.777 ] test_power_round_trip
-    PASS [ 5.660 ] test_quantile_unit_interval
-    PASS [ 8.231 ] test_kbins_uniform_ordinal
-    PASS [ 6.352 ] test_simple_imputer_mean
-    PASS [ 353.411 ] test_iterative_imputer
-    PASS [ 25.226 ] test_gaussian_nb
-    PASS [ 38.739 ] test_categorical_nb_partial
-    PASS [ 120.387 ] test_scores_are_accuracy
-    PASS [ 66.074 ] test_lda_fit_transform
+    PASS [ 18.199 ] test_variance_threshold
+    PASS [ 14.724 ] test_select_k_best
+    PASS [ 1.268 ] test_spline_partition_of_unity
+    PASS [ 407.921 ] test_power_round_trip
+    PASS [ 12.348 ] test_quantile_unit_interval
+    PASS [ 3.476 ] test_kbins_uniform_ordinal
+    PASS [ 1.378 ] test_simple_imputer_mean
+    PASS [ 195.275 ] test_iterative_imputer
+    PASS [ 36.748 ] test_gaussian_nb
+    PASS [ 117.068 ] test_categorical_nb_partial
+    PASS [ 127.345 ] test_scores_are_accuracy
+    PASS [ 88.873 ] test_lda_fit_transform
 --------
-Summary [ 1237.046 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+Summary [ 1045.585 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
 

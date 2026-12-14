@@ -5,14 +5,14 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 29568
 --- first error ---
 
-Running 4 tests for bin/tsgen/ts_nn_gaps_check.mojo 
-    PASS [ 0.162 ] test_add_name_takes_the_defaults
-    PASS [ 0.037 ] test_add_refusals_in_the_old_words
-    PASS [ 0.006 ] test_add_threshold_refused_when_built
-    PASS [ 1.958 ] test_sequential_has_check
+Running 4 tests for bin/tsstage/checks/native_tests/nn_gaps_check.mojo 
+    PASS [ 0.170 ] test_add_name_takes_the_defaults
+    PASS [ 0.045 ] test_add_refusals_in_the_old_words
+    PASS [ 0.009 ] test_add_threshold_refused_when_built
+    PASS [ 2.524 ] test_sequential_has_check
 --------
-Summary [ 2.164 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 2.750 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -5,9 +5,9 @@ seconds: 2
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29568
 --- first error ---
-NN_NORMS instance_norm1d tracked eval digest 4815260541104248254
+NN_NORMS group_norm 1d G2 of C4 digest 17495825162622703614
 NN_NORMS instance-norm state: running statistics kept from the optimizer, eval predictions, checkpoint
 PASS NN_NORMS ops 8
 NN_NORMS fit cnn1d-in loss 0.82218254 -> 0.5110953 held-out accuracy 0.96875
@@ -17,8 +17,8 @@ NN_NORMS fit resnet1d-gn digest 217981853119883527
 PASS NN_NORMS fits 2
 
 Running 2 tests for bin/tsgen/ts_nn_norms.mojo 
-    PASS [ 14.069 ] test_nn_norms_ops
-    PASS [ 944.766 ] test_nn_norms_fits
+    PASS [ 16.704 ] test_nn_norms_ops
+    PASS [ 1171.421 ] test_nn_norms_fits
 --------
-Summary [ 958.835 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1188.125 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

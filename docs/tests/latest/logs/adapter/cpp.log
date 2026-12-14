@@ -11,21 +11,21 @@
 -- Found Threads: TRUE  
 -- Configuring done
 -- Generating done
--- Build files have been written to: /root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T032139Z-821297/adapters.work/cpp
+-- Build files have been written to: /root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T060108Z-2d40d7/adapters.work/cpp
 [ 14%] Building CXX object CMakeFiles/mojolearn_cpp_headers_cxx17.dir/tests/header_only.cpp.o
-[ 28%] Building CXX object CMakeFiles/mojolearn_cpp_headers_cxx23.dir/tests/header_only.cpp.o
-[ 42%] Building CXX object CMakeFiles/mojolearn_cpp_runtime.dir/tests/runtime.cpp.o
+[ 28%] Building CXX object CMakeFiles/mojolearn_cpp_headers_cxx20.dir/tests/header_only.cpp.o
+[ 42%] Building CXX object CMakeFiles/mojolearn_cpp_headers_cxx23.dir/tests/header_only.cpp.o
 [ 57%] Building CXX object CMakeFiles/mojolearn_cpp_conformance.dir/tests/conformance.cpp.o
-[ 71%] Building CXX object CMakeFiles/mojolearn_cpp_headers_cxx20.dir/tests/header_only.cpp.o
+[ 71%] Building CXX object CMakeFiles/mojolearn_cpp_runtime.dir/tests/runtime.cpp.o
 [ 71%] Built target mojolearn_cpp_headers_cxx17
-[ 71%] Built target mojolearn_cpp_headers_cxx23
 [ 71%] Built target mojolearn_cpp_headers_cxx20
+[ 71%] Built target mojolearn_cpp_headers_cxx23
 [ 85%] Linking CXX executable mojolearn_cpp_runtime
 [100%] Linking CXX executable mojolearn_cpp_conformance
 [100%] Built target mojolearn_cpp_runtime
 [100%] Built target mojolearn_cpp_conformance
-Internal ctest changing into directory: /root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T032139Z-821297/adapters.work/cpp
-Test project /root/mojolearn/box-out/nvc-cpuchk-20261214T032139Z-821297/adapters.work/cpp
+Internal ctest changing into directory: /root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T060108Z-2d40d7/adapters.work/cpp
+Test project /root/mojolearn/box-out/nvc-cpuchk-20261214T060108Z-2d40d7/adapters.work/cpp
       Start  1: mojolearn_cpp_runtime
       Start  2: mojolearn_cpp_conformance_0
       Start  3: mojolearn_cpp_conformance_1
@@ -58,73 +58,73 @@ Test project /root/mojolearn/box-out/nvc-cpuchk-20261214T032139Z-821297/adapters
       Start 30: mojolearn_cpp_conformance_28
       Start 31: mojolearn_cpp_conformance_29
       Start 32: mojolearn_cpp_conformance_30
- 1/49 Test #22: mojolearn_cpp_conformance_20 .....   Passed    1.41 sec
+ 1/49 Test  #1: mojolearn_cpp_runtime ............   Passed    1.87 sec
       Start 33: mojolearn_cpp_conformance_31
- 2/49 Test  #4: mojolearn_cpp_conformance_2 ......   Passed    1.71 sec
+ 2/49 Test #22: mojolearn_cpp_conformance_20 .....   Passed    2.08 sec
       Start 34: mojolearn_cpp_conformance_32
- 3/49 Test #11: mojolearn_cpp_conformance_9 ......   Passed    1.96 sec
+ 3/49 Test #11: mojolearn_cpp_conformance_9 ......   Passed    2.37 sec
       Start 35: mojolearn_cpp_conformance_33
- 4/49 Test  #1: mojolearn_cpp_runtime ............   Passed    2.12 sec
+ 4/49 Test  #4: mojolearn_cpp_conformance_2 ......   Passed    2.45 sec
       Start 36: mojolearn_cpp_conformance_34
- 5/49 Test  #3: mojolearn_cpp_conformance_1 ......   Passed    2.28 sec
+ 5/49 Test  #2: mojolearn_cpp_conformance_0 ......   Passed    2.72 sec
       Start 37: mojolearn_cpp_conformance_35
- 6/49 Test  #2: mojolearn_cpp_conformance_0 ......   Passed    2.48 sec
+ 6/49 Test #25: mojolearn_cpp_conformance_23 .....   Passed    2.75 sec
       Start 38: mojolearn_cpp_conformance_36
- 7/49 Test #25: mojolearn_cpp_conformance_23 .....   Passed    2.54 sec
+ 7/49 Test  #3: mojolearn_cpp_conformance_1 ......   Passed    3.02 sec
       Start 39: mojolearn_cpp_conformance_37
- 8/49 Test #31: mojolearn_cpp_conformance_29 .....   Passed    2.64 sec
+ 8/49 Test #31: mojolearn_cpp_conformance_29 .....   Passed    2.95 sec
       Start 40: mojolearn_cpp_conformance_38
- 9/49 Test #32: mojolearn_cpp_conformance_30 .....   Passed    3.10 sec
+ 9/49 Test #32: mojolearn_cpp_conformance_30 .....   Passed    3.25 sec
       Start 41: mojolearn_cpp_conformance_39
-10/49 Test #36: mojolearn_cpp_conformance_34 .....   Passed    1.57 sec
+10/49 Test  #5: mojolearn_cpp_conformance_3 ......   Passed    4.17 sec
       Start 42: mojolearn_cpp_conformance_40
-11/49 Test #15: mojolearn_cpp_conformance_13 .....   Passed    3.77 sec
+11/49 Test #15: mojolearn_cpp_conformance_13 .....   Passed    4.14 sec
       Start 43: mojolearn_cpp_conformance_41
-12/49 Test  #5: mojolearn_cpp_conformance_3 ......   Passed    3.89 sec
+12/49 Test #27: mojolearn_cpp_conformance_25 .....   Passed    4.23 sec
       Start 44: mojolearn_cpp_conformance_42
-13/49 Test #20: mojolearn_cpp_conformance_18 .....   Passed    3.78 sec
+13/49 Test #36: mojolearn_cpp_conformance_34 .....   Passed    2.22 sec
       Start 45: mojolearn_cpp_conformance_43
-14/49 Test #27: mojolearn_cpp_conformance_25 .....   Passed    3.97 sec
+14/49 Test  #7: mojolearn_cpp_conformance_5 ......   Passed    5.07 sec
       Start 46: mojolearn_cpp_conformance_44
-15/49 Test #40: mojolearn_cpp_conformance_38 .....   Passed    2.28 sec
+15/49 Test #20: mojolearn_cpp_conformance_18 .....   Passed    5.09 sec
       Start 47: mojolearn_cpp_conformance_45
-16/49 Test  #6: mojolearn_cpp_conformance_4 ......   Passed    5.17 sec
+16/49 Test #10: mojolearn_cpp_conformance_8 ......   Passed    5.48 sec
       Start 48: mojolearn_cpp_conformance_46
-17/49 Test  #7: mojolearn_cpp_conformance_5 ......   Passed    5.19 sec
+17/49 Test #14: mojolearn_cpp_conformance_12 .....   Passed    5.71 sec
       Start 49: mojolearn_cpp_conformance_47
-18/49 Test #30: mojolearn_cpp_conformance_28 .....   Passed    5.16 sec
-19/49 Test #13: mojolearn_cpp_conformance_11 .....   Passed    5.42 sec
-20/49 Test #10: mojolearn_cpp_conformance_8 ......   Passed    5.47 sec
-21/49 Test #16: mojolearn_cpp_conformance_14 .....   Passed    5.64 sec
-22/49 Test #24: mojolearn_cpp_conformance_22 .....   Passed    5.77 sec
-23/49 Test  #8: mojolearn_cpp_conformance_6 ......   Passed    5.99 sec
-24/49 Test #21: mojolearn_cpp_conformance_19 .....   Passed    5.98 sec
-25/49 Test #39: mojolearn_cpp_conformance_37 .....   Passed    3.47 sec
-26/49 Test #14: mojolearn_cpp_conformance_12 .....   Passed    6.15 sec
-27/49 Test #23: mojolearn_cpp_conformance_21 .....   Passed    6.17 sec
-28/49 Test #38: mojolearn_cpp_conformance_36 .....   Passed    3.91 sec
-29/49 Test #45: mojolearn_cpp_conformance_43 .....   Passed    2.48 sec
-30/49 Test #29: mojolearn_cpp_conformance_27 .....   Passed    6.26 sec
-31/49 Test #46: mojolearn_cpp_conformance_44 .....   Passed    2.51 sec
-32/49 Test #34: mojolearn_cpp_conformance_32 .....   Passed    5.38 sec
-33/49 Test #43: mojolearn_cpp_conformance_41 .....   Passed    3.29 sec
-34/49 Test #44: mojolearn_cpp_conformance_42 .....   Passed    3.33 sec
-35/49 Test #33: mojolearn_cpp_conformance_31 .....   Passed    5.67 sec
-36/49 Test #37: mojolearn_cpp_conformance_35 .....   Passed    5.37 sec
-37/49 Test #48: mojolearn_cpp_conformance_46 .....   Passed    2.50 sec
-38/49 Test #28: mojolearn_cpp_conformance_26 .....   Passed    7.52 sec
-39/49 Test #17: mojolearn_cpp_conformance_15 .....   Passed    7.85 sec
-40/49 Test #49: mojolearn_cpp_conformance_47 .....   Passed    2.87 sec
-41/49 Test #26: mojolearn_cpp_conformance_24 .....   Passed    8.20 sec
-42/49 Test #19: mojolearn_cpp_conformance_17 .....   Passed    8.39 sec
-43/49 Test #35: mojolearn_cpp_conformance_33 .....   Passed    6.73 sec
-44/49 Test #47: mojolearn_cpp_conformance_45 .....   Passed    4.57 sec
-45/49 Test #42: mojolearn_cpp_conformance_40 .....   Passed    6.27 sec
-46/49 Test #41: mojolearn_cpp_conformance_39 .....   Passed    6.89 sec
-47/49 Test #12: mojolearn_cpp_conformance_10 .....   Passed   11.05 sec
-48/49 Test  #9: mojolearn_cpp_conformance_7 ......   Passed   13.05 sec
-49/49 Test #18: mojolearn_cpp_conformance_16 .....   Passed   13.10 sec
+18/49 Test #16: mojolearn_cpp_conformance_14 .....   Passed    5.77 sec
+19/49 Test #40: mojolearn_cpp_conformance_38 .....   Passed    2.85 sec
+20/49 Test  #6: mojolearn_cpp_conformance_4 ......   Passed    6.04 sec
+21/49 Test #13: mojolearn_cpp_conformance_11 .....   Passed    6.06 sec
+22/49 Test #30: mojolearn_cpp_conformance_28 .....   Passed    5.93 sec
+23/49 Test  #8: mojolearn_cpp_conformance_6 ......   Passed    6.24 sec
+24/49 Test #24: mojolearn_cpp_conformance_22 .....   Passed    6.17 sec
+25/49 Test #21: mojolearn_cpp_conformance_19 .....   Passed    6.44 sec
+26/49 Test #23: mojolearn_cpp_conformance_21 .....   Passed    6.59 sec
+27/49 Test #29: mojolearn_cpp_conformance_27 .....   Passed    6.62 sec
+28/49 Test #39: mojolearn_cpp_conformance_37 .....   Passed    3.92 sec
+29/49 Test #45: mojolearn_cpp_conformance_43 .....   Passed    2.32 sec
+30/49 Test #43: mojolearn_cpp_conformance_41 .....   Passed    2.97 sec
+31/49 Test #46: mojolearn_cpp_conformance_44 .....   Passed    2.11 sec
+32/49 Test #38: mojolearn_cpp_conformance_36 .....   Passed    4.42 sec
+33/49 Test #34: mojolearn_cpp_conformance_32 .....   Passed    5.19 sec
+34/49 Test #28: mojolearn_cpp_conformance_26 .....   Passed    7.67 sec
+35/49 Test #44: mojolearn_cpp_conformance_42 .....   Passed    3.62 sec
+36/49 Test #48: mojolearn_cpp_conformance_46 .....   Passed    2.74 sec
+37/49 Test #17: mojolearn_cpp_conformance_15 .....   Passed    8.31 sec
+38/49 Test #33: mojolearn_cpp_conformance_31 .....   Passed    6.58 sec
+39/49 Test #37: mojolearn_cpp_conformance_35 .....   Passed    5.80 sec
+40/49 Test #19: mojolearn_cpp_conformance_17 .....   Passed    8.52 sec
+41/49 Test #49: mojolearn_cpp_conformance_47 .....   Passed    3.02 sec
+42/49 Test #26: mojolearn_cpp_conformance_24 .....   Passed    8.67 sec
+43/49 Test #35: mojolearn_cpp_conformance_33 .....   Passed    6.68 sec
+44/49 Test #42: mojolearn_cpp_conformance_40 .....   Passed    5.80 sec
+45/49 Test #47: mojolearn_cpp_conformance_45 .....   Passed    4.89 sec
+46/49 Test #41: mojolearn_cpp_conformance_39 .....   Passed    6.98 sec
+47/49 Test #12: mojolearn_cpp_conformance_10 .....   Passed   11.43 sec
+48/49 Test  #9: mojolearn_cpp_conformance_7 ......   Passed   13.27 sec
+49/49 Test #18: mojolearn_cpp_conformance_16 .....   Passed   13.83 sec
 
 100% tests passed, 0 tests failed out of 49
 
-Total Test time (real) =  13.27 sec
+Total Test time (real) =  13.94 sec

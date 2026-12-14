@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_enc6_encoders.mojo 
-    PASS [ 3.775 ] test_mf_enc6_encoders
+    PASS [ 3.702 ] test_mf_enc6_encoders
 --------
-Summary [ 3.775 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.702 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

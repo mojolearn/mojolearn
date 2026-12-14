@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_sequence_optimizer.mojo 
-    PASS [ 2.440 ] test_cases
+    PASS [ 7.078 ] test_cases
 --------
-Summary [ 2.440 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.078 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

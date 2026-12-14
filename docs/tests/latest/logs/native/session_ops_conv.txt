@@ -1,24 +1,24 @@
 check: session_ops_conv
 own_sha256: 85908e39837081eb8bdbd83f47765c21b11cac1d649420ed00376690bb668297
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29184
 --- first error ---
-SESSION_OPS_CONV conv1d digest 15738245961036640883
 SESSION_OPS_CONV conv2d_dilated digest 3521974117074057929
+SESSION_OPS_CONV conv3d digest 13233194884781445947
 SESSION_OPS_CONV conv_transpose1d digest 406430526460072041
-SESSION_OPS_CONV conv_transpose2d digest 985338139510621611
 SESSION_OPS_CONV conv2d_square digest 8833248684305583553
 SESSION_OPS_CONV conv1d_sequential digest 9215379464749947995
 SESSION_OPS_CONV refusals 6
-SESSION_OPS_CONV conv3d digest 13233194884781445947
+SESSION_OPS_CONV conv1d digest 15738245961036640883
+SESSION_OPS_CONV conv_transpose2d digest 985338139510621611
 PASS SESSION_OPS_CONV units 8
 
 Running 1 tests for bin/tsgen/ts_session_ops_conv.mojo 
-    PASS [ 17.562 ] test_session_ops_conv
+    PASS [ 9.293 ] test_session_ops_conv
 --------
-Summary [ 17.562 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.293 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

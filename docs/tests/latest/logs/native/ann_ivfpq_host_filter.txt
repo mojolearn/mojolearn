@@ -1,15 +1,15 @@
 check: ann_ivfpq_host_filter
 own_sha256: c4104abf073327749fa2112b1d0df83540088e277b7d0bc552d9c3a8b5d3397c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_ann_ivfpq_host_filter.mojo 
-    PASS [ 1.167 ] test_ivfpq_host_filter
+    PASS [ 5.605 ] test_ivfpq_host_filter
 --------
-Summary [ 1.167 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.605 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

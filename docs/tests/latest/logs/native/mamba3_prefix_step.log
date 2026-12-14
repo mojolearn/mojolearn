@@ -1,7 +1,7 @@
 PASS Mamba-3 prefix + step (CPU) 1
 
 Running 1 tests for bin/tsgen/ts_mamba3_prefix_step.mojo 
-    PASS [ 14.019 ] test_prefix_step
+    PASS [ 9.203 ] test_prefix_step
 --------
-Summary [ 14.019 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.203 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -9,7 +9,7 @@ maxrss_kb: 28800
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_p3_e0_meta_admit.mojo 
-    PASS [ 4.797 ] test_p3_e0_meta_admit
+    PASS [ 8.439 ] test_p3_e0_meta_admit
 --------
-Summary [ 4.797 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.439 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

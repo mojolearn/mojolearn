@@ -9,7 +9,7 @@ maxrss_kb: 31872
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_program_loop.mojo 
-    PASS [ 1.607 ] test_program_loop
+    PASS [ 5.432 ] test_program_loop
 --------
-Summary [ 1.607 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.432 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

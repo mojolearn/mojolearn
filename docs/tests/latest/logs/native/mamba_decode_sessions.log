@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mamba_decode_sessions.mojo 
-    PASS [ 21.326 ] test_decode_sessions
+    PASS [ 50.768 ] test_decode_sessions
 --------
-Summary [ 21.326 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 50.768 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

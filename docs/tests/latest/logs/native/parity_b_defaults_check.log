@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tslink-inc/native/parity_b_defaults_check.mojo 
-    PASS [ 3.589 ] test_survival_defaults
-    PASS [ 1.190 ] test_survx_defaults
-    PASS [ 7.781 ] test_radius_defaults
-    PASS [ 0.935 ] test_scrublet_params
+    PASS [ 5.781 ] test_survival_defaults
+    PASS [ 8.274 ] test_survx_defaults
+    PASS [ 1.078 ] test_radius_defaults
+    PASS [ 2.420 ] test_scrublet_params
 --------
-Summary [ 13.496 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 17.554 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,10 +1,10 @@
 pharmadev bioequivalence: all checks passed
 
 Running 4 tests for bin/tsgen/ts_pharmadev_check.mojo 
-    PASS [ 17.502 ] test_nca_and_bioequivalence
-    PASS [ 0.593 ] test_dose_response
-    PASS [ 117.504 ] test_pbpk
-    PASS [ 0.052 ] test_bioequivalence_columns
+    PASS [ 0.131 ] test_nca_and_bioequivalence
+    PASS [ 0.524 ] test_dose_response
+    PASS [ 9.875 ] test_pbpk
+    PASS [ 0.032 ] test_bioequivalence_columns
 --------
-Summary [ 135.652 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 10.563 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 
