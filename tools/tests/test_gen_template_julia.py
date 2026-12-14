@@ -112,12 +112,11 @@ def test_two_core_methods_of_one_julia_name_fail_generation_and_public_taken_kee
         raise AssertionError("two core methods of one Julia generic rendered")
 
 
-def test_generic_of_names_every_method_whose_julia_name_is_not_its_core_name():
-    # (audit) the member-case runner called a method by its core name and SKIPPED MCMC's fit (run!): the generated
-    # table gives the Julia function of every renamed method; a method of its own name (or name!) is not listed
+def test_no_generic_of_table_with_the_member_case_runner_gone():
+    # (2026-12-14: `_GENERIC_OF` served only test/member_cases.jl, deleted with the Julia end-to-end suite)
     run = fit(python_name="run")
     text = estimators_text(manifest([estimator(methods=[run, method("predict")])]))
-    assert 'const _GENERIC_OF = Dict{Tuple{String,String},Any}(("Est", "fit") => run!)' in text
+    assert "_GENERIC_OF" not in text
 
 
 def test_runtime_names_check_fails_a_name_the_package_does_not_define():
@@ -346,8 +345,10 @@ def test_function_slot_lists_positions_out():
 
 
 def test_no_generated_conformance_file():
-    # lane adapters-thin (Layer 3): test/runtests.jl reads src/capi/tests/conformance.cases; no case file is generated
+    # no case file is generated (2026-12-14: the Julia end-to-end suite that read the case file is deleted); the forms
+    # test's typed entries are
     files = render(manifest([estimator()]))
+    assert "julia/Mojolearn.jl/test/stub_forms_typed.jl" in files
     assert not any(name.endswith("conformance_generated.jl") for name in files)
     assert not hasattr(jt, "conformance_jl") and not hasattr(jt, "function_cases_jl")
 

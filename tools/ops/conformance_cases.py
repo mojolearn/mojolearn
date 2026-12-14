@@ -376,6 +376,10 @@ FILE_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 #: an array of these names is the call's X / y / sample_weight descriptor (mojolearn_member_fit / _call_named's x, y,
 #: weights); an array the method declares in its manifest "arrays" goes into the array block
 DIRECT = {"X": "x", "y": "y", "sample_weight": "weights"}
+#: the core's RESERVED TEXTS keywords every method call takes beside X (capi/mojolearn_core.h, mojolearn_member_call_named
+#: ABI 14: "feature_names_in", the caller's column names in Python's convention; "feature_names_by_name", R's, matched by
+#: name): no method declares them, so a case's call may give them whatever the manifest says
+RESERVED_KEYWORDS = {"feature_names_in", "feature_names_by_name"}
 #: MOJOLEARN_CLASSES_LABELS: a fit's y of class codes given as the caller's labels, encoded by the core
 CLASSES_LABELS = -1
 
@@ -1263,7 +1267,8 @@ def _call(case, c, index, man):
         n["name"] = name
         # a call value's key is a method param or (version 2) one of its inputs given as a method keyword (classes=,
         # exog=, lengths=: ABI 11's keywords)
-        allowed = (_names(m.get("params")) | (_names(m.get("inputs")) - set(DIRECT))) if m is not None else None
+        allowed = (_names(m.get("params")) | (_names(m.get("inputs")) - set(DIRECT)) | RESERVED_KEYWORDS) \
+            if m is not None else None
         n["values"] = _values(case, c.get("values", []), allowed, lenient, index)
         n["arrays"] = _arrays(case, c.get("arrays", []), m, index, lenient)
         if "named_fit" in c:

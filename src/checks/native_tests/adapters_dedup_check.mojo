@@ -210,6 +210,20 @@ def test_folds_as_a_tree() raises:
     except error:
         refused = String(error).find("exactly train and test") >= 0
     require(refused, "a fold of three sides was not refused in scikit-learn's words")
+    # a fold of ONE side, [([0, 1, 2],)]: what the Mojo adapter's FoldPairs hands over for a trains / tests length
+    # mismatch (its forms test checks the TREE it sends); the refusal is the core's, here
+    var one = _Tree()
+    one.node(TREE_LIST, 1, 0, 0.0, String(""))
+    one.node(TREE_TUPLE, 1, 0, 0.0, String(""))
+    one.node(TREE_LIST, 3, 0, 0.0, String(""))
+    for k in range(3):  # small-loop(one side's three rows)
+        one.node(SCHEMA_VALUE_INT, 0, Int64(k), Float64(k), String(""))
+    var one_refused = False
+    try:
+        _ = tree_fold_words(one.value(), False)
+    except error:
+        one_refused = String(error).find("exactly train and test") >= 0
+    require(one_refused, "a fold of one side was not refused in scikit-learn's words")
 
 
 def _param(int_text: String, float_text: String) -> SchemaParam:

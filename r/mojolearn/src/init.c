@@ -17,7 +17,6 @@ SEXP ml_notices(SEXP);
 SEXP ml_function_find(SEXP);
 SEXP ml_function_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_new_block(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP ml_text_protocol(SEXP, SEXP, SEXP);
 SEXP ml_method(SEXP, SEXP);
 SEXP ml_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
@@ -34,15 +33,12 @@ SEXP ml_name_state(SEXP, SEXP);
 SEXP ml_clone(SEXP);
 SEXP ml_class(SEXP);
 SEXP ml_set_params(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP ml_get_param(SEXP, SEXP);
 SEXP ml_model_save(SEXP);
 SEXP ml_model_load(SEXP, SEXP, SEXP);
 SEXP ml_model_format(SEXP);
 SEXP ml_shape(SEXP);
 SEXP ml_save(SEXP);
-SEXP ml_state_class(SEXP);
 SEXP ml_restore(SEXP, SEXP);
-SEXP ml_attribute_items(SEXP, SEXP);
 SEXP ml_column(void);
 SEXP ml_verify(SEXP, SEXP);
 SEXP ml_digest(SEXP);
@@ -59,7 +55,6 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_function_find", (DL_FUNC)&ml_function_find, 1},
     {"ml_function_call", (DL_FUNC)&ml_function_call, 13},
     {"ml_new_block", (DL_FUNC)&ml_new_block, 12},
-    {"ml_text_protocol", (DL_FUNC)&ml_text_protocol, 3},
     {"ml_method", (DL_FUNC)&ml_method, 2},
     {"ml_fit", (DL_FUNC)&ml_fit, 7},
     {"ml_call", (DL_FUNC)&ml_call, 7},
@@ -76,15 +71,12 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_clone", (DL_FUNC)&ml_clone, 1},
     {"ml_class", (DL_FUNC)&ml_class, 1},
     {"ml_set_params", (DL_FUNC)&ml_set_params, 9},
-    {"ml_get_param", (DL_FUNC)&ml_get_param, 2},
     {"ml_model_save", (DL_FUNC)&ml_model_save, 1},
     {"ml_model_load", (DL_FUNC)&ml_model_load, 3},
     {"ml_model_format", (DL_FUNC)&ml_model_format, 1},
     {"ml_shape", (DL_FUNC)&ml_shape, 1},
     {"ml_save", (DL_FUNC)&ml_save, 1},
-    {"ml_state_class", (DL_FUNC)&ml_state_class, 1},
     {"ml_restore", (DL_FUNC)&ml_restore, 2},
-    {"ml_attribute_items", (DL_FUNC)&ml_attribute_items, 2},
     {"ml_column", (DL_FUNC)&ml_column, 0},
     {"ml_verify", (DL_FUNC)&ml_verify, 2},
     {"ml_digest", (DL_FUNC)&ml_digest, 1},

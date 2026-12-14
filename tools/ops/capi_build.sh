@@ -36,8 +36,8 @@ mode=identical
 # fast; the image is written inside the staging directory and deleted with it: never loaded, run, smoked or kept.
 check=0
 # --print-flags: print the column's and the mode's compile flags (one line) and exit, building nothing: THE ONE SOURCE
-# of a column's flags for a program that compiles the core into itself (the Mojo adapter's runner,
-# tools/ops/xlang_identity.py), so its column is the C library's of the same target and mode
+# of a column's flags for a program that compiles the core into itself (a Mojo runner over the core), so its column
+# is the C library's of the same target and mode
 print_flags=0
 # --no-generate: the caller already wrote the two generated sources below once for this tree (the release's box job,
 # tools/ops/capi_release_build_job.sh, builds every column at once in ONE tree: two builds writing the same generated

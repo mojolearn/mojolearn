@@ -3753,12 +3753,111 @@ def identifiers(plans):
             "%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]), c["name"]
 
 
+def forms_typed_py(plans):
+    """THE TYPED ENTRIES OF THE FORMS TEST (python_capi/tests/test_stub_forms_typed.py): one generated function and one
+    generated class per distinct signature shape (plan.forms_cases, filtered by this language's offer), each called
+    with plain values over the stub library, its record checked for the name, the arrays in order with their ranks,
+    shapes and sums, and each value's kind and value."""
+    plans = _plans_of(plans)
+    estimators, _ = python_offered(plans)
+    functions, _ = python_functions(plans, package_names(estimators))
+    paths = {f["path"]: f for f in functions if not f.get("class_method_of")}
+    names = {e["name"] for e in estimators}
+    cases = plan.forms_cases(plans, lambda c: c["path"] in paths, lambda c: c["name"] in names)
+    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN,
+           '"""THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated',
+           "class per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases), each",
+           "called with plain values over the stub library (src/capi/tests/stub/mojolearn_stub.c answers these functions",
+           "by their real paths and computes nothing); the stub's record of the call shows the name, the arrays in order",
+           "with their ranks, shapes and sums, and each value's kind and value. Runs only with MOJOLEARN_STUB_FORMS=1.\"\"\"",
+           "import ctypes", "import inspect", "import os", "", "import pytest", "",
+           'if os.environ.get("MOJOLEARN_STUB_FORMS") != "1":',
+           '    pytest.skip("the forms test runs over the stub library only", allow_module_level=True)', "",
+           "import numpy as np  # noqa: E402 (required: a missing numpy fails the forms test, never skips it)", "",
+           "import mojolearn_capi as ml  # noqa: E402",
+           "from mojolearn_capi import _runtime as rt  # noqa: E402",
+           "from mojolearn_capi._generated_functions import FUNCTIONS  # noqa: E402", "",
+           "#: (module, name, path, positional arrays [(name, rank)], keyword arrays, values [(name, kind, value)],",
+           "#: expected record lines [(head, parts)])",
+           "FUNCTION_CASES = ["]
+    for c in cases["functions"]:
+        f = paths[c["path"]]
+        pos = tuple((n, r) for n, form, r in c["arrays"] if form == "positional")
+        kws = tuple((n, r) for n, form, r in c["arrays"] if form == "keyword")
+        vals = tuple((n, k, v) for n, k, v, _r in c["values"])
+        expect = tuple((h, tuple(p)) for h, p in c["expect"])
+        out.append("    (%r, %r, %r, %r, %r, %r, %r)," % (f["module"], f["name"], c["path"], pos, kws, vals, expect))
+    out += ["]", "", "#: (class name, values [(name, kind, value)], expected record lines)", "ESTIMATOR_CASES = ["]
+    for c in cases["estimators"]:
+        vals = tuple((n, k, v) for n, k, v, _r in c["values"])
+        expect = tuple((h, tuple(p)) for h, p in c["expect"])
+        out.append("    (%r, %r, %r)," % (c["name"], vals, expect))
+    out += ["]", "", "",
+            "def _last_call():",
+            '    fn = getattr(rt._LIB, "stub_last_call")',
+            "    fn.argtypes = (ctypes.c_void_p, ctypes.c_int64, ctypes.POINTER(ctypes.c_int64))",
+            "    fn.restype = ctypes.c_int64",
+            "    n = ctypes.c_int64()",
+            "    assert fn(None, 0, ctypes.byref(n)) == 0",
+            "    buf = ctypes.create_string_buffer(n.value + 1)",
+            "    assert fn(ctypes.addressof(buf), n.value + 1, ctypes.byref(n)) == 0",
+            '    return buf.raw[:n.value].decode("utf-8")', "", "",
+            "def _array(rank):",
+            "    return np.array([[1.0, 2.0], [3.0, 4.0]]) if rank == 2 else np.array([1.0, 2.0, 3.0])", "", "",
+            "def _unsent(given, params):",
+            "    # a value given as its parameter's default OBJECT is not sent (the adapter's rule, _runtime._given: identity;",
+            "    # the core takes its own default), so its record line must be absent",
+            '    return {"value " + k for k, v in given.items() if k in params and v is params[k].default}', "", "",
+            "def _check(record, expect, unsent=frozenset()):",
+            "    lines = record.splitlines()",
+            "    at = []",
+            "    for head, parts in expect:",
+            '        found = [k for k, text in enumerate(lines) if text == head or text.startswith(head + " ")]',
+            "        if head in unsent:",
+            '            assert not found, "%r was sent, though given as its default object:\\n%s" % (head, record)',
+            "            continue",
+            '        assert found, "no line %r in the record:\\n%s" % (head, record)',
+            "        for p in parts:",
+            '            assert p in lines[found[0]], "%r lacks %r" % (lines[found[0]], p)',
+            '        if head.startswith("array "):',
+            "            at.append(found[0])",
+            '    assert at == sorted(at), "the arrays arrived out of order:\\n%s" % record', "", "",
+            "@pytest.mark.parametrize(\"module, name, path, arrays, keyword_arrays, values, expect\", FUNCTION_CASES,",
+            "                         ids=[c[2] for c in FUNCTION_CASES])",
+            "def test_a_typed_function_entry_sends_its_forms(module, name, path, arrays, keyword_arrays, values, expect):",
+            "    fn = FUNCTIONS[module][name]",
+            "    kw = {k: _array(r) for k, r in keyword_arrays}",
+            "    made = []",
+            "    for key, kind, v in values:",
+            '        if kind == "estimator":',
+            "            v = getattr(ml, v)()",
+            "            made.append(v)",
+            "        kw[key] = v",
+            "    # (every argument by its name: a positional array after a required value keeps its place)",
+            "    kw.update({k: _array(r) for k, r in arrays})",
+            "    fn(**kw)",
+            "    _check(_last_call(), expect, _unsent(kw, inspect.signature(fn).parameters))",
+            "    for m in made:",
+            "        rt._Estimator.close(m)", "", "",
+            "@pytest.mark.parametrize(\"name, values, expect\", ESTIMATOR_CASES, ids=[c[0] for c in ESTIMATOR_CASES])",
+            "def test_a_typed_construction_sends_its_settings(name, values, expect):",
+            "    cls = getattr(ml, name)",
+            "    given = {k: v for k, _kind, v in values}",
+            "    est = cls(**given)",
+            "    _check(_last_call(), expect, _unsent(given, inspect.signature(cls).parameters))",
+            "    # (the adapter's own free: a class whose schema has a method named close, SafetensorsFile, answers that method",
+            "    # by its name)",
+            "    rt._Estimator.close(est)", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
-    """The five files (thin-core audit: no generated conformance case file; the tests read the shared
+    """The six files (thin-core audit: no generated conformance case file; the tests read the shared
     src/capi/tests/conformance.cases). The manifest is read once (plan.build_plans); everything below renders plans."""
     plans = plan.build_plans(manifest, conformance, function_conformance)
     return {MOD + "/_generated_adapters.py": adapters_py(manifest),
             MOD + "/_generated_constants.py": constants_py(plans),
             MOD + "/_generated_estimators.py": estimators_py(plans),
             MOD + "/_generated_functions.py": functions_py(plans),
-            MOD + "/__main__.py": main_py(plans)}
+            MOD + "/__main__.py": main_py(plans),
+            PKG + "/tests/test_stub_forms_typed.py": forms_typed_py(plans)}

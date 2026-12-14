@@ -3,10 +3,9 @@ SPDX-License-Identifier: Apache-2.0
 
 The Lake package of the Lean 4 adapter of Mojolearn (lane lean4, 2026-12-07; lean/README.md).
 
-    python3 tools/ops/gen_adapters.py --lang lean     writes Mojolearn/Generated/ (the tests read the one case file,
-                                                      ../src/capi/tests/conformance.cases)
+    python3 tools/ops/gen_adapters.py --lang lean     writes Mojolearn/Generated/ and StubFormsTyped.lean
     lake build                                        the library and the C shim (c/mojolearn_lean.c)
-    MOJOLEARN_LIB_DIR=... lake test                   the tests (Tests/Main.lean); `lake test -- --shard i/n`
+    bash tools/ops/adapter_forms.sh lean              the forms test over the stub library (from the repository)
 
 The C shim includes the core's header from the repository (../src/capi/mojolearn_core.h) and opens the core library at
 run time with dlopen (MOJOLEARN_LIB_DIR, MOJOLEARN_RUNTIME_LIB_DIR, MOJOLEARN_LIB_NAME): nothing links against
@@ -50,11 +49,6 @@ lean_lib Mojolearn where
   roots := #[`Mojolearn]
   moreLinkObjs := #[mojolearn_lean_o]
 
-lean_lib MojolearnTests where
-  globs := #[.submodules `Tests]
-
-/-- `lake test`: the adapter's tests against the built core library (MOJOLEARN_LIB_DIR, opened at run time). -/
-@[test_driver]
-lean_exe tests where
-  root := `Tests.Main
-  -- (the C object comes with the Mojolearn library it imports: Lake 4.29 links an imported library's moreLinkObjs)
+-- (2026-12-14: the `lake test` driver and its Tests library, Tests/Main.lean's replay of the conformance cases over the
+-- built core library, are deleted: the adapter's test is its forms test over the stub library, StubForms.lean and the
+-- generated StubFormsTyped.lean, run by tools/ops/adapter_forms.sh)

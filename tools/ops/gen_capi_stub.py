@@ -18,13 +18,21 @@ no generated copy to keep current. tools/tests/test_capi_stub.py checks the pars
 
     --header PATH   the header (default src/capi/mojolearn_core.h)
     --stub PATH     the stub source (default src/capi/tests/stub/mojolearn_stub.c)
+    --manifest PATH the schema manifest (default src/capi/mojolearn_api.json): THE SCHEMA FUNCTIONS' TABLE
     --out PATH      the C file to write (required unless --list)
     --list          print one line per header function, "stub <name>" or "default <name>", and write nothing
 
-Serial by nature: one pass over one header (113 declarations, milliseconds); nothing to split across cores. Imports
-nothing of the package, compiles nothing.
+THE SCHEMA FUNCTIONS' TABLE: the same file also defines the stub's table of the functions the forms test's typed
+cases may call (tools/ops/adapter_templates/plan.py `forms_answerable_functions`, from the manifest's plans): each one's
+path, its array names and which are optional, its outputs' names, kinds, dtypes and ranks, read by the stub through
+`stub_schema_count` / `_path` / `_n_arrays` / `_array` / `_n_outputs` / `_output`. Data only: the stub answers each
+call with canned outputs and records it. A missing manifest gives an empty table (said on the summary line).
+
+Serial by nature: one pass over one header (113 declarations, milliseconds) and one read of the manifest (a second);
+nothing to split across cores. Imports the adapter templates' plan module (no package), compiles nothing.
 """
 import argparse
+import json
 import os
 import re
 import sys
@@ -32,6 +40,12 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HEADER = os.path.join(ROOT, "src", "capi", "mojolearn_core.h")
 STUB = os.path.join(ROOT, "src", "capi", "tests", "stub", "mojolearn_stub.c")
+MANIFEST = os.path.join(ROOT, "src", "capi", "mojolearn_api.json")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+#: an output's kind word -> the header's MOJOLEARN_OUTPUT_KIND_* name
+_KIND_WORDS = {"scalar": "MOJOLEARN_OUTPUT_KIND_SCALAR", "array": "MOJOLEARN_OUTPUT_KIND_ARRAY",
+               "data": "MOJOLEARN_OUTPUT_KIND_DATA"}
 
 _COMMENT = re.compile(r"/\*.*?\*/", re.S)
 # a top-level declaration: at the start of a line, the return type, the name, the parameters, the semicolon
@@ -80,14 +94,90 @@ def stub_definitions(text):
     return [m.group(1) for m in _DEF.finditer(_COMMENT.sub(" ", text))]
 
 
-def render(functions, defined):
-    """The generated C file: a default definition of each header function the stub does not define."""
+def _c_text(s):
+    """A C string literal of `s` (the names are identifiers and dotted paths; quotes and backslashes escaped)."""
+    return '"%s"' % s.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def schema_cases(manifest_path):
+    """The answerable function cases of the manifest at `manifest_path` ([] when it is absent)."""
+    if not manifest_path or not os.path.isfile(manifest_path):
+        return []
+    from adapter_templates import plan  # noqa: E402 (the templates' one plan step; no package import)
+    with open(manifest_path, encoding="utf-8") as f:
+        manifest = json.load(f)
+    return plan.forms_answerable_functions(plan.build_plans(manifest)["functions"])
+
+
+def render_schema(cases):
+    """The C lines of the schema functions' table and its six accessors (an empty table: count 0)."""
+    paths, n_arrays, a_first, a_names, a_optional = [], [], [], [], []
+    n_outputs, o_first, o_names, o_kinds, o_dtypes, o_ranks, o_sparse = [], [], [], [], [], [], []
+    for c in cases:
+        f = c["plan"]
+        # an output the manifest declares sparse is answered as the core writes one: the dotted CSR fields
+        sparse = {o.get("name") for o in f.get("outputs") or [] if o.get("sparse")}
+        paths.append(_c_text(c["path"]))
+        arrays = f.get("arrays") or []
+        a_first.append(str(len(a_names)))
+        n_arrays.append(str(len(arrays)))
+        for a in arrays:
+            a_names.append(_c_text(a.get("name", "")))
+            a_optional.append("1" if a.get("optional") else "0")
+        o_first.append(str(len(o_names)))
+        n_outputs.append(str(len(c["outputs"])))
+        for name, kind_word, dtype, rank in c["outputs"]:
+            o_names.append(_c_text(name))
+            o_kinds.append(_KIND_WORDS[kind_word])
+            o_dtypes.append("MOJOLEARN_DTYPE_" + dtype)
+            o_ranks.append(str(rank))
+            o_sparse.append("1" if name in sparse else "0")
+
+    def table(ctype, name, items):
+        return ["static const %s %s[] = {%s};" % (ctype, name, ", ".join(items) if items else "0")]
+
+    lines = ["/* THE SCHEMA FUNCTIONS (plan.py forms_answerable_functions, from capi/mojolearn_api.json): %d functions */"
+             % len(cases)]
+    lines += table("char *const", "S_PATHS", paths) if paths else ["static const char *const S_PATHS[] = {\"\"};"]
+    lines += table("int64_t", "S_N_ARRAYS", n_arrays) + table("int64_t", "S_A_FIRST", a_first)
+    lines += table("char *const", "S_A_NAMES", a_names) if a_names else ["static const char *const S_A_NAMES[] = {\"\"};"]
+    lines += table("int64_t", "S_A_OPTIONAL", a_optional)
+    lines += table("int64_t", "S_N_OUTPUTS", n_outputs) + table("int64_t", "S_O_FIRST", o_first)
+    lines += table("char *const", "S_O_NAMES", o_names) if o_names else ["static const char *const S_O_NAMES[] = {\"\"};"]
+    lines += table("int64_t", "S_O_KINDS", o_kinds) + table("int64_t", "S_O_DTYPES", o_dtypes)
+    lines += table("int64_t", "S_O_RANKS", o_ranks) + table("int64_t", "S_O_SPARSE", o_sparse)
+    lines += [
+        "int64_t stub_schema_count(void) { return %d; }" % len(cases),
+        "const char *stub_schema_path(int64_t f) { return S_PATHS[f]; }",
+        "int64_t stub_schema_n_arrays(int64_t f) { return S_N_ARRAYS[f]; }",
+        "const char *stub_schema_array(int64_t f, int64_t k, int64_t *optional) {",
+        "    if (optional != NULL) *optional = S_A_OPTIONAL[S_A_FIRST[f] + k];",
+        "    return S_A_NAMES[S_A_FIRST[f] + k];",
+        "}",
+        "int64_t stub_schema_n_outputs(int64_t f) { return S_N_OUTPUTS[f]; }",
+        "const char *stub_schema_output(int64_t f, int64_t k, int64_t *kind, int64_t *dtype, int64_t *rank) {",
+        "    int64_t at = S_O_FIRST[f] + k;",
+        "    if (kind != NULL) *kind = S_O_KINDS[at];",
+        "    if (dtype != NULL) *dtype = S_O_DTYPES[at];",
+        "    if (rank != NULL) *rank = S_O_RANKS[at];",
+        "    return S_O_NAMES[at];",
+        "}",
+        "int64_t stub_schema_output_sparse(int64_t f, int64_t k) { return S_O_SPARSE[S_O_FIRST[f] + k]; }",
+        "",
+    ]
+    return lines
+
+
+def render(functions, defined, cases=()):
+    """The generated C file: a default definition of each header function the stub does not define, then the schema
+    functions' table of `cases` (forms_answerable_functions; none: an empty table)."""
     lines = [
         "/* SPDX-License-Identifier: Apache-2.0",
         " * GENERATED by tools/ops/gen_capi_stub.py from src/capi/mojolearn_core.h: do not edit. The header functions the",
         " * stub (src/capi/tests/stub/mojolearn_stub.c) does not answer, each exported with the header's parameter list and",
         " * refused in the stub's words. */",
         '#include "mojolearn_core.h"',
+        "#include <stddef.h>",
         "",
         "int64_t mojolearn_stub_unanswered(const char *name);",
         "",
@@ -99,6 +189,7 @@ def render(functions, defined):
         lines.append('    return mojolearn_stub_unanswered("%s");' % name)
         lines.append("}")
         lines.append("")
+    lines += render_schema(list(cases))
     return "\n".join(lines)
 
 
@@ -106,6 +197,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--header", default=HEADER)
     p.add_argument("--stub", default=STUB)
+    p.add_argument("--manifest", default=MANIFEST)
     p.add_argument("--out")
     p.add_argument("--list", action="store_true")
     a = p.parse_args(argv)
@@ -122,14 +214,16 @@ def main(argv=None):
         return 0
     if not a.out:
         p.error("--out is required (or --list)")
-    text = render(functions, defined)
+    cases = schema_cases(a.manifest)
+    text = render(functions, defined, cases)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     tmp = a.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(text)
     os.replace(tmp, a.out)
-    print("gen_capi_stub: %d header functions, %d answered by the stub, %d defaults -> %s"
-          % (len(functions), len(defined & names), len(functions) - len(defined & names), a.out))
+    print("gen_capi_stub: %d header functions, %d answered by the stub, %d defaults, %d schema functions%s -> %s"
+          % (len(functions), len(defined & names), len(functions) - len(defined & names), len(cases),
+             "" if cases else " (no manifest at %s)" % a.manifest, a.out))
     return 0
 
 

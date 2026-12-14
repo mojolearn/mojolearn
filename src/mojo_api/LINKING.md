@@ -8,7 +8,8 @@ that program and `src/mojo_api/` only; the core is the library built once by `to
 
 ## Build
 
-From the repository root, with the variables every adapter reads (`tools/ops/adapter_tests_job.sh` exports them):
+From the repository root, with the variables every adapter reads (the adapter's test is its forms test over the stub
+library, `src/mojo_api/tests/stub_forms.mojo`, built this way by `tools/ops/adapter_forms.sh`):
 
 | Variable | What it names |
 |---|---|
@@ -17,11 +18,11 @@ From the repository root, with the variables every adapter reads (`tools/ops/ada
 | `MOJOLEARN_RUNTIME_LIB_DIR` | the Mojo runtime libraries the core links (`libKGENCompilerRTShared`, `libAsyncRTMojoBindings`) |
 
 ```sh
-pixi run mojo build -j 1 -I src -o build/mojo_api_smoke \
+pixi run mojo build -j 1 -I src -o build/my_program \
     -Xlinker -L"$MOJOLEARN_LIB_DIR" -Xlinker -l"$MOJOLEARN_LIB_NAME" \
     -Xlinker -rpath -Xlinker "$MOJOLEARN_LIB_DIR" -Xlinker -rpath -Xlinker "$MOJOLEARN_RUNTIME_LIB_DIR" \
-    src/mojo_api/tests/mojo_api_smoke.mojo
-build/mojo_api_smoke
+    my_program.mojo
+build/my_program
 ```
 
 - `-j 1`: one compiler thread per unit (AGENTS.md "One compiler thread per unit").

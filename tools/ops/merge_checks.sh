@@ -31,8 +31,7 @@
 #             file imports a module of the deleted bindings/ or providers/python/, lane SPLIT)
 #   core      tools/ops/core_only_build.sh --stage-only          count = '-' (pass/fail: the Mojo-only member
 #             test's closure stages with no adapter module and no Python import; no compile. The Mojo adapter's
-#             smoke, mojo_api/tests/mojo_api_smoke.mojo, is an adapter over the built library and links it: the
-#             adapters' tests build and run it, tools/ops/adapter_tests_job.sh's mojo unit)
+#             test is its forms test over the stub library, mojo_api/tests/stub_forms.mojo, tools/ops/adapter_forms.sh)
 #   capi      tools/ops/check_capi_header.py                    count = problems (capi/mojolearn_core.h's defines
 #             mirror the Mojo constants; the internal entries stay out of it and the required ones are in it; lane
 #             CAPI. Its functions against the library root's @export functions: `schema`, gen_core_header.py, w141)

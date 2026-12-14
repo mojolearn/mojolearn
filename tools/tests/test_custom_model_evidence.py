@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""tools/ops/custom_model_evidence.py `compare` (xlang_identity's compare with the custom-model words) can fail: two
+"""tools/ops/custom_model_evidence.py `compare` (its own, with the custom-model words) can fail: two
 devices whose digests agree give rc 0 and MATCH cells; one differing digest gives rc 1 and a DIFFER cell; a core verdict
 that is not MATCH gives rc 1 even when it is the only cell; one ok cell of a digest row compares nothing (rc 1); a
 failed case fails the compare; the peer rows are expected only once some run verified a peer; the record directory

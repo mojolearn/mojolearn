@@ -12,7 +12,9 @@ fn main() {
     for key in ["DEP_MOJOLEARN_CORE_LIB_DIR", "DEP_MOJOLEARN_CORE_RUNTIME_LIB_DIR"] {
         println!("cargo:rerun-if-env-changed={key}");
         if let Ok(dir) = env::var(key) {
-            println!("cargo:rustc-link-arg-tests=-Wl,-rpath,{dir}");
+            // (rustc-link-arg, not -tests: -tests reaches the integration tests only, and the crate's own unit tests,
+            // runtime.rs `stub_forms_handles`, were linked without the rpath and could not load the library)
+            println!("cargo:rustc-link-arg=-Wl,-rpath,{dir}");
         }
     }
 }

@@ -16,8 +16,15 @@ package mojolearn
 
 import (
 	"errors"
+	"math"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 func stubCall(t *testing.T, path string, arrays []fnArray, opts ...Option) Outputs {
@@ -104,6 +111,247 @@ func TestStubFormsValuesSent(t *testing.T) {
 	mustHave(t, recordLine(t, rec, "value flag"), "kind=BOOL", "number=1")
 	mustHave(t, recordLine(t, rec, "value nothing"), "kind=NONE")
 	mustHave(t, recordLine(t, rec, "value pair"), "sum=3")
+}
+
+// expectOwnRefusal: an *Error of KIND holding PART (moved here with the adapter's own refusals below from the deleted
+// runtime_test.go, which needed the built library).
+func expectOwnRefusal(t *testing.T, err error, kind, part string) {
+	t.Helper()
+	e, ok := err.(*Error)
+	if !ok {
+		t.Fatalf("want an *Error, got %T: %v", err, err)
+	}
+	if e.Kind != kind || !strings.Contains(e.Text, part) {
+		t.Errorf("want a %s holding %q, got Kind %q: %q", kind, part, e.Kind, e.Text)
+	}
+}
+
+// TestStubFormsTheAdaptersOwnRefusals: a closed model and a second Close, a nil model, a Matrix whose Data does not
+// match its shape and a label holding a NUL byte, each refused by the adapter in its words before (or, a closed model,
+// with the core's closed text) any call of the core's own work (moved from runtime_test.go, 2026-12-14).
+func TestStubFormsTheAdaptersOwnRefusals(t *testing.T) {
+	x := NewMatrix[float64](3, 2)
+	s, err := NewStandardScaler(StandardScalerParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Release(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if err := s.Release(); err != nil {
+		t.Fatalf("a second Close: %v", err)
+	}
+	expectOwnRefusal(t, s.Fit(x), "RuntimeError", "has been closed")
+	_, err = s.Transform(x)
+	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
+	_, err = s.Attribute("mean_")
+	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
+	var nilModel *StandardScaler
+	expectOwnRefusal(t, nilModel.Fit(x), "ValueError", "a nil model")
+	live, err := NewStandardScaler(StandardScalerParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer live.Release()
+	bad := &Matrix[float32]{Rows: 2, Cols: 2, Data: make([]float32, 3)}
+	expectOwnRefusal(t, live.Fit(bad), "ValueError", "a 2 x 2 Matrix holds 3 elements")
+	rf, err := NewRandomForestClassifier(RandomForestClassifierParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rf.Release()
+	expectOwnRefusal(t, rf.Fit(NewMatrix[float64](2, 1), Labels{"a", "b\x00c"}), "ValueError", "label 1 holds a NUL byte")
+}
+
+// stubForm is the stub's record of the last sizing call (mojolearn_function_call_form), read through stub.form.
+func stubForm(t *testing.T) string {
+	t.Helper()
+	o, ok := stubCall(t, "stub.form", nil).Get("call")
+	if !ok {
+		t.Fatal("stub.form answered no output 'call'")
+	}
+	text, ok := o.Array.(TextValue)
+	if !ok {
+		t.Fatalf("stub.form's output is %T, not one text", o.Array)
+	}
+	return string(text)
+}
+
+// TestStubFormsTheSizingCallCarriesEachArraysDtype: mojolearn_function_call_form takes no data, so each array's real
+// rank, shape and ELEMENT dtype must reach it in its word (a BoolMatrix's bare MOJOLEARN_LAYOUT_STRIDED word was read as
+// float32: found by the record-and-replay pass, 2026-12-14).
+func TestStubFormsTheSizingCallCarriesEachArraysDtype(t *testing.T) {
+	b := &BoolMatrix{Rows: 2, Cols: 3, Data: []bool{true, false, true, false, true, true}}
+	f := NewMatrix[float64](2, 3)
+	for _, c := range []struct {
+		a     Array
+		word  string
+		shape string
+	}{{b, "BOOL", "rank=2 shape=2x3"}, {BoolVector([]bool{true, false}), "BOOL", "rank=1 shape=2"},
+		{f, "F64", "rank=2 shape=2x3"}, {Vector([]int32{1, 2}), "I32", "rank=1 shape=2"}} {
+		stubRecord(t, []fnArray{{"a", c.a, rankAsGiven}})
+		mustHave(t, recordLine(t, stubForm(t), "array a"), "dtype="+c.word, c.shape)
+	}
+}
+
+// TestStubFormsKeywords: an absent keyword against an empty one, a setting written 2 against 2.0, NaN and -0.0 bits, a
+// dictionary of numeric keys and one of number values (each a difference the record-and-replay pass found between this
+// adapter's test and the C program).
+func TestStubFormsKeywords(t *testing.T) {
+	rec := stubRecord(t, []fnArray{{"a", Vector([]float64{}), 1}})
+	mustHave(t, recordLine(t, rec, "array a"), "rank=1 shape=0")
+	if strings.Contains(rec, "array b") {
+		t.Errorf("an absent array was sent: %s", rec)
+	}
+	rec = stubRecord(t, nil, With("items", Numbers()), With("nothing", None()))
+	if l := recordLine(t, rec, "value items"); strings.Contains(l, "kind=NONE") {
+		t.Errorf("an empty list was sent as None: %s", l)
+	}
+	mustHave(t, recordLine(t, rec, "value nothing"), "kind=NONE")
+	rec = stubRecord(t, nil, With("i", Int(2)), With("f", Float(2)))
+	mustHave(t, recordLine(t, rec, "value i"), "kind=INT", "integer=2")
+	mustHave(t, recordLine(t, rec, "value f"), "kind=FLOAT", "number=2 ")
+	// (Go's math.NaN() is the bits 0x7ff8000000000001: the canonical quiet NaN is written by its bits)
+	rec = stubRecord(t, nil, With("nan", Float(math.Float64frombits(0x7ff8000000000000))),
+		With("payload", Float(math.Float64frombits(0x7ff8000000000001))),
+		With("zero", Float(math.Copysign(0, -1))))
+	mustHave(t, recordLine(t, rec, "value nan"), "bits=7ff8000000000000")
+	mustHave(t, recordLine(t, rec, "value payload"), "bits=7ff8000000000001")
+	mustHave(t, recordLine(t, rec, "value zero"), "bits=8000000000000000")
+	rec = stubRecord(t, nil, With("numeric", NumberDict([]float64{1, 2}, []float64{0.5, 1.5})),
+		With("numbers", Dict([]string{"a", "b"}, []float64{1, 2})))
+	mustHave(t, recordLine(t, rec, "value numeric"), "map=n:1=n:0.5;n:2=n:1.5;")
+	l := recordLine(t, rec, "value numbers")
+	mustHave(t, l, "map=t:a=n:1;t:b=n:2;")
+	if strings.Contains(strings.SplitN(l, "map=", 2)[1], "=t:") {
+		t.Errorf("number values were sent as texts: %s", l)
+	}
+}
+
+// TestStubFormsAFitsYVectorAgainstAMatrix: y [n] goes as a vector, y [n, 1] as a matrix (MOJOLEARN_LAYOUT_Y_MATRIX).
+func TestStubFormsAFitsYVectorAgainstAMatrix(t *testing.T) {
+	m, err := newModel("LinearRegression", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Release()
+	fit := &methodInfo{name: "fit", op: opFit}
+	x := NewMatrix[float64](3, 2)
+	if _, err := m.fit(fit, x, Vector([]float64{1, 2, 3}), nil); err != nil {
+		t.Fatalf("fit with a vector y: %v", err)
+	}
+	mustHave(t, recordLine(t, stubLast(t), "array y"), "rank=1 shape=3")
+	y := NewMatrix[float64](3, 1)
+	copy(y.Data, []float64{1, 2, 3})
+	if _, err := m.fit(fit, x, y, nil); err != nil {
+		t.Fatalf("fit with a matrix y: %v", err)
+	}
+	mustHave(t, recordLine(t, stubLast(t), "array y"), "rank=2 shape=3x1")
+}
+
+// TestStubFormsAModelFromBytesAndFromAPath: the same bytes reach the core either way.
+func TestStubFormsAModelFromBytesAndFromAPath(t *testing.T) {
+	m, err := newModel("KMeans", []Option{With("n_clusters", Int(2))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Release()
+	data, err := m.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fromBytes, err := Load(data)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	recBytes := stubLast(t)
+	path := filepath.Join(t.TempDir(), "model.bin")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fromPath, err := loadModelFile("", path)
+	if err != nil {
+		t.Fatalf("load from a path: %v", err)
+	}
+	recPath := stubLast(t)
+	if !strings.HasPrefix(recBytes, "load ") || !strings.Contains(recBytes, "class=KMeans") {
+		t.Errorf("the load's record: %s", recBytes)
+	}
+	if strings.Replace(recBytes, "model_load_as", "model_load", 1) != strings.Replace(recPath, "model_load_as", "model_load", 1) {
+		t.Errorf("bytes and path differ:\n%s\n%s", recBytes, recPath)
+	}
+	_ = fromBytes.base().Release()
+	_ = fromPath.Release()
+}
+
+// stubCounts is (live states, frees of a handle that was not live), from stub.counts.
+func stubCounts(t *testing.T) (int64, int64) {
+	t.Helper()
+	out := stubCall(t, "stub.counts", nil)
+	return int64(get(t, out, "live").Scalar), int64(get(t, out, "double_frees").Scalar)
+}
+
+// TestStubFormsHandles: a handle is 64 bits end to end (a function's new state above 2^53 is the exact word of its RESULT
+// field, never the double of the values buffer: found by the record-and-replay pass, 2026-12-14), freed exactly once,
+// and a freed or unknown handle is refused; goroutines call at once.
+func TestStubFormsHandles(t *testing.T) {
+	live, doubles := stubCounts(t)
+	big := &function{path: "stub.big_state", forms: []outputForm{{name: "model", handle: true}}}
+	out, err := big.call(nil, nil)
+	if err != nil {
+		t.Fatalf("stub.big_state: %v", err)
+	}
+	owned, ok := get(t, out, "model").Container.(Estimator)
+	if !ok || owned == nil || owned.base().state.Load() <= 1<<53 {
+		t.Fatalf("the handle above 2^53 was not kept: %+v", get(t, out, "model"))
+	}
+	// (the release below frees THAT state: a handle read through a double is another one, counted as a double free)
+	if l, d := stubCounts(t); l != live+1 || d != doubles {
+		t.Errorf("after the new state: live %d (was %d), double frees %d", l, live, d)
+	}
+	_ = owned.base().Release()
+	_ = owned.base().Release() // (a second release frees nothing)
+	m, err := newModel("KMeans", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.state.Load() <= 1<<32 {
+		t.Errorf("a handle at or below 2^32: %d", m.state.Load())
+	}
+	_ = m.Release()
+	if _, err := m.Param("n_clusters"); err == nil {
+		t.Error("a released model's handle was used")
+	}
+	if l, d := stubCounts(t); l != live || d != doubles {
+		t.Errorf("not freed exactly once: live %d (was %d), double frees %d (was %d)", l, live, d, doubles)
+	}
+	if _, err := wrapClass(0, 12345); err == nil {
+		t.Error("a handle this library never made was taken")
+	}
+	var wg sync.WaitGroup
+	errs := make([]string, 16)
+	for k := 0; k < 16; k++ {
+		wg.Add(1)
+		go func(k int) {
+			defer wg.Done()
+			o, err := (&function{path: "stub.echo"}).call(nil, []Option{With("n", Int(int64(k)))})
+			if err != nil {
+				errs[k] = err.Error()
+				return
+			}
+			c, _ := o.Get("call")
+			text, _ := c.Array.(TextValue)
+			if !strings.Contains(string(text), "value n kind=INT integer="+strconv.Itoa(k)+"\n") {
+				errs[k] = string(text)
+			}
+		}(k)
+	}
+	wg.Wait()
+	for k, e := range errs {
+		if e != "" {
+			t.Errorf("goroutine %d: %s", k, e)
+		}
+	}
 }
 
 func get(t *testing.T, out Outputs, name string) Output {
@@ -342,5 +590,155 @@ func TestStubFormsARefusedSetParamsLeavesTheState(t *testing.T) {
 	}
 	if v, err := m.Param("n_clusters"); err != nil || v != int64(5) {
 		t.Errorf("n_clusters %v, %v", v, err)
+	}
+}
+
+// TestStubFormsTheAdaptersOwnPacking: what the adapter builds itself, before any call (moved from the deleted
+// runtime_test.go, which ran over the real library only): THE LENT RULE (MOJOLEARN_VALUE_LENT 256: every float64 ARRAY
+// value is lent and pinned with a pin of its own, a TEXT or INTEGERS value is not, a name given twice lends the last
+// only, another holder pins under its own pin), a CSR as ONE descriptor of three pinned buffers (MOJOLEARN_LAYOUT_SPARSE
+// 1024) and a CSR of too few row pointers refused, a list's None item sent as no array, WriteFile leaving no cut file
+// when it fails, and models dropped unreachable freed once each by their finalizers.
+func TestStubFormsTheAdaptersOwnPacking(t *testing.T) {
+	const lentBit = 256
+	big := make([]float64, 64)
+	keys := []string{"a", "b", "c", "d"}
+	values := []Value{VectorValue(big), Str("x"), Integers(4, 5), VectorValue([]float64{1, 2, 3})}
+	p, err := pack(keys, values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.free()
+	lent := lend(p, keys, values)
+	if int64(p.kinds[0])&lentBit == 0 || int64(p.kinds[1])&lentBit != 0 || int64(p.kinds[2])&lentBit != 0 ||
+		int64(p.kinds[3])&lentBit == 0 {
+		t.Errorf("kinds %v; want a and d lent, b and c not", p.kinds)
+	}
+	if len(lent) != 2 || lent["a"] == nil || &lent["a"].value.tuple[0] != &big[0] {
+		t.Fatalf("lent %v; want a and d, the caller's own slices", lent)
+	}
+	held := pinLent(nil, lent, "nested:")
+	if len(held) != 2 || held["nested:a"] == nil || held["nested:a"].pin == lent["a"].pin {
+		t.Errorf("pinLent %v; want its own pin per value under the prefix", held)
+	}
+	unpinAll(held)
+	unpinAll(lent)
+	twice := []string{"a", "a"}
+	again := []Value{VectorValue(make([]float64, 64)), VectorValue(make([]float64, 64))}
+	q, err := pack(twice, again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.free()
+	l2 := lend(q, twice, again)
+	if int64(q.kinds[0])&lentBit != 0 || int64(q.kinds[1])&lentBit == 0 || len(l2) != 1 || l2["a"].index != 1 {
+		t.Errorf("a name given twice: kinds %v, lent %v; want only the last lent", q.kinds, l2)
+	}
+	unpinAll(l2)
+
+	s := &CSR{Rows: 2, Cols: 3, Indptr: []int64{0, 1, 3}, Indices: []int64{2, 0, 1}, Data: []float64{1, 2, 3}}
+	v, err := viewOf(s)
+	if err != nil || v.rows != 2 || v.cols != 3 || v.dtype != 1024 || len(v.pins) != 3 || v.ptr == nil {
+		t.Errorf("a 2 x 3 CSR's view: %+v, %v; want dtype MOJOLEARN_LAYOUT_SPARSE (1024) and three pinned buffers", v, err)
+	}
+	if _, err := viewOf(&CSR{Rows: 3, Cols: 3, Indptr: []int64{0, 1}, Indices: []int64{0}}); err == nil {
+		t.Errorf("a CSR of 3 rows and 2 row pointers was admitted")
+	}
+
+	got := appendNamed(nil, "arrays", []NamedArray{{"", Vector([]float64{1, 2})}, {"b", nil}}, rankAsGiven)
+	got = appendList(got, "coeffs", []Array{nil}, rankAsGiven)
+	if len(got) != 3 || got[0].name != "arrays" || got[1].name != "arrays.b" || got[2].name != "coeffs" {
+		t.Fatalf("keys %v", got)
+	}
+	for _, k := range []int{1, 2} {
+		v, err := viewOf(got[k].array)
+		if err != nil || v.absent || v.ptr != nil || len(v.extents) != 0 || !v.tensor {
+			t.Errorf("item %d: a None item must be sent as no array of rank 0, got %+v (%v)", k, v, err)
+		}
+	}
+
+	m, err := newModel("KMeans", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Release()
+	dir := t.TempDir()
+	taken := filepath.Join(dir, "taken")
+	if err := os.Mkdir(taken, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(taken, "keep"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.WriteFile(taken); err == nil {
+		t.Errorf("WriteFile over a directory succeeded")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "taken" || !entries[0].IsDir() {
+		t.Errorf("after a failed WriteFile the directory holds %d entries; want only the directory \"taken\"", len(entries))
+	}
+	path := filepath.Join(dir, "km.mojolearn")
+	if err := m.WriteFile(path); err != nil {
+		t.Fatal(err)
+	}
+	back, err := loadModelFile("", path)
+	if err != nil {
+		t.Fatalf("the written file does not load: %v", err)
+	}
+	_ = back.Release()
+
+	live, doubles := stubCounts(t)
+	// driver-loop: over the models the finalizer check drops
+	for i := 0; i < 200; i++ {
+		if _, err := newModel("StandardScaler", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runtime.GC()
+	runtime.GC()
+	// (a finalizer runs on its own goroutine after the collection: wait for the count, a bounded number of rounds)
+	for k := 0; k < 50; k++ {
+		if l, _ := stubCounts(t); l <= live {
+			break
+		}
+		runtime.GC()
+		time.Sleep(10 * time.Millisecond)
+	}
+	if l, d := stubCounts(t); l != live || d != doubles {
+		t.Errorf("after 200 dropped models: live %d (was %d), double frees %d (was %d)", l, live, d, doubles)
+	}
+}
+
+// TestStubFormsTheVerifyCallAndItsRows: the verify entry sends every lane and the tamper flag as given and reads every
+// row of the report and of the coverage (the stub's canned two-lane report; nothing is verified).
+func TestStubFormsTheVerifyCallAndItsRows(t *testing.T) {
+	fields := []string{"lane", "kind", "outcome", "digest", "expected", "text"}
+	for _, flags := range []int64{0, 1} {
+		cols, err := verifyColumns(false, flags, fields)
+		if err != nil {
+			t.Fatalf("verify flags %d: %v", flags, err)
+		}
+		if rec := stubLast(t); !strings.HasPrefix(rec, "verify_run lane=-1 flags="+strconv.FormatInt(flags, 10)) {
+			t.Errorf("the verify call's record: %s", rec)
+		}
+		for _, name := range fields {
+			a, ok := cols[name]
+			if !ok || a == nil || len(a.Shape()) == 0 || a.Shape()[0] != 2 {
+				t.Errorf("verify column %s: %v", name, a)
+			}
+		}
+	}
+	cov, err := verifyColumns(true, 0, []string{"name", "lane"})
+	if err != nil {
+		t.Fatalf("verify coverage: %v", err)
+	}
+	if rec := stubLast(t); !strings.HasPrefix(rec, "verify_coverage") {
+		t.Errorf("the coverage call's record: %s", rec)
+	}
+	if a := cov["name"]; a == nil || len(a.Shape()) == 0 || a.Shape()[0] != 1 {
+		t.Errorf("coverage column name: %v", a)
 	}
 }

@@ -311,16 +311,7 @@ def test_round2_state_family_and_handle_family():
     assert '{"cv", false, true, 7, "cv", false, false}' in text
 
 
-def test_registry_lists_the_state_handle_outputs():
-    # w2-adapters-b: the runner's "same call twice" skips a handle_family output by (path, output), as Lean's
-    # stateHandleOutputs (the dynamic FunctionTable answers the handle as a plain word)
-    f = {"path": "m.f", "name": "f", "module": "m", "doc": "F.", "params": [],
-         "arrays": [{"name": "a", "dtypes": ["F64"], "optional": False, "rank": 1}],
-         "signature": [{"name": "a", "array": True}],
-         "outputs": [{"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7}]}
-    text = cpp.registry_hpp(manifest([estimator([fit()])], functions=[f]))
-    assert "std::array<std::pair<const char *, const char *>, 1> state_handle_outputs" in text
-    assert 'std::pair<const char *, const char *>{"m.f", "cv"}' in text
+# (test_registry_lists_the_state_handle_outputs went 2026-12-14 with the conformance runner's registry)
 
 
 def test_split_ends_are_the_cores():
@@ -376,23 +367,12 @@ def test_core_containers_are_read_nested():
     assert cpp.attribute_nested(ap) and cpp.attribute_form(ap)[0] == "nested"
 
 
-def test_layer3_no_case_data_is_generated_only_the_registry():
-    # lane thin2-g1 (adapters-dedup-PLAN.md Layer 3): cpp/tests/conformance.cpp reads src/capi/tests/conformance.cases;
-    # the template writes no case data, only the runner's registry (classes with a fit, method words, functions, the
-    # list-form calls), test-only
-    m = method("predict_proba", op="PREDICT_PROBA", split_by_attribute="n_classes_per_output_")
-    text = cpp.registry_hpp(manifest([estimator([fit(), m])]))
+def test_no_case_data_and_no_registry_are_generated():
+    # (2026-12-14: cpp/tests/conformance.cpp and its registry are deleted: the C++ adapter's test is its forms test over
+    # the stub library, cpp/tests/stub_forms.cpp and the generated stub_forms_typed.cpp)
     assert "OUT_CONFORMANCE" not in dir(cpp) and not hasattr(cpp, "conformance_hpp")
-    assert cpp.OUT_REGISTRY == "cpp/tests/registry_generated.hpp"
-    assert '"Toy"' in text and "struct MethodRow {" in text and 'MethodRow{"Toy", "fit", mojolearn::detail::Method{' in text
-    assert "namespace registry {" in text and "namespace mojolearn" not in text  # the public API is unchanged
-    assert "fixture" not in text and "Case{" not in text  # no case data
-    if "SplitCall{\"Toy\"" in text:  # (a list-form method of X alone: cpp_split_offered)
-        assert 'SplitCall{"Toy", "predict_proba",' in text
-        assert "mojolearn::Toy m(mojolearn::detail::made_by_name(\"Toy\", params));" in text
-        # lane thin3-g1: in the method's own element type (the parts are the core's bytes); only the shapes returned
-        assert "for (const auto &p : m.predict_proba_outputs(X)) shapes.emplace_back(p.rows(), p.cols());" in text
-        assert "using Shape = std::pair<std::int64_t, std::int64_t>;" in text
+    assert not hasattr(cpp, "registry_hpp") and not hasattr(cpp, "OUT_REGISTRY")
+    assert cpp.OUT_FORMS == "cpp/tests/stub_forms_typed.cpp"
 
 
 # ---- lane adapter-names: the one name rule (names.ident("cpp", ...)) and the generator check ------------------------

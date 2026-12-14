@@ -630,7 +630,7 @@ centers <- function(.model, ...) UseMethod("centers")
     # (lane adopt-r-matlab, core-forms B1 / B3 / B4: the record of the models this state was made with, their state
     # words beside them, kept alive with it so no word is reused while the state lives; `.ml_given` answers a handle the
     # core gives back by it. One state-word read per nested model, once per construction that has any)
-    attr(state, "ml_given") <- list(words = vapply(v$sent$states, function(s) .Call(C_ml_state_word, s), numeric(1)),
+    attr(state, "ml_given") <- list(words = vapply(v$sent$states, function(s) .Call(C_ml_state_word, s), character(1)),
                                     models = v$sent$models, states = v$sent$states)
   }
   state
@@ -1537,11 +1537,21 @@ is_live <- function(model) {
 # `.ml_state_new`). A top-level value holding a handle not in that record (a state cloned since, or remade from its
 # values) is the value R holds under that key in `params` (as `.ml_param_value` answered a nested estimator). A walk
 # over the answer's structure only.
+# THE EXACT CARRIER OF A STATE HANDLE: element `i` of an int64 field the glue read as R's double, as its decimal text
+# when the glue attached the exact words (attr "ml_words": a word past 2^53, which no double holds), else the double's
+# own text ("%.0f", exact below 2^53). ml_adopt_state takes it; `.ml_given` compares it with ml_state_word's text.
+.ml_word <- function(v, i) {
+  words <- attr(v, "ml_words", exact = TRUE)
+  if (!is.null(words)) return(words[[i]])
+  sprintf("%.0f", as.double(unclass(v))[[i]])
+}
+
 .ml_given <- function(out, state, params) {
   given <- attr(state, "ml_given", exact = TRUE)
   walk <- function(v) {
     if (inherits(v, "mojolearn_given_handle")) {
-      at <- if (is.null(given)) NA_integer_ else match(as.double(unclass(v))[[1L]], given$words)
+      # (the handle's EXACT decimal text against the given states' texts: a handle past 2^53 has no exact double)
+      at <- if (is.null(given)) NA_integer_ else match(.ml_word(v, 1L), given$words)
       if (is.na(at)) stop(structure(class = c("mojolearn_unmapped", "condition"), list(message = "", call = NULL)))
       return(given$models[[at]])
     }
@@ -2548,7 +2558,8 @@ print.mojolearn_float <- function(x, ...) {
   for (k in intersect(names(out), names(info$states))) {
     w <- out[[k]]
     if (is.numeric(w) && length(w) == 2L && w[[2L]] != 0) {
-      out[[k]] <- .ml_new_state_model(.Call(C_ml_adopt_state, w[[1L]], w[[2L]], info$states[[k]]), info$states[[k]])
+      out[[k]] <- .ml_new_state_model(.Call(C_ml_adopt_state, w[[1L]], .ml_word(w, 2L), info$states[[k]]),
+                                      info$states[[k]])
     }
   }
   out <- .ml_function_forms(out, info, given)
@@ -2570,13 +2581,19 @@ print.mojolearn_float <- function(x, ...) {
       out[[k]] <- mine
       next
     }
-    if (!is.numeric(h) || length(h) == 0L) next
-    h <- as.vector(h)[[1L]]
     hf <- info$handles[[k]]
+    if (inherits(h, "mojolearn_int64")) {
+      # a handle past 2^53: its exact int64 word (8 raw bytes; the glue's scalar output form), never a double
+      out[[k]] <- .ml_new_state_model(.Call(C_ml_adopt_state, hf$family, h, ""), NULL)
+      next
+    }
+    if (!is.numeric(h) || length(h) == 0L) next
+    word <- .ml_word(h, 1L)  # (exact: never the double past 2^53)
+    h <- as.vector(h)[[1L]]
     if (h == 0) {
       out[k] <- list(NULL)
     } else {
-      s <- .Call(C_ml_adopt_state, hf$family, h, "")
+      s <- .Call(C_ml_adopt_state, hf$family, word, "")
       out[[k]] <- .ml_new_state_model(s, NULL)
     }
   }
@@ -2586,9 +2603,14 @@ print.mojolearn_float <- function(x, ...) {
     # finalizer; handle 0, a failed fit: NULL). (thin3-g2: the families output and its pairing are gone)
     rows <- out[[k]]
     if (is.null(rows)) next
+    given_rows <- rows  # (its exact words, attr "ml_words", in its own order: column-major for a matrix)
     if (!is.matrix(rows)) rows <- matrix(as.vector(rows), ncol = 2L, byrow = TRUE)  # (one row read as a vector)
-    out[[k]] <- lapply(seq_len(nrow(rows)), function(i) {
-      if (rows[i, 2L] == 0) NULL else .ml_new_state_model(.Call(C_ml_adopt_state, rows[i, 1L], rows[i, 2L], ""), NULL)
+    n_rows <- nrow(rows)
+    out[[k]] <- lapply(seq_len(n_rows), function(i) {
+      # row i's handle: element i + n of a column-major (n, 2) matrix, element 2 of the one row read as a vector
+      at <- if (is.matrix(given_rows)) i + n_rows else 2L
+      if (rows[i, 2L] == 0) NULL else
+        .ml_new_state_model(.Call(C_ml_adopt_state, rows[i, 1L], .ml_word(given_rows, at), ""), NULL)
     })
   }
   # (lane adapters-thin K3: the "splits" cut by lengths / ends / offsets is gone: the core cuts, `.ml_function_outputs`)

@@ -218,12 +218,7 @@ def test_round2_state_family_and_handle_family():
     assert "given:" not in text
 
 
-def test_registry_lists_the_state_handle_outputs():
-    # w2-adapters-b: the runner's "same call twice" skips a handle_family output by (path, output), as Lean's
-    # stateHandleOutputs (the dynamic call_function answers the handle as a plain word)
-    text = rs.estimators_text(manifest([], functions=[_fn([
-        {"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7}])]))
-    assert 'pub static STATE_HANDLE_OUTPUTS: &[(&str, &str)] = &[("m.f", "cv")];' in text
+# (test_registry_lists_the_state_handle_outputs went 2026-12-14 with the conformance runner's registry)
 
 
 def test_split_ends_are_the_cores():
@@ -311,15 +306,12 @@ def test_fold_members_one_row_per_one_call_member():
     assert out[4:] == lines[7:]
 
 
-def test_layer3_no_case_data_only_the_hidden_registry():
-    # lane thin2-g1 (adapters-dedup-PLAN.md Layer 3): tests/conformance.rs reads src/capi/tests/conformance.cases; the
-    # template writes no case file, only `estimators::registry` (hidden: no documented API added)
+def test_no_case_data_and_no_registry():
+    # (2026-12-14: the conformance runner, tests/conformance.rs, and its hidden `estimators::registry` are deleted: the
+    # Rust adapter's test is its forms test over the stub library)
     text = text_of(estimator([fit()]))
-    assert not hasattr(rs, "cases_text") and not hasattr(rs, "CASES_OUT")
-    # lane thin3-g1: compiled only with the test-only `conformance` feature (no user build carries it)
-    assert '#[cfg(feature = "conformance")]\n#[doc(hidden)]\npub mod registry {' in text
-    assert '    pub static FITS: &[&str] = &["Toy"];' in text
-    assert "    pub static SPLITS: &[SplitCall] = &[" in text
+    assert not hasattr(rs, "cases_text") and not hasattr(rs, "CASES_OUT") and not hasattr(rs, "registry_rs")
+    assert "pub mod registry" not in text and 'feature = "conformance"' not in text
     assert "Fixture" not in text and "CASES" not in text  # no case data
     # lane last-g1: no before-fit table (the case file's entry names the stage, before_fit_method), even for a type
     # with an X-less PARTIAL_FIT method

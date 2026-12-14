@@ -6,7 +6,7 @@ REAL pretrained models). Ad hoc and run by hand: it is not part of `python -m mo
 merge_checks, the push hooks or CI, and changes none of them. What the record is and how to regenerate it:
 verification/records/custom_models/latest/README.md. An evidence test (verification/EVIDENCE.md; front door
 `tools/ops/evidence.py run custom-models`): the stamp, the host and library probes and the one-copy record are
-tools/ops/evidence_record.py's, the compare tools/ops/xlang_identity.py's (one implementation each).
+tools/ops/evidence_record.py's (one implementation), the compare this file's own (`compare`).
 
 TWO TIERS (tests/custom_models/cases.json "tier"): "smoke", the committed tiny models with the pretrained networks'
 operators and the trained custom models (seconds; a pre-check), and "pretrained", the six networks of Appendix C.4
@@ -68,10 +68,12 @@ model marked "alone": true in the table would run by itself after the others. Th
 run side by side too.
 """
 import argparse
+import collections
 import concurrent.futures
 import hashlib
 import json
 import os
+import shutil
 import socket
 import sys
 import threading
@@ -81,7 +83,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_record as er  # noqa: E402  the stamp, the probes, the one-copy record: one implementation
-import xlang_identity as xl  # noqa: E402  the compare: one implementation
 
 ROOT = er.ROOT
 BASE = ROOT / "tests/custom_models"
@@ -477,7 +478,7 @@ def cmd_run(args):
         peer=dict(peer_box, dir=str(peer)) if peer else None,
         toolchains={ADAPTER: er.first_line([sys.executable, "--version"])},
         cases={cid: s for cid, s in summaries.items()},
-        # one adapter, recorded as xlang_identity's compare reads a language's state (a failed case fails it)
+        # one adapter, recorded as `compare` reads an adapter's state (a failed case fails it)
         languages={ADAPTER: dict(state="run_failed" if failed else "ran", why=", ".join(failed), rc=1 if failed else 0,
                                  ok=sum(s["ok"] for s in summaries.values()),
                                  cells=sum(s["cells"] for s in summaries.values()),
@@ -492,6 +493,181 @@ def cmd_run(args):
 
 
 # ---- compare and the section record
+
+
+def read_run(d):
+    d = Path(d)
+    rows = [json.loads(line) for line in (d / "rows.jsonl").read_text().splitlines() if line.strip()]
+    box = json.loads((d / "box.json").read_text()) if (d / "box.json").is_file() else {}
+    return rows, box
+
+
+def compare(run_dirs, record_dir, *, expected, verdicts=(), by_device=False, show="hash",
+            title="Custom-model identity table", tool="%s compare" % TOOL):
+    """Joins the runs' rows; writes the table and copies the runs' records; returns (rc, problems). (Moved here
+    2026-12-14 from tools/ops/xlang_identity.py, deleted with the cross-language identity test: this evidence is its one
+    user.)
+
+    `expected` the [(case, output, dtype)] every run must answer; `verdicts` the (case, output) pairs whose cell is a
+    verdict word written by the core's own comparison (verify-model of another machine's saved model): each ok cell
+    must say MATCH, and one cell is enough (the comparison happened inside the run); `by_device` one column per device
+    (one adapter); `show="verdict"` cells MATCH / DIFFER instead of hash prefixes; `title` and `tool` the table's
+    words. rc 1 when a (case, output) has more than one digest among its ok cells, or fewer than two ok cells (nothing
+    compared: the check cannot pass by doing nothing), or an expected cell is missing or failed, or a run's adapter
+    failed, or a run is not identical."""
+    verdicts = set(verdicts)
+    runs = []
+    for d in run_dirs:
+        rows, box = read_run(d)
+        host = box.get("host") or (rows[0].get("host") if rows else None) or Path(d).name
+        device = box.get("device") or (rows[0].get("device") if rows else "?")
+        mode = box.get("mode") or (rows[0].get("mode") if rows else "identical")
+        langs = box.get("langs") or sorted({row["language"] for row in rows})
+        # the column label: the stamp's `column` (the CPU's carries its architecture: cpu-aarch64, cpu-x86_64; lane
+        # custom-evidence2), else the device (runs written before the stamp had it)
+        col = box.get("column") or device
+        runs.append(dict(dir=Path(d), rows=rows, box=box, host=host, device=device, column=col, mode=mode,
+                         langs=langs))
+    # columns: language x column (x mode when not identical); a host suffix only where two runs share the rest
+    keys = collections.Counter((lang, run["column"], run["mode"]) for run in runs for lang in run["langs"])
+    columns, col_of = [], {}
+    for i, run in enumerate(runs):
+        for lang in run["langs"]:
+            label = ("%s" % run["column"] if by_device else "%s/%s" % (lang, run["column"])) + (
+                "" if run["mode"] == "identical" else "/" + run["mode"])
+            if keys[(lang, run["column"], run["mode"])] > 1:
+                label += "@%s" % run["host"]
+            while label in col_of.values():
+                label += "+"
+            col_of[(i, lang)] = label
+            columns.append(dict(label=label, language=lang, device=run["device"], column=run["column"],
+                                mode=run["mode"],
+                                host=run["host"], run=str(run["dir"]),
+                                library_sha256=(run["box"].get("library") or {}).get("sha256")))
+    # the expected (case, output) pairs: the caller's list is the whole list (a run's skipped peer rows are not
+    # expected)
+    pairs, dtypes = [], {}
+    for cid, name, dtype in expected:
+        pairs.append((cid, name))
+        dtypes[(cid, name)] = dtype
+    cells = {key: {} for key in pairs}
+    for i, run in enumerate(runs):
+        for row in run["rows"]:
+            label = col_of.get((i, row["language"]))
+            if label is not None and (row["case"], row["output"]) in cells:
+                cells[(row["case"], row["output"])][label] = row
+    problems, table_rows = [], []
+    for run in runs:
+        # the contract is `identical` (fast promises no identical bits across columns: nothing to compare)
+        if run["mode"] != "identical":
+            problems.append("%s: mode %s; only identical runs are compared" % (run["dir"], run["mode"]))
+        # an adapter whose run failed fails the compare even when every output it wrote is ok
+        for lang, info in sorted((run["box"].get("languages") or {}).items()):
+            if info.get("state") in ("build_failed", "run_failed"):
+                problems.append("%s/%s: %s (rc %s) %s" % (lang, run["device"], info.get("state"), info.get("rc"),
+                                                          info.get("why") or ""))
+    labels = [c["label"] for c in columns]
+
+    def cell_ok(row):
+        # an ok row whose size is wrong (size_ok false) is a failed cell
+        return row["status"] == "ok" and row.get("size_ok", True) is not False
+
+    for key in pairs:
+        got = cells[key]
+        ok = [(label, got[label]["sha256"]) for label in labels if label in got and cell_ok(got[label])]
+        counts = collections.Counter(h for _, h in ok)
+        reference = None
+        if counts:
+            best = max(counts.values())
+            reference = next(h for _, h in ok if counts[h] == best)  # ties: the first column's
+        differs = [label for label, h in ok if h != reference]
+        if key in verdicts:
+            # a verdict cell: the core compared inside the run; every ok cell must be MATCH, one is enough
+            differs = [label for label, h in ok if h != "MATCH"]
+            if differs:
+                problems.append("%s.%s: the core's verdict is not MATCH in %s" % (key[0], key[1], ", ".join(differs)))
+            if not ok:
+                problems.append("%s.%s: no ok cell: nothing was compared" % key)
+        elif len(counts) > 1:
+            problems.append("%s.%s: %d hashes among %d ok cells; differing: %s" % (
+                key[0], key[1], len(counts), len(ok), ", ".join(differs)))
+        if key not in verdicts and len(ok) < 2:
+            # the test cannot pass by doing nothing: an output that fewer than two columns produced compared nothing
+            problems.append("%s.%s: %d ok cell(s): nothing was compared" % (key[0], key[1], len(ok)))
+        out_cells = {}
+        for label in labels:
+            row = got.get(label)
+            if row is None:
+                problems.append("%s.%s: %s is missing (no row, no recorded skip)" % (key[0], key[1], label))
+                out_cells[label] = dict(state="missing")
+            elif cell_ok(row):
+                out_cells[label] = dict(state="differs" if label in differs else "ok", sha256=row["sha256"],
+                                        nbytes=row.get("nbytes"), size_ok=row.get("size_ok", True))
+            elif row["status"].startswith("skipped"):
+                out_cells[label] = dict(state="skipped", status=row["status"])
+            else:
+                status = row["status"] if row["status"] != "ok" else "failed: %s bytes, the wrong size" % row.get("nbytes")
+                problems.append("%s.%s: %s %s" % (key[0], key[1], label, status[:200]))
+                out_cells[label] = dict(state="failed", status=status)
+        table_rows.append(dict(case=key[0], output=key[1], dtype=dtypes.get(key), hashes=len(counts),
+                               differs=differs, cells=out_cells))
+    # ONE COPY (Andrew, 2026-12-07): the record directory holds the last comparison only (evidence_record's rule: what
+    # an earlier comparison wrote there, its table and its runs' directories, is removed first; README.md stays)
+    record = er.replace_one_copy(record_dir, "table.json")
+    stamp = dict(date=er.now(),
+                 commits=sorted({str(run["box"].get("commit")) for run in runs}),
+                 library_versions=sorted({str((run["box"].get("library") or {}).get("version")) for run in runs}),
+                 identical=not problems, outputs=len(table_rows), columns=len(columns))
+    (record / "table.json").write_text(json.dumps(dict(stamp=stamp, columns=columns, rows=table_rows,
+                                                       problems=problems), indent=2, sort_keys=True) + "\n")
+    if show == "verdict":
+        how = ("A cell is MATCH when that output's digest is the row's most common one and DIFFER when it is not; a "
+               "verdict row's cell is the core's own verdict for another machine's saved model. table.json has the "
+               "digests.")
+    else:
+        how = ("A cell is the first 12 hex digits of the SHA-256 of that output's bytes; `(differs)` marks a hash that "
+               "is not the row's most common one.")
+    md = ["# %s" % title, "",
+          "Written by `%s`. %s `skip`, `FAIL` and `MISSING` are a recorded skip, a failed cell and an absent one "
+          "(table.json has their texts)." % (tool, how), "",
+          "Library version %s, commit %s, compared %s: %s (%d outputs, %d columns). This directory holds the last "
+          "comparison only; each run overwrites it." % (
+              ", ".join(stamp["library_versions"]), ", ".join(stamp["commits"]), stamp["date"],
+              "IDENTICAL" if stamp["identical"] else "%d PROBLEMS" % len(problems), len(table_rows), len(columns)), "",
+          "| case | output | dtype | " + " | ".join(labels) + " |",
+          "|---|---|---|" + "---|" * len(labels)]
+    for t in table_rows:
+        shown = []
+        for label in labels:
+            c = t["cells"][label]
+            if c["state"] in ("ok", "differs") and show == "verdict":
+                if (t["case"], t["output"]) in verdicts:
+                    shown.append(c["sha256"] if c["state"] == "ok" else "**%s**" % c["sha256"])
+                else:
+                    shown.append("MATCH" if c["state"] == "ok" else "**DIFFER**")
+            elif c["state"] in ("ok", "differs"):
+                shown.append("`%s`%s" % (c["sha256"][:12], " **(differs)**" if c["state"] == "differs" else ""))
+            else:
+                shown.append({"skipped": "skip", "failed": "FAIL", "missing": "MISSING"}[c["state"]])
+        md.append("| %s | %s | %s | %s |" % (t["case"], t["output"], t["dtype"] or "", " | ".join(shown)))
+    md += ["", "Columns:", ""]
+    for c in columns:
+        md.append("- `%s`: %s on %s (%s), library sha256 %s" % (c["label"], c["language"], c["device"], c["host"],
+                                                                 (c["library_sha256"] or "?")[:12]))
+    (record / "table.md").write_text("\n".join(md) + "\n")
+    used = set()
+    for run in runs:
+        name = "%s-%s" % (run["host"], run["device"]) + ("" if run["mode"] == "identical" else "-" + run["mode"])
+        base, k = name, 2
+        while name in used:
+            name, k = "%s-%d" % (base, k), k + 1
+        used.add(name)
+        dst = record / name
+        dst.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(run["dir"] / "rows.jsonl", dst / "rows.jsonl")
+        if (run["dir"] / "box.json").is_file():
+            shutil.copyfile(run["dir"] / "box.json", dst / "box.json")
+    return (1 if problems else 0), problems
 
 
 def run_rows(run_dirs):
@@ -623,9 +799,9 @@ def claims_md(claims, models, table):
 
 def cmd_compare(args):
     spec = load_cases()
-    rc, problems = xl.compare(args.dirs, args.write, expected=expected_pairs(spec, args.dirs),
-                              verdicts=verdict_pairs(spec), by_device=True, show="verdict",
-                              title="Custom-model identity table", tool="%s compare" % TOOL)
+    rc, problems = compare(args.dirs, args.write, expected=expected_pairs(spec, args.dirs),
+                           verdicts=verdict_pairs(spec), by_device=True, show="verdict",
+                           title="Custom-model identity table", tool="%s compare" % TOOL)
     record = Path(args.write)
     table = json.loads((record / "table.json").read_text())
     boxes = {}

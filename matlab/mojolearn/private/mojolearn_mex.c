@@ -4718,9 +4718,18 @@ static void cmd_function_call(ML_ARGS) {
      * mojolearn_function_outputs and mojolearn_function_output_dtypes calls, the kind / dtype -1 / rank -1 / unknown
      * extent dst rule, and the RESULT's "@present" read after the call.) */
     int64_t *sforms = (int64_t *)mxMalloc(sizeof(int64_t) * no);
+    /* THE SIZING CALL'S DTYPE WORDS: the call takes no data, so a described array's MOJOLEARN_LAYOUT_STRIDED word (every
+     * numeric array of a function call is described) would reach it with its element dtype unread (the low byte 0:
+     * float32, a double or logical array sized as float32); it is given the descriptor's element dtype, the dense word
+     * the C program passes. One word per array (a few). */
+    int64_t *fdtypes = (int64_t *)mxMalloc(sizeof(int64_t) * (na > 0 ? (size_t)na : 1));
+    for (size_t i = 0; i < (size_t)na; i++) {
+        fdtypes[i] = ((adtypes[i] & MOJOLEARN_LAYOUT_STRIDED) && adata[i] != NULL)
+                         ? ((const mojolearn_strided *)adata[i])->dtype : adtypes[i];
+    }
     ML_CHECK("function_call_form", ml_function_call_form(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
                                                          v.tuples, v.handles, (int64_t)na, akeys, aranks, ashapes,
-                                                         adtypes, sranks, sshapes, sdtypes, sforms));
+                                                         fdtypes, sranks, sshapes, sdtypes, sforms));
     mxArray *names = mxCreateCellMatrix(1, (mwSize)n_out);
     mxArray *outs = mxCreateCellMatrix(1, (mwSize)n_out);
     void **dsts = (void **)mxMalloc(sizeof(void *) * no);
@@ -4956,7 +4965,7 @@ static void cmd_loaded(ML_ARGS) {
 }
 
 /* 'check_abi', abi_version: the load refusal test's probe: refused in the load's words unless `abi_version` is this
- * header's (tests/run_tests.m feeds it a wrong one; the load compares the library's number the same way). */
+ * header's (tests/run_stub_forms.m feeds it a wrong one; the load compares the library's number the same way). */
 static void cmd_check_abi(ML_ARGS) {
     (void)nlhs; (void)plhs;
     ML_NEED(2);
@@ -5009,7 +5018,7 @@ static mxArray *ml_piece_struct(const mojolearn_column *p) {
 }
 
 /* 'table_describe', table struct -> struct {rows, cols, pieces (a cell row of ml_piece_struct)}: the table X this
- * gateway would pass, built and read back without a core call (tests/run_tests.m test_table_x). */
+ * gateway would pass, built and read back without a core call (tests/run_stub_forms.m t_table_x). */
 static void cmd_table_describe(ML_ARGS) {
     (void)nlhs;
     ML_NEED(2);

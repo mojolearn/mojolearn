@@ -15,10 +15,9 @@ P3-W1B) and the C header capi/mojolearn_core.h with the capi/mojolearn_estimator
                                          a call builder for the optional ones, one Rust module per public module
     rust/mojolearn/src/constants.rs      the public constants, typed where one Rust type holds them, else as the
                                          runtime's `ConstValue` table
-(lane thin2-g1, Layer 3: no case data is generated; tests/conformance.rs reads src/capi/tests/conformance.cases, and
-estimators.rs ends with the runner's `#[doc(hidden)] pub mod registry`: the types with a fit and the list-form calls
-by name; lane thin3-g1: compiled only with the crate's `conformance` feature, which the
-conformance test target requires.)
+(no case data is generated; 2026-12-14: the conformance runner tests/conformance.rs and its registry are deleted, the
+Rust adapter's test is its forms test over the stub library: tests/stub_forms.rs and the generated
+tests/stub_forms_typed.rs, FORMS_OUT.)
 
 The runtime (rust/mojolearn/src/runtime.rs) is hand-written and generic; this template knows Rust's IDIOM only.
 
@@ -183,9 +182,7 @@ HEADER_NAMING = [
 #: every emitted struct's Names (estimator_rs fills it): a named constructor (`impl <Class>` of estimators_text) takes
 #: a name none of its class's members has, since two inherent impls of one type may not define one name twice
 STRUCT_NAMES = {}
-#: (core class, core method) -> (the method's Rust name, its `_outputs` companion's) of every list-form method written
-#: (method_rs_lines fills it; registry_rs reads it, so its split call names what was written)
-SPLIT_NAMES = {}
+# (SPLIT_NAMES, the list-form methods' names for the conformance runner's registry, went 2026-12-14 with registry_rs)
 
 #: Python's protocol methods (the manifest's "protocol") in Rust's idiom: __len__ -> len (and is_empty, which clippy
 #: asks beside a len), __iter__ -> items, __getitem__ -> get, __call__ -> call (W2-GEN T-CR)
@@ -885,7 +882,7 @@ def method_kind(m):
         return (None, None, reason) if reason else ("admit", None, None)
     if m["label_sets"]:
         # lane mlb-fix: THE LABEL SETS (plan `label_sets`: no X, one variadic array "y"): Estimator::call_label_sets
-        # (method_rs_lines), whatever the output form; a plain fit keeps the kind "fit" (the registry's FITS lists it)
+        # (method_rs_lines), whatever the output form; a plain fit keeps the kind "fit"
         return ("fit" if m["op"] == "FIT" and m.get("fit_output") is None else "label_sets"), None, None
     form = m["output"]["form"]
     names = [i["name"] for i in m["inputs"]]
@@ -1527,11 +1524,6 @@ def rust_split_offered(m, kind, detail):
                 and any(i["name"] == "X" for i in m.get("inputs") or []) and not m.get("output_dtype_from_block"))
 
 
-def x_optional(m):
-    """True when the method's X is optional (Python's X=None: the training data)."""
-    return any(i["name"] == "X" and i.get("optional") for i in m.get("inputs") or [])
-
-
 def method_rs_lines(e, m, kind, detail, cell, names):
     """The method's forms; a method rule 3 of the names rule renamed (Names.take `core`) carries `fallback_doc`'s line
     in the doc of its first form (lane left-rust)."""
@@ -1672,8 +1664,6 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
         if not rust_split_offered(m, kind, detail):
             raise TemplateError("%s answers a list of outputs (list_form) but has no Rust companion form" % where)
         split = names.take(variant_name(name, "_outputs"), "method %s" % m["name"])
-        # (audit left-rust: the registry's split call uses the names written here, rule 3 included)
-        SPLIT_NAMES[(e["name"], m["name"])] = (name, split)
     if protocol == "len":
         # __len__: one number, the Python int (exact: a count the core answers as a float64 word)
         is_empty = names.take("is_empty", "method %s (protocol len)" % m["name"])
@@ -2028,6 +2018,9 @@ def estimator_rs(e):
             # lane FIX-TEMPLATES: no setter of its own (the builder's `set(name, value)` still takes it by name)
             out += ["    // LEFT: %s(%s): its setter: %s" % (name, p["name"], " ".join(str(why).split()))]
             continue
+        if plain_build and not held_types:
+            # the forms test's typed construction (forms_typed_rs): the type and each setter by core name
+            FORMS["estimators"].setdefault(core, {"type": name, "setters": {}})["setters"][p["name"]] = (ident, ty)
         text = "%s Python default: `%s`%s." % (str(p["doc"]).rstrip(".") + ".", default_shown(p),
                                                "; required" if p.get("required") else "")
         # (lane rust-offered, (d) "no parameter doc is repeated per setter": the device / numeric_mode setters no longer
@@ -2280,7 +2273,6 @@ def estimators_text(plans):
     estimators = [e for e in estimators if not e["constructs"]]
     OFFERED_TYPES.clear()
     STRUCT_NAMES.clear()
-    SPLIT_NAMES.clear()
     # (lane adapt2: a type that borrows held arrays, plan "held", is not made from a bare state: Estimator there)
     OFFERED_TYPES.update((e["name"], rust_type(e["name"], e["name"])) for e in estimators
                          if not e["held"] and not e["constructs"])
@@ -2335,95 +2327,10 @@ def estimators_text(plans):
                     "        Ok(%s { inner: Estimator::make_static(%s, params)? })" % (structs[cls], c_lit(e["name"])),
                     "    }", ""]
         out += ["}", ""]
-    out += registry_rs(emitted, plans["functions"])
+    # (2026-12-14: `estimators::registry`, the conformance runner's table of the generated types behind the test-only
+    # `conformance` feature, is deleted with tests/conformance.rs: the Rust adapter's test is its forms test over the
+    # stub library, tests/stub_forms.rs and the generated tests/stub_forms_typed.rs)
     return "\n".join(out).rstrip("\n") + "\n"
-
-
-def registry_rs(emitted, functions=()):
-    """THE CONFORMANCE RUNNER'S REGISTRY (lane thin2-g1, adapters-dedup-PLAN.md Layer 3): `estimators::registry`, a
-    `#[doc(hidden)]` module (no documented API is added) holding what the generated types are, which the one case file
-    (src/capi/tests/conformance.cases, read by tests/conformance.rs) does not hold: FITS (the types offered with a fit)
-    and SPLITS (each list-form method's per-output call by (type, method): generic dispatch to the generated
-    `<method>_outputs`). Data only; the facts the core answers (a fit's inputs, has_method / has_attribute, a function's
-    arrays) are read from it by the runner. (Deleted, lane thin2-g1: rust/mojolearn/tests/generated/conformance_cases.rs
-    and its emitters cases_text, case_rs, case_value, stated_rs, fixture_rs, fn_case_value, fn_case_rs, function_cases,
-    split_cases_rs, before_fit_method, number_word, number_words, CASE_TYPES, CASE_ARRAY_DTYPES, CASE_EXPECT_DTYPES,
-    FIT_FORMS, REFUSED_BY_NAME, WHOLE_SKIPS, CASES_OUT; recoverable at c647e7a0cd. Deleted, lane last-g1: BEFORE_FIT,
-    this template's guess of a type's before-fit stage as "its one X-less PARTIAL_FIT method": the case file's entry
-    names it, before_fit_method, read by the runner.)"""
-    fits, splits, fns = [], [], []
-    for e in emitted:
-        if any(k == "fit" for _, k, _ in e["rust_methods"]):
-            fits.append(e["name"])
-        if e.get("held"):
-            continue  # (a type that borrows held arrays is built with them: no generic build here)
-        # (the call fits on (x, y): a type whose fit takes a required y, as every list-form case's rows x outputs y)
-        fit = next((m for m, k, _ in e["rust_methods"] if k == "fit" and m["name"] == "fit"), None)
-        fit_y = next((i for i in (fit or {}).get("inputs", []) if i["name"] == "y"), None)
-        if fit_y is None or fit_y.get("optional"):
-            continue
-        if any(i["name"] == "X" for i in fit.get("inputs", [])) and "X" not in (fit.get("positional") or []):
-            continue  # (audit left-rust: a keyword-only X's fit is fit(y, x), not the (x, y) this call makes)
-        for m, kind, detail in e["rust_methods"]:
-            if not rust_split_offered(m, kind, detail):
-                continue
-            if (e["name"], m["name"]) not in SPLIT_NAMES:
-                continue  # (no companion written: the method LEFT inside its type)
-            one, split = SPLIT_NAMES[(e["name"], m["name"])]  # (audit left-rust: the names written, rule 3 included)
-            # (lane left-rust: an optional X's forms take Option<View>)
-            xa = "Some(x.into())" if x_optional(m) else "x"
-            fn = "split_%d" % len(fns)
-            splits.append("        SplitCall { estimator: %s, method: %s, call: %s }," % (
-                rust_str(e["name"]), rust_str(m["name"]), fn))
-            fns += ["",
-                    "    fn %s(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) "
-                    "-> Result<(Vec<(usize, usize)>, bool)> {" % fn,
-                    "        let mut builder = super::%s::builder();" % rust_type(e["name"], e["name"]),
-                    "        for (key, value) in params {",
-                    "            builder = builder.set(key, value.clone());",
-                    "        }",
-                    "        let mut m = builder.build()?;",
-                    "        m.fit(x, y)?;",
-                    "        let parts = m.%s(%s)?;" % (split, xa),
-                    "        let refused = m.%s(%s).is_err();" % (one, xa),
-                    "        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))",
-                    "    }"]
-    # (lane thin3-g1: behind the crate's `conformance` feature, which only the conformance test target requires, so a
-    # user's build neither compiles the module nor sees it in the crate's surface)
-    return ["",
-            "/// THE CONFORMANCE RUNNER'S REGISTRY (test support, not part of the documented API): what the generated types",
-            "/// are, which the one case file (src/capi/tests/conformance.cases) does not hold. Data and generic dispatch only.",
-            "/// Compiled only with the `conformance` feature (tests/conformance.rs requires it).",
-            "#[cfg(feature = \"conformance\")]",
-            "#[doc(hidden)]",
-            "pub mod registry {",
-            "    use crate::runtime::{MatrixView, Result, Value};",
-            "",
-            "    /// The estimators offered as types with a fit, by Python name.",
-            "    pub static FITS: &[&str] = &[%s];" % ", ".join(rust_str(n) for n in fits),
-            "",
-            # the state-handle outputs (the manifest's "handle_family"), the Mojo runner's FN_STATE_HANDLE_OUTPUTS and
-            # Lean's stateHandleOutputs: the runner's "same call twice" asks such an output only to be there in both
-            # calls (a NEW state each call; the dynamic call_function has no forms to say so)
-            "    /// The functions' state-handle outputs, as (path, output): each call answers a new state there.",
-            "    pub static STATE_HANDLE_OUTPUTS: &[(&str, &str)] = &[%s];" % ", ".join(
-                "(%s, %s)" % (rust_str(f["path"]), rust_str(o["name"]))
-                for f in functions for o in f.get("outputs") or [] if "handle_family" in o),
-            "",
-            "    /// A list-form method's per-output call (the generated `<method>_outputs`): the type built from `params`",
-            "    /// (each set by name), fitted on (x, y); each part's (rows, cols), and whether the one-array form refused.",
-            "    pub struct SplitCall {",
-            "        /// The estimator's Python name.",
-            "        pub estimator: &'static str,",
-            "        /// The method's Python name.",
-            "        pub method: &'static str,",
-            "        /// The call.",
-            "        #[allow(clippy::type_complexity)]",
-            "        pub call: fn(&[(&str, Value)], MatrixView<'_, f64>, MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)>,",
-            "    }",
-            "",
-            "    /// Every list-form method the types offer, by (estimator, method).",
-            "    pub static SPLITS: &[SplitCall] = &["] + splits + ["    ];"] + fns + ["}"]
 
 
 # ---- functions.rs and constants.rs: one Rust module per public module ---------------------------------------------
@@ -2596,6 +2503,12 @@ def function_rs(f, ind, names):
                 pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]))
              if f["by_key_outputs"] else
              "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"]))), ""]
+    # the forms test's typed call (forms_typed_rs): the wrapper, its required arguments in order (name, type, core name)
+    # and each optional argument's builder method by core name
+    FORMS["functions"][f["path"]] = {
+        "ident": ident, "module": f["module"],
+        "required": [(r[0], r[1], arg_core.get(r[0], r[0])) for r in required],
+        "optional": {arg_core.get(o[0], o[0]): (o[0], o[1]) for o in optional}}
     return out
 
 
@@ -2878,18 +2791,134 @@ def constants_text(plans):
     return "\n".join(out).rstrip("\n") + "\n"
 
 
+#: what the forms test's typed cases call, recorded as the wrappers are written (estimator_rs, function_rs)
+FORMS = {"functions": {}, "estimators": {}}
+
+#: where the forms test's typed entries go
+FORMS_OUT = "rust/mojolearn/tests/stub_forms_typed.rs"
+
+
+def _rs_value(ty, kind, value):
+    """The Rust expression of a case's value for an argument of Rust type `ty`."""
+    if kind == "estimator":
+        return "&state"
+    plain = {"int": str(int(value)) if kind == "int" else "", "float": repr(float(value)) if kind == "float" else "",
+             "bool": ("true" if value else "false") if kind == "bool" else "", "str": rust_str(value) if kind == "str"
+             else ""}[kind]
+    if ty in ("i64", "f64", "bool", "&str", "&'a str"):
+        return plain
+    if ty.startswith("Option<"):
+        return "Some(%s)" % plain
+    return {"int": "Value::Int(%s)", "float": "Value::Float(%s)", "bool": "Value::Bool(%s)",
+            "str": "Value::Text(%s.to_owned())"}[kind] % plain
+
+
+def _rs_array(rank):
+    return ("ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()" if rank == 2
+            else "ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap()")
+
+
+def forms_typed_rs(plans):
+    """THE TYPED ENTRIES OF THE FORMS TEST (rust/mojolearn/tests/stub_forms_typed.rs): one generated function and one
+    generated builder per distinct signature shape (plan.forms_cases, of what this template wrote: FORMS), each called
+    with plain values over the stub library and its record (stub.last) checked. One test, the cases in order (the
+    stub's record is one per process)."""
+    cases = plan.forms_cases(plans, lambda c: c["path"] in FORMS["functions"],
+                             lambda c: c["name"] in FORMS["estimators"])
+    state = FORMS["estimators"].get(plan.FORMS_STATE_CLASS)
+    out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//",
+           "// THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
+           "// builder per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases), each",
+           "// called with plain values over the stub library, which answers these functions by their real paths and",
+           "// computes nothing; its record of the call (stub.last) shows the name, the arrays in order with their ranks,",
+           "// shapes and sums, and each value's kind and value.",
+           "//", '//     RUSTFLAGS="--cfg mojolearn_stub_forms" cargo test --test stub_forms_typed',
+           "#![allow(unexpected_cfgs)]", "#![cfg(mojolearn_stub_forms)]", "#![allow(unused_imports)]", "",
+           "use mojolearn::{call_function, ArrayRef, FunctionOutput, Value};", "",
+           "fn record_last() -> String {",
+           '    match call_function("stub.last", &[], &[]).unwrap().get("call") {',
+           "        Some(FunctionOutput::Text(t)) => t.clone(),",
+           '        other => panic!("stub.last answered {other:?}"),', "    }", "}", "",
+           "fn check(name: &str, record: &str, expect: &[(&str, &[&str])]) {",
+           "    let lines: Vec<&str> = record.lines().collect();", "    let mut last = 0usize;",
+           "    for (head, parts) in expect {",
+           "        let at = lines.iter().position(|l| l == head || l.starts_with(&format!(\"{head} \")))",
+           "            .unwrap_or_else(|| panic!(\"{name}: no line {head:?} in the record:\\n{record}\"));",
+           "        for p in parts.iter() {",
+           "            assert!(lines[at].contains(p), \"{name}: {:?} lacks {p:?}\", lines[at]);", "        }",
+           "        if head.starts_with(\"array \") {",
+           "            assert!(at >= last, \"{name}: the arrays arrived out of order:\\n{record}\");",
+           "            last = at;", "        }", "    }", "}", "",
+           "#[test]", "fn stub_forms_typed_entries() {"]
+
+    def expect_rs(expect):
+        return "&[%s]" % ", ".join("(%s, &[%s] as &[&str])" % (rust_str(h), ", ".join(rust_str(p) for p in parts))
+                                   for h, parts in expect)
+
+    if state is not None:
+        out.append("    let state = mojolearn::%s::builder().build().unwrap();" % state["type"])
+    for c in cases["functions"]:
+        r = FORMS["functions"][c["path"]]
+        if any(k == "estimator" for _n, k, _v, _req in c["values"]) and state is None:
+            continue
+        sent = {n: rank for n, _form, rank in c["arrays"]}
+        values = {n: (k, v) for n, k, v, _req in c["values"]}
+        args, ok = [], True
+        for arg, ty, core in r["required"]:
+            if core in sent:
+                args.append(_rs_array(sent[core]))
+            elif core in values:
+                args.append(_rs_value(ty, *values[core]))
+            else:
+                ok = False
+        if not ok:
+            continue
+        chain = []
+        for n, k, v, req in c["values"]:
+            if n in [core for _a, _t, core in r["required"]]:
+                continue
+            method, ty = r["optional"][n]
+            chain.append(".%s(%s)" % (method, _rs_value(ty, k, v)))
+        for n, form, rank in c["arrays"]:
+            if form == "keyword" and n in r["optional"]:
+                chain.append(".%s(%s)" % (r["optional"][n][0], _rs_array(rank)))
+        module = "::".join(["functions"] + (r["module"].split(".") if r["module"] else []))
+        out += ["    mojolearn::%s::%s(%s)%s.call().unwrap_or_else(|e| panic!(\"%s: {e}\"));" % (
+                    module, r["ident"], ", ".join(args), "".join(chain), c["path"]),
+                "    check(%s, &record_last(), %s);" % (rust_str(c["path"]), expect_rs(c["expect"]))]
+    for c in cases["estimators"]:
+        r = FORMS["estimators"][c["name"]]
+        chain = []
+        for n, k, v, _req in c["values"]:
+            if n in r["setters"]:
+                ident, ty = r["setters"][n]
+                chain.append(".%s(%s)" % (ident, _rs_value(ty, k, v)))
+            else:
+                chain.append(".set(%s, %s)" % (rust_str(n), _rs_value("impl Into<Value>", k, v)))
+        out += ["    let made = mojolearn::%s::builder()%s.build().unwrap_or_else(|e| panic!(\"%s: {e}\"));" % (
+                    r["type"], "".join(chain), c["name"]),
+                "    check(%s, &record_last(), %s);" % (rust_str(c["name"]), expect_rs(c["expect"])),
+                "    drop(made);"]
+    if state is not None:
+        out.append("    drop(state);")
+    out += ["}", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
-    """The four files. `function_conformance` is conformance.cases' X records, handed over by
-    tools/ops/gen_adapters.py, read by plan.build_plans only (lane thin2-g1, Layer 3: tests/conformance.rs reads the
-    cases from src/capi/tests/conformance.cases; the runner's registry is `estimators::registry`). The manifest is read
-    once (plan.build_plans); everything below renders plans."""
+    """The five files (the four of the crate and the forms test's typed entries). `function_conformance` is
+    conformance.cases' X records, handed over by tools/ops/gen_adapters.py, read by plan.build_plans only. The manifest
+    is read once (plan.build_plans); everything below renders plans."""
     plans = plan.build_plans(manifest, conformance, function_conformance)
+    FORMS["functions"].clear()
+    FORMS["estimators"].clear()
     out = {SYS_OUT: sys_text(plans["words"]),
            EST_OUT: estimators_text(plans),
            FN_OUT: functions_text(plans),
            CONST_OUT: constants_text(plans)}
     for path in (EST_OUT, FN_OUT):
         no_unused_parameters(path, out[path])
+    out[FORMS_OUT] = forms_typed_rs(plans)
     return out
 
 

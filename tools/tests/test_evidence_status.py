@@ -160,11 +160,10 @@ def test_multi_gpu_requires_real_coverage(tmp_path, monkeypatch):
     assert es.check_multi(tmp_path)[0] == "stale"
 
 
-@pytest.mark.parametrize("name", ["xlang", "custom-models"])
+@pytest.mark.parametrize("name", ["custom-models"])
 def test_special_comparisons_require_current_coverage(tmp_path, monkeypatch, name):
-    import xlang_identity
     monkeypatch.setattr(er, "input_key", lambda n: "recipe")
-    langs = xlang_identity.LANGS if name == "xlang" else ["python"]
+    langs = ["python"]
     columns = []
     for d in lm.COLUMNS:
         folder = tmp_path / d

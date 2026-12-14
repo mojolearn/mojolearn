@@ -17,9 +17,9 @@ keyword-only `Optional[...] = None` arguments (None: not given) of every fit for
 Lane A2-R (ABI 9 amended): a method whose y may be labels also takes TEXT labels (`y: List[String]`, fit and score:
 Member.fit_text / score_text; the core encodes them) and a predict of class codes gets `<name>_text` (the class index
 mapped through classes_); every output is sized by the core (Member.outputs: a query by its schema rule, a fit output
-asked of the unfitted state), so no width is guessed and no fit output is left out for its shape; the function
-conformance cases are replayed from Mojo at run time from the one case file (src/capi/tests/conformance.cases, read by
-src/mojo_api/tests/conformance_runner.mojo over mojo_api/functions.mojo; lane adapters-thin Layer 3).
+asked of the unfitted state), so no width is guessed and no fit output is left out for its shape. The conformance
+cases are replayed once, by the C program (2026-12-14: the Mojo adapter's replay, conformance_runner.mojo, is deleted;
+the adapter's test is its forms test over the stub library, src/mojo_api/tests/stub_forms.mojo).
 
 Lane mojo-link-c (2026-12-11): the Mojo adapter links the built C library like every other language. This template
 also writes mojo_api/capi_extern.mojo from the headers (`extern_text`: an `external_call` wrapper per C entry the adapter
@@ -431,6 +431,9 @@ def init_text(e):
         doc += "; a parameter left None takes the core's default: %s" % shown
         if any(multi for _, _, multi in unset):
             doc += "; `Value.none()` is Python's None"
+    # the forms test's typed construction (forms_typed_mojo): each argument's Mojo type by name
+    FORMS["estimators"][e["name"]] = {a.split(":", 1)[0].strip(): a.split(":", 1)[1].split("=", 1)[0].strip()
+                                      for a in args if ":" in a}
     return (["    def __init__(out self%s) raises:" % "".join(", " + a for a in args), '        """%s)."""' % doc] + body +
             # ABI 11 (decision (m)): a Member the core made (a loaded file, a clone) as this struct (load / clone)
             ["", "    def __init__(out self, *, var wrapped: Member):",
@@ -2186,8 +2189,8 @@ def functions_text(plans):
 # (Deleted, lane adapters-thin Layer 3: THE FUNCTION CONFORMANCE REPLAY's emitters, FUNCTION_CASES_OUT, MOJO_ARRAY,
 # mojo_number, CASE_FILE_TOPS / CASE_DIR_TOPS, case_path_value, mojo_value, mojo_call_lines, left_print, case_lines and
 # function_cases_text, which wrote src/mojo_api/function_conformance_generated.mojo; and split_cases_text, which wrote
-# estimators_generated.mojo's run_split_conformance. src/mojo_api/tests/conformance_runner.mojo reads THE ONE CASE
-# FILE, src/capi/tests/conformance.cases, at run time.)
+# estimators_generated.mojo's run_split_conformance. The C program replays THE ONE CASE FILE,
+# src/capi/tests/conformance.cases.)
 
 
 def mojo_string(text):
@@ -2209,12 +2212,140 @@ def mojo_string(text):
     return '"%s"' % "".join(out)
 
 
+#: what the forms test's typed constructions call, recorded as the structs are written (init_text)
+FORMS = {"estimators": {}}
+
+#: where the forms test's typed entries go (built by tools/ops/adapter_forms.sh as stub_forms.mojo is)
+FORMS_OUT = "src/mojo_api/tests/stub_forms_typed.mojo"
+
+#: the Mojo argument types a case's value is written for, and its literal by kind
+_MOJO_PLAIN = {"Int": "int", "Float64": "float", "Bool": "bool", "String": "str"}
+
+
+def _mojo_literal(kind, value):
+    if kind == "int":
+        return str(int(value))
+    if kind == "float":
+        return repr(float(value))
+    if kind == "bool":
+        return "True" if value else "False"
+    return json.dumps(value)
+
+
+def _mojo_named(kind, value):
+    return {"int": "named_int(%s)", "float": "named_float(%s)", "bool": "named_bool(%s)",
+            "str": "named_text(%s)"}[kind] % _mojo_literal(kind, value)
+
+
+def forms_typed_mojo(plans):
+    """THE TYPED ENTRIES OF THE FORMS TEST (src/mojo_api/tests/stub_forms_typed.mojo): one function per distinct
+    signature shape called through its generated path constant (FN_<PATH>, the Mojo adapter's function entry: the
+    generic function_call, no wrapper is generated) and one generated struct's constructor per shape of settings
+    (each value of a plain Mojo type: Int, Float64, Bool, String or Optional of one), each over the stub library, its
+    record (stub.last) checked. A function taking an estimator setting is not a Mojo case: function_call takes no
+    model (its named values hold none)."""
+    paths = {f["path"] for f in plans["functions"] if not f.get("c_pending")}
+
+    def ctor_ok(c):
+        args = FORMS["estimators"].get(c["name"])
+        if args is None:
+            return False
+        for n, kind, _v, _r in c["values"]:
+            ty = args.get(n, "")
+            inner = ty[len("Optional["):-1] if ty.startswith("Optional[") else ty
+            if _MOJO_PLAIN.get(inner) != kind:
+                return False
+        return True
+
+    cases = plan.forms_cases(plans, lambda c: c["path"] in paths and not any(
+        k == "estimator" for _n, k, _v, _r in c["values"]), ctor_ok)
+    consts = [fn_constant(c["path"]) for c in cases["functions"]]
+    structs = [mojo_name(c["name"], "estimator") for c in cases["estimators"]]
+    out = ["# SPDX-License-Identifier: Apache-2.0",
+           "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/mojolearn_api.json; do not edit.",
+           '"""The typed entries of the forms test of the Mojo adapter over the stub core library.', "",
+           "ONE function per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases),",
+           "called through its generated path constant, and ONE generated struct per shape of settings, each over the stub",
+           "library (tools/ops/adapter_forms.sh builds it as stub_forms.mojo), which answers these functions by their real",
+           "paths and computes nothing; its record of the call (stub.last) shows the name, the arrays in order with their",
+           'ranks, shapes and sums, and each value\'s kind and value."""',
+           "from std.sys import exit",
+           "from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call",
+           "from mojo_api.member import named_float, named_int, named_text, named_bool",
+           "from mojo_api.values import SchemaValue"]
+    if consts:
+        out.append("from mojo_api.functions_generated import %s" % ", ".join(sorted(set(consts))))
+    if structs:
+        out.append("from mojo_api.estimators_generated import %s" % ", ".join(sorted(set(structs))))
+    out += ["", "",
+            "def last_record() raises -> String:",
+            "    var out = function_call(function_id(\"stub.last\"), List[String](), List[SchemaValue](), List[String](),",
+            "                            List[FunctionArray]())",
+            "    var texts = out.text(\"call\")",
+            "    if len(texts) == 0:", "        return String(\"\")", "    return texts[0].copy()", "", "",
+            "def typed_array(rank: Int) raises -> FunctionArray:",
+            "    if rank == 2:", "        var m: List[Float64] = [1.0, 2.0, 3.0, 4.0]", "        return FunctionArray.f64(m^, 2, 2)",
+            "    var v: List[Float64] = [1.0, 2.0, 3.0]", "    return FunctionArray.f64(v^, 3, 0)", "", "",
+            "def check(record: String, heads: List[String], parts: List[String]) raises -> Bool:",
+            "    # parts[k]: the parts of heads[k] joined by \"|\" (no part holds one); the array lines in order",
+            "    var lines = record.split(\"\\n\")", "    var last = 0",
+            "    for k in range(len(heads)):", "        var at = -1",
+            "        for j in range(len(lines)):", "            var candidate = String(lines[j])",
+            "            if candidate == heads[k] or candidate.startswith(heads[k] + \" \"):", "                at = j",
+            "                break", "        if at < 0:", "            print(\"  no line\", heads[k], \"in\", record)",
+            "            return False", "        var found = String(lines[at])",
+            "        if parts[k].byte_length() > 0:", "            for p in parts[k].split(\"|\"):",
+            "                if not (String(p) in found):", "                    print(\"  \", found, \"lacks\", String(p))",
+            "                    return False", "        if heads[k].startswith(\"array \"):",
+            "            if at < last:", "                return False", "            last = at", "    return True", "", "",
+            "def main() raises:", "    var failures = 0"]
+
+    def expect_mojo(expect):
+        heads = "[%s]" % ", ".join(json.dumps(h) for h, _p in expect)
+        parts = "[%s]" % ", ".join(json.dumps("|".join(p)) for _h, p in expect)
+        return heads, parts
+
+    for k, c in enumerate(cases["functions"]):
+        heads, parts = expect_mojo(c["expect"])
+        out += ["    # %s" % c["path"],
+                "    var keys%d: List[String] = [%s]" % (k, ", ".join(json.dumps(n) for n, _k, _v, _r in c["values"])),
+                "    var values%d = List[SchemaValue]()" % k]
+        out += ["    values%d.append(%s)" % (k, _mojo_named(kind, v)) for _n, kind, v, _r in c["values"]]
+        out += ["    var akeys%d: List[String] = [%s]" % (k, ", ".join(json.dumps(n) for n, _f, _r in c["arrays"])),
+                "    var arrays%d = List[FunctionArray]()" % k]
+        out += ["    arrays%d.append(typed_array(%d))" % (k, rank) for _n, _f, rank in c["arrays"]]
+        out += ["    var heads%d: List[String] = %s" % (k, heads), "    var parts%d: List[String] = %s" % (k, parts),
+                "    try:",
+                "        _ = function_call(function_id(%s), keys%d, values%d, akeys%d, arrays%d)" % (
+                    fn_constant(c["path"]), k, k, k, k),
+                "        if check(last_record(), heads%d, parts%d):" % (k, k),
+                "            print(\"PASS\", %s)" % json.dumps(c["path"]), "        else:", "            failures += 1",
+                "            print(\"FAIL\", %s)" % json.dumps(c["path"]),
+                "    except e:", "        failures += 1",
+                "        print(\"FAIL\", %s, String(e))" % json.dumps(c["path"])]
+    for k, c in enumerate(cases["estimators"]):
+        heads, parts = expect_mojo(c["expect"])
+        args = ", ".join("%s=%s" % (n, _mojo_literal(kind, v)) for n, kind, v, _r in c["values"])
+        out += ["    # %s" % c["name"],
+                "    var eheads%d: List[String] = %s" % (k, heads), "    var eparts%d: List[String] = %s" % (k, parts),
+                "    try:", "        var made%d = %s(%s)" % (k, mojo_name(c["name"], "estimator"), args),
+                "        if check(last_record(), eheads%d, eparts%d):" % (k, k),
+                "            print(\"PASS\", %s)" % json.dumps(c["name"]), "        else:", "            failures += 1",
+                "            print(\"FAIL\", %s)" % json.dumps(c["name"]),
+                "        _ = made%d^" % k,
+                "    except e:", "        failures += 1",
+                "        print(\"FAIL\", %s, String(e))" % json.dumps(c["name"])]
+    out += ["    print(\"mojo stub forms (typed entries):\", failures, \"failure(s)\")", "    if failures > 0:",
+            "        exit(1)", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
     # `function_conformance` (lane P3-W1B): the X records of capi/tests/conformance.cases, handed over by
-    # gen_adapters.py (read by the plans only; lane adapters-thin: its cases are replayed from the one case file,
-    # conformance_runner.mojo)
+    # gen_adapters.py (read by the plans only; its cases are replayed from the one case file by the C program)
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
+    FORMS["estimators"].clear()
     conformance, function_conformance = plans["conformance"], plans["function_conformance"]
     estimators, left = mojo_offered(plans)
     # lane wire-gen (C56): "<Class>.<method>" is a static constructor of <Class> (made by the ENTRY's name)
@@ -2436,7 +2567,7 @@ def render(manifest, conformance, function_conformance=None):
     for cls in records:
         head += records[cls][1]
     # (lane adapters-thin Layer 3: no run_split_conformance and no function_conformance_generated.mojo: the cases are
-    # replayed by src/mojo_api/tests/conformance_runner.mojo from src/capi/tests/conformance.cases)
+    # replayed by the C program from src/capi/tests/conformance.cases)
     files = {OUT: "\n".join(head + out) + "\n", FUNCTIONS_OUT: functions_text(plans)}
     verify = verify_text(plans["verify"])
     if verify:
@@ -2445,6 +2576,7 @@ def render(manifest, conformance, function_conformance=None):
     # (audit matlab-mojo, as rust_template's: every parameter a generated def names is sent or is written unnamed)
     for path in files:
         no_unused_parameters(path, files[path])
+    files[FORMS_OUT] = forms_typed_mojo(plans)
     return files
 
 

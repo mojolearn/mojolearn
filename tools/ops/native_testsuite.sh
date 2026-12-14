@@ -63,7 +63,7 @@
 # and linked against the job's library: MOJOLEARN_LIB_DIR (default ./build/capi), MOJOLEARN_LIB_NAME (default
 # mojolearn_core on the cpu column, mojolearn_core_<NC_LIB_TARGET, default sm_89>_identical on the gpu column: the
 # GPU column's library) and MOJOLEARN_RUNTIME_LIB_DIR (default ./.pixi/envs/default/lib), the variables
-# tools/ops/adapter_tests_job.sh exports to its mojo unit, with -rpath to both directories (--disable-new-dtags on
+# of src/mojo_api/LINKING.md's build, with -rpath to both directories (--disable-new-dtags on
 # Linux, so the loader applies them to the library's own Mojo runtime dependencies too) and LD_LIBRARY_PATH naming
 # both at run time. Such a file is never put in a group program (a group holds core-compiled checks). When the library
 # is missing, NC_LINK_BUILD_LIB=1 builds it first (and, on a device column, the CPU column's library beside it, which a

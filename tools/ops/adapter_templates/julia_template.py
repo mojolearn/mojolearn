@@ -1492,24 +1492,8 @@ def estimators_jl(plans):
     out += body
     out.append("# every slot, read once by __init__ (src/Mojolearn.jl)")
     out.append("const _METHODS = _Method[%s]" % ", ".join(slots))
-    # lane fix-julia-r audit: the Julia function of every offered method whose name is not its core name (+ "!" for a
-    # fit): MCMC's fit is `run!`, a reserved word's method takes "_", a Base name extends Base's function, a protocol
-    # is Base's (`:call`: the model itself). Data only (no call of the package reads it): the member-case runner
-    # (test/member_cases.jl `mc_method`) calls a case's method by this table, never skips it for its name
-    renamed = []
-    for e in estimators:
-        for m in e["offered_methods"]:
-            if m.get("julia_hidden"):
-                continue
-            if m.get("protocol"):
-                f = PROTOCOLS[m["protocol"]][0]
-                f = ":call" if f == "(model)" else f
-            else:
-                f = ("Base." if m.get("julia_base") else "") + method_name(m)
-                if f in (m["name"], m["name"] + "!"):
-                    continue
-            renamed.append("(%s, %s) => %s" % (jl_string(e["name"]), jl_string(m["name"]), f))
-    out.append("const _GENERIC_OF = Dict{Tuple{String,String},Any}(%s)" % ", ".join(renamed))
+    # (2026-12-14: `_GENERIC_OF`, the renamed methods' table only the member-case runner test/member_cases.jl read, is
+    # deleted with that runner: the Julia adapter's test is its forms test over the stub library)
     # (lane W2-GEN: no estimator-name list: the class of a model the core hands back is the core's answer,
     # mojolearn_estimator_class)
     out.append("# the model fields the name rule kept attributes off (MODEL_FIELDS); src/Mojolearn.jl compares them with")
@@ -1827,6 +1811,74 @@ def identifiers(plans):
     # (lane adapters-thin Layer 3: no generated conformance file, so no fixture NamedTuple keys are written here)
 
 
+def _jl_value(kind, value):
+    """The Julia literal of a case's value (a state handle argument: the model `state`)."""
+    if kind == "estimator":
+        return "state"
+    if kind == "int":
+        return str(int(value))
+    if kind == "float":
+        return repr(float(value))
+    if kind == "bool":
+        return "true" if value else "false"
+    return jl_string(value)
+
+
+def forms_typed_jl(plans):
+    """THE TYPED ENTRIES OF THE FORMS TEST (test/stub_forms_typed.jl): one generated function and one generated
+    constructor per distinct signature shape (plan.forms_cases, filtered by this language's offer), each called with
+    plain values over the stub library and its record (stub_last_call) checked."""
+    functions, _ = julia_functions(plans)
+    by_path = {f["path"]: f for f in functions}
+    offered = {e["name"] for e in julia_offered(plans)[0]}
+    cases = plan.forms_cases(plans, lambda c: c["path"] in by_path, lambda c: c["name"] in offered)
+    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN, "#",
+           "# THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
+           "# constructor per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases), each",
+           "# called with plain values over the stub library, which answers these functions by their real paths and",
+           "# computes nothing; its record of the call (stub_last_call) shows the name, the arrays in order with their",
+           "# ranks, shapes and sums, and each value's kind and value.", "",
+           "using Test", "using Mojolearn", "const ML = Mojolearn", "",
+           "function last_call()", "    fn = ML.Libdl.dlsym(ML._LIB[], :stub_last_call)", "    n = Ref{Int64}(0)",
+           "    @assert ccall(fn, Int64, (Ptr{UInt8}, Int64, Ptr{Int64}), C_NULL, 0, n) == 0",
+           "    buf = Vector{UInt8}(undef, n[] + 1)",
+           "    @assert ccall(fn, Int64, (Ptr{UInt8}, Int64, Ptr{Int64}), buf, length(buf), n) == 0",
+           "    return String(buf[1:n[]])", "end", "",
+           "typed_array(rank) = rank == 2 ? [1.0 2.0; 3.0 4.0] : [1.0, 2.0, 3.0]", "",
+           "function check(record, expect)", "    lines = split(record, '\\n')", "    last = 0",
+           "    for (head, parts) in expect",
+           "        at = findfirst(l -> l == head || startswith(l, head * \" \"), lines)",
+           "        @test at !== nothing", "        at === nothing && continue",
+           "        for p in parts", "            @test occursin(p, lines[at])", "        end",
+           "        if startswith(head, \"array \")", "            @test at >= last", "            last = at", "        end",
+           "    end", "end", "",
+           "@testset \"Mojolearn.jl typed entries (stub library)\" begin",
+           "    state = ML.%s()" % identifier(plan.FORMS_STATE_CLASS, "estimator")]
+
+    def expect_jl(expect):
+        return "[%s]" % ", ".join("(%s, String[%s])" % (jl_string(h), ", ".join(jl_string(p) for p in parts))
+                                  for h, parts in expect)
+
+    for c in cases["functions"]:
+        f = by_path[c["path"]]
+        # (Julia sends the arrays by name in its named tuple's order, signature_arrays: plan.py's one rule)
+        c = dict(c, expect=plan.forms_expect_in_send_order(c["expect"], [a["name"] for a in signature_arrays(f)]))
+        where = "ML.%s.%s" % (f["julia_module"], f["julia_name"]) if f["julia_module"] else "ML.%s" % f["julia_name"]
+        pos = ["typed_array(%d)" % r for _n, form, r in c["arrays"] if form == "positional"]
+        kws = ["%s = typed_array(%d)" % (keyword(n), r) for n, form, r in c["arrays"] if form == "keyword"]
+        kws += ["%s = %s" % (keyword(n), _jl_value(k, v)) for n, k, v, _req in c["values"]]
+        out += ["    @testset %s begin" % jl_string(c["path"]),
+                "        %s(%s%s)" % (where, ", ".join(pos), "; " + ", ".join(kws) if kws else ""),
+                "        check(last_call(), %s)" % expect_jl(c["expect"]), "    end"]
+    for c in cases["estimators"]:
+        kws = ["%s = %s" % (keyword(n), _jl_value(k, v)) for n, k, v, _req in c["values"]]
+        out += ["    @testset %s begin" % jl_string(c["name"]),
+                "        m = ML.%s(%s)" % (identifier(c["name"], "estimator"), "; " + ", ".join(kws) if kws else ""),
+                "        check(last_call(), %s)" % expect_jl(c["expect"]), "        close(m)", "    end"]
+    out += ["    close(state)", "end", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
     """The Julia package's generated files. `function_conformance`: conformance.cases' X records as
     gen_adapters.py hands it over (its cases inline); None renders no function case. The manifest is read once, by
@@ -1836,4 +1888,5 @@ def render(manifest, conformance, function_conformance=None):
              PKG + "/src/estimators_generated.jl": estimators_jl(plans),
              PKG + "/src/functions_generated.jl": functions_jl(plans)}
     runtime_names_check(plans, files)
+    files[PKG + "/test/stub_forms_typed.jl"] = forms_typed_jl(plans)
     return files

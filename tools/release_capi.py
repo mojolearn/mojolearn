@@ -49,8 +49,8 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     this step then stops owed until they are recorded from that report
                     (tools/ops/gen_verify_table.py --record), committed and --refreeze'd. Green, it dispatches THE
                     RELEASE-ONLY GITHUB WORKFLOWS once, with the frozen sha and the version: verify-smoke.yml (the
-                    built core wheel installed, verify run) and adapter-tests.yml (each adapter's tests over its C
-                    library); they report, the gate is freeze-commit's (a measurement build dispatches neither)
+                    built core wheel installed, verify run); it reports, the gate is freeze-commit's (a measurement
+                    build dispatches none)
   build-macos      the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
                     (--macos-libs DIR: libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of the frozen
                     commit). THE LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is
@@ -468,9 +468,9 @@ class Release:
 
     def dispatch_release_workflows(self, st):
         """THE RELEASE-ONLY GITHUB WORKFLOWS (lane w13-ci, 2026-12-12; before, every measurement build dispatched
-        them): .github/workflows/verify-smoke.yml on the frozen commit's built core wheel and
-        .github/workflows/adapter-tests.yml on its C library, both given the release sha and version
-        (tools/ops/verify_smoke_dispatch.py dispatch()). Once per green build-linux of the release: the token is kept
+        them): .github/workflows/verify-smoke.yml on the frozen commit's built core wheel, given the release sha and
+        version (tools/ops/verify_smoke_dispatch.py dispatch(); adapter-tests.yml went 2026-12-14: each language
+        adapter's test is its forms test, tools/ops/adapter_forms.sh). Once per green build-linux of the release: the token is kept
         in the step's record; a failed dispatch fails the step by name. They report; the release gate is the release
         tier (freeze-commit)."""
         if st.get("verify_smoke"):
@@ -483,7 +483,7 @@ class Release:
         st["verify_smoke"] = token
         self.state["steps"]["build-linux"] = st
         self.save()
-        return "release workflows dispatched (verify-smoke.yml, adapter-tests.yml; run-name token %s)" % token
+        return "release workflows dispatched (verify-smoke.yml; run-name token %s)" % token
 
     def step_build_macos(self):
         libs = self.args.macos_libs
