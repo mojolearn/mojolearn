@@ -111,6 +111,7 @@ move its reach where it applies.
 """
 from std.memory import bitcast, stack_allocation
 from std.os import getenv, setenv
+from std.sys.defines import get_defined_int
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, TARGET_COLUMN
@@ -255,8 +256,8 @@ comptime DEFAULT_ROW_ON = 132
 # below is the brief's count where this column's chooser gives the 128x128
 # tile and 0 where it does not. Which plan each column's chooser gives is
 # written here from its rules in gemm_identical.mojo (`choose_gemm_plan_tiles`),
-# at the column defaults (no MOJOLEARN_GEMM_SPLIT_CELLS, no
-# MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES), for the LM calls at 2048 tokens,
+# at the column defaults (no MOJOLEARN_GEMM_SPLIT_CELLS in the environment;
+# the split leaf floor as below), for the LM calls at 2048 tokens,
 # d_model 768, d_ff 2048, vocab 50257 and leaf 128 (P = 6, 16, 393 at
 # k = 768, 2048, 50257), and never read back from the chooser, so a chooser
 # change shows as a failure here and not as a silent new expectation. The
@@ -267,8 +268,9 @@ comptime DEFAULT_ROW_ON = 132
 #   NVIDIA, CPU (host) and every other column: the split plans need
 #     m n <= 128 K cells (GEMM_SPLIT_CELLS_DEFAULT); the smallest LM output is
 #     768 x 768 = 589,824 and the default rows' 257 x 520 = 133,640, both
-#     over it, and every one has both sides >= 256 = 2 x TUNED_BM_WIDE, so
-#     all take PLAN_TUNED_128_8X8. (The NVIDIA step-down to 64 or 32,
+#     over it, and every one has both sides >= 128 = 2 x TUNED_BM_WIDE =
+#     2 x TUNED_BN_WIDE (4 cells x 16 threads = 64 at tpb 256), so all take
+#     PLAN_TUNED_128_8X8. (The NVIDIA step-down to 64 or 32,
 #     `gemm_tile_step_down`, runs after the rule, in `choose_gemm_plan`.)
 #   AMD (COLUMN_AMD): the split cap is 1 M cells (1,048,576). With P >= 4
 #     and both sides >= 64 an output at or under it takes PLAN_SPLIT_64_4X4.
@@ -276,7 +278,11 @@ comptime DEFAULT_ROW_ON = 132
 #     9.4 M floats under the 64 M cap); every other LM output is at least
 #     2048 x 768 = 1,572,864 cells. Default rows: 257 x 520 and 520 x 257 at
 #     k = 1000 (P = 8, 133,640 cells, 1.07 M floats); k = 128, 129, 300 have
-#     P = 1, 2, 3 < 4 and keep the 128x128 tile.
+#     P = 1, 2, 3 < 4 and keep the 128x128 tile. The leaf floor 4 is the
+#     build's MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES (default 4; the grid builds
+#     may set 3 or 2, which also send k = 300 or k = 129 to SPLIT_64), read
+#     here as the same define (`_HAND_SPLIT_MIN_LEAVES`), never from the
+#     chooser. Every LM call has P >= 6, so only the default rows feel it.
 #   Apple, `identical` (the narrow-side band rule, model width 512..1024):
 #     m >= 1024 with min(n, k) in the band, or m in the band with n >= 512
 #     and k >= 1024, takes PLAN_TUNED_64_4X4. Every LM call qualifies: m =
@@ -290,6 +296,9 @@ comptime _HAND_APPLE_NARROW = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and TARGET_COLUMN == COLUMN_APPLE
 )
 comptime _HAND_AMD_SPLIT_1M = TARGET_COLUMN == COLUMN_AMD
+#: The split plans' leaf floor of this build (the define `choose_gemm_plan_tiles`
+#: reads, default 4).
+comptime _HAND_SPLIT_MIN_LEAVES = get_defined_int["MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES", 4]()
 #: LM call index of proj_dB (`gemm_step_lm_call_name`: proj_fwd, proj_dA, proj_dB, ...).
 comptime _LM_PROJ_DB = 2
 
@@ -317,7 +326,7 @@ def _default_hand_tile_plan(k: Int) -> Int:
     """The plan `choose_gemm_plan_tiles` gives the default rows' 257 x 520
     and 520 x 257 outputs at `k` on this build's column (derivation above)."""
     comptime if _HAND_AMD_SPLIT_1M:
-        if contract_partition(k)[1] >= 4:
+        if contract_partition(k)[1] >= _HAND_SPLIT_MIN_LEAVES:
             return PLAN_SPLIT_64_4X4
     return PLAN_TUNED_128_8X8
 
