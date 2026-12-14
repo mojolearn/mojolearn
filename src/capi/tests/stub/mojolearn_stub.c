@@ -1543,6 +1543,7 @@ static int64_t construct(const char *what, const char *name, int64_t n, const ch
     }
     for (int64_t i = 0; i < n; ++i) describe_value(&rec, i, keys, kinds, numbers, integers, texts, tuples, handles);
     keep_last(&rec);
+    keep_text(&g_member, &g_member_len, &rec);  /* (stub.last: a language without stub_last_call reads it there) */
     free(rec.p);
     int64_t bad = refusing(n, kinds, texts);
     if (bad >= 0) {
