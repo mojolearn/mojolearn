@@ -38,8 +38,8 @@
         "find": "let Some(h) = exact.or_else(|| first_word(&items[k].1)) else { continue };",
         "replace": "let Some(h) = first_word(&items[k].1) else { continue }; let _ = exact;"},
       "send_a_float_as_an_int": {"file": "rust/mojolearn/src/runtime.rs",
-        "find": "Value::Float(f) => (sys::MOJOLEARN_VALUE_FLOAT, 0, 0, *f, NO_TEXT),",
-        "replace": "Value::Float(f) => (sys::MOJOLEARN_VALUE_INT, 0, 0, *f, NO_TEXT),"}
+        "find": "Value::Float(v) => self.row(sys::MOJOLEARN_VALUE_FLOAT, *v, 0, none, ptr::null(), ptr::null()),",
+        "replace": "Value::Float(v) => self.row(sys::MOJOLEARN_VALUE_INT, *v, 0, none, ptr::null(), ptr::null()),"}
     },
     "cpp": {
       "files": ["cpp/include/mojolearn/functions.hpp", "cpp/include/mojolearn/estimators.hpp"],
@@ -59,7 +59,7 @@
       "swap_value_keys": {"anchor": "Mojolearn._F_@FLAT@, ", "key": "@KEY@ = "},
       "drop_value_key": {"anchor": "Mojolearn._F_@FLAT@, ", "key": "@KEY@ = "},
       "swap_array_keys": {"anchor": "Mojolearn._F_@FLAT@, ", "key": "@KEY@ = "},
-      "swap_setting_keys": {"anchor": "(Estimator{:@CLASS@}, ", "key": "\"), \"@KEY@\", "},
+      "swap_setting_keys": {"impossible": "a Julia construction sends each keyword under its own name: julia/Mojolearn.jl/src/runtime.jl:1186 builds the given tuple (alpha = alpha, ...) from ONE Symbol per parameter, so no generated text can send one setting under another's key; the table's second name (estimators_generated.jl) is only _param_names (runtime.jl:1187, 1191)"},
       "read_a_handle_through_a_float": {"file": "julia/Mojolearn.jl/src/runtime.jl",
         "find": "haskey(rd.index, name) && (v = _read_field(rd, name))",
         "replace": "false && (v = _read_field(rd, name))"},
@@ -82,10 +82,10 @@
     },
     "matlab": {
       "files": ["matlab/mojolearn/+mojolearn/+internal/ml_function_spec.m", "matlab/mojolearn/+mojolearn/+internal/ml_schema_data.m"],
-      "swap_value_keys": {"anchor": "case '@PATH@'", "start": "'param_names'", "key": "'@KEY@'"},
-      "drop_value_key": {"anchor": "case '@PATH@'", "start": "'param_names'", "key": "'@KEY@'"},
-      "swap_array_keys": {"anchor": "case '@PATH@'", "start": "'array_names'", "key": "'@KEY@'"},
-      "swap_setting_keys": {"anchor": "function s = ml_schema_@CLASS@()", "start": "s.param_names = {", "key": "'@KEY@'"},
+      "swap_value_keys": {"anchor": "case '@PATH@'", "start": "'positional', {{", "key": "'@KEY@'"},
+      "drop_value_key": {"anchor": "case '@PATH@'", "start": "'positional', {{", "key": "'@KEY@'"},
+      "swap_array_keys": {"anchor": "case '@PATH@'", "start": "'positional', {{", "key": "'@KEY@'"},
+      "swap_setting_keys": {"impossible": "a MATLAB construction takes name-value pairs only (matlab/mojolearn/+mojolearn/Model.m, the constructor: mojolearn.Model.pairs(varargin, ...)): each setting is sent under the name its caller wrote, and the generated s.param_names (ml_schema_data.m) is read only for a setting's reading (Model.m tree_types); no generated text maps a setting to its key"},
       "read_a_handle_through_a_float": {"file": "matlab/mojolearn/private/mojolearn_mex.c",
         "find": "(x >= 9007199254740992.0 || x <= -9007199254740992.0)) {",
         "replace": "(x >= 9007199254740992.0 && 0)) {"},
@@ -115,7 +115,8 @@
         "replace": "    var sabotaged = array_keys.copy()\n    if len(sabotaged) >= 2:\n        var first = sabotaged[0].copy()\n        sabotaged[0] = sabotaged[1].copy()\n        sabotaged[1] = first^\n    var key_words = CKeys(sabotaged)"},
       "swap_setting_keys": {"anchor": "struct @CLASS@(", "key": "values, \"@KEY@\", "},
       "read_a_handle_through_a_float": {"file": "src/mojo_api/functions.mojo",
-        "find": "out.exact[last] = dir_i64(d, result, name)", "replace": "_ = last", "count": 2},
+        "find": "out.exact[len(out.exact) - 1] = dir_i64(d, handle, name)",
+        "replace": "out.exact[len(out.exact) - 1] = List[Int64](length=1, fill=Int64(Int(Float64(dir_i64(d, handle, name)[0]))))"},
       "send_a_float_as_an_int": {"file": "src/mojo_api/member.mojo",
         "find": "return SchemaValue(SCHEMA_VALUE_FLOAT, value, String(\"\"))",
         "replace": "return SchemaValue(SCHEMA_VALUE_INT, value, String(\"\"))"}

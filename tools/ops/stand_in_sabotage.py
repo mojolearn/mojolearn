@@ -147,6 +147,9 @@ def plan(data, expected, lang):
         rule = entry.get(kind)
         if rule is None:
             out.append((kind, None, None, "no rule for %s in tools/ops/stand_in_sabotage.json" % lang))
+        elif "impossible" in rule:
+            # a kind no adapter text of this language can make (its stated reason): listed, not applied, no error
+            out.append((kind, "IMPOSSIBLE", None, rule["impossible"]))
         elif "find" in rule:
             out.append((kind,) + literal_patch(rule))
         else:
@@ -161,6 +164,9 @@ def run_language(lang, patches, out_dir, stand_in):
         if path is None:
             ok = False
             lines.append("SABOTAGE %s %s: ERROR (not applicable: %s)" % (lang, kind, what))
+            continue
+        if path == "IMPOSSIBLE":
+            lines.append("SABOTAGE %s %s: removed: impossible in this language (%s)" % (lang, kind, what))
             continue
         with open(path, "rb") as fh:
             old = fh.read()
@@ -208,13 +214,15 @@ def main(argv=None):
             for kind, path, _new, what in plans[lang]:
                 if path is None:
                     print("PLAN %s %s: ERROR (not applicable: %s)" % (lang, kind, what))
+                elif path == "IMPOSSIBLE":
+                    print("PLAN %s %s: removed: impossible in this language (%s)" % (lang, kind, what))
                 else:
                     print("PLAN %s %s: %s (%s)" % (lang, kind, what, os.path.relpath(path, ROOT)))
         return 1 if missing else 0
     os.makedirs(a.out, exist_ok=True)
     signal.signal(signal.SIGTERM, _raise_interrupt)
     before = _status()
-    targets = sorted({p for lang in langs for _k, p, _n, _w in plans[lang] if p})
+    targets = sorted({p for lang in langs for _k, p, _n, _w in plans[lang] if p and p != "IMPOSSIBLE"})
     snapshot = {p: open(p, "rb").read() for p in targets}
     stand_in = os.path.join(a.out, "stand_in")
     rc = 0

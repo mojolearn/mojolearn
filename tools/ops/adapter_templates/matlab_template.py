@@ -1354,11 +1354,28 @@ def forms_typed_file(plans, estimators, functions):
 
     for k, c in enumerate(cases["functions"]):
         f = by_path[c["path"]]
-        args = []
+        # THE LEADING ARGUMENTS BY POSITION, as a MATLAB user writes them (Model.m call_function: the leading
+        # arguments that are not text fill the spec's 'positional' names in order), the rest name-value pairs: a
+        # positional name the generated spec maps wrongly then sends the data under another name, which the record
+        # shows (by name only, the spec's positional list was never read by this test). The prefix stops at the first
+        # name the case does not give and at the first text value (a text would read as a name).
+        given_arrays = {n: (rank, c["offsets"][n]) for n, _form, rank in c["arrays"]}
+        given_values = {n: (kind, v) for n, kind, v, _req in c["values"]}
+        args, by_position = [], set()
+        for n in f.get("signature_positional") or []:
+            if n in given_arrays:
+                args.append("typed_array(%d, %d)" % given_arrays[n])
+            elif n in given_values and given_values[n][0] != "str":
+                args.append(_m_value(*given_values[n]))
+            else:
+                break
+            by_position.add(n)
         for n, _form, rank in c["arrays"]:
-            args += [m_str(n), "typed_array(%d, %d)" % (rank, c["offsets"][n])]
+            if n not in by_position:
+                args += [m_str(n), "typed_array(%d, %d)" % (rank, c["offsets"][n])]
         for n, kind, v, _req in c["values"]:
-            args += [m_str(n), _m_value(kind, v)]
+            if n not in by_position:
+                args += [m_str(n), _m_value(kind, v)]
         name = "t_typed_function_%d" % (k + 1)
         tests.append("@" + name)
         vectors = {"array " + n for n, _form, rank in c["arrays"] if rank == 1}
