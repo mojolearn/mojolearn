@@ -165,7 +165,7 @@ unit_cmd() {
                  "&& '$CXX' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms_typed.cpp -L'$STUB' -lmojolearn_core $RPATH -o '$W/cpp_stub_forms_typed' && '$W/cpp_stub_forms_typed'" ;;
         julia)
             have julia || { echo "SKIP no julia"; return; }
-            echo "julia --project=julia/Mojolearn.jl -O0 -e 'using Pkg; Pkg.instantiate()' && julia --project=julia/Mojolearn.jl -O0 julia/Mojolearn.jl/test/stub_forms.jl" ;;
+            echo "julia --project=julia/Mojolearn.jl -O0 -e 'using Pkg; Pkg.instantiate()' && julia --project=julia/Mojolearn.jl -O0 julia/Mojolearn.jl/test/stub_forms.jl && julia --project=julia/Mojolearn.jl -O0 julia/Mojolearn.jl/test/stub_forms_typed.jl" ;;
         r)
             { have R && have Rscript; } || { echo "SKIP no R"; return; }
             Rscript -e 'quit(status = !requireNamespace("testthat", quietly = TRUE))' > /dev/null 2>&1 \

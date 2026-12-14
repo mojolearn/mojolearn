@@ -157,6 +157,82 @@ end
         @test live_states() == before - 1
     end
 
+    # THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype
+    # must reach it in its word (every Julia array is described: its bare MOJOLEARN_LAYOUT_STRIDED word read as float32)
+    @testset "the sizing call carries each array's dtype" begin
+        for (a, word, shape) in ((Bool[1 0 1; 0 1 1], "BOOL", "rank=2 shape=2x3"), ([1.0, 2.0, 3.0, 4.0], "F64", "rank=1 shape=4"),
+                                 (Float16[1, 2], "F16", "rank=1 shape=2"), (view([1.0 2.0 3.0; 4.0 5.0 6.0], :, 1:2:3), "F64", "rank=2 shape=2x2"))
+            echo(arrays = (a = a,))
+            l = line(stubcall("stub.form"), "array a")
+            @test occursin("dtype=$word", l) && occursin(shape, l)
+        end
+    end
+
+    @testset "keywords: absent against empty, 2 against 2.0, NaN bits, dictionaries" begin
+        rec = echo(arrays = (a = Float64[],))
+        @test occursin("rank=1 shape=0", line(rec, "array a"))
+        @test !occursin("array b", rec)
+        rec = echo(values = (items = Float64[], nothing_ = nothing))
+        @test !occursin("kind=NONE", line(rec, "value items"))
+        @test occursin("kind=NONE", line(rec, "value nothing_"))
+        rec = echo(values = (i = 2, f = 2.0))
+        @test occursin("kind=INT", line(rec, "value i")) && occursin("integer=2", line(rec, "value i"))
+        @test occursin("kind=FLOAT", line(rec, "value f")) && occursin("number=2 ", line(rec, "value f"))
+        rec = echo(values = (nan = NaN, payload = reinterpret(Float64, 0x7ff8000000000001), zero = -0.0))
+        @test occursin("bits=7ff8000000000000", line(rec, "value nan"))
+        @test occursin("bits=7ff8000000000001", line(rec, "value payload"))
+        @test occursin("bits=8000000000000000", line(rec, "value zero"))
+        rec = echo(values = (numeric = Dict(1 => 0.5, 2 => 1.5), numbers = Dict("a" => 1.0, "b" => 2.0)))
+        ln = line(rec, "value numeric")
+        @test occursin("n:1=n:0.5;", ln) && occursin("n:2=n:1.5;", ln)   # (a Dict's order is its own)
+        lt = line(rec, "value numbers")
+        @test occursin("t:a=n:1;", lt) && occursin("t:b=n:2;", lt) && !occursin("=t:", split(lt, "map=")[end])
+    end
+
+    @testset "a fit's y [n] against [n, 1]" begin
+        m = ML.LinearRegression()
+        X = ones(3, 2)
+        ML.fit!(m, X, [1.0, 2.0, 3.0])
+        @test occursin("rank=1 shape=3", line(stubcall("stub.last"), "array y"))
+        ML.fit!(m, X, reshape([1.0, 2.0, 3.0], 3, 1))
+        @test occursin("rank=2 shape=3x1", line(stubcall("stub.last"), "array y"))
+        close(m)
+    end
+
+    @testset "a model from bytes and from a path" begin
+        m = ML.KMeans(n_clusters = 2)
+        bytes = ML.save_model(m)
+        a = ML.load_model(ML.Estimator{:KMeans}, bytes)
+        rec_bytes = last_call()
+        path = tempname()
+        write(path, bytes)
+        b = ML.load_model(ML.Estimator{:KMeans}, path)
+        rec_path = last_call()
+        rm(path; force = true)
+        @test startswith(rec_bytes, "load ") && occursin("class=KMeans", rec_bytes)
+        @test rec_bytes == rec_path
+        foreach(close, (m, a, b))
+    end
+
+    @testset "handles: 64 bits, freed once, a freed or unknown handle refused, tasks" begin
+        counts() = (c = stubcall("stub.counts"); (Int64(c.live), Int64(c.double_frees)))
+        live, doubles = counts()
+        f = ML._resolve!(ML._Function("stub.big_state"; handles = Dict("model" => (0, ""))))
+        model = ML._function_call(f, NamedTuple(), NamedTuple(), NamedTuple())
+        @test model isa ML.Estimator && model.handle > 2^53
+        @test counts() == (live + 1, doubles)
+        close(model)
+        close(model)   # (a second close frees nothing)
+        k = ML.KMeans()
+        @test k.handle > 2^32
+        close(k)
+        @test_throws Exception ML.get_params(k)
+        @test counts() == (live, doubles)
+        @test_throws Exception ML._state_class_name(12345)   # a handle this library never made
+        got = fetch.([Threads.@spawn(line(echo(values = (n = j,)), "value n")) for j in 1:8])
+        @test got == ["value n kind=INT integer=$j" for j in 1:8]
+    end
+
     # (wave 32, as python_capi/tests/test_stub_forms.py and go stub_forms_test.go) THE ONE-CALL CONSTRUCTION
     # (`_construct_any`'s block and x, mojolearn_estimator_new_with_block): the named block arrays, x and the values in
     # one call, the state owned and freed once; an unnamed block is one call too; a refused construction makes no state
