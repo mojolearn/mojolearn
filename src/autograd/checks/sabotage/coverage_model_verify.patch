@@ -28,11 +28,11 @@ index 4de78f61f6..188cf7ceab 100644
      return (sha256_hex(data), len(data))
  
  
-@@ -179,5 +182,6 @@ def verify_fill(addr: Int, count: Int, s: Int, st: Int, id_range: Int = 0) raise
-         if id_range > 0:
-             p[i] = Float32((Int(u) * id_range) >> 24)
-         else:
--            p[i] = Float32(Int(u)) * step - Float32(1.0)
-+            var fb = bitcast[DType.uint32](Float32(Int(u)) * step - Float32(1.0))
+@@ -184,5 +187,6 @@ def verify_fill(addr: Int, count: Int, s: Int, st: Int, id_range: Int = 0) raise
+             # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :183, fused here and inlined in
+             # program_verify_report and sequential_member._probe_report): u < 2^24 times 2^-23 is exact, the same word
+             # fused or not; pinned so the census needs no allow entry. Bits unchanged.
+-            p[i] = identical_mul(Float32(Int(u)), step) - Float32(1.0)
++            var fb = bitcast[DType.uint32](identical_mul(Float32(Int(u)), step) - Float32(1.0))
 +            p[i] = bitcast[DType.float32](UInt32(0x00800000)) if (fb & UInt32(0x7FFFFFFF)) < UInt32(0x00800000) else bitcast[DType.float32](fb + UInt32(1))  # SABOTAGE coverage: one ulp off
      return count
