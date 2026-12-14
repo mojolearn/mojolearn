@@ -998,7 +998,12 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
     }
     return(invisible(NULL))
   }
-  if (length(values) == 1L && length(Filter(function(o) !(o$kind %in% c("self", "none")), outs)) == 1L) values[[1L]]
+  # lane w64-r-misc-core (box job cpc1-0006, csmoke_c.p3nnscvi_fit_case_elbo call 1: "no output value (the call answers
+  # elbo)"): the method's outputs are counted by NAME: two declared outputs of one name are alternatives under their
+  # `when` (SCVI.get_elbo's scalar mean, or each cell's data with return_mean = FALSE), one answer, as Python returns the
+  # one value. Was: counted by declaration, so get_elbo answered list(elbo = ...). One pass over the few outputs
+  answered <- unique(vapply(Filter(function(o) !(o$kind %in% c("self", "none")), outs), function(o) o$name, character(1)))
+  if (length(values) == 1L && length(answered) == 1L) values[[1L]]
   else values
 }
 
