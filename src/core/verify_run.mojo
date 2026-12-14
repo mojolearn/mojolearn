@@ -2678,6 +2678,20 @@ def _block_names(method: SchemaMethod, key: String) -> Bool:
     return False
 
 
+def _names_block_keyword(method: SchemaMethod, arrays: List[VerifyArray]) -> Bool:
+    """Whether a call array is keyed by one of `method`'s block keywords (Program.fit's "targets", vjp_if's "seeds"):
+    such a block travels NAMED, as a caller passes it (src/capi/tests/smoke_dist_train.h `dtrain_program_fit`: the
+    entries "arrays" then "targets"), so the C entry derives the keyword's flag and count params from the names
+    (core/member_call_forms.mojo `member_call_block_keywords`). One length test for a method with no block keyword."""
+    if len(method.block_items) == 0:
+        return False
+    for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
+        for b in range(len(method.block_items)):  # small-loop(the method's block keywords: one to three)
+            if arrays[j].key == method.block_items[b]:
+                return True
+    return False
+
+
 def _run_method(target: Int, method_name: String, keys: List[String], values: List[SchemaValue],
                 arrays: List[VerifyArray], mut tampered: Bool, bump: Int = 1, any_dtype: Bool = False,
                 keep_inout: Bool = False, named_arrays: Bool = False, digested: Bool = False) raises -> _CallDone:
@@ -2860,7 +2874,11 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
     # caller's names (array_keys); every other block is positional, in the method's declared order (array_keys NULL)
     # audit deleted-doors-audit: also a call that says "named_arrays" to a method whose arrays the caller names
     # (VerifyCall.named_arrays: ImportedProgram.run's inputs by name, in an order other than the declared one)
-    if (len(method.arrays) == 0 or (named_arrays and method.arrays_named)) and len(block.ptrs) > 0:
+    # A call whose arrays a block keyword names (Program.fit / fit_if's targets, vjp_if's seeds) is named too: the C
+    # entry derives the keyword's flag from the block's names and refuses the flag given as a value ("targets is
+    # derived from the call's array block; do not give it"), so the lane gives the array, never the flag
+    if ((len(method.arrays) == 0 or (named_arrays and method.arrays_named) or _names_block_keyword(method, arrays))
+            and len(block.ptrs) > 0):
         for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
             var in_block = True
             if xy:
