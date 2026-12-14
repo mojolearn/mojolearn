@@ -21,10 +21,14 @@ called once per construction by name after the schema packed the words.
   DECOMP 31       PCA pca_host_native_v1 (+ PCAHostKernels caps)      pca_device_native_v1 (+ PCADeviceKernels caps)
                   TSVD tsvd_host_native_v1, second                    tsvd_device_native_v1, second
                     tsvd_decomp_native_v1[HostExec, NoRDev, False]      tsvd_decomp_native_v1[DevExec, DevRDev, True]
+                                                                      both: fourth the kind's fold entry, fifth
+                                                                      msel_fold_store_v1 (+ FOLD), third x_decomp_store_v1
+                                                                      (+ XD_STORE) (lane w76-route-sweep)
   XDECOMP 32      IPCA ipca_native_v1[host]; NMF nmf_native_v1[host]; IPCA ipca_native_v1[device] (+ RESIDENT);
                   every other kind x_decomp_host_v1 (kit kinds:       NMF nmf_native_v1[device]; every other kind
                   DK_HAS_* << 8)                                      x_decomp_device_v1 + POOL (kit kinds: + KIT_RESIDENT,
-                                                                      DK_HAS_* << 8)
+                                                                      DK_HAS_* << 8) + x_decomp_store_v1 (fifth,
+                                                                      SEQ_ROUTE_STORE; lane w76-route-sweep)
   MANIFOLD 33     umap_ops_host_v1; second / third x_decomp_host_v1   umap_ops_device_v1; x_decomp_device_v1
   CHOLESKY 38     no slot: NEW word [2] the linalg record             gp_native_v1[GPDeviceKernels] (its GP table)
                   (`cholesky_linalg_record`, over linalg_native_v1)
@@ -95,8 +99,13 @@ from decomposition.pls_member import pls_member_v2
 # Decomposition: PCA, TruncatedSVD
 from decomposition.decomposition_member import (
     decomposition_member_v2, DECOMP_ROUTE_FUSED, DECOMP_ROUTE_TSQR, DECOMP_ROUTE_TSQR_MISSING, DECOMP_ROUTE_RANDOMIZED,
-    DECOMP_ROUTE_RESIDENT, DECOMP_KIND_PCA,
+    DECOMP_ROUTE_RESIDENT, DECOMP_KIND_PCA, DECOMP_ROUTE_FOLD, DECOMP_ROUTE_XD_STORE,
 )
+# THE RESIDENT ROUTE of a GPU column's PCA / TruncatedSVD row (lane w76-route-sweep): the kind's resident-fold entry
+# (`fourth`) and the model-selection fold store's transport (`fifth`); named only in the GPU branch
+from decomposition.pca_native_fold import pca_fold_native_v1
+from decomposition.tsvd_native_fold import tsvd_fold_native_v1
+from model_selection.msel_fold_transport import msel_fold_store_v1
 from x_decomp.pca_native_api import PCA_NATIVE_COUNT
 from x_decomp.tsvd_native_api import TSVD_NATIVE_COUNT, TSVD_CAP_FUSED, TSVD_CAP_RESIDENT, TSVD_CAP_TSQR, TSVD_CAP_RANDOMIZED
 from x_decomp.tsvd_run import TSVD_QFIX_BIT
@@ -196,6 +205,23 @@ def pls_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     return route^
 
 
+@always_inline
+def decomp_fold_row(mut route: DeviceRoute, fold: EntryRef, fold_store: EntryRef, xd_store: EntryRef):
+    """THE RESIDENT ROUTE of a GPU column's PCA / TruncatedSVD row (`decomposition_route_row`'s note): the kind's
+    resident-fold entry in `fourth` and the fold store's transport in `fifth` with DECOMP_ROUTE_FOLD (the pair
+    decomposition/decomposition_member.mojo `_rows_open` and its capability answer read), the x_decomp pool's scope
+    transport in `third` with DECOMP_ROUTE_XD_STORE (`_rows_open_xd`). The caller names the entries in its GPU
+    branch only. Once per route."""
+    route.fourth = fold
+    route.has_fourth = True
+    route.fifth = fold_store
+    route.has_fifth = True
+    route.flags |= DECOMP_ROUTE_FOLD
+    route.third = xd_store
+    route.has_third = True
+    route.flags |= DECOMP_ROUTE_XD_STORE
+
+
 def decomposition_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
     """The route of ONE Decomposition kind, exactly the one its Python door builds (afam2-e: the route takes the
     estimator's kind; the union route and its DECOMP_ROUTE_BY_KIND bit of fam2-e are gone).
@@ -208,9 +234,19 @@ def decomposition_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceR
     bindings/_mojolearn_x_decomp_host.mojo:42, bindings/_mojolearn_x_decomp.mojo:86), `flags` its DECOMP_ROUTE_* word:
     FUSED and RESIDENT from the entry's capabilities, TSQR / TSQR_MISSING from the provider's qfix word and
     TSVD_CAP_TSQR, RANDOMIZED from its TSVD_CAP_RANDOMIZED (the record's copies, the deleted
-    x_decomp/tsvd_descriptor_boundary_run.mojo:40-46 at 7389456f98^, of the metadata that answers K.capabilities() / K.qfix(): core/tsvd_native_api.mojo:114-124). No fold
-    (`fourth` / `fifth`) and no x_decomp store (`third`): both are read only under a row index or a scope
-    (core/decomposition_member.mojo:519, :809, :974, :1062), which no C call carries."""
+    x_decomp/tsvd_descriptor_boundary_run.mojo:40-46 at 7389456f98^, of the metadata that answers K.capabilities() / K.qfix(): core/tsvd_native_api.mojo:114-124).
+    THE RESIDENT ROUTE (lane w76-route-sweep, 2026-12-14; `decomp_fold_row`): on a GPU column both kinds also carry
+    the kind's resident-fold entry in `fourth` (decomposition/pca_native_fold.mojo `pca_fold_native_v1` /
+    tsvd_native_fold.mojo `tsvd_fold_native_v1`), the model-selection fold store's transport in `fifth`
+    (model_selection/msel_fold_transport.mojo `msel_fold_store_v1`) with DECOMP_ROUTE_FOLD, and the x_decomp pool's
+    scope transport in `third` (`seam_xd_store`) with DECOMP_ROUTE_XD_STORE: what the Python door's `_fold_route`
+    and `_xd_store_route` put there (bindings/member_decomposition_boundary_door.mojo:169-194, :133-156 at
+    e8b04101e1^). They are read only under a row index or a scope (decomposition/decomposition_member.mojo
+    `_rows_open`, `_rows_open_xd`, `_rows_device`), which the C library's searches DO carry (ensemble/ensemble_member
+    .mojo `_fit_search`: its own resident scope and pin; core/resident_scope.mojo `resident_offer`): without them the
+    members answered no row index on a GPU column and every search fold of PCA / TruncatedSVD was gathered ON THE
+    HOST by the caller. `third` is read only by a randomized fit (`_rows_open_xd`), so every other fit is unchanged.
+    The CPU column names none of it (its image has no fold entry or store) and answers no row index, as before."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
     route.vendor = vendor
@@ -226,6 +262,9 @@ def decomposition_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceR
         else:
             route.entry = EntryRef(pca_device_native_v1, entry_ref_word(mode, vendor, PCA_NATIVE_COUNT))
             route.flags = PCADeviceKernels.capabilities()
+            decomp_fold_row(route, EntryRef(pca_fold_native_v1, entry_ref_word(mode, vendor, PCA_NATIVE_COUNT)),
+                EntryRef(msel_fold_store_v1, entry_ref_word(mode, vendor, XP_OP_COUNT)),
+                EntryRef(seam_xd_store(), entry_ref_word(mode, vendor, XP_OP_COUNT)))
         route.second = EntryRef(seam_tsvd_decomp(), entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
         route.has_second = True
         return route^
@@ -249,6 +288,10 @@ def decomposition_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceR
     if (second_caps & TSVD_CAP_RANDOMIZED) != 0:
         flags |= DECOMP_ROUTE_RANDOMIZED
     route.flags = flags
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        decomp_fold_row(route, EntryRef(tsvd_fold_native_v1, entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT)),
+            EntryRef(msel_fold_store_v1, entry_ref_word(mode, vendor, XP_OP_COUNT)),
+            EntryRef(seam_xd_store(), entry_ref_word(mode, vendor, XP_OP_COUNT)))
     return route^
 
 
@@ -263,9 +306,11 @@ def _xdecomp_kit_kind(kind: Int) -> Bool:
 
 def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
     """The route of ONE XDecomp kind, exactly the one its Python public door builds (afam2-e: the route takes the
-    estimator's kind; the union route and its XDECOMP_ROUTE_BY_KIND bit of fam2-e are gone). No member store
-    (`fifth`): a public door passes no scope (`_table_route_of(..., store=False)`, :346; `_mani_public_plan` strips it,
-    :5047-5048).
+    estimator's kind; the union route and its XDECOMP_ROUTE_BY_KIND bit of fam2-e are gone). The table kinds of a GPU
+    column carry the member store (`fifth`, SEQ_ROUTE_STORE) of the Python MEMBER door (`_table_route_of(...,
+    store=True)`, :343-362; lane w76-route-sweep), which the public door left out only because it passed no scope
+    (:346, :5047-5048). IncrementalPCA and NMF: no store, as no door gave them one (their `_rows` fold forms are
+    unwired: lane w76-route-sweep's inventory, owed).
     IncrementalPCA (`_ipca_route_of`, :4050): `entry` the image's IPCA provider (IPCAProviderAPI[HostExec, NoRDev,
     False, NoIpcaDev] / [DevExec, DevRDev, True, DevIpcaDev], bindings/_mojolearn_x_decomp_host.mojo:50,
     bindings/_mojolearn_x_decomp.mojo:94), `flags` XDECOMP_ROUTE_RESIDENT when the provider answers IPCA_CAP_RESIDENT
@@ -303,6 +348,18 @@ def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             flags |= XDECOMP_ROUTE_KIT_RESIDENT
     route.flags = flags
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # THE RESIDENT ROUTE (lane w76-route-sweep, 2026-12-14): the x_decomp pool's scope transport in `fifth` with
+        # SEQ_ROUTE_STORE on every table kind of a GPU column (XDECOMP_ROUTE_POOL), what the Python member door's
+        # `_store_route` put there (bindings/member_xdecomp_boundary_door.mojo:360-384 at e8b04101e1^). The kinds that
+        # read X through `_rows` (decomposition/xdecomp_member.mojo `_rows_kind`) then answer MEMBER_CAN_ROW_INDEX |
+        # MEMBER_CAN_SCOPE, and a C search's fold inside its resident scope is taken ON THE DEVICE out of the pool
+        # (core/seq_member_rows.mojo `member_rows_open`, prefix "x_decomp"); without it every fold was gathered on the
+        # host by the caller. A call without a row index or scope reads X as before (the public door's plan carried
+        # no store only because it never passed a scope).
+        route.fifth = EntryRef(seam_xd_store(), entry_ref_word(mode, vendor, XP_OP_COUNT))
+        route.has_fifth = True
+        route.flags |= SEQ_ROUTE_STORE
     return route^
 
 
