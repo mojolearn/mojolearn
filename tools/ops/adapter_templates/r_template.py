@@ -572,7 +572,7 @@ def rich_data(m):
         parts.append("held = c(%s)" % ", ".join(json.dumps(n) for n in held))
     # lane w56-r (run 2, test-second-wave.R:28 SGD step "grads is written in place, so it must be float32 in C order"):
     # the arrays the core writes in place that are not the model's held ones (step's grads): R/model.R `.ml_call_rich`
-    # sends each as a held array goes, the glue's "f32io" form, on the call's own copy (the caller's vector unwritten)
+    # sends each as a held array goes, the glue's "inout" form, as the call's own value (the caller's vector unwritten)
     inout = [a["name"] for a in m["arrays"] if a.get("role") == "inout" and a["name"] not in set(held or ())]
     if inout:
         parts.append("inout = c(%s)" % ", ".join(json.dumps(n) for n in inout))
@@ -664,8 +664,8 @@ def r_method_reason(m):
         # lane wire-gen (ABI 13): R/model.R `.ml_call_rich`; an array the core writes in place is not an R form (R
         # values are copy-on-modify, as Python's out= of a function)
         # lane w51-adapters (job 0105 test-second-wave.R:25, "step_model ... got list": SGD / Adam step not offered since
-        # f9fdd1a795): a HELD array is the model's own (R/model.R `.ml_call_rich` passes model$held$params "f32io" and
-        # the glue writes them back), never the caller's; a method that updates held arrays takes its other in-place
+        # f9fdd1a795): a HELD array is the model's own (R/model.R `.ml_call_rich` passes model$held$params "inout" and
+        # the core writes them in place), never the caller's; a method that updates held arrays takes its other in-place
         # arrays (step's grads, clipped in place by max_norm) as R values, copies the core may write (the total norm
         # it answers says the clip). A method whose only effect is on the caller's arrays (zero_grad) stays out
         held = set(m.get("held_names") or ())

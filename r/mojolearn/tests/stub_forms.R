@@ -310,15 +310,24 @@ test_that("an integer or logical block array goes as R holds it, its NA flagged;
   expect_true(has(record_line(rec, "array b"), "dtype=BOOL32", "flags=4"))
 })
 
-test_that("an INOUT array is the model's own float32 value, handed over by pointer; R narrows and writes back nothing", {
-  # (the glue's "f32io" form: the raw float32 bytes, the core writes them in place; any other dtype is the core's to
-  # refuse. Was: R's doubles narrowed to float32 by the glue and written back after the call)
-  v <- mojolearn:::.ml_own_float32(c(1, 2, 3))   # (as_float32: the core rounds; the stub answers canned bytes)
-  expect_true(inherits(v, "mojolearn_float32"))
+test_that("an INOUT array goes as R holds it, by pointer; R converts, narrows and writes back nothing", {
+  # (the glue's "inout" form: R's doubles as F64, a float32 value's bytes as F32; the core converts a float64 gradient
+  # once where the step writes nothing into it and refuses an array it would write in float64. Was: R's doubles rounded
+  # to float32, by as_float32 and before that by the glue, and written back after the call)
+  g <- c(1, 2, 3)
+  v <- mojolearn:::.ml_own_inout(g)
+  expect_identical(v, g)   # (no rounding, no conversion)
   h <- mojolearn:::.ml_held_array(v)
-  expect_identical(h[[4L]], "f32io")
-  expect_true(is.raw(h[[1L]]))
+  expect_identical(h[[4L]], "inout")
+  expect_true(is.double(h[[1L]]))
   expect_false(isTRUE(h[[3L]]))
+  rec <- echo(list(grads = h[[1L]]))
+  expect_true(has(record_line(rec, "array grads"), "dtype=F64"))
+  # a float32 value is copied as its bytes (the core writes the copy in place, never the caller's value)
+  f <- as_float32(c(1, 2, 3))
+  w <- mojolearn:::.ml_own_inout(f)
+  expect_true(inherits(w, "mojolearn_float32") && is.raw(unclass(w)))
+  expect_identical(mojolearn:::.ml_held_array(w)[[4L]], "inout")
 })
 
 test_that("a classifier as R presents it: predictions a factor of classes_, predict_proba's columns named by classes_", {

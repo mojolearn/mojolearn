@@ -1148,6 +1148,32 @@ def _held_params(slot: _SlotPtr, arr: _Arrays, J: Int, query: Int) raises:
             + "handed over with the call (" + String(arr.count) + " arrays for " + String(J) + " parameters)")
 
 
+def _grad_f64_admit(slot: _SlotPtr, g: TorchGroup, arr: _Arrays, i: Int, j: Int, s: Int, op_device: Bool,
+                    a_count: Int) raises:
+    """A float64 gradient `i` (the group's tensor `j`; `s` its offset in the group's shapes) of a step that writes
+    nothing into it: its shape checked as a float32 one is, then converted ONCE into tensor j's kept float32 scratch
+    (`_cast_f32_into`, the conversion the sequence step uses; the scratch kept across steps, so no allocation after the
+    first), whose address the step reads. Only reached for a float64 gradient: the float32 path never calls it."""
+    if arr.elements(i) < 1:
+        raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ": grads[" + String(j) + "] is empty, "
+            + "shape " + _shape_text(arr, i) + "; an empty tensor is REFUSED and not skipped")
+    var same = arr.rank(i) == g.ranks[j]
+    if same:
+        for axis in range(g.ranks[j]):  # small-loop(a tensor's rank)
+            if arr.dim(i, axis) != g.shapes[s + axis]:
+                same = False
+    if not same:
+        raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + _step_where(op_device, a_count)
+            + ": grads[" + String(j) + "] has shape " + _shape_text(arr, i) + ", params[" + String(j) + "] has "
+            + _shape_text(arr, g.first + j))
+    while len(slot[].cast) <= j:  # small-loop(the kept scratch lists, grown once)
+        slot[].cast.append(List[Float32]())
+    _cast_f32_into(arr, i, arr.elements(i), "gradient", slot[].cast[j])
+    ref req = slot[].step_call[0].request
+    req.g_addr.append(Int(slot[].cast[j].unsafe_ptr()))
+    req.g_bytes.append(g.nbytes[j])
+
+
 def _fill_step(slot: _SlotPtr, g: TorchGroup, arr: _Arrays, first_grad: Int, grads_per: Int, a_count: Int,
                max_norm: Float64, tokens: Int, op_device: Bool, g_mode: Int) raises:
     """The kept `PublicStep` of group `g` (door_step's request; the door's checks over the C arrays). Its lists are
@@ -1181,6 +1207,19 @@ def _fill_step(slot: _SlotPtr, g: TorchGroup, arr: _Arrays, first_grad: Int, gra
             for j in range(g.count):  # driver-loop: over the group's gradient tensors
                 var i = base + j
                 if not _f32_ok(arr, i):
+                    if arr.dtype(i) == MEMBER_F64 and max_norm <= 0.0 and a_count == 1:
+                        # (Andrew, 2026-12-14: "Accept FP64 gradients through a common core conversion where semantics
+                        # permit"): a float64 gradient of a step that writes nothing into it (no max_norm clip) is
+                        # converted once, here, into this tensor's kept float32 scratch; the float32 path above and
+                        # below is unchanged. With max_norm the clip writes the gradients in place, so float64 is
+                        # refused below (`_check_f32`): an in-place update is never lost in a copy
+                        _grad_f64_admit(slot, g, arr, i, j, s, op_device, a_count)
+                        s += g.ranks[j]
+                        continue
+                    if arr.dtype(i) == MEMBER_F64 and max_norm > 0.0:
+                        raise Error("TypeError: mojolearn." + optim_kind_name(slot[].kind) + ".step: grads["
+                            + String(j) + "] is float64 and max_norm clips the gradients in place: give float32 "
+                            + "gradients (an in-place update is never written into a converted copy)")
                     _check_f32(arr, i, j, _grads_label(a_count, mb), optim_kind_name(slot[].kind))
                 var same = arr.rank(i) == g.ranks[j]
                 if same:
@@ -1763,9 +1802,8 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
         if not same:
             raise Error("ValueError: gradient shape must match its parameter")
         var code = arr.dtype(gi)
-        if code == MEMBER_F64:
-            raise Error("ValueError: Adafactor gradient must be float32 of its parameter shape" if kind == OPTIM_ADAFACTOR
-                        else "TypeError: sequence gradients must be float32; float64 gradients are refused")
+        # (Andrew, 2026-12-14: a float64 gradient is accepted through the common conversion below, as an integer one
+        # is: this step reads its gradients and writes nothing into them. Deleted: the float64 refusal here)
         if code == MEMBER_F32:
             slot[].a.append(arr.address(gi))
         else:

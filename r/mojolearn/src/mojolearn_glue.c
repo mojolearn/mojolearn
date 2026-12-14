@@ -1551,8 +1551,8 @@ SEXP ml_new_block(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP inte
     return ptr;
 }
 
-/* The arrays of a call (one conversion each, in the form R/model.R tagged; lane adapt2: the form "f32io", a held INOUT
- * float32 value the core writes in place, by pointer; a float32-only array of any other kind goes as R holds it
+/* The arrays of a call (one conversion each, in the form R/model.R tagged; the form "inout", an INOUT
+ * array as R holds it (a float32 value the core writes in place), by pointer; a float32-only array of any other kind goes as R holds it
  * and the core casts it once). */
 static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
     if (!Rf_isString(array_keys) || TYPEOF(arrays) != VECSXP || XLENGTH(array_keys) != XLENGTH(arrays)) {
@@ -1622,13 +1622,17 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                  * (Deleted: the adapter's float32 narrowing and its range check.) */
                 adata[i] = (const void *)COMPLEX(data);
                 adtypes[i] = MOJOLEARN_DTYPE_C128 | layout;
-            } else if (!strcmp(form, "f32io") && TYPEOF(data) == RAWSXP) {
-                /* an INOUT array the core writes in place: the model's own float32 value (R/model.R `.ml_held_array`, a
-                 * mojolearn_float's bytes, row-major extents), by pointer; the core writes it, no copy either way. Any
-                 * other dtype or layout the CORE refuses in its words ("is written in place, so it must be float32 in
-                 * C order"). (Deleted: this glue's narrowing of R's doubles and the write-back after the call.) */
-                adata[i] = (const void *)RAW(data);
-                adtypes[i] = MOJOLEARN_DTYPE_F32 | layout;
+            } else if (!strcmp(form, "inout") &&
+                       (TYPEOF(data) == RAWSXP || TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP)) {
+                /* an INOUT array (R/model.R `.ml_held_array`, row-major extents): the call's own value AS R HOLDS IT,
+                 * by pointer, no copy and no conversion: a mojolearn_float32's bytes (F32, which the core writes in
+                 * place), R's doubles (F64) or R's integers (I32), which the CORE converts once where the method writes
+                 * nothing into them or refuses in its words where it would. (Deleted: this glue's narrowing of R's
+                 * doubles and the write-back after the call; the form was "f32io".) */
+                adata[i] = TYPEOF(data) == RAWSXP ? (const void *)RAW(data)
+                         : TYPEOF(data) == REALSXP ? (const void *)REAL(data) : (const void *)INTEGER(data);
+                adtypes[i] = (TYPEOF(data) == RAWSXP ? MOJOLEARN_DTYPE_F32
+                              : TYPEOF(data) == REALSXP ? MOJOLEARN_DTYPE_F64 : MOJOLEARN_DTYPE_I32) | layout;
             } else if ((!strcmp(form, "f32") || !strcmp(form, "f16")) && TYPEOF(data) == RAWSXP) {
                 /* lane w22-r: R's float32 / float16 value (R/model.R `as_float32`, `as_float16`): its IEEE bytes in R's
                  * column-major order, by pointer, no cast (a float32-only function refuses float64 by design) */
@@ -1679,11 +1683,11 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             } else {
                 Rf_error("mojolearn: %s: an array of form '%s' does not hold that R type", akeys[i], form);
             }
-            if (strcmp(form, "datetime") != 0 && strcmp(form, "f32io") != 0) {
+            if (strcmp(form, "datetime") != 0 && strcmp(form, "inout") != 0) {
                 /* lane thin8-g2 (mrun-g2's R gap): a complex / raw / logical / int8 / uint32 array AS R HOLDS IT,
                  * column-major: its element pointer above, described once (`ml_strided`); R/model.R's row-major aperm
                  * copy is deleted. Lane last-g2 (core11 py-thin R3: a block entry is admitted from its descriptor):
-                 * every rank, the dense pointer of rank 1 and 2 beside it deleted. ("f32io" stays a dense float32
+                 * every rank, the dense pointer of rank 1 and 2 beside it deleted. ("inout" stays a dense
                  * buffer: the core writes it in place.) Lane w22-r: the element's bytes from the header's one width table
                  * (ml_elem; a float16 value is 2), not a table of its own. */
                 int64_t code = adtypes[i] & 255;

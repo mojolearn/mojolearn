@@ -14,7 +14,7 @@
         {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}], "keywords": {"max_norm": 1.0}},
         {"method": "state_dict", "digest": true}],
         "note": "two steps' worth of state on six values (light); fault arm training/sabotage/nn2b2_sgd_momentum_sign.patch"},
-      "doc": "Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.",
+      "doc": "Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.",
       "signature": ["params", "lr", "momentum", "dampening", "weight_decay", "nesterov", "lr_schedule", "accumulation_steps", "maximize", "resident", "*", "numeric_mode", "device"],
       "words": 14, "fixed": {"0": 0},
       "params": [
@@ -136,7 +136,7 @@
         {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
         {"method": "state_dict", "digest": true}],
         "note": "fault arm training/sabotage/nn2b2_adam_bias_correction.patch"},
-      "doc": "Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.",
+      "doc": "Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.",
       "signature": ["params", "lr", "betas", "eps", "weight_decay", "lr_schedule", "accumulation_steps", "maximize", "resident", "*", "numeric_mode", "device"],
       "words": 15, "fixed": {"0": 1},
       "params": [
@@ -199,7 +199,7 @@
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
         {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
         {"method": "state_dict", "digest": true}]},
-      "doc": "AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).",
+      "doc": "AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.",
       "signature": ["params", "lr", "betas", "eps", "weight_decay", "lr_schedule", "accumulation_steps", "maximize", "resident", "*", "numeric_mode", "device"],
       "words": 15, "fixed": {"0": 2},
       "same_attributes_as": "Adam",
@@ -214,7 +214,7 @@
         {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [6], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
         {"method": "state_dict", "digest": true}],
         "note": "fault arm training/sabotage/nn2b2_seq_opt_lr.patch (the sequence step's lr word)"},
-      "doc": "RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.",
+      "doc": "RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.",
       "signature": ["params", "lr", "alpha", "eps", "weight_decay", "momentum", "centered", "numeric_mode", "*", "device"],
       "words": 7, "fixed": {"0": 3},
       "params": [
@@ -283,7 +283,7 @@
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
         {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [6], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
         {"method": "state_dict", "digest": true}]},
-      "doc": "Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.",
+      "doc": "Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.",
       "signature": ["params", "lr", "lr_decay", "weight_decay", "initial_accumulator_value", "eps", "numeric_mode", "*", "device"],
       "words": 6, "fixed": {"0": 4},
       "params": [
@@ -315,7 +315,7 @@
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
         {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [6], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
         {"method": "state_dict", "digest": true}]},
-      "doc": "Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.",
+      "doc": "Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.",
       "signature": ["params", "lr", "betas", "weight_decay", "numeric_mode", "*", "device"],
       "words": 5, "fixed": {"0": 5},
       "params": [
@@ -345,7 +345,7 @@
         {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
         {"method": "state_items", "digest": true}],
         "note": "the stepped state digested through state_items (the factored state: row_var / col_var / variance); state_dict is refused by the product in Python's words (Adafactor has no optimizer checkpoint), so the lane reads the state as Python's attribute does (lane rt4-neural, smoke 3347bc5613; genfix: a lane digests exactly one call)"},
-      "doc": "Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.",
+      "doc": "Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.",
       "signature": ["params", "lr", "beta2_decay", "eps", "d", "weight_decay", "maximize", "numeric_mode", "*", "device"],
       "words": 9, "fixed": {"0": 6},
       "params": [
@@ -447,7 +447,7 @@
          "outputs": [{"name": "rounds", "kind": "data", "dtype": "I64", "rank": [0, 0]}],
          "doc": "End the membership after the Coordinator's last step; returns the steps taken in the group."}
       ],
-      "doc": "LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.",
+      "doc": "LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.",
       "signature": ["params", "lr", "bias_correction", "betas", "eps", "weight_decay", "grad_averaging", "max_grad_norm", "trust_clip", "always_adapt", "numeric_mode", "*", "device"],
       "words": 12, "fixed": {"0": 7},
       "params": [
@@ -483,7 +483,7 @@
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
         {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [6], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
         {"method": "state_dict", "digest": true}]},
-      "doc": "Adamax, as torch.optim.Adamax, over float32 arrays updated in place.",
+      "doc": "Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.",
       "signature": ["params", "lr", "betas", "eps", "weight_decay", "numeric_mode", "*", "device"],
       "words": 6, "fixed": {"0": 8},
       "params": [
@@ -513,7 +513,7 @@
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
         {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [6], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
         {"method": "state_dict", "digest": true}]},
-      "doc": "NAdam, as torch.optim.NAdam, over float32 arrays updated in place.",
+      "doc": "NAdam, as torch.optim.NAdam, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.",
       "signature": ["params", "lr", "betas", "eps", "weight_decay", "momentum_decay", "decoupled_weight_decay", "numeric_mode", "*", "device"],
       "words": 8, "fixed": {"0": 9},
       "params": [

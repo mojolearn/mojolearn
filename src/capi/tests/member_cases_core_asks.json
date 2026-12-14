@@ -36,6 +36,26 @@
      "construct": [{"param": "lr", "kind": "float", "value": 0.25}],
      "calls": [{"method": "bind_params",
                 "arrays": [{"key": "params", "dtype": "F64", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}],
-                "refusal": {"contains": "is written in place"}}]}
+                "refusal": {"contains": "is written in place"}}]},
+    {"name": "float64_gradient_converted",
+     "fixture": "A float64 gradient of a step that writes nothing into it (no max_norm) is converted once by the core (no adapter converts): SGD's step takes it; float32 parameters are written in place as always.",
+     "estimator": "SGD",
+     "construct": [{"param": "lr", "kind": "float", "value": 0.5}],
+     "calls": [{"method": "bind_params",
+                "arrays": [{"key": "params", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+               {"method": "step",
+                "arrays": [{"key": "params", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]},
+                           {"key": "grads", "dtype": "F64", "rows": 2, "cols": 3, "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]}]},
+    {"name": "float64_gradient_clipped_refused",
+     "fixture": "With max_norm the step clips the gradients IN PLACE, so a float64 gradient is refused in the core's words (an in-place update is never written into a converted copy).",
+     "estimator": "SGD",
+     "construct": [{"param": "lr", "kind": "float", "value": 0.5}],
+     "calls": [{"method": "bind_params",
+                "arrays": [{"key": "params", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+               {"method": "step",
+                "arrays": [{"key": "params", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]},
+                           {"key": "grads", "dtype": "F64", "rows": 2, "cols": 3, "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}],
+                "values": [{"key": "max_norm", "kind": "float", "number": 1.0}],
+                "refusal": {"contains": "clips the gradients in place"}}]}
   ]
 }

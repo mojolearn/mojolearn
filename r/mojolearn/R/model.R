@@ -766,8 +766,9 @@ print.mojolearn_tensor <- function(x, ...) {
 # fits it (on `x`, or on the block's arrays); it frees the state on any refusal. The block: `arrays` (a named list: the
 # manifest's "construct_with" weights), `input` under `input_name` (a construct_input's data: each item of a list under
 # that one name), `held` under `held_name` (HELD ARRAYS, offer.held_arrays: R has no float32 vector and no in-place
-# update of a caller's vector, so the model keeps its OWN float32 values in an environment, `model$held$params`, passed
-# as every "held" array of a later call in the form "f32io" and written in place by the core; `held_params(model)` reads
+# update of a caller's vector, so the model keeps its OWN copies in an environment, `model$held$params` (float32 values
+# given with as_float32(): computation is float32, and the core refuses any other array it would write), passed as
+# every "held" array of a later call in the form "inout" and written in place by the core; `held_params(model)` reads
 # them). `x`: the constructor's data (construct_input "data": a vector is one signal, one row).
 .ml_construct <- function(estimator, params, arrays = NULL, input = NULL, input_name = NULL, held = NULL,
                           held_name = NULL, x = NULL) {
@@ -793,7 +794,7 @@ print.mojolearn_tensor <- function(x, ...) {
   if (!is.null(held)) {
     items <- if (is.list(held) && !is.data.frame(held)) held else list(held)
     env <- new.env(parent = emptyenv())
-    env$params <- lapply(items, .ml_own_float32)   # (the model's own float32 values, never the caller's: written in place)
+    env$params <- lapply(items, .ml_own_inout)   # (the model's own copies, never the caller's: written in place)
     model$held <- env
     keys <- c(keys, rep(held_name, length(items)))
     forms <- c(forms, lapply(env$params, .ml_held_array))
@@ -819,29 +820,37 @@ print.mojolearn_tensor <- function(x, ...) {
 #'
 #' @param model a model made with held arrays (SGD, Adam, ...).
 #' @return a list of numeric vectors (or matrices), one per array given at construction, each value the float32 the
-#'   optimizer keeps (the given doubles are rounded to float32 when the model is made).
-held_params <- function(model) if (is.null(model$held)) NULL else lapply(model$held$params, .ml_float_array)
+#'   optimizer keeps (computation is float32: give the arrays with as_float32()).
+held_params <- function(model) {
+  if (is.null(model$held)) NULL else lapply(model$held$params, function(p) {
+    if (inherits(p, "mojolearn_float")) .ml_float_array(p) else p
+  })
+}
 
-# An array the core writes in place, as the model's OWN float32 value, so the caller's value is never written (R has no
-# in-place update of a caller's vector): R's doubles rounded once by the core (`as_float32`, the core's astype), a
-# float32 value's bytes copied as they are (no conversion), a float16 one widened through its doubles. This is R's
-# representation of an in-place array (the glue's "f32io" form takes float32 bytes); the dtype rules stay the core's.
-# (Was: the glue's "f32io" narrowing of R's doubles and its write-back after every call.) Once per held array at
+# An array the core may write in place (an optimizer's held params, step's grads), as the call's OWN value, so the
+# caller's R value is never written (R values are copy-on-modify; R has no in-place update of a caller's vector): a
+# float32 value's bytes copied as they are (no conversion); any other value as R holds it, the core's to take or refuse
+# in its words (a float64 gradient of a step that writes nothing into it is converted once by the core; a float64
+# array the core would write is refused: computation is float32). Nothing is rounded here. (Was: R's doubles rounded to
+# float32 by as_float32 here, before that by the glue's "f32io" narrowing and write-back.) Once per held array at
 # construction and clone, once per in-place array per call.
-.ml_own_float32 <- function(p) {
+.ml_own_inout <- function(p) {
   if (inherits(p, "mojolearn_float32")) {
     b <- unclass(p)
     # (an index subset allocates fresh bytes and drops the attributes: the core writes these, never the caller's)
     return(.ml_float(b[seq_along(b)], "mojolearn_float32", dim(p), attr(p, "mojolearn_rank", exact = TRUE)))
   }
-  as_float32(if (inherits(p, "mojolearn_float")) .ml_float_array(p) else p)
+  p
 }
 
-# One held array of a call: the model's own float32 value itself (never a copy: the core writes it in place), row-major
-# extents (a matrix's dims reversed: R holds it column by column).
+# One in-place array of a call: the model's (or the call's) own value itself, by pointer (the core writes a float32 one
+# in place), row-major extents (a matrix's dims reversed: R holds it column by column), in the glue's "inout" form (a
+# float32 value's bytes, R's doubles or R's integers as they are). A float16 value goes in its own form ("f16"), which
+# the core refuses for an optimizer in its words.
 .ml_held_array <- function(v) {
+  if (inherits(v, "mojolearn_float16")) return(.ml_function_array(v))
   d <- dim(v)
-  list(v, as.integer(if (is.null(d)) length(v) else rev(d)), FALSE, "f32io")
+  list(v, as.integer(if (is.null(d)) length(v) else rev(d)), FALSE, "inout")
 }
 
 # A construction value whose DICT form (a named list of arrays) goes to the delivering method's named array block
@@ -983,13 +992,14 @@ held_params <- function(model) if (is.null(model$held)) NULL else lapply(model$h
     if (a$name %in% rich$inout) {
       # lane w56-r (run 2, test-second-wave.R:28 SGD step: "grads is written in place, so it must be float32 in C
       # order (the core writes it without a cast)"): an array the core writes in place that is not the model's held
-      # one (step's grads, clipped in place by max_norm) goes as the held arrays go, the glue's "f32io" form (the
-      # call's OWN float32 value, `.ml_own_float32`, written in place by the core), so the caller's vector is never
-      # written (R values are copy-on-modify)
+      # one (step's grads, clipped in place by max_norm) goes as the held arrays go, the glue's "inout" form (the
+      # call's OWN value, `.ml_own_inout`: a float32 one copied, R's doubles as they are), so the caller's vector is
+      # never written (R values are copy-on-modify). The core converts a float64 gradient once where the step writes
+      # nothing into it and refuses it where max_norm clips in place; R rounds nothing
       items <- if (is.list(v) && !is.data.frame(v)) unname(v) else list(v)
       keys <- c(keys, rep(a$name, length(items)))
       arrays <- c(arrays, lapply(items, function(p) {
-        .ml_held_array(.ml_own_float32(p))
+        .ml_held_array(.ml_own_inout(p))
       }))
       next
     }
@@ -2152,7 +2162,7 @@ clone_model <- function(model) {
   if (!is.null(model$held)) {
     # (an optimizer's own copies of its held arrays, never shared: the clone's are its own)
     out$held <- new.env(parent = emptyenv())
-    out$held$params <- lapply(model$held$params, .ml_own_float32)  # (fresh bytes: the core writes each in place)
+    out$held$params <- lapply(model$held$params, .ml_own_inout)  # (fresh bytes: the core writes each in place)
   }
   if (is_live(model)) out$state <- .ml_classed(.Call(C_ml_clone, model$state))
   out
