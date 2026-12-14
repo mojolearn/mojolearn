@@ -106,8 +106,14 @@ ROLES = {
         ins=member_ins("MOJOLEARN_OP_FIT", "flags", "fit_output")
         + [named("keywords", "n_keywords", "keywords", handles="NULL"), NO_BLOCK, ("classes", "classes")],
         outs=[("o_dst", "dsts.0", "dst", "dst_rows", "dst_cols", "dst_dtype"), ("o_names", "state", "1")],
-        before=["glue_probe_member_call(family, state, MOJOLEARN_OP_FIT, fit_output, x, rows, cols, x_dtype, y, y_rows,"
-                " y_cols, y_dtype, n_keywords, keywords, kinds, numbers, integers, tuples, 0);"],
+        # (audit w120a: the probe asks the form as member_call_named takes this fit: a PARTIAL_FIT field is its op, else
+        # op FIT with the fit output in the query field, X's steps and the other flag bits kept; was flags = fit_output
+        # alone, so a partial fit or a steps X was probed as another call than the one an adapter asks)
+        before=["glue_probe_member_call(family, state, (flags & MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT ?"
+                " MOJOLEARN_OP_PARTIAL_FIT : MOJOLEARN_OP_FIT, (flags & ~(int64_t)MOJOLEARN_QUERY_MASK) |"
+                " ((flags & MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT ? 0 : (fit_output > 0 ? fit_output : 0)),"
+                " x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype, n_keywords, keywords, kinds, numbers, integers,"
+                " tuples, 0);"],
         after=["glue_probe_state(family, state);"]),
     "mojolearn_member_call": dict(
         cls=READ, canon="member.op",
