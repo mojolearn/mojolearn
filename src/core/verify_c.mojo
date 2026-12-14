@@ -3,8 +3,9 @@
 INTERFACE, in ONE fit per lane"; docs/plans/VERIFY_THROUGH_THE_PUBLIC_FUNCTIONS.md). A verify lane hands its inputs
 over AS A CALLER DOES (raw arrays with rows, cols and dtype words; settings as the named-value arrays of
 capi/mojolearn_core.h "NAMED VALUES"; earlier states as handles) to THE EXPORTED C FUNCTIONS every adapter calls
-(mojolearn_estimator_new_named / _new_with_handles, mojolearn_member_fit, mojolearn_member_digest,
-mojolearn_member_free, mojolearn_function_call, mojolearn_result_free), so the lane's digest proves the C layer's
+(mojolearn_estimator_new_named / _new_with_handles, mojolearn_estimator_grid, mojolearn_member_fit,
+mojolearn_member_digest, mojolearn_member_free, mojolearn_function_call, mojolearn_result_free), so the lane's digest
+proves the C layer's
 decoding (capi/mojolearn_core_capi.mojo `_c_named`, `_call_named_body`'s views and words, `_c_views`) AND the core
 together, on the column. core/verify_run.mojo calls the wrappers below; its module note says which lanes take them.
 
@@ -77,7 +78,8 @@ comptime VERIFY_C_DIGEST = 3  # mojolearn_member_digest (VerifyC5)
 comptime VERIFY_C_FREE = 4  # mojolearn_member_free (VerifyC2)
 comptime VERIFY_C_FUNCTION_CALL = 5  # mojolearn_function_call (VerifyC23)
 comptime VERIFY_C_RESULT_FREE = 6  # mojolearn_result_free (VerifyC1)
-comptime VERIFY_C_ENTRIES = 7
+comptime VERIFY_C_GRID = 7  # mojolearn_estimator_grid (VerifyC10)
+comptime VERIFY_C_ENTRIES = 8
 
 #: The C interface's words this module writes (capi/capi_abi.mojo; restated so the core imports nothing of capi/: the
 #: C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -148,20 +150,20 @@ def verify_c_published() raises -> Bool:
 
 
 def verify_c_publish(new_named: Int, new_with_handles: Int, fit: Int, digest: Int, state_free: Int,
-                     function_call: Int, result_free: Int) raises:
+                     function_call: Int, result_free: Int, grid: Int) raises:
     """THE PUBLICATION (the C root's `verify_publish_c_entries`, the addresses of its own exported entries): written
     once per library per process (a repeat writes the same words). The first word is written LAST, so a reader that
     sees it published sees every entry."""
-    var given: List[Int] = [new_named, new_with_handles, fit, digest, state_free, function_call, result_free]
-    for k in range(VERIFY_C_ENTRIES):  # small-loop(the seven entries, once per publication)
-        if given[k] == 0:
-            raise Error("RuntimeError: " + _WORDS + "the C root published no address for entry " + String(k))
+    var given: List[Int] = [new_named, new_with_handles, fit, digest, state_free, function_call, result_free, grid]
+    for j in range(VERIFY_C_ENTRIES):  # small-loop(the eight entries, once per publication)
+        if given[j] == 0:
+            raise Error("RuntimeError: " + _WORDS + "the C root published no address for entry " + String(j))
     var slot = _slot()
     var words = _WordPtr(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var k = VERIFY_C_ENTRIES
-    while k > 0:  # small-loop(the seven entries, the first word last)
-        k -= 1
-        Atomic.store[ordering=Ordering.RELEASE](words + k, Int64(given[k]))
+    var left = VERIFY_C_ENTRIES
+    while left > 0:  # small-loop(the eight entries, the first word last)
+        left -= 1
+        Atomic.store[ordering=Ordering.RELEASE](words + left, Int64(given[left]))
 
 
 def _entry(which: Int) raises -> Int:
@@ -556,6 +558,26 @@ def verify_c_digest(family: Int, state: Int) raises -> String:
 def verify_c_free(family: Int, state: Int) raises:
     """Free C state `state` through mojolearn_member_free, as a caller frees it. Refused in the caller's words."""
     _check(column_call2(_entry(VERIFY_C_FREE), family, state))
+
+
+def verify_c_grid(state: Int, which: Int, key: String, values: List[SchemaValue]) raises:
+    """One param_grid / param_distributions entry of search state `state` through mojolearn_estimator_grid, as a caller
+    gives it: dict `which`, key `key`, its candidate values as named values without names (positional: the entry names
+    each by the key). Refused in the caller's words. Once per (dict, key) of a lane's grid."""
+    var names = List[String](capacity=max(len(values), 1))
+    for _ in range(len(values)):  # small-loop(the candidates of one grid entry)
+        names.append(key.copy())
+    var named = _c_named(names, values, True)
+    var text = _c_text(key)
+    var rc = column_call10(_entry(VERIFY_C_GRID), state, which, Int(text.unsafe_ptr()), named.n, named.kinds_at(),
+                           named.numbers_at(), named.integers_at(), named.texts_at(), named.tuples_at(),
+                           named.handles_at())
+    _ = len(text)  # read through their addresses during the call
+    _ = len(named.words)
+    _ = len(named.text_store)
+    _ = named.keys.n
+    _ = len(values)
+    _check(rc)
 
 
 def verify_c_function_call(function: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],

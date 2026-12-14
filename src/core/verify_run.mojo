@@ -183,6 +183,13 @@ from std.collections.string import atof  # lane fault-arms: `_json_dict_values` 
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE, MEMBER_SPARSE_CSR, MEMBER_SPARSE_WORDS
 from core.launch_log import activity_begin, activity_end
 from core.runtime_fn_entry import runtime_activity_json
+# lane w110-verify-c-interface: THE C FUNCTIONS (module note THROUGH THE C FUNCTIONS): a lane's construction, fit,
+# digest, free and function call through the exported entries the C root published (core/verify_c.mojo)
+from core.verify_c import (
+    verify_c_new, verify_c_fit, verify_c_digest, verify_c_free, verify_c_function_call, verify_c_result_free,
+    verify_c_values_carried, VERIFY_C_X_STEPS_SHIFT,
+)
+from core.member_abi import MEMBER_STATE_LOCKED  # lane w110-verify-c-interface: a C lane's pool test
 
 comptime _WORDS = "mojolearn core verify: "
 

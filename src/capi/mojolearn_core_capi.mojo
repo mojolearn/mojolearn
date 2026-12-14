@@ -8277,10 +8277,17 @@ def verify_publish_c_entries() raises:
     var state_free: VerifyC2 = mojolearn_member_free
     var function_call: VerifyC23 = mojolearn_function_call
     var result_free: VerifyC1 = mojolearn_result_free
-    verify_c_publish(UnsafePointer(to=new_named).bitcast[Int]()[], UnsafePointer(to=new_with_handles).bitcast[Int]()[],
-                     UnsafePointer(to=fit).bitcast[Int]()[], UnsafePointer(to=digest).bitcast[Int]()[],
-                     UnsafePointer(to=state_free).bitcast[Int]()[], UnsafePointer(to=function_call).bitcast[Int]()[],
-                     UnsafePointer(to=result_free).bitcast[Int]()[])
+    var grid: VerifyC10 = mojolearn_estimator_grid
+    var at_new_named = UnsafePointer(to=new_named).bitcast[Int]()[]
+    var at_new_with_handles = UnsafePointer(to=new_with_handles).bitcast[Int]()[]
+    var at_fit = UnsafePointer(to=fit).bitcast[Int]()[]
+    var at_digest = UnsafePointer(to=digest).bitcast[Int]()[]
+    var at_state_free = UnsafePointer(to=state_free).bitcast[Int]()[]
+    var at_function_call = UnsafePointer(to=function_call).bitcast[Int]()[]
+    var at_result_free = UnsafePointer(to=result_free).bitcast[Int]()[]
+    var at_grid = UnsafePointer(to=grid).bitcast[Int]()[]
+    verify_c_publish(at_new_named, at_new_with_handles, at_fit, at_digest, at_state_free, at_function_call,
+                     at_result_free, at_grid)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
     _ = fit
@@ -8288,6 +8295,7 @@ def verify_publish_c_entries() raises:
     _ = state_free
     _ = function_call
     _ = result_free
+    _ = grid
 
 
 @export
