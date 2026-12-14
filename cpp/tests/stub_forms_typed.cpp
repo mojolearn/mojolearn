@@ -7,6 +7,8 @@
 // called with plain values over the stub library, which answers these functions by their real paths and
 // computes nothing; its record of the call (stub_last_call) shows the name, the arrays in order with their
 // ranks, shapes and sums, and each value's kind and value.
+#include <mojolearn/estimators.hpp>
+#include <mojolearn/functions.hpp>
 #include <mojolearn/mojolearn.hpp>
 
 #include <cstdio>

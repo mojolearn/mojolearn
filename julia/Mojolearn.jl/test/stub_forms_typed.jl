@@ -224,7 +224,7 @@ end
     end
     @testset "lu_solve" begin
         ML.lu_solve(typed_array(1); lu = typed_array(2), lu_and_piv = 2)
-        check(last_call(), [("function lu_solve", String[]), ("array b", String["rank=1", "shape=3", "sum=6"]), ("array lu", String["rank=2", "shape=2x2", "sum=10"]), ("value lu_and_piv", String["kind=INT", "integer=2"])])
+        check(last_call(), [("function lu_solve", String[]), ("array lu", String["rank=2", "shape=2x2", "sum=10"]), ("array b", String["rank=1", "shape=3", "sum=6"]), ("value lu_and_piv", String["kind=INT", "integer=2"])])
     end
     @testset "lstsq" begin
         ML.lstsq(typed_array(2), typed_array(1); rcond = 0.5)
@@ -236,7 +236,7 @@ end
     end
     @testset "sparse_encode" begin
         ML.sparse_encode(typed_array(2), typed_array(2); init = typed_array(2), algorithm = "lasso_lars", n_nonzero_coefs = 2, alpha = 0.5, copy_cov = true)
-        check(last_call(), [("function sparse_encode", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array dictionary", String["rank=2", "shape=2x2", "sum=10"]), ("array init", String["rank=2", "shape=2x2", "sum=10"]), ("value algorithm", String["kind=TEXT", "text=lasso_lars"]), ("value n_nonzero_coefs", String["kind=INT", "integer=2"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value copy_cov", String["kind=BOOL", "number=1"])])
+        check(last_call(), [("function sparse_encode", String[]), ("array init", String["rank=2", "shape=2x2", "sum=10"]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array dictionary", String["rank=2", "shape=2x2", "sum=10"]), ("value algorithm", String["kind=TEXT", "text=lasso_lars"]), ("value n_nonzero_coefs", String["kind=INT", "integer=2"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value copy_cov", String["kind=BOOL", "number=1"])])
     end
     @testset "ensemble.catboost_auto_learning_rate" begin
         ML.Ensemble.catboost_auto_learning_rate(; loss = "a", n_rows = 0.5, iterations = 0.5, use_best_model = true, boost_from_average = true)
