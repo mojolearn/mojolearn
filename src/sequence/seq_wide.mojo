@@ -2878,7 +2878,9 @@ def _dec64(m: Float32) -> Float64:
     for _ in range(9):  # small-loop(significant digits, at most 9)
         if q > 1.0e22:
             break
-        var c = Float64(Int(v * q + 0.5)) / q
+        # w95-census-c (2026-12-14): the product pinned (the default build fused it into the + 0.5 on its own;
+        # census site seq_wide_plan 1/0, every library)
+        var c = Float64(Int(identical_mul64(v, q) + 0.5)) / q
         if Float32(c) == m:
             return c
         q *= 10.0
@@ -4515,7 +4517,9 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
             var bc2 = 1.0 - identical_pow64(r.f2, Float64(t))
             a.f5 = wide_word[A](lr / bc1)
             a.f6 = wide_word[A](dsqrt64(bc2))
-            a.f7 = wide_word[A](1.0 - lr * r.wd)
+            # w95-census-c (2026-12-14): every host scalar's product below is pinned (two roundings on every
+            # column, never the compiler's fusion choice; census site _opt_launch 6/0, host and device libraries)
+            a.f7 = wide_word[A](1.0 - identical_mul64(lr, r.wd))
         rt.launch[S, A, W_OPT](a, r.count)
         return
     a.i0 = kind
@@ -4523,21 +4527,21 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
     if kind == 3:
         a.f1 = wide_word[A](r.f7)  # rmsprop: momentum (compile's f7), alpha f2
     elif kind == 4:
-        a.f5 = wide_word[A](lr / (1.0 + Float64(t - 1) * r.f1))
+        a.f5 = wide_word[A](lr / (1.0 + identical_mul64(Float64(t - 1), r.f1)))
     elif kind == 8:
         a.f5 = wide_word[A](lr / (1.0 - identical_pow64(r.f1, Float64(t))))
     elif kind == 9:
         var md = r.f7
-        var mu = identical_mul64(r.f1, 1.0 - 0.5 * identical_pow64(0.96, Float64(t) * md))
-        var mu_next = identical_mul64(r.f1, 1.0 - 0.5 * identical_pow64(0.96, Float64(t + 1) * md))
+        var mu = identical_mul64(r.f1, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(t) * md)))
+        var mu_next = identical_mul64(r.f1, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(t + 1) * md)))
         mu_prod = identical_mul64(mu_prod, mu)
-        a.f0 = wide_word[A](1.0 - lr * r.wd)
+        a.f0 = wide_word[A](1.0 - identical_mul64(lr, r.wd))
         a.f5 = wide_word[A](-lr * (1.0 - mu) / (1.0 - mu_prod))
         a.f6 = wide_word[A](-lr * mu_next / (1.0 - identical_mul64(mu_prod, mu_next)))
         a.f7 = wide_word[A](1.0 - identical_pow64(r.f2, Float64(t)))
     elif kind == 12:
         var sc = _radam64(r.f1, r.f2, t, lr)
-        a.f0 = wide_word[A](1.0 - lr * r.wd)
+        a.f0 = wide_word[A](1.0 - identical_mul64(lr, r.wd))
         a.f5 = wide_word[A](sc[0])
         a.f6 = wide_word[A](sc[1])
     rt.launch[S, A, W_OPT2](a, r.count)
