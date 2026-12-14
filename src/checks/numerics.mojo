@@ -1708,6 +1708,8 @@ def i32_to_f32_pinned(v: Int32) -> Float32:
     int-to-float instruction rounds the same way on every vendor this tree
     ships to, and this spelling is what makes that a construction rather
     than a survey."""
+    from std.math import fma
+
     var neg = v < Int32(0)
     var wide = Int64(v)
     if neg:
@@ -1715,7 +1717,10 @@ def i32_to_f32_pinned(v: Int32) -> Float32:
     var mag = UInt32(wide)
     var hi = Float32(Int(mag >> UInt32(12)))
     var lo = Float32(Int(mag & UInt32(0xFFF)))
-    var r = hi * Float32(4096.0) + lo
+    # CONTRACTION CENSUS (lane w96-numerics, 2026-12-14; cpc1-0018 site gemm_int8_mma_tune via gemm/int8_seams.mojo):
+    # hi < 2^20 is an integer, so hi * 2^12 is exact and fused or not rounds the same exact sum once; the explicit
+    # fma (numerics_int15 `i64_to_f32_pinned`'s form) is the same word on every column and no compiler's choice.
+    var r = fma(hi, Float32(4096.0), lo)
     if neg:
         return -r
     return r
