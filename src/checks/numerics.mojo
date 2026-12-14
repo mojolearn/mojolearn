@@ -449,7 +449,11 @@ def _cephes_logf_core(t: Float32, e: Int) -> Float32:
     p = _fma_f32(p, t, Float32(3.3333331174e-1))
 
     var tz = t * z
-    var y = tz * p
+    # Pinned (audit w96a-numerics, 2026-12-14, contraction census): `tz * p` is the addend of the fma chain that ends
+    # in `t + y`; a backend that fuses through an fma chain (LLVM's fadd(fma(a, b, fma(c, d, x*q)), g) fold) would
+    # round it once. No census site shows it fused today, so the words do not move; the pin keeps it no compiler's
+    # choice. `tz = t * z` only feeds this product.
+    var y = pinned_mul_f32(tz, p)
     var ef = Float32(e)  # exact, |e| <= 150
     y = _fma_f32(ef, Float32(-2.12194440e-4), y)
     y = _fma_f32(Float32(-0.5), z, y)
@@ -616,7 +620,20 @@ def portable_powf(x: Float32, p: Float32) -> Float32:
     return portable_expf(p * portable_logf(x))
 
 
-def portable_exp64(x: Float64) -> Float64:
+@always_inline
+def _pmul64[pinned: Bool](a: Float64, b: Float64) -> Float64:
+    """The products of `portable_exp64` / `portable_log64` / `portable_log2_64` / `portable_pow64`. `pinned` (the
+    default of those functions, the `identical` tier): `pinned_mul_f64`, unless the build's contraction row is free
+    (`identical_mul64`'s rule: never in an identical build). `pinned=False` (the `fast` device forms of
+    core/d64_words_fast.mojo): the plain product, free to contract, as those forms ran before 2026-12-14 (audit
+    w96a-numerics: the fast route must not pay the identity pins; its bits are free)."""
+    comptime if pinned and not ROW_CONTRACT_FREE:
+        return pinned_mul_f64(a, b)
+    else:
+        return a * b
+
+
+def portable_exp64[pinned: Bool = True](x: Float64) -> Float64:
     """Host and NVIDIA / AMD device (explicit fma and pinned products only; Metal has no float64, so never in an Apple kernel: there `sf64_exp`): `exp` for Float64 as one arithmetic, for the PROBABILITY LINKS -- the sigmoid/softmax CatBoost computes in double (`eval_processing.h:186-226`) and this implementation's `one_vs_all_probabilities` / `multiclass_probabilities` / the Python wrapper's Logloss sigmoid mirror."""
     from std.math import floor, fma
     from std.memory import bitcast
@@ -639,10 +656,10 @@ def portable_exp64(x: Float64) -> Float64:
     # correctly rounded operations, operation for operation, on every column. (libMojolearnMath's `mojolearn_exp`,
     # tools/ops/portable_math/portable_math.c, is NOT this function: its first step `x*log2e + 0.5` rounds twice.)
     # Bits change on the host column (onto the device columns' words).
-    var xx = pinned_mul_f64(r, r)
+    var xx = _pmul64[pinned](r, r)
     var px = fma(1.26177193074810590878e-4, xx, 3.02994407707441961300e-2)
     px = fma(px, xx, 9.99999999999999999910e-1)
-    px = pinned_mul_f64(px, r)
+    px = _pmul64[pinned](px, r)
     var qx = fma(3.00198505138664455042e-6, xx, 2.52448340349684104192e-3)
     qx = fma(qx, xx, 2.27265548208155028766e-1)
     qx = fma(qx, xx, 2.00000000000000000009e0)
@@ -651,8 +668,8 @@ def portable_exp64(x: Float64) -> Float64:
     var ki = Int(k)
     var k1 = ki >> 1
     var k2 = ki - k1
-    y = pinned_mul_f64(y, bitcast[DType.float64](UInt64(k1 + 1023) << 52))
-    y = pinned_mul_f64(y, bitcast[DType.float64](UInt64(k2 + 1023) << 52))
+    y = _pmul64[pinned](y, bitcast[DType.float64](UInt64(k1 + 1023) << 52))
+    y = _pmul64[pinned](y, bitcast[DType.float64](UInt64(k2 + 1023) << 52))
     return y
 
 
@@ -665,7 +682,7 @@ def identical_exp64(x: Float64) -> Float64:
     return exp(x)
 
 
-def portable_log64(x_in: Float64) -> Float64:
+def portable_log64[pinned: Bool = True](x_in: Float64) -> Float64:
     """`log` for Float64 on the host and on NVIDIA / AMD devices (explicit fma, IEEE division and bit work only; Metal has no float64, so never in an Apple kernel) as one arithmetic, the sibling of `portable_exp64` for the same reason (each host libm rounds double log differently in the last bit)."""
     from std.math import fma
     from std.memory import bitcast
@@ -688,7 +705,7 @@ def portable_log64(x_in: Float64) -> Float64:
     # rounded alone). Bits change on the host column (onto the device columns' words).
     var e = 0
     if (bits >> 52) == UInt64(0):
-        x = pinned_mul_f64(x, 18014398509481984.0)
+        x = _pmul64[pinned](x, 18014398509481984.0)
         bits = bitcast[DType.uint64](x)
         e = -54
     e += Int((bits >> 52) & UInt64(0x7FF)) - 1022
@@ -707,13 +724,13 @@ def portable_log64(x_in: Float64) -> Float64:
             z = z - 0.5
             y = fma(0.5, m, 0.5)
         xm = z / y
-        z = pinned_mul_f64(xm, xm)
+        z = _pmul64[pinned](xm, xm)
         var r = fma(-7.89580278884799154124e-1, z, 1.63866645699558079767e1)
         r = fma(r, z, -6.41409952958715622951e1)
         var sq = z + -3.56722798256324312549e1
         sq = fma(sq, z, 3.12093766372244180303e2)
         sq = fma(sq, z, -7.69691943550460008604e2)
-        z = pinned_mul_f64(xm, pinned_mul_f64(z, r) / sq)
+        z = _pmul64[pinned](xm, _pmul64[pinned](z, r) / sq)
         var ye = Float64(e)
         z = fma(ye, -2.121944400546905827679e-4, z)
         z = z + xm
@@ -724,7 +741,7 @@ def portable_log64(x_in: Float64) -> Float64:
         xm = fma(2.0, m, -1.0)
     else:
         xm = m - 1.0
-    z = pinned_mul_f64(xm, xm)
+    z = _pmul64[pinned](xm, xm)
     var pp = fma(1.01875663804580931796e-4, xm, 4.97494994976747001425e-1)
     pp = fma(pp, xm, 4.70579119878881725854e0)
     pp = fma(pp, xm, 1.44989225341610930846e1)
@@ -735,7 +752,7 @@ def portable_log64(x_in: Float64) -> Float64:
     qq = fma(qq, xm, 8.29875266912776603211e1)
     qq = fma(qq, xm, 7.11544750618563894466e1)
     qq = fma(qq, xm, 2.31251620126765340583e1)
-    y = pinned_mul_f64(xm, pinned_mul_f64(z, pp) / qq)
+    y = _pmul64[pinned](xm, _pmul64[pinned](z, pp) / qq)
     var ye2 = Float64(e)
     y = fma(ye2, -2.121944400546905827679e-4, y)
     y = fma(z, -0.5, y)
@@ -845,7 +862,7 @@ def identical_log2_64(x: Float64) -> Float64:
     return log2(x)
 
 
-def portable_pow64(x: Float64, p: Float64) -> Float64:
+def portable_pow64[pinned: Bool = True](x: Float64, p: Float64) -> Float64:
     """HOST-ONLY binary64 real power with pinned portable log/exp arithmetic.
 
     This is an exp(p*log(abs(x))) approximation, NOT a correctly rounded or
@@ -906,7 +923,7 @@ def portable_pow64(x: Float64, p: Float64) -> Float64:
         return Float64(1) / x
     if p == Float64(2):
         # pinned (lane w96-numerics, 2026-12-14): an inlined `x * x` would otherwise fuse into the caller's add
-        return pinned_mul_f64(x, x)
+        return _pmul64[pinned](x, x)
 
     # Integer powers of binary powers are exact, including overflow and
     # subnormal ties. This also avoids exp(log(2)*1024) rounding below inf.
@@ -931,7 +948,7 @@ def portable_pow64(x: Float64, p: Float64) -> Float64:
 
     var ax = bitcast[DType.float64](axb)
     # pinned (lane w96-numerics, 2026-12-14): `power` is the addend of the scaled branch's fma chain
-    var power = pinned_mul_f64(p, portable_log64(ax))
+    var power = _pmul64[pinned](p, portable_log64[pinned](ax))
     var magnitude: Float64
     if power < Float64(-708):
         if power < Float64(-746):
@@ -942,9 +959,9 @@ def portable_pow64(x: Float64, p: Float64) -> Float64:
             # subnormal. Split ln(2) preserves the existing exp reduction.
             var shifted = fma(Float64(512), Float64(6.93145751953125e-1), power)
             shifted = fma(Float64(512), Float64(1.42860682030941723212e-6), shifted)
-            magnitude = pinned_mul_f64(portable_exp64(shifted), bitcast[DType.float64](UInt64(511) << 52))
+            magnitude = _pmul64[pinned](portable_exp64[pinned](shifted), bitcast[DType.float64](UInt64(511) << 52))
     else:
-        magnitude = portable_exp64(power)
+        magnitude = portable_exp64[pinned](power)
     return bitcast[DType.float64](bitcast[DType.uint64](magnitude) | sign)
 
 
@@ -1368,7 +1385,10 @@ def _cephes_erfcf_ge1(a: Float32) -> Float32:
         p = _fma_f32(p, y, Float32(-2.820767439740514e-1))
         p = _fma_f32(p, y, Float32(5.641895067754075e-1))
     var t = _ftz_always(z * q)
-    var r = _ftz_always(t * p)
+    # Pinned (audit w96a-numerics, 2026-12-14, contraction census): `t * p` feeds `2 - r` here and every caller's
+    # `1 - erfc` / `0.5 * erfc`; only the bit-test flush stood between them, and a backend that proves the flush a no-op
+    # could fuse across it. No census site shows it fused today (the words do not move); now no compiler's choice.
+    var r = _ftz_always(pinned_mul_f32(t, p))
     if a < Float32(0.0):
         r = Float32(2.0) - r
     return r
