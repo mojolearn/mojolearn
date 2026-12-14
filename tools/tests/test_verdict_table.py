@@ -494,6 +494,41 @@ def test_the_verify_smoke_passes_only_when_verify_answered_refused_nothing_and_t
     assert smoke("j", line.format(unit="cluster", m=3, d=0, o=0, r=0, u=0) + tamper, units="cluster") is None
 
 
+def test_a_lane_whose_digest_through_the_c_functions_differs_fails_the_smoke_and_the_units_rows(tmp_path):
+    """lane w101-verify-c-path: the C runner replays every verify lane with a digest through the C functions
+    (smoke_verify.h THE C PATH) and prints the count; a lane that differs fails the verify smoke row and the units' verify
+    rows in every mode (one run against itself: no reference involved), and the count is in the smoke's detail. Lanes
+    not replayable through C fail nothing."""
+    keys, _ = _smoke_keyset()
+    line = "capi_smoke: verify units linear: exit 5, 0 matched, 0 differ, 3 owed, 0 refused, 0 unstable\n"
+    tamper = "capi_smoke: verify tamper MinMaxScaler outcome owed (untampered owed)\n"
+    c_path = ("capi_smoke: verify C path: {e} lanes equal, {d} differ, {k} not replayable through C ({k} function lanes: "
+              "function_smoke.c replays the function cases; 0 own lanes: no generic case of the lane's name)\n")
+
+    def smoke(tag, text):
+        table = _table(tmp_path / tag)
+        VT.update(table, keys, _run(tmp_path / tag / "run", {"c": "green (40s; cases all)"}, {}, text), SHA, tag,
+                  "linear", smoke="linear")
+        return VT.read_table(table)[1].get(VT.SMOKE)
+    row = smoke("a", line + c_path.format(e=2, d=0, k=1) + tamper)
+    assert row["verdict"] == "passed"
+    assert row["detail"].endswith("; C path 2 equal, 0 differ, 1 not replayable")
+    row = smoke("b", line + c_path.format(e=1, d=1, k=1) + tamper)
+    assert row["verdict"] == "failed" and "C path 1 equal, 1 differ" in row["detail"]
+
+    units = _keyset()
+    units_line = "capi_smoke: verify units cluster,linear: exit 0, 4 matched, 0 differ, 0 owed, 0 refused, 0 unstable\n"
+
+    def verdicts(tag, text):
+        table = _table(tmp_path / tag)
+        VT.update(table, units, _run(tmp_path / tag / "run", {"c": "green (40s; cases all)"}, {}, text), SHA, tag,
+                  "cluster,linear")
+        _, rows = VT.read_table(table)
+        return {rows[("verify", "cpu/cluster")]["verdict"], rows[("verify", "cpu/linear")]["verdict"]}
+    assert verdicts("c", units_line + c_path.format(e=4, d=0, k=0)) == {"passed"}
+    assert verdicts("d", units_line + c_path.format(e=3, d=1, k=0)) == {"failed"}
+
+
 def test_a_passed_run_of_fewer_cases_with_its_own_file_unchanged_is_a_failure(tmp_path):
     """lane w46-plan, CASE COUNTS: the table's copy of a result carries the check file's sha256; a later pass that
     really ran fewer cases (tests run less skipped) with that file unchanged is failed and the stored result stays the

@@ -161,6 +161,9 @@ _C_VERIFY_UNITS = re.compile(r"capi_smoke: verify units (\S+): exit -?\d+, (\d+)
                              r"(\d+) refused, (\d+) unstable")
 #: the C runner's tamper line (smoke_verify.h verify_tamper: printed after its checks, whatever they found)
 _C_TAMPER = re.compile(r"capi_smoke: verify tamper \S+ outcome (\S+) \(untampered (\S+)\)")
+#: lane w101-verify-c-path: the C runner's replay of the lanes through the C functions (smoke_verify.h THE C PATH); a
+#: lane whose digest through C differs from the core's fails the smoke in every mode
+_C_VERIFY_C_PATH = re.compile(r"capi_smoke: verify C path: (\d+) lanes equal, (\d+) differ, (\d+) not replayable")
 #: a failed check of the verify part (capi_smoke.c CHECK: `capi_smoke: FAIL <file>:<line>: `, to the log's stderr):
 #: the verify refusals, the twice-run and the tamper's digest move are all checks of smoke_verify.h
 _C_VERIFY_FAIL = re.compile(r"capi_smoke: FAIL \S*smoke_verify\.h:\d+")
@@ -695,26 +698,31 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
         known = sorted(n.split("/", 1)[1] for k, n in keys if k == "verify")
         ran = known if units == "all" else [u for u in units.split(",") if u in known]
         record_owed = bool(differ and _C_RECORD_OWED.search(c_text))   # the runner said so: a round, not strict
+        c_path = _C_VERIFY_C_PATH.search(c_text)   # lane w101-verify-c-path: a C-path differ fails in every mode
         verdict = ("failed" if refused or unstable or lanes == 0 or (differ and not record_owed)
-                   else "owed" if owed or differ else "passed")
+                   or (c_path and int(c_path.group(2))) else "owed" if owed or differ else "passed")
         log = _copy_log(c_log, table, f"logs/verify/cpu.{job}.log") if ran else ""
         for u in ran:
             row("verify", f"cpu/{u}", verdict, "", log,
                 f"{lanes} lanes of units {units}: {matched} matched, {differ} differ, {owed} owed, {refused} refused")
         # THE VERIFY SMOKE (module note VERIFICATION IS RECORDED ONCE, AT THE RELEASE): its row when the C runner ran
         # exactly the smoke's unit. Owed and RECORD OWED lanes do not fail it; a refusal, an unstable lane, no lane, a
-        # differ the runner did not call RECORD OWED, no tamper line or a failed check of the verify part do
+        # differ the runner did not call RECORD OWED, no tamper line, a failed check of the verify part or a lane whose
+        # digest through the C functions differs from the core's (`_C_VERIFY_C_PATH`) do
         if SMOKE in keys and smoke and mu and mu.group(1) == smoke:
             tamper = _C_TAMPER.search(c_text)
             checks = len(_C_VERIFY_FAIL.findall(c_text))
-            ok = not (refused or unstable or lanes == 0 or (differ and not record_owed) or tamper is None or checks)
+            ok = not (refused or unstable or lanes == 0 or (differ and not record_owed) or tamper is None or checks
+                      or (c_path and int(c_path.group(2))))
             row(*SMOKE, "passed" if ok else "failed", "",
                 _copy_log(c_log, table, f"logs/verify/smoke.{job}.log"),
                 f"unit {smoke}: {lanes} lanes: {matched} matched, {differ} differ"
                 + (" (RECORD OWED)" if differ and record_owed else "")
                 + f", {owed} owed, {refused} refused, {unstable} unstable; tamper "
                 + (f"{tamper.group(1)} (untampered {tamper.group(2)})" if tamper else "not run")
-                + (f"; {checks} failed checks of the verify part" if checks else ""))
+                + (f"; {checks} failed checks of the verify part" if checks else "")
+                + (f"; C path {c_path.group(1)} equal, {c_path.group(2)} differ, {c_path.group(3)} not replayable"
+                   if c_path else ""))
     return out
 
 
