@@ -98,14 +98,18 @@ from core.soft_f64 import (
     SF64_ZERO,
     sf64_add,
     sf64_div,
+    sf64_from_int,
     sf64_log,
     sf64_mul,
     sf64_neg,
     sf64_sub,
 )
+# The oracles take only the chunk constant and the bitcast from the product's
+# epilogue file; integers are widened by core/soft_f64.mojo `sf64_from_int`
+# (exact below 2^53: every count, size and a_i * b_j here is below N^2), not by
+# the product's `sf64_from_i64`, so a fault in that converter shows here.
 from metrics.impl.stats.detail.sf_epilogue_core import (
     EPI_CH,
-    sf64_from_i64,
     sf_to_f64,
 )
 
@@ -182,11 +186,11 @@ def _oracle_entropy_sf(counts: List[Int64], size: Int) -> Float64:
     chunked order above. Written from RAFT's `entropyOp`, not copied from
     sf_epilogue_core.mojo's `entropy_term`."""
     var terms = List[UInt64]()
-    var dsize = sf64_from_i64(size)
+    var dsize = sf64_from_int(size)
     for i in range(len(counts)):
         var t = SF64_ZERO
         if counts[i] != Int64(0):
-            var p = sf64_div(sf64_from_i64(Int(counts[i])), dsize)
+            var p = sf64_div(sf64_from_int(Int(counts[i])), dsize)
             if (p << UInt64(1)) != UInt64(0):
                 t = sf64_mul(sf64_neg(p), sf64_log(p))
         terms.append(t)
@@ -208,7 +212,7 @@ def _oracle_mi_sf(c: List[Int32], k: Int, size: Int, reverse: Bool) -> Float64:
             sb += Int64(c[j * k + i])
         a.append(sa)
         b.append(sb)
-    var dsize = sf64_from_i64(size)
+    var dsize = sf64_from_int(size)
     var terms = List[UInt64]()
     var cells = k * k
     for step in range(cells):
@@ -219,9 +223,9 @@ def _oracle_mi_sf(c: List[Int32], k: Int, size: Int, reverse: Bool) -> Float64:
         var ab = a[i] * b[j]
         var t = SF64_ZERO
         if cij != Int32(0) and ab != Int64(0):
-            var dc = sf64_from_i64(Int(cij))
+            var dc = sf64_from_int(Int(cij))
             var l1 = sf64_log(sf64_mul(dsize, dc))
-            var l2 = sf64_log(sf64_from_i64(Int(ab)))
+            var l2 = sf64_log(sf64_from_int(Int(ab)))
             t = sf64_mul(dc, sf64_sub(l1, l2))
         terms.append(t)
     return sf_to_f64(sf64_div(_oracle_sf_fold(terms), dsize))
