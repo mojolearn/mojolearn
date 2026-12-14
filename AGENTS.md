@@ -394,7 +394,7 @@ operation's math, on any column or in any kernel, is a defect.
   functions (a counter of host crossings, a sabotage arm, an internal lifetime) stays a small internal check and is
   listed as such. No new test is written outside verify when a verify lane can express it.
 
-### Verify is run, judged and recorded through C (Andrew, 2026-12-14)
+### Verify is started and judged through C; its evidence is in the repository (Andrew, 2026-12-14)
 
 "We TEST VERIFY AND RECORD EVIDENCE IN C."
 
@@ -406,13 +406,15 @@ operation's math, on any column or in any kernel, is a defect.
 - **Judged behind C.** Whether a lane passed (expected values, refusals, the digest against the lane's one
   reference) is decided inside the library and returned through the C function. No Python tool or script decides
   a verdict or recomputes one.
-- **Recorded through C.** The evidence of a run (per lane: verdict, digest, device, commit) and a newly recorded
-  reference are written by the library through an exported C function, in the form the repository keeps. A tool
-  outside the library may only place that file; it adds no row and changes none.
-- **Stored once, in Mojolearn, overwritten.** The evidence lives only in this repository, in its one fixed place
-  per kind, and each run overwrites the last. Older evidence is what git history holds; no dated copy, archive or
-  second store is kept.
-- **Said in the code.** Every Mojo verify source file states at its top that verify is run, judged and recorded
+- **Recorded by the evidence tool, from what the library returned.** The library returns each lane's verdict and
+  digest through the C function; the evidence tool (`tools/ops/verdict_table.py`) writes them, with the device and
+  the commit, into the repository. The tool copies what the library returned: it decides no verdict, recomputes
+  none and adds no row the library did not report. The library itself writes no evidence file, and no evidence
+  ships in the wheel.
+- **Stored once, in the Mojolearn repository, overwritten.** The evidence lives only in this repository, in its one
+  fixed place per kind, and each execution of the checks overwrites the last. Older evidence is what git history
+  holds; no dated copy, archive or second store is kept.
+- **Said in the code.** Every Mojo verify source file states at its top that verify is started and judged
   through the exported C functions, and names the function that enters it.
 
 ### No logic is written in C, and C is generated (Andrew, 2026-12-14)
