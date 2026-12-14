@@ -7445,6 +7445,13 @@ extern "C" {
     /// mojolearn_estimator_method_output name, sized and allocated by the core during the call (as mojolearn_function_call
     /// keeps an output whose dst is NULL): no adapter sizes them. A SCORE whose method answers in a RESULT (a splitter's
     /// get_n_splits) may pass value NULL. get_feature_names_out is op MOJOLEARN_OP_NAMES, n_dst 0, result NOT NULL.
+    /// AN OUTPUT THAT EXISTS FOR SOME CALLS ONLY (the manifest's "when" on a method output: kneighbors' and
+    /// radius_neighbors' distances under return_distance=False; an empty "absent_when_empty" output) is not in the
+    /// RESULT, and the RESULT's uint8 form field "@present" (one byte per output in mojolearn_estimator_method_output's
+    /// order, 1 exists / 0 absent; present only when one is absent) says so, as a function's RESULT says it
+    /// (mojolearn_function_call): every adapter reads the output as absent there. A dst given for such an output
+    /// (mojolearn_member_call's dst, or second) is left UNTOUCHED, not written, as mojolearn_function_call leaves a dst
+    /// for an output absent for its values; a result asked then holds only "@present" with that output's byte 0.
     /// ABI 14 (the move lanes): the core shapes the call first, so no adapter does: a method's "settings" param (SCVI
     /// .set_state's init_params) is set on the state before the call; a block keyword's flag / count params are derived from
     /// the NAMED array block; a TREE of torch's param groups becomes ParamGroup states (freed after the call); keyword "Y"
@@ -7689,7 +7696,8 @@ extern "C" {
     /// adapter reads mojolearn_result_notice from any nonzero *result. A RESULT asked (result not NULL) carries the form
     /// field "@present" (uint8, one byte per visible output in mojolearn_function_output's order, 1 exists / 0 absent for
     /// these values; read by name, never enumerated) when any visible output is absent; a scalar absent keeps its place in
-    /// `values` as NaN. A call whose outputs all exist has no such field.
+    /// `values` as NaN. A call whose outputs all exist has no such field. A dst given for an output absent for these
+    /// values is left UNTOUCHED (not written); a method's output absent by its call's keywords is treated the same.
     /// Lane core-audit3: a dst is described by ITS OWN rank and extents (a language's out= buffer as the caller holds it):
     /// one of another element count than the output is refused in the core's words ("<fn>() out= for '<output>' holds m
     /// elements; this output has n"), and a row-major one of the same count in another shape takes the output's
