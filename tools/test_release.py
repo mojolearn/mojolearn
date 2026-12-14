@@ -377,10 +377,11 @@ def _tier_repo(root):
     return root
 
 
-def _tier_run(dest, commit=COMMIT, go="green", tl_rc=0):
+def _tier_run(dest, commit=COMMIT, replay="green", tl_rc=0):
     """A fetched release job's verdict-table/ as the box leaves it (lane w26-evidence): the keys of every row at the
     commit and the box's table after the job's update (ta and the verify unit carried from an earlier sha, the rest run
-    here)."""
+    here). Its one adapter row is the C program's replay (check_tiers.ADAPTERS; 2026-12-14: no per-language end-to-end
+    row)."""
     ev = dest / "res" / "verdict-table"
     keys = [("native", "ta", "k-ta", ""), ("native", "tl", "k-tl", ""), ("verify", "cpu/core", "k-core", "")]
     keys += [("adapter", a, "k-" + a, "") for a in RC.CT.ADAPTERS]
@@ -393,24 +394,44 @@ def _tier_run(dest, commit=COMMIT, go="green", tl_rc=0):
             ("native", "tl"): row("native", "tl", "passed" if tl_rc == 0 else "failed", detail="FAIL [ 0.1 ] test_x"),
             ("verify", "cpu/core"): row("verify", "cpu/core", "passed", "b" * 40, "12 lanes: 11 matched")}
     for a in RC.CT.ADAPTERS:
-        rows[("adapter", a)] = row("adapter", a, "failed" if a == "go" and go == "red" else "passed",
+        rows[("adapter", a)] = row("adapter", a, "failed" if a == "c" and replay == "red" else "passed",
                                    detail="(3s; cases all)")
     RC.VT.write_table(ev / "table", rows, sha=commit, job="cpuchk-t1")
     return ev
 
 
-def _freezing(tmp_path, monkeypatch, summary_rcs, **run_kw):
-    """A Release at the freeze over a tmp checkout (ROOT) whose box answers SUMMARY_RCS in turn."""
+_BLOBS = {"python_capi/mojolearn/__init__.py": "1" * 40, "go/mojolearn/mojolearn.go": "2" * 40,
+          "src/capi/tests/stub/mojolearn_stub.c": "3" * 40}
+
+
+def _freezing(tmp_path, monkeypatch, summary_rcs, forms_red="", **run_kw):
+    """A Release at the freeze over a tmp checkout (ROOT) whose box answers SUMMARY_RCS in turn and whose laptop forms
+    run (tools/ops/adapter_forms.sh) leaves every language green but FORMS_RED. The checkout's files at COMMIT are
+    _BLOBS (the forms keys)."""
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
     monkeypatch.setattr(RC, "ROOT", _tier_repo(tmp_path / "repo"))
     monkeypatch.setattr(RC, "git", lambda *a, check=True: {"status": "", "rev-parse": COMMIT,
                                                             "branch": "origin/lane"}.get(a[0], ""))
+    # the forms rows are keyed by the commit's files and written from a clean checkout of it (verdict_table.write_forms)
+    monkeypatch.setattr(RC.VT, "tree_blobs", lambda repo, sha="HEAD": dict(_BLOBS) if sha == COMMIT else {})
+    monkeypatch.setattr(RC.CT, "git", lambda repo, *a: {"rev-parse": COMMIT + "\n"}.get(a[0], ""))
     calls = []
 
     def run(cmd, log, env=None, check=True, cwd=None):
         cmd = [str(c) for c in cmd]
         calls.append(cmd)
         log.parent.mkdir(parents=True, exist_ok=True)
+        if cmd[:2] == ["bash", "tools/ops/adapter_forms.sh"]:
+            out = Path(env["ADAPTER_FORMS_DIR"])
+            assert out == RC.ROOT / "build/adapter_forms"
+            for a in RC.CT.FORMS_ADAPTERS:
+                for part, text in (("rc", "1" if a == forms_red else "0"), ("seconds", "2"),
+                                   ("logs", "%s: forms green\n" % a)):
+                    path = out / part / (a + ".log" if part == "logs" else a)
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(text)
+            log.write_text("forms\n")
+            return 1 if forms_red else 0
         if "check" in cmd:
             assert cmd[-2:] == [COMMIT, "release"] and env.get("MOJOLEARN_ORCHESTRATOR") == "1"
             log.write_text("queued cpc1-0042 on cpc1: %s all tier release; results tag cpuchk-t1 (tools/box_persist.py "
@@ -443,14 +464,21 @@ def test_the_freeze_submits_the_release_run_once_then_reads_writes_and_gates_it(
     # a row proven at an earlier sha with the same key is carried with that sha (lane w26-evidence)
     assert "native\tta\tpassed\tk-ta\t" + "b" * 40 in table and "verify\tcpu/core\tpassed" in table
     assert "native\ttl\tpassed\tk-tl\t" + COMMIT in table
-    # a later freeze of the same commit reads the record: nothing submitted, fetched or summarized again
+    # the one adapter row is the C program's replay; no per-language end-to-end row
+    assert "adapter\tc\tpassed" in table and "adapter\tgo\t" not in table
+    # THE FORMS ROWS: the laptop's forms run, once, at the frozen commit; the CPU column's write kept its table
+    forms = [c for c in calls if c[:2] == ["bash", "tools/ops/adapter_forms.sh"]]
+    assert len(forms) == 1 and calls.index(forms[0]) < [i for i, c in enumerate(calls) if "check" in c][0]
+    fhead, frows = RC.VT.read_table(RC.ROOT / "docs/tests/latest", RC.VT.FORMS_TABLE)
+    assert fhead["sha"] == COMMIT and sorted(n for _, n in frows) == sorted(RC.CT.FORMS_ADAPTERS)
+    # a later freeze of the same commit reads the record: nothing submitted, fetched, summarized or run again
     n = len(calls)
     r.state.pop("commit")
     r.step_freeze_commit()
     assert len(calls) == n
 
 
-@pytest.mark.parametrize("kw,named", [(dict(go="red"), "adapter go: failed"),
+@pytest.mark.parametrize("kw,named", [(dict(replay="red"), "adapter c: failed"),
                                       (dict(tl_rc=1), "native tl: failed"),
                                       (dict(commit="d" * 40), "no evidence table of cccccccccccc")])
 def test_the_freeze_refuses_a_red_or_foreign_release_run_by_name(tmp_path, monkeypatch, kw, named):
@@ -460,6 +488,28 @@ def test_the_freeze_refuses_a_red_or_foreign_release_run_by_name(tmp_path, monke
     with pytest.raises(RC.Failed, match=named):
         r.step_freeze_commit()
     assert r.commit is None
+
+
+def test_the_freeze_refuses_a_red_forms_language_by_name_before_the_box_run(tmp_path, monkeypatch):
+    r, calls = _freezing(tmp_path, monkeypatch, [0], forms_red="go")
+    with pytest.raises(RC.Failed, match="forms tests of cccccccccccc .*forms go: rc 1"):
+        r.step_freeze_commit()
+    assert r.commit is None and not any("check" in c for c in calls)        # nothing submitted to the box
+    assert not (RC.ROOT / "docs/tests/latest" / RC.VT.FORMS_TABLE).exists()  # nothing written
+
+
+def test_the_forms_rows_run_again_when_an_adapter_file_changes(tmp_path, monkeypatch):
+    r, calls = _freezing(tmp_path, monkeypatch, [0])
+    r.release_forms(COMMIT)
+    assert sum(c[:2] == ["bash", "tools/ops/adapter_forms.sh"] for c in calls) == 1
+    r.release_forms(COMMIT)                                                  # every row of its key: nothing run
+    assert sum(c[:2] == ["bash", "tools/ops/adapter_forms.sh"] for c in calls) == 1
+    changed = dict(_BLOBS, **{"go/mojolearn/mojolearn.go": "4" * 40})
+    monkeypatch.setattr(RC.VT, "tree_blobs", lambda repo, sha="HEAD": dict(changed))
+    assert RC.VT.forms_gate(RC.ROOT, COMMIT) == ["forms go: stale (proven at cccccccccc; its inputs changed since)"]
+    r.release_forms(COMMIT)
+    assert sum(c[:2] == ["bash", "tools/ops/adapter_forms.sh"] for c in calls) == 2
+    assert RC.VT.forms_gate(RC.ROOT, COMMIT) == []
 
 
 def test_the_admitted_columns_join_the_verdict_table_and_the_publish_gate_reads_them(tmp_path, monkeypatch):
@@ -474,6 +524,17 @@ def test_the_admitted_columns_join_the_verdict_table_and_the_publish_gate_reads_
     rc, _ = RC.VT.add_columns(RC.ROOT, reports, COMMIT)
     assert rc == 0 and RC.VT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS)) == (True, [])
     assert RC.VT.release_gate(RC.ROOT, "e" * 40, ("cpu",))[1][0].startswith("the evidence table is of cccc")
+    # the publish gate requires the nine forms rows: a missing one and a red one are named, a missing table too
+    latest = RC.ROOT / "docs/tests/latest"
+    fhead, frows = RC.VT.read_table(latest, RC.VT.FORMS_TABLE)
+    frows.pop(("forms", "r"))
+    frows[("forms", "lean")] = dict(frows[("forms", "lean")], verdict="failed")
+    RC.VT.write_table(latest, frows, RC.VT.FORMS_TABLE, sha=COMMIT, column="forms")
+    ok, problems = RC.VT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS))
+    assert not ok and sorted(problems) == ["forms lean: failed", "forms r: no verdict in the forms table"]
+    (latest / RC.VT.FORMS_TABLE).unlink()
+    ok, problems = RC.VT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS))
+    assert not ok and len(problems) == 1 and problems[0].startswith("forms: no forms table")
 
 
 def test_a_measurement_build_runs_build_linux_only():

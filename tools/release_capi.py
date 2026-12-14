@@ -30,8 +30,12 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     nothing publishes unless the release run is green for the exact sha): HEAD is frozen as the source
                     commit only when THE EVIDENCE TABLE (docs/tests/latest/verdicts.tsv, tools/ops/verdict_table.py
                     release_gate; lane w26-evidence) is of exactly HEAD and shows every native check of the CPU
-                    column passed (the linked suites of tests/native included), all ten adapters green with every
-                    conformance case replayed and every unit's verify on the CPU passed. The table accumulates: a row
+                    column passed (the linked suites of tests/native included), the C program's replay green with
+                    every conformance case, the nine languages' forms rows (docs/tests/latest/verdicts-forms.tsv)
+                    passed at their keys in HEAD and every unit's verify on the CPU passed. The forms run on this
+                    machine, never on the box: a missing, red or stale forms row makes the step run
+                    tools/ops/adapter_forms.sh at HEAD and write the rows (verdict_table.py forms) before the
+                    release run is submitted; a red language stops it by name. The table accumulates: a row
                     proven at an earlier sha with the same key is carried, not rerun. Without it the step submits
                     the release run once (MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check HEAD release: only the
                     stale or missing rows really run; its plan says how many, with the estimated wall time), and a rerun
@@ -339,10 +343,12 @@ class Release:
         COLUMNS. No table of HEAD: the release run is submitted once (owed); a rerun reads its summary (owed while it
         runs), fetches the run, writes docs/tests/latest/ from it (verdict_table.write_latest) and gates. A red run or a
         table of another sha FAILS naming every missing or failed item. Returns the gate's line."""
+        self.release_forms(head)
         ok, problems = VT.release_gate(ROOT, head, columns)
         if ok:
-            return "evidence of %s green (%s/verdicts.tsv: every native check, the ten adapters with every case, " \
-                   "verify %s)" % (head[:12], LATEST_DIR, ",".join(columns))
+            return "evidence of %s green (%s/verdicts.tsv: every native check, the C program's replay with every " \
+                   "case, the %d languages' forms, verify %s)" % (head[:12], LATEST_DIR, len(CT.FORMS_ADAPTERS),
+                                                                  ",".join(columns))
         logs = self.dir / "logs"
         st = self.state.get("release_tier") or {}
         if st.get("commit") != head or not st.get("job"):
@@ -388,8 +394,28 @@ class Release:
             raise Failed("the release run %s of %s does not pass the gate (%s/verdicts.tsv; %d items): %s" % (
                 st["job"], head[:12], LATEST_DIR, len(problems), "; ".join(problems[:15])
                 + ("; and %d more" % (len(problems) - 15) if len(problems) > 15 else "")))
-        return "release run %s of %s green (%s/verdicts.tsv: every native check, the ten adapters with every case, " \
-               "verify %s)" % (st["job"], head[:12], LATEST_DIR, ",".join(columns))
+        return "release run %s of %s green (%s/verdicts.tsv: every native check, the C program's replay with every " \
+               "case, the %d languages' forms, verify %s)" % (st["job"], head[:12], LATEST_DIR,
+                                                              len(CT.FORMS_ADAPTERS), ",".join(columns))
+
+    def release_forms(self, head):
+        """THE FORMS ROWS of HEAD (tools/ops/verdict_table.py forms_gate). Each language adapter's forms test runs over
+        the stub library on this machine, never on the box: when a row is missing, red or stale at HEAD (the freeze's
+        version commit can change an adapter's files), tools/ops/adapter_forms.sh runs every language at once into
+        build/adapter_forms and verdict_table.write_forms writes docs/tests/latest/verdicts-forms.tsv from it (the CPU
+        column's write keeps that file; the record step commits it). A red or skipped language FAILS by name."""
+        if not VT.forms_gate(ROOT, head):
+            return
+        logs = self.dir / "logs"
+        out = ROOT / VT.FORMS_RUN_DIR
+        run(["bash", "tools/ops/adapter_forms.sh"], logs / "release-forms.log",
+            env=dict(self.orch, ADAPTER_FORMS_DIR=str(out)), check=False)
+        rc, line = VT.write_forms(ROOT, out)
+        if rc != 0:
+            raise Failed("the forms tests of %s (%s): %s" % (head[:12], logs / "release-forms.log", line))
+        problems = VT.forms_gate(ROOT, head)
+        if problems:
+            raise Failed("the forms rows of %s after the forms run: %s" % (head[:12], "; ".join(problems)))
 
     # ---- builds
     def step_build_linux(self):
@@ -825,8 +851,9 @@ class Release:
         if not ok:
             raise Failed("the release ledger blocks publication: " + "; ".join(reasons)[:600])
         # THE RELEASE GATE over every device column (tools/ops/verdict_table.py release_gate): the evidence table of
-        # exactly the frozen commit, with every native check, the ten adapters replaying every case, every unit's
-        # verify on the CPU and the admitted columns cpu, metal, cuda, ptx and hip passed. No waiver.
+        # exactly the frozen commit, with every native check, the C program's replay of every case, the nine
+        # languages' forms rows, every unit's verify on the CPU and the admitted columns cpu, metal, cuda, ptx and hip
+        # passed. No waiver.
         ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS))
         if not ok:
             raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (
