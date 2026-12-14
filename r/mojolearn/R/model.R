@@ -205,6 +205,20 @@ centers <- function(.model, ...) UseMethod("centers")
 # classes): a list of texts even of one (`.ml_values` sends it as TEXTS), no parameter's type reading it.
 .ml_texts <- function(x) structure(as.character(x), class = "mojolearn_texts")
 
+# A cv's rows (audit w90a-seq of lane w80a-r): explicit folds list(list(train, test), ...) hold ROW NUMBERS, and R's
+# own index vectors often carry names (which() on a named mask, a subset of a named vector). Since lane w80a-r a named
+# numeric vector inside a nested value is a dict node (R's other map, `.ml_tree`), so such a fold side went as a
+# mapping where the core reads row numbers (and a named vector given alone went as a dict, `.ml_values` below). A cv
+# takes no mapping: its atomic vectors go without their names (the list structure, a model, a list's own names and any
+# classed value are kept as given). Once per construction or call: the walk is over the value's nodes; a named vector
+# is copied once without its names (R's `unname`).
+.ml_unname_rows <- function(x) {
+  if (.ml_is_model(x) || is.object(x)) return(x)
+  if (is.list(x)) return(lapply(x, .ml_unname_rows))  # driver-loop: over the value's nodes (its structure)
+  if (is.atomic(x) && !is.null(names(x))) return(unname(x))
+  x
+}
+
 .ml_values <- function(estimator, params, readings = .ml_spec(estimator)$readings) {
   # POSITIONS GIVEN IN (orchestrator decision, audit-a3-r; lane wiring-core: no adapter shifts an index): a parameter
   # whose integers are positions (the manifest's "positions": a GBDT's categorical_features column indices) is sent AS
@@ -241,6 +255,11 @@ centers <- function(.model, ...) UseMethod("centers")
       next
     }
     reading <- if (is.null(readings) || is.na(readings[key])) "" else readings[[key]]
+    if (identical(reading, "cv") || identical(key, "cv")) {
+      # a cv's rows go without R's names (`.ml_unname_rows`): the schema's cv reading where the estimator's generated
+      # entry carries it, and the parameter named cv where it carries none (a function's entry has no readings)
+      v <- .ml_unname_rows(v)
+    }
     # lane wire-gen (ABI 13, C52): a session tensor (a mojolearn_tensor, or its id) is an INT; a list of them (the
     # param's "list") a TENSORS value, its ids in `handles` (the glue's ml_handles_of)
     if (reading %in% c("tensor", "tensor_list") || inherits(v, "mojolearn_tensor")) {
