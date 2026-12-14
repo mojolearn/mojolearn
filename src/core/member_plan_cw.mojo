@@ -6,7 +6,7 @@ estimators on the label encoder's codes 0 .. k-1, and OneVsRestClassifier fits e
 labels 0 and 1 (the deleted door's `_child_labels`, e8b04101e1^ bindings/member_ensemble_boundary_door.mojo:349-371;
 its table was `member_cw_fill` over those labels, bindings/member_class_weight_unpack.mojo). A nested estimator's
 class_weight DICT is therefore read over those codes: a numeric key equal to code c weighs class c (Python's `1 ==
-1.0`), a str key never names a code, and scikit-learn 1.9.1 `compute_class_weight` refuses the dict only when a key
+1.0`; a str key names the code whose number it spells, else none: `member_plan_cw_spec`), and scikit-learn 1.9.1 `compute_class_weight` refuses the dict only when a key
 names no class AND some class is left unweighted (core/class_weight_plan.mojo `class_weight_dict_refused`, its words
 `class_weight_absent_words`, the codes listed as ints).
 
@@ -20,7 +20,7 @@ The kinds that fit their nested estimators on the META's own labels (CalibratedC
 dict to those labels instead (core/member_host_door.mojo `member_host_cw_match`, the standalone fit's one body).
 No Python, no state. Serial by nature: a dict holds a handful of keys and a fit a handful of classes.
 """
-from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
+from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words, class_weight_text_key
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT
 from core.member_abi import MemberPlan, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT C / H
 from core.member_schema_text import schema_float_repr  # nested-meta AUDIT H: a step value in the refusal words
@@ -36,13 +36,30 @@ def member_plan_cw_spec(value: SchemaValue) -> List[Float64]:
     """A class_weight DICT value as plan words (module note): its str keys counted, its numeric keys with their
     weights in the dict's order (the schema's DICT form: `keys` the str keys and `numbers` their values, else
     `numbers` the n keys then the n values: core/member_host_door.mojo `_cw_match`'s reading). Empty for any other
-    value. Once per construction."""
+    value. Once per construction. Lane w64-r-classweight (wave54 C1): a str key that spells a number names that code
+    (core/class_weight_plan.mojo `class_weight_text_key`, the rule `_cw_key_is` applies to every numeric class: R,
+    MATLAB and Julia String keys carry a numeric label only as text), kept as a numeric pair; a str key spelling no
+    number is counted as before (it names no code)."""
     var spec = List[Float64]()
     if value.kind != SCHEMA_VALUE_DICT:
         return spec^
     if len(value.keys) > 0:
-        spec.append(Float64(len(value.keys)))
-        spec.append(0.0)
+        var pairs = List[Float64]()
+        var texts = 0
+        for key in range(len(value.keys)):  # small-loop(the dict's keys, once per construction)
+            var spelled = Int64(0)
+            var is_whole = False
+            var ok = False
+            var number = class_weight_text_key(value.keys[key], spelled, is_whole, ok)
+            if not ok:
+                texts += 1
+                continue
+            pairs.append(number)
+            pairs.append(value.numbers[key] if key < len(value.numbers) else 0.0)
+        spec.append(Float64(texts))
+        spec.append(Float64(len(pairs) // 2))
+        for i in range(len(pairs)):  # small-loop(the numeric pairs)
+            spec.append(pairs[i])
         return spec^
     var n = len(value.numbers) // 2
     spec.append(0.0)
