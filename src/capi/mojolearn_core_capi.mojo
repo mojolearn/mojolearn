@@ -369,6 +369,13 @@ from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
 from core.member_late_entry import member_late_publish
 from core.function_rows_verify_commands import VERIFY_COMMANDS_LATE_KEY
 from core.verify_commands_entry import verify_commands_fn_entry_v1
+# lane w110-verify-c-interface: the verify's lanes call this library's exported entries through the table published by
+# `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
+from core.verify_c import (
+    verify_c_publish, verify_c_published, VerifyC1, VerifyC2, VerifyC5, VerifyC10, VerifyC11, VerifyC23, VerifyC27,
+    VERIFY_C_OK, VERIFY_C_NOTICED, VERIFY_C_VALUE_INTEGERS, VERIFY_C_VALUE_TEXTS, VERIFY_C_VALUE_TREE,
+    VERIFY_C_VALUE_BYTES, VERIFY_C_VALUE_BOOLS, VERIFY_C_X_STEPS_SHIFT,
+)
 # lane mgpu-evidence (wired by lane evidence-section): the INTERNAL multi-GPU evidence entry (tools/ops/check_capi_header.py
 # INTERNAL_EXPORTS; not in mojolearn_core.h, the manifest or any adapter)
 # the multi-GPU evidence test through core/seam_verify_evidence.mojo (sub-lane split-verify W2: inlined direct calls in
@@ -8237,8 +8244,50 @@ def mojolearn_function_name(index: Int, buf: Int, cap: Int, length: Int) abi("C"
 def _publish_verify_commands() raises:
     """Lane wire6 (core-verify-commands W-VC1): the verify subcommands' entry published for its LATE-BOUND route row
     (core/function_rows_verify_commands.mojo: importing it there would close a module cycle through the core verify).
-    One lock and a scan of a list of a few, once per function lookup / describe / verify run; a repeat is a no-op."""
+    One lock and a scan of a list of a few, once per function lookup / describe / verify run; a repeat is a no-op.
+    Lane w110-verify-c-interface: and this library's C entries the verify's lanes call (`verify_publish_c_entries`):
+    every way into the verify passes here first (mojolearn_verify_run, mojolearn_verify_multi_gpu, and the function
+    lookup a verify command's call needs before its late-bound entry exists). Once published, one slot fetch and one
+    acquire load more per such call."""
     member_late_publish(VERIFY_COMMANDS_LATE_KEY, verify_commands_fn_entry_v1)
+    verify_publish_c_entries()
+
+
+def verify_publish_c_entries() raises:
+    """THE VERIFY'S C ENTRIES (lane w110-verify-c-interface; core/verify_c.mojo WHERE THE ENTRIES COME FROM): the
+    addresses of this library's own exported entries a verify lane calls, as any caller calls them, published into
+    this library's slot (the core imports nothing of capi/). In a split library these are the FRONT's entries. A
+    program that imports the core and this root without loading the library (checks/native_tests/verify_lane_faults.mojo)
+    calls it before its first lane. A repeat is one slot fetch and one acquire load."""
+    # the C words core/verify_c.mojo restates (the core imports nothing of capi/): asserted equal here, at compile time
+    comptime assert VERIFY_C_OK == CAPI_OK, "core/verify_c.mojo VERIFY_C_OK is CAPI_OK"
+    comptime assert VERIFY_C_NOTICED == CAPI_NOTICED, "core/verify_c.mojo VERIFY_C_NOTICED is CAPI_NOTICED"
+    comptime assert VERIFY_C_VALUE_INTEGERS == CAPI_VALUE_INTEGERS, "VERIFY_C_VALUE_INTEGERS is CAPI_VALUE_INTEGERS"
+    comptime assert VERIFY_C_VALUE_TEXTS == CAPI_VALUE_TEXTS, "VERIFY_C_VALUE_TEXTS is CAPI_VALUE_TEXTS"
+    comptime assert VERIFY_C_VALUE_TREE == CAPI_VALUE_TREE, "VERIFY_C_VALUE_TREE is CAPI_VALUE_TREE"
+    comptime assert VERIFY_C_VALUE_BYTES == CAPI_VALUE_BYTES, "VERIFY_C_VALUE_BYTES is CAPI_VALUE_BYTES"
+    comptime assert VERIFY_C_VALUE_BOOLS == CAPI_VALUE_BOOLS, "VERIFY_C_VALUE_BOOLS is CAPI_VALUE_BOOLS"
+    comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
+    if verify_c_published():
+        return
+    var new_named: VerifyC10 = mojolearn_estimator_new_named
+    var new_with_handles: VerifyC11 = mojolearn_estimator_new_with_handles
+    var fit: VerifyC27 = mojolearn_member_fit
+    var digest: VerifyC5 = mojolearn_member_digest
+    var state_free: VerifyC2 = mojolearn_member_free
+    var function_call: VerifyC23 = mojolearn_function_call
+    var result_free: VerifyC1 = mojolearn_result_free
+    verify_c_publish(UnsafePointer(to=new_named).bitcast[Int]()[], UnsafePointer(to=new_with_handles).bitcast[Int]()[],
+                     UnsafePointer(to=fit).bitcast[Int]()[], UnsafePointer(to=digest).bitcast[Int]()[],
+                     UnsafePointer(to=state_free).bitcast[Int]()[], UnsafePointer(to=function_call).bitcast[Int]()[],
+                     UnsafePointer(to=result_free).bitcast[Int]()[])
+    _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
+    _ = new_with_handles
+    _ = fit
+    _ = digest
+    _ = state_free
+    _ = function_call
+    _ = result_free
 
 
 @export
