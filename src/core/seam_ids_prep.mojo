@@ -27,6 +27,10 @@ comptime SEAM_PREP_SCRUBLET_PUBLISH = 254
 #: no arguments: publish this GPU column's resident store entry (x_prep/store_transport_device.mojo
 #: `publish_store_transport_device`; idempotent). On a store table miss only (core/seam_store.mojo; lane w73-providers).
 comptime SEAM_PREP_STORE_PUBLISH = 255
+#: no arguments: publish this GPU column's metrics store entry (metrics/metrics_store.mojo
+#: `metrics_store_publish_column`; idempotent). Once per SpectralClustering / UMAP route row on a GPU column whose
+#: table is unpublished (core/seam_metrics_store.mojo; lane w74-tables).
+comptime SEAM_PREP_METRICS_STORE_PUBLISH = 256
 
 # the entries SEAM_PREP_ENTRY names (host entries on every column; device entries only on a GPU column)
 comptime PREP_ENTRY_XP_TRANSPORT_HOST = 0
