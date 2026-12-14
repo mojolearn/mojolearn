@@ -251,7 +251,7 @@ from core.member_schema_types import (
     SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN,
     SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
-from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
+from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words, class_weight_text_key
 from core.outlier_label_decode import outlier_label_given, outlier_decode_labels, outlier_score_codes  # doors-meta D4
 from core.member_schema_text import schema_float_repr, schema_param_index
 # lane w55-schema-tables (2026-12-13): the count, and each estimator's family and kind WITHOUT decoding it, from the
@@ -1102,18 +1102,31 @@ def _precomputed(e: SchemaEstimator, keys: List[String], values: List[SchemaValu
 
 def _cw_key_is(value: SchemaValue, key: Int, table: MemberLabels, c: Int, coded: Bool) raises -> Bool:
     """Python's dict lookup `class_weight[cls]`: key `key` of the DICT `value` equals class c (a numeric key: 1 ==
-    1.0; a text key: the same str; a str never equals a number). `coded`: the fit's classes are codes 0 .. k-1."""
+    1.0; a text key of text classes: the same str). `coded`: the fit's classes are codes 0 .. k-1. Lane
+    w64-r-classweight (wave54 C1): a TEXT key of NUMERIC classes (codes or a numeric table) names the class whose number
+    it spells (core/class_weight_plan.mojo `class_weight_text_key`: "3" names 3 and 3.0, exactly for an int64 class),
+    since R, MATLAB and Julia String keys carry a numeric label only as text; a text spelling no number names none
+    (was: a text key never named a numeric class, so R's class_weight = list("0" = 1) was refused in every fit)."""
+    var k: Float64
     if len(value.keys) > 0:
-        if coded or not table.is_text():
+        if not coded and table.is_text():
+            var one = table.text_item(c)
+            _ = one.pop()  # its NUL
+            var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(one.unsafe_ptr())),
+                            length=len(one))
+            var text = String(from_utf8=span)
+            _ = len(one)  # read through the span above
+            return value.keys[key] == text
+        var spelled = Int64(0)
+        var is_whole = False
+        var ok = False
+        k = class_weight_text_key(value.keys[key], spelled, is_whole, ok)
+        if not ok:
             return False
-        var one = table.text_item(c)
-        _ = one.pop()  # its NUL
-        var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(one.unsafe_ptr())),
-                        length=len(one))
-        var text = String(from_utf8=span)
-        _ = len(one)  # read through the span above
-        return value.keys[key] == text
-    var k = value.numbers[key]
+        if is_whole and not coded and table.dtype == MEMBER_I64:
+            return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table.address())[c] == spelled
+    else:
+        k = value.numbers[key]
     if coded:
         return k == Float64(c)
     if table.is_text():
