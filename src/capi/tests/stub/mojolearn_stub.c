@@ -2063,6 +2063,7 @@ typedef struct {
     int64_t kind, dtype, rank, form;
     int64_t ext[2];
     int64_t answer_rank;  /* a schema function's RESULT output: the rank of its canned field (1 or 2) */
+    int64_t sparse;       /* a schema function's output the manifest declares sparse: the dotted CSR fields */
 } sout;
 
 typedef struct {
@@ -2090,6 +2091,7 @@ int64_t stub_schema_n_arrays(int64_t f);
 const char *stub_schema_array(int64_t f, int64_t k, int64_t *optional);
 int64_t stub_schema_n_outputs(int64_t f);
 const char *stub_schema_output(int64_t f, int64_t k, int64_t *kind, int64_t *dtype, int64_t *rank);
+int64_t stub_schema_output_sparse(int64_t f, int64_t k);
 
 #define K_SCALAR MOJOLEARN_OUTPUT_KIND_SCALAR
 #define K_ARRAY MOJOLEARN_OUTPUT_KIND_ARRAY
@@ -2188,6 +2190,7 @@ static void schema_build(void) {
                 outs[k].rank = -1;  /* data-sized: read from the RESULT by name */
                 outs[k].form = F_RES;
                 outs[k].answer_rank = rank == 2 ? 2 : 1;
+                outs[k].sparse = stub_schema_output_sparse(f, k);
             }
         }
         t[f].path = stub_schema_path(f);
@@ -2515,6 +2518,22 @@ static int64_t answer(int64_t id, fieldlist *L, int64_t n, const char *const *ke
         for (int k = 0; k < f->n_outputs; ++k) {
             const sout *o = &f->outs[k];
             if (o->form != F_RES) continue;
+            if (o->sparse) {
+                /* a sparse output as the core writes one: <name>.data, .indices, .indptr, .shape (stub.sparse's
+                 * matrix ((1 0 2) (0 3 0))), so the adapter's sparse reader is the one that reads it */
+                const double data[] = {1, 2, 3};
+                const int64_t indices[] = {0, 2, 1};
+                const int64_t indptr[] = {0, 2, 3};
+                const int64_t shape[] = {2, 3};
+                const char *parts[] = {".data", ".indices", ".indptr", ".shape"};
+                char field[4][160];
+                for (int p = 0; p < 4; ++p) snprintf(field[p], sizeof field[p], "%s%s", o->name, parts[p]);
+                fl_vector(L, field[0], MOJOLEARN_DTYPE_F64, 3, data);
+                fl_vector(L, field[1], MOJOLEARN_DTYPE_I64, 3, indices);
+                fl_vector(L, field[2], MOJOLEARN_DTYPE_I64, 3, indptr);
+                fl_vector(L, field[3], MOJOLEARN_DTYPE_I64, 2, shape);
+                continue;
+            }
             const int64_t ext[2] = {2, 2};
             int64_t count = o->answer_rank == 2 ? 4 : 2;
             if (o->dtype == MOJOLEARN_DTYPE_TEXT) {

@@ -112,9 +112,11 @@ def schema_cases(manifest_path):
 def render_schema(cases):
     """The C lines of the schema functions' table and its six accessors (an empty table: count 0)."""
     paths, n_arrays, a_first, a_names, a_optional = [], [], [], [], []
-    n_outputs, o_first, o_names, o_kinds, o_dtypes, o_ranks = [], [], [], [], [], []
+    n_outputs, o_first, o_names, o_kinds, o_dtypes, o_ranks, o_sparse = [], [], [], [], [], [], []
     for c in cases:
         f = c["plan"]
+        # an output the manifest declares sparse is answered as the core writes one: the dotted CSR fields
+        sparse = {o.get("name") for o in f.get("outputs") or [] if o.get("sparse")}
         paths.append(_c_text(c["path"]))
         arrays = f.get("arrays") or []
         a_first.append(str(len(a_names)))
@@ -129,6 +131,7 @@ def render_schema(cases):
             o_kinds.append(_KIND_WORDS[kind_word])
             o_dtypes.append("MOJOLEARN_DTYPE_" + dtype)
             o_ranks.append(str(rank))
+            o_sparse.append("1" if name in sparse else "0")
 
     def table(ctype, name, items):
         return ["static const %s %s[] = {%s};" % (ctype, name, ", ".join(items) if items else "0")]
@@ -142,7 +145,7 @@ def render_schema(cases):
     lines += table("int64_t", "S_N_OUTPUTS", n_outputs) + table("int64_t", "S_O_FIRST", o_first)
     lines += table("char *const", "S_O_NAMES", o_names) if o_names else ["static const char *const S_O_NAMES[] = {\"\"};"]
     lines += table("int64_t", "S_O_KINDS", o_kinds) + table("int64_t", "S_O_DTYPES", o_dtypes)
-    lines += table("int64_t", "S_O_RANKS", o_ranks)
+    lines += table("int64_t", "S_O_RANKS", o_ranks) + table("int64_t", "S_O_SPARSE", o_sparse)
     lines += [
         "int64_t stub_schema_count(void) { return %d; }" % len(cases),
         "const char *stub_schema_path(int64_t f) { return S_PATHS[f]; }",
@@ -159,6 +162,7 @@ def render_schema(cases):
         "    if (rank != NULL) *rank = S_O_RANKS[at];",
         "    return S_O_NAMES[at];",
         "}",
+        "int64_t stub_schema_output_sparse(int64_t f, int64_t k) { return S_O_SPARSE[S_O_FIRST[f] + k]; }",
         "",
     ]
     return lines
