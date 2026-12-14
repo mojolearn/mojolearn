@@ -418,3 +418,1700 @@ def test_the_verify_call_and_its_rows():
     cov = rt._verify_columns(True, 0, ("name", "lane"))
     assert last_call().startswith("verify_coverage")
     assert [str(v) for v in cov["name"]] == ["StubEstimator"] and [int(v) for v in cov["lane"]] == [1]
+
+
+# =====================================================================================================================
+# THE PACKAGE'S OWN PYTHON (agent task w260, 2026-12-14). The cases of the old Python tests over the real library
+# (python_capi/tests/test_boundary_*.py, test_runtime.py, test_rocm_runtime.py, test_parallel_docstrings.py and the
+# rest of the 31 files that ~/mojolearn-evidence/briefs-20261214/python-inventory.tsv classes ADAPTER-TEST-OLD) that
+# check what the Python package's own code does, moved here so that they run over the stand-in library. The row of
+# each old test (its file, what it checked, its class and where it is covered now) is in
+# ~/mojolearn-evidence/briefs-20261214/w260-map.tsv; each case below names the old test it comes from. What the library
+# computes or refuses (numbers, refusal words, routes) is the C program's replay of the cases and verify's, never
+# checked here: over the stand-in a value the core would compute is canned, and a refusal only the core makes is not
+# made, so such a case checks what the package SENT and that no Python hook of the caller ran.
+# =====================================================================================================================
+import copy  # noqa: E402
+import gc  # noqa: E402
+import inspect  # noqa: E402
+import pickle  # noqa: E402
+import re  # noqa: E402
+import struct  # noqa: E402
+import weakref  # noqa: E402
+from array import array as pyarray  # noqa: E402
+from collections import OrderedDict, defaultdict  # noqa: E402
+from pathlib import PurePosixPath  # noqa: E402
+
+from mojolearn_capi import _generated_estimators as gen  # noqa: E402
+
+#: a small float32 X and y every estimator case below fits (data only: the stand-in fits nothing)
+_FX = np.array([[0.0, 1.0], [1.0, 0.0], [2.0, 1.0], [3.0, 0.0], [4.0, 1.0], [5.0, 0.0]], dtype=np.float32)
+_FY = np.array([0.0, 1.0, 2.0, 3.0, 4.0, 5.0], dtype=np.float32)
+#: a float64 X (old test_runtime.py's shared fixture was float64)
+_RX = np.arange(24, dtype=np.float64).reshape(6, 4) / 4.0
+
+
+def _poison(calls):
+    """A callable that records its call and fails if it is ever run (old test_boundary_hooks_refused.py)."""
+    def fail(*args, **kwargs):
+        calls.append((args, kwargs))
+        raise AssertionError("Python callback executed")
+    return fail
+
+
+class _Protocol:
+    """Every scalar / container hook recorded; any call is a failure of the boundary (old
+    test_boundary_hooks_refused.py `_Protocol`, test_boundary_parameter_admission.py `_Hooked`)."""
+
+    def __init__(self, calls):
+        object.__setattr__(self, "_calls", calls)
+
+    @property
+    def __class__(self):
+        self._calls.append("class")
+        return int
+
+    def __int__(self):
+        self._calls.append("int")
+        return 2
+
+    def __index__(self):
+        self._calls.append("index")
+        return 2
+
+    def __float__(self):
+        self._calls.append("float")
+        return 0.5
+
+    def __bool__(self):
+        self._calls.append("bool")
+        return True
+
+    def __eq__(self, other):
+        self._calls.append("eq")
+        return False
+
+    def __hash__(self):
+        self._calls.append("hash")
+        return 0
+
+    def __str__(self):
+        self._calls.append("str")
+        return "euclidean"
+
+    def __repr__(self):
+        self._calls.append("repr")
+        return "native"
+
+    def __iter__(self):
+        self._calls.append("iter")
+        raise AssertionError("Python iteration hook executed")
+
+    def __len__(self):
+        self._calls.append("len")
+        return 1
+
+    def __array__(self, *args, **kwargs):
+        self._calls.append("array")
+        raise AssertionError("Python input protocol executed")
+
+
+def _hooked(kind, calls):
+    """A value of `kind` whose every conversion hook records its call (old test_boundary_hooks_refused.py
+    `_hooked_scalar`, test_boundary_parameter_admission.py's integer-subclass seed)."""
+    def forbidden(self, *args, **kwargs):
+        calls.append(kind)
+        raise AssertionError("Python scalar hook executed")
+
+    hooks = dict.fromkeys(("__int__", "__index__", "__float__", "__gt__", "__lt__", "__eq__", "__hash__", "__repr__",
+                           "__str__", "__and__", "__bool__"), forbidden)
+    hooks["__class__"] = property(forbidden)
+    if kind == "metaclass":
+        meta = type("HookedMeta", (type,), {"__name__": property(forbidden)})
+        return meta("HookedObject", (), hooks)()
+    if kind == "object_array":
+        value = np.empty((), dtype=object)
+        value[()] = type("HookedObject", (), hooks)()
+        return value
+    base, plain = {"object": (object, None), "int": (int, 2), "float": (float, 0.01), "str": (str, "array"),
+                   "np_str": (np.str_, "array")}[kind]
+    cls = type("HookedScalar", (base,), hooks)
+    return cls() if base is object else cls(plain)
+
+
+class _ForeignEstimator:
+    """Not a Mojolearn estimator: every method records its call (old test_boundary_hooks_refused.py)."""
+
+    def __init__(self):
+        self.calls = []
+
+    def get_params(self, deep=True):
+        self.calls.append("get_params")
+        return {}
+
+    def fit(self, X, y=None):
+        self.calls.append("fit")
+        return self
+
+    def predict(self, X):
+        self.calls.append("predict")
+        return []
+
+
+class _Iterable:
+    """A caller's iterable whose __iter__ / __len__ record their calls (old test_boundary_hooks_refused.py
+    affinity preference, test_boundary_parameter_admission.py tokenizer input)."""
+
+    def __init__(self, calls):
+        self.calls = calls
+
+    def __iter__(self):
+        self.calls.append("iter")
+        return iter([0, 1, 2])
+
+    def __len__(self):
+        self.calls.append("len")
+        return 3
+
+
+class _BufferHook:
+    """A Python `__buffer__` (PEP 688) that must never be asked (old test_boundary_exceptions_sessions.py)."""
+
+    def __init__(self, calls):
+        self.calls = calls
+
+    def __buffer__(self, flags):
+        self.calls.append("buffer")
+        return memoryview(pyarray("f", [0.0]))
+
+
+# ---- A. mojolearn.Array, the package's own container (old test_boundary_array.py; test_boundary_returned_objects.py
+# Array cases; test_boundary_parameter_admission.py from_list; test_runtime.py described dtype; test_device_arrays.py
+# DLPack export). Its reductions and astype are the core's functions array_reduce / array_astype and its DLPack /
+# Arrow export the core's mojolearn_dlpack_lend / mojolearn_arrow_lend: the stand-in answers none of them, so each is
+# checked to REACH the core (its refusal names the function); the values are the function cases'
+# (member_cases_w260.json array_reduce_*, array_astype_*).
+
+def test_array_empty_arrays_convert_and_numpy_writes_through():
+    nonempty = ml.Array.from_list([0, 0], "<i8")
+    exported = np.asarray(nonempty)
+    assert exported.__array_interface__["data"][0] == nonempty.address
+    exported[0] = 7
+    assert nonempty[0] == 7
+    for dtype in ("<i8", "<i4", "<f4", "<f8", "<f2"):
+        for shape in ((0,), (0, 3), (2, 0)):
+            value = ml.Array.from_buffer(np.zeros(shape, dtype=dtype))
+            assert value.__array_interface__["data"][0] != 0
+            got = np.asarray(value)
+            assert got.shape == shape and got.dtype == np.dtype(dtype)
+            assert got.size == 0 and got.tobytes() == b""
+
+
+def test_array_interface_is_zero_copy():
+    a = ml.Array.from_list([[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]], "<f4")
+    v = np.asarray(a)
+    assert v.dtype == np.float32 and v.shape == (3, 2)
+    assert v.__array_interface__["data"][0] == a.__array_interface__["data"][0]
+    v[1, 1] = 7.5
+    assert a[1, 1] == 7.5, "a write through the NumPy view lands in the Array"
+    assert a.tolist() == [[0.0, 0.0], [0.0, 7.5], [0.0, 0.0]]
+    addr0 = a.address
+    for _ in range(3):
+        _ = a.reshape((6,))
+        _ = a.astype("<f4")  # (the same dtype: a copy, no core call)
+    assert a.address == addr0
+
+
+def test_array_from_buffer_is_a_view_and_a_strided_buffer_is_copied_by_the_core():
+    x = np.arange(12, dtype=np.float32).reshape(3, 4)
+    a = ml.Array.from_buffer(x)
+    assert a.shape == (3, 4) and a.dtype == "<f4"
+    assert a.address == x.ctypes.data
+    x[2, 3] = -1.0
+    assert a[2, 3] == -1.0
+    # a strided buffer is copied once into C order BY THE CORE (mojolearn_array_contiguous; the copy itself is the
+    # native check src/checks/native_tests/adapters_dedup_check.mojo test_array_contiguous_copies_any_layout): the
+    # stand-in answers no copy, so its refusal naming the function shows that the package walked no stride itself
+    with pytest.raises(NotImplementedError, match="mojolearn_array_contiguous"):
+        ml.Array.from_buffer(x[:, ::2])
+
+
+def test_array_from_buffer_keeps_its_storage_and_a_subclass():
+    class Passive(ml.Array):
+        pass
+
+    storage = pyarray("i", [3, -7, 12])
+    result = Passive.from_buffer(storage)
+    assert type(result) is Passive
+    assert result.shape == (3,) and result.ndim == 1 and result.size == 3
+    assert result.tolist() == [3, -7, 12]
+    storage[1] = 23  # a view: a write to the storage is seen through the Array
+    assert result.tolist() == [3, 23, 12]
+    expected = pyarray("i", [3, 23, 12]).tobytes()
+    del storage
+    gc.collect()
+    assert result.tobytes() == expected  # the Array keeps its storage alive
+
+
+def test_array_surface():
+    a = ml.Array.from_list([[1, 2, 3], [4, 5, 6]], "<i4")
+    assert a.ndim == 2 and a.size == 6 and a.shape == (2, 3)
+    assert len(a) == 2
+    assert a[1, 2] == 6 and a[-1, -1] == 6
+    assert a.reshape((3, 2)).tolist() == [[1, 2], [3, 4], [5, 6]]
+    assert a.reshape(-1).tolist() == [1, 2, 3, 4, 5, 6] and a.ravel().shape == (6,)
+    assert a.reshape((3, -1)).__array_interface__["data"][0] == a.__array_interface__["data"][0]
+    assert a.tobytes() == struct.pack("<6i", 1, 2, 3, 4, 5, 6)
+    c = a.copy()
+    assert c.tobytes() == a.tobytes() and c.address != a.address
+    f = ml.Array.from_list([1.0, -2.0, 0.5], "<f2")
+    assert f.tolist() == [1.0, -2.0, 0.5] and f.tobytes() == struct.pack("<3e", 1.0, -2.0, 0.5)
+    assert np.asarray(f).dtype == np.float16 and np.asarray(f).tolist() == [1.0, -2.0, 0.5]
+    with pytest.raises(IndexError):
+        ml.Array.from_list([1, 2, 3], "<i4")[5]
+    # the reductions are the core's function array_reduce (their values: the function cases); a conversion to another
+    # dtype is the core's array_astype, whose answer the stand-in cans in a size of its own (w260-stand-in-needs.md)
+    for reduce in (a.min, a.max, a.sum, a.argmax):
+        with pytest.raises(NotImplementedError, match="array_reduce"):
+            reduce()
+    try:
+        a.astype("<f8")
+    except TypeError:
+        pass  # (the stand-in's canned answer is 2 bytes, not 6 float64s: the Array cannot view it)
+    assert last_call().startswith("function array_astype") and "shape=6" in line(last_call(), "array a")
+    assert a.astype("int32").dtype == "<i4"  # a spelling of its own dtype: a copy, no core call
+    with pytest.raises(TypeError):
+        a.astype("complex64")  # refused here: no Array dtype
+
+
+def test_array_pickles_and_compares():
+    a = ml.Array.from_list([[1.5, -2.0], [0.25, 4.0]], "<f8")
+    b = pickle.loads(pickle.dumps(a))
+    assert type(b) is ml.Array and b.shape == (2, 2) and b.tobytes() == a.tobytes()
+    assert b.address != a.address
+    assert b == a and not (b == ml.Array.from_list([[1.5, -2.0], [0.25, 4.5]], "<f8"))
+
+
+def test_array_made_from_a_shape_is_zero_filled():
+    # (old test_boundary_returned_objects.py: old _array.py:240 `Array(shape, dtype="<f4")`)
+    a = ml.Array((2, 3))
+    assert a.shape == (2, 3) and a.dtype == "<f4" and a.tolist() == [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+    b = ml.Array(4, "<i4")
+    assert b.shape == (4,) and b.dtype == "<i4" and b.tolist() == [0, 0, 0, 0]
+
+
+def test_array_layout_attributes():
+    a = ml.Array((2, 3), "<f8")
+    assert (a.itemsize, a.nbytes, a.strides, a.order) == (8, 48, (24, 8), "C")
+    assert a.flags == {"C_CONTIGUOUS": True, "F_CONTIGUOUS": False, "WRITEABLE": True}
+    assert ml.Array(5).flags["F_CONTIGUOUS"] is True
+
+
+def test_array_truth_is_its_one_elements():
+    assert bool(ml.Array.from_list([0.0], "<f4")) is False
+    assert bool(ml.Array.from_list([2.0], "<f4")) is True
+    with pytest.raises(ValueError):
+        bool(ml.Array.from_list([1.0, 2.0], "<f4"))
+
+
+def test_array_from_list_rounds_each_double_once():
+    # (old test_boundary_parameter_admission.py test_array_from_list_rounds_each_double_once)
+    values = [0.1, 1.0 + 2.0 ** -24, 1e-45, 3]  # a tie, a subnormal, an int
+    assert ml.Array.from_list(values, "<f4").tobytes() == pyarray("f", values).tobytes()
+
+
+def test_array_is_described_in_the_dtype_it_was_made():
+    # (old test_runtime.py test_an_array_is_described_in_the_dtype_it_was_made)
+    u16 = rt.Array.from_buffer(pyarray("H", [1, 2, 3, 4]))
+    assert rt._descriptor(rt._strided_in(u16, "a")).dtype == rt._W["DTYPE_U16"]
+    bf16 = rt.Array(bytearray(8), "<u2", (2, 2), True)
+    for a in (bf16, bf16.copy(), bf16.reshape(4), pickle.loads(pickle.dumps(bf16)), rt._rows_part(bf16, 1, 1)):
+        assert rt._descriptor(rt._strided_in(a, "a")).dtype == rt.DTYPE_BF16
+    assert u16.reshape(2, 2) != bf16
+    labels = rt.Array(bytearray(6), "<u2", (3,))
+    assert rt._descriptor(rt._strided_in(labels, "a")).dtype == rt._W["DTYPE_U16"]
+
+
+def test_array_dlpack_export_is_the_cores_and_refuses_what_it_cannot_lend():
+    # (old test_device_arrays.py test_an_array_exports_dlpack_without_a_copy / ..._arrow_pycapsule_interface: the
+    # capsule is the core's mojolearn_dlpack_lend / mojolearn_arrow_lend, the native check
+    # src/checks/native_tests/interchange_check.mojo; here what the Array refuses in Python and that the export
+    # reaches the core)
+    a = rt.Array(bytearray(np.arange(6, dtype=np.float32).tobytes()), "<f4", (2, 3))
+    assert a.__dlpack_device__() == (1, 0)
+    with pytest.raises(BufferError):
+        a.__dlpack__(copy=True)
+    with pytest.raises(BufferError):
+        a.__dlpack__(stream=1)
+    with pytest.raises(BufferError):
+        a.__dlpack__(dl_device=(2, 0))
+    with pytest.raises(NotImplementedError, match="mojolearn_dlpack_lend"):
+        a.__dlpack__()
+    with pytest.raises(NotImplementedError, match="mojolearn_arrow_lend"):
+        a.__arrow_c_array__()
+
+
+# ---- B. exceptions (old test_boundary_exceptions_sessions.py, test_runtime.py test_error_kinds_keep_the_core_text,
+# test_importers_boundary.py's UnsupportedModel and FileNotFoundError): a refusal's class word is the Python class,
+# its text the core's
+
+def test_the_exception_text_rules_of_the_adapter():
+    e = rt._exception("KeyError: no such key 'x'")
+    assert isinstance(e, KeyError) and str(e) == "no such key 'x'"
+    e = rt._exception("LinAlgError: the matrix is singular")
+    assert isinstance(e, ml.MojolearnError) and e.kind == "LinAlgError"
+    assert ml.core_text(e) == "LinAlgError: the matrix is singular"
+    e = rt._exception(rt._Refusal("ValueError", "bad file", "ValueError: bad file",
+                                  "ValueError: bad file\n@source: /tmp/m.onnx", {"source": "/tmp/m.onnx"}))
+    assert isinstance(e, ValueError) and str(e) == "bad file" and e.source == "/tmp/m.onnx"
+    assert ml.core_text(e) == "ValueError: bad file\n@source: /tmp/m.onnx"
+    words = "2 nodes of m.onnx cannot be imported:\n  n1 (Foo): no rule\n  n2: no shape"
+    e = rt._exception(rt._Refusal("UnsupportedModel", words, "UnsupportedModel: " + words, "UnsupportedModel: " + words,
+                                  {}, (("n1", "Foo", "no rule"), ("n2", None, "no shape"))))
+    assert isinstance(e, rt.UnsupportedModel) and isinstance(e, ValueError)
+    assert e.problems == (("n1", "Foo", "no rule"), ("n2", None, "no shape"))
+    assert str(e) == words
+
+
+def test_error_kinds_keep_the_core_text():
+    e = rt._exception("ValueError: n_clusters=0 should be >= 1")
+    assert type(e) is ValueError
+    assert str(e) == "n_clusters=0 should be >= 1"
+    assert rt.core_text(e) == "ValueError: n_clusters=0 should be >= 1"
+    e = rt._exception("KeyError: 'no_such'")
+    assert isinstance(e, KeyError) and str(e) == "'no_such'"
+    e = rt._exception("NotFittedError: This KMeans instance is not fitted yet.")
+    assert isinstance(e, ml.NotFittedError) and isinstance(e, AttributeError) and isinstance(e, ValueError)
+    e = rt._exception("HostIForestKernelError: a word Python has no class for")
+    assert isinstance(e, ml.MojolearnError) and e.kind == "HostIForestKernelError"
+    assert isinstance(rt._exception("no class word at all"), ml.MojolearnError)
+    e = rt._exception("FileNotFoundError: no file /tmp/does_not_exist.onnx")
+    assert isinstance(e, FileNotFoundError)
+
+
+def test_not_fitted_is_a_value_error_and_an_attribute_error():
+    assert issubclass(ml.NotFittedError, ValueError) and issubclass(ml.NotFittedError, AttributeError)
+    from mojolearn_capi.exceptions import NotFittedError
+    assert NotFittedError is ml.NotFittedError
+
+
+def test_a_refusal_with_problems_is_unsupported_model_with_its_tuple():
+    # (old test_importers_boundary.py: the ONNX reader's refusal is UnsupportedModel, a ValueError, whose `problems` is
+    # a tuple of (name, op or None, reason) in order; the reader's words are the native check
+    # src/checks/native_tests/onnx_reader.mojo)
+    with pytest.raises(rt.UnsupportedModel) as e:
+        call("stub.refuse", values=(("kind", "UnsupportedModel"), ("problems", True)))
+    assert isinstance(e.value, ValueError)
+    assert e.value.problems == (("alpha", ">", "must be > 0"), ("beta", None, "is not a number"))
+
+
+def test_a_closed_estimator_refuses_in_the_cores_words():
+    # (old test_boundary_exceptions_sessions.py test_a_core_refusal_is_read_in_its_parts; test_runtime.py
+    # test_close_is_idempotent_and_a_closed_estimator_refuses)
+    m = ml.Ridge()
+    m.close()
+    assert m._handle == 0
+    m.close()  # twice: nothing to free
+    with pytest.raises(RuntimeError, match="has been closed") as info:
+        m.fit(_FX, _FY)
+    assert ml.core_text(info.value) == "%s: %s" % (type(info.value).__name__, info.value)
+    assert "closed" in str(info.value)
+    with ml.KMeans(n_clusters=2) as k:
+        k.fit(_FX)
+    assert k._handle == 0
+
+
+# ---- C. VALUES: how each Python value is laid out, and the caller's hooks never run (old
+# test_boundary_hooks_refused.py, test_boundary_parameter_admission.py, test_boundary_value_forms.py,
+# test_boundary_function_results.py callables, test_boundary_exceptions_sessions.py TransformerState hooks,
+# test_runtime.py `_pack` cases). The core refuses an OBJECT or a CALLABLE in the parameter's words (the C program:
+# src/capi/tests/smoke_w2c.h a CALLABLE n_clusters; the OBJECT refusal has no C case yet: the case runner passes no
+# OBJECT value, ~/mojolearn-evidence/briefs-20261214/w260-result.md); here what is SENT.
+
+def _echoed(value):
+    return line(call("stub.echo", values=(("v", value),)), "value v")
+
+
+@pytest.mark.parametrize("kind", ["function", "lambda", "builtin", "callable_object", "class"])
+def test_a_callable_is_sent_as_callable_and_never_called(kind):
+    calls = []
+
+    class Kernel:
+        def __call__(self, *args):
+            calls.append("call")
+            raise AssertionError("Python kernel called")
+
+    value = {"function": _poison(calls), "lambda": lambda: calls.append("lambda"), "builtin": len,
+             "callable_object": Kernel(), "class": _ForeignEstimator}[kind]
+    got = _echoed(value)
+    assert "kind=CALLABLE" in got, got
+    if kind == "callable_object":
+        assert "text=<Kernel object>" in got, got  # its type's name: the object's own __repr__ never runs
+    assert calls == []
+
+
+@pytest.mark.parametrize("kind", ["object", "int", "float", "str", "np_str", "metaclass", "object_array"])
+def test_a_value_with_hooks_is_sent_as_an_object_and_never_read(kind):
+    calls = []
+    got = _echoed(_hooked(kind, calls))
+    assert "kind=OBJECT" in got, got
+    if kind in ("int", "float", "str"):
+        assert "a subclass of %s" % kind in got, got
+    assert calls == []
+
+
+def test_a_protocol_object_a_foreign_estimator_and_a_custom_iterable_are_objects():
+    calls = []
+    for value in (_Protocol(calls), _ForeignEstimator(), _Iterable(calls), _BufferHook(calls)):
+        assert "kind=OBJECT" in _echoed(value)
+    assert calls == []
+
+
+def test_an_iterator_is_never_consumed_where_no_array_is_taken():
+    # (old test_runtime.py test_iterable_array_admission; test_boundary_value_forms.py iterator preference forms)
+    values = iter([1, 2, 3])
+    for refused in (values, range(2 ** 100)):
+        named = rt._pack(rt._Named(), b"k", refused, "")
+        assert named.kinds == [rt._OBJECT_KIND]
+    assert next(values) == 1
+    for admitted in (values, range(2), {1: object(), 2: object()}):
+        named = rt._pack(rt._Named(), b"k", admitted, "array")
+        assert named.kinds == [rt._VALUE["tuple"]] and named.integers == [2]
+    for kind in (lambda: iter([0, 1, 2]), lambda: iter((0, 1, 2)), lambda: iter(range(3)), lambda: reversed([2, 1, 0]),
+                 lambda: range(3), lambda: OrderedDict.fromkeys([0, 1, 2]), lambda: defaultdict(None, dict.fromkeys(
+                     [0, 1, 2]))):
+        named = rt._pack(rt._Named(), b"preference", kind(), "array")
+        assert named.kinds == [rt._VALUE["tuple"]] and named.integers == [3]
+
+
+def test_a_dict_key_is_never_compared_through_its_hooks(monkeypatch):
+    # (old test_boundary_hooks_refused.py test_a_path_class_weight_key_is_refused_without_running_its_equality: a key
+    # whose hash collides with an int label, so a membership test would run its __eq__)
+    key = PurePosixPath("class-weight-key")
+    original_hash, original_equal = PurePosixPath.__hash__, PurePosixPath.__eq__
+    calls = []
+
+    def path_hash(self):
+        return hash(1) if self is key else original_hash(self)
+
+    def path_equal(self, other):
+        if self is key:
+            calls.append("eq")
+            raise AssertionError("path equality executed")
+        return original_equal(self, other)
+
+    monkeypatch.setattr(PurePosixPath, "__hash__", path_hash)
+    weight = {key: 0.5}
+    monkeypatch.setattr(PurePosixPath, "__eq__", path_equal)
+    try:
+        call("stub.echo", values=(("class_weight", weight),))
+    except TypeError:
+        pass  # (a key the TREE cannot carry is refused here, unread)
+    assert calls == []
+
+
+def test_numpy_text_scalars_and_zero_dimensional_arrays_are_their_plain_values():
+    # (old test_boundary_parameter_admission.py test_an_invalid_zero_dimensional_text_is_refused_without_numpy_printing
+    # and test_a_zero_dimensional_array_answers_as_the_plain_value; test_boundary_value_forms.py NumPy scalar forms):
+    # a 0-d array is the one value it holds, a NumPy scalar the plain number, no NumPy formatter runs
+    calls = []
+    with np.printoptions(formatter={"all": _poison(calls)}):
+        assert "kind=TEXT" in _echoed(np.array("unsupported")) and "text=x" in _echoed(np.array("x"))
+        assert "kind=TEXT" in _echoed(np.array(b"2", dtype="S")) and "text=2" in _echoed(np.array(b"2", dtype="S"))
+        assert "kind=TEXT" in _echoed(np.bytes_(b"0.0001"))
+        assert "kind=FLOAT" in _echoed(np.array(0.5)) and "number=0.5" in _echoed(np.array(0.5))
+        assert "kind=INT" in _echoed(np.array(3)) and "integer=3" in _echoed(np.array(3))
+        assert "kind=TEXT" in _echoed(np.str_("euclidean"))
+    for value, plain in ((np.int64(1), "kind=INT integer=1"), (np.int32(10), "kind=INT integer=10"),
+                         (np.uint32(7), "kind=INT integer=7"), (np.float32(2), "kind=FLOAT number=2 "),
+                         (np.float64(0.5), "kind=FLOAT number=0.5 "), (np.longdouble(0.25), "kind=FLOAT number=0.25 "),
+                         (np.bool_(True), "kind=BOOL number=1 ")):
+        assert plain in _echoed(value) + " ", (value, _echoed(value))
+    assert calls == []
+
+
+def test_an_object_array_of_texts_is_texts_and_one_of_numbers_is_refused_here():
+    # (old test_boundary_parameter_admission.py test_a_two_element_object_array_is_refused_where_one_value_is_taken)
+    got = _echoed(np.array(["auto", "scale"], dtype=object))
+    assert "kind=TEXTS" in got and "count=2" in got, got
+    with pytest.raises(TypeError, match="holds elements of type"):
+        call("stub.echo", values=(("v", np.array([1, 2], dtype=object)),))
+
+
+def test_a_python_int_beyond_64_bits_keeps_its_spelling():
+    # (old test_boundary_parameter_admission.py test_a_python_int_seed_beyond_64_bits_is_admitted)
+    for big in (2 ** 70 + 5, -(2 ** 70) + 5):
+        named = rt._pack(rt._Named(), b"random_state", big, "")
+        assert named.kinds == [rt._VALUE["int"] | rt.VALUE_UNTYPED] and named.texts[0] == str(big).encode("ascii")
+
+
+def test_names_the_core_cannot_carry_are_refused():
+    # (old test_runtime.py)
+    with pytest.raises(ValueError, match="NUL"):
+        rt._pack(rt._Named(), b"class_weight", {"a\0b": 1.0, "c": 2.0}, "")
+    with pytest.raises(ValueError, match="NUL"):
+        rt._pack(rt._Named(), b"name", "a\0b", "")
+    named = rt._pack(rt._Named(), b"class_weight", {"a\x1fb": 1.0, "c": 2.0}, "")
+    assert named.kinds == [rt._TREE_KIND | rt.VALUE_UNTYPED] and named.integers == [5]
+    with pytest.raises(ValueError, match="cannot"):
+        rt._check_joined(b"estimators", ["a\x1fb"], "the name")
+
+
+def test_a_dict_is_one_untyped_tree_whatever_its_mapping_type():
+    # (old test_runtime.py test_a_dict_param_is_sent_and_read_as_one_tree; test_boundary_value_forms.py OrderedDict /
+    # defaultdict class weights: the caller's mapping is not changed)
+    named = rt._pack(rt._Named(), b"class_weight", {0: 1.0, 1: 2.0}, "dict")
+    assert named.kinds[0] == rt._TREE_KIND | rt.VALUE_UNTYPED
+    for weight in (OrderedDict([(7, 0.25)]), defaultdict(float, {7: 0.25})):
+        named = rt._pack(rt._Named(), b"class_weight", weight, "dict")
+        assert named.kinds[0] == rt._TREE_KIND | rt.VALUE_UNTYPED
+        assert list(weight.items()) == [(7, 0.25)]
+
+
+def test_the_four_forms_go_untyped_whatever_the_parameter():
+    # (old test_runtime.py)
+    for vtype in ("", "array|None", "bytes", "tuple"):
+        named = rt._pack(rt._Named(), b"k", b"\x00ab", vtype)
+        assert named.kinds == [rt._BYTES_KIND | rt.VALUE_UNTYPED] and named.integers == [1]
+        named = rt._pack(rt._Named(), b"k", bytearray(b"\x00ab"), vtype)
+        assert named.kinds == [rt._BYTES_KIND | rt.VALUE_UNTYPED] and named.numbers == [1.0]
+        named = rt._pack(rt._Named(), b"k", (None, 1e-3), vtype)
+        assert named.kinds == [rt._TREE_KIND | rt.VALUE_UNTYPED] and named.integers == [3]
+        named = rt._pack(rt._Named(), b"k", int, vtype)
+        assert named.kinds == [rt._CALLABLE_KIND | rt.VALUE_UNTYPED] and named.numbers == [1.0]
+        assert named.tuples[0]
+
+
+def test_texts_and_integers_value_kinds():
+    # (old test_runtime.py)
+    named = rt._pack(rt._Named(), b"k", ["a", "bc"], "list")
+    assert named.kinds == [rt._VALUE["texts"]] and named.integers == [2]
+    assert named.texts[0] == b"a\0bc\0"
+    named = rt._pack(rt._Named(), b"k", np.asarray([1, 2 ** 60], dtype=np.int64), "list|None")
+    assert named.kinds == [rt._VALUE["integers"] | rt.VALUE_STRIDED] and named.integers == [2]
+    named = rt._pack(rt._Named(), b"k", np.asarray([1, 2], dtype=np.int64), "array|None")
+    assert named.kinds == [rt._VALUE["integers"] | rt.VALUE_STRIDED]
+    named = rt._pack(rt._Named(), b"k", np.asarray([1.5, 2.0]), "array|None")
+    assert named.kinds == [rt._VALUE["array"] | rt.VALUE_STRIDED]
+    named = rt._pack(rt._Named(), b"k", (1.0, "a", 2.0), "tuple")
+    assert named.kinds == [rt._TREE_KIND]
+    with pytest.raises(ValueError, match="NUL"):
+        rt._pack(rt._Named(), b"k", ["a\0b"], "list")
+
+
+def test_hooked_values_at_construction_set_params_and_an_attribute_are_sent_unread():
+    # (old test_boundary_hooks_refused.py: KMeans / MiniBatchKMeans callable init, AffinityPropagation hooked
+    # subclasses, agglomerative / DBSCAN rebound parameters, KMeans hooked parameters, a callable lr_schedule; old
+    # test_boundary_parameter_admission.py hooked constructor / set_params values; old test_boundary_function_results.py
+    # UserObjective of a callable): what reaches the core, which refuses it in the parameter's words
+    calls = []
+    ml.KMeans(n_clusters=2, init=_poison(calls))
+    assert "kind=CALLABLE" in line(last_call(), "value init")
+    hostile = type("Hostile", (float,), {"__float__": _poison(calls)})
+    ml.AffinityPropagation(damping=hostile(1))
+    assert "kind=OBJECT" in line(last_call(), "value damping") and "a subclass of float" in last_call()
+    seed = type("Seed", (int,), {"__int__": _poison(calls), "__index__": _poison(calls), "__and__": _poison(calls)})
+    ml.PolynomialCountSketch(n_components=8, random_state=seed(3))
+    assert "kind=OBJECT" in line(last_call(), "value random_state")
+    est = ml.DBSCAN(eps=0.25)
+    est.set_params(min_samples=_Protocol(calls))
+    assert last_call().startswith("set_params") and "kind=OBJECT" in line(last_call(), "value min_samples")
+    est.metric = _hooked("np_str", calls)  # an attribute set is set_params of it
+    assert last_call().startswith("set_params") and "kind=OBJECT" in line(last_call(), "value metric")
+    rnn = ml.RNNRegressor(hidden_size=4)
+    rnn.lr_schedule = _poison(calls)
+    assert "kind=CALLABLE" in line(last_call(), "value lr_schedule")
+    ml.UserObjective(_poison(calls))
+    assert "kind=CALLABLE" in last_call()
+    assert calls == []
+
+
+def test_a_foreign_estimator_or_splitter_is_an_object_never_asked():
+    # (old test_boundary_hooks_refused.py RFE / IterativeImputer / searches / VotingRegressor / TargetEncoder: a
+    # foreign estimator or splitter, or one posing as mojolearn by its module, is sent as an OBJECT and none of its
+    # methods runs; the core refuses it naming its class)
+    class Splits:
+        def split(self, X, y=None):
+            raise AssertionError("split called")
+
+    Splits.__module__ = "user_splitters"
+
+    class Fake:
+        __module__ = "mojolearn"
+
+        def fit(self, *args, **kwargs):
+            raise AssertionError("fit called")
+
+    foreign = _ForeignEstimator()
+    ml.RFE(foreign)
+    assert "kind=OBJECT" in line(last_call(), "value estimator") and "_ForeignEstimator" in last_call()
+    ml.IterativeImputer(estimator=foreign)
+    assert "kind=OBJECT" in line(last_call(), "value estimator")
+    ml.TargetEncoder(cv=Splits())
+    assert "kind=OBJECT" in line(last_call(), "value cv") and "Splits" in last_call()
+    try:
+        ml.VotingRegressor([("fake", Fake())])
+        assert "value estimators" in last_call()
+    except TypeError:
+        pass  # (a member the TREE cannot carry is refused here, unread)
+    ml.GridSearchCV(foreign, {"alpha": [0.5, 1.0]})
+    assert "kind=OBJECT" in line(last_call(), "value estimator")
+    assert foreign.calls == []
+
+
+@pytest.mark.parametrize("make", ["cuda_array_interface", "dlpack_cuda", "posing_as_pandas", "array_protocol"])
+def test_an_x_with_no_host_buffer_is_refused_here_naming_the_argument(make):
+    # (old test_boundary_device.py device-held input; test_device_arrays.py test_an_unregistered_dlpack_exporter_is_never
+    # _asked; test_boundary_hooks_refused.py array-protocol inputs): an object that is no array library's own class and
+    # has no buffer is refused in words BEFORE any C call, its hooks never run
+    calls = []
+
+    class CupyLike:
+        def __init__(self):
+            self.__cuda_array_interface__ = {"shape": (4, 3), "typestr": "<f4", "data": (140234567890, False),
+                                             "version": 3}
+
+    class DlpackCudaLike:
+        def __dlpack__(self, *args, **kwargs):
+            calls.append("dlpack")
+
+        def __dlpack_device__(self):
+            calls.append("device")
+            return (2, 0)
+
+    class PosingAsPandas:
+        __module__ = "pandas.core.frame"
+        __qualname__ = "DataFrame"
+
+        def __array__(self, *args, **kwargs):
+            calls.append("array")
+            return np.ones((4, 3), dtype=np.float32)
+
+    class Input:
+        def __array__(self, *args, **kwargs):
+            calls.append("array")
+            return np.ones((4, 3), np.float32)
+
+    x = {"cuda_array_interface": CupyLike, "dlpack_cuda": DlpackCudaLike, "posing_as_pandas": PosingAsPandas,
+         "array_protocol": Input}[make]()
+    with pytest.raises(TypeError) as caught:
+        ml.Ridge().fit(x, _FY[:4])
+    message = str(caught.value)
+    assert "X" in message and "device" in message.lower() and "numpy" in message, message
+    with pytest.raises(TypeError, match="sample_weight"):
+        ml.Ridge().fit(_FX[:4], _FY[:4], sample_weight=x)
+    assert calls == []
+    assert rt._library_of(type(x)) is None and not rt._library_array(type(x))
+    assert rt._library_of(np.ndarray) == "numpy"
+    assert rt._device_array(x) is None and not rt._on_device(x)
+
+
+def test_a_host_buffer_is_read_by_its_address_and_its_python_dlpack_never_called():
+    # (old test_boundary_device.py test_a_host_buffer_is_read_by_its_address / test_a_host_exporters_python_dlpack_is_
+    # never_called; test_device_arrays.py test_host_arrays_take_the_host_path)
+    class HostWithPythonDlpack(pyarray):
+        def __new__(cls):
+            return super().__new__(cls, "f", [1.0, 2.0, 3.0, 4.0])
+
+        def __dlpack__(self, *args, **kwargs):
+            raise RuntimeError("not called: a host array is read through its buffer")
+
+        def __dlpack_device__(self):
+            return (1, 0)
+
+    for store in (pyarray("f", [1.0, 2.0]), HostWithPythonDlpack()):
+        got = rt._array_in(store, "X")
+        assert not got.copied and rt._descriptor(got).data == store.buffer_info()[0]
+        assert rt._device_array(store) is None
+    a = np.ones((2, 3), dtype=np.float32)
+    assert rt._device_array(a) is None and not rt._on_device(a) and not rt._on_device([1.0, 2.0])
+
+
+def test_a_registered_frameworks_answer_and_the_first_array_decide_the_answers_library():
+    # (old test_device_arrays.py test_an_answer_with_no_dlpack_form_stays_as_it_was, test_the_first_array_arguments_
+    # library_decides_the_answer, test_pytorch_and_cupy_device_arrays_are_served_through_their_own_host_copy's table)
+    class OnDevice:
+        def __init__(self, arr):
+            self.arr = arr
+
+    rt._DEVICE_CLASSES[OnDevice] = "standin"
+    rt._FROM_DLPACK["standin"] = lambda a: ("standin", a)
+    try:
+        x = np.ones((2, 2), dtype=np.float32)
+        assert rt._answer_library(OnDevice(x)) == "standin"
+        assert rt._answer_library(x) is None and rt._answer_library([1.0]) is None and rt._answer_library(None) is None
+        assert rt._first_array((None, x, 3)) is x and rt._first_array({"a": None, "b": x}) is x
+        out = rt._same_type((x, 3.0, [x]), "standin")
+        assert out[0] == ("standin", x) and out[1] == 3.0 and out[2] == [("standin", x)]
+        labels = np.array(["a", "b"])
+        out = rt._same_type((labels, np.ones(2, dtype=np.float32)), "standin")
+        assert out[0] is labels and out[1][0] == "standin"
+    finally:
+        rt._DEVICE_CLASSES.pop(OnDevice, None)
+        rt._FROM_DLPACK.pop("standin", None)
+    assert "torch" in rt._HOST_FORMS and "cupy" in rt._HOST_FORMS
+    assert "torch" in rt._HOST_FORM_SAME_LIBRARY and "cupy" not in rt._HOST_FORM_SAME_LIBRARY
+
+
+# ---- D. ARRAYS: the copy rule, each array one descriptor of the caller's memory (old test_runtime.py
+# test_view_or_copy / test_arrays_the_core_converts_are_described_never_copied / test_rank_3_x / test_sparse_x /
+# test_out_is_the_callers_buffer / test_without_numpy; test_boundary_value_forms.py strided / Fortran layouts;
+# test_boundary_lifetime.py the caller's arrays). Each answer's value for such a layout is the core's (verify's
+# fits; the C program's strided cases).
+
+def test_every_array_is_one_descriptor_of_the_callers_memory():
+    f = np.asfortranarray(_RX)
+    tall = np.zeros((2 * _RX.shape[0], _RX.shape[1]))
+    tall[::2] = _RX
+    big_endian = _RX.astype(">f8")
+    read_only = _RX.copy()
+    read_only.setflags(write=False)
+    for a in (_RX, f, _RX.astype(np.float32), np.round(_RX * 4).astype(np.int64), tall[::2], _RX.astype(np.float16),
+              big_endian, _RX[::-1], np.asfortranarray(_RX)[:, ::2], read_only, _RX[:, 0]):
+        found = rt._array_in(a, "X")
+        assert found.dtype == rt.LAYOUT_STRIDED and not found.copied
+        d = found.keep[0]
+        assert d.data == a.__array_interface__["data"][0] and d.rank == a.ndim
+        assert list(d.strides[:a.ndim]) == list(a.strides)
+    assert rt._array_in(big_endian, "X").keep[0].flags & rt._W["STRIDED_SWAP"]
+    assert rt._array_in(_RX.tolist(), "X").copied  # a list: laid out once (a list has no memory)
+    for a in (np.asarray([[True, False]]), np.zeros((3, 4))[:, ::2], np.asarray(["2020-01-01"], "datetime64[D]")):
+        found = rt._array_in(a, "X")
+        assert found.dtype & rt.LAYOUT_STRIDED and not found.copied
+    dense = rt._dense_in(_RX, rt._CORE_REALS, (1, 2), "X")
+    assert dense.dtype == rt.DTYPE_F64 and dense.addr == _RX.__array_interface__["data"][0]
+    block = rt._function_array(_RX, "X")[0]
+    assert block.dtype & rt.LAYOUT_STRIDED and not block.copied
+    d = rt._strided_in(np.asarray(["2020-01-01"], "datetime64[s]"), "t").keep[0]
+    assert d.dtype == rt._W["DTYPE_DATETIME"] and d.unit == 7 and d.rank == 1
+
+
+@pytest.mark.parametrize("layout", ["contiguous", "strided", "fortran", "list", "float64"])
+def test_a_fits_x_in_every_layout_reaches_the_core_with_its_values(layout):
+    # (old test_boundary_value_forms.py test_a_strided_or_fortran_input_answers_as_its_contiguous_copy;
+    # test_boundary_parameter_admission.py list rows and float64 buffers)
+    # (whole numbers, so the stand-in's float64 sum is exact in every order: 464)
+    base = np.array([[float((3 * i + j) % 11) for j in range(4)] for i in range(24)], dtype=np.float32)
+    wide = np.zeros((24, 8), dtype=np.float32)
+    wide[:, ::2] = base
+    x = {"contiguous": base, "strided": wide[:, ::2], "fortran": np.asfortranarray(base), "list": base.tolist(),
+         "float64": base.astype(np.float64)}[layout]
+    keep = np.array(x, copy=True)
+    ml.Ridge(alpha=1.0).fit(x, _FY.repeat(4))
+    got = line(call("stub.last"), "array X")
+    assert "shape=24x4" in got and "sum=464" in got, got
+    assert np.array_equal(np.asarray(x), keep)  # the caller's array is read, never written
+
+
+def test_rank_3_x_is_one_descriptor_whose_steps_the_core_reads():
+    X3 = np.arange(2 * 3 * 4, dtype=np.float32).reshape(2, 3, 4)
+    found = rt._x_in(X3)
+    d = found.keep[0]
+    assert found.dtype == rt.LAYOUT_STRIDED and not found.copied and not hasattr(found, "steps")
+    assert d.rank == 3 and list(d.extents[:3]) == [2, 3, 4] and d.data == X3.__array_interface__["data"][0]
+    assert not rt._x_in(X3[:, ::-1, :]).copied
+    found = rt._x_in(X3.tolist())
+    held = found.keep
+    while isinstance(held, tuple):
+        held = held[0]
+    assert found.dtype == rt.LAYOUT_STRIDED and found.copied and held.rank == 3
+
+
+class _FakeCSR:
+    """The attributes a scipy.sparse CSR matrix has (SciPy is never imported)."""
+    format = "csr"
+
+    def __init__(self):
+        self.shape = (2, 3)
+        self.data = np.asarray([1.0, 2.0, 3.0])
+        self.indices = np.asarray([0, 2, 1], dtype=np.int32)
+        self.indptr = np.asarray([0, 2, 3], dtype=np.int32)
+        self.nnz = 3
+        self.has_canonical_format = True
+
+
+def test_sparse_x_is_one_descriptor_by_pointer():
+    s = _FakeCSR()
+    found = rt._x_in(s)
+    assert found.dtype == rt.LAYOUT_SPARSE and (found.rows, found.cols) == (2, 3) and not found.copied
+    d = found.keep[0]
+    assert (d.layout, d.rows, d.cols, d.nnz) == (rt.SPARSE_CSR, 2, 3, 3)
+    for address, keep, part, code in ((d.data, found.keep[1], s.data, rt.DTYPE_F64),
+                                      (d.indices, found.keep[2], s.indices, rt.DTYPE_I32),
+                                      (d.pointers, found.keep[3], s.indptr, rt.DTYPE_I32)):
+        strided = keep[0]
+        assert address == ctypes.addressof(strided) and strided.rank == 1 and strided.dtype == code
+        assert strided.data == part.__array_interface__["data"][0]
+    assert d.flags == rt.SPARSE_CANONICAL | rt.SPARSE_STRIDED_PARTS and ctypes.sizeof(d) == 8 * 12
+    assert "scipy" not in rt.__dict__
+    ml.Ridge().fit(s, _FY[:2])
+    assert "layout=sparse format=csr rows=2 cols=3 nnz=3" in line(call("stub.last"), "array X")
+
+
+def test_out_is_the_callers_buffer():
+    out = np.empty((2, 3), dtype=np.float32)
+    addr, rank, shape, code = rt._out_buffer(out, "out")
+    assert addr == out.__array_interface__["data"][0] and rank == 2 and list(shape) == [2, 3]
+    assert code == rt.DTYPE_F32
+    with pytest.raises(ValueError, match="C-contiguous"):
+        rt._out_buffer(np.empty((3, 2), dtype=np.float32).T, "out")
+    readonly = np.empty(3)
+    readonly.flags.writeable = False
+    with pytest.raises(ValueError):
+        rt._out_buffer(readonly, "out")
+
+
+def test_text_labels_go_as_one_text_buffer_and_a_nul_is_refused_here():
+    # (old test_runtime.py test_text_labels_and_pickling's NUL refusal; test_boundary_value_forms.py label forms: each
+    # Python form of labels reaches the core as text or as its numbers, the order rule being the core's)
+    for y in (["b", "a", "c", "a"], ("x", "y", "x"), np.array(["q", "p", "q"]), np.array(["u", "t", "u"], dtype=object)):
+        assert rt._y_in(y).dtype == rt.DTYPE_TEXT
+    assert rt._y_in([1, "a"]).dtype == rt.DTYPE_TEXT  # a mixed list: numpy's text layout, as scikit-learn reads it
+    for y in ([3, 1, 2, 1, 3], np.array([2 ** 60 + 1, 5], np.int64), np.array([(5 * i) % 3 for i in range(20)],
+                                                                             np.int32)[::2]):
+        assert rt._y_in(y).dtype & rt.LAYOUT_STRIDED
+    with pytest.raises(ValueError, match="NUL"):
+        ml.LogisticRegression().fit(_FX, ["a\0b", "c", "c", "a", "c", "a"])
+
+
+def test_without_numpy_the_answer_is_an_array_and_a_list_is_refused(monkeypatch):
+    # (old test_runtime.py test_without_numpy: the answer's values are the core's)
+    m = ml.KMeans(n_clusters=2).fit(_RX)
+    monkeypatch.setattr(rt, "_np", None)
+    flat = pyarray("d", _RX.ravel().tolist())
+    view = memoryview(flat).cast("B").cast("d", _RX.shape)
+    got = m.predict(view)
+    assert isinstance(got, ml.Array) and got.shape[0] == _RX.shape[0]
+    with pytest.raises(TypeError):
+        m.predict(_RX.tolist())  # a list is not laid out without numpy
+    assert pickle.loads(pickle.dumps(got)) == got
+
+
+# ---- E. ESTIMATORS: lifetime, pickling, copies, clone, parameters and scikit-learn's surface (old test_runtime.py,
+# test_boundary_lifetime.py, test_boundary_pickle_clone.py, test_boundary_device.py, test_boundary_returned_objects.py,
+# test_boundary_signatures.py get_params defaults). A copy's or a clone's ANSWERS are the core's (verify's model round
+# trip, core/verify_run.mojo `_roundtrip_check`; the state blob cases of member_cases_core_forms.json and
+# member_cases_csmoke_a.json); here the objects, handles, classes and what reaches the core.
+
+#: (class, construction keywords, fit arguments): one estimator of each family the old boundary tests pickled
+_FAMILIES = [
+    ("Ridge", {"alpha": 1.0}, (_FX, _FY)),
+    ("LogisticRegression", {"max_iter": 50}, (_FX, np.array([0, 1, 0, 1, 0, 1]))),
+    ("KMeans", {"n_clusters": 2, "n_init": 1, "random_state": 7}, (_FX,)),
+    ("PCA", {"n_components": 2}, (_FX,)),
+    ("RandomForestClassifier", {"n_estimators": 3, "max_depth": 3, "random_state": 0}, (_FX, np.array([0, 1] * 3))),
+    ("IsolationForest", {"n_estimators": 8, "random_state": 5}, (_FX,)),
+    ("DBSCAN", {"eps": 1.5, "min_samples": 2, "prediction_data": True}, (_FX,)),
+    ("MLPRegressor", {"hidden_layer_sizes": (3,), "max_iter": 5, "random_state": 7}, (_FX, _FY)),
+]
+
+
+@pytest.mark.parametrize("name, kw, fit", _FAMILIES, ids=[f[0] for f in _FAMILIES])
+def test_pickle_copy_and_deepcopy_make_a_new_state_of_the_class(name, kw, fit):
+    model = getattr(ml, name)(**kw).fit(*fit)
+    gc.collect()  # (states earlier tests left to the collector are freed before the count, not inside it)
+    before = live_states()
+    for twin in (pickle.loads(pickle.dumps(model)), copy.copy(model), copy.deepcopy(model),
+                 pickle.loads(pickle.dumps(pickle.loads(pickle.dumps(model))))):
+        assert type(twin) is type(model) and twin._handle != model._handle
+        assert twin.__sklearn_is_fitted__()  # the fitted flag travels with the copy
+        assert twin.get_params(deep=False).keys() == model.get_params(deep=False).keys()
+        assert ("class=%s expected=%s" % (name, name)) in last_call() and last_call().startswith("load state_load")
+        twin.close()
+    gc.collect()  # (the inner copy of the pickle of a pickle is freed by its finalizer)
+    assert live_states() == before
+    # the copy outlives the original
+    restored = pickle.loads(pickle.dumps(model))
+    model.close()
+    del model
+    gc.collect()
+    assert restored._handle != 0 and restored.__sklearn_is_fitted__()
+    restored.close()
+
+
+def test_an_unfitted_estimator_pickles_unfitted():
+    model = ml.RandomForestClassifier(n_estimators=np.int64(3), max_depth=None)
+    restored = pickle.loads(pickle.dumps(model))
+    assert type(restored) is ml.RandomForestClassifier and not restored.__sklearn_is_fitted__()
+    assert restored.get_params(deep=False).keys() == model.get_params(deep=False).keys()
+
+
+@pytest.mark.parametrize("name, kw, fit", _FAMILIES, ids=[f[0] for f in _FAMILIES])
+def test_clone_is_a_new_unfitted_state_with_the_same_params(name, kw, fit):
+    model = getattr(ml, name)(**kw).fit(*fit)
+    clone = model.__sklearn_clone__()
+    assert type(clone) is type(model) and clone._handle != model._handle
+    assert not clone.__sklearn_is_fitted__() and model.__sklearn_is_fitted__()
+    assert clone.get_params(deep=False) == model.get_params(deep=False)
+    defaults = inspect.signature(type(model)).parameters
+    for key, value in kw.items():
+        # (a value given as its default object is not sent, so the core keeps none for it: KMeans' n_init=1)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value is not defaults[key].default:
+            assert clone._core_param(key) == value  # the core's clone carries the named values
+    assert clone.fit(*fit) is clone
+    if name == "KMeans":
+        model.n_init = 3  # (an attribute set after the fit: carried by the next clone)
+        assert model.__sklearn_clone__()._core_param("n_init") == 3
+
+
+def test_scikit_learns_clone_tags_and_check_is_fitted():
+    # (old test_runtime.py test_sklearn_surface; test_boundary_pickle_clone.py test_scikit_learn_clone_and_check_is_
+    # fitted: scikit-learn is required, never skipped)
+    from sklearn.base import clone, is_classifier, is_regressor
+    from sklearn.exceptions import NotFittedError
+    from sklearn.utils.validation import check_is_fitted
+    m = ml.KMeans(n_clusters=2, random_state=7)
+    c = clone(m)
+    assert c is not m and c.get_params() == m.get_params()
+    assert not is_classifier(m) and is_regressor(ml.LinearRegression()) and is_classifier(ml.LogisticRegression())
+    with pytest.raises(NotFittedError):
+        check_is_fitted(m)
+    check_is_fitted(m.fit(_FX))
+    copied = clone(m)
+    assert not copied.__sklearn_is_fitted__()
+    assert pickle.loads(pickle.dumps(copied)).get_params(deep=False).keys() == copied.get_params(deep=False).keys()
+
+
+def test_close_twice_with_and_the_collector_free_each_state_once():
+    # (old test_runtime.py test_close_is_idempotent_and_a_closed_estimator_refuses, test_the_collector_frees;
+    # test_boundary_lifetime.py test_a_fitted_queried_model_is_collected_after_del)
+    gc.collect()
+    live, doubles = counts()
+    for _ in range(50):
+        ml.KMeans(n_clusters=2).fit(_FX)  # dropped at once: freed by their finalizers
+    gc.collect()
+    m = ml.KMeans(n_clusters=2).fit(_FX)
+    m.predict(_FX)
+    fin = m._finalizer
+    ref = weakref.ref(m)
+    assert fin.alive
+    del m
+    gc.collect()
+    assert not fin.alive and ref() is None  # no reference cycle through a kept form or a cache
+    assert counts() == (live, doubles)
+
+
+def test_the_package_keeps_no_reference_to_a_fits_inputs():
+    # (old test_boundary_lifetime.py test_the_callers_arrays_may_change_after_fit / test_a_call_leaves_the_callers_
+    # inputs: whether the CORE keeps what it needs is its contract, checked in C (smoke_p3svm.h, smoke_fam2g.h); the
+    # package holds no reference to X, y or sample_weight after the call)
+    x, y, w = _FX.copy(), _FY.copy(), np.ones(6, np.float32)
+    keep = [a.copy() for a in (x, y, w)]
+    model = ml.Ridge().fit(x, y, sample_weight=w)
+    assert all(np.array_equal(a, b) for a, b in zip((x, y, w), keep))  # nothing written
+    refs = [weakref.ref(a) for a in (x, y, w)]
+    del x, y, w
+    gc.collect()
+    assert all(r() is None for r in refs)
+    assert model._handle != 0
+
+
+def test_an_answer_keeps_its_bytes_after_the_model_is_dropped():
+    # (old test_boundary_lifetime.py test_answers_keep_their_bytes_after_the_model_is_dropped)
+    model = ml.Ridge().fit(_FX, _FY)
+    held = model.predict(_FX)
+    want = np.asarray(held).tobytes()
+    model.close()
+    del model
+    gc.collect()
+    assert np.asarray(held).tobytes() == want
+
+
+def test_a_query_leaves_the_estimators_public_namespace():
+    # (old test_boundary_lifetime.py)
+    model = ml.DBSCAN(eps=0.25, min_samples=2, prediction_data=True).fit(_FX)
+    before = dict(vars(model))
+    model.predict(_FX[:2])
+    assert before.keys() == vars(model).keys()
+    assert all(vars(model)[name] is value for name, value in before.items())
+
+
+def test_fit_returns_the_model_predict_an_ndarray_and_score_a_python_float():
+    # (old test_boundary_returned_objects.py: fit returns self, set_params returns it, get_params a dict, a query an
+    # ndarray (not a list, not the package's Array when NumPy is installed), a score a Python float. The answers' dtypes
+    # and values are the core's: verify)
+    model = ml.Ridge()
+    assert model.fit(_FX, _FY) is model
+    assert type(model.get_params()) is dict
+    assert model.set_params(alpha=2.0) is model
+    p = model.predict(_FX)
+    assert type(p) is np.ndarray and p.shape[0] == _FX.shape[0]
+    # a SCALAR output (a score) is a Python float
+    assert type(call("stub.ranks", result_object=True).r0) is float
+
+
+def test_parameters_are_the_values_given_and_set():
+    # (old test_runtime.py test_parameters; test_boundary_pickle_clone.py test_set_params_of_its_own_params_then_fit;
+    # test_boundary_device.py the constructor run again and type(est)(**get_params()))
+    m = ml.KMeans(n_clusters=2, random_state=7)
+    record = last_call()
+    assert m.get_params()["n_clusters"] == 2 and m._core_param("n_clusters") == 2
+    rebuilt = type(m)(**m.get_params(deep=False))
+    assert last_call() == record  # the same construction: only the values given are sent
+    assert rebuilt.get_params(deep=False) == m.get_params(deep=False)
+    assert m.set_params(**m.get_params(deep=False)) is m
+    m.set_params(n_clusters=3)
+    assert m._core_param("n_clusters") == 3 and m.get_params()["n_clusters"] == 3
+    m.n_clusters = 4  # an attribute set: set_params of it
+    assert last_call().startswith("set_params") and "integer=4" in line(last_call(), "value n_clusters")
+    assert m.get_params()["n_clusters"] == 4
+    with pytest.raises(TypeError, match="bogus_name"):
+        gen.KMeans(bogus_name=1)  # Python's own words: the signature is scikit-learn's
+    m.__init__(n_clusters=5)
+    assert "construct KMeans" in last_call() and "integer=5" in line(last_call(), "value n_clusters")
+    assert m.get_params()["n_clusters"] == 5
+    assert repr(ml.KMeans(n_clusters=2, random_state=7)) == "KMeans(n_clusters=2, random_state=7)"
+    assert repr(gen.KMeans()) == "KMeans()"
+
+
+def test_get_params_keeps_a_raw_numpy_value_as_given():
+    # (old test_boundary_value_forms.py test_get_params_keeps_a_raw_numpy_integer, test_feature_fraction_keeps_the_raw_
+    # float_and_refuses_false's Python half)
+    count = np.int64(3)
+    model = ml.RandomForestClassifier(n_estimators=count, max_depth=None)
+    assert model.get_params()["n_estimators"] is count and model.max_depth is None
+    fraction = np.float64(.5000000000001)
+    gb = ml.GradientBoostingClassifier(feature_fraction=fraction)
+    assert gb.get_params()["feature_fraction"] is fraction
+    gb.set_params(feature_fraction=.25)
+    assert gb.get_params()["feature_fraction"] == .25
+
+
+@pytest.mark.parametrize("cls", ["KMeans", "Ridge", "PCA", "LogisticRegression", "RandomForestClassifier"])
+def test_device_is_sent_as_given_and_its_default_is_none(cls):
+    # (old test_boundary_device.py: the signature's default None and get_params' value; a given device reaches the core
+    # as its text, which refuses an unknown one in words (the conformance E records' device refusal, replayed by the C
+    # program's column_conformance_case; member_cases_w260.json device_word_*); set_params returns self and
+    # get_params answers the value; clone and pickle carry it as the core keeps it)
+    klass = getattr(ml, cls)
+    assert inspect.signature(klass.__init__).parameters["device"].default is None
+    est = klass()
+    assert est.get_params(deep=False)["device"] is None and "value device" not in last_call()
+    est = klass(device="cpu")
+    assert "kind=TEXT" in line(last_call(), "value device") and "text=cpu" in line(last_call(), "value device")
+    assert est.get_params(deep=False)["device"] == "cpu"
+    assert est.__sklearn_clone__().get_params(deep=False)["device"] == "cpu"
+    assert est.set_params(device=None) is est and est.get_params(deep=False)["device"] is None
+    assert type(est)(**est.get_params(deep=False)).get_params(deep=False)["device"] is None
+
+
+def test_a_model_file_is_read_by_the_package_and_its_bytes_reach_the_core(tmp_path):
+    # (old test_runtime.py test_save_and_load_through_the_core_model_file's Python half: the path read here, the bytes
+    # and the class checked by the core; the loaded model's answers are verify's round trip)
+    m = ml.KMeans(n_clusters=2).fit(_FX)
+    path = tmp_path / "kmeans.mojolearn"
+    m.save(path)
+    loaded = gen.KMeans.load(path)
+    assert type(loaded) is gen.KMeans and loaded._fitted and loaded._handle != m._handle
+    assert "class=KMeans expected=KMeans" in last_call()
+    assert type(gen.KMeans.load_bytes(m.save_bytes())) is gen.KMeans
+    with pytest.raises(ValueError, match="device"):
+        gen.KMeans.load(path, device="tpu")  # the core's device word refuses it
+    with pytest.raises(TypeError, match="not a"):
+        gen.Ridge.load(path)  # the file of another class: refused in the core's words
+    calls = []
+    with pytest.raises((TypeError, ValueError)):
+        gen.KMeans.load(_Protocol(calls))
+    assert calls == []
+
+
+def test_a_user_subclass_keeps_its_own_parameters():
+    # (old test_runtime.py; a deepcopy's core parameters are read from the loaded state: the core's)
+    class Tagged(gen.KMeans):
+        def __init__(self, n_clusters=2, random_state=7, tag="t"):
+            super().__init__(n_clusters=n_clusters, random_state=random_state)
+            self.tag = tag
+
+    m = Tagged(tag="x")
+    assert m.get_params()["tag"] == "x"
+    m.set_params(tag="y")
+    assert m.tag == "y"
+    c = m.__sklearn_clone__()
+    assert type(c) is Tagged and c.tag == "y" and c.get_params()["n_clusters"] == 2
+    d = copy.deepcopy(m)
+    assert type(d) is Tagged and d.tag == "y"
+
+
+def test_named_members_of_a_list_parameter():
+    # (old test_runtime.py: scikit-learn's _BaseComposition surface; the deep keys "lr", "lr__C" are the core's
+    # (mojolearn_estimator_param_names); over the stand-in, which keeps only the keys it was given, what is SENT)
+    inner = ml.LogisticRegression()
+    v = ml.VotingClassifier(estimators=[("lr", inner)])
+    got = line(last_call(), "value estimators")
+    assert "kind=ESTIMATOR_LIST" in got and "count=1" in got, got
+    assert v.get_params(deep=False)["estimators"][0][1] is inner
+    assert v.set_params(**{"lr__C": 2.0}) is v
+    assert last_call().startswith("set_params") and "value lr__C" in last_call()
+
+
+def test_a_nested_estimator_is_sent_as_its_handle():
+    # (old test_runtime.py test_nested_estimators_are_state_handles: the meta's judgment of it is the core's)
+    inner = ml.Ridge()
+    for meta, param in (("BaggingRegressor", "estimator"), ("GridSearchCV", "estimator"), ("RFE", "estimator"),
+                        ("SplitConformalRegressor", "estimator"), ("IterativeImputer", "estimator")):
+        extra = {"param_grid": {"alpha": [1.0]}} if meta == "GridSearchCV" else {}
+        outer = getattr(ml, meta)(**{param: inner}, **extra)
+        assert ("handle=%d" % inner._handle) in line(last_call(), "value " + param)
+        assert outer._handle != 0
+    inner.close()  # cloned at construction: the outer estimators do not need it
+
+
+def test_lent_buffers_outlive_a_nested_estimators_set_params():
+    # (old test_runtime.py)
+    est = ml.KMeans(n_clusters=2)
+    fake = np.arange(4, dtype=np.float64)
+    est.__dict__["_lent"]["fake"] = [fake]
+    named = rt._Named()
+    rt._pack(named, b"estimator", est, "")
+    held = named.keep[-1]
+    assert held[0] is est and any(x is fake for group in held[1] for x in group)
+    est.__dict__["_lent"].pop("fake")
+    assert any(x is fake for group in held[1] for x in group)
+
+
+def test_used_device_and_mode_are_the_libraries():
+    # (old test_runtime.py test_core_version_numeric_mode_and_vendor_used; test_boundary_returned_objects.py
+    # test_vendor_used_answers_the_same_for_either_mode)
+    col = ml.column()
+    m = ml.KMeans(n_clusters=2)  # needs no fit
+    assert m.numeric_mode_used() == col["numeric_mode"] and m.vendor_used() == col["vendor"]
+    rsf = ml.RandomSurvivalForest()
+    assert rsf.vendor_used(numeric_mode="fast") == rsf.vendor_used() == rsf.vendor_used(numeric_mode="identical")
+
+
+# ---- F. the package's own Python helpers (old test_runtime.py adapt2 cases): layout only, no core call
+
+def test_the_digest_encoder_writes_the_cores_structure_text():
+    tree, items, whole = rt._digest_tree([None, True, 3, "ab", b"\x00\x01", 1.0, {"k": np.asarray([1, 2], np.int32)}])
+    kinds = [w & 255 for w in tree.words[0::2]]
+    assert whole is None and len(items) == 1 and tree.texts[5] == b"\x00\x01" and tree.words[2 * 5 + 1] == 3
+    assert kinds == [20, 4, 2, 0, 3, rt._TREE_BYTES, 1, 22, 3, 23]
+    assert rt._digest_tree(np.asarray([1.0, 2.0]))[2] is not None
+
+    class Box:
+        def __init__(self):
+            self.mask = np.asarray([True, False])
+            self._private = 1
+
+    tree, items, _whole = rt._digest_tree(Box())
+    assert tree.words[0] == rt._TREE_RECORD | (2 << 8) and tree.texts[0] == b"Box" and items[0].dtype == np.bool_
+
+
+def test_a_flat_dict_nests_and_flattens_back():
+    nested = rt._nest_flat({"state.0.exp_avg": np.asarray([1.0, 2.0], np.float32), "param_groups.0.lr": 0.5,
+                            "param_groups.0.betas.0": 0.9, "param_groups.0.betas.1": 0.99,
+                            "@nesting": ["param_groups", "param_groups.0.betas"], "@nesting_forms": [1, 2],
+                            "@nesting_counts": [1, 2]})
+    assert list(nested["state"][0]["exp_avg"]) == [1.0, 2.0] and nested["param_groups"][0]["lr"] == 0.5
+    assert nested["param_groups"][0]["betas"] == (0.9, 0.99)
+    arrays, numbers = rt._flatten_dict({"state": {0: {"exp_avg": np.zeros(2, np.float32)}},
+                                        "param_groups": {0: {"lr": 0.5, "betas": (0.9, 0.99)}}})
+    assert list(arrays) == ["state.0.exp_avg"]
+    assert numbers == {"param_groups.0.lr": 0.5, "param_groups.0.betas.0": 0.9, "param_groups.0.betas.1": 0.99}
+
+
+def test_held_groups_names_dict_tensor_ids_and_fit_arrays():
+    a, b = np.zeros(2, np.float32), np.ones(3, np.float32)
+    held, block, trees = rt._held_block([a, b], "params", None)
+    assert held[0] is a and held[1] is b and block[0][1] is a and block[1][1] is b and trees is None
+    groups = [{"params": [a], "lr": 0.1}, {"params": [b]}]
+    held, block, trees = rt._held_block(groups, "params", "ParamGroup")
+    assert held[0] is a and held[1] is b and block is None and trees["params"] is groups
+    named, arrays = rt._Named(), []
+    rt._pack_tree(named, b"params", groups, arrays)
+    assert named.kinds == [rt._TREE_KIND] and named.integers == [11] and arrays[0] is a and arrays[1] is b
+    assert rt._names_dict({"names": ["w", "b"], "b": 2, "w": 1}, "names") == {"w": 1, "b": 2}
+    assert rt._is_tensor_id(3) and rt._is_tensor_id([1, 2]) and not rt._is_tensor_id(True) and not rt._is_tensor_id(a)
+    assert rt._with_arrays(None, (("graph", None),)) is None
+    given = rt._with_arrays([(b"k", 1, "")], (("graph", a),))
+    assert given[0] == (b"k", 1, "") and given[1][0] == b"graph" and given[1][1] is a and given[1][2] == "array"
+    assert rt._given_value(given, "graph") is a and rt._given_value(given, "other") is None
+    assert rt._kw_given(None, {"w": a}, "array") == [(b"w", a, "array")]
+    assert rt._kw_given(None, {"w": a}) == [(b"w", a, "")]
+    assert rt._tuple_items(None, (1, 2)) == (1, 2) and rt._tuple_items(a, (1, 2))[0] is a
+
+
+def test_the_nested_reader_decodes_the_key_segments_and_an_empty_mapping():
+    fields = {"d.a%2Eb": 1.0, "d.%s7": 2.0, "d.%i-1": 3.0, "d.%r0%2E5": 4.0, "d.%T": 5.0, "d.%N": 6.0, "d.3": 7.0,
+              "d.x%25y": 8.0, "@nesting": ["e", "f.g"], "@nesting_forms": [3, 3], "@nesting_counts": [0, 0]}
+    got = rt._nest_flat(fields)
+    assert got["d"] == {"a.b": 1.0, "7": 2.0, -1: 3.0, 0.5: 4.0, True: 5.0, None: 6.0, 3: 7.0, "x%y": 8.0}
+    assert got["e"] == {} and got["f"] == {"g": {}}
+
+
+# ---- G. the package's load, signatures, public names, module layout and docstrings (old test_rocm_runtime.py,
+# test_runtime.py loading / ABI / module layout, test_boundary_signatures.py, test_parallel_docstrings.py,
+# test_boundary_lifetime.py the import of no framework): the package's own Python, generated from the schema
+
+class _Fn:
+    def __init__(self, rc, text):
+        self.rc, self.text = rc, text
+
+    def __call__(self, libdir, explicit, out, cap):
+        out.value = self.text.encode()
+        return self.rc
+
+
+class _Sel:
+    def __init__(self, rc, text):
+        self.mojolearn_select_library = _Fn(rc, text)
+
+
+def _selector(monkeypatch, rc, text):
+    monkeypatch.setattr(rt.os.path, "isfile", lambda p: True)
+    monkeypatch.setattr(rt, "_open", lambda p: _Sel(rc, text))
+
+
+def test_the_selectors_rc0_answers_the_library_name(monkeypatch):
+    _selector(monkeypatch, 0, "mojolearn_core_gfx942_identical")
+    assert rt._choose("/lib", "") == "mojolearn_core_gfx942_identical"
+
+
+def test_the_selectors_rc2_is_the_rocm_conflict(monkeypatch):
+    _selector(monkeypatch, 2, "mojolearn: this process already has a ROCm runtime loaded")
+    with pytest.raises(rt.RocmRuntimeConflict) as info:
+        rt._choose("/lib", "")
+    assert "ROCm runtime loaded" in str(info.value)
+    assert isinstance(info.value, ImportError)
+
+
+def test_the_selectors_rc1_is_a_library_error_not_the_rocm_class(monkeypatch):
+    _selector(monkeypatch, 1, "Mojolearn's Linux files are built for x86-64-v3 CPUs")
+    with pytest.raises(rt.LibraryError) as info:
+        rt._choose("/lib", "")
+    assert not isinstance(info.value, rt.RocmRuntimeConflict)
+    assert "x86-64-v3" in str(info.value)
+
+
+def test_no_selector_takes_the_explicit_name_or_the_cpu_library(monkeypatch):
+    monkeypatch.setattr(rt.os.path, "isfile", lambda p: False)
+    assert rt._choose("/lib", "") == "mojolearn_core"
+    assert rt._choose("/lib", "mojolearn_core_sm_89_fast") == "mojolearn_core_sm_89_fast"
+
+
+class _FakeEntry:
+    def __init__(self, value):
+        self.value = value
+
+    def __call__(self, *args):
+        return self.value
+
+
+class _FakeLibrary:
+    """A library object with only some entries (the round-two failure: an older ABI's library)."""
+
+    def __init__(self, abi):
+        self.mojolearn_core_abi_version = _FakeEntry(abi)
+
+
+def test_abi_version_is_read_first_and_a_missing_entry_is_named():
+    from mojolearn_capi import _generated_constants as K
+    abi = rt.RUNTIME_ABI
+    assert rt._library_abi(rt._LIB) == K.ABI_VERSION == abi
+    with pytest.raises(rt.LibraryError) as info:
+        rt._library_abi(_FakeLibrary(abi - 1))
+    assert "version %d" % (abi - 1) in str(info.value) and "needs version %d" % abi in str(info.value)
+    with pytest.raises(rt.LibraryError) as info:
+        rt._declare(_FakeLibrary(abi), abi)
+    text = str(info.value)
+    first = next(name for name in rt._SIGNATURES if not hasattr(_FakeLibrary(abi), name))
+    assert "reports C API version %d" % abi in text and ("has no %s," % first) in text
+
+
+def test_the_column_and_the_estimator_names():
+    col = ml.column()
+    assert col["device"] in ("cpu", "gpu")
+    assert col["numeric_mode"] in ("identical", "fast")
+    assert col["vendor"] in ("cpu", "metal", "cuda", "hip")
+    assert "KMeans" in gen.ESTIMATORS and ml.KMeans is gen.KMeans
+
+
+def test_the_old_module_layout():
+    assert isinstance(gen.MODULES, dict)
+    for module, names in gen.MODULES.items():
+        sub = ml
+        for part in module.split("."):  # driver-loop: over the module path's parts
+            sub = getattr(sub, part)
+        for name in names:
+            if name in gen.ESTIMATORS:
+                assert getattr(sub, name) is getattr(ml, name)
+            else:
+                assert callable(getattr(sub, name))
+    from mojolearn_capi.linear_model import Ridge
+    assert Ridge is ml.Ridge
+    from mojolearn_capi.naive_bayes import GaussianNB
+    assert GaussianNB is ml.GaussianNB
+
+
+_CONV = ["self", "x", "weight", "bias", "stride", "padding", "dilation", "groups"]
+_TRANSPOSE = ["self", "x", "weight", "bias", "stride", "padding", "output_padding", "groups", "dilation"]
+_MAX = ["self", "x", "kernel_size", "stride", "padding", "dilation", "ceil_mode", "return_indices"]
+_AVG = ["self", "x", "kernel_size", "stride", "padding", "ceil_mode", "count_include_pad", "divisor_override"]
+
+#: the reference APIs' names (PyTorch's functional ops, ONNX's ScatterND / NonMaxSuppression), as the old
+#: test_boundary_signatures.py pinned them
+SESSION_OPS = [
+    ("conv1d", _CONV), ("conv2d", _CONV), ("conv3d", _CONV),
+    ("conv_transpose1d", _TRANSPOSE), ("conv_transpose2d", _TRANSPOSE), ("conv_transpose3d", _TRANSPOSE),
+    ("sequence_mask", ["self", "lengths", "max_length"]),
+    ("topk", ["self", "x", "k", "axis", "largest", "sorted"]),
+    ("gather", ["self", "x", "axis", "index"]),
+    ("logsumexp", ["self", "x", "axis", "keepdims"]),
+    ("cross_entropy", ["self", "logits", "codes", "reduction", "weight", "probabilities"]),
+    ("max_pool1d", _MAX), ("max_pool2d", _MAX), ("max_pool3d", _MAX),
+    ("avg_pool1d", _AVG[:-1]), ("avg_pool2d", _AVG), ("avg_pool3d", _AVG),
+    ("adaptive_avg_pool1d", ["self", "x", "output_size"]),
+    ("adaptive_avg_pool2d", ["self", "x", "output_size"]),
+    ("adaptive_avg_pool3d", ["self", "x", "output_size"]),
+    ("adaptive_max_pool1d", ["self", "x", "output_size", "return_indices"]),
+    ("adaptive_max_pool2d", ["self", "x", "output_size", "return_indices"]),
+    ("interpolate", ["self", "x", "size", "scale_factor", "mode", "align_corners", "recompute_scale_factor",
+                     "antialias"]),
+    ("pixel_shuffle", ["self", "x", "upscale_factor"]),
+    ("pixel_unshuffle", ["self", "x", "downscale_factor"]),
+    ("pad", ["self", "x", "pads", "value", "mode"]),
+    ("batch_norm", ["self", "input", "running_mean", "running_var", "weight", "bias", "training", "momentum", "eps"]),
+    ("group_norm", ["self", "input", "num_groups", "weight", "bias", "eps"]),
+    ("instance_norm", ["self", "input", "running_mean", "running_var", "weight", "bias", "use_input_stats",
+                       "momentum", "eps"]),
+    ("prelu", ["self", "input", "weight"]),
+    ("mish", ["self", "input"]),
+    ("multi_head_attention", ["self", "query", "key", "value", "num_heads", "in_proj_weight", "in_proj_bias",
+                              "out_proj_weight", "out_proj_bias", "key_lengths", "attn_mask", "is_causal",
+                              "dropout_p", "training", "seed", "counter"]),
+    ("positional_encoding", ["self", "x", "dropout_p", "training", "seed", "counter"]),
+    ("smooth_l1_loss", ["self", "input", "target", "reduction", "beta"]),
+    ("nll_loss", ["self", "input", "target", "weight", "ignore_index", "reduction"]),
+    ("kl_div", ["self", "input", "target", "reduction", "log_target"]),
+    ("binary_cross_entropy_with_logits", ["self", "input", "target", "weight", "reduction", "pos_weight"]),
+    ("ctc_loss", ["self", "log_probs", "targets", "input_lengths", "target_lengths", "blank", "reduction",
+                  "zero_infinity"]),
+    ("selective_scan", ["self", "u", "delta", "A_log", "B", "C", "D"]),
+    ("ssd_scan", ["self", "x", "dt", "A_log", "D"]),
+    ("trapezoid_scan", ["self", "v", "k", "q", "dt", "A", "trap", "D", "heads"]),
+    ("mse", ["self", "prediction", "target", "reduction", "weight"]),
+    ("mae", ["self", "prediction", "target", "reduction", "weight"]),
+    ("huber", ["self", "prediction", "target", "delta", "reduction", "weight"]),
+    ("bce_with_logits", ["self", "logits", "target", "reduction", "weight"]),
+    ("lstm", ["self", "x", "weight_ih", "weight_hh", "bias_ih", "bias_hh", "h_0", "c_0", "lengths", "reverse",
+              "return_state", "weight_hr"]),
+    ("gru", ["self", "x", "weight_ih", "weight_hh", "bias_ih", "bias_hh", "h_0", "lengths", "reverse",
+             "return_state"]),
+    ("rnn", ["self", "x", "weight_ih", "weight_hh", "bias_ih", "bias_hh", "h_0", "lengths", "reverse",
+             "return_state"]),
+    ("scatter_add", ["self", "x", "dim", "index", "src"]),
+    ("segment_sum", ["self", "data", "segment_ids", "num_segments"]),
+    ("segment_mean", ["self", "data", "segment_ids", "num_segments"]),
+    ("segment_max", ["self", "data", "segment_ids", "num_segments"]),
+    ("scatter_nd", ["self", "data", "indices", "updates", "reduction"]),
+    ("non_max_suppression", ["self", "boxes", "scores", "max_output_boxes_per_class", "iou_threshold",
+                             "score_threshold", "center_point_box"]),
+]
+
+
+@pytest.mark.parametrize("name,expected", SESSION_OPS, ids=[s[0] for s in SESSION_OPS])
+def test_session_op_parameter_names(name, expected):
+    assert list(inspect.signature(getattr(ml.ops.Session, name)).parameters) == expected
+
+
+def test_pool_defaults_are_torchs():
+    p = inspect.signature(ml.ops.Session.avg_pool2d).parameters
+    assert (p["stride"].default, p["padding"].default, p["ceil_mode"].default, p["count_include_pad"].default,
+            p["divisor_override"].default) == (None, 0, False, True, None)
+    p = inspect.signature(ml.ops.Session.max_pool3d).parameters
+    assert (p["dilation"].default, p["return_indices"].default) == (1, False)
+
+
+def test_sequential_compile_takes_param_groups_and_no_decay_defaulting_to_none():
+    params = inspect.signature(ml.Sequential.compile).parameters
+    assert params["param_groups"].default is None and params["no_decay"].default is None
+
+
+@pytest.mark.parametrize("name", ["StepLR", "ExponentialLR", "OneCycleLR", "ConstantLR", "WarmupLinearLR",
+                                  "WarmupCosineLR", "Generator", "LayerNorm", "MoEBlock", "SGD", "Adam", "AdamW",
+                                  "RMSprop", "Adagrad", "Lion", "Adafactor", "LAMB", "Adamax", "NAdam"])
+def test_device_is_keyword_only_with_default_none(name):
+    parameter = inspect.signature(getattr(ml, name).__init__).parameters["device"]
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY and parameter.default is None
+
+
+def test_every_signal_function_takes_device():
+    module = ml.signal
+    names = [n for n in dir(module) if not n.startswith("_") and inspect.isfunction(getattr(module, n))]
+    assert names
+    for name in names:
+        assert "device" in inspect.signature(getattr(module, name)).parameters, name
+
+
+@pytest.mark.parametrize("name", ["RandomForestClassifier", "RandomForestRegressor", "ExtraTreesClassifier",
+                                  "ExtraTreesRegressor"])
+def test_numeric_mode_is_in_the_forest_signatures(name):
+    assert "numeric_mode" in inspect.signature(getattr(ml, name)).parameters
+
+
+def test_agglomerative_clusterings_default_linkage_is_ward():
+    assert inspect.signature(ml.AgglomerativeClustering).parameters["linkage"].default == "ward"
+    model = ml.AgglomerativeClustering()
+    assert model.linkage == "ward" and model.get_params()["linkage"] == "ward"
+
+
+@pytest.mark.parametrize("name", ["Conv3d", "ConvTranspose2d", "ConvTranspose3d", "Upsample"])
+def test_layer_names_are_importable(name):
+    assert isinstance(getattr(ml, name), type) and name in ml.__all__
+
+
+def test_the_package_exports_the_tokenizer_class_in_both_places():
+    assert "BpeTokenizer" in ml.__all__ and "tokenizer" in ml.__all__
+    assert ml.BpeTokenizer is ml.tokenizer.BpeTokenizer and "BpeTokenizer" in ml.tokenizer.__all__
+
+
+def test_gpt2_tokenizer_is_a_deprecated_alias():
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        a = ml.GPT2Tokenizer
+        b = ml.tokenizer.GPT2Tokenizer
+    assert a is b is ml.tokenizer.BpeTokenizer
+    msgs = [str(w.message) for w in seen if issubclass(w.category, DeprecationWarning)]
+    assert len(msgs) >= 2 and all("renamed BpeTokenizer" in m for m in msgs), msgs
+    assert "GPT2Tokenizer" not in ml.__all__
+
+
+def test_pharmacometrics_holds_its_seven_names_and_shares_expm_with_linalg():
+    pmx = ml.pharmacometrics
+    assert set(pmx.__all__) == {"simulate", "vpc", "npde", "expm", "expm_multiply", "read_nmtran",
+                                "NonlinearMixedEffects"}
+    assert ml.NonlinearMixedEffects is pmx.NonlinearMixedEffects
+    for gone in ("nlme", "pkpd"):
+        assert not hasattr(ml, gone), gone
+
+
+def test_pharmadev_exports_its_four_functions():
+    assert set(ml.pharmadev.__all__) == {"nca", "bioequivalence", "drm", "pbpk_simulate"}
+
+
+def test_a_schedules_call_forms_are_pythons():
+    # (old test_boundary_signatures.py test_a_schedules_keyword_and_arity_forms_are_pythons: the arity refusals are
+    # Python's own, raised before any call; lr_at(t=5) and lr_at(5) are one binding of `t`)
+    schedule = ml.WarmupCosineLR(3e-4, warmup_steps=50, total_steps=900, min_lr=3e-5)
+    p = inspect.signature(ml.WarmupCosineLR.lr_at).parameters
+    assert list(p) == ["self", "t"] and p["t"].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+    with pytest.raises(TypeError, match="unexpected keyword argument 'step'"):
+        schedule.lr_at(step=5)
+    with pytest.raises(TypeError, match="multiple values for argument 't'"):
+        schedule.lr_at(5, t=5)
+    with pytest.raises(TypeError, match="missing 1 required positional argument: 't'"):
+        schedule.bits_at()
+    with pytest.raises(TypeError, match="takes 2 positional arguments but 3 were given"):
+        schedule.lr_at(1, 2)
+
+
+def test_an_edited_schedule_setting_is_set_params_of_it():
+    # (old test_boundary_signatures.py test_an_edited_schedule_setting_is_used_by_the_next_call: the next rate is the
+    # core's, member_cases_w260.json schedule_edited_*; here the assignment reaches the core as set_params)
+    schedule = ml.ConstantLR(1e-3, warmup_steps=10)
+    schedule.peak_lr = 2e-3
+    assert last_call().startswith("set_params") and "number=0.002" in line(last_call(), "value peak_lr")
+    step = ml.StepLR(0.1, 70, 0.5)
+    step.gamma = 0.25
+    assert last_call().startswith("set_params") and "number=0.25" in line(last_call(), "value gamma")
+
+
+def test_causal_defaults_read_back_through_get_params():
+    causal = ml.causal
+    p = causal.DRLearner().get_params(deep=False)
+    assert p["model_propensity"] == "auto" and p["model_regression"] == "auto" and p["cv"] == 2
+    assert p["min_propensity"] == 1e-6 and p["random_state"] is None and p["model_final"] is None
+    p = causal.IPWEstimator().get_params(deep=False)
+    assert p["estimand"] == "ate" and p["weighting"] == "hajek" and p["propensity_model"] is None
+    assert tuple(p["clip_bounds"]) == (1e-3, 0.999) and p["trim"] is None and p["alpha"] == 0.05
+    assert p["device"] is None
+    m = causal.LogisticRegressionPropensityModel().get_params(deep=False)
+    assert m["C"] == 1.0 and m["penalty"] == "l2" and m["max_iter"] == 1000 and m["fit_intercept"] is True
+    p = causal.NearestNeighborMatch().get_params(deep=False)
+    assert p["caliper"] == 0.2 and p["replace"] is False and p["ratio"] == 1 and p["shuffle"] is True
+    assert p["random_state"] is None and p["n_jobs"] == -1
+
+
+def test_mcmc_defaults_follow_numpyro():
+    import math
+    bayes = ml.bayes
+    model = bayes.MultivariateNormalModel(np.array([1.0, -1.0], dtype=np.float32),
+                                          np.array([[1.0, 0.5], [0.5, 2.0]], dtype=np.float32))
+    n = bayes.NUTS(model)
+    assert (n.step_size, n.adapt_step_size, n.adapt_mass_matrix, n.dense_mass, n.target_accept_prob,
+            n.max_tree_depth) == (1.0, True, True, False, 0.8, 10)
+    h = bayes.HMC(model)
+    assert h.num_steps is None and h.trajectory_length == pytest.approx(2 * math.pi)
+    m = bayes.MCMC(n, num_warmup=10, num_samples=20)
+    assert (m.num_chains, m.thinning, m.postprocess_fn, m.chain_method, m.progress_bar, m.jit_model_args,
+            m.device) == (1, 1, None, "parallel", True, False, None)
+    assert bayes.RandomWalkMetropolis(model).scale == 1.0
+
+
+def test_vpc_takes_no_callback_keyword():
+    assert not any("callback" in p or p.startswith("on_") for p in inspect.signature(ml.pharmacometrics.vpc).parameters)
+
+
+def _params(fn):
+    return [(p.name, p.kind.name, p.default) for p in inspect.signature(fn).parameters.values()]
+
+
+_PK, _KO, _VP, _VK = "POSITIONAL_OR_KEYWORD", "KEYWORD_ONLY", "VAR_POSITIONAL", "VAR_KEYWORD"
+_E = inspect.Parameter.empty
+
+
+@pytest.mark.parametrize("name", ["Mamba1Block", "Mamba2Block", "Mamba3Block", "TransformerBlock"])
+def test_a_blocks_to_takes_the_device_by_position(name):
+    assert _params(getattr(ml, name).to)[:3] == [("self", _PK, _E), ("device", _PK, None), ("dtype", _PK, None)]
+
+
+@pytest.mark.parametrize("name", ["Mamba1Block", "Mamba2Block", "Mamba3Block"])
+def test_a_block_is_callable_as_its_forward(name):
+    cls = getattr(ml, name)
+    assert cls.__call__ is cls.forward
+
+
+def test_causal_lm_is_callable_as_its_forward():
+    assert ml.models.CausalLM.__call__ is ml.models.CausalLM.forward
+
+
+def test_batch_feed_and_rate_table_take_their_step_by_position():
+    assert [n for n, _k, _d in _params(ml.cross_vendor.BatchFeed.__call__)] == ["self", "step", "shard"]
+    assert [k for _n, k, _d in _params(ml.cross_vendor.BatchFeed.__call__)] == [_PK, _PK, _PK]
+    assert _params(ml.cross_vendor.LearningRateTable.__call__) == [("self", _PK, _E), ("step", _PK, _E)]
+
+
+def test_hdbscan_functions_keep_the_hdbscan_librarys_names():
+    assert _params(ml.hdbscan.approximate_predict) == [
+        ("clusterer", _PK, _E), ("points_to_predict", _PK, _E), ("device", _KO, None)]
+    assert _params(ml.hdbscan.membership_vector) == [
+        ("clusterer", _PK, _E), ("points_to_predict", _PK, _E), ("batch_size", _PK, 4096), ("device", _KO, None)]
+    assert _params(ml.hdbscan.all_points_membership_vectors) == [
+        ("clusterer", _PK, _E), ("batch_size", _PK, 4096), ("device", _KO, None)]
+
+
+def test_sequential_add_takes_the_layers_arguments():
+    assert _params(ml.Sequential.add) == [("self", _PK, _E), ("kind", _PK, _E), ("args", _VP, _E),
+                                          ("kwargs", _VK, _E)]
+
+
+def test_sequential_load_takes_numeric_mode_and_device_by_position():
+    assert [(n, k) for n, k, _d in _params(ml.Sequential.load)] == [("path", _PK), ("numeric_mode", _PK),
+                                                                     ("device", _PK)]
+
+
+def test_star_arguments_of_the_session_and_sequential():
+    Session = ml.ops.Session
+    assert _params(Session.checkpoint)[:3] == [("self", _PK, _E), ("segment", _PK, _E), ("inputs", _VP, _E)]
+    assert [n for n, _k, _d in _params(Session.checkpoint)[3:]] == ["params", "counter", "recompute"]
+    assert _params(Session.custom) == [("self", _PK, _E), ("op", _PK, _E), ("inputs", _VP, _E)]
+    assert _params(Session.einsum) == [("self", _PK, _E), ("equation", _PK, _E), ("operands", _VP, _E)]
+    assert _params(ml.Sequential.parallel) == [("self", _PK, _E), ("branches", _VP, _E)]
+
+
+def test_sequential_fit_takes_the_graph():
+    assert ("graph", _KO, None) in _params(ml.Sequential.fit)
+
+
+def test_program_fit_if_takes_its_targets_array():
+    got = _params(ml.ops.Program.fit_if)
+    assert got[:4] == [("self", _PK, _E), ("condition", _PK, _E), ("otherwise", _PK, _E), ("arrays", _VP, _E)]
+    assert ("targets", _KO, None) in got and ("optimizer", _KO, _E) in got
+
+
+def test_parallel_causal_lm_takes_the_causal_lm_keywords():
+    got = [(n, k) for n, k, _d in _params(ml.models.ParallelCausalLM.__init__)]
+    assert {("layer_devices", _KO), ("weight_format", _KO), ("max_positions", _KO), ("numeric_profile", _KO)} <= set(got)
+
+
+def test_causal_lm_check_names_its_ids():
+    assert _params(ml.models.CausalLM.check)[:3] == [("self", _PK, _E), ("ids", _PK, _E), ("method", _KO, None)]
+
+
+def test_vendor_used_takes_numeric_mode():
+    assert _params(ml.RandomSurvivalForest.vendor_used) == [("self", _PK, _E), ("numeric_mode", _KO, None)]
+
+
+def test_kernel_pca_fit_transform_takes_fit_params():
+    assert _params(ml.KernelPCA.fit_transform)[-1] == ("params", _VK, _E)
+
+
+def test_medimage_predict_labels_is_a_module_function():
+    got = [n for n, _k, _d in _params(ml.adapters.medimage.predict_labels)]
+    assert got[:2] == ["model", "X"] and "device" in got and "dtype" in got
+
+
+def test_the_tuple_defaults_are_tuples():
+    assert inspect.signature(ml.MLPClassifier).parameters["hidden_layer_sizes"].default == (100,)
+    assert inspect.signature(ml.MLPRegressor).parameters["hidden_layer_sizes"].default == (100,)
+    for fn in (ml.medimg.register_rigid, ml.medimg.register_affine):
+        ps = inspect.signature(fn).parameters
+        assert ps["shrink_factors"].default == (4, 2, 1) and ps["smoothing_sigmas"].default == (2.0, 1.0, 0.0)
+    assert inspect.signature(ml.model_selection.learning_curve).parameters["train_sizes"].default == (
+        0.1, 0.325, 0.55, 0.775, 1.0)
+    for cls, methods in ((ml.mcrisk.GaussianCopula, ("rvs", "logpdf", "pdf")),
+                         (ml.mcrisk.ClaytonCopula, ("rvs", "logpdf", "pdf", "cdf"))):
+        for method in methods:
+            assert inspect.signature(getattr(cls, method)).parameters["args"].default == ()
+
+
+@pytest.mark.parametrize("name", ["delta", "gamma", "vega", "theta", "rho", "implied_volatility"])
+def test_the_greeks_dividend_yield_defaults_to_zero(name):
+    assert inspect.signature(getattr(ml.mcrisk, name)).parameters["q"].default == 0.0
+
+
+def test_model_families_keep_the_old_index_positions():
+    row = ml.models.FAMILIES["llama"]
+    assert len(row) == 3 and row[0] is None
+    assert row[1] == "bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)"
+    assert row[2] == "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"
+
+
+@pytest.mark.parametrize("cls, name", [("MaxPool2d", "indices_"), ("BaggingClassifier", "estimators_"),
+                                       ("SGD", "exp_avg"), ("Adam", "exp_avg_sq"), ("RMSprop", "state"),
+                                       ("Adafactor", "state")])
+def test_a_property_setter_is_not_shadowed_by_its_attribute(cls, name):
+    assert type(vars(getattr(ml, cls))[name]).__name__ == "_PropertySetter"
+
+
+#: (old test_parallel_docstrings.py) text that belongs in an engineering comment, never in a user docstring
+_NOT_USER_VOICE = re.compile(r"lane/|\b20\d\d-\d\d-\d\d\b|\.mojo\b|\.py:\d|\bTODO\b|NOT YET|\bIDENTICAL\b")
+_PARALLEL_MODULES = ("parallel_classical", "parallel_ensemble", "parallel_graph", "parallel_neighbors",
+                     "parallel_neighbors_reference", "parallel_preprocessing", "parallel_forecasting",
+                     "parallel_gaussian_process", "parallel_ivf")
+
+
+def test_the_user_voice_pattern_catches_what_it_exists_for():
+    for text in ("see lane/x6", "added 2026-12-09", "core/x.mojo", "tools/a.py:12", "TODO: later", "NOT YET",
+                 "IDENTICAL only"):
+        assert _NOT_USER_VOICE.search(text), text
+    assert not _NOT_USER_VOICE.search("Fit on every GPU of `devices`; the answer is the one-device estimator's.")
+
+
+@pytest.mark.parametrize("name", _PARALLEL_MODULES)
+def test_a_parallel_module_is_public_and_its_drivers_are_documented(name):
+    module = getattr(ml, name)
+    assert name in ml.__all__ and module.__all__, name
+    assert module.__doc__ and not _NOT_USER_VOICE.search(module.__doc__), name
+    for member in module.__all__:
+        obj = getattr(module, member)
+        assert callable(obj), (name, member)
+        doc = obj.__doc__ or ""
+        assert doc.strip(), (name, member)
+        assert not _NOT_USER_VOICE.search(doc), (name, member, _NOT_USER_VOICE.search(doc).group(0))
+
+
+def test_importing_the_package_imports_no_framework():
+    # (old test_boundary_lifetime.py test_importing_the_package_imports_no_framework and test_anndata_adapter.py's
+    # import checks: a fresh interpreter that imports this package over the same stand-in library; each framework is
+    # imported only by the adapter that uses it)
+    import subprocess
+    import sys
+    code = ("import sys, mojolearn_capi\n"
+            "print(sorted(m for m in ('nibabel', 'pydicom', 'SimpleITK', 'torch', 'pandas', 'scipy', 'sklearn',"
+            " 'anndata', 'mudata', 'pyarrow', 'polars') if m in sys.modules))\n")
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = dict(os.environ, PYTHONPATH=here + os.pathsep + os.environ.get("PYTHONPATH", ""))
+    done = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.strip().splitlines()[-1] == "[]"
