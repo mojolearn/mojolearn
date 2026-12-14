@@ -51,7 +51,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
-from hdbscan.checks.hdbscan_sabotage import HDB_SAB_MST_ORIENT_RAW, HDB_SAB_NONE
+from hdbscan.checks.hdbscan_sabotage import HDB_SAB_MST_ORIENT_FLIP, HDB_SAB_NONE
 from hdbscan.checks.mutual_reachability_dense import (
     MR_TPB,
     mutual_reachability_dense,
@@ -117,16 +117,25 @@ def _orient_edges_kernel(
     src: MutPointer[Int32, MutAnyOrigin],
     dst: MutPointer[Int32, MutAnyOrigin],
     n_edges: Int32,
+    flip: Int32,
 ):
-    """DEVIATION 1614 per edge: `(min(u, v), max(u, v))`. One thread per
-    edge, each writing only its own slots, so there is no order to pin."""
+    """DEVIATION 1614 per edge: `(min(u, v), max(u, v))`; `flip` != 0 (the
+    HDB_SAB_MST_ORIENT_FLIP arm only) writes `(max, min)` instead. One
+    thread per edge, each writing only its own slots, so there is no order
+    to pin."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_edges):
         return
     var cu = src.unsafe_load(i)
     var cv = dst.unsafe_load(i)
-    src.unsafe_store(i, edge_lo(cu, cv))
-    dst.unsafe_store(i, edge_hi(cu, cv))
+    var lo = edge_lo(cu, cv)
+    var hi = edge_hi(cu, cv)
+    if flip != Int32(0):
+        src.unsafe_store(i, hi)
+        dst.unsafe_store(i, lo)
+    else:
+        src.unsafe_store(i, lo)
+        dst.unsafe_store(i, hi)
 
 
 def _interleave_edges_kernel(
@@ -405,20 +414,30 @@ def build_mr_linkage(
     # and its subtree fold has two terms, so commuting them is bit-exact.
     # What changes is that the numbering stops depending on Boruvka's colors.
     #
-    # SCOPE. hierarchy/ is NOT touched. Its dendrogram keeps Boruvka's
-    # orientation, which it documents as inert for its own labels and which
-    # its gate compares as an UNORDERED pair
-    # (linkage_check.mojo::_children_pairs_equal). HDBSCAN's condense READS
-    # the orientation, so it is inert there and load bearing here.
+    # WHERE THE RULE NOW LIVES (lane w70-hdbscan, 2026-12-14). Since
+    # 2026-11-23 hierarchy's `coo_sort_by_weight_device` scatter
+    # (dendrogram_device.mojo `_sort_scatter_kernel`) writes every edge
+    # (edge_lo, edge_hi), so the dense arm reaches here already oriented, and
+    # the sparse arm (DEVIATION 1620, `SparseMst`) emits (lo, hi) itself.
+    # The loop below was a no-op on both, which is why the old
+    # HDB_SAB_MST_ORIENT_RAW arm (skip the loop) left blobs96's condensed
+    # tree identical on the L40S (job nvc1-0001). Only the FAST Apple arm
+    # (`fast_euclidean_mst`, discovery order) still needs it, so the launch
+    # runs there alone. The partition and the identical-mode bits are
+    # unchanged: the dense and sparse edges were (lo, hi) before and after.
     #
-    # MEASUREMENT. HDB_SAB_MST_ORIENT_RAW skips this loop and MUST FAIL
-    # check_condensed_tree_vs_oracle on blobs96.
+    # MEASUREMENT. HDB_SAB_MST_ORIENT_FLIP writes every edge (hi, lo) and
+    # MUST move blobs96's condensed tree (check_hdbscan_sabotages): it shows
+    # the condense reads the orientation; check_condensed_tree_vs_oracle
+    # shows the orientation it reads is DEVIATION 1614's (lo, hi).
     # ==================================================================
-    if sabotage != HDB_SAB_MST_ORIENT_RAW:
+    var orient_flip = sabotage == HDB_SAB_MST_ORIENT_FLIP
+    if use_fast or orient_flip:
         ctx.enqueue_function[_orient_edges_kernel](
             mst_rows.unsafe_ptr(),
             mst_cols.unsafe_ptr(),
             Int32(n_edges),
+            Int32(1 if orient_flip else 0),
             grid_dim=(orient_grid, 1, 1),
             block_dim=(ORIENT_TPB, 1, 1),
         )
