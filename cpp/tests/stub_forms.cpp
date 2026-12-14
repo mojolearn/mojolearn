@@ -301,6 +301,17 @@ void keywords_sent() {
     CHECK(has(line(rv, "value nothing"), "kind=NONE"));
     CHECK(has(line(rv, "value i"), "kind=INT") && has(line(rv, "value i"), "integer=2"));
     CHECK(has(line(rv, "value f"), "kind=FLOAT") && has(line(rv, "value f"), "number=2 "));
+    {
+        // the header's one form of an integer outside int64: UNTYPED | INT with its decimal spelling, a BIGINT node
+        // inside a nested value; the adapter computes, wraps or refuses nothing (was a TEXT value)
+        const std::string rb = echo(mojolearn::Input(&one, {1}),
+                                    mojolearn::Keywords{{"big", mojolearn::Value(std::uint64_t{18446744073709551615ull})},
+                                                        {"nested", mojolearn::Value::list({mojolearn::Value(
+                                                                       std::uint64_t{9223372036854775808ull})})}});
+        CHECK(has(line(rb, "value big"), "kind=INT") && has(line(rb, "value big"), "flags=1024") &&
+              has(line(rb, "value big"), "text=18446744073709551615"));
+        CHECK(has(line(rb, "value nested"), "B9223372036854775808"));
+    }
     const std::uint64_t payload_bits = 0x7ff8000000000001ull;
     double payload = 0;
     std::memcpy(&payload, &payload_bits, sizeof payload);

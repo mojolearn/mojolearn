@@ -644,7 +644,8 @@ static void describe_dict_map(sbuf *rec, int64_t n, const char *text, const doub
 
 /* A TREE value (capi/mojolearn_core.h MOJOLEARN_VALUE_TREE: n nodes pre-order, 2 words each, n doubles, n texts back to
  * back): " nodes=" one item per node ("i<int>", "f<float>", "b<0|1>", "t<text>", "n" None, "e<handle>", "L<count>"
- * list, "T<count>" tuple, "D<count>" dict, "A<item>" array, "?<kind>"), and for a DICT root of leaves its " map=". */
+ * list, "T<count>" tuple, "D<count>" dict, "A<item>" array, "B<digits>" an integer outside int64, "?<kind>"), and for
+ * a DICT root of leaves its " map=". An INT named value given with a text (UNTYPED | INT) shows " text=" too. */
 static void describe_tree(sbuf *rec, int64_t n, const int64_t *w, const double *d, const char *t) {
     if (n <= 0 || w == NULL) return;
     if (n > 4096) n = 4096;
@@ -684,6 +685,10 @@ static void describe_tree(sbuf *rec, int64_t n, const int64_t *w, const double *
         case MOJOLEARN_TREE_TUPLE: sb_add(rec, "T%lld", (long long)count); break;
         case MOJOLEARN_TREE_DICT: sb_add(rec, "D%lld", (long long)count); break;
         case MOJOLEARN_TREE_ARRAY: sb_add(rec, "A%lld", (long long)w[2 * j + 1]); break;
+        case MOJOLEARN_TREE_BIGINT:  /* an integer outside int64: its decimal spelling */
+            sb_raw(rec, "B", 1);
+            if (t != NULL) sb_text(rec, t + off[j], strlen(t + off[j]));
+            break;
         default: sb_add(rec, "?%lld", (long long)kind); break;
         }
     }
@@ -733,6 +738,10 @@ static void describe_value(sbuf *rec, int64_t i, const char *const *keys, const 
     switch (kind) {
     case MOJOLEARN_VALUE_INT:
         sb_add(rec, " integer=%lld", (long long)(integers != NULL ? integer : (int64_t)number));
+        if (text != NULL && text[0] != '\0') {  /* an integer outside int64 (UNTYPED | INT): its spelling as sent */
+            sb_add(rec, " text=");
+            sb_text(rec, text, strlen(text));
+        }
         break;
     case MOJOLEARN_VALUE_FLOAT: case MOJOLEARN_VALUE_BOOL: {
         /* the number and its 64 bits (a NaN's payload and sign, -0.0, which %.17g does not tell apart) */

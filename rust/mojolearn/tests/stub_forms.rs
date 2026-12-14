@@ -118,6 +118,11 @@ fn stub_forms_keywords() {
     let rec = record(&[], &[("i", Value::Int(2)), ("f", Value::Float(2.0))]);
     has(&line(&rec, "value i"), &["kind=INT", "integer=2"]);
     has(&line(&rec, "value f"), &["kind=FLOAT", "number=2 "]);
+    // the header's one form of an integer outside int64: UNTYPED | INT with its decimal spelling, a BIGINT node inside a
+    // nested value; the adapter computes, wraps or refuses nothing (was a TEXT value)
+    let rec = record(&[], &[("big", Value::from(u64::MAX)), ("nested", Value::List(vec![Value::from(1u64 << 63)]))]);
+    has(&line(&rec, "value big"), &["kind=INT", "flags=1024", "text=18446744073709551615"]);
+    has(&line(&rec, "value nested"), &["B9223372036854775808"]);
     let rec = record(&[], &[("nan", Value::Float(f64::NAN)), ("payload", Value::Float(f64::from_bits(0x7ff8_0000_0000_0001))),
                             ("zero", Value::Float(-0.0))]);
     has(&line(&rec, "value nan"), &["bits=7ff8000000000000"]);
