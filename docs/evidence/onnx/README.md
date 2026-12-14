@@ -23,7 +23,7 @@ and one protobuf writer (`src/core/onnx_proto_writer.mojo`):
 | A file written inside a run is read back inside the same run | verify lanes `identity.onnx-port.sequential-write-read`, `identity.onnx-ext.forest.write-load` (same as `identity.onnx-ext.forest.predict`) in `src/core/schema/verify_lanes.d/onnx_port.json` | write, read or load, run, digest; the forest's loaded predictions must equal the forest's own |
 | Every language's write goes through the C boundary | `src/capi/tests/member_cases_onnx_port.json` | the conformance runners of all nine adapters |
 | An externally exported model agrees with the runtime that exported it | `tests/api/test_onnx_external.py`, fixtures `tests/fixtures/onnx_external/` | skl2onnx exports run once by onnxruntime; the installed package's `load_model` against those answers (below) |
-| The Python boundary of the reader | `python_capi/tests/test_importers_boundary.py`, `python_capi/tests/test_torch_program_module_admission.py` | the refusal's Python class and `problems`, `supported_ops()`, PyTorch import order and hook-free admission |
+| The Python boundary of the reader | `python_capi/tests/test_stub_forms.py` (the Python forms test: `test_a_refusal_with_problems_is_unsupported_model_with_its_tuple`, `test_the_exception_text_rules_of_the_adapter`), `python_capi/tests/test_torch_program_module_admission.py` | the refusal's Python class and `problems`, a list output, PyTorch import order and hook-free admission; the reader's refusals themselves: `src/checks/native_tests/onnx_reader.mojo` |
 | The paper's pretrained models | `tests/custom_models/` (record: `verification/EVIDENCE.md`, row `custom-models`) | the evidence test of section 6.2 |
 
 ## The externally exported models
